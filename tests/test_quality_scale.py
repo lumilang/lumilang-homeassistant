@@ -85,7 +85,7 @@ HACS_KEYS = {
 
 
 def test_hacs_json_and_the_manifest_are_what_hacs_reads():
-    """What HACS's `hacsjson` and `integration_manifest` checks read, held offline too (validate.yml runs HACS itself)."""
+    """What HACS's `hacsjson` and `integration_manifest` checks read, held offline too (validate.yml runs HACS)."""
     hacs = json.loads((ROOT.parent.parent / "hacs.json").read_text("utf-8"))
     assert isinstance(hacs.get("name"), str) and hacs["name"] and set(hacs) <= HACS_KEYS
     assert isinstance(hacs.get("render_readme", False), bool)
