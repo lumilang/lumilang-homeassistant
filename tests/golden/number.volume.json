@@ -1,0 +1,375 @@
+{
+ "actions": {
+  "t0.lvl": [
+   {
+    "action": "number.set_value",
+    "data": {
+     "value": "{{ value | float(states('number.volume') | float(0)) }}"
+    },
+    "target": {
+     "entity_id": "number.volume"
+    }
+   }
+  ]
+ },
+ "bindings": {
+  "t0.lvl": {
+   "as": "number",
+   "default": 0,
+   "entity_id": "number.volume"
+  },
+  "t0.txt": {
+   "template": "{% if has_value('number.volume') %}{% set v = states('number.volume') | float(none) %}{% set u = state_attr('number.volume', 'unit_of_measurement') or '' %}{% if v is not none and (v | abs) >= 1000000 %}{% set n = namespace(v=v, u=u, s='') %}{% for l in [[\"W\", \"kW\", \"MW\", \"GW\", \"TW\"], [\"Wh\", \"kWh\", \"MWh\", \"GWh\", \"TWh\"], [\"B\", \"kB\", \"MB\", \"GB\", \"TB\"]] if u in l %}{% for _ in range(4) if (n.v | abs) >= 1000 and l.index(n.u) < (l | length) - 1 %}{% set n.v = n.v / 1000 %}{% set n.u = l[l.index(n.u) + 1] %}{% endfor %}{% endfor %}{% for p in ['k', 'M', 'G', 'T'] if (n.v | abs) >= 1000 %}{% set n.v = n.v / 1000 %}{% set n.s = p %}{% endfor %}{{ ('%.4g' | format(n.v)) | replace('.', '.') }}{{ n.s }}{{ ' ' ~ n.u if n.u else '' }}{% elif v is not none and v != 0 and (v | abs) < 0.00001 %}{{ ('%.2e' | format(v)) | replace('.', '.') }}{{ ' ' ~ u if u else '' }}{% else %}{{ (((states('number.volume') | float(0)) | round | int) | string | replace('.', '.')) ~ (' ' ~ u if u else '') }}{% endif %}{% elif is_state('number.volume', 'unavailable') %}Unavailable{% elif is_state('number.volume', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+  }
+ },
+ "document": {
+  "classes": {
+   "big": {
+    "color": "fg",
+    "font": "title"
+   },
+   "chip": {
+    "background-color": "surface-2",
+    "border-radius": "3.75mm",
+    "height": "7.5mm",
+    "width": "7.5mm"
+   },
+   "dot": {
+    "background-color": "fg",
+    "border-radius": "1.25mm",
+    "height": "2.5mm",
+    "width": "2.5mm"
+   },
+   "feature": {
+    "background-color": "surface-2",
+    "border-radius": "4.5mm",
+    "color": "fg",
+    "font": "icon",
+    "height": "9mm",
+    "states": {
+     "pressed": {
+      "background-color": "surface-3"
+     }
+    },
+    "width": "9mm"
+   },
+   "fill": {
+    "background-color": "accent",
+    "border-radius": "2mm"
+   },
+   "fill_light": {
+    "background-color": "light",
+    "border-radius": "2mm"
+   },
+   "fill_shade": {
+    "background-color": "shade",
+    "border-radius": "2mm"
+   },
+   "glyph": {
+    "color": "muted",
+    "font": "icon"
+   },
+   "glyph_key": {
+    "font": "icon"
+   },
+   "head": {
+    "border-radius": "2mm",
+    "states": {
+     "pressed": {
+      "background-color": "surface-2"
+     }
+    }
+   },
+   "key": {
+    "background-color": "surface-2",
+    "border-radius": "1.5mm",
+    "color": "fg",
+    "font": "label",
+    "height": "7mm",
+    "states": {
+     "checked": {
+      "background-color": "accent",
+      "background-opacity": 20
+     },
+     "pressed": {
+      "background-color": "surface-3"
+     }
+    }
+   },
+   "lit": {
+    "color": "bg"
+   },
+   "name": {
+    "color": "fg",
+    "font": "label"
+   },
+   "rail": {
+    "background-color": "surface-2",
+    "border-radius": "2mm"
+   },
+   "state": {
+    "color": "muted",
+    "font": "label"
+   },
+   "status": {
+    "color": "fg",
+    "font": "title"
+   },
+   "step": {
+    "background-color": "surface-2",
+    "border-radius": "3.5mm",
+    "color": "fg",
+    "font": "icon",
+    "height": "7mm",
+    "states": {
+     "pressed": {
+      "background-color": "surface-3"
+     }
+    },
+    "width": "7mm"
+   },
+   "tile": {
+    "background-color": "surface-1",
+    "border-color": "outline",
+    "border-radius": "2.5mm",
+    "border-width": 1,
+    "padding": "1.5mm",
+    "states": {
+     "pressed": {
+      "background-color": "surface-2"
+     }
+    }
+   },
+   "title": {
+    "color": "fg",
+    "font": "title"
+   },
+   "tone_cool": {
+    "background-color": "cool"
+   },
+   "tone_danger": {
+    "background-color": "danger"
+   },
+   "tone_heat": {
+    "background-color": "heat"
+   },
+   "tone_light": {
+    "background-color": "light"
+   },
+   "tone_ok": {
+    "background-color": "ok"
+   },
+   "tone_shade": {
+    "background-color": "shade"
+   },
+   "tone_warn": {
+    "background-color": "warn"
+   },
+   "tone_water": {
+    "background-color": "water"
+   },
+   "trace": {
+    "stroke-color": "accent",
+    "stroke-width": 2
+   }
+  },
+  "components": {
+   "setting_row": {
+    "params": {
+     "hi": 100,
+     "icon": null,
+     "lines": 1,
+     "lo": 0,
+     "name": null,
+     "step": 1
+    },
+    "root": {
+     "align": "center",
+     "children": [
+      {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": {
+            "param": "lines"
+           },
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "state",
+           "text": "{txt}",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "gap": "2mm",
+       "type": "row",
+       "width": "fill"
+      },
+      {
+       "children": [
+        {
+         "class": "fill",
+         "height": "fill",
+         "type": "box",
+         "width": "{(lvl - lo) * 100 / (hi - lo) * 1%}"
+        }
+       ],
+       "class": "rail",
+       "drag": {
+        "x": {
+         "max": {
+          "param": "hi"
+         },
+         "min": {
+          "param": "lo"
+         },
+         "set": "lvl",
+         "step": {
+          "param": "step"
+         }
+        }
+       },
+       "height": "9mm",
+       "id": "lvl",
+       "on": {
+        "drag-end": "lvl"
+       },
+       "type": "box",
+       "width": "45%"
+      }
+     ],
+     "class": "tile",
+     "gap": "2mm",
+     "type": "row"
+    }
+   }
+  },
+  "globals": {
+   "g.time.hour": 0,
+   "g.time.minute": 0,
+   "g.time.valid": 0
+  },
+  "id": "ha_screen",
+  "lumilang": 1,
+  "root": {
+   "align": "center",
+   "children": [
+    {
+     "align": "center",
+     "children": [
+      {
+       "children": [
+        {
+         "class": "status",
+         "hidden": "{g.time.hour >= 10}",
+         "text": "0",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "text": "{g.time.hour}",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "text": ":",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "hidden": "{g.time.minute >= 10}",
+         "text": "0",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "text": "{g.time.minute}",
+         "type": "label"
+        }
+       ],
+       "gap": 0,
+       "hidden": "{g.time.valid == 0}",
+       "type": "row"
+      }
+     ],
+     "height": "4.3mm",
+     "id": "head",
+     "type": "row",
+     "width": "68.8mm"
+    },
+    {
+     "children": [
+      {
+       "at": [
+        50.0,
+        15.04
+       ],
+       "height": "12.1mm",
+       "hi": 100,
+       "icon": "",
+       "id": "t0",
+       "lines": 2,
+       "lo": 0,
+       "name": "Volume",
+       "step": 1,
+       "type": "setting_row",
+       "width": "68.7mm"
+      }
+     ],
+     "height": "fill",
+     "id": "grid",
+     "type": "box",
+     "width": "68.8mm"
+    },
+    {
+     "height": "3.9mm",
+     "id": "dots",
+     "type": "row",
+     "width": "68.8mm"
+    }
+   ],
+   "gap": 0,
+   "height": "fill",
+   "style": {
+    "background-color": "bg"
+   },
+   "type": "col",
+   "width": "fill"
+  }
+ },
+ "state": {}
+}

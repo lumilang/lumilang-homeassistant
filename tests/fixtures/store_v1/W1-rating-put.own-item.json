@@ -1,0 +1,16 @@
+{
+ "route": "W1",
+ "method": "PUT",
+ "path": "/v1/items/0b6f2a4e-6d0a-4c4e-9f43-2b1d7f0c9a11/rating",
+ "auth": "bearer",
+ "body": {
+  "stars": 5
+ },
+ "status": 403,
+ "response": {
+  "error": "forbidden",
+  "error_description": "you cannot rate your own item",
+  "code": "store-rating-own-item",
+  "params": {}
+ }
+}

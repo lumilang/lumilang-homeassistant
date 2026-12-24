@@ -1,0 +1,19 @@
+{
+ "format": 1,
+ "ports": [
+  {
+   "key": "outdoor_temp",
+   "placeholder": "{{outdoor_temp}}",
+   "direction": "in",
+   "domain": "sensor",
+   "device_class": "temperature",
+   "unit": "°C",
+   "attribute": null,
+   "as": "number",
+   "name_hint": "Outdoor temperature",
+   "required": true
+  },
+  { "key": "weather", "placeholder": "{{weather}}", "direction": "in", "domain": "weather", "name_hint": "Weather forecast", "required": true },
+  { "key": "lamp", "placeholder": "{{lamp}}", "direction": "out", "domain": "light", "service": "light.toggle", "fields": {}, "required": false }
+ ]
+}

@@ -1,0 +1,184 @@
+// lumilang.js's live view as a page, and this browser as a panel: their frame, strings and exits (docs/ux).
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import text from "../../custom_components/lumilang/frontend/text.json";
+
+const BUNDLE = `file://${__dirname}/fake-bundle/`;
+let fitScale: (w: number, h: number, aw: number, ah: number) => number;
+
+beforeAll(async () => {
+  customElements.define("home-assistant", class extends HTMLElement {});
+  vi.stubGlobal("fetch", async (url: URL | string) =>
+    String(url).endsWith("text.json") ? new Response(JSON.stringify(text)) : new Response(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])));
+  HTMLCanvasElement.prototype.getContext = (() => ({
+    createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    putImageData() {},
+  })) as any;
+  const mod: any = await import("../../custom_components/lumilang/frontend/lumilang.js" as string);
+  fitScale = mod.fitScale;
+  await vi.waitFor(() => expect(customElements.get("lumilang-card")).toBeTruthy());
+});
+
+afterEach(() => {
+  document.body.innerHTML = "";
+  localStorage.clear();
+  history.replaceState(null, "", "/");
+});
+
+describe("fitScale", () => {
+  it("keeps whole-number zoom where it wastes little room", () => {
+    expect(fitScale(320, 240, 700, 500)).toBe(2); // 2.08
+    expect(fitScale(320, 240, 358, 700)).toBe(1); // 1.12
+    expect(fitScale(320, 240, 1000, 900)).toBe(3);
+  });
+  it("fits exactly where whole numbers would leave the screen small", () => {
+    expect(fitScale(320, 240, 608, 700)).toBeCloseTo(1.9); // 1/1.9 = 0.53
+  });
+  it("shrinks a screen larger than the room", () => {
+    expect(fitScale(800, 480, 358, 700)).toBeCloseTo(0.4475);
+  });
+});
+
+const info = { url: BUNDLE, fw: "0.1.2", board_fw: "0.1.2+dev", name: "Kitchen panel", device_id: "dev1", display: { w: 8, h: 4, dpi: 96, shape: "rect" } };
+const GPU_BUNDLE = `file://${__dirname}/fake-bundle-gpu/`;
+
+function page(config: Record<string, unknown> | null, user = { is_admin: true }, bundle = BUNDLE) {
+  let events: ((ev: unknown) => void) | null = null;
+  const hass = {
+    language: "en", user,
+    callWS: async (msg: any) => (msg.type.endsWith("/bundle") ? { ...info, url: bundle } : null),
+    connection: { subscribeMessage: async (cb: (ev: unknown) => void) => { events = cb; return async () => {}; }, addEventListener() {}, removeEventListener() {} },
+  };
+  const el = document.createElement(config ? "lumilang-card" : "lumilang-panel") as any;
+  if (config) el.setConfig(config);
+  document.body.append(el);
+  el.hass = hass;
+  const root = el.shadowRoot as ShadowRoot;
+  return { el, root, q: (s: string) => root.querySelector(s) as HTMLElement, send: (ev: unknown) => events!(ev), connected: () => vi.waitFor(() => expect(events).toBeTruthy()) };
+}
+
+describe("the live view page", () => {
+  it("has a header with the panel's name and status, a way back and a device page link", async () => {
+    const m = page({ mirror: "disp-b2", page: true });
+    await m.connected();
+    m.send({ status: { online: false, since: "2026-10-02T06:00:00Z", screen: true, source: "broker" } });
+    expect(m.el.getAttribute("view")).toBe("live");
+    expect(m.q(".bar").hidden).toBe(false);
+    expect(m.q("h1").textContent).toBe("Kitchen panel");
+    expect(m.q(".st").textContent).toContain("Offline since");
+    expect(m.q(".back").getAttribute("aria-label")).toBe("Back");
+    expect((m.q(".dev") as HTMLAnchorElement).getAttribute("href")).toBe("/config/devices/device/dev1");
+  });
+
+  it("keeps the renderer and firmware detail behind the info button, not in the notes", async () => {
+    const m = page({ mirror: "disp-b2", page: true });
+    await m.connected();
+    m.send({ status: { online: true, screen: true, source: "broker", app: "other" } });
+    expect(m.q(".note").textContent).toBe("");
+    expect(m.q(".detail").hidden).toBe(true);
+    m.q(".info").click();
+    expect(m.q(".detail").hidden).toBe(false);
+    expect(m.q(".detail").textContent).toContain("firmware 0.1.2+dev");
+  });
+
+  it("is still a bare card on a dashboard", async () => {
+    const m = page({ mirror: "disp-b2" });
+    await m.connected();
+    expect(m.el.hasAttribute("view")).toBe(false);
+    expect(m.q(".bar").hidden).toBe(true);
+  });
+});
+
+describe("this browser as a panel", () => {
+  it("explains what will happen before it starts, with Cancel back to Displays", async () => {
+    const m = page(null);
+    await vi.waitFor(() => expect(m.q(".intro").hidden).toBe(false));
+    expect(m.el.getAttribute("view")).toBe("intro");
+    expect(m.q(".intro").textContent).toContain("becomes a panel in Home Assistant");
+    expect([...m.root.querySelectorAll(".intro button")].map((b) => b.textContent)).toEqual(["Cancel", "Use this browser as a panel"]);
+    const changed = vi.fn();
+    window.addEventListener("location-changed", changed);
+    (m.root.querySelector(".intro .btn.text") as HTMLElement).click();
+    expect(location.pathname).toBe("/lumilang");
+    expect(changed).toHaveBeenCalled();
+    window.removeEventListener("location-changed", changed);
+  });
+
+  it("offers Exit panel mode, which forgets the remembered panel and goes to Displays", async () => {
+    localStorage.setItem("lumilang_panel_id", "v12345678");
+    const m = page(null);
+    await m.connected();
+    expect(m.el.getAttribute("view")).toBe("panel");
+    m.q(".kebab").click();
+    const items = [...m.root.querySelectorAll(".menu button")].map((b) => b.textContent);
+    expect(items).toEqual(["Open device page", "Open Displays", "Exit panel mode"]);
+    (m.root.querySelectorAll(".menu button")[2] as HTMLElement).click();
+    expect(localStorage.getItem("lumilang_panel_id")).toBeNull();
+    expect(location.pathname).toBe("/lumilang");
+  });
+
+  it("tells a browser whose panel was removed, and forgets it", async () => {
+    localStorage.setItem("lumilang_panel_id", "v12345678");
+    const m = page(null);
+    await m.connected();
+    m.send({ end: "removed" });
+    expect(m.q(".say").textContent).toContain("was removed in Home Assistant");
+    expect(localStorage.getItem("lumilang_panel_id")).toBeNull();
+  });
+
+  it("gives a kiosk's user no way to Displays, only out of panel mode", async () => {
+    localStorage.setItem("lumilang_panel_id", "v12345678");
+    const m = page(null, { is_admin: false });
+    await m.connected();
+    m.q(".kebab").click();
+    expect([...m.root.querySelectorAll(".menu button")].map((b) => b.textContent)).toEqual(["Exit panel mode"]);
+  });
+});
+
+describe("the GPU drawing modes (display-fleet WEB-109)", () => {
+  it("are offered under the live view's glass where the bundle carries them, Pixel-exact first, and a pick restarts the panel", async () => {
+    const fake: any = await import(`${GPU_BUNDLE}panel.js` as string);
+    const m = page({ mirror: "disp-b2", page: true }, { is_admin: true }, GPU_BUNDLE);
+    await m.connected();
+    await vi.waitFor(() => expect(m.q(".modes").hidden).toBe(false));
+    const buttons = () => [...m.root.querySelectorAll(".modes button")] as HTMLElement[];
+    expect(buttons().map((b) => b.textContent)).toEqual(["Accelerated", "Pixel-exact", "Diff"]);
+    expect(buttons().find((b) => b.getAttribute("aria-checked") === "true")?.dataset.mode).toBe("exact");
+    expect(fake.listed.at(-1)).toBe(false);
+    expect(fake.modes.at(-1)).toBe("exact");
+    const before = fake.listed.length;
+    buttons()[0].click();
+    expect(localStorage.getItem("lumilang-draw-mode:ha-live")).toBe("accelerated");
+    await vi.waitFor(() => expect(fake.listed.length).toBeGreaterThan(before));
+    expect(fake.listed.at(-1)).toBe(true);
+    await vi.waitFor(() => expect(fake.modes.at(-1)).toBe("accelerated"));
+  });
+
+  it("are choices in this browser's panel menu", async () => {
+    localStorage.setItem("lumilang_panel_id", "v12345678");
+    const m = page(null, { is_admin: true }, GPU_BUNDLE);
+    await m.connected();
+    await vi.waitFor(() => expect((m.el as any)._draw).toBeTruthy());
+    m.q(".kebab").click();
+    const items = [...m.root.querySelectorAll('.menu [role="menuitemradio"]')];
+    expect(items.map((b) => b.textContent)).toEqual(["Drawing: Accelerated", "Drawing: Pixel-exact", "Drawing: Diff"]);
+    expect(items[1].getAttribute("aria-checked")).toBe("true");
+    expect(m.q(".modes").hidden).toBe(true);
+  });
+
+  it("are not offered where the bundle has none", async () => {
+    const m = page({ mirror: "disp-b2", page: true });
+    await m.connected();
+    expect(m.q(".modes").hidden).toBe(true);
+  });
+});
+
+describe("which added panels offer Remove (Displays → Panels)", () => {
+  it("a browser's panel always does, a physical one only while it isn't online", async () => {
+    const { removable } = await import("../src/home/PanelRow");
+    const p = { panel_id: "x", name: "x", board: null };
+    expect(removable({ ...p, status: "online", virtual: true })).toBe(true);
+    expect(removable({ ...p, status: "online" })).toBe(false);
+    expect(removable({ ...p, status: "offline" })).toBe(true);
+    expect(removable({ ...p, status: "unknown" })).toBe(true);
+  });
+});

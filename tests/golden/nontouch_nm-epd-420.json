@@ -1,0 +1,4295 @@
+{
+ "pages": 4,
+ "screens": [
+  {
+   "bindings": {
+    "t0.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "light.kitchen",
+     "map": {
+      "on": 1
+     }
+    },
+    "t0.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "light.kitchen",
+     "map": {
+      "on": 1
+     }
+    },
+    "t0.txt": {
+     "template": "{% if has_value('light.kitchen') %}{% set s = states('light.kitchen') %}{% if s == 'on' and state_attr('light.kitchen', 'brightness') %}{{ ((state_attr('light.kitchen', 'brightness') | int(0)) / 2.55) | round | int }}%{% else %}{{ {\"on\": \"On\"}.get(s, s) }}{% endif %}{% elif is_state('light.kitchen', 'unavailable') %}Unavailable{% elif is_state('light.kitchen', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t1.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "switch.coffee",
+     "map": {
+      "on": 1
+     }
+    },
+    "t1.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "switch.coffee",
+     "map": {
+      "on": 1
+     }
+    },
+    "t1.txt": {
+     "as": "string",
+     "default": "Entity not available",
+     "entity_id": "switch.coffee",
+     "map": {
+      "unavailable": "Unavailable",
+      "unknown": "Unknown"
+     }
+    },
+    "t10.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "vacuum.robot",
+     "map": {
+      "cleaning": 1
+     }
+    },
+    "t10.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "vacuum.robot",
+     "map": {
+      "cleaning": 8
+     }
+    },
+    "t10.txt": {
+     "as": "string",
+     "default": "Entity not available",
+     "entity_id": "vacuum.robot",
+     "map": {
+      "unavailable": "Unavailable",
+      "unknown": "Unknown"
+     }
+    },
+    "t11.txt": {
+     "template": "{% if has_value('number.volume') %}{% set v = states('number.volume') | float(none) %}{% set u = state_attr('number.volume', 'unit_of_measurement') or '' %}{% if v is not none and (v | abs) >= 1000000 %}{% set n = namespace(v=v, u=u, s='') %}{% for l in [[\"W\", \"kW\", \"MW\", \"GW\", \"TW\"], [\"Wh\", \"kWh\", \"MWh\", \"GWh\", \"TWh\"], [\"B\", \"kB\", \"MB\", \"GB\", \"TB\"]] if u in l %}{% for _ in range(4) if (n.v | abs) >= 1000 and l.index(n.u) < (l | length) - 1 %}{% set n.v = n.v / 1000 %}{% set n.u = l[l.index(n.u) + 1] %}{% endfor %}{% endfor %}{% for p in ['k', 'M', 'G', 'T'] if (n.v | abs) >= 1000 %}{% set n.v = n.v / 1000 %}{% set n.s = p %}{% endfor %}{{ ('%.4g' | format(n.v)) | replace('.', '.') }}{{ n.s }}{{ ' ' ~ n.u if n.u else '' }}{% elif v is not none and v != 0 and (v | abs) < 0.00001 %}{{ ('%.2e' | format(v)) | replace('.', '.') }}{{ ' ' ~ u if u else '' }}{% else %}{{ (((states('number.volume') | float(0)) | round | int) | string | replace('.', '.')) ~ (' ' ~ u if u else '') }}{% endif %}{% elif is_state('number.volume', 'unavailable') %}Unavailable{% elif is_state('number.volume', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t13.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "lock.front",
+     "map": {
+      "locked": 1
+     }
+    },
+    "t13.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "lock.front",
+     "map": {
+      "jammed": 5,
+      "locked": 4,
+      "locking": 6,
+      "open": 6,
+      "opening": 6,
+      "unlocked": 5,
+      "unlocking": 6
+     }
+    },
+    "t13.txt": {
+     "as": "string",
+     "default": "Entity not available",
+     "entity_id": "lock.front",
+     "map": {
+      "unavailable": "Unavailable",
+      "unknown": "Unknown"
+     }
+    },
+    "t2.sel": {
+     "as": "number",
+     "default": -1,
+     "entity_id": "climate.living",
+     "map": {
+      "auto": 2,
+      "heat": 1,
+      "off": 0
+     }
+    },
+    "t2.sp": {
+     "as": "number",
+     "attribute": "temperature",
+     "default": 21,
+     "entity_id": "climate.living"
+    },
+    "t2.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "climate.living",
+     "map": {
+      "auto": 4,
+      "cool": 3,
+      "dry": 6,
+      "fan_only": 8,
+      "heat": 2,
+      "heat_cool": 1
+     }
+    },
+    "t2.txt": {
+     "template": "{% if has_value('climate.living') %}{{ {}.get(states('climate.living'), states('climate.living')) }}{% if state_attr('climate.living', 'current_temperature') is not none %} · {{ ('%g' | format((state_attr('climate.living', 'current_temperature')) | float(0) | round(1))) | replace('.', '.') }} °C{% endif %}{% elif is_state('climate.living', 'unavailable') %}Unavailable{% elif is_state('climate.living', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t3.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "cover.blind",
+     "map": {
+      "open": 1
+     }
+    },
+    "t3.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "cover.blind",
+     "map": {
+      "closing": 7,
+      "open": 7,
+      "opening": 7
+     }
+    },
+    "t3.txt": {
+     "template": "{% if has_value('cover.blind') %}{% set s = states('cover.blind') %}{{ {}.get(s, s) }}{% if s != 'closed' and state_attr('cover.blind', 'current_position') is not none %} · {{ state_attr('cover.blind', 'current_position') }}%{% endif %}{% elif is_state('cover.blind', 'unavailable') %}Unavailable{% elif is_state('cover.blind', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t4.art": {
+     "camera": "media_player.speaker",
+     "fit": "cover",
+     "height": 35,
+     "width": 35
+    },
+    "t4.art_on": {
+     "as": "number",
+     "template": "{{ 1 if state_attr('media_player.speaker', 'entity_picture') and states('media_player.speaker') in ('playing', 'paused') else 0 }}"
+    },
+    "t4.title": {
+     "template": "{% set s = states('media_player.speaker') %}{% set on = s in ('playing', 'paused') %}{{ ((on and state_attr('media_player.speaker', 'media_title')) or 'Speaker') | regex_replace('[^ -~ -ÿ–—‘-”•…€]', '') | regex_replace(' +(?=[ .,!?;:]|$)', '') | trim }}"
+    },
+    "t4.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "media_player.speaker",
+     "map": {
+      "playing": 3
+     }
+    },
+    "t4.txt": {
+     "template": "{% if has_value('media_player.speaker') %}{% set s = states('media_player.speaker') %}{% set on = s in ('playing', 'paused') %}{{ ((on and state_attr('media_player.speaker', 'media_artist')) or {}.get(s, s)) | regex_replace('[^ -~ -ÿ–—‘-”•…€]', '') | regex_replace(' +(?=[ .,!?;:]|$)', '') | trim }}{% elif is_state('media_player.speaker', 'unavailable') %}Unavailable{% elif is_state('media_player.speaker', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t6.txt": {
+     "template": "{% if has_value('sensor.outside') %}{% set v = states('sensor.outside') | float(none) %}{% set u = state_attr('sensor.outside', 'unit_of_measurement') or '' %}{% if v is not none and (v | abs) >= 1000000 %}{% set n = namespace(v=v, u=u, s='') %}{% for l in [[\"W\", \"kW\", \"MW\", \"GW\", \"TW\"], [\"Wh\", \"kWh\", \"MWh\", \"GWh\", \"TWh\"], [\"B\", \"kB\", \"MB\", \"GB\", \"TB\"]] if u in l %}{% for _ in range(4) if (n.v | abs) >= 1000 and l.index(n.u) < (l | length) - 1 %}{% set n.v = n.v / 1000 %}{% set n.u = l[l.index(n.u) + 1] %}{% endfor %}{% endfor %}{% for p in ['k', 'M', 'G', 'T'] if (n.v | abs) >= 1000 %}{% set n.v = n.v / 1000 %}{% set n.s = p %}{% endfor %}{{ ('%.4g' | format(n.v)) | replace('.', '.') }}{{ n.s }}{{ ' ' ~ n.u if n.u else '' }}{% elif v is not none and v != 0 and (v | abs) < 0.00001 %}{{ ('%.2e' | format(v)) | replace('.', '.') }}{{ ' ' ~ u if u else '' }}{% else %}{{ states('sensor.outside', rounded=True, with_unit=True) | replace('.', '.') }}{% endif %}{% elif is_state('sensor.outside', 'unavailable') %}Unavailable{% elif is_state('sensor.outside', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t7.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "light.kitchen",
+     "map": {
+      "on": 1
+     }
+    },
+    "t7.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "light.kitchen",
+     "map": {
+      "on": 1
+     }
+    },
+    "t7.txt": {
+     "template": "{% if has_value('light.kitchen') %}{% set s = states('light.kitchen') %}{% if s == 'on' and state_attr('light.kitchen', 'brightness') %}{{ ((state_attr('light.kitchen', 'brightness') | int(0)) / 2.55) | round | int }}%{% else %}{{ {\"on\": \"On\"}.get(s, s) }}{% endif %}{% elif is_state('light.kitchen', 'unavailable') %}Unavailable{% elif is_state('light.kitchen', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t8.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "cover.shade",
+     "map": {
+      "open": 1
+     }
+    },
+    "t8.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "cover.shade",
+     "map": {
+      "closing": 7,
+      "open": 7,
+      "opening": 7
+     }
+    },
+    "t8.txt": {
+     "template": "{% if has_value('cover.shade') %}{% set s = states('cover.shade') %}{{ {}.get(s, s) }}{% if s != 'closed' and state_attr('cover.shade', 'current_position') is not none %} · {{ state_attr('cover.shade', 'current_position') }}%{% endif %}{% elif is_state('cover.shade', 'unavailable') %}Unavailable{% elif is_state('cover.shade', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t9.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "fan.ceiling",
+     "map": {
+      "on": 1
+     }
+    },
+    "t9.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "fan.ceiling",
+     "map": {
+      "on": 8
+     }
+    },
+    "t9.txt": {
+     "as": "string",
+     "default": "Entity not available",
+     "entity_id": "fan.ceiling",
+     "map": {
+      "unavailable": "Unavailable",
+      "unknown": "Unknown"
+     }
+    }
+   },
+   "document": {
+    "classes": {
+     "big": {
+      "color": "fg",
+      "font": "title"
+     },
+     "chip": {
+      "background-color": "surface-2",
+      "border-radius": "3.75mm",
+      "height": "7.5mm",
+      "width": "7.5mm"
+     },
+     "dot": {
+      "background-color": "fg",
+      "border-radius": "1.25mm",
+      "height": "2.5mm",
+      "width": "2.5mm"
+     },
+     "feature": {
+      "background-color": "surface-2",
+      "border-radius": "4.5mm",
+      "color": "fg",
+      "font": "icon",
+      "height": "9mm",
+      "states": {
+       "pressed": {
+        "background-color": "surface-3"
+       }
+      },
+      "width": "9mm"
+     },
+     "fill": {
+      "background-color": "accent",
+      "border-radius": "2mm"
+     },
+     "fill_light": {
+      "background-color": "light",
+      "border-radius": "2mm"
+     },
+     "fill_shade": {
+      "background-color": "shade",
+      "border-radius": "2mm"
+     },
+     "glyph": {
+      "color": "muted",
+      "font": "icon"
+     },
+     "glyph_key": {
+      "font": "icon"
+     },
+     "head": {
+      "border-radius": "2mm",
+      "states": {
+       "pressed": {
+        "background-color": "surface-2"
+       }
+      }
+     },
+     "key": {
+      "background-color": "surface-2",
+      "border-radius": "1.5mm",
+      "color": "fg",
+      "font": "label",
+      "height": "7mm",
+      "states": {
+       "checked": {
+        "background-color": "accent",
+        "background-opacity": 20
+       },
+       "pressed": {
+        "background-color": "surface-3"
+       }
+      }
+     },
+     "lit": {
+      "color": "bg"
+     },
+     "name": {
+      "color": "fg",
+      "font": "label"
+     },
+     "rail": {
+      "background-color": "surface-2",
+      "border-radius": "2mm"
+     },
+     "state": {
+      "color": "muted",
+      "font": "label"
+     },
+     "status": {
+      "color": "fg",
+      "font": "title"
+     },
+     "step": {
+      "background-color": "surface-2",
+      "border-radius": "3.5mm",
+      "color": "fg",
+      "font": "icon",
+      "height": "7mm",
+      "states": {
+       "pressed": {
+        "background-color": "surface-3"
+       }
+      },
+      "width": "7mm"
+     },
+     "tile": {
+      "background-color": "surface-1",
+      "border-color": "outline",
+      "border-radius": "2.5mm",
+      "border-width": 1,
+      "padding": "1.5mm",
+      "states": {
+       "pressed": {
+        "background-color": "surface-2"
+       }
+      }
+     },
+     "title": {
+      "color": "fg",
+      "font": "title"
+     },
+     "tone_cool": {
+      "background-color": "cool"
+     },
+     "tone_danger": {
+      "background-color": "danger"
+     },
+     "tone_heat": {
+      "background-color": "heat"
+     },
+     "tone_light": {
+      "background-color": "light"
+     },
+     "tone_ok": {
+      "background-color": "ok"
+     },
+     "tone_shade": {
+      "background-color": "shade"
+     },
+     "tone_warn": {
+      "background-color": "warn"
+     },
+     "tone_water": {
+      "background-color": "water"
+     },
+     "trace": {
+      "stroke-color": "accent",
+      "stroke-width": 2
+     }
+    },
+    "components": {
+     "action": {
+      "params": {
+       "icon": null,
+       "lines": 1,
+       "name": null
+      },
+      "root": {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": {
+            "param": "lines"
+           },
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     },
+     "guard": {
+      "params": {
+       "icon": null,
+       "lines": 1,
+       "name": null
+      },
+      "root": {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph",
+            "{tone > 0 ? 'lit' : ''}"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip",
+          "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": {
+            "param": "lines"
+           },
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "state",
+           "text": "{txt}",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     },
+     "playing": {
+      "params": {
+       "icon": null,
+       "lines": 1,
+       "name": null
+      },
+      "root": {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph",
+            "{tone > 0 ? 'lit' : ''}"
+           ],
+           "hidden": "{art_on == 1}",
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          },
+          {
+           "alt": {
+            "param": "name"
+           },
+           "fit": "cover",
+           "height": "fill",
+           "hidden": "{art_on == 0}",
+           "radius": "3.75mm",
+           "src": {
+            "$": "art"
+           },
+           "type": "image",
+           "width": "fill"
+          }
+         ],
+         "class": [
+          "chip",
+          "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": {
+            "param": "lines"
+           },
+           "text": "{title}",
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "state",
+           "text": "{txt}",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     },
+     "reading": {
+      "params": {
+       "icon": null,
+       "lines": 1,
+       "name": null
+      },
+      "root": {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": 1,
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "big",
+           "text": "{txt}",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     },
+     "thermostat": {
+      "params": {
+       "hi": 35,
+       "icon": null,
+       "lines": 1,
+       "lo": 7,
+       "name": null,
+       "step": 0.5
+      },
+      "root": {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph",
+            "{tone > 0 ? 'lit' : ''}"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip",
+          "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": {
+            "param": "lines"
+           },
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "state",
+           "text": "{txt}",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        },
+        {
+         "class": "big",
+         "text": "{sp}°",
+         "text-align": "end",
+         "type": "label",
+         "width": "15mm"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     },
+     "tile": {
+      "params": {
+       "icon": null,
+       "lines": 1,
+       "name": null
+      },
+      "root": {
+       "align": "center",
+       "checked": "{on == 1}",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph",
+            "{tone > 0 ? 'lit' : ''}"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip",
+          "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": {
+            "param": "lines"
+           },
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "state",
+           "text": "{txt}",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     }
+    },
+    "globals": {
+     "g.time.hour": 0,
+     "g.time.minute": 0,
+     "g.time.valid": 0
+    },
+    "id": "ha_home",
+    "lumilang": 1,
+    "root": {
+     "align": "center",
+     "children": [
+      {
+       "align": "center",
+       "children": [
+        {
+         "children": [
+          {
+           "class": "status",
+           "hidden": "{g.time.hour >= 10}",
+           "text": "0",
+           "type": "label"
+          },
+          {
+           "class": "status",
+           "text": "{g.time.hour}",
+           "type": "label"
+          },
+          {
+           "class": "status",
+           "text": ":",
+           "type": "label"
+          },
+          {
+           "class": "status",
+           "hidden": "{g.time.minute >= 10}",
+           "text": "0",
+           "type": "label"
+          },
+          {
+           "class": "status",
+           "text": "{g.time.minute}",
+           "type": "label"
+          }
+         ],
+         "gap": 0,
+         "hidden": "{g.time.valid == 0}",
+         "type": "row"
+        }
+       ],
+       "height": "5.9mm",
+       "id": "head",
+       "type": "row",
+       "width": "81.3mm"
+      },
+      {
+       "children": [
+        {
+         "at": [
+          24.39,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t0",
+         "name": "Kitchen",
+         "type": "tile",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          75.61,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t1",
+         "name": "Coffee",
+         "type": "tile",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          50.0,
+          37.05
+         ],
+         "height": "12.3mm",
+         "hi": 30,
+         "icon": "",
+         "id": "t2",
+         "lo": 7,
+         "name": "Living",
+         "step": 0.5,
+         "type": "thermostat",
+         "width": "81.1mm"
+        },
+        {
+         "at": [
+          24.39,
+          62.95
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t3",
+         "name": "Blind",
+         "type": "tile",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          75.61,
+          62.95
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t5",
+         "name": "Evening",
+         "type": "action",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          50.0,
+          88.84
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t4",
+         "name": "Speaker",
+         "type": "playing",
+         "width": "81.1mm"
+        }
+       ],
+       "height": "fill",
+       "hidden": "{floor(page) != 0}",
+       "id": "grid0",
+       "type": "box",
+       "width": "81.3mm"
+      },
+      {
+       "children": [
+        {
+         "at": [
+          24.39,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t6",
+         "name": "Outside",
+         "type": "reading",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          50.0,
+          37.05
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t7",
+         "name": "Kitchen",
+         "type": "tile",
+         "width": "81.1mm"
+        },
+        {
+         "at": [
+          50.0,
+          62.95
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t8",
+         "name": "Shade",
+         "type": "tile",
+         "width": "81.1mm"
+        },
+        {
+         "at": [
+          50.0,
+          88.84
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t9",
+         "name": "Ceiling fan",
+         "type": "tile",
+         "width": "81.1mm"
+        }
+       ],
+       "height": "fill",
+       "hidden": "{floor(page) != 1}",
+       "id": "grid1",
+       "type": "box",
+       "width": "81.3mm"
+      },
+      {
+       "children": [
+        {
+         "at": [
+          50.0,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t10",
+         "name": "Robot",
+         "type": "tile",
+         "width": "81.1mm"
+        },
+        {
+         "at": [
+          50.0,
+          37.05
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t11",
+         "name": "Volume",
+         "type": "reading",
+         "width": "81.1mm"
+        }
+       ],
+       "height": "fill",
+       "hidden": "{floor(page) != 2}",
+       "id": "grid2",
+       "type": "box",
+       "width": "81.3mm"
+      },
+      {
+       "children": [
+        {
+         "at": [
+          24.39,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t12",
+         "name": "Evening",
+         "type": "action",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          75.61,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t13",
+         "name": "Front door",
+         "type": "guard",
+         "width": "39.4mm"
+        }
+       ],
+       "height": "fill",
+       "hidden": "{floor(page) != 3}",
+       "id": "grid3",
+       "type": "box",
+       "width": "81.3mm"
+      },
+      {
+       "height": "2mm",
+       "id": "dots",
+       "type": "row",
+       "width": "81.3mm"
+      }
+     ],
+     "gap": 0,
+     "height": "fill",
+     "style": {
+      "background-color": "bg"
+     },
+     "type": "col",
+     "width": "fill"
+    }
+   },
+   "page": 0,
+   "state": {
+    "page": 0,
+    "t13.sheet": 0,
+    "t2.sheet": 0
+   }
+  },
+  {
+   "bindings": {
+    "t0.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "light.kitchen",
+     "map": {
+      "on": 1
+     }
+    },
+    "t0.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "light.kitchen",
+     "map": {
+      "on": 1
+     }
+    },
+    "t0.txt": {
+     "template": "{% if has_value('light.kitchen') %}{% set s = states('light.kitchen') %}{% if s == 'on' and state_attr('light.kitchen', 'brightness') %}{{ ((state_attr('light.kitchen', 'brightness') | int(0)) / 2.55) | round | int }}%{% else %}{{ {\"on\": \"On\"}.get(s, s) }}{% endif %}{% elif is_state('light.kitchen', 'unavailable') %}Unavailable{% elif is_state('light.kitchen', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t1.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "switch.coffee",
+     "map": {
+      "on": 1
+     }
+    },
+    "t1.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "switch.coffee",
+     "map": {
+      "on": 1
+     }
+    },
+    "t1.txt": {
+     "as": "string",
+     "default": "Entity not available",
+     "entity_id": "switch.coffee",
+     "map": {
+      "unavailable": "Unavailable",
+      "unknown": "Unknown"
+     }
+    },
+    "t10.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "vacuum.robot",
+     "map": {
+      "cleaning": 1
+     }
+    },
+    "t10.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "vacuum.robot",
+     "map": {
+      "cleaning": 8
+     }
+    },
+    "t10.txt": {
+     "as": "string",
+     "default": "Entity not available",
+     "entity_id": "vacuum.robot",
+     "map": {
+      "unavailable": "Unavailable",
+      "unknown": "Unknown"
+     }
+    },
+    "t11.txt": {
+     "template": "{% if has_value('number.volume') %}{% set v = states('number.volume') | float(none) %}{% set u = state_attr('number.volume', 'unit_of_measurement') or '' %}{% if v is not none and (v | abs) >= 1000000 %}{% set n = namespace(v=v, u=u, s='') %}{% for l in [[\"W\", \"kW\", \"MW\", \"GW\", \"TW\"], [\"Wh\", \"kWh\", \"MWh\", \"GWh\", \"TWh\"], [\"B\", \"kB\", \"MB\", \"GB\", \"TB\"]] if u in l %}{% for _ in range(4) if (n.v | abs) >= 1000 and l.index(n.u) < (l | length) - 1 %}{% set n.v = n.v / 1000 %}{% set n.u = l[l.index(n.u) + 1] %}{% endfor %}{% endfor %}{% for p in ['k', 'M', 'G', 'T'] if (n.v | abs) >= 1000 %}{% set n.v = n.v / 1000 %}{% set n.s = p %}{% endfor %}{{ ('%.4g' | format(n.v)) | replace('.', '.') }}{{ n.s }}{{ ' ' ~ n.u if n.u else '' }}{% elif v is not none and v != 0 and (v | abs) < 0.00001 %}{{ ('%.2e' | format(v)) | replace('.', '.') }}{{ ' ' ~ u if u else '' }}{% else %}{{ (((states('number.volume') | float(0)) | round | int) | string | replace('.', '.')) ~ (' ' ~ u if u else '') }}{% endif %}{% elif is_state('number.volume', 'unavailable') %}Unavailable{% elif is_state('number.volume', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t13.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "lock.front",
+     "map": {
+      "locked": 1
+     }
+    },
+    "t13.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "lock.front",
+     "map": {
+      "jammed": 5,
+      "locked": 4,
+      "locking": 6,
+      "open": 6,
+      "opening": 6,
+      "unlocked": 5,
+      "unlocking": 6
+     }
+    },
+    "t13.txt": {
+     "as": "string",
+     "default": "Entity not available",
+     "entity_id": "lock.front",
+     "map": {
+      "unavailable": "Unavailable",
+      "unknown": "Unknown"
+     }
+    },
+    "t2.sel": {
+     "as": "number",
+     "default": -1,
+     "entity_id": "climate.living",
+     "map": {
+      "auto": 2,
+      "heat": 1,
+      "off": 0
+     }
+    },
+    "t2.sp": {
+     "as": "number",
+     "attribute": "temperature",
+     "default": 21,
+     "entity_id": "climate.living"
+    },
+    "t2.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "climate.living",
+     "map": {
+      "auto": 4,
+      "cool": 3,
+      "dry": 6,
+      "fan_only": 8,
+      "heat": 2,
+      "heat_cool": 1
+     }
+    },
+    "t2.txt": {
+     "template": "{% if has_value('climate.living') %}{{ {}.get(states('climate.living'), states('climate.living')) }}{% if state_attr('climate.living', 'current_temperature') is not none %} · {{ ('%g' | format((state_attr('climate.living', 'current_temperature')) | float(0) | round(1))) | replace('.', '.') }} °C{% endif %}{% elif is_state('climate.living', 'unavailable') %}Unavailable{% elif is_state('climate.living', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t3.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "cover.blind",
+     "map": {
+      "open": 1
+     }
+    },
+    "t3.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "cover.blind",
+     "map": {
+      "closing": 7,
+      "open": 7,
+      "opening": 7
+     }
+    },
+    "t3.txt": {
+     "template": "{% if has_value('cover.blind') %}{% set s = states('cover.blind') %}{{ {}.get(s, s) }}{% if s != 'closed' and state_attr('cover.blind', 'current_position') is not none %} · {{ state_attr('cover.blind', 'current_position') }}%{% endif %}{% elif is_state('cover.blind', 'unavailable') %}Unavailable{% elif is_state('cover.blind', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t4.art": {
+     "camera": "media_player.speaker",
+     "fit": "cover",
+     "height": 35,
+     "width": 35
+    },
+    "t4.art_on": {
+     "as": "number",
+     "template": "{{ 1 if state_attr('media_player.speaker', 'entity_picture') and states('media_player.speaker') in ('playing', 'paused') else 0 }}"
+    },
+    "t4.title": {
+     "template": "{% set s = states('media_player.speaker') %}{% set on = s in ('playing', 'paused') %}{{ ((on and state_attr('media_player.speaker', 'media_title')) or 'Speaker') | regex_replace('[^ -~ -ÿ–—‘-”•…€]', '') | regex_replace(' +(?=[ .,!?;:]|$)', '') | trim }}"
+    },
+    "t4.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "media_player.speaker",
+     "map": {
+      "playing": 3
+     }
+    },
+    "t4.txt": {
+     "template": "{% if has_value('media_player.speaker') %}{% set s = states('media_player.speaker') %}{% set on = s in ('playing', 'paused') %}{{ ((on and state_attr('media_player.speaker', 'media_artist')) or {}.get(s, s)) | regex_replace('[^ -~ -ÿ–—‘-”•…€]', '') | regex_replace(' +(?=[ .,!?;:]|$)', '') | trim }}{% elif is_state('media_player.speaker', 'unavailable') %}Unavailable{% elif is_state('media_player.speaker', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t6.txt": {
+     "template": "{% if has_value('sensor.outside') %}{% set v = states('sensor.outside') | float(none) %}{% set u = state_attr('sensor.outside', 'unit_of_measurement') or '' %}{% if v is not none and (v | abs) >= 1000000 %}{% set n = namespace(v=v, u=u, s='') %}{% for l in [[\"W\", \"kW\", \"MW\", \"GW\", \"TW\"], [\"Wh\", \"kWh\", \"MWh\", \"GWh\", \"TWh\"], [\"B\", \"kB\", \"MB\", \"GB\", \"TB\"]] if u in l %}{% for _ in range(4) if (n.v | abs) >= 1000 and l.index(n.u) < (l | length) - 1 %}{% set n.v = n.v / 1000 %}{% set n.u = l[l.index(n.u) + 1] %}{% endfor %}{% endfor %}{% for p in ['k', 'M', 'G', 'T'] if (n.v | abs) >= 1000 %}{% set n.v = n.v / 1000 %}{% set n.s = p %}{% endfor %}{{ ('%.4g' | format(n.v)) | replace('.', '.') }}{{ n.s }}{{ ' ' ~ n.u if n.u else '' }}{% elif v is not none and v != 0 and (v | abs) < 0.00001 %}{{ ('%.2e' | format(v)) | replace('.', '.') }}{{ ' ' ~ u if u else '' }}{% else %}{{ states('sensor.outside', rounded=True, with_unit=True) | replace('.', '.') }}{% endif %}{% elif is_state('sensor.outside', 'unavailable') %}Unavailable{% elif is_state('sensor.outside', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t7.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "light.kitchen",
+     "map": {
+      "on": 1
+     }
+    },
+    "t7.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "light.kitchen",
+     "map": {
+      "on": 1
+     }
+    },
+    "t7.txt": {
+     "template": "{% if has_value('light.kitchen') %}{% set s = states('light.kitchen') %}{% if s == 'on' and state_attr('light.kitchen', 'brightness') %}{{ ((state_attr('light.kitchen', 'brightness') | int(0)) / 2.55) | round | int }}%{% else %}{{ {\"on\": \"On\"}.get(s, s) }}{% endif %}{% elif is_state('light.kitchen', 'unavailable') %}Unavailable{% elif is_state('light.kitchen', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t8.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "cover.shade",
+     "map": {
+      "open": 1
+     }
+    },
+    "t8.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "cover.shade",
+     "map": {
+      "closing": 7,
+      "open": 7,
+      "opening": 7
+     }
+    },
+    "t8.txt": {
+     "template": "{% if has_value('cover.shade') %}{% set s = states('cover.shade') %}{{ {}.get(s, s) }}{% if s != 'closed' and state_attr('cover.shade', 'current_position') is not none %} · {{ state_attr('cover.shade', 'current_position') }}%{% endif %}{% elif is_state('cover.shade', 'unavailable') %}Unavailable{% elif is_state('cover.shade', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t9.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "fan.ceiling",
+     "map": {
+      "on": 1
+     }
+    },
+    "t9.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "fan.ceiling",
+     "map": {
+      "on": 8
+     }
+    },
+    "t9.txt": {
+     "as": "string",
+     "default": "Entity not available",
+     "entity_id": "fan.ceiling",
+     "map": {
+      "unavailable": "Unavailable",
+      "unknown": "Unknown"
+     }
+    }
+   },
+   "document": {
+    "classes": {
+     "big": {
+      "color": "fg",
+      "font": "title"
+     },
+     "chip": {
+      "background-color": "surface-2",
+      "border-radius": "3.75mm",
+      "height": "7.5mm",
+      "width": "7.5mm"
+     },
+     "dot": {
+      "background-color": "fg",
+      "border-radius": "1.25mm",
+      "height": "2.5mm",
+      "width": "2.5mm"
+     },
+     "feature": {
+      "background-color": "surface-2",
+      "border-radius": "4.5mm",
+      "color": "fg",
+      "font": "icon",
+      "height": "9mm",
+      "states": {
+       "pressed": {
+        "background-color": "surface-3"
+       }
+      },
+      "width": "9mm"
+     },
+     "fill": {
+      "background-color": "accent",
+      "border-radius": "2mm"
+     },
+     "fill_light": {
+      "background-color": "light",
+      "border-radius": "2mm"
+     },
+     "fill_shade": {
+      "background-color": "shade",
+      "border-radius": "2mm"
+     },
+     "glyph": {
+      "color": "muted",
+      "font": "icon"
+     },
+     "glyph_key": {
+      "font": "icon"
+     },
+     "head": {
+      "border-radius": "2mm",
+      "states": {
+       "pressed": {
+        "background-color": "surface-2"
+       }
+      }
+     },
+     "key": {
+      "background-color": "surface-2",
+      "border-radius": "1.5mm",
+      "color": "fg",
+      "font": "label",
+      "height": "7mm",
+      "states": {
+       "checked": {
+        "background-color": "accent",
+        "background-opacity": 20
+       },
+       "pressed": {
+        "background-color": "surface-3"
+       }
+      }
+     },
+     "lit": {
+      "color": "bg"
+     },
+     "name": {
+      "color": "fg",
+      "font": "label"
+     },
+     "rail": {
+      "background-color": "surface-2",
+      "border-radius": "2mm"
+     },
+     "state": {
+      "color": "muted",
+      "font": "label"
+     },
+     "status": {
+      "color": "fg",
+      "font": "title"
+     },
+     "step": {
+      "background-color": "surface-2",
+      "border-radius": "3.5mm",
+      "color": "fg",
+      "font": "icon",
+      "height": "7mm",
+      "states": {
+       "pressed": {
+        "background-color": "surface-3"
+       }
+      },
+      "width": "7mm"
+     },
+     "tile": {
+      "background-color": "surface-1",
+      "border-color": "outline",
+      "border-radius": "2.5mm",
+      "border-width": 1,
+      "padding": "1.5mm",
+      "states": {
+       "pressed": {
+        "background-color": "surface-2"
+       }
+      }
+     },
+     "title": {
+      "color": "fg",
+      "font": "title"
+     },
+     "tone_cool": {
+      "background-color": "cool"
+     },
+     "tone_danger": {
+      "background-color": "danger"
+     },
+     "tone_heat": {
+      "background-color": "heat"
+     },
+     "tone_light": {
+      "background-color": "light"
+     },
+     "tone_ok": {
+      "background-color": "ok"
+     },
+     "tone_shade": {
+      "background-color": "shade"
+     },
+     "tone_warn": {
+      "background-color": "warn"
+     },
+     "tone_water": {
+      "background-color": "water"
+     },
+     "trace": {
+      "stroke-color": "accent",
+      "stroke-width": 2
+     }
+    },
+    "components": {
+     "action": {
+      "params": {
+       "icon": null,
+       "lines": 1,
+       "name": null
+      },
+      "root": {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": {
+            "param": "lines"
+           },
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     },
+     "guard": {
+      "params": {
+       "icon": null,
+       "lines": 1,
+       "name": null
+      },
+      "root": {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph",
+            "{tone > 0 ? 'lit' : ''}"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip",
+          "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": {
+            "param": "lines"
+           },
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "state",
+           "text": "{txt}",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     },
+     "playing": {
+      "params": {
+       "icon": null,
+       "lines": 1,
+       "name": null
+      },
+      "root": {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph",
+            "{tone > 0 ? 'lit' : ''}"
+           ],
+           "hidden": "{art_on == 1}",
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          },
+          {
+           "alt": {
+            "param": "name"
+           },
+           "fit": "cover",
+           "height": "fill",
+           "hidden": "{art_on == 0}",
+           "radius": "3.75mm",
+           "src": {
+            "$": "art"
+           },
+           "type": "image",
+           "width": "fill"
+          }
+         ],
+         "class": [
+          "chip",
+          "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": {
+            "param": "lines"
+           },
+           "text": "{title}",
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "state",
+           "text": "{txt}",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     },
+     "reading": {
+      "params": {
+       "icon": null,
+       "lines": 1,
+       "name": null
+      },
+      "root": {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": 1,
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "big",
+           "text": "{txt}",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     },
+     "thermostat": {
+      "params": {
+       "hi": 35,
+       "icon": null,
+       "lines": 1,
+       "lo": 7,
+       "name": null,
+       "step": 0.5
+      },
+      "root": {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph",
+            "{tone > 0 ? 'lit' : ''}"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip",
+          "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": {
+            "param": "lines"
+           },
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "state",
+           "text": "{txt}",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        },
+        {
+         "class": "big",
+         "text": "{sp}°",
+         "text-align": "end",
+         "type": "label",
+         "width": "15mm"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     },
+     "tile": {
+      "params": {
+       "icon": null,
+       "lines": 1,
+       "name": null
+      },
+      "root": {
+       "align": "center",
+       "checked": "{on == 1}",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph",
+            "{tone > 0 ? 'lit' : ''}"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip",
+          "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": {
+            "param": "lines"
+           },
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "state",
+           "text": "{txt}",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     }
+    },
+    "globals": {
+     "g.time.hour": 0,
+     "g.time.minute": 0,
+     "g.time.valid": 0
+    },
+    "id": "ha_home",
+    "lumilang": 1,
+    "root": {
+     "align": "center",
+     "children": [
+      {
+       "align": "center",
+       "children": [
+        {
+         "children": [
+          {
+           "class": "status",
+           "hidden": "{g.time.hour >= 10}",
+           "text": "0",
+           "type": "label"
+          },
+          {
+           "class": "status",
+           "text": "{g.time.hour}",
+           "type": "label"
+          },
+          {
+           "class": "status",
+           "text": ":",
+           "type": "label"
+          },
+          {
+           "class": "status",
+           "hidden": "{g.time.minute >= 10}",
+           "text": "0",
+           "type": "label"
+          },
+          {
+           "class": "status",
+           "text": "{g.time.minute}",
+           "type": "label"
+          }
+         ],
+         "gap": 0,
+         "hidden": "{g.time.valid == 0}",
+         "type": "row"
+        }
+       ],
+       "height": "5.9mm",
+       "id": "head",
+       "type": "row",
+       "width": "81.3mm"
+      },
+      {
+       "children": [
+        {
+         "at": [
+          24.39,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t0",
+         "name": "Kitchen",
+         "type": "tile",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          75.61,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t1",
+         "name": "Coffee",
+         "type": "tile",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          50.0,
+          37.05
+         ],
+         "height": "12.3mm",
+         "hi": 30,
+         "icon": "",
+         "id": "t2",
+         "lo": 7,
+         "name": "Living",
+         "step": 0.5,
+         "type": "thermostat",
+         "width": "81.1mm"
+        },
+        {
+         "at": [
+          24.39,
+          62.95
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t3",
+         "name": "Blind",
+         "type": "tile",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          75.61,
+          62.95
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t5",
+         "name": "Evening",
+         "type": "action",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          50.0,
+          88.84
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t4",
+         "name": "Speaker",
+         "type": "playing",
+         "width": "81.1mm"
+        }
+       ],
+       "height": "fill",
+       "hidden": "{floor(page) != 0}",
+       "id": "grid0",
+       "type": "box",
+       "width": "81.3mm"
+      },
+      {
+       "children": [
+        {
+         "at": [
+          24.39,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t6",
+         "name": "Outside",
+         "type": "reading",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          50.0,
+          37.05
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t7",
+         "name": "Kitchen",
+         "type": "tile",
+         "width": "81.1mm"
+        },
+        {
+         "at": [
+          50.0,
+          62.95
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t8",
+         "name": "Shade",
+         "type": "tile",
+         "width": "81.1mm"
+        },
+        {
+         "at": [
+          50.0,
+          88.84
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t9",
+         "name": "Ceiling fan",
+         "type": "tile",
+         "width": "81.1mm"
+        }
+       ],
+       "height": "fill",
+       "hidden": "{floor(page) != 1}",
+       "id": "grid1",
+       "type": "box",
+       "width": "81.3mm"
+      },
+      {
+       "children": [
+        {
+         "at": [
+          50.0,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t10",
+         "name": "Robot",
+         "type": "tile",
+         "width": "81.1mm"
+        },
+        {
+         "at": [
+          50.0,
+          37.05
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t11",
+         "name": "Volume",
+         "type": "reading",
+         "width": "81.1mm"
+        }
+       ],
+       "height": "fill",
+       "hidden": "{floor(page) != 2}",
+       "id": "grid2",
+       "type": "box",
+       "width": "81.3mm"
+      },
+      {
+       "children": [
+        {
+         "at": [
+          24.39,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t12",
+         "name": "Evening",
+         "type": "action",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          75.61,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t13",
+         "name": "Front door",
+         "type": "guard",
+         "width": "39.4mm"
+        }
+       ],
+       "height": "fill",
+       "hidden": "{floor(page) != 3}",
+       "id": "grid3",
+       "type": "box",
+       "width": "81.3mm"
+      },
+      {
+       "height": "2mm",
+       "id": "dots",
+       "type": "row",
+       "width": "81.3mm"
+      }
+     ],
+     "gap": 0,
+     "height": "fill",
+     "style": {
+      "background-color": "bg"
+     },
+     "type": "col",
+     "width": "fill"
+    }
+   },
+   "page": 1,
+   "state": {
+    "page": 1,
+    "t13.sheet": 0,
+    "t2.sheet": 0
+   }
+  },
+  {
+   "bindings": {
+    "t0.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "light.kitchen",
+     "map": {
+      "on": 1
+     }
+    },
+    "t0.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "light.kitchen",
+     "map": {
+      "on": 1
+     }
+    },
+    "t0.txt": {
+     "template": "{% if has_value('light.kitchen') %}{% set s = states('light.kitchen') %}{% if s == 'on' and state_attr('light.kitchen', 'brightness') %}{{ ((state_attr('light.kitchen', 'brightness') | int(0)) / 2.55) | round | int }}%{% else %}{{ {\"on\": \"On\"}.get(s, s) }}{% endif %}{% elif is_state('light.kitchen', 'unavailable') %}Unavailable{% elif is_state('light.kitchen', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t1.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "switch.coffee",
+     "map": {
+      "on": 1
+     }
+    },
+    "t1.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "switch.coffee",
+     "map": {
+      "on": 1
+     }
+    },
+    "t1.txt": {
+     "as": "string",
+     "default": "Entity not available",
+     "entity_id": "switch.coffee",
+     "map": {
+      "unavailable": "Unavailable",
+      "unknown": "Unknown"
+     }
+    },
+    "t10.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "vacuum.robot",
+     "map": {
+      "cleaning": 1
+     }
+    },
+    "t10.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "vacuum.robot",
+     "map": {
+      "cleaning": 8
+     }
+    },
+    "t10.txt": {
+     "as": "string",
+     "default": "Entity not available",
+     "entity_id": "vacuum.robot",
+     "map": {
+      "unavailable": "Unavailable",
+      "unknown": "Unknown"
+     }
+    },
+    "t11.txt": {
+     "template": "{% if has_value('number.volume') %}{% set v = states('number.volume') | float(none) %}{% set u = state_attr('number.volume', 'unit_of_measurement') or '' %}{% if v is not none and (v | abs) >= 1000000 %}{% set n = namespace(v=v, u=u, s='') %}{% for l in [[\"W\", \"kW\", \"MW\", \"GW\", \"TW\"], [\"Wh\", \"kWh\", \"MWh\", \"GWh\", \"TWh\"], [\"B\", \"kB\", \"MB\", \"GB\", \"TB\"]] if u in l %}{% for _ in range(4) if (n.v | abs) >= 1000 and l.index(n.u) < (l | length) - 1 %}{% set n.v = n.v / 1000 %}{% set n.u = l[l.index(n.u) + 1] %}{% endfor %}{% endfor %}{% for p in ['k', 'M', 'G', 'T'] if (n.v | abs) >= 1000 %}{% set n.v = n.v / 1000 %}{% set n.s = p %}{% endfor %}{{ ('%.4g' | format(n.v)) | replace('.', '.') }}{{ n.s }}{{ ' ' ~ n.u if n.u else '' }}{% elif v is not none and v != 0 and (v | abs) < 0.00001 %}{{ ('%.2e' | format(v)) | replace('.', '.') }}{{ ' ' ~ u if u else '' }}{% else %}{{ (((states('number.volume') | float(0)) | round | int) | string | replace('.', '.')) ~ (' ' ~ u if u else '') }}{% endif %}{% elif is_state('number.volume', 'unavailable') %}Unavailable{% elif is_state('number.volume', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t13.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "lock.front",
+     "map": {
+      "locked": 1
+     }
+    },
+    "t13.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "lock.front",
+     "map": {
+      "jammed": 5,
+      "locked": 4,
+      "locking": 6,
+      "open": 6,
+      "opening": 6,
+      "unlocked": 5,
+      "unlocking": 6
+     }
+    },
+    "t13.txt": {
+     "as": "string",
+     "default": "Entity not available",
+     "entity_id": "lock.front",
+     "map": {
+      "unavailable": "Unavailable",
+      "unknown": "Unknown"
+     }
+    },
+    "t2.sel": {
+     "as": "number",
+     "default": -1,
+     "entity_id": "climate.living",
+     "map": {
+      "auto": 2,
+      "heat": 1,
+      "off": 0
+     }
+    },
+    "t2.sp": {
+     "as": "number",
+     "attribute": "temperature",
+     "default": 21,
+     "entity_id": "climate.living"
+    },
+    "t2.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "climate.living",
+     "map": {
+      "auto": 4,
+      "cool": 3,
+      "dry": 6,
+      "fan_only": 8,
+      "heat": 2,
+      "heat_cool": 1
+     }
+    },
+    "t2.txt": {
+     "template": "{% if has_value('climate.living') %}{{ {}.get(states('climate.living'), states('climate.living')) }}{% if state_attr('climate.living', 'current_temperature') is not none %} · {{ ('%g' | format((state_attr('climate.living', 'current_temperature')) | float(0) | round(1))) | replace('.', '.') }} °C{% endif %}{% elif is_state('climate.living', 'unavailable') %}Unavailable{% elif is_state('climate.living', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t3.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "cover.blind",
+     "map": {
+      "open": 1
+     }
+    },
+    "t3.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "cover.blind",
+     "map": {
+      "closing": 7,
+      "open": 7,
+      "opening": 7
+     }
+    },
+    "t3.txt": {
+     "template": "{% if has_value('cover.blind') %}{% set s = states('cover.blind') %}{{ {}.get(s, s) }}{% if s != 'closed' and state_attr('cover.blind', 'current_position') is not none %} · {{ state_attr('cover.blind', 'current_position') }}%{% endif %}{% elif is_state('cover.blind', 'unavailable') %}Unavailable{% elif is_state('cover.blind', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t4.art": {
+     "camera": "media_player.speaker",
+     "fit": "cover",
+     "height": 35,
+     "width": 35
+    },
+    "t4.art_on": {
+     "as": "number",
+     "template": "{{ 1 if state_attr('media_player.speaker', 'entity_picture') and states('media_player.speaker') in ('playing', 'paused') else 0 }}"
+    },
+    "t4.title": {
+     "template": "{% set s = states('media_player.speaker') %}{% set on = s in ('playing', 'paused') %}{{ ((on and state_attr('media_player.speaker', 'media_title')) or 'Speaker') | regex_replace('[^ -~ -ÿ–—‘-”•…€]', '') | regex_replace(' +(?=[ .,!?;:]|$)', '') | trim }}"
+    },
+    "t4.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "media_player.speaker",
+     "map": {
+      "playing": 3
+     }
+    },
+    "t4.txt": {
+     "template": "{% if has_value('media_player.speaker') %}{% set s = states('media_player.speaker') %}{% set on = s in ('playing', 'paused') %}{{ ((on and state_attr('media_player.speaker', 'media_artist')) or {}.get(s, s)) | regex_replace('[^ -~ -ÿ–—‘-”•…€]', '') | regex_replace(' +(?=[ .,!?;:]|$)', '') | trim }}{% elif is_state('media_player.speaker', 'unavailable') %}Unavailable{% elif is_state('media_player.speaker', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t6.txt": {
+     "template": "{% if has_value('sensor.outside') %}{% set v = states('sensor.outside') | float(none) %}{% set u = state_attr('sensor.outside', 'unit_of_measurement') or '' %}{% if v is not none and (v | abs) >= 1000000 %}{% set n = namespace(v=v, u=u, s='') %}{% for l in [[\"W\", \"kW\", \"MW\", \"GW\", \"TW\"], [\"Wh\", \"kWh\", \"MWh\", \"GWh\", \"TWh\"], [\"B\", \"kB\", \"MB\", \"GB\", \"TB\"]] if u in l %}{% for _ in range(4) if (n.v | abs) >= 1000 and l.index(n.u) < (l | length) - 1 %}{% set n.v = n.v / 1000 %}{% set n.u = l[l.index(n.u) + 1] %}{% endfor %}{% endfor %}{% for p in ['k', 'M', 'G', 'T'] if (n.v | abs) >= 1000 %}{% set n.v = n.v / 1000 %}{% set n.s = p %}{% endfor %}{{ ('%.4g' | format(n.v)) | replace('.', '.') }}{{ n.s }}{{ ' ' ~ n.u if n.u else '' }}{% elif v is not none and v != 0 and (v | abs) < 0.00001 %}{{ ('%.2e' | format(v)) | replace('.', '.') }}{{ ' ' ~ u if u else '' }}{% else %}{{ states('sensor.outside', rounded=True, with_unit=True) | replace('.', '.') }}{% endif %}{% elif is_state('sensor.outside', 'unavailable') %}Unavailable{% elif is_state('sensor.outside', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t7.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "light.kitchen",
+     "map": {
+      "on": 1
+     }
+    },
+    "t7.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "light.kitchen",
+     "map": {
+      "on": 1
+     }
+    },
+    "t7.txt": {
+     "template": "{% if has_value('light.kitchen') %}{% set s = states('light.kitchen') %}{% if s == 'on' and state_attr('light.kitchen', 'brightness') %}{{ ((state_attr('light.kitchen', 'brightness') | int(0)) / 2.55) | round | int }}%{% else %}{{ {\"on\": \"On\"}.get(s, s) }}{% endif %}{% elif is_state('light.kitchen', 'unavailable') %}Unavailable{% elif is_state('light.kitchen', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t8.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "cover.shade",
+     "map": {
+      "open": 1
+     }
+    },
+    "t8.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "cover.shade",
+     "map": {
+      "closing": 7,
+      "open": 7,
+      "opening": 7
+     }
+    },
+    "t8.txt": {
+     "template": "{% if has_value('cover.shade') %}{% set s = states('cover.shade') %}{{ {}.get(s, s) }}{% if s != 'closed' and state_attr('cover.shade', 'current_position') is not none %} · {{ state_attr('cover.shade', 'current_position') }}%{% endif %}{% elif is_state('cover.shade', 'unavailable') %}Unavailable{% elif is_state('cover.shade', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t9.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "fan.ceiling",
+     "map": {
+      "on": 1
+     }
+    },
+    "t9.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "fan.ceiling",
+     "map": {
+      "on": 8
+     }
+    },
+    "t9.txt": {
+     "as": "string",
+     "default": "Entity not available",
+     "entity_id": "fan.ceiling",
+     "map": {
+      "unavailable": "Unavailable",
+      "unknown": "Unknown"
+     }
+    }
+   },
+   "document": {
+    "classes": {
+     "big": {
+      "color": "fg",
+      "font": "title"
+     },
+     "chip": {
+      "background-color": "surface-2",
+      "border-radius": "3.75mm",
+      "height": "7.5mm",
+      "width": "7.5mm"
+     },
+     "dot": {
+      "background-color": "fg",
+      "border-radius": "1.25mm",
+      "height": "2.5mm",
+      "width": "2.5mm"
+     },
+     "feature": {
+      "background-color": "surface-2",
+      "border-radius": "4.5mm",
+      "color": "fg",
+      "font": "icon",
+      "height": "9mm",
+      "states": {
+       "pressed": {
+        "background-color": "surface-3"
+       }
+      },
+      "width": "9mm"
+     },
+     "fill": {
+      "background-color": "accent",
+      "border-radius": "2mm"
+     },
+     "fill_light": {
+      "background-color": "light",
+      "border-radius": "2mm"
+     },
+     "fill_shade": {
+      "background-color": "shade",
+      "border-radius": "2mm"
+     },
+     "glyph": {
+      "color": "muted",
+      "font": "icon"
+     },
+     "glyph_key": {
+      "font": "icon"
+     },
+     "head": {
+      "border-radius": "2mm",
+      "states": {
+       "pressed": {
+        "background-color": "surface-2"
+       }
+      }
+     },
+     "key": {
+      "background-color": "surface-2",
+      "border-radius": "1.5mm",
+      "color": "fg",
+      "font": "label",
+      "height": "7mm",
+      "states": {
+       "checked": {
+        "background-color": "accent",
+        "background-opacity": 20
+       },
+       "pressed": {
+        "background-color": "surface-3"
+       }
+      }
+     },
+     "lit": {
+      "color": "bg"
+     },
+     "name": {
+      "color": "fg",
+      "font": "label"
+     },
+     "rail": {
+      "background-color": "surface-2",
+      "border-radius": "2mm"
+     },
+     "state": {
+      "color": "muted",
+      "font": "label"
+     },
+     "status": {
+      "color": "fg",
+      "font": "title"
+     },
+     "step": {
+      "background-color": "surface-2",
+      "border-radius": "3.5mm",
+      "color": "fg",
+      "font": "icon",
+      "height": "7mm",
+      "states": {
+       "pressed": {
+        "background-color": "surface-3"
+       }
+      },
+      "width": "7mm"
+     },
+     "tile": {
+      "background-color": "surface-1",
+      "border-color": "outline",
+      "border-radius": "2.5mm",
+      "border-width": 1,
+      "padding": "1.5mm",
+      "states": {
+       "pressed": {
+        "background-color": "surface-2"
+       }
+      }
+     },
+     "title": {
+      "color": "fg",
+      "font": "title"
+     },
+     "tone_cool": {
+      "background-color": "cool"
+     },
+     "tone_danger": {
+      "background-color": "danger"
+     },
+     "tone_heat": {
+      "background-color": "heat"
+     },
+     "tone_light": {
+      "background-color": "light"
+     },
+     "tone_ok": {
+      "background-color": "ok"
+     },
+     "tone_shade": {
+      "background-color": "shade"
+     },
+     "tone_warn": {
+      "background-color": "warn"
+     },
+     "tone_water": {
+      "background-color": "water"
+     },
+     "trace": {
+      "stroke-color": "accent",
+      "stroke-width": 2
+     }
+    },
+    "components": {
+     "action": {
+      "params": {
+       "icon": null,
+       "lines": 1,
+       "name": null
+      },
+      "root": {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": {
+            "param": "lines"
+           },
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     },
+     "guard": {
+      "params": {
+       "icon": null,
+       "lines": 1,
+       "name": null
+      },
+      "root": {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph",
+            "{tone > 0 ? 'lit' : ''}"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip",
+          "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": {
+            "param": "lines"
+           },
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "state",
+           "text": "{txt}",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     },
+     "playing": {
+      "params": {
+       "icon": null,
+       "lines": 1,
+       "name": null
+      },
+      "root": {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph",
+            "{tone > 0 ? 'lit' : ''}"
+           ],
+           "hidden": "{art_on == 1}",
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          },
+          {
+           "alt": {
+            "param": "name"
+           },
+           "fit": "cover",
+           "height": "fill",
+           "hidden": "{art_on == 0}",
+           "radius": "3.75mm",
+           "src": {
+            "$": "art"
+           },
+           "type": "image",
+           "width": "fill"
+          }
+         ],
+         "class": [
+          "chip",
+          "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": {
+            "param": "lines"
+           },
+           "text": "{title}",
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "state",
+           "text": "{txt}",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     },
+     "reading": {
+      "params": {
+       "icon": null,
+       "lines": 1,
+       "name": null
+      },
+      "root": {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": 1,
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "big",
+           "text": "{txt}",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     },
+     "thermostat": {
+      "params": {
+       "hi": 35,
+       "icon": null,
+       "lines": 1,
+       "lo": 7,
+       "name": null,
+       "step": 0.5
+      },
+      "root": {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph",
+            "{tone > 0 ? 'lit' : ''}"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip",
+          "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": {
+            "param": "lines"
+           },
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "state",
+           "text": "{txt}",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        },
+        {
+         "class": "big",
+         "text": "{sp}°",
+         "text-align": "end",
+         "type": "label",
+         "width": "15mm"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     },
+     "tile": {
+      "params": {
+       "icon": null,
+       "lines": 1,
+       "name": null
+      },
+      "root": {
+       "align": "center",
+       "checked": "{on == 1}",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph",
+            "{tone > 0 ? 'lit' : ''}"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip",
+          "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": {
+            "param": "lines"
+           },
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "state",
+           "text": "{txt}",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     }
+    },
+    "globals": {
+     "g.time.hour": 0,
+     "g.time.minute": 0,
+     "g.time.valid": 0
+    },
+    "id": "ha_home",
+    "lumilang": 1,
+    "root": {
+     "align": "center",
+     "children": [
+      {
+       "align": "center",
+       "children": [
+        {
+         "children": [
+          {
+           "class": "status",
+           "hidden": "{g.time.hour >= 10}",
+           "text": "0",
+           "type": "label"
+          },
+          {
+           "class": "status",
+           "text": "{g.time.hour}",
+           "type": "label"
+          },
+          {
+           "class": "status",
+           "text": ":",
+           "type": "label"
+          },
+          {
+           "class": "status",
+           "hidden": "{g.time.minute >= 10}",
+           "text": "0",
+           "type": "label"
+          },
+          {
+           "class": "status",
+           "text": "{g.time.minute}",
+           "type": "label"
+          }
+         ],
+         "gap": 0,
+         "hidden": "{g.time.valid == 0}",
+         "type": "row"
+        }
+       ],
+       "height": "5.9mm",
+       "id": "head",
+       "type": "row",
+       "width": "81.3mm"
+      },
+      {
+       "children": [
+        {
+         "at": [
+          24.39,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t0",
+         "name": "Kitchen",
+         "type": "tile",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          75.61,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t1",
+         "name": "Coffee",
+         "type": "tile",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          50.0,
+          37.05
+         ],
+         "height": "12.3mm",
+         "hi": 30,
+         "icon": "",
+         "id": "t2",
+         "lo": 7,
+         "name": "Living",
+         "step": 0.5,
+         "type": "thermostat",
+         "width": "81.1mm"
+        },
+        {
+         "at": [
+          24.39,
+          62.95
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t3",
+         "name": "Blind",
+         "type": "tile",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          75.61,
+          62.95
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t5",
+         "name": "Evening",
+         "type": "action",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          50.0,
+          88.84
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t4",
+         "name": "Speaker",
+         "type": "playing",
+         "width": "81.1mm"
+        }
+       ],
+       "height": "fill",
+       "hidden": "{floor(page) != 0}",
+       "id": "grid0",
+       "type": "box",
+       "width": "81.3mm"
+      },
+      {
+       "children": [
+        {
+         "at": [
+          24.39,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t6",
+         "name": "Outside",
+         "type": "reading",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          50.0,
+          37.05
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t7",
+         "name": "Kitchen",
+         "type": "tile",
+         "width": "81.1mm"
+        },
+        {
+         "at": [
+          50.0,
+          62.95
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t8",
+         "name": "Shade",
+         "type": "tile",
+         "width": "81.1mm"
+        },
+        {
+         "at": [
+          50.0,
+          88.84
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t9",
+         "name": "Ceiling fan",
+         "type": "tile",
+         "width": "81.1mm"
+        }
+       ],
+       "height": "fill",
+       "hidden": "{floor(page) != 1}",
+       "id": "grid1",
+       "type": "box",
+       "width": "81.3mm"
+      },
+      {
+       "children": [
+        {
+         "at": [
+          50.0,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t10",
+         "name": "Robot",
+         "type": "tile",
+         "width": "81.1mm"
+        },
+        {
+         "at": [
+          50.0,
+          37.05
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t11",
+         "name": "Volume",
+         "type": "reading",
+         "width": "81.1mm"
+        }
+       ],
+       "height": "fill",
+       "hidden": "{floor(page) != 2}",
+       "id": "grid2",
+       "type": "box",
+       "width": "81.3mm"
+      },
+      {
+       "children": [
+        {
+         "at": [
+          24.39,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t12",
+         "name": "Evening",
+         "type": "action",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          75.61,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t13",
+         "name": "Front door",
+         "type": "guard",
+         "width": "39.4mm"
+        }
+       ],
+       "height": "fill",
+       "hidden": "{floor(page) != 3}",
+       "id": "grid3",
+       "type": "box",
+       "width": "81.3mm"
+      },
+      {
+       "height": "2mm",
+       "id": "dots",
+       "type": "row",
+       "width": "81.3mm"
+      }
+     ],
+     "gap": 0,
+     "height": "fill",
+     "style": {
+      "background-color": "bg"
+     },
+     "type": "col",
+     "width": "fill"
+    }
+   },
+   "page": 2,
+   "state": {
+    "page": 2,
+    "t13.sheet": 0,
+    "t2.sheet": 0
+   }
+  },
+  {
+   "bindings": {
+    "t0.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "light.kitchen",
+     "map": {
+      "on": 1
+     }
+    },
+    "t0.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "light.kitchen",
+     "map": {
+      "on": 1
+     }
+    },
+    "t0.txt": {
+     "template": "{% if has_value('light.kitchen') %}{% set s = states('light.kitchen') %}{% if s == 'on' and state_attr('light.kitchen', 'brightness') %}{{ ((state_attr('light.kitchen', 'brightness') | int(0)) / 2.55) | round | int }}%{% else %}{{ {\"on\": \"On\"}.get(s, s) }}{% endif %}{% elif is_state('light.kitchen', 'unavailable') %}Unavailable{% elif is_state('light.kitchen', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t1.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "switch.coffee",
+     "map": {
+      "on": 1
+     }
+    },
+    "t1.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "switch.coffee",
+     "map": {
+      "on": 1
+     }
+    },
+    "t1.txt": {
+     "as": "string",
+     "default": "Entity not available",
+     "entity_id": "switch.coffee",
+     "map": {
+      "unavailable": "Unavailable",
+      "unknown": "Unknown"
+     }
+    },
+    "t10.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "vacuum.robot",
+     "map": {
+      "cleaning": 1
+     }
+    },
+    "t10.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "vacuum.robot",
+     "map": {
+      "cleaning": 8
+     }
+    },
+    "t10.txt": {
+     "as": "string",
+     "default": "Entity not available",
+     "entity_id": "vacuum.robot",
+     "map": {
+      "unavailable": "Unavailable",
+      "unknown": "Unknown"
+     }
+    },
+    "t11.txt": {
+     "template": "{% if has_value('number.volume') %}{% set v = states('number.volume') | float(none) %}{% set u = state_attr('number.volume', 'unit_of_measurement') or '' %}{% if v is not none and (v | abs) >= 1000000 %}{% set n = namespace(v=v, u=u, s='') %}{% for l in [[\"W\", \"kW\", \"MW\", \"GW\", \"TW\"], [\"Wh\", \"kWh\", \"MWh\", \"GWh\", \"TWh\"], [\"B\", \"kB\", \"MB\", \"GB\", \"TB\"]] if u in l %}{% for _ in range(4) if (n.v | abs) >= 1000 and l.index(n.u) < (l | length) - 1 %}{% set n.v = n.v / 1000 %}{% set n.u = l[l.index(n.u) + 1] %}{% endfor %}{% endfor %}{% for p in ['k', 'M', 'G', 'T'] if (n.v | abs) >= 1000 %}{% set n.v = n.v / 1000 %}{% set n.s = p %}{% endfor %}{{ ('%.4g' | format(n.v)) | replace('.', '.') }}{{ n.s }}{{ ' ' ~ n.u if n.u else '' }}{% elif v is not none and v != 0 and (v | abs) < 0.00001 %}{{ ('%.2e' | format(v)) | replace('.', '.') }}{{ ' ' ~ u if u else '' }}{% else %}{{ (((states('number.volume') | float(0)) | round | int) | string | replace('.', '.')) ~ (' ' ~ u if u else '') }}{% endif %}{% elif is_state('number.volume', 'unavailable') %}Unavailable{% elif is_state('number.volume', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t13.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "lock.front",
+     "map": {
+      "locked": 1
+     }
+    },
+    "t13.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "lock.front",
+     "map": {
+      "jammed": 5,
+      "locked": 4,
+      "locking": 6,
+      "open": 6,
+      "opening": 6,
+      "unlocked": 5,
+      "unlocking": 6
+     }
+    },
+    "t13.txt": {
+     "as": "string",
+     "default": "Entity not available",
+     "entity_id": "lock.front",
+     "map": {
+      "unavailable": "Unavailable",
+      "unknown": "Unknown"
+     }
+    },
+    "t2.sel": {
+     "as": "number",
+     "default": -1,
+     "entity_id": "climate.living",
+     "map": {
+      "auto": 2,
+      "heat": 1,
+      "off": 0
+     }
+    },
+    "t2.sp": {
+     "as": "number",
+     "attribute": "temperature",
+     "default": 21,
+     "entity_id": "climate.living"
+    },
+    "t2.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "climate.living",
+     "map": {
+      "auto": 4,
+      "cool": 3,
+      "dry": 6,
+      "fan_only": 8,
+      "heat": 2,
+      "heat_cool": 1
+     }
+    },
+    "t2.txt": {
+     "template": "{% if has_value('climate.living') %}{{ {}.get(states('climate.living'), states('climate.living')) }}{% if state_attr('climate.living', 'current_temperature') is not none %} · {{ ('%g' | format((state_attr('climate.living', 'current_temperature')) | float(0) | round(1))) | replace('.', '.') }} °C{% endif %}{% elif is_state('climate.living', 'unavailable') %}Unavailable{% elif is_state('climate.living', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t3.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "cover.blind",
+     "map": {
+      "open": 1
+     }
+    },
+    "t3.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "cover.blind",
+     "map": {
+      "closing": 7,
+      "open": 7,
+      "opening": 7
+     }
+    },
+    "t3.txt": {
+     "template": "{% if has_value('cover.blind') %}{% set s = states('cover.blind') %}{{ {}.get(s, s) }}{% if s != 'closed' and state_attr('cover.blind', 'current_position') is not none %} · {{ state_attr('cover.blind', 'current_position') }}%{% endif %}{% elif is_state('cover.blind', 'unavailable') %}Unavailable{% elif is_state('cover.blind', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t4.art": {
+     "camera": "media_player.speaker",
+     "fit": "cover",
+     "height": 35,
+     "width": 35
+    },
+    "t4.art_on": {
+     "as": "number",
+     "template": "{{ 1 if state_attr('media_player.speaker', 'entity_picture') and states('media_player.speaker') in ('playing', 'paused') else 0 }}"
+    },
+    "t4.title": {
+     "template": "{% set s = states('media_player.speaker') %}{% set on = s in ('playing', 'paused') %}{{ ((on and state_attr('media_player.speaker', 'media_title')) or 'Speaker') | regex_replace('[^ -~ -ÿ–—‘-”•…€]', '') | regex_replace(' +(?=[ .,!?;:]|$)', '') | trim }}"
+    },
+    "t4.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "media_player.speaker",
+     "map": {
+      "playing": 3
+     }
+    },
+    "t4.txt": {
+     "template": "{% if has_value('media_player.speaker') %}{% set s = states('media_player.speaker') %}{% set on = s in ('playing', 'paused') %}{{ ((on and state_attr('media_player.speaker', 'media_artist')) or {}.get(s, s)) | regex_replace('[^ -~ -ÿ–—‘-”•…€]', '') | regex_replace(' +(?=[ .,!?;:]|$)', '') | trim }}{% elif is_state('media_player.speaker', 'unavailable') %}Unavailable{% elif is_state('media_player.speaker', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t6.txt": {
+     "template": "{% if has_value('sensor.outside') %}{% set v = states('sensor.outside') | float(none) %}{% set u = state_attr('sensor.outside', 'unit_of_measurement') or '' %}{% if v is not none and (v | abs) >= 1000000 %}{% set n = namespace(v=v, u=u, s='') %}{% for l in [[\"W\", \"kW\", \"MW\", \"GW\", \"TW\"], [\"Wh\", \"kWh\", \"MWh\", \"GWh\", \"TWh\"], [\"B\", \"kB\", \"MB\", \"GB\", \"TB\"]] if u in l %}{% for _ in range(4) if (n.v | abs) >= 1000 and l.index(n.u) < (l | length) - 1 %}{% set n.v = n.v / 1000 %}{% set n.u = l[l.index(n.u) + 1] %}{% endfor %}{% endfor %}{% for p in ['k', 'M', 'G', 'T'] if (n.v | abs) >= 1000 %}{% set n.v = n.v / 1000 %}{% set n.s = p %}{% endfor %}{{ ('%.4g' | format(n.v)) | replace('.', '.') }}{{ n.s }}{{ ' ' ~ n.u if n.u else '' }}{% elif v is not none and v != 0 and (v | abs) < 0.00001 %}{{ ('%.2e' | format(v)) | replace('.', '.') }}{{ ' ' ~ u if u else '' }}{% else %}{{ states('sensor.outside', rounded=True, with_unit=True) | replace('.', '.') }}{% endif %}{% elif is_state('sensor.outside', 'unavailable') %}Unavailable{% elif is_state('sensor.outside', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t7.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "light.kitchen",
+     "map": {
+      "on": 1
+     }
+    },
+    "t7.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "light.kitchen",
+     "map": {
+      "on": 1
+     }
+    },
+    "t7.txt": {
+     "template": "{% if has_value('light.kitchen') %}{% set s = states('light.kitchen') %}{% if s == 'on' and state_attr('light.kitchen', 'brightness') %}{{ ((state_attr('light.kitchen', 'brightness') | int(0)) / 2.55) | round | int }}%{% else %}{{ {\"on\": \"On\"}.get(s, s) }}{% endif %}{% elif is_state('light.kitchen', 'unavailable') %}Unavailable{% elif is_state('light.kitchen', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t8.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "cover.shade",
+     "map": {
+      "open": 1
+     }
+    },
+    "t8.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "cover.shade",
+     "map": {
+      "closing": 7,
+      "open": 7,
+      "opening": 7
+     }
+    },
+    "t8.txt": {
+     "template": "{% if has_value('cover.shade') %}{% set s = states('cover.shade') %}{{ {}.get(s, s) }}{% if s != 'closed' and state_attr('cover.shade', 'current_position') is not none %} · {{ state_attr('cover.shade', 'current_position') }}%{% endif %}{% elif is_state('cover.shade', 'unavailable') %}Unavailable{% elif is_state('cover.shade', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+    },
+    "t9.on": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "fan.ceiling",
+     "map": {
+      "on": 1
+     }
+    },
+    "t9.tone": {
+     "as": "number",
+     "default": 0,
+     "entity_id": "fan.ceiling",
+     "map": {
+      "on": 8
+     }
+    },
+    "t9.txt": {
+     "as": "string",
+     "default": "Entity not available",
+     "entity_id": "fan.ceiling",
+     "map": {
+      "unavailable": "Unavailable",
+      "unknown": "Unknown"
+     }
+    }
+   },
+   "document": {
+    "classes": {
+     "big": {
+      "color": "fg",
+      "font": "title"
+     },
+     "chip": {
+      "background-color": "surface-2",
+      "border-radius": "3.75mm",
+      "height": "7.5mm",
+      "width": "7.5mm"
+     },
+     "dot": {
+      "background-color": "fg",
+      "border-radius": "1.25mm",
+      "height": "2.5mm",
+      "width": "2.5mm"
+     },
+     "feature": {
+      "background-color": "surface-2",
+      "border-radius": "4.5mm",
+      "color": "fg",
+      "font": "icon",
+      "height": "9mm",
+      "states": {
+       "pressed": {
+        "background-color": "surface-3"
+       }
+      },
+      "width": "9mm"
+     },
+     "fill": {
+      "background-color": "accent",
+      "border-radius": "2mm"
+     },
+     "fill_light": {
+      "background-color": "light",
+      "border-radius": "2mm"
+     },
+     "fill_shade": {
+      "background-color": "shade",
+      "border-radius": "2mm"
+     },
+     "glyph": {
+      "color": "muted",
+      "font": "icon"
+     },
+     "glyph_key": {
+      "font": "icon"
+     },
+     "head": {
+      "border-radius": "2mm",
+      "states": {
+       "pressed": {
+        "background-color": "surface-2"
+       }
+      }
+     },
+     "key": {
+      "background-color": "surface-2",
+      "border-radius": "1.5mm",
+      "color": "fg",
+      "font": "label",
+      "height": "7mm",
+      "states": {
+       "checked": {
+        "background-color": "accent",
+        "background-opacity": 20
+       },
+       "pressed": {
+        "background-color": "surface-3"
+       }
+      }
+     },
+     "lit": {
+      "color": "bg"
+     },
+     "name": {
+      "color": "fg",
+      "font": "label"
+     },
+     "rail": {
+      "background-color": "surface-2",
+      "border-radius": "2mm"
+     },
+     "state": {
+      "color": "muted",
+      "font": "label"
+     },
+     "status": {
+      "color": "fg",
+      "font": "title"
+     },
+     "step": {
+      "background-color": "surface-2",
+      "border-radius": "3.5mm",
+      "color": "fg",
+      "font": "icon",
+      "height": "7mm",
+      "states": {
+       "pressed": {
+        "background-color": "surface-3"
+       }
+      },
+      "width": "7mm"
+     },
+     "tile": {
+      "background-color": "surface-1",
+      "border-color": "outline",
+      "border-radius": "2.5mm",
+      "border-width": 1,
+      "padding": "1.5mm",
+      "states": {
+       "pressed": {
+        "background-color": "surface-2"
+       }
+      }
+     },
+     "title": {
+      "color": "fg",
+      "font": "title"
+     },
+     "tone_cool": {
+      "background-color": "cool"
+     },
+     "tone_danger": {
+      "background-color": "danger"
+     },
+     "tone_heat": {
+      "background-color": "heat"
+     },
+     "tone_light": {
+      "background-color": "light"
+     },
+     "tone_ok": {
+      "background-color": "ok"
+     },
+     "tone_shade": {
+      "background-color": "shade"
+     },
+     "tone_warn": {
+      "background-color": "warn"
+     },
+     "tone_water": {
+      "background-color": "water"
+     },
+     "trace": {
+      "stroke-color": "accent",
+      "stroke-width": 2
+     }
+    },
+    "components": {
+     "action": {
+      "params": {
+       "icon": null,
+       "lines": 1,
+       "name": null
+      },
+      "root": {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": {
+            "param": "lines"
+           },
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     },
+     "guard": {
+      "params": {
+       "icon": null,
+       "lines": 1,
+       "name": null
+      },
+      "root": {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph",
+            "{tone > 0 ? 'lit' : ''}"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip",
+          "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": {
+            "param": "lines"
+           },
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "state",
+           "text": "{txt}",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     },
+     "playing": {
+      "params": {
+       "icon": null,
+       "lines": 1,
+       "name": null
+      },
+      "root": {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph",
+            "{tone > 0 ? 'lit' : ''}"
+           ],
+           "hidden": "{art_on == 1}",
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          },
+          {
+           "alt": {
+            "param": "name"
+           },
+           "fit": "cover",
+           "height": "fill",
+           "hidden": "{art_on == 0}",
+           "radius": "3.75mm",
+           "src": {
+            "$": "art"
+           },
+           "type": "image",
+           "width": "fill"
+          }
+         ],
+         "class": [
+          "chip",
+          "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": {
+            "param": "lines"
+           },
+           "text": "{title}",
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "state",
+           "text": "{txt}",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     },
+     "reading": {
+      "params": {
+       "icon": null,
+       "lines": 1,
+       "name": null
+      },
+      "root": {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": 1,
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "big",
+           "text": "{txt}",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     },
+     "thermostat": {
+      "params": {
+       "hi": 35,
+       "icon": null,
+       "lines": 1,
+       "lo": 7,
+       "name": null,
+       "step": 0.5
+      },
+      "root": {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph",
+            "{tone > 0 ? 'lit' : ''}"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip",
+          "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": {
+            "param": "lines"
+           },
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "state",
+           "text": "{txt}",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        },
+        {
+         "class": "big",
+         "text": "{sp}°",
+         "text-align": "end",
+         "type": "label",
+         "width": "15mm"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     },
+     "tile": {
+      "params": {
+       "icon": null,
+       "lines": 1,
+       "name": null
+      },
+      "root": {
+       "align": "center",
+       "checked": "{on == 1}",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph",
+            "{tone > 0 ? 'lit' : ''}"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip",
+          "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
+         ],
+         "justify": "center",
+         "type": "col"
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": {
+            "param": "lines"
+           },
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "state",
+           "text": "{txt}",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "class": "tile",
+       "gap": "2mm",
+       "type": "row"
+      }
+     }
+    },
+    "globals": {
+     "g.time.hour": 0,
+     "g.time.minute": 0,
+     "g.time.valid": 0
+    },
+    "id": "ha_home",
+    "lumilang": 1,
+    "root": {
+     "align": "center",
+     "children": [
+      {
+       "align": "center",
+       "children": [
+        {
+         "children": [
+          {
+           "class": "status",
+           "hidden": "{g.time.hour >= 10}",
+           "text": "0",
+           "type": "label"
+          },
+          {
+           "class": "status",
+           "text": "{g.time.hour}",
+           "type": "label"
+          },
+          {
+           "class": "status",
+           "text": ":",
+           "type": "label"
+          },
+          {
+           "class": "status",
+           "hidden": "{g.time.minute >= 10}",
+           "text": "0",
+           "type": "label"
+          },
+          {
+           "class": "status",
+           "text": "{g.time.minute}",
+           "type": "label"
+          }
+         ],
+         "gap": 0,
+         "hidden": "{g.time.valid == 0}",
+         "type": "row"
+        }
+       ],
+       "height": "5.9mm",
+       "id": "head",
+       "type": "row",
+       "width": "81.3mm"
+      },
+      {
+       "children": [
+        {
+         "at": [
+          24.39,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t0",
+         "name": "Kitchen",
+         "type": "tile",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          75.61,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t1",
+         "name": "Coffee",
+         "type": "tile",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          50.0,
+          37.05
+         ],
+         "height": "12.3mm",
+         "hi": 30,
+         "icon": "",
+         "id": "t2",
+         "lo": 7,
+         "name": "Living",
+         "step": 0.5,
+         "type": "thermostat",
+         "width": "81.1mm"
+        },
+        {
+         "at": [
+          24.39,
+          62.95
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t3",
+         "name": "Blind",
+         "type": "tile",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          75.61,
+          62.95
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t5",
+         "name": "Evening",
+         "type": "action",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          50.0,
+          88.84
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t4",
+         "name": "Speaker",
+         "type": "playing",
+         "width": "81.1mm"
+        }
+       ],
+       "height": "fill",
+       "hidden": "{floor(page) != 0}",
+       "id": "grid0",
+       "type": "box",
+       "width": "81.3mm"
+      },
+      {
+       "children": [
+        {
+         "at": [
+          24.39,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t6",
+         "name": "Outside",
+         "type": "reading",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          50.0,
+          37.05
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t7",
+         "name": "Kitchen",
+         "type": "tile",
+         "width": "81.1mm"
+        },
+        {
+         "at": [
+          50.0,
+          62.95
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t8",
+         "name": "Shade",
+         "type": "tile",
+         "width": "81.1mm"
+        },
+        {
+         "at": [
+          50.0,
+          88.84
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t9",
+         "name": "Ceiling fan",
+         "type": "tile",
+         "width": "81.1mm"
+        }
+       ],
+       "height": "fill",
+       "hidden": "{floor(page) != 1}",
+       "id": "grid1",
+       "type": "box",
+       "width": "81.3mm"
+      },
+      {
+       "children": [
+        {
+         "at": [
+          50.0,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t10",
+         "name": "Robot",
+         "type": "tile",
+         "width": "81.1mm"
+        },
+        {
+         "at": [
+          50.0,
+          37.05
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t11",
+         "name": "Volume",
+         "type": "reading",
+         "width": "81.1mm"
+        }
+       ],
+       "height": "fill",
+       "hidden": "{floor(page) != 2}",
+       "id": "grid2",
+       "type": "box",
+       "width": "81.3mm"
+      },
+      {
+       "children": [
+        {
+         "at": [
+          24.39,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t12",
+         "name": "Evening",
+         "type": "action",
+         "width": "39.4mm"
+        },
+        {
+         "at": [
+          75.61,
+          11.16
+         ],
+         "height": "12.3mm",
+         "icon": "",
+         "id": "t13",
+         "name": "Front door",
+         "type": "guard",
+         "width": "39.4mm"
+        }
+       ],
+       "height": "fill",
+       "hidden": "{floor(page) != 3}",
+       "id": "grid3",
+       "type": "box",
+       "width": "81.3mm"
+      },
+      {
+       "height": "2mm",
+       "id": "dots",
+       "type": "row",
+       "width": "81.3mm"
+      }
+     ],
+     "gap": 0,
+     "height": "fill",
+     "style": {
+      "background-color": "bg"
+     },
+     "type": "col",
+     "width": "fill"
+    }
+   },
+   "page": 3,
+   "state": {
+    "page": 3,
+    "t13.sheet": 0,
+    "t2.sheet": 0
+   }
+  }
+ ],
+ "titles": [
+  "Home",
+  "Home (2)",
+  "Home (3)",
+  "Evening"
+ ]
+}

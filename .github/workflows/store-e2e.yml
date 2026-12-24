@@ -1,0 +1,47 @@
+# The store story on the stub stack (scripts/store-e2e.sh): a proposal, started by hand, never a required check.
+# It reads the private lumilang/private-server repository with LUMILANG_READ_TOKEN, the repository's one read token.
+name: store-e2e
+on:
+  workflow_dispatch:
+    inputs:
+      ffa_ref: {description: "lumilang/private-server ref", default: main}
+permissions:
+  contents: read
+jobs:
+  story:
+    runs-on: ubuntu-latest  # GitHub's runners on purpose: started by hand, never required; it installs packages with sudo
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: lumilang/private-server
+          ref: ${{ inputs.ffa_ref }}
+          token: ${{ secrets.LUMILANG_READ_TOKEN }}
+          path: ffa
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - run: sudo apt-get update -q && sudo apt-get install -y -q mosquitto  # PostgreSQL is on the runner already
+      - run: |
+          python -m venv /tmp/ha
+          /tmp/ha/bin/pip install -q homeassistant==2026.9.4 home-assistant-frontend==20260826.7 -r harness/requirements.txt \
+            -c https://raw.githubusercontent.com/home-assistant/core/2026.9.4/homeassistant/package_constraints.txt
+          /tmp/ha/bin/playwright install --with-deps --only-shell chromium
+      - run: scripts/store-e2e.sh 2026.9.4
+        env:
+          FFA_DIR: ${{ github.workspace }}/ffa
+          HASS_BIN: /tmp/ha/bin/hass
+          E2E_PYTHON: /tmp/ha/bin/python
+          E2E_OUT: ${{ github.workspace }}/out/store-e2e
+      # For the person who started the run; a refused upload never reddens the story.
+      - if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: store-e2e
+          path: out/store-e2e
+          retention-days: 3

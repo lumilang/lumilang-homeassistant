@@ -1,0 +1,28 @@
+# Two custom themes as a user writes them under `frontend: themes:`.
+# Midnight: one mode, var() chains, a gradient page, an alpha divider and secondary text too dim to read.
+Midnight:
+  accent-purple: "#7c4dff"
+  primary-color: var(--accent-purple)
+  primary-background-color: "#0d0d1a"
+  lovelace-background: "linear-gradient(#0d0d1a, #1a1a33)"
+  card-background-color: "rgb(22, 22, 42)"
+  secondary-background-color: "#24243f"
+  divider-color: "rgba(255, 255, 255, 0.12)"
+  primary-text-color: "#f0f0ff"
+  secondary-text-color: "#444455"
+  state-light-active-color: var(--glow, var(--amber-color))
+  state-cover-active-color: var(--accent-purple)
+# Sand: a light and a dark mode; the base sets only the primary colour and a warning.
+Sand:
+  primary-color: "#b5651d"
+  warning-color: "#e08a00"
+  modes:
+    light:
+      primary-background-color: "#f5efe6"
+      card-background-color: "#fffaf2"
+      primary-text-color: "#3b2f22"
+    dark:
+      primary-background-color: "#1e1a15"
+      card-background-color: "#2a241c"
+      primary-text-color: "#efe6d8"
+      secondary-text-color: "#b8a88f"

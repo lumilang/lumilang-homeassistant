@@ -1,0 +1,158 @@
+{
+ "lumilang": 1,
+ "lib": "ha",
+ "version": "2.0.0",
+ "export": [
+  "tile"
+ ],
+ "classes": {
+  "tile": {
+   "background-color": "surface-1",
+   "border-radius": "2mm",
+   "padding": "1.5mm",
+   "gap": "1.5mm",
+   "width": "fill",
+   "height": "12mm",
+   "align": "center",
+   "while": [
+    {
+     "state": "pressed",
+     "background-color": "surface-2"
+    }
+   ],
+   "when": {
+    "round": {
+     "padding": "1mm",
+     "gap": "1mm"
+    }
+   }
+  },
+  "ico": {
+   "width": "6.5mm",
+   "height": "6.5mm",
+   "border-radius": "4mm",
+   "align": "center",
+   "justify": "center",
+   "background-color": "surface-3",
+   "when": {
+    "regular": {
+     "width": "8mm",
+     "height": "8mm"
+    }
+   },
+   "while": [
+    {
+     "state": "pressed",
+     "scale": {
+      "to": 90,
+      "duration": 0
+     }
+    }
+   ]
+  },
+  "name": {
+   "font": "label",
+   "width": "fill"
+  },
+  "note": {
+   "font": "caption",
+   "color": "muted",
+   "width": "fill"
+  }
+ },
+ "components": {
+  "tile": {
+   "params": {
+    "icon": null,
+    "name": null,
+    "tone": "accent",
+    "lit": {
+     "expr": "on"
+    },
+    "on_txt": "On",
+    "off_txt": "Off"
+   },
+   "root": {
+    "type": "row",
+    "class": "tile",
+    "on": {
+     "tap": {
+      "set": {
+       "on": {
+        "expr": "1 - on"
+       }
+      },
+      "emit": "toggle"
+     }
+    },
+    "children": [
+     {
+      "type": "row",
+      "class": "ico",
+      "checked": {
+       "expr": "lit"
+      },
+      "style": {
+       "while": [
+        {
+         "state": "checked",
+         "background-color": {
+          "param": "tone"
+         }
+        }
+       ]
+      },
+      "children": [
+       {
+        "type": "image",
+        "src": {
+         "param": "icon"
+        },
+        "alt": "icon",
+        "tint": "fg",
+        "while": [
+         {
+          "expr": "lit",
+          "tint": "bg"
+         }
+        ]
+       }
+      ],
+      "when": {
+       "round": {
+        "hidden": true
+       }
+      }
+     },
+     {
+      "type": "col",
+      "width": "fill",
+      "gap": 0,
+      "children": [
+       {
+        "type": "label",
+        "class": "name",
+        "text": {
+         "param": "name"
+        }
+       },
+       {
+        "type": "label",
+        "class": "note",
+        "text": {
+         "expr": "on == 1",
+         "then": {
+          "param": "on_txt"
+         },
+         "else": {
+          "param": "off_txt"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,20 @@
+{
+  "_comment": "Entities as HA has them, and the tile each gets (wiring.py kind_for and tiles.default_size; frontend newTile). tests/test_wiring.py and frontend/test/newtile.test.ts both hold their chooser to it, and the compiler's check must find nothing on the tile.",
+  "cases": [
+    {"entity_id": "climate.ecobee", "state": "heat_cool", "attributes": {"friendly_name": "Ecobee", "target_temp_low": 21, "target_temp_high": 24, "current_temperature": 23, "min_temp": 7, "max_temp": 35, "hvac_modes": ["off", "heat_cool", "cool", "auto", "dry", "fan_only"], "preset_mode": "home", "preset_modes": ["home", "eco", "away"], "fan_mode": "auto_low", "fan_modes": ["auto_low", "auto_high"], "supported_features": 442}, "tile": "sensor", "size": "1x1"},
+    {"entity_id": "climate.heatpump", "state": "heat", "attributes": {"friendly_name": "HeatPump", "temperature": 20, "current_temperature": 25, "min_temp": 7, "max_temp": 35, "hvac_modes": ["heat", "off"], "supported_features": 385}, "tile": null, "size": "2x1"},
+    {"entity_id": "light.plain", "state": "on", "attributes": {"supported_color_modes": ["onoff"], "supported_features": 0}, "tile": null, "size": "1x1"},
+    {"entity_id": "light.dimmable", "state": "on", "attributes": {"supported_color_modes": ["brightness"], "brightness": 120}, "tile": null, "size": "1x1"},
+    {"entity_id": "cover.garage", "state": "closed", "attributes": {"supported_features": 3}, "tile": null, "size": "1x1"},
+    {"entity_id": "cover.blind", "state": "open", "attributes": {"current_position": 70, "supported_features": 15}, "tile": null, "size": "2x1"},
+    {"entity_id": "cover.reported", "state": "open", "attributes": {"supported_features": 0}, "tile": "sensor", "size": "1x1"},
+    {"entity_id": "fan.plain", "state": "off", "attributes": {"supported_features": 48}, "tile": null, "size": "1x1"},
+    {"entity_id": "fan.speed", "state": "off", "attributes": {"percentage": 0, "supported_features": 49}, "tile": null, "size": "2x1"},
+    {"entity_id": "media_player.speaker", "state": "playing", "attributes": {"supported_features": 16437}, "tile": null, "size": "2x1"},
+    {"entity_id": "media_player.display_only", "state": "on", "attributes": {"supported_features": 0}, "tile": "sensor", "size": "1x1"},
+    {"entity_id": "vacuum.robot", "state": "docked", "attributes": {"supported_features": 8208}, "tile": null, "size": "2x1"},
+    {"entity_id": "switch.coffee", "state": "off", "attributes": {}, "tile": null, "size": "1x1"},
+    {"entity_id": "number.target", "state": "5", "attributes": {"min": 0, "max": 10, "step": 1}, "tile": null, "size": "2x1"},
+    {"entity_id": "select.mode", "state": "a", "attributes": {"options": ["a", "b"]}, "tile": null, "size": "1x1"}
+  ]
+}

@@ -1,0 +1,5 @@
+namespace: home-assistant
+resources: [sim-webcam.yaml]
+configMapGenerator:
+  - name: sim-webcam
+    files: [server.py]

@@ -1,0 +1,56 @@
+blueprint:
+  name: Motion wakes a panel
+  description: >-
+    Brighten a LumiLang panel's backlight when motion is detected, and dim it
+    again after the room has been still for a while. Needs a panel that announces
+    brightness control.
+  domain: automation
+  source_url: https://github.com/lumilang/lumilang-homeassistant/blob/main/blueprints/automation/lumilang/motion_wake.yaml
+  input:
+    motion:
+      name: Motion sensor
+      selector:
+        entity:
+          domain: binary_sensor
+          device_class: [motion, occupancy, presence]
+    brightness:
+      name: Panel brightness
+      selector:
+        entity:
+          integration: lumilang
+          domain: number
+    awake:
+      name: Awake brightness
+      default: 80
+      selector:
+        number: {min: 1, max: 100, unit_of_measurement: "%"}
+    asleep:
+      name: Asleep brightness
+      default: 5
+      selector:
+        number: {min: 0, max: 100, unit_of_measurement: "%"}
+    still:
+      name: Dim after no motion for
+      default: {minutes: 2}
+      selector:
+        duration:
+mode: restart
+triggers:
+  - trigger: state
+    entity_id: !input motion
+    to: "on"
+    id: motion
+  - trigger: state
+    entity_id: !input motion
+    to: "off"
+    for: !input still
+    id: still
+actions:
+  - action: number.set_value
+    target:
+      entity_id: !input brightness
+    data:
+      value: "{{ awake if trigger.id == 'motion' else asleep }}"
+variables:
+  awake: !input awake
+  asleep: !input asleep

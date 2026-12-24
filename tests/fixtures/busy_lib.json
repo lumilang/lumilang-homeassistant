@@ -1,0 +1,449 @@
+{
+ "document": {
+  "classes": {
+   "big": {
+    "color": "#e1e1e1",
+    "font": "title"
+   },
+   "chip": {
+    "background-color": "#2a2a2a",
+    "border-radius": "3.75mm",
+    "height": "7.5mm",
+    "width": "7.5mm"
+   },
+   "dot": {
+    "background-color": "#e1e1e1",
+    "border-radius": "1.25mm",
+    "height": "2.5mm",
+    "width": "2.5mm"
+   },
+   "feature": {
+    "background-color": "#2a2a2a",
+    "border-radius": "4.5mm",
+    "color": "#e1e1e1",
+    "font": "icon",
+    "height": "9mm",
+    "while": [
+     {
+      "background-color": "#353535",
+      "state": "pressed"
+     }
+    ],
+    "width": "9mm"
+   },
+   "fill": {
+    "background-color": "#009ac7",
+    "border-radius": "2mm"
+   },
+   "fill_light": {
+    "background-color": "#ffc107",
+    "border-radius": "2mm"
+   },
+   "fill_shade": {
+    "background-color": "#aa8ecf",
+    "border-radius": "2mm"
+   },
+   "glyph": {
+    "color": "#b4b4b4",
+    "font": "icon",
+    "tint": "#b4b4b4"
+   },
+   "glyph_key": {
+    "font": "icon"
+   },
+   "ha_ico": {
+    "align": "center",
+    "background-color": "#353535",
+    "border-radius": "4mm",
+    "height": "6.5mm",
+    "justify": "center",
+    "when": {
+     "regular": {
+      "height": "8mm",
+      "width": "8mm"
+     }
+    },
+    "width": "6.5mm"
+   },
+   "ha_name": {
+    "font": "label",
+    "width": "fill"
+   },
+   "ha_note": {
+    "color": "#b4b4b4",
+    "font": "caption",
+    "width": "fill"
+   },
+   "ha_tile": {
+    "align": "center",
+    "background-color": "#1c1c1c",
+    "border-color": "#2c2c2c",
+    "border-radius": "2mm",
+    "border-width": 1,
+    "gap": "1.5mm",
+    "height": "12mm",
+    "padding": "1.5mm",
+    "when": {
+     "round": {
+      "gap": "1mm",
+      "padding": "1mm"
+     }
+    },
+    "while": [
+     {
+      "background-color": "#2a2a2a",
+      "state": "pressed"
+     }
+    ],
+    "width": "fill"
+   },
+   "head": {
+    "border-radius": "2mm",
+    "while": [
+     {
+      "background-color": "#2a2a2a",
+      "state": "pressed"
+     }
+    ]
+   },
+   "key": {
+    "background-color": "#2a2a2a",
+    "border-radius": "1.5mm",
+    "color": "#e1e1e1",
+    "font": "label",
+    "height": "7mm",
+    "while": [
+     {
+      "background-color": "#009ac7",
+      "background-opacity": 20,
+      "duration": 0,
+      "state": "checked"
+     },
+     {
+      "background-color": "#353535",
+      "state": "pressed"
+     }
+    ]
+   },
+   "lit": {
+    "color": "#111111",
+    "tint": "#111111"
+   },
+   "name": {
+    "color": "#e1e1e1",
+    "font": "label"
+   },
+   "rail": {
+    "background-color": "#2a2a2a",
+    "border-radius": "2mm"
+   },
+   "state": {
+    "color": "#b4b4b4",
+    "font": "label"
+   },
+   "status": {
+    "color": "#e1e1e1",
+    "font": "title"
+   },
+   "step": {
+    "background-color": "#2a2a2a",
+    "border-radius": "3.5mm",
+    "color": "#e1e1e1",
+    "font": "icon",
+    "height": "7mm",
+    "while": [
+     {
+      "background-color": "#353535",
+      "state": "pressed"
+     }
+    ],
+    "width": "7mm"
+   },
+   "tile": {
+    "background-color": "#1c1c1c",
+    "border-color": "#2c2c2c",
+    "border-radius": "2.5mm",
+    "border-width": 1,
+    "padding": "1.5mm",
+    "while": [
+     {
+      "background-color": "#2a2a2a",
+      "state": "pressed"
+     }
+    ]
+   },
+   "title": {
+    "color": "#e1e1e1",
+    "font": "title"
+   },
+   "tone_cool": {
+    "background-color": "#2b9af2"
+   },
+   "tone_danger": {
+    "background-color": "#dd7b72"
+   },
+   "tone_heat": {
+    "background-color": "#ff6f22"
+   },
+   "tone_light": {
+    "background-color": "#ffc107"
+   },
+   "tone_ok": {
+    "background-color": "#5baa5e"
+   },
+   "tone_shade": {
+    "background-color": "#aa8ecf"
+   },
+   "tone_warn": {
+    "background-color": "#ffa600"
+   },
+   "tone_water": {
+    "background-color": "#00bcd4"
+   },
+   "trace": {
+    "stroke-color": "#009ac7",
+    "stroke-width": 2
+   }
+  },
+  "components": {
+   "ha_tile": {
+    "params": {
+     "busy": 0,
+     "icon": null,
+     "lines": 1,
+     "lit": "{on}",
+     "lit_fill": 100,
+     "lit_icon": "bg",
+     "name": null,
+     "note": "{on == 1 ? 'On' : 'Off'}",
+     "spin": 0,
+     "spin_symmetry": 4,
+     "tone": "#009ac7"
+    },
+    "root": {
+     "children": [
+      {
+       "checked": "{lit}",
+       "children": [
+        {
+         "alt": "icon",
+         "src": {
+          "param": "icon"
+         },
+         "tint": "#e1e1e1",
+         "type": "image",
+         "while": [
+          {
+           "state": "{lit}",
+           "tint": {
+            "param": "lit_icon"
+           }
+          },
+          {
+           "alternate": false,
+           "duration": 375,
+           "repeat": -1,
+           "rotate": {
+            "from": 0,
+            "to": 90
+           },
+           "state": "{spin * on}",
+           "timing-function": "linear"
+          },
+          {
+           "scale": 90,
+           "state": "pressed"
+          }
+         ]
+        }
+       ],
+       "class": "ha_ico",
+       "style": {
+        "while": [
+         {
+          "background-color": {
+           "param": "tone"
+          },
+          "background-opacity": {
+           "param": "lit_fill"
+          },
+          "state": "checked"
+         },
+         {
+          "background-color": "#009ac7",
+          "duration": 700,
+          "repeat": -1,
+          "state": "{busy * 2 + lit == 2}",
+          "timing-function": "ease-in-out"
+         },
+         {
+          "background-color": "#353535",
+          "duration": 700,
+          "repeat": -1,
+          "state": "{busy * 2 + lit == 3}",
+          "timing-function": "ease-in-out"
+         },
+         {
+          "background-color": "#dd7b72",
+          "duration": 150,
+          "state": "{busy == 2}"
+         }
+        ]
+       },
+       "type": "row",
+       "when": {
+        "round": {
+         "hidden": true
+        }
+       }
+      },
+      {
+       "children": [
+        {
+         "class": "ha_name",
+         "max-lines": {
+          "param": "lines"
+         },
+         "text": {
+          "param": "name"
+         },
+         "type": "label"
+        },
+        {
+         "class": "ha_note",
+         "text": {
+          "param": "note"
+         },
+         "type": "label"
+        }
+       ],
+       "gap": 0,
+       "justify": "center",
+       "type": "col",
+       "width": "fill"
+      }
+     ],
+     "class": "ha_tile",
+     "height": "hug",
+     "min-height": "12mm",
+     "on": {
+      "tap": {
+       "emit": "toggle",
+       "set": {
+        "on": "{1 - on}"
+       }
+      }
+     },
+     "type": "row"
+    }
+   }
+  },
+  "globals": {
+   "g.time.hour": 0,
+   "g.time.minute": 0,
+   "g.time.valid": 0
+  },
+  "id": "ha_screen",
+  "lumilang": 1,
+  "root": {
+   "align": "center",
+   "children": [
+    {
+     "align": "center",
+     "children": [
+      {
+       "children": [
+        {
+         "class": "status",
+         "hidden": "{g.time.hour >= 10}",
+         "text": "0",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "text": "{g.time.hour}",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "text": ":",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "hidden": "{g.time.minute >= 10}",
+         "text": "0",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "text": "{g.time.minute}",
+         "type": "label"
+        }
+       ],
+       "gap": 0,
+       "hidden": "{g.time.valid == 0}",
+       "type": "row"
+      }
+     ],
+     "height": "4.3mm",
+     "id": "head",
+     "type": "row",
+     "width": "68.8mm"
+    },
+    {
+     "children": [
+      {
+       "at": [
+        24.27,
+        15.04
+       ],
+       "busy": "{t0.busy}",
+       "height": "12.1mm",
+       "icon": "mdi:toggle-switch-variant",
+       "id": "t0",
+       "lines": 2,
+       "name": "switch.fan",
+       "note": "{t0.txt}",
+       "tone": "#ffc107",
+       "type": "ha_tile",
+       "width": "33.2mm"
+      }
+     ],
+     "height": "fill",
+     "id": "grid",
+     "type": "box",
+     "width": "68.8mm"
+    },
+    {
+     "height": "3.9mm",
+     "id": "dots",
+     "type": "row",
+     "width": "68.8mm"
+    }
+   ],
+   "gap": 0,
+   "height": "fill",
+   "style": {
+    "background-color": "#111111"
+   },
+   "type": "col",
+   "width": "fill"
+  }
+ },
+ "patches": [
+  {
+   "t0.busy": 1
+  },
+  {
+   "t0.busy": 2,
+   "t0.on": 0,
+   "t0.txt": "Off"
+  }
+ ],
+ "state": {
+  "t0.busy": 0,
+  "t0.on": 0,
+  "t0.txt": "Off"
+ }
+}

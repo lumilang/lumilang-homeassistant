@@ -1,0 +1,229 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { AssistEntry, LinkStatus } from "../src/api/types";
+import { ConnectAi, boardOf, fitScale, phaseOf } from "../src/connect/ConnectAi";
+import { flappyDocument, flappySession, stateOf, stepWorld } from "../src/connect/flappy";
+import { App } from "../src/context";
+import { translator } from "../src/i18n";
+import { FALLBACK_BOARDS } from "../src/model/boards";
+
+afterEach(cleanup);
+const t = translator("en");
+const entry = (over: Partial<AssistEntry>): AssistEntry => ({ id: "e1", time: "2026-10-10T10:00:00+00:00", link: "l1", board: "480x320", errors: 0, warnings: 0, touch_errors: null, findings: [], pictures: 1, caught_up: false, ...over });
+const link = (over: Partial<LinkStatus["links"][number]> = {}) => ({ id: "l1", expires_at: Date.now() / 1000 + 600, first_seen: null, others: 0, ops: 0, missed: 0, pad_gone: false, ...over });
+
+function mount(status: LinkStatus = { enabled: true, state: "online", links: [] }, boards = FALLBACK_BOARDS) {
+  let push: (e: AssistEntry[], dropped?: number) => void = () => {};
+  const api: any = {
+    subscribeAssist: vi.fn(async (cb: (e: AssistEntry[], dropped?: number) => void) => { push = cb; cb([], 0); return () => {}; }),
+    assistGet: vi.fn(async () => ({ renderings: [{ board: "480x320", png: "AAAA" }] })),
+    assistDelete: vi.fn(async () => {}),
+    linkStatus: vi.fn(async () => status),
+    linkPreview: vi.fn(async () => ({ consent: { domains: ["light"], names: true, areas: true, safety: [], exclude: [] }, domains: [{ domain: "light", count: 4, ticked: true }], safety: [], catalog: {}, pad: null, sha: "s" })),
+    linkCreate: vi.fn(async () => ({ link_id: "l1", url: "https://mcp.example/mcp/l/secret", expires_at: Date.now() / 1000 + 600 })),
+    subscribePanels: vi.fn(async () => () => {}),
+    previewBundle: vi.fn(() => new Promise(() => {})),
+    tryEntry: vi.fn(() => new Promise(() => {})),
+  };
+  const toast = vi.fn();
+  const ctx: any = { api, t, toast, confirm: vi.fn(async () => true), boards, navigate: vi.fn() };
+  render(<App.Provider value={ctx}><ConnectAi /></App.Provider>);
+  return { api, toast, push: (e: AssistEntry[], dropped = 0) => act(() => push(e, dropped)) };
+}
+
+describe("Connect your own AI", () => {
+  it("waits with the three steps, the link one line about what it shares, and the game on the glass", async () => {
+    const { api } = mount();
+    await screen.findByText("Make an MCP link");
+    expect(screen.getByText("Add it to your assistant")).toBeTruthy();
+    expect(screen.getByText("Ask it for a screen")).toBeTruthy();
+    expect(await screen.findByText(/It will see 4 entities: Light/)).toBeTruthy();
+    expect(screen.getByText("Make a link to begin")).toBeTruthy();
+    expect(screen.getByText("Meanwhile, tap the screen to play.")).toBeTruthy();
+    // The glass asks for the renderer; the game is its session, not HA's Try it.
+    await waitFor(() => expect(api.previewBundle).toHaveBeenCalled());
+    expect(api.tryEntry).not.toHaveBeenCalled();
+  });
+
+  it("makes the MCP link with the consent it showed, and switches the client steps by tab", async () => {
+    const { api } = mount();
+    await screen.findByText(/It will see 4 entities/); // Create quotes the answer it showed
+    fireEvent.click(screen.getByText("Create the link"));
+    await waitFor(() => expect(api.linkCreate).toHaveBeenCalledWith(null, expect.objectContaining({ domains: ["light"] }), "s"));
+    expect(((await screen.findByLabelText(/Your link, valid until/)) as HTMLInputElement).value).toBe("https://mcp.example/mcp/l/secret");
+    expect(screen.getByRole("tabpanel").textContent).toMatch(/^Claude: Settings, Connectors/);
+    fireEvent.click(screen.getByRole("tab", { name: "ChatGPT" }));
+    expect(screen.getByRole("tabpanel").textContent).toMatch(/^ChatGPT: Developer mode/);
+  });
+
+  it("keeps the link it made in view, with Copy, when the first version lands and when versions are there already", async () => {
+    // The audit: Create the link folded the Connection card (it followed the phase) and the link went out of sight.
+    const { push } = mount();
+    await screen.findByText(/It will see 4 entities/);
+    fireEvent.click(screen.getByText("Create the link"));
+    await screen.findByLabelText(/Your link, valid until/);
+    push([entry({ id: "a" })]); // the page turns from the steps to the versions
+    await screen.findByText("Versions");
+    const url = (await screen.findByLabelText(/Your link, valid until/)) as HTMLInputElement;
+    expect(url.value).toBe("https://mcp.example/mcp/l/secret");
+    expect(url.closest("details")!.open).toBe(true);
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeTruthy();
+  });
+
+  it("opens the Connection card with versions there and no link, and keeps it open after Create the link", async () => {
+    const { push } = mount();
+    push([entry({ id: "a" })]);
+    await screen.findByText("Versions");
+    const card = () => screen.getByText("Connection").closest("details")!;
+    await waitFor(() => expect(card().open).toBe(true));
+    await screen.findByText(/It will see 4 entities/);
+    fireEvent.click(screen.getByText("Create the link"));
+    await screen.findByLabelText(/Your link, valid until/);
+    expect(card().open).toBe(true);
+  });
+
+  it("says when the assistant has connected", async () => {
+    mount({ enabled: true, state: "online", links: [link({ first_seen: Date.now() / 1000 })] });
+    expect(await screen.findByText("Connected. Waiting for its first picture")).toBeTruthy();
+  });
+
+  it("turns into versions beside the glass when the first picture lands, and follows the newest", async () => {
+    const { api, toast, push } = mount();
+    await screen.findByText("Make an MCP link");
+    push([entry({ id: "a" })]);
+    expect(await screen.findByText("Versions")).toBeTruthy();
+    expect(toast).toHaveBeenCalledWith("Your assistant's first picture is here");
+    await waitFor(() => expect(api.tryEntry).toHaveBeenCalledWith(expect.objectContaining({ entry_id: "a" }), expect.any(Function)));
+    push([entry({ id: "b", warnings: 1, findings: [{ id: "x", path: "/", severity: "warning", message: "too small" }] }), entry({ id: "a" })]);
+    await waitFor(() => expect(api.tryEntry).toHaveBeenCalledWith(expect.objectContaining({ entry_id: "b" }), expect.any(Function)));
+    expect(toast).toHaveBeenCalledWith("A new version from your assistant");
+    expect(screen.getByText("too small")).toBeTruthy();
+    // An older version picked: a new one is announced but not jumped to.
+    fireEvent.click(screen.getByText("Version 1"));
+    await waitFor(() => expect(api.tryEntry).toHaveBeenLastCalledWith(expect.objectContaining({ entry_id: "a" }), expect.any(Function)));
+    push([entry({ id: "c", link: "l2" }), entry({ id: "b" }), entry({ id: "a" })]);
+    await screen.findByText("Version 3");
+    expect(api.tryEntry).toHaveBeenLastCalledWith(expect.objectContaining({ entry_id: "a" }), expect.any(Function));
+    expect(screen.getByText("Earlier link")).toBeTruthy();
+    fireEvent.click(screen.getByText("Go to newest"));
+    await waitFor(() => expect(api.tryEntry).toHaveBeenLastCalledWith(expect.objectContaining({ entry_id: "c" }), expect.any(Function)));
+  });
+
+  it("says how many older versions the history no longer lists, and nothing while it lists them all", async () => {
+    const { push } = mount();
+    await screen.findByText("Make an MCP link");
+    push([entry({ id: "a" })]);
+    await screen.findAllByText("Version 1");
+    expect(screen.queryByText(/no longer listed/)).toBeNull();
+    push([entry({ id: "a" })], 3);
+    expect((await screen.findByRole("note")).textContent).toBe("3 older versions are no longer listed: Home Assistant keeps the newest 200 versions, at most 8 MB");
+  });
+
+  it("knows the phase, the board and the scale", () => {
+    expect(phaseOf(null)).toBe("start");
+    expect(phaseOf({ enabled: true, state: "online", links: [link({ expires_at: 1 })] })).toBe("start");
+    expect(phaseOf({ enabled: true, state: "online", links: [link()] })).toBe("connect");
+    expect(phaseOf({ enabled: true, state: "online", links: [link({ first_seen: 1 })] })).toBe("connected");
+    const fallback = FALLBACK_BOARDS[1];
+    expect(boardOf(entry({ board: "480x320" }), FALLBACK_BOARDS, fallback).id).toBe("dlc35010r");
+    expect(boardOf(entry({ board: "junk" }), FALLBACK_BOARDS, fallback)).toBe(fallback);
+    // A size no catalogue board has is the user's screen, drawn as a glass of its own (2026-10-11): never the fallback.
+    const own = boardOf(entry({ board: "1024x600@170" }), FALLBACK_BOARDS, fallback);
+    expect([own.w, own.h, own.dpi, own.shape, own.id.startsWith("custom:")]).toEqual([1024, 600, 170, "rect", true]);
+    expect(boardOf(entry({ board: "720x720-round" }), FALLBACK_BOARDS, fallback)).toMatchObject({ w: 720, h: 720, dpi: 160, shape: "round" });
+    expect(boardOf(entry({ board: "gc9a01" }), FALLBACK_BOARDS, fallback).id).toBe("gc9a01"); // the cloud's board id
+    const small = FALLBACK_BOARDS[2]; // 320 x 240
+    expect(fitScale(small, 0, Infinity, 1)).toBe(1);
+    // Room to spare: whole device pixels per panel pixel, as many as the width and the height allow.
+    expect(fitScale(small, 10_000, 500, 1)).toBe(1);
+    expect(fitScale(small, 900, 700, 1)).toBe(2);
+    expect(fitScale(small, 2000, 2000, 1)).toBe(5);
+    expect(fitScale(small, 900, 700, 2)).toBe(2.5); // 5 device pixels at 2x
+    expect(fitScale(small, 500, 700, 3)).toBeCloseTo(4 / 3); // 4 device pixels at 3x, never a fraction of one
+    // Too narrow: smaller than natural to fit, an e-paper glass by whole device pixels where it can.
+    expect(fitScale(FALLBACK_BOARDS[1], 300, Infinity, 1)).toBeLessThan(300 / 480);
+    const paper = { ...small, kind: "epaper" as const, color: "bwr" };
+    expect(fitScale(paper, 300, Infinity, 2)).toBe(0.5);
+    expect(fitScale(paper, 300, Infinity, 1)).toBeLessThan(1); // narrower than one device pixel each: it still fits
+  });
+
+  it("says a version has no picture, and lists the version's findings and the connection under the glass", async () => {
+    const { api, push } = mount();
+    await screen.findByText("Make an MCP link");
+    push([entry({ id: "b", warnings: 1, findings: [{ id: "x", path: "/", severity: "warning", message: "light.ghost: no such entity" }] }), entry({ id: "a", pictures: 0 })]);
+    expect(await screen.findByText("No picture yet")).toBeTruthy();
+    expect(api.assistGet).toHaveBeenCalledTimes(1); // only the version that has one is fetched
+    expect(screen.getByText("What Home Assistant found")).toBeTruthy();
+    expect(screen.getByText("light.ghost: no such entity")).toBeTruthy();
+    expect(screen.getByText("Connection")).toBeTruthy();
+    fireEvent.click(screen.getByText("Version 1"));
+    expect(await screen.findByText("Home Assistant found nothing to fix in this version.")).toBeTruthy();
+    expect(screen.getAllByText(/the preview draws it live/).length).toBeGreaterThan(0);
+  });
+
+  it("draws an e-paper version on paper and any other in the board's colours", async () => {
+    const boards = [...FALLBACK_BOARDS, { id: "nm-epd-420", name: "EPD", w: 400, h: 300, dpi: 119, shape: "rect" as const, touch: false, color: "bwr", kind: "epaper" as const, nodes: 100, product: true }];
+    const { push } = mount(undefined, boards);
+    await screen.findByText("Make an MCP link");
+    push([entry({ id: "p", board: "nm-epd-420" })]);
+    await screen.findByText("Versions");
+    expect(document.querySelector(".cai-glass .glass")!.classList.contains("light")).toBe(true);
+    expect(document.querySelector(".cai-glass .glass .paper")).toBeTruthy();
+    push([entry({ id: "l", board: "480x320" }), entry({ id: "p", board: "nm-epd-420" })]);
+    await waitFor(() => expect(document.querySelector(".cai-glass .glass")!.classList.contains("light")).toBe(false));
+    expect(document.querySelector(".cai-glass .glass .paper")).toBeNull();
+  });
+});
+
+describe("the waiting game", () => {
+  const words = { tap: t("cai.game.tap"), score: (n: number) => t("cai.game.score", { n }) };
+  let seed = 3;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+  it("plays itself for a long time without touching a pipe, and scores", () => {
+    let w: any = null;
+    // Reach the world through the session's first state, then step the pure function.
+    const start = { by: 45, vy: 0, px: [70, 116, 162], gy: [40, 50, 45], gx: 0, score: 0, passed: [false, false, false], mode: "play" as const, overAt: 0, t: 0 };
+    w = { ...start, mode: "auto" };
+    for (let i = 0; i < 1500; i++) w = stepWorld(w, 0.04, rand, i * 40);
+    expect(w.mode).toBe("auto");
+    expect(w.score).toBeGreaterThan(10);
+    // The same flight under a player who never taps ends on the ground, then plays itself again.
+    let p: any = { ...start };
+    let over = false;
+    for (let i = 0; i < 400 && !over; i++) { p = stepWorld(p, 0.04, rand, i * 40); over = p.mode === "over"; }
+    expect(over).toBe(true);
+    for (let i = 0; i < 100; i++) p = stepWorld(p, 0.04, rand, 20_000 + i * 40);
+    expect(p.mode).toBe("auto");
+    expect(stateOf(p, words)).toMatchObject({ show_hint: 1, hint: "Tap to play" });
+  });
+
+  it("is one widget of shapes and two labels, tapped as a whole", () => {
+    const d: any = flappyDocument(480, 320);
+    expect(d.root.on.tap).toBe("flap");
+    expect(d.root.children.map((c: any) => c.type)).toEqual(["shapes", "label", "label"]);
+    // Every coordinate written as a number keeps two decimals at most (lumilangcheck refuses a third).
+    const nums = JSON.stringify(d).match(/-?\d+\.\d+/g) ?? [];
+    expect(nums.filter((n) => !/^-?\d+\.\d{1,2}$/.test(n) && !JSON.stringify(d).includes(`* ${n}`))).toEqual([]);
+  });
+
+  it("sends the document, then patches, and a tap on the glass is a flap that hands the game over", async () => {
+    vi.useFakeTimers();
+    const sent: [string, string][] = [];
+    const s = await flappySession({ w: 480, h: 320 }, words, () => 0.5)((l, p) => sent.push([l, p]));
+    expect(sent.map(([l]) => l)).toEqual(["dn/lumilang/theme", "dn/lumilang/doc", "dn/lumilang/state"]);
+    vi.advanceTimersByTime(200);
+    expect(sent.at(-1)![0]).toBe("dn/lumilang/patch");
+    expect(JSON.parse(sent.at(-1)![1]).show_hint).toBe(1);
+    await s.emit("up/lumilang/emit", JSON.stringify({ doc: "flappy", v: "flap" }));
+    vi.advanceTimersByTime(80);
+    const after = JSON.parse(sent.at(-1)![1]);
+    expect(after.show_hint).toBe(0);
+    expect(after.score).toBe("0");
+    s.stop();
+    const n = sent.length;
+    vi.advanceTimersByTime(500);
+    expect(sent.length).toBe(n);
+    vi.useRealTimers();
+  });
+});

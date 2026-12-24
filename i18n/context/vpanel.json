@@ -1,0 +1,32 @@
+{
+  "prefixes": {
+    "": "Shown in place of the panel's screen when a browser acts as a panel (virtual panel) or mirrors one (live view). One or two short sentences; button labels a few words."
+  },
+  "keys": {
+    "card_description": "The dashboard card's description in Home Assistant's card picker.",
+    "retry": "A button.",
+    "use_here": "A button.",
+    "push": "A button.",
+    "open_panels": "A button that opens Displays > Panels; keep the arrow.",
+    "back": "A button's tooltip: the arrow in the page header that leaves the page.",
+    "cancel": "A button.",
+    "open_device": "A link in the live view's header to the panel's page in Home Assistant's device registry.",
+    "open_displays": "A menu item that opens the Displays app.",
+    "exit_panel": "A menu item: this browser stops being a panel.",
+    "menu": "The tooltip of the corner menu button of a browser acting as a panel.",
+    "details": "The tooltip of an info button that shows which renderer drew the live view.",
+    "adopt": "A button; the same words as intro_title.",
+    "intro_title": "The title of a card that asks whether this browser should become a panel.",
+    "st_online": "A panel's status under its name.",
+    "st_offline": "A panel's status under its name.",
+    "live_title": "The page title when the panel's name is not known."
+  },
+  "placeholders": {
+    "app": "another app's name",
+    "board": "a board's name",
+    "error": "an error's text",
+    "fw": "a firmware version",
+    "id": "a panel's id",
+    "since": "a time or date"
+  }
+}

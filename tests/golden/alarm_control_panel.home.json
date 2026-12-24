@@ -1,0 +1,677 @@
+{
+ "actions": {
+  "t0.arm_away": [
+   {
+    "action": "alarm_control_panel.alarm_arm_away",
+    "data": {
+     "code": "{{ ((value | int(0)) | abs | string)[1:] }}"
+    },
+    "target": {
+     "entity_id": "alarm_control_panel.home"
+    }
+   }
+  ],
+  "t0.arm_home": [
+   {
+    "action": "alarm_control_panel.alarm_arm_home",
+    "data": {
+     "code": "{{ ((value | int(0)) | abs | string)[1:] }}"
+    },
+    "target": {
+     "entity_id": "alarm_control_panel.home"
+    }
+   }
+  ],
+  "t0.disarm": [
+   {
+    "action": "alarm_control_panel.alarm_disarm",
+    "data": {
+     "code": "{{ ((value | int(0)) | abs | string)[1:] }}"
+    },
+    "target": {
+     "entity_id": "alarm_control_panel.home"
+    }
+   }
+  ]
+ },
+ "bindings": {
+  "t0.tone": {
+   "as": "number",
+   "default": 0,
+   "entity_id": "alarm_control_panel.home",
+   "map": {
+    "armed_away": 4,
+    "armed_custom_bypass": 4,
+    "armed_home": 4,
+    "armed_night": 4,
+    "armed_vacation": 4,
+    "arming": 6,
+    "pending": 6,
+    "triggered": 5
+   }
+  },
+  "t0.txt": {
+   "as": "string",
+   "default": "Entity not available",
+   "entity_id": "alarm_control_panel.home",
+   "map": {
+    "unavailable": "Unavailable",
+    "unknown": "Unknown"
+   }
+  }
+ },
+ "document": {
+  "classes": {
+   "big": {
+    "color": "fg",
+    "font": "title"
+   },
+   "chip": {
+    "background-color": "surface-2",
+    "border-radius": "3.75mm",
+    "height": "7.5mm",
+    "width": "7.5mm"
+   },
+   "dot": {
+    "background-color": "fg",
+    "border-radius": "1.25mm",
+    "height": "2.5mm",
+    "width": "2.5mm"
+   },
+   "feature": {
+    "background-color": "surface-2",
+    "border-radius": "4.5mm",
+    "color": "fg",
+    "font": "icon",
+    "height": "9mm",
+    "states": {
+     "pressed": {
+      "background-color": "surface-3"
+     }
+    },
+    "width": "9mm"
+   },
+   "fill": {
+    "background-color": "accent",
+    "border-radius": "2mm"
+   },
+   "fill_light": {
+    "background-color": "light",
+    "border-radius": "2mm"
+   },
+   "fill_shade": {
+    "background-color": "shade",
+    "border-radius": "2mm"
+   },
+   "glyph": {
+    "color": "muted",
+    "font": "icon"
+   },
+   "glyph_key": {
+    "font": "icon"
+   },
+   "head": {
+    "border-radius": "2mm",
+    "states": {
+     "pressed": {
+      "background-color": "surface-2"
+     }
+    }
+   },
+   "key": {
+    "background-color": "surface-2",
+    "border-radius": "1.5mm",
+    "color": "fg",
+    "font": "label",
+    "height": "7mm",
+    "states": {
+     "checked": {
+      "background-color": "accent",
+      "background-opacity": 20
+     },
+     "pressed": {
+      "background-color": "surface-3"
+     }
+    }
+   },
+   "lit": {
+    "color": "bg"
+   },
+   "name": {
+    "color": "fg",
+    "font": "label"
+   },
+   "rail": {
+    "background-color": "surface-2",
+    "border-radius": "2mm"
+   },
+   "state": {
+    "color": "muted",
+    "font": "label"
+   },
+   "status": {
+    "color": "fg",
+    "font": "title"
+   },
+   "step": {
+    "background-color": "surface-2",
+    "border-radius": "3.5mm",
+    "color": "fg",
+    "font": "icon",
+    "height": "7mm",
+    "states": {
+     "pressed": {
+      "background-color": "surface-3"
+     }
+    },
+    "width": "7mm"
+   },
+   "tile": {
+    "background-color": "surface-1",
+    "border-color": "outline",
+    "border-radius": "2.5mm",
+    "border-width": 1,
+    "padding": "1.5mm",
+    "states": {
+     "pressed": {
+      "background-color": "surface-2"
+     }
+    }
+   },
+   "title": {
+    "color": "fg",
+    "font": "title"
+   },
+   "tone_cool": {
+    "background-color": "cool"
+   },
+   "tone_danger": {
+    "background-color": "danger"
+   },
+   "tone_heat": {
+    "background-color": "heat"
+   },
+   "tone_light": {
+    "background-color": "light"
+   },
+   "tone_ok": {
+    "background-color": "ok"
+   },
+   "tone_shade": {
+    "background-color": "shade"
+   },
+   "tone_warn": {
+    "background-color": "warn"
+   },
+   "tone_water": {
+    "background-color": "water"
+   },
+   "trace": {
+    "stroke-color": "accent",
+    "stroke-width": 2
+   }
+  },
+  "components": {
+   "opener": {
+    "params": {
+     "icon": null,
+     "lines": 1,
+     "name": null
+    },
+    "root": {
+     "align": "center",
+     "children": [
+      {
+       "align": "center",
+       "children": [
+        {
+         "class": [
+          "glyph",
+          "{tone > 0 ? 'lit' : ''}"
+         ],
+         "text": {
+          "param": "icon"
+         },
+         "type": "label"
+        }
+       ],
+       "class": [
+        "chip",
+        "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
+       ],
+       "justify": "center",
+       "type": "col"
+      },
+      {
+       "children": [
+        {
+         "class": "name",
+         "max-lines": {
+          "param": "lines"
+         },
+         "text": {
+          "param": "name"
+         },
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "width": "fill"
+        },
+        {
+         "class": "state",
+         "text": "{txt}",
+         "type": "label",
+         "width": "fill"
+        }
+       ],
+       "gap": "0.5mm",
+       "justify": "center",
+       "type": "col",
+       "width": "fill"
+      }
+     ],
+     "class": "tile",
+     "gap": "2mm",
+     "on": {
+      "tap": {
+       "set": {
+        "sheet": 1
+       }
+      }
+     },
+     "type": "row"
+    }
+   }
+  },
+  "globals": {
+   "g.time.hour": 0,
+   "g.time.minute": 0,
+   "g.time.valid": 0
+  },
+  "id": "ha_screen",
+  "layers": [
+   {
+    "anchor": "fill",
+    "dismiss": "button",
+    "hidden": "{t0.sheet < 1}",
+    "id": "t0s",
+    "root": {
+     "children": [
+      {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": "dot",
+           "hidden": "{t0.sheet < 10}",
+           "type": "box"
+          },
+          {
+           "class": "dot",
+           "hidden": "{t0.sheet < 100}",
+           "type": "box"
+          },
+          {
+           "class": "dot",
+           "hidden": "{t0.sheet < 1000}",
+           "type": "box"
+          },
+          {
+           "class": "dot",
+           "hidden": "{t0.sheet < 10000}",
+           "type": "box"
+          },
+          {
+           "class": "dot",
+           "hidden": "{t0.sheet < 100000}",
+           "type": "box"
+          },
+          {
+           "class": "dot",
+           "hidden": "{t0.sheet < 1000000}",
+           "type": "box"
+          }
+         ],
+         "gap": "2mm",
+         "height": "7mm",
+         "justify": "center",
+         "type": "row",
+         "width": "fill"
+        },
+        {
+         "class": "feature",
+         "id": "t0s_x",
+         "on": {
+          "tap": {
+           "set": {
+            "t0.sheet": 0
+           }
+          }
+         },
+         "text": "",
+         "type": "button"
+        }
+       ],
+       "gap": "2mm",
+       "type": "row",
+       "width": "fill"
+      },
+      {
+       "children": [
+        {
+         "class": "key",
+         "id": "t0s_1",
+         "on": {
+          "tap": {
+           "set": {
+            "t0.sheet": "{t0.sheet < 1000000 ? t0.sheet * 10 + 1 : t0.sheet}"
+           }
+          }
+         },
+         "text": "1",
+         "type": "button",
+         "width": "fill"
+        },
+        {
+         "class": "key",
+         "id": "t0s_2",
+         "on": {
+          "tap": {
+           "set": {
+            "t0.sheet": "{t0.sheet < 1000000 ? t0.sheet * 10 + 2 : t0.sheet}"
+           }
+          }
+         },
+         "text": "2",
+         "type": "button",
+         "width": "fill"
+        },
+        {
+         "class": "key",
+         "id": "t0s_3",
+         "on": {
+          "tap": {
+           "set": {
+            "t0.sheet": "{t0.sheet < 1000000 ? t0.sheet * 10 + 3 : t0.sheet}"
+           }
+          }
+         },
+         "text": "3",
+         "type": "button",
+         "width": "fill"
+        },
+        {
+         "class": "key",
+         "id": "t0s_4",
+         "on": {
+          "tap": {
+           "set": {
+            "t0.sheet": "{t0.sheet < 1000000 ? t0.sheet * 10 + 4 : t0.sheet}"
+           }
+          }
+         },
+         "text": "4",
+         "type": "button",
+         "width": "fill"
+        },
+        {
+         "class": "key",
+         "id": "t0s_5",
+         "on": {
+          "tap": {
+           "set": {
+            "t0.sheet": "{t0.sheet < 1000000 ? t0.sheet * 10 + 5 : t0.sheet}"
+           }
+          }
+         },
+         "text": "5",
+         "type": "button",
+         "width": "fill"
+        },
+        {
+         "class": "key",
+         "id": "t0s_6",
+         "on": {
+          "tap": {
+           "set": {
+            "t0.sheet": "{t0.sheet < 1000000 ? t0.sheet * 10 + 6 : t0.sheet}"
+           }
+          }
+         },
+         "text": "6",
+         "type": "button",
+         "width": "fill"
+        },
+        {
+         "class": "key",
+         "id": "t0s_7",
+         "on": {
+          "tap": {
+           "set": {
+            "t0.sheet": "{t0.sheet < 1000000 ? t0.sheet * 10 + 7 : t0.sheet}"
+           }
+          }
+         },
+         "text": "7",
+         "type": "button",
+         "width": "fill"
+        },
+        {
+         "class": "key",
+         "id": "t0s_8",
+         "on": {
+          "tap": {
+           "set": {
+            "t0.sheet": "{t0.sheet < 1000000 ? t0.sheet * 10 + 8 : t0.sheet}"
+           }
+          }
+         },
+         "text": "8",
+         "type": "button",
+         "width": "fill"
+        },
+        {
+         "class": "key",
+         "id": "t0s_9",
+         "on": {
+          "tap": {
+           "set": {
+            "t0.sheet": "{t0.sheet < 1000000 ? t0.sheet * 10 + 9 : t0.sheet}"
+           }
+          }
+         },
+         "text": "9",
+         "type": "button",
+         "width": "fill"
+        },
+        {
+         "class": "key",
+         "id": "t0s_0",
+         "on": {
+          "tap": {
+           "set": {
+            "t0.sheet": "{t0.sheet < 1000000 ? t0.sheet * 10 + 0 : t0.sheet}"
+           }
+          }
+         },
+         "text": "0",
+         "type": "button",
+         "width": "fill"
+        },
+        {
+         "class": [
+          "key",
+          "glyph_key"
+         ],
+         "id": "t0s_bs",
+         "on": {
+          "tap": {
+           "set": {
+            "t0.sheet": "{t0.sheet >= 10 ? floor(t0.sheet / 10) : 1}"
+           }
+          }
+         },
+         "text": "",
+         "type": "button",
+         "width": "fill"
+        }
+       ],
+       "columns": 6,
+       "gap": "1mm",
+       "type": "row",
+       "width": "fill"
+      },
+      {
+       "align": "center",
+       "children": [
+        {
+         "class": "key",
+         "id": "t0s_disarm",
+         "on": {
+          "tap": {
+           "emit": "t0.disarm",
+           "set": {
+            "t0.sheet": "{0 - t0.sheet}"
+           }
+          }
+         },
+         "text": "Disarm",
+         "type": "button",
+         "width": "fill"
+        },
+        {
+         "class": "key",
+         "id": "t0s_arm_home",
+         "on": {
+          "tap": {
+           "emit": "t0.arm_home",
+           "set": {
+            "t0.sheet": "{0 - t0.sheet}"
+           }
+          }
+         },
+         "text": "Home",
+         "type": "button",
+         "width": "fill"
+        },
+        {
+         "class": "key",
+         "id": "t0s_arm_away",
+         "on": {
+          "tap": {
+           "emit": "t0.arm_away",
+           "set": {
+            "t0.sheet": "{0 - t0.sheet}"
+           }
+          }
+         },
+         "text": "Away",
+         "type": "button",
+         "width": "fill"
+        }
+       ],
+       "gap": "2mm",
+       "type": "row",
+       "width": "fill"
+      }
+     ],
+     "gap": "1mm",
+     "height": "fill",
+     "padding": "1.5mm",
+     "style": {
+      "background-color": "bg"
+     },
+     "type": "col",
+     "width": "fill"
+    }
+   }
+  ],
+  "lumilang": 1,
+  "root": {
+   "align": "center",
+   "children": [
+    {
+     "align": "center",
+     "children": [
+      {
+       "children": [
+        {
+         "class": "status",
+         "hidden": "{g.time.hour >= 10}",
+         "text": "0",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "text": "{g.time.hour}",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "text": ":",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "hidden": "{g.time.minute >= 10}",
+         "text": "0",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "text": "{g.time.minute}",
+         "type": "label"
+        }
+       ],
+       "gap": 0,
+       "hidden": "{g.time.valid == 0}",
+       "type": "row"
+      }
+     ],
+     "height": "4.3mm",
+     "id": "head",
+     "type": "row",
+     "width": "68.8mm"
+    },
+    {
+     "children": [
+      {
+       "at": [
+        24.27,
+        15.04
+       ],
+       "height": "12.1mm",
+       "icon": "",
+       "id": "t0",
+       "lines": 2,
+       "name": "Alarm",
+       "type": "opener",
+       "width": "33.2mm"
+      }
+     ],
+     "height": "fill",
+     "id": "grid",
+     "type": "box",
+     "width": "68.8mm"
+    },
+    {
+     "height": "3.9mm",
+     "id": "dots",
+     "type": "row",
+     "width": "68.8mm"
+    }
+   ],
+   "gap": 0,
+   "height": "fill",
+   "style": {
+    "background-color": "bg"
+   },
+   "type": "col",
+   "width": "fill"
+  }
+ },
+ "state": {
+  "t0.sheet": 0
+ }
+}

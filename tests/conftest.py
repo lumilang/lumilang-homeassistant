@@ -1,0 +1,163 @@
+"""Fixtures: a panel entry on HA's (mocked) MQTT."""
+
+from __future__ import annotations
+
+import json
+
+from homeassistant.setup import async_setup_component
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_mqtt_message
+
+# Plugin order follows site-packages' directory order; pytest-aiohttp's fixture would win and freeze the router.
+from pytest_homeassistant_custom_component.plugins import aiohttp_client  # noqa: F401
+
+from custom_components.lumilang.config_flow import LumiLangConfigFlow
+from custom_components.lumilang.const import CONF_ANNOUNCE, CONF_PANEL_ID, CONF_TRANSPORT, DOMAIN, TRANSPORT_HA
+from custom_components.lumilang.wslink import WSLINK
+
+from .fake_store import store_env  # noqa: F401  (the Store tests' fixture)
+from .local_broker_fixtures import broker, lan  # noqa: F401  (the local broker's fixtures)
+from .wslink_wire import PID
+
+ANNOUNCE = {
+    "v": 1,
+    "id": "disp-b2",
+    "name": "Kitchen panel",
+    "model": "dlc35010r",
+    "fw": "0.9.1",
+    "lumilang": 1,
+    "remote": True,
+    "display": {"w": 480, "h": 320, "dpi": 165, "shape": "rect"},
+}
+
+
+@pytest.fixture(autouse=True)
+def auto_enable_custom_integrations(enable_custom_integrations):
+    return
+
+
+@pytest.fixture(autouse=True)
+def ask_first(monkeypatch):
+    """Tests meet the confirm card; test_auto_add.py overrides this to meet the shipped default (HA-91)."""
+
+    async def refuse(self) -> bool:
+        return False
+
+    monkeypatch.setattr(LumiLangConfigFlow, "_async_may_add_automatically", refuse)
+
+
+@pytest.fixture(autouse=True)
+def no_document_wait(monkeypatch):
+    """A restart waits for a retained document the mocked broker never sends (test_foreign_document restores it)."""
+    monkeypatch.setattr("custom_components.lumilang.panel.DOC_SETTLE_S", 0.0)
+
+
+@pytest.fixture(autouse=True)
+def no_library_fetch(monkeypatch):
+    """Setup loads no library, as when it cannot be read (a test passes one in)."""
+
+    async def offline(*_a, **_k) -> None:
+        return None
+
+    monkeypatch.setattr("custom_components.lumilang.library.async_start", offline)
+
+
+@pytest.fixture(autouse=True)
+def base_components_without_assist(monkeypatch):
+    """Each panel's notify entity loads `notify`, whose actions' descriptions name a supported feature; HA checks
+    those against every base component, `ai_task` among them, which needs `hassil` (a conversation requirement the
+    test install lacks). Without it, the check goes without the components that need it."""
+    import importlib
+
+    from homeassistant.helpers import service
+
+    try:
+        service._base_components()
+    except ImportError:
+        found = {}
+        for name in ("light", "lock", "notify", "todo"):
+            found[name] = importlib.import_module(f"homeassistant.components.{name}")
+        monkeypatch.setattr(service, "_base_components", lambda: found)
+
+
+@pytest.fixture(autouse=True)
+def own_config_dir(hass, tmp_path):
+    """The plugin's config folder is one per install, so xdist workers would see each other's screen files."""
+    hass.config.config_dir = str(tmp_path)
+
+
+@pytest.fixture(autouse=True)
+def zeroconf_records(monkeypatch) -> list:
+    """The LAN announcement (discovery_lan) goes to a fake zeroconf: one (action, service info) per call."""
+    records: list = []
+
+    class Announcer:
+        async def async_register_service(self, info, allow_name_change: bool = False) -> None:
+            records.append(("register", info))
+
+        async def async_unregister_service(self, info) -> None:
+            records.append(("unregister", info))
+
+        async def async_update_service(self, info) -> None:
+            records.append(("update", info))
+
+    async def instance(_hass) -> Announcer:
+        return Announcer()
+
+    monkeypatch.setattr("homeassistant.components.zeroconf.async_get_async_instance", instance)
+    return records
+
+
+@pytest.fixture
+def expected_lingering_timers() -> bool:
+    # HA 2026.9's MQTT client leaves its own periodic timer behind the mqtt_mock fixture.
+    return True
+
+
+@pytest.fixture
+def announce() -> dict:
+    return dict(ANNOUNCE)
+
+
+@pytest.fixture
+def entry(announce) -> MockConfigEntry:
+    return MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=announce["id"],
+        title=announce["name"],
+        data={CONF_PANEL_ID: announce["id"], CONF_TRANSPORT: TRANSPORT_HA, CONF_ANNOUNCE: announce},
+    )
+
+
+@pytest.fixture
+async def panel_entry(hass, mqtt_mock, entry):
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+def fire(hass, leaf: str, payload, retain: bool = False, panel: str = "disp-b2") -> None:
+    if not isinstance(payload, str):
+        payload = json.dumps(payload)
+    async_fire_mqtt_message(hass, f"disp/{panel}/{leaf}", payload, retain=retain)
+
+
+def published(mqtt_mock, leaf: str, panel: str = "disp-b2") -> list:
+    """Every payload published to a panel topic, in order, with its retain flag."""
+    topic = f"disp/{panel}/{leaf}"
+    return [(c.args[1], c.args[3]) for c in mqtt_mock.async_publish.call_args_list if c.args[0] == topic]
+
+
+@pytest.fixture
+async def link(hass, hass_client_no_auth):
+    """The integration set up, a client on HA's http app, and a panel's secret."""
+    assert await async_setup_component(hass, DOMAIN, {})
+    state = hass.data[WSLINK]
+    assert state.on, state.reason
+    client = await hass_client_no_auth()
+    state.secret = await state.secrets.async_mint(PID)
+    state.client = client
+    state.heard = []
+    state.link.listeners.append(lambda topic, data, retain: state.heard.append((topic, data, retain)))
+    return state

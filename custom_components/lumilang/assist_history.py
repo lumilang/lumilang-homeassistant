@@ -1,0 +1,177 @@
+"""What an assistant drew (HA-81): each render the cloud sent, kept in Home Assistant's own storage.
+
+An entry is the document, its renderings, the board, the findings and their error and warning counts. At most
+MAX_ENTRIES and MAX_BYTES; the oldest go first, counted in `dropped` (the page says so) and remembered by hash, so a
+catch-up does not pull a dropped or deleted version back. Nothing leaves Home Assistant from here.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import UTC, datetime
+import hashlib
+import json
+from typing import Any
+import uuid
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+from homeassistant.util.hass_dict import HassKey
+
+from .const import DOMAIN
+
+HISTORY: HassKey[AssistHistory] = HassKey(f"{DOMAIN}_assist_history")
+MAX_ENTRIES = 200  # a version without a picture is a few KB; the pictures are what MAX_BYTES bounds
+MAX_BYTES = 8 * 1024 * 1024
+MAX_GONE = 2000  # hashes of dropped and deleted versions remembered, so a catch-up skips them
+
+
+def listed(entry: dict[str, Any]) -> dict[str, Any]:
+    """An entry without its bulk (document, state, pictures): what the sidebar lists."""
+    bulk = ("document", "state", "renderings")
+    return {k: v for k, v in entry.items() if k not in bulk} | {"pictures": len(entry["renderings"])}
+
+
+def digest(document: Any) -> str:
+    return hashlib.sha256(json.dumps(document, sort_keys=True).encode()).hexdigest()
+
+
+def counts(findings: list[dict[str, Any]]) -> tuple[int, int]:
+    """(errors, warnings) of a findings list."""
+    return (
+        sum(f.get("severity") == "error" for f in findings),
+        sum(f.get("severity") == "warning" for f in findings),
+    )
+
+
+class AssistHistory:
+    """The entries, newest last, in `.storage`."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.assist_history")
+        self.entries: list[dict[str, Any]] = []
+        self.dropped = 0  # entries the caps pushed out, since the history began
+        self._gone: list[str] = []  # their hashes and those of deleted entries, newest last
+        self._listeners: list[Callable[[], None]] = []
+
+    @callback
+    def async_listen(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Call `listener` after each change of the entries (an add, a delete); the remover."""
+        self._listeners.append(listener)
+        return lambda: self._listeners.remove(listener)
+
+    def _changed(self) -> None:
+        for listener in list(self._listeners):
+            listener()
+
+    async def async_load(self) -> None:
+        data = await self._store.async_load() or {}
+        self.entries, self.dropped, self._gone = data.get("entries", []), data.get("dropped", 0), data.get("gone", [])
+
+    async def _save(self) -> None:
+        await self._store.async_save({"entries": self.entries, "dropped": self.dropped, "gone": self._gone})
+
+    def _forget(self, entry: dict[str, Any]) -> None:
+        self._gone += [h for h in (entry["version"], entry.get("pad_version")) if h]
+        del self._gone[:-MAX_GONE]
+
+    async def async_add(
+        self,
+        link: str,
+        document: Any,
+        renderings: list[dict[str, str]],
+        findings: list[dict[str, str]],
+        base_version: str | None,
+        board: str | None = None,
+        state: dict[str, Any] | None = None,
+        touch_errors: int | None = None,
+        pad_version: str | None = None,
+        caught_up: bool = False,
+        theme: dict[str, Any] | None = None,
+        when: str | None = None,
+        edited: bool = False,
+        source: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Keep one version; the entry, dropping the oldest while over the caps (counted). The same document sent again
+        for the link's newest entry, or a pad version the link has already, is no new version: its pictures fill that
+        entry if it had none, else it stands (a picture for another board is an entry of its own).
+        `when`: the time the version was made (a caught-up one is placed among the others by it); default now."""
+        same = self._newest(link, digest(document)) or self._pad(link, pad_version)
+        if same is not None and (not renderings or not same["renderings"] or same["board"] == board):
+            if renderings and not same["renderings"]:
+                same.update(renderings=renderings, board=board, state=state, touch_errors=touch_errors, theme=theme)
+                same["pad_version"] = same.get("pad_version") or pad_version
+                await self._save()
+                self._changed()
+            return same
+        errors, warnings = counts(findings)
+        made = dt_util.parse_datetime(when) if when else None
+        entry = {
+            "id": uuid.uuid4().hex,
+            "time": (made or datetime.now(UTC)).astimezone(UTC).isoformat(timespec="seconds"),
+            "link": link[:8],
+            "version": digest(document),
+            "base_version": base_version,
+            "board": board,
+            "state": state,
+            "touch_errors": touch_errors,
+            "pad_version": pad_version,  # the cloud's name for the pad version this came from
+            "caught_up": caught_up,  # pulled after a missed push, not pushed: no picture yet, Try it draws it here
+            "theme": theme,  # the theme message the cloud drew in (the home's look): Try it and Preview wear it
+            "edited": edited,  # saved from the editor here (base_version: the version it was edited from)
+            "source": source,  # {item, version} of a store version this came from (reuse), else None
+            "document": document,
+            "renderings": renderings,
+            "findings": findings,
+            "errors": errors,
+            "warnings": warnings,
+        }
+        at = len(self.entries)
+        while made and at and self.entries[at - 1]["time"] > entry["time"]:
+            at -= 1  # a caught-up version goes where it was made, not after what came later
+        self.entries.insert(at, entry)
+        while len(self.entries) > MAX_ENTRIES or (len(self.entries) > 1 and self._bytes() > MAX_BYTES):
+            self._forget(self.entries.pop(0))
+            self.dropped += 1
+        await self._save()
+        self._changed()
+        return entry
+
+    def _newest(self, link: str, version: str) -> dict[str, Any] | None:
+        """The link's newest entry when it holds this document, else None."""
+        mine = next((e for e in reversed(self.entries) if e["link"] == link[:8]), None)
+        return mine if mine is not None and mine["version"] == version else None
+
+    def _pad(self, link: str, pad_version: str | None) -> dict[str, Any] | None:
+        """The link's entry from this pad version (a push sent late after a catch-up pulled it), else None."""
+        if not pad_version:
+            return None
+        return next((e for e in self.entries if e["link"] == link[:8] and e.get("pad_version") == pad_version), None)
+
+    def has(self, version: str) -> bool:
+        """Whether an entry holds this document (HA's hash) or came from this pad version, or one did that was
+        dropped or deleted."""
+        return version in self._gone or any(version in (e["version"], e.get("pad_version")) for e in self.entries)
+
+    async def async_known(self, version: str) -> None:
+        """Remember a pad version whose document an entry already holds, so a catch-up does not pull it again."""
+        if not self.has(version):
+            self._gone = [*self._gone, version][-MAX_GONE:]
+            await self._save()
+
+    def get(self, entry_id: str) -> dict[str, Any] | None:
+        return next((e for e in self.entries if e["id"] == entry_id), None)
+
+    async def async_delete(self, entry_id: str) -> bool:
+        found = self.get(entry_id)
+        if found is None:
+            return False
+        self.entries = [e for e in self.entries if e["id"] != entry_id]
+        self._forget(found)
+        await self._save()
+        self._changed()
+        return True
+
+    def _bytes(self) -> int:
+        return len(json.dumps(self.entries))

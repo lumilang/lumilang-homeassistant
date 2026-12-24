@@ -1,0 +1,860 @@
+<title>LumiLang Designer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Figtree:wght@500;600;700&display=swap">
+<style>
+:root{
+  --primary:#03a9f4; --primary-ink:#fff; --bg:#fafafa; --card:#ffffff; --sidebar:#ffffff; --side-ink:#212121;
+  --ink:#212121; --ink-2:#727272; --ink-3:#9e9e9e; --divider:rgba(0,0,0,.12); --canvas:#eceff1; --hover:rgba(0,0,0,.04);
+  --sel:rgba(3,169,244,.12); --error:#db4437; --warn:#ffa600; --ok:#43a047;
+  --st-light:#ffc107; --st-heat:#ff6f22; --st-cool:#2196f3; --st-ok:#4caf50; --st-danger:#f44336; --st-warn:#ff9800;
+  --st-shade:#926bc7; --st-water:#00bcd4; --st-icon:#44739e; --st-media:#03a9f4;
+  --shadow:0 8px 24px rgba(0,0,0,.16); --radius:12px;
+  --glass-bg:#111316; --glass-card:#1e2126; --glass-line:#2c3036; --glass-fg:#e6e8eb; --glass-muted:#9aa1a9; --glass-surface2:#2a2e34;
+  --bezel:#15171a; --site-bg:#f4f6f8; --site-card:#ffffff; --site-accent:#0b6bcb;
+  font-family:Roboto,"Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  color-scheme:dark; --bg:#111111; --card:#1c1c1c; --sidebar:#1c1c1c; --side-ink:#e1e1e1; --ink:#e1e1e1; --ink-2:#9b9b9b; --ink-3:#6f6f6f;
+  --divider:rgba(225,225,225,.12); --canvas:#232527; --hover:rgba(255,255,255,.05); --sel:rgba(3,169,244,.18);
+  --shadow:0 8px 28px rgba(0,0,0,.55); --site-bg:#16181b; --site-card:#1f2226; --site-accent:#5aa9ff;
+}}
+:root[data-theme="dark"]{
+  color-scheme:dark; --bg:#111111; --card:#1c1c1c; --sidebar:#1c1c1c; --side-ink:#e1e1e1; --ink:#e1e1e1; --ink-2:#9b9b9b; --ink-3:#6f6f6f;
+  --divider:rgba(225,225,225,.12); --canvas:#232527; --hover:rgba(255,255,255,.05); --sel:rgba(3,169,244,.18);
+  --shadow:0 8px 28px rgba(0,0,0,.55); --site-bg:#16181b; --site-card:#1f2226; --site-accent:#5aa9ff;
+}
+.glass-light{--glass-bg:#f2f3f5; --glass-card:#ffffff; --glass-line:#dfe2e6; --glass-fg:#1c1f23; --glass-muted:#5f6670; --glass-surface2:#e6e9ed}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+button{font:inherit;color:inherit}
+svg.i{width:24px;height:24px;fill:currentColor;flex:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+
+/* prototype strip */
+.proto{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 16px;background:#263238;color:#eceff1;font-size:13px}
+.proto b{font-weight:500;margin-right:8px;letter-spacing:.3px}
+.proto a{color:#eceff1;text-decoration:none;padding:4px 10px;border-radius:14px}
+.proto a[aria-current="page"]{background:rgba(255,255,255,.16)}
+.proto .sp{flex:1}
+.proto button{background:none;border:1px solid rgba(255,255,255,.3);border-radius:14px;padding:3px 10px;cursor:pointer;color:#eceff1}
+
+/* HA shell */
+.shell{display:flex;height:calc(100% - 42px);min-height:560px}
+.side{width:256px;background:var(--sidebar);border-right:1px solid var(--divider);display:flex;flex-direction:column;flex:none}
+.side .brand{height:56px;display:flex;align-items:center;gap:12px;padding:0 16px;font-size:20px;border-bottom:1px solid var(--divider)}
+.side .brand svg{color:var(--primary)}
+.side nav{padding:4px 0;flex:1;overflow:auto}
+.side a{display:flex;align-items:center;gap:20px;height:40px;margin:2px 8px;padding:0 8px;border-radius:4px;color:var(--side-ink);text-decoration:none;font-size:14px;font-weight:500}
+.side a svg{color:var(--ink-2)}
+.side a.on{background:var(--sel);color:var(--primary)} .side a.on svg{color:var(--primary)}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{height:56px;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:1px solid var(--divider);background:var(--bg);flex:none}
+.top h1{font-size:20px;font-weight:400;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.content{flex:1;overflow:auto}
+.pad{padding:24px 16px;max-width:1120px;margin:0 auto}
+.icb{width:40px;height:40px;border-radius:50%;border:0;background:none;display:grid;place-items:center;cursor:pointer;color:var(--ink-2)}
+.icb:hover{background:var(--hover)} .icb:disabled{opacity:.35;cursor:default}
+.btn{height:36px;padding:0 16px;border-radius:18px;border:0;background:var(--primary);color:var(--primary-ink);font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:8px;letter-spacing:.2px}
+.btn.text{background:none;color:var(--primary);padding:0 12px}
+.btn.out{background:none;color:var(--primary);border:1px solid var(--divider)}
+.btn.danger{background:none;color:var(--error);padding:0 8px}
+.btn svg{width:18px;height:18px}
+.card{background:var(--card);border:1px solid var(--divider);border-radius:var(--radius)}
+.sect{font-size:12px;font-weight:500;text-transform:uppercase;letter-spacing:.6px;color:var(--ink-2);margin:0 0 12px}
+.muted{color:var(--ink-2)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:12px;font-size:12px;font-weight:500;background:var(--hover);color:var(--ink-2)}
+.chip.ok{background:rgba(67,160,71,.14);color:var(--ok)} .chip.warn{background:rgba(255,166,0,.16);color:#b07000} .chip.err{background:rgba(219,68,55,.14);color:var(--error)}
+:root[data-theme="dark"] .chip.warn{color:#ffc05a}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--ok)} .dot.off{background:var(--ink-3)}
+
+/* home */
+.hero{display:grid;grid-template-columns:1fr auto;gap:24px;align-items:center;padding:24px;margin-bottom:24px}
+.hero h2{margin:0 0 6px;font-size:22px;font-weight:400;text-wrap:balance}
+.grid-d{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin-bottom:32px}
+.dcard{overflow:hidden;cursor:pointer;display:flex;flex-direction:column;text-align:left;padding:0}
+.dcard:hover{border-color:var(--primary)}
+.dthumb{background:var(--canvas);height:170px;display:grid;place-items:center;border-bottom:1px solid var(--divider)}
+.dmeta{padding:12px 16px 14px;display:grid;gap:4px}
+.dmeta b{font-size:16px;font-weight:500}
+.dnew{border-style:dashed;display:grid;place-items:center;min-height:250px;color:var(--primary);font-weight:500;gap:8px;background:none}
+.plist .row{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:16px;padding:12px 16px;border-top:1px solid var(--divider)}
+.plist .row:first-child{border-top:0}
+.pico{width:40px;height:40px;border-radius:50%;background:var(--sel);color:var(--primary);display:grid;place-items:center}
+
+/* editor */
+.ed{display:grid;grid-template-columns:280px 1fr 320px;height:100%;min-height:0}
+.pane{min-height:0;overflow:auto;background:var(--bg)}
+.pal{border-right:1px solid var(--divider);padding:16px 12px}
+.insp{border-left:1px solid var(--divider);padding:16px}
+.search{display:flex;align-items:center;gap:8px;height:40px;border-radius:8px;background:var(--hover);padding:0 12px;margin-bottom:10px}
+.search input{border:0;background:none;outline:0;flex:1;font:inherit;color:var(--ink);min-width:0}
+.filters{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.filters button{border:1px solid var(--divider);background:none;border-radius:14px;height:28px;padding:0 10px;font-size:13px;cursor:pointer;color:var(--ink-2)}
+.filters button[aria-pressed="true"]{background:var(--sel);color:var(--primary);border-color:transparent}
+.grp{margin-bottom:6px}
+.grp>button{display:flex;width:100%;align-items:center;gap:6px;border:0;background:none;padding:8px 4px;font-size:12px;font-weight:500;text-transform:uppercase;letter-spacing:.6px;color:var(--ink-2);cursor:pointer}
+.grp>button svg{width:18px;height:18px;transition:transform .15s}
+.grp[data-gopen="0"]>button svg{transform:rotate(-90deg)} .grp[data-gopen="0"] .rows{display:none}
+.prow{display:grid;grid-template-columns:36px 1fr auto;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;cursor:grab;user-select:none;touch-action:none}
+.prow:hover{background:var(--hover)} .prow:focus-visible{background:var(--hover)}
+.prow .ei{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--hover)}
+.prow .ei svg{width:20px;height:20px}
+.prow .t{min-width:0} .prow .t div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prow .t small{color:var(--ink-2);font-size:12px}
+.prow .on{font-size:11px;color:var(--primary)}
+.center{display:flex;flex-direction:column;min-width:0;background:var(--canvas)}
+.edbar{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--divider);background:var(--bg);flex-wrap:wrap}
+.edbar .nm{font-size:16px;font-weight:500;padding:4px 8px;border-radius:6px;border:1px solid transparent;background:none;max-width:200px}
+.edbar .nm:hover{border-color:var(--divider)}
+.sel-board{height:34px;border-radius:17px;border:1px solid var(--divider);background:var(--card);padding:0 12px;font:inherit;color:var(--ink)}
+.tabs{display:flex;gap:4px;padding:10px 16px 0;align-items:end;flex-wrap:wrap}
+.tabs button{border:0;background:none;height:34px;padding:0 14px;border-radius:8px 8px 0 0;cursor:pointer;color:var(--ink-2);font-weight:500}
+.tabs button[aria-selected="true"]{background:var(--bg);color:var(--primary);box-shadow:inset 0 -2px 0 var(--primary)}
+.tabs button.cont{opacity:.55;font-style:italic;cursor:default}
+.stage{flex:1;display:grid;place-items:center;padding:20px;min-height:0;overflow:auto;position:relative}
+.under{display:flex;align-items:center;gap:12px;justify-content:center;padding:10px 16px 14px;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--divider);border-radius:18px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:none;height:34px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);font-weight:500}
+.seg button[aria-pressed="true"]{background:var(--sel);color:var(--primary)}
+.seg button svg{width:18px;height:18px}
+.checks{display:inline-flex;align-items:center;gap:6px;border:0;background:none;cursor:pointer;color:var(--ink-2);font-size:13px}
+.checks svg{width:18px;height:18px}
+.banner{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:var(--card);border:1px solid var(--divider);border-radius:18px;padding:6px 14px;font-size:13px;display:flex;gap:8px;align-items:center;box-shadow:var(--shadow);z-index:3;white-space:nowrap}
+.banner svg{width:18px;height:18px;color:var(--primary)}
+.savebar{display:flex;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid var(--divider);background:var(--card)}
+.savebar .msg{flex:1;color:var(--ink-2);font-size:13px}
+.insp h3{font-size:12px;font-weight:500;text-transform:uppercase;letter-spacing:.6px;color:var(--ink-2);margin:22px 0 10px}
+.insp h3:first-child{margin-top:0}
+.dev{display:flex;align-items:center;gap:12px}
+.dev .ei{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--hover)}
+.sizes{display:flex;gap:8px}
+.sizes button{flex:1;border:1px solid var(--divider);background:var(--card);border-radius:10px;padding:8px 4px 6px;cursor:pointer;display:grid;justify-items:center;gap:4px;font-size:12px;color:var(--ink-2)}
+.sizes button[aria-pressed="true"]{border-color:var(--primary);background:var(--sel);color:var(--primary)}
+.sizes button:disabled{opacity:.4;cursor:not-allowed}
+.sizes i{display:grid;gap:2px}
+.sizes i b{display:block;background:currentColor;opacity:.55;border-radius:2px}
+.fld{display:grid;gap:4px;margin-bottom:10px}
+.fld label{font-size:12px;color:var(--ink-2)}
+.fld input,.fld select{height:40px;border:1px solid var(--divider);border-radius:6px;background:var(--card);color:var(--ink);padding:0 10px;font:inherit}
+.chk{display:flex;align-items:center;gap:10px;padding:6px 0}
+.chk input{width:18px;height:18px;accent-color:var(--primary)}
+.chk small{color:var(--ink-2);display:block}
+.look{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--divider);border-radius:10px;margin-bottom:8px;font-size:13px}
+.look .sw{width:18px;height:18px;border-radius:50%;flex:none}
+.look .grow{flex:1}
+.look input{accent-color:var(--primary)}
+.emptyins{color:var(--ink-2);text-align:center;padding:24px 8px}
+.mtabs{display:none}
+
+/* glass */
+.dev-frame{background:var(--bezel);padding:calc(var(--s)*3px);border-radius:calc(var(--s)*4px);box-shadow:var(--shadow);position:relative;flex:none}
+.dev-frame.round{border-radius:50%}
+.glass{position:relative;overflow:hidden;background:var(--glass-bg);color:var(--glass-fg);font-family:Figtree,Roboto,sans-serif;border-radius:calc(var(--s)*1px)}
+.glass.round{border-radius:50%}
+.g-head{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:space-between;font-weight:600}
+.g-head span:last-child{color:var(--glass-muted);font-weight:500}
+.tile{position:absolute;background:var(--glass-card);border:1px solid var(--glass-line);display:flex;flex-direction:column;justify-content:center;transition:transform .12s ease-out, background-color .12s, left .2s ease-out, top .2s ease-out;overflow:hidden}
+.tile .hd{display:flex;align-items:center;min-width:0}
+.tile .ic{border-radius:50%;display:grid;place-items:center;background:var(--glass-surface2);color:var(--glass-muted);flex:none;transition:background-color .18s, color .18s}
+.tile .ic svg{fill:currentColor}
+.tile .tx{min-width:0;display:grid}
+.tile .nm{font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.15;overflow:hidden;overflow-wrap:anywhere}
+.tile .st{color:var(--glass-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .09s}
+.tile .ft{display:flex;align-items:center;justify-content:space-between}
+.tile .key{border-radius:50%;background:var(--glass-surface2);display:grid;place-items:center;color:var(--glass-fg);flex:none}
+.tile .key svg{fill:currentColor}
+.tile .rail{flex:1;border-radius:999px;background:var(--glass-surface2);position:relative;overflow:hidden}
+.tile .rail i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;transition:width .3s ease-out}
+.tile .big{font-weight:600;font-variant-numeric:tabular-nums}
+.tile .art{border-radius:6%;background:linear-gradient(135deg,#3f51b5,#e91e63 60%,#ff9800);flex:none}
+.spin svg{animation:spin 1s linear infinite}
+.pulse{animation:pulse 1.2s ease-in-out infinite alternate}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{from{opacity:1}to{opacity:.35}}
+.try .tile{cursor:pointer}
+.try .tile.pressed{transform:scale(.96);background:var(--glass-surface2)}
+.edit .tile{cursor:grab;outline:1px dashed rgba(255,255,255,.28);outline-offset:-1px}
+.glass-light .edit .tile, .edit.glass-light .tile{outline-color:rgba(0,0,0,.25)}
+.edit .tile.sel{outline:2px solid var(--primary);outline-offset:2px}
+.handle{position:absolute;right:0;bottom:0;width:22px;height:22px;display:none;place-items:center;color:var(--primary);cursor:nwse-resize;touch-action:none}
+.edit .tile.sel .handle{display:grid}
+.handle svg{width:16px;height:16px;fill:currentColor}
+.badge{position:absolute;top:4px;right:4px;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:11px;font-weight:700}
+.badge.w{background:var(--warn)} .badge.e{background:var(--error)}
+.cell{position:absolute;border:1px dashed rgba(255,255,255,.22);display:grid;place-items:center;color:var(--glass-muted);cursor:pointer;border-radius:8px}
+.glass-light .cell{border-color:rgba(0,0,0,.2)}
+.cell:hover{border-color:var(--primary);color:var(--primary)}
+.cell svg{width:20px;height:20px;fill:currentColor}
+.ins{position:absolute;width:3px;background:var(--primary);border-radius:2px;z-index:5;pointer-events:none;box-shadow:0 0 0 2px rgba(3,169,244,.25)}
+.ghost{position:fixed;z-index:50;pointer-events:none;background:var(--card);border:2px solid var(--primary);border-radius:12px;padding:8px 12px;display:flex;align-items:center;gap:10px;box-shadow:var(--shadow);font-weight:500;opacity:.95}
+.ghost svg{width:20px;height:20px}
+.hint{position:absolute;display:grid;place-items:center;text-align:center;color:var(--glass-muted);pointer-events:none}
+.missing{opacity:.55}
+
+/* popover, sheet */
+.pop{position:fixed;z-index:40;width:300px;max-height:360px;overflow:auto;background:var(--card);border:1px solid var(--divider);border-radius:12px;box-shadow:var(--shadow);padding:10px}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:30;display:grid;place-items:center;padding:16px}
+.sheet{background:var(--card);border-radius:16px;max-width:1100px;width:100%;max-height:100%;overflow:auto;box-shadow:var(--shadow)}
+.sheet header{display:flex;align-items:center;gap:8px;padding:16px 16px 8px 24px}
+.sheet header h2{flex:1;margin:0;font-size:20px;font-weight:400}
+.sheet .body{padding:8px 24px 24px}
+.cmp{display:flex;gap:16px;overflow-x:auto;padding:8px 2px 12px;align-items:flex-end}
+.bcard{border:1px solid var(--divider);border-radius:14px;padding:16px;display:grid;gap:10px;min-width:220px;align-content:end;background:var(--card)}
+.bcard.cur{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
+.bcard .gl{display:grid;place-items:center;min-height:60px}
+.bcard h4{margin:0;font-size:15px;font-weight:500}
+.bcard dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0;font-size:12px;color:var(--ink-2)}
+.bcard dd{margin:0;color:var(--ink);font-variant-numeric:tabular-nums}
+.bcard .acts{display:flex;gap:6px;flex-wrap:wrap}
+.dlg{max-width:520px}
+.steps{counter-reset:s;display:grid;gap:12px;margin:12px 0 18px;padding:0;list-style:none}
+.steps li{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start}
+.steps li::before{counter-increment:s;content:counter(s);width:24px;height:24px;border-radius:50%;background:var(--sel);color:var(--primary);display:grid;place-items:center;font-size:13px;font-weight:500}
+.fine{font-size:12px;color:var(--ink-2)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#323232;color:#fff;border-radius:6px;padding:12px 16px;display:flex;align-items:center;gap:16px;z-index:60;box-shadow:var(--shadow);max-width:calc(100% - 32px)}
+.toast button{background:none;border:0;color:#4fc3f7;font-weight:500;cursor:pointer}
+
+/* install page (LumiLang site) */
+.site{background:var(--site-bg);min-height:100%;padding:0 16px 40px;font-family:Roboto,system-ui,sans-serif}
+.browser{max-width:760px;margin:0 auto;padding-top:20px}
+.url{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--divider);border-radius:18px;height:34px;padding:0 14px;color:var(--ink-2);font-size:13px;margin-bottom:24px}
+.url svg{width:16px;height:16px;color:var(--ok)}
+.site h1{font-size:26px;font-weight:500;margin:0 0 4px}
+.site .lead{color:var(--ink-2);margin:0 0 20px}
+.istep{background:var(--site-card);border:1px solid var(--divider);border-radius:14px;margin-bottom:10px;overflow:hidden}
+.istep>div:first-child{display:flex;align-items:center;gap:12px;padding:14px 18px;font-weight:500}
+.istep .n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--divider);font-size:13px;flex:none;color:var(--ink-2)}
+.istep.done .n{background:var(--ok);border-color:var(--ok);color:#fff}
+.istep.cur .n{border-color:var(--site-accent);color:var(--site-accent)}
+.istep .bd{padding:0 18px 18px 56px;display:grid;gap:12px}
+.istep:not(.cur) .bd{display:none}
+.istep .sum{margin-left:auto;font-weight:400;color:var(--ink-2);font-size:13px}
+.prog{height:6px;border-radius:3px;background:var(--hover);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--site-accent);width:0;transition:width .25s linear}
+.site .btn{background:var(--site-accent)}
+.nets{border:1px solid var(--divider);border-radius:10px;overflow:hidden}
+.nets button{display:flex;width:100%;align-items:center;gap:12px;border:0;border-top:1px solid var(--divider);background:none;padding:10px 12px;cursor:pointer;text-align:left}
+.nets button:first-child{border-top:0}
+.nets button[aria-pressed="true"]{background:var(--sel)}
+.nets svg{width:20px;height:20px;color:var(--ink-2)}
+.err{color:var(--error);font-size:13px}
+.note{background:var(--sel);border-radius:10px;padding:10px 12px;font-size:13px}
+.warnbox{background:rgba(255,166,0,.12);border-radius:10px;padding:10px 12px;font-size:13px}
+
+/* journey */
+.jr{padding:24px 16px 48px;max-width:1120px;margin:0 auto}
+.jr h2{font-size:24px;font-weight:400;margin:0 0 6px}
+.jr p{max-width:70ch;color:var(--ink-2);line-height:1.5}
+.jfig{overflow-x:auto;margin:20px 0}
+.jfig svg{min-width:900px;width:100%;height:auto;color:var(--ink)}
+figcaption{font-size:13px;color:var(--ink-2);margin-top:8px}
+.gg{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:20px;margin-top:16px}
+.gg figure{margin:0;display:grid;justify-items:center;gap:10px}
+
+@media (max-width:870px){
+  .side{display:none}
+  .ed{grid-template-columns:1fr;grid-template-rows:1fr auto}
+  .ed>.pane,.ed>.center{display:none}
+  .ed[data-m="dev"] .pal,.ed[data-m="scr"] .center,.ed[data-m="tile"] .insp{display:flex;flex-direction:column}
+  .ed[data-m="dev"] .pal,.ed[data-m="tile"] .insp{display:block;border:0}
+  .mtabs{display:flex;border-top:1px solid var(--divider);background:var(--card)}
+  .mtabs button{flex:1;border:0;background:none;height:56px;display:grid;justify-items:center;align-content:center;gap:2px;font-size:12px;color:var(--ink-2);cursor:pointer}
+  .mtabs button[aria-selected="true"]{color:var(--primary)}
+  .hero{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="proto" role="navigation" aria-label="Prototype screens">
+  <b>Prototype</b>
+  <a href="#journey">Journey</a><a href="#home">Displays</a><a href="#editor">Editor</a><a href="#install">Install</a><a href="#glass">On glass</a>
+  <span class="sp"></span>
+  <button id="themeBtn" type="button">Light / dark</button>
+  <button id="resetBtn" type="button">Reset</button>
+</div>
+<div id="app" class="shell"></div>
+
+<script>
+const ICONS = {"lightbulb": "M12,2A7,7 0 0,0 5,9C5,11.38 6.19,13.47 8,14.74V17A1,1 0 0,0 9,18H15A1,1 0 0,0 16,17V14.74C17.81,13.47 19,11.38 19,9A7,7 0 0,0 12,2M9,21A1,1 0 0,0 10,22H14A1,1 0 0,0 15,21V20H9V21Z", "lightbulb-outline": "M12,2A7,7 0 0,1 19,9C19,11.38 17.81,13.47 16,14.74V17A1,1 0 0,1 15,18H9A1,1 0 0,1 8,17V14.74C6.19,13.47 5,11.38 5,9A7,7 0 0,1 12,2M9,21V20H15V21A1,1 0 0,1 14,22H10A1,1 0 0,1 9,21M12,4A5,5 0 0,0 7,9C7,11.05 8.23,12.81 10,13.58V16H14V13.58C15.77,12.81 17,11.05 17,9A5,5 0 0,0 12,4Z", "ceiling-light": "M8,9H11V4H13V9H16L20,17H4L8,9M14,18A2,2 0 0,1 12,20A2,2 0 0,1 10,18H14Z", "lamp": "M8,2H16L20,14H4L8,2M11,15H13V20H18V22H6V20H11V15Z", "led-strip-variant": "M2.95 3L2 6.91L19.34 11.25L20.29 7.34L2.95 3M6.09 6.89L4.16 6.41L4.64 4.46L6.57 4.94L6.09 6.89M9.94 7.86L8 7.38L8.5 5.42L10.42 5.91L9.94 7.86M13.8 8.82L11.87 8.34L12.35 6.39L14.27 6.87L13.8 8.82M17.65 9.79L15.72 9.31L16.2 7.35L18.13 7.84L17.65 9.79M4.66 12.75L3.71 16.66L21.05 21L22 17.1L4.66 12.75M7.8 16.65L5.88 16.16L6.35 14.21L8.28 14.69L7.8 16.65M11.65 17.61L9.73 17.13L10.2 15.18L12.13 15.66L11.65 17.61M15.5 18.58L13.58 18.09L14.06 16.14L16 16.62L15.5 18.58M19.36 19.54L17.43 19.06L17.91 17.11L19.84 17.59L19.36 19.54M6.25 12.11L11 10.2L17.75 11.89L13 13.8L6.25 12.11Z", "thermostat": "M16.95,16.95L14.83,14.83C15.55,14.1 16,13.1 16,12C16,11.26 15.79,10.57 15.43,10L17.6,7.81C18.5,9 19,10.43 19,12C19,13.93 18.22,15.68 16.95,16.95M12,5C13.57,5 15,5.5 16.19,6.4L14,8.56C13.43,8.21 12.74,8 12,8A4,4 0 0,0 8,12C8,13.1 8.45,14.1 9.17,14.83L7.05,16.95C5.78,15.68 5,13.93 5,12A7,7 0 0,1 12,5M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12C22,6.47 17.5,2 12,2Z", "thermometer": "M15 13V5A3 3 0 0 0 9 5V13A5 5 0 1 0 15 13M12 4A1 1 0 0 1 13 5V8H11V5A1 1 0 0 1 12 4Z", "water-percent": "M12,3.25C12,3.25 6,10 6,14C6,17.32 8.69,20 12,20A6,6 0 0,0 18,14C18,10 12,3.25 12,3.25M14.47,9.97L15.53,11.03L9.53,17.03L8.47,15.97M9.75,10A1.25,1.25 0 0,1 11,11.25A1.25,1.25 0 0,1 9.75,12.5A1.25,1.25 0 0,1 8.5,11.25A1.25,1.25 0 0,1 9.75,10M14.25,14.5A1.25,1.25 0 0,1 15.5,15.75A1.25,1.25 0 0,1 14.25,17A1.25,1.25 0 0,1 13,15.75A1.25,1.25 0 0,1 14.25,14.5Z", "window-shutter": "M3 4H21V8H19V20H17V8H7V20H5V8H3V4M8 9H16V11H8V9M8 12H16V14H8V12M8 15H16V17H8V15M8 18H16V20H8V18Z", "window-shutter-open": "M3 4H21V8H19V20H17V8H7V20H5V8H3V4M8 9H16V11H8V9Z", "lock": "M12,17A2,2 0 0,0 14,15C14,13.89 13.1,13 12,13A2,2 0 0,0 10,15A2,2 0 0,0 12,17M18,8A2,2 0 0,1 20,10V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V10C4,8.89 4.9,8 6,8H7V6A5,5 0 0,1 12,1A5,5 0 0,1 17,6V8H18M12,3A3,3 0 0,0 9,6V8H15V6A3,3 0 0,0 12,3Z", "lock-open-variant": "M18 1C15.24 1 13 3.24 13 6V8H4C2.9 8 2 8.89 2 10V20C2 21.11 2.9 22 4 22H16C17.11 22 18 21.11 18 20V10C18 8.9 17.11 8 16 8H15V6C15 4.34 16.34 3 18 3C19.66 3 21 4.34 21 6V8H23V6C23 3.24 20.76 1 18 1M10 13C11.1 13 12 13.89 12 15C12 16.11 11.11 17 10 17C8.9 17 8 16.11 8 15C8 13.9 8.9 13 10 13Z", "speaker": "M12,12A3,3 0 0,0 9,15A3,3 0 0,0 12,18A3,3 0 0,0 15,15A3,3 0 0,0 12,12M12,20A5,5 0 0,1 7,15A5,5 0 0,1 12,10A5,5 0 0,1 17,15A5,5 0 0,1 12,20M12,4A2,2 0 0,1 14,6A2,2 0 0,1 12,8C10.89,8 10,7.1 10,6C10,4.89 10.89,4 12,4M17,2H7C5.89,2 5,2.89 5,4V20A2,2 0 0,0 7,22H17A2,2 0 0,0 19,20V4C19,2.89 18.1,2 17,2Z", "play": "M8,5.14V19.14L19,12.14L8,5.14Z", "pause": "M14,19H18V5H14M6,19H10V5H6V19Z", "skip-next": "M16,18H18V6H16M6,18L14.5,12L6,6V18Z", "skip-previous": "M6,18V6H8V18H6M9.5,12L18,6V18L9.5,12Z", "script-text-outline": "M15,20A1,1 0 0,0 16,19V4H8A1,1 0 0,0 7,5V16H5V5A3,3 0 0,1 8,2H19A3,3 0 0,1 22,5V6H20V5A1,1 0 0,0 19,4A1,1 0 0,0 18,5V9L18,19A3,3 0 0,1 15,22H5A3,3 0 0,1 2,19V18H13A2,2 0 0,0 15,20M9,6H14V8H9V6M9,10H14V12H9V10M9,14H14V16H9V14Z", "palette": "M17.5,12A1.5,1.5 0 0,1 16,10.5A1.5,1.5 0 0,1 17.5,9A1.5,1.5 0 0,1 19,10.5A1.5,1.5 0 0,1 17.5,12M14.5,8A1.5,1.5 0 0,1 13,6.5A1.5,1.5 0 0,1 14.5,5A1.5,1.5 0 0,1 16,6.5A1.5,1.5 0 0,1 14.5,8M9.5,8A1.5,1.5 0 0,1 8,6.5A1.5,1.5 0 0,1 9.5,5A1.5,1.5 0 0,1 11,6.5A1.5,1.5 0 0,1 9.5,8M6.5,12A1.5,1.5 0 0,1 5,10.5A1.5,1.5 0 0,1 6.5,9A1.5,1.5 0 0,1 8,10.5A1.5,1.5 0 0,1 6.5,12M12,3A9,9 0 0,0 3,12A9,9 0 0,0 12,21A1.5,1.5 0 0,0 13.5,19.5C13.5,19.11 13.35,18.76 13.11,18.5C12.88,18.23 12.73,17.88 12.73,17.5A1.5,1.5 0 0,1 14.23,16H16A5,5 0 0,0 21,11C21,6.58 16.97,3 12,3Z", "fan": "M12,11A1,1 0 0,0 11,12A1,1 0 0,0 12,13A1,1 0 0,0 13,12A1,1 0 0,0 12,11M12.5,2C17,2 17.11,5.57 14.75,6.75C13.76,7.24 13.32,8.29 13.13,9.22C13.61,9.42 14.03,9.73 14.35,10.13C18.05,8.13 22.03,8.92 22.03,12.5C22.03,17 18.46,17.1 17.28,14.73C16.78,13.74 15.72,13.3 14.79,13.11C14.59,13.59 14.28,14 13.88,14.34C15.87,18.03 15.08,22 11.5,22C7,22 6.91,18.42 9.27,17.24C10.25,16.75 10.69,15.71 10.89,14.79C10.4,14.59 9.97,14.27 9.65,13.87C5.96,15.85 2,15.07 2,11.5C2,7 5.56,6.89 6.74,9.26C7.24,10.25 8.29,10.68 9.22,10.87C9.41,10.39 9.73,9.97 10.14,9.65C8.15,5.96 8.94,2 12.5,2Z", "fan-off": "M12.5,2C9.64,2 8.57,4.55 9.29,7.47L15,13.16C15.87,13.37 16.81,13.81 17.28,14.73C18.46,17.1 22.03,17 22.03,12.5C22.03,8.92 18.05,8.13 14.35,10.13C14.03,9.73 13.61,9.42 13.13,9.22C13.32,8.29 13.76,7.24 14.75,6.75C17.11,5.57 17,2 12.5,2M3.28,4L2,5.27L4.47,7.73C3.22,7.74 2,8.87 2,11.5C2,15.07 5.96,15.85 9.65,13.87C9.97,14.27 10.4,14.59 10.89,14.79C10.69,15.71 10.25,16.75 9.27,17.24C6.91,18.42 7,22 11.5,22C13.8,22 14.94,20.36 14.94,18.21L18.73,22L20,20.72L3.28,4Z", "shield-home": "M11,13H13V16H16V11H18L12,6L6,11H8V16H11V13M12,1L21,5V11C21,16.55 17.16,21.74 12,23C6.84,21.74 3,16.55 3,11V5L12,1Z", "shield-off": "M1,4.27L2.28,3L20.5,21.22L19.23,22.5L17,20.25C15.57,21.57 13.87,22.54 12,23C6.84,21.74 3,16.55 3,11V6.27L1,4.27M12,1L21,5V11C21,13.28 20.35,15.5 19.23,17.41L5.65,3.82L12,1Z", "television": "M21,17H3V5H21M21,3H3A2,2 0 0,0 1,5V17A2,2 0 0,0 3,19H8V21H16V19H21A2,2 0 0,0 23,17V5A2,2 0 0,0 21,3Z", "coffee-maker": "M18 6V4H20V2H6C4.9 2 4 2.9 4 4V20C4 21.1 4.9 22 6 22H20V20H15.97C17.2 19.09 18 17.64 18 16V11H8V16C8 17.64 8.81 19.09 10.03 20H6V4H8V6C8 6.55 8.45 7 9 7H17C17.55 7 18 6.55 18 6M13 8C13.55 8 14 8.45 14 9S13.55 10 13 10 12 9.55 12 9 12.45 8 13 8Z", "door": "M8,3C6.89,3 6,3.89 6,5V21H18V5C18,3.89 17.11,3 16,3H8M8,5H16V19H8V5M13,11V13H15V11H13Z", "home-assistant": "M21.8,13H20V21H13V17.67L15.79,14.88L16.5,15C17.66,15 18.6,14.06 18.6,12.9C18.6,11.74 17.66,10.8 16.5,10.8A2.1,2.1 0 0,0 14.4,12.9L14.5,13.61L13,15.13V9.65C13.66,9.29 14.1,8.6 14.1,7.8A2.1,2.1 0 0,0 12,5.7A2.1,2.1 0 0,0 9.9,7.8C9.9,8.6 10.34,9.29 11,9.65V15.13L9.5,13.61L9.6,12.9A2.1,2.1 0 0,0 7.5,10.8A2.1,2.1 0 0,0 5.4,12.9A2.1,2.1 0 0,0 7.5,15L8.21,14.88L11,17.67V21H4V13H2.25C1.83,13 1.42,13 1.42,12.79C1.43,12.57 1.85,12.15 2.28,11.72L11,3C11.33,2.67 11.67,2.33 12,2.33C12.33,2.33 12.67,2.67 13,3L17,7V6H19V9L21.78,11.78C22.18,12.18 22.59,12.59 22.6,12.8C22.6,13 22.2,13 21.8,13M7.5,12A0.9,0.9 0 0,1 8.4,12.9A0.9,0.9 0 0,1 7.5,13.8A0.9,0.9 0 0,1 6.6,12.9A0.9,0.9 0 0,1 7.5,12M16.5,12C17,12 17.4,12.4 17.4,12.9C17.4,13.4 17,13.8 16.5,13.8A0.9,0.9 0 0,1 15.6,12.9A0.9,0.9 0 0,1 16.5,12M12,6.9C12.5,6.9 12.9,7.3 12.9,7.8C12.9,8.3 12.5,8.7 12,8.7C11.5,8.7 11.1,8.3 11.1,7.8C11.1,7.3 11.5,6.9 12,6.9Z", "view-dashboard": "M13,3V9H21V3M13,21H21V11H13M3,21H11V15H3M3,13H11V3H3V13Z", "tablet-dashboard": "M19,18H5V6H19M21,4H3C1.89,4 1,4.89 1,6V18A2,2 0 0,0 3,20H21A2,2 0 0,0 23,18V6C23,4.89 22.1,4 21,4M7,8H13V13H7V8M14,8H17V10H14V8M17,11V16H14V11H17M7,14H13V16H7V14Z", "view-grid-plus": "M13 3V11H21V3H13M3 21H11V13H3V21M3 3V11H11V3H3M13 16H16V13H18V16H21V18H18V21H16V18H13V16Z", "compare": "M19,3H14V5H19V18L14,12V21H19A2,2 0 0,0 21,19V5C21,3.89 20.1,3 19,3M10,18H5L10,12M10,3H5C3.89,3 3,3.89 3,5V19A2,2 0 0,0 5,21H10V23H12V1H10V3Z", "gesture-tap": "M10,9A1,1 0 0,1 11,8A1,1 0 0,1 12,9V13.47L13.21,13.6L18.15,15.79C18.68,16.03 19,16.56 19,17.14V21.5C18.97,22.32 18.32,22.97 17.5,23H11C10.62,23 10.26,22.85 10,22.57L5.1,18.37L5.84,17.6C6.03,17.39 6.3,17.28 6.58,17.28H6.8L10,19V9M11,5A4,4 0 0,1 15,9C15,10.5 14.2,11.77 13,12.46V11.24C13.61,10.69 14,9.89 14,9A3,3 0 0,0 11,6A3,3 0 0,0 8,9C8,9.89 8.39,10.69 9,11.24V12.46C7.8,11.77 7,10.5 7,9A4,4 0 0,1 11,5Z", "undo": "M12.5,8C9.85,8 7.45,9 5.6,10.6L2,7V16H11L7.38,12.38C8.77,11.22 10.54,10.5 12.5,10.5C16.04,10.5 19.05,12.81 20.1,16L22.47,15.22C21.08,11.03 17.15,8 12.5,8Z", "redo": "M18.4,10.6C16.55,9 14.15,8 11.5,8C6.85,8 2.92,11.03 1.54,15.22L3.9,16C4.95,12.81 7.95,10.5 11.5,10.5C13.45,10.5 15.23,11.22 16.62,12.38L13,16H22V7L18.4,10.6Z", "magnify": "M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z", "plus": "M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z", "close": "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z", "check": "M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z", "alert": "M13 14H11V9H13M13 18H11V16H13M1 21H23L12 2L1 21Z", "alert-circle-outline": "M11,15H13V17H11V15M11,7H13V13H11V7M12,2C6.47,2 2,6.5 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20Z", "information-outline": "M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z", "wifi": "M12,21L15.6,16.2C14.6,15.45 13.35,15 12,15C10.65,15 9.4,15.45 8.4,16.2L12,21M12,3C7.95,3 4.21,4.34 1.2,6.6L3,9C5.5,7.12 8.62,6 12,6C15.38,6 18.5,7.12 21,9L22.8,6.6C19.79,4.34 16.05,3 12,3M12,9C9.3,9 6.81,9.89 4.8,11.4L6.6,13.8C8.1,12.67 9.97,12 12,12C14.03,12 15.9,12.67 17.4,13.8L19.2,11.4C17.19,9.89 14.7,9 12,9Z", "wifi-lock": "M12 6C8.62 6 5.5 7.12 3 9L1.2 6.6C4.21 4.34 7.95 3 12 3S19.79 4.34 22.8 6.6L21 9C18.5 7.12 15.38 6 12 6M17.4 10.29C15.77 9.47 13.94 9 12 9C9.3 9 6.81 9.89 4.8 11.4L6.6 13.8C8.1 12.67 9.97 12 12 12C12.97 12 13.9 12.16 14.78 12.44C15.34 11.45 16.27 10.68 17.4 10.29M8.4 16.2L12 21L13 19.67V17.2C13 16.5 13.27 15.81 13.7 15.26C13.16 15.1 12.59 15 12 15C10.65 15 9.4 15.45 8.4 16.2M23 17.3V20.8C23 21.4 22.4 22 21.7 22H16.2C15.6 22 15 21.4 15 20.7V17.2C15 16.6 15.6 16 16.2 16V14.5C16.2 13.1 17.6 12 19 12S21.8 13.1 21.8 14.5V16C22.4 16 23 16.6 23 17.3M20.5 14.5C20.5 13.7 19.8 13.2 19 13.2S17.5 13.7 17.5 14.5V16H20.5V14.5Z", "wifi-strength-2": "M12,3C7.79,3 3.7,4.41 0.38,7C4.41,12.06 7.89,16.37 12,21.5C16.08,16.42 20.24,11.24 23.65,7C20.32,4.41 16.22,3 12,3M12,5C15.07,5 18.09,5.86 20.71,7.45L17.5,11.43C16.26,10.74 14.37,10 12,10C9.62,10 7.74,10.75 6.5,11.43L3.27,7.44C5.91,5.85 8.93,5 12,5Z", "wifi-strength-3": "M12,3C7.79,3 3.7,4.41 0.38,7C4.41,12.06 7.89,16.37 12,21.5C16.08,16.42 20.24,11.24 23.65,7C20.32,4.41 16.22,3 12,3M12,5C15.07,5 18.09,5.86 20.71,7.45L18.77,9.88C17.26,9 14.88,8 12,8C9,8 6.68,9 5.21,9.84L3.27,7.44C5.91,5.85 8.93,5 12,5Z", "wifi-strength-4": "M12,3C7.79,3 3.7,4.41 0.38,7C4.41,12.06 7.89,16.37 12,21.5C16.08,16.42 20.24,11.24 23.65,7C20.32,4.41 16.22,3 12,3Z", "usb": "M15,7V11H16V13H13V5H15L12,1L9,5H11V13H8V10.93C8.7,10.56 9.2,9.85 9.2,9C9.2,7.78 8.21,6.8 7,6.8C5.78,6.8 4.8,7.78 4.8,9C4.8,9.85 5.3,10.56 6,10.93V13A2,2 0 0,0 8,15H11V18.05C10.29,18.41 9.8,19.15 9.8,20A2.2,2.2 0 0,0 12,22.2A2.2,2.2 0 0,0 14.2,20C14.2,19.15 13.71,18.41 13,18.05V15H16A2,2 0 0,0 18,13V11H19V7H15Z", "chip": "M6,4H18V5H21V7H18V9H21V11H18V13H21V15H18V17H21V19H18V20H6V19H3V17H6V15H3V13H6V11H3V9H6V7H3V5H6V4M11,15V18H12V15H11M13,15V18H14V15H13M15,15V18H16V15H15Z", "download": "M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z", "cellphone-link": "M22,17H18V10H22M23,8H17A1,1 0 0,0 16,9V19A1,1 0 0,0 17,20H23A1,1 0 0,0 24,19V9A1,1 0 0,0 23,8M4,6H22V4H4A2,2 0 0,0 2,6V17H0V20H14V17H4V6Z", "lan-connect": "M4,1C2.89,1 2,1.89 2,3V7C2,8.11 2.89,9 4,9H1V11H13V9H10C11.11,9 12,8.11 12,7V3C12,1.89 11.11,1 10,1H4M4,3H10V7H4V3M3,13V18L3,20H10V18H5V13H3M14,13C12.89,13 12,13.89 12,15V19C12,20.11 12.89,21 14,21H11V23H23V21H20C21.11,21 22,20.11 22,19V15C22,13.89 21.11,13 20,13H14M14,15H20V19H14V15Z", "arrow-left": "M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z", "chevron-down": "M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z", "chevron-right": "M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z", "dots-vertical": "M12,16A2,2 0 0,1 14,18A2,2 0 0,1 12,20A2,2 0 0,1 10,18A2,2 0 0,1 12,16M12,10A2,2 0 0,1 14,12A2,2 0 0,1 12,14A2,2 0 0,1 10,12A2,2 0 0,1 12,10M12,4A2,2 0 0,1 14,6A2,2 0 0,1 12,8A2,2 0 0,1 10,6A2,2 0 0,1 12,4Z", "drag": "M7,19V17H9V19H7M11,19V17H13V19H11M15,19V17H17V19H15M7,15V13H9V15H7M11,15V13H13V15H11M15,15V13H17V15H15M7,11V9H9V11H7M11,11V9H13V11H11M15,11V9H17V11H15M7,7V5H9V7H7M11,7V5H13V7H11M15,7V5H17V7H15Z", "resize-bottom-right": "M22,22H20V20H22V22M22,18H20V16H22V18M18,22H16V20H18V22M18,18H16V16H18V18M14,22H12V20H14V22M22,14H20V12H22V14Z", "delete-outline": "M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19M8,9H16V19H8V9M15.5,4L14.5,3H9.5L8.5,4H5V6H19V4H15.5Z", "pencil": "M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z", "weather-partly-cloudy": "M12.74,5.47C15.1,6.5 16.35,9.03 15.92,11.46C17.19,12.56 18,14.19 18,16V16.17C18.31,16.06 18.65,16 19,16A3,3 0 0,1 22,19A3,3 0 0,1 19,22H6A4,4 0 0,1 2,18A4,4 0 0,1 6,14H6.27C5,12.45 4.6,10.24 5.5,8.26C6.72,5.5 9.97,4.24 12.74,5.47M11.93,7.3C10.16,6.5 8.09,7.31 7.31,9.07C6.85,10.09 6.93,11.22 7.41,12.13C8.5,10.83 10.16,10 12,10C12.7,10 13.38,10.12 14,10.34C13.94,9.06 13.18,7.86 11.93,7.3M13.55,3.64C13,3.4 12.45,3.23 11.88,3.12L14.37,1.82L15.27,4.71C14.76,4.29 14.19,3.93 13.55,3.64M6.09,4.44C5.6,4.79 5.17,5.19 4.8,5.63L4.91,2.82L7.87,3.5C7.25,3.71 6.65,4.03 6.09,4.44M18,9.71C17.91,9.12 17.78,8.55 17.59,8L19.97,9.5L17.92,11.73C18.03,11.08 18.05,10.4 18,9.71M3.04,11.3C3.11,11.9 3.24,12.47 3.43,13L1.06,11.5L3.1,9.28C3,9.93 2.97,10.61 3.04,11.3M19,18H16V16A4,4 0 0,0 12,12A4,4 0 0,0 8,16H6A2,2 0 0,0 4,18A2,2 0 0,0 6,20H19A1,1 0 0,0 20,19A1,1 0 0,0 19,18Z", "robot-vacuum": "M12,2C14.65,2 17.19,3.06 19.07,4.93L17.65,6.35C16.15,4.85 14.12,4 12,4C9.88,4 7.84,4.84 6.35,6.35L4.93,4.93C6.81,3.06 9.35,2 12,2M3.66,6.5L5.11,7.94C4.39,9.17 4,10.57 4,12A8,8 0 0,0 12,20A8,8 0 0,0 20,12C20,10.57 19.61,9.17 18.88,7.94L20.34,6.5C21.42,8.12 22,10.04 22,12A10,10 0 0,1 12,22A10,10 0 0,1 2,12C2,10.04 2.58,8.12 3.66,6.5M12,6A6,6 0 0,1 18,12C18,13.59 17.37,15.12 16.24,16.24L14.83,14.83C14.08,15.58 13.06,16 12,16C10.94,16 9.92,15.58 9.17,14.83L7.76,16.24C6.63,15.12 6,13.59 6,12A6,6 0 0,1 12,6M12,8A1,1 0 0,0 11,9A1,1 0 0,0 12,10A1,1 0 0,0 13,9A1,1 0 0,0 12,8Z", "motion-sensor": "M10,0.2C9,0.2 8.2,1 8.2,2C8.2,3 9,3.8 10,3.8C11,3.8 11.8,3 11.8,2C11.8,1 11,0.2 10,0.2M15.67,1A7.33,7.33 0 0,0 23,8.33V7A6,6 0 0,1 17,1H15.67M18.33,1C18.33,3.58 20.42,5.67 23,5.67V4.33C21.16,4.33 19.67,2.84 19.67,1H18.33M21,1A2,2 0 0,0 23,3V1H21M7.92,4.03C7.75,4.03 7.58,4.06 7.42,4.11L2,5.8V11H3.8V7.33L5.91,6.67L2,22H3.8L6.67,13.89L9,17V22H10.8V15.59L8.31,11.05L9.04,8.18L10.12,10H15V8.2H11.38L9.38,4.87C9.08,4.37 8.54,4.03 7.92,4.03Z", "account": "M12,4A4,4 0 0,1 16,8A4,4 0 0,1 12,12A4,4 0 0,1 8,8A4,4 0 0,1 12,4M12,14C16.42,14 20,15.79 20,18V20H4V18C4,15.79 7.58,14 12,14Z", "cog": "M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z", "bell": "M21,19V20H3V19L5,17V11C5,7.9 7.03,5.17 10,4.29C10,4.19 10,4.1 10,4A2,2 0 0,1 12,2A2,2 0 0,1 14,4C14,4.1 14,4.19 14,4.29C16.97,5.17 19,7.9 19,11V17L21,19M14,21A2,2 0 0,1 12,23A2,2 0 0,1 10,21", "format-list-bulleted-square": "M3,4H7V8H3V4M9,5V7H21V5H9M3,10H7V14H3V10M9,11V13H21V11H9M3,16H7V20H3V16M9,17V19H21V17H9", "map": "M15,19L9,16.89V5L15,7.11M20.5,3C20.44,3 20.39,3 20.34,3L15,5.1L9,3L3.36,4.9C3.15,4.97 3,5.15 3,5.38V20.5A0.5,0.5 0 0,0 3.5,21C3.55,21 3.61,21 3.66,20.97L9,18.9L15,21L20.64,19.1C20.85,19 21,18.85 21,18.62V3.5A0.5,0.5 0 0,0 20.5,3Z", "chart-box": "M19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19V5C21 3.9 20.1 3 19 3M9 17H7V10H9V17M13 17H11V7H13V17M17 17H15V13H17V17Z", "tools": "M21.71 20.29L20.29 21.71A1 1 0 0 1 18.88 21.71L7 9.85A3.81 3.81 0 0 1 6 10A4 4 0 0 1 2.22 4.7L4.76 7.24L5.29 6.71L6.71 5.29L7.24 4.76L4.7 2.22A4 4 0 0 1 10 6A3.81 3.81 0 0 1 9.85 7L21.71 18.88A1 1 0 0 1 21.71 20.29M2.29 18.88A1 1 0 0 0 2.29 20.29L3.71 21.71A1 1 0 0 0 5.12 21.71L10.59 16.25L7.76 13.42M20 2L16 4V6L13.83 8.17L15.83 10.17L18 8H20L22 4Z", "weather-night": "M17.75,4.09L15.22,6.03L16.13,9.09L13.5,7.28L10.87,9.09L11.78,6.03L9.25,4.09L12.44,4L13.5,1L14.56,4L17.75,4.09M21.25,11L19.61,12.25L20.2,14.23L18.5,13.06L16.8,14.23L17.39,12.25L15.75,11L17.81,10.95L18.5,9L19.19,10.95L21.25,11M18.97,15.95C19.8,15.87 20.69,17.05 20.16,17.8C19.84,18.25 19.5,18.67 19.08,19.07C15.17,23 8.84,23 4.94,19.07C1.03,15.17 1.03,8.83 4.94,4.93C5.34,4.53 5.76,4.17 6.21,3.85C6.96,3.32 8.14,4.21 8.06,5.04C7.79,7.9 8.75,10.87 10.95,13.06C13.14,15.26 16.1,16.22 18.97,15.95M17.33,17.97C14.5,17.81 11.7,16.64 9.53,14.5C7.36,12.31 6.2,9.5 6.04,6.68C3.23,9.82 3.34,14.64 6.35,17.66C9.37,20.67 14.19,20.78 17.33,17.97Z", "white-balance-sunny": "M3.55 19.09L4.96 20.5L6.76 18.71L5.34 17.29M12 6C8.69 6 6 8.69 6 12S8.69 18 12 18 18 15.31 18 12C18 8.68 15.31 6 12 6M20 13H23V11H20M17.24 18.71L19.04 20.5L20.45 19.09L18.66 17.29M20.45 5L19.04 3.6L17.24 5.39L18.66 6.81M13 1H11V4H13M6.76 5.39L4.96 3.6L3.55 5L5.34 6.81L6.76 5.39M1 13H4V11H1M13 20H11V23H13", "power-plug-outline": "M16 7V3H14V7H10V3H8V7C7 7 6 8 6 9V14.5L9.5 18V21H14.5V18L18 14.5V9C18 8 17 7 16 7M16 13.67L13.09 16.59L12.67 17H11.33L10.92 16.59L8 13.67V9.09C8 9.06 8.06 9 8.09 9H15.92C15.95 9 16 9.06 16 9.09V13.67Z", "cart-outline": "M17,18A2,2 0 0,1 19,20A2,2 0 0,1 17,22C15.89,22 15,21.1 15,20C15,18.89 15.89,18 17,18M1,2H4.27L5.21,4H20A1,1 0 0,1 21,5C21,5.17 20.95,5.34 20.88,5.5L17.3,11.97C16.96,12.58 16.3,13 15.55,13H8.1L7.2,14.63L7.17,14.75A0.25,0.25 0 0,0 7.42,15H19V17H7C5.89,17 5,16.1 5,15C5,14.65 5.09,14.32 5.24,14.04L6.6,11.59L3,4H1V2M7,18A2,2 0 0,1 9,20A2,2 0 0,1 7,22C5.89,22 5,21.1 5,20C5,18.89 5.89,18 7,18M16,11L18.78,6H6.14L8.5,11H16Z", "open-in-new": "M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z", "check-circle": "M12 2C6.5 2 2 6.5 2 12S6.5 22 12 22 22 17.5 22 12 17.5 2 12 2M10 17L5 12L6.41 10.59L10 14.17L17.59 6.58L19 8L10 17Z", "theme-light-dark": "M7.5,2C5.71,3.15 4.5,5.18 4.5,7.5C4.5,9.82 5.71,11.85 7.53,13C4.46,13 2,10.54 2,7.5A5.5,5.5 0 0,1 7.5,2M19.07,3.5L20.5,4.93L4.93,20.5L3.5,19.07L19.07,3.5M12.89,5.93L11.41,5L9.97,6L10.39,4.3L9,3.24L10.75,3.12L11.33,1.47L12,3.1L13.73,3.13L12.38,4.26L12.89,5.93M9.59,9.54L8.43,8.81L7.31,9.59L7.65,8.27L6.56,7.44L7.92,7.35L8.37,6.06L8.88,7.33L10.24,7.36L9.19,8.23L9.59,9.54M19,13.5A5.5,5.5 0 0,1 13.5,19C12.28,19 11.15,18.6 10.24,17.93L17.93,10.24C18.6,11.15 19,12.28 19,13.5M14.6,20.08L17.37,18.93L17.13,22.28L14.6,20.08M18.93,17.38L20.08,14.61L22.28,17.15L18.93,17.38M20.08,12.42L18.94,9.64L22.28,9.88L20.08,12.42M9.63,18.93L12.4,20.08L9.87,22.27L9.63,18.93Z", "ruler-square-compass": "M20 19.88V22L18.2 20.83L13.41 11.83A4.94 4.94 0 0 0 15.19 10.83M15 7A3 3 0 0 1 12 10A3.27 3.27 0 0 1 11.56 10L5.8 20.83L4 22V19.88L9.79 9A3 3 0 0 1 12 4V2A1 1 0 0 1 13 3V4.18A3 3 0 0 1 15 7M13 7A1 1 0 1 0 12 8A1 1 0 0 0 13 7M4.22 10L6 11.8L4.56 14.56L2.1 12.1M12 17.76L10.5 16.25L9 19L12 22L15 19L13.53 16.23M19.78 10L18 11.8L19.5 14.56L21.9 12.1Z", "page-next-outline": "M22,3H5A2,2 0 0,0 3,5V9H5V5H22V19H5V15H3V19A2,2 0 0,0 5,21H22A2,2 0 0,0 24,19V5A2,2 0 0,0 22,3M7,15V13H0V11H7V9L11,12L7,15M20,13H13V11H20V13M20,9H13V7H20V9M17,17H13V15H17V17Z", "tag-outline": "M21.41 11.58L12.41 2.58A2 2 0 0 0 11 2H4A2 2 0 0 0 2 4V11A2 2 0 0 0 2.59 12.42L11.59 21.42A2 2 0 0 0 13 22A2 2 0 0 0 14.41 21.41L21.41 14.41A2 2 0 0 0 22 13A2 2 0 0 0 21.41 11.58M13 20L4 11V4H11L20 13M6.5 5A1.5 1.5 0 1 1 5 6.5A1.5 1.5 0 0 1 6.5 5Z", "blinds-horizontal": "M20 19V3H4V19H2V21H22V19H20M16 9H18V11H16V9M14 11H6V9H14V11M18 7H16V5H18V7M14 5V7H6V5H14M6 19V13H14V14.82C13.55 15.14 13.25 15.66 13.25 16.25C13.25 17.22 14.03 18 15 18S16.75 17.22 16.75 16.25C16.75 15.66 16.45 15.13 16 14.82V13H18V19H6Z", "robot-mower": "M1 14V5H13C18.5 5 23 9.5 23 15V17H20.83C20.42 18.17 19.31 19 18 19C16.69 19 15.58 18.17 15.17 17H10C9.09 18.21 7.64 19 6 19C3.24 19 1 16.76 1 14M6 11C4.34 11 3 12.34 3 14C3 15.66 4.34 17 6 17C7.66 17 9 15.66 9 14C9 12.34 7.66 11 6 11M15 10V12H20.25C19.92 11.27 19.5 10.6 19 10H15Z", "spotlight-beam": "M9,16.5L9.91,15.59L15.13,20.8L14.21,21.71L9,16.5M15.5,10L16.41,9.09L21.63,14.3L20.71,15.21L15.5,10M6.72,2.72L10.15,6.15L6.15,10.15L2.72,6.72C1.94,5.94 1.94,4.67 2.72,3.89L3.89,2.72C4.67,1.94 5.94,1.94 6.72,2.72M14.57,7.5L15.28,8.21L8.21,15.28L7.5,14.57L6.64,11.07L11.07,6.64L14.57,7.5Z", "sofa": "M12.5 7C12.5 5.89 13.39 5 14.5 5H18C19.1 5 20 5.9 20 7V9.16C18.84 9.57 18 10.67 18 11.97V14H12.5V7M6 11.96V14H11.5V7C11.5 5.89 10.61 5 9.5 5H6C4.9 5 4 5.9 4 7V9.15C5.16 9.56 6 10.67 6 11.96M20.66 10.03C19.68 10.19 19 11.12 19 12.12V15H5V12C5 10.9 4.11 10 3 10S1 10.9 1 12V17C1 18.1 1.9 19 3 19V21H5V19H19V21H21V19C22.1 19 23 18.1 23 17V12C23 10.79 21.91 9.82 20.66 10.03Z", "silverware-fork-knife": "M11,9H9V2H7V9H5V2H3V9C3,11.12 4.66,12.84 6.75,12.97V22H9.25V12.97C11.34,12.84 13,11.12 13,9V2H11V9M16,6V14H18.5V22H21V2C18.24,2 16,4.24 16,6Z", "door-open": "M12,3C10.89,3 10,3.89 10,5H3V19H2V21H22V19H21V5C21,3.89 20.11,3 19,3H12M12,5H19V19H12V5M5,11H7V13H5V11Z", "garage": "M19,20H17V11H7V20H5V9L12,5L19,9V20M8,12H16V14H8V12M8,15H16V17H8V15M16,18V20H8V18H16Z", "flash": "M7,2V13H10V22L17,10H13L17,2H7Z"};
+const ic = (n, cls = "i", extra = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true" ${extra}><path d="${ICONS[n] || ICONS["information-outline"]}"/></svg>`;
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---------- boards (display.py BOARDS + boards/*.yml), mm from px/dpi ---------- */
+const BOARDS = [
+  { id: "esp32_8048s070c", name: 'ESP32-8048S070 7"', px: [800, 480], dpi: 133, price: 34.9, touch: true, shape: "rect" },
+  { id: "dlc35010r", name: 'Elecrow CrowPanel 3.5"', px: [480, 320], dpi: 165, price: 27.12, touch: true, shape: "rect" },
+  { id: "esp32_2432s024", name: 'ESP32-2432S024 2.4"', px: [320, 240], dpi: 167, price: 12.5, touch: true, shape: "rect" },
+  { id: "gc9a01", name: 'GC9A01 round 1.28"', px: [240, 240], dpi: 188, price: 9.8, touch: true, shape: "round" },
+];
+BOARDS.forEach((b) => { b.mm = [b.px[0] / b.dpi * 25.4, b.px[1] / b.dpi * 25.4]; b.inch = Math.hypot(...b.px) / b.dpi; });
+const board = (id) => BOARDS.find((b) => b.id === id) || BOARDS[1];
+/* spec.py: PAD 2, GAP 2, ROW_H 12 (minimum), HEADER_H 7, TILE_MIN_W 32, FOCUS_W 24, MAX_COLUMNS 6 */
+function grid(b) {
+  const [W, H] = b.mm, pad = 2, gap = 2, head = 7;
+  if (b.shape === "round" || W - 2 * pad < 24) return { focus: true, cols: 1, rows: 1, pad, gap, head: 0, colW: W * 0.62, rowH: W * 0.62, x0: W * 0.19, y0: W * 0.19 };
+  const iw = W - 2 * pad, ih = H - 2 * pad - head;
+  const cols = Math.max(1, Math.min(6, Math.floor((iw + gap) / (32 + gap))));
+  const rows = Math.max(1, Math.floor((ih + gap) / (12 + gap)));
+  return { focus: false, cols, rows, pad, gap, head, colW: (iw - (cols - 1) * gap) / cols, rowH: (ih - (rows - 1) * gap) / rows, x0: pad, y0: pad + head };
+}
+const SZ = { "1x1": [1, 1], "2x1": [2, 1], "2x2": [2, 2] };
+/* Order-preserving flow (spec.py): each tile at the first free spot at or after the cursor; a page that runs out of rows continues. */
+function flow(tiles, b) {
+  const g = grid(b), pages = [];
+  let cur = null;
+  const fresh = () => { cur = { occ: [], items: [], cursor: 0 }; pages.push(cur); };
+  fresh();
+  for (const t of tiles) {
+    let [w, h] = SZ[t.size] || [1, 1];
+    const clampedW = Math.min(w, g.cols), clampedH = Math.min(h, g.rows);
+    const shrunk = clampedW < w || clampedH < h;
+    w = clampedW; h = clampedH;
+    if (g.focus) { if (cur.items.length) fresh(); cur.items.push({ t, r: 0, c: 0, w: 1, h: 1, shrunk: t.size !== "1x1" }); continue; }
+    let placed = false;
+    for (let pass = 0; pass < 2 && !placed; pass++) {
+      for (let pos = cur.cursor; pos < g.cols * g.rows; pos++) {
+        const r = Math.floor(pos / g.cols), c = pos % g.cols;
+        if (c + w > g.cols || r + h > g.rows) continue;
+        let free = true;
+        for (let dr = 0; dr < h && free; dr++) for (let dc = 0; dc < w; dc++) if (cur.occ[(r + dr) * g.cols + c + dc]) free = false;
+        if (!free) continue;
+        for (let dr = 0; dr < h; dr++) for (let dc = 0; dc < w; dc++) cur.occ[(r + dr) * g.cols + c + dc] = 1;
+        cur.items.push({ t, r, c, w, h, shrunk });
+        cur.cursor = pos + w; placed = true; break;
+      }
+      if (!placed) fresh();
+    }
+  }
+  return { g, pages };
+}
+
+/* ---------- Home Assistant sample ---------- */
+const AREAS = ["Kitchen", "Living room", "Hallway"];
+const ENT = {
+  "light.kitchen_ceiling": { n: "Ceiling", area: "Kitchen", d: "light", icon: "ceiling-light", s: "on", br: 80, feat: ["Brightness", "Colour temperature"] },
+  "light.kitchen_counter": { n: "Counter strip", area: "Kitchen", d: "light", icon: "led-strip-variant", s: "off", br: 60, feat: ["Brightness", "Colour"] },
+  "climate.kitchen": { n: "Kitchen heating", area: "Kitchen", d: "climate", icon: "thermostat", s: "heat", sp: 21, cur: 20.4, feat: ["Setpoint", "Modes", "Current temperature"] },
+  "cover.kitchen_blind": { n: "Blind", area: "Kitchen", d: "cover", icon: "window-shutter", s: "open", pos: 70, feat: ["Position", "Tilt", "Open / stop / close"] },
+  "switch.coffee": { n: "Coffee machine", area: "Kitchen", d: "switch", icon: "coffee-maker", s: "off", feat: [] },
+  "script.good_morning": { n: "Good morning", area: "Kitchen", d: "script", icon: "script-text-outline", s: "off", feat: [] },
+  "fan.kitchen_hood": { n: "Cooker hood", area: "Kitchen", d: "fan", icon: "fan", s: "off", feat: ["Speed"] },
+  "light.living_floor": { n: "Floor lamp", area: "Living room", d: "light", icon: "lamp", s: "on", br: 45, feat: ["Brightness", "Colour"] },
+  "light.living_spots": { n: "Spots", area: "Living room", d: "light", icon: "spotlight-beam", s: "off", br: 100, feat: ["Brightness"] },
+  "media_player.living_tv": { n: "Living room TV", area: "Living room", d: "media_player", icon: "television", s: "playing", title: "Night Drive", artist: "Chromatics", feat: ["Transport keys", "Volume", "Artwork (2×2)"] },
+  "climate.living": { n: "Living room", area: "Living room", d: "climate", icon: "thermostat", s: "heat", sp: 21.5, cur: 21.1, feat: ["Setpoint", "Modes", "Current temperature"] },
+  "scene.movie_night": { n: "Movie night", area: "Living room", d: "scene", icon: "palette", s: "off", feat: [] },
+  "lock.front_door": { n: "Front door", area: "Hallway", d: "lock", icon: "lock", s: "locked", feat: [] },
+  "light.hallway": { n: "Hallway", area: "Hallway", d: "light", icon: "ceiling-light", s: "off", br: 100, feat: ["Brightness"] },
+  "alarm_control_panel.home": { n: "Alarm", area: "Hallway", d: "alarm_control_panel", icon: "shield-home", s: "disarmed", feat: ["Keypad"] },
+  "sensor.hallway_temp": { n: "Temperature", area: "Hallway", d: "sensor", icon: "thermometer", s: "19.8 °C", feat: ["Trend (2×1)"] },
+  "script.leave_home": { n: "Leave home", area: null, d: "script", icon: "script-text-outline", s: "off", feat: [] },
+  "scene.bright": { n: "Everything bright", area: null, d: "scene", icon: "palette", s: "off", feat: [] },
+};
+const KIND = (d) => ({ light: "light", climate: "climate", cover: "cover", media_player: "media", lock: "lock", alarm_control_panel: "alarm", fan: "fan", sensor: "sensor", script: "button", scene: "button" }[d] || "toggle");
+const DEF_SIZE = (e) => ({ climate: "2x1", media: "2x1", cover: e.feat.length > 1 ? "2x1" : "1x1" }[KIND(e.d)] || "1x1");
+const CONTROLLABLE = (d) => d !== "sensor";
+function tone(e) {
+  const s = e.s, d = e.d;
+  if (d === "light" || d === "switch") return s === "on" ? "light" : null;
+  if (d === "climate") return s === "heat" ? "heat" : s === "cool" ? "cool" : null;
+  if (d === "cover") return ["open", "opening", "closing"].includes(s) ? "shade" : null;
+  if (d === "lock") return s === "locked" ? "ok" : s === "unlocked" ? "danger" : "warn";
+  if (d === "alarm_control_panel") return s === "triggered" ? "danger" : s.startsWith("armed") ? "ok" : null;
+  if (d === "fan") return s === "on" ? "water" : null;
+  if (d === "media_player") return s === "playing" ? "media" : null;
+  return null;
+}
+const TONE_VAR = { light: "--st-light", heat: "--st-heat", cool: "--st-cool", shade: "--st-shade", ok: "--st-ok", danger: "--st-danger", warn: "--st-warn", water: "--st-water", media: "--st-media" };
+function stateText(e) {
+  switch (e.d) {
+    case "light": return e.s === "on" ? `On · ${e.br}%` : "Off";
+    case "switch": return e.s === "on" ? "On" : "Off";
+    case "climate": return `Heat · ${e.cur.toFixed(1)} °C`;
+    case "cover": return e.s === "open" ? `Open · ${e.pos}%` : e.s === "closed" ? "Closed" : e.s === "opening" ? "Opening…" : "Closing…";
+    case "lock": return { locked: "Locked", unlocked: "Unlocked", locking: "Locking…", unlocking: "Unlocking…" }[e.s];
+    case "alarm_control_panel": return { disarmed: "Disarmed", armed_away: "Armed away", triggered: "Triggered" }[e.s] || e.s;
+    case "media_player": return e.s === "playing" ? `${e.title} · ${e.artist}` : "Paused";
+    case "fan": return e.s === "on" ? "On · 60%" : "Off";
+    case "script": case "scene": return e.busy ? "Running…" : e.d === "script" ? "Script" : "Scene";
+    default: return e.s;
+  }
+}
+const paletteHint = (e) => ({ light: e.feat.join(" · ") || "On / off", climate: "Heat · 7–35 °C", cover: "Position · tilt", media_player: "Play · volume", lock: "Lock / unlock", script: "Runs a script", scene: "Activates a scene", alarm_control_panel: "Arm / disarm", sensor: "Shows a reading", fan: "Speed", switch: "On / off" }[e.d] || "On / off");
+
+/* ---------- app state ---------- */
+let uid = 1;
+const T = (entity, size, extra = {}) => ({ id: "t" + uid++, entity, size: size || DEF_SIZE(ENT[entity]), ...extra });
+function seed() {
+  return {
+    designs: [
+      { id: "kitchen", name: "Kitchen", board: "dlc35010r", room: "Kitchen", panels: ["Kitchen panel"], pages: [{ title: "Kitchen", tiles: [T("light.kitchen_ceiling"), T("light.kitchen_counter"), T("climate.kitchen"), T("cover.kitchen_blind"), T("script.good_morning"), T("switch.coffee")] }] },
+      { id: "hallway", name: "Hallway", board: "esp32_2432s024", room: "Hallway", panels: [], pages: [{ title: "Hallway", tiles: [T("lock.front_door"), T("light.hallway"), T("alarm_control_panel.home"), T("light.hallway_old", "1x1", { missing: true })] }] },
+    ],
+    panels: [{ name: "Kitchen panel", room: "Kitchen", board: "dlc35010r", online: true, design: "kitchen" }],
+  };
+}
+let S = seed();
+let V = { design: "kitchen", page: 0, sel: null, mode: "edit", glassLight: false, hist: [], fut: [], dirty: false, mtab: "scr", filter: "ctl", q: "", open: { Kitchen: 1, "Living room": 0, Hallway: 0, Scripts: 0, Scenes: 0, Other: 0 }, installed: false };
+try { const t = localStorage.getItem("dfd-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+
+const D = () => S.designs.find((d) => d.id === V.design) || S.designs[0];
+const tileOf = (id) => { for (const p of D().pages) for (const t of p.tiles) if (t.id === id) return t; return null; };
+function commit(fn) {
+  V.hist.push(JSON.stringify(D().pages) + "\u0001" + D().board + "\u0001" + D().name);
+  if (V.hist.length > 100) V.hist.shift();
+  V.fut = []; fn(); V.dirty = true; render();
+}
+function restore(snap) { const [p, b, n] = snap.split("\u0001"); D().pages = JSON.parse(p); D().board = b; D().name = n; }
+function undo() { if (!V.hist.length) return; V.fut.push(JSON.stringify(D().pages) + "\u0001" + D().board + "\u0001" + D().name); restore(V.hist.pop()); V.dirty = V.hist.length > 0; render(); }
+function redo() { if (!V.fut.length) return; V.hist.push(JSON.stringify(D().pages) + "\u0001" + D().board + "\u0001" + D().name); restore(V.fut.pop()); V.dirty = true; render(); }
+
+/* ---------- checks (lumilangcheck + spec.py, as the editor shows them) ---------- */
+function findings(d) {
+  const b = board(d.board), out = [];
+  const f = flow(d.pages[V.page] ? d.pages[V.page].tiles : [], b);
+  for (const p of d.pages) for (const t of p.tiles) {
+    if (t.missing) out.push({ id: t.id, lvl: "e", msg: `${t.entity} is no longer in Home Assistant. Replace it, or remove the tile.` });
+  }
+  for (const pg of f.pages) for (const it of pg.items) if (it.shrunk && !it.t.missing) {
+    const e = ENT[it.t.entity];
+    out.push({ id: it.t.id, lvl: "w", msg: f.g.focus ? `${e.n} is shown one tile at a time on this board.` : `${e.n} is shown ${it.w}×${it.h} on this board; ${it.t.size === "2x2" ? "its artwork is hidden" : "its controls move to its sheet"}.` });
+  }
+  return out;
+}
+
+/* ---------- glass rendering ---------- */
+function tileHTML(it, g, s, opts) {
+  const t = it.t, e = ENT[t.entity] || { n: t.entity.split(".")[1].replace(/_/g, " "), d: "light", icon: "lightbulb-outline", s: "unavailable", feat: [] };
+  const x = g.x0 + it.c * (g.colW + g.gap), y = g.y0 + it.r * (g.rowH + g.gap);
+  const w = it.w * g.colW + (it.w - 1) * g.gap, h = it.h * g.rowH + (it.h - 1) * g.gap;
+  const tn = t.missing ? null : tone(e), wide = it.w > 1, tall = it.h > 1;
+  const icS = Math.min(9, g.rowH * 0.55), pad = Math.min(2.4, g.rowH * 0.14);
+  const fs = Math.min(3.1, g.rowH * 0.2);
+  const st = t.missing ? "Missing" : stateText(e);
+  const icStyle = tn ? `background:color-mix(in srgb, var(${TONE_VAR[tn]}) 22%, var(--glass-card));color:var(${TONE_VAR[tn]})` : "";
+  const anim = t.missing ? "" : (e.d === "fan" && e.s === "on") ? "spin" : (e.d === "alarm_control_panel" && e.s === "triggered") || ["locking", "unlocking", "opening", "closing"].includes(e.s) ? "pulse" : "";
+  let feat = "";
+  const key = (n, verb, sz = icS * 0.85) => `<span class="key" data-verb="${verb}" style="width:${sz * s}px;height:${sz * s}px">${ic(n, "", `style="width:${sz * s * 0.55}px;height:${sz * s * 0.55}px"`)}</span>`;
+  if (!t.missing && (wide || tall)) {
+    if (e.d === "light") feat = `<div class="ft" style="gap:${2 * s}px;margin-top:${(tall ? 3 : 1.4) * s}px"><span class="rail" data-verb="bright" style="height:${Math.max(3, icS * 0.42) * s}px"><i style="width:${e.s === "on" ? e.br : 0}%;background:var(--st-light)"></i></span></div>`;
+    if (e.d === "climate") feat = `<div class="ft" style="gap:${1.5 * s}px;margin-top:${(tall ? 3 : 0.6) * s}px">${key("close", "down").replace(ICONS.close, "M19,13H5V11H19V13Z")}<span class="big" style="font-size:${fs * 1.55 * s}px">${e.sp.toFixed(1)}°</span>${key("plus", "up")}</div>`;
+    if (e.d === "cover") feat = `<div class="ft" style="gap:${1.5 * s}px;justify-content:flex-end;margin-top:${(tall ? 3 : 0.6) * s}px">${key("chevron-down", "open").replace(ICONS["chevron-down"], "M7.41,15.41L12,10.83L16.59,15.41L18,14L12,8L6,14L7.41,15.41Z")}${key("pause", "stop")}${key("chevron-down", "close")}</div>`;
+    if (e.d === "media_player") feat = `<div class="ft" style="gap:${1.5 * s}px;justify-content:flex-end;margin-top:${(tall ? 3 : 0.6) * s}px">${key("skip-previous", "prev")}${key(e.s === "playing" ? "pause" : "play", "play")}${key("skip-next", "next")}</div>`;
+  }
+  const art = !t.missing && e.d === "media_player" && tall ? `<span class="art" style="width:${Math.min(w * 0.42, h * 0.55) * s}px;height:${Math.min(w * 0.42, h * 0.55) * s}px;margin-bottom:${2 * s}px"></span>` : "";
+  const bad = opts.find ? opts.find(t.id) : null;
+  return `<div class="tile${t.id === V.sel && opts.edit ? " sel" : ""}${t.missing ? " missing" : ""}" data-tid="${t.id}" role="button" tabindex="0" aria-label="${esc((t.name || e.n) + ", " + st)}"
+    style="left:${x * s}px;top:${y * s}px;width:${w * s}px;height:${h * s}px;border-radius:${Math.min(3, g.rowH * 0.2) * s}px;padding:${pad * s}px ${pad * 1.1 * s}px">
+    ${art}<div class="hd" style="gap:${2 * s}px"><span class="ic ${anim}" style="width:${icS * s}px;height:${icS * s}px;${icStyle}">${ic(t.icon || e.icon, "", `style="width:${icS * s * 0.56}px;height:${icS * s * 0.56}px"`)}</span>
+    <span class="tx"><span class="nm" style="font-size:${fs * s}px">${esc(t.name || e.n)}</span><span class="st" style="font-size:${fs * 0.86 * s}px">${esc(st)}</span></span></div>${feat}
+    ${bad ? `<span class="badge ${bad.lvl}" title="${esc(bad.msg)}">!</span>` : ""}
+    ${opts.edit ? `<span class="handle" data-handle="${t.id}" aria-label="Resize">${ic("resize-bottom-right")}</span>` : ""}</div>`;
+}
+function glassHTML(d, pageIdx, s, opts = {}) {
+  const b = board(opts.board || d.board), f = flow(d.pages[pageIdx] ? d.pages[pageIdx].tiles : [], b), g = f.g;
+  const sub = opts.sub || 0, pg = f.pages[sub] || f.pages[0];
+  const [W, H] = b.mm, round = b.shape === "round";
+  let inner = "";
+  if (!g.focus) {
+    const title = (d.pages[pageIdx] && d.pages[pageIdx].title) || d.name;
+    inner += `<div class="g-head" style="top:${g.pad * s}px;height:${g.head * s}px;padding:0 ${g.pad * 1.2 * s}px;font-size:${3.2 * s}px"><span>${esc(title)}${f.pages.length > 1 ? ` <small style="color:var(--glass-muted);font-weight:500">${sub + 1}/${f.pages.length}</small>` : ""}</span><span>14:32</span></div>`;
+  }
+  const fm = opts.find ? (id) => opts.find.find((x) => x.id === id) : null;
+  for (const it of pg.items) inner += tileHTML(it, g, s, { edit: opts.edit, find: fm });
+  if (opts.edit && !g.focus) {
+    for (let pos = 0; pos < g.cols * g.rows; pos++) if (!pg.occ[pos]) {
+      const r = Math.floor(pos / g.cols), c = pos % g.cols;
+      inner += `<button class="cell" data-cell="${pos}" aria-label="Add a device here" style="left:${(g.x0 + c * (g.colW + g.gap)) * s}px;top:${(g.y0 + r * (g.rowH + g.gap)) * s}px;width:${g.colW * s}px;height:${g.rowH * s}px">${ic("plus", "")}</button>`;
+    }
+  }
+  if (opts.edit && pg.items.length === 0 && g.focus) inner += `<div class="hint" style="inset:0;font-size:${2.6 * s}px">Drag a device here</div>`;
+  const cls = `glass${round ? " round" : ""}${opts.edit ? " edit" : ""}${opts.try ? " try" : ""}`;
+  return `<div class="dev-frame${round ? " round" : ""}${V.glassLight ? " glass-light" : ""}" style="--s:${s}"><div class="${cls}" data-glass style="width:${W * s}px;height:${H * s}px">${inner}</div></div>`;
+}
+
+/* ---------- views ---------- */
+function shell(title, body, actions = "") {
+  const items = [["view-dashboard", "Overview"], ["flash", "Energy"], ["map", "Map"], ["format-list-bulleted-square", "Logbook"], ["chart-box", "History"], ["tablet-dashboard", "Displays", 1], ["play", "Media"], ["tools", "Developer tools"], ["cog", "Settings"]];
+  return `<aside class="side" aria-label="Home Assistant"><div class="brand">${ic("home-assistant")}Home Assistant</div><nav>${items.map(([i, n, on]) => `<a href="${on ? "#home" : "#home"}" class="${on ? "on" : ""}">${ic(i)}${n}</a>`).join("")}</nav></aside>
+  <div class="main"><div class="top"><h1>${title}</h1>${actions}</div><div class="content">${body}</div></div>`;
+}
+function thumb(d) {
+  const b = board(d.board), s = Math.min(150 / b.mm[0], 120 / b.mm[1]);
+  return glassHTML(d, 0, s);
+}
+function homeView() {
+  const noneYet = !S.designs.length && !S.panels.length;
+  if (noneYet) return shell("Displays", `<div class="pad"><div class="card hero"><div><h2>Design a screen for your wall</h2><p class="muted">Pick the devices you want at hand and see them on a real panel, before you own one.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><button class="btn" data-act="new">${ic("view-grid-plus")}Design a screen</button><button class="btn out" data-act="install">I already have a panel</button></div></div></div></div>`);
+  const dcards = S.designs.map((d) => {
+    const f = flow(d.pages[0].tiles, board(d.board)), bad = findings(d).filter((x) => x.lvl === "e").length;
+    return `<button class="card dcard" data-open="${d.id}"><div class="dthumb">${thumb(d)}</div><div class="dmeta"><b>${esc(d.name)}</b><span class="muted">${esc(board(d.board).name)} · ${d.pages.length} page${d.pages.length > 1 ? "s" : ""}${f.pages.length > 1 ? `, shown as ${f.pages.length}` : ""}</span>
+      <span>${d.panels.length ? `<span class="chip ok"><span class="dot"></span>On ${esc(d.panels.join(", "))}</span>` : `<span class="chip">Not on a panel yet</span>`} ${bad ? `<span class="chip err">${bad} problem</span>` : ""}</span></div></button>`;
+  }).join("");
+  const prows = S.panels.map((p) => `<div class="row"><span class="pico">${ic("tablet-dashboard")}</span><div><b style="font-weight:500">${esc(p.name)}</b><div class="muted" style="font-size:13px"><span class="dot${p.online ? "" : " off"}"></span> ${p.online ? "Online" : "Offline"} · ${esc(p.room)} · ${esc(board(p.board).name)} · shows <b style="font-weight:500">${esc((S.designs.find((d) => d.id === p.design) || {}).name || "Room screen")}</b></div></div><button class="btn text">Change design</button><button class="icb" aria-label="More">${ic("dots-vertical")}</button></div>`).join("");
+  return shell("Displays", `<div class="pad">
+    <h2 class="sect">Designs</h2><div class="grid-d">${dcards}<button class="card dnew" data-act="new">${ic("view-grid-plus")}<span>Design a screen</span></button></div>
+    <h2 class="sect">Panels</h2><div class="card plist">${prows || `<div class="row"><span></span><span class="muted">No panels yet.</span></div>`}<div class="row"><span class="pico">${ic("usb")}</span><div><b style="font-weight:500">Install a panel</b><div class="muted" style="font-size:13px">Plug a board into this computer; nothing to type but your Wi-Fi.</div></div><span></span><button class="btn out" data-act="install">Install a panel</button></div></div>
+  </div>`, `<button class="btn" data-act="new">${ic("plus")}Design a screen</button>`);
+}
+function palette() {
+  const q = V.q.toLowerCase(), groups = {};
+  const used = new Set(D().pages.flatMap((p) => p.tiles.map((t) => t.entity)));
+  for (const [id, e] of Object.entries(ENT)) {
+    if (V.filter === "ctl" && !CONTROLLABLE(e.d)) continue;
+    if (V.filter === "sens" && CONTROLLABLE(e.d)) continue;
+    if (q && !(e.n.toLowerCase().includes(q) || id.includes(q) || (e.area || "").toLowerCase().includes(q))) continue;
+    const g = e.d === "script" && !e.area ? "Scripts" : e.d === "scene" && !e.area ? "Scenes" : e.area || "Other";
+    (groups[g] = groups[g] || []).push([id, e]);
+  }
+  const order = [D().room, ...AREAS.filter((a) => a !== D().room), "Scripts", "Scenes", "Other"];
+  const rows = order.filter((g) => groups[g]).map((g) => `<div class="grp" data-gopen="${q || V.open[g] ? 1 : 0}"><button data-grp="${g}" aria-expanded="${q || V.open[g] ? "true" : "false"}">${ic("chevron-down")}${g} <span style="margin-left:auto;font-weight:400">${groups[g].length}</span></button><div class="rows">${groups[g].map(([id, e]) => {
+    const tn = tone(e);
+    return `<div class="prow" tabindex="0" data-ent="${id}" role="button" aria-label="Add ${esc(e.n)}"><span class="ei" style="${tn ? `color:var(${TONE_VAR[tn]})` : "color:var(--st-icon)"}">${ic(e.icon)}</span><span class="t"><div>${esc(e.n)}</div><small>${esc(paletteHint(e))}</small></span>${used.has(id) ? `<span class="on">On screen</span>` : ""}</div>`;
+  }).join("")}</div></div>`).join("");
+  return `<div class="search">${ic("magnify")}<input id="q" type="search" placeholder="Search devices, scripts, scenes" value="${esc(V.q)}" aria-label="Search devices, scripts, scenes"></div>
+    <div class="filters" role="group" aria-label="Filter"><button data-flt="ctl" aria-pressed="${V.filter === "ctl"}">Controllable</button><button data-flt="sens" aria-pressed="${V.filter === "sens"}">Sensors</button><button data-flt="all" aria-pressed="${V.filter === "all"}">All</button></div>
+    ${rows || `<p class="muted" style="padding:8px">Nothing matches "${esc(V.q)}".</p>`}`;
+}
+function sizeIcon(sz) { const [w, h] = SZ[sz]; return `<i style="grid-template-columns:repeat(${w},10px);grid-template-rows:repeat(${h},8px)">${"<b></b>".repeat(w * h)}</i>`; }
+function inspector() {
+  const d = D(), t = V.sel && tileOf(V.sel);
+  if (!t) {
+    return `<h3>Design</h3><div class="fld"><label for="dn">Name</label><input id="dn" value="${esc(d.name)}"></div>
+      <div class="fld"><label for="db">Board</label><select id="db">${BOARDS.map((b) => `<option value="${b.id}" ${b.id === d.board ? "selected" : ""}>${esc(b.name)}</option>`).join("")}</select></div>
+      <div class="fld"><label for="dt">Look</label><select id="dt"><option>Home Assistant (follows your theme)</option><option>Light</option><option>Dark</option><option>The panel's own</option></select></div>
+      <h3>Show on panels</h3>${d.panels.length ? d.panels.map((p) => `<div class="chk"><input type="checkbox" checked id="pp">${esc(p)}</div>`).join("") : `<p class="muted" style="margin:0 0 10px">Not on a panel yet.</p>`}
+      <button class="btn out" data-act="install">${ic("usb")}Install a panel for it</button>
+      <p class="emptyins">Select a tile to change its device, size and actions.</p>`;
+  }
+  const e = ENT[t.entity], b = board(d.board), g = grid(b);
+  if (t.missing) return `<h3>Device</h3><div class="dev"><span class="ei">${ic("alert-circle-outline")}</span><div><b style="font-weight:500">Missing</b><div class="muted" style="font-size:13px">${esc(t.entity)} is no longer in Home Assistant.</div></div></div><p><button class="btn" data-act="replace">Replace…</button></p><button class="btn danger" data-act="remove">${ic("delete-outline")}Remove tile</button>`;
+  const rec = DEF_SIZE(e), tn = tone(e);
+  const sizes = ["1x1", "2x1", "2x2"].map((sz) => { const [w, h] = SZ[sz]; const off = !g.focus && (w > g.cols || h > g.rows); return `<button data-size="${sz}" aria-pressed="${t.size === sz}" ${off ? `disabled title="Too wide for this board"` : ""}>${sizeIcon(sz)}${sz.replace("x", "×")}${sz === rec ? `<small style="font-size:10px">Recommended</small>` : ""}</button>`; }).join("");
+  const feats = e.feat.map((f, i) => { const needWide = /2×1|2×2|Artwork|Trend/.test(f) || (i > 0 && t.size === "1x1"); return `<label class="chk"><input type="checkbox" ${t.size !== "1x1" || i === 0 ? "checked" : ""} data-feat="${i}"><span>${esc(f.replace(/ \(2×[12]\)/, ""))}${needWide && t.size === "1x1" ? `<small>Needs a wider tile</small>` : ""}</span></label>`; }).join("") || `<p class="muted" style="margin:0">Nothing more to show for this device.</p>`;
+  const tapDef = { climate: "More info", media_player: "More info", alarm_control_panel: "More info", sensor: "More info", script: "Run", scene: "Activate" }[e.d] || "Toggle";
+  const acts = (sel, id) => `<select id="${id}">${[tapDef, "More info", "Run a script…", "Activate a scene…", "Call a service…", "Go to page…", "Nothing"].filter((v, i, a) => a.indexOf(v) === i).map((o) => `<option ${o === sel ? "selected" : ""}>${o}</option>`).join("")}</select>`;
+  const looks = [];
+  looks.push(["When pressed", "shrinks slightly, instant", "var(--primary)", true]);
+  if (tn || ["light", "switch", "fan", "cover", "lock", "media_player", "climate"].includes(e.d)) looks.push([{ light: "When on", switch: "When on", fan: "When on", cover: "When moving", lock: "When unlocked", media_player: "When playing", climate: "When heating" }[e.d] || "When active", { fan: "icon spins", cover: "circle pulses" }[e.d] || "circle takes its colour, fades 180 ms", `var(${TONE_VAR[{ light: "light", switch: "light", fan: "water", cover: "shade", lock: "danger", media_player: "media", climate: "heat" }[e.d] || "light"]})`, true]);
+  if (e.d === "alarm_control_panel") looks.push(["When triggered", "circle pulses red", "var(--st-danger)", true]);
+  return `<h3>Device</h3><div class="dev"><span class="ei" style="color:${tn ? `var(${TONE_VAR[tn]})` : "var(--st-icon)"}">${ic(e.icon)}</span><div style="flex:1;min-width:0"><b style="font-weight:500">${esc(e.n)}</b><div class="muted" style="font-size:12px">${esc(t.entity)}</div></div><button class="btn text" data-act="change">Change</button></div>
+    <h3>Tile size</h3><div class="sizes" role="group" aria-label="Tile size">${sizes}</div>
+    <h3>Name and icon</h3><div class="fld"><label for="tn">Name</label><input id="tn" placeholder="${esc(e.n)}" value="${esc(t.name || "")}"></div>
+    <h3>Shows</h3>${feats}
+    <h3>When tapped</h3><div class="fld">${acts(t.tap || tapDef, "tap")}</div>
+    <h3>When held</h3><div class="fld">${acts(t.hold || "More info", "hold")}</div>
+    <h3>Looks</h3>${looks.map(([a, b2, c, on]) => `<div class="look"><span class="sw" style="background:${c}"></span><span class="grow"><b style="font-weight:500">${a}</b><br><span class="muted">${b2}</span></span><input type="checkbox" ${on ? "checked" : ""} aria-label="${a}"></div>`).join("")}
+    <button class="btn text" style="padding:0">${ic("plus")}Add a look…</button>
+    <div style="margin-top:24px"><button class="btn danger" data-act="remove">${ic("delete-outline")}Remove tile</button></div>`;
+}
+function editorView() {
+  const d = D(), b = board(d.board), f = flow(d.pages[V.page].tiles, b), fs = findings(d);
+  const pageTabs = d.pages.map((p, i) => `<button role="tab" data-page="${i}" aria-selected="${i === V.page}">${esc(p.title)}</button>` + (i === V.page && f.pages.length > 1 ? f.pages.slice(1).map((_, k) => `<button class="cont" disabled title="Continues automatically: this page has more tiles than the board shows at once">${esc(p.title)} (${k + 2})</button>`).join("") : "")).join("");
+  const errs = fs.filter((x) => x.lvl === "e").length;
+  const save = V.dirty ? `<div class="savebar"><span class="msg">Unsaved changes</span><button class="btn text" data-act="discard">Discard</button><button class="btn" data-act="save">${errs && d.panels.length ? `Save as draft · ${errs} problem keeps it off ${esc(d.panels[0])}` : d.panels.length ? `Save · updates ${esc(d.panels.join(", "))}` : "Save"}</button></div>` : "";
+  return `<aside class="side" aria-label="Home Assistant"><div class="brand">${ic("home-assistant")}Home Assistant</div><nav>${[["view-dashboard", "Overview"], ["tablet-dashboard", "Displays", 1], ["cog", "Settings"]].map(([i, n, on]) => `<a href="#home" class="${on ? "on" : ""}">${ic(i)}${n}</a>`).join("")}</nav></aside>
+  <div class="main"><div class="ed" data-m="${V.mtab}" style="flex:1;min-height:0">
+    <div class="pane pal" aria-label="Devices">${palette()}</div>
+    <div class="center">
+      <div class="edbar"><a class="icb" href="#home" aria-label="Back to Designs">${ic("arrow-left")}</a><input class="nm" id="dn2" value="${esc(d.name)}" aria-label="Design name">
+        <select class="sel-board" id="bsel" aria-label="Board">${BOARDS.map((x) => `<option value="${x.id}" ${x.id === d.board ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
+        <button class="btn out" data-act="compare">${ic("compare")}Compare boards</button><span style="flex:1"></span>
+        <button class="icb" data-act="glass" aria-label="Light or dark glass" title="Light or dark glass">${ic("theme-light-dark")}</button>
+        <button class="icb" data-act="undo" aria-label="Undo" ${V.hist.length ? "" : "disabled"}>${ic("undo")}</button><button class="icb" data-act="redo" aria-label="Redo" ${V.fut.length ? "" : "disabled"}>${ic("redo")}</button></div>
+      <div class="tabs" role="tablist" aria-label="Pages">${pageTabs}<button data-act="addpage" aria-label="Add a page">${ic("plus", "i", 'style="width:18px;height:18px;vertical-align:-4px"')}</button></div>
+      <div class="stage" id="stage">${V.mode === "try" ? `<div class="banner">${ic("gesture-tap")}Try it: taps control your real devices.</div>` : ""}<div id="glasswrap"></div></div>
+      <div class="under"><div class="seg" role="group" aria-label="Mode"><button data-mode="edit" aria-pressed="${V.mode === "edit"}">${ic("pencil")}Edit layout</button><button data-mode="try" aria-pressed="${V.mode === "try"}">${ic("gesture-tap")}Try it</button></div>
+        <button class="checks" data-act="checks">${fs.length ? `${ic("alert", "i", `style="color:${errs ? "var(--error)" : "var(--warn)"}"`)}${fs.length} issue${fs.length > 1 ? "s" : ""}` : `${ic("check-circle", "i", 'style="color:var(--ok)"')}No issues`}</button>
+        ${f.pages.length > 1 ? `<span class="muted" style="font-size:13px">Continues on page ${2}${f.pages.length > 2 ? `–${f.pages.length}` : ""} on this board</span>` : ""}
+        ${f.pages.length > 1 ? `<span class="seg">${f.pages.map((_, i) => `<button data-sub="${i}" aria-pressed="${(V.sub || 0) === i}">${i + 1}</button>`).join("")}</span>` : ""}</div>
+      ${save}
+    </div>
+    <div class="pane insp" aria-label="Tile">${inspector()}</div>
+    <nav class="mtabs" role="tablist"><button data-mt="dev" aria-selected="${V.mtab === "dev"}">${ic("format-list-bulleted-square")}Devices</button><button data-mt="scr" aria-selected="${V.mtab === "scr"}">${ic("tablet-dashboard")}Screen</button><button data-mt="tile" aria-selected="${V.mtab === "tile"}">${ic("tune" in ICONS ? "tune" : "cog")}Tile</button></nav>
+  </div></div>`;
+}
+function fitGlass() {
+  const wrap = $("#glasswrap"), stage = $("#stage");
+  if (!wrap || !stage) return;
+  const d = D(), b = board(d.board);
+  const aw = stage.clientWidth - 60, ah = stage.clientHeight - 70;
+  const s = Math.max(2, Math.min(9, aw / (b.mm[0] + 8), ah / (b.mm[1] + 8)));
+  const f = flow(d.pages[V.page].tiles, b);
+  if ((V.sub || 0) >= f.pages.length) V.sub = 0;
+  wrap.innerHTML = glassHTML(d, V.page, s, { edit: V.mode === "edit", try: V.mode === "try", sub: V.sub || 0, find: findings(d) });
+  wrap.dataset.s = s;
+}
+function compareSheet() {
+  const d = D(), s = 2.4;
+  const cards = BOARDS.map((b) => {
+    const f = flow(d.pages[0].tiles, b), n = f.pages.length;
+    const v = f.g.focus ? `<span class="chip warn">One tile at a time</span>` : n > 1 ? `<span class="chip warn">Pages split: ${n}</span>` : `<span class="chip ok">${ic("check", "i", 'style="width:14px;height:14px"')}Fits</span>`;
+    return `<div class="bcard ${b.id === d.board ? "cur" : ""}" tabindex="0"><div class="gl">${glassHTML(d, 0, s, { board: b.id })}</div><h4>${esc(b.name)}</h4>${v}
+      <dl><dt>Glass</dt><dd>${(b.mm[0] / 10).toFixed(1)} × ${(b.mm[1] / 10).toFixed(1)} cm · ${b.inch.toFixed(1)}"</dd><dt>Grid</dt><dd>${f.g.focus ? "1 tile per screen" : `${f.g.cols} × ${f.g.rows} per page`}</dd><dt>Touch</dt><dd>Yes · colour</dd><dt>Price</dt><dd>about $${b.price.toFixed(0)}</dd></dl>
+      <div class="acts">${b.id === d.board ? `<span class="chip ok">In use</span>` : `<button class="btn out" data-useb="${b.id}">Use this board</button>`}<a class="btn text" href="#install" data-getb="${b.id}">Get this board ${ic("open-in-new", "i", 'style="width:16px;height:16px"')}</a></div></div>`;
+  }).join("");
+  return `<div class="scrim" data-close><div class="sheet" role="dialog" aria-modal="true" aria-label="Compare boards"><header><h2>Compare boards · ${esc(d.name)}</h2><button class="icb" data-close aria-label="Close">${ic("close")}</button></header>
+    <div class="body"><p class="muted" style="margin-top:0">Page 1 of your design on every board, drawn to the same scale. The layout adapts; nothing needs redoing.</p><div class="cmp">${cards}</div></div></div></div>`;
+}
+function boardPicker() {
+  return `<div class="scrim" data-close><div class="sheet" role="dialog" aria-modal="true" aria-label="Which panel is it for?" style="max-width:860px"><header><h2>Which panel is it for?</h2><button class="icb" data-close aria-label="Close">${ic("close")}</button></header>
+    <div class="body"><p class="muted" style="margin-top:0">You can change this later, and compare your design on every board.</p><div class="cmp">${BOARDS.map((b) => `<button class="bcard ${b.id === "dlc35010r" ? "cur" : ""}" data-pick="${b.id}" style="text-align:left;cursor:pointer"><div class="gl">${glassHTML({ name: "", board: b.id, pages: [{ title: "", tiles: [] }] }, 0, 2.4, { board: b.id })}</div><h4>${esc(b.name)}</h4>${b.id === "dlc35010r" ? `<span class="chip ok">Recommended to start</span>` : `<span class="chip">${(b.mm[0] / 10).toFixed(1)} × ${(b.mm[1] / 10).toFixed(1)} cm</span>`}<span class="muted" style="font-size:12px">Touch · colour · about $${b.price.toFixed(0)}</span></button>`).join("")}</div>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn" data-act="startdesign">Start designing</button></div></div></div></div>`;
+}
+function installDialog() {
+  return `<div class="scrim" data-close><div class="sheet dlg" role="dialog" aria-modal="true" aria-label="Install a panel"><header><h2>Install a panel</h2><button class="icb" data-close aria-label="Close">${ic("close")}</button></header>
+    <div class="body"><div class="fld"><label for="room">Room</label><select id="room">${AREAS.map((a) => `<option ${a === D().room ? "selected" : ""}>${a}</option>`).join("")}</select></div>
+    <div class="fld"><label for="ides">Show this design</label><select id="ides">${S.designs.map((d) => `<option value="${d.id}" ${d.id === V.design ? "selected" : ""}>${esc(d.name)}</option>`).join("")}<option value="">The room's devices</option></select></div>
+    <ol class="steps"><li><span>Plug the board into this computer with a USB data cable.</span></li><li><span>Open the install page. It works in Chrome or Edge on this computer.</span></li></ol>
+    <a class="btn" href="#install" data-act="golink">${ic("open-in-new")}Open the install page</a>
+    <p class="fine" style="margin-top:14px">This link works once and for 30 minutes. It tells the panel how to reach Home Assistant, so you won't have to type it.</p></div></div></div>`;
+}
+function journeyView() {
+  const box = (x, y, w, t, s2, hi) => `<rect x="${x}" y="${y}" width="${w}" height="54" rx="10" fill="${hi ? "rgba(3,169,244,.12)" : "none"}" stroke="${hi ? "#03a9f4" : "currentColor"}" stroke-width="${hi ? 1.6 : 1}" opacity="${hi ? 1 : .8}"/><text x="${x + w / 2}" y="${y + 23}" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">${t}</text><text x="${x + w / 2}" y="${y + 41}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">${s2}</text>`;
+  const arr = (x1, y1, x2, y2, lbl, ly) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="currentColor" stroke-width="1.2" marker-end="url(#ah)"/>${lbl ? `<text x="${(x1 + x2) / 2}" y="${ly ?? (y1 - 8)}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".75">${lbl}</text>` : ""}`;
+  const svg = `<svg viewBox="0 0 1080 330" role="img" aria-label="The onboarding journey: a design made in Home Assistant travels by a one-time install link to the install page, over USB into the panel, and back to Home Assistant by MQTT, which pushes the design."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+    <text x="10" y="20" font-size="12" font-weight="600" fill="currentColor" opacity=".6">HOME ASSISTANT</text><text x="10" y="170" font-size="12" font-weight="600" fill="currentColor" opacity=".6">BROWSER · USB</text><text x="10" y="300" font-size="12" font-weight="600" fill="currentColor" opacity=".6">PANEL</text>
+    ${box(10, 32, 150, "Design", "editor, no panel yet", 1)}${box(210, 32, 150, "Compare boards", "same design, every size")}${box(410, 32, 170, "Install link", "one-time, 30 min")}${box(700, 32, 170, "Adopt", "reserved id → no card")}${box(920, 32, 150, "Show design", "compiled for its glass", 1)}
+    ${box(410, 182, 170, "Install page", "probe · install · Wi-Fi")}${box(700, 182, 170, "Panel on Wi-Fi", "keep: broker + creds")}
+    ${box(410, 250, 170, "Board on USB", "identifies itself")}${box(920, 250, 150, "Glass", "your screen", 1)}
+    ${arr(160, 59, 208, 59, "")}${arr(360, 59, 408, 59, "")}${arr(495, 86, 495, 180, "opens with #token", 138)}${arr(580, 209, 698, 209, "keep set over serial", 200)}${arr(495, 236, 495, 248, "")}
+    ${arr(785, 182, 785, 88, "up/announce (MQTT)", 138)}${arr(870, 59, 918, 59, "")}${arr(995, 86, 995, 248, "dn/lumilang/doc, retained", 175)}
+  </svg>`;
+  const s = 3.2, d = S.designs[0];
+  const screen = (title, lines, iconName, extra = "") => `<div class="dev-frame${V.glassLight ? " glass-light" : ""}" style="--s:${s}"><div class="glass" style="width:${73.9 * s}px;height:${49.3 * s}px;display:grid;place-items:center;text-align:center"><div style="display:grid;justify-items:center;gap:${2 * s}px;padding:${4 * s}px">${ic(iconName, "", `style="width:${10 * s}px;height:${10 * s}px;fill:var(--glass-muted)"`)}<div style="font-weight:600;font-size:${3.6 * s}px">${title}</div>${lines.map((l) => `<div style="color:var(--glass-muted);font-size:${2.6 * s}px">${l}</div>`).join("")}${extra}</div></div></div>`;
+  const bar = `<div style="width:${36 * s}px;height:${1.2 * s}px;border-radius:9px;background:var(--glass-surface2);overflow:hidden"><i style="display:block;height:100%;width:62%;background:var(--st-media)"></i></div>`;
+  return `<div class="jr"><h2>From an idea to a panel on the wall</h2><p>A design is made in Home Assistant before any hardware exists. The same design is compared across boards, carried to the panel by a one-time install link, and pushed back by Home Assistant once the panel announces itself. The only thing anyone types is the Wi-Fi password.</p>
+    <figure class="jfig">${svg}<figcaption>Three places, one design: Home Assistant makes and shows it, the install page carries the settings over USB, and the panel never needs anything typed on it.</figcaption></figure>
+    <h2 id="glass" style="margin-top:40px">On glass, at every step</h2><p>Every setup screen shares one layout: an icon, what is happening, and what the panel is waiting for. Shown on the 3.5" panel, in its real proportions.</p>
+    <div class="gg">
+      <figure>${screen("Installing…", ["Keep the cable in", "about 40 s"], "download", bar)}<figcaption>While the install page writes the firmware.</figcaption></figure>
+      <figure>${screen("Joining Wi-Fi…", ["Hollowell 5G"], "wifi-strength-3")}<figcaption>After the password is sent over USB.</figcaption></figure>
+      <figure>${screen("Connecting to Home Assistant…", ["kitchen-panel · v14829301"], "home-assistant")}<figcaption>Replaces today's "Waiting for the server".</figcaption></figure>
+      <figure>${glassHTML(d, 0, s)}<figcaption>Adopted: the design it was installed for.</figcaption></figure>
+      <figure>${screen("Home Assistant refused this panel", ["Not authorized", "Reinstall it from Displays → Kitchen panel"], "alert-circle-outline")}<figcaption>A refused broker is named on glass (WEB-16), and HA raises a repair.</figcaption></figure>
+      <figure>${screen("No Wi-Fi", ["'Hollowell 5G' is out of reach", "Retrying…"], "wifi-lock", `<span style="margin-top:${1.5 * s}px;border:1px solid var(--glass-line);border-radius:${3 * s}px;padding:${1 * s}px ${3 * s}px;font-size:${2.6 * s}px">Choose network</span>`)}<figcaption>Wi-Fi lost later: retry, with a way to pick another network.</figcaption></figure>
+      <figure>${screen("Nothing on this screen yet", ["Add devices in Home Assistant: Displays"], "view-grid-plus")}<figcaption>An empty design, instead of "No devices here yet".</figcaption></figure>
+    </div></div>`;
+}
+
+/* ---------- install page (the LumiLang site) ---------- */
+let I = null;
+function installInit() { I = { step: 0, prog: 0, net: null, pw: "", err: "", done: false, board: board(D().board) }; }
+function installView() {
+  if (!I) installInit();
+  const st = (i, title, sum, body) => `<section class="istep ${I.step > i ? "done" : I.step === i ? "cur" : ""}"><div><span class="n">${I.step > i ? ic("check", "", 'style="width:16px;height:16px;fill:#fff"') : i + 1}</span>${title}<span class="sum">${I.step > i ? sum : ""}</span></div><div class="bd">${I.step === i ? body : ""}</div></section>`;
+  const nets = [["Hollowell 5G", "wifi-strength-4", 1], ["Hollowell", "wifi-strength-3", 1], ["Guest", "wifi-strength-2", 0]];
+  const busy = (label, bound) => `<div>${label} <span class="muted">(${bound})</span></div><div class="prog"><i style="width:${I.prog}%"></i></div>`;
+  return `<div class="site"><div class="browser"><div class="url">${ic("lock")}lumilang.ai/install</div>
+    <h1>Install your panel</h1><p class="lead">For your design <b>${esc(D().name)}</b> · Home Assistant sent the rest.</p>
+    ${st(0, "Connect", "Port: USB JTAG/serial", `<p style="margin:0">Select your board's USB port. Expecting: <b>${esc(I.board.name)}</b>.</p><div><button class="btn" data-i="connect">${ic("usb")}Choose port</button></div><p class="fine" style="margin:0">Nothing shows up? Use a data cable, not a charging cable.</p>`)}
+    ${st(1, "Identify", I.board.name, busy("Checking which board this is…", "up to 20 s"))}
+    ${st(2, "Install", "Panel software 14.2", busy(`Installing the panel software… ${(I.prog * 0.019).toFixed(1)} of 1.9 MB`, "about 40 s, keep the cable in"))}
+    ${st(3, "Wi-Fi", I.net || "", `<p style="margin:0">Which network should the panel use?</p><div class="nets" role="group" aria-label="Networks">${nets.map(([n, i, lock]) => `<button data-net="${n}" aria-pressed="${I.net === n}">${ic(i)}<span style="flex:1">${n}</span>${lock ? ic("lock", "i", 'style="width:16px;height:16px"') : ""}</button>`).join("")}</div>
+      ${I.net ? `<div class="fld" style="margin:0"><label for="pw">Password for ${esc(I.net)}</label><input id="pw" type="password" value="${esc(I.pw)}" autocomplete="off"></div>${I.err ? `<div class="err">${esc(I.err)}</div>` : ""}<div><button class="btn" data-i="join">Connect</button></div>` : ""}
+      ${I.joining ? busy(`Joining '${esc(I.net)}'…`, "up to 20 s") : ""}<p class="fine" style="margin:0">The password goes straight to the panel over the cable. This page doesn't keep it.</p>`)}
+    ${st(4, "Home Assistant", "Connected", busy("Connecting to Home Assistant…", "up to 30 s"))}
+    ${I.done ? `<section class="istep cur" style="border-color:var(--ok)"><div><span class="n" style="background:var(--ok);border-color:var(--ok)">${ic("check", "", 'style="width:16px;height:16px;fill:#fff"')}</span>Done</div><div class="bd"><p style="margin:0">You can unplug the board and put it where it belongs. It's showing <b>${esc(D().name)}</b>.</p><div>${glassHTML(D(), 0, 3.2)}</div><div><a class="btn" href="#home" data-i="back">Back to Home Assistant</a></div></div></section>` : ""}
+    <p class="fine">Tip: try a Wi-Fi password shorter than 8 characters to see a failed join.</p></div></div>`;
+}
+function runProgress(ms, next) {
+  I.prog = 0; const t0 = performance.now();
+  const tick = () => { if (!I) return; I.prog = Math.min(100, (performance.now() - t0) / ms * 100); const bar = document.querySelector(".istep.cur .prog i"); if (bar) bar.style.width = I.prog + "%"; const lab = document.querySelector(".istep.cur .bd > div"); if (lab && I.step === 2) lab.firstChild.textContent = `Installing the panel software… ${(I.prog * 0.019).toFixed(1)} of 1.9 MB `; if (I.prog < 100) requestAnimationFrame(tick); else next(); };
+  requestAnimationFrame(tick);
+}
+
+/* ---------- render + routing ---------- */
+let overlay = "";
+function route() { return (location.hash || "#editor").slice(1) || "editor"; }
+function render() {
+  const r = route(), app = $("#app");
+  document.querySelectorAll(".proto a").forEach((a) => a.setAttribute("aria-current", a.getAttribute("href") === "#" + (r === "glass" ? "glass" : r) ? "page" : "false"));
+  if (r === "home") app.innerHTML = homeView();
+  else if (r === "install") { app.innerHTML = `<div class="main" style="overflow:auto">${installView()}</div>`; }
+  else if (r === "journey" || r === "glass") { app.innerHTML = `<div class="main" style="overflow:auto">${journeyView()}</div>`; if (r === "glass") setTimeout(() => { const g = $("#glass"); g && g.scrollIntoView(); }, 0); }
+  else { app.innerHTML = editorView(); fitGlass(); }
+  if (overlay) app.insertAdjacentHTML("beforeend", overlay === "compare" ? compareSheet() : overlay === "pick" ? boardPicker() : overlay === "install" ? installDialog() : "");
+  const f = $("#q"); if (f && V.qFocus) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+}
+window.addEventListener("hashchange", () => { overlay = ""; if (route() === "install" && (!I || I.done)) installInit(); render(); });
+window.addEventListener("resize", () => { if (route() === "editor") fitGlass(); });
+const toast = (msg, act) => { const t = document.createElement("div"); t.className = "toast"; t.innerHTML = `<span>${msg}</span>${act ? `<button>${act}</button>` : ""}`; document.body.appendChild(t); setTimeout(() => t.remove(), 4200); };
+
+/* ---------- events ---------- */
+document.addEventListener("click", (ev) => {
+  const el = ev.target.closest("[data-act],[data-open],[data-flt],[data-grp],[data-page],[data-mode],[data-size],[data-cell],[data-close],[data-pick],[data-useb],[data-getb],[data-i],[data-net],[data-mt],[data-sub],.tile,.prow");
+  if (!el) return;
+  const d = D();
+  if (el.dataset.close !== undefined && (ev.target === el || el.classList.contains("icb"))) { overlay = ""; render(); return; }
+  if (el.dataset.open) { V.design = el.dataset.open; V.page = 0; V.sel = null; V.hist = []; V.fut = []; V.dirty = false; location.hash = "#editor"; return; }
+  if (el.dataset.flt) { V.filter = el.dataset.flt; render(); return; }
+  if (el.dataset.grp) { V.open[el.dataset.grp] = V.open[el.dataset.grp] ? 0 : 1; render(); return; }
+  if (el.dataset.page) { V.page = +el.dataset.page; V.sel = null; V.sub = 0; render(); return; }
+  if (el.dataset.sub) { V.sub = +el.dataset.sub; render(); return; }
+  if (el.dataset.mode) { V.mode = el.dataset.mode; V.sel = V.mode === "edit" ? V.sel : null; render(); return; }
+  if (el.dataset.mt) { V.mtab = el.dataset.mt; render(); return; }
+  if (el.dataset.size) { const t = tileOf(V.sel); if (t && t.size !== el.dataset.size) commit(() => { t.size = el.dataset.size; }); return; }
+  if (el.dataset.pick) { V.newBoard = el.dataset.pick; document.querySelectorAll("[data-pick]").forEach((b) => b.classList.toggle("cur", b === el)); return; }
+  if (el.dataset.useb) { commit(() => { d.board = el.dataset.useb; }); overlay = ""; render(); toast(`Now laid out for ${board(d.board).name}.`); return; }
+  if (el.dataset.getb) { overlay = ""; V.design = d.id; installInit(); I.board = board(el.dataset.getb); return; }
+  if (el.dataset.net) { I.net = el.dataset.net; I.err = ""; render(); setTimeout(() => { const p = $("#pw"); p && p.focus(); }, 0); return; }
+  if (el.dataset.i === "connect") { I.step = 1; render(); runProgress(1600, () => { I.step = 2; render(); runProgress(3200, () => { I.step = 3; render(); }); }); return; }
+  if (el.dataset.i === "join") { I.pw = ($("#pw") || {}).value || ""; I.err = ""; I.joining = true; render(); runProgress(1500, () => { I.joining = false; if (I.pw.length < 8) { I.err = `The panel couldn't join '${I.net}': wrong password. Try again.`; render(); return; } I.step = 4; render(); runProgress(1800, () => { I.step = 5; I.done = true; render(); }); }); return; }
+  if (el.dataset.i === "back") { if (!S.panels.find((p) => p.design === d.id && p.name === `${d.room} panel`) && d.id !== "kitchen") { S.panels.push({ name: `${d.room} panel`, room: d.room, board: I.board.id, online: true, design: d.id }); d.panels.push(`${d.room} panel`); } setTimeout(() => toast(`${d.room} panel is on your wall. It's showing '${esc(d.name)}'.`, "Open Displays"), 300); return; }
+  if (el.dataset.cell !== undefined && V.mode === "edit") { openPicker(el, +el.dataset.cell); return; }
+  if (el.classList.contains("tile")) {
+    if (V.mode === "edit") { if (ev.target.closest("[data-handle]")) return; V.sel = el.dataset.tid; if (innerWidth <= 870) V.mtab = "tile"; render(); }
+    else tryTap(el, ev);
+    return;
+  }
+  if (el.classList.contains("prow")) { if (el.dataset.dragged) { delete el.dataset.dragged; return; } addTile(el.dataset.ent); return; }
+  switch (el.dataset.act) {
+    case "new": overlay = "pick"; V.newBoard = "dlc35010r"; if (route() !== "editor") location.hash = "#editor"; render(); break;
+    case "startdesign": { const id = "d" + Date.now(); S.designs.push({ id, name: "Living room", board: V.newBoard || "dlc35010r", room: "Living room", panels: [], pages: [{ title: "Living room", tiles: [] }] }); V.design = id; V.page = 0; V.sel = null; V.hist = []; V.fut = []; V.open = { "Living room": 1 }; overlay = ""; render(); break; }
+    case "compare": overlay = "compare"; render(); break;
+    case "install": overlay = "install"; render(); break;
+    case "golink": overlay = ""; installInit(); break;
+    case "undo": undo(); break;
+    case "redo": redo(); break;
+    case "glass": V.glassLight = !V.glassLight; render(); break;
+    case "addpage": commit(() => { d.pages.push({ title: `Page ${d.pages.length + 1}`, tiles: [] }); V.page = d.pages.length - 1; }); break;
+    case "remove": { const id = V.sel; commit(() => { for (const p of d.pages) p.tiles = p.tiles.filter((t) => t.id !== id); V.sel = null; }); toast("Tile removed.", "Undo"); break; }
+    case "discard": while (V.hist.length) undo(); V.dirty = false; V.fut = []; render(); break;
+    case "save": V.dirty = false; V.hist = []; V.fut = []; render(); toast(d.panels.length ? `Saved. ${esc(d.panels.join(", "))} shows it now.` : "Saved."); break;
+    case "checks": { const fs = findings(d); toast(fs.length ? fs.map((x) => x.msg).join(" · ") : "No issues."); break; }
+    case "change": case "replace": openPicker(document.querySelector(".tile.sel") || el, null, true); break;
+  }
+});
+document.body.addEventListener("click", (ev) => { const b = ev.target.closest(".toast button"); if (b) { if (b.textContent === "Undo") undo(); else location.hash = "#home"; b.closest(".toast").remove(); } });
+document.addEventListener("input", (ev) => {
+  if (ev.target.id === "q") { V.q = ev.target.value; V.qFocus = true; const pal = $(".pal"); if (pal) { pal.innerHTML = palette(); const f = $("#q"); f.focus(); f.setSelectionRange(f.value.length, f.value.length); } V.qFocus = false; }
+});
+document.addEventListener("change", (ev) => {
+  const d = D(), t = V.sel && tileOf(V.sel);
+  if (ev.target.id === "bsel" || ev.target.id === "db") commit(() => { d.board = ev.target.value; });
+  if (ev.target.id === "dn" || ev.target.id === "dn2") commit(() => { d.name = ev.target.value || d.name; });
+  if (ev.target.id === "tn" && t) commit(() => { t.name = ev.target.value; });
+  if ((ev.target.id === "tap" || ev.target.id === "hold") && t) commit(() => { t[ev.target.id] = ev.target.value; });
+  if (ev.target.dataset.feat && t && ev.target.checked && t.size === "1x1" && +ev.target.dataset.feat > 0) commit(() => { t.size = "2x1"; });
+});
+function addTile(ent, at) {
+  const d = D(), e = ENT[ent];
+  commit(() => { const nt = T(ent); const tl = d.pages[V.page].tiles; if (at == null || at > tl.length) tl.push(nt); else tl.splice(at, 0, nt); V.sel = nt.id; });
+  if (innerWidth <= 870) { V.mtab = "scr"; render(); }
+  toast(`${esc(e.n)} added.`, "Undo");
+}
+function openPicker(anchor, cellPos, replace) {
+  document.querySelectorAll(".pop").forEach((p) => p.remove());
+  const r = anchor.getBoundingClientRect(), pop = document.createElement("div");
+  pop.className = "pop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", replace ? "Replace device" : "Add a device");
+  const t = replace && tileOf(V.sel), dom = t && ENT[t.entity] ? ENT[t.entity].d : null;
+  const list = Object.entries(ENT).filter(([, e]) => CONTROLLABLE(e.d) || V.filter !== "ctl").sort((a, b) => (b[1].d === dom) - (a[1].d === dom));
+  pop.innerHTML = `<div class="search">${ic("magnify")}<input id="pq" placeholder="${replace ? "Replace with…" : "Add a device here"}" aria-label="Search"></div><div id="pl">${list.map(([id, e]) => `<div class="prow" data-pk="${id}" tabindex="0"><span class="ei" style="color:var(--st-icon)">${ic(e.icon)}</span><span class="t"><div>${esc(e.n)}</div><small>${esc(e.area || (e.d === "script" ? "Script" : "Scene"))}</small></span></div>`).join("")}</div>`;
+  pop.style.left = Math.min(innerWidth - 316, Math.max(8, r.left)) + "px"; pop.style.top = Math.min(innerHeight - 370, r.bottom + 6) + "px";
+  document.body.appendChild(pop); $("#pq").focus();
+  $("#pq").addEventListener("input", (e) => { const q = e.target.value.toLowerCase(); pop.querySelectorAll("[data-pk]").forEach((row) => { row.hidden = !(ENT[row.dataset.pk].n.toLowerCase().includes(q) || row.dataset.pk.includes(q)); }); });
+  pop.addEventListener("click", (e) => {
+    const row = e.target.closest("[data-pk]"); if (!row) return; pop.remove();
+    if (replace && t) { commit(() => { t.entity = row.dataset.pk; delete t.missing; }); toast(`Replaced with ${esc(ENT[row.dataset.pk].n)}.`, "Undo"); return; }
+    const tl = D().pages[V.page].tiles, f = flow(tl, board(D().board)), items = f.pages[V.sub || 0].items;
+    let idx = tl.length; for (const it of items) { const p = it.r * f.g.cols + it.c; if (p > cellPos) { idx = tl.indexOf(it.t); break; } }
+    addTile(row.dataset.pk, idx);
+  });
+  setTimeout(() => document.addEventListener("pointerdown", function h(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener("pointerdown", h); } }), 0);
+}
+function tryTap(el, ev) {
+  const t = tileOf(el.dataset.tid); if (!t || t.missing) return; const e = ENT[t.entity], verb = ev.target.closest("[data-verb]")?.dataset.verb;
+  el.classList.add("pressed"); setTimeout(() => el.classList.remove("pressed"), 140);
+  if (verb === "up") e.sp = Math.min(30, e.sp + 0.5); else if (verb === "down") e.sp = Math.max(7, e.sp - 0.5);
+  else if (verb === "bright") { const r = ev.target.closest(".rail").getBoundingClientRect(); e.br = Math.max(5, Math.round((ev.clientX - r.left) / r.width * 100)); e.s = "on"; }
+  else if (verb === "open" || verb === "close") { e.s = verb === "open" ? "opening" : "closing"; setTimeout(() => { e.s = verb === "open" ? "open" : "closed"; e.pos = verb === "open" ? 100 : 0; fitGlass(); }, 1600); }
+  else if (verb === "stop") { e.s = "open"; }
+  else if (verb === "play") e.s = e.s === "playing" ? "paused" : "playing";
+  else if (["light", "switch", "fan"].includes(e.d)) e.s = e.s === "on" ? "off" : "on";
+  else if (e.d === "lock") { const to = e.s === "locked" ? "unlocked" : "locked"; e.s = to === "locked" ? "locking" : "unlocking"; setTimeout(() => { e.s = to; fitGlass(); }, 1400); }
+  else if (e.d === "script" || e.d === "scene") { e.busy = true; setTimeout(() => { e.busy = false; fitGlass(); }, 1200); }
+  else if (e.d === "alarm_control_panel") e.s = e.s === "disarmed" ? "armed_away" : e.s === "armed_away" ? "triggered" : "disarmed";
+  else if (e.d === "media_player") e.s = e.s === "playing" ? "paused" : "playing";
+  setTimeout(fitGlass, 150);
+}
+
+/* ---------- drag: palette → canvas, tile → new place, resize ---------- */
+let drag = null;
+document.addEventListener("pointerdown", (ev) => {
+  if (route() !== "editor") return;
+  const h = ev.target.closest("[data-handle]");
+  if (h && V.mode === "edit") { ev.preventDefault(); const t = tileOf(h.dataset.handle); drag = { kind: "resize", t, x: ev.clientX, y: ev.clientY, from: t.size }; return; }
+  const src = ev.target.closest(".prow[data-ent]") || (V.mode === "edit" && ev.target.closest(".glass .tile"));
+  if (!src) return;
+  drag = { kind: src.classList.contains("prow") ? "add" : "move", src, ent: src.dataset.ent, tid: src.dataset.tid, x: ev.clientX, y: ev.clientY, live: false };
+});
+document.addEventListener("pointermove", (ev) => {
+  if (!drag) return;
+  if (drag.kind === "resize") {
+    const s = +($("#glasswrap").dataset.s), g = grid(board(D().board));
+    const dx = (ev.clientX - drag.x) / s, dy = (ev.clientY - drag.y) / s, [w0, h0] = SZ[drag.from];
+    let w = w0 + (dx > g.colW / 2 ? 1 : dx < -g.colW / 2 ? -1 : 0), hh = h0 + (dy > g.rowH / 2 ? 1 : dy < -g.rowH / 2 ? -1 : 0);
+    w = Math.max(1, Math.min(2, w, g.cols)); hh = Math.max(1, Math.min(2, hh, g.rows)); if (hh === 2) w = Math.min(2, g.cols) === 2 ? 2 : 1;
+    const sz = hh === 2 && w === 2 ? "2x2" : w === 2 ? "2x1" : "1x1";
+    if (sz !== drag.t.size) { drag.t.size = sz; drag.changed = true; fitGlass(); }
+    return;
+  }
+  if (!drag.live && Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) < 6) return;
+  if (!drag.live) {
+    drag.live = true; const e = ENT[drag.ent || tileOf(drag.tid).entity];
+    drag.ghost = document.createElement("div"); drag.ghost.className = "ghost"; drag.ghost.innerHTML = `${ic(e ? e.icon : "lightbulb")}${esc(e ? e.n : "Tile")}`; document.body.appendChild(drag.ghost);
+    if (drag.kind === "move") drag.src.style.opacity = ".35";
+  }
+  drag.ghost.style.left = ev.clientX + 12 + "px"; drag.ghost.style.top = ev.clientY + 12 + "px";
+  const gl = $("[data-glass]"); if (!gl) return;
+  const r = gl.getBoundingClientRect(); document.querySelectorAll(".ins").forEach((x) => x.remove());
+  drag.at = null;
+  if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) return;
+  const tiles = [...gl.querySelectorAll(".tile")].filter((t) => t.dataset.tid !== drag.tid);
+  const list = D().pages[V.page].tiles;
+  let best = null;
+  for (const t of tiles) { const b = t.getBoundingClientRect(); const inRow = ev.clientY >= b.top - 6 && ev.clientY <= b.bottom + 6; if (!inRow) continue; const before = ev.clientX < b.left + b.width / 2; const dist = Math.abs(ev.clientX - (before ? b.left : b.right)); if (!best || dist < best.dist) best = { t, before, dist, b }; }
+  const bar = document.createElement("div"); bar.className = "ins";
+  if (best) {
+    const idx = list.findIndex((x) => x.id === best.t.dataset.tid) + (best.before ? 0 : 1);
+    drag.at = idx; const x = (best.before ? best.b.left - 5 : best.b.right + 2) - r.left;
+    Object.assign(bar.style, { left: x + "px", top: best.b.top - r.top + "px", height: best.b.height + "px" });
+  } else { drag.at = list.length; const last = tiles[tiles.length - 1]; const lb = last ? last.getBoundingClientRect() : null; Object.assign(bar.style, lb ? { left: lb.right + 2 - r.left + "px", top: lb.top - r.top + "px", height: lb.height + "px" } : { left: "10px", top: "30px", height: "40px" }); }
+  gl.appendChild(bar);
+});
+document.addEventListener("pointerup", () => {
+  if (!drag) return; const d = drag; drag = null;
+  document.querySelectorAll(".ins").forEach((x) => x.remove()); if (d.ghost) d.ghost.remove();
+  if (d.kind === "resize") { if (d.changed) { const to = d.t.size; d.t.size = d.from; commit(() => { d.t.size = to; }); } return; }
+  if (!d.live) return;
+  if (d.kind === "add") { d.src.dataset.dragged = "1"; setTimeout(() => { delete d.src.dataset.dragged; }, 60); if (d.at != null) addTile(d.ent, d.at); return; }
+  if (d.kind === "move") {
+    d.src.style.opacity = "";
+    if (d.at == null) { render(); return; }
+    commit(() => { const tl = D().pages[V.page].tiles, from = tl.findIndex((x) => x.id === d.tid), [t] = tl.splice(from, 1); tl.splice(d.at > from ? d.at - 1 : d.at, 0, t); V.sel = t.id; });
+  }
+});
+document.addEventListener("keydown", (ev) => {
+  if (route() !== "editor") { if (ev.key === "Escape" && overlay) { overlay = ""; render(); } return; }
+  const mod = ev.ctrlKey || ev.metaKey;
+  if (mod && ev.key.toLowerCase() === "z") { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
+  if (ev.key === "Escape") { if (overlay) { overlay = ""; render(); } else if (V.sel) { V.sel = null; render(); } return; }
+  if (ev.target.matches("input,select,textarea")) return;
+  if (ev.key === "Enter" && ev.target.classList.contains("prow")) { addTile(ev.target.dataset.ent); return; }
+  const t = V.sel && tileOf(V.sel); if (!t || V.mode !== "edit") return;
+  const tl = D().pages[V.page].tiles, i = tl.indexOf(t), cols = grid(board(D().board)).cols;
+  const mv = (to) => { to = Math.max(0, Math.min(tl.length - 1, to)); if (to !== i) commit(() => { tl.splice(i, 1); tl.splice(to, 0, t); }); };
+  if (ev.shiftKey && (ev.key === "ArrowRight" || ev.key === "ArrowDown")) { ev.preventDefault(); const n = { "1x1": "2x1", "2x1": "2x2", "2x2": "2x2" }[t.size]; if (n !== t.size) commit(() => { t.size = n; }); }
+  else if (ev.shiftKey && (ev.key === "ArrowLeft" || ev.key === "ArrowUp")) { ev.preventDefault(); const n = { "2x2": "2x1", "2x1": "1x1", "1x1": "1x1" }[t.size]; if (n !== t.size) commit(() => { t.size = n; }); }
+  else if (ev.key === "ArrowRight") { ev.preventDefault(); mv(i + 1); } else if (ev.key === "ArrowLeft") { ev.preventDefault(); mv(i - 1); }
+  else if (ev.key === "ArrowDown") { ev.preventDefault(); mv(i + cols); } else if (ev.key === "ArrowUp") { ev.preventDefault(); mv(i - cols); }
+  else if (ev.key === "Delete" || ev.key === "Backspace") { ev.preventDefault(); commit(() => { tl.splice(i, 1); V.sel = null; }); toast("Tile removed.", "Undo"); }
+});
+$("#themeBtn").addEventListener("click", () => { const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); const nx = cur === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = nx; try { localStorage.setItem("dfd-theme", nx); } catch (e) {} });
+$("#resetBtn").addEventListener("click", () => { S = seed(); V = { ...V, design: "kitchen", page: 0, sel: null, hist: [], fut: [], dirty: false, sub: 0 }; overlay = ""; I = null; render(); });
+if (!location.hash) history.replaceState(null, "", "#editor");
+render();
+</script>

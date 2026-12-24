@@ -1,0 +1,1471 @@
+{
+  "lumilang": 1,
+  "lib": "std",
+  "version": "2.3.0",
+  "export": [
+    "bezel",
+    "dome",
+    "hand",
+    "scale_dial",
+    "scale_horizontal",
+    "scale_vertical",
+    "shadowed_needle",
+    "shadowed_ticks",
+    "soft_shadow",
+    "ticks"
+  ],
+  "meta": {
+    "license": "AGPL-3.0-only",
+    "author": "display-fleet",
+    "source": "lumilang/lib/std",
+    "forked_from": null
+  },
+  "components": {
+    "bezel": {
+      "params": {
+        "steel_top": "muted",
+        "steel_bottom": "surface-1",
+        "bevel_top": "surface-2",
+        "bevel_bottom": "outline",
+        "gap": "bg",
+        "dial_top": "surface-2",
+        "dial_bottom": "surface-1",
+        "shine": "fg",
+        "shade": "bg"
+      },
+      "classes": {
+        "ring": {
+          "border-radius": "60mm"
+        }
+      },
+      "root": {
+        "type": "box",
+        "children": [
+          {
+            "type": "shapes",
+            "width": "100%",
+            "height": "100%",
+            "at": [
+              50,
+              50
+            ],
+            "children": [
+              {
+                "type": "box",
+                "class": "ring",
+                "style": {
+                  "background-color": {
+                    "param": "steel_top"
+                  },
+                  "gradient-to": {
+                    "param": "steel_bottom"
+                  },
+                  "gradient-direction": "to-bottom"
+                }
+              },
+              {
+                "type": "box",
+                "class": "ring",
+                "width": "97%",
+                "height": "97%",
+                "style": {
+                  "background-color": {
+                    "param": "bevel_top"
+                  },
+                  "gradient-to": {
+                    "param": "bevel_bottom"
+                  },
+                  "gradient-direction": "to-bottom"
+                }
+              },
+              {
+                "type": "box",
+                "class": "ring",
+                "width": "95%",
+                "height": "95%",
+                "style": {
+                  "background-color": {
+                    "param": "gap"
+                  }
+                }
+              },
+              {
+                "type": "box",
+                "class": "ring",
+                "width": "94%",
+                "height": "94%",
+                "style": {
+                  "background-color": {
+                    "param": "dial_top"
+                  },
+                  "gradient-to": {
+                    "param": "dial_bottom"
+                  },
+                  "gradient-direction": "to-bottom"
+                }
+              },
+              {
+                "type": "repeat",
+                "count": 32,
+                "children": [
+                  {
+                    "type": "polygon",
+                    "points": [
+                      [
+                        50,
+                        50
+                      ],
+                      [
+                        49.4,
+                        3.4
+                      ],
+                      [
+                        50.6,
+                        3.4
+                      ]
+                    ],
+                    "rotate": "{i * 11.25}",
+                    "style": {
+                      "fill-color": {
+                        "param": "shine"
+                      },
+                      "opacity": 3
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "class": "ring",
+                "width": "94%",
+                "height": "94%",
+                "style": {
+                  "border-color": {
+                    "param": "shade"
+                  },
+                  "border-width": "1.2mm",
+                  "opacity": 30
+                }
+              },
+              {
+                "type": "box",
+                "class": "ring",
+                "width": "94%",
+                "height": "94%",
+                "style": {
+                  "border-color": {
+                    "param": "shade"
+                  },
+                  "border-width": "0.6mm",
+                  "opacity": 35
+                }
+              },
+              {
+                "type": "polygon",
+                "points": [
+                  [
+                    9,
+                    40
+                  ],
+                  [
+                    22,
+                    18
+                  ],
+                  [
+                    42,
+                    7
+                  ],
+                  [
+                    64,
+                    7
+                  ],
+                  [
+                    40,
+                    16
+                  ],
+                  [
+                    24,
+                    30
+                  ],
+                  [
+                    12,
+                    52
+                  ]
+                ],
+                "style": {
+                  "fill-color": {
+                    "param": "shine"
+                  },
+                  "opacity": 7
+                }
+              }
+            ]
+          },
+          {
+            "type": "scale_dial",
+            "id": "scale1",
+            "width": "100%",
+            "height": "100%",
+            "at": [
+              50,
+              50
+            ],
+            "labels": 0,
+            "ticks": 121,
+            "steps": 120,
+            "major_every": 1,
+            "majors": 0,
+            "min": 0,
+            "max": 120,
+            "from": 270,
+            "to": 270,
+            "tint": {
+              "param": "shade"
+            },
+            "stroke": 1,
+            "tick_length": "{0.5mm}",
+            "style": {
+              "opacity": 40
+            }
+          }
+        ]
+      },
+      "example": {
+        "instance": {
+          "width": 200,
+          "height": 200
+        }
+      }
+    },
+    "dome": {
+      "params": {
+        "shade": "bg",
+        "steel_top": "muted",
+        "steel_bottom": "surface-1",
+        "face_top": "surface-3",
+        "face_bottom": "surface-1",
+        "rings": "fg"
+      },
+      "classes": {
+        "ring": {
+          "border-radius": "60mm"
+        }
+      },
+      "root": {
+        "type": "shapes",
+        "children": [
+          {
+            "type": "box",
+            "class": "ring",
+            "width": "39%",
+            "height": "39%",
+            "at": [
+              50.4,
+              51.6
+            ],
+            "style": {
+              "background-color": {
+                "param": "shade"
+              },
+              "opacity": 45
+            }
+          },
+          {
+            "type": "box",
+            "class": "ring",
+            "width": "38%",
+            "height": "38%",
+            "style": {
+              "background-color": {
+                "param": "steel_top"
+              },
+              "gradient-to": {
+                "param": "steel_bottom"
+              },
+              "gradient-direction": "to-bottom"
+            }
+          },
+          {
+            "type": "box",
+            "class": "ring",
+            "width": "37%",
+            "height": "37%",
+            "style": {
+              "background-color": {
+                "param": "face_top"
+              },
+              "gradient-to": {
+                "param": "face_bottom"
+              },
+              "gradient-direction": "to-bottom"
+            }
+          },
+          {
+            "type": "repeat",
+            "count": 8,
+            "children": [
+              {
+                "type": "box",
+                "class": "ring",
+                "width": "{(34 - i * 4) * 1%}",
+                "height": "{(34 - i * 4) * 1%}",
+                "style": {
+                  "border-color": {
+                    "param": "rings"
+                  },
+                  "border-width": 1,
+                  "opacity": 5
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "example": {
+        "instance": {
+          "width": 200,
+          "height": 200
+        }
+      }
+    },
+    "hand": {
+      "params": {
+        "value": 0,
+        "min": 0,
+        "max": 100,
+        "length": 0,
+        "from": 0,
+        "to": 360,
+        "class": [],
+        "style": {}
+      },
+      "root": {
+        "type": "shapes",
+        "binding": {
+          "a": {
+            "expr": "from + (wrap(to - from, 360) ? clamp(floor(wrap(to - from, 360) * (value - min) / (max - min)), 0, wrap(to - from, 360)) : floor(360 * wrap(value - min, max - min) / (max - min)))",
+            "ease": "follow",
+            "min": {
+              "param": "from"
+            },
+            "cyclic": "{wrap(to - from, 360) ? 0 : 360}"
+          }
+        },
+        "children": [
+          {
+            "type": "line",
+            "class": {
+              "param": "class"
+            },
+            "style": {
+              "param": "style"
+            },
+            "points": [
+              [
+                "{floor(w / 2) * 100 / w}",
+                "{floor(h / 2) * 100 / h}"
+              ],
+              [
+                "{(floor(w / 2) + floor(floor(min(w, h) / 2) * round(2 * length) / 100) * cos(floor(a)) - floor(floor(min(w, h) / 2) * round(2 * length) / 100) * cos(floor(a)) % 1) * 100 / w}",
+                "{(floor(h / 2) + floor(floor(min(w, h) / 2) * round(2 * length) / 100) * sin(floor(a)) - floor(floor(min(w, h) / 2) * round(2 * length) / 100) * sin(floor(a)) % 1) * 100 / h}"
+              ]
+            ]
+          }
+        ]
+      },
+      "example": {
+        "instance": {
+          "width": 200,
+          "height": 200,
+          "value": "{second}",
+          "min": 0,
+          "max": 59,
+          "length": 40,
+          "from": 270,
+          "to": 270,
+          "style": {
+            "stroke-color": "accent",
+            "stroke-width": 3
+          }
+        },
+        "state": {
+          "second": 15
+        }
+      }
+    },
+    "scale_dial": {
+      "params": {
+        "outer": 0,
+        "labels": 1,
+        "min": 0,
+        "max": 100,
+        "ticks": 6,
+        "major_every": 1,
+        "from": 270,
+        "to": 270,
+        "stroke": 0,
+        "tick_length": 0,
+        "tint": "",
+        "look": "none",
+        "look_if": "none",
+        "label_style": {},
+        "class": [],
+        "style": {},
+        "sw": "{stroke > 0 ? ceil(stroke - 0.05) : 2}",
+        "tl": "{tick_length > 0 ? ceil(tick_length - 0.05) : 5}",
+        "ml": "{tick_length > 0 ? floor(tl * 3 / 5) : tl}",
+        "into": "{min(sw, 2) / 2}",
+        "jo": "{outer ? -into : into - sw}",
+        "je": "{outer ? 0 : -sw}",
+        "major_end": "{outer ? max(tl - sw * 1.5, -into) : min(sw / 2 - sw - tl, into - sw)}",
+        "minor_end": "{outer ? max(ml - sw * 1.5, -into) : min(sw / 2 - sw - ml, into - sw)}",
+        "shown_major": "{outer ? tl > sw : tl > 0}",
+        "shown_minor": "{outer ? ml > sw : ml > 0}",
+        "part": "{wrap(to - from, 360) != 0}",
+        "st": "{(wrap(to - from, 360) || 360) / (ticks - 1)}",
+        "q": "{major_every * (max - min) / (ticks - 1)}",
+        "dm": "{abs(min * 1 - round(min * 1)) < 0.001 ? 0 : abs(min * 10 - round(min * 10)) < 0.001 ? 1 : abs(min * 100 - round(min * 100)) < 0.001 ? 2 : abs(min * 1000 - round(min * 1000)) < 0.001 ? 3 : abs(min * 10000 - round(min * 10000)) < 0.001 ? 4 : 5}",
+        "dq": "{abs(q * 1 - round(q * 1)) < 0.001 ? 0 : abs(q * 10 - round(q * 10)) < 0.001 ? 1 : abs(q * 100 - round(q * 100)) < 0.001 ? 2 : abs(q * 1000 - round(q * 1000)) < 0.001 ? 3 : abs(q * 10000 - round(q * 10000)) < 0.001 ? 4 : 5}",
+        "dec": "{max(dm, dq) < 5 ? max(dm, dq) : clamp(ceil(1 - log10(abs(q)) - 0.00001), 1, 4)}",
+        "lr": "{outer ? tl + 15 : -tl - 15}",
+        "majors": 6,
+        "steps": 5,
+        "steps_bound": 0,
+        "majors_bound": 0
+      },
+      "classes": {
+        "major": {
+          "stroke-color": "fg"
+        },
+        "minor": {
+          "stroke-color": "muted"
+        },
+        "ring": {
+          "arc-color": "surface-3",
+          "track-color": "surface-3"
+        },
+        "none": {}
+      },
+      "root": {
+        "type": "box",
+        "class": {
+          "param": "class"
+        },
+        "style": {
+          "param": "style"
+        },
+        "children": [
+          {
+            "type": "shapes",
+            "width": "100%",
+            "height": "100%",
+            "children": [
+              {
+                "type": "repeat",
+                "count": {
+                  "param": "steps"
+                },
+                "as": "k",
+                "children": [
+                  {
+                    "type": "line",
+                    "class": [
+                      "{k % major_every == 0 ? 'major' : 'minor'}",
+                      {
+                        "param": "look"
+                      },
+                      {
+                        "param": "look_if"
+                      }
+                    ],
+                    "style": {
+                      "stroke-width": {
+                        "param": "sw"
+                      },
+                      "stroke-color": {
+                        "param": "tint"
+                      }
+                    },
+                    "hidden": "{k == 0 && part || !(k % major_every == 0 ? shown_major : shown_minor)}",
+                    "points": [
+                      [
+                        "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + jo) * cos((wrap(from, 360) + k * st))) * 100 / w}",
+                        "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + jo) * sin((wrap(from, 360) + k * st))) * 100 / h}"
+                      ],
+                      [
+                        "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + (k % major_every == 0 ? major_end : minor_end)) * cos((wrap(from, 360) + k * st))) * 100 / w}",
+                        "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + (k % major_every == 0 ? major_end : minor_end)) * sin((wrap(from, 360) + k * st))) * 100 / h}"
+                      ]
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": {
+                  "param": "majors"
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "class": {
+                      "param": "class"
+                    },
+                    "style": {
+                      "param": "label_style"
+                    },
+                    "hidden": "{!labels || 0}",
+                    "text": "{fixed(min + i * major_every * (max - min) / (ticks - 1), dec)}",
+                    "anchor": [
+                      50,
+                      50
+                    ],
+                    "at": [
+                      "{(floor(min(w, h) / 2) + abs(floor(min(w, h) / 2) + lr) * cos((wrap(from, 360) + i * major_every * st) + (floor(min(w, h) / 2) + lr < 0) * 180)) * 100 / w}",
+                      "{(floor(min(w, h) / 2) + abs(floor(min(w, h) / 2) + lr) * sin((wrap(from, 360) + i * major_every * st) + (floor(min(w, h) / 2) + lr < 0) * 180)) * 100 / h}"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": {
+                  "param": "steps_bound"
+                },
+                "as": "k",
+                "children": [
+                  {
+                    "type": "line",
+                    "class": [
+                      "{k % major_every == 0 ? 'major' : 'minor'}",
+                      {
+                        "param": "look"
+                      },
+                      {
+                        "param": "look_if"
+                      }
+                    ],
+                    "style": {
+                      "stroke-width": {
+                        "param": "sw"
+                      },
+                      "stroke-color": {
+                        "param": "tint"
+                      }
+                    },
+                    "hidden": "{k >= ticks - 1 || k == 0 && part || !(k % major_every == 0 ? shown_major : shown_minor)}",
+                    "points": [
+                      [
+                        "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + jo) * cos((wrap(from, 360) + k * st))) * 100 / w}",
+                        "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + jo) * sin((wrap(from, 360) + k * st))) * 100 / h}"
+                      ],
+                      [
+                        "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + (k % major_every == 0 ? major_end : minor_end)) * cos((wrap(from, 360) + k * st))) * 100 / w}",
+                        "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + (k % major_every == 0 ? major_end : minor_end)) * sin((wrap(from, 360) + k * st))) * 100 / h}"
+                      ]
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": {
+                  "param": "majors_bound"
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "class": {
+                      "param": "class"
+                    },
+                    "style": {
+                      "param": "label_style"
+                    },
+                    "hidden": "{!labels || i * major_every > ticks - 1}",
+                    "text": "{fixed(min + i * major_every * (max - min) / (ticks - 1), dec)}",
+                    "anchor": [
+                      50,
+                      50
+                    ],
+                    "at": [
+                      "{(floor(min(w, h) / 2) + abs(floor(min(w, h) / 2) + lr) * cos((wrap(from, 360) + i * major_every * st) + (floor(min(w, h) / 2) + lr < 0) * 180)) * 100 / w}",
+                      "{(floor(min(w, h) / 2) + abs(floor(min(w, h) / 2) + lr) * sin((wrap(from, 360) + i * major_every * st) + (floor(min(w, h) / 2) + lr < 0) * 180)) * 100 / h}"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": [
+                  "major",
+                  {
+                    "param": "look"
+                  },
+                  {
+                    "param": "look_if"
+                  }
+                ],
+                "style": {
+                  "stroke-width": {
+                    "param": "sw"
+                  },
+                  "stroke-color": {
+                    "param": "tint"
+                  }
+                },
+                "hidden": "{!(part && shown_major)}",
+                "points": [
+                  [
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + je) * cos(wrap(from, 360))) * 100 / w}",
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + je) * sin(wrap(from, 360))) * 100 / h}"
+                  ],
+                  [
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + major_end) * cos(wrap(from, 360))) * 100 / w}",
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + major_end) * sin(wrap(from, 360))) * 100 / h}"
+                  ]
+                ]
+              },
+              {
+                "type": "line",
+                "class": [
+                  "major",
+                  {
+                    "param": "look"
+                  },
+                  {
+                    "param": "look_if"
+                  }
+                ],
+                "style": {
+                  "stroke-width": {
+                    "param": "sw"
+                  },
+                  "stroke-color": {
+                    "param": "tint"
+                  }
+                },
+                "hidden": "{!(part && (ticks - 1) % major_every == 0 && shown_major)}",
+                "points": [
+                  [
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + je) * cos((wrap(from, 360) + (ticks - 1) * st))) * 100 / w}",
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + je) * sin((wrap(from, 360) + (ticks - 1) * st))) * 100 / h}"
+                  ],
+                  [
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + major_end) * cos((wrap(from, 360) + (ticks - 1) * st))) * 100 / w}",
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + major_end) * sin((wrap(from, 360) + (ticks - 1) * st))) * 100 / h}"
+                  ]
+                ]
+              },
+              {
+                "type": "line",
+                "class": [
+                  "minor",
+                  {
+                    "param": "look"
+                  },
+                  {
+                    "param": "look_if"
+                  }
+                ],
+                "style": {
+                  "stroke-width": {
+                    "param": "sw"
+                  },
+                  "stroke-color": {
+                    "param": "tint"
+                  }
+                },
+                "hidden": "{!(part && (ticks - 1) % major_every != 0 && shown_minor)}",
+                "points": [
+                  [
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + je) * cos((wrap(from, 360) + (ticks - 1) * st))) * 100 / w}",
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + je) * sin((wrap(from, 360) + (ticks - 1) * st))) * 100 / h}"
+                  ],
+                  [
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + minor_end) * cos((wrap(from, 360) + (ticks - 1) * st))) * 100 / w}",
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + minor_end) * sin((wrap(from, 360) + (ticks - 1) * st))) * 100 / h}"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "type": "arc",
+            "width": "100%",
+            "height": "100%",
+            "value": 0,
+            "class": [
+              "ring",
+              {
+                "param": "look"
+              },
+              {
+                "param": "look_if"
+              }
+            ],
+            "style": {
+              "arc-width": {
+                "param": "sw"
+              },
+              "arc-color": {
+                "param": "tint"
+              },
+              "track-color": {
+                "param": "tint"
+              },
+              "arc-knob": false,
+              "from": {
+                "param": "from"
+              },
+              "to": {
+                "param": "to"
+              }
+            }
+          }
+        ]
+      },
+      "example": {
+        "instance": {
+          "width": 200,
+          "height": 200,
+          "min": 0,
+          "max": 60,
+          "ticks": 61,
+          "major_every": 5,
+          "labels": 0,
+          "majors": 0,
+          "steps": 60
+        }
+      }
+    },
+    "scale_horizontal": {
+      "params": {
+        "flip": 0,
+        "labels": 1,
+        "min": 0,
+        "max": 100,
+        "ticks": 6,
+        "major_every": 1,
+        "stroke": 0,
+        "tick_length": 0,
+        "tint": "",
+        "look": "none",
+        "look_if": "none",
+        "label_style": {},
+        "class": [],
+        "style": {},
+        "sw": "{stroke > 0 ? ceil(stroke - 0.05) : 2}",
+        "tl": "{tick_length > 0 ? ceil(tick_length - 0.05) : 5}",
+        "ml": "{tick_length > 0 ? floor(tl * 3 / 5) : tl}",
+        "q": "{major_every * (max - min) / (ticks - 1)}",
+        "dm": "{abs(min * 1 - round(min * 1)) < 0.001 ? 0 : abs(min * 10 - round(min * 10)) < 0.001 ? 1 : abs(min * 100 - round(min * 100)) < 0.001 ? 2 : abs(min * 1000 - round(min * 1000)) < 0.001 ? 3 : abs(min * 10000 - round(min * 10000)) < 0.001 ? 4 : 5}",
+        "dq": "{abs(q * 1 - round(q * 1)) < 0.001 ? 0 : abs(q * 10 - round(q * 10)) < 0.001 ? 1 : abs(q * 100 - round(q * 100)) < 0.001 ? 2 : abs(q * 1000 - round(q * 1000)) < 0.001 ? 3 : abs(q * 10000 - round(q * 10000)) < 0.001 ? 4 : 5}",
+        "dec": "{max(dm, dq) < 5 ? max(dm, dq) : clamp(ceil(1 - log10(abs(q)) - 0.00001), 1, 4)}",
+        "half": "{floor(sw / 2)}",
+        "high": "{ceil((sw - 1) / 2)}",
+        "sl": "{flip ? -tl : tl}",
+        "slm": "{flip ? -ml : ml}",
+        "majors": 6,
+        "majors_bound": 0
+      },
+      "classes": {
+        "major": {
+          "background-color": "fg"
+        },
+        "minor": {
+          "background-color": "muted"
+        },
+        "ring": {
+          "background-color": "surface-3"
+        },
+        "none": {}
+      },
+      "root": {
+        "type": "shapes",
+        "class": {
+          "param": "class"
+        },
+        "style": {
+          "param": "style"
+        },
+        "overflow": "{tl + 2 * sw + 48}",
+        "children": [
+          {
+            "type": "repeat",
+            "count": {
+              "param": "ticks"
+            },
+            "children": [
+              {
+                "type": "box",
+                "class": [
+                  "{i % major_every ? 'minor' : 'major'}",
+                  {
+                    "param": "look"
+                  },
+                  {
+                    "param": "look_if"
+                  }
+                ],
+                "style": {
+                  "background-color": {
+                    "param": "tint"
+                  }
+                },
+                "hidden": "{i % major_every ? ml <= 0 : tl <= 0}",
+                "width": {
+                  "param": "sw"
+                },
+                "height": "{abs((i % major_every ? slm : sl))}",
+                "anchor": [
+                  0,
+                  0
+                ],
+                "at": [
+                  "{((i == ticks - 1 ? w - 1 : floor(i * w / (ticks - 1))) - high) * 100 / w}",
+                  "{((flip ? h - 1 + half : half) + min((i % major_every ? slm : sl), 0)) * 100 / h}"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": {
+              "param": "majors"
+            },
+            "children": [
+              {
+                "type": "label",
+                "class": {
+                  "param": "class"
+                },
+                "style": {
+                  "param": "label_style"
+                },
+                "text": "{fixed(min + i * major_every * (max - min) / (ticks - 1), dec)}",
+                "hidden": "{!labels || 0}",
+                "anchor": [
+                  50,
+                  "{flip ? 100 : 0}"
+                ],
+                "at": [
+                  "{(i * major_every == ticks - 1 ? w - 1 : floor(i * major_every * w / (ticks - 1))) * 100 / w}",
+                  "{((flip ? h - 1 + half : half) + sl) * 100 / h}"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": {
+              "param": "majors_bound"
+            },
+            "children": [
+              {
+                "type": "label",
+                "class": {
+                  "param": "class"
+                },
+                "style": {
+                  "param": "label_style"
+                },
+                "text": "{fixed(min + i * major_every * (max - min) / (ticks - 1), dec)}",
+                "hidden": "{!labels || i * major_every > ticks - 1}",
+                "anchor": [
+                  50,
+                  "{flip ? 100 : 0}"
+                ],
+                "at": [
+                  "{(i * major_every == ticks - 1 ? w - 1 : floor(i * major_every * w / (ticks - 1))) * 100 / w}",
+                  "{((flip ? h - 1 + half : half) + sl) * 100 / h}"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "class": [
+              "ring",
+              {
+                "param": "look"
+              },
+              {
+                "param": "look_if"
+              }
+            ],
+            "style": {
+              "background-color": {
+                "param": "tint"
+              }
+            },
+            "width": "{100% + half - 1}",
+            "height": {
+              "param": "sw"
+            },
+            "anchor": [
+              0,
+              0
+            ],
+            "at": [
+              "{-half * 100 / w}",
+              "{((flip ? h - 1 + half : half) - high) * 100 / h}"
+            ]
+          }
+        ]
+      },
+      "example": {
+        "instance": {
+          "width": 200,
+          "height": 40,
+          "ticks": 11,
+          "major_every": 5
+        }
+      }
+    },
+    "scale_vertical": {
+      "params": {
+        "flip": 0,
+        "labels": 1,
+        "min": 0,
+        "max": 100,
+        "ticks": 6,
+        "major_every": 1,
+        "stroke": 0,
+        "tick_length": 0,
+        "tint": "",
+        "look": "none",
+        "look_if": "none",
+        "label_style": {},
+        "class": [],
+        "style": {},
+        "sw": "{stroke > 0 ? ceil(stroke - 0.05) : 2}",
+        "tl": "{tick_length > 0 ? ceil(tick_length - 0.05) : 5}",
+        "ml": "{tick_length > 0 ? floor(tl * 3 / 5) : tl}",
+        "q": "{major_every * (max - min) / (ticks - 1)}",
+        "dm": "{abs(min * 1 - round(min * 1)) < 0.001 ? 0 : abs(min * 10 - round(min * 10)) < 0.001 ? 1 : abs(min * 100 - round(min * 100)) < 0.001 ? 2 : abs(min * 1000 - round(min * 1000)) < 0.001 ? 3 : abs(min * 10000 - round(min * 10000)) < 0.001 ? 4 : 5}",
+        "dq": "{abs(q * 1 - round(q * 1)) < 0.001 ? 0 : abs(q * 10 - round(q * 10)) < 0.001 ? 1 : abs(q * 100 - round(q * 100)) < 0.001 ? 2 : abs(q * 1000 - round(q * 1000)) < 0.001 ? 3 : abs(q * 10000 - round(q * 10000)) < 0.001 ? 4 : 5}",
+        "dec": "{max(dm, dq) < 5 ? max(dm, dq) : clamp(ceil(1 - log10(abs(q)) - 0.00001), 1, 4)}",
+        "half": "{floor(sw / 2)}",
+        "high": "{ceil((sw - 1) / 2)}",
+        "sl": "{flip ? -tl : tl}",
+        "slm": "{flip ? -ml : ml}",
+        "majors": 6,
+        "majors_bound": 0
+      },
+      "classes": {
+        "major": {
+          "background-color": "fg"
+        },
+        "minor": {
+          "background-color": "muted"
+        },
+        "ring": {
+          "background-color": "surface-3"
+        },
+        "none": {}
+      },
+      "root": {
+        "type": "shapes",
+        "class": {
+          "param": "class"
+        },
+        "style": {
+          "param": "style"
+        },
+        "overflow": "{tl + 2 * sw + 48}",
+        "children": [
+          {
+            "type": "repeat",
+            "count": {
+              "param": "ticks"
+            },
+            "children": [
+              {
+                "type": "box",
+                "class": [
+                  "{i % major_every ? 'minor' : 'major'}",
+                  {
+                    "param": "look"
+                  },
+                  {
+                    "param": "look_if"
+                  }
+                ],
+                "style": {
+                  "background-color": {
+                    "param": "tint"
+                  }
+                },
+                "hidden": "{i % major_every ? ml <= 0 : tl <= 0}",
+                "width": "{abs((i % major_every ? slm : sl))}",
+                "height": {
+                  "param": "sw"
+                },
+                "anchor": [
+                  0,
+                  0
+                ],
+                "at": [
+                  "{((flip ? half - 1 : w - 2 + half) - max((i % major_every ? slm : sl), 0)) * 100 / w}",
+                  "{((i == ticks - 1 ? 0 : h - 1 - floor(i * h / (ticks - 1))) - high) * 100 / h}"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": {
+              "param": "majors"
+            },
+            "children": [
+              {
+                "type": "label",
+                "class": {
+                  "param": "class"
+                },
+                "style": {
+                  "param": "label_style"
+                },
+                "text": "{fixed(min + i * major_every * (max - min) / (ticks - 1), dec)}",
+                "hidden": "{!labels || 0}",
+                "anchor": [
+                  "{flip ? 0 : 100}",
+                  50
+                ],
+                "at": [
+                  "{((flip ? half - 1 : w - 2 + half) - sl) * 100 / w}",
+                  "{(i * major_every == ticks - 1 ? 0 : h - 1 - floor(i * major_every * h / (ticks - 1))) * 100 / h}"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": {
+              "param": "majors_bound"
+            },
+            "children": [
+              {
+                "type": "label",
+                "class": {
+                  "param": "class"
+                },
+                "style": {
+                  "param": "label_style"
+                },
+                "text": "{fixed(min + i * major_every * (max - min) / (ticks - 1), dec)}",
+                "hidden": "{!labels || i * major_every > ticks - 1}",
+                "anchor": [
+                  "{flip ? 0 : 100}",
+                  50
+                ],
+                "at": [
+                  "{((flip ? half - 1 : w - 2 + half) - sl) * 100 / w}",
+                  "{(i * major_every == ticks - 1 ? 0 : h - 1 - floor(i * major_every * h / (ticks - 1))) * 100 / h}"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "class": [
+              "ring",
+              {
+                "param": "look"
+              },
+              {
+                "param": "look_if"
+              }
+            ],
+            "style": {
+              "background-color": {
+                "param": "tint"
+              }
+            },
+            "width": {
+              "param": "sw"
+            },
+            "height": "{100% + half - 1}",
+            "anchor": [
+              0,
+              0
+            ],
+            "at": [
+              "{((flip ? half - 1 : w - 2 + half) - high) * 100 / w}",
+              0
+            ]
+          }
+        ]
+      },
+      "example": {
+        "instance": {
+          "width": 40,
+          "height": 200,
+          "ticks": 11,
+          "major_every": 5
+        }
+      }
+    },
+    "shadowed_needle": {
+      "params": {
+        "value": 0,
+        "min": 0,
+        "max": 100,
+        "length": 0,
+        "from": 0,
+        "to": 360,
+        "stroke": 5,
+        "color": "accent",
+        "shade": "bg",
+        "shadow_opacity": 40,
+        "shadow_at": [
+          50.7,
+          51.1
+        ]
+      },
+      "root": {
+        "type": "box",
+        "children": [
+          {
+            "type": "hand",
+            "id": "shade",
+            "width": "100%",
+            "height": "100%",
+            "at": {
+              "param": "shadow_at"
+            },
+            "value": {
+              "param": "value"
+            },
+            "min": {
+              "param": "min"
+            },
+            "max": {
+              "param": "max"
+            },
+            "length": {
+              "param": "length"
+            },
+            "from": {
+              "param": "from"
+            },
+            "to": {
+              "param": "to"
+            },
+            "style": {
+              "stroke-color": {
+                "param": "shade"
+              },
+              "stroke-width": {
+                "param": "stroke"
+              },
+              "opacity": {
+                "param": "shadow_opacity"
+              }
+            }
+          },
+          {
+            "type": "hand",
+            "id": "face",
+            "width": "100%",
+            "height": "100%",
+            "at": [
+              50,
+              50
+            ],
+            "value": {
+              "param": "value"
+            },
+            "min": {
+              "param": "min"
+            },
+            "max": {
+              "param": "max"
+            },
+            "length": {
+              "param": "length"
+            },
+            "from": {
+              "param": "from"
+            },
+            "to": {
+              "param": "to"
+            },
+            "style": {
+              "stroke-color": {
+                "param": "color"
+              },
+              "stroke-width": {
+                "param": "stroke"
+              }
+            }
+          }
+        ]
+      },
+      "example": {
+        "instance": {
+          "width": 200,
+          "height": 200,
+          "value": "{value}",
+          "min": 0,
+          "max": 100,
+          "length": 43,
+          "from": 135,
+          "to": 45
+        },
+        "state": {
+          "value": 60
+        }
+      }
+    },
+    "shadowed_ticks": {
+      "params": {
+        "count": 12,
+        "from": 0,
+        "to": 360,
+        "inner": 0,
+        "outer": 0,
+        "stroke": 3,
+        "color": "fg",
+        "shade": "bg",
+        "shadow_opacity": 45,
+        "shadow_at": [
+          50.6,
+          51
+        ]
+      },
+      "root": {
+        "type": "box",
+        "children": [
+          {
+            "type": "ticks",
+            "id": "shade",
+            "width": "100%",
+            "height": "100%",
+            "at": {
+              "param": "shadow_at"
+            },
+            "count": {
+              "param": "count"
+            },
+            "from": {
+              "param": "from"
+            },
+            "to": {
+              "param": "to"
+            },
+            "inner": {
+              "param": "inner"
+            },
+            "outer": {
+              "param": "outer"
+            },
+            "style": {
+              "stroke-color": {
+                "param": "shade"
+              },
+              "stroke-width": {
+                "param": "stroke"
+              },
+              "opacity": {
+                "param": "shadow_opacity"
+              }
+            }
+          },
+          {
+            "type": "ticks",
+            "id": "face",
+            "width": "100%",
+            "height": "100%",
+            "at": [
+              50,
+              50
+            ],
+            "count": {
+              "param": "count"
+            },
+            "from": {
+              "param": "from"
+            },
+            "to": {
+              "param": "to"
+            },
+            "inner": {
+              "param": "inner"
+            },
+            "outer": {
+              "param": "outer"
+            },
+            "style": {
+              "stroke-color": {
+                "param": "color"
+              },
+              "stroke-width": {
+                "param": "stroke"
+              }
+            }
+          }
+        ]
+      },
+      "example": {
+        "instance": {
+          "width": 200,
+          "height": 200,
+          "count": 11,
+          "from": 135,
+          "to": 45,
+          "inner": 37.5,
+          "outer": 41.6
+        }
+      }
+    },
+    "soft_shadow": {
+      "params": {
+        "shade": "bg",
+        "shine": "fg"
+      },
+      "classes": {
+        "ring": {
+          "border-radius": "60mm"
+        }
+      },
+      "root": {
+        "type": "shapes",
+        "children": [
+          {
+            "type": "box",
+            "class": "ring",
+            "width": "86%",
+            "height": "86%",
+            "at": [
+              51.5,
+              53
+            ],
+            "style": {
+              "background-color": {
+                "param": "shade"
+              },
+              "opacity": 10
+            }
+          },
+          {
+            "type": "box",
+            "class": "ring",
+            "width": "83%",
+            "height": "83%",
+            "at": [
+              51.5,
+              53
+            ],
+            "style": {
+              "background-color": {
+                "param": "shade"
+              },
+              "opacity": 14
+            }
+          },
+          {
+            "type": "box",
+            "class": "ring",
+            "width": "81%",
+            "height": "81%",
+            "at": [
+              51.5,
+              53
+            ],
+            "style": {
+              "background-color": {
+                "param": "shade"
+              },
+              "opacity": 20
+            }
+          },
+          {
+            "type": "box",
+            "class": "ring",
+            "width": "81%",
+            "height": "81%",
+            "at": [
+              48.8,
+              48.4
+            ],
+            "style": {
+              "background-color": {
+                "param": "shine"
+              },
+              "opacity": 6
+            }
+          }
+        ]
+      },
+      "example": {
+        "instance": {
+          "width": 200,
+          "height": 200
+        }
+      }
+    },
+    "ticks": {
+      "params": {
+        "count": 12,
+        "from": 0,
+        "to": 360,
+        "inner": 0,
+        "outer": 0,
+        "class": [],
+        "style": {}
+      },
+      "root": {
+        "type": "shapes",
+        "binding": {
+          "st": "{floor((wrap(to - from, 360) || 360) / (wrap(to - from, 360) ? count - 1 : count))}"
+        },
+        "children": [
+          {
+            "type": "repeat",
+            "count": {
+              "param": "count"
+            },
+            "as": "k",
+            "children": [
+              {
+                "type": "line",
+                "class": {
+                  "param": "class"
+                },
+                "style": {
+                  "param": "style"
+                },
+                "points": [
+                  [
+                    "{(floor(w / 2) + floor(floor(min(w, h) / 2) * round(2 * inner) / 100) * cos(from + k * st) - floor(floor(min(w, h) / 2) * round(2 * inner) / 100) * cos(from + k * st) % 1) * 100 / w}",
+                    "{(floor(h / 2) + floor(floor(min(w, h) / 2) * round(2 * inner) / 100) * sin(from + k * st) - floor(floor(min(w, h) / 2) * round(2 * inner) / 100) * sin(from + k * st) % 1) * 100 / h}"
+                  ],
+                  [
+                    "{(floor(w / 2) + floor(floor(min(w, h) / 2) * round(2 * outer) / 100) * cos(from + k * st) - floor(floor(min(w, h) / 2) * round(2 * outer) / 100) * cos(from + k * st) % 1) * 100 / w}",
+                    "{(floor(h / 2) + floor(floor(min(w, h) / 2) * round(2 * outer) / 100) * sin(from + k * st) - floor(floor(min(w, h) / 2) * round(2 * outer) / 100) * sin(from + k * st) % 1) * 100 / h}"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "example": {
+        "instance": {
+          "width": 200,
+          "height": 200,
+          "count": 12,
+          "from": 270,
+          "to": 270,
+          "inner": 35,
+          "outer": 46,
+          "style": {
+            "stroke-color": "fg",
+            "stroke-width": 3
+          }
+        }
+      }
+    }
+  }
+}

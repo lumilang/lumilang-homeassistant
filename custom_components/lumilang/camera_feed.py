@@ -1,0 +1,431 @@
+"""A camera's or a media player's picture for a panel (PLG-95, PLG-98).
+
+A binding gets a link that rotates; the panel fetches it with the box it draws and the format it decodes
+(`?w=&h=&fmt=raw|jpeg`). Panels that ask for the same picture at the same size share one fetch, and a picture is
+fetched again only when someone asks and it is older than its pace: nobody asking, nothing fetched.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+import contextlib
+from dataclasses import dataclass, field
+from datetime import timedelta
+import hashlib
+from http import HTTPStatus
+import io
+import logging
+import secrets
+import struct
+from time import monotonic
+from typing import Any
+
+from aiohttp import web
+from homeassistant.components.http import HomeAssistantView
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.network import NoURLAvailableError, get_url
+from PIL import ExifTags, Image, ImageOps, UnidentifiedImageError
+
+from .const import CAMERA_PATH, DOMAIN
+from .pictures import blanked
+
+_LOGGER = logging.getLogger(__name__)
+
+PATH = CAMERA_PATH
+PACE_FULL = 4.0  # s between fetches of a picture that fills the glass
+PACE_TILE = 15.0  # s, a smaller one
+LINK_SECONDS = 90  # a link's life; it outlives the next rotation so a panel loading it then still gets the picture
+ROTATE_SECONDS = 60
+GONE_SECONDS = 600  # an ended link answers 410 this long, then 404
+MAX_LINKS = 256  # live links over all panels; an ended one is kept GONE_SECONDS more for its 410
+MAX_SLOTS = 64  # pictures held, one per camera, size and fit
+SLOTS_PER_LINK = 4  # sizes one binding's links may ask for: a rotation and a layout change, with room
+FIRST_FRAME_SECONDS = 12.0  # a request with no frame yet waits this long for one
+FETCH_SECONDS = 10.0  # one snapshot, at most
+FITS = ("contain", "cover")
+MAX_SIDE = 2048
+MAX_PIXELS = 1_048_576  # 2 MiB as RGB565: a 1280x720 glass with room
+MAX_SOURCE_BYTES = 16 * 1024 * 1024
+MAX_SOURCE_PIXELS = 50_000_000  # a source over it is refused before decode (PLG-98)
+JPEG_QUALITY = 75
+FORMAT_KEEP = 3  # a format nobody asked for in this many paces is no longer encoded
+SLOW_FACTOR = 4  # a picture whose fetch took t s is fetched at most every SLOW_FACTOR * t s
+LV_IMAGE_HEADER_MAGIC = 0x19
+LV_COLOR_FORMAT_RGB565 = 0x12
+ISSUE_HTTP = "camera_http"
+HTTPS_DOCS = "https://www.home-assistant.io/integrations/http/#ssl_certificate"
+
+# Byte tables for RGB565: the high byte is rrrrrggg, the low byte gggbbbbb; the fields of a byte never overlap.
+RED_HIGH = bytes(value & 0xF8 for value in range(256))
+GREEN_HIGH = bytes(value >> 5 for value in range(256))
+GREEN_LOW = bytes((value << 3) & 0xE0 for value in range(256))
+BLUE_LOW = bytes(value >> 3 for value in range(256))
+
+
+class Refused(Exception):
+    """A picture there is none of, with one of PLG-98's reasons."""
+
+
+def _scaled_size(size: tuple[int, int], box: tuple[int, int], fit: str) -> tuple[int, int]:
+    scale = (min if fit == "contain" else max)(box[0] / size[0], box[1] / size[1])
+    width, height = max(1, round(size[0] * scale)), max(1, round(size[1] * scale))
+    return (width, height) if fit == "contain" else (max(width, box[0]), max(height, box[1]))
+
+
+def _picture(raw: bytes, box: tuple[int, int], fit: str) -> Image.Image:
+    """`raw` in `box`: inside it (contain) or filling it, cut at the middle (cover). Blocking."""
+    if len(raw) > MAX_SOURCE_BYTES:
+        raise Refused("too large")
+    try:
+        source = Image.open(io.BytesIO(raw))
+    except UnidentifiedImageError as err:
+        raise Refused("not an image") from err
+    except Image.DecompressionBombError as err:
+        raise Refused("too many pixels") from err
+    if source.width * source.height > MAX_SOURCE_PIXELS:
+        raise Refused("too many pixels")
+    turned = source.getexif().get(ExifTags.Base.Orientation, 1) in (5, 6, 7, 8)  # drawn a quarter turn round
+    size = _scaled_size(source.size, box[::-1] if turned else box, fit)
+    source.draft("RGB", size)  # a JPEG decodes at 1/2, 1/4 or 1/8 where that still covers `size`
+    try:
+        source.load()
+    except OSError as err:
+        raise Refused("truncated") from err
+    picture = source if source.mode == "RGB" else source.convert("RGB")
+    ImageOps.exif_transpose(picture, in_place=True)
+    size = _scaled_size(picture.size, box, fit)
+    if fit == "cover":  # one pass from the middle of the source straight to the box
+        scale = max(box[0] / picture.width, box[1] / picture.height)
+        width, height = box[0] / scale, box[1] / scale
+        left, top = (picture.width - width) / 2, (picture.height - height) / 2
+        cut = (left, top, left + width, top + height)
+        return picture.resize(box, Image.Resampling.BILINEAR, box=cut, reducing_gap=2.0)
+    return picture if picture.size == size else picture.resize(size, Image.Resampling.BILINEAR, reducing_gap=2.0)
+
+
+def _lvgl(picture: Image.Image) -> bytes:
+    """One LVGL v9 RGB565 image, little-endian, rows unpadded."""
+    pixels = picture.tobytes()
+    red, green, blue = pixels[0::3], pixels[1::3], pixels[2::3]
+    count = len(red)
+    body = bytearray(2 * count)
+    body[1::2] = (int.from_bytes(red.translate(RED_HIGH)) | int.from_bytes(green.translate(GREEN_HIGH))).to_bytes(count)
+    body[0::2] = (int.from_bytes(green.translate(GREEN_LOW)) | int.from_bytes(blue.translate(BLUE_LOW))).to_bytes(count)
+    width, height = picture.size
+    header = struct.pack("<BBHHHHH", LV_IMAGE_HEADER_MAGIC, LV_COLOR_FORMAT_RGB565, 0, width, height, width * 2, 0)
+    return header + bytes(body)
+
+
+def _jpeg(picture: Image.Image) -> bytes:
+    out = io.BytesIO()
+    picture.save(out, "JPEG", quality=JPEG_QUALITY, subsampling=2, progressive=False)
+    return out.getvalue()
+
+
+# What a panel may ask for: raw, one LVGL RGB565 image; jpeg, baseline 4:2:0. Encoder and content type.
+FORMATS: dict[str, tuple[Callable[[Image.Image], bytes], str]] = {
+    "raw": (_lvgl, "application/octet-stream"),
+    "jpeg": (_jpeg, "image/jpeg"),
+}
+
+
+def rgb565(raw: bytes, box: tuple[int, int], fit: str) -> bytes:
+    """`raw` (any picture Pillow reads) as one LVGL RGB565 image in `box`."""
+    return _lvgl(_picture(raw, box, fit))
+
+
+def _encode(raw: bytes, box: tuple[int, int], fit: str, formats: tuple[str, ...]) -> dict[str, tuple[bytes, str]]:
+    """Each format's body and strong ETag, from one decode. Blocking."""
+    picture = _picture(raw, box, fit)
+    bodies = {fmt: FORMATS[fmt][0](picture) for fmt in formats}
+    return {fmt: (body, f'"{hashlib.sha256(body).hexdigest()}"') for fmt, body in bodies.items()}
+
+
+async def _snapshot(hass: HomeAssistant, entity_id: str, width: int | None = None, height: int | None = None) -> bytes:
+    """The entity's picture as its source gives it; a camera that scales its own is asked for about `width`x`height`."""
+    if entity_id.startswith("camera."):
+        from homeassistant.components.camera import async_get_image
+
+        return (await async_get_image(hass, entity_id, timeout=int(FETCH_SECONDS), width=width, height=height)).content
+    players = hass.data.get("media_player")
+    player = players.get_entity(entity_id) if players else None
+    content, _type = await player.async_get_media_image() if player else (None, None)
+    if not content:
+        raise Refused("source unreachable")
+    return content
+
+
+def base_url(hass: HomeAssistant) -> str:
+    """Home Assistant's address for a panel: one with HTTPS where there is one. Raises NoURLAvailableError."""
+    try:
+        return get_url(hass, require_ssl=True, allow_cloud=False, prefer_external=False)
+    except NoURLAvailableError:
+        return get_url(hass, allow_cloud=False, prefer_external=False)
+
+
+@dataclass
+class Slot:
+    """One picture: a camera at one size and fit, shared by every link that asks for it."""
+
+    entity_id: str
+    box: tuple[int, int]
+    fit: str
+    pace: float
+    formats: dict[str, float] = field(default_factory=dict)  # format -> when last asked (monotonic)
+    bodies: dict[str, tuple[bytes, str]] = field(default_factory=dict)  # format -> (body, ETag)
+    fetched: float | None = None  # monotonic start of the last fetch
+    took: float = 0.0  # s the last fetch and encode took
+    error: str | None = None
+    task: asyncio.Task[None] | None = None
+
+    def due(self, now: float) -> bool:
+        return self.task is None and (
+            self.fetched is None or now - self.fetched >= max(self.pace, SLOW_FACTOR * self.took)
+        )
+
+
+@dataclass
+class _Link:
+    entity_id: str
+    box: tuple[int, int]
+    fit: str
+    pace: float
+    ends: float  # monotonic
+    slots: set[tuple[str, tuple[int, int], str]] = field(default_factory=set)
+
+
+class CameraFeed:
+    """The links and pictures of every panel."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+        self.links: dict[str, _Link] = {}
+        self.slots: dict[tuple[str, tuple[int, int], str], Slot] = {}
+
+    def _prune(self, now: float) -> None:
+        self.links = {token: link for token, link in self.links.items() if now < link.ends + GONE_SECONDS}
+        used = {key for link in self.links.values() if now < link.ends for key in link.slots}
+        for key in [key for key, slot in self.slots.items() if key not in used and slot.task is None]:
+            del self.slots[key]
+
+    def link(
+        self, entity_id: str, box: tuple[int, int], fit: str, pace: float, sizes: set[Any] | None = None
+    ) -> str | None:
+        """A new token for the picture, or None when there are too many; `sizes` is shared by a binding's tokens."""
+        now = monotonic()
+        self._prune(now)
+        if sum(now < link.ends for link in self.links.values()) >= MAX_LINKS:
+            _LOGGER.warning("Camera %s: %d links are open, no more", entity_id, MAX_LINKS)
+            return None
+        token = secrets.token_urlsafe(24)
+        sizes = set() if sizes is None else sizes
+        link = self.links[token] = _Link(entity_id, box, fit, pace, now + LINK_SECONDS, sizes)
+        self._slot(link, box)
+        return token
+
+    def end(self, token: str) -> None:
+        now = monotonic()
+        if link := self.links.get(token):
+            link.ends = min(link.ends, now)
+        self._prune(now)  # its pictures go with it
+
+    def _slot(self, link: _Link, box: tuple[int, int]) -> Slot | None:
+        key = (link.entity_id, box, link.fit)
+        if key not in link.slots and len(link.slots) >= SLOTS_PER_LINK:
+            return None
+        slot = self.slots.get(key)
+        if slot is None:
+            if len(self.slots) >= MAX_SLOTS:
+                return None
+            slot = self.slots[key] = Slot(link.entity_id, box, link.fit, link.pace)
+        slot.pace = min(slot.pace, link.pace)  # a shared picture follows its fastest asker
+        link.slots.add(key)
+        return slot
+
+    def _start(self, slot: Slot) -> asyncio.Task[None]:
+        slot.fetched = monotonic()
+        task = self.hass.async_create_background_task(self._fetch(slot), f"{DOMAIN} camera {slot.entity_id}")
+        slot.task = None if task.done() else task  # an eager start may have finished it already
+        return task
+
+    async def _fetch(self, slot: Slot) -> None:
+        """One snapshot, encoded in every format asked for; on failure the last frames stay."""
+        started = monotonic()
+        try:
+            async with asyncio.timeout(FETCH_SECONDS):
+                raw = await _snapshot(self.hass, slot.entity_id, *slot.box)
+            asked = [fmt for fmt, when in slot.formats.items() if started - when < FORMAT_KEEP * slot.pace]
+            formats = tuple(sorted(asked or ["raw"]))
+            slot.bodies = await self.hass.async_add_executor_job(_encode, raw, slot.box, slot.fit, formats)
+        except TimeoutError:
+            slot.error = "source timed out"
+        except Refused as err:
+            slot.error = str(err)
+        except (HomeAssistantError, OSError, ValueError) as err:
+            slot.error = "source unreachable"
+            _LOGGER.warning("Camera %s: %s", slot.entity_id, blanked(str(err)))
+        else:
+            slot.error = None
+        finally:
+            slot.took = monotonic() - started
+            slot.task = None
+        if slot.error:
+            _LOGGER.debug("Camera %s: %s", slot.entity_id, slot.error)
+
+    async def answer(self, token: str, query: Any, etags: set[str]) -> web.StreamResponse:
+        now = monotonic()
+        self._prune(now)
+        link = self.links.get(token)
+        if link is None:
+            return web.Response(status=HTTPStatus.NOT_FOUND)
+        if now >= link.ends:
+            return web.Response(status=HTTPStatus.GONE)
+        try:
+            box, fmt = _asked(query, link.box)
+        except ValueError as err:
+            return web.Response(status=HTTPStatus.BAD_REQUEST, text=str(err))
+        slot = self._slot(link, box)
+        if slot is None:
+            return web.Response(status=HTTPStatus.TOO_MANY_REQUESTS, text="too many sizes")
+        new_format = fmt not in slot.formats
+        slot.formats[fmt] = now
+        if slot.due(now) or (new_format and slot.task is None and fmt not in slot.bodies):
+            self._start(slot)  # with a frame there, it is answered now and the next one comes behind it
+        if fmt not in slot.bodies and slot.task:
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(FIRST_FRAME_SECONDS):
+                    await asyncio.shield(slot.task)
+        if fmt not in slot.bodies:
+            retry = str(round(slot.pace))
+            text = slot.error or "stream not ready"
+            return web.Response(status=HTTPStatus.SERVICE_UNAVAILABLE, text=text, headers={"Retry-After": retry})
+        body, etag = slot.bodies[fmt]
+        headers = {"ETag": etag, "Cache-Control": "no-cache"}
+        if etag in etags or "*" in etags:
+            return web.Response(status=HTTPStatus.NOT_MODIFIED, headers=headers)
+        return web.Response(body=body, content_type=FORMATS[fmt][1], headers=headers)
+
+    def diagnostics(self) -> dict[str, Any]:
+        """Counts and sizes; never a token."""
+        now = monotonic()
+        return {
+            "links": sum(now < link.ends for link in self.links.values()),
+            "ended_links": sum(now >= link.ends for link in self.links.values()),
+            "pictures": [
+                {
+                    "entity_id": slot.entity_id,
+                    "box": list(slot.box),
+                    "fit": slot.fit,
+                    "pace": slot.pace,
+                    "bytes": {fmt: len(body) for fmt, (body, _etag) in slot.bodies.items()},
+                    "age": None if slot.fetched is None else round(now - slot.fetched, 1),
+                    "took": round(slot.took, 3),
+                    "error": slot.error,
+                }
+                for slot in self.slots.values()
+            ],
+        }
+
+
+def _asked(query: Any, bound: tuple[int, int]) -> tuple[tuple[int, int], str]:
+    """The box and format a request asks for; the bound box and raw where it names none. Raises ValueError."""
+    fmt = query.get("fmt", "raw")
+    if fmt not in FORMATS:
+        raise ValueError("unsupported format")
+    if "w" not in query and "h" not in query:
+        return bound, fmt
+    try:
+        box = (int(query["w"]), int(query["h"]))
+    except (KeyError, ValueError) as err:
+        raise ValueError("w and h are whole numbers, both or neither") from err
+    if not all(1 <= side <= MAX_SIDE for side in box) or box[0] * box[1] > MAX_PIXELS:
+        raise ValueError(f"w and h are 1 to {MAX_SIDE}, at most {MAX_PIXELS} pixels")
+    return box, fmt
+
+
+class CameraView(HomeAssistantView):
+    """A link: whoever holds it gets the picture, until it ends; it is its own credential."""
+
+    url = PATH + "/{token}"
+    name = f"api:{DOMAIN}:camera"
+    requires_auth = False
+
+    def __init__(self, feed: CameraFeed) -> None:
+        self.feed = feed
+
+    async def get(self, request: web.Request, token: str) -> web.StreamResponse:
+        return await self.feed.answer(token, request.query, _etags(request.headers.get("If-None-Match", "")))
+
+
+def _etags(header: str) -> set[str]:
+    return {tag.strip().removeprefix("W/") for tag in header.split(",") if tag.strip()}
+
+
+def async_feed(hass: HomeAssistant) -> CameraFeed:
+    """The one feed, its view registered on first use."""
+    data = hass.data.setdefault(DOMAIN, {})
+    if "camera" not in data:
+        data["camera"] = CameraFeed(hass)
+        if hass.http is not None:
+            hass.http.register_view(CameraView(data["camera"]))
+    return data["camera"]
+
+
+def _address(hass: HomeAssistant, token: str | None) -> str | None:
+    if token is None:
+        return None
+    try:
+        base = base_url(hass)
+    except NoURLAvailableError:
+        _LOGGER.warning("Home Assistant has no address a panel could load a picture from")
+        return None
+    if base.startswith("https:"):
+        ir.async_delete_issue(hass, DOMAIN, ISSUE_HTTP)
+    else:
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            ISSUE_HTTP,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_HTTP,
+            learn_more_url=HTTPS_DOCS,
+        )
+    return f"{base}{PATH}/{token}"
+
+
+@callback
+def async_bind(
+    hass: HomeAssistant,
+    key: str,
+    entity_id: str,
+    box: tuple[int, int],
+    fit: str,
+    pace: float,
+    on_rotate: Callable[[dict[str, Any]], None],
+) -> tuple[str | None, Callable[[], None]]:
+    """The link for `key` now, and the call that ends it; every ROTATE_SECONDS `on_rotate({key: link})`."""
+    feed = async_feed(hass)
+    sizes: set[Any] = set()
+    tokens = [feed.link(entity_id, box, fit, pace, sizes)]
+
+    @callback
+    def rotate(_now: Any) -> None:
+        tokens.append(feed.link(entity_id, box, fit, pace, sizes))
+        del tokens[:-2]  # the one before still lives out its time
+        on_rotate({key: _address(hass, tokens[-1])})
+
+    unsubscribe = async_track_time_interval(hass, rotate, timedelta(seconds=ROTATE_SECONDS))
+
+    @callback
+    def stop() -> None:
+        unsubscribe()
+        for token in tokens:
+            if token is not None:
+                feed.end(token)
+
+    return _address(hass, tokens[0]), stop

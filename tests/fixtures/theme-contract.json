@@ -1,0 +1,70 @@
+{
+  "_doc": "The theme tokens a panel firmware provides: the published contract between a firmware and the documents it draws (display-fleet #1440, FMT-8, FMT-9), in contract.schema.json's envelope (version, changelog, contracts) with `tokens` for keys; theme-contract.schema.json is its shape. LumiLang names tokens; this file says which exist, their type and default, and lumilang.schema.json's colour and font enums are its names. Bump `version` and add a `changelog` entry for any change; a token is never repurposed or removed within lumilang 1, a rename keeps the old name in `aliases`.",
+  "name": "display-fleet-panel",
+  "version": 2,
+  "changelog": [
+    {"version": 1, "date": "2026-10-02", "change": "first contract: the 20 colour tokens and 8 font roles the panel drew before the extraction, defaults Hearth dark"},
+    {"version": 2, "date": "2026-10-02", "change": "contracts.theme.keys: dn/lumilang/theme's keys and modes, for a producer to read"}
+  ],
+  "contracts": {
+    "theme": {
+      "owner": "panel/main/theme/lumilang_theme.c (derives), panel/main/plug_view.c (takes dn/lumilang/theme)",
+      "source": "the reference theme, Hearth (display-fleet lumilang/THEME.md, lumilang/theme.json), derived on the panel from a seed; a server replaces seed, mode and colours live",
+      "topic": "dn/lumilang/theme",
+      "report": "up/lumilang/theme",
+      "retained": true,
+      "payload": {"seed": "#03a9f4", "mode": "dark", "colors": {"bg": "#111111"}},
+      "rules": "every key optional; `mode` is dark, light, night; `colors` gives a settable token #rrggbb, taken on the colour display class and not at night, walked until the reference theme's floors hold; a cleared retain restores the firmware's own theme",
+      "keys": {"seed": "#rrggbb", "mode": ["dark", "light", "night"], "colors": "a settable color token's #rrggbb"},
+      "display_classes": ["colour", "grey", "mono", "palette"]
+    }
+  },
+  "types": {
+    "color": {"value": "#rrggbb", "doc": "a colour; `default` is the reference theme in its default direction and mode. A document may also write #rrggbb itself"},
+    "font": {"value": "a font token", "doc": "a face the firmware owns at a size it derives; `default_px` is the panel bench size, `ladder` the rung a text-size step moves along"}
+  },
+  "kinds": {
+    "neutral": "the page, the surface ladder, a hairline and text",
+    "accent": "the seeded family",
+    "condition": "a state a thing is in; not seedable",
+    "subject": "what a thing is; not seedable",
+    "role": "a text face",
+    "icon": "an icon face"
+  },
+  "fields": {
+    "text": "a token meant to be read: the others are marks",
+    "settable": "dn/lumilang/theme `colors` may give it",
+    "firmware": "the firmware paints it itself (a slider track, a scrollbar, unstyled text), so a contract must keep it"
+  },
+  "aliases": {},
+  "tokens": {
+    "bg": {"contract": "theme", "type": "color", "kind": "neutral", "default": "#181008", "settable": true, "firmware": true, "since": 1, "stability": "stable"},
+    "surface-1": {"contract": "theme", "type": "color", "kind": "neutral", "default": "#211c18", "settable": true, "since": 1, "stability": "stable"},
+    "surface-2": {"contract": "theme", "type": "color", "kind": "neutral", "default": "#312821", "settable": true, "firmware": true, "since": 1, "stability": "stable"},
+    "surface-3": {"contract": "theme", "type": "color", "kind": "neutral", "default": "#423831", "settable": true, "firmware": true, "since": 1, "stability": "stable"},
+    "outline": {"contract": "theme", "type": "color", "kind": "neutral", "default": "#5a4942", "settable": true, "firmware": true, "since": 1, "stability": "stable"},
+    "muted": {"contract": "theme", "type": "color", "kind": "neutral", "default": "#ceb2a5", "text": true, "settable": true, "firmware": true, "since": 1, "stability": "stable"},
+    "fg": {"contract": "theme", "type": "color", "kind": "neutral", "default": "#f7efef", "text": true, "settable": true, "firmware": true, "since": 1, "stability": "stable"},
+    "accent": {"contract": "theme", "type": "color", "kind": "accent", "default": "#ffa66b", "settable": true, "firmware": true, "since": 1, "stability": "stable"},
+    "on-accent": {"contract": "theme", "type": "color", "kind": "accent", "default": "#100800", "text": true, "settable": true, "firmware": true, "since": 1, "stability": "stable"},
+    "accent-container": {"contract": "theme", "type": "color", "kind": "accent", "default": "#522c10", "settable": true, "since": 1, "stability": "stable"},
+    "on-accent-container": {"contract": "theme", "type": "color", "kind": "accent", "default": "#ffd7bd", "text": true, "settable": true, "since": 1, "stability": "stable"},
+    "ok": {"contract": "theme", "type": "color", "kind": "condition", "default": "#6bcb84", "settable": true, "since": 1, "stability": "stable"},
+    "warn": {"contract": "theme", "type": "color", "kind": "condition", "default": "#ffba42", "settable": true, "since": 1, "stability": "stable"},
+    "danger": {"contract": "theme", "type": "color", "kind": "condition", "default": "#f76d63", "settable": true, "firmware": true, "since": 1, "stability": "stable"},
+    "heat": {"contract": "theme", "type": "color", "kind": "condition", "default": "#ff965a", "settable": true, "since": 1, "stability": "stable"},
+    "cool": {"contract": "theme", "type": "color", "kind": "condition", "default": "#52baef", "settable": true, "since": 1, "stability": "stable"},
+    "water": {"contract": "theme", "type": "color", "kind": "subject", "default": "#08a6ad", "settable": true, "since": 1, "stability": "stable"},
+    "grass": {"contract": "theme", "type": "color", "kind": "subject", "default": "#84a200", "settable": true, "since": 1, "stability": "stable"},
+    "light": {"contract": "theme", "type": "color", "kind": "subject", "default": "#efb221", "settable": true, "since": 1, "stability": "stable"},
+    "shade": {"contract": "theme", "type": "color", "kind": "subject", "default": "#ad8ae7", "settable": true, "since": 1, "stability": "stable"},
+    "caption": {"contract": "theme", "type": "font", "kind": "role", "default_px": 12, "ladder": 0, "since": 1, "stability": "stable"},
+    "label": {"contract": "theme", "type": "font", "kind": "role", "default_px": 14, "ladder": 1, "since": 1, "stability": "stable"},
+    "body": {"contract": "theme", "type": "font", "kind": "role", "default_px": 17, "ladder": 2, "firmware": true, "since": 1, "stability": "stable"},
+    "title": {"contract": "theme", "type": "font", "kind": "role", "default_px": 22, "ladder": 3, "since": 1, "stability": "stable"},
+    "numeral": {"contract": "theme", "type": "font", "kind": "role", "default_px": 44, "ladder": 4, "since": 1, "stability": "stable"},
+    "display": {"contract": "theme", "type": "font", "kind": "role", "default_px": 62, "ladder": 5, "since": 1, "stability": "stable"},
+    "icon": {"contract": "theme", "type": "font", "kind": "icon", "default_px": 24, "since": 1, "stability": "stable"},
+    "icon-fill": {"contract": "theme", "type": "font", "kind": "icon", "default_px": 24, "since": 1, "stability": "stable"}
+  }
+}

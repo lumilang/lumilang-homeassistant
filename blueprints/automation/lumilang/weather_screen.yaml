@@ -1,0 +1,35 @@
+blueprint:
+  name: Weather on an e-paper panel
+  description: >-
+    Show the e-paper weather screen on a LumiLang panel: the temperature, the next days, and the next 24 hours
+    as a curve with the rain beneath it. The screen follows the weather entity by itself; this puts it on the panel
+    again when Home Assistant starts. The same screen is in the panel's options as "Weather (e-paper)".
+  domain: automation
+  source_url: https://github.com/lumilang/lumilang-homeassistant/blob/main/blueprints/automation/lumilang/weather_screen.yaml
+  input:
+    panel:
+      name: E-paper panel
+      selector:
+        device:
+          integration: lumilang
+    weather:
+      name: Weather entity
+      selector:
+        entity:
+          domain: weather
+    wait:
+      name: Wait after starting for
+      description: Panels reconnect after a restart; the screen is sent once they have had this long.
+      default: {minutes: 1}
+      selector:
+        duration:
+mode: single
+triggers:
+  - trigger: homeassistant
+    event: start
+actions:
+  - delay: !input wait
+  - action: lumilang.show_weather
+    data:
+      device_id: !input panel
+      entity_id: !input weather

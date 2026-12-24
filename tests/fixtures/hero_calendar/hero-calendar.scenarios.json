@@ -1,0 +1,2259 @@
+{
+  "icons": {
+    "Restmüll": "sack",
+    "Grün": "bin",
+    "Papier": "bundle",
+    "Karton": "box"
+  },
+  "calendar": "Haushalt",
+  "scenarios": {
+    "normal": {
+      "today": "2026-10-19",
+      "events": [
+        {
+          "title": "Grünabfälle",
+          "start": "2026-10-21"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-10-28"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-04"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-11"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-18"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-25"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-10-22"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-10-29"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-05"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-12"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-19"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-26"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-03"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-10"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-17"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-24"
+        },
+        {
+          "title": "Zahnarzt",
+          "start": "2026-10-25"
+        },
+        {
+          "title": "Karton und Altpapier",
+          "start": "2026-11-13"
+        },
+        {
+          "title": "Karton und Altpapier",
+          "start": "2026-12-11"
+        }
+      ],
+      "weather": {
+        "condition": "rainy",
+        "temperature": 10.8,
+        "humidity": 99,
+        "wind": 16.2
+      },
+      "state": {
+        "today": "Mo 19.10.",
+        "cal": "Haushalt",
+        "h_state": 1,
+        "h_soon": 0,
+        "h_n": 2,
+        "h_n1": 2,
+        "h_n10": 0,
+        "h_cnt": 1,
+        "h_t1": 1,
+        "h_t2": 0,
+        "h_wdl": "Mittwoch",
+        "h_wds": "Mi",
+        "h_date": "21.10.",
+        "h_name": "Grünabfälle",
+        "h_cap": "Nächster Termin",
+        "d_wd": [
+          "M",
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S",
+          "M",
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S"
+        ],
+        "d_num": [
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          1
+        ],
+        "d_mark": [
+          0,
+          0,
+          1,
+          3,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          3,
+          0,
+          0,
+          0
+        ],
+        "l_t1": [
+          4,
+          5,
+          1,
+          4
+        ],
+        "l_top": [
+          "Restmüll",
+          "Zahnarzt",
+          "Grünabfälle",
+          "Restmüll"
+        ],
+        "l_sub": [
+          "Do 22.10.",
+          "So 25.10.",
+          "Mi 28.10.",
+          "Do 29.10."
+        ],
+        "l_due": [
+          "in 3 Tagen",
+          "in 6 Tagen",
+          "in 9 Tagen",
+          "in 10 Tagen"
+        ],
+        "l_on": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "w_cond": 4,
+        "w_temp": "11°",
+        "w_word": "Regen",
+        "w_detail": "99 %  16 km/h"
+      }
+    },
+    "tomorrow": {
+      "today": "2026-10-20",
+      "events": [
+        {
+          "title": "Grünabfälle",
+          "start": "2026-10-21"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-10-28"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-04"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-11"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-18"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-25"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-10-22"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-10-29"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-05"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-12"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-19"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-26"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-03"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-10"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-17"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-24"
+        },
+        {
+          "title": "Zahnarzt",
+          "start": "2026-10-25"
+        },
+        {
+          "title": "Karton und Altpapier",
+          "start": "2026-11-13"
+        },
+        {
+          "title": "Karton und Altpapier",
+          "start": "2026-12-11"
+        }
+      ],
+      "weather": {
+        "condition": "rainy",
+        "temperature": 10.8,
+        "humidity": 99,
+        "wind": 16.2
+      },
+      "state": {
+        "today": "Di 20.10.",
+        "cal": "Haushalt",
+        "h_state": 2,
+        "h_soon": 1,
+        "h_n": 1,
+        "h_n1": 1,
+        "h_n10": 0,
+        "h_cnt": 1,
+        "h_t1": 1,
+        "h_t2": 0,
+        "h_wdl": "Mittwoch",
+        "h_wds": "Mi",
+        "h_date": "21.10.",
+        "h_name": "Grünabfälle",
+        "h_cap": "Nächster Termin",
+        "d_wd": [
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S",
+          "M",
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S",
+          "M"
+        ],
+        "d_num": [
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          1,
+          2
+        ],
+        "d_mark": [
+          0,
+          1,
+          3,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "l_t1": [
+          4,
+          5,
+          1,
+          4
+        ],
+        "l_top": [
+          "Restmüll",
+          "Zahnarzt",
+          "Grünabfälle",
+          "Restmüll"
+        ],
+        "l_sub": [
+          "Do 22.10.",
+          "So 25.10.",
+          "Mi 28.10.",
+          "Do 29.10."
+        ],
+        "l_due": [
+          "in 2 Tagen",
+          "in 5 Tagen",
+          "in 8 Tagen",
+          "in 9 Tagen"
+        ],
+        "l_on": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "w_cond": 4,
+        "w_temp": "11°",
+        "w_word": "Regen",
+        "w_detail": "99 %  16 km/h"
+      }
+    },
+    "today": {
+      "today": "2026-10-21",
+      "events": [
+        {
+          "title": "Grünabfälle",
+          "start": "2026-10-21"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-10-28"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-04"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-11"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-18"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-25"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-10-22"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-10-29"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-05"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-12"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-19"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-26"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-03"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-10"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-17"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-24"
+        },
+        {
+          "title": "Zahnarzt",
+          "start": "2026-10-25"
+        },
+        {
+          "title": "Karton und Altpapier",
+          "start": "2026-11-13"
+        },
+        {
+          "title": "Karton und Altpapier",
+          "start": "2026-12-11"
+        }
+      ],
+      "weather": {
+        "condition": "rainy",
+        "temperature": 10.8,
+        "humidity": 99,
+        "wind": 16.2
+      },
+      "state": {
+        "today": "Mi 21.10.",
+        "cal": "Haushalt",
+        "h_state": 3,
+        "h_soon": 1,
+        "h_n": 0,
+        "h_n1": 0,
+        "h_n10": 0,
+        "h_cnt": 1,
+        "h_t1": 1,
+        "h_t2": 0,
+        "h_wdl": "Mittwoch",
+        "h_wds": "Mi",
+        "h_date": "21.10.",
+        "h_name": "Grünabfälle",
+        "h_cap": "Nächster Termin",
+        "d_wd": [
+          "M",
+          "D",
+          "F",
+          "S",
+          "S",
+          "M",
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S",
+          "M",
+          "D"
+        ],
+        "d_num": [
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          1,
+          2,
+          3
+        ],
+        "d_mark": [
+          1,
+          3,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "l_t1": [
+          4,
+          5,
+          1,
+          4
+        ],
+        "l_top": [
+          "Restmüll",
+          "Zahnarzt",
+          "Grünabfälle",
+          "Restmüll"
+        ],
+        "l_sub": [
+          "Do 22.10.",
+          "So 25.10.",
+          "Mi 28.10.",
+          "Do 29.10."
+        ],
+        "l_due": [
+          "Morgen",
+          "in 4 Tagen",
+          "in 7 Tagen",
+          "in 8 Tagen"
+        ],
+        "l_on": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "w_cond": 4,
+        "w_temp": "11°",
+        "w_word": "Regen",
+        "w_detail": "99 %  16 km/h"
+      }
+    },
+    "unknown": {
+      "today": "2026-10-23",
+      "events": [
+        {
+          "title": "Grünabfälle",
+          "start": "2026-10-21"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-10-28"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-04"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-11"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-18"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-25"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-10-22"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-10-29"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-05"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-12"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-19"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-26"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-03"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-10"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-17"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-24"
+        },
+        {
+          "title": "Zahnarzt",
+          "start": "2026-10-25"
+        },
+        {
+          "title": "Karton und Altpapier",
+          "start": "2026-11-13"
+        },
+        {
+          "title": "Karton und Altpapier",
+          "start": "2026-12-11"
+        }
+      ],
+      "weather": {
+        "condition": "rainy",
+        "temperature": 10.8,
+        "humidity": 99,
+        "wind": 16.2
+      },
+      "state": {
+        "today": "Fr 23.10.",
+        "cal": "Haushalt",
+        "h_state": 1,
+        "h_soon": 0,
+        "h_n": 2,
+        "h_n1": 2,
+        "h_n10": 0,
+        "h_cnt": 1,
+        "h_t1": 5,
+        "h_t2": 0,
+        "h_wdl": "Sonntag",
+        "h_wds": "So",
+        "h_date": "25.10.",
+        "h_name": "Zahnarzt",
+        "h_cap": "Nächster Termin",
+        "d_wd": [
+          "F",
+          "S",
+          "S",
+          "M",
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S",
+          "M",
+          "D",
+          "M",
+          "D"
+        ],
+        "d_num": [
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "d_mark": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          3
+        ],
+        "l_t1": [
+          1,
+          4,
+          1,
+          4
+        ],
+        "l_top": [
+          "Grünabfälle",
+          "Restmüll",
+          "Grünabfälle",
+          "Restmüll"
+        ],
+        "l_sub": [
+          "Mi 28.10.",
+          "Do 29.10.",
+          "Mi 4.11.",
+          "Do 5.11."
+        ],
+        "l_due": [
+          "in 5 Tagen",
+          "in 6 Tagen",
+          "in 12 Tagen",
+          "in 13 Tagen"
+        ],
+        "l_on": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "w_cond": 4,
+        "w_temp": "11°",
+        "w_word": "Regen",
+        "w_detail": "99 %  16 km/h"
+      }
+    },
+    "twoday": {
+      "today": "2026-11-10",
+      "events": [
+        {
+          "title": "Grünabfälle",
+          "start": "2026-10-21"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-10-28"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-04"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-11"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-18"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-25"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-10-22"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-10-29"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-05"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-12"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-19"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-26"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-03"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-10"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-17"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-24"
+        },
+        {
+          "title": "Zahnarzt",
+          "start": "2026-10-25"
+        },
+        {
+          "title": "Karton und Altpapier",
+          "start": "2026-11-13"
+        },
+        {
+          "title": "Karton und Altpapier",
+          "start": "2026-12-11"
+        },
+        {
+          "title": "Karton und Altpapier",
+          "start": "2026-11-11"
+        }
+      ],
+      "weather": {
+        "condition": "rainy",
+        "temperature": 10.8,
+        "humidity": 99,
+        "wind": 16.2
+      },
+      "state": {
+        "today": "Di 10.11.",
+        "cal": "Haushalt",
+        "h_state": 2,
+        "h_soon": 1,
+        "h_n": 1,
+        "h_n1": 1,
+        "h_n10": 0,
+        "h_cnt": 2,
+        "h_t1": 1,
+        "h_t2": 2,
+        "h_wdl": "Mittwoch",
+        "h_wds": "Mi",
+        "h_date": "11.11.",
+        "h_name": "Grünabfälle / Karton und Altpapier",
+        "h_cap": "Nächster Termin",
+        "d_wd": [
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S",
+          "M",
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S",
+          "M"
+        ],
+        "d_num": [
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23
+        ],
+        "d_mark": [
+          0,
+          1,
+          3,
+          2,
+          0,
+          0,
+          0,
+          0,
+          1,
+          3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "l_t1": [
+          4,
+          2,
+          1,
+          4
+        ],
+        "l_top": [
+          "Restmüll",
+          "Karton und Altpapier",
+          "Grünabfälle",
+          "Restmüll"
+        ],
+        "l_sub": [
+          "Do 12.11.",
+          "Fr 13.11.",
+          "Mi 18.11.",
+          "Do 19.11."
+        ],
+        "l_due": [
+          "in 2 Tagen",
+          "in 3 Tagen",
+          "in 8 Tagen",
+          "in 9 Tagen"
+        ],
+        "l_on": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "w_cond": 4,
+        "w_temp": "11°",
+        "w_word": "Regen",
+        "w_detail": "99 %  16 km/h"
+      }
+    },
+    "far": {
+      "today": "2026-12-03",
+      "events": [
+        {
+          "title": "Zahnarzt",
+          "start": "2026-12-15"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-24"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-31"
+        }
+      ],
+      "weather": {
+        "condition": "rainy",
+        "temperature": 10.8,
+        "humidity": 99,
+        "wind": 16.2
+      },
+      "state": {
+        "today": "Do 3.12.",
+        "cal": "Haushalt",
+        "h_state": 1,
+        "h_soon": 0,
+        "h_n": 12,
+        "h_n1": 2,
+        "h_n10": 1,
+        "h_cnt": 1,
+        "h_t1": 5,
+        "h_t2": 0,
+        "h_wdl": "Dienstag",
+        "h_wds": "Di",
+        "h_date": "15.12.",
+        "h_name": "Zahnarzt",
+        "h_cap": "Nächster Termin",
+        "d_wd": [
+          "D",
+          "F",
+          "S",
+          "S",
+          "M",
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S",
+          "M",
+          "D",
+          "M"
+        ],
+        "d_num": [
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "d_mark": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "l_t1": [
+          4,
+          4,
+          0,
+          0
+        ],
+        "l_top": [
+          "Restmüll",
+          "Restmüll",
+          "",
+          ""
+        ],
+        "l_sub": [
+          "Do 24.12.",
+          "Do 31.12.",
+          "",
+          ""
+        ],
+        "l_due": [
+          "in 21 Tagen",
+          "in 28 Tagen",
+          "",
+          ""
+        ],
+        "l_on": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "w_cond": 4,
+        "w_temp": "11°",
+        "w_word": "Regen",
+        "w_detail": "99 %  16 km/h"
+      }
+    },
+    "quiet": {
+      "today": "2026-12-03",
+      "events": [
+        {
+          "title": "Elternabend",
+          "start": "2026-12-22"
+        },
+        {
+          "title": "Elternabend",
+          "start": "2027-01-14"
+        }
+      ],
+      "weather": {
+        "condition": "rainy",
+        "temperature": 10.8,
+        "humidity": 99,
+        "wind": 16.2
+      },
+      "state": {
+        "today": "Do 3.12.",
+        "cal": "Haushalt",
+        "h_state": 0,
+        "h_soon": 0,
+        "h_n": 0,
+        "h_n1": 0,
+        "h_n10": 0,
+        "h_cnt": 1,
+        "h_t1": 9,
+        "h_t2": 0,
+        "h_wdl": "",
+        "h_wds": "",
+        "h_date": "",
+        "h_name": "Keine Termine in den nächsten 14 Tagen",
+        "h_cap": "",
+        "d_wd": [
+          "D",
+          "F",
+          "S",
+          "S",
+          "M",
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S",
+          "M",
+          "D",
+          "M"
+        ],
+        "d_num": [
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "d_mark": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "l_t1": [
+          5,
+          5,
+          0,
+          0
+        ],
+        "l_top": [
+          "Elternabend",
+          "Elternabend",
+          "",
+          ""
+        ],
+        "l_sub": [
+          "Di 22.12.",
+          "Do 14.1.",
+          "",
+          ""
+        ],
+        "l_due": [
+          "in 19 Tagen",
+          "in 42 Tagen",
+          "",
+          ""
+        ],
+        "l_on": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "w_cond": 4,
+        "w_temp": "11°",
+        "w_word": "Regen",
+        "w_detail": "99 %  16 km/h"
+      }
+    },
+    "empty": {
+      "today": "2026-12-03",
+      "events": [],
+      "weather": {
+        "condition": "rainy",
+        "temperature": 10.8,
+        "humidity": 99,
+        "wind": 16.2
+      },
+      "state": {
+        "today": "Do 3.12.",
+        "cal": "Haushalt",
+        "h_state": 0,
+        "h_soon": 0,
+        "h_n": 0,
+        "h_n1": 0,
+        "h_n10": 0,
+        "h_cnt": 1,
+        "h_t1": 9,
+        "h_t2": 0,
+        "h_wdl": "",
+        "h_wds": "",
+        "h_date": "",
+        "h_name": "Keine Termine in den nächsten 14 Tagen",
+        "h_cap": "",
+        "d_wd": [
+          "D",
+          "F",
+          "S",
+          "S",
+          "M",
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S",
+          "M",
+          "D",
+          "M"
+        ],
+        "d_num": [
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "d_mark": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "l_t1": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "l_top": [
+          "Nichts weiter in 60 Tagen",
+          "",
+          "",
+          ""
+        ],
+        "l_sub": [
+          "",
+          "",
+          "",
+          ""
+        ],
+        "l_due": [
+          "",
+          "",
+          "",
+          ""
+        ],
+        "l_on": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "w_cond": 4,
+        "w_temp": "11°",
+        "w_word": "Regen",
+        "w_detail": "99 %  16 km/h"
+      }
+    },
+    "long": {
+      "today": "2026-10-19",
+      "events": [
+        {
+          "title": "Elektro-Kleingeräte-Sammlung am Werkhof",
+          "start": "2026-10-21"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-10-22"
+        },
+        {
+          "title": "Kleingeräte-Sammlung",
+          "start": "2026-10-24"
+        }
+      ],
+      "weather": {
+        "condition": "rainy",
+        "temperature": 10.8,
+        "humidity": 99,
+        "wind": 16.2
+      },
+      "state": {
+        "today": "Mo 19.10.",
+        "cal": "Haushalt",
+        "h_state": 1,
+        "h_soon": 0,
+        "h_n": 2,
+        "h_n1": 2,
+        "h_n10": 0,
+        "h_cnt": 1,
+        "h_t1": 5,
+        "h_t2": 0,
+        "h_wdl": "Mittwoch",
+        "h_wds": "Mi",
+        "h_date": "21.10.",
+        "h_name": "Elektro-Kleingeräte-Sammlung am Werkhof",
+        "h_cap": "Nächster Termin",
+        "d_wd": [
+          "M",
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S",
+          "M",
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S"
+        ],
+        "d_num": [
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          1
+        ],
+        "d_mark": [
+          0,
+          0,
+          1,
+          3,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "l_t1": [
+          4,
+          5,
+          0,
+          0
+        ],
+        "l_top": [
+          "Restmüll",
+          "Kleingeräte-Sammlung",
+          "",
+          ""
+        ],
+        "l_sub": [
+          "Do 22.10.",
+          "Sa 24.10.",
+          "",
+          ""
+        ],
+        "l_due": [
+          "in 3 Tagen",
+          "in 5 Tagen",
+          "",
+          ""
+        ],
+        "l_on": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "w_cond": 4,
+        "w_temp": "11°",
+        "w_word": "Regen",
+        "w_detail": "99 %  16 km/h"
+      }
+    },
+    "longword": {
+      "today": "2026-10-19",
+      "events": [
+        {
+          "title": "Elektrokleingerätesammlung",
+          "start": "2026-10-21"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-10-22"
+        }
+      ],
+      "weather": {
+        "condition": "rainy",
+        "temperature": 10.8,
+        "humidity": 99,
+        "wind": 16.2
+      },
+      "state": {
+        "today": "Mo 19.10.",
+        "cal": "Haushalt",
+        "h_state": 1,
+        "h_soon": 0,
+        "h_n": 2,
+        "h_n1": 2,
+        "h_n10": 0,
+        "h_cnt": 1,
+        "h_t1": 5,
+        "h_t2": 0,
+        "h_wdl": "Mittwoch",
+        "h_wds": "Mi",
+        "h_date": "21.10.",
+        "h_name": "Elektrokleingerätesammlung",
+        "h_cap": "Nächster Termin",
+        "d_wd": [
+          "M",
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S",
+          "M",
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S"
+        ],
+        "d_num": [
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          1
+        ],
+        "d_mark": [
+          0,
+          0,
+          1,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "l_t1": [
+          4,
+          0,
+          0,
+          0
+        ],
+        "l_top": [
+          "Restmüll",
+          "",
+          "",
+          ""
+        ],
+        "l_sub": [
+          "Do 22.10.",
+          "",
+          "",
+          ""
+        ],
+        "l_due": [
+          "in 3 Tagen",
+          "",
+          "",
+          ""
+        ],
+        "l_on": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "w_cond": 4,
+        "w_temp": "11°",
+        "w_word": "Regen",
+        "w_detail": "99 %  16 km/h"
+      }
+    },
+    "crowd": {
+      "today": "2026-11-22",
+      "events": [
+        {
+          "title": "Restmüll",
+          "start": "2026-11-26"
+        },
+        {
+          "title": "Zahnarzt",
+          "start": "2026-11-26"
+        },
+        {
+          "title": "Elternabend",
+          "start": "2026-11-26"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-26"
+        },
+        {
+          "title": "Karton und Altpapier",
+          "start": "2026-11-26"
+        }
+      ],
+      "weather": {
+        "condition": "rainy",
+        "temperature": 10.8,
+        "humidity": 99,
+        "wind": 16.2
+      },
+      "state": {
+        "today": "So 22.11.",
+        "cal": "Haushalt",
+        "h_state": 1,
+        "h_soon": 0,
+        "h_n": 4,
+        "h_n1": 4,
+        "h_n10": 0,
+        "h_cnt": 2,
+        "h_t1": 4,
+        "h_t2": 5,
+        "h_wdl": "Donnerstag",
+        "h_wds": "Do",
+        "h_date": "26.11.",
+        "h_name": "Restmüll / Zahnarzt / Elternabend / 2 weitere",
+        "h_cap": "Nächster Termin",
+        "d_wd": [
+          "S",
+          "M",
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S",
+          "M",
+          "D",
+          "M",
+          "D",
+          "F",
+          "S"
+        ],
+        "d_num": [
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "d_mark": [
+          0,
+          0,
+          0,
+          0,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "l_t1": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "l_top": [
+          "Nichts weiter in 60 Tagen",
+          "",
+          "",
+          ""
+        ],
+        "l_sub": [
+          "",
+          "",
+          "",
+          ""
+        ],
+        "l_due": [
+          "",
+          "",
+          "",
+          ""
+        ],
+        "l_on": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "w_cond": 4,
+        "w_temp": "11°",
+        "w_word": "Regen",
+        "w_detail": "99 %  16 km/h"
+      }
+    },
+    "running": {
+      "today": "2026-11-06",
+      "events": [
+        {
+          "title": "Klassenfahrt",
+          "start": "2026-11-05",
+          "days": 3
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-12"
+        }
+      ],
+      "weather": {
+        "condition": "rainy",
+        "temperature": 10.8,
+        "humidity": 99,
+        "wind": 16.2
+      },
+      "state": {
+        "today": "Fr 6.11.",
+        "cal": "Haushalt",
+        "h_state": 3,
+        "h_soon": 1,
+        "h_n": 0,
+        "h_n1": 0,
+        "h_n10": 0,
+        "h_cnt": 1,
+        "h_t1": 5,
+        "h_t2": 0,
+        "h_wdl": "Freitag",
+        "h_wds": "Fr",
+        "h_date": "6.11.",
+        "h_name": "Klassenfahrt",
+        "h_cap": "Nächster Termin",
+        "d_wd": [
+          "F",
+          "S",
+          "S",
+          "M",
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S",
+          "M",
+          "D",
+          "M",
+          "D"
+        ],
+        "d_num": [
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19
+        ],
+        "d_mark": [
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "l_t1": [
+          5,
+          4,
+          0,
+          0
+        ],
+        "l_top": [
+          "Klassenfahrt",
+          "Restmüll",
+          "",
+          ""
+        ],
+        "l_sub": [
+          "Sa 7.11.",
+          "Do 12.11.",
+          "",
+          ""
+        ],
+        "l_due": [
+          "Morgen",
+          "in 6 Tagen",
+          "",
+          ""
+        ],
+        "l_on": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "w_cond": 4,
+        "w_temp": "11°",
+        "w_word": "Regen",
+        "w_detail": "99 %  16 km/h"
+      }
+    },
+    "nowx": {
+      "today": "2026-10-19",
+      "events": [
+        {
+          "title": "Grünabfälle",
+          "start": "2026-10-21"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-10-28"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-04"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-11"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-18"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-25"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-10-22"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-10-29"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-05"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-12"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-19"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-26"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-03"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-10"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-17"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-24"
+        },
+        {
+          "title": "Zahnarzt",
+          "start": "2026-10-25"
+        },
+        {
+          "title": "Karton und Altpapier",
+          "start": "2026-11-13"
+        },
+        {
+          "title": "Karton und Altpapier",
+          "start": "2026-12-11"
+        }
+      ],
+      "weather": null,
+      "state": {
+        "today": "Mo 19.10.",
+        "cal": "Haushalt",
+        "h_state": 1,
+        "h_soon": 0,
+        "h_n": 2,
+        "h_n1": 2,
+        "h_n10": 0,
+        "h_cnt": 1,
+        "h_t1": 1,
+        "h_t2": 0,
+        "h_wdl": "Mittwoch",
+        "h_wds": "Mi",
+        "h_date": "21.10.",
+        "h_name": "Grünabfälle",
+        "h_cap": "Nächster Termin",
+        "d_wd": [
+          "M",
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S",
+          "M",
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S"
+        ],
+        "d_num": [
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          1
+        ],
+        "d_mark": [
+          0,
+          0,
+          1,
+          3,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          3,
+          0,
+          0,
+          0
+        ],
+        "l_t1": [
+          4,
+          5,
+          1,
+          4
+        ],
+        "l_top": [
+          "Restmüll",
+          "Zahnarzt",
+          "Grünabfälle",
+          "Restmüll"
+        ],
+        "l_sub": [
+          "Do 22.10.",
+          "So 25.10.",
+          "Mi 28.10.",
+          "Do 29.10."
+        ],
+        "l_due": [
+          "in 3 Tagen",
+          "in 6 Tagen",
+          "in 9 Tagen",
+          "in 10 Tagen"
+        ],
+        "l_on": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "w_cond": 0,
+        "w_temp": "--",
+        "w_word": "Unbekannt",
+        "w_detail": "Wetter fehlt"
+      }
+    },
+    "offline": {
+      "today": "2026-10-19",
+      "events": null,
+      "weather": {
+        "condition": "rainy",
+        "temperature": 10.8,
+        "humidity": 99,
+        "wind": 16.2
+      },
+      "state": {
+        "today": "Mo 19.10.",
+        "cal": "Haushalt",
+        "h_state": 4,
+        "h_soon": 0,
+        "h_n": 0,
+        "h_n1": 0,
+        "h_n10": 0,
+        "h_cnt": 1,
+        "h_t1": 5,
+        "h_t2": 0,
+        "h_wdl": "",
+        "h_wds": "",
+        "h_date": "",
+        "h_name": "Kalender nicht erreichbar",
+        "h_cap": "",
+        "d_wd": [
+          "M",
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S",
+          "M",
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S"
+        ],
+        "d_num": [
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          1
+        ],
+        "d_mark": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "l_t1": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "l_top": [
+          "",
+          "",
+          "",
+          ""
+        ],
+        "l_sub": [
+          "",
+          "",
+          "",
+          ""
+        ],
+        "l_due": [
+          "",
+          "",
+          "",
+          ""
+        ],
+        "l_on": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "w_cond": 4,
+        "w_temp": "11°",
+        "w_word": "Regen",
+        "w_detail": "99 %  16 km/h"
+      }
+    },
+    "partly": {
+      "today": "2026-10-19",
+      "events": [
+        {
+          "title": "Grünabfälle",
+          "start": "2026-10-21"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-10-28"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-04"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-11"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-18"
+        },
+        {
+          "title": "Grünabfälle",
+          "start": "2026-11-25"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-10-22"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-10-29"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-05"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-12"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-19"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-11-26"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-03"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-10"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-17"
+        },
+        {
+          "title": "Restmüll",
+          "start": "2026-12-24"
+        },
+        {
+          "title": "Zahnarzt",
+          "start": "2026-10-25"
+        },
+        {
+          "title": "Karton und Altpapier",
+          "start": "2026-11-13"
+        },
+        {
+          "title": "Karton und Altpapier",
+          "start": "2026-12-11"
+        }
+      ],
+      "weather": {
+        "condition": "partlycloudy",
+        "temperature": 14.4,
+        "humidity": 99,
+        "wind": 16.2
+      },
+      "state": {
+        "today": "Mo 19.10.",
+        "cal": "Haushalt",
+        "h_state": 1,
+        "h_soon": 0,
+        "h_n": 2,
+        "h_n1": 2,
+        "h_n10": 0,
+        "h_cnt": 1,
+        "h_t1": 1,
+        "h_t2": 0,
+        "h_wdl": "Mittwoch",
+        "h_wds": "Mi",
+        "h_date": "21.10.",
+        "h_name": "Grünabfälle",
+        "h_cap": "Nächster Termin",
+        "d_wd": [
+          "M",
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S",
+          "M",
+          "D",
+          "M",
+          "D",
+          "F",
+          "S",
+          "S"
+        ],
+        "d_num": [
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          1
+        ],
+        "d_mark": [
+          0,
+          0,
+          1,
+          3,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          3,
+          0,
+          0,
+          0
+        ],
+        "l_t1": [
+          4,
+          5,
+          1,
+          4
+        ],
+        "l_top": [
+          "Restmüll",
+          "Zahnarzt",
+          "Grünabfälle",
+          "Restmüll"
+        ],
+        "l_sub": [
+          "Do 22.10.",
+          "So 25.10.",
+          "Mi 28.10.",
+          "Do 29.10."
+        ],
+        "l_due": [
+          "in 3 Tagen",
+          "in 6 Tagen",
+          "in 9 Tagen",
+          "in 10 Tagen"
+        ],
+        "l_on": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "w_cond": 2,
+        "w_temp": "14°",
+        "w_word": "Wolkig",
+        "w_detail": "99 %  16 km/h"
+      }
+    }
+  }
+}

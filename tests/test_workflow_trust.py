@@ -1,0 +1,107 @@
+"""What a fork can trigger never reaches our runners, a secret or a checkout of its code with a write token.
+
+Runner choice (the `runner choice` workflow, lumilang/.github) evaluates each job's runs-on for untrusted events; this
+holds the rest for every workflow edit: secrets, the privileged triggers, and shared workflows pinned at a release.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+import re
+
+import pytest
+import yaml
+
+WORKFLOWS = sorted((Path(__file__).resolve().parent.parent / ".github" / "workflows").glob("*.yml"))
+# Events whose run holds the base repository's secrets or a write token even when a fork triggered it.
+PRIVILEGED = {
+    "pull_request_target", "issue_comment", "workflow_run", "pull_request_review_comment", "discussion_comment",
+    "issues", "discussion", "fork", "watch",
+}  # fmt: skip
+SAME_REPOSITORY = "github.event.pull_request.head.repo.full_name == github.repository"
+SHARED = re.compile(r"^lumilang/\.github/\.github/workflows/[^@]+@v(\d+)\.(\d+)\.(\d+)$")
+PULL_REQUEST_CODE = re.compile(r"pull_request\.head|refs/pull/|github\.head_ref|merge_commit_sha")
+
+
+def _load(path: Path) -> tuple[set[str], dict, str]:
+    """The workflow's events, its jobs, and the text of what every job inherits (env, defaults)."""
+    workflow = yaml.safe_load(path.read_text("utf-8"))
+    on = workflow.pop("on", workflow.pop(True, None))
+    events = {on} if isinstance(on, str) else set(on or ())
+    return events, workflow.pop("jobs", None) or {}, _text(workflow)
+
+
+def _text(value) -> str:
+    return yaml.safe_dump(value, width=10_000)
+
+
+def test_there_are_workflows_to_check():
+    assert len(WORKFLOWS) >= 5
+
+
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
+def test_a_privileged_trigger_reads_no_secret_and_checks_out_no_pull_request_code(path):
+    events, jobs, shared = _load(path)
+    if not events & PRIVILEGED:
+        return
+    assert "secrets" not in shared, f"{path.name}: its env hands a secret to a run a fork can start"
+    for name, job in jobs.items():
+        text = _text(job)
+        assert "secrets" not in text, f"{path.name}: {name} hands a secret to a run a fork can start"
+        for step in job.get("steps") or []:
+            if str(step.get("uses", "")).startswith("actions/checkout"):
+                ref = _text(step.get("with") or {})
+                assert not PULL_REQUEST_CODE.search(ref), f"{path.name}: {name} checks out pull request code"
+
+
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
+def test_a_job_with_a_secret_skips_a_forks_pull_request(path):
+    events, jobs, shared = _load(path)
+    if not {"pull_request", "pull_request_review"} & events:
+        return
+    assert "secrets" not in shared, f"{path.name}: a secret in its env reaches every job, a fork's included"
+    for name, job in jobs.items():
+        if "secrets" in _text({key: value for key, value in job.items() if key != "if"}):
+            assert SAME_REPOSITORY in str(job.get("if", "")), f"{path.name}: {name} needs a secret a fork lacks"
+
+
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
+def test_a_shared_workflow_is_pinned_at_a_release_that_chooses_runners(path):
+    _events, jobs, _shared = _load(path)
+    for name, job in jobs.items():
+        uses = job.get("uses", "")
+        if uses.startswith("lumilang/"):
+            pin = SHARED.match(uses)
+            assert pin and tuple(map(int, pin.groups())) >= (1, 1, 0), f"{path.name}: {name} pins {uses}"
+
+
+def test_the_checks_fail_on_the_workflows_they_guard_against(tmp_path):
+    """The rules above, each fed a workflow that breaks it."""
+    checkout = {"uses": "actions/checkout@v5", "with": {"ref": "${{ github.head_ref }}"}}
+    cases = (
+        (
+            test_a_privileged_trigger_reads_no_secret_and_checks_out_no_pull_request_code,
+            {"on": "pull_request_target", "jobs": {"a": {"steps": [checkout]}}},
+        ),
+        (
+            test_a_job_with_a_secret_skips_a_forks_pull_request,
+            {"on": "pull_request", "jobs": {"a": {"env": {"T": "${{ secrets.TOKEN }}"}}}},
+        ),
+        (
+            test_a_job_with_a_secret_skips_a_forks_pull_request,
+            {"on": "pull_request", "env": {"T": "${{ secrets.TOKEN }}"}, "jobs": {"a": {"if": SAME_REPOSITORY}}},
+        ),
+        (
+            test_a_privileged_trigger_reads_no_secret_and_checks_out_no_pull_request_code,
+            {"on": "issues", "jobs": {"a": {"env": {"T": "${{ secrets.TOKEN }}"}}}},
+        ),
+        (
+            test_a_shared_workflow_is_pinned_at_a_release_that_chooses_runners,
+            {"on": "push", "jobs": {"a": {"uses": "lumilang/.github/.github/workflows/cla.yml@main"}}},
+        ),
+    )
+    for check, workflow in cases:
+        path = tmp_path / f"{check.__name__}.yml"
+        path.write_text(yaml.safe_dump(workflow))
+        with pytest.raises(AssertionError):
+            check(path)

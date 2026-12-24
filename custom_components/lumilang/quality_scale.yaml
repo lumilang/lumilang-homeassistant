@@ -1,0 +1,85 @@
+# Home Assistant's Integration Quality Scale, rule by rule, as this integration stands (#247; checked 2026-10-11).
+# A custom integration declares no tier in manifest.json; this file says where it stands and what is left.
+# done: the rule holds. todo: it does not yet (the comment says what is missing). exempt: it does not apply.
+rules:
+  # Bronze
+  action-setup: done  # every action is registered in async_setup, with or without a panel
+  appropriate-polling:
+    status: exempt
+    comment: local_push; panels publish over MQTT and nothing is polled.
+  brands:
+    status: todo
+    comment: No brand icon in the brands repository or under brand/; needs a real icon (owner).
+  common-modules: done  # entity.py (PanelEntity); the coordinator is panel.py's DisplayPanel
+  config-flow-test-coverage:
+    status: todo
+    comment: config_flow.py is 91% covered (pytest --cov, 2026-10-11); the board identification branches lack tests.
+  config-flow: done  # every field has a data_description (strings.json)
+  dependency-transparency: done  # paho-mqtt from PyPI; the panel broker is our own code (wslink_broker.py, mqtt_codec.py)
+  docs-actions: done  # README, lumilang.show and services.yaml
+  docs-conditions:
+    status: exempt
+    comment: The integration provides no conditions.
+  docs-high-level-description: done
+  docs-installation-instructions: done  # README, Getting started
+  docs-removal-instructions: done  # README, Removing the integration
+  docs-triggers: done  # README, Automations: the device trigger per tile and verb
+  entity-event-setup: done  # CoordinatorEntity listeners; event.py subscribes in async_added_to_hass
+  entity-unique-id: done  # <panel id>_<key>
+  has-entity-name: done
+  runtime-data: done  # entry.runtime_data is the DisplayPanel
+  test-before-configure: done  # a fleet broker is connected to before the entry is made; an account link completes its grant
+  test-before-setup: done  # ConfigEntryNotReady while the broker, HA's MQTT or the WebSocket link is unavailable
+  unique-config-entry: done  # unique_id is the panel id (or the account id)
+
+  # Silver
+  action-exceptions: done  # ServiceValidationError and HomeAssistantError with translation keys
+  config-entry-unloading: done  # async_unload_entry stops the panel and releases its broker
+  docs-configuration-parameters:
+    status: todo
+    comment: The options (screen, glass and look, cloud, store, assistant identity) are described in the dialog, not yet in the README.
+  docs-installation-parameters:
+    status: todo
+    comment: The fleet broker's fields are in the dialog's descriptions; the README names them only in passing.
+  entity-unavailable: done  # health sensors are unavailable while the panel is offline
+  integration-owner: done
+  log-when-unavailable:
+    status: todo
+    comment: A panel going offline is shown (Online entity, repairs) but not logged once on loss and once on return.
+  parallel-updates: done
+  reauthentication-flow:
+    status: todo
+    comment: The account link has reauth; a fleet broker whose password changed has none (remove and add again).
+  test-coverage:
+    status: todo
+    comment: 90% of the integration (pytest --cov, 2026-10-11); Silver asks for 95%.
+
+  # Gold
+  devices: done
+  diagnostics: done  # every secret redacted (tests/test_relay.py test_diagnostics_redact_every_secret)
+  discovery-update-info: todo
+  discovery: done  # MQTT discovery of disp/+/up/announce
+  docs-data-update: todo
+  docs-examples: todo
+  docs-known-limitations: todo
+  docs-supported-devices: todo
+  docs-supported-functions: todo
+  docs-troubleshooting: done  # docs/user-journeys.md
+  docs-use-cases: todo
+  dynamic-devices: done  # a panel that announces itself is offered and becomes a device
+  entity-category: done
+  entity-device-class: done
+  entity-disabled-by-default: done  # battery voltage and current (readings.py)
+  entity-translations: done
+  exception-translations: done
+  icon-translations: done  # icons.json
+  reconfiguration-flow: todo
+  repair-issues: done
+  stale-devices: todo
+
+  # Platinum
+  async-dependency:
+    status: todo
+    comment: paho-mqtt is not asyncio-native (used for a fleet broker only).
+  inject-websession: done  # async_get_clientsession everywhere
+  strict-typing: todo

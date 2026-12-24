@@ -1,0 +1,35 @@
+name: validate
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 4 * * *"
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # Home Assistant's own manifest, translation and config-flow checks, on the image of the day, so a new Core rule can fail a run that changed nothing here.
+  hassfest:
+    # Our runners for trusted code, GitHub's for a fork's pull request (lumilang/.github README, Runner choice).
+    runs-on: &runner ${{ (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (startsWith(github.event_name, 'pull_request') && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","lumilang"]') || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      # The action has no release tags; this is master's commit of 2026-10-08.
+      - uses: home-assistant/actions/hassfest@06749dd8c0b54f350bc69c8752456cee498808a3
+  # HACS's repository checks; the action's image is ghcr.io/hacs/action:main, so the checks move without this file.
+  # Blocking. `ignore` holds exactly the checks this repository cannot pass yet (docs/DEPENDENCIES.md "Open findings"):
+  # brands (a real icon in home-assistant/brands) and topics (checked against the repository's settings).
+  hacs:
+    runs-on: *runner
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: hacs/action@22.5.0
+        with:
+          category: integration
+          comment: "false"
+          ignore: "brands topics"

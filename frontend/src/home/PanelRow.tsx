@@ -1,0 +1,146 @@
+import { useEffect, useState } from "preact/hooks";
+import type { Design, Panel } from "../api/types";
+import { useApp } from "../context";
+import type { T } from "../i18n";
+import { Dialog } from "../ui/Dialog";
+import { Icon } from "../ui/Icon";
+
+/** "just now", "12 min ago", "at 14:02", or a date: when something was last heard. */
+export function ago(iso: string, t: T, lang?: string, now = Date.now()): string {
+  const d = new Date(iso);
+  const min = Math.floor((now - d.getTime()) / 60000);
+  if (min < 1) return t("time.now");
+  if (min < 60) return t("time.min", { n: min });
+  return t("time.at", { time: when(iso, lang, now) });
+}
+
+/** A time today, else a date. */
+export function when(iso: string, lang?: string, now = Date.now()): string {
+  const d = new Date(iso);
+  return d.toDateString() === new Date(now).toDateString()
+    ? d.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleDateString(lang, { day: "numeric", month: "short" });
+}
+
+/**
+ * A panel's status in words. Offline says when the panel was last heard (its own last message), not when Home
+ * Assistant last changed the state: after a restart that is HA's start, which it then says. Needs attention says why:
+ * the open repair's title (`why`), else where to look.
+ */
+export function statusLine(p: Panel, t: T, lang?: string, why?: (a: NonNullable<Panel["attention"]>[number]) => string): string {
+  if (p.status === "online") return t("panel.status.online");
+  if (p.status === "attention") {
+    const reasons = (p.attention ?? []).map((a) => why?.(a) ?? "").filter(Boolean);
+    return reasons.length ? t("panel.status.attention_why", { why: reasons.join("; ") }) : t("panel.status.attention");
+  }
+  if (p.status === "unknown") return p.last_seen ? t("panel.status.quiet", { since: when(p.last_seen, lang) }) : t("panel.status.unknown");
+  if (p.last_seen) return t("panel.status.offline", { since: when(p.last_seen, lang) });
+  if (!p.since) return t("panel.status.offline_nosince");
+  return t("panel.status.offline_start", { since: when(p.since, lang) });
+}
+
+/** A repair's own title, as Home Assistant's Repairs shows it in the person's language; "" until it has loaded. */
+export function useIssueTitle(): (a: NonNullable<Panel["attention"]>[number]) => string {
+  const { hass } = useApp();
+  const lang = hass.locale?.language ?? hass.language;
+  const [loc, setLoc] = useState<{ f: (key: string, vars?: Record<string, unknown>) => string } | null>(null);
+  useEffect(() => {
+    let on = true;
+    hass.loadBackendTranslation?.("issues", "lumilang").then((f) => on && setLoc({ f })).catch(() => {});
+    return () => { on = false; };
+  }, [lang]);
+  return (a) => (a.key && loc ? loc.f(`component.lumilang.issues.${a.key}.title`, a.placeholders ?? {}) : "") || "";
+}
+
+/** One added panel: status, what it shows, and its actions (Home and the Panels page). */
+export function PanelRow({ p, designs, onChange, onRemove, device }: { p: Panel; designs: Design[]; onChange: () => void; onRemove?: () => void; device?: boolean }) {
+  const { t, hass } = useApp();
+  const lang = hass.locale?.language ?? hass.language;
+  const design = designs.find((d) => d.id === p.design_id)?.name;
+  const why = useIssueTitle();
+  return (
+    <div class="prow2">
+      <span class="pico"><Icon name="tablet-dashboard" /></span>
+      <span class="pmeta">
+        <b>{p.name}</b>
+        <span class="row">
+          <span class={`dot ${p.status}`} aria-hidden="true" />
+          <span>{statusLine(p, t, lang, why)}</span>
+          <span aria-hidden="true">·</span>
+          <span>{design ? t("panel.shows", { design }) : t("panel.shows_room")}</span>
+        </span>
+      </span>
+      <span class="pacts">
+        {p.status === "attention" && <a class="btn text" href="/config/repairs" target="_top">{t("panel.repairs")}</a>}
+        <button class="btn text" onClick={onChange}>{t("panel.change")}</button>
+        <a class="btn text" href={`?mirror=${encodeURIComponent(p.panel_id)}`}>{t("panel.mirror")}</a>
+        {device && p.device_id && <a class="btn text" href={`/config/devices/device/${p.device_id}`} target="_top">{t("panels.device")}</a>}
+        {onRemove && <button class="btn danger" onClick={onRemove} aria-label={t("panels.remove_name", { name: p.name })}>{t("panels.remove")}</button>}
+      </span>
+    </div>
+  );
+}
+
+/** A panel may be removed while it isn't online; a browser's (virtual) panel always may (seen.py `removal_refusal`). */
+export const removable = (p: Panel) => Boolean(p.virtual) || p.status !== "online";
+
+/** Which design a panel shows: one of them, its room's devices, or (`onPick`) devices the user picks for it in a new one. */
+export function ChangeDesign({ panel, designs, onClose, onPick }: { panel: Panel; designs: Design[]; onClose: () => void; onPick?: () => void }) {
+  const { t, api, toast } = useApp();
+  const title = t("panel.pick_title", { panel: panel.name });
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <div class="findings" role="listbox" aria-label={title}>
+        {[{ id: "", name: t("panel.pick_room") }, ...designs].map((d) => (
+          <button class="finding" role="option" aria-selected={(panel.design_id ?? "") === d.id} onClick={async () => {
+            try {
+              if (d.id) await api.assign(d.id, [panel.panel_id]);
+              else await api.unassign([panel.panel_id]);
+              onClose();
+            } catch (e: any) {
+              toast(t("common.error", { reason: e?.message ?? String(e) }));
+            }
+          }}>
+            <Icon name={(panel.design_id ?? "") === d.id ? "check-circle" : "tablet-dashboard"} />
+            <span>{d.name}</span>
+          </button>
+        ))}
+        {onPick && (
+          <button class="finding" role="option" aria-selected={false} onClick={onPick}>
+            <Icon name="plus" />
+            <span><span>{t("panel.pick_devices")}</span><small class="fine" style={{ display: "block" }}>{t("panel.pick_devices_hint")}</small></span>
+          </button>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
+/** Which panels show a design, from its card on Home: tap a panel to put the design on it, or take it off again. */
+export function ShowOnPanels({ design, panels, onClose }: { design: Design; panels: Panel[]; onClose: () => void }) {
+  const { t, api, toast, hass } = useApp();
+  const lang = hass.locale?.language ?? hass.language;
+  const title = t("design.show_on_title", { name: design.name });
+  return (
+    <Dialog title={title} onClose={onClose} footer={<button class="btn" onClick={onClose}>{t("common.close")}</button>}>
+      <div class="findings" role="listbox" aria-label={title} aria-multiselectable="true">
+        {panels.map((p) => {
+          const on = p.design_id === design.id;
+          return (
+            <button class="finding" role="option" aria-selected={on} onClick={async () => {
+              try {
+                if (on) await api.unassign([p.panel_id]);
+                else await api.assign(design.id, [p.panel_id]);
+              } catch (e: any) {
+                toast(t("common.error", { reason: e?.message ?? String(e) }));
+              }
+            }}>
+              <Icon name={on ? "check-circle" : "tablet-dashboard"} />
+              <span><span>{p.name}</span><small class="fine" style={{ display: "block" }}>{statusLine(p, t, lang)}</small></span>
+            </button>
+          );
+        })}
+      </div>
+    </Dialog>
+  );
+}

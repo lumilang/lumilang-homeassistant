@@ -1,0 +1,134 @@
+[
+ {
+  "id": "esp32_8048s070c",
+  "name": "ESP32-8048S070C 7\" touch",
+  "vendor": "Elecrow",
+  "diagonal_in": 7.0,
+  "kind": "lcd",
+  "price_usd": null,
+  "note": null,
+  "w": 800,
+  "h": 480,
+  "dpi": 133,
+  "shape": "rect",
+  "nodes": 200,
+  "touch": true,
+  "color": "rgb565",
+  "caps": [],
+  "mm": [
+   152.8,
+   91.7
+  ],
+  "recommended": false
+ },
+ {
+  "id": "nm-epd-420",
+  "name": "NM-EPD-420 4.2\" e-paper",
+  "vendor": "RockBase",
+  "diagonal_in": 4.2,
+  "kind": "epaper",
+  "price_usd": null,
+  "note": "no touch; e-paper support is experimental",
+  "w": 400,
+  "h": 300,
+  "dpi": 119,
+  "shape": "rect",
+  "nodes": 100,
+  "touch": false,
+  "color": "bwr",
+  "caps": [],
+  "mm": [
+   85.4,
+   64.0
+  ],
+  "recommended": false
+ },
+ {
+  "id": "dlc35010r",
+  "name": "CrowPanel ESP32 Terminal 3.5\"",
+  "vendor": "Elecrow",
+  "diagonal_in": 3.5,
+  "kind": "lcd",
+  "price_usd": 27.12,
+  "note": null,
+  "w": 480,
+  "h": 320,
+  "dpi": 165,
+  "shape": "rect",
+  "nodes": 200,
+  "touch": true,
+  "color": "rgb565",
+  "caps": [],
+  "mm": [
+   73.9,
+   49.3
+  ],
+  "recommended": true
+ },
+ {
+  "id": "esp32_2432s024",
+  "name": "ESP32-2432S024 2.4\" touch",
+  "vendor": "Sunton",
+  "diagonal_in": 2.4,
+  "kind": "lcd",
+  "price_usd": null,
+  "note": null,
+  "w": 320,
+  "h": 240,
+  "dpi": 167,
+  "shape": "rect",
+  "nodes": 100,
+  "touch": true,
+  "color": "rgb565",
+  "caps": [],
+  "mm": [
+   48.7,
+   36.5
+  ],
+  "recommended": false
+ },
+ {
+  "id": "amoled_143",
+  "name": "1.43\" round AMOLED",
+  "vendor": "generic",
+  "diagonal_in": 1.43,
+  "kind": "amoled",
+  "price_usd": null,
+  "note": null,
+  "w": 466,
+  "h": 466,
+  "dpi": 326,
+  "shape": "round",
+  "nodes": 200,
+  "touch": true,
+  "color": "rgb565",
+  "caps": [],
+  "mm": [
+   36.3,
+   36.3
+  ],
+  "recommended": false
+ },
+ {
+  "id": "gc9a01",
+  "name": "GC9A01 1.28\" round",
+  "vendor": "generic",
+  "diagonal_in": 1.28,
+  "kind": "lcd",
+  "price_usd": null,
+  "note": null,
+  "w": 240,
+  "h": 240,
+  "dpi": 188,
+  "shape": "round",
+  "nodes": 100,
+  "touch": true,
+  "color": "rgb565",
+  "caps": [],
+  "mm": [
+   32.4,
+   32.4
+  ],
+  "recommended": false
+ }
+]

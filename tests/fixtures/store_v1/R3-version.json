@@ -1,0 +1,122 @@
+{
+ "route": "R3",
+ "method": "GET",
+ "path": "/v1/versions/5c1e8b9d-2f4a-4e6b-8a7c-3d9e0f1a2b33",
+ "auth": "none",
+ "status": 200,
+ "response": {
+  "id": "5c1e8b9d-2f4a-4e6b-8a7c-3d9e0f1a2b33",
+  "seq": 3,
+  "label": "1.2.0",
+  "content_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "license": "CC-BY-4.0",
+  "licensed": true,
+  "created_at": "2026-10-12T08:00:00.000Z",
+  "yanked_at": null,
+  "deprecated": false,
+  "item": {
+   "id": "0b6f2a4e-6d0a-4c4e-9f43-2b1d7f0c9a11",
+   "slug": "weather-epaper",
+   "kind": "scene",
+   "title": "Weather (e-paper)"
+  },
+  "payload_kind": "document",
+  "doc_ref": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "manifest": {
+   "requirements": [
+    {
+     "kind": "lumilang",
+     "key": "1"
+    },
+    {
+     "kind": "ha_domain",
+     "key": "light"
+    },
+    {
+     "kind": "ha_domain",
+     "key": "sensor"
+    },
+    {
+     "kind": "ha_domain",
+     "key": "weather"
+    },
+    {
+     "kind": "node",
+     "key": "label"
+    },
+    {
+     "kind": "state",
+     "key": "outdoor_temp"
+    },
+    {
+     "kind": "state",
+     "key": "weather"
+    }
+   ],
+   "board_classes": [
+    "epd-4.2"
+   ],
+   "placeholders": [
+    {
+     "name": "outdoor_temp",
+     "domain": "sensor",
+     "device_class": "temperature",
+     "direction": "in",
+     "required": true
+    },
+    {
+     "name": "weather",
+     "domain": "weather",
+     "device_class": null,
+     "direction": "in",
+     "required": true
+    },
+    {
+     "name": "lamp",
+     "domain": "light",
+     "device_class": null,
+     "direction": "out",
+     "required": false
+    }
+   ]
+  },
+  "generator": null,
+  "source": null,
+  "attribution": [],
+  "changelog": "Bigger digits.",
+  "yank_reason": null,
+  "provenance": null,
+  "files": [
+   {
+    "path": "bindings.json",
+    "role": "bindings",
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "size": 612,
+    "media_type": "application/json",
+    "url": "/v1/blobs/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   {
+    "path": "main.lumi.json",
+    "role": "document",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "size": 2310,
+    "media_type": "application/json",
+    "url": "/v1/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   {
+    "path": "state/sample.json",
+    "role": "state",
+    "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+    "size": 88,
+    "media_type": "application/json",
+    "url": "/v1/blobs/5555555555555555555555555555555555555555555555555555555555555555"
+   }
+  ],
+  "blob": {
+   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "size": 2310,
+   "media_type": "application/json",
+   "url": "/v1/blobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+ }
+}

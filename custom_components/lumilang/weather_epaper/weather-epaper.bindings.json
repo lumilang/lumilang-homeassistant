@@ -1,0 +1,203 @@
+{
+  "cond": {
+    "entity_id": "weather.home",
+    "as": "number",
+    "map": {
+      "sunny": 1,
+      "clear-night": 2,
+      "partlycloudy": 3,
+      "cloudy": 4,
+      "fog": 5,
+      "rainy": 6,
+      "pouring": 7,
+      "lightning": 8,
+      "lightning-rainy": 9,
+      "snowy": 10,
+      "snowy-rainy": 11,
+      "hail": 12,
+      "windy": 13,
+      "exceptional": 14,
+      "windy-variant": 13
+    },
+    "default": 14
+  },
+  "word": {
+    "entity_id": "weather.home",
+    "as": "string",
+    "translate": true,
+    "default": ""
+  },
+  "temp": {
+    "template": "{{ state_attr('weather.home', 'temperature') | round(0) | int }}°",
+    "default": "–"
+  },
+  "place": {
+    "entity_id": "zone.home",
+    "attribute": "friendly_name",
+    "as": "string",
+    "map": {
+      "Home": ""
+    },
+    "default": ""
+  },
+  "detail": {
+    "template": "{{ state_attr('weather.home', 'humidity') }} %   {{ state_attr('weather.home', 'wind_speed') }} {{ state_attr('weather.home', 'wind_speed_unit') }}",
+    "default": ""
+  },
+  "days": {
+    "forecast": "weather.home",
+    "days": 5,
+    "part": "days"
+  },
+  "codes": {
+    "forecast": "weather.home",
+    "days": 5,
+    "part": "glyphs",
+    "map": {
+      "sunny": 1,
+      "clear-night": 2,
+      "partlycloudy": 3,
+      "cloudy": 4,
+      "fog": 5,
+      "rainy": 6,
+      "pouring": 7,
+      "lightning": 8,
+      "lightning-rainy": 9,
+      "snowy": 10,
+      "snowy-rainy": 11,
+      "hail": 12,
+      "windy": 13,
+      "exceptional": 14,
+      "windy-variant": 13
+    }
+  },
+  "his": {
+    "forecast": "weather.home",
+    "days": 5,
+    "part": "highs"
+  },
+  "los": {
+    "forecast": "weather.home",
+    "days": 5,
+    "part": "lows"
+  },
+  "hp_a": {
+    "forecast": "weather.home",
+    "type": "hourly",
+    "part": "pos",
+    "hours": 12,
+    "offset": 0
+  },
+  "hp_b": {
+    "forecast": "weather.home",
+    "type": "hourly",
+    "part": "pos",
+    "hours": 12,
+    "offset": 12
+  },
+  "hj_a": {
+    "forecast": "weather.home",
+    "type": "hourly",
+    "part": "jump",
+    "hours": 12,
+    "offset": 0
+  },
+  "hj_b": {
+    "forecast": "weather.home",
+    "type": "hourly",
+    "part": "jump",
+    "hours": 12,
+    "offset": 12
+  },
+  "hh_a": {
+    "forecast": "weather.home",
+    "type": "hourly",
+    "part": "has",
+    "hours": 12,
+    "offset": 0
+  },
+  "hh_b": {
+    "forecast": "weather.home",
+    "type": "hourly",
+    "part": "has",
+    "hours": 12,
+    "offset": 12
+  },
+  "hr_a": {
+    "forecast": "weather.home",
+    "type": "hourly",
+    "part": "rain",
+    "hours": 12,
+    "offset": 0
+  },
+  "hr_b": {
+    "forecast": "weather.home",
+    "type": "hourly",
+    "part": "rain",
+    "hours": 12,
+    "offset": 12
+  },
+  "hw_a": {
+    "forecast": "weather.home",
+    "type": "hourly",
+    "part": "wet",
+    "hours": 12,
+    "offset": 0
+  },
+  "hw_b": {
+    "forecast": "weather.home",
+    "type": "hourly",
+    "part": "wet",
+    "hours": 12,
+    "offset": 12
+  },
+  "ht_a": {
+    "forecast": "weather.home",
+    "type": "hourly",
+    "part": "ticks",
+    "hours": 12,
+    "offset": 0
+  },
+  "ht_b": {
+    "forecast": "weather.home",
+    "type": "hourly",
+    "part": "ticks",
+    "hours": 12,
+    "offset": 12
+  },
+  "hscale": {
+    "forecast": "weather.home",
+    "type": "hourly",
+    "part": "scale"
+  },
+  "hmark": {
+    "forecast": "weather.home",
+    "type": "hourly",
+    "part": "mark"
+  },
+  "htitle": {
+    "forecast": "weather.home",
+    "type": "hourly",
+    "part": "title"
+  },
+  "htop": {
+    "forecast": "weather.home",
+    "type": "hourly",
+    "part": "top"
+  },
+  "hbot": {
+    "forecast": "weather.home",
+    "type": "hourly",
+    "part": "bottom"
+  },
+  "htotal": {
+    "forecast": "weather.home",
+    "type": "hourly",
+    "part": "total"
+  },
+  "hchance": {
+    "forecast": "weather.home",
+    "type": "hourly",
+    "part": "chance"
+  }
+}

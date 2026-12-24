@@ -1,0 +1,117 @@
+{
+ "route": "W8",
+ "method": "POST",
+ "path": "/v1/versions/5c1e8b9d-2f4a-4e6b-8a7c-3d9e0f1a2b33/submissions",
+ "auth": "bearer",
+ "request": {
+  "target": "unlisted"
+ },
+ "status": 422,
+ "note": "Written from lumilang-fleet-api src/store/gate.ts (main 83ccbc5) for a bundle whose out port is never used and an account the dev store has not opened.",
+ "code": "store-gate-failed",
+ "params": {
+  "failed": "manifest, store-open"
+ },
+ "checklist": {
+  "target": "unlisted",
+  "passed": false,
+  "lines": [
+   {
+    "id": "lumilangcheck",
+    "status": "pass",
+    "required_for": [
+     "unlisted",
+     "public"
+    ],
+    "what": "lumilangcheck finds no error"
+   },
+   {
+    "id": "manifest",
+    "status": "fail",
+    "required_for": [
+     "unlisted",
+     "public"
+    ],
+    "what": "placeholders used but not declared: none; declared but not used: lamp",
+    "fix": "declare every {{placeholder}} the document uses in `placeholders` (or as a bindings.json port it reads as {\"$\": key}), and only those, then save a new version"
+   },
+   {
+    "id": "privacy",
+    "status": "pass",
+    "required_for": [
+     "unlisted",
+     "public"
+    ],
+    "what": "no entity id, secret, address or remote URL in 3 file(s)"
+   },
+   {
+    "id": "generators",
+    "status": "pass",
+    "required_for": [
+     "unlisted",
+     "public"
+    ],
+    "what": "no generator"
+   },
+   {
+    "id": "assets",
+    "status": "pass",
+    "required_for": [
+     "public"
+    ],
+    "what": "no bundled asset"
+   },
+   {
+    "id": "licence",
+    "status": "pass",
+    "required_for": [
+     "public"
+    ],
+    "what": "licence CC-BY-4.0 is open"
+   },
+   {
+    "id": "metadata",
+    "status": "pass",
+    "required_for": [
+     "public"
+    ],
+    "what": "a title and a summary or description"
+   },
+   {
+    "id": "previews",
+    "status": "pending",
+    "required_for": [
+     "public"
+    ],
+    "what": "previews are drawn by our renderer (CLD-13), which the service cannot reach yet",
+    "fix": "none for now: public release waits on the renderer"
+   },
+   {
+    "id": "original",
+    "status": "pass",
+    "required_for": [
+     "public"
+    ],
+    "what": "not a copy of another author's item"
+   },
+   {
+    "id": "report-flow",
+    "status": "pass",
+    "required_for": [
+     "public"
+    ],
+    "what": "reports and moderation are served (CLD-65)"
+   },
+   {
+    "id": "store-open",
+    "status": "fail",
+    "required_for": [
+     "unlisted",
+     "public"
+    ],
+    "what": "the store is not open: before CLD-65 passes, only the dev store's named accounts may release beyond private",
+    "fix": "keep it private for now, or ask for this account to be named on the dev store"
+   }
+  ]
+ }
+}

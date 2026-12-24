@@ -1,0 +1,624 @@
+{
+ "actions": {
+  "t0.r0": [
+   {
+    "if": [
+     {
+      "condition": "template",
+      "value_template": "{{ (state.get('t0.ids') or []) | length > 0 and (state.get('t0.ids') or [])[0] != '' }}"
+     }
+    ],
+    "then": [
+     {
+      "action": "todo.update_item",
+      "data": {
+       "item": "{{ (state.get('t0.ids') or [])[0] }}",
+       "status": "{{ 'needs_action' if (state.get('t0.done') or [])[0] | default(0) == 1 else 'completed' }}"
+      },
+      "target": {
+       "entity_id": "todo.shopping"
+      }
+     }
+    ]
+   }
+  ],
+  "t0.r1": [
+   {
+    "if": [
+     {
+      "condition": "template",
+      "value_template": "{{ (state.get('t0.ids') or []) | length > 1 and (state.get('t0.ids') or [])[1] != '' }}"
+     }
+    ],
+    "then": [
+     {
+      "action": "todo.update_item",
+      "data": {
+       "item": "{{ (state.get('t0.ids') or [])[1] }}",
+       "status": "{{ 'needs_action' if (state.get('t0.done') or [])[1] | default(0) == 1 else 'completed' }}"
+      },
+      "target": {
+       "entity_id": "todo.shopping"
+      }
+     }
+    ]
+   }
+  ],
+  "t0.r2": [
+   {
+    "if": [
+     {
+      "condition": "template",
+      "value_template": "{{ (state.get('t0.ids') or []) | length > 2 and (state.get('t0.ids') or [])[2] != '' }}"
+     }
+    ],
+    "then": [
+     {
+      "action": "todo.update_item",
+      "data": {
+       "item": "{{ (state.get('t0.ids') or [])[2] }}",
+       "status": "{{ 'needs_action' if (state.get('t0.done') or [])[2] | default(0) == 1 else 'completed' }}"
+      },
+      "target": {
+       "entity_id": "todo.shopping"
+      }
+     }
+    ]
+   }
+  ],
+  "t0.r3": [
+   {
+    "if": [
+     {
+      "condition": "template",
+      "value_template": "{{ (state.get('t0.ids') or []) | length > 3 and (state.get('t0.ids') or [])[3] != '' }}"
+     }
+    ],
+    "then": [
+     {
+      "action": "todo.update_item",
+      "data": {
+       "item": "{{ (state.get('t0.ids') or [])[3] }}",
+       "status": "{{ 'needs_action' if (state.get('t0.done') or [])[3] | default(0) == 1 else 'completed' }}"
+      },
+      "target": {
+       "entity_id": "todo.shopping"
+      }
+     }
+    ]
+   }
+  ],
+  "t0.r4": [
+   {
+    "if": [
+     {
+      "condition": "template",
+      "value_template": "{{ (state.get('t0.ids') or []) | length > 4 and (state.get('t0.ids') or [])[4] != '' }}"
+     }
+    ],
+    "then": [
+     {
+      "action": "todo.update_item",
+      "data": {
+       "item": "{{ (state.get('t0.ids') or [])[4] }}",
+       "status": "{{ 'needs_action' if (state.get('t0.done') or [])[4] | default(0) == 1 else 'completed' }}"
+      },
+      "target": {
+       "entity_id": "todo.shopping"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "bindings": {
+  "t0.done": {
+   "count": 5,
+   "default": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "part": "done",
+   "todo": "todo.shopping"
+  },
+  "t0.due": {
+   "count": 5,
+   "default": [
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   "part": "due",
+   "todo": "todo.shopping"
+  },
+  "t0.ids": {
+   "count": 5,
+   "default": [
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   "part": "ids",
+   "todo": "todo.shopping"
+  },
+  "t0.titles": {
+   "count": 5,
+   "default": [
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   "part": "titles",
+   "todo": "todo.shopping"
+  }
+ },
+ "document": {
+  "classes": {
+   "big": {
+    "color": "fg",
+    "font": "title"
+   },
+   "chip": {
+    "background-color": "surface-2",
+    "border-radius": "3.75mm",
+    "height": "7.5mm",
+    "width": "7.5mm"
+   },
+   "dot": {
+    "background-color": "fg",
+    "border-radius": "1.25mm",
+    "height": "2.5mm",
+    "width": "2.5mm"
+   },
+   "feature": {
+    "background-color": "surface-2",
+    "border-radius": "4.5mm",
+    "color": "fg",
+    "font": "icon",
+    "height": "9mm",
+    "states": {
+     "pressed": {
+      "background-color": "surface-3"
+     }
+    },
+    "width": "9mm"
+   },
+   "fill": {
+    "background-color": "accent",
+    "border-radius": "2mm"
+   },
+   "fill_light": {
+    "background-color": "light",
+    "border-radius": "2mm"
+   },
+   "fill_shade": {
+    "background-color": "shade",
+    "border-radius": "2mm"
+   },
+   "glyph": {
+    "color": "muted",
+    "font": "icon"
+   },
+   "glyph_key": {
+    "font": "icon"
+   },
+   "head": {
+    "border-radius": "2mm",
+    "states": {
+     "pressed": {
+      "background-color": "surface-2"
+     }
+    }
+   },
+   "key": {
+    "background-color": "surface-2",
+    "border-radius": "1.5mm",
+    "color": "fg",
+    "font": "label",
+    "height": "7mm",
+    "states": {
+     "checked": {
+      "background-color": "accent",
+      "background-opacity": 20
+     },
+     "pressed": {
+      "background-color": "surface-3"
+     }
+    }
+   },
+   "lit": {
+    "color": "bg"
+   },
+   "name": {
+    "color": "fg",
+    "font": "label"
+   },
+   "rail": {
+    "background-color": "surface-2",
+    "border-radius": "2mm"
+   },
+   "state": {
+    "color": "muted",
+    "font": "label"
+   },
+   "status": {
+    "color": "fg",
+    "font": "title"
+   },
+   "step": {
+    "background-color": "surface-2",
+    "border-radius": "3.5mm",
+    "color": "fg",
+    "font": "icon",
+    "height": "7mm",
+    "states": {
+     "pressed": {
+      "background-color": "surface-3"
+     }
+    },
+    "width": "7mm"
+   },
+   "tile": {
+    "background-color": "surface-1",
+    "border-color": "outline",
+    "border-radius": "2.5mm",
+    "border-width": 1,
+    "padding": "1.5mm",
+    "states": {
+     "pressed": {
+      "background-color": "surface-2"
+     }
+    }
+   },
+   "title": {
+    "color": "fg",
+    "font": "title"
+   },
+   "tone_cool": {
+    "background-color": "cool"
+   },
+   "tone_danger": {
+    "background-color": "danger"
+   },
+   "tone_heat": {
+    "background-color": "heat"
+   },
+   "tone_light": {
+    "background-color": "light"
+   },
+   "tone_ok": {
+    "background-color": "ok"
+   },
+   "tone_shade": {
+    "background-color": "shade"
+   },
+   "tone_warn": {
+    "background-color": "warn"
+   },
+   "tone_water": {
+    "background-color": "water"
+   },
+   "trace": {
+    "stroke-color": "accent",
+    "stroke-width": 2
+   }
+  },
+  "components": {
+   "todo_5t": {
+    "params": {
+     "icon": null,
+     "lines": 1,
+     "name": null
+    },
+    "root": {
+     "children": [
+      {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip"
+         ],
+         "justify": "center",
+         "type": "col",
+         "when": {
+          "round": {
+           "hidden": true
+          }
+         }
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": {
+            "param": "lines"
+           },
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "gap": "2mm",
+       "type": "row",
+       "width": "fill"
+      },
+      {
+       "children": [
+        {
+         "children": [
+          {
+           "binding": {
+            "d": {
+             "$": "done"
+            },
+            "due": {
+             "$": "due"
+            },
+            "what": {
+             "$": "titles"
+            }
+           },
+           "children": [
+            {
+             "align": "center",
+             "children": [
+              {
+               "class": "rail",
+               "height": "4mm",
+               "style": {
+                "border-color": "fg",
+                "border-width": 1,
+                "while": [
+                 {
+                  "background-color": "fg",
+                  "state": "{d == 1}"
+                 }
+                ]
+               },
+               "type": "box",
+               "when": {
+                "round": {
+                 "height": 18,
+                 "width": 18
+                }
+               },
+               "width": "4mm"
+              },
+              {
+               "class": "name",
+               "max-lines": 1,
+               "text": "{what}",
+               "text-overflow": "ellipsis",
+               "type": "label",
+               "width": "fill"
+              },
+              {
+               "class": "state",
+               "max-lines": 1,
+               "text": "{due}",
+               "type": "label",
+               "when": {
+                "compact": {
+                 "hidden": true
+                }
+               }
+              }
+             ],
+             "gap": "2mm",
+             "height": "fill",
+             "type": "row",
+             "width": "fill"
+            }
+           ],
+           "count": 5,
+           "type": "repeat"
+          }
+         ],
+         "gap": "1mm",
+         "height": "fill",
+         "type": "col",
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "children": [
+          {
+           "height": "fill",
+           "id": "r0",
+           "on": {
+            "tap": {
+             "emit": "r0"
+            }
+           },
+           "type": "box",
+           "width": "fill"
+          },
+          {
+           "height": "fill",
+           "id": "r1",
+           "on": {
+            "tap": {
+             "emit": "r1"
+            }
+           },
+           "type": "box",
+           "width": "fill"
+          },
+          {
+           "height": "fill",
+           "id": "r2",
+           "on": {
+            "tap": {
+             "emit": "r2"
+            }
+           },
+           "type": "box",
+           "width": "fill"
+          },
+          {
+           "height": "fill",
+           "id": "r3",
+           "on": {
+            "tap": {
+             "emit": "r3"
+            }
+           },
+           "type": "box",
+           "width": "fill"
+          },
+          {
+           "height": "fill",
+           "id": "r4",
+           "on": {
+            "tap": {
+             "emit": "r4"
+            }
+           },
+           "type": "box",
+           "width": "fill"
+          }
+         ],
+         "gap": "1mm",
+         "height": "fill",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "height": "fill",
+       "padding": 0,
+       "type": "box",
+       "width": "fill"
+      }
+     ],
+     "class": "tile",
+     "gap": "1mm",
+     "type": "col"
+    }
+   }
+  },
+  "lumilang": 1,
+  "globals": {
+   "g.time.hour": 0,
+   "g.time.minute": 0,
+   "g.time.valid": 0
+  },
+  "id": "ha_screen",
+  "root": {
+   "align": "center",
+   "children": [
+    {
+     "align": "center",
+     "children": [
+      {
+       "children": [
+        {
+         "class": "status",
+         "hidden": "{g.time.hour >= 10}",
+         "text": "0",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "text": "{g.time.hour}",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "text": ":",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "hidden": "{g.time.minute >= 10}",
+         "text": "0",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "text": "{g.time.minute}",
+         "type": "label"
+        }
+       ],
+       "gap": 0,
+       "hidden": "{g.time.valid == 0}",
+       "type": "row"
+      }
+     ],
+     "height": "4.3mm",
+     "id": "head",
+     "type": "row",
+     "width": "68.8mm"
+    },
+    {
+     "children": [
+      {
+       "at": [
+        50.0,
+        50.0
+       ],
+       "height": "40.9mm",
+       "icon": "",
+       "id": "t0",
+       "lines": 2,
+       "name": "Shopping",
+       "type": "todo_5t",
+       "width": "68.7mm"
+      }
+     ],
+     "height": "fill",
+     "id": "grid",
+     "type": "box",
+     "width": "68.8mm"
+    },
+    {
+     "height": "3.9mm",
+     "id": "dots",
+     "type": "row",
+     "width": "68.8mm"
+    }
+   ],
+   "gap": 0,
+   "height": "fill",
+   "style": {
+    "background-color": "bg"
+   },
+   "type": "col",
+   "width": "fill"
+  }
+ },
+ "state": {}
+}

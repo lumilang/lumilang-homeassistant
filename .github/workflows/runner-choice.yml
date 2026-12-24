@@ -1,0 +1,9 @@
+# Every job here uses our runners only for trusted code (lumilang/.github README, Runner choice).
+name: runner choice
+on:
+  push: {branches: [main]}
+  pull_request:
+permissions: {contents: read}
+jobs:
+  runner-choice:
+    uses: lumilang/.github/.github/workflows/runner-choice.yml@v1.1.0

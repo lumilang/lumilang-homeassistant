@@ -1,0 +1,3146 @@
+{
+ "note": "scripts/browser_compiler.py's fixtures: HA states, entity_component state names and designs; the glass texts are strings.json's English.",
+ "temp_unit": "°C",
+ "texts": {},
+ "translations": {
+  "component.light.entity_component._.state.off": "Off",
+  "component.light.entity_component._.state.on": "On",
+  "component.switch.entity_component._.state.off": "Off",
+  "component.switch.entity_component._.state.on": "On",
+  "component.fan.entity_component._.state.off": "Off",
+  "component.fan.entity_component._.state.on": "On",
+  "component.input_boolean.entity_component._.state.off": "Off",
+  "component.input_boolean.entity_component._.state.on": "On",
+  "component.automation.entity_component._.state.off": "Off",
+  "component.automation.entity_component._.state.on": "On",
+  "component.siren.entity_component._.state.off": "Off",
+  "component.siren.entity_component._.state.on": "On",
+  "component.climate.entity_component._.state.off": "Off",
+  "component.climate.entity_component._.state.heat": "Heat",
+  "component.climate.entity_component._.state.cool": "Cool",
+  "component.climate.entity_component._.state.heat_cool": "Heat/Cool",
+  "component.climate.entity_component._.state.auto": "Auto",
+  "component.climate.entity_component._.state.dry": "Dry",
+  "component.climate.entity_component._.state.fan_only": "Fan only",
+  "component.cover.entity_component._.state.open": "Open",
+  "component.cover.entity_component._.state.closed": "Closed",
+  "component.cover.entity_component._.state.opening": "Opening",
+  "component.cover.entity_component._.state.closing": "Closing",
+  "component.cover.entity_component._.state.stopped": "Stopped",
+  "component.cover.entity_component.garage.state.open": "Open",
+  "component.cover.entity_component.garage.state.closed": "Closed",
+  "component.lock.entity_component._.state.locked": "Locked",
+  "component.lock.entity_component._.state.unlocked": "Unlocked",
+  "component.lock.entity_component._.state.jammed": "Jammed",
+  "component.lock.entity_component._.state.locking": "Locking",
+  "component.lock.entity_component._.state.unlocking": "Unlocking",
+  "component.lock.entity_component._.state.open": "Open",
+  "component.lock.entity_component._.state.opening": "Opening",
+  "component.alarm_control_panel.entity_component._.state.disarmed": "Disarmed",
+  "component.alarm_control_panel.entity_component._.state.armed_home": "Armed home",
+  "component.alarm_control_panel.entity_component._.state.armed_away": "Armed away",
+  "component.alarm_control_panel.entity_component._.state.armed_night": "Armed night",
+  "component.alarm_control_panel.entity_component._.state.triggered": "Triggered",
+  "component.alarm_control_panel.entity_component._.state.arming": "Arming",
+  "component.alarm_control_panel.entity_component._.state.pending": "Pending",
+  "component.media_player.entity_component._.state.off": "Off",
+  "component.media_player.entity_component._.state.on": "On",
+  "component.media_player.entity_component._.state.idle": "Idle",
+  "component.media_player.entity_component._.state.playing": "Playing",
+  "component.media_player.entity_component._.state.paused": "Paused",
+  "component.media_player.entity_component._.state.standby": "Standby",
+  "component.binary_sensor.entity_component._.state.off": "Off",
+  "component.binary_sensor.entity_component._.state.on": "On",
+  "component.binary_sensor.entity_component.window.state.off": "Closed",
+  "component.binary_sensor.entity_component.window.state.on": "Open",
+  "component.person.entity_component._.state.home": "Home",
+  "component.person.entity_component._.state.not_home": "Away",
+  "component.vacuum.entity_component._.state.cleaning": "Cleaning",
+  "component.vacuum.entity_component._.state.docked": "Docked",
+  "component.vacuum.entity_component._.state.idle": "Idle",
+  "component.vacuum.entity_component._.state.returning": "Returning",
+  "component.timer.entity_component._.state.active": "Active",
+  "component.timer.entity_component._.state.idle": "Idle",
+  "component.timer.entity_component._.state.paused": "Paused",
+  "component.weather.entity_component._.state.partlycloudy": "Partly cloudy",
+  "component.weather.entity_component._.state.sunny": "Sunny",
+  "component.weather.entity_component._.state.rainy": "Rainy",
+  "component.valve.entity_component._.state.open": "Open",
+  "component.valve.entity_component._.state.closed": "Closed",
+  "component.sun.entity_component._.state.above_horizon": "Above horizon",
+  "component.sun.entity_component._.state.below_horizon": "Below horizon",
+  "component.light.entity_component._.state_attributes.effect.state.off": "Off"
+ },
+ "states": [
+  {
+   "entity_id": "light.kitchen_ceiling",
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Ceiling",
+    "brightness": 204,
+    "supported_color_modes": [
+     "color_temp"
+    ],
+    "color_mode": "color_temp"
+   }
+  },
+  {
+   "entity_id": "light.kitchen_counter",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Counter strip",
+    "supported_color_modes": [
+     "hs"
+    ]
+   }
+  },
+  {
+   "entity_id": "light.hall",
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Hall",
+    "supported_color_modes": [
+     "onoff"
+    ]
+   }
+  },
+  {
+   "entity_id": "light.desk",
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Desk lamp",
+    "brightness": 77,
+    "supported_color_modes": [
+     "brightness"
+    ],
+    "icon": "mdi:desk-lamp"
+   }
+  },
+  {
+   "entity_id": "climate.kitchen",
+   "state": "heat",
+   "attributes": {
+    "friendly_name": "Kitchen heating",
+    "temperature": 21,
+    "current_temperature": 20.4,
+    "min_temp": 7,
+    "max_temp": 35,
+    "hvac_modes": [
+     "off",
+     "heat"
+    ],
+    "hvac_action": "heating"
+   }
+  },
+  {
+   "entity_id": "climate.living",
+   "state": "cool",
+   "attributes": {
+    "friendly_name": "Living room AC",
+    "temperature": 23.5,
+    "current_temperature": 25.1,
+    "min_temp": 16.0,
+    "max_temp": 30.0,
+    "target_temp_step": 0.5,
+    "hvac_modes": [
+     "off",
+     "heat",
+     "cool",
+     "heat_cool",
+     "auto",
+     "dry",
+     "fan_only"
+    ]
+   }
+  },
+  {
+   "entity_id": "cover.kitchen_blind",
+   "state": "open",
+   "attributes": {
+    "friendly_name": "Blind",
+    "current_position": 70,
+    "supported_features": 15
+   }
+  },
+  {
+   "entity_id": "cover.shade",
+   "state": "open",
+   "attributes": {
+    "friendly_name": "Bedroom shade",
+    "current_position": 40,
+    "current_tilt_position": 20,
+    "supported_features": 255,
+    "device_class": "shade"
+   }
+  },
+  {
+   "entity_id": "cover.garage",
+   "state": "closed",
+   "attributes": {
+    "friendly_name": "Garage door",
+    "device_class": "garage"
+   }
+  },
+  {
+   "entity_id": "switch.coffee",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Coffee machine"
+   }
+  },
+  {
+   "entity_id": "switch.heater",
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Towel heater",
+    "icon": "mdi:radiator"
+   }
+  },
+  {
+   "entity_id": "input_boolean.guests",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Guest mode"
+   }
+  },
+  {
+   "entity_id": "script.good_morning",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Good morning"
+   }
+  },
+  {
+   "entity_id": "scene.movie_night",
+   "state": "2026-09-29T06:00:00+00:00",
+   "attributes": {
+    "friendly_name": "Movie night"
+   }
+  },
+  {
+   "entity_id": "button.doorbell",
+   "state": "unknown",
+   "attributes": {
+    "friendly_name": "Doorbell test"
+   }
+  },
+  {
+   "entity_id": "fan.kitchen_hood",
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Cooker hood",
+    "percentage": 40
+   }
+  },
+  {
+   "entity_id": "fan.ceiling",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Ceiling fan"
+   }
+  },
+  {
+   "entity_id": "media_player.living_tv",
+   "state": "playing",
+   "attributes": {
+    "friendly_name": "Living room TV",
+    "media_title": "Night Drive",
+    "media_artist": "Chromatics",
+    "volume_level": 0.35
+   }
+  },
+  {
+   "entity_id": "media_player.kitchen_radio",
+   "state": "paused",
+   "attributes": {
+    "friendly_name": "Kitchen radio"
+   }
+  },
+  {
+   "entity_id": "lock.front_door",
+   "state": "locked",
+   "attributes": {
+    "friendly_name": "Front door"
+   }
+  },
+  {
+   "entity_id": "alarm_control_panel.home",
+   "state": "disarmed",
+   "attributes": {
+    "friendly_name": "Alarm",
+    "code_format": "number",
+    "supported_features": 3
+   }
+  },
+  {
+   "entity_id": "alarm_control_panel.shed",
+   "state": "armed_away",
+   "attributes": {
+    "friendly_name": "Shed alarm"
+   }
+  },
+  {
+   "entity_id": "sensor.hallway_temp",
+   "state": "19.8",
+   "attributes": {
+    "friendly_name": "Temperature",
+    "unit_of_measurement": "°C",
+    "device_class": "temperature"
+   }
+  },
+  {
+   "entity_id": "sensor.humidity",
+   "state": "48",
+   "attributes": {
+    "friendly_name": "Humidity",
+    "unit_of_measurement": "%",
+    "device_class": "humidity"
+   }
+  },
+  {
+   "entity_id": "sensor.power",
+   "state": "1234.5",
+   "attributes": {
+    "friendly_name": "Power use",
+    "unit_of_measurement": "W",
+    "device_class": "power"
+   }
+  },
+  {
+   "entity_id": "sensor.status",
+   "state": "idle",
+   "attributes": {
+    "friendly_name": "Washer status"
+   }
+  },
+  {
+   "entity_id": "binary_sensor.window",
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Kitchen window",
+    "device_class": "window"
+   }
+  },
+  {
+   "entity_id": "person.anna",
+   "state": "home",
+   "attributes": {
+    "friendly_name": "Anna"
+   }
+  },
+  {
+   "entity_id": "input_select.mode",
+   "state": "Home",
+   "attributes": {
+    "friendly_name": "House mode",
+    "options": [
+     "Home",
+     "Away",
+     "Night",
+     "Vacation"
+    ]
+   }
+  },
+  {
+   "entity_id": "select.fan_speed",
+   "state": "low",
+   "attributes": {
+    "friendly_name": "Fan speed",
+    "options": [
+     "low",
+     "medium",
+     "high"
+    ]
+   }
+  },
+  {
+   "entity_id": "input_number.target",
+   "state": "42",
+   "attributes": {
+    "friendly_name": "Target",
+    "min": 0,
+    "max": 100,
+    "step": 2
+   }
+  },
+  {
+   "entity_id": "number.volume",
+   "state": "3",
+   "attributes": {
+    "friendly_name": "Volume",
+    "min": 0.0,
+    "max": 10.0,
+    "step": 0.5
+   }
+  },
+  {
+   "entity_id": "vacuum.robot",
+   "state": "docked",
+   "attributes": {
+    "friendly_name": "Robot"
+   }
+  },
+  {
+   "entity_id": "timer.eggs",
+   "state": "active",
+   "attributes": {
+    "friendly_name": "Eggs",
+    "finishes_at": "2026-09-29T08:00:00+00:00",
+    "remaining": "0:05:00"
+   }
+  },
+  {
+   "entity_id": "weather.home",
+   "state": "partlycloudy",
+   "attributes": {
+    "friendly_name": "Forecast",
+    "temperature": 17.3,
+    "temperature_unit": "°C",
+    "humidity": 64,
+    "wind_speed": 12,
+    "wind_speed_unit": "km/h"
+   }
+  },
+  {
+   "entity_id": "automation.night",
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Night lights"
+   }
+  },
+  {
+   "entity_id": "valve.garden",
+   "state": "closed",
+   "attributes": {
+    "friendly_name": "Garden valve"
+   }
+  },
+  {
+   "entity_id": "siren.alarm",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Siren"
+   }
+  },
+  {
+   "entity_id": "sun.sun",
+   "state": "above_horizon",
+   "attributes": {
+    "friendly_name": "Sun"
+   }
+  },
+  {
+   "entity_id": "light.odd_name",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Lamp ♥♥ «quoted» — naïve",
+    "supported_color_modes": [
+     "onoff"
+    ]
+   }
+  },
+  {
+   "entity_id": "script.set_ac",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Air conditioning"
+   }
+  },
+  {
+   "entity_id": "script.projector",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Projector"
+   }
+  },
+  {
+   "entity_id": "script.tv_input",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "TV input"
+   }
+  },
+  {
+   "entity_id": "calendar.family",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Family"
+   }
+  },
+  {
+   "entity_id": "todo.shopping",
+   "state": "2",
+   "attributes": {
+    "friendly_name": "Shopping",
+    "supported_features": 15
+   }
+  },
+  {
+   "entity_id": "todo.readonly",
+   "state": "1",
+   "attributes": {
+    "friendly_name": "Rota",
+    "supported_features": 0
+   }
+  },
+  {
+   "entity_id": "lawn_mower.mower",
+   "state": "mowing",
+   "attributes": {
+    "friendly_name": "Mower",
+    "supported_features": 7
+   }
+  }
+ ],
+ "designs": {
+  "kitchen": {
+   "name": "Kitchen",
+   "title": "Kitchen",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "Kitchen",
+     "tiles": [
+      {
+       "entity": "light.kitchen_ceiling"
+      },
+      {
+       "entity": "light.kitchen_counter"
+      },
+      {
+       "entity": "climate.kitchen"
+      },
+      {
+       "entity": "cover.kitchen_blind"
+      },
+      {
+       "entity": "switch.coffee"
+      },
+      {
+       "entity": "script.good_morning"
+      },
+      {
+       "entity": "fan.kitchen_hood"
+      }
+     ]
+    }
+   ]
+  },
+  "stress30": {
+   "name": "Stress 30",
+   "title": "Stress",
+   "board": "esp32_8048s070c",
+   "pages": [
+    {
+     "title": "Everything",
+     "tiles": [
+      {
+       "entity": "light.kitchen_ceiling",
+       "size": "1x1"
+      },
+      {
+       "entity": "light.kitchen_counter",
+       "size": "2x1"
+      },
+      {
+       "entity": "light.hall",
+       "size": "1x1"
+      },
+      {
+       "entity": "switch.coffee",
+       "size": "1x1"
+      },
+      {
+       "entity": "switch.heater",
+       "size": "2x2"
+      },
+      {
+       "entity": "climate.kitchen",
+       "size": "1x1"
+      },
+      {
+       "entity": "cover.kitchen_blind",
+       "size": "1x1"
+      },
+      {
+       "entity": "fan.kitchen_hood",
+       "size": "2x1"
+      },
+      {
+       "entity": "media_player.living_tv",
+       "size": "1x1"
+      },
+      {
+       "entity": "sensor.hallway_temp",
+       "size": "1x1"
+      },
+      {
+       "entity": "sensor.humidity",
+       "size": "2x2"
+      },
+      {
+       "entity": "lock.front_door",
+       "size": "1x1"
+      },
+      {
+       "entity": "script.good_morning",
+       "size": "1x1"
+      },
+      {
+       "entity": "scene.movie_night",
+       "size": "2x1"
+      },
+      {
+       "entity": "input_boolean.guests",
+       "size": "1x1"
+      },
+      {
+       "entity": "light.kitchen_ceiling",
+       "size": "1x1"
+      },
+      {
+       "entity": "light.kitchen_counter",
+       "size": "2x2"
+      },
+      {
+       "entity": "light.hall",
+       "size": "1x1"
+      },
+      {
+       "entity": "switch.coffee",
+       "size": "1x1"
+      },
+      {
+       "entity": "switch.heater",
+       "size": "2x1"
+      },
+      {
+       "entity": "climate.kitchen",
+       "size": "1x1"
+      },
+      {
+       "entity": "cover.kitchen_blind",
+       "size": "1x1"
+      },
+      {
+       "entity": "fan.kitchen_hood",
+       "size": "2x2"
+      },
+      {
+       "entity": "media_player.living_tv",
+       "size": "1x1"
+      },
+      {
+       "entity": "sensor.hallway_temp",
+       "size": "1x1"
+      },
+      {
+       "entity": "sensor.humidity",
+       "size": "2x1"
+      },
+      {
+       "entity": "lock.front_door",
+       "size": "1x1"
+      },
+      {
+       "entity": "script.good_morning",
+       "size": "1x1"
+      },
+      {
+       "entity": "scene.movie_night",
+       "size": "2x2"
+      },
+      {
+       "entity": "input_boolean.guests",
+       "size": "1x1"
+      }
+     ]
+    }
+   ]
+  },
+  "every_kind": {
+   "name": "Every kind",
+   "title": "All",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "All kinds",
+     "tiles": [
+      {
+       "entity": "light.kitchen_ceiling",
+       "size": "2x1"
+      },
+      {
+       "entity": "light.kitchen_counter",
+       "size": "2x2"
+      },
+      {
+       "entity": "light.hall",
+       "size": "2x1"
+      },
+      {
+       "entity": "light.desk",
+       "size": "2x1",
+       "features": [
+        "brightness"
+       ]
+      },
+      {
+       "entity": "light.kitchen_ceiling",
+       "size": "2x1",
+       "features": [
+        "color"
+       ]
+      },
+      {
+       "entity": "light.desk",
+       "tap": "none"
+      },
+      {
+       "entity": "climate.kitchen"
+      },
+      {
+       "entity": "climate.living",
+       "size": "2x2"
+      },
+      {
+       "entity": "climate.living",
+       "size": "1x1"
+      },
+      {
+       "entity": "cover.kitchen_blind",
+       "size": "2x1"
+      },
+      {
+       "entity": "cover.shade"
+      },
+      {
+       "entity": "cover.shade",
+       "size": "2x1"
+      },
+      {
+       "entity": "cover.garage"
+      },
+      {
+       "entity": "switch.coffee"
+      },
+      {
+       "entity": "switch.heater",
+       "name": "Towels"
+      },
+      {
+       "entity": "input_boolean.guests",
+       "icon": "mdi:account-group"
+      },
+      {
+       "entity": "automation.night"
+      },
+      {
+       "entity": "valve.garden"
+      },
+      {
+       "entity": "siren.alarm"
+      },
+      {
+       "entity": "script.good_morning"
+      },
+      {
+       "entity": "scene.movie_night"
+      },
+      {
+       "entity": "button.doorbell"
+      },
+      {
+       "entity": "script.good_morning",
+       "tap": [
+        {
+         "action": "script.turn_on",
+         "target": {
+          "entity_id": "script.good_morning"
+         }
+        }
+       ]
+      },
+      {
+       "entity": "fan.kitchen_hood",
+       "size": "2x1"
+      },
+      {
+       "entity": "fan.ceiling"
+      },
+      {
+       "entity": "media_player.living_tv"
+      },
+      {
+       "entity": "media_player.living_tv",
+       "size": "2x2"
+      },
+      {
+       "entity": "media_player.kitchen_radio",
+       "size": "1x1"
+      },
+      {
+       "entity": "lock.front_door"
+      },
+      {
+       "entity": "alarm_control_panel.home"
+      },
+      {
+       "entity": "alarm_control_panel.shed"
+      },
+      {
+       "entity": "sensor.hallway_temp"
+      },
+      {
+       "entity": "sensor.humidity",
+       "size": "2x1"
+      },
+      {
+       "entity": "sensor.power",
+       "size": "2x1",
+       "min": 0,
+       "max": 3000
+      },
+      {
+       "entity": "sensor.status"
+      },
+      {
+       "entity": "binary_sensor.window"
+      },
+      {
+       "entity": "person.anna"
+      },
+      {
+       "entity": "input_select.mode"
+      },
+      {
+       "entity": "select.fan_speed"
+      },
+      {
+       "entity": "input_number.target"
+      },
+      {
+       "entity": "number.volume",
+       "size": "2x1"
+      },
+      {
+       "entity": "vacuum.robot",
+       "size": "2x1"
+      },
+      {
+       "entity": "timer.eggs",
+       "size": "2x1"
+      },
+      {
+       "entity": "weather.home"
+      },
+      {
+       "entity": "sun.sun"
+      },
+      {
+       "entity": "light.odd_name"
+      },
+      {
+       "entity": "light.missing_one"
+      },
+      {
+       "tile": "clock"
+      },
+      {
+       "tile": "lumilang",
+       "node": {
+        "type": "label",
+        "id": "hello",
+        "text": "Hello"
+       },
+       "bindings": {},
+       "actions": {}
+      }
+     ]
+    }
+   ]
+  },
+  "pages": {
+   "name": "Pages",
+   "board": "dlc35010r",
+   "theme": "seed",
+   "pages": [
+    {
+     "title": "Lights",
+     "tiles": [
+      {
+       "entity": "light.hall"
+      },
+      {
+       "entity": "light.desk"
+      },
+      {
+       "tile": "page",
+       "page": 3
+      }
+     ]
+    },
+    {
+     "title": "Empty",
+     "tiles": []
+    },
+    {
+     "title": "Climate and a long page title that goes on",
+     "tiles": [
+      {
+       "entity": "climate.kitchen"
+      },
+      {
+       "entity": "climate.living"
+      },
+      {
+       "entity": "sensor.hallway_temp"
+      },
+      {
+       "entity": "sensor.humidity"
+      },
+      {
+       "entity": "fan.kitchen_hood"
+      },
+      {
+       "entity": "fan.ceiling"
+      },
+      {
+       "entity": "switch.coffee"
+      },
+      {
+       "entity": "switch.heater"
+      },
+      {
+       "entity": "light.kitchen_counter"
+      },
+      {
+       "entity": "lock.front_door"
+      },
+      {
+       "entity": "cover.shade",
+       "size": "2x2"
+      },
+      {
+       "entity": "media_player.living_tv",
+       "size": "2x2"
+      }
+     ]
+    },
+    {
+     "tiles": [
+      {
+       "entity": "switch.coffee"
+      }
+     ]
+    }
+   ]
+  },
+  "panel_look": {
+   "name": "Panel look",
+   "board": "esp32_2432s024",
+   "theme": "panel",
+   "pages": [
+    {
+     "title": "Hall",
+     "tiles": [
+      {
+       "entity": "light.hall"
+      },
+      {
+       "entity": "light.desk",
+       "size": "2x1"
+      },
+      {
+       "entity": "cover.kitchen_blind",
+       "size": "2x1"
+      },
+      {
+       "entity": "alarm_control_panel.shed"
+      }
+     ]
+    }
+   ]
+  },
+  "light_look": {
+   "name": "Light",
+   "board": "dlc35010r",
+   "theme": "ha_light",
+   "pages": [
+    {
+     "tiles": [
+      {
+       "entity": "light.hall"
+      },
+      {
+       "entity": "climate.kitchen"
+      }
+     ]
+    }
+   ]
+  },
+  "empty": {
+   "name": "Empty",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "Nothing",
+     "tiles": []
+    }
+   ]
+  },
+  "layout_scroll": {
+   "name": "Scroll",
+   "title": "Stress",
+   "board": "esp32_8048s070c",
+   "pages": [
+    {
+     "title": "Everything",
+     "tiles": [
+      {
+       "entity": "light.kitchen_ceiling",
+       "size": "1x1"
+      },
+      {
+       "entity": "light.kitchen_counter",
+       "size": "2x1"
+      },
+      {
+       "entity": "light.hall",
+       "size": "1x1"
+      },
+      {
+       "entity": "switch.coffee",
+       "size": "1x1"
+      },
+      {
+       "entity": "switch.heater",
+       "size": "2x2"
+      },
+      {
+       "entity": "climate.kitchen",
+       "size": "1x1"
+      },
+      {
+       "entity": "cover.kitchen_blind",
+       "size": "1x1"
+      },
+      {
+       "entity": "fan.kitchen_hood",
+       "size": "2x1"
+      },
+      {
+       "entity": "media_player.living_tv",
+       "size": "1x1"
+      },
+      {
+       "entity": "sensor.hallway_temp",
+       "size": "1x1"
+      },
+      {
+       "entity": "sensor.humidity",
+       "size": "2x2"
+      },
+      {
+       "entity": "lock.front_door",
+       "size": "1x1"
+      },
+      {
+       "entity": "script.good_morning",
+       "size": "1x1"
+      },
+      {
+       "entity": "scene.movie_night",
+       "size": "2x1"
+      },
+      {
+       "entity": "input_boolean.guests",
+       "size": "1x1"
+      },
+      {
+       "entity": "light.kitchen_ceiling",
+       "size": "1x1"
+      },
+      {
+       "entity": "light.kitchen_counter",
+       "size": "2x2"
+      },
+      {
+       "entity": "light.hall",
+       "size": "1x1"
+      },
+      {
+       "entity": "switch.coffee",
+       "size": "1x1"
+      },
+      {
+       "entity": "switch.heater",
+       "size": "2x1"
+      },
+      {
+       "entity": "climate.kitchen",
+       "size": "1x1"
+      },
+      {
+       "entity": "cover.kitchen_blind",
+       "size": "1x1"
+      },
+      {
+       "entity": "fan.kitchen_hood",
+       "size": "2x2"
+      },
+      {
+       "entity": "media_player.living_tv",
+       "size": "1x1"
+      },
+      {
+       "entity": "sensor.hallway_temp",
+       "size": "1x1"
+      },
+      {
+       "entity": "sensor.humidity",
+       "size": "2x1"
+      },
+      {
+       "entity": "lock.front_door",
+       "size": "1x1"
+      },
+      {
+       "entity": "script.good_morning",
+       "size": "1x1"
+      },
+      {
+       "entity": "scene.movie_night",
+       "size": "2x2"
+      },
+      {
+       "entity": "input_boolean.guests",
+       "size": "1x1"
+      }
+     ]
+    }
+   ],
+   "layout": "scroll"
+  },
+  "layout_carousel": {
+   "name": "Carousel",
+   "title": "All",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "All kinds",
+     "tiles": [
+      {
+       "entity": "light.kitchen_ceiling",
+       "size": "2x1"
+      },
+      {
+       "entity": "light.kitchen_counter",
+       "size": "2x2"
+      },
+      {
+       "entity": "light.hall",
+       "size": "2x1"
+      },
+      {
+       "entity": "light.desk",
+       "size": "2x1",
+       "features": [
+        "brightness"
+       ]
+      },
+      {
+       "entity": "light.kitchen_ceiling",
+       "size": "2x1",
+       "features": [
+        "color"
+       ]
+      },
+      {
+       "entity": "light.desk",
+       "tap": "none"
+      },
+      {
+       "entity": "climate.kitchen"
+      },
+      {
+       "entity": "climate.living",
+       "size": "2x2"
+      },
+      {
+       "entity": "climate.living",
+       "size": "1x1"
+      },
+      {
+       "entity": "cover.kitchen_blind",
+       "size": "2x1"
+      },
+      {
+       "entity": "cover.shade"
+      },
+      {
+       "entity": "cover.shade",
+       "size": "2x1"
+      },
+      {
+       "entity": "cover.garage"
+      },
+      {
+       "entity": "switch.coffee"
+      },
+      {
+       "entity": "switch.heater",
+       "name": "Towels"
+      },
+      {
+       "entity": "input_boolean.guests",
+       "icon": "mdi:account-group"
+      },
+      {
+       "entity": "automation.night"
+      },
+      {
+       "entity": "valve.garden"
+      },
+      {
+       "entity": "siren.alarm"
+      },
+      {
+       "entity": "script.good_morning"
+      },
+      {
+       "entity": "scene.movie_night"
+      },
+      {
+       "entity": "button.doorbell"
+      },
+      {
+       "entity": "script.good_morning",
+       "tap": [
+        {
+         "action": "script.turn_on",
+         "target": {
+          "entity_id": "script.good_morning"
+         }
+        }
+       ]
+      },
+      {
+       "entity": "fan.kitchen_hood",
+       "size": "2x1"
+      },
+      {
+       "entity": "fan.ceiling"
+      },
+      {
+       "entity": "media_player.living_tv"
+      },
+      {
+       "entity": "media_player.living_tv",
+       "size": "2x2"
+      },
+      {
+       "entity": "media_player.kitchen_radio",
+       "size": "1x1"
+      },
+      {
+       "entity": "lock.front_door"
+      },
+      {
+       "entity": "alarm_control_panel.home"
+      },
+      {
+       "entity": "alarm_control_panel.shed"
+      },
+      {
+       "entity": "sensor.hallway_temp"
+      },
+      {
+       "entity": "sensor.humidity",
+       "size": "2x1"
+      },
+      {
+       "entity": "sensor.power",
+       "size": "2x1",
+       "min": 0,
+       "max": 3000
+      },
+      {
+       "entity": "sensor.status"
+      },
+      {
+       "entity": "binary_sensor.window"
+      },
+      {
+       "entity": "person.anna"
+      },
+      {
+       "entity": "input_select.mode"
+      },
+      {
+       "entity": "select.fan_speed"
+      },
+      {
+       "entity": "input_number.target"
+      },
+      {
+       "entity": "number.volume",
+       "size": "2x1"
+      },
+      {
+       "entity": "vacuum.robot",
+       "size": "2x1"
+      },
+      {
+       "entity": "timer.eggs",
+       "size": "2x1"
+      },
+      {
+       "entity": "weather.home"
+      },
+      {
+       "entity": "sun.sun"
+      },
+      {
+       "entity": "light.odd_name"
+      },
+      {
+       "entity": "light.missing_one"
+      },
+      {
+       "tile": "clock"
+      },
+      {
+       "tile": "lumilang",
+       "node": {
+        "type": "label",
+        "id": "hello",
+        "text": "Hello"
+       },
+       "bindings": {},
+       "actions": {}
+      }
+     ]
+    }
+   ],
+   "layout": "carousel"
+  },
+  "layout_focus": {
+   "name": "Focus",
+   "title": "All",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "All kinds",
+     "tiles": [
+      {
+       "entity": "light.kitchen_ceiling",
+       "size": "2x1"
+      },
+      {
+       "entity": "light.kitchen_counter",
+       "size": "2x2"
+      },
+      {
+       "entity": "light.hall",
+       "size": "2x1"
+      },
+      {
+       "entity": "light.desk",
+       "size": "2x1",
+       "features": [
+        "brightness"
+       ]
+      },
+      {
+       "entity": "light.kitchen_ceiling",
+       "size": "2x1",
+       "features": [
+        "color"
+       ]
+      },
+      {
+       "entity": "light.desk",
+       "tap": "none"
+      },
+      {
+       "entity": "climate.kitchen"
+      },
+      {
+       "entity": "climate.living",
+       "size": "2x2"
+      },
+      {
+       "entity": "climate.living",
+       "size": "1x1"
+      },
+      {
+       "entity": "cover.kitchen_blind",
+       "size": "2x1"
+      },
+      {
+       "entity": "cover.shade"
+      },
+      {
+       "entity": "cover.shade",
+       "size": "2x1"
+      },
+      {
+       "entity": "cover.garage"
+      },
+      {
+       "entity": "switch.coffee"
+      },
+      {
+       "entity": "switch.heater",
+       "name": "Towels"
+      },
+      {
+       "entity": "input_boolean.guests",
+       "icon": "mdi:account-group"
+      },
+      {
+       "entity": "automation.night"
+      },
+      {
+       "entity": "valve.garden"
+      },
+      {
+       "entity": "siren.alarm"
+      },
+      {
+       "entity": "script.good_morning"
+      },
+      {
+       "entity": "scene.movie_night"
+      },
+      {
+       "entity": "button.doorbell"
+      },
+      {
+       "entity": "script.good_morning",
+       "tap": [
+        {
+         "action": "script.turn_on",
+         "target": {
+          "entity_id": "script.good_morning"
+         }
+        }
+       ]
+      },
+      {
+       "entity": "fan.kitchen_hood",
+       "size": "2x1"
+      },
+      {
+       "entity": "fan.ceiling"
+      },
+      {
+       "entity": "media_player.living_tv"
+      },
+      {
+       "entity": "media_player.living_tv",
+       "size": "2x2"
+      },
+      {
+       "entity": "media_player.kitchen_radio",
+       "size": "1x1"
+      },
+      {
+       "entity": "lock.front_door"
+      },
+      {
+       "entity": "alarm_control_panel.home"
+      },
+      {
+       "entity": "alarm_control_panel.shed"
+      },
+      {
+       "entity": "sensor.hallway_temp"
+      },
+      {
+       "entity": "sensor.humidity",
+       "size": "2x1"
+      },
+      {
+       "entity": "sensor.power",
+       "size": "2x1",
+       "min": 0,
+       "max": 3000
+      },
+      {
+       "entity": "sensor.status"
+      },
+      {
+       "entity": "binary_sensor.window"
+      },
+      {
+       "entity": "person.anna"
+      },
+      {
+       "entity": "input_select.mode"
+      },
+      {
+       "entity": "select.fan_speed"
+      },
+      {
+       "entity": "input_number.target"
+      },
+      {
+       "entity": "number.volume",
+       "size": "2x1"
+      },
+      {
+       "entity": "vacuum.robot",
+       "size": "2x1"
+      },
+      {
+       "entity": "timer.eggs",
+       "size": "2x1"
+      },
+      {
+       "entity": "weather.home"
+      },
+      {
+       "entity": "sun.sun"
+      },
+      {
+       "entity": "light.odd_name"
+      },
+      {
+       "entity": "light.missing_one"
+      },
+      {
+       "tile": "clock"
+      },
+      {
+       "tile": "lumilang",
+       "node": {
+        "type": "label",
+        "id": "hello",
+        "text": "Hello"
+       },
+       "bindings": {},
+       "actions": {}
+      }
+     ]
+    }
+   ],
+   "layout": "focus"
+  },
+  "layout_mixed": {
+   "name": "Mixed layouts",
+   "board": "dlc35010r",
+   "theme": "seed",
+   "pages": [
+    {
+     "title": "Lights",
+     "tiles": [
+      {
+       "entity": "light.hall"
+      },
+      {
+       "entity": "light.desk"
+      },
+      {
+       "tile": "page",
+       "page": 3
+      }
+     ],
+     "layout": "carousel"
+    },
+    {
+     "title": "Empty",
+     "tiles": [],
+     "layout": "grid"
+    },
+    {
+     "title": "Climate and a long page title that goes on",
+     "tiles": [
+      {
+       "entity": "climate.kitchen"
+      },
+      {
+       "entity": "climate.living"
+      },
+      {
+       "entity": "sensor.hallway_temp"
+      },
+      {
+       "entity": "sensor.humidity"
+      },
+      {
+       "entity": "fan.kitchen_hood"
+      },
+      {
+       "entity": "fan.ceiling"
+      },
+      {
+       "entity": "switch.coffee"
+      },
+      {
+       "entity": "switch.heater"
+      },
+      {
+       "entity": "light.kitchen_counter"
+      },
+      {
+       "entity": "lock.front_door"
+      },
+      {
+       "entity": "cover.shade",
+       "size": "2x2"
+      },
+      {
+       "entity": "media_player.living_tv",
+       "size": "2x2"
+      }
+     ],
+     "layout": "focus"
+    },
+    {
+     "tiles": [
+      {
+       "entity": "switch.coffee"
+      }
+     ]
+    }
+   ],
+   "layout": "scroll"
+  },
+  "scripts": {
+   "name": "Scripts",
+   "title": "Scripts",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "Scripts",
+     "tiles": [
+      {
+       "entity": "script.good_morning"
+      },
+      {
+       "entity": "script.set_ac",
+       "field": "temperature",
+       "size": "2x1",
+       "data": {
+        "mode": "cool"
+       }
+      },
+      {
+       "entity": "script.projector",
+       "field": "power"
+      },
+      {
+       "entity": "script.tv_input",
+       "field": "source"
+      }
+     ]
+    }
+   ]
+  },
+  "layout_hero": {
+   "name": "Hero",
+   "title": "Kitchen",
+   "board": "esp32_8048s070c",
+   "layout": "hero",
+   "pages": [
+    {
+     "title": "Kitchen",
+     "tiles": [
+      {
+       "entity": "light.kitchen_ceiling"
+      },
+      {
+       "entity": "light.kitchen_counter"
+      },
+      {
+       "entity": "climate.kitchen"
+      },
+      {
+       "entity": "cover.kitchen_blind"
+      },
+      {
+       "entity": "switch.coffee"
+      },
+      {
+       "entity": "script.good_morning"
+      },
+      {
+       "entity": "fan.kitchen_hood"
+      }
+     ]
+    }
+   ]
+  },
+  "layout_list": {
+   "name": "List",
+   "title": "Kitchen",
+   "board": "esp32_8048s070c",
+   "layout": "list",
+   "pages": [
+    {
+     "title": "Kitchen",
+     "tiles": [
+      {
+       "entity": "light.kitchen_ceiling"
+      },
+      {
+       "entity": "light.kitchen_counter"
+      },
+      {
+       "entity": "climate.kitchen"
+      },
+      {
+       "entity": "cover.kitchen_blind"
+      },
+      {
+       "entity": "switch.coffee"
+      },
+      {
+       "entity": "script.good_morning"
+      },
+      {
+       "entity": "fan.kitchen_hood"
+      }
+     ]
+    }
+   ]
+  },
+  "layout_split": {
+   "name": "Split",
+   "title": "Living room",
+   "board": "dlc35010r",
+   "layout": "split",
+   "pages": [
+    {
+     "title": "Living room",
+     "tiles": [
+      {
+       "entity": "media_player.living_tv"
+      },
+      {
+       "entity": "light.hall"
+      },
+      {
+       "entity": "light.desk"
+      },
+      {
+       "entity": "switch.heater"
+      },
+      {
+       "entity": "cover.shade"
+      },
+      {
+       "entity": "scene.movie_night"
+      },
+      {
+       "entity": "sensor.hallway_temp"
+      }
+     ]
+    },
+    {
+     "title": "Kitchen",
+     "tiles": [
+      {
+       "entity": "climate.kitchen"
+      },
+      {
+       "entity": "light.kitchen_ceiling"
+      },
+      {
+       "entity": "fan.kitchen_hood"
+      }
+     ]
+    },
+    {
+     "title": "Nothing yet",
+     "tiles": []
+    }
+   ]
+  },
+  "layout_sections": {
+   "name": "Sections",
+   "title": "Home",
+   "board": "esp32_8048s070c",
+   "layout": "sections",
+   "pages": [
+    {
+     "title": "Home",
+     "tiles": [
+      {
+       "entity": "light.kitchen_ceiling"
+      },
+      {
+       "entity": "switch.coffee"
+      },
+      {
+       "entity": "sensor.hallway_temp"
+      },
+      {
+       "entity": "light.hall"
+      },
+      {
+       "entity": "climate.kitchen"
+      },
+      {
+       "entity": "cover.kitchen_blind"
+      },
+      {
+       "entity": "lock.front_door"
+      },
+      {
+       "entity": "sensor.humidity"
+      },
+      {
+       "entity": "media_player.kitchen_radio"
+      },
+      {
+       "entity": "scene.movie_night"
+      },
+      {
+       "entity": "fan.ceiling"
+      },
+      {
+       "entity": "vacuum.robot"
+      },
+      {
+       "entity": "input_boolean.guests"
+      },
+      {
+       "entity": "binary_sensor.window"
+      }
+     ]
+    }
+   ]
+  },
+  "layout_pages": {
+   "name": "A layout a page",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "List",
+     "layout": "list",
+     "tiles": [
+      {
+       "entity": "light.kitchen_ceiling"
+      },
+      {
+       "entity": "climate.kitchen"
+      },
+      {
+       "entity": "switch.coffee"
+      }
+     ]
+    },
+    {
+     "title": "Split",
+     "layout": "split",
+     "tiles": [
+      {
+       "entity": "climate.living"
+      },
+      {
+       "entity": "light.desk"
+      },
+      {
+       "entity": "light.hall"
+      },
+      {
+       "entity": "sensor.power"
+      }
+     ]
+    },
+    {
+     "title": "Sections",
+     "layout": "sections",
+     "tiles": [
+      {
+       "entity": "sensor.humidity"
+      },
+      {
+       "entity": "light.kitchen_counter"
+      },
+      {
+       "entity": "sensor.status"
+      },
+      {
+       "entity": "switch.heater"
+      }
+     ]
+    },
+    {
+     "title": "Hero",
+     "layout": "hero",
+     "tiles": [
+      {
+       "entity": "media_player.kitchen_radio"
+      },
+      {
+       "entity": "light.hall"
+      }
+     ]
+    }
+   ]
+  },
+  "weather_week": {
+   "name": "Weather week",
+   "title": "Weather",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "Weather",
+     "tiles": [
+      {
+       "entity": "weather.home",
+       "size": "2x2"
+      },
+      {
+       "entity": "weather.home",
+       "size": "2x2",
+       "features": []
+      },
+      {
+       "entity": "sensor.hallway_temp"
+      }
+     ]
+    }
+   ]
+  },
+  "sensor_history": {
+   "name": "Sensor history",
+   "title": "Climate",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "Climate",
+     "tiles": [
+      {
+       "entity": "sensor.humidity",
+       "size": "2x2"
+      },
+      {
+       "entity": "sensor.hallway_temp",
+       "size": "2x2"
+      },
+      {
+       "entity": "sensor.power",
+       "size": "2x2",
+       "features": []
+      }
+     ]
+    }
+   ]
+  },
+  "layout_bedside": {
+   "name": "Bedside",
+   "title": "Bedroom",
+   "board": "dlc35010r",
+   "layout": "bedside",
+   "pages": [
+    {
+     "title": "Bedroom",
+     "tiles": [
+      {
+       "entity": "light.desk",
+       "size": "2x1"
+      },
+      {
+       "entity": "lock.front_door"
+      },
+      {
+       "entity": "alarm_control_panel.home"
+      },
+      {
+       "entity": "climate.living"
+      },
+      {
+       "entity": "sensor.hallway_temp"
+      },
+      {
+       "entity": "script.good_morning"
+      },
+      {
+       "entity": "scene.movie_night"
+      }
+     ]
+    }
+   ]
+  },
+  "layout_bedside_mixed": {
+   "name": "Bedside beside a grid",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "Night",
+     "layout": "bedside",
+     "tiles": [
+      {
+       "entity": "light.hall"
+      },
+      {
+       "entity": "switch.coffee"
+      }
+     ]
+    },
+    {
+     "title": "Room",
+     "tiles": [
+      {
+       "entity": "light.kitchen_ceiling"
+      },
+      {
+       "entity": "cover.shade"
+      }
+     ]
+    },
+    {
+     "title": "Just the time",
+     "layout": "bedside",
+     "tiles": []
+    }
+   ]
+  },
+  "look_material": {
+   "name": "Every kind, material",
+   "title": "All",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "All kinds",
+     "tiles": [
+      {
+       "entity": "light.kitchen_ceiling",
+       "size": "2x1"
+      },
+      {
+       "entity": "light.kitchen_counter",
+       "size": "2x2"
+      },
+      {
+       "entity": "light.hall",
+       "size": "2x1"
+      },
+      {
+       "entity": "light.desk",
+       "size": "2x1",
+       "features": [
+        "brightness"
+       ]
+      },
+      {
+       "entity": "light.kitchen_ceiling",
+       "size": "2x1",
+       "features": [
+        "color"
+       ]
+      },
+      {
+       "entity": "light.desk",
+       "tap": "none"
+      },
+      {
+       "entity": "climate.kitchen"
+      },
+      {
+       "entity": "climate.living",
+       "size": "2x2"
+      },
+      {
+       "entity": "climate.living",
+       "size": "1x1"
+      },
+      {
+       "entity": "cover.kitchen_blind",
+       "size": "2x1"
+      },
+      {
+       "entity": "cover.shade"
+      },
+      {
+       "entity": "cover.shade",
+       "size": "2x1"
+      },
+      {
+       "entity": "cover.garage"
+      },
+      {
+       "entity": "switch.coffee"
+      },
+      {
+       "entity": "switch.heater",
+       "name": "Towels"
+      },
+      {
+       "entity": "input_boolean.guests",
+       "icon": "mdi:account-group"
+      },
+      {
+       "entity": "automation.night"
+      },
+      {
+       "entity": "valve.garden"
+      },
+      {
+       "entity": "siren.alarm"
+      },
+      {
+       "entity": "script.good_morning"
+      },
+      {
+       "entity": "scene.movie_night"
+      },
+      {
+       "entity": "button.doorbell"
+      },
+      {
+       "entity": "script.good_morning",
+       "tap": [
+        {
+         "action": "script.turn_on",
+         "target": {
+          "entity_id": "script.good_morning"
+         }
+        }
+       ]
+      },
+      {
+       "entity": "fan.kitchen_hood",
+       "size": "2x1"
+      },
+      {
+       "entity": "fan.ceiling"
+      },
+      {
+       "entity": "media_player.living_tv"
+      },
+      {
+       "entity": "media_player.living_tv",
+       "size": "2x2"
+      },
+      {
+       "entity": "media_player.kitchen_radio",
+       "size": "1x1"
+      },
+      {
+       "entity": "lock.front_door"
+      },
+      {
+       "entity": "alarm_control_panel.home"
+      },
+      {
+       "entity": "alarm_control_panel.shed"
+      },
+      {
+       "entity": "sensor.hallway_temp"
+      },
+      {
+       "entity": "sensor.humidity",
+       "size": "2x1"
+      },
+      {
+       "entity": "sensor.power",
+       "size": "2x1",
+       "min": 0,
+       "max": 3000
+      },
+      {
+       "entity": "sensor.status"
+      },
+      {
+       "entity": "binary_sensor.window"
+      },
+      {
+       "entity": "person.anna"
+      },
+      {
+       "entity": "input_select.mode"
+      },
+      {
+       "entity": "select.fan_speed"
+      },
+      {
+       "entity": "input_number.target"
+      },
+      {
+       "entity": "number.volume",
+       "size": "2x1"
+      },
+      {
+       "entity": "vacuum.robot",
+       "size": "2x1"
+      },
+      {
+       "entity": "timer.eggs",
+       "size": "2x1"
+      },
+      {
+       "entity": "weather.home"
+      },
+      {
+       "entity": "sun.sun"
+      },
+      {
+       "entity": "light.odd_name"
+      },
+      {
+       "entity": "light.missing_one"
+      },
+      {
+       "tile": "clock"
+      },
+      {
+       "tile": "lumilang",
+       "node": {
+        "type": "label",
+        "id": "hello",
+        "text": "Hello"
+       },
+       "bindings": {},
+       "actions": {}
+      }
+     ]
+    }
+   ],
+   "look": "material"
+  },
+  "look_glass": {
+   "name": "Every kind, glass",
+   "title": "All",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "All kinds",
+     "tiles": [
+      {
+       "entity": "light.kitchen_ceiling",
+       "size": "2x1"
+      },
+      {
+       "entity": "light.kitchen_counter",
+       "size": "2x2"
+      },
+      {
+       "entity": "light.hall",
+       "size": "2x1"
+      },
+      {
+       "entity": "light.desk",
+       "size": "2x1",
+       "features": [
+        "brightness"
+       ]
+      },
+      {
+       "entity": "light.kitchen_ceiling",
+       "size": "2x1",
+       "features": [
+        "color"
+       ]
+      },
+      {
+       "entity": "light.desk",
+       "tap": "none"
+      },
+      {
+       "entity": "climate.kitchen"
+      },
+      {
+       "entity": "climate.living",
+       "size": "2x2"
+      },
+      {
+       "entity": "climate.living",
+       "size": "1x1"
+      },
+      {
+       "entity": "cover.kitchen_blind",
+       "size": "2x1"
+      },
+      {
+       "entity": "cover.shade"
+      },
+      {
+       "entity": "cover.shade",
+       "size": "2x1"
+      },
+      {
+       "entity": "cover.garage"
+      },
+      {
+       "entity": "switch.coffee"
+      },
+      {
+       "entity": "switch.heater",
+       "name": "Towels"
+      },
+      {
+       "entity": "input_boolean.guests",
+       "icon": "mdi:account-group"
+      },
+      {
+       "entity": "automation.night"
+      },
+      {
+       "entity": "valve.garden"
+      },
+      {
+       "entity": "siren.alarm"
+      },
+      {
+       "entity": "script.good_morning"
+      },
+      {
+       "entity": "scene.movie_night"
+      },
+      {
+       "entity": "button.doorbell"
+      },
+      {
+       "entity": "script.good_morning",
+       "tap": [
+        {
+         "action": "script.turn_on",
+         "target": {
+          "entity_id": "script.good_morning"
+         }
+        }
+       ]
+      },
+      {
+       "entity": "fan.kitchen_hood",
+       "size": "2x1"
+      },
+      {
+       "entity": "fan.ceiling"
+      },
+      {
+       "entity": "media_player.living_tv"
+      },
+      {
+       "entity": "media_player.living_tv",
+       "size": "2x2"
+      },
+      {
+       "entity": "media_player.kitchen_radio",
+       "size": "1x1"
+      },
+      {
+       "entity": "lock.front_door"
+      },
+      {
+       "entity": "alarm_control_panel.home"
+      },
+      {
+       "entity": "alarm_control_panel.shed"
+      },
+      {
+       "entity": "sensor.hallway_temp"
+      },
+      {
+       "entity": "sensor.humidity",
+       "size": "2x1"
+      },
+      {
+       "entity": "sensor.power",
+       "size": "2x1",
+       "min": 0,
+       "max": 3000
+      },
+      {
+       "entity": "sensor.status"
+      },
+      {
+       "entity": "binary_sensor.window"
+      },
+      {
+       "entity": "person.anna"
+      },
+      {
+       "entity": "input_select.mode"
+      },
+      {
+       "entity": "select.fan_speed"
+      },
+      {
+       "entity": "input_number.target"
+      },
+      {
+       "entity": "number.volume",
+       "size": "2x1"
+      },
+      {
+       "entity": "vacuum.robot",
+       "size": "2x1"
+      },
+      {
+       "entity": "timer.eggs",
+       "size": "2x1"
+      },
+      {
+       "entity": "weather.home"
+      },
+      {
+       "entity": "sun.sun"
+      },
+      {
+       "entity": "light.odd_name"
+      },
+      {
+       "entity": "light.missing_one"
+      },
+      {
+       "tile": "clock"
+      },
+      {
+       "tile": "lumilang",
+       "node": {
+        "type": "label",
+        "id": "hello",
+        "text": "Hello"
+       },
+       "bindings": {},
+       "actions": {}
+      }
+     ]
+    }
+   ],
+   "look": "glass"
+  },
+  "look_glass_week": {
+   "name": "Week, glass",
+   "title": "Weather",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "Weather",
+     "tiles": [
+      {
+       "entity": "weather.home",
+       "size": "2x2"
+      },
+      {
+       "entity": "weather.home",
+       "size": "2x2",
+       "features": []
+      },
+      {
+       "entity": "sensor.hallway_temp"
+      }
+     ]
+    }
+   ],
+   "look": "glass"
+  },
+  "look_material_bedside": {
+   "name": "Bedside, material",
+   "title": "Bedroom",
+   "board": "dlc35010r",
+   "layout": "bedside",
+   "pages": [
+    {
+     "title": "Bedroom",
+     "tiles": [
+      {
+       "entity": "light.desk",
+       "size": "2x1"
+      },
+      {
+       "entity": "lock.front_door"
+      },
+      {
+       "entity": "alarm_control_panel.home"
+      },
+      {
+       "entity": "climate.living"
+      },
+      {
+       "entity": "sensor.hallway_temp"
+      },
+      {
+       "entity": "script.good_morning"
+      },
+      {
+       "entity": "scene.movie_night"
+      }
+     ]
+    }
+   ],
+   "look": "material"
+  },
+  "look_glass_pages": {
+   "name": "Pages, glass",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "List",
+     "layout": "list",
+     "tiles": [
+      {
+       "entity": "light.kitchen_ceiling"
+      },
+      {
+       "entity": "climate.kitchen"
+      },
+      {
+       "entity": "switch.coffee"
+      }
+     ]
+    },
+    {
+     "title": "Split",
+     "layout": "split",
+     "tiles": [
+      {
+       "entity": "climate.living"
+      },
+      {
+       "entity": "light.desk"
+      },
+      {
+       "entity": "light.hall"
+      },
+      {
+       "entity": "sensor.power"
+      }
+     ]
+    },
+    {
+     "title": "Sections",
+     "layout": "sections",
+     "tiles": [
+      {
+       "entity": "sensor.humidity"
+      },
+      {
+       "entity": "light.kitchen_counter"
+      },
+      {
+       "entity": "sensor.status"
+      },
+      {
+       "entity": "switch.heater"
+      }
+     ]
+    },
+    {
+     "title": "Hero",
+     "layout": "hero",
+     "tiles": [
+      {
+       "entity": "media_player.kitchen_radio"
+      },
+      {
+       "entity": "light.hall"
+      }
+     ]
+    }
+   ],
+   "look": "glass"
+  },
+  "header_title_placed": {
+   "name": "Placed",
+   "title": "Placed",
+   "board": "esp32_8048s070c",
+   "header": "title",
+   "pages": [
+    {
+     "title": "Lights",
+     "tiles": [
+      {
+       "entity": "light.kitchen_ceiling",
+       "at": [
+        3,
+        2
+       ]
+      },
+      {
+       "entity": "climate.kitchen",
+       "size": "2x2",
+       "at": [
+        1,
+        1
+       ]
+      },
+      {
+       "entity": "light.kitchen_counter",
+       "at": [
+        3,
+        2
+       ]
+      },
+      {
+       "entity": "switch.coffee",
+       "at": [
+        9,
+        9
+       ]
+      },
+      {
+       "entity": "cover.kitchen_blind"
+      }
+     ]
+    },
+    {
+     "title": "More",
+     "tiles": [
+      {
+       "entity": "light.kitchen_ceiling"
+      },
+      {
+       "entity": "light.kitchen_counter"
+      },
+      {
+       "entity": "climate.kitchen"
+      },
+      {
+       "entity": "cover.kitchen_blind"
+      },
+      {
+       "entity": "switch.coffee"
+      },
+      {
+       "entity": "script.good_morning"
+      },
+      {
+       "entity": "fan.kitchen_hood"
+      }
+     ]
+    }
+   ]
+  },
+  "header_none": {
+   "name": "Bare",
+   "title": "Bare",
+   "board": "dlc35010r",
+   "header": "none",
+   "pages": [
+    {
+     "tiles": [
+      {
+       "entity": "light.kitchen_ceiling"
+      },
+      {
+       "entity": "light.kitchen_counter"
+      },
+      {
+       "entity": "climate.kitchen"
+      },
+      {
+       "entity": "cover.kitchen_blind"
+      },
+      {
+       "entity": "switch.coffee"
+      },
+      {
+       "entity": "script.good_morning"
+      },
+      {
+       "entity": "fan.kitchen_hood"
+      },
+      {
+       "entity": "light.kitchen_ceiling"
+      },
+      {
+       "entity": "light.kitchen_counter"
+      },
+      {
+       "entity": "climate.kitchen"
+      },
+      {
+       "entity": "cover.kitchen_blind"
+      },
+      {
+       "entity": "switch.coffee"
+      },
+      {
+       "entity": "script.good_morning"
+      },
+      {
+       "entity": "fan.kitchen_hood"
+      }
+     ]
+    }
+   ]
+  },
+  "agenda": {
+   "name": "Agenda",
+   "title": "Calendar",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "Calendar",
+     "tiles": [
+      {
+       "entity": "calendar.family",
+       "size": "2x2"
+      },
+      {
+       "entity": "calendar.family",
+       "size": "2x2",
+       "features": []
+      },
+      {
+       "entity": "sensor.hallway_temp"
+      }
+     ]
+    }
+   ]
+  },
+  "sun_arc": {
+   "name": "Sun arc",
+   "title": "Sun",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "Sun",
+     "tiles": [
+      {
+       "entity": "sun.sun",
+       "size": "2x2"
+      },
+      {
+       "entity": "sun.sun",
+       "size": "2x2",
+       "features": []
+      },
+      {
+       "entity": "sun.sun"
+      }
+     ]
+    }
+   ]
+  },
+  "presence": {
+   "name": "Presence",
+   "title": "Home",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "Home",
+     "tiles": [
+      {
+       "entity": "person.anna",
+       "size": "2x1"
+      },
+      {
+       "entity": "person.anna",
+       "size": "2x1",
+       "features": []
+      },
+      {
+       "entity": "person.anna"
+      }
+     ]
+    }
+   ]
+  },
+  "todo_list": {
+   "name": "To-do list",
+   "title": "Lists",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "Lists",
+     "tiles": [
+      {
+       "entity": "todo.shopping",
+       "size": "2x2"
+      },
+      {
+       "entity": "todo.readonly",
+       "size": "2x2"
+      },
+      {
+       "entity": "todo.shopping",
+       "size": "2x2",
+       "features": []
+      },
+      {
+       "entity": "sensor.hallway_temp"
+      }
+     ]
+    }
+   ]
+  },
+  "robot_card": {
+   "name": "Robot card",
+   "title": "Robots",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "Robots",
+     "tiles": [
+      {
+       "entity": "vacuum.robot",
+       "size": "2x2"
+      },
+      {
+       "entity": "lawn_mower.mower",
+       "size": "2x2"
+      },
+      {
+       "entity": "lawn_mower.mower",
+       "size": "2x2",
+       "tap": "none"
+      },
+      {
+       "entity": "vacuum.robot",
+       "size": "2x2",
+       "features": []
+      }
+     ]
+    }
+   ]
+  },
+  "alarm_card": {
+   "name": "Alarm card",
+   "title": "Alarm",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "Alarm",
+     "tiles": [
+      {
+       "entity": "alarm_control_panel.home",
+       "size": "2x2",
+       "features": [
+        "status"
+       ]
+      },
+      {
+       "entity": "alarm_control_panel.home",
+       "size": "2x2",
+       "write": true,
+       "features": [
+        "status"
+       ]
+      },
+      {
+       "entity": "alarm_control_panel.shed",
+       "size": "2x2",
+       "write": true,
+       "features": [
+        "status"
+       ]
+      },
+      {
+       "entity": "alarm_control_panel.shed",
+       "size": "2x2"
+      }
+     ]
+    }
+   ]
+  },
+  "weather_page": {
+   "name": "Weather page",
+   "title": "Weather",
+   "board": "dlc35010r",
+   "layout": "focus",
+   "pages": [
+    {
+     "title": "Weather",
+     "tiles": [
+      {
+       "entity": "weather.home",
+       "size": "2x2"
+      }
+     ]
+    }
+   ]
+  },
+  "filled_pages": {
+   "name": "Filled",
+   "title": "Filled",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "One",
+     "fill": true,
+     "tiles": [
+      {
+       "entity": "light.kitchen_ceiling"
+      }
+     ]
+    },
+    {
+     "title": "Two",
+     "fill": true,
+     "tiles": [
+      {
+       "entity": "light.kitchen_ceiling",
+       "size": "2x1"
+      },
+      {
+       "entity": "switch.coffee"
+      }
+     ]
+    },
+    {
+     "title": "Three",
+     "fill": true,
+     "tiles": [
+      {
+       "entity": "light.hall"
+      },
+      {
+       "entity": "sensor.hallway_temp"
+      },
+      {
+       "entity": "cover.shade"
+      }
+     ]
+    },
+    {
+     "title": "Mixed",
+     "fill": true,
+     "tiles": [
+      {
+       "entity": "climate.kitchen",
+       "size": "2x2"
+      },
+      {
+       "entity": "fan.kitchen_hood"
+      },
+      {
+       "entity": "switch.coffee"
+      },
+      {
+       "entity": "scene.movie_night"
+      },
+      {
+       "entity": "light.desk",
+       "size": "2x1"
+      },
+      {
+       "entity": "sensor.power"
+      },
+      {
+       "entity": "lock.front_door"
+      },
+      {
+       "entity": "media_player.living_tv",
+       "size": "2x2"
+      }
+     ]
+    },
+    {
+     "title": "Not filled",
+     "tiles": [
+      {
+       "entity": "light.kitchen_ceiling"
+      }
+     ]
+    },
+    {
+     "title": "List",
+     "layout": "list",
+     "fill": true,
+     "tiles": [
+      {
+       "entity": "light.kitchen_ceiling"
+      },
+      {
+       "entity": "switch.coffee"
+      }
+     ]
+    }
+   ]
+  },
+  "filled_lone": {
+   "name": "Lone",
+   "title": "Lone",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "Hall",
+     "fill": true,
+     "tiles": [
+      {
+       "entity": "switch.coffee"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "glasses": {
+  "kitchen": [
+   "dark",
+   "light"
+  ],
+  "stress30": [
+   "dark"
+  ],
+  "every_kind": [
+   "dark",
+   null
+  ],
+  "pages": [
+   "seed"
+  ],
+  "panel_look": [
+   null
+  ],
+  "light_look": [
+   "light"
+  ],
+  "empty": [
+   "dark"
+  ],
+  "layout_scroll": [
+   "dark"
+  ],
+  "layout_carousel": [
+   "dark"
+  ],
+  "layout_focus": [
+   "dark"
+  ],
+  "layout_mixed": [
+   "seed"
+  ],
+  "scripts": [
+   "dark"
+  ],
+  "layout_hero": [
+   "dark"
+  ],
+  "layout_list": [
+   "dark"
+  ],
+  "layout_split": [
+   "dark"
+  ],
+  "layout_sections": [
+   "dark",
+   "light"
+  ],
+  "layout_pages": [
+   "dark"
+  ],
+  "weather_week": [
+   "dark",
+   "light"
+  ],
+  "layout_bedside": [
+   "dark",
+   "light"
+  ],
+  "layout_bedside_mixed": [
+   "dark"
+  ],
+  "look_material": [
+   "dark",
+   "light",
+   null
+  ],
+  "look_glass": [
+   "dark",
+   "light",
+   null
+  ],
+  "look_glass_week": [
+   "light"
+  ],
+  "look_material_bedside": [
+   "dark"
+  ],
+  "look_glass_pages": [
+   "dark"
+  ],
+  "agenda": [
+   "dark",
+   "light"
+  ],
+  "sun_arc": [
+   "dark",
+   "light"
+  ],
+  "presence": [
+   "dark",
+   "light"
+  ],
+  "todo_list": [
+   "dark",
+   "light"
+  ],
+  "robot_card": [
+   "dark",
+   "light"
+  ],
+  "alarm_card": [
+   "dark",
+   "light"
+  ],
+  "weather_page": [
+   "dark",
+   "light"
+  ]
+ },
+ "scripts": {
+  "script.good_morning": {
+   "service": "script.good_morning",
+   "fields": {}
+  },
+  "script.set_ac": {
+   "service": "script.set_ac",
+   "fields": {
+    "temperature": {
+     "name": "Temperature",
+     "default": 21,
+     "selector": {
+      "number": {
+       "min": 16,
+       "max": 30,
+       "step": 0.5
+      }
+     }
+    },
+    "mode": {
+     "selector": {
+      "select": {
+       "options": [
+        "cool",
+        "heat"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "script.projector": {
+   "service": "script.projector",
+   "fields": {
+    "power": {
+     "name": "Power",
+     "selector": {
+      "boolean": {}
+     }
+    }
+   }
+  },
+  "script.tv_input": {
+   "service": "script.tv_input",
+   "fields": {
+    "source": {
+     "default": "hdmi2",
+     "selector": {
+      "select": {
+       "options": [
+        {
+         "value": "hdmi1",
+         "label": "Console"
+        },
+        {
+         "value": "hdmi2",
+         "label": "Chromecast"
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}

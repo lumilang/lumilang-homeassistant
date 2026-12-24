@@ -1,0 +1,248 @@
+import { useEffect, useMemo, useState } from "preact/hooks";
+import { REMEMBERED } from "../route";
+import { useSubscription } from "../util";
+import type { Design, Panel } from "../api/types";
+import { useApp } from "../context";
+import { thumbBox, thumbScale } from "../editor/Glass";
+import { isPaper } from "../editor/paper";
+import { boardById } from "../model/boards";
+import type { CompilerInfo } from "../compile/index";
+import { localCompile } from "../model/layout";
+import { RenderedThumb, useDrawInfo } from "../setup/draw";
+import { Dialog } from "../ui/Dialog";
+import { Icon } from "../ui/Icon";
+import { Menu } from "../ui/Menu";
+import { Setup } from "../setup/Setup";
+import { AI } from "../setup/featured";
+import { designOf, styleFor, type Choice, type Start } from "../setup/model";
+import { aiKey } from "../editor/Editor";
+import { BoardPicker } from "./BoardPicker";
+import { InstallDialog } from "./InstallDialog";
+import { ChangeDesign, PanelRow, ShowOnPanels } from "./PanelRow";
+import { CopyLayoutDialog, ImportDialog, exportDesign } from "./DesignFiles";
+import { HomeUpdates } from "../store/HomeUpdates";
+
+/** What a design's layout depends on: its tiles, board, and the states of its entities (not the whole house). */
+function drawKey(design: Design, hass: ReturnType<typeof useApp>["hass"]): string {
+  const ids = design.pages.flatMap((p) => p.tiles.map((t) => t.entity ?? ""));
+  return JSON.stringify([design.pages, design.board, ids.map((e) => { const s = hass.states[e]; return s ? [s.state, s.attributes] : null; })]);
+}
+
+/** A design's card: its first screen as the panel draws it (the renderer the integration ships). */
+function Thumb({ design, info }: { design: Design; info: CompilerInfo | null | undefined }) {
+  const { hass, api, boards } = useApp();
+  const board = boardById(boards, design.board);
+  return (
+    <div class="dthumb">
+      <RenderedThumb api={api} board={board} design={design} hass={hass} info={info} px={thumbScale(board, cardThumb())} label={design.name} light={lightGlass(design, board)} />
+    </div>
+  );
+}
+
+const cardThumb = () => ((globalThis.innerWidth || 1024) < 600 ? thumbBox() : 240);
+
+/** Whether a card's glass is light as the panel draws it, as the editor does: the Light look, or an e-paper board
+ * (Home Assistant's own look is its server theme, dark by default on a panel: theme.py `frontend`). */
+const lightGlass = (d: Design, board: ReturnType<typeof boardById>): boolean => d.theme === "ha_light" || isPaper(board);
+
+export function Home() {
+  const { api, t, navigate, toast, hass, boards } = useApp();
+  const info = useDrawInfo(api);
+  const [designs, setDesigns] = useState<Design[] | null>(null);
+  const [panels, setPanels] = useState<Panel[]>([]);
+  const [waiting, setWaiting] = useState(0);
+  // Pinned store screens with a newer version: a row each with its chip, and a count on the Store button (HA-76).
+  const [updates, setUpdates] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  // The setup (HA-48): the board picker, then its own steps; what the board step answered, kept for Back.
+  const [picker, setPicker] = useState<Partial<Start> | null>(null);
+  const [setup, setSetup] = useState<Start | null>(null);
+  const [install, setInstall] = useState<{ design?: Design | null; replace?: string } | null>(null);
+  const [change, setChange] = useState<Panel | null>(null);
+  const [del, setDel] = useState<Design | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [copyInto, setCopyInto] = useState<Design | null>(null);
+  const [showOn, setShowOn] = useState<Design | null>(null);
+
+  const load = () => api.listDesigns().then(setDesigns).catch((e) => setError(e?.message ?? String(e)));
+  useSubscription(() => api.subscribeDesigns(setDesigns), load, [api]);
+  // The first open makes the first display (HA-55); the list shows once that is answered, so the empty state never
+  // flashes before it. A release without `seed` lists as it is.
+  const [seeded, setSeeded] = useState(!api.seed);
+  // The first display starts in HA's look as this page shows it (light or dark), as a new one from the setup does.
+  useEffect(() => { api.seed?.(styleFor(hass)).catch(() => null).finally(() => setSeeded(true)); }, [api]);
+  useSubscription(() => api.subscribeFleet((f) => {
+    setPanels(f.panels);
+    setWaiting(f.found.filter((x) => x.state === "waiting" && x.heard && !x.ignored).length);
+  }), () => api.listPanels().then(setPanels).catch(() => {}), [api]);
+  const fail = (e: any) => toast(t("common.error", { reason: e?.message ?? String(e) }));
+  let remembered: string | null = null;
+  try { remembered = localStorage.getItem(REMEMBERED); } catch { /* storage blocked */ }
+
+  /** The design as the setup chose it: created, then saved with its choices, and opened. */
+  const finish = async (c: Choice) => {
+    const d = await api.createDesign({ name: c.name, board: c.board, area_id: c.area_id });
+    // The name as stored (a taken one numbered, HA-56): the save after it must not ask for the asked one again.
+    const chosen = designOf({ ...c, name: d.name }, d, hass, boardById(boards, c.board));
+    // Created already: a save that fails opens it as created, and says so, rather than offer to create it twice.
+    if (JSON.stringify(chosen) !== JSON.stringify(d)) await api.updateDesign(d.id, d.rev, chosen).catch(fail);
+    // The panel picked in the first step shows it now, as ticking "Show on panels" would.
+    if (c.panel_id) await api.assign(d.id, [c.panel_id]).catch(fail);
+    if (c.start === AI) try { sessionStorage.setItem(aiKey(d.id), "1"); } catch { /* storage blocked: the editor's AI button still opens it */ }
+    navigate(`/design/${d.id}`);
+  };
+
+  if (error) {
+    return (
+      <div class="pad">
+        <div class="alert err" role="alert"><Icon name="alert-circle-outline" /><span class="grow">{t("common.error", { reason: error })}</span>
+          <button class="btn text" onClick={() => { setError(null); load(); }}>{t("common.retry")}</button></div>
+      </div>
+    );
+  }
+  if (!designs || !seeded) return <div class="pad muted" aria-busy="true">{t("common.loading")}</div>;
+
+  const firstRun = designs.length === 0 && panels.length === 0;
+  // A panel showing a display is on that display's card; the rest are listed apart (HA-55).
+  const unshown = panels.filter((p) => !designs.some((d) => d.id === p.design_id || d.panels.includes(p.panel_id)));
+  return (
+    <div class="pad">
+      {api.kind === "mock" && <div class="alert" style={{ marginBottom: 16 }}><Icon name="information-outline" />{t("home.mock")}</div>}
+      {remembered && (
+        <div class="alert" style={{ marginBottom: 16, alignItems: "center" }}>
+          <Icon name="tablet-dashboard" />
+          <span class="grow">{t("home.remembered", { id: remembered })}</span>
+          <a class="btn text" href={`?panel=${encodeURIComponent(remembered)}`}>{t("home.remembered_open")}</a>
+        </div>
+      )}
+      {waiting > 0 && (
+        <div class="alert warn" role="status" style={{ marginBottom: 16, alignItems: "center" }}>
+          <Icon name="tablet-dashboard" />
+          <span class="grow">{t("home.waiting", { n: waiting })}</span>
+          <button class="btn text" onClick={() => navigate("/panels")}>{t("home.waiting_review")}</button>
+        </div>
+      )}
+      {firstRun ? (
+        <div class="card hero">
+          <div>
+            <h2>{t("home.empty.title")}</h2>
+            <p>{t("home.empty.body")}</p>
+            <div class="acts">
+              <button class="btn big" onClick={() => setPicker({})}><Icon name="view-grid-plus" />{t("home.empty.design")}</button>
+              <button class="btn out big" onClick={() => setInstall({ design: null })}><Icon name="usb" />{t("home.empty.have")}</button>
+              {api.linkStatus && <button class="btn out big" onClick={() => navigate("/ai")}><Icon name="robot-outline" />{t("cai.title")}</button>}
+              {api.storeList && <button class="btn out big" onClick={() => navigate("/store")} title={t("home.store.title")}><Icon name="cart-outline" />{t("home.store")}</button>}
+            </div>
+          </div>
+          <HeroArt />
+        </div>
+      ) : (
+        <>
+          {/* Add a display sits in the section's header, as HA's lists put theirs: the cards are only displays. */}
+          <div class="row sect-head">
+            <h2 class="sect grow" style={{ margin: 0 }}>{t("home.displays")}</h2>
+            {api.linkStatus && <button class="btn text" onClick={() => navigate("/ai")} title={t("cai.card")}><Icon name="robot-outline" />{t("cai.title")}</button>}
+            {api.storeList && <button class="btn text" onClick={() => navigate("/store")} title={t("home.store.title")}><Icon name="cart-outline" />{t("home.store")}{updates > 0 && <span class="chip info">{updates}</span>}</button>}
+            {api.importDesign && <button class="btn text" onClick={() => setImporting(true)}><Icon name="upload" />{t("design.import")}</button>}
+            <button class="btn" onClick={() => setPicker({})}><Icon name="plus" />{t("home.new")}</button>
+          </div>
+          <HomeUpdates panels={panels} onCount={setUpdates} />
+          <div class="grid-d">
+            {designs.map((d) => (
+              <DesignCard design={d} info={info} panels={panels} onInstall={() => setInstall({ design: d })} onShowOn={panels.length ? () => setShowOn(d) : undefined} onDelete={() => setDel(d)}
+                onDuplicate={() => api.duplicateDesign(d.id).catch(fail)}
+                onExport={api.exportDesign ? () => exportDesign(api, d, t, toast) : undefined}
+                onCopyLayout={api.copyLayout ? () => setCopyInto(d) : undefined} />
+            ))}
+          </div>
+          <div class="row sect-head">
+            <h2 class="sect grow" style={{ margin: 0 }}>{t("home.unshown")}</h2>
+            <a class="btn text" href="?device">{t("home.this_browser")}</a>
+            <button class="btn text" onClick={() => setInstall({ design: null })}><Icon name="usb" />{t("home.install")}</button>
+            <button class="btn text" onClick={() => navigate("/panels")}><Icon name="tablet-dashboard" />{t("home.manage_panels")}</button>
+          </div>
+          <div class="card plist">
+            {unshown.length === 0 && <div class="empty-p">{panels.length ? t("home.all_shown") : t("home.no_panels")}</div>}
+            {unshown.map((p) => <PanelRow p={p} designs={designs} onChange={() => setChange(p)} />)}
+          </div>
+        </>
+      )}
+      {picker && <BoardPicker initial={Object.keys(picker).length ? picker : undefined} panels={panels} designs={designs} taken={designs.map((d) => d.name)} onClose={() => setPicker(null)} onNext={(s) => { setPicker(null); setSetup(s); }} />}
+      {setup && <Setup start={setup} onClose={() => setSetup(null)} onBack={(s) => { setSetup(null); setPicker(s); }} onDone={finish} />}
+      {install && <InstallDialog onClose={() => setInstall(null)} design={install.design} designs={designs} replacePanel={install.replace} />}
+      {importing && <ImportDialog onClose={() => setImporting(false)} onDone={(d) => { setImporting(false); toast(t("design.imported", { name: d.name }), { label: t("design.open"), run: () => navigate(`/design/${d.id}`) }); }} />}
+      {copyInto && <CopyLayoutDialog design={copyInto} designs={designs} onClose={() => setCopyInto(null)} />}
+      {showOn && <ShowOnPanels design={showOn} panels={panels} onClose={() => setShowOn(null)} />}
+      {change && <ChangeDesign panel={change} designs={designs} onClose={() => setChange(null)}
+        onPick={() => { setChange(null); setPicker({ panel_id: change.panel_id, area_id: change.area_id ?? null }); }} />}
+      {del && (
+        <Dialog title={t("design.delete_title", { name: del.name })} onClose={() => setDel(null)} footer={<>
+          <button class="btn text" onClick={() => setDel(null)}>{t("common.cancel")}</button>
+          <button class="btn" style={{ background: "var(--error-color)" }} onClick={async () => { const d = del; setDel(null); try { await api.deleteDesign(d.id); } catch (e) { fail(e); } load(); }}>{t("design.delete")}</button>
+        </>}>
+          <p style={{ margin: 0 }}>{t("design.delete_body")}</p>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+function DesignCard({ design: d, info, panels, onInstall, onShowOn, onDelete, onDuplicate, onExport, onCopyLayout }: {
+  design: Design; info: CompilerInfo | null | undefined; panels: Panel[]; onInstall: () => void; onShowOn?: () => void; onDelete: () => void; onDuplicate: () => void; onExport?: () => void; onCopyLayout?: () => void;
+}) {
+  const { t, hass, boards, navigate } = useApp();
+  const mine = panels.filter((p) => p.design_id === d.id || d.panels.includes(p.panel_id));
+  const b = boardById(boards, d.board);
+  const key = drawKey(d, hass);
+  // A panel on another board shows the design reflowed: say so when that splits it into pages.
+  const adapted = useMemo(() => mine
+    .filter((p) => p.board && p.board !== d.board && boards.some((x) => x.id === p.board))
+    .map((p) => ({ board: boardById(boards, p.board), n: localCompile(d, boardById(boards, p.board), hass).pages }))
+    .find((x) => x.n > 1), [key, mine.map((p) => p.board).join(), boards]);
+  return (
+    <div class="card dcard">
+      <button class="open" onClick={() => navigate(`/design/${d.id}`)} aria-label={t("design.open_name", { name: d.name })}>
+        <Thumb design={d} info={info} />
+        <div class="dmeta">
+          <b>{d.name}</b>
+          <span class="muted">{b.name}</span>
+          <span class={`chip ${mine.length ? "ok" : ""}`} style={{ justifySelf: "start" }}>
+            {mine.length ? t("design.card.on", { panels: mine.map((p) => p.name).join(", ") }) : t("design.card.none")}
+          </span>
+          {adapted && <span class="fine">{t("design.card.adapted", { board: adapted.board.name, n: adapted.n })}</span>}
+          {!!d.broken && <span class="chip warn" style={{ justifySelf: "start" }}>{t("design.card.broken", { n: d.broken })}</span>}
+          {!d.pages.some((p) => p.tiles.length) && <span class="fine dempty">{t("design.card.empty")}</span>}
+        </div>
+      </button>
+      <Menu class="more" label={t("design.menu", { name: d.name })} items={[
+        { label: t("design.open"), icon: "pencil", run: () => navigate(`/design/${d.id}`) },
+        ...(onShowOn ? [{ label: t("design.show_on"), icon: "tablet-dashboard", run: onShowOn }] : []),
+        { label: t("home.install"), icon: "usb", run: onInstall },
+        { label: t("design.duplicate"), icon: "content-copy", run: onDuplicate },
+        ...(onCopyLayout ? [{ label: t("design.copy_layout"), icon: "content-paste", run: onCopyLayout }] : []),
+        ...(onExport ? [{ label: t("design.export"), icon: "download", run: onExport }] : []),
+        { label: t("design.delete"), icon: "delete-outline", danger: true, run: onDelete },
+      ]} />
+    </div>
+  );
+}
+
+/** The empty state's picture: a panel on a wall, drawn from the theme's colours. */
+function HeroArt() {
+  return (
+    <svg width="220" height="150" viewBox="0 0 220 150" aria-hidden="true" style={{ maxWidth: "100%" }}>
+      <rect x="0" y="0" width="220" height="150" rx="16" fill="var(--df-canvas)" />
+      <rect x="45" y="28" width="130" height="94" rx="8" fill="color-mix(in srgb, black 88%, var(--primary-text-color))" />
+      <rect x="52" y="35" width="116" height="80" rx="3" fill="color-mix(in srgb, black 93%, white)" />
+      {[[58, 50], [111, 50], [58, 83], [111, 83]].map(([x, y], i) => (
+        <g>
+          <rect x={x} y={y} width="51" height="27" rx="3" fill="color-mix(in srgb, black 86%, white)" />
+          <circle cx={x + 9} cy={y + 13.5} r="6" fill={i === 0 ? "var(--df-tone-light)" : i === 2 ? "var(--df-tone-heat)" : "color-mix(in srgb, black 78%, white)"} />
+          <rect x={x + 19} y={y + 9} width="24" height="3" rx="1.5" fill="color-mix(in srgb, white 80%, black)" />
+          <rect x={x + 19} y={y + 15} width="16" height="3" rx="1.5" fill="color-mix(in srgb, white 45%, black)" />
+        </g>
+      ))}
+      <rect x="58" y="40" width="30" height="4" rx="2" fill="color-mix(in srgb, white 80%, black)" />
+    </svg>
+  );
+}

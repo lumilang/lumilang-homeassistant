@@ -1,0 +1,20 @@
+{
+ "route": "W1",
+ "method": "PUT",
+ "path": "/v1/items/0b6f2a4e-6d0a-4c4e-9f43-2b1d7f0c9a11/rating",
+ "auth": "bearer",
+ "body": {
+  "stars": 3
+ },
+ "status": 429,
+ "response": {
+  "error": "limit_exceeded",
+  "error_description": "the ratings_per_hour limit of 30 is reached; it resets 2026-10-13T10:30:00.000Z",
+  "code": "store-limit",
+  "params": {
+   "limit": "ratings_per_hour",
+   "max": 30,
+   "resetsAt": "2026-10-13T10:30:00.000Z"
+  }
+ }
+}

@@ -1,0 +1,19 @@
+# The e2e stack; harness/stack.py sets the pinned images and host ports, then onboards HA.
+name: dfha-e2e
+services:
+  mosquitto:
+    image: ${MOSQUITTO_IMAGE:?}
+    command: mosquitto -c /etc/mosquitto/mosquitto.conf
+    volumes: [./mosquitto.conf:/etc/mosquitto/mosquitto.conf:ro]
+    ports: ["127.0.0.1:${MQTT_PORT:?}:1883"]
+  homeassistant:
+    image: ${HA_IMAGE:?}
+    depends_on: [mosquitto]
+    environment: {TZ: UTC}
+    # /config is a fresh tmpfs each run; /init must stay PID 1 for s6-overlay.
+    entrypoint: ["sh", "-c", "cp -r /seed/. /config/ && exec /init"]
+    tmpfs: [/config]
+    volumes:
+      - ./config:/seed:ro
+      - ${LUMILANG_DIR:?}:/config/custom_components/lumilang:ro
+    ports: ["127.0.0.1:${HA_PORT:?}:8123"]

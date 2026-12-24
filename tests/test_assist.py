@@ -1,0 +1,259 @@
+"""HA-81: the history of an assistant's renders: list, open, delete, Try it and Preview from an entry."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+import json
+
+from homeassistant.util import dt as dt_util
+import pytest
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+from custom_components.lumilang.assist import _ref_of
+from custom_components.lumilang.assist_history import HISTORY
+from custom_components.lumilang.const import DOMAIN
+from custom_components.lumilang.designs import DESIGNS
+from custom_components.lumilang.display import CATALOGUE
+
+from .conftest import published
+
+T = f"{DOMAIN}/assist"
+DOC = {"lumilang": 1, "id": "d", "root": {"type": "label", "text": "{temp}"}}
+BROKEN = {**DOC, "id": "e"}
+FINDING = {"id": "unknown_entity", "path": "/root", "severity": "warning", "message": "light.ghost: no such entity"}
+
+
+@pytest.fixture
+async def entries(hass, mqtt_mock, panel_entry):
+    mqtt_mock.async_publish.reset_mock()
+    history = hass.data[HISTORY]
+    clean = await history.async_add(
+        "link1abc", DOC, [{"board": "480x320", "png": "AAAA"}], [], None, "480x320", {"temp": "21"}, 2
+    )
+    broken = await history.async_add("link1abc", BROKEN, [], [{**FINDING, "severity": "error"}, FINDING], "v", None)
+    return clean, broken
+
+
+async def call(client, **msg) -> dict:
+    await client.send_json_auto_id(msg)
+    while (reply := await client.receive_json())["type"] == "event":
+        pass  # a session's events come between answers
+    return reply
+
+
+async def test_list_get_and_delete(hass, entries, hass_ws_client, hass_read_only_access_token):
+    clean, broken = entries
+    client = await hass_ws_client(hass)
+    listed = (await call(client, type=f"{T}/list"))["result"]["entries"]
+    assert [e["id"] for e in listed] == [broken["id"], clean["id"]]  # newest first
+    assert (listed[0]["errors"], listed[0]["warnings"], listed[1]["touch_errors"], listed[1]["pictures"]) == (
+        1,
+        1,
+        2,
+        1,
+    )
+    assert not {"document", "state", "renderings"} & set(listed[0])
+    got = (await call(client, type=f"{T}/get", entry_id=clean["id"]))["result"]
+    assert got["document"] == DOC and got["state"] == {"temp": "21"} and got["renderings"][0]["png"] == "AAAA"
+    assert (await call(client, type=f"{T}/delete", entry_id=clean["id"]))["success"]
+    assert (await call(client, type=f"{T}/get", entry_id=clean["id"]))["error"]["code"] == "not_found"
+    assert (await call(client, type=f"{T}/delete", entry_id=clean["id"]))["error"]["code"] == "not_found"
+    guest = await hass_ws_client(hass, hass_read_only_access_token)
+    asks = {"list": {}, "get": {"entry_id": "x"}, "delete": {"entry_id": "x"}, "try": {"entry_id": "x"}}
+    asks["preview"] = {"entry_id": "x", "panel_id": "disp-b2"}
+    for kind, more in asks.items():
+        assert (await call(guest, type=f"{T}/{kind}", **more))["error"]["code"] == "unauthorized"
+
+
+async def test_try_it_takes_a_history_document_and_writes_nothing(hass, entries, hass_ws_client):
+    """TrySession alone compiles a design; DocumentTry sends the entry's document as it is, with its state."""
+    clean, _ = entries
+    client = await hass_ws_client(hass)
+    designs_before = hass.data[DESIGNS].list()
+    reply = await call(client, type=f"{T}/try", entry_id=clean["id"], session="s1")
+    assert reply["success"], reply
+    leaves = {}
+    for _ in range(4):
+        event = (await client.receive_json())["event"]
+        if "leaf" in event:
+            leaves[event["leaf"]] = event["payload"]
+    assert json.loads(leaves["dn/lumilang/doc"]) == DOC and json.loads(leaves["dn/lumilang/state"]) == {"temp": "21"}
+    emit = json.dumps({"v": "page.next"})
+    assert (await call(client, type=f"{DOMAIN}/designs/try_emit", session="s1", leaf="up/lumilang/emit", payload=emit))[
+        "success"
+    ]
+    assert hass.data[DESIGNS].list() == designs_before
+
+
+async def test_preview_needs_a_confirm_for_errors_and_is_not_retained(hass, mqtt_mock, entries, hass_ws_client):
+    clean, broken = entries
+    client = await hass_ws_client(hass)
+    ask = {"type": f"{T}/preview", "panel_id": "disp-b2"}
+    refused = await call(client, entry_id=broken["id"], **ask)
+    assert refused["error"]["code"] == "has_errors" and published(mqtt_mock, "dn/lumilang/doc") == []
+    assert (await call(client, entry_id=broken["id"], confirm_errors=True, **ask))["success"]
+    await hass.async_block_till_done()
+    docs = published(mqtt_mock, "dn/lumilang/doc")
+    assert len(docs) == 1 and docs[0][1] is False and json.loads(docs[0][0]) == BROKEN
+    assert (await call(client, entry_id=clean["id"], **ask))["success"]  # a clean one needs none
+    assert (await call(client, entry_id="nope", **ask))["error"]["code"] == "not_found"
+
+
+async def test_a_version_sent_again_is_one_entry_and_its_picture_fills_it(hass, panel_entry):
+    """lumilang-mcp files a write without a picture and then its render: one version, now with the picture. A version
+    sent again (a retry) is the same entry; a picture for another board is an entry of its own; going back to an
+    older document is a new version."""
+    history = hass.data[HISTORY]
+    shot = [{"board": "480x320", "png": "AAAA"}]
+    bare = await history.async_add("link1abc", DOC, [], [], None, pad_version="p2")
+    filled = await history.async_add("link1abc", DOC, shot, [], None, "480x320", {"temp": "1"}, pad_version="p2")
+    assert filled["id"] == bare["id"] and filled["renderings"] == shot and filled["board"] == "480x320"
+    assert len(history.entries) == 1
+    assert (await history.async_add("link1abc", DOC, shot, [], None, "480x320"))["id"] == bare["id"]
+    assert (await history.async_add("link1abc", DOC, [], [], None))["id"] == bare["id"]
+    other = await history.async_add("link1abc", DOC, [{"board": "dlc35010r", "png": "BBBB"}], [], None, "dlc35010r")
+    assert other["id"] != bare["id"]
+    await history.async_add("link1abc", BROKEN, [], [], None)
+    assert len(history.entries) == 3 and (await history.async_add("link1abc", DOC, [], [], None))["id"] not in (
+        bare["id"],
+        other["id"],
+    )
+    assert (await history.async_add("link2xyz", DOC, [], [], None))["link"] == "link2xyz"[:8]  # another link
+    # A push sent late (HA was offline) for a pad version a catch-up already pulled fills that entry.
+    caught = await history.async_add("link1abc", {**DOC, "id": "c"}, [], [], None, pad_version="p9", caught_up=True)
+    await history.async_add("link1abc", {**DOC, "id": "z"}, [], [], None)
+    late = await history.async_add("link1abc", {**DOC, "id": "c"}, shot, [], None, "480x320", pad_version="p9")
+    assert late["id"] == caught["id"] and late["renderings"] == shot
+
+
+async def test_the_caps_drop_the_oldest_say_how_many_and_a_dropped_or_deleted_version_stays_known(
+    hass, panel_entry, hass_ws_client, monkeypatch
+):
+    from custom_components.lumilang import assist_history
+
+    monkeypatch.setattr(assist_history, "MAX_ENTRIES", 2)
+    history = hass.data[HISTORY]
+    first = await history.async_add("link1abc", {**DOC, "id": "1"}, [], [], None, pad_version="p1")
+    for n in (2, 3, 4):
+        await history.async_add("link1abc", {**DOC, "id": str(n)}, [], [], None, pad_version=f"p{n}")
+    assert history.dropped == 2 and first not in history.entries
+    assert history.has("p1") and history.has(first["version"])  # a catch-up will not pull it back
+    await history.async_delete(history.entries[0]["id"])
+    assert history.has("p3") and history.dropped == 2  # a delete is no drop
+    client = await hass_ws_client(hass)
+    assert (await call(client, type=f"{T}/list"))["result"]["dropped"] == 2
+    await client.send_json_auto_id({"type": f"{T}/subscribe"})
+    assert (await client.receive_json())["success"]
+    assert (await client.receive_json())["event"]["dropped"] == 2
+
+
+async def test_a_caught_up_version_is_placed_where_it_was_made(hass, panel_entry):
+    history = hass.data[HISTORY]
+    one = await history.async_add("link1abc", {**DOC, "id": "1"}, [], [], None)
+    later = await history.async_add("link1abc", {**DOC, "id": "3"}, [], [], None, when="2999-01-01T00:00:00Z")
+    old = await history.async_add(
+        "link1abc", {**DOC, "id": "2"}, [], [], None, caught_up=True, when="2000-01-01T00:00:00Z"
+    )
+    assert [e["id"] for e in history.entries] == [old["id"], one["id"], later["id"]]
+    assert old["time"] == "2000-01-01T00:00:00+00:00"
+
+
+async def test_subscribe_sends_the_list_now_and_after_each_change(
+    hass, entries, hass_ws_client, hass_read_only_access_token
+):
+    """Connect your own AI's page: the list at once, then again when a render lands or one is deleted."""
+    clean, broken = entries
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": f"{T}/subscribe"})
+    assert (await client.receive_json())["success"]
+    first = (await client.receive_json())["event"]["entries"]
+    assert [e["id"] for e in first] == [broken["id"], clean["id"]]
+    assert not {"document", "state", "renderings"} & set(first[0])
+    added = await hass.data[HISTORY].async_add("link1abc", DOC, [], [], None, "480x320")
+    assert (await client.receive_json())["event"]["entries"][0]["id"] == added["id"]
+    await hass.data[HISTORY].async_delete(clean["id"])
+    assert clean["id"] not in [e["id"] for e in (await client.receive_json())["event"]["entries"]]
+    guest = await hass_ws_client(hass, hass_read_only_access_token)
+    assert (await call(guest, type=f"{T}/subscribe"))["error"]["code"] == "unauthorized"
+
+
+BOUND = {
+    "lumilang": 1,
+    "id": "b",
+    "root": {
+        "type": "col",
+        "children": [
+            {"type": "label", "text": "{sensor.outside_temperature}"},
+            {"type": "label", "text": "{light.porch == 1 ? 'ON' : 'OFF'}"},
+            {"type": "label", "text": "{light.porch.brightness}"},
+            {"type": "label", "text": "{lr_bri}"},
+            {"type": "label", "text": "{switch.fan}"},
+        ],
+    },
+}
+
+
+async def leaves_of(client, n: int) -> dict[str, str]:
+    leaves = {}
+    for _ in range(n):
+        event = (await client.receive_json())["event"]
+        if "leaf" in event:
+            leaves[event["leaf"]] = event["payload"]
+    return leaves
+
+
+async def test_try_it_fills_the_keys_that_name_entities_and_follows_them(hass, mqtt_mock, panel_entry, hass_ws_client):
+    """An assistant binds entity ids and sends no bindings: each such key reads its entity (on and off as 1 and 0
+    where it is read as a number, as a tile's), the cloud's sample values win, a key that names nothing keeps its
+    sample, and a change is patched."""
+    hass.states.async_set("sensor.outside_temperature", "12.5")
+    hass.states.async_set("light.porch", "on", {"brightness": 180})
+    hass.states.async_set("switch.fan", "on")
+    entry = await hass.data[HISTORY].async_add(
+        "link1abc", BOUND, [], [], None, "480x320", {"lr_bri": 128, "light.porch.brightness": 200}
+    )
+    client = await hass_ws_client(hass)
+    assert (await call(client, type=f"{T}/try", entry_id=entry["id"], session="s1"))["success"]
+    leaves = await leaves_of(client, 4)
+    assert leaves["dn/lumilang/theme"] == ""  # an LCD board: the renderer's own colours
+    assert json.loads(leaves["dn/lumilang/state"]) == {
+        "sensor.outside_temperature": 12.5,
+        "light.porch": 1,
+        "light.porch.brightness": 200,
+        "lr_bri": 128,
+        "switch.fan": "on",  # read as text: HA's word, not a number
+    }
+    hass.states.async_set("light.porch", "off", {"brightness": 10})
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=5))
+    event = (await client.receive_json())["event"]
+    assert event["leaf"] == "dn/lumilang/patch" and json.loads(event["payload"]) == {"light.porch": 0}
+
+
+LIGHT = {"seed": "#009ac7", "mode": "light", "colors": {"bg": "#fafafa", "surface-1": "#ffffff", "fg": "#212121"}}
+
+
+async def test_try_it_wears_the_look_the_cloud_drew_in_on_the_size_it_drew(
+    hass, mqtt_mock, panel_entry, hass_ws_client
+):
+    """2026-10-11: an entry drawn in the home's light look at a size no catalogue board has is tried in that look, on
+    a glass of that size (the user's screen is always right)."""
+    entry = await hass.data[HISTORY].async_add(
+        "link1abc", DOC, [], [], None, "1024x600@170", {"temp": "21"}, theme=LIGHT
+    )
+    assert _ref_of(entry, None) == {"w": 1024, "h": 600, "dpi": 170, "shape": "rect", "touch": True, "color": "rgb565"}
+    assert _ref_of({"board": "720x720-round"}, None)["shape"] == "round"
+    assert _ref_of({"board": "720x720"}, None)["dpi"] == 160
+    assert _ref_of({"board": "nope"}, None) == next(iter(CATALOGUE))
+    client = await hass_ws_client(hass)
+    assert (await call(client, type=f"{T}/try", entry_id=entry["id"]))["success"]
+    assert json.loads((await leaves_of(client, 3))["dn/lumilang/theme"]) == LIGHT
+
+
+async def test_try_it_on_e_paper_wears_the_light_theme(hass, mqtt_mock, panel_entry, hass_ws_client):
+    """The cloud names the board by its catalogue id: drawn on it with no board asked for, in the light theme."""
+    entry = await hass.data[HISTORY].async_add("link1abc", DOC, [], [], None, "nm-epd-420", {"temp": "21"})
+    client = await hass_ws_client(hass)
+    assert (await call(client, type=f"{T}/try", entry_id=entry["id"]))["success"]
+    theme = json.loads((await leaves_of(client, 3))["dn/lumilang/theme"])
+    assert theme["mode"] == "light"

@@ -1,0 +1,9 @@
+{
+  "about": "Hardcoded user-visible strings scripts/i18n.py still finds, by file (tests/test_i18n.py). May only shrink: move a string to a catalogue and lower its count.",
+  "files": {
+    "frontend/src/editor/CompareSheet.tsx": 1,
+    "frontend/src/editor/Palette.tsx": 1,
+    "frontend/src/model/boards.ts": 1,
+    "frontend/src/setup/Devices.tsx": 1
+  }
+}

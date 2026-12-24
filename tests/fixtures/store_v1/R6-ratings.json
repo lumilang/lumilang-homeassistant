@@ -1,0 +1,45 @@
+{
+ "route": "R6",
+ "method": "GET",
+ "path": "/v1/items/0b6f2a4e-6d0a-4c4e-9f43-2b1d7f0c9a11/ratings",
+ "auth": "none",
+ "query": {
+  "limit": "2"
+ },
+ "status": 200,
+ "response": {
+  "summary": {
+   "avg": 4.4,
+   "count": 17,
+   "score": 4.25,
+   "hist": [
+    0,
+    1,
+    1,
+    5,
+    10
+   ]
+  },
+  "ratings": [
+   {
+    "id": "1d2e3f4a-5b6c-4d7e-8f9a-0b1c2d3e4f77",
+    "author": "ada",
+    "stars": 5,
+    "comment": "Reads well from across the room.",
+    "created_at": "2026-10-12T08:00:00.000Z",
+    "updated_at": "2026-10-13T09:30:00.000Z",
+    "version_seq": 3
+   },
+   {
+    "id": "3f4a5b6c-7d8e-4f9a-8b1c-2d3e4f5a6b99",
+    "author": null,
+    "stars": 4,
+    "comment": "",
+    "created_at": "2026-10-12T08:00:00.000Z",
+    "updated_at": "2026-10-12T08:00:00.000Z",
+    "version_seq": null
+   }
+  ],
+  "next": "WyIyMDI2LTEwLTEyVDA4OjAwOjAwLjAwMFoiLCIzZjRhNWI2Yy03ZDhlLTRmOWEtOGIxYy0yZDNlNGY1YTZiOTkiXQ"
+ }
+}

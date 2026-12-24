@@ -1,0 +1,69 @@
+name: e2e
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 2 * * *"  # nightly: the builder's whole pairwise matrix (tests/e2e/test_builder.py)
+  workflow_dispatch:
+permissions:
+  contents: read
+# A newer push to the same PR or to main cancels the older run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}  # a merge never cancels the nightly matrix
+  cancel-in-progress: true
+jobs:
+  # The browser panel draws with the renderer the integration ships (custom_components/lumilang/vendor), as a user's does.
+  e2e:
+    # Our runners for trusted code, GitHub's for a fork's pull request (lumilang/.github README, Runner choice).
+    runs-on: ${{ (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (startsWith(github.event_name, 'pull_request') && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","lumilang"]') || 'ubuntu-latest' }}
+    # p95 3 min (the builder's 3 smoke cases about 1.5 min of it); the nightly matrix of 46 cases about 30 min
+    timeout-minutes: ${{ contains(fromJSON('["schedule","workflow_dispatch"]'), github.event_name) && 45 || 10 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        ha: ["2026.2.0", "2026.9.4"]
+    name: e2e (HA ${{ matrix.ha }})
+    steps:
+      - uses: actions/checkout@v5
+      # Built once a node and week (lumilang/.github actions/pyenv).
+      - uses: lumilang/.github/actions/pyenv@v1.1.0
+        with:
+          python-version: "3.13"
+          requirements: harness/requirements.txt
+      # This playwright's own headless shell, into ~/.cache/ms-playwright (a runner pod starts each job with an empty home).
+      - run: |
+          python -m playwright install --with-deps --only-shell chromium
+          dir=$(python -m playwright install --dry-run --only-shell chromium | sed -n 's/^ *Install location: *//p' | head -1)
+          exe="$dir/chrome-headless-shell-linux64/chrome-headless-shell"
+          test -x "$exe" && echo "E2E_CHROME=$exe" >> "$GITHUB_ENV"
+      - id: images
+        run: |
+          refs=$(python harness/stack.py images --ha ${{ matrix.ha }})
+          echo "refs=$refs" >> "$GITHUB_OUTPUT"
+          echo "key=e2e-images-$(echo "$refs" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      # GitHub's runners keep the images in the Actions cache; ours load them from the node's BuildKit (stack.py).
+      - id: cache
+        if: runner.environment == 'github-hosted'
+        uses: actions/cache@v4
+        with:
+          path: /tmp/e2e-images.tar
+          key: ${{ steps.images.outputs.key }}
+      - if: steps.cache.outputs.cache-hit == 'true'
+        run: docker load -i /tmp/e2e-images.tar && docker image inspect ${{ steps.images.outputs.refs }} > /dev/null
+      # Home Assistant loads the integration from the release asset, unpacked by the install script, as a manual install does.
+      - run: python scripts/release_zip.py "$RUNNER_TEMP/lumilang.zip"
+      - run: scripts/e2e.sh ${{ matrix.ha }}
+        env:
+          E2E_INSTALL: ${{ runner.temp }}/lumilang.zip
+          E2E_BACKEND: compose
+          E2E_ARTIFACTS: e2e-logs
+          E2E_BUILDER: ${{ contains(fromJSON('["schedule","workflow_dispatch"]'), github.event_name) && 'full' || 'smoke' }}
+      - if: runner.environment == 'github-hosted' && steps.cache.outputs.cache-hit != 'true'
+        run: docker save -o /tmp/e2e-images.tar ${{ steps.images.outputs.refs }}
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-logs-${{ matrix.ha }}
+          retention-days: 3
+          path: e2e-logs

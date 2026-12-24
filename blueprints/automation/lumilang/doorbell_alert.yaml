@@ -1,0 +1,88 @@
+blueprint:
+  name: Doorbell alerts panels
+  description: >-
+    When the doorbell rings, show an alert over whatever LumiLang panels show,
+    optionally with a camera's picture and a flash. With a lock picked, the alert has
+    Open and Ignore buttons, and Open unlocks it.
+  domain: automation
+  source_url: https://github.com/lumilang/lumilang-homeassistant/blob/main/blueprints/automation/lumilang/doorbell_alert.yaml
+  input:
+    doorbell:
+      name: Doorbell
+      description: A doorbell event entity, or a binary sensor that turns on when it rings.
+      selector:
+        entity:
+          domain: [event, binary_sensor]
+    panels:
+      name: Panels
+      selector:
+        device:
+          integration: lumilang
+          multiple: true
+    title:
+      name: Title
+      default: Someone is at the door
+      selector:
+        text:
+    lock:
+      name: Lock to open
+      description: Leave empty for an alert without buttons.
+      default: ""
+      selector:
+        entity:
+          domain: lock
+    camera:
+      name: Camera picture
+      description: Leave empty for an alert without a picture. Small and round panels leave it out.
+      default: ""
+      selector:
+        entity:
+          domain: camera
+    flash:
+      name: Flash
+      description: Ring the alert in the accent colour for its first seconds (not on e-paper).
+      default: false
+      selector:
+        boolean:
+    timeout:
+      name: Alert stays up for
+      default: 60
+      selector:
+        number: {min: 5, max: 600, unit_of_measurement: s}
+mode: restart
+triggers:
+  - trigger: state
+    entity_id: !input doorbell
+    not_from: [unavailable, unknown]
+    not_to: ["off", unavailable, unknown]
+variables:
+  panels: !input panels
+  lock: !input lock
+  timeout: !input timeout
+actions:
+  - action: lumilang.alert
+    data:
+      device_id: !input panels
+      title: !input title
+      text: "{{ now().strftime('%H:%M') }}"
+      icon: mdi:doorbell
+      buttons: "{{ [{'title': 'Open', 'action': 'open'}, 'Ignore'] if lock else [] }}"
+      camera: !input camera
+      flash: !input flash
+      timeout: "{{ timeout }}"
+  - condition: template
+    value_template: "{{ lock != '' }}"
+  - wait_for_trigger:
+      - trigger: event
+        event_type: lumilang_alert_ended
+        event_data:
+          reason: ok
+          action: open
+    timeout:
+      seconds: "{{ timeout }}"
+    continue_on_timeout: false
+  - condition: template
+    value_template: "{{ wait.trigger.event.data.device_id in panels }}"
+  - action: lock.unlock
+    target:
+      entity_id: "{{ lock }}"

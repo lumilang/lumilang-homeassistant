@@ -1,0 +1,205 @@
+{
+  "waiting": {
+    "sha": "4225997d8900",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "failed": {
+    "sha": "e26cb8af24bb",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "replaced": {
+    "sha": "714f6316eb1a",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "use_here": {
+    "sha": "e3eb6ddc9b90",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "no_panel": {
+    "sha": "0318f2d88a56",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "adopt": {
+    "sha": "ab631bcf5d31",
+    "review": "machine",
+    "by": "claude",
+    "date": "2026-10-11"
+  },
+  "no_panel_card": {
+    "sha": "d53d7746fb4f",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "card_description": {
+    "sha": "49a5d55361f3",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "retry": {
+    "sha": "942087cc2d41",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "push": {
+    "sha": "6f5f9339c26c",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "open_panels": {
+    "sha": "29c07afa26ae",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "mirror_not_added": {
+    "sha": "87d0c77be02c",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "mirror_waiting_frame": {
+    "sha": "898176940ee6",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "mirror_no_screen": {
+    "sha": "ec737e8dbb64",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "mirror_offline": {
+    "sha": "0c43627d1955",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "mirror_timeout": {
+    "sha": "95f4911116af",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "note_offline": {
+    "sha": "c35fb73a0d2c",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "note_integration": {
+    "sha": "7d5e6d35ad3b",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "note_other_app": {
+    "sha": "0542e475f334",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "note_other_fw": {
+    "sha": "f4703e22cbef",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "back": {
+    "sha": "76900f1bfd16",
+    "review": "machine",
+    "by": "claude",
+    "date": "2026-10-11"
+  },
+  "cancel": {
+    "sha": "19766ed6ccb2",
+    "review": "machine",
+    "by": "claude",
+    "date": "2026-10-11"
+  },
+  "live_title": {
+    "sha": "c0de05c7fec5",
+    "review": "machine",
+    "by": "claude",
+    "date": "2026-10-11"
+  },
+  "st_online": {
+    "sha": "0d21bd52022c",
+    "review": "machine",
+    "by": "claude",
+    "date": "2026-10-11"
+  },
+  "st_offline": {
+    "sha": "52b2b247a516",
+    "review": "machine",
+    "by": "claude",
+    "date": "2026-10-11"
+  },
+  "open_device": {
+    "sha": "2705b5cce8e3",
+    "review": "machine",
+    "by": "claude",
+    "date": "2026-10-11"
+  },
+  "details": {
+    "sha": "e03b9c228ee0",
+    "review": "machine",
+    "by": "claude",
+    "date": "2026-10-11"
+  },
+  "detail_renderer": {
+    "sha": "5bc48a09da46",
+    "review": "machine",
+    "by": "claude",
+    "date": "2026-10-11"
+  },
+  "menu": {
+    "sha": "c47312d6ecf6",
+    "review": "machine",
+    "by": "claude",
+    "date": "2026-10-11"
+  },
+  "open_displays": {
+    "sha": "073c120f186b",
+    "review": "machine",
+    "by": "claude",
+    "date": "2026-10-11"
+  },
+  "exit_panel": {
+    "sha": "2c37375f742b",
+    "review": "machine",
+    "by": "claude",
+    "date": "2026-10-11"
+  },
+  "removed": {
+    "sha": "cf4fa9f1e932",
+    "review": "machine",
+    "by": "claude",
+    "date": "2026-10-11"
+  },
+  "intro_title": {
+    "sha": "ab631bcf5d31",
+    "review": "machine",
+    "by": "claude",
+    "date": "2026-10-11"
+  },
+  "intro_lead": {
+    "sha": "ea5b3f0b33e6",
+    "review": "machine",
+    "by": "claude",
+    "date": "2026-10-11"
+  },
+  "intro_1": {
+    "sha": "e90ee968126d",
+    "review": "machine",
+    "by": "claude",
+    "date": "2026-10-11"
+  },
+  "intro_2": {
+    "sha": "35f6ed69a6aa",
+    "review": "machine",
+    "by": "claude",
+    "date": "2026-10-11"
+  },
+  "intro_3": {
+    "sha": "04f468ba809c",
+    "review": "machine",
+    "by": "claude",
+    "date": "2026-10-11"
+  }
+}

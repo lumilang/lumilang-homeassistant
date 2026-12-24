@@ -1,0 +1,1201 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Panel hinzufügen",
+        "menu_options": {
+          "virtual": "Virtuelles Panel (dieser oder ein anderer Browser)",
+          "esp": "ESP-Board",
+          "link": "LumiLang-Konto verknüpfen (optional)"
+        }
+      },
+      "esp": {
+        "title": "ESP-Board",
+        "description": "Wo meldet sich das Board an?",
+        "menu_options": {
+          "ha_mqtt": "MQTT-Broker von Home Assistant",
+          "fleet": "Ein LumiLang-Broker",
+          "local_broker": "Eigener Broker von LumiLang in Home Assistant (ohne Add-on)"
+        }
+      },
+      "confirm": {
+        "description": "Panel {name} ({id}, {model}) hinzufügen? Die Geräte seines Raums werden sein erster Bildschirm.{camera_https}",
+        "data": {
+          "area": "Raum",
+          "name": "Name"
+        },
+        "data_description": {
+          "area": "Leer lassen, um später auf der Geräteseite einen zu wählen.",
+          "name": "Leer lassen, um es nach seinem Raum zu benennen."
+        }
+      },
+      "join": {
+        "title": "Neues LumiLang-Panel gefunden: {name}",
+        "description": "Gib den sechsstelligen Code ein, den das Panel anzeigt.",
+        "data": {
+          "code": "Code",
+          "area": "Raum",
+          "name": "Name"
+        },
+        "data_description": {
+          "code": "Die sechs Ziffern auf dem Bildschirm des Panels; Leerzeichen sind erlaubt.",
+          "area": "Leer lassen, um später auf der Geräteseite einen zu wählen.",
+          "name": "Leer lassen, um es nach seinem Raum zu benennen."
+        }
+      },
+      "fleet": {
+        "title": "Fleet-Broker",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "username": "Benutzername",
+          "password": "Passwort",
+          "tls": "TLS"
+        },
+        "data_description": {
+          "username": "Ein Konto, das disp/+/up/# und disp/+/dn/# lesen und disp/+/dn/# schreiben darf, etwa das Server-Konto des Brokers. Ohne Leserecht auf dn/ zeigt die Live-Ansicht nur, was Home Assistant gesendet hat.",
+          "host": "Name oder Adresse des Brokers, wie die Panels ihn erreichen.",
+          "port": "1883 für einfaches MQTT, 8883 mit TLS.",
+          "password": "Das Passwort dieses Kontos; leer, wenn der Broker keines verlangt.",
+          "tls": "Die Verbindung zum Broker verschlüsseln."
+        }
+      },
+      "pick": {
+        "title": "Panel wählen",
+        "data": {
+          "panel_id": "Panel"
+        },
+        "data_description": {
+          "panel_id": "Ein Panel, das sich an diesem Broker gemeldet hat und noch nicht hinzugefügt ist."
+        }
+      },
+      "link": {
+        "title": "LumiLang-Konto verknüpfen",
+        "description": "Optional: alles funktioniert auch ohne Konto. Home Assistant zeigt einen Code; du bestätigst ihn im Browser oder in der LumiLang-App.",
+        "data": {
+          "url": "Kontodienst"
+        },
+        "data_description": {
+          "url": "Die Adresse, unter der Home Assistant den Kontodienst erreicht."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Konto erneut verknüpfen",
+        "description": "Der Kontodienst akzeptiert diese Verknüpfung mit {name} nicht mehr. Verknüpfe es mit einem neuen Code erneut; die Panels laufen solange weiter."
+      },
+      "local_broker": {
+        "title": "Eigener Broker von LumiLang",
+        "description": "Home Assistant wird selbst zum MQTT-Broker der Panels, nur in deinem Heimnetz ({addresses}). Nichts zu installieren, kein Internet nötig. Jedes Panel bekommt seine eigene Anmeldung über seinen Installationslink.",
+        "data": {
+          "enabled": "Einschalten",
+          "port": "Port"
+        },
+        "data_description": {
+          "enabled": "Ausschalten beendet ihn; Panels darauf gehen offline, bis sie einen anderen Broker bekommen.",
+          "port": "1883, außer ein anderer Broker nutzt ihn auf diesem Rechner schon."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung fehlgeschlagen",
+      "wrong_digits": "Das sind nicht die Ziffern auf dem Panel. Gib die zwei Ziffern unter dem Pfeil ein oder setze das Häkchen bei *Ich sehe nichts*.",
+      "licence_required": "Setze das Häkchen, um einen Beitrag zu senden, oder lass alle Felder leer, um zu überspringen.",
+      "photo_type": "Das Foto ist kein JPEG-, PNG- oder WebP-Bild und kann nicht gesendet werden. Wähle ein Bild in einem dieser Formate.",
+      "photo_too_large": "Das Foto ist größer als 10 MB und kann nicht gesendet werden. Wähle ein kleineres.",
+      "shop_url_invalid": "Der Shop-Link muss mit https:// beginnen und darf keine Anmeldedaten enthalten. Korrigiere ihn oder lass ihn leer.",
+      "cloud_insecure": "Einfaches http geht nur zu diesem Rechner oder deinem Heimnetz (private Adresse, localhost, ein .local-Name oder dein Tailscale-Tailnet). Nutze https für einen Dienst im Internet.",
+      "port_in_use": "Ein anderes Programm auf diesem Rechner nutzt diesen Port schon, vielleicht das Mosquitto-Add-on. Wähle einen anderen Port, etwa 1884, oder nutze stattdessen den MQTT-Broker von Home Assistant.",
+      "no_lan_address": "Home Assistant hat keine Adresse in einem Heimnetz. Prüfe Einstellungen → System → Netzwerk: Mindestens ein Adapter im Heimnetz muss aktiviert sein.",
+      "cannot_listen": "Der Broker konnte seinen Port nicht öffnen. Das Protokoll nennt den Grund.",
+      "unavailable": "Der Broker konnte nicht starten; Einstellungen → Reparaturen sagt, warum.",
+      "code_wrong": "Der Code stimmt nicht. Sieh auf das Panel und versuche es erneut.",
+      "code_renewed": "Der Code war dreimal falsch, darum zeigt das Panel einen neuen. Gib den neuen Code ein."
+    },
+    "abort": {
+      "already_configured": "Gerät ist bereits konfiguriert",
+      "held_by_predecessor": "Dieses Panel ist in einer früheren Integration eingerichtet, die LumiLang ersetzt. Lösche es zuerst dort, damit nur eine Integration es steuert.",
+      "moved": "Dieses Panel hat bereits einen Eintrag. Es meldet sich jetzt unter seiner eigenen Kennung, und Eintrag, Gerät und Entitäten sind mitgezogen.",
+      "awaiting_claim": "Dieses Panel wurde über einen Installationslink eingerichtet; es fügt sich selbst hinzu, sobald es das nachgewiesen hat.",
+      "invalid_discovery_info": "Die Ankündigung des Panels konnte nicht gelesen werden, daher kann es nicht hinzugefügt werden. Starte das Panel neu, damit es sich erneut ankündigt.",
+      "mqtt_not_configured": "Die MQTT-Integration von Home Assistant ist nicht eingerichtet. Richte sie ein, oder wähle stattdessen den eigenen Broker von LumiLang.",
+      "no_panels": "Kein noch nicht eingerichtetes Panel hat sich an diesem Broker gemeldet. Schalte das Panel ein und prüfe, ob es den Broker erreicht, oder installiere ein neues unter Displays → Panel installieren.",
+      "already_linked": "Es ist bereits ein Konto verknüpft. Trenne es zuerst auf der Seite Displays.",
+      "link_denied": "Die Verknüpfung wurde abgelehnt, daher ist kein Konto verknüpft. Starte neu, um einen neuen Code zu erhalten.",
+      "link_expired": "Der Code ist abgelaufen, bevor er bestätigt wurde. Starte erneut für einen neuen.",
+      "wrong_account": "Das ist ein anderes Konto. Bestätige den Code mit dem verknüpften Konto oder trenne es zuerst.",
+      "cannot_connect": "Verbindung fehlgeschlagen",
+      "reauth_successful": "Die erneute Authentifizierung war erfolgreich",
+      "local_broker_ready": "Der Broker läuft unter {uri}. Weiter: Öffne Displays → Panel installieren; der Installationslink gibt dem Panel diesen Broker und seine eigene Anmeldung.",
+      "local_broker_off": "Der Broker ist aus. Panels, die ihn nutzten, gehen offline, bis sie einen anderen Broker bekommen.",
+      "join_gone": "Das Panel wartet nicht mehr. Öffne seine Einrichtung erneut."
+    },
+    "create_entry": {
+      "virtual": "Öffne [{link}]({link}) in dem Browser, der das Panel sein soll. Er zeigt den Bildschirm seines Raums; den Raum wählst du auf der Geräteseite. Der Link enthält kein Passwort."
+    },
+    "progress": {
+      "link_wait": "Öffne [{url}]({link}) und gib den Code **{code}** ein, oder bestätige ihn in der LumiLang-App. Diese Seite geht von selbst weiter."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Panel",
+        "menu_options": {
+          "screen": "Bildschirm",
+          "display": "Panel-Modell und Aussehen",
+          "ai": "Mit Assist entwerfen (alle Panels)",
+          "store": "Einen Store lesen (alle Panels)",
+          "adding": "Neue Panels hinzufügen (alle Panels)",
+          "setup_data": "Von diesem Home Assistant Gesendetes löschen",
+          "cloud": "Eigene KI verbinden (alle Panels)",
+          "studio": "LumiLang-Studio (alle Panels)",
+          "identity": "Assistenten-Identität (alle Panels)"
+        }
+      },
+      "screen": {
+        "title": "Bildschirm",
+        "description": "Einen Bildschirm auf dieses Panel legen: die Geräte seines Raums oder Entitäten, die du als Nächstes wählst.",
+        "data": {
+          "template": "Bildschirm"
+        },
+        "data_description": {
+          "template": "Was das Panel zeigt: die Geräte seines Raums oder Entitäten, die du als Nächstes wählst."
+        }
+      },
+      "entities": {
+        "title": "Entitäten wählen",
+        "description": "{error}",
+        "data": {
+          "entities": "Entitäten",
+          "entity": "Entität",
+          "title": "Titel"
+        },
+        "data_description": {
+          "entities": "Die Entitäten, die er zeigt: auf einem Lichter-Bildschirm Lichter; auf einem Entitäten-Bildschirm jede Mischung, etwa Lichter, Schalter, Klima, Abdeckungen, Medien, Szenen, Sensoren, Personen und Wetter.",
+          "title": "Wird oben angezeigt; leer lassen für keinen.",
+          "entity": "Eine Entität, die gezeigt wird."
+        }
+      },
+      "display": {
+        "title": "Panel-Modell und Aussehen",
+        "description": "Bildschirme werden für {w}×{h} px bei {dpi} dpi ({shape}) gesetzt.",
+        "data": {
+          "board": "Panel-Modell",
+          "theme": "Aussehen",
+          "look": "Widget-Stil",
+          "seed": "Grundfarbe",
+          "optimise": "Dokumente optimieren"
+        },
+        "data_description": {
+          "board": "Auto nimmt, was das Panel ankündigt, sonst sein Modell.",
+          "theme": "Dem Theme von Home Assistant folgen (zuerst seinem dunklen Standard-Theme) und seinen Änderungen, die eingebauten Farben von HA, das eigene Theme des Panels oder die Farben des Panels aus einer Grundfarbe. Das Panel hält jede Farbe auf seinem Display lesbar und folgt seinem Nachtmodus.",
+          "look": "Wie jede Kachel, jedes Sheet und jede Meldung gezeichnet wird: Standard, Material (tonal, abgerundet) oder Glas (mattierte Karten vor einem weichen Hintergrund). Material und Glas leiten die Farben des obigen Farbschemas jeweils auf ihre eigene Art ab. Ein Design, das einen eigenen Widget-Stil festlegt, behält diesen.",
+          "seed": "Die Farbe, aus der das Panel sein Theme ableitet, beim Aussehen „Grundfarbe“.",
+          "optimise": "Jeden Bildschirm durch den Dokument-Optimierer senden: das Panel zeichnet ihn identisch mit weniger Speicher. Ausschalten, um Dokumente genau wie geschrieben zu senden (die Diagnose zeigt die gesparten Bytes)."
+        }
+      },
+      "custom": {
+        "title": "Eigene Panel-Größe",
+        "data": {
+          "w": "Breite (px)",
+          "h": "Höhe (px)",
+          "dpi": "Punkte pro Zoll",
+          "shape": "Form",
+          "nodes": "Widget-Budget"
+        },
+        "data_description": {
+          "nodes": "Höchstzahl an Widgets pro Seite; etwa 100 auf einem ESP32-C3, 200 mit PSRAM.",
+          "w": "Breite des Bildschirms in Pixeln.",
+          "h": "Höhe des Bildschirms in Pixeln.",
+          "dpi": "Pixel pro Zoll des Bildschirms; bestimmt, wie groß Text und Kacheln gezeichnet werden.",
+          "shape": "Ein rechteckiger oder runder Bildschirm."
+        }
+      },
+      "ai": {
+        "title": "Mit Assist entwerfen (alle Panels)",
+        "description": "Jeder Assist-Gesprächsagent mit aktivierter LumiLang-API kann Bildschirme für deine Panels entwerfen. Diese Einstellung gilt für alle Panels. Ohne LumiLang-MCP-Server werden Entwürfe hier geprüft, aber nicht gerendert. Gesprächsagenten mit eingeschaltetem LumiLang: {agents}. Einschalten lässt es sich in den Optionen des Agenten unter Home Assistant steuern.",
+        "data": {
+          "lumilang_mcp_url": "LumiLang-MCP-Server"
+        },
+        "data_description": {
+          "lumilang_mcp_url": "Seine /mcp-Adresse, z. B. {example_url}; er prüft Entwürfe vollständig und rendert sie."
+        }
+      },
+      "setup_data": {
+        "title": "Board-Erkennungsdaten",
+        "description": "Beim Erkennen eines Boards wird die Einrichtung 90 Tage lang beim Erkennungsdienst gespeichert. Dieser Home Assistant hat {sent} solcher Einträge gesendet; {undeleted} weitere warten darauf, gelöscht zu werden, bis der Dienst antwortet. Das gilt für den gesamten Home Assistant, nicht für ein einzelnes Panel.",
+        "data": {
+          "delete": "Von diesem Home Assistant gesendete Daten löschen"
+        },
+        "data_description": {
+          "delete": "Bittet den Identifizierungsdienst, jeden Eintrag zu löschen, den dieser Home Assistant gesendet hat."
+        }
+      },
+      "setup_data_deleted": {
+        "title": "Datensätze gelöscht",
+        "description": "{result}"
+      },
+      "store": {
+        "title": "Einen Store lesen (alle Panels)",
+        "description": "Die Design-Karten im Einrichten können aus einem LumiLang-Store kommen, den du betreibst, zum Beispiel in deinem Tailscale-Netz. Leer lassen, um die mitgelieferten Designs zu behalten. Der Store wird nur gelesen: keine Entität, kein Zustand und kein Bestand wird an ihn gesendet.",
+        "data": {
+          "store_url": "Store-Adresse"
+        },
+        "data_description": {
+          "store_url": "Seine Adresse, z. B. {example_url}; nur http oder https."
+        }
+      },
+      "cloud": {
+        "title": "Eigene KI verbinden (alle Panels)",
+        "description": "Ein Assistent wie Claude kann ein Display über einen befristeten Link bearbeiten. Home Assistant verbindet sich nach außen zu diesem Cloud-Dienst, angemeldet mit deinem verknüpften Konto; nach innen verbindet sich nichts. Lass die Adresse leer, um das auszuschalten.",
+        "data": {
+          "cloud_url": "Cloud-Adresse"
+        },
+        "data_description": {
+          "cloud_url": "Deine Adresse, z. B. {example_url}; nur http oder https."
+        }
+      },
+      "identity": {
+        "title": "Assistenten-Identität (alle Panels)",
+        "description": "Ohne verknüpftes Konto meldet sich Home Assistant bei der Cloud als diese Installation an: mit einer zufälligen ID und einem Geheimnis, die es selbst erzeugt und in seinem eigenen Speicher behält. Das ist weder deine MAC-Adresse noch die eigene ID von Home Assistant noch etwas über dich; die Cloud nutzt es nur, um deine Assistenten-Links von denen anderer Haushalte zu trennen. Eine aus einem Backup wiederhergestellte Kopie dieses Home Assistant erzeugt sich eine neue.\n\nSenden Sie ab, um sie zurückzusetzen: Jeder offene Link endet (jetzt {count}) und eine neue ID und ein neues Geheimnis werden erzeugt."
+      },
+      "studio": {
+        "title": "LumiLang-Studio (alle Panels)",
+        "description": "Erlaubt dem LumiLang-Studio des verknüpften Kontos, seine Bildschirme auf diesen Panels zu zeigen und die Werte der angehakten Entitätstypen zu lesen. Home Assistant holt jeden Bildschirm selbst und prüft jeden Wert gegen diese Wahl. Ausschalten beendet das sofort; was ein Panel zeigt, bleibt und folgt nichts mehr.",
+        "data": {
+          "studio_allowed": "Studio erlauben",
+          "studio_domains": "Entitätstypen, die seine Bildschirme lesen dürfen"
+        },
+        "data_description": {
+          "studio_allowed": "Aus: Anfragen des Studios werden abgelehnt, und kein Panel folgt einem Studio-Bildschirm.",
+          "studio_domains": "Jeder Wert, den ein Studio-Bildschirm liest, muss eine Entität dieser Typen sein; Vorlagen werden nie angenommen."
+        }
+      },
+      "adding": {
+        "title": "Neue Panels hinzufügen",
+        "description": "Ein Panel, das sich am Broker von Home Assistant meldet, wird sofort hinzugefügt und nach seinem Board benannt; eine Benachrichtigung sagt, wie du es umbenennst. Schalte dies aus, um bei jedem Panel gefragt zu werden.",
+        "data": {
+          "automatic": "Neue Panels automatisch hinzufügen"
+        },
+        "data_description": {
+          "automatic": "Hinzugefügt werden nur Panels, die melden, dass sie gesteuert werden können, und höchstens zehn pro Stunde."
+        }
+      }
+    },
+    "error": {
+      "not_shown": "Der Bildschirm konnte nicht gesendet werden, daher behält das Panel seinen aktuellen. Prüfe, ob das Panel online ist.",
+      "cloud_insecure": "Einfaches http geht nur zu diesem Rechner oder deinem Heimnetz (private Adresse, localhost, ein .local-Name oder dein Tailscale-Tailnet). Nutze https für eine Cloud im Internet."
+    },
+    "abort": {
+      "identity_reset": "Die Assistenten-Identität ist neu und {count} offene Links sind beendet. Erstelle einen neuen Link, um wieder einen Assistenten zu verbinden."
+    }
+  },
+  "selector": {
+    "template": {
+      "options": {
+        "room": "Raum (der Bereich dieses Panels)",
+        "entities": "Entitäten (jede Domäne)",
+        "lights": "Lichter",
+        "climate": "Klima",
+        "media": "Medien",
+        "weather": "Wetter (E-Paper)"
+      }
+    },
+    "board": {
+      "options": {
+        "auto": "Auto",
+        "esp32_2432s024": "2,4\" 320×240",
+        "dlc35010r": "Elecrow CrowPanel 3,5\" 480×320",
+        "esp32_8048s070c": "Elecrow 7\" 800×480",
+        "gc9a01": "1,28\" rund 240×240",
+        "amoled_143": "1,43\" rund AMOLED 466×466",
+        "esp32c3": "ESP32-C3 Testaufbau 320×240",
+        "esp32": "ESP32 320×240",
+        "esp32s3": "ESP32-S3 480×320",
+        "nm-epd-420": "NM-EPD-420 4,2\" E-Paper 400×300",
+        "custom": "Eigenes"
+      }
+    },
+    "theme": {
+      "options": {
+        "ha": "Home-Assistant-Theme",
+        "ha_dark": "Home-Assistant-Standard, dunkel",
+        "ha_light": "Home-Assistant-Standard, hell",
+        "panel": "Theme des Panels",
+        "seed": "Grundfarbe"
+      }
+    },
+    "look": {
+      "options": {
+        "standard": "Standard",
+        "material": "Material",
+        "glass": "Glas"
+      }
+    },
+    "shape": {
+      "options": {
+        "rect": "Rechteckig",
+        "round": "Rund"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "online": {
+        "name": "Online"
+      },
+      "presence": {
+        "name": "Anwesenheit{source}"
+      },
+      "moving": {
+        "name": "In Bewegung{source}"
+      },
+      "charging": {
+        "name": "Lädt{source}"
+      },
+      "usb_power": {
+        "name": "USB-Strom{source}"
+      },
+      "charger_fault": {
+        "name": "Ladefehler{source}"
+      }
+    },
+    "sensor": {
+      "screen": {
+        "name": "Bildschirm"
+      },
+      "render": {
+        "name": "Letzter Aufbau",
+        "state": {
+          "built": "Aufgebaut",
+          "refused": "Abgelehnt"
+        }
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "temperature": {
+        "name": "Temperatur{source}"
+      },
+      "humidity": {
+        "name": "Luftfeuchtigkeit{source}"
+      },
+      "free_heap": {
+        "name": "Freier Heap"
+      },
+      "last_restart": {
+        "name": "Letzter Neustart"
+      },
+      "last_seen": {
+        "name": "Zuletzt gesehen"
+      },
+      "woke_by": {
+        "name": "Geweckt durch"
+      },
+      "pressure": {
+        "name": "Luftdruck{source}"
+      },
+      "carbon_dioxide": {
+        "name": "Kohlendioxid{source}"
+      },
+      "voc_index": {
+        "name": "VOC-Index{source}"
+      },
+      "illuminance": {
+        "name": "Beleuchtungsstärke{source}"
+      },
+      "light_level": {
+        "name": "Umgebungslicht{source}"
+      },
+      "distance": {
+        "name": "Abstand zur Person{source}"
+      },
+      "orientation": {
+        "name": "Ausrichtung{source}",
+        "state": {
+          "portrait": "Hochformat",
+          "landscape": "Querformat",
+          "portrait_flipped": "Hochformat, kopfüber",
+          "landscape_flipped": "Querformat, kopfüber",
+          "face_up": "Display nach oben",
+          "face_down": "Display nach unten"
+        }
+      },
+      "battery": {
+        "name": "Batterie{source}"
+      },
+      "battery_voltage": {
+        "name": "Batteriespannung{source}"
+      },
+      "battery_current": {
+        "name": "Batteriestrom{source}"
+      }
+    },
+    "event": {
+      "emit": {
+        "name": "Emit",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "emit": "Emit"
+            }
+          }
+        }
+      }
+    },
+    "light": {
+      "led": {
+        "name": "LED"
+      }
+    },
+    "number": {
+      "brightness": {
+        "name": "Helligkeit"
+      }
+    },
+    "select": {
+      "screen_select": {
+        "name": "Aktiver Bildschirm",
+        "state": {
+          "room": "Raum",
+          "configured": "Eingerichteter Bildschirm"
+        }
+      },
+      "page": {
+        "name": "Seite"
+      },
+      "rotation": {
+        "name": "Drehung",
+        "state": {
+          "0": "0°",
+          "90": "90°",
+          "180": "180°",
+          "270": "270°"
+        }
+      },
+      "rotation_method": {
+        "name": "Drehverfahren",
+        "state": {
+          "auto": "Automatisch",
+          "controller": "Display-Controller",
+          "cpu": "Prozessor",
+          "ppa": "Hardware-Rotator"
+        }
+      }
+    },
+    "button": {
+      "revert_ai": {
+        "name": "Letzte KI-Änderung zurücknehmen"
+      },
+      "identify": {
+        "name": "Identifizieren"
+      },
+      "restart": {
+        "name": "Neu starten"
+      }
+    },
+    "notify": {
+      "alert": {
+        "name": "Hinweis"
+      }
+    },
+    "switch": {
+      "relay": {
+        "name": "Relais {n}"
+      },
+      "wake_source": {
+        "name": "Wecken durch {n}"
+      }
+    }
+  },
+  "services": {
+    "show": {
+      "name": "Bildschirm anzeigen",
+      "description": "Sendet einen Bildschirm an Panels: eine Spec aus Kacheln oder ein LumiLang-Dokument, dessen gebundene Zustandsschlüssel HA-Entitäten folgen.",
+      "fields": {
+        "device_id": {
+          "name": "Panels",
+          "description": "Die Panels, auf denen er erscheint."
+        },
+        "spec": {
+          "name": "Spec",
+          "description": "Eine Bildschirm-Spec: Titel, Theme und Kacheln (Entitäts-IDs oder Objekte mit den Schlüsseln entity, tile, size, name, icon, tap) oder Seiten davon. Für das Display jedes Panels kompiliert."
+        },
+        "document": {
+          "name": "Dokument",
+          "description": "Ein LumiLang-Dokument: ein Objekt, JSON-Text oder LumiLang-XML. Dies oder eine Spec angeben."
+        },
+        "page": {
+          "name": "Seite",
+          "description": "Welche Seite der Spec zuerst erscheint (ab 0)."
+        },
+        "bindings": {
+          "name": "Bindungen",
+          "description": "Zustandsschlüssel auf eine Entitäts-ID, entity_id.attribut, ein Template oder ein Objekt mit entity_id/template, attribute, as, map und default."
+        },
+        "state": {
+          "name": "Zustand",
+          "description": "Feste Zustandsschlüssel, die mit dem Dokument gesendet werden."
+        },
+        "actions": {
+          "name": "Aktionen",
+          "description": "Emit-Verb auf eine Aktionsfolge; value, from, verb und state sind Variablen."
+        },
+        "wait": {
+          "name": "Auf das Panel warten",
+          "description": "Auf den Aufbaubericht des Panels warten und fehlschlagen, wenn es das Dokument ablehnt."
+        }
+      }
+    },
+    "cycle": {
+      "name": "Bildschirme im Wechsel anzeigen",
+      "description": "Zeigt die Bildschirme im Wechsel, einen je Zeitfenster, nach der Uhr: der Bildschirm des Fensters liegt vor, bevor ein schlafendes Display aufwacht, auch wenn es im Fenster davor nicht aufgewacht ist. Der Wetterbildschirm ist an seine Entität gebunden; der Kalenderbildschirm wird in jedem Fenster aus seinem Kalender gelesen. Ein anderer Bildschirm auf dem Display beendet den Wechsel im nächsten Fenster; eine leere Liste beendet ihn sofort.",
+      "fields": {
+        "device_id": {
+          "name": "Displays",
+          "description": "Die E-Paper-Displays im Wechsel."
+        },
+        "screens": {
+          "name": "Bildschirme",
+          "description": "Jeder Bildschirm ist eine Wetter-Entität (type weather, entity_id) oder ein Kalender (type calendar, entity_id, icons: ein Stichwort im Titel eines Termins und sein Bild, bin, bundle, box oder sack, und optional weather: die Wetter-Entität daneben)."
+        },
+        "minutes": {
+          "name": "Minuten je Bildschirm",
+          "description": "Wie lange jeder Bildschirm das Display hält; die Fenster beginnen nach der Uhr, 15 sind also die Viertelstunden."
+        }
+      }
+    },
+    "clear": {
+      "name": "Bildschirm leeren",
+      "description": "Nimmt den Bildschirm von Home Assistant von Panels; sie zeigen ihren Platzhalter.",
+      "fields": {
+        "device_id": {
+          "name": "Panels",
+          "description": "Die zu leerenden Panels."
+        }
+      }
+    },
+    "page": {
+      "name": "Seite wechseln",
+      "description": "Schaltet einen Spec-Bildschirm auf eine andere seiner Seiten.",
+      "fields": {
+        "device_id": {
+          "name": "Panels",
+          "description": "Die zu ändernden Panels."
+        },
+        "page": {
+          "name": "Seite",
+          "description": "`next`, `prev` (beide springen am Ende um) oder eine Seitenzahl ab 0."
+        }
+      }
+    },
+    "patch": {
+      "name": "Zustandsschlüssel setzen",
+      "description": "Setzt Zustandsschlüssel auf dem gerade gezeigten Bildschirm. Ein an eine Entität gebundener Schlüssel übernimmt deren nächste Änderung.",
+      "fields": {
+        "device_id": {
+          "name": "Panels",
+          "description": "Die zu ändernden Panels."
+        },
+        "state": {
+          "name": "Zustand",
+          "description": "Zustandsschlüssel auf Wert, zum Beispiel der Schlüssel \"msg\" mit dem Wert \"Essen ist fertig\"."
+        }
+      }
+    },
+    "alert": {
+      "name": "Hinweis anzeigen",
+      "description": "Zeigt einen Hinweis über dem, was die gewählten Panels zeigen (Panels, ein Bereich oder `device_id: all` in YAML); ein neu aufgebauter Bildschirm behält ihn, ein Neustart bis zum Zeitlimit auch. Eine gedrückte Taste löst lumilang_emit mit dem Verb alert.ACTION aus; wie auch immer der Hinweis endet, lumilang_alert_ended sagt warum (reason ok, button2, timeout oder replaced).",
+      "fields": {
+        "title": {
+          "name": "Titel",
+          "description": "Die Überschrift des Hinweises."
+        },
+        "text": {
+          "name": "Text",
+          "description": "Ein bis zwei Zeilen unter dem Titel."
+        },
+        "icon": {
+          "name": "Symbol",
+          "description": "Ein mdi:-Symbol; eines, das dem Panel fehlt, erscheint als Info-Zeichen."
+        },
+        "buttons": {
+          "name": "Tasten",
+          "description": "Bis zu zwei: ein Titel oder ein Objekt mit den Schlüsseln title und action; ohne action gilt der Titel als Slug. Ohne Tasten hat der Hinweis OK, und auch ein Tippen daneben schließt ihn (Verb alert.dismissed). Ein Panel ohne Touch zeigt keine."
+        },
+        "camera": {
+          "name": "Kamera",
+          "description": "Eine Kamera, deren Bild der Hinweis unter dem Text zeigt, aktuell gehalten, solange er steht. Kleine und runde Panels lassen es weg."
+        },
+        "flash": {
+          "name": "Blinken",
+          "description": "Den Hinweis in den ersten Sekunden in der Akzentfarbe umranden. Nicht auf E-Paper."
+        },
+        "timeout": {
+          "name": "Zeitlimit",
+          "description": "Sekunden, bis der Hinweis unbeantwortet verschwindet; 0 lässt ihn stehen, bis er beantwortet ist."
+        },
+        "device_id": {
+          "name": "Panels",
+          "description": "Die Panels, die den Hinweis zeigen."
+        }
+      }
+    },
+    "reload_themes": {
+      "name": "Farbschemata neu laden",
+      "description": "Liest die lumilang-Farbschemata in configuration.yaml neu; Panels, die ein geändertes tragen, bekommen es sofort."
+    },
+    "show_weather": {
+      "name": "Wetter anzeigen",
+      "description": "Zeigt den E-Paper-Wetterbildschirm auf Displays, gebunden an eine Wetter-Entität: jetzt, die nächsten Tage und die nächsten 24 Stunden.",
+      "fields": {
+        "device_id": {
+          "name": "Displays",
+          "description": "Die E-Paper-Displays, auf denen es erscheint."
+        },
+        "entity_id": {
+          "name": "Wetter-Entität",
+          "description": "Die anzuzeigende Wetter-Entität. Bietet sie eine Stundenvorhersage, zeigt der Bildschirm die nächsten 24 Stunden."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_panel": {
+      "message": "Gerät {device_id} ist kein LumiLang-Panel."
+    },
+    "bad_document": {
+      "message": "Der Bildschirm, seine Bindungen oder seine Aktionen sind ungültig: {error}"
+    },
+    "refused": {
+      "message": "Das Panel hat den Bildschirm abgelehnt: {reports}"
+    },
+    "not_possible": {
+      "message": "Auf diesem Panel nicht möglich: {error}"
+    },
+    "mqtt_not_set_up": {
+      "message": "Die MQTT-Integration von Home Assistant ist nicht eingerichtet, daher sind Panels an deren Broker nicht erreichbar."
+    },
+    "fleet_not_connected": {
+      "message": "Der Fleet-Broker {broker} ist nicht verbunden, daher sind seine Panels nicht erreichbar."
+    },
+    "themes_yaml_errors": {
+      "message": "configuration.yaml enthält Fehler, daher wurden die LumiLang-Farbschemas nicht neu geladen."
+    },
+    "mosquitto_not_running": {
+      "message": "Das Mosquitto-Add-on läuft nicht, daher kann keine Panel-Anmeldung hinzugefügt werden."
+    },
+    "rollback_failed": {
+      "message": "Das Mosquitto-Add-on wurde nicht neu gestartet ({error}) und die neue Anmeldung konnte auch nicht wieder entfernt werden: {rollback}"
+    },
+    "no_design": {
+      "message": "Es gibt kein Design {design_id}."
+    },
+    "no_panel_to_replace": {
+      "message": "Es gibt kein Panel {panel_id}, das ersetzt werden könnte."
+    },
+    "replace_needs_ha_mqtt": {
+      "message": "Über einen Installationslink kann nur ein Panel am MQTT-Broker von Home Assistant ersetzt werden."
+    },
+    "install_needs_mqtt": {
+      "message": "Installationslinks brauchen einen Broker: Schalte den eigenen Broker von LumiLang ein (Integration hinzufügen → LumiLang → ESP-Board), oder richte die MQTT-Integration von Home Assistant ein."
+    },
+    "no_install_link": {
+      "message": "Für {panel_id} gibt es keinen Installationslink."
+    },
+    "panel_not_added_flow": {
+      "message": "Das Panel wurde nicht eingerichtet: {reason}"
+    },
+    "replaced_panel_gone": {
+      "message": "Das Panel {panel_id}, das ersetzt werden soll, gibt es nicht mehr."
+    },
+    "no_ai_change": {
+      "message": "Dieses Panel hat keine KI-Änderung, die rückgängig gemacht werden könnte."
+    },
+    "no_panel_ids": {
+      "message": "Es ist kein Panel als {ids} eingerichtet."
+    },
+    "try_running": {
+      "message": "Eine Test-Sitzung {session} läuft bereits."
+    },
+    "no_try_session": {
+      "message": "Es gibt keine Test-Sitzung {session}."
+    },
+    "not_linked": {
+      "message": "Es ist kein Konto verknüpft."
+    },
+    "panel_not_added": {
+      "message": "{panel_id} ist nicht hinzugefügt. Füge es unter Displays → Panels hinzu."
+    },
+    "panel_not_loaded": {
+      "message": "{panel_id} ist nicht eingerichtet: {reason}"
+    },
+    "panel_not_set_up": {
+      "message": "{panel_id} ist nicht eingerichtet."
+    },
+    "no_preview": {
+      "message": "Auf {panel_id} gibt es keine Vorschau."
+    },
+    "not_holder": {
+      "message": "Dieser Browser hat {panel_id} nicht mehr: Ein anderer hat es geöffnet."
+    },
+    "not_virtual": {
+      "message": "Die Meldung stammt nicht von einem virtuellen Panel und wurde deshalb nicht übernommen."
+    },
+    "panel_not_seen": {
+      "message": "{panel_id} wurde an keinem Broker gesehen und kann deshalb nicht hinzugefügt werden."
+    },
+    "cannot_add": {
+      "message": "{panel_id} kann nicht hinzugefügt werden: {reason}"
+    },
+    "still_sending": {
+      "message": "{panel_id} sendet noch und kann deshalb nicht vergessen werden. Schalte es zuerst aus."
+    },
+    "screen_not_shown": {
+      "message": "{option} konnte nicht angezeigt werden: {error}"
+    },
+    "design_conflict": {
+      "message": "„{name}“ wurde anderswo gespeichert (Version {rev})."
+    },
+    "design_newer": {
+      "message": "„{name}“ wurde von einer neueren Version gespeichert (Format {format}). Aktualisiere die Integration, um es zu öffnen."
+    },
+    "no_theme": {
+      "message": "Es gibt kein Farbschema {theme_id}."
+    },
+    "too_many_themes": {
+      "message": "Du kannst höchstens {max} Farbschemas behalten. Lösche zuerst eines."
+    },
+    "theme_yaml_changed": {
+      "message": "„{name}“ wurde in configuration.yaml geändert, seit der Editor es gelesen hat. Öffne es erneut."
+    },
+    "theme_in_use": {
+      "message": "Dieses Farbschema wird noch von Designs verwendet: {designs}."
+    },
+    "theme_yaml_read_only": {
+      "message": "„{name}“ ist in configuration.yaml definiert. Dupliziere es, um es zu ändern."
+    },
+    "theme_name_taken": {
+      "message": "Ein Farbschema heißt bereits „{name}“."
+    },
+    "not_weather": {
+      "message": "{entity} ist keine Wetter-Entität."
+    },
+    "link_off": {
+      "message": "Lege zuerst unter Optionen die Cloud-Adresse fest."
+    },
+    "link_no_account": {
+      "message": "Verknüpfe zuerst dein Konto: Der Assistenten-Link läuft über den Kontodienst."
+    },
+    "link_offline": {
+      "message": "Der Cloud-Dienst ist nicht erreichbar."
+    },
+    "link_timeout": {
+      "message": "Der Cloud-Dienst hat nicht rechtzeitig geantwortet."
+    },
+    "link_stale": {
+      "message": "Was geteilt würde, hat sich seit deinem Blick darauf geändert. Sieh es dir noch einmal an."
+    },
+    "link_too_many": {
+      "message": "Zwei Assistenten-Links sind offen. Widerrufe zuerst einen."
+    },
+    "link_no_design": {
+      "message": "Dieses Display gibt es nicht."
+    },
+    "link_pad_big": {
+      "message": "Dieses Display ist zu groß zum Senden."
+    },
+    "link_unknown": {
+      "message": "Diesen Assistenten-Link gibt es nicht."
+    },
+    "claim_off": {
+      "message": "Lege zuerst in den Optionen eine Cloud-Adresse fest."
+    },
+    "claim_no_account": {
+      "message": "Verknüpfe zuerst dein Konto; es signiert die Übernahme."
+    },
+    "claim_offline": {
+      "message": "Die Cloud hat nicht geantwortet. Versuch es gleich noch einmal."
+    },
+    "claim_url": {
+      "message": "Das ist kein Übernahme-Link der eingestellten Cloud."
+    },
+    "claim_unknown": {
+      "message": "Dieser Übernahme-Link ist unbekannt, abgelaufen oder schon benutzt."
+    },
+    "claim_mismatch": {
+      "message": "Die Kopie in der Cloud hat sich beim Abruf geändert. Prüfe sie erneut."
+    },
+    "claim_limit": {
+      "message": "Zu viele Übernahmen in einer Minute. Warte und versuch es erneut."
+    },
+    "claim_gone": {
+      "message": "Die Seite des Assistenten ist in der Cloud nicht mehr vorhanden."
+    },
+    "claim_no_entry": {
+      "message": "Diesen Eintrag im Verlauf des Assistenten gibt es nicht."
+    },
+    "claim_empty": {
+      "message": "Die Cloud hat hier keine Seite zum Übernehmen."
+    },
+    "claim_bad_pad": {
+      "message": "Die Seite des Assistenten ist beschädigt oder kein gültiger Bildschirm."
+    },
+    "claim_too_big": {
+      "message": "Die Seite des Assistenten ist zu groß für eine Übernahme."
+    },
+    "claim_taken": {
+      "message": "Eine Bildschirmdatei mit diesem Namen existiert und stammt nicht von einer Übernahme. Wähle einen anderen Namen."
+    },
+    "claim_name": {
+      "message": "Dieser Name kann für Bildschirmdateien nicht verwendet werden."
+    },
+    "claim_expired": {
+      "message": "Diese Prüfung ist abgelaufen. Prüfe erneut."
+    },
+    "claim_no_undo": {
+      "message": "Für diesen Bildschirm gibt es nichts rückgängig zu machen."
+    },
+    "claim_failed": {
+      "message": "Die Übernahme ist fehlgeschlagen. Nichts wurde geändert."
+    },
+    "link_refused": {
+      "message": "Der Cloud-Dienst hat die Anfrage abgelehnt."
+    },
+    "no_entry": {
+      "message": "Es gibt kein Assistenten-Bild {entry_id}."
+    },
+    "entry_has_errors": {
+      "message": "Dieses Bild hat {errors} Fehler. Bestätige, um es trotzdem zu zeigen."
+    },
+    "no_panel_in_target": {
+      "message": "Im Ziel ist kein LumiLang-Panel."
+    },
+    "no_version": {
+      "message": "„{name}“ hat Version {rev} nicht mehr: Nur die letzten 50 Speicherungen bleiben erhalten."
+    },
+    "copy_layout_self": {
+      "message": "Ein Display kann das Layout nicht von sich selbst übernehmen: Wähle ein anderes Display."
+    },
+    "panel_offline": {
+      "message": "{panel} ist offline und nicht erreichbar. Prüfe Stromversorgung und WLAN und versuche es erneut."
+    },
+    "control_not_sent": {
+      "message": "Die Anfrage konnte nicht an {panel} gesendet werden: {error}"
+    },
+    "control_no_answer": {
+      "message": "{panel} hat nicht innerhalb von {seconds} s geantwortet und ist eventuell nicht neu gestartet. Die Firmware ist vielleicht zu alt für einen Neustart aus der Ferne."
+    },
+    "control_refused": {
+      "message": "{panel} hat abgelehnt: {why}"
+    },
+    "identify_not_shown": {
+      "message": "{panel} konnte Identifizieren nicht anzeigen: {error}"
+    },
+    "page_not_found": {
+      "message": "Es gibt keine Seite {page}. Seiten: {pages}"
+    },
+    "page_not_shown": {
+      "message": "Seite {page} konnte nicht angezeigt werden: {error}"
+    },
+    "virtual_not_yours": {
+      "message": "{panel_id} ist das virtuelle Panel eines anderen Home-Assistant-Benutzers. Ein Administrator kann es öffnen oder es entfernen und ein neues für dich hinzufügen."
+    },
+    "virtual_admin_only": {
+      "message": "Nur ein Administrator kann {panel_id} hier öffnen. Ein anderer Benutzer kann nur sein eigenes virtuelles Panel sein."
+    },
+    "link_insecure": {
+      "message": "Die Cloud-Adresse nutzt einfaches http zu einem Host außerhalb deines Heimnetzes; Anmeldung und was der Assistent sieht, gingen unverschlüsselt. Nutze https."
+    },
+    "claim_insecure": {
+      "message": "Die Cloud-Adresse nutzt einfaches http zu einem Host außerhalb deines Heimnetzes; die Übernahme ginge unverschlüsselt. Nutze https."
+    },
+    "still_online": {
+      "message": "{panel_id} ist online und kann deshalb nicht entfernt werden. Schalte es zuerst aus."
+    },
+    "link_account_elsewhere": {
+      "message": "Dein Konto ist mit einem anderen Dienst verknüpft als dem, den die Cloud-Adresse nennt; deshalb schickt Home Assistant ihm die Anmeldung des Kontos nicht. Setze die Cloud-Adresse auf den verknüpften Dienst oder verknüpfe stattdessen das Konto dieses Dienstes."
+    },
+    "claim_account_elsewhere": {
+      "message": "Die Cloud-Adresse nennt einen anderen Dienst als den, mit dem dein Konto verknüpft ist; die Übernahme gäbe ihm die Anmeldung deines Kontos. Setze die Cloud-Adresse auf den verknüpften Dienst oder verknüpfe stattdessen das Konto dieses Dienstes."
+    },
+    "cycle_waste_removed": {
+      "message": "Der Abfall-Bildschirm wurde entfernt. Nimm stattdessen einen Kalenderbildschirm: type calendar, die entity_id eines Kalenders, optional icons und eine Wetter-Entität."
+    },
+    "cycle_screen_type": {
+      "message": "Ein Bildschirm vom Typ {type} ist unbekannt. Nimm weather oder calendar."
+    },
+    "rotation_refused": {
+      "message": "{panel} hat sich nicht gedreht: Es antwortete {result}."
+    },
+    "rotation_no_answer": {
+      "message": "{panel} hat nicht innerhalb von {seconds} s geantwortet und hat sich daher vielleicht nicht gedreht. Seine Firmware ist vielleicht zu alt für eine Drehung aus der Ferne."
+    }
+  },
+  "issues": {
+    "camera_http": {
+      "title": "Kamerabilder werden unverschlüsselt übertragen",
+      "description": "**Warum:** Home Assistant bietet kein HTTPS an, daher gehen Kamerabilder unverschlüsselt durch dein Netzwerk.\n\n**Lösung:** richte HTTPS für Home Assistant ein, wenn es das zulässt. Die Panels wechseln von selbst."
+    },
+    "entity_missing": {
+      "title": "{panel} zeigt eine Entität, die es nicht mehr gibt",
+      "fix_flow": {
+        "step": {
+          "replace": {
+            "title": "{entity} ersetzen",
+            "description": "**Warum:** `{entity}` gibt es in Home Assistant nicht mehr, daher zeigt seine Kachel auf {panel} nichts an, und Tippen bewirkt nichts.\n\n**Lösung:** wähle die Entität, die an ihre Stelle tritt. Der Bildschirm wird erneut an das Panel gesendet.",
+            "data": {
+              "entity_id": "Ersatz"
+            }
+          }
+        },
+        "abort": {
+          "panel_not_loaded": "Das Panel ist nicht geladen. Prüfe es unter Einstellungen → Geräte & Dienste."
+        }
+      }
+    },
+    "entity_disabled": {
+      "title": "{panel} zeigt {entity}, das deaktiviert ist",
+      "fix_flow": {
+        "step": {
+          "replace": {
+            "title": "{entity} ersetzen",
+            "description": "**Warum:** `{entity}` ist in Home Assistant deaktiviert, daher hat seine Kachel auf {panel} nichts anzuzeigen, und Tippen bewirkt nichts.\n\n**Lösung:** Aktiviere es auf seiner Entitätsseite, oder wähle einen Ersatz.",
+            "data": {
+              "entity_id": "Ersatz"
+            }
+          }
+        },
+        "abort": {
+          "panel_not_loaded": "Das Panel ist nicht geladen. Prüfe es unter Einstellungen → Geräte & Dienste."
+        }
+      }
+    },
+    "screen_refused": {
+      "title": "{panel} hat seinen Bildschirm abgelehnt",
+      "description": "**Warum:** {panel} hat {what} abgelehnt und zeigt weiter seinen vorigen Bildschirm; als Grund nannte es `{why}`.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
+    },
+    "mqtt_missing": {
+      "title": "LumiLang braucht die MQTT-Integration von Home Assistant",
+      "description": "**Warum:** Panels, die über den eigenen Broker von Home Assistant hinzugefügt wurden, sprechen über die MQTT-Integration, und die ist nicht eingerichtet.\n\n**Lösung:** füge sie unter Einstellungen → Geräte & Dienste → Integration hinzufügen → MQTT hinzu. Die Panels verbinden sich danach von selbst."
+    },
+    "ws_unavailable": {
+      "title": "Die WebSocket-Verbindung ist nicht verfügbar",
+      "description": "**Warum:** Der Broker, den LumiLang den Panels über einen WebSocket anbietet, konnte nicht starten: {reason}\n\n**Lösung:** Alles andere ist nicht betroffen, und die Panels nutzen weiter ihren MQTT-Broker. Aktualisiere LumiLang; bleibt die Meldung nach einem Update bestehen, melde die obige Zeile."
+    },
+    "file_broken": {
+      "title": "Bildschirmdatei {file} lädt nicht",
+      "description": "**Warum:** {error}\n\n**Lösung:** korrigiere die Datei und speichere sie; diese Reparatur schließt sich selbst, sobald sie lädt. Bis dahin behalten Panels, die sie zeigen, ihre letzte gute Fassung."
+    },
+    "file_refused": {
+      "title": "Der Bildschirm {file} wird nicht mehr gezeigt",
+      "description": "**Warum:** ein KI-Assistent hat diesen Bildschirm gemacht, und ein Bild darauf könnte an eine Adresse außerhalb deines Zuhauses schicken, was deine Geräte melden. Home Assistant kann das nicht ausschließen, deshalb zeigt kein Panel den Bildschirm. Bildschirme aus dem Editor sind nicht betroffen. Gefunden: {error}\n\n**Lösung:** mach den Bildschirm neu, mit Symbolen statt Bildern aus dem Internet, und lösche dann diese Datei."
+    },
+    "copy_stopped": {
+      "title": "Die Knöpfe auf {panel} tun nichts mehr",
+      "description": "**Warum:** die Datei {file} seines Bildschirms lädt nicht, und Home Assistant kann nicht erkennen, wer ihn gemacht hat: du oder ein KI-Assistent.\n\n**Lösung:** stelle die Datei wieder her oder korrigiere sie, oder wähle für das Panel einen anderen Bildschirm."
+    },
+    "file_stopped": {
+      "title": "Die Knöpfe auf dem Bildschirm {file} tun nichts mehr",
+      "description": "**Warum:** ein KI-Assistent hat diesen Bildschirm gemacht, und er wurde vor diesem Update behalten. Home Assistant kann nicht erkennen, wer festgelegt hat, was seine Knöpfe tun, und einer davon hätte eine Tür aufschließen können. Deshalb tun sie nichts mehr, und Werte, die der Bildschirm selbst berechnet hat, fehlen. Alles andere darauf aktualisiert sich weiter. Bildschirme aus dem Editor sind nicht betroffen.\n\n**Lösung:** mach den Bildschirm mit deinem Assistenten oder im Editor neu und lösche dann diese Datei. Danach schließt sich diese Reparatur selbst."
+    },
+    "theme_walked": {
+      "title": "{panel} hat Theme-Farben angepasst, damit sie lesbar bleiben",
+      "description": "**Warum:** das Panel hat diese Farben des Home-Assistant-Themes verschoben, bis Text und Markierungen auf seinem Display die Kontrastgrenzen erreichen: {walked}.\n\n**Lösung:** nichts nötig. Um die eigenen Farben des Themes zu behalten, gib ihm mehr Kontrast, etwa eine hellere `secondary-text-color` bei einem dunklen Theme. Diese Reparatur schließt sich selbst, sobald das Panel ein Theme unverändert übernimmt."
+    },
+    "panels_waiting": {
+      "title": "Panels, die auf das Hinzufügen warten: {count}",
+      "description": "**Warum:** sie haben sich am Broker gemeldet, aber Home Assistant betreibt sie erst, wenn sie hinzugefügt sind.\n\n**Lösung:** füge sie unter [Displays → Panels](/lumilang/panels) hinzu oder vergiss sie."
+    },
+    "panel_away": {
+      "title": "Von {panel} nichts gehört seit {since}",
+      "description": "**Warum:** Home Assistant hat seit über einer Stunde nichts von {panel} gehört, daher wird sein Bildschirm nicht aktuell gehalten.\n\n**Lösung:** prüfe Strom, WLAN und Broker ([Displays → Panels](/lumilang/panels) → *Diagnose*). Ausgemustert? Lösche sein Gerät. Diese Reparatur verschwindet, sobald das Panel zurück ist."
+    },
+    "panel_away_never": {
+      "title": "Von {panel} nichts gehört seit dem Start von Home Assistant",
+      "description": "**Warum:** Home Assistant hat seit über einer Stunde nichts von {panel} gehört, daher wird sein Bildschirm nicht aktuell gehalten.\n\n**Lösung:** prüfe Strom, WLAN und Broker ([Displays → Panels](/lumilang/panels) → *Diagnose*). Ausgemustert? Lösche sein Gerät. Diese Reparatur verschwindet, sobald das Panel zurück ist."
+    },
+    "bindings_broken": {
+      "title": "Zu reparierende Kacheln auf {design}: {n}",
+      "fix_flow": {
+        "step": {
+          "pick": {
+            "title": "Welche Kachel reparieren?",
+            "description": "Wähle die Kachel, die du zuerst reparierst. Die anderen bleiben aufgelistet, bis jede repariert ist.",
+            "data": {
+              "tile": "Kachel"
+            }
+          },
+          "gone": {
+            "title": "{tile} auf {design} hat kein Gerät",
+            "description": "**Warum:** `{entity}` gibt es in Home Assistant nicht mehr, daher zeigt die Kachel nichts an, und Tippen bewirkt nichts.\n\n**Lösung:** Wähle die Entität, die ihren Platz einnimmt, oder entferne die Kachel. Das Design wird gespeichert, und die Panels, die es zeigen, bekommen es neu.",
+            "data": {
+              "entity_id": "Ersatz",
+              "remove": "Kachel entfernen"
+            }
+          },
+          "replace": {
+            "title": "{entity} auf {design} reparieren",
+            "description": "**Warum:** {why}\n\n**Lösung:** Wähle die Entität, die ihren Platz einnimmt. Die wahrscheinlichsten stehen oben: gleicher Name, gleicher Bereich, gleicher Typ. Oder behalte die Kachel mit dem, was das Gerät noch bietet. Das Design wird gespeichert, und die Panels, die es zeigen, bekommen es neu.",
+            "data": {
+              "entity_id": "Ersatz",
+              "keep": "Kachel mit dem behalten, was das Gerät noch bietet",
+              "remove": "Kachel entfernen"
+            }
+          },
+          "broken": {
+            "title": "{tile} auf {design} führt ins Leere",
+            "description": "**Warum:** {why}\n\n**Lösung:** [Öffne das Design]({editor}) und gib der Kachel ein anderes Ziel, oder entferne die Kachel hier. Das Design wird gespeichert, und die Panels, die es zeigen, bekommen es neu.",
+            "data": {
+              "remove": "Kachel entfernen"
+            }
+          }
+        },
+        "error": {
+          "pick_one": "Wähle eine der Möglichkeiten."
+        },
+        "abort": {
+          "fixed": "An diesem Design ist nichts mehr defekt."
+        }
+      }
+    },
+    "library_unavailable": {
+      "title": "Panels zeichnen ihre Kacheln ohne die ha-Kachelbibliothek",
+      "description": "**Warum:** LumiLang liefert Version {version} der `ha`-Kachelbibliothek mit, und sie konnte nicht geladen werden: {error}\n\n**Was das bedeutet:** jedes Panel zeigt seinen Bildschirm weiter, gezeichnet mit den eigenen Kacheln dieser Integration statt mit denen der Bibliothek.\n\n**Lösung:** installiere LumiLang neu: die Bibliotheksdatei in seinem Ordner fehlt oder ist beschädigt."
+    },
+    "screen_refused_limit": {
+      "title": "{panel} hat einen zu großen Bildschirm abgelehnt",
+      "description": "**Warum:** der Bildschirm ist größer oder tiefer verschachtelt, als {panel} annimmt, daher behält es seinen vorigen.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
+    },
+    "screen_refused_memory": {
+      "title": "{panel} hat zu wenig Speicher frei für seinen Bildschirm",
+      "description": "**Warum:** der Bildschirm braucht mehr Speicher, als {panel} frei hat, daher behält es seinen vorigen.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
+    },
+    "screen_refused_unreadable": {
+      "title": "{panel} konnte seinen Bildschirm nicht lesen",
+      "description": "**Warum:** der Bildschirm kam bei {panel} in einer Form an, die es nicht lesen kann, daher behält es seinen vorigen.\n\n**Lösung:** aktualisiere LumiLang und die Firmware des Panels auf zueinander passende Versionen. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
+    },
+    "screen_refused_incomplete": {
+      "title": "{panel} hat seinen Bildschirm unvollständig erhalten",
+      "description": "**Warum:** der Bildschirm kam bei {panel} mit fehlenden Teilen an, daher behält es seinen vorigen.\n\n**Lösung:** prüfe das WLAN-Signal des Panels. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
+    },
+    "screen_refused_image": {
+      "title": "{panel} konnte ein Kamerabild nicht zeigen",
+      "description": "**Warum:** ein Kamerabild war für {panel} zu groß oder kam beschädigt an, daher wird es nicht gezeigt.\n\n**Lösung:** senke die Bildauflösung in den Einstellungen der Kamera. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
+    },
+    "screen_refused_zone": {
+      "title": "{panel} konnte die Zeitzone nicht verwenden",
+      "description": "**Warum:** {panel} konnte die Zeitzone von Home Assistant nicht verwenden, daher zeigt seine Uhr die falsche Zeit.\n\n**Lösung:** wähle unter Einstellungen → System → Allgemein eine Standard-Zeitzone. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
+    },
+    "rotation_reverted": {
+      "title": "{panel} hat seine Drehung zurückgesetzt",
+      "description": "**Warum:** Du hast {asked} verlangt, und niemand hat das rechtzeitig auf seinem Bildschirm bestätigt, daher hat das Panel zurückgedreht: nicht auf dem Panel bestätigt.\n\n**Lösung:** Drehe es noch einmal und tippe die vier Eckziele an, die das Panel zeigt. Diese Reparatur schließt sich selbst, sobald eine Drehung bestätigt ist."
+    },
+    "local_broker_unavailable_port_in_use": {
+      "title": "Der Broker von LumiLang kann Port {port} nicht nutzen",
+      "description": "**Warum:** Ein anderes Programm auf diesem Rechner lauscht schon auf Port {port}, daher können Panels sich nicht mit dem eigenen Broker von LumiLang verbinden.\n\n**Lösung:** Beende dieses Programm, oder wähle einen anderen Port unter Integration hinzufügen → LumiLang → ESP-Board."
+    },
+    "local_broker_unavailable_no_lan_address": {
+      "title": "Der Broker von LumiLang hat kein Heimnetz zum Lauschen",
+      "description": "**Warum:** Keiner der Netzwerkadapter, die Home Assistant nutzt, hat eine Adresse in einem Heimnetz, und der Broker lauscht nie auf einer öffentlichen.\n\n**Lösung:** Aktiviere den Adapter deines Heimnetzes unter Einstellungen → System → Netzwerk und starte Home Assistant neu."
+    },
+    "local_broker_unavailable_cannot_listen": {
+      "title": "Der Broker von LumiLang kann Port {port} nicht öffnen",
+      "description": "**Warum:** Das System hat den Port verweigert: {reason}\n\n**Lösung:** Wähle einen anderen Port unter Integration hinzufügen → LumiLang → ESP-Board."
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "tile_used": "Kachel {subtype} benutzt",
+      "emit": "{subtype} gesendet",
+      "alert_ended": "Hinweis beendet: {subtype}"
+    },
+    "trigger_subtype": {
+      "ok": "beantwortet (OK oder erste Taste)",
+      "button2": "zweite Taste",
+      "timeout": "Zeit abgelaufen",
+      "replaced": "ersetzt"
+    }
+  },
+  "config_panel": {
+    "panel": {
+      "empty": "Noch nichts anzuzeigen",
+      "no_room": "Wähle auf der Geräteseite in Home Assistant einen Raum für dieses Panel oder unter Displays ein Design.",
+      "empty_room": "{area} hat noch keine Geräte. Ordne dem Raum in Home Assistant Geräte zu oder wähle unter Displays ein Design für dieses Panel.",
+      "position": "Position",
+      "tilt": "Neigung",
+      "unlock_ask": "{name} entriegeln?",
+      "unlock": "Entriegeln",
+      "open_lock": "Öffnen",
+      "cancel": "Abbrechen",
+      "target": "Ziel",
+      "disarm": "Aus",
+      "arm_home": "Zuhause",
+      "arm_away": "Abwesend",
+      "arm_night": "Nacht",
+      "min_left": "noch {n} Min.",
+      "page": "Seite {n}",
+      "warm": "Warm",
+      "neutral": "Neutral",
+      "cool": "Kalt",
+      "date_format": "%a %d.%m.",
+      "percent": "{n} %",
+      "decimal": ",",
+      "not_connected": "Nicht verbunden",
+      "not_found": "Entität nicht verfügbar",
+      "unavailable": "Nicht verfügbar",
+      "unknown": "Unbekannt",
+      "today": "Heute",
+      "weekdays": "Mo Di Mi Do Fr Sa So",
+      "now": "Jetzt",
+      "next_24h": "Nächste 24 Stunden",
+      "section_lights": "Licht",
+      "section_switches": "Schalter",
+      "section_climate": "Klima",
+      "section_covers": "Rollos und Markisen",
+      "section_security": "Schlösser und Alarm",
+      "section_media": "Medien",
+      "section_scenes": "Szenen und Skripte",
+      "section_sensors": "Sensoren",
+      "section_other": "Weiteres",
+      "energy_solar": "Solar",
+      "energy_grid": "Netz",
+      "energy_battery": "Batterie",
+      "energy_day": "Letzte 24 Stunden",
+      "energy_peak": "Spitze {power}",
+      "energy_none": "Im Energie-Dashboard von Home Assistant sind noch keine Leistungssensoren eingetragen",
+      "no_events": "Nichts geplant",
+      "all_day": "Ganztägig",
+      "list_empty": "Nichts zu tun",
+      "battery": "Batterie",
+      "energy_today": "Energie heute",
+      "energy_from_grid": "Bezug",
+      "energy_to_grid": "Abgabe",
+      "energy_home": "Haus",
+      "energy_unset": "Nicht eingerichtet",
+      "alarm_code": "Braucht einen Code: in Home Assistant scharf schalten",
+      "changed_by": "Geändert von",
+      "alert_ok": "OK",
+      "identify_hint": "Zum Schließen tippen",
+      "months": "Jan. Feb. März Apr. Mai Juni Juli Aug. Sep. Okt. Nov. Dez."
+    },
+    "text": {
+      "camera_https": "Kamerabilder würden unverschlüsselt übertragen: HTTPS wird empfohlen ({docs}).",
+      "adopted_title": "LumiLang",
+      "adopted": "{name} hängt jetzt an deiner Wand.",
+      "adopted_showing": "{name} hängt jetzt an deiner Wand. Es zeigt „{design}“.",
+      "replaced": "{name} wurde durch das neue Board ersetzt; die Entitäten und Automatisierungen laufen weiter.",
+      "fp_deleted": "{deleted} von diesem Home Assistant gesendete Konfigurationsdatensätze wurden gelöscht.",
+      "fp_deleted_pending": "{deleted} von diesem Home Assistant gesendete Konfigurationsdatensätze wurden gelöscht; {failed} waren noch nicht erreichbar und werden gelöscht, sobald der Dienst antwortet (Home Assistant versucht es jede Stunde).",
+      "first_display": "Virtuelles Display",
+      "panel_sized": "{model} {n}\"",
+      "panel_unnamed": "Display-Panel",
+      "panel_virtual": "Virtuelles Panel",
+      "pick_other": "Etwas anderes hinzufügen, etwa ein virtuelles Panel oder ein Konto.",
+      "added_automatically": "{name} wurde hinzugefügt, weil es sich am Broker von Home Assistant gemeldet hat. Zum Umbenennen öffne seine Geräteseite und wähle das Stiftsymbol. Um vor neuen Panels gefragt zu werden, schalte in den Optionen der Integration das automatische Hinzufügen aus.",
+      "pick_entry": "{name} (ID endet auf {id})",
+      "pick_entry_sized": "{name}, {n}\" (ID endet auf {id})"
+    }
+  }
+}

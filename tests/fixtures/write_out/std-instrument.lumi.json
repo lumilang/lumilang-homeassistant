@@ -1,0 +1,169 @@
+{
+  "lumilang": 1,
+  "id": "atelier_thermostat",
+  "use": { "ui": "std@2" },
+  "classes": {
+    "num": { "font": "label", "color": "#ece8df", "text-align": "center" },
+    "cap": { "font": "caption", "color": "#b0b4ba", "text-align": "center" }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "background-color": "#111315" },
+    "children": [
+      {
+        "type": "ui.bezel",
+        "id": "case",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "steel_top": "#dfe2e6",
+        "steel_bottom": "#24272b",
+        "bevel_top": "#2c2f34",
+        "bevel_bottom": "#c9cdd2",
+        "gap": "#08090a",
+        "dial_top": "#2b2e33",
+        "dial_bottom": "#131517",
+        "shine": "#ffffff",
+        "shade": "#000000"
+      },
+      {
+        "type": "arc",
+        "id": "demand",
+        "width": "88%",
+        "height": "88%",
+        "at": [50, 50],
+        "value": { "$": "sp", "min": 10, "max": 30 },
+        "style": {
+          "arc-color": "#7a3418",
+          "track-color": "#000000",
+          "arc-width": "0.3mm",
+          "from": 135,
+          "to": 45,
+          "arc-knob": false
+        }
+      },
+      {
+        "type": "scale",
+        "id": "minor",
+        "width": "83%",
+        "height": "83%",
+        "at": [50, 50],
+        "scale-mode": "round-inner",
+        "min": 10,
+        "max": 30,
+        "scale-ticks": 41,
+        "scale-major-every": 2,
+        "scale-labels": false,
+        "from": 135,
+        "to": 45,
+        "style": { "scale-color": "#8b9097", "scale-width": 1, "scale-tick-length": 6 }
+      },
+      {
+        "type": "ui.shadowed_ticks",
+        "id": "bat",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "ticks": { "count": 11, "from": 135, "to": 45, "inner": 37.5, "outer": 41.6 },
+        "color": "#f4f1ea",
+        "shade": "#000000"
+      },
+      {
+        "type": "ui.shadowed_needle",
+        "id": "lance",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "needle": {
+          "value": { "$": "sp", "min": 10, "max": 30 },
+          "length": 43,
+          "from": 135,
+          "to": 45
+        },
+        "color": "#ff6a2b",
+        "shade": "#000000"
+      },
+      { "type": "label", "class": "num", "at": { "radius": 33.5, "angle": 45 }, "text": "30" },
+      { "type": "label", "class": "num", "at": { "radius": 33.5, "angle": 351 }, "text": "26" },
+      { "type": "label", "class": "num", "at": { "radius": 33.5, "angle": 297 }, "text": "22" },
+      { "type": "label", "class": "num", "at": { "radius": 33.5, "angle": 243 }, "text": "18" },
+      { "type": "label", "class": "num", "at": { "radius": 33.5, "angle": 189 }, "text": "14" },
+      { "type": "label", "class": "num", "at": { "radius": 33.5, "angle": 135 }, "text": "10" },
+      {
+        "type": "box",
+        "id": "dial",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "drag": {
+          "mode": "relative",
+          "slop": "1mm",
+          "zone": { "ring": { "inner": "5mm" } },
+          "angle": {
+            "set": "sp",
+            "min": 10,
+            "max": 30,
+            "step": 0.5,
+            "min-angle": 135,
+            "max-angle": 45
+          }
+        },
+        "on": { "drag-end": "climate.setpoint" }
+      },
+      {
+        "type": "box",
+        "id": "now_pip",
+        "width": "0.9mm",
+        "height": "0.9mm",
+        "at": { "radius": 46.6, "angle": "{135 + clamp(cur - 10, 0, 20) * 13.5}" },
+        "style": { "background-color": "#ece8df", "border-radius": "60mm" }
+      },
+      {
+        "type": "ui.dome",
+        "id": "dome",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "shade": "#000000",
+        "steel_top": "#dfe2e6",
+        "steel_bottom": "#24272b",
+        "face_top": "#40444a",
+        "face_bottom": "#16181b",
+        "rings": "#ece8df"
+      },
+      {
+        "type": "col",
+        "id": "hero",
+        "width": "36%",
+        "height": "36%",
+        "at": [50, 50],
+        "align": "center",
+        "justify": "center",
+        "gap": 0,
+        "on": { "tap": { "set": { "mode": "{1 - mode}" }, "emit": "climate.mode" } },
+        "style": {
+          "border-radius": "60mm",
+          "while": [{ "state": "pressed", "background-color": "#2b2e33" }]
+        },
+        "children": [
+          {
+            "type": "label",
+            "id": "mode_txt",
+            "style": { "font": "caption", "color": "#ff9a6b", "text-align": "center" },
+            "text": "{mode == 1 ? 'ECO' : 'HEATING'}"
+          },
+          {
+            "type": "label",
+            "id": "sp_txt",
+            "style": { "font": "numeral", "color": "#ece8df", "text-align": "center" },
+            "text": { "$": "sp", "min": 10, "max": 30, "step": 0.5 }
+          },
+          { "type": "label", "id": "cur_txt", "class": "cap", "text": "{cur_txt}" }
+        ]
+      },
+      { "type": "label", "id": "room", "at": [50, 90], "class": "cap", "text": "LIVING ROOM" }
+    ]
+  }
+}

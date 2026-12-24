@@ -1,0 +1,44 @@
+name: soak
+# A multi-page screen through HA, broker and panel restarts and 30 s network drops, each ten times (tests/e2e/test_soak.py).
+# Too long for every push: started by hand on a branch's final head, and nightly on main.
+on:
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: Rounds of each event
+        default: "10"
+  schedule:
+    - cron: "30 2 * * *"
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  soak:
+    # Our runners for trusted code, GitHub's for a fork's pull request (lumilang/.github README, Runner choice).
+    runs-on: ${{ (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (startsWith(github.event_name, 'pull_request') && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","lumilang"]') || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        ha: ["2026.2.0", "2026.9.4"]
+    name: soak (HA ${{ matrix.ha }})
+    steps:
+      - uses: actions/checkout@v5
+      - uses: lumilang/.github/actions/pyenv@v1.1.0
+        with:
+          python-version: "3.13"
+          requirements: harness/requirements.txt
+      - run: scripts/e2e.sh ${{ matrix.ha }} -- -s
+        env:
+          E2E_BACKEND: compose
+          E2E_ARTIFACTS: e2e-logs
+          E2E_SOAK: ${{ inputs.rounds || '10' }}
+          E2E_TESTS: tests/e2e/test_soak.py
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: soak-logs-${{ matrix.ha }}
+          retention-days: 3
+          path: e2e-logs

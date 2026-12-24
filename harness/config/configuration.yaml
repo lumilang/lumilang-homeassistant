@@ -1,0 +1,43 @@
+# The e2e HA: only what onboarding, MQTT, diagnostics, the frontend and the tile fixtures need, so nothing phones out.
+homeassistant:
+  name: e2e
+  latitude: 0
+  longitude: 0
+  elevation: 0
+  unit_system: metric
+  time_zone: UTC
+  currency: EUR
+  country: DE
+  language: en
+  packages: !include_dir_named packages
+
+http:
+  server_host: !env_var HA_HOST 0.0.0.0
+  server_port: !env_var HA_PORT 8123
+
+api:
+automation: !include automations.yaml  # the config API writes the device-trigger test's automation here
+config:
+camera:  # here, so a first native start installs its requirements before demo's camera imports them (#28)
+demo:  # for its camera; the entities the tests drive are packages/tiles.yaml's
+diagnostics:
+fake_camera:  # camera.fake_<name>, one per scenario (custom_components/fake_camera); fake_camera.set switches one
+  - {name: still}  # a 640x360 frame counter held at frame 0
+  - {name: changing, scenario: changing, fps: 1}
+  - {name: "4_3", size: 640x480}  # quoted: bare 4_3 is YAML for 43
+  - {name: portrait, size: 360x640}
+  - {name: oversized, size: 4000x3000}  # far larger than any panel
+  - {name: slow, scenario: slow, delay: 10}
+  - {name: flaky, scenario: flaky, every: 3}  # every third snapshot fails
+  - {name: unavailable, scenario: unavailable}
+  - {name: garden, scene: garden}  # generated stills for demos and screenshots
+  - {name: front_door, scene: front_door}
+  - {name: nursery, scene: nursery}  # greyscale night vision
+frontend:  # the browser panel's tests load HA's pages in Chrome; frontend.set_theme and a custom theme
+  themes: !include_dir_merge_named themes
+onboarding:
+
+logger:
+  default: warning
+  logs:
+    custom_components.lumilang: debug

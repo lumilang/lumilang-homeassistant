@@ -1,0 +1,25 @@
+{
+  "entity": {
+    "sensor": {
+      "screen": { "default": "mdi:monitor-dashboard" },
+      "render": { "default": "mdi:check-decagram" },
+      "firmware": { "default": "mdi:chip" },
+      "free_heap": { "default": "mdi:memory" },
+      "last_restart": { "default": "mdi:restart" },
+      "light_level": { "default": "mdi:brightness-percent" },
+      "orientation": { "default": "mdi:phone-rotate-landscape" },
+      "voc_index": { "default": "mdi:air-filter" }
+    },
+    "button": { "revert_ai": { "default": "mdi:undo" } },
+    "event": { "emit": { "default": "mdi:gesture-tap" } },
+    "number": { "brightness": { "default": "mdi:brightness-6" } },
+    "select": { "screen_select": { "default": "mdi:view-dashboard-variant" }, "page": { "default": "mdi:book-open-page-variant" } }
+  },
+  "services": {
+    "show": { "service": "mdi:monitor-arrow-down" },
+    "clear": { "service": "mdi:monitor-off" },
+    "page": { "service": "mdi:page-next" },
+    "patch": { "service": "mdi:monitor-edit" },
+    "alert": { "service": "mdi:bell-ring" }
+  }
+}

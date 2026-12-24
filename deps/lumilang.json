@@ -1,0 +1,6 @@
+{
+  "name": "lumilang-firmware",
+  "url": "https://github.com/lumilang/lumilang-firmware.git",
+  "commit": "5ddaf5650ce6f37f96774755e78e250e2a59678c",
+  "note": "CI builds the virtual panel's renderer and the `ha` library from this commit and the lumilang-engine and lumilang-tools commits it pins as submodules (scripts/lumilang_build.sh); the shipped integration still fetches both from frontend.py's and library.py's INDEX."
+}

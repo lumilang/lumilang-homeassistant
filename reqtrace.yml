@@ -1,0 +1,2 @@
+repository: lumilang-ha
+scan: [custom_components, frontend, tests, scripts, harness, blueprints, schema, docs, .github]

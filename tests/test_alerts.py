@@ -1,0 +1,453 @@
+"""lumilang.alert: a layer over the screen that survives a rebuild (#32) and a restart (#27), a reply event and
+an ended event, a timeout, fleet targets, a camera picture, a flash, a notify entity; the blueprint validates."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import timedelta
+import json
+from pathlib import Path
+from unittest.mock import AsyncMock, patch
+
+from homeassistant.components.automation.config import AUTOMATION_BLUEPRINT_SCHEMA, async_validate_config_item
+from homeassistant.components.blueprint import models
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import area_registry as ar, device_registry as dr
+from homeassistant.util import dt as dt_util
+from homeassistant.util.yaml import load_yaml_dict
+import pytest
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_capture_events,
+    async_fire_time_changed,
+)
+
+from custom_components.lumilang import alerts, camera_feed, display as displays
+from custom_components.lumilang.alerts import EVENT_ENDED, FLASH, FLASH_CLASS, LAYER, PICTURE, layer
+from custom_components.lumilang.const import (
+    CONF_ANNOUNCE,
+    CONF_PANEL_ID,
+    CONF_TRANSPORT,
+    DOMAIN,
+    EVENT_EMIT,
+    TRANSPORT_HA,
+)
+from custom_components.lumilang.lumilang import check_document
+from custom_components.lumilang.values import check, cmp, pick
+
+from .conftest import ANNOUNCE, fire, published
+
+DOC = {"lumilang": 1, "id": "d", "root": {"type": "label", "text": "{msg}"}}
+OTHER = {"lumilang": 1, "id": "e", "root": {"type": "label", "text": "{msg}"}}
+BLUEPRINTS = Path(__file__).parent.parent / "blueprints" / "automation" / "lumilang"
+DOOR = {"title": "Someone is at the door", "text": "Front door, 18:02", "icon": "mdi:bell", "timeout": 60}
+
+
+async def _alert(hass, panel, **data) -> None:
+    await hass.services.async_call(DOMAIN, "alert", {"device_id": panel.device_id, **data}, blocking=True)
+
+
+def _doc(mqtt_mock, panel: str = "disp-b2") -> dict:
+    return json.loads(published(mqtt_mock, "dn/lumilang/doc", panel)[-1][0])
+
+
+def _state(mqtt_mock, panel: str = "disp-b2") -> dict:
+    return json.loads(published(mqtt_mock, "dn/lumilang/state", panel)[-1][0])
+
+
+def _sheet(lay: dict) -> dict:
+    """The sheet inside the flash's ring."""
+    return lay["root"]["children"][0]
+
+
+def _buttons(lay: dict) -> list[dict]:
+    return _sheet(lay)["children"][-1]["children"]
+
+
+async def _later(hass, seconds: float) -> None:
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=seconds))
+    await hass.async_block_till_done()
+
+
+@pytest.fixture
+async def panel(hass, mqtt_mock, panel_entry):
+    panel = panel_entry.runtime_data
+    await panel.async_show(DOC, state={"msg": "hi"})
+    return panel
+
+
+@pytest.fixture
+def ended(hass):
+    return async_capture_events(hass, EVENT_ENDED)
+
+
+def _labels(node: dict) -> list[dict]:
+    found = [node] if node.get("type") == "label" else []
+    for child in node.get("children") or []:
+        found += _labels(child)
+    return found
+
+
+async def test_alert_is_a_layer_over_the_screen(hass, mqtt_mock, panel):
+    await _alert(hass, panel, title="Door", text="Front", icon="mdi:bell", buttons=["Open", "Not now"])
+    doc = _doc(mqtt_mock)
+    assert doc["root"] == DOC["root"] and doc["id"] == "d"
+    (lay,) = doc["layers"]
+    assert lay["hidden"] == check(LAYER, "==", 0) and lay["dismiss"] == "button"
+    assert [b["on"]["tap"]["emit"] for b in _buttons(lay)] == ["alert.open", "alert.not_now"]
+    assert _state(mqtt_mock) == {"msg": "hi", LAYER: 1}
+    assert panel.screen["document"] == DOC  # what HA re-shows after a restart has no alert
+
+
+@pytest.mark.parametrize(("n", "reason"), [(0, "ok"), (1, "button2")])
+async def test_a_button_fires_the_emit_and_the_ended_event(hass, mqtt_mock, panel, ended, n, reason):
+    emits = async_capture_events(hass, EVENT_EMIT)
+    await _alert(hass, panel, title="Door", buttons=[{"title": "Open", "action": "door.open"}, "Ignore"])
+    verb = ["alert.door_open", "alert.ignore"][n]
+    fire(hass, "up/lumilang/emit", {"v": verb, "doc": "d", "from": LAYER, "value": 0})
+    await hass.async_block_till_done()
+    assert [e.data["verb"] for e in emits] == [verb]
+    assert [e.data for e in ended] == [
+        {
+            "device_id": panel.device_id,
+            "panel_id": "disp-b2",
+            "title": "Door",
+            "reason": reason,
+            "action": verb.removeprefix("alert."),
+        }
+    ]
+    assert _state(mqtt_mock) == {"msg": "hi", LAYER: 0}
+    assert panel.screen["document"] == DOC
+
+
+async def test_without_buttons_ok_and_a_tap_outside_dismiss(hass, mqtt_mock, panel, ended):
+    await _alert(hass, panel, title="Washer done")
+    lay = _doc(mqtt_mock)["layers"][0]
+    assert lay["dismiss"] == "tap-outside" and lay["on"]["dismiss"]["emit"] == "alert.dismissed"
+    (ok,) = _buttons(lay)
+    assert ok["text"] == "OK" and ok["on"]["tap"]["emit"] == "alert.dismissed"
+    fire(hass, "up/lumilang/emit", {"v": "alert.dismissed", "doc": "d"})
+    await hass.async_block_till_done()
+    assert [e.data["reason"] for e in ended] == ["ok"]
+
+
+async def test_timeout_hides_it_and_says_so(hass, mqtt_mock, panel, ended):
+    await _alert(hass, panel, title="Door", timeout=5)
+    await _later(hass, 6)
+    assert _state(mqtt_mock)[LAYER] == 0
+    assert [e.data["reason"] for e in ended] == ["timeout"]
+
+
+async def test_a_screen_rebuilt_meanwhile_keeps_the_alert_and_its_button(hass, mqtt_mock, panel, ended):
+    """#32: a room change, a design saved or an AI change rebuilds the screen; the alert stays up and answers."""
+    emits = async_capture_events(hass, EVENT_EMIT)
+    await _alert(hass, panel, title="Door", buttons=["Open"], timeout=30)
+    await panel.async_show(OTHER, state={"msg": "new"})
+    doc = _doc(mqtt_mock)
+    assert doc["id"] == "e" and [la["id"] for la in doc["layers"]] == [LAYER]
+    assert _state(mqtt_mock) == {"msg": "new", LAYER: 1}
+    assert panel.screen["document"] == OTHER
+    fire(hass, "up/lumilang/emit", {"v": "alert.open", "doc": "e"})
+    await hass.async_block_till_done()
+    assert [e.data["verb"] for e in emits] == ["alert.open"]  # declared by the new screen's document
+    assert [e.data["reason"] for e in ended] == ["ok"]
+    assert _state(mqtt_mock) == {"msg": "new", LAYER: 0}
+
+
+async def test_a_spec_recompiled_meanwhile_keeps_the_alert(hass, mqtt_mock, panel):
+    hass.states.async_set("light.kitchen", "on")
+    await panel.async_show_spec({"title": "Kitchen", "tiles": ["light.kitchen"]})
+    await _alert(hass, panel, title="Door", timeout=30)
+    await panel._recompile_now()
+    await panel.async_show_spec({"title": "Hall", "tiles": ["light.kitchen"]})
+    assert LAYER in [la["id"] for la in _doc(mqtt_mock)["layers"]] and _state(mqtt_mock)[LAYER] == 1
+
+
+async def test_a_hidden_layer_left_on_the_glass_stays_hidden(hass, mqtt_mock, panel):
+    """The same document again after the alert went (no resend): its layer is still on the glass, so its key is 0."""
+    await _alert(hass, panel, title="Door", timeout=5)
+    await _later(hass, 6)
+    sent = len(published(mqtt_mock, "dn/lumilang/doc"))
+    await panel.async_show(DOC, state={"msg": "again"}, republish=False)
+    assert len(published(mqtt_mock, "dn/lumilang/doc")) == sent
+    assert _state(mqtt_mock) == {"msg": "again", LAYER: 0}
+    await panel.async_show(OTHER, state={"msg": "x"})
+    assert "layers" not in _doc(mqtt_mock) and _state(mqtt_mock) == {"msg": "x"}
+
+
+async def test_a_second_alert_replaces_the_first(hass, mqtt_mock, panel, ended):
+    await _alert(hass, panel, title="One")
+    await _alert(hass, panel, title="Two")
+    (lay,) = _doc(mqtt_mock)["layers"]
+    assert _sheet(lay)["children"][0]["text"] == "Two"
+    assert [(e.data["title"], e.data["reason"]) for e in ended] == [("One", "replaced")]
+
+
+@pytest.mark.parametrize("answer", ["tap", "timeout"])
+async def test_on_no_screen_it_shows_and_the_placeholder_returns(hass, mqtt_mock, panel, answer):
+    await panel.async_clear()
+    await _alert(hass, panel, title="Door", buttons=["Open"], timeout=5)
+    doc = _doc(mqtt_mock)
+    assert doc["id"] == LAYER and doc["layers"][0]["id"] == LAYER and _state(mqtt_mock) == {LAYER: 1}
+    if answer == "tap":
+        fire(hass, "up/lumilang/emit", {"v": "alert.open", "doc": LAYER})
+    else:
+        await _later(hass, 6)
+    await hass.async_block_till_done()
+    assert published(mqtt_mock, "dn/lumilang/doc")[-1] == ("", True)  # retained empty: the placeholder
+    assert published(mqtt_mock, "dn/lumilang/state")[-1] == ("", True)
+    assert panel.screen is None
+
+
+async def test_a_screen_shown_over_a_bare_alert_carries_it(hass, mqtt_mock, panel):
+    await panel.async_clear()
+    await _alert(hass, panel, title="Door", timeout=5)
+    await panel.async_show(DOC, state={"msg": "new"})
+    assert _doc(mqtt_mock)["root"] == DOC["root"] and _state(mqtt_mock) == {"msg": "new", LAYER: 1}
+    await _later(hass, 6)
+    assert _state(mqtt_mock) == {"msg": "new", LAYER: 0} and panel.screen["document"] == DOC
+
+
+async def test_clearing_the_screen_keeps_the_alert_on_a_bare_document(hass, mqtt_mock, panel):
+    await _alert(hass, panel, title="Door", timeout=5)
+    await panel.async_clear()
+    assert _doc(mqtt_mock)["id"] == LAYER and _state(mqtt_mock) == {LAYER: 1}
+
+
+async def test_refused_without_room_for_a_layer(hass, mqtt_mock, panel):
+    full = {**DOC, "layers": [{"id": f"l{n}", "dismiss": "none", "root": {"type": "box"}} for n in range(4)]}
+    await panel.async_show(full)
+    with pytest.raises(ServiceValidationError, match="4 layers"):
+        await _alert(hass, panel, title="Door")
+
+
+async def test_a_new_screen_without_room_ends_the_alert(hass, mqtt_mock, panel, ended, caplog):
+    await _alert(hass, panel, title="Door", timeout=30)
+    full = {**DOC, "layers": [{"id": f"l{n}", "dismiss": "none", "root": {"type": "box"}} for n in range(4)]}
+    await panel.async_show(full)
+    await hass.async_block_till_done()
+    assert [la["id"] for la in _doc(mqtt_mock)["layers"]] == ["l0", "l1", "l2", "l3"]
+    assert [e.data["reason"] for e in ended] == ["replaced"]
+    assert "no room for the alert" in caplog.text
+    assert panel.alert_kept is None
+
+
+async def test_unload_cancels_the_timeout(hass, mqtt_mock, panel, panel_entry):
+    await _alert(hass, panel, title="Door", timeout=5)
+    assert await hass.config_entries.async_unload(panel_entry.entry_id)
+    count = len(published(mqtt_mock, "dn/lumilang/state"))
+    await _later(hass, 6)
+    assert len(published(mqtt_mock, "dn/lumilang/state")) == count
+
+
+@pytest.mark.parametrize("bare", [False, True])
+async def test_a_restart_puts_it_back_for_the_rest_of_its_timeout(
+    hass, mqtt_mock, panel, panel_entry, ended, monkeypatch, bare
+):
+    """#27: the alert is kept over a restart and goes up again until its timeout, then away."""
+    now = [1000.0]
+    monkeypatch.setattr(alerts, "_now", lambda: now[0])
+    if bare:
+        await panel.async_clear()
+    await _alert(hass, panel, title="Door", buttons=["Open"], timeout=20)
+    now[0] += 5
+    assert await hass.config_entries.async_reload(panel_entry.entry_id)
+    await hass.async_block_till_done()
+    panel = panel_entry.runtime_data
+    assert panel.overlay is not None and _state(mqtt_mock)[LAYER] == 1
+    assert LAYER in [la["id"] for la in _doc(mqtt_mock)["layers"]]
+    await _later(hass, 14)
+    assert ended == []
+    await _later(hass, 16)
+    assert [e.data["reason"] for e in ended] == ["timeout"]
+    if bare:
+        assert published(mqtt_mock, "dn/lumilang/doc")[-1] == ("", True)
+    else:
+        assert _state(mqtt_mock) == {"msg": "hi", LAYER: 0}
+
+
+@pytest.mark.parametrize("bare", [False, True])
+async def test_after_a_restart_past_its_timeout_it_is_taken_off(
+    hass, mqtt_mock, panel, panel_entry, ended, monkeypatch, bare
+):
+    """#27: an alert on a blank panel whose timeout passed while HA was down no longer stays until tapped."""
+    now = [1000.0]
+    monkeypatch.setattr(alerts, "_now", lambda: now[0])
+    if bare:
+        await panel.async_clear()
+    await _alert(hass, panel, title="Door", timeout=20)
+    assert await hass.config_entries.async_unload(panel_entry.entry_id)
+    now[0] += 60
+    assert await hass.config_entries.async_setup(panel_entry.entry_id)
+    await hass.async_block_till_done()
+    assert [e.data["reason"] for e in ended] == ["timeout"]
+    assert panel_entry.runtime_data.overlay is None and panel_entry.runtime_data.alert_kept is None
+    if bare:
+        assert published(mqtt_mock, "dn/lumilang/doc")[-1] == ("", True)
+    else:
+        assert _state(mqtt_mock) == {"msg": "hi", LAYER: 0}  # the layer still in the retained document stays down
+
+
+# --- the fleet ---------------------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+async def second(hass, mqtt_mock, panel):
+    announce = {**ANNOUNCE, "id": "disp-c3", "name": "Hall panel"}
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="disp-c3",
+        title="Hall panel",
+        data={CONF_PANEL_ID: "disp-c3", CONF_TRANSPORT: TRANSPORT_HA, CONF_ANNOUNCE: announce},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry.runtime_data
+
+
+async def test_all_panels(hass, mqtt_mock, panel, second):
+    await hass.services.async_call(DOMAIN, "alert", {"device_id": "all", "title": "Fire"}, blocking=True)
+    assert _state(mqtt_mock)[LAYER] == 1 and _state(mqtt_mock, "disp-c3")[LAYER] == 1
+
+
+async def test_an_area_and_a_notify_entity(hass, mqtt_mock, panel, second):
+    hall = ar.async_get(hass).async_create("Hall")
+    dr.async_get(hass).async_update_device(second.device_id, area_id=hall.id)
+    await hass.services.async_call(DOMAIN, "alert", {"area_id": hall.id, "title": "Door"}, blocking=True)
+    assert _state(mqtt_mock, "disp-c3")[LAYER] == 1
+    assert LAYER not in _state(mqtt_mock)
+    await hass.services.async_call(
+        DOMAIN, "alert", {"entity_id": "notify.kitchen_panel_alert", "title": "Tea"}, blocking=True
+    )
+    assert _state(mqtt_mock)[LAYER] == 1
+
+
+async def test_a_target_without_panels_is_refused(hass, mqtt_mock, panel):
+    empty = ar.async_get(hass).async_create("Attic")
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(DOMAIN, "alert", {"area_id": empty.id, "title": "Door"}, blocking=True)
+    assert err.value.translation_key == "no_panel_in_target"
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(DOMAIN, "alert", {"device_id": ["nope"], "title": "Door"}, blocking=True)
+    assert err.value.translation_key == "unknown_panel"
+
+
+async def test_one_panel_that_cannot_take_it_does_not_stop_the_others(hass, mqtt_mock, panel, second):
+    full = {**DOC, "layers": [{"id": f"l{n}", "dismiss": "none", "root": {"type": "box"}} for n in range(4)]}
+    await panel.async_show(full)
+    with pytest.raises(ServiceValidationError, match="Kitchen panel"):
+        await hass.services.async_call(DOMAIN, "alert", {"device_id": "all", "title": "Fire"}, blocking=True)
+    assert _state(mqtt_mock, "disp-c3")[LAYER] == 1
+
+
+async def test_notify_send_message(hass, mqtt_mock, panel):
+    data = {"entity_id": "notify.kitchen_panel_alert", "title": "Laundry", "message": "The washer is done"}
+    await hass.services.async_call("notify", "send_message", data, blocking=True)
+    sheet = _sheet(_doc(mqtt_mock)["layers"][0])
+    assert [k["text"] for k in sheet["children"][:2]] == ["Laundry", "The washer is done"]
+    await hass.services.async_call(
+        "notify", "send_message", {"entity_id": "notify.kitchen_panel_alert", "message": "Bye"}, blocking=True
+    )
+    assert _sheet(_doc(mqtt_mock)["layers"][0])["children"][0]["text"] == "Bye"
+
+
+# --- picture, flash and the glass ------------------------------------------------------------------------------------
+
+
+async def test_a_camera_picture(hass, mqtt_mock, panel, hass_client_no_auth):
+    await hass.config.async_update(internal_url="https://ha.local:8123")
+    await _alert(hass, panel, title="Door", camera="camera.door")
+    lay = _doc(mqtt_mock)["layers"][0]
+    (image,) = [k for k in _sheet(lay)["children"] if k["type"] == "image"]
+    assert image["src"] == {"$": PICTURE} and image["fit"] == "cover"
+    link = _state(mqtt_mock)[PICTURE]
+    assert link.startswith("https://ha.local:8123" + camera_feed.PATH)
+    feed = camera_feed.async_feed(hass)
+    assert [(s.entity_id, s.box) for s in feed.slots.values()] == [("camera.door", (image["width"], image["height"]))]
+    await _alert(hass, panel, title="Gone")
+    assert not feed.slots  # the picture's link goes with its alert
+
+
+async def test_flash_turns_its_key_then_stays_lit(hass, mqtt_mock, panel):
+    await _alert(hass, panel, title="Door", flash=True, timeout=0)
+    doc = _doc(mqtt_mock)
+    assert doc["classes"][FLASH_CLASS]["background-color"] == "accent"
+    assert doc["layers"][0]["root"]["class"] == pick(cmp(FLASH, "==", 1), FLASH_CLASS)
+    seen = []
+    for _ in range(alerts.FLASH_TURNS + 2):
+        await _later(hass, alerts.FLASH_EVERY + 0.01)
+        seen.append(panel._state[FLASH])
+    assert 0 in seen and seen[-1] == 1 and seen[-1] == seen[-2]
+
+
+@pytest.mark.parametrize("board", [b["id"] for b in displays.catalogue()])
+def test_readable_on_every_board(board):
+    """Each board of the catalogue: a valid document; small and round glass give it all of the screen; no touch, no
+    buttons (it goes after its timeout); a round one drops the icon and the picture; a picture fits the glass."""
+    glass = displays.BOARDS[board]
+    data = {**DOOR, "buttons": [{"title": "Open", "action": "open"}], "camera": "camera.door", "flash": True}
+    lay = layer(data, glass, "OK")
+    check_document({**DOC, "layers": [lay]})
+    small = glass.shape == "round" or min(glass.mm) < alerts.FULL_MM
+    assert lay["anchor"] == ("fill" if small else "center")
+    kids = _sheet(lay)["children"]
+    kinds = [k["type"] for k in kids]
+    assert ("row" in kinds) == glass.touch
+    assert lay["dismiss"] == ("button" if glass.touch else "none")
+    if glass.shape == "round":
+        assert kinds[0] == "label" and "image" not in kinds
+        assert _sheet(lay)["style"]["padding"] >= glass.w * 0.14
+    box = alerts.picture_box(glass, data)
+    if box:
+        assert box[0] <= glass.w and box[1] <= glass.h // 2 and box[1] >= glass.h // 4
+    if glass.paper:
+        assert "class" not in lay["root"]  # no flash on e-paper: one refresh holds it for seconds
+
+
+async def test_epaper_gets_no_flash_and_no_buttons(hass, mqtt_mock, panel):
+    with patch.object(type(panel), "display", replace(displays.BOARDS["nm-epd-420"], caps=frozenset())):
+        await _alert(hass, panel, title="Door", buttons=["Open"], flash=True)
+        doc = _doc(mqtt_mock)
+    assert FLASH_CLASS not in doc.get("classes", {}) and FLASH not in _state(mqtt_mock)
+    assert doc["layers"][0]["dismiss"] == "none"
+
+
+async def test_emoji_are_left_out_and_long_text_ends_in_an_ellipsis(hass, mqtt_mock, panel):
+    """The face has no emoji (they drew as boxes); text past its lines was cut with no sign of more."""
+    await _alert(hass, panel, title="🔔 Door", text="Someone 🚪 is at the door " * 20, buttons=["👍 Open"])
+    lay = _doc(mqtt_mock)["layers"][0]
+    labels = _labels(_sheet(lay))
+    assert [n["text"].split()[0] for n in labels[:2]] == ["Door", "Someone"]
+    assert labels[1]["text-overflow"] == "ellipsis" and labels[1]["text"].startswith("Someone is at the door Someone")
+    assert _buttons(lay)[0]["text"] == "Open"
+
+
+async def test_alert_ok_is_in_the_language(hass, mqtt_mock, panel):
+    with patch.object(alerts, "async_texts", AsyncMock(return_value={"alert_ok": "Gut"})):
+        await _alert(hass, panel, title="Tür")
+    assert _buttons(_doc(mqtt_mock)["layers"][0])[0]["text"] == "Gut"
+
+
+# --- blueprints ----------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "inputs"),
+    [
+        ("doorbell_alert.yaml", {"doorbell": "event.front_door", "panels": ["abc"], "lock": ""}),
+        ("doorbell_alert.yaml", {"doorbell": "event.front_door", "panels": ["abc"], "lock": "lock.front"}),
+        (
+            "doorbell_alert.yaml",
+            {"doorbell": "event.front_door", "panels": ["abc"], "lock": "", "camera": "camera.door", "flash": True},
+        ),
+    ],
+)
+async def test_blueprints_validate(hass, name, inputs):
+    path = BLUEPRINTS / name
+    blueprint = models.Blueprint(
+        load_yaml_dict(path), expected_domain="automation", path=str(path), schema=AUTOMATION_BLUEPRINT_SCHEMA
+    )
+    config = {"use_blueprint": {"path": path.name, "input": inputs}}
+    substituted = models.BlueprintInputs(blueprint, config).async_substitute()
+    assert await async_validate_config_item(hass, "blueprint_test", substituted)

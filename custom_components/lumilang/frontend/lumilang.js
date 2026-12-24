@@ -1,0 +1,800 @@
+/* LumiLang's browser panel: the sidebar page (/lumilang?panel=<id>) and the dashboard card.
+ * panel.js, wasi.js and render.wasm come from HA at the firmware version it names (lumilang/virtual/bundle). */
+const KEY = "lumilang_panel_id";
+const WS = { connect: "lumilang/virtual/connect", publish: "lumilang/virtual/publish",
+    mirror: "lumilang/virtual/mirror", bundle: "lumilang/virtual/bundle", resend: "lumilang/panels/resend" };
+const FIRST_FRAME_MS = 10000;   // a live view with a screen to show and no frame by then says why it may be
+const PARK_MS = 5 * 60 * 1000;   // a panel whose card is gone stays running this long, for the card that comes back
+const TEXT = fetch(Object.assign(new URL("text.json", import.meta.url), { search: new URL(import.meta.url).search })).then((r) => r.json());   // the module's ?v=: HA serves this folder cached for a month
+const bundles = new Map();
+const gpus = new Map();
+const lists = new Map();
+const parked = new Set();
+
+function load(url) {
+    if (!bundles.has(url)) {
+        const wasm = fetch(`${url}render.wasm`).then((r) => r.arrayBuffer()).then((b) => WebAssembly.compile(b));
+        bundles.set(url, Promise.all([import(`${url}panel.js`), wasm]));
+        bundles.get(url).catch(() => bundles.delete(url));
+    }
+    return bundles.get(url);
+}
+
+/* The bundle's draw_mode.js where it carries the GPU drawing modes (display-fleet WEB-109), else null: the glass is pixel-exact. */
+function gpuOf(url) {
+    if (!gpus.has(url)) gpus.set(url, import(`${url}draw_mode.js`).catch(() => null));
+    return gpus.get(url);
+}
+
+/* render.list.wasm, fetched only once a mode other than Pixel-exact is chosen; null when it can't be had. */
+function listOf(url) {
+    if (!lists.has(url)) {
+        const module = fetch(`${url}render.list.wasm`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => b && WebAssembly.compile(b)).catch(() => null);
+        module.then((got) => { if (!got) lists.delete(url); });
+        lists.set(url, module);
+    }
+    return lists.get(url);
+}
+
+/* A card's panel outlives the card for PARK_MS: its instance, relay subscription and last frame wait in `parked`, and the next
+ * card of the same panel, size and firmware takes them over, so a page change boots nothing and replays nothing. */
+function forget(session) {
+    clearTimeout(session.timer);
+    session.conn.removeEventListener("ready", session.onReady);
+    parked.delete(session);
+}
+
+function park(session, canvas, held) {
+    if (held) session.panel.touch(...held, false);   // a press whose release this card will not see
+    if (!canvas.hidden && canvas.width) {
+        session.still = Object.assign(document.createElement("canvas"), { width: canvas.width, height: canvas.height });
+        session.still.getContext("2d").drawImage(canvas, 0, 0);
+    }
+    session.hold = { end: () => forget(session) };   // the relay has let go: nothing left to close
+    session.onReady = () => forget(session);   // a reconnected HA connection has not resubscribed it
+    session.conn.addEventListener("ready", session.onReady);
+    session.timer = setTimeout(() => { forget(session); session.panel.close(); }, PARK_MS);
+    parked.add(session);
+}
+
+function unpark(match) {
+    const found = [...parked].find(match);
+    if (found) forget(found);
+    return found;
+}
+
+/* A hidden tab is a closed socket, parked panels included. */
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden) for (const session of [...parked]) { forget(session); session.panel.close(); }
+});
+
+/* panel.js's transport over the relay: `dn/` in, `up/` out, on the page's own HA connection. `session.hold` is whoever
+ * listens now: `end(why)`, and for a live view `status(state)`. */
+function relay(conn, id, type, session) {
+    let unsub = null;
+    return {
+        async connect({ onMessage, onConnect }) {
+            unsub = await conn.subscribeMessage((ev) => {
+                if (ev.end) {
+                    unsub = null;
+                    session.hold.end(ev.end);
+                } else if (ev.status) {
+                    session.status = ev.status;   // a live view's state (virtual.py mirror_status)
+                    session.hold.status?.(ev.status);
+                } else {
+                    onMessage(ev.leaf.slice(3), ev.payload);
+                }
+            }, { type, panel_id: id }, { resubscribe: false });
+            onConnect();
+        },
+        publish(leaf, payload, how) {
+            if (type !== WS.connect) return true;   // a mirror says nothing
+            conn.sendMessagePromise({ type: WS.publish, panel_id: id, leaf: `up/${leaf}`, payload,
+                retain: Boolean(how?.retain) }).catch(() => {});
+            return true;
+        },
+        close() {
+            const u = unsub;
+            unsub = null;
+            if (u) u().catch(() => {});
+        },
+    };
+}
+
+/* The zoom that shows a w x h screen in aw x ah px: a whole number where that wastes little room (crisp pixels), else
+ * the exact fit. */
+const CRISP_MIN = 0.7;
+export function fitScale(w, h, aw, ah) {
+    const s = Math.min(aw / w, ah / h);
+    if (!(s > 0)) return 1;
+    const whole = Math.floor(s);
+    return whole >= 1 && whole / s >= CRISP_MIN ? whole : s;
+}
+
+const ICON = {
+    back: "M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z",
+    info: "M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z",
+    open: "M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z",
+    dots: "M12,16A2,2 0 0,1 14,18A2,2 0 0,1 12,20A2,2 0 0,1 10,18A2,2 0 0,1 12,16M12,10A2,2 0 0,1 14,12A2,2 0 0,1 12,14A2,2 0 0,1 10,12A2,2 0 0,1 12,10M12,4A2,2 0 0,1 14,6A2,2 0 0,1 12,8A2,2 0 0,1 10,6A2,2 0 0,1 12,4Z",
+    alert: "M12,2L1,21H23M12,6L19.53,19H4.47M11,10V14H13V10M11,16V18H13V16",
+};
+const svg = (d) => `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="${d}"/></svg>`;
+const FONT = "var(--paper-font-body1_-_font-family, var(--ha-font-family-body, Roboto, sans-serif))";
+
+class Screen extends HTMLElement {
+    constructor() {
+        super();
+        this.attachShadow({ mode: "open" }).innerHTML = `<style>
+            :host { display: block; position: relative; background: #000; color: #e1e1e1; overflow: hidden; font: 14px/1.4 ${FONT}; }
+            :host([view="live"]), :host([view="intro"]) { display: flex; flex-direction: column; background: var(--primary-background-color, #fafafa);
+                color: var(--primary-text-color, #212121); }
+            :host([view="panel"]) { display: flex; flex-direction: column; }
+            *, *::before, *::after { box-sizing: border-box; }
+            [hidden] { display: none !important; }
+            button, a { font: inherit; }
+            :focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
+            canvas { display: block; touch-action: none; flex: none; }
+            canvas[hidden] { display: none; }
+            :host([view="live"]) canvas { box-shadow: 0 0 0 1px var(--divider-color, rgba(0,0,0,.12)), 0 4px 16px rgba(0,0,0,.2); }
+            .bar { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 8px 0 4px; flex: none;
+                border-bottom: 1px solid var(--divider-color, rgba(0,0,0,.12));
+                background: var(--app-header-background-color, var(--primary-background-color, #fafafa));
+                color: var(--app-header-text-color, var(--primary-text-color, #212121)); }
+            .bar[hidden], .alerts:empty, .detail[hidden], .intro[hidden], .menu[hidden], .kebab[hidden], .say:empty, .note:empty, .dev[hidden] { display: none; }
+            .ttl { flex: 1; min-width: 0; margin: 0 8px; }
+            h1 { margin: 0; font-size: 20px; font-weight: 400; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            .sub { display: flex; align-items: center; gap: 6px; font-size: 12px; opacity: .75; min-height: 16px; }
+            .sub:empty { display: none; }
+            .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--disabled-text-color, #9e9e9e); flex: none; }
+            .dot.on { background: var(--success-color, #43a047); }
+            .icb { width: 40px; height: 40px; border-radius: 50%; border: 0; background: none; color: inherit; display: inline-grid; place-items: center;
+                cursor: pointer; flex: none; text-decoration: none; }
+            .icb:hover, .btn.text:hover, .menu button:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+            .icb[aria-expanded="true"] { background: color-mix(in srgb, currentColor 16%, transparent); }
+            .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px; border-radius: 18px; border: 0;
+                background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); font-weight: 500; cursor: pointer; text-decoration: none; white-space: nowrap; }
+            .btn.text { background: none; color: var(--primary-color, #03a9f4); padding: 0 12px; }
+            .bar .btn.text { color: inherit; }
+            .stage { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; overflow: auto; }
+            :host([view="live"]) .stage { padding: 16px; }
+            :host([view="intro"]) .stage { align-items: flex-start; padding: 24px 16px; }
+            .say { padding: 24px; font-size: 16px; line-height: 1.5; text-align: center; max-width: 560px; white-space: pre-line; }
+            .say .btn { margin: 12px 4px 0; }
+            .alerts { display: flex; flex-direction: column; gap: 8px; padding: 0 16px 12px; flex: none; }
+            .alert { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 8px; font-size: 13px; line-height: 1.45;
+                background: color-mix(in srgb, var(--info-color, var(--primary-color, #03a9f4)) 13%, transparent); }
+            .alert.warn { background: color-mix(in srgb, var(--warning-color, #ffa600) 16%, transparent); }
+            .alert svg { width: 20px; height: 20px; flex: none; margin-top: 1px; }
+            .alert.warn svg { color: var(--warning-color, #ffa600); }
+            .alert.info svg { color: var(--info-color, var(--primary-color, #03a9f4)); }
+            .alert span { flex: 1; white-space: pre-line; }
+            .detail { margin: 0 16px 16px; padding: 12px 14px; border-radius: 8px; font-size: 13px; line-height: 1.45; flex: none;
+                color: var(--secondary-text-color, #727272); border: 1px solid var(--divider-color, rgba(0,0,0,.12)); background: var(--card-background-color, #fff); }
+            .detail:empty { display: none; }
+            .modes { display: flex; padding: 0 16px 12px; flex: none; font-size: 13px; color: var(--secondary-text-color, #727272); }
+            .drawmode { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+            .drawmode button { height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid var(--divider-color, rgba(0,0,0,.12)); background: none;
+                color: var(--primary-text-color, #212121); cursor: pointer; }
+            .drawmode button.on { border-color: var(--primary-color, #03a9f4); color: var(--primary-color, #03a9f4); }
+            .drawmode-note { font-style: normal; color: var(--warning-color, #ffa600); }
+            .drawmode-note:empty { display: none; }
+            .note { position: absolute; left: 0; right: 0; top: 0; padding: 6px 12px; background: rgba(0, 0, 0, .75); white-space: pre-line; font-size: 13px; }
+            :host([view]) .note { display: none; }
+            .intro { width: 100%; max-width: 560px; margin: 0 auto; padding: 24px; border-radius: var(--ha-card-border-radius, 12px);
+                background: var(--card-background-color, #fff); border: 1px solid var(--divider-color, rgba(0,0,0,.12)); }
+            .intro h2 { margin: 0 0 8px; font-size: 22px; font-weight: 400; }
+            .intro p { margin: 0 0 12px; color: var(--secondary-text-color, #727272); line-height: 1.5; }
+            .intro ul { margin: 0 0 20px; padding-left: 20px; color: var(--primary-text-color, #212121); line-height: 1.5; }
+            .intro li { margin-bottom: 8px; }
+            .intro .acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+            .intro .alert { margin-top: 16px; }
+            .kebab { position: absolute; top: 8px; right: 8px; z-index: 2; background: rgba(0,0,0,.45); color: #fff; opacity: .4; transition: opacity .2s; }
+            .kebab:hover, .kebab:focus-visible, .kebab[aria-expanded="true"] { opacity: 1; }
+            .menu { position: absolute; top: 52px; right: 8px; z-index: 3; min-width: 220px; padding: 8px 0; border-radius: 8px;
+                background: var(--card-background-color, #fff); color: var(--primary-text-color, #212121); box-shadow: 0 4px 16px rgba(0,0,0,.35); }
+            .menu button { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; padding: 12px 16px; cursor: pointer; }
+            @media (max-width: 600px) { .dev .lbl { display: none; } .dev { width: 40px; padding: 0; border-radius: 50%; } .intro { padding: 16px; } }
+        </style>
+        <header class="bar" hidden>
+            <button class="icb back" type="button">${svg(ICON.back)}</button>
+            <div class="ttl"><h1></h1><div class="sub"><span class="dot"></span><span class="st"></span></div></div>
+            <a class="btn text dev" hidden>${svg(ICON.open)}<span class="lbl"></span></a>
+            <button class="icb info" type="button" aria-expanded="false" hidden>${svg(ICON.info)}</button>
+        </header>
+        <div class="stage"><div class="say"></div><section class="intro" hidden></section><canvas hidden></canvas>
+            <button class="icb kebab" type="button" aria-haspopup="menu" aria-expanded="false" hidden>${svg(ICON.dots)}</button>
+            <div class="menu" role="menu" hidden></div></div>
+        <div class="alerts" role="status"></div><div class="modes" hidden></div><div class="detail" hidden></div>
+        <div class="note" role="status"></div>`;
+        const $ = (q) => this.shadowRoot.querySelector(q);
+        this._say = $(".say");
+        this._note = $(".note");
+        this._canvas = $("canvas");
+        this._bar = $(".bar");
+        this._stage = $(".stage");
+        this._alerts = $(".alerts");
+        this._detail = $(".detail");
+        this._modes = $(".modes");
+        this._intro = $(".intro");
+        this._kebab = $(".kebab");
+        this._menu = $(".menu");
+        $(".back").addEventListener("click", () => this._back());
+        $(".info").addEventListener("click", () => this._toggleDetail());
+        this._kebab.addEventListener("click", () => this._toggleMenu());
+        this._menu.addEventListener("click", () => this._toggleMenu(false));
+        this._onKey = (e) => { if (e.key === "Escape") this._toggleMenu(false); };
+        this._onAway = (e) => { if (!e.composedPath().includes(this._menu) && !e.composedPath().includes(this._kebab)) this._toggleMenu(false); };
+        this._gen = 0;
+        this._panel = null;
+        this._onVisible = () => (document.hidden ? this._stop() : this._start());
+        this._onReady = () => this._start();
+        const touch = (down) => (e) => {
+            if (!this._panel || this.mirrorOf || (e.type === "pointermove" && !e.buttons)) return;
+            if (e.type === "pointerdown") this._canvas.setPointerCapture(e.pointerId);   // the release comes here too
+            const r = this._canvas.getBoundingClientRect();
+            const at = [(e.clientX - r.left) * this._canvas.width / r.width, (e.clientY - r.top) * this._canvas.height / r.height];
+            this._held = down ? at : null;
+            this._panel.touch(...at, down);
+        };
+        this._canvas.addEventListener("pointerdown", touch(true));
+        this._canvas.addEventListener("pointermove", touch(true));
+        this._canvas.addEventListener("pointerup", touch(false));
+        this._canvas.addEventListener("pointercancel", touch(false));
+        let settle = 0;
+        this._resized = new ResizeObserver(() => {
+            this._fit();
+            clearTimeout(settle);
+            settle = setTimeout(() => {
+                const now = this._panel && !this.mirrorOf && this.size();
+                if (now && (now.w !== this._shown.w || now.h !== this._shown.h)) this._start();
+            }, 500);
+        });
+    }
+
+    /* "live" (a live view as a page), "intro" (this browser is no panel yet), "panel" (it is one), or null (a dashboard card). */
+    get view() { return null; }
+
+    /* The page's frame for the current view: header, title, back. */
+    _chrome() {
+        const view = this.view, root = this.shadowRoot;
+        if (view) this.setAttribute("view", view); else this.removeAttribute("view");
+        this._bar.hidden = view !== "live" && view !== "intro";
+        const $ = (q) => root.querySelector(q);
+        if (!this._strings) return;
+        const back = $(".back"), s = (k) => this._str(k);
+        back.hidden = !this.canLeave;
+        back.setAttribute("aria-label", s("back"));
+        back.title = s("back");
+        const dev = $(".dev"), info = $(".info");
+        $(".dev .lbl").textContent = s("open_device");
+        dev.title = s("open_device");
+        info.setAttribute("aria-label", s("details"));
+        info.title = s("details");
+        this._kebab.setAttribute("aria-label", s("menu"));
+        this._kebab.title = s("menu");
+        this._kebab.hidden = view !== "panel";
+        if (view === "intro") {
+            $("h1").textContent = s("intro_title");
+            $(".sub").style.display = "none";
+            $(".dev").hidden = $(".info").hidden = true;
+        }
+        if (view === "live") this._head();
+        if (view !== "panel") this._toggleMenu(false);
+        if (view !== "live") { this._detail.hidden = true; this._alerts.replaceChildren(); this._modes.hidden = true; }
+        this._fit();
+    }
+
+    /* The live view's title (the panel's name, else its id), its status and the link to its device page. */
+    _head() {
+        const s = this._status || {}, name = this._info?.name || this.panelId || this._str("live_title");
+        const $ = (q) => this.shadowRoot.querySelector(q);
+        $("h1").textContent = name;
+        const on = s.online === true;
+        $(".dot").className = on ? "dot on" : "dot";
+        $(".st").textContent = s.online === undefined ? "" : on ? this._str("st_online") : this._str("st_offline", { since: this._when(s.since) });
+        $(".sub").style.display = s.online === undefined ? "none" : "";
+        const dev = $(".dev"), id = this._info?.device_id;
+        dev.hidden = !id;
+        if (id) {
+            dev.href = `/config/devices/device/${id}`;
+            dev.onclick = (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); this._go(`/config/devices/device/${id}`); };
+        }
+        $(".info").hidden = !this._info;
+    }
+
+    get canLeave() { return true; }
+
+    _go(path) {
+        history.pushState(null, "", path);
+        window.dispatchEvent(new CustomEvent("location-changed"));
+    }
+
+    /* Back to where this page was opened from (the Displays app, usually), else to Displays → Panels. */
+    _back() {
+        let same = false;
+        try { same = Boolean(document.referrer) && new URL(document.referrer).origin === location.origin; } catch { /* none */ }
+        if (same && history.length > 1) history.back(); else this._openPanels();
+    }
+
+    _toggleDetail(show = this._detail.hidden) {
+        this._detail.hidden = !show;
+        this.shadowRoot.querySelector(".info").setAttribute("aria-expanded", String(show));
+        this._fit();
+    }
+
+    _toggleMenu(show = this._menu.hidden) {
+        if (show === !this._menu.hidden) return;
+        this._menu.hidden = !show;
+        this._kebab.setAttribute("aria-expanded", String(show));
+        if (show) {
+            this._menu.replaceChildren(...this._menuItems().map(({ key, text, checked, run }) => {
+                const b = document.createElement("button");
+                b.type = "button";
+                b.setAttribute("role", checked === undefined ? "menuitem" : "menuitemradio");
+                if (checked !== undefined) b.setAttribute("aria-checked", String(checked));
+                b.textContent = text ?? this._str(key);
+                b.addEventListener("click", run);
+                return b;
+            }));
+            this._menu.querySelector("button")?.focus();
+            document.addEventListener("keydown", this._onKey);
+            document.addEventListener("pointerdown", this._onAway, true);
+        } else {
+            document.removeEventListener("keydown", this._onKey);
+            document.removeEventListener("pointerdown", this._onAway, true);
+        }
+    }
+
+    _menuItems() { return []; }
+
+    /* The glass at a whole-number zoom where that wastes little room, else fitted to the stage (live view only). */
+    _fit() {
+        const c = this._canvas;
+        if (this.view !== "live" || c.hidden || !c.width) return;
+        const st = this._stage, cs = getComputedStyle(st);
+        const aw = st.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        const ah = st.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+        if (aw <= 0 || ah <= 0) return;
+        const k = fitScale(c.width, c.height, aw, ah);
+        c.style.width = `${Math.round(c.width * k)}px`;
+        c.style.height = `${Math.round(c.height * k)}px`;
+        c.style.imageRendering = Number.isInteger(k) ? "pixelated" : "auto";
+    }
+
+    set hass(hass) {
+        const first = !this._hass;
+        this._hass = hass;
+        if (first && this.isConnected) this._start();
+    }
+
+    get hass() { return this._hass; }
+
+    connectedCallback() {
+        document.addEventListener("visibilitychange", this._onVisible);
+        this._chrome();
+        this._resized.observe(this);
+        if (this._hass) this._start();
+    }
+
+    disconnectedCallback() {
+        document.removeEventListener("visibilitychange", this._onVisible);
+        this._resized.disconnect();
+        this._toggleMenu(false);
+        this._conn?.removeEventListener("ready", this._onReady);
+        this._conn = null;
+        this._stop(!document.hidden);
+    }
+
+    _str(key, vars = {}) {
+        const all = this._strings;
+        const lang = (this._hass?.locale?.language || this._hass?.language || "en").split("-")[0];
+        let s = (all[lang] || all.en)[key] || all.en[key];
+        for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, v);
+        return s;
+    }
+
+    /* An error in HA's language when the integration sent it by translation key (strings.json `exceptions`). */
+    async _why(e) {
+        const h = this._hass;
+        if (e?.translation_key && e.translation_domain && h?.loadBackendTranslation) {
+            try {
+                const localize = await h.loadBackendTranslation("exceptions", e.translation_domain);
+                const s = localize(`component.${e.translation_domain}.exceptions.${e.translation_key}.message`, e.translation_placeholders || {});
+                if (s) return s;
+            } catch { /* English below */ }
+        }
+        return e?.message || e?.code || String(e);
+    }
+
+    /* The message shown instead of the glass, with a button per action ({key, run}). */
+    _text(key, vars = {}, ...actions) {
+        this._intro.hidden = true;
+        this._say.textContent = this._str(key, vars);
+        if (actions.length) this._say.append(document.createElement("br"));
+        for (const action of actions.filter(Boolean)) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = this._say.querySelector(".btn") ? "btn text" : "btn";
+            b.textContent = this._str(action.key);
+            b.addEventListener("click", action.run);
+            this._say.append(b);
+        }
+    }
+
+    _when(iso) {
+        if (!iso) return "?";
+        const d = new Date(iso), lang = this._hass?.locale?.language || this._hass?.language;
+        const tf = this._hass?.locale?.time_format;   // "language" and "system" follow the language: 24 h in German
+        const hour12 = tf === "12" ? true : tf === "24" ? false : undefined;
+        return d.toDateString() === new Date().toDateString()
+            ? d.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit", hour12 })
+            : d.toLocaleDateString(lang, { day: "numeric", month: "short" });
+    }
+
+    /* A live view's state: why there is no glass yet, and notes over the glass once there is. */
+    _showStatus(gen) {
+        if (gen !== this._gen) return;
+        const s = this._status || {}, id = this.panelId, retry = { key: "retry", run: () => this._start() };
+        const notes = [];
+        if (s.source === "integration") notes.push(this._str("note_integration", { id }));
+        if (s.online === false) notes.push(this._str("note_offline", { since: this._when(s.since) }));
+        if (s.app && s.app !== "lumilang-remote") notes.push(this._str("note_other_app", { app: s.app }));
+        if (this._info?.board_fw) notes.push(this._str("note_other_fw", { fw: this._info.fw, board: this._info.board_fw }));
+        if (this.view === "live") {
+            // Notes sit in alerts under the glass; which renderer drew it is behind the info button.
+            this._head();
+            const alerts = [];
+            if (!this._canvas.hidden) {
+                if (s.source === "integration") alerts.push(["warn", this._str("note_integration", { id })]);
+                if (s.online === false) alerts.push(["warn", this._str("note_offline", { since: this._when(s.since) })]);
+                if (s.app && s.app !== "lumilang-remote") alerts.push(["info", this._str("note_other_app", { app: s.app })]);
+            }
+            this._alerts.replaceChildren(...alerts.map(([kind, text]) => {
+                const el = document.createElement("div");
+                el.className = `alert ${kind}`;
+                el.innerHTML = svg(kind === "warn" ? ICON.alert : ICON.info);
+                el.append(Object.assign(document.createElement("span"), { textContent: text }));
+                return el;
+            }));
+            const fw = this._info;
+            this._detail.textContent = !fw ? "" : fw.board_fw
+                ? this._str("note_other_fw", { fw: fw.fw, board: fw.board_fw }) : this._str("detail_renderer", { fw: fw.fw });
+            this._fit();
+        } else {
+            this._note.textContent = this._canvas.hidden ? "" : notes.join("\n");
+        }
+        if (!this._canvas.hidden) return;
+        if (s.screen === false) {
+            this._text("mirror_no_screen", {}, { key: "push", run: () => this._push(gen) }, retry);
+        } else if (this._late) {
+            this._text("mirror_timeout", { id }, retry);
+        } else if (s.online === false) {
+            this._text("mirror_offline", { since: this._when(s.since) });
+        } else {
+            this._text("mirror_waiting_frame");
+        }
+    }
+
+    async _push(gen) {
+        try {
+            await this._hass.callWS({ type: WS.resend, panel_id: this.panelId });
+        } catch (e) {
+            const error = await this._why(e);
+            if (gen === this._gen) this._text("failed", { error }, { key: "retry", run: () => this._start() });
+        }
+    }
+
+    /* `keep`: the panel goes on running, parked, for the next card of it; else it is closed and says offline. */
+    _stop(keep = false) {
+        this._gen += 1;
+        cancelAnimationFrame(this._raf);
+        clearTimeout(this._lateTimer);
+        this._status = this._info = this._draw = null;
+        this._late = false;
+        if (this._note) this._note.textContent = "";
+        this._alerts?.replaceChildren();
+        const [panel, session] = [this._panel, this._session];
+        this._panel = this._session = null;
+        if (panel && keep) park(session, this._canvas, this._held);
+        else panel?.close();
+    }
+
+    /* A hidden tab is a closed socket and the relay then says offline, as a board's will does; a card that goes parks its panel (PARK_MS). */
+    async _start() {
+        this._stop();
+        const gen = this._gen, hass = this._hass, id = this.panelId;
+        if (!hass || !this.isConnected || document.hidden) return;
+        this._strings ??= await TEXT;
+        if (gen !== this._gen) return;
+        this._chrome();
+        if (!id) return this.noPanel();
+        if (this._conn !== hass.connection) {
+            this._conn?.removeEventListener("ready", this._onReady);
+            this._conn = hass.connection;
+            this._conn.addEventListener("ready", this._onReady);
+        }
+        this._canvas.hidden = true;
+        this._text("waiting");
+        try {
+            const info = this._info = await hass.callWS({ type: WS.bundle, panel_id: id });
+            this._head?.();
+            const [[{ startPanel }, module], draw] = await Promise.all([load(info.url), gpuOf(info.url)]);
+            const mode = draw ? draw.chosenMode(this._modeView) : "exact";
+            const listModule = mode === "exact" ? null : await listOf(info.url);
+            await new Promise(requestAnimationFrame);   // laid out, so size() measures the page
+            if (gen !== this._gen) return;
+            const display = this.mirrorOf ? info.display : this.size();
+            const type = this.mirrorOf ? WS.mirror : WS.connect;
+            const hold = { end: (why) => this._replaced(gen, why), status: this.mirrorOf ? (state) => { this._status = state; this._showStatus(gen); } : null };
+            const key = JSON.stringify([type, id, info.fw, display, !!listModule]);
+            let session = unpark((candidate) => candidate.key === key && candidate.conn === hass.connection);
+            if (session) {
+                session.hold = hold;
+                this._status = session.status;
+            } else {
+                unpark((candidate) => type === WS.connect && candidate.type === type && candidate.id === id)?.panel.close();   // one holder of a panel's id
+                session = { key, type, id, conn: hass.connection, hold, status: null, still: null };
+                session.panel = await startPanel({ module, transport: relay(hass.connection, id, type, session), id, fw: info.fw, display, ...(listModule ? { listModule } : {}) });
+                if (gen !== this._gen) return session.panel.close();
+            }
+            const panel = session.panel;
+            panel.drawMode?.(listModule ? mode : "exact");
+            this._draw = draw && { mode, why: listModule ? panel.exactWhy ?? "" : mode === "exact" ? "" : this._str("mode_unavailable") };
+            this._showModes(draw);
+            this._session = session;
+            this._panel = panel;
+            this._shown = display;
+            if (this.view !== "live") this._canvas.style.imageRendering = Number.isInteger(devicePixelRatio) ? "pixelated" : "auto";   // even pixels
+            if (this.mirrorOf) {
+                this._showStatus(gen);
+                this._lateTimer = setTimeout(() => { this._late = true; this._showStatus(gen); }, FIRST_FRAME_MS);
+            }
+            this._loop(panel, display, session.still);
+            session.still = null;
+        } catch (e) {
+            if (gen !== this._gen) return;
+            const retry = { key: "retry", run: () => this._start() };
+            if (e?.code === "not_added") this._text("mirror_not_added", {}, { key: "open_panels", run: () => this._openPanels() }, retry);
+            else {
+                const error = await this._why(e);
+                if (gen === this._gen) this._text("failed", { error }, retry);
+            }
+        }
+    }
+
+    _openPanels() { this._go("/lumilang/panels"); }
+
+    /* Which view's drawing mode this is (draw_mode.js remembers one per view). */
+    get _modeView() { return `ha-${this.view || "card"}`; }
+
+    _modeNames() {
+        return { accelerated: this._str("mode_accelerated"), exact: this._str("mode_exact"), diff: this._str("mode_diff") };
+    }
+
+    /* The switch under the live view's glass; the panel view has it in its menu, a dashboard card has none. A pick starts
+     * the panel again, with or without the frame list. */
+    _showModes(draw) {
+        this._modes.replaceChildren();
+        this._modes.hidden = !draw || this.view !== "live";
+        if (this._modes.hidden) return;
+        const control = draw.modeSwitch(this._modes, { view: this._modeView, names: this._modeNames(), label: this._str("drawing"), onChange: () => this._start() });
+        control.explain(this._draw.why);
+    }
+
+    _replaced(gen, why) {
+        if (gen !== this._gen) return;
+        this._panel = null;   // the relay has already let go
+        this._stop();
+        this._canvas.hidden = true;
+        if (why === "removed") return this._removed();
+        this._text("replaced", {}, { key: "use_here", run: () => this._start() });
+    }
+
+    _removed() {
+        this._text("removed", {}, ...(this.removedActions?.() || []));
+    }
+
+    _reveal(w, h) {
+        [this._canvas.width, this._canvas.height] = [w, h];
+        this._canvas.hidden = false;
+        this._say.textContent = "";
+        this._fit();
+        if (this.mirrorOf) this._showStatus(this._gen);
+    }
+
+    /* `still`: the frame a parked panel last drew, shown until it draws something new. */
+    _loop(panel, { w, h }, still) {
+        const ctx = this._canvas.getContext("2d");
+        const image = ctx.createImageData(w, h);
+        let last = performance.now();
+        if (still) {
+            this._reveal(w, h);
+            ctx.drawImage(still, 0, 0);
+        }
+        const step = async (now) => {
+            if (this._panel !== panel) return;
+            try {
+                const f = await panel.frame(now - last);
+                last = now;
+                if (f && this._panel === panel) {
+                    if (this._canvas.hidden) this._reveal(w, h);
+                    if (f.list && panel.paint) {
+                        panel.paint(f, this._canvas);   // the GPU drawing modes (display-fleet WEB-109): the bundle draws it
+                    } else if (f.image) {
+                        // A renderer that draws what changed (display-fleet #1191): its memory, valid until its next frame.
+                        ctx.putImageData(f.image, 0, 0, ...f.dirty);
+                    } else {
+                        const rgb = f.rgb;  // an older board's renderer: the whole panel as RGB
+                        for (let i = 0, j = 0; i < rgb.length; i += 3, j += 4) {
+                            image.data[j] = rgb[i];
+                            image.data[j + 1] = rgb[i + 1];
+                            image.data[j + 2] = rgb[i + 2];
+                            image.data[j + 3] = 255;
+                        }
+                        ctx.putImageData(image, 0, 0);
+                    }
+                }
+            } catch (e) {
+                console.warn("LumiLang: frame", e);
+            }
+            this._raf = requestAnimationFrame(step);
+        };
+        this._raf = requestAnimationFrame(step);
+    }
+}
+
+/* The sidebar page: the panel `?panel=` names, remembered by this browser. */
+class LumiLangPanel extends Screen {
+    get panelId() {
+        const asked = new URLSearchParams(location.search).get("panel");
+        if (asked) localStorage.setItem(KEY, asked);
+        return asked || localStorage.getItem(KEY);
+    }
+
+    get view() { return this.panelId ? "panel" : "intro"; }
+
+    get _admin() { return this._hass?.user?.is_admin !== false; }
+
+    /* A kiosk's user can't open Displays, so there is nowhere to go back to. */
+    get canLeave() { return this._admin; }
+
+    connectedCallback() {
+        this.style.height = "100dvh";   // the page is the panel; HA's wrapper gives no height
+        super.connectedCallback();
+    }
+
+    size() {
+        const r = this._stage.getBoundingClientRect();
+        return { w: Math.max(120, Math.floor(r.width)), h: Math.max(120, Math.floor(r.height)), dpi: 96, shape: "rect" };
+    }
+
+    _back() { this._go("/lumilang"); }
+
+    noPanel() {
+        const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text ?? "", className: cls ?? "" });
+        const list = el("ul");
+        for (const k of ["intro_1", "intro_2", "intro_3"]) list.append(el("li", this._str(k)));
+        const acts = el("div", "", "acts");
+        if (this.canLeave) {
+            const cancel = el("button", this._str("cancel"), "btn text");
+            cancel.type = "button";
+            cancel.addEventListener("click", () => this._back());
+            acts.append(cancel);
+        }
+        const go = el("button", this._str("adopt"), "btn");
+        go.type = "button";
+        go.addEventListener("click", () => { go.disabled = true; this._adopt().finally(() => { go.disabled = false; }); });
+        acts.append(go);
+        this._say.textContent = "";
+        this._canvas.hidden = true;
+        this._intro.replaceChildren(el("h2", this._str("intro_title")), el("p", this._str("intro_lead")), list, acts);
+        this._intro.hidden = false;
+    }
+
+    _menuItems() {
+        const id = this._info?.device_id;
+        return [
+            ...(this._admin && id ? [{ key: "open_device", run: () => this._leaveTo(`/config/devices/device/${id}`) }] : []),
+            ...(this._admin ? [{ key: "open_displays", run: () => this._leaveTo("/lumilang/panels") }] : []),
+            { key: "exit_panel", run: () => this._leaveTo(null) },
+            ...this._modeItems(),
+        ];
+    }
+
+    /* The drawing modes as menu choices, where the bundle has them (WEB-109). */
+    _modeItems() {
+        const draw = this._draw;
+        if (!draw) return [];
+        const names = this._modeNames(), label = this._str("drawing");
+        return ["accelerated", "exact", "diff"].map((mode) => ({
+            text: `${label}: ${names[mode]}${mode === draw.mode && draw.why ? ` (${draw.why})` : ""}`, checked: mode === draw.mode,
+            run: () => { gpuOf(this._info.url).then((got) => { got?.rememberMode(mode, this._modeView); this._start(); }); },
+        }));
+    }
+
+    /* Leaving panel mode: this browser forgets the panel (it stays in Home Assistant), then goes on to `path`. */
+    _leaveTo(path) {
+        this._forget();
+        this._stop();
+        if (path) return this._go(path);
+        if (this._admin) return this._go("/lumilang");
+        history.replaceState(null, "", location.pathname);
+        this._start();
+    }
+
+    _forget() {
+        try { localStorage.removeItem(KEY); } catch { /* private mode */ }
+    }
+
+    _removed() {
+        this._forget();
+        super._removed();
+    }
+
+    removedActions() {
+        return [
+            { key: "adopt", run: () => { history.replaceState(null, "", location.pathname); this._start(); } },
+            ...(this._admin ? [{ key: "open_displays", run: () => this._go("/lumilang/panels") }] : []),
+        ];
+    }
+
+    /* "Add a panel" -> Virtual panel from this browser: the entry's link carries the id and nothing else. */
+    async _adopt() {
+        try {
+            const api = (path, body) => this._hass.callApi("POST", `config/config_entries/flow${path}`, body);
+            const flow = await api("", { handler: "lumilang" });
+            const done = await api(`/${flow.flow_id}`, { next_step_id: "virtual" });
+            const id = new URL(done.description_placeholders.link, location.href).searchParams.get("panel");
+            history.replaceState(null, "", `${location.pathname}?panel=${id}`);
+            this._start();
+        } catch (e) {
+            this._intro.querySelector(".alert")?.remove();
+            const alert = document.createElement("div");
+            alert.className = "alert warn";
+            alert.innerHTML = svg(ICON.alert);
+            alert.append(Object.assign(document.createElement("span"), { textContent: this._str("failed", { error: e?.body?.message || e?.message || String(e) }) }));
+            this._intro.append(alert);
+        }
+    }
+}
+
+/* The dashboard card: this browser as a panel (`panel_id`, else the one it remembers), or `mirror: <panel id>`. */
+class LumiLangCard extends Screen {
+    setConfig(config) {
+        this._config = config || {};
+        if (this._hass && this.isConnected) this._start();
+    }
+
+    get mirrorOf() { return this._config?.mirror || null; }
+
+    /* `page: true` (the Displays page's live view) is a whole page with a header; on a dashboard it is a card. */
+    get view() { return this.mirrorOf && this._config?.page ? "live" : null; }
+
+    get panelId() { return this.mirrorOf || this._config?.panel_id || localStorage.getItem(KEY); }
+
+    getCardSize() { return 6; }
+
+    size() {
+        const w = Math.max(120, Math.floor(this.getBoundingClientRect().width));
+        return { w, h: Math.round(w * 0.6), dpi: 96, shape: "rect" };
+    }
+
+    noPanel() { this._text("no_panel_card"); }
+
+    static getStubConfig() { return {}; }
+}
+
+/* HA's app can swap a scoped-registry polyfill in for window.customElements after this module ran: define in the
+ * registry it uses, once it has defined its own root element there. */
+(function define() {
+    if (!customElements.get("home-assistant")) return setTimeout(define, 50);
+    if (customElements.get("lumilang-panel")) return;
+    customElements.define("lumilang-panel", LumiLangPanel);
+    customElements.define("lumilang-card", LumiLangCard);
+    TEXT.then((all) => {
+        const lang = (document.documentElement.lang || "en").split("-")[0];
+        window.customCards = window.customCards || [];
+        window.customCards.push({ type: "lumilang-card", name: "LumiLang",
+            description: (all[lang] || all.en).card_description });
+    });
+})();

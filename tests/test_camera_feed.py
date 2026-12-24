@@ -1,0 +1,290 @@
+"""Camera frames: the link, the frame, ETag revalidation, expiry, and the HTTPS recommendation (PLG-95)."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import timedelta
+import hashlib
+from http import HTTPStatus
+import io
+import json
+from unittest.mock import AsyncMock, patch
+
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.util import dt as dt_util
+from PIL import Image
+import pytest
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+from custom_components.lumilang import camera_feed
+from custom_components.lumilang.camera_feed import ISSUE_HTTP, PATH, rgb565
+from custom_components.lumilang.const import DOMAIN
+
+from .conftest import published
+from .test_init import DOC, device_id
+
+
+def png(colour=(255, 0, 0), size=(64, 36)) -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", size, colour).save(out, "PNG")
+    return out.getvalue()
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+@pytest.fixture
+def clock(monkeypatch) -> Clock:
+    c = Clock()
+    monkeypatch.setattr(camera_feed, "monotonic", c)
+    return c
+
+
+@pytest.fixture
+def snapshot():
+    with patch.object(camera_feed, "_snapshot", AsyncMock(return_value=png())) as mock:
+        yield mock
+
+
+async def urls(hass, internal="http://ha.local:8123", external=None):
+    await hass.config.async_update(internal_url=internal, external_url=external)
+
+
+async def show_camera(hass, mqtt_mock, binding):
+    data = {"device_id": device_id(hass), "document": DOC, "bindings": {"cam": binding}}
+    await hass.services.async_call(DOMAIN, "show", data, blocking=True)
+    return json.loads(published(mqtt_mock, "dn/lumilang/state")[-1][0])["cam"]
+
+
+async def rotate(hass) -> None:
+    """One rotation, and the debounced patch that carries it."""
+    for seconds in (camera_feed.ROTATE_SECONDS, camera_feed.ROTATE_SECONDS + 1):
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=seconds))
+        await hass.async_block_till_done()
+
+
+def token_path(url: str) -> str:
+    return url[url.index(PATH) :]
+
+
+def test_rgb565_is_one_lvgl_image_in_the_box():
+    body = rgb565(png((255, 0, 0), (64, 36)), (32, 32), "contain")
+    assert body[:2] == bytes([0x19, 0x12])
+    w, h, stride = (int.from_bytes(body[i : i + 2], "little") for i in (4, 6, 8))
+    assert (w, h, stride) == (32, 18, 64) and len(body) == 12 + 32 * 18 * 2
+    assert body[12:14] == (0xF800).to_bytes(2, "little")
+    cover = rgb565(png((0, 0, 255)), (32, 32), "cover")
+    assert int.from_bytes(cover[4:6], "little") == 32 == int.from_bytes(cover[6:8], "little")
+    assert cover[12:14] == (0x001F).to_bytes(2, "little")
+
+
+async def test_etag_304_and_the_last_frame_first(hass, mqtt_mock, panel_entry, hass_client_no_auth, clock, snapshot):
+    await urls(hass, internal="https://ha.local:8123")
+    url = await show_camera(hass, mqtt_mock, {"camera": "camera.door"})
+    assert url.startswith("https://ha.local:8123" + PATH + "/")
+    client = await hass_client_no_auth()
+
+    first = await client.get(token_path(url))
+    assert first.status == HTTPStatus.OK and first.headers["Cache-Control"] == "no-cache"
+    body, etag = await first.read(), first.headers["ETag"]
+    assert etag == '"' + hashlib.sha256(body).hexdigest() + '"'
+    assert int.from_bytes(body[4:6], "little") == 480  # the glass, from the announce
+
+    same = await client.get(token_path(url), headers={"If-None-Match": etag})
+    assert same.status == HTTPStatus.NOT_MODIFIED and await same.read() == b"" and same.headers["ETag"] == etag
+    assert snapshot.await_count == 1  # within the 4 s pace: no second fetch
+
+    released = asyncio.Event()  # the new frame waits here, so no scheduling can finish it before the answer
+
+    async def slow_snapshot(*_args):
+        await released.wait()
+        return png((0, 255, 0))
+
+    snapshot.side_effect = slow_snapshot
+    clock.now += 4
+    stale = await client.get(token_path(url), headers={"If-None-Match": etag})
+    assert stale.status == HTTPStatus.NOT_MODIFIED  # the last frame at once; the fetch runs behind it
+    released.set()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert snapshot.await_count == 2
+    fresh = await client.get(token_path(url), headers={"If-None-Match": etag})
+    assert fresh.status == HTTPStatus.OK and fresh.headers["ETag"] != etag
+
+
+async def test_a_fetch_that_fails_at_once_is_tried_again_after_the_pace(
+    hass, mqtt_mock, panel_entry, hass_client_no_auth, clock, snapshot
+):
+    snapshot.side_effect = ValueError("no snapshot")
+    url = await show_camera(hass, mqtt_mock, {"camera": "camera.door"})
+    client = await hass_client_no_auth()
+    assert (await client.get(token_path(url))).status == HTTPStatus.SERVICE_UNAVAILABLE
+    snapshot.side_effect = None
+    snapshot.return_value = png()
+    clock.now += 4
+    assert (await client.get(token_path(url))).status == HTTPStatus.OK
+    assert snapshot.await_count == 2
+
+
+async def test_expired_revoked_and_unknown_links(hass, mqtt_mock, panel_entry, hass_client_no_auth, clock, snapshot):
+    await urls(hass, internal="https://ha.local:8123")
+    url = await show_camera(hass, mqtt_mock, {"camera": "camera.door", "width": 240, "height": 135})
+    client = await hass_client_no_auth()
+    assert (await client.get(PATH + "/nope")).status == HTTPStatus.NOT_FOUND
+
+    clock.now += camera_feed.ROTATE_SECONDS
+    await rotate(hass)
+    rotated = json.loads(published(mqtt_mock, "dn/lumilang/state")[-1][0])["cam"]
+    assert rotated != url
+    assert (await client.get(token_path(url))).status == HTTPStatus.OK  # the old link lives out its time
+
+    clock.now += camera_feed.LINK_SECONDS - camera_feed.ROTATE_SECONDS
+    assert (await client.get(token_path(url))).status == HTTPStatus.GONE
+    assert (await client.get(token_path(rotated))).status == HTTPStatus.OK
+    assert hass.data[DOMAIN]["camera"].slots[("camera.door", (240, 135), "contain")].pace == camera_feed.PACE_TILE
+
+    await hass.services.async_call(DOMAIN, "clear", {"device_id": device_id(hass)}, blocking=True)
+    assert (await client.get(token_path(rotated))).status == HTTPStatus.GONE
+    clock.now += camera_feed.GONE_SECONDS
+    assert (await client.get(token_path(rotated))).status == HTTPStatus.NOT_FOUND
+
+
+async def test_https_preferred_and_http_raises_the_repair(hass, mqtt_mock, panel_entry, clock, snapshot):
+    issues = ir.async_get(hass)
+    await urls(hass, internal="http://ha.local:8123", external="https://ha.example.org")
+    assert (await show_camera(hass, mqtt_mock, {"camera": "camera.door"})).startswith("https://ha.example.org/")
+    assert issues.async_get_issue(DOMAIN, ISSUE_HTTP) is None
+
+    await urls(hass, internal="http://ha.local:8123")
+    assert (await show_camera(hass, mqtt_mock, {"camera": "camera.door"})).startswith("http://ha.local:8123/")
+    assert issues.async_get_issue(DOMAIN, ISSUE_HTTP) is not None
+
+    await urls(hass, internal="https://ha.local:8123")
+    await rotate(hass)
+    assert json.loads(published(mqtt_mock, "dn/lumilang/state")[-1][0])["cam"].startswith("https://ha.local:8123/")
+    assert issues.async_get_issue(DOMAIN, ISSUE_HTTP) is None
+
+
+async def test_http_link_is_served(hass, mqtt_mock, panel_entry, hass_client_no_auth, clock, snapshot):
+    await urls(hass, internal="http://ha.local:8123")
+    url = await show_camera(hass, mqtt_mock, {"camera": "camera.door", "fit": "cover"})
+    assert (await (await hass_client_no_auth()).get(token_path(url))).status == HTTPStatus.OK
+
+
+async def test_no_snapshot_is_503_and_diagnostics_hide_it(hass, mqtt_mock, panel_entry, hass_client_no_auth, clock):
+    await urls(hass, internal="https://ha.local:8123")
+    with patch.object(camera_feed, "_snapshot", AsyncMock(side_effect=OSError("down"))):
+        url = await show_camera(hass, mqtt_mock, {"camera": "camera.door"})
+        answer = await (await hass_client_no_auth()).get(token_path(url))
+    assert answer.status == HTTPStatus.SERVICE_UNAVAILABLE and answer.headers["Retry-After"] == "4"
+    from custom_components.lumilang.diagnostics import async_get_config_entry_diagnostics
+
+    diag = await async_get_config_entry_diagnostics(hass, panel_entry)
+    assert diag["panel"]["state"]["cam"] == "**REDACTED**" and diag["camera"]["links"] == 1
+    assert url.rsplit("/", 1)[1] not in json.dumps(diag, default=str)
+
+
+async def test_config_flow_line_recommends_https(hass):
+    from custom_components.lumilang.config_flow import _async_camera_https
+
+    await urls(hass, internal="http://ha.local:8123")
+    assert camera_feed.HTTPS_DOCS in await _async_camera_https(hass)
+    await urls(hass, internal="https://ha.local:8123")
+    assert await _async_camera_https(hass) == ""
+
+
+async def test_the_panel_asks_size_and_format_and_one_fetch_serves_both(
+    hass, mqtt_mock, panel_entry, hass_client_no_auth, clock, snapshot
+):
+    await urls(hass, internal="https://ha.local:8123")
+    url = await show_camera(hass, mqtt_mock, {"camera": "camera.door", "fit": "cover"})
+    client = await hass_client_no_auth()
+
+    raw = await client.get(token_path(url) + "?w=200&h=100&fmt=raw")
+    body = await raw.read()
+    assert raw.status == HTTPStatus.OK and raw.headers["Content-Type"] == "application/octet-stream"
+    assert (int.from_bytes(body[4:6], "little"), int.from_bytes(body[6:8], "little")) == (200, 100)
+    assert len(body) == 12 + 200 * 100 * 2
+
+    jpeg = await client.get(token_path(url) + "?w=200&h=100&fmt=jpeg")
+    picture = Image.open(io.BytesIO(await jpeg.read()))
+    assert jpeg.status == HTTPStatus.OK and jpeg.headers["Content-Type"] == "image/jpeg"
+    assert (picture.format, picture.size, picture.info.get("progressive")) == ("JPEG", (200, 100), None)
+    assert jpeg.headers["ETag"] != raw.headers["ETag"]
+
+    clock.now += camera_feed.PACE_FULL
+    await client.get(token_path(url) + "?w=200&h=100&fmt=raw")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    calls = snapshot.await_count
+    again = await client.get(token_path(url) + "?w=200&h=100&fmt=jpeg", headers={"If-None-Match": jpeg.headers["ETag"]})
+    assert again.status == HTTPStatus.NOT_MODIFIED and snapshot.await_count == calls  # one fetch made both
+    assert calls == 3  # the first, the jpeg asked for the first time, the paced one
+    assert snapshot.await_args.args[2:] == (200, 100)
+
+
+@pytest.mark.parametrize(
+    "query", ["?fmt=png", "?w=0&h=10", "?w=10", "?w=a&h=1", "?w=2049&h=1", "?w=1100&h=1000", "?w=10&h=10&fmt="]
+)
+async def test_a_request_out_of_bounds_is_refused(hass, mqtt_mock, panel_entry, hass_client_no_auth, snapshot, query):
+    url = await show_camera(hass, mqtt_mock, {"camera": "camera.door"})
+    answer = await (await hass_client_no_auth()).get(token_path(url) + query)
+    assert answer.status == HTTPStatus.BAD_REQUEST and await answer.text()
+    assert snapshot.await_count == 0
+
+
+async def test_panels_share_a_picture_and_a_link_asks_few_sizes(
+    hass, mqtt_mock, panel_entry, hass_client_no_auth, clock, snapshot
+):
+    feed = camera_feed.async_feed(hass)
+    first = feed.link("camera.door", (480, 480), "contain", camera_feed.PACE_FULL)
+    second = feed.link("camera.door", (480, 480), "contain", camera_feed.PACE_FULL)
+    client = await hass_client_no_auth()
+    for token in (first, second):
+        assert (await client.get(f"{PATH}/{token}?w=320&h=240")).status == HTTPStatus.OK
+    assert snapshot.await_count == 1
+    for side in range(1, camera_feed.SLOTS_PER_LINK + 1):
+        status = (await client.get(f"{PATH}/{first}?w={side}&h={side}")).status
+    assert status == HTTPStatus.TOO_MANY_REQUESTS
+
+    feed.end(first)
+    feed.end(second)
+    clock.now += 1
+    feed.link("camera.other", (10, 10), "contain", camera_feed.PACE_TILE)  # prunes what no live link asks for
+    assert set(feed.slots) == {("camera.other", (10, 10), "contain")}
+
+
+def test_a_source_too_large_is_refused_before_decode():
+    huge = io.BytesIO()
+    Image.new("1", (8000, 8000)).save(huge, "PNG")
+    with pytest.raises(camera_feed.Refused, match="too many pixels"):
+        camera_feed.rgb565(huge.getvalue(), (32, 32), "contain")
+    with pytest.raises(camera_feed.Refused, match="not an image"):
+        camera_feed.rgb565(b"nothing", (32, 32), "contain")
+
+
+def test_a_picture_taken_on_its_side_is_drawn_upright():
+    upright = Image.new("RGB", (20, 40), (0, 0, 255))
+    upright.paste((255, 0, 0), (0, 0, 20, 20))  # red on top
+    sideways = upright.transpose(Image.Transpose.ROTATE_90)  # stored as a camera held sideways writes it
+    exif = Image.Exif()
+    exif[0x0112] = 6  # turn a quarter clockwise to show
+    out = io.BytesIO()
+    sideways.save(out, "JPEG", exif=exif, quality=95)
+    body = camera_feed.rgb565(out.getvalue(), (20, 40), "contain")
+    assert int.from_bytes(body[4:6], "little") == 20 and int.from_bytes(body[6:8], "little") == 40
+    pixel = lambda row, column: int.from_bytes(body[12 + 2 * (row * 20 + column) :][:2], "little")  # noqa: E731
+    top, bottom = pixel(5, 10), pixel(35, 10)
+    assert top >> 11 > 25 and bottom & 0x1F > 25
+
+
+@pytest.mark.parametrize(
+    ("colour", "word"),
+    [((255, 0, 0), 0xF800), ((0, 255, 0), 0x07E0), ((0, 0, 255), 0x001F), ((255, 255, 255), 0xFFFF), ((0, 0, 0), 0)],
+)
+def test_rgb565_is_lvgl_little_endian(colour, word):
+    body = rgb565(png(colour, (4, 2)), (4, 2), "contain")
+    assert body[12:] == word.to_bytes(2, "little") * 8

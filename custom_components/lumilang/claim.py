@@ -1,0 +1,741 @@
+"""Claim what an assistant made as a screen file pair in this Home Assistant (HA-82, admin only).
+
+Three sources: a history entry (its document alone), the live pad of an open link (handed over: the cloud deletes
+it afterwards) and a pasted claim URL of a session that had no link (redeemed with the account's token). The result
+is always a screen file pair, a document and its sidecar as a store install writes them, never a tile design: it can
+no longer be edited in the tile editor. Only documents and the sidecar are read from a pad; any other file, a
+generator's source included, is never fetched, written, imported or run (SEC-18).
+
+A claim is two steps so the person sees the differences first: `review` fetches and checks and keeps the bytes in
+memory for a quarter of an hour, `apply` writes. Nothing is written by a review.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+import hashlib
+import json
+import logging
+import os
+from pathlib import Path
+import re
+import time
+from typing import Any, Protocol
+from urllib.parse import urlsplit
+import uuid
+
+import aiohttp
+from homeassistant.components import websocket_api
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.storage import Store
+from homeassistant.util.hass_dict import HassKey
+from homeassistant.util.yaml import dump, parse_yaml
+import voluptuous as vol
+
+from . import assistant_document, catalog, messages, pictures, relay_protocol as proto
+from .account import ACCOUNT, AccountError
+from .ai import SETTINGS
+from .assist_history import HISTORY
+from .bindings import implied, numeric_keys
+from .const import CONF_CLOUD, DOMAIN
+from .designs import DESIGNS
+from .files import DOC_SUFFIXES, FILES, SCREENS_DIR, SIDECAR, SIDECAR_SCHEMA, templated
+from .health import HEALTH
+from .link import LINKS, MAX_PAD
+from .lumilang import LumiLangError, parse_document, state_keys, written_keys
+from .relay import RelayError, address_problem
+from .spec import PAGE_KEY
+from .write_out import async_readable
+
+_LOGGER = logging.getLogger(__name__)
+CLAIMS: HassKey[Claims] = HassKey(f"{DOMAIN}_claims")
+T = f"{DOMAIN}/claim"
+KEEP_S = 15 * 60  # how long a review's bytes wait for the person
+MAX_PENDING = 4
+MAX_PADS = 4
+MAX_FILE = 256 * 1024  # a document or the sidecar, as the cloud caps them
+MAX_BODY = 2 * 1024 * 1024
+TIMEOUT = aiohttp.ClientTimeout(total=30)
+TOKEN = re.compile(r"[A-Za-z0-9_-]{16,200}")
+SLUG = re.compile(r"[a-z0-9-]{1,40}")
+NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
+MAIN, DOC, SIDE = "main.lumi.json", re.compile(r"state/doc-([a-z0-9-]{1,40})\.json"), "state/sidecar.json"
+_DOC = ".lumi.json"
+UNDO_KEEP = 20
+SHOWN = 10  # names listed of a long list
+
+
+class ClaimError(Exception):
+    """Why a claim stopped; `code` has a `claim_<code>` message in strings.json."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+class Hub(Protocol):
+    """Where a pad comes from: the link's relay socket, or the hub's claim redemption."""
+
+    async def summary(self) -> Any: ...
+    async def chunk(self, pad_id: str, path: str, offset: int) -> Any: ...
+    async def done(self, acks: list[dict[str, str]]) -> None: ...
+
+
+_KEPT = ("off", "no_account", "account_elsewhere", "offline", "timeout")
+
+
+def _relay_error(err: RelayError) -> ClaimError:
+    return ClaimError(
+        {"pad_unknown": "gone", "link_unknown": "gone", "claim_mismatch": "mismatch", "rate_limited": "limit"}.get(
+            err.code, err.code if err.code in _KEPT else "failed"
+        )
+    )
+
+
+class LinkHub:
+    """The pad of an open link, over the relay socket (pad.summary, pad.pull, pad.done)."""
+
+    def __init__(self, hass: HomeAssistant, link_id: str) -> None:
+        self.relay, self.link_id = hass.data[LINKS].relay, link_id
+
+    async def _ask(self, op: str, args: dict[str, Any]) -> Any:
+        try:
+            return await self.relay.request(op, {"link_id": self.link_id, **args})
+        except RelayError as err:
+            raise _relay_error(err) from err
+
+    async def summary(self) -> Any:
+        return ((await self._ask(proto.PAD_SUMMARY, {})) or {}).get("pads")
+
+    async def chunk(self, pad_id: str, path: str, offset: int) -> Any:
+        return await self._ask(proto.PAD_PULL, {"pad_id": pad_id, "path": path, "offset": offset})
+
+    async def done(self, acks: list[dict[str, str]]) -> None:
+        await self._ask(proto.PAD_DONE, {"acks": acks})
+
+
+def claim_token(text: str, address: str | None) -> str:
+    """The token of a pasted claim URL, or ClaimError: our cloud's host only (the configured address), the path shape
+    `<address path>/claim/<token>`, https unless the configured address is http (the dev cluster), nothing else."""
+    base = urlsplit((address or "").strip())
+    if base.scheme not in ("http", "https") or not base.hostname:
+        raise ClaimError("off")
+    if address_problem(address) == "insecure":  # the claim goes with the account's token
+        raise ClaimError("insecure")
+    try:
+        url = urlsplit(text.strip())
+        same = (url.scheme, url.hostname, url.port or {"http": 80, "https": 443}.get(url.scheme)) == (
+            base.scheme if base.scheme == "http" else "https",
+            base.hostname,
+            base.port or {"http": 80, "https": 443}[base.scheme],
+        )
+    except ValueError as err:
+        raise ClaimError("url") from err
+    prefix = base.path.rstrip("/") + "/claim/"
+    token = url.path[len(prefix) :] if url.path.startswith(prefix) else ""
+    if not same or url.username or url.password or url.query or url.fragment or not TOKEN.fullmatch(token):
+        raise ClaimError("url")
+    return token
+
+
+class TokenHub:
+    """A session without a link: the hub's claim redemption with the account's token, no redirect followed."""
+
+    def __init__(self, hass: HomeAssistant, address: str, token: str) -> None:
+        self.hass, self.url, self.token = hass, f"{address.rstrip('/')}{proto.CLAIM_PATH}", token
+
+    async def _post(self, body: dict[str, Any]) -> dict[str, Any]:
+        account = self.hass.data.get(ACCOUNT)
+        if account is None:
+            raise ClaimError("no_account")
+        if not account.serves(self.url):  # the account's token goes to the service it was issued by, never elsewhere
+            raise ClaimError("account_elsewhere")
+        try:
+            bearer = await account.async_token()
+            async with async_get_clientsession(self.hass).post(
+                self.url,
+                json={"token": self.token, **body},
+                headers={"Authorization": f"Bearer {bearer}"},
+                allow_redirects=False,
+                timeout=TIMEOUT,
+            ) as resp:
+                status, raw = resp.status, await resp.content.read(MAX_BODY + 1)
+        except AccountError as err:
+            raise ClaimError("no_account") from err
+        except (aiohttp.ClientError, TimeoutError) as err:
+            _LOGGER.info("claim redeem: %s", type(err).__name__)  # never the text: it may hold the token
+            raise ClaimError("offline") from err
+        if status == 404:  # claimed, expired and unknown alike
+            raise ClaimError("unknown")
+        if status == 429:
+            raise ClaimError("limit")
+        if b"relay-claim-mismatch" in raw[:4096]:
+            raise ClaimError("mismatch")
+        if status != 200 or len(raw) > MAX_BODY:
+            raise ClaimError("failed")
+        try:
+            out = json.loads(raw)
+        except ValueError as err:
+            raise ClaimError("failed") from err
+        if not isinstance(out, dict):
+            raise ClaimError("failed")
+        return out
+
+    async def summary(self) -> Any:
+        return (await self._post({})).get("pads")
+
+    async def chunk(self, pad_id: str, path: str, offset: int) -> Any:
+        return await self._post({"pad_id": pad_id, "path": path, "offset": offset})
+
+    async def done(self, acks: list[dict[str, str]]) -> None:
+        await self._post({"ack": acks})
+
+
+@dataclass
+class Pad:
+    """One pad as fetched and parsed: what could be claimed, and why not."""
+
+    pad_id: str
+    sha: str  # the latest version's hash, which the hand-over quotes
+    origin: str | None
+    docs: list[tuple[str, dict[str, Any]]]  # (slug, document); the first is the cloud's main document
+    sidecar: dict[str, Any]
+    skipped: list[str] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)
+
+
+def _wanted(path: str) -> bool:
+    return path in (MAIN, SIDE) or DOC.fullmatch(path) is not None
+
+
+def _slug_of(path: str) -> str:
+    return "main" if path == MAIN else DOC.fullmatch(path).group(1)  # type: ignore[union-attr]
+
+
+async def _pull(hub: Hub, pad_id: str, listed: dict[str, Any]) -> bytes:
+    """A file in chunks, its size and hash checked against the list."""
+    size, raw = listed["size"], b""
+    while len(raw) < size:
+        part = await hub.chunk(pad_id, listed["path"], len(raw))
+        chunk = proto.text_of(part if isinstance(part, dict) else {})
+        if not chunk:
+            raise ClaimError("bad_pad")
+        raw += chunk
+    if len(raw) != size or hashlib.sha256(raw).hexdigest() != listed["sha256"]:
+        raise ClaimError("bad_pad")
+    return raw
+
+
+def _latest(raw: dict[str, Any]) -> str | None:
+    versions = [v for v in raw.get("versions") or [] if isinstance(v, dict) and isinstance(v.get("sha256"), str)]
+    if versions:
+        return max(versions, key=lambda v: v.get("seq") if type(v.get("seq")) is int else -1)["sha256"]
+    return raw["sha256"] if isinstance(raw.get("sha256"), str) else None
+
+
+async def fetch(hub: Hub) -> list[Pad]:
+    """Every pad of the source: documents and sidecar pulled and hash-checked, nothing else asked for."""
+    listing = await hub.summary()
+    if not isinstance(listing, list) or not listing or len(listing) > MAX_PADS:
+        raise ClaimError("empty")
+    pads, total = [], 0
+    for raw in listing:
+        pad_id, sha = (raw.get("pad_id"), _latest(raw)) if isinstance(raw, dict) else (None, None)
+        if not isinstance(pad_id, str) or sha is None:
+            raise ClaimError("bad_pad")
+        files = {
+            f["path"]: f
+            for f in raw.get("files") or []
+            if isinstance(f, dict)
+            and isinstance(f.get("path"), str)
+            and type(f.get("size")) is int
+            and isinstance(f.get("sha256"), str)
+        }
+        take = [f for p, f in files.items() if _wanted(p)]
+        total += sum(f["size"] for f in take)
+        if any(f["size"] > MAX_FILE for f in take) or total > MAX_PAD or len(take) > 1 + proto.MAX_DOCUMENTS:
+            raise ClaimError("too_big")
+        origin = raw.get("origin") if isinstance(raw.get("origin"), str) else None
+        pad = Pad(pad_id, sha, origin, [], {}, [p[:80] for p in files if not _wanted(p)][:SHOWN])
+        got = {f["path"]: await _pull(hub, pad_id, f) for f in take}
+        for path in sorted(got, key=lambda p: (p != MAIN, len(p), p)):
+            try:
+                value = json.loads(got[path])
+            except ValueError:
+                value = None
+            if not isinstance(value, dict):
+                pad.problems.append(path)
+            elif path == SIDE:
+                try:
+                    pad.sidecar = SIDECAR_SCHEMA({k: value[k] for k in ("bindings", "actions", "state") if k in value})
+                except vol.Invalid:
+                    pad.problems.append(path)
+            else:
+                try:
+                    pad.docs.append((_slug_of(path), parse_document(value)))
+                except LumiLangError:
+                    pad.problems.append(path)
+        if not pad.docs and not pad.problems:
+            pad.problems.append(MAIN)
+        pads.append(pad)
+    return pads
+
+
+def _stem(text: str) -> str:
+    stem = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:30].strip("-")
+    return stem if NAME.match(stem) else "assistant"
+
+
+def stems(base: str, pads: list[Pad]) -> list[list[str]]:
+    """The file stem of each document, per pad: the base, then `-2` per further pad and `-<slug>` per further page."""
+    out = []
+    for k, pad in enumerate(pads):
+        first = base if k == 0 else f"{base}-{k + 1}"
+        out.append([first if j == 0 else f"{first}-{slug}"[:48].strip("-") for j, (slug, _) in enumerate(pad.docs)])
+    flat = [s for group in out for s in group]
+    if len(set(flat)) != len(flat) or not all(NAME.match(s) for s in flat):
+        raise ClaimError("name")
+    return out
+
+
+def _paths(folder: Path, stem: str) -> list[Path]:
+    return [folder / f"{stem}{s}" for s in (*DOC_SUFFIXES, SIDECAR, ".yaml")]
+
+
+def _written_by_claim(folder: Path, stem: str) -> bool:
+    try:
+        return "claim" in (parse_yaml((folder / f"{stem}{SIDECAR}").read_text("utf-8")) or {})
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def _state(folder: Path, stem: str) -> str:
+    """`free`, `claimed` (a pair an earlier claim wrote: may be replaced) or `taken` (any other file)."""
+    if not any(p.exists() for p in _paths(folder, stem)):
+        return "free"
+    return "claimed" if (folder / f"{stem}{_DOC}").exists() and _written_by_claim(folder, stem) else "taken"
+
+
+def _ids(hass: Any, *parts: Any) -> set[str]:
+    domains = {s.domain for s in hass.states.async_all()}
+    return {
+        m.group(0)
+        for part in parts
+        for _, text in catalog._walk(part)
+        for m in catalog._ID.finditer(text)
+        if m.group(1) in domains
+    }
+
+
+def _texts(*docs: Any) -> set[str]:
+    return {t for d in docs for p, t in catalog._walk(d) if p.endswith("/text") and 0 < len(t) <= 80}
+
+
+def _nodes(value: Any) -> int:
+    if isinstance(value, dict):
+        return ("type" in value) + sum(_nodes(v) for v in value.values())
+    return sum(_nodes(v) for v in value) if isinstance(value, list) else 0
+
+
+def difference(hass: Any, old: dict[str, Any] | None, pad: Pad) -> dict[str, Any]:
+    """New against the current design (`old`: its pad in the cloud's shape), as numbers and short lists."""
+    new_docs = [d for _, d in pad.docs]
+    old_docs = [d["document"] for d in (old or {}).get("documents", [])]
+    now = _ids(hass, new_docs, pad.sidecar.get("bindings"))
+    before = _ids(hass, old_docs, ((old or {}).get("sidecar") or {}).get("bindings")) if old else set()
+    added, gone = _texts(*new_docs) - _texts(*old_docs), _texts(*old_docs) - _texts(*new_docs)
+    return {
+        "pages": [len(old_docs), len(new_docs)],
+        "nodes": [sum(map(_nodes, old_docs)), sum(map(_nodes, new_docs))],
+        "entities_added": sorted(now - before)[: SHOWN * 5],
+        "entities_removed": sorted(before - now)[: SHOWN * 5],
+        "texts_added": sorted(added)[:SHOWN],
+        "texts_removed": sorted(gone)[:SHOWN],
+    }
+
+
+@dataclass
+class Pending:
+    kind: str  # entry, link, token
+    pads: list[Pad]
+    hub: Hub | None
+    link_id: str | None
+    made: float = field(default_factory=time.monotonic)
+
+
+class Claims:
+    """The reviews waiting for the person, and the copies kept for undo."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+        self.pending: dict[str, Pending] = {}
+        self._undo: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.claim_undo")
+        self._items: dict[str, Any] = {}
+
+    async def async_load(self) -> None:
+        self._items = (await self._undo.async_load() or {}).get("items", {})
+
+    @property
+    def folder(self) -> Path:
+        return self.hass.data[FILES].folder
+
+    def _purge(self) -> None:
+        for key in [k for k, p in self.pending.items() if time.monotonic() - p.made > KEEP_S]:
+            del self.pending[key]
+        while len(self.pending) >= MAX_PENDING:
+            del self.pending[min(self.pending, key=lambda k: self.pending[k].made)]
+
+    def _cloud(self) -> str | None:
+        return self.hass.data[SETTINGS].data.get(CONF_CLOUD)
+
+    async def review(self, entry_id: str | None, link_id: str | None, url: str | None) -> dict[str, Any]:
+        """Fetch and check one source; what the person decides on, and `claim_id` to apply it with."""
+        self._purge()
+        links = self.hass.data[LINKS]
+        hub: Hub | None = None
+        origin: str | None = None
+        if entry_id is not None:
+            entry = self.hass.data[HISTORY].get(entry_id)
+            if entry is None:
+                raise ClaimError("no_entry")
+            kind, state = "entry", entry.get("state") if isinstance(entry.get("state"), dict) else {}
+            try:
+                pads = [Pad("entry", "", None, [("main", parse_document(entry["document"]))], {"state": dict(state)})]
+            except LumiLangError as err:
+                raise ClaimError("bad_pad") from err
+            live = next((x for x in links.links.values() if x.id[:8] == entry["link"]), None)
+            origin = proto.origin_tag(live.origin["id"], live.origin["rev"]) if live and live.origin else None
+        elif link_id is not None:
+            if link_id not in links.links:
+                raise ClaimError("gone")
+            kind, hub = "link", LinkHub(self.hass, link_id)
+            pads = await fetch(hub)
+            link = links.links[link_id]
+            for pad in pads:
+                if pad.origin is None and link.origin:
+                    pad.origin = proto.origin_tag(link.origin["id"], link.origin["rev"])
+                match = next(
+                    (e for e in reversed(self.hass.data[HISTORY].entries) if e.get("pad_version") == pad.sha), None
+                )
+                if match and isinstance(match.get("state"), dict):
+                    pad.sidecar = {**pad.sidecar, "state": {**pad.sidecar.get("state", {}), **match["state"]}}
+        elif url is not None:
+            address = self._cloud()
+            kind, hub = "token", TokenHub(self.hass, address or "", claim_token(url, address))
+            pads = await fetch(hub)
+        else:
+            raise ClaimError("failed")
+        for pad in pads:
+            await self._keep_own(pad)
+        for pad in pads:  # a key that names an entity of this house is bound to it, as Try it and a preview draw it
+            own = pad.sidecar.get("bindings") or {}
+            docs = [await async_readable(self.hass, d) for _, d in pad.docs]  # judged below as a panel gets them
+            keys = {k for d in docs for k in state_keys(d) - written_keys(d)} - set(own)
+            numeric = {k for d in docs for k in numeric_keys(d)}
+            if found := implied(self.hass, keys, numeric):
+                pad.sidecar = {**pad.sidecar, "bindings": {**found, **own}}
+            for slug, doc in pad.docs:
+                if why := await assistant_document.async_refusal(self.hass, doc, pad.sidecar):
+                    pad.problems.append(f"{slug}: {why}")
+        claim_id = uuid.uuid4().hex
+        self.pending[claim_id] = Pending(kind, pads, hub, link_id)
+        return await self._describe(claim_id, kind, pads, origin)
+
+    async def _own(self, origin: str | None) -> dict[str, Any]:
+        """The bindings and actions Home Assistant compiles for the design a pad started from, none once it changed."""
+        ref = proto.origin_ref(origin)
+        try:
+            design = self.hass.data[DESIGNS].get(ref["id"]) if ref else None
+            # Tiles are named by position: after an edit `t0` may be another device.
+            design = await self.hass.data[LINKS].pad(ref["id"]) if design and design["rev"] == ref["rev"] else None
+        except RelayError:  # the design is gone, or has outgrown a pad
+            design = None
+        own = (design or {}).get("sidecar") or {}
+        checked = SIDECAR_SCHEMA({k: own[k] for k in ("bindings", "actions") if k in own})
+        return {k: checked[k] for k in ("bindings", "actions")}
+
+    async def _keep_own(self, pad: Pad) -> None:
+        """Drop from the pad what the cloud could have written: an action, or a template, that is not the one Home
+        Assistant compiles for the design the pad started from."""
+        checked = await self._own(pad.origin)
+        actions, bindings = pad.sidecar.get("actions") or {}, pad.sidecar.get("bindings") or {}
+
+        def mine(kind: str, key: str, returned: Any) -> list[Any]:
+            """[the design's own] when `returned` is it, as it is or as the cloud was sent it (pictures.py)."""
+            own = checked[kind].get(key)
+            return [own] if own is not None and returned in (own, pictures.blanked(own)) else []
+
+        pad.sidecar = {
+            **pad.sidecar,
+            "actions": {v: own[0] for v, a in actions.items() if (own := mine("actions", v, a))},
+            "bindings": {
+                k: own[0] if own else b
+                for k, b in bindings.items()
+                if (own := mine("bindings", k, b)) or not templated(b)
+            },
+        }
+
+    async def _describe(self, claim_id: str, kind: str, pads: list[Pad], origin: str | None) -> dict[str, Any]:
+        domains, safety = catalog.counts(self.hass)
+        everything = {"domains": sorted(domains), "names": True, "areas": True, "safety": sorted(safety), "exclude": []}
+        ref = proto.origin_ref(origin or pads[0].origin)
+        design = self.hass.data[DESIGNS].get(ref["id"]) if ref else None
+        current = None
+        if design is not None:
+            try:
+                current = await self.hass.data[LINKS].pad(design["id"])
+            except RelayError:
+                current = None
+        name = _stem(design["name"]) if design else "assistant"
+        out = []
+        for pad in pads:
+            found: list[dict[str, str]] = []
+            for slug, doc in pad.docs:
+                side = {key: pad.sidecar.get(key) for key in ("state", "bindings")}
+                found += [{**f, "page": slug} for f in await catalog.findings(self.hass, everything, doc, **side)]
+            diff = difference(self.hass, current, pad) if current is not None else None
+            introduced = set(diff["entities_added"]) if diff else _ids(self.hass, [d for _, d in pad.docs])
+            problem = {}
+            for f in found:
+                entity = f["message"].partition(":")[0]
+                if f["id"] in ("unknown_entity", "safety"):
+                    problem.setdefault(entity, f["id"])
+            bound = set(pad.sidecar.get("bindings") or {}) | set(pad.sidecar.get("state") or {}) | {PAGE_KEY}
+            docs = [await async_readable(self.hass, d) for _, d in pad.docs]
+            needs = sorted({k for d in docs for k in state_keys(d) - written_keys(d)} - bound)
+            errors = sum(f["severity"] == "error" for f in found)
+            out.append(
+                {
+                    "pad_id": pad.pad_id,
+                    "pages": len(pad.docs),
+                    "sidecar": bool(pad.sidecar.get("bindings") or pad.sidecar.get("actions")),
+                    "diff": diff,
+                    "introduced": [
+                        {"entity_id": e, "problem": problem.get(e)} for e in sorted(introduced)[: SHOWN * 5]
+                    ],
+                    "needs_entity": needs[: SHOWN * 5],
+                    "findings": found[: SHOWN * 5],
+                    "errors": errors,
+                    "warnings": len(found) - errors,
+                    "skipped": pad.skipped,
+                    "problems": pad.problems,
+                }
+            )
+        existing = sorted(s for group in stems(name, pads) for s in group if _state(self.folder, s) == "claimed")
+        return {
+            "claim_id": claim_id,
+            "source": kind,
+            "name": name,
+            "pads": out,
+            "existing": existing,
+            "blocked": any(p.problems for p in pads),
+            "keep_seconds": KEEP_S,
+        }
+
+    def _plan(self, pending: Pending, mode: str, name: str | None, base: str) -> list[list[str]]:
+        want = _stem(name) if name else base
+        if mode == "replace":
+            plan = stems(want, pending.pads)
+            if any(_state(self.folder, s) == "taken" for g in plan for s in g):
+                raise ClaimError("taken")
+            return plan
+        n, chosen = 1, want
+        while True:
+            plan = stems(chosen, pending.pads)
+            if all(_state(self.folder, s) == "free" for g in plan for s in g):
+                return plan
+            n += 1
+            if n > 99:
+                raise ClaimError("taken")
+            chosen = f"{want[:44]}-{n}"
+
+    async def apply(self, claim_id: str, mode: str, name: str | None) -> dict[str, Any]:
+        """Write the screen file pairs, then hand the pad over; what was written and whether the cloud was told."""
+        self._purge()
+        pending = self.pending.get(claim_id)
+        if pending is None:
+            raise ClaimError("expired")
+        if any(p.problems for p in pending.pads):
+            raise ClaimError("bad_pad")
+        plan = self._plan(pending, mode, name, "assistant")
+        at = datetime.now(UTC).isoformat(timespec="seconds")
+        writes = []
+        for pad, group in zip(pending.pads, plan, strict=True):
+            for (_, doc), stem in zip(pad.docs, group, strict=True):
+                side = {
+                    "claim": {
+                        "source": pending.kind,
+                        "at": at,
+                        "actions": "design",
+                        **({"origin": pad.origin} if pad.origin else {}),
+                    },
+                    "bindings": pad.sidecar.get("bindings") or {},
+                    "actions": pad.sidecar.get("actions") or {},
+                    "state": pad.sidecar.get("state") or {},
+                }
+                SIDECAR_SCHEMA(side)
+                writes.append((stem, json.dumps(doc, indent=2, ensure_ascii=False).encode(), dump(side)))
+        kept = await self.hass.async_add_executor_job(self._write, writes, mode == "replace")
+        for stem, old in kept.items():
+            self._items[stem] = {**old, "at": at}
+        while len(self._items) > UNDO_KEEP:
+            del self._items[next(iter(self._items))]
+        if kept:
+            await self._undo.async_save({"items": self._items})
+        await self.hass.data[FILES].async_poll()
+        await self.hass.data[FILES].async_checked()
+        self.hass.data[HEALTH].async_schedule()
+        handed = None
+        if pending.hub is not None:
+            try:
+                await pending.hub.done([{"pad_id": p.pad_id, "sha256": p.sha} for p in pending.pads])
+                handed = True
+                if pending.link_id:
+                    self.hass.data[LINKS].handed_over(pending.link_id)
+            except ClaimError as err:
+                _LOGGER.info("claim hand-over: %s", err.code)
+                handed = False  # written here; the cloud's copy ends by itself
+        del self.pending[claim_id]
+        self.hass.data[LINKS].audit(f"Assistant work claimed as {len(writes)} screen file(s)")
+        return {
+            "files": [{"file": f"{s}{_DOC}", "sidecar": f"{s}{SIDECAR}", "stem": s} for s, _, _ in writes],
+            "folder": "/".join(SCREENS_DIR),
+            "undo": sorted(kept),
+            "handed_over": handed,
+        }
+
+    def _write(self, writes: list[tuple[str, bytes, str]], replace: bool) -> dict[str, Any]:
+        """Each pair beside its final names, then renamed over them; the pairs replaced, for undo."""
+        folder = self.folder
+        folder.mkdir(parents=True, exist_ok=True)
+        kept: dict[str, Any] = {}
+        for stem, _, _ in writes:
+            if _state(folder, stem) == "taken" or (_state(folder, stem) == "claimed" and not replace):
+                raise ClaimError("taken")
+        for stem, _, _ in writes:
+            if replace and _state(folder, stem) == "claimed":
+                side = folder / f"{stem}{SIDECAR}"
+                kept[stem] = {"doc": (folder / f"{stem}{_DOC}").read_text("utf-8"), "sidecar": side.read_text("utf-8")}
+        done: list[Path] = []
+        try:
+            for stem, doc, side in writes:
+                for final, data in ((f"{stem}{SIDECAR}", side.encode()), (f"{stem}{_DOC}", doc)):
+                    (folder / f".{final}.tmp").write_bytes(data)
+                    done.append(folder / final)
+            for stem, _, _ in writes:  # the sidecar first: a document is never seen with the pin of the one before
+                for final in (f"{stem}{SIDECAR}", f"{stem}{_DOC}"):
+                    os.replace(folder / f".{final}.tmp", folder / final)
+        finally:
+            for path in done:
+                (path.parent / f".{path.name}.tmp").unlink(missing_ok=True)
+        return kept
+
+    async def undo(self, stem: str) -> None:
+        """Put back the pair a replace overwrote."""
+        item = self._items.get(stem)
+        if item is None or not NAME.match(stem):
+            raise ClaimError("no_undo")
+        await self.hass.async_add_executor_job(self._restore, stem, item)
+        del self._items[stem]
+        await self._undo.async_save({"items": self._items})
+        await self.hass.data[FILES].async_poll()
+        self.hass.data[HEALTH].async_schedule()
+
+    def _restore(self, stem: str, item: dict[str, Any]) -> None:
+        for final, data in ((f"{stem}{SIDECAR}", item["sidecar"]), (f"{stem}{_DOC}", item["doc"])):
+            (self.folder / f".{final}.tmp").write_text(data, "utf-8")
+            os.replace(self.folder / f".{final}.tmp", self.folder / final)
+
+
+# --- websocket (admin only) -----------------------------------------------------------------
+
+_FAIL = {
+    "off": "claim_off",
+    "no_account": "claim_no_account",
+    "offline": "claim_offline",
+    "timeout": "claim_offline",
+    "url": "claim_url",
+    "unknown": "claim_unknown",
+    "mismatch": "claim_mismatch",
+    "limit": "claim_limit",
+    "gone": "claim_gone",
+    "no_entry": "claim_no_entry",
+    "empty": "claim_empty",
+    "bad_pad": "claim_bad_pad",
+    "too_big": "claim_too_big",
+    "taken": "claim_taken",
+    "name": "claim_name",
+    "expired": "claim_expired",
+    "no_undo": "claim_no_undo",
+    "insecure": "claim_insecure",
+    "account_elsewhere": "claim_account_elsewhere",
+}
+
+
+def _fail(connection: websocket_api.ActiveConnection, msg_id: int, err: ClaimError) -> None:
+    messages.send_error(connection, msg_id, err.code, _FAIL.get(err.code, "claim_failed"))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{T}/review",
+        vol.Exclusive("entry_id", "source"): str,
+        vol.Exclusive("link_id", "source"): str,
+        vol.Exclusive("url", "source"): vol.All(str, vol.Length(max=2048)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_review(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Fetch and check an entry, a live link's pad or a pasted claim URL's pad; nothing is written."""  # @req HA-82
+    try:
+        result = await hass.data[CLAIMS].review(msg.get("entry_id"), msg.get("link_id"), msg.get("url"))
+    except ClaimError as err:
+        _fail(connection, msg["id"], err)
+        return
+    connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{T}/apply",
+        vol.Required("claim_id"): str,
+        vol.Required("mode"): vol.In(["replace", "new"]),
+        vol.Optional("name"): vol.All(str, vol.Length(max=80)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_apply(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Write the reviewed pad as screen file pairs (replace keeps the old pair for undo), then hand the pad over."""
+    try:
+        result = await hass.data[CLAIMS].apply(msg["claim_id"], msg["mode"], msg.get("name"))
+    except ClaimError as err:
+        _fail(connection, msg["id"], err)
+        return
+    except (OSError, vol.Invalid) as err:
+        _LOGGER.warning("claim: %s", type(err).__name__)
+        messages.send_error(connection, msg["id"], "write_failed", "claim_failed")
+        return
+    connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{T}/undo", vol.Required("stem"): str})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_undo(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    try:
+        await hass.data[CLAIMS].undo(msg["stem"])
+    except ClaimError as err:
+        _fail(connection, msg["id"], err)
+        return
+    connection.send_result(msg["id"])
+
+
+async def async_setup(hass: HomeAssistant) -> None:
+    hass.data[CLAIMS] = claims = Claims(hass)
+    await claims.async_load()
+    for command in (ws_review, ws_apply, ws_undo):
+        websocket_api.async_register_command(hass, command)

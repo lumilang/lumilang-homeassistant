@@ -1,0 +1,160 @@
+/* The editor by touch, in headless Chromium on the pinned renderer (CDP touch, perf/touchkit.mjs): Edit layout's tap
+ * selects, a long-press drag moves, the grip resizes; Try it's swipe in from the edge pages and a tap's action is only named
+ * ("This tap would run …"), with no service called. Screenshots go to perf/out/touch-*.png.
+ *
+ *   node perf/touch.mjs [--bundle <dir>]      (after `vite build --config perf/vite.config.ts`)  @req HA-34 */
+import { createServer } from "node:http";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { extname, join, normalize } from "node:path";
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+import { touchkit } from "./touchkit.mjs";
+
+const HERE = new URL(".", import.meta.url).pathname;
+const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? d : process.argv[i + 1]; };
+const BUNDLE = arg("bundle", join(HERE, "bundle"));
+const OUT = join(HERE, "out");
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json" };
+const server = createServer((req, res) => {
+  const url = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  const file = url.startsWith("/bundle/") ? join(BUNDLE, normalize(url.slice(8))) : join(HERE, "dist", normalize(url === "/" ? "index.html" : url.slice(1)));
+  if (!existsSync(file)) return res.writeHead(404).end();
+  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
+});
+await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+mkdirSync(OUT, { recursive: true });
+const S = (sel) => `lumilang-displays >> ${sel}`;
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
+const checks = [];
+const check = async (name, fn) => {
+  try { await fn(); checks.push([name, "ok"]); } catch (e) { checks.push([name, String(e.message ?? e).split("\n")[0]]); }
+};
+const settle = async (page, ms = 300) => { await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => ok()))); await page.waitForTimeout(ms); };
+const centre = async (loc) => { const b = await loc.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+/** Where the renderer drew node `name`, in page pixels. */
+const nodeAt = (page, name) => page.evaluate((name) => {
+  const c = document.querySelector("lumilang-displays").shadowRoot.querySelector(".glass canvas.render");
+  const n = (c?._panel?.tree?.() ?? []).find((x) => x.name === name);
+  if (!n) return null;
+  const r = c.getBoundingClientRect(), k = r.width / c.width;
+  return [r.left + (n.x + n.w / 2) * k, r.top + (n.y + n.h / 2) * k];
+}, name);
+const pixels = (page) => page.evaluate(() => {
+  const c = document.querySelector("lumilang-displays").shadowRoot.querySelector(".glass canvas.render");
+  const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+  let h = 2166136261;
+  for (let i = 0; i < d.length; i += 4) h = Math.imul(h ^ (d[i] | (d[i + 1] << 8) | (d[i + 2] << 16)), 16777619);
+  return h >>> 0;
+});
+const open = async (design) => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, hasTouch: true, deviceScaleFactor: 1 });
+  const page = await context.newPage();
+  await page.goto(`http://127.0.0.1:${server.address().port}/?design=${design}`);
+  await page.locator(S(".glass .tile.hit")).first().waitFor({ timeout: 60000 });
+  await settle(page, 1200);
+  return { page, touch: await touchkit(page) };
+};
+const order = (page) => page.evaluate(() => [...document.querySelector("lumilang-displays").shadowRoot.querySelectorAll(".glass .tile.hit")]
+  .map((t) => [Number(t.dataset.index), t.getAttribute("aria-label")]).sort((a, b) => a[0] - b[0]).map((x) => x[1]));
+
+try {
+  const { page, touch } = await open("kitchen");
+  await check("Edit layout: a tap on a tile selects it", async () => {
+    await touch.tap(await centre(page.locator(S('.glass .tile.hit[data-index="1"]'))));
+    await settle(page);
+    assert.equal(await page.locator(S('.glass .tile.hit[data-index="1"]')).getAttribute("aria-pressed"), "true");
+    await page.screenshot({ path: join(OUT, "touch-selected.png") });
+  });
+  await check("Edit layout: a long-press drag moves a tile", async () => {
+    const before = await order(page);
+    const from = await centre(page.locator(S('.glass .tile.hit[data-index="0"]')));
+    const to = await centre(page.locator(S('.glass .tile.hit[data-index="2"]')));
+    await touch.drag(from, [to[0] + 30, to[1]]);
+    await settle(page, 600);
+    assert.notDeepEqual(await order(page), before, "the order changed");
+  });
+  await check("Edit layout: the grip resizes the selected tile by touch", async () => {
+    // A 2×1 tile, wherever the drag before left it (HA-61: a drop takes a cell, the others make room).
+    await touch.tap(await centre(page.locator(S('.glass .tile.hit[aria-label*="2×1 tile"]')).first()));
+    await settle(page);
+    const grip = await centre(page.locator(S(".glass .tile.hit.sel .handle")));
+    const size = () => page.locator(S(".glass .tile.hit.sel")).getAttribute("aria-label");
+    const before = await size();
+    await touch.drag(grip, [grip[0] - 160, grip[1]], { hold: 0, steps: 14 }); // a 2×1 made narrower
+    await settle(page, 600);
+    const after = await size();
+    assert.notEqual(after, before, `its label names another size (${before})`);
+  });
+  await check("Try it: a tap names its action and calls no service", async () => {
+    await page.locator(S('button:has-text("Try it")')).click();
+    await page.waitForFunction(() => document.querySelector("lumilang-displays").shadowRoot.querySelector(".glass canvas.render")?._panel?.tree?.().some((n) => n.name === "t0"), null, { timeout: 30000 });
+    await settle(page, 600);
+    await touch.tap(await nodeAt(page, "t0"));
+    const said = page.locator(S(".would-run"));
+    await said.waitFor({ timeout: 5000 });
+    assert.match(await said.textContent(), /^This tap would run /);
+    assert.equal(await page.evaluate(() => window.__calls), 0, "no service was called");
+    await page.screenshot({ path: join(OUT, "touch-would-run.png") });
+  });
+  await page.context().close();
+
+  const big = await open("stress30");
+  await check("Try it: a swipe in from the screen's right edge pages, and runs nothing", async () => {
+    // The header is the time (HA-50): no arrows; a swipe turns the page, the dots say where it is.
+    await big.page.locator(S('button:has-text("Try it")')).click();
+    await big.page.waitForFunction(() => document.querySelector("lumilang-displays").shadowRoot.querySelector(".glass canvas.render")?._panel?.tree?.().some((n) => n.name === "dots"), null, { timeout: 30000 });
+    await settle(big.page, 800);
+    const before = await pixels(big.page);
+    const g = await big.page.locator(S(".glass")).boundingBox();
+    await big.touch.swipe([g.x + g.width - 2, g.y + g.height / 2], [g.x + g.width * 0.55, g.y + g.height / 2]);
+    await settle(big.page, 900);
+    assert.equal(await big.page.evaluate(() => window.__emits.filter((v) => v.startsWith("page.")).length), 1, "one page turn");
+    assert.notEqual(await pixels(big.page), before, "the glass shows the next screen");
+    assert.equal(await big.page.locator(S(".would-run")).count(), 0, "a page turn is no action");
+    await big.page.screenshot({ path: join(OUT, "touch-paged.png") });
+  });
+  await check("Try it: a sideways drag inside the glass follows the finger and turns the page, and runs nothing (UI-98)", async () => {
+    const before = await pixels(big.page);
+    const turns = () => big.page.evaluate(() => window.__emits.filter((v) => v.startsWith("page.")).length);
+    const was = await turns();
+    const g = await big.page.locator(S(".glass")).boundingBox();
+    const y = g.y + g.height * 0.06; // the header band: no control there owns a drag
+    await big.touch.swipe([g.x + g.width * 0.75, y], [g.x + g.width * 0.2, y]);
+    await settle(big.page, 900);
+    assert.equal(await turns(), was + 1, "one page turn");
+    assert.notEqual(await pixels(big.page), before, "the glass shows another screen");
+    assert.equal(await big.page.locator(S(".would-run")).count(), 0, "a page turn is no action");
+  });
+  await big.page.context().close();
+
+  const pages = await open("pages");
+  await check("Edit layout: a long-press drag held at the glass's right edge turns the page under the tile, and it lands there (HA-4, HA-60)", async () => {
+    const src = pages.page.locator(S('.glass .tile.hit[data-index="0"]'));
+    const name = (await src.getAttribute("aria-label")).split(",")[0];
+    const g = await pages.page.locator(S(".glass")).boundingBox(), y = g.y + g.height / 2;
+    await pages.touch.dragVia(await centre(src), [g.x + g.width - 4, y], [g.x + g.width / 2, y], { pause: 1300 });
+    await settle(pages.page, 600);
+    const page = await pages.page.evaluate(() => Number(document.querySelector("lumilang-displays").shadowRoot.querySelector("section.center").dataset.page));
+    assert.equal(page, 2, "two turns: past the empty page 2 to page 3");
+    assert.ok((await order(pages.page)).some((l) => l.startsWith(`${name},`)), `${name} is on the page shown`);
+    await pages.page.screenshot({ path: join(OUT, "touch-edge.png") });
+  });
+  await check("Edit layout: a quick sideways swipe on the glass turns the screen, and back (UI-98)", async () => {
+    const at = () => pages.page.evaluate(() => document.querySelector("lumilang-displays").shadowRoot.querySelector(".pg-at").textContent);
+    const g = await pages.page.locator(S(".glass")).boundingBox(), y = g.y + g.height / 2;
+    const before = await at();
+    await pages.touch.swipe([g.x + g.width * 0.8, y], [g.x + g.width * 0.2, y]);
+    await settle(pages.page, 600);
+    const next = await at();
+    assert.notEqual(next, before, "the glass turned");
+    await pages.touch.swipe([g.x + g.width * 0.2, y], [g.x + g.width * 0.8, y]);
+    await settle(pages.page, 600);
+    assert.equal(await at(), before, "and back");
+  });
+  await pages.page.context().close();
+} finally {
+  await browser.close();
+  server.close();
+}
+for (const [name, r] of checks) console.log(`${r === "ok" ? "ok  " : "FAIL"} ${name}${r === "ok" ? "" : `: ${r}`}`);
+process.exit(checks.every(([, r]) => r === "ok") ? 0 : 1);

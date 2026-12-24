@@ -1,0 +1,1201 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Add a panel",
+        "menu_options": {
+          "virtual": "Virtual panel (this or another browser)",
+          "esp": "ESP board",
+          "link": "Link a LumiLang account (optional)"
+        }
+      },
+      "esp": {
+        "title": "ESP board",
+        "description": "Where does the board announce itself?",
+        "menu_options": {
+          "ha_mqtt": "Home Assistant's MQTT broker",
+          "fleet": "A LumiLang broker",
+          "local_broker": "LumiLang's own broker in Home Assistant (no add-on)"
+        }
+      },
+      "confirm": {
+        "description": "Add panel {name} ({id}, {model})? Its room's devices become its first screen.{camera_https}",
+        "data": {
+          "area": "Room",
+          "name": "Name"
+        },
+        "data_description": {
+          "area": "Leave empty to pick one later on the device page.",
+          "name": "Leave empty to name it after its room."
+        }
+      },
+      "join": {
+        "title": "New LumiLang panel found: {name}",
+        "description": "Enter the six-digit code the panel shows.",
+        "data": {
+          "code": "Code",
+          "area": "Room",
+          "name": "Name"
+        },
+        "data_description": {
+          "code": "The six digits on the panel's screen; spaces are fine.",
+          "area": "Leave empty to pick one later on the device page.",
+          "name": "Leave empty to name it after its room."
+        }
+      },
+      "fleet": {
+        "title": "Fleet broker",
+        "data": {
+          "host": "[%key:common::config_flow::data::host%]",
+          "port": "[%key:common::config_flow::data::port%]",
+          "username": "[%key:common::config_flow::data::username%]",
+          "password": "[%key:common::config_flow::data::password%]",
+          "tls": "TLS"
+        },
+        "data_description": {
+          "username": "An account that may read disp/+/up/# and disp/+/dn/# and write disp/+/dn/#, such as the broker's server account. Without read on dn/ the live view shows only what Home Assistant sent.",
+          "host": "The broker's name or address, as the panels reach it.",
+          "port": "1883 for plain MQTT, 8883 with TLS.",
+          "password": "The password of that account; empty if the broker needs none.",
+          "tls": "Encrypt the connection to the broker."
+        }
+      },
+      "pick": {
+        "title": "Pick a panel",
+        "data": {
+          "panel_id": "Panel"
+        },
+        "data_description": {
+          "panel_id": "A panel that announced itself on this broker and is not added yet."
+        }
+      },
+      "link": {
+        "title": "Link a LumiLang account",
+        "description": "Optional: everything works without an account. Home Assistant shows a code; you approve it in a browser or in the LumiLang app.",
+        "data": {
+          "url": "Account service"
+        },
+        "data_description": {
+          "url": "The address Home Assistant reaches the account service at."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Link the account again",
+        "description": "The account service no longer accepts this link to {name}. Link it again with a new code; panels keep working meanwhile."
+      },
+      "local_broker": {
+        "title": "LumiLang's own broker",
+        "description": "Home Assistant itself becomes the panels' MQTT broker, on your home network only ({addresses}). Nothing to install, and no internet needed. Each panel gets its own login from its install link.",
+        "data": {
+          "enabled": "Turn on",
+          "port": "Port"
+        },
+        "data_description": {
+          "enabled": "Turn off to stop it; panels on it go offline until they get another broker.",
+          "port": "1883 unless another broker already uses it on this machine."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
+      "wrong_digits": "Those are not the digits on the panel. Type the two digits under the arrow, or tick *I can't see anything*.",
+      "licence_required": "Tick the box to send a contribution, or leave every field empty to skip.",
+      "photo_type": "The photo is not a JPEG, PNG or WebP image, so it can't be sent. Pick one of those.",
+      "photo_too_large": "The photo is larger than 10 MB, so it can't be sent. Pick a smaller one.",
+      "shop_url_invalid": "The shop link must start with https:// and hold no login. Correct it, or leave it empty.",
+      "cloud_insecure": "Plain http only goes to this machine or your home network (a private address, localhost, a .local name or your Tailscale tailnet). Use https for a service on the internet.",
+      "port_in_use": "Another program on this machine already uses that port, perhaps the Mosquitto add-on. Pick another port, such as 1884, or use Home Assistant's MQTT broker instead.",
+      "no_lan_address": "Home Assistant has no address on a home network. Check Settings → System → Network: at least one adapter on your home network must be enabled.",
+      "cannot_listen": "The broker could not open its port. The log names the reason.",
+      "unavailable": "The broker could not start; Settings → Repairs says why.",
+      "code_wrong": "The code does not match. Check the panel and try again.",
+      "code_renewed": "The code was wrong three times, so the panel shows a new one. Enter the new code."
+    },
+    "abort": {
+      "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
+      "held_by_predecessor": "This panel is set up in an earlier integration that LumiLang replaces. Delete it there first, so only one integration drives it.",
+      "moved": "This panel already has an entry. It now answers under its own id, and its entry, device and entities moved with it.",
+      "awaiting_claim": "This panel was installed from an install link; it adds itself once it has proved that.",
+      "invalid_discovery_info": "The panel's announcement could not be read, so it cannot be added. Restart the panel to announce it again.",
+      "mqtt_not_configured": "Home Assistant's MQTT integration is not set up. Add it, or pick LumiLang's own broker instead.",
+      "no_panels": "No unconfigured panel announced itself on this broker. Power the panel on and check that it reaches the broker, or install a new one under Displays → Install a panel.",
+      "already_linked": "An account is already linked. Unlink it on the Displays page first.",
+      "link_denied": "The link was denied, so no account is linked. Start again for a new code.",
+      "link_expired": "The code expired before it was approved. Start again for a new one.",
+      "wrong_account": "That is a different account. Approve the code with the account that was linked, or unlink it first.",
+      "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
+      "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]",
+      "local_broker_ready": "The broker runs at {uri}. Next: open Displays → Install a panel; the install link gives the panel this broker and its own login.",
+      "local_broker_off": "The broker is off. Panels that used it go offline until they get another broker.",
+      "join_gone": "The panel stopped waiting. Open its setup screen again."
+    },
+    "create_entry": {
+      "virtual": "Open [{link}]({link}) in the browser that should be the panel. It shows its room's screen; pick the room on the device page. The link holds no password."
+    },
+    "progress": {
+      "link_wait": "Open [{url}]({link}) and enter the code **{code}**, or approve it in the LumiLang app. This page continues by itself."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Panel",
+        "menu_options": {
+          "screen": "Screen",
+          "display": "Panel model and look",
+          "ai": "Design with Assist (every panel)",
+          "store": "Read a store (every panel)",
+          "adding": "Adding new panels (every panel)",
+          "setup_data": "Delete what this Home Assistant sent",
+          "cloud": "Connect your own AI (every panel)",
+          "studio": "LumiLang studio (every panel)",
+          "identity": "Assistant identity (every panel)"
+        }
+      },
+      "screen": {
+        "title": "Screen",
+        "description": "Put a screen on this panel: its room's devices, or entities you pick next.",
+        "data": {
+          "template": "Screen"
+        },
+        "data_description": {
+          "template": "What the panel shows: its room's devices, or entities you pick next."
+        }
+      },
+      "entities": {
+        "title": "Pick entities",
+        "description": "{error}",
+        "data": {
+          "entities": "Entities",
+          "entity": "Entity",
+          "title": "Title"
+        },
+        "data_description": {
+          "entities": "The entities it shows: lights on a Lights screen; on an Entities screen any mix, such as lights, switches, climate, covers, media, scenes, sensors, people and weather.",
+          "title": "Shown at the top; leave empty for none.",
+          "entity": "One entity to show."
+        }
+      },
+      "display": {
+        "title": "Panel model and look",
+        "description": "Screens are laid out for {w}×{h} px at {dpi} dpi ({shape}).",
+        "data": {
+          "board": "Panel model",
+          "theme": "Look",
+          "look": "Widget style",
+          "seed": "Seed colour",
+          "optimise": "Optimise documents"
+        },
+        "data_description": {
+          "board": "Auto uses what the panel announces, else its model.",
+          "theme": "Follow Home Assistant's theme (its default dark theme first) and its changes, HA's built-in colours, the panel's own theme, or the panel's colours from one seed colour. The panel keeps every colour readable on its glass and follows its night mode.",
+          "look": "How every tile, sheet and alert is drawn: Standard, Material (tonal, rounded) or Glass (frosted cards over a soft backdrop). Material and Glass derive the colours of the look above in their own direction. A design that sets its own widget style keeps it.",
+          "seed": "The colour the panel derives its theme from, with the look \"Seed colour\".",
+          "optimise": "Send each screen through the document optimiser: the panel draws it identically from less memory. Turn off to send documents exactly as written (Diagnostics shows the bytes saved)."
+        }
+      },
+      "custom": {
+        "title": "Custom panel size",
+        "data": {
+          "w": "Width (px)",
+          "h": "Height (px)",
+          "dpi": "Dots per inch",
+          "shape": "Shape",
+          "nodes": "Widget budget"
+        },
+        "data_description": {
+          "nodes": "The most widgets one page may build; about 100 on an ESP32-C3, 200 with PSRAM.",
+          "w": "The screen's width in pixels.",
+          "h": "The screen's height in pixels.",
+          "dpi": "Pixels per inch of the screen; sets how big text and tiles are drawn.",
+          "shape": "A rectangular or round screen."
+        }
+      },
+      "ai": {
+        "title": "Design with Assist (every panel)",
+        "description": "Any Assist conversation agent with the LumiLang API enabled can design screens for your panels. This setting is shared by every panel. Without a LumiLang MCP server, designs are checked here but not rendered. Conversation agents with LumiLang turned on: {agents}. Turn it on in the agent's options, under Control Home Assistant.",
+        "data": {
+          "lumilang_mcp_url": "LumiLang MCP server"
+        },
+        "data_description": {
+          "lumilang_mcp_url": "Its /mcp address, e.g. {example_url}; it checks designs fully and renders them."
+        }
+      },
+      "setup_data": {
+        "title": "Board identification records",
+        "description": "Identifying a board records the setup at the identification service for 90 days. This Home Assistant has {sent} such records; {undeleted} more wait to be deleted until the service answers. This is for this whole Home Assistant, not one panel.",
+        "data": {
+          "delete": "Delete what this Home Assistant sent"
+        },
+        "data_description": {
+          "delete": "Asks the identification service to delete every record this Home Assistant sent."
+        }
+      },
+      "setup_data_deleted": {
+        "title": "Records deleted",
+        "description": "{result}"
+      },
+      "store": {
+        "title": "Read a store (every panel)",
+        "description": "The setup's design cards can come from a LumiLang store you run, for example one on your Tailscale network. Leave it empty to keep the designs that ship with the integration. The store is only read: no entity, state or inventory is sent to it.",
+        "data": {
+          "store_url": "Store address"
+        },
+        "data_description": {
+          "store_url": "Its address, e.g. {example_url}; http or https only."
+        }
+      },
+      "adding": {
+        "title": "Adding new panels",
+        "description": "A panel that announces itself on Home Assistant's broker is added at once, named after its board, and a notification says how to rename it. Turn this off to be asked about each panel.",
+        "data": {
+          "automatic": "Add new panels automatically"
+        },
+        "data_description": {
+          "automatic": "Only panels that announce they can be driven are added, and at most ten an hour."
+        }
+      },
+      "cloud": {
+        "title": "Connect your own AI (every panel)",
+        "description": "An assistant such as Claude can edit a design through a temporary link. Home Assistant connects out to this cloud service, signed in with your linked account or, without one, as this installation (see Assistant identity); nothing connects in. Leave the address empty to switch this off.",
+        "data": {
+          "cloud_url": "Cloud address"
+        },
+        "data_description": {
+          "cloud_url": "Its address, e.g. {example_url}; https, or http only to this machine or your home network."
+        }
+      },
+      "identity": {
+        "title": "Assistant identity",
+        "description": "Without a linked account, Home Assistant signs in to the cloud as this installation: a random id and secret it made itself and keeps in its own storage. It is not your MAC address, Home Assistant's own id or anything about you; the cloud uses it only to keep your assistant links apart from other homes'. A copy of this Home Assistant restored from a backup makes itself a new one.\n\nSubmit to reset it: every open link ends ({count} now) and a new id and secret are made."
+      },
+      "studio": {
+        "title": "LumiLang studio (every panel)",
+        "description": "Lets the LumiLang studio of the linked account show its screens on these panels and read the values of the entity types you tick. Home Assistant fetches each screen itself and checks every value against this choice. Switching it off stops this at once; what a panel shows stays, and follows nothing.",
+        "data": {
+          "studio_allowed": "Allow the studio",
+          "studio_domains": "Entity types its screens may read"
+        },
+        "data_description": {
+          "studio_allowed": "Off: the studio's calls are refused and no panel follows a studio screen.",
+          "studio_domains": "Each value a studio screen reads must be an entity of these types; templates are never taken."
+        }
+      }
+    },
+    "error": {
+      "not_shown": "The screen could not be sent, so the panel keeps its current one. Check that the panel is online.",
+      "cloud_insecure": "Plain http only goes to this machine or your home network (a private address, localhost, a .local name or your Tailscale tailnet). Use https for a cloud on the internet."
+    },
+    "abort": {
+      "identity_reset": "The assistant identity is new and {count} open links ended. Make a new link to connect an assistant again."
+    }
+  },
+  "selector": {
+    "template": {
+      "options": {
+        "room": "Room (this panel's area)",
+        "entities": "Entities (any domain)",
+        "lights": "Lights",
+        "climate": "Climate",
+        "media": "Media",
+        "weather": "Weather (e-paper)"
+      }
+    },
+    "board": {
+      "options": {
+        "auto": "Auto",
+        "esp32_2432s024": "2.4\" 320×240",
+        "dlc35010r": "Elecrow CrowPanel 3.5\" 480×320",
+        "esp32_8048s070c": "Elecrow 7\" 800×480",
+        "gc9a01": "1.28\" round 240×240",
+        "amoled_143": "1.43\" round AMOLED 466×466",
+        "esp32c3": "ESP32-C3 bench 320×240",
+        "esp32": "ESP32 320×240",
+        "esp32s3": "ESP32-S3 480×320",
+        "nm-epd-420": "NM-EPD-420 4.2\" e-paper 400×300",
+        "custom": "Custom"
+      }
+    },
+    "theme": {
+      "options": {
+        "ha": "Home Assistant theme",
+        "ha_dark": "Home Assistant default, dark",
+        "ha_light": "Home Assistant default, light",
+        "panel": "The panel's theme",
+        "seed": "Seed colour"
+      }
+    },
+    "look": {
+      "options": {
+        "standard": "Standard",
+        "material": "Material",
+        "glass": "Glass"
+      }
+    },
+    "shape": {
+      "options": {
+        "rect": "Rectangular",
+        "round": "Round"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "online": {
+        "name": "Online"
+      },
+      "presence": {
+        "name": "Presence{source}"
+      },
+      "moving": {
+        "name": "Moving{source}"
+      },
+      "charging": {
+        "name": "Charging{source}"
+      },
+      "usb_power": {
+        "name": "USB power{source}"
+      },
+      "charger_fault": {
+        "name": "Charger fault{source}"
+      }
+    },
+    "sensor": {
+      "screen": {
+        "name": "Screen"
+      },
+      "render": {
+        "name": "Last render",
+        "state": {
+          "built": "Built",
+          "refused": "Refused"
+        }
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "temperature": {
+        "name": "Temperature{source}"
+      },
+      "humidity": {
+        "name": "Humidity{source}"
+      },
+      "free_heap": {
+        "name": "Free heap"
+      },
+      "last_restart": {
+        "name": "Last restart"
+      },
+      "last_seen": {
+        "name": "Last seen"
+      },
+      "woke_by": {
+        "name": "Woke by"
+      },
+      "pressure": {
+        "name": "Air pressure{source}"
+      },
+      "carbon_dioxide": {
+        "name": "Carbon dioxide{source}"
+      },
+      "voc_index": {
+        "name": "VOC index{source}"
+      },
+      "illuminance": {
+        "name": "Illuminance{source}"
+      },
+      "light_level": {
+        "name": "Light level{source}"
+      },
+      "distance": {
+        "name": "Distance to person{source}"
+      },
+      "orientation": {
+        "name": "Orientation{source}",
+        "state": {
+          "portrait": "Portrait",
+          "landscape": "Landscape",
+          "portrait_flipped": "Portrait, upside down",
+          "landscape_flipped": "Landscape, upside down",
+          "face_up": "Face up",
+          "face_down": "Face down"
+        }
+      },
+      "battery": {
+        "name": "Battery{source}"
+      },
+      "battery_voltage": {
+        "name": "Battery voltage{source}"
+      },
+      "battery_current": {
+        "name": "Battery current{source}"
+      }
+    },
+    "event": {
+      "emit": {
+        "name": "Emit",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "emit": "Emit"
+            }
+          }
+        }
+      }
+    },
+    "light": {
+      "led": {
+        "name": "LED"
+      }
+    },
+    "number": {
+      "brightness": {
+        "name": "Brightness"
+      }
+    },
+    "select": {
+      "screen_select": {
+        "name": "Active screen",
+        "state": {
+          "room": "Room",
+          "configured": "Configured screen"
+        }
+      },
+      "page": {
+        "name": "Page"
+      },
+      "rotation": {
+        "name": "Rotation",
+        "state": {
+          "0": "0°",
+          "90": "90°",
+          "180": "180°",
+          "270": "270°"
+        }
+      },
+      "rotation_method": {
+        "name": "Rotation method",
+        "state": {
+          "auto": "Automatic",
+          "controller": "Display controller",
+          "cpu": "Processor",
+          "ppa": "Hardware rotator"
+        }
+      }
+    },
+    "button": {
+      "revert_ai": {
+        "name": "Revert last AI change"
+      },
+      "identify": {
+        "name": "Identify"
+      },
+      "restart": {
+        "name": "Restart"
+      }
+    },
+    "notify": {
+      "alert": {
+        "name": "Alert"
+      }
+    },
+    "switch": {
+      "relay": {
+        "name": "Relay {n}"
+      },
+      "wake_source": {
+        "name": "Wake by {n}"
+      }
+    }
+  },
+  "services": {
+    "show": {
+      "name": "Show a screen",
+      "description": "Sends a screen to panels: a spec of tiles, or a LumiLang document whose bound state keys follow HA entities.",
+      "fields": {
+        "device_id": {
+          "name": "Panels",
+          "description": "The panels to show it on."
+        },
+        "spec": {
+          "name": "Spec",
+          "description": "A screen spec: title, theme, and tiles (entity ids or objects with the keys entity, tile, size, name, icon, tap) or pages of them. Compiled for each panel's glass."
+        },
+        "document": {
+          "name": "Document",
+          "description": "A LumiLang document: an object, JSON text or LumiLang XML. Give this or a spec."
+        },
+        "page": {
+          "name": "Page",
+          "description": "Which page of the spec to show first (from 0)."
+        },
+        "bindings": {
+          "name": "Bindings",
+          "description": "State key to an entity id, entity_id.attribute, a template, or an object with entity_id/template, attribute, as, map and default."
+        },
+        "state": {
+          "name": "State",
+          "description": "Fixed state keys sent with the document."
+        },
+        "actions": {
+          "name": "Actions",
+          "description": "Emit verb to an action sequence; value, from, verb and state are variables."
+        },
+        "wait": {
+          "name": "Wait for the panel",
+          "description": "Wait for the panel's render report and fail if it refused the document."
+        }
+      }
+    },
+    "show_weather": {
+      "name": "Show the weather",
+      "description": "Puts the e-paper weather screen on panels, bound to a weather entity: now, the next days and the next 24 hours.",
+      "fields": {
+        "device_id": {
+          "name": "Panels",
+          "description": "The e-paper panels to show it on."
+        },
+        "entity_id": {
+          "name": "Weather entity",
+          "description": "The weather entity to show. If it offers an hourly forecast, the screen draws the next 24 hours."
+        }
+      }
+    },
+    "cycle": {
+      "name": "Show screens in turn",
+      "description": "Shows each screen in turn, one per time slot, on the clock: the slot's screen is published before a sleeping panel wakes, whether or not it woke in the slot before. The weather screen is bound to its entity; the calendar screen is read from its calendar at each slot. Another screen put on the panel ends the turn at the next slot; an empty list ends it now.",
+      "fields": {
+        "device_id": {
+          "name": "Panels",
+          "description": "The e-paper panels to turn."
+        },
+        "screens": {
+          "name": "Screens",
+          "description": "Each screen is a weather entity (type weather, entity_id) or a calendar (type calendar, entity_id, icons: a keyword of an event's title and its picture, bin, bundle, box or sack, and optionally weather: the weather entity beside it)."
+        },
+        "minutes": {
+          "name": "Minutes per screen",
+          "description": "How long each screen holds the glass; slots start on the clock, so 15 means the quarter hours."
+        }
+      }
+    },
+    "clear": {
+      "name": "Clear the screen",
+      "description": "Takes Home Assistant's screen off panels; they show their placeholder.",
+      "fields": {
+        "device_id": {
+          "name": "Panels",
+          "description": "The panels to clear."
+        }
+      }
+    },
+    "page": {
+      "name": "Change page",
+      "description": "Switches a spec screen to another of its pages.",
+      "fields": {
+        "device_id": {
+          "name": "Panels",
+          "description": "The panels to change."
+        },
+        "page": {
+          "name": "Page",
+          "description": "`next`, `prev` (both wrap round), or a page number from 0."
+        }
+      }
+    },
+    "patch": {
+      "name": "Set state keys",
+      "description": "Sets state keys on the screen shown now. A key bound to an entity takes that entity's next change.",
+      "fields": {
+        "device_id": {
+          "name": "Panels",
+          "description": "The panels to change."
+        },
+        "state": {
+          "name": "State",
+          "description": "State key to value, for example the key \"msg\" with the value \"Dinner is ready\"."
+        }
+      }
+    },
+    "alert": {
+      "name": "Show an alert",
+      "description": "Shows an alert over whatever the targeted panels show (pick panels, an area, or `device_id: all` in YAML); a rebuilt screen keeps it, and so does a restart until its timeout. A pressed button fires lumilang_emit with the verb alert.ACTION; however the alert goes, lumilang_alert_ended says why (reason ok, button2, timeout or replaced).",
+      "fields": {
+        "title": {
+          "name": "Title",
+          "description": "The alert's heading."
+        },
+        "text": {
+          "name": "Text",
+          "description": "A line or two under the title."
+        },
+        "icon": {
+          "name": "Icon",
+          "description": "An mdi: icon; one the panel lacks shows as an info sign."
+        },
+        "buttons": {
+          "name": "Buttons",
+          "description": "Up to two: a title, or an object with the keys title and action; the action defaults to the title as a slug. Without buttons the alert has OK, and a tap outside dismisses too (verb alert.dismissed). A panel without touch shows none."
+        },
+        "camera": {
+          "name": "Camera",
+          "description": "A camera whose picture the alert shows under its text, kept current while it is up. Small and round panels leave it out."
+        },
+        "flash": {
+          "name": "Flash",
+          "description": "Ring the alert in the accent colour for its first seconds. Not on e-paper."
+        },
+        "timeout": {
+          "name": "Timeout",
+          "description": "Seconds until the alert goes away unanswered; 0 keeps it up until answered."
+        },
+        "device_id": {
+          "name": "Panels",
+          "description": "The panels to alert."
+        }
+      }
+    },
+    "reload_themes": {
+      "name": "Reload themes",
+      "description": "Reads the lumilang themes in configuration.yaml again; panels wearing a changed one get it at once."
+    }
+  },
+  "exceptions": {
+    "unknown_panel": {
+      "message": "Device {device_id} is not a LumiLang panel."
+    },
+    "bad_document": {
+      "message": "The screen, its bindings or its actions are invalid: {error}"
+    },
+    "refused": {
+      "message": "The panel refused the screen: {reports}"
+    },
+    "not_possible": {
+      "message": "Not possible on this panel: {error}"
+    },
+    "mqtt_not_set_up": {
+      "message": "Home Assistant's MQTT integration is not set up, so panels on its broker cannot be reached."
+    },
+    "fleet_not_connected": {
+      "message": "The fleet broker {broker} is not connected, so its panels cannot be reached."
+    },
+    "themes_yaml_errors": {
+      "message": "configuration.yaml has errors, so the LumiLang themes were not reloaded."
+    },
+    "mosquitto_not_running": {
+      "message": "The Mosquitto add-on is not running, so no panel login can be added."
+    },
+    "rollback_failed": {
+      "message": "The Mosquitto add-on did not restart ({error}), and taking the new login out again failed too: {rollback}"
+    },
+    "no_design": {
+      "message": "There is no design {design_id}."
+    },
+    "no_panel_to_replace": {
+      "message": "There is no panel {panel_id} to replace."
+    },
+    "replace_needs_ha_mqtt": {
+      "message": "Only a panel on Home Assistant's MQTT broker can be replaced from an install link."
+    },
+    "install_needs_mqtt": {
+      "message": "Install links need a broker: turn on LumiLang's own broker (Add integration → LumiLang → ESP board), or set up Home Assistant's MQTT integration."
+    },
+    "no_install_link": {
+      "message": "There is no install link for {panel_id}."
+    },
+    "panel_not_added_flow": {
+      "message": "The panel was not set up: {reason}"
+    },
+    "replaced_panel_gone": {
+      "message": "The panel {panel_id} it replaces is gone."
+    },
+    "no_ai_change": {
+      "message": "This panel has no AI change to revert."
+    },
+    "no_panel_ids": {
+      "message": "No panel is set up as {ids}."
+    },
+    "try_running": {
+      "message": "A try session {session} is already running."
+    },
+    "no_try_session": {
+      "message": "There is no try session {session}."
+    },
+    "not_linked": {
+      "message": "No account is linked."
+    },
+    "panel_not_added": {
+      "message": "{panel_id} is not added. Add it under Displays → Panels."
+    },
+    "panel_not_loaded": {
+      "message": "{panel_id} is not set up: {reason}"
+    },
+    "panel_not_set_up": {
+      "message": "{panel_id} is not set up."
+    },
+    "no_preview": {
+      "message": "There is no preview on {panel_id}."
+    },
+    "not_holder": {
+      "message": "This browser no longer holds {panel_id}: another one opened it."
+    },
+    "not_virtual": {
+      "message": "The announcement is not a virtual panel's, so it was not taken."
+    },
+    "panel_not_seen": {
+      "message": "{panel_id} has not been seen on a broker, so it can't be added."
+    },
+    "cannot_add": {
+      "message": "{panel_id} can't be added: {reason}"
+    },
+    "still_online": {
+      "message": "{panel_id} is online, so it can't be removed. Switch it off first."
+    },
+    "still_sending": {
+      "message": "{panel_id} is still sending, so it can't be forgotten. Switch it off first."
+    },
+    "screen_not_shown": {
+      "message": "{option} could not be shown: {error}"
+    },
+    "design_conflict": {
+      "message": "“{name}” was saved elsewhere (version {rev})."
+    },
+    "design_newer": {
+      "message": "“{name}” was saved by a newer release (format {format}). Update the integration to open it."
+    },
+    "no_theme": {
+      "message": "There is no theme {theme_id}."
+    },
+    "too_many_themes": {
+      "message": "You can keep at most {max} themes. Delete one first."
+    },
+    "theme_yaml_changed": {
+      "message": "“{name}” changed in configuration.yaml since the editor read it. Open it again."
+    },
+    "theme_in_use": {
+      "message": "Designs still wear this theme: {designs}."
+    },
+    "theme_yaml_read_only": {
+      "message": "“{name}” is defined in configuration.yaml. Duplicate it to change it."
+    },
+    "theme_name_taken": {
+      "message": "A theme is already called “{name}”."
+    },
+    "not_weather": {
+      "message": "{entity} is not a weather entity."
+    },
+    "link_off": {
+      "message": "Set the cloud address under Options first."
+    },
+    "link_no_account": {
+      "message": "Link your account first: the assistant link goes through the account service."
+    },
+    "link_offline": {
+      "message": "The cloud service cannot be reached."
+    },
+    "link_timeout": {
+      "message": "The cloud service did not answer in time."
+    },
+    "link_stale": {
+      "message": "What would be shared changed since you looked. Look at it again."
+    },
+    "link_too_many": {
+      "message": "Two assistant links are open. Revoke one first."
+    },
+    "link_no_design": {
+      "message": "That design does not exist."
+    },
+    "link_pad_big": {
+      "message": "This design is too big to send."
+    },
+    "link_unknown": {
+      "message": "There is no such assistant link."
+    },
+    "claim_off": {
+      "message": "Set a cloud address in the options first."
+    },
+    "claim_no_account": {
+      "message": "Link your account first; it signs the claim."
+    },
+    "claim_offline": {
+      "message": "The cloud did not answer. Try again in a moment."
+    },
+    "claim_url": {
+      "message": "This is not a claim link of the configured cloud."
+    },
+    "claim_unknown": {
+      "message": "This claim link is unknown, expired, or already used."
+    },
+    "claim_mismatch": {
+      "message": "The cloud's copy changed while it was fetched. Review it again."
+    },
+    "claim_limit": {
+      "message": "Too many claims in a minute. Wait and try again."
+    },
+    "claim_gone": {
+      "message": "The assistant's page is gone from the cloud."
+    },
+    "claim_no_entry": {
+      "message": "There is no such entry in the assistant history."
+    },
+    "claim_empty": {
+      "message": "The cloud has no page to claim here."
+    },
+    "claim_bad_pad": {
+      "message": "The assistant's page is damaged or not a valid screen."
+    },
+    "claim_too_big": {
+      "message": "The assistant's page is too big to claim."
+    },
+    "claim_taken": {
+      "message": "A screen file with this name exists that no claim wrote. Choose another name."
+    },
+    "claim_name": {
+      "message": "This name cannot be used for screen files."
+    },
+    "claim_expired": {
+      "message": "This review has expired. Review it again."
+    },
+    "claim_no_undo": {
+      "message": "There is nothing to undo for this screen."
+    },
+    "claim_failed": {
+      "message": "The claim failed. Nothing was changed."
+    },
+    "link_refused": {
+      "message": "The cloud service refused the request."
+    },
+    "no_entry": {
+      "message": "There is no assistant render {entry_id}."
+    },
+    "entry_has_errors": {
+      "message": "This render has {errors} error(s). Confirm to show it anyway."
+    },
+    "no_panel_in_target": {
+      "message": "The target holds no LumiLang panel."
+    },
+    "no_version": {
+      "message": "“{name}” no longer keeps version {rev}: only its last 50 saves are kept."
+    },
+    "copy_layout_self": {
+      "message": "A display cannot copy the layout from itself: pick another display."
+    },
+    "panel_offline": {
+      "message": "{panel} is offline, so it cannot be reached. Check its power and Wi-Fi, then try again."
+    },
+    "control_not_sent": {
+      "message": "The request could not be sent to {panel}: {error}"
+    },
+    "control_no_answer": {
+      "message": "{panel} did not answer within {seconds} s, so it may not have restarted. Its firmware may be too old for a remote restart."
+    },
+    "control_refused": {
+      "message": "{panel} refused: {why}"
+    },
+    "identify_not_shown": {
+      "message": "{panel} could not show Identify: {error}"
+    },
+    "page_not_found": {
+      "message": "There is no page {page}. Pages: {pages}"
+    },
+    "page_not_shown": {
+      "message": "Page {page} could not be shown: {error}"
+    },
+    "virtual_not_yours": {
+      "message": "{panel_id} is another Home Assistant user's virtual panel. An administrator can open it, or remove it and add a new one for you."
+    },
+    "virtual_admin_only": {
+      "message": "Only an administrator can open {panel_id} here. A user who is not one can only be their own virtual panel."
+    },
+    "link_insecure": {
+      "message": "The cloud address is plain http to a host outside your home network, so the sign-in and what the assistant sees would travel unencrypted. Use https."
+    },
+    "claim_insecure": {
+      "message": "The cloud address is plain http to a host outside your home network, so the claim would travel unencrypted. Use https."
+    },
+    "link_account_elsewhere": {
+      "message": "Your account is linked to a different service than the cloud address names, so Home Assistant does not send it the account's sign-in. Set the cloud address to the service you linked, or link that service's account instead."
+    },
+    "claim_account_elsewhere": {
+      "message": "The cloud address names a different service than the one your account is linked to, so the claim would hand it your account's sign-in. Set the cloud address to the service you linked, or link that service's account instead."
+    },
+    "rotation_refused": {
+      "message": "{panel} did not turn: it answered {result}."
+    },
+    "rotation_no_answer": {
+      "message": "{panel} did not answer within {seconds} s, so it may not have turned. Its firmware may be too old for a remote rotation."
+    },
+    "cycle_waste_removed": {
+      "message": "The waste screen was removed. Use a calendar screen instead: type calendar, the entity_id of a calendar, optionally icons and a weather entity."
+    },
+    "cycle_screen_type": {
+      "message": "A screen of type {type} is not known. Use weather or calendar."
+    }
+  },
+  "issues": {
+    "camera_http": {
+      "title": "Camera pictures travel unencrypted",
+      "description": "**Why:** Home Assistant serves no HTTPS, so camera pictures cross your network unencrypted.\n\n**Fix:** set up HTTPS for Home Assistant if it allows it. Panels switch to it on their own."
+    },
+    "entity_missing": {
+      "title": "{panel} shows an entity that is gone",
+      "fix_flow": {
+        "step": {
+          "replace": {
+            "title": "Replace {entity}",
+            "description": "**Why:** `{entity}` is no longer in Home Assistant, so its tile on {panel} has nothing to show and its taps do nothing.\n\n**Fix:** pick the entity that takes its place. The screen is sent to the panel again.",
+            "data": {
+              "entity_id": "Replacement"
+            }
+          }
+        },
+        "abort": {
+          "panel_not_loaded": "The panel is not loaded. Check it under Settings → Devices & services."
+        }
+      }
+    },
+    "entity_disabled": {
+      "title": "{panel} shows {entity}, which is disabled",
+      "fix_flow": {
+        "step": {
+          "replace": {
+            "title": "Replace {entity}",
+            "description": "**Why:** `{entity}` is disabled in Home Assistant, so its tile on {panel} has nothing to show and its taps do nothing.\n\n**Fix:** enable it on its entity page, or pick a replacement.",
+            "data": {
+              "entity_id": "Replacement"
+            }
+          }
+        },
+        "abort": {
+          "panel_not_loaded": "The panel is not loaded. Check it under Settings → Devices & services."
+        }
+      }
+    },
+    "screen_refused": {
+      "title": "{panel} refused its screen",
+      "description": "**Why:** {panel} refused its {what} and keeps showing its previous screen; it gave the reason `{why}`.\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This repair closes itself when the panel reports a screen built."
+    },
+    "mqtt_missing": {
+      "title": "LumiLang needs Home Assistant's MQTT integration",
+      "description": "**Why:** panels added through Home Assistant's own broker talk over the MQTT integration, and it is not set up.\n\n**Fix:** add it under Settings → Devices & services → Add integration → MQTT. The panels connect on their own afterwards."
+    },
+    "ws_unavailable": {
+      "title": "The WebSocket link is unavailable",
+      "description": "**Why:** the broker LumiLang serves panels over a WebSocket could not start: {reason}\n\n**Fix:** nothing else is affected, and panels keep using their MQTT broker. Update LumiLang; if this stays after an update, report the line above."
+    },
+    "file_broken": {
+      "title": "Screen file {file} does not load",
+      "description": "**Why:** {error}\n\n**Fix:** correct the file and save it; this repair closes itself when it loads. Until then, panels showing it keep its last good version."
+    },
+    "file_refused": {
+      "title": "The screen {file} is no longer shown",
+      "description": "**Why:** an AI assistant made this screen, and a picture on it could send what your devices report to an address outside your home. Home Assistant can't rule that out, so no panel shows the screen. Screens you made in the editor are not affected. Found: {error}\n\n**Fix:** make the screen again with icons instead of web pictures, then delete this file."
+    },
+    "copy_stopped": {
+      "title": "Buttons on {panel} no longer do anything",
+      "description": "**Why:** the file {file} of its screen does not load, and Home Assistant can't tell who made that screen: you or an AI assistant.\n\n**Fix:** restore or correct the file, or choose another screen for the panel."
+    },
+    "file_stopped": {
+      "title": "Buttons on the screen {file} no longer do anything",
+      "description": "**Why:** an AI assistant made this screen and it was kept before this update. Home Assistant can't tell who wrote what its buttons do, and one of them could have unlocked a door. So they no longer act, and values the screen worked out by itself are gone. Everything else on it still updates. Screens you made in the editor are not affected.\n\n**Fix:** make the screen again with your assistant or in the editor, then delete this file. This repair closes itself then."
+    },
+    "theme_walked": {
+      "title": "{panel} adjusted theme colours to stay readable",
+      "description": "**Why:** the panel moved these colours of Home Assistant's theme until text and marks reached its contrast floors on its glass: {walked}.\n\n**Fix:** none is needed. To keep the theme's own colours, give it more contrast, such as a lighter `secondary-text-color` on a dark theme. This repair closes itself when the panel takes a theme unchanged."
+    },
+    "panels_waiting": {
+      "title": "Panels waiting to be added: {count}",
+      "description": "**Why:** they announced themselves on the broker, but Home Assistant does not run them until they are added.\n\n**Fix:** add or forget them under [Displays → Panels](/lumilang/panels)."
+    },
+    "panel_away": {
+      "title": "{panel} has not been heard from since {since}",
+      "description": "**Why:** Home Assistant has not heard from {panel} for over an hour, so its screen is not kept up to date.\n\n**Fix:** check its power, its Wi-Fi and its broker ([Displays → Panels](/lumilang/panels) → *Diagnostics*). Retired it? Delete its device. This repair goes away when the panel is back."
+    },
+    "panel_away_never": {
+      "title": "{panel} has not been heard from since Home Assistant started",
+      "description": "**Why:** Home Assistant has not heard from {panel} for over an hour, so its screen is not kept up to date.\n\n**Fix:** check its power, its Wi-Fi and its broker ([Displays → Panels](/lumilang/panels) → *Diagnostics*). Retired it? Delete its device. This repair goes away when the panel is back."
+    },
+    "bindings_broken": {
+      "title": "Tiles to fix on {design}: {n}",
+      "fix_flow": {
+        "step": {
+          "pick": {
+            "title": "Which tile to fix?",
+            "description": "Pick the tile to fix first. The others stay listed until each is fixed.",
+            "data": {
+              "tile": "Tile"
+            }
+          },
+          "gone": {
+            "title": "{tile} on {design} has no device",
+            "description": "**Why:** `{entity}` is no longer in Home Assistant, so its tile shows nothing and its taps do nothing.\n\n**Fix:** pick the entity that takes its place, or remove the tile. The design is saved, and the panels that show it get it again.",
+            "data": {
+              "entity_id": "Replacement",
+              "remove": "Remove the tile"
+            }
+          },
+          "replace": {
+            "title": "Fix {entity} on {design}",
+            "description": "**Why:** {why}\n\n**Fix:** pick the entity that takes its place. The likeliest come first: the same name, the same area, the same type. Or keep the tile with what the device still offers. The design is saved, and the panels that show it get it again.",
+            "data": {
+              "entity_id": "Replacement",
+              "keep": "Keep the tile with what the device still offers",
+              "remove": "Remove the tile"
+            }
+          },
+          "broken": {
+            "title": "{tile} on {design} leads nowhere",
+            "description": "**Why:** {why}\n\n**Fix:** [open the design]({editor}) and give the tile another target, or remove the tile here. The design is saved, and the panels that show it get it again.",
+            "data": {
+              "remove": "Remove the tile"
+            }
+          }
+        },
+        "error": {
+          "pick_one": "Pick one of these."
+        },
+        "abort": {
+          "fixed": "Nothing on this design is broken any more."
+        }
+      }
+    },
+    "library_unavailable": {
+      "title": "Panels draw their tiles without the ha tile library",
+      "description": "**Why:** LumiLang ships version {version} of the `ha` tile library, and it could not be loaded: {error}\n\n**What it means:** every panel still shows its screen, drawn with this integration's own tiles rather than the library's.\n\n**Fix:** install LumiLang again: the library file in its folder is missing or damaged."
+    },
+    "screen_refused_limit": {
+      "title": "{panel} refused a screen too large for it",
+      "description": "**Why:** the screen is larger or nests deeper than {panel} accepts, so it keeps its previous screen.\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This repair closes itself when the panel reports a screen built."
+    },
+    "screen_refused_memory": {
+      "title": "{panel} has too little memory free for its screen",
+      "description": "**Why:** the screen needs more memory than {panel} has free, so it keeps its previous screen.\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This repair closes itself when the panel reports a screen built."
+    },
+    "screen_refused_unreadable": {
+      "title": "{panel} could not read its screen",
+      "description": "**Why:** the screen reached {panel} in a form it cannot read, so it keeps its previous screen.\n\n**Fix:** update LumiLang and the panel's firmware so their versions match. This repair closes itself when the panel reports a screen built."
+    },
+    "screen_refused_incomplete": {
+      "title": "{panel} received its screen incomplete",
+      "description": "**Why:** the screen reached {panel} with parts missing, so it keeps its previous screen.\n\n**Fix:** check the panel's Wi-Fi signal. This repair closes itself when the panel reports a screen built."
+    },
+    "screen_refused_image": {
+      "title": "{panel} could not show a camera picture",
+      "description": "**Why:** a camera picture was too large for {panel} or arrived damaged, so it is not shown.\n\n**Fix:** lower the camera's picture resolution in its own settings. This repair closes itself when the panel reports a screen built."
+    },
+    "screen_refused_zone": {
+      "title": "{panel} could not use the time zone",
+      "description": "**Why:** {panel} could not use Home Assistant's time zone, so its clock shows the wrong time.\n\n**Fix:** pick a standard time zone under Settings → System → General. This repair closes itself when the panel reports a screen built."
+    },
+    "rotation_reverted": {
+      "title": "{panel} put its rotation back",
+      "description": "**Why:** you asked it for {asked} and nobody confirmed that on its glass in time, so the panel reverted: not confirmed on the panel.\n\n**Fix:** turn it again and touch the four corner targets the panel shows. This repair closes itself when a turn is confirmed."
+    },
+    "local_broker_unavailable_port_in_use": {
+      "title": "LumiLang's broker cannot use port {port}",
+      "description": "**Why:** another program on this machine already listens on port {port}, so panels on LumiLang's own broker cannot connect.\n\n**Fix:** stop that program, or pick another port under Add integration → LumiLang → ESP board."
+    },
+    "local_broker_unavailable_no_lan_address": {
+      "title": "LumiLang's broker has no home network to listen on",
+      "description": "**Why:** none of the network adapters Home Assistant uses has an address on a home network, and the broker never listens on a public one.\n\n**Fix:** enable your home network's adapter under Settings → System → Network, then restart Home Assistant."
+    },
+    "local_broker_unavailable_cannot_listen": {
+      "title": "LumiLang's broker cannot open port {port}",
+      "description": "**Why:** the system refused the port: {reason}\n\n**Fix:** pick another port under Add integration → LumiLang → ESP board."
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "tile_used": "{subtype} tile used",
+      "emit": "{subtype} sent",
+      "alert_ended": "Alert ended: {subtype}"
+    },
+    "trigger_subtype": {
+      "ok": "answered (OK or the first button)",
+      "button2": "second button",
+      "timeout": "timed out",
+      "replaced": "replaced"
+    }
+  },
+  "config_panel": {
+    "panel": {
+      "empty": "Nothing to show yet",
+      "no_room": "Pick a room for this panel on its device page in Home Assistant, or a design under Displays.",
+      "empty_room": "{area} has no devices yet. Add some to the room in Home Assistant, or pick a design for this panel under Displays.",
+      "position": "Position",
+      "tilt": "Tilt",
+      "unlock_ask": "Unlock {name}?",
+      "unlock": "Unlock",
+      "open_lock": "Open",
+      "cancel": "Cancel",
+      "target": "Target",
+      "disarm": "Disarm",
+      "arm_home": "Home",
+      "arm_away": "Away",
+      "arm_night": "Night",
+      "min_left": "{n} min left",
+      "page": "Page {n}",
+      "warm": "Warm",
+      "neutral": "Neutral",
+      "cool": "Cool",
+      "date_format": "%a %b %-d",
+      "percent": "{n}%",
+      "decimal": ".",
+      "not_connected": "Not connected",
+      "not_found": "Entity not available",
+      "unavailable": "Unavailable",
+      "unknown": "Unknown",
+      "today": "Today",
+      "weekdays": "Mon Tue Wed Thu Fri Sat Sun",
+      "months": "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec",
+      "now": "Now",
+      "next_24h": "Next 24 hours",
+      "section_lights": "Lights",
+      "section_switches": "Switches",
+      "section_climate": "Climate",
+      "section_covers": "Blinds and covers",
+      "section_security": "Locks and alarms",
+      "section_media": "Media",
+      "section_scenes": "Scenes and scripts",
+      "section_sensors": "Sensors",
+      "section_other": "Other",
+      "energy_solar": "Solar",
+      "energy_grid": "Grid",
+      "energy_battery": "Battery",
+      "energy_day": "Last 24 hours",
+      "energy_peak": "Peak {power}",
+      "energy_none": "No power sensors in Home Assistant's Energy dashboard yet",
+      "no_events": "Nothing planned",
+      "all_day": "All day",
+      "list_empty": "Nothing to do",
+      "battery": "Battery",
+      "energy_today": "Energy today",
+      "energy_from_grid": "Import",
+      "energy_to_grid": "Export",
+      "energy_home": "Home",
+      "energy_unset": "Not set up",
+      "alarm_code": "Needs a code: arm it in Home Assistant",
+      "changed_by": "Changed by",
+      "alert_ok": "OK",
+      "identify_hint": "Tap to close"
+    },
+    "text": {
+      "camera_https": "Camera pictures would travel unencrypted: HTTPS is recommended ({docs}).",
+      "adopted_title": "LumiLang",
+      "adopted": "{name} is on your wall.",
+      "adopted_showing": "{name} is on your wall. It's showing “{design}”.",
+      "replaced": "{name} was replaced by the new board; its entities and automations carry on.",
+      "fp_deleted": "{deleted} setup records this Home Assistant sent were deleted.",
+      "fp_deleted_pending": "{deleted} setup records this Home Assistant sent were deleted; {failed} could not be reached yet and are deleted as soon as the service answers (Home Assistant tries every hour).",
+      "first_display": "Virtual display",
+      "panel_sized": "{model} {n}\"",
+      "panel_unnamed": "Display panel",
+      "panel_virtual": "Virtual panel",
+      "pick_other": "Add something else, such as a virtual panel or an account.",
+      "added_automatically": "{name} was added because it announced itself on Home Assistant's broker. To rename it, open its device page and choose the pencil icon. To be asked about new panels first, turn off adding them automatically in the integration's options.",
+      "pick_entry": "{name} (id ending {id})",
+      "pick_entry_sized": "{name}, {n}\" (id ending {id})"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+# Contributing
+
+## Sign the CLA
+
+Each commit author signs the
+[contributor licence agreement](https://github.com/lumilang/.github/blob/main/CLA.md)
+once per repository: comment `I have read the CLA Document and I hereby sign the CLA`
+on your pull request. The check `Every author has signed the CLA` then passes;
+comment `recheck` to run it again. If your employer may hold rights in your
+work, they sign the entity version,
+[CLA-entity.md](https://github.com/lumilang/.github/blob/main/CLA-entity.md);
+open an issue to arrange it.
+
+## Pull requests
+
+- Branch from `main`, one change per pull request, titled as a full sentence.
+- CI (`test`, `validate`, `e2e`) runs on every pull request; `main` takes it once they pass.
+- Requirement ids in `@req <ID>` markers are this repository's `requirements.yml`, or lumilang-interfaces' for shared ones.
+- What you contribute is licensed as the rest of the repository, AGPL-3.0-only (LICENSE); third-party code keeps its
+  own licence and is listed in NOTICE, so a pull request that adds some adds its row there.

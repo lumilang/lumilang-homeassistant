@@ -1,0 +1,34 @@
+blueprint:
+  name: Panel button runs a scene
+  description: >-
+    When a verb is sent from a LumiLang panel (a button in a LumiLang document,
+    or a tile's tap), turn on a scene.
+  domain: automation
+  source_url: https://github.com/lumilang/lumilang-homeassistant/blob/main/blueprints/automation/lumilang/button_scene.yaml
+  input:
+    panel:
+      name: Panel
+      selector:
+        device:
+          integration: lumilang
+    verb:
+      name: Verb
+      description: The verb the button sends, for example `scene_evening`.
+      selector:
+        text:
+    scene:
+      name: Scene
+      selector:
+        entity:
+          domain: scene
+mode: queued
+triggers:
+  - trigger: event
+    event_type: lumilang_emit
+    event_data:
+      device_id: !input panel
+      verb: !input verb
+actions:
+  - action: scene.turn_on
+    target:
+      entity_id: !input scene

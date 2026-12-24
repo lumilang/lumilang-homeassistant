@@ -1,0 +1,514 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LumiLang screen spec",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string"
+    },
+    "theme": {
+      "anyOf": [
+        {
+          "enum": [
+            "ha",
+            "ha_dark",
+            "ha_light",
+            "panel",
+            "seed"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^custom:(t[0-9a-f]{8}|y_[a-z0-9_]{1,40})$"
+        }
+      ]
+    },
+    "look": {
+      "enum": [
+        "standard",
+        "material",
+        "glass"
+      ],
+      "description": "How every tile, sheet and alert is drawn: standard, material or glass"
+    },
+    "layout": {
+      "enum": [
+        "grid",
+        "scroll",
+        "carousel",
+        "focus",
+        "hero",
+        "list",
+        "split",
+        "sections",
+        "bedside"
+      ],
+      "description": "How the tiles lay out: grid (default, pages), scroll, carousel, focus, hero (a 2x2 first tile across the glass), list (one scrolling column), split (the first tile as tall as the page beside a grid) or sections (one scrolling grid in groups under headings); a page's own wins"
+    },
+    "tiles": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+            "description": "An entity id: its domain's tile."
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "entity": {
+                "type": "string",
+                "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$"
+              },
+              "tile": {
+                "enum": [
+                  "alarm",
+                  "alarm_control_panel",
+                  "button",
+                  "camera",
+                  "climate",
+                  "clock",
+                  "cover",
+                  "energy",
+                  "energy_today",
+                  "fan",
+                  "input_number",
+                  "input_select",
+                  "light",
+                  "lock",
+                  "lumilang",
+                  "media",
+                  "number",
+                  "page",
+                  "person",
+                  "scene",
+                  "select",
+                  "sensor",
+                  "switch",
+                  "timer",
+                  "toggle",
+                  "vacuum",
+                  "weather"
+                ]
+              },
+              "size": {
+                "enum": [
+                  "1x1",
+                  "2x1",
+                  "2x2",
+                  "3x3"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string",
+                "description": "mdi:<name>"
+              },
+              "tap": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "toggle",
+                      "none"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              "hold": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "more_info",
+                      "none"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "page"
+                    ],
+                    "properties": {
+                      "page": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                ]
+              },
+              "features": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "brightness",
+                    "color",
+                    "position",
+                    "tilt",
+                    "setpoint",
+                    "mode",
+                    "volume",
+                    "source",
+                    "speed",
+                    "forecast",
+                    "history",
+                    "agenda",
+                    "presence",
+                    "arc",
+                    "list",
+                    "robot",
+                    "status"
+                  ]
+                },
+                "description": "what the tile shows of what the entity offers; left out, all it has"
+              },
+              "while": {
+                "type": "array",
+                "description": "looks, as display-fleet UI-66 writes them",
+                "items": {
+                  "type": "object",
+                  "oneOf": [
+                    {
+                      "required": [
+                        "state"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "$"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "expr"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "page": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "tile: page: the spec page it shows"
+              },
+              "min": {
+                "type": "number",
+                "description": "a sensor's trend: its bottom"
+              },
+              "max": {
+                "type": "number",
+                "description": "a sensor's trend: its top"
+              },
+              "uid": {
+                "type": "string",
+                "description": "the entity's registry unique id, platform:unique_id: renamed, the tile follows"
+              },
+              "override": {
+                "type": "boolean",
+                "description": "an expert's switch: the entity drives this tile although it does not fit it"
+              },
+              "field": {
+                "type": "string",
+                "description": "a script: the field its control drives (HA-25)"
+              },
+              "data": {
+                "type": "object",
+                "description": "a script: its other fields' constants"
+              },
+              "node": {
+                "type": "object",
+                "description": "tile: lumilang: a raw LumiLang node"
+              },
+              "bindings": {
+                "type": "object"
+              },
+              "actions": {
+                "type": "object"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "pages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tiles"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "layout": {
+            "enum": [
+              "grid",
+              "scroll",
+              "carousel",
+              "focus",
+              "hero",
+              "list",
+              "split",
+              "sections",
+              "bedside"
+            ],
+            "description": "How the tiles lay out: grid (default, pages), scroll, carousel, focus, hero (a 2x2 first tile across the glass), list (one scrolling column), split (the first tile as tall as the page beside a grid) or sections (one scrolling grid in groups under headings); a page's own wins"
+          },
+          "fill": {
+            "type": "boolean",
+            "description": "a grid page's tiles grow over the cells it leaves free"
+          },
+          "tiles": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+                  "description": "An entity id: its domain's tile."
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "entity": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$"
+                    },
+                    "tile": {
+                      "enum": [
+                        "alarm",
+                        "alarm_control_panel",
+                        "button",
+                        "camera",
+                        "climate",
+                        "clock",
+                        "cover",
+                        "energy",
+                        "energy_today",
+                        "fan",
+                        "input_number",
+                        "input_select",
+                        "light",
+                        "lock",
+                        "lumilang",
+                        "media",
+                        "number",
+                        "page",
+                        "person",
+                        "scene",
+                        "select",
+                        "sensor",
+                        "switch",
+                        "timer",
+                        "toggle",
+                        "vacuum",
+                        "weather"
+                      ]
+                    },
+                    "size": {
+                      "enum": [
+                        "1x1",
+                        "2x1",
+                        "2x2",
+                        "3x3"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "icon": {
+                      "type": "string",
+                      "description": "mdi:<name>"
+                    },
+                    "tap": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "toggle",
+                            "none"
+                          ]
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        }
+                      ]
+                    },
+                    "hold": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "more_info",
+                            "none"
+                          ]
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "page"
+                          ],
+                          "properties": {
+                            "page": {
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "features": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "brightness",
+                          "color",
+                          "position",
+                          "tilt",
+                          "setpoint",
+                          "mode",
+                          "volume",
+                          "source",
+                          "speed",
+                          "forecast",
+                          "history",
+                          "agenda",
+                          "presence",
+                          "arc",
+                          "list",
+                          "robot",
+                          "status"
+                        ]
+                      },
+                      "description": "what the tile shows of what the entity offers; left out, all it has"
+                    },
+                    "while": {
+                      "type": "array",
+                      "description": "looks, as display-fleet UI-66 writes them",
+                      "items": {
+                        "type": "object",
+                        "oneOf": [
+                          {
+                            "required": [
+                              "state"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "$"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "expr"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "tile: page: the spec page it shows"
+                    },
+                    "min": {
+                      "type": "number",
+                      "description": "a sensor's trend: its bottom"
+                    },
+                    "max": {
+                      "type": "number",
+                      "description": "a sensor's trend: its top"
+                    },
+                    "uid": {
+                      "type": "string",
+                      "description": "the entity's registry unique id, platform:unique_id: renamed, the tile follows"
+                    },
+                    "override": {
+                      "type": "boolean",
+                      "description": "an expert's switch: the entity drives this tile although it does not fit it"
+                    },
+                    "field": {
+                      "type": "string",
+                      "description": "a script: the field its control drives (HA-25)"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "a script: its other fields' constants"
+                    },
+                    "node": {
+                      "type": "object",
+                      "description": "tile: lumilang: a raw LumiLang node"
+                    },
+                    "bindings": {
+                      "type": "object"
+                    },
+                    "actions": {
+                      "type": "object"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "area": {
+      "type": "string",
+      "description": "`this` (the panel's room) or an area id"
+    },
+    "empty": {
+      "type": "string",
+      "description": "Shown when there are no tiles"
+    },
+    "exposed_to": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "With area: only the room's entities exposed to this assistant (e.g. conversation)"
+    }
+  },
+  "oneOf": [
+    {
+      "required": [
+        "tiles"
+      ]
+    },
+    {
+      "required": [
+        "pages"
+      ]
+    },
+    {
+      "required": [
+        "area"
+      ]
+    }
+  ]
+}

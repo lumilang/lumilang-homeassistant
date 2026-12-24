@@ -1,0 +1,53 @@
+import type { Box } from "../model/layout";
+
+export interface HitTileProps {
+  index: number;
+  /** Where the panel's renderer drew the tile (mm). */
+  box: Box;
+  /** px per mm */
+  s: number;
+  radius: number;
+  label: string;
+  selected: boolean;
+  /** The one tile the canvas's Tab stop lands on (a roving tabindex). */
+  tabbable: boolean;
+  /** Why the tile is here, when it moved up from later in the design to fill a gap. */
+  moved?: string;
+  title?: string;
+  /** A scroller's tile that is partly scrolled out: its corner is not on the glass, so it has no resize handle. */
+  clipped?: boolean;
+  onPointerDown: (e: PointerEvent) => void;
+  onClick: (e: MouseEvent) => void;
+  onKeyDown: (e: KeyboardEvent) => void;
+  onHandleDown: (e: PointerEvent) => void;
+  /** The pointer or keyboard focus is over the tile (or left it). */
+  onHover: (on: boolean, keyboard: boolean) => void;
+}
+
+/** A tile of Edit layout: the panel's renderer draws it and its marks; this is the transparent target for pointer, keyboard and screen reader. */
+export function HitTile(p: HitTileProps) {
+  const { box, s } = p;
+  return (
+    <div
+      class={p.selected ? "tile hit sel" : "tile hit"}
+      data-index={p.index}
+      role="button"
+      tabIndex={p.tabbable ? 0 : -1}
+      aria-label={[p.label, p.moved, p.title].filter(Boolean).join(". ")}
+      aria-pressed={p.selected}
+      title={p.title}
+      style={{ left: box.x * s, top: box.y * s, width: box.w * s, height: box.h * s, borderRadius: p.radius * s }}
+      onPointerDown={p.onPointerDown}
+      onClick={p.onClick}
+      onKeyDown={p.onKeyDown}
+      // A finger has no hover (TOUCH.md rule 5): its mark's patch landing just after the press dropped the drag (HA-50).
+      onPointerEnter={(e) => e.pointerType !== "touch" && p.onHover(true, false)}
+      onPointerLeave={() => p.onHover(false, false)}
+      onFocus={(e) => p.onHover((e.currentTarget as HTMLElement).matches(":focus-visible"), true)}
+      onBlur={() => p.onHover(false, true)}
+    >
+      {/* The renderer draws the grip on the corner; this is its 44 px hit area. */}
+      {p.selected && !p.clipped && <span class="handle" aria-hidden="true" onPointerDown={p.onHandleDown} />}
+    </div>
+  );
+}

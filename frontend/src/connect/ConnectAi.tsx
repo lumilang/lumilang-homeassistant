@@ -1,0 +1,359 @@
+/* "Connect your own AI" (HA-80, HA-81): the Displays app's own page for designing with an assistant over MCP. Until the
+ * assistant has drawn anything: three steps (the link, made here; where to paste it; what to ask) beside the panel's
+ * renderer playing a game, under a line that says where the connection is. The first picture Home Assistant checks
+ * replaces the game; from then on the page is split: every version the assistant drew on the left, newest first, and
+ * the selected one live on the glass on the right. */
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { AssistEntry, Board, LinkStatus, Panel } from "../api/types";
+import { useApp } from "../context";
+import { formatTime } from "../hass";
+import { Claim } from "../editor/Claim";
+import { PublishSheet } from "../store/PublishSheet";
+import { DocEditor } from "./DocEditor";
+import { countsText, Picture, useShowOnPanel } from "../editor/AssistHistory";
+import { Glass } from "../editor/Glass";
+import { LinkPanel, type MadeLink } from "../editor/LinkSheet";
+import { PanelPreview, type LocalSession } from "../editor/PanelPreview";
+import { isPaper, mmScale, naturalScale, paperLook } from "../editor/paper";
+import { boardById, customBoard, customId, productBoards, recommended, type Glass as GlassSize } from "../model/boards";
+import { Icon } from "../ui/Icon";
+import { flappySession } from "./flappy";
+
+/** How often an older integration's list (no `subscribeAssist`) and the link's connection are asked again. */
+const POLL_MS = 4000;
+
+/** A size the cloud drew that is no catalogue board, as it names it ("1024x600@170", "-round", "-i1"; no dpi: 160). */
+const SIZE = /^([1-9]\d{0,4})x([1-9]\d{0,4})(?:@([1-9]\d{0,3}))?(-round)?(?:-(rgb565|i1|l8))?$/;
+export function sizeGlass(named: string): GlassSize | null {
+  const m = SIZE.exec(named);
+  if (!m) return null;
+  return { w: +m[1], h: +m[2], dpi: m[3] ? +m[3] : 160, ...(m[4] ? { shape: "round" as const } : {}), ...(m[5] && m[5] !== "rgb565" ? { color: m[5] } : {}) };
+}
+
+/** The board an entry was drawn for: the catalogue id the cloud names it by (`nm-epd-420`), the first board of its
+ * size where it sent `WxH`, any other size as a glass of its own (the user's screen is always right); else the one the
+ * page waits on. */
+export function boardOf(entry: Pick<AssistEntry, "board"> | null, boards: Board[], fallback: Board): Board {
+  const named = entry?.board;
+  if (!named) return fallback;
+  const found = boards.find((b) => b.id === named) ?? boards.find((b) => `${b.w}x${b.h}` === named);
+  if (found) return found;
+  const g = sizeGlass(named);
+  return g ? customBoard(customId(g), g) : fallback;
+}
+
+/** Where the connection is: no link open, a link nobody has used yet, or an assistant connected through it. */
+export type Phase = "start" | "connect" | "connected";
+export const phaseOf = (s: LinkStatus | null, now = Date.now() / 1000): Phase => {
+  const open = (s?.links ?? []).filter((l) => l.expires_at > now);
+  return !open.length ? "start" : open.some((l) => l.first_seen) ? "connected" : "connect";
+};
+
+/** The entries as they change, and how many older ones the history's caps dropped: pushed where the integration can,
+ * else asked every POLL_MS; a failure is said, not swallowed. */
+function useEntries(): [AssistEntry[] | null, string | null, number] {
+  const { api } = useApp();
+  const [entries, setEntries] = useState<AssistEntry[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [dropped, setDropped] = useState(0);
+  useEffect(() => {
+    let on = true, stop: (() => void) | null = null, id = 0;
+    const got = (e: AssistEntry[], gone = 0) => { if (on) { setEntries(e); setDropped(gone); setError(null); } };
+    const fail = (e: unknown) => { if (on) setError(e instanceof Error ? e.message : String(e)); };
+    if (api.subscribeAssist) api.subscribeAssist(got).then((u) => (on ? (stop = u) : u()), fail);
+    else if (api.assistList) {
+      const ask = () => api.assistList!().then((e) => got(e), fail);
+      ask();
+      id = setInterval(ask, POLL_MS) as unknown as number;
+    } else setEntries([]);
+    return () => { on = false; stop?.(); clearInterval(id); };
+  }, [api]);
+  return [entries, error, dropped];
+}
+
+/** The link's status, read again every POLL_MS while `watch`: the page learns that the assistant connected. */
+function useLinkStatus(watch: boolean): [LinkStatus | null, (s: LinkStatus) => void] {
+  const { api } = useApp();
+  const [status, setStatus] = useState<LinkStatus | null>(null);
+  useEffect(() => {
+    if (!api.linkStatus) return;
+    let on = true;
+    const ask = () => api.linkStatus!().then((s) => on && setStatus(s), () => {});
+    ask();
+    const id = watch ? setInterval(ask, POLL_MS) : 0;
+    return () => { on = false; clearInterval(id); };
+  }, [api, watch]);
+  return [status, setStatus];
+}
+
+/** What the glass keeps clear of the window's bottom: the note under it and the top edge of what follows. */
+const BELOW = 96;
+
+/** The room the glass's column has, as it changes: its width, and the height from its top to the window's bottom. */
+function useRoom(): [(el: HTMLElement | null) => void, { w: number; h: number }] {
+  const [room, setRoom] = useState({ w: 0, h: 0 });
+  const ro = useRef<ResizeObserver | null>(null);
+  const off = useRef<() => void>(() => {});
+  // One callback for the page's life: a new one each render would observe again on every render.
+  const ref = useRef((el: HTMLElement | null) => {
+    ro.current?.disconnect();
+    off.current();
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const h = Math.max(200, innerHeight - el.getBoundingClientRect().top - BELOW);
+      setRoom((r) => (r.w === el.clientWidth && r.h === h ? r : { w: el.clientWidth, h }));
+    };
+    ro.current = new ResizeObserver(measure);
+    ro.current.observe(el);
+    addEventListener("resize", measure);
+    off.current = () => removeEventListener("resize", measure);
+  }).current;
+  useEffect(() => () => { ro.current?.disconnect(); off.current(); }, []);
+  return [ref, room];
+}
+
+/** CSS px per panel pixel for the glass and its 3 mm bezel in `room` x `height` CSS px. Where it fits larger than its
+ * natural size it grows by whole device pixels per panel pixel (crisp: the canvas is drawn pixelated, PanelPreview's
+ * evenPixels); where it does not, it shrinks to fit, an e-paper glass by whole device pixels while one per panel pixel
+ * still fits (a glass wider than the room would push the page sideways). */
+export function fitScale(board: Pick<Board, "w" | "h" | "mm" | "dpi" | "kind" | "color">, room: number, height = Infinity, dpr = globalThis.devicePixelRatio || 1): number {
+  const natural = naturalScale(dpr);
+  if (!room) return natural;
+  const [mmW, mmH] = [board.mm?.[0] ?? (board.w / board.dpi) * 25.4, board.mm?.[1] ?? (board.h / board.dpi) * 25.4];
+  const fit = Math.min(room / (board.w * (1 + 6 / mmW)), height / (board.h * (1 + 6 / mmH)));
+  const whole = Math.floor(fit * dpr + 1e-9);
+  return (fit >= natural || isPaper(board)) && whole >= 1 ? whole / dpr : fit;
+}
+
+function usePanels(): Panel[] {
+  const { api } = useApp();
+  const [panels, setPanels] = useState<Panel[]>([]);
+  useEffect(() => {
+    let stop: (() => void) | null = null, on = true;
+    api.subscribePanels(setPanels).then((u) => (on ? (stop = u) : u())).catch(() => {});
+    return () => { on = false; stop?.(); };
+  }, [api]);
+  return panels;
+}
+
+export function ConnectAi() {
+  const { t, boards, toast, confirm, api, hass } = useApp();
+  const [entries, error, dropped] = useEntries();
+  const waiting = !!entries && !entries.length;
+  const [status, setStatus] = useLinkStatus(waiting);
+  const panels = usePanels();
+  const onPanel = useShowOnPanel(panels);
+  const [sel, setSel] = useState<string | null>(null);
+  const [keeping, setKeeping] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [sharing, setSharing] = useState<string | null>(null);
+  // Following the newest: a new picture is shown as it lands, until the person picks an older one.
+  const [follow, setFollow] = useState(true);
+  const [fresh, setFresh] = useState<string | null>(null);
+  const seen = useRef<Set<string> | null>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const waitBoard = boardById(boards, recommended(productBoards(boards)));
+  useEffect(() => {
+    if (!entries) return;
+    const top = entries[0]?.id ?? null;
+    // A render landed (an id never seen before on top, not a delete that left an older one there).
+    if (seen.current && top && !seen.current.has(top)) {
+      setFresh(top);
+      toast(t(seen.current.size ? "cai.arrived" : "cai.first"));
+      if (follow) setSel(top);
+    }
+    seen.current = new Set(entries.map((e) => e.id));
+    if (!sel || !entries.some((e) => e.id === sel)) setSel(top);
+  }, [entries]);
+  const game = useMemo<LocalSession>(() => ({ name: "flappy", start: flappySession(waitBoard, { tap: t("cai.game.tap"), score: (n) => t("cai.game.score", { n }) }) }), [waitBoard.id, t]);
+  const [emu, room] = useRoom();
+  // The link just made lives here, not in the card: the page turns from the steps to the versions when the first one
+  // lands, and the link with its Copy stays in view through that.
+  const [made, setMade] = useState<MadeLink | null>(null);
+  // The Connection card opens where there is no link, and then is the person's to open and close: making a link
+  // never folds it away (it used to follow the phase, so Create the link hid the link it made).
+  const [connOpen, setConnOpen] = useState<boolean | null>(null);
+  useEffect(() => { if (status && connOpen === null) setConnOpen(phaseOf(status) === "start"); }, [status]);
+  useEffect(() => { if (made) setConnOpen(true); }, [made]);
+
+  if (error && !entries) {
+    return <div class="pad"><div class="alert err" role="alert"><Icon name="alert-circle-outline" /><span class="grow">{t("common.error", { reason: error })}</span></div></div>;
+  }
+  if (!entries) return <div class="pad muted" aria-busy="true">{t("common.loading")}</div>;
+
+  const phase = phaseOf(status);
+  const entry = entries.find((e) => e.id === sel) ?? null;
+  const board = boardOf(entry, boards, waitBoard);
+  // A board's glass as it draws: e-paper on paper (light, under the paper look unless the viewer turned it off), any
+  // other in the renderer's own colours.
+  const glass = (session: LocalSession | { entry: string }, b: Board, px = fitScale(b, room.w, room.h)) => (
+    <Glass board={b} s={mmScale(b, px)} px={px} mode="try" light={isPaper(b) || entry?.theme?.mode === "light"}>
+      <PanelPreview key={"start" in session ? session.name : session.entry} session={session} board={b} />
+      {isPaper(b) && paperLook() && <><div class="paper" aria-hidden="true" /><div class="ink" aria-hidden="true" /></>}
+    </Glass>
+  );
+
+  if (waiting) {
+    const done = (after: Phase[]) => (after.includes(phase) ? " done" : "");
+    return (
+      <div class="pad cai">
+        <div class="cai-wait">
+          <section class="cai-steps">
+            <p class="cai-lead">{t("cai.intro")}</p>
+            <ol class="cai-ol">
+              <li class={`cai-step${done(["connect", "connected"])}`}>
+                <h3>{t("cai.step.link")}</h3>
+                <LinkPanel designId={null} howTo={false} compact onStatus={setStatus} made={made} onMade={setMade} />
+              </li>
+              <li class={`cai-step${done(["connected"])}`}>
+                <h3>{t("cai.step.add")}</h3>
+                <Clients />
+              </li>
+              <li class="cai-step">
+                <h3>{t("cai.step.ask")}</h3>
+                <p class="muted">{t("cai.step.ask_body")}</p>
+                <Prompt text={t("cai.prompt", { board: waitBoard.name })} />
+              </li>
+            </ol>
+          </section>
+          <section class="cai-emu" ref={emu} aria-label={t("cai.emulator")}>
+            {glass(game, waitBoard)}
+            <p class={`cai-status ${phase}`} role="status"><span class="cai-dot" />{t(`cai.status.${phase}`)}</p>
+            <p class="muted cai-hint">{t("cai.play")}</p>
+          </section>
+        </div>
+      </div>
+    );
+  }
+
+  const n = entries.length;
+  const index = Math.max(0, entry ? entries.indexOf(entry) : 0);
+  const pick = (id: string) => { setSel(id); setFollow(id === entries[0]?.id); };
+  const move = (by: number) => {
+    const next = entries[Math.min(n - 1, Math.max(0, index + by))];
+    if (!next) return;
+    pick(next.id);
+    list.current?.querySelector<HTMLElement>(`[data-id="${next.id}"]`)?.focus();
+  };
+  const remove = async (e: AssistEntry) => {
+    if (!(await confirm({ title: t("assist.delete_title"), body: t("assist.delete_body"), ok: t("assist.delete"), cancel: t("common.cancel"), danger: true }))) return;
+    try { await api.assistDelete!(e.id); } catch (err: any) { toast(err.message); }
+  };
+  return (
+    <div class="pad cai">
+      <div class="cai-split">
+        <aside class="card cai-versions" aria-label={t("cai.versions")}>
+          <div class="cai-vhead"><h2 class="sect">{t("cai.versions")}</h2><span class="chip">{n}</span></div>
+          <ul class="plain" ref={list} aria-describedby="df-cai-keys"
+            onKeyDown={(ev) => { if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); move(ev.key === "ArrowDown" ? 1 : -1); } }}>
+            {entries.map((e, i) => (
+              <>
+                {i > 0 && e.link !== entries[i - 1].link && <li class="cai-sep" role="separator">{t("cai.earlier")}</li>}
+                <li>
+                  <button data-id={e.id} class={`cai-ver${e.id === sel ? " on" : ""}${e.id === fresh ? " fresh" : ""}`} aria-current={e.id === sel ? "true" : undefined}
+                    tabIndex={e.id === sel ? 0 : -1} onClick={() => pick(e.id)}>
+                    <Picture entry={e} />
+                    <span class="grow">
+                      <span class="cai-vname">{t("cai.version", { n: n - i })}{i === 0 && <span class="chip info">{t("cai.newest")}</span>}</span>
+                      <span class="muted cai-time">{formatTime(hass, e.time)}</span>
+                      {e.edited && <span class="muted cai-time">{editedFrom(e, entries, t)}</span>}
+                      {/* Only a version with something to fix carries a chip: a green "No findings" on each was noise. */}
+                      {(e.errors > 0 || e.warnings > 0 || (e.touch_errors ?? 0) > 0) && <span class={`chip ${e.errors ? "err" : "warn"}`}>{countsText(e, t)}</span>}
+                    </span>
+                  </button>
+                </li>
+              </>
+            ))}
+          </ul>
+          {dropped > 0 && <p class="muted cai-dropped" role="note">{t("cai.dropped", { n: String(dropped) })}</p>}
+          <p id="df-cai-keys" class="muted cai-keys">{t("cai.keys")}</p>
+        </aside>
+        <section class="cai-emu" ref={emu} aria-label={t("cai.emulator")}>
+          {entry && (
+            <>
+              <div class="cai-bar">
+                <h2 class="grow">{t("cai.version", { n: n - index })}<span class="muted"> · {formatTime(hass, entry.time)}</span></h2>
+                {!follow && <button class="btn text" onClick={() => pick(entries[0].id)}><Icon name="arrow-up" />{t("cai.to_newest")}</button>}
+                {api.assistPreview && onPanel.real.length > 0 && (
+                  <>
+                    {onPanel.picker}
+                    <button class="btn text" onClick={() => onPanel.show(entry)}><Icon name="tablet-dashboard" />{onPanel.showing?.entry === entry.id ? t("assist.showing") : t("assist.show")}</button>
+                  </>
+                )}
+                {api.assistSave && <button class="btn text" onClick={() => setEditing(entry.id)}><Icon name="pencil" />{t("cai.edit")}</button>}
+                {api.storePublish && <button class="btn text" onClick={() => setSharing(entry.id)}><Icon name="upload" />{t("cai.share")}</button>}
+                {api.claimReview && <button class="btn text" onClick={() => setKeeping(entry.id)}><Icon name="content-save-outline" />{t("assist.keep")}</button>}
+                <button class="btn text" onClick={() => remove(entry)}><Icon name="delete-outline" />{t("assist.delete")}</button>
+              </div>
+              <div class={`cai-glass${entry.id === fresh ? " fresh" : ""}`} key={entry.id}>{glass({ entry: entry.id }, board)}</div>
+              <p class="muted cai-hint">{t("assist.try_note")}</p>
+            </>
+          )}
+          <div class="cai-below">
+            {entry && (
+              <section class="card cai-found" aria-labelledby="df-cai-found">
+                <h3 id="df-cai-found">{t("cai.findings")}<span class={`chip ${entry.errors ? "err" : entry.warnings ? "warn" : "ok"}`}>{countsText(entry, t)}</span></h3>
+                {entry.findings.length > 0 ? (
+                  <ul class="plain cai-findings">
+                    {entry.findings.map((f) => (
+                      <li><span class={`chip ${f.severity === "error" ? "err" : f.severity === "warning" ? "warn" : ""}`}>{f.severity}</span><span>{f.message}</span></li>
+                    ))}
+                  </ul>
+                ) : <p class="muted">{t("cai.no_findings")}</p>}
+                {!entry.pictures && <p class="muted">{t("cai.no_picture_tip")}</p>}
+              </section>
+            )}
+            <details class="card cai-conn" open={connOpen ?? phase === "start"} onToggle={(e) => setConnOpen((e.currentTarget as HTMLDetailsElement).open)}>
+              <summary>
+                <Icon name="link-variant" /><span class="grow">{t("cai.connection")}</span>
+                <span class={`chip ${phase === "connected" ? "ok" : ""}`}>{phase === "connected" ? t("cai.live") : phase === "connect" ? t("cai.status.connect") : t("cai.no_link")}</span>
+              </summary>
+              <LinkPanel designId={null} compact onStatus={setStatus} made={made} onMade={setMade} />
+            </details>
+          </div>
+        </section>
+      </div>
+      {keeping && <Claim source={{ entry_id: keeping }} onClose={() => setKeeping(null)} />}
+      {editing && <DocEditor entryId={editing} onClose={() => setEditing(null)} onSaved={(id) => { setEditing(null); setSel(id); setFollow(false); toast(t("cai.edit.saved")); }} />}
+      {sharing && <PublishSheet entryId={sharing} onClose={() => setSharing(null)} />}
+    </div>
+  );
+}
+
+/** "Edited from version n": the version whose document this one was saved from, numbered as the list numbers it. */
+function editedFrom(e: AssistEntry, entries: AssistEntry[], t: ReturnType<typeof useApp>["t"]): string {
+  const at = entries.findIndex((x) => x.version === e.base_version);
+  return at >= 0 ? t("cai.edit.edited_from", { n: entries.length - at }) : t("cai.edit.edited");
+}
+
+/** Where the link goes, per assistant: one at a time, chosen by tabs. */
+function Clients() {
+  const { t } = useApp();
+  const kinds = ["claude", "chatgpt", "other"] as const;
+  const [kind, setKind] = useState<(typeof kinds)[number]>("claude");
+  return (
+    <div class="cai-clients">
+      <div class="seg" role="tablist">
+        {kinds.map((k) => (
+          <button role="tab" aria-selected={kind === k} class={kind === k ? "on" : ""} onClick={() => setKind(k)}>{t(`cai.client.${k}`)}</button>
+        ))}
+      </div>
+      <p role="tabpanel">{t(`link.how.${kind}`)}</p>
+    </div>
+  );
+}
+
+/** A prompt to start with, and its Copy button. */
+function Prompt({ text }: { text: string }) {
+  const { t } = useApp();
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* the text is there to select */ }
+  };
+  return (
+    <div class="cai-prompt">
+      <q>{text}</q>
+      <button class="btn text" onClick={copy}><Icon name={copied ? "check" : "content-copy"} />{copied ? t("link.copied") : t("cai.copy_prompt")}</button>
+    </div>
+  );
+}

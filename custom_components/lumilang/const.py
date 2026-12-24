@@ -1,0 +1,132 @@
+"""Constants for the LumiLang integration."""
+
+from __future__ import annotations
+
+import re
+from typing import Final
+
+DOMAIN: Final = "lumilang"
+CAMERA_PATH: Final = f"/api/{DOMAIN}/camera"  # a panel's links to a camera's picture (camera_feed.py)
+RENDER_PATH: Final = f"/api/{DOMAIN}/ai_render"  # an AI's own renders (ai.py), which its chat shows
+# The one free-form section of strings.json hassfest accepts: the glass's texts (`panel.*`) and the notifications'
+# (`text.*`) sit under it, and HA's translation cache serves them by this category in the user's language.
+TEXTS_CATEGORY: Final = "config_panel"
+INSTALLS_KEY: Final = f"{DOMAIN}_installs"  # hass.data: install.Installs
+# The install page lumilang.ai serves (lumilang-firmware's mksite builds it); a link adds `#t=<token>`,
+# which the page hands to the page that reads it. YAML `lumilang: install_page:` names another (a local build, a test).
+INSTALL_PAGE: Final = "https://lumilang.ai/install/"
+
+# Topic layout: the fleet broker's ACL lets a panel write only disp/<id>/up/#
+# and read only disp/<id>/dn/#, so every panel topic lives under those.
+TOPIC_ROOT: Final = "disp"
+ANNOUNCE_SUB: Final = f"{TOPIC_ROOT}/+/up/announce"
+
+UP_ANNOUNCE: Final = "up/announce"
+UP_STATUS: Final = "up/status"
+UP_HEALTH: Final = "up/health"
+UP_BRIGHTNESS: Final = "up/brightness"
+UP_ENV: Final = "up/env"  # {"temp_c":22.41,"rh":41.20,...}: what the panel measures (readings.py)
+UP_OUT: Final = "up/out"  # the relays and the RGB LED, by name (display-fleet DEV-42)
+UP_EMIT: Final = "up/lumilang/emit"
+UP_REPORT: Final = "up/lumilang/report"
+UP_THEME: Final = "up/lumilang/theme"
+UP_POWER: Final = "up/power"  # retained: mode, interval_s, seq, wake (display-fleet DEV-38); a sleeper publishes it
+UP_FINGERPRINT: Final = "up/fingerprint"  # the board's fingerprint record v1, retained; only cleared on forget
+DN_OUT: Final = "dn/out"  # dn/out/<name>: one output's command, never retained
+DN_DOC: Final = "dn/lumilang/doc"
+DN_STATE: Final = "dn/lumilang/state"
+DN_PATCH: Final = "dn/lumilang/patch"
+DN_BRIGHTNESS: Final = "dn/brightness"
+DN_REV: Final = "dn/lumilang/rev"  # retained {"r","doc","state"}: what a waking panel checks against its glass (DEV-38)
+DN_THEME: Final = "dn/lumilang/theme"
+DN_POWER: Final = "dn/config/power"  # retained sleep settings; HA sends only wake_off, stamped (display-fleet PWR-3)
+DN_TIME: Final = "dn/config/time"  # the zone the panel's clock converts in (HA-40)
+DN_CTRL: Final = "dn/ctrl"  # one control line (display-fleet panel/CONTROL.md, OTA-6 RESTART); replies on up/ctrl
+UP_CTRL: Final = "up/ctrl"
+UP_DEVICE: Final = "up/device"  # what the panel is made of and how it is turned, retained (display-fleet DEV-28)
+UP_SETUP: Final = "up/setup"  # the verdict of a board-settings trial, on images that report one (display-fleet DEV-29)
+
+CONF_PANEL_ID: Final = "panel_id"
+CONF_TRANSPORT: Final = "transport"
+CONF_BROKER: Final = "broker"
+CONF_TLS: Final = "tls"
+CONF_ANNOUNCE: Final = "announce"
+# The ident ids (display-fleet DEV-35) heard announcing on this entry's namespace: one is a board that can move.
+CONF_IDENTS: Final = "idents"
+IDENT_ID: Final = re.compile(r"[0-9a-f]{32}")
+WAKE_ID: Final = re.compile(r"[a-z0-9_]{1,8}")  # a wake source id, as the setup line's wake= has it (HW-173)
+IDENTS_KEPT: Final = 4
+CONF_AREA: Final = "area"  # in a new entry's data only, until setup puts it on the device
+CONF_DESIGN: Final = "design"  # an install link's design: in a new entry's data until it is shown
+CONF_LOGIN: Final = "broker_login"  # the broker login install.py added for this panel: its username
+
+TRANSPORT_HA: Final = "ha_mqtt"
+TRANSPORT_FLEET: Final = "fleet"
+TRANSPORT_VIRTUAL: Final = "virtual"
+TRANSPORT_WS: Final = "ws"  # the WebSocket link: panels dial in to Home Assistant itself (wslink.py)
+
+# A contract every release honours: browser panels (display-fleet WEB-17) call these by name.
+WS_CONNECT: Final = "lumilang/virtual/connect"
+WS_PUBLISH: Final = "lumilang/virtual/publish"
+WS_MIRROR: Final = "lumilang/virtual/mirror"
+WS_BUNDLE: Final = "lumilang/virtual/bundle"  # this release's own frontend only; not in the contract
+
+CONF_TEMPLATE: Final = "template"
+CONF_DISPLAY: Final = "display"
+CONF_THEME: Final = "theme"
+CONF_SEED: Final = "seed"
+CONF_LOOK: Final = "look"  # Standard, Material or Glass (styles.py), where a design names none
+CONF_BOARD: Final = "board"
+CONF_OPTIMISE: Final = "optimise"  # documents go through lumilangopt.py on their way out (default on)
+BOARD_AUTO: Final = "auto"
+BOARD_CUSTOM: Final = "custom"
+CONF_LUMILANG_MCP: Final = "lumilang_mcp_url"
+CONF_ASK_BEFORE_ADDING: Final = "ask_before_adding"  # settings: set while "Add new panels automatically" is off
+AUTO_ADD_PER_HOUR: Final = 10  # panels added without a dialog per hour; a forged announce flood stops here
+CONF_STORE: Final = "store_url"  # a LumiLang store the picker reads (HA-30); empty keeps the pinned list
+CONF_CLOUD: Final = "cloud_url"  # the cloud an assistant link goes through (HA-80); empty: no link, no connection
+# LumiLang's cloud address this release ships: the account sign-in's default and the board service. None until the
+# production host exists (#247): nothing is dialled, the boards built into the firmware are listed with no warning,
+# and an account link asks for its address. Setting it is this line and nothing else (docs/DEPENDENCIES.md).
+DEFAULT_CLOUD_URL: Final[str | None] = None
+
+EVENT_EMIT: Final = "lumilang_emit"
+EVENT_ALERT_ENDED: Final = "lumilang_alert_ended"  # reason: ok, button2, timeout, replaced (alerts.py)
+# An alert's layer id, its nodes' id prefix, and the state key that shows it (alerts.py).
+ALERT_LAYER: Final = "df_alert"
+
+SERVICE_SHOW: Final = "show"
+SERVICE_CLEAR: Final = "clear"
+SERVICE_SHOW_WEATHER: Final = "show_weather"
+SERVICE_PAGE: Final = "page"
+SERVICE_PATCH: Final = "patch"
+
+ATTR_DEVICE_ID: Final = "device_id"
+ATTR_DOCUMENT: Final = "document"
+ATTR_SPEC: Final = "spec"
+ATTR_PAGE: Final = "page"
+ATTR_BINDINGS: Final = "bindings"
+ATTR_STATE: Final = "state"
+ATTR_ACTIONS: Final = "actions"
+ATTR_WAIT: Final = "wait"
+
+REPORT_TIMEOUT: Final = 10.0
+SLEEPING: Final = "sleeping"  # up/status of a panel between wakes
+# A sleeper is available until its last message plus SLEEP_GRACE_FACTOR intervals and SLEEP_GRACE s (HA-88).
+SLEEP_GRACE_FACTOR: Final = 1.5
+SLEEP_GRACE: Final = 60.0
+SLEEP_INTERVAL_MAX: Final = 86400  # s: a larger reported interval cannot hide a missed wake
+SLEEPER_QUIET: Final = 10.0  # s of no change before a sleeper's newest screen is published (HA-88)
+DOC_SETTLE_S: Final = 2.0  # s a restart waits for the broker's retained dn/lumilang/doc
+PATCH_DEBOUNCE: Final = 0.1
+# A tap's wait (`<tile>.busy`): shown after BUSY_AFTER s, so an entity that answers at once never flickers; failed
+# (shown for FAILED_FOR s) when the script errs or the entity has not answered within its timeout.
+BUSY_AFTER: Final = 0.15
+FAILED_FOR: Final = 1.5
+ANSWER_TIMEOUT: Final = 2.0
+ANSWER_TIMEOUTS: Final = {"lock": 3.0}
+LEAD_FOR: Final = 3.5  # after a tap: the longest timeout and a margin
+# Without an up/status topic (no last will yet), a live health publish within
+# this many seconds is what "online" means.
+HEALTH_STALE: Final = 180
+AWAY_AFTER: Final = 3600  # s not online before a repair says so

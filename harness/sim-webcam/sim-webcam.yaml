@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sim-webcam
+  labels: {app: sim-webcam}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}  # the frames PVC is RWO
+  selector:
+    matchLabels: {app: sim-webcam}
+  template:
+    metadata:
+      labels: {app: sim-webcam}
+    spec:
+      initContainers:
+        # Once per PVC: an official Big Buck Bunny download -> a 90 s excerpt as 640x360 JPEGs at 10 fps. Video not kept.
+        - name: bunny-frames
+          image: alpine:3.20
+          command:
+            - sh
+            - -ec
+            - |
+              [ -f /frames/.done ] && exit 0
+              apk add -q --no-cache ffmpeg
+              cd /tmp && wget -q https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_640x360.m4v.zip
+              unzip -q BigBuckBunny_640x360.m4v.zip && rm BigBuckBunny_640x360.m4v.zip
+              rm -f /frames/*.jpg
+              ffmpeg -loglevel error -threads 1 -ss 30 -t 90 -i BigBuckBunny_640x360.m4v \
+                -vf fps=10,scale=640:360 -q:v 6 /frames/%04d.jpg
+              rm -f /tmp/BigBuckBunny_640x360.m4v && touch /frames/.done
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          volumeMounts:
+            - {name: frames, mountPath: /frames}
+            - {name: scratch, mountPath: /tmp}
+      containers:
+        - name: sim-webcam
+          image: python:3.13-slim
+          command: ["sh", "-c", "pip install -q --no-cache-dir --target /deps pillow==12.* && PYTHONPATH=/deps exec python /app/server.py"]
+          env:
+            - {name: PIP_DISABLE_PIP_VERSION_CHECK, value: "1"}
+            - {name: PIP_ROOT_USER_ACTION, value: ignore}
+            - {name: BUNNY_DIR, value: /frames}
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {cpu: 200m, memory: 128Mi}
+          volumeMounts:
+            - {name: app, mountPath: /app}
+            - {name: deps, mountPath: /deps}
+            - {name: frames, mountPath: /frames, readOnly: true}
+      volumes:
+        - name: app
+          configMap: {name: sim-webcam}
+        - name: deps
+          emptyDir: {}
+        - name: frames
+          persistentVolumeClaim: {claimName: sim-webcam-frames}
+        - name: scratch
+          emptyDir: {sizeLimit: 400Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sim-webcam
+spec:
+  selector: {app: sim-webcam}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sim-webcam-frames
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests: {storage: 128Mi}

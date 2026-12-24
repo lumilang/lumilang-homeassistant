@@ -1,0 +1,66 @@
+{
+  "about": "SEC-36, PROV-2. Lowercase hex HMAC-SHA256 throughout, keys as ASCII. vectors: dn/adopt \"<mac>.<message>\", mac keyed by the six digits over nonce \".\" message. proofs: the panel's up/adopt {\"proof\"} to dn/adopt \"c.<challenge>\", keyed by the six digits over \"proof.\" nonce \".\" challenge. verify: the server's dn/verify to up/verify {\"nonce\"}, keyed by the pairing key from the message over \"verify.\" nonce \".\" server id \".\" the host:port the panel dialed. Made-up logins.",
+  "vectors": [
+    {
+      "code": "123456",
+      "nonce": "0011223344556677",
+      "message": "{\"v\":1,\"server\":\"a1b2c3d4e5f60718\",\"uri\":\"mqtt://192.168.1.20:1883\",\"login\":\"dfp_0123456789abcdef\",\"password\":\"q6Vb2k_Lx0Zt9mRw4YpN1sHe7uJc3aGd\"}",
+      "mac": "6e33d0028dcab62e86e6f4f8cab30c2cd0a1491bff56d6df336d6c9018badebe"
+    },
+    {
+      "code": "000000",
+      "nonce": "ffffffffffffffff",
+      "message": "{\"v\":1,\"server\":\"a1b2c3d4e5f60718\",\"uri\":\"ws://192.168.1.20:8123/api/lumilang/mqtt\",\"login\":\"dfp_fedcba9876543210\",\"password\":\"Zx-8wQ4nT2vB6yH0kL5mP9rS3dF7gJ1c\"}",
+      "mac": "f1f5f8043d0c0d3c199abbd4fa645ad1121a78d9e229e0113d3c0ae389eca950"
+    },
+    {
+      "code": "987650",
+      "nonce": "8a1c3e5f7b9d0246",
+      "message": "{\"v\":1,\"server\":\"0f1e2d3c4b5a6978\",\"uri\":\"mqtt://10.0.0.5:1884\",\"login\":\"dfp_00ff00ff00ff00ff\",\"password\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}",
+      "mac": "de303afd51f6903e18aa8fb705343ef9a7d998fb6f019416f8b581899ef781ed"
+    }
+  ],
+  "proofs": [
+    {
+      "code": "123456",
+      "nonce": "0011223344556677",
+      "challenge": "00112233445566778899aabbccddeeff",
+      "proof": "79df934a4535905dd525f13bf8d682a4c1e79051c4133f97ffd63ec679710b5f"
+    },
+    {
+      "code": "000000",
+      "nonce": "ffffffffffffffff",
+      "challenge": "ffffffffffffffffffffffffffffffff",
+      "proof": "0aefc671b93aa8e9c496d4f067692e2677e5501b3dd9d3acee1c05deacb9cea7"
+    },
+    {
+      "code": "987650",
+      "nonce": "8a1c3e5f7b9d0246",
+      "challenge": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+      "proof": "df7542df3e5d53a0cbcb499f504feb38a518116fccc0b1973c4f8c882a3aade1"
+    }
+  ],
+  "verify": [
+    {
+      "key": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
+      "nonce": "00112233445566778899aabbccddeeff",
+      "server": "a1b2c3d4e5f60718",
+      "endpoint": "192.168.1.20:1883",
+      "answer": "845a0ab8f520ccc77c5b1c07b6fb77cea1998be837a4c3aa0aa71db92bc9ee21"
+    },
+    {
+      "key": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
+      "nonce": "00112233445566778899aabbccddeeff",
+      "server": "a1b2c3d4e5f60718",
+      "endpoint": "192.168.1.66:1883",
+      "answer": "3b4a8855a9667304b128be62941c8ce2804ff714a746c03a6f998198696b9eff"
+    },
+    {
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "nonce": "ffffffffffffffffffffffffffffffff",
+      "server": "0f1e2d3c4b5a6978",
+      "endpoint": "[fd00::20]:8123",
+      "answer": "7323e2155f9eae54034c347ea026b2bda550237468e03c309d7706e2db3e473b"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lumilang-fleet-api/store/contract/bindings.schema.json",
+ "title": "bindings.json, format 1 (CLD-69 role `bindings`)",
+ "description": "The ports a shared design reads (in) or emits (out). A template only: never an entity id; HA maps each port to an entity at install and keeps that mapping locally. The store also checks: keys unique; an `in` key is read by the document as {\"$\": key} (or key.<attribute>); every string passes the privacy scan; file <= 32 KB. HA refuses format > 1.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["format", "ports"],
+ "properties": {
+  "format": { "const": 1 },
+  "ports": {
+   "type": "array",
+   "maxItems": 64,
+   "items": { "$ref": "#/$defs/port" }
+  }
+ },
+ "$defs": {
+  "port": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["key", "placeholder", "direction", "domain", "required"],
+   "properties": {
+    "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+    "placeholder": { "type": "string", "pattern": "^\\{\\{[a-z][a-z0-9_]{0,63}\\}\\}$", "description": "exactly \"{{\" + key + \"}}\"" },
+    "direction": { "enum": ["in", "out"] },
+    "domain": { "type": "string", "pattern": "^(\\*|[a-z_]{1,40})$" },
+    "device_class": { "type": ["string", "null"], "maxLength": 32 },
+    "unit": { "type": ["string", "null"], "maxLength": 32 },
+    "attribute": { "type": ["string", "null"], "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+    "as": { "enum": ["number", "string", "bool", "auto"] },
+    "name_hint": { "type": ["string", "null"], "maxLength": 80, "description": "generic, e.g. \"Outdoor temperature\"; never a friendly name, area or entity id" },
+    "required": { "type": "boolean" },
+    "service": { "type": "string", "pattern": "^[a-z_]+\\.[a-z_]+$", "description": "out ports only: <domain>.<verb>, e.g. light.toggle" },
+    "fields": { "type": "object", "description": "out ports only: service data, placeholders or literals", "additionalProperties": { "type": ["string", "number", "boolean", "null"] } }
+   },
+   "if": { "properties": { "direction": { "const": "out" } } },
+   "then": { "required": ["service", "fields"] },
+   "else": { "not": { "anyOf": [{ "required": ["service"] }, { "required": ["fields"] }] } }
+  }
+ }
+}

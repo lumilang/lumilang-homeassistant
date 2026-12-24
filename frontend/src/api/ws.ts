@@ -1,0 +1,178 @@
+import type { CompilerInfo } from "../compile/index";
+import type { Hass } from "../hass";
+import { boardsIn, boardsOut } from "../model/boards";
+import type { Offer, Wiring } from "../model/wiring";
+import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type IdentityReset, type InstallBoard, type InstallLink, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type PreviewBundle, type SaveResult, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type DocCheck, type PublishPreview, type PublishResult } from "./types";
+
+const T = "lumilang/";
+
+/** An error the integration sent by translation key, in HA's UI language (strings.json `exceptions`); null if none. */
+async function localized(hass: Hass, e: any): Promise<string | null> {
+  if (!e?.translation_key || !e.translation_domain || !hass.loadBackendTranslation) return null;
+  try {
+    const localize = await hass.loadBackendTranslation("exceptions", e.translation_domain);
+    return localize(`component.${e.translation_domain}.exceptions.${e.translation_key}.message`, e.translation_placeholders ?? {}) || null;
+  } catch {
+    return null;
+  }
+}
+let sessions = 0;
+
+/** designs/update's answer (and restore's, copy_layout's): the design, what each panel did, and a renamed flag. */
+type Saved = Design & { updates?: SaveResult["updates"]; renamed?: boolean };
+function saveResult(r: Saved): SaveResult {
+  const { updates, renamed, ...saved } = r;
+  return { design: saved as Design, updates: updates ?? [], ...(renamed ? { renamed } : {}) };
+}
+
+/** The integration's websocket commands (docs/api.md §1; every one admin-only). */
+export function wsApi(hass: () => Hass): Api {
+  const call = async <R>(type: string, body: Record<string, unknown> = {}): Promise<R> => {
+    try {
+      // A custom glass is an id in the editor and a {w, h, dpi…} in HA (model/boards.ts).
+      return boardsIn(await hass().callWS<R>({ type: T + type, ...boardsOut(body) }));
+    } catch (e: any) {
+      throw new ApiError(e?.code ?? "unknown_error", (await localized(hass(), e)) ?? e?.message ?? String(e), e?.translation_key, e?.translation_placeholders ?? {});
+    }
+  };
+  const subscribe = async <E>(type: string, cb: (e: E) => void, body: Record<string, unknown> = {}) => {
+    const unsub = await hass().connection.subscribeMessage<E>((e) => cb(boardsIn(e)), { type: T + type, ...boardsOut(body) });
+    return () => void unsub().catch(() => {});
+  };
+  return {
+    kind: "ws",
+    listDesigns: async () => (await call<{ designs: Design[] }>("designs/list")).designs,
+    subscribeDesigns: (cb) => subscribe<{ designs: Design[] }>("designs/subscribe", (e) => cb(e.designs)),
+    getDesign: (id) => call<Design>("designs/get", { design_id: id }),
+    seed: (theme) => call<Design | null>("designs/seed", theme ? { theme } : {}),
+    store: () => call<StoreList>("designs/store"),
+    storeDocument: async (version) => (await call<{ document: unknown }>("designs/store_document", { version })).document,
+    storeInstall: ({ item, version, panelId, name, mapping }) => call<StoreInstall>("designs/store_install", { item, version, panel_id: panelId, name, ...(mapping ? { mapping } : {}) }),
+    storeList: (query) => call<StorePage>("store/list", Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined && v !== "" && v !== false))),
+    storeItem: (item, share) => call<StoreItemDetail>("store/item", { item, ...(share ? { share } : {}) }),
+    storeRate: ({ item, stars, comment }) => call<MyRating>("store/rate", { item, stars, ...(comment ? { comment } : {}) }),
+    storeUnrate: async (item) => void (await call("store/unrate", { item })),
+    storePorts: (version, panelId) => call<StorePorts>("store/ports", { version, ...(panelId ? { panel_id: panelId } : {}) }),
+    storeCheck: (input) => call<StoreCheck>("store/check", input),
+    storeUpdates: async () => (await call<{ updates: StoreUpdate[] }>("store/updates")).updates,
+    storeInstalled: async () => (await call<{ installed: StorePin[] }>("store/installed")).installed,
+    storeRemap: (input) => call<StoreRemap>("store/remap", input),
+    storeRemove: (file) => call<StoreRemoved>("store/remove", { file }),
+    storeShares: () => call<{ items: StoreShare[]; more: boolean }>("store/shares"),
+    storeUnlist: async (item_id) => void (await call("store/unlist", { item_id })),
+    storeOpenShare: async (url) => (await call<{ item: StoreItem }>("store/open_share", { url })).item,
+    assistSave: async (input) => (await call<{ entry_id: string }>("assist/save", input)).entry_id,
+    assistCheck: (input) => call<DocCheck>("assist/check", input),
+    assistPorts: (entry_id, ports) => call<PublishPreview>("assist/ports", { entry_id, ...(ports ? { ports } : {}) }),
+    storePublish: (input) => call<PublishResult>("store/publish", { ...input }),
+    assistEntry: (entry_id) => call("assist/get", { entry_id }),
+    createDesign: (input) => call<Design>("designs/create", input),
+    updateDesign: async (id, base_rev, design) => saveResult(await call<Saved>("designs/update", { design_id: id, base_rev, design })),
+    deleteDesign: async (id) => void (await call("designs/delete", { design_id: id })),
+    duplicateDesign: (id) => call<Design>("designs/duplicate", { design_id: id }),
+    history: (id) => call<DesignHistory>("designs/history", { design_id: id }),
+    restoreVersion: async (id, rev, base_rev) => saveResult(await call<Saved>("designs/restore", { design_id: id, rev, base_rev })),
+    copyLayout: async (id, from_id, base_rev) => saveResult(await call<Saved>("designs/copy_layout", { design_id: id, from_id, base_rev })),
+    exportDesign: async (id) => (await call<{ yaml: string }>("designs/export", { design_id: id })).yaml,
+    importDesign: (name, yaml) => call<Design>("designs/import", { name, yaml }),
+    listBoards: async () => (await call<{ boards: Board[] }>("boards/list")).boards.map((b) => ({ product: true, ...b })),
+    subscribeThemes: (cb) => subscribe<{ themes: CustomTheme[] }>("themes/subscribe", (e) => cb(e.themes)),
+    createTheme: (input) => call<CustomTheme>("themes/create", { ...input }),
+    updateTheme: (id, changes, rederived = false) => call<CustomTheme>("themes/update", { theme_id: id, ...changes, rederived }),
+    deriveTheme: (id, key, pin, variants) => call<CustomTheme>("themes/derive", { theme_id: id, key, pin, variants }),
+    setStyled: async (key, pin, message, shown) => void (await call("themes/styled", { key, pin, message, shown })),
+    styledWanted: async () => (await call<{ keys: string[] }>("themes/styled_wanted")).keys,
+    duplicateTheme: (id) => call<CustomTheme>("themes/duplicate", { theme_id: id }),
+    deleteTheme: async (id) => void (await call("themes/delete", { theme_id: id })),
+    compile: (design, board, opts = {}) => call<Compiled>("designs/compile", { design, ...(board ? { board } : {}), ...opts }),
+    assign: async (design_id, panel_ids) => (await call<{ panels: Panel[] }>("designs/assign", { design_id, panel_ids })).panels,
+    unassign: async (panel_ids) => (await call<{ panels: Panel[] }>("designs/unassign", { panel_ids })).panels,
+    listPanels: async () => (await call<{ panels: Panel[] }>("panels/list")).panels,
+    subscribePanels: (cb) => subscribe<{ panels: Panel[] }>("panels/subscribe", (e) => cb(e.panels)),
+    subscribeFleet: (cb) => subscribe<Fleet>("panels/subscribe", (e) => cb({ ...e, found: e.found ?? [] })),
+    addPanel: async (input) => (await call<{ entry_id: string }>("panels/add", input)).entry_id,
+    about: () => call<About>("about"),
+    account: () => call<Account | null>("account"),
+    unlinkAccount: async () => void (await call("account/unlink")),
+    linkStatus: () => call<LinkStatus>("link/status"),
+    linkPreview: (design_id, consent) => call<LinkPreview>("link/preview", { design_id, ...(consent ? { consent } : {}) }),
+    linkCreate: (design_id, consent, accepted, mode) => call("link/create", { design_id, consent, accepted, ...(mode ? { mode } : {}) }),
+    linkRevoke: async (link_id) => void (await call("link/revoke", { link_id })),
+    linkResetIdentity: () => call<IdentityReset>("link/reset_identity"),
+    linkCatchUp: async (link_id) => (await call<{ added: number }>("link/catch_up", { link_id })).added,
+    claimReview: (source) => call("claim/review", source),
+    claimApply: (input) => call("claim/apply", input),
+    claimUndo: async (stem) => void (await call("claim/undo", { stem })),
+    assistList: async () => (await call<{ entries: AssistEntry[] }>("assist/list")).entries,
+    subscribeAssist: (cb) => subscribe<{ entries: AssistEntry[]; dropped?: number }>("assist/subscribe", (e) => cb(e.entries, e.dropped ?? 0)),
+    assistGet: (entry_id) => call("assist/get", { entry_id }),
+    assistDelete: async (entry_id) => void (await call("assist/delete", { entry_id })),
+    assistPreview: async (input, onEvent) => {
+      const unsub = await hass().connection.subscribeMessage<PreviewEvent>(onEvent, { type: T + "assist/preview", ...input }, { resubscribe: false });
+      return { stop: () => void unsub().catch(() => {}) };
+    },
+    tryEntry: async (input, onMessage) => {
+      const session = `en-${Date.now().toString(36)}-${(sessions++).toString(36)}`;
+      const unsub = await hass().connection.subscribeMessage<{ leaf?: string; payload?: string; error?: string; would_run?: string[] }>(
+        (m) => {
+          if (m.error) onMessage("error", m.error);
+          else if (m.would_run) onMessage("would_run", JSON.stringify(m.would_run));
+          else if (m.leaf != null && m.payload != null) onMessage(m.leaf, m.payload);
+        },
+        { type: T + "assist/try", session, ...input },
+        { resubscribe: false },
+      );
+      return {
+        emit: (leaf, payload) => call<void>("designs/try_emit", { session, leaf, payload }),
+        stop: () => void unsub().catch(() => {}),
+      };
+    },
+    diagnostics: () => call<Diagnostics>("diagnostics"),
+    deleteSetupData: () => call<SetupData>("setup_data/delete"),
+    forgetPanels: async (panel_ids) => (await call<{ forgotten: string[] }>("panels/forget", { panel_ids })).forgotten,
+    removePanel: async (panel_id) => { await call("panels/remove", { panel_id }); },
+    installBoards: async (q) => (await call<{ boards: InstallBoard[] }>("install/boards", q ? { q } : {})).boards,
+    installSetup: async (id) => ((await call<{ boards: InstallBoard[] }>("install/boards")).boards.find((b) => b.id === id)) ?? null,
+    installLink: (input) => call<InstallLink>("install/link", input),
+    previewBundle: (board) => call<PreviewBundle>("designs/preview_bundle", { board }),
+    compiler: () => call<CompilerInfo>("designs/compiler"),
+    wiring: async () => {
+      const [b, p] = await Promise.all([call<{ inputs: Wiring["inputs"] }>("boards/list"), call<{ items: { entity_id: string; kind: string; offers: Offer[] }[] }>("palette")]);
+      return { inputs: b.inputs, items: Object.fromEntries(p.items.map((i) => [i.entity_id, { kind: i.kind, offers: i.offers }])) };
+    },
+    livePreview: async (input, onEvent) => {
+      const unsub = await hass().connection.subscribeMessage<PreviewEvent>(onEvent, { type: T + "designs/preview", ...boardsOut(input) }, { resubscribe: false });
+      return {
+        update: (design, page, glass) => call<void>("designs/preview_update", { panel_id: input.panel_id, design, page, ...(glass ? { glass } : {}) }),
+        stop: () => void unsub().catch(() => {}),
+      };
+    },
+    tryIt: async (input, onMessage) => {
+      // try_emit finds the session by this name: the websocket library doesn't expose a subscription's id.
+      const session = `ed-${Date.now().toString(36)}-${(sessions++).toString(36)}`;
+      const unsub = await hass().connection.subscribeMessage<{ leaf?: string; payload?: string; error?: string; would_run?: string[] }>(
+        (m) => {
+          if (m.error) onMessage("error", m.error);
+          else if (m.would_run) onMessage("would_run", JSON.stringify(m.would_run));
+          else if (m.leaf != null && m.payload != null) onMessage(m.leaf, m.payload);
+        },
+        { type: T + "designs/try", session, ...boardsOut(input) },
+        { resubscribe: false },
+      );
+      return {
+        emit: (leaf, payload) => call<void>("designs/try_emit", { session, leaf, payload }),
+        stop: () => void unsub().catch(() => {}),
+      };
+    },
+  };
+}
+
+/** Whether the integration answers the design commands (a release without them gets the mock). */
+export async function hasDesignApi(hass: Hass): Promise<boolean> {
+  try {
+    await hass.callWS({ type: T + "boards/list" });
+    return true;
+  } catch (e: any) {
+    return e?.code !== "unknown_command";
+  }
+}

@@ -1,0 +1,1391 @@
+{
+ "actions": {},
+ "bindings": {
+  "t0.change": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "change",
+   "unit": "%"
+  },
+  "t0.first": {
+   "decimal": ".",
+   "default": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "history": "sensor.humidity",
+   "part": "first",
+   "unit": "%"
+  },
+  "t0.range": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "range",
+   "unit": "%"
+  },
+  "t0.read0": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read0",
+   "unit": "%"
+  },
+  "t0.read1": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read1",
+   "unit": "%"
+  },
+  "t0.read10": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read10",
+   "unit": "%"
+  },
+  "t0.read11": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read11",
+   "unit": "%"
+  },
+  "t0.read12": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read12",
+   "unit": "%"
+  },
+  "t0.read13": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read13",
+   "unit": "%"
+  },
+  "t0.read14": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read14",
+   "unit": "%"
+  },
+  "t0.read15": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read15",
+   "unit": "%"
+  },
+  "t0.read16": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read16",
+   "unit": "%"
+  },
+  "t0.read17": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read17",
+   "unit": "%"
+  },
+  "t0.read18": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read18",
+   "unit": "%"
+  },
+  "t0.read19": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read19",
+   "unit": "%"
+  },
+  "t0.read2": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read2",
+   "unit": "%"
+  },
+  "t0.read20": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read20",
+   "unit": "%"
+  },
+  "t0.read21": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read21",
+   "unit": "%"
+  },
+  "t0.read22": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read22",
+   "unit": "%"
+  },
+  "t0.read23": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read23",
+   "unit": "%"
+  },
+  "t0.read3": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read3",
+   "unit": "%"
+  },
+  "t0.read4": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read4",
+   "unit": "%"
+  },
+  "t0.read5": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read5",
+   "unit": "%"
+  },
+  "t0.read6": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read6",
+   "unit": "%"
+  },
+  "t0.read7": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read7",
+   "unit": "%"
+  },
+  "t0.read8": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read8",
+   "unit": "%"
+  },
+  "t0.read9": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "read9",
+   "unit": "%"
+  },
+  "t0.second": {
+   "decimal": ".",
+   "default": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "history": "sensor.humidity",
+   "part": "second",
+   "unit": "%"
+  },
+  "t0.since": {
+   "decimal": ".",
+   "default": "",
+   "history": "sensor.humidity",
+   "part": "since",
+   "unit": "%"
+  },
+  "t0.txt": {
+   "template": "{% if has_value('sensor.humidity') %}{{ (states('sensor.humidity', rounded=True)) | string | replace('.', '.') }}%{% elif is_state('sensor.humidity', 'unavailable') %}Unavailable{% elif is_state('sensor.humidity', 'unknown') %}Unknown{% else %}Entity not available{% endif %}"
+  }
+ },
+ "document": {
+  "classes": {
+   "big": {
+    "color": "fg",
+    "font": "title"
+   },
+   "chip": {
+    "background-color": "surface-2",
+    "border-radius": "3.75mm",
+    "height": "7.5mm",
+    "width": "7.5mm"
+   },
+   "dot": {
+    "background-color": "fg",
+    "border-radius": "1.25mm",
+    "height": "2.5mm",
+    "width": "2.5mm"
+   },
+   "feature": {
+    "background-color": "surface-2",
+    "border-radius": "4.5mm",
+    "color": "fg",
+    "font": "icon",
+    "height": "9mm",
+    "states": {
+     "pressed": {
+      "background-color": "surface-3"
+     }
+    },
+    "width": "9mm"
+   },
+   "fill": {
+    "background-color": "accent",
+    "border-radius": "2mm"
+   },
+   "fill_light": {
+    "background-color": "light",
+    "border-radius": "2mm"
+   },
+   "fill_shade": {
+    "background-color": "shade",
+    "border-radius": "2mm"
+   },
+   "glyph": {
+    "color": "muted",
+    "font": "icon"
+   },
+   "glyph_key": {
+    "font": "icon"
+   },
+   "head": {
+    "border-radius": "2mm",
+    "states": {
+     "pressed": {
+      "background-color": "surface-2"
+     }
+    }
+   },
+   "key": {
+    "background-color": "surface-2",
+    "border-radius": "1.5mm",
+    "color": "fg",
+    "font": "label",
+    "height": "7mm",
+    "states": {
+     "checked": {
+      "background-color": "accent",
+      "background-opacity": 20
+     },
+     "pressed": {
+      "background-color": "surface-3"
+     }
+    }
+   },
+   "lit": {
+    "color": "bg"
+   },
+   "name": {
+    "color": "fg",
+    "font": "label"
+   },
+   "rail": {
+    "background-color": "surface-2",
+    "border-radius": "2mm"
+   },
+   "state": {
+    "color": "muted",
+    "font": "label"
+   },
+   "status": {
+    "color": "fg",
+    "font": "title"
+   },
+   "step": {
+    "background-color": "surface-2",
+    "border-radius": "3.5mm",
+    "color": "fg",
+    "font": "icon",
+    "height": "7mm",
+    "states": {
+     "pressed": {
+      "background-color": "surface-3"
+     }
+    },
+    "width": "7mm"
+   },
+   "tile": {
+    "background-color": "surface-1",
+    "border-color": "outline",
+    "border-radius": "2.5mm",
+    "border-width": 1,
+    "padding": "1.5mm",
+    "states": {
+     "pressed": {
+      "background-color": "surface-2"
+     }
+    }
+   },
+   "title": {
+    "color": "fg",
+    "font": "title"
+   },
+   "tone_cool": {
+    "background-color": "cool"
+   },
+   "tone_danger": {
+    "background-color": "danger"
+   },
+   "tone_heat": {
+    "background-color": "heat"
+   },
+   "tone_light": {
+    "background-color": "light"
+   },
+   "tone_ok": {
+    "background-color": "ok"
+   },
+   "tone_shade": {
+    "background-color": "shade"
+   },
+   "tone_warn": {
+    "background-color": "warn"
+   },
+   "tone_water": {
+    "background-color": "water"
+   },
+   "trace": {
+    "stroke-color": "accent",
+    "stroke-width": 2
+   }
+  },
+  "components": {
+   "history": {
+    "params": {
+     "icon": null,
+     "lines": 1,
+     "name": null,
+     "now": "Now"
+    },
+    "root": {
+     "children": [
+      {
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "align": "center",
+           "children": [
+            {
+             "class": [
+              "glyph"
+             ],
+             "text": {
+              "param": "icon"
+             },
+             "type": "label"
+            }
+           ],
+           "class": [
+            "chip"
+           ],
+           "justify": "center",
+           "type": "col",
+           "when": {
+            "compact": {
+             "hidden": true
+            },
+            "round": {
+             "hidden": true
+            }
+           }
+          },
+          {
+           "children": [
+            {
+             "class": "name",
+             "max-lines": 1,
+             "text": {
+              "param": "name"
+             },
+             "text-overflow": "ellipsis",
+             "type": "label",
+             "width": "fill"
+            },
+            {
+             "class": "big",
+             "text": "{txt}",
+             "type": "label",
+             "width": "fill"
+            }
+           ],
+           "gap": "0.5mm",
+           "justify": "center",
+           "type": "col",
+           "width": "fill"
+          }
+         ],
+         "gap": "2mm",
+         "height": "fill",
+         "style": {
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 0,
+            "state": "{scrub == 1}"
+           }
+          ]
+         },
+         "type": "row",
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 0}"
+           }
+          ]
+         },
+         "text": "{read0}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 1}"
+           }
+          ]
+         },
+         "text": "{read1}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 2}"
+           }
+          ]
+         },
+         "text": "{read2}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 3}"
+           }
+          ]
+         },
+         "text": "{read3}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 4}"
+           }
+          ]
+         },
+         "text": "{read4}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 5}"
+           }
+          ]
+         },
+         "text": "{read5}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 6}"
+           }
+          ]
+         },
+         "text": "{read6}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 7}"
+           }
+          ]
+         },
+         "text": "{read7}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 8}"
+           }
+          ]
+         },
+         "text": "{read8}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 9}"
+           }
+          ]
+         },
+         "text": "{read9}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 10}"
+           }
+          ]
+         },
+         "text": "{read10}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 11}"
+           }
+          ]
+         },
+         "text": "{read11}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 12}"
+           }
+          ]
+         },
+         "text": "{read12}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 13}"
+           }
+          ]
+         },
+         "text": "{read13}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 14}"
+           }
+          ]
+         },
+         "text": "{read14}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 15}"
+           }
+          ]
+         },
+         "text": "{read15}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 16}"
+           }
+          ]
+         },
+         "text": "{read16}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 17}"
+           }
+          ]
+         },
+         "text": "{read17}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 18}"
+           }
+          ]
+         },
+         "text": "{read18}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 19}"
+           }
+          ]
+         },
+         "text": "{read19}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 20}"
+           }
+          ]
+         },
+         "text": "{read20}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 21}"
+           }
+          ]
+         },
+         "text": "{read21}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 22}"
+           }
+          ]
+         },
+         "text": "{read22}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": 50,
+          "y": 50
+         },
+         "class": "big",
+         "max-lines": 1,
+         "style": {
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{round(hr) == 23}"
+           }
+          ]
+         },
+         "text": "{read23}",
+         "text-overflow": "ellipsis",
+         "type": "label",
+         "when": {
+          "compact": {
+           "class": "name"
+          }
+         },
+         "width": "fill"
+        }
+       ],
+       "height": "7.5mm",
+       "padding": 0,
+       "type": "box",
+       "width": "fill"
+      },
+      {
+       "children": [
+        {
+         "at": {
+          "x": "{(round(hr) + 0.5) * 4.1667}",
+          "y": 50
+         },
+         "height": "fill",
+         "style": {
+          "background-color": "accent-container",
+          "border-radius": "0.5mm",
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{scrub == 1}"
+           }
+          ]
+         },
+         "type": "box",
+         "width": "4%"
+        },
+        {
+         "children": [
+          {
+           "binding": {
+            "v": {
+             "$": "first"
+            }
+           },
+           "children": [
+            {
+             "at": {
+              "x": "{(i + 0.5) * 4.1667}",
+              "y": "{100 - v / 2}"
+             },
+             "height": "{v * 1%}",
+             "style": {
+              "background-color": "accent",
+              "border-radius": "0.5mm"
+             },
+             "type": "box",
+             "width": "3%"
+            }
+           ],
+           "count": 12,
+           "type": "repeat"
+          },
+          {
+           "binding": {
+            "v": {
+             "$": "second"
+            }
+           },
+           "children": [
+            {
+             "at": {
+              "x": "{(i + 12.5) * 4.1667}",
+              "y": "{100 - v / 2}"
+             },
+             "height": "{v * 1%}",
+             "style": {
+              "background-color": "accent",
+              "border-radius": "0.5mm"
+             },
+             "type": "box",
+             "width": "3%"
+            }
+           ],
+           "count": 12,
+           "type": "repeat"
+          }
+         ],
+         "height": "fill",
+         "type": "shapes",
+         "width": "fill"
+        },
+        {
+         "at": {
+          "x": "{(round(hr) + 0.5) * 4.1667}",
+          "y": 50
+         },
+         "height": "fill",
+         "style": {
+          "background-color": "fg",
+          "opacity": 0,
+          "while": [
+           {
+            "duration": 0,
+            "opacity": 100,
+            "state": "{scrub == 1}"
+           }
+          ]
+         },
+         "type": "box",
+         "width": "0.3mm"
+        }
+       ],
+       "drag": {
+        "pressed": "scrub",
+        "release": "restore",
+        "start": "press",
+        "x": {
+         "max": 23,
+         "min": 0,
+         "set": "hr",
+         "step": 1
+        }
+       },
+       "height": "fill",
+       "id": "graph",
+       "padding": 0,
+       "type": "box",
+       "width": "fill"
+      },
+      {
+       "align": "center",
+       "children": [
+        {
+         "class": "state",
+         "text": "{since}",
+         "type": "label",
+         "width": "fill"
+        },
+        {
+         "class": "state",
+         "text": {
+          "param": "now"
+         },
+         "type": "label"
+        }
+       ],
+       "gap": "2mm",
+       "type": "row",
+       "width": "fill"
+      },
+      {
+       "align": "center",
+       "children": [
+        {
+         "class": "state",
+         "max-lines": 1,
+         "text": "{range}",
+         "type": "label",
+         "width": "fill"
+        },
+        {
+         "class": "state",
+         "max-lines": 1,
+         "text": "{change}",
+         "type": "label"
+        }
+       ],
+       "gap": "2mm",
+       "type": "row",
+       "when": {
+        "compact": {
+         "hidden": true
+        },
+        "round": {
+         "hidden": true
+        }
+       },
+       "width": "fill"
+      }
+     ],
+     "class": "tile",
+     "gap": "1mm",
+     "type": "col"
+    }
+   }
+  },
+  "globals": {
+   "g.time.hour": 0,
+   "g.time.minute": 0,
+   "g.time.valid": 0
+  },
+  "id": "ha_screen",
+  "lumilang": 1,
+  "root": {
+   "align": "center",
+   "children": [
+    {
+     "align": "center",
+     "children": [
+      {
+       "children": [
+        {
+         "class": "status",
+         "hidden": "{g.time.hour >= 10}",
+         "text": "0",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "text": "{g.time.hour}",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "text": ":",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "hidden": "{g.time.minute >= 10}",
+         "text": "0",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "text": "{g.time.minute}",
+         "type": "label"
+        }
+       ],
+       "gap": 0,
+       "hidden": "{g.time.valid == 0}",
+       "type": "row"
+      }
+     ],
+     "height": "4.3mm",
+     "id": "head",
+     "type": "row",
+     "width": "68.8mm"
+    },
+    {
+     "children": [
+      {
+       "at": [
+        50.0,
+        50.0
+       ],
+       "height": "40.9mm",
+       "icon": "",
+       "id": "t0",
+       "lines": 2,
+       "name": "Humidity",
+       "now": "Now",
+       "type": "history",
+       "width": "68.7mm"
+      }
+     ],
+     "height": "fill",
+     "id": "grid",
+     "type": "box",
+     "width": "68.8mm"
+    },
+    {
+     "height": "3.9mm",
+     "id": "dots",
+     "type": "row",
+     "width": "68.8mm"
+    }
+   ],
+   "gap": 0,
+   "height": "fill",
+   "style": {
+    "background-color": "bg"
+   },
+   "type": "col",
+   "width": "fill"
+  }
+ },
+ "state": {
+  "t0.hr": -1,
+  "t0.scrub": 0
+ }
+}

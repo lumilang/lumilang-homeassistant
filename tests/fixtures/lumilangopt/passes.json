@@ -1,0 +1,515 @@
+{
+ "_": "Small documents that give every optimiser pass something to do, for the equivalence gate (scripts/lumilangopt_equiv.py) and tests/test_lumilangopt.py.",
+ "lines": {
+  "lumilang": 1,
+  "id": "opt_lines",
+  "classes": {
+   "thick": {
+    "stroke-color": "fg",
+    "stroke-width": "1.5mm"
+   },
+   "thin": {
+    "stroke-color": "accent",
+    "stroke-width": 2
+   },
+   "faint": {
+    "stroke-color": "fg",
+    "stroke-width": "1mm",
+    "opacity": 50
+   }
+  },
+  "root": {
+   "type": "box",
+   "width": "fill",
+   "height": "fill",
+   "children": [
+    {
+     "type": "shapes",
+     "at": [
+      50,
+      50
+     ],
+     "width": "90%",
+     "height": "90%",
+     "children": [
+      {
+       "type": "line",
+       "class": "thick",
+       "points": [
+        [
+         5,
+         10
+        ],
+        [
+         30,
+         40
+        ]
+       ]
+      },
+      {
+       "type": "line",
+       "class": "thick",
+       "points": [
+        [
+         30,
+         40
+        ],
+        [
+         60,
+         15
+        ]
+       ]
+      },
+      {
+       "type": "line",
+       "class": "thick",
+       "points": [
+        [
+         60,
+         15
+        ],
+        [
+         90,
+         45
+        ],
+        [
+         95,
+         20
+        ]
+       ]
+      },
+      {
+       "type": "line",
+       "class": "thin",
+       "points": [
+        [
+         5,
+         60
+        ],
+        [
+         50,
+         90
+        ]
+       ]
+      },
+      {
+       "type": "line",
+       "class": "thin",
+       "points": [
+        [
+         50,
+         90
+        ],
+        [
+         95,
+         60
+        ]
+       ]
+      },
+      {
+       "type": "line",
+       "class": "faint",
+       "points": [
+        [
+         5,
+         75
+        ],
+        [
+         40,
+         55
+        ]
+       ]
+      },
+      {
+       "type": "line",
+       "class": "faint",
+       "points": [
+        [
+         40,
+         55
+        ],
+        [
+         70,
+         95
+        ]
+       ]
+      },
+      {
+       "type": "line",
+       "class": "thin",
+       "points": [
+        [
+         10,
+         50
+        ],
+        [
+         20,
+         50
+        ]
+       ]
+      },
+      {
+       "type": "line",
+       "class": "thick",
+       "points": [
+        [
+         20,
+         50
+        ],
+        [
+         30,
+         52
+        ]
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "defaults": {
+  "lumilang": 1,
+  "id": "opt_defaults",
+  "classes": {
+   "cell": {
+    "background-color": "accent",
+    "border-radius": "1mm"
+   },
+   "narrow": {
+    "background-color": "warn",
+    "width": "30%"
+   },
+   "tall": {
+    "background-color": "ok",
+    "when": {
+     "wide": {
+      "height": "40%"
+     }
+    }
+   },
+   "ink": {
+    "stroke-color": "fg",
+    "fill-color": "surface-2",
+    "stroke-width": 2
+   }
+  },
+  "root": {
+   "type": "box",
+   "width": "fill",
+   "height": "fill",
+   "children": [
+    {
+     "type": "shapes",
+     "at": [
+      30,
+      50
+     ],
+     "width": "40%",
+     "height": "60%",
+     "children": [
+      {
+       "type": "box",
+       "class": "cell",
+       "width": "100%",
+       "height": "100%",
+       "at": [
+        50,
+        50
+       ]
+      },
+      {
+       "type": "box",
+       "class": "narrow",
+       "width": "100%",
+       "height": "20%",
+       "at": [
+        50,
+        50
+       ]
+      },
+      {
+       "type": "box",
+       "class": "tall",
+       "width": "50%",
+       "height": "100%",
+       "at": {
+        "x": 50,
+        "y": 50
+       }
+      },
+      {
+       "type": "box",
+       "class": "cell",
+       "style": {
+        "width": "10%"
+       },
+       "width": "100%",
+       "height": "10%"
+      },
+      {
+       "type": "polygon",
+       "class": "ink",
+       "width": "100%",
+       "height": "100%",
+       "at": [
+        50,
+        50
+       ],
+       "points": [
+        [
+         20,
+         20
+        ],
+        [
+         80,
+         30
+        ],
+        [
+         50,
+         90
+        ]
+       ]
+      },
+      {
+       "type": "repeat",
+       "count": 3,
+       "children": [
+        {
+         "type": "line",
+         "class": "ink",
+         "width": "100%",
+         "height": "100%",
+         "at": [
+          50,
+          50
+         ],
+         "points": [
+          [
+           10,
+           "{20 + i * 30}"
+          ],
+          [
+           90,
+           "{20+i*30}"
+          ]
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "box",
+     "class": "cell",
+     "width": "100%",
+     "height": "20%",
+     "at": [
+      75,
+      50
+     ]
+    }
+   ]
+  }
+ },
+ "classes": {
+  "lumilang": 1,
+  "id": "opt_classes",
+  "state": {
+   "on": 1
+  },
+  "classes": {
+   "card": {
+    "background-color": "surface-2",
+    "border-radius": "1.5mm",
+    "padding": "1mm"
+   },
+   "panel": {
+    "background-color": "surface-2",
+    "border-radius": "1.5mm",
+    "padding": "1mm"
+   },
+   "lit": {
+    "background-color": "accent"
+   },
+   "glow": {
+    "background-color": "accent"
+   },
+   "dim": {
+    "background-color": "surface-3"
+   },
+   "never": {
+    "background-color": "warn"
+   },
+   "big": {
+    "font": "title",
+    "color": "fg"
+   },
+   "huge": {
+    "font": "title",
+    "color": "fg"
+   }
+  },
+  "root": {
+   "type": "col",
+   "width": "fill",
+   "height": "fill",
+   "gap": "1mm",
+   "children": [
+    {
+     "type": "box",
+     "class": "card",
+     "width": "fill",
+     "height": "8mm"
+    },
+    {
+     "type": "box",
+     "class": [
+      "panel",
+      "dim",
+      "glow"
+     ],
+     "width": "fill",
+     "height": "8mm"
+    },
+    {
+     "type": "box",
+     "class": [
+      "dim",
+      "{on == 1 ? 'lit' : 'card'}"
+     ],
+     "width": "fill",
+     "height": "8mm"
+    },
+    {
+     "type": "box",
+     "class": "dim",
+     "width": "fill",
+     "height": "8mm",
+     "when": {
+      "compact": {
+       "class": "glow"
+      }
+     }
+    },
+    {
+     "type": "label",
+     "class": [
+      "huge"
+     ],
+     "text": "Same"
+    },
+    {
+     "type": "label",
+     "class": "big",
+     "text": "Same"
+    }
+   ]
+  }
+ },
+ "lists": {
+  "lumilang": 1,
+  "id": "opt_lists",
+  "state": {
+   "on": 1
+  },
+  "classes": {
+   "chip": {
+    "background-color": "surface-2",
+    "border-radius": "1.5mm",
+    "padding": "1mm",
+    "color": "fg",
+    "while": [
+     {
+      "state": "pressed",
+      "background-color": "surface-3"
+     }
+    ]
+   },
+   "warm": {
+    "background-color": "warn",
+    "color": "bg"
+   },
+   "tall": {
+    "height": "9mm",
+    "while": [
+     {
+      "state": "pressed",
+      "background-color": "accent"
+     }
+    ]
+   },
+   "cold": {
+    "background-color": "accent"
+   }
+  },
+  "root": {
+   "type": "col",
+   "width": "fill",
+   "height": "fill",
+   "gap": "1mm",
+   "children": [
+    {
+     "type": "label",
+     "class": [
+      "chip",
+      "warm",
+      "tall"
+     ],
+     "text": "One",
+     "on": {
+      "tap": "one.tap"
+     }
+    },
+    {
+     "type": "label",
+     "class": [
+      "chip",
+      "warm",
+      "tall"
+     ],
+     "text": "Two",
+     "on": {
+      "tap": "two.tap"
+     }
+    },
+    {
+     "type": "label",
+     "class": [
+      "chip",
+      "warm",
+      "tall"
+     ],
+     "text": "Three"
+    },
+    {
+     "type": "label",
+     "class": [
+      "chip",
+      "warm",
+      "tall"
+     ],
+     "text": "Four",
+     "style": {
+      "color": "muted"
+     }
+    },
+    {
+     "type": "label",
+     "class": [
+      "warm",
+      "chip"
+     ],
+     "text": "Five"
+    },
+    {
+     "type": "label",
+     "class": [
+      "chip",
+      "{on == 1 ? 'cold' : ''}"
+     ],
+     "text": "Six"
+    }
+   ]
+  }
+ }
+}

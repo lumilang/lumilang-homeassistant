@@ -1,0 +1,734 @@
+/* The editor's websocket contract with the integration: docs/api.md §1. */
+import type { CompilerInfo } from "../compile/index";
+import type { Wired, Wiring } from "../model/wiring";
+import type { Json } from "../compile/py";
+
+export type Size = "1x1" | "2x1" | "2x2";
+export const SIZES: Size[] = ["1x1", "2x1", "2x2"];
+
+/** A UI-66 `while` entry: exactly one condition, then a look and optional timing. `state` is a panel state or a value
+ * string (`{state == 'on'}`); `$` and `expr` are an entry saved before the value language. */
+export interface WhileEntry {
+  state?: string;
+  $?: string;
+  expr?: string;
+  [look: string]: unknown;
+}
+
+export type ActionSeq = Record<string, unknown>[];
+/** spec.py's `tap`: toggle, none, or an action sequence. */
+export type Tap = "toggle" | "none" | ActionSeq;
+/** A tile's `hold`: an action sequence, a page, the panel's sheet, or nothing. */
+export type Hold = ActionSeq | { page: number } | "more_info" | "none";
+
+export interface Tile {
+  entity?: string;
+  tile?: string;
+  size?: Size;
+  /** Its cell on a grid page, [column, row] from the top left (HA-50); unset, or taken, the first free one. */
+  at?: [number, number];
+  name?: string;
+  icon?: string;
+  tap?: Tap;
+  hold?: Hold;
+  /** What the tile shows of what the entity offers (inspector "Shows"); absent means all it has. */
+  features?: string[];
+  while?: WhileEntry[];
+  page?: number;
+  min?: number;
+  max?: number;
+  /** A script tile: the field its control drives (HA-25); absent, the tile is a button. */
+  field?: string;
+  /** A script tile: its other fields' constants. */
+  data?: Record<string, Json>;
+  /** An alarm panel's 2x2 tile: its keys arm and disarm it (never with a code); absent, it only shows (HA-74). */
+  write?: boolean;
+  /** Wired by hand: any entity is accepted, and what can still be checked is (display-fleet HA-5). */
+  override?: boolean;
+}
+
+/** How a page lays its tiles out (spec.py `LAYOUTS`, docs/ux/layouts.md): pages of a grid, one scrolling grid, one snapping
+ * strip, one tile a screen, a grid under its first tile drawn across the glass (hero), one scrolling column (list), the
+ * first tile as tall as the page beside a grid (split), or one scrolling grid in groups under headings (sections). */
+export type Layout = "grid" | "scroll" | "carousel" | "focus" | "hero" | "list" | "split" | "sections" | "bedside";
+export const LAYOUTS: Layout[] = ["grid", "scroll", "carousel", "focus", "hero", "list", "split", "sections", "bedside"];
+/** The layouts a person is offered ("one tile per page" read as one huge tile): `focus` is
+ * no choice any more. A design that chose it keeps it and compiles as before, and a round or narrow
+ * glass still shows one tile a screen by itself (HA-58). */
+export const OFFERED: Layout[] = LAYOUTS.filter((l) => l !== "focus");
+/** The layouts that keep every tile on one screen and scroll it. */
+export const SCROLLING: Layout[] = ["scroll", "carousel", "list", "sections"];
+
+export type Header = "status" | "title" | "none";
+
+export interface Page {
+  title?: string;
+  /** Overrides the design's layout for this page. */
+  layout?: Layout;
+  /** A grid page's tiles grow over the cells it leaves free. */
+  fill?: boolean;
+  tiles: Tile[];
+}
+
+export interface Design {
+  id: string;
+  name: string;
+  title?: string;
+  board: string;
+  theme?: string;
+  /** How every tile, sheet and alert is drawn: Standard, Material or Glass (styles.py); absent is Standard. */
+  look?: string;
+  /** Unset: a grid (a round or narrow glass shows one tile a screen). */
+  layout?: Layout;
+  /** The line over the grid: the panel's time (unset), the page's title, or nothing (HA-50). */
+  header?: Header;
+  area_id?: string | null;
+  rev: number;
+  created?: string;
+  updated?: string;
+  pages: Page[];
+  panels: string[];
+  /** The `ha` library it was saved with, and compiles with until it is dropped (null) to take the one in use (HA-10). */
+  library?: { version: string; sha256: string } | null;
+  /** Its broken bindings, as HA last checked them (display-fleet HA-11); not part of what is saved. */
+  broken?: number;
+}
+
+export interface Board {
+  id: string;
+  name: string;
+  w: number;
+  h: number;
+  dpi: number;
+  shape: "rect" | "round";
+  touch: boolean;
+  color: string;
+  nodes: number;
+  price_usd?: number | null;
+  info_url?: string;
+  vendor?: string;
+  diagonal_in?: number;
+  kind?: "lcd" | "amoled" | "epaper";
+  note?: string | null;
+  mm?: [number, number];
+  caps?: string[];
+  recommended?: boolean;
+  /** A product board: the fallback list marks them; boards/list only lists products. */
+  product?: boolean;
+}
+
+export type Severity = "error" | "warning" | "info";
+
+export interface Finding {
+  severity: Severity;
+  code: string;
+  message: string;
+  /** The tile's position in the design's flat order (all pages, in order). */
+  index?: number;
+  page?: number;
+  /** `layout_fallback` / `layout_budget`: the layout asked, what the board shows instead, and why. */
+  layout?: Layout | null;
+  to?: Layout;
+  why?: "touch" | "round" | "narrow";
+  /** `layout_budget`: the screens the page was cut into, and the tiles the first holds. */
+  pages?: number;
+  tiles?: number;
+  /** `shortened`: the size asked, and the size it's shown at. */
+  size?: Size;
+  fitted?: Size;
+  /** `binding_*`: the tile's input the check is about (wiring.py KIND_INPUTS' name: setpoint, brightness…). */
+  binding?: string;
+  /** `binding_missing`: the entity, its attribute or the action Home Assistant lacks. */
+  entity?: string;
+  attribute?: string;
+  service?: string;
+}
+
+export interface LaidTile {
+  index: number;
+  /** The design page it comes from. */
+  page?: number;
+  page_index: number;
+  tid?: string;
+  entity?: string;
+  col: number;
+  row: number;
+  span: number;
+  rows: number;
+  size: Size;
+  shown_size: Size;
+  /** Shown smaller than asked, at `fitted`: as asked it's taller than the glass. */
+  short?: boolean;
+  fitted?: Size;
+  /** A split page's first tile: it holds the left of every row, as tall as the page. */
+  lead?: boolean;
+  /** On a filled screen: the columns and rows the tile holds of its own, before it grew over free cells. */
+  seat?: [number, number];
+}
+
+export interface LaidPage {
+  page: number;
+  title?: string;
+  /** The layout this screen is laid out in; absent when it is the glass's own (a grid, or focus on a round one). */
+  layout?: Layout;
+  /** A filled screen's rows, sharing the glass's height; absent: the glass's own. */
+  rows?: number;
+  tiles: LaidTile[];
+}
+
+export type Verdict = "fits" | "split" | "focus" | "scrolls";
+
+export interface Compiled {
+  ok?: boolean;
+  board?: string;
+  columns?: number;
+  pages: number;
+  layout: LaidPage[];
+  findings: Finding[];
+  verdict?: Verdict;
+  /** A touch glass that pages draws its dots under the grid: their strip, mm (`dots`), and whether it does. */
+  dots?: number | null;
+  dotted?: boolean;
+  /** The sheets its tiles bring, over every page (the editor's own layout only). */
+  sheets?: number;
+  /** The rows the board shows below a title, and by tile index the sizes taller than that (rows each needs). */
+  rows_fit?: number;
+  tall?: Record<string, Partial<Record<Size, number>>>;
+  screen?: Screen | null;
+  /** Each binding's type check, by tile (designs/compile; the integration's only). */
+  wiring?: Wired[];
+}
+
+/** A compiled page as a panel is sent it: `values` are its bindings as they are now, `theme` its dn/lumilang/theme. */
+export interface Screen {
+  document: unknown;
+  state: Record<string, unknown>;
+  values?: Record<string, unknown>;
+  theme?: unknown;
+  /** The compiled page this is. */
+  page: number;
+}
+
+/** A `dn/lumilang/theme` message. */
+export interface ThemeMessage { seed?: string; mode?: string; colors?: Record<string, string> }
+/** A theme in one mode: a seed, a direction (none: a YAML theme that leaves it to the panel) and colour overrides, with
+ * the message a panel is sent and every token as it shows them, as the editor derived them (null: not derived yet). */
+export interface ThemeVariant {
+  seed: string;
+  direction: string | null;
+  overrides: Record<string, string>;
+  message: ThemeMessage | null;
+  shown?: Record<string, string>;
+}
+export type ThemeMode = "dark" | "light" | "night";
+/** A custom theme (themes.py): one variant, or a dark and a light one following Home Assistant's mode, derived with
+ * lumilang-theme at `pin`. Made in the editor, or registered in YAML (`read_only`, `key` its content). A design wears it
+ * as its look `custom:<id>`. */
+export interface CustomTheme {
+  id: string;
+  name: string;
+  variants: Partial<Record<ThemeMode, ThemeVariant>>;
+  pin: string | null;
+  source?: "editor" | "yaml";
+  read_only?: boolean;
+  /** Derived again for a newer lumilang-theme since it was last saved. */
+  rederived?: boolean;
+  key?: string;
+  rev?: number;
+}
+export interface ThemeInput {
+  name: string;
+  variants: Partial<Record<ThemeMode, ThemeVariant & { message: ThemeMessage; shown: Record<string, string> }>>;
+  pin: string;
+}
+
+export interface SaveResult {
+  design: Design;
+  updates: { panel_id: string; updated: boolean; why?: string }[];
+  /** The name asked for was taken: the design was saved under a numbered one (HA-56). */
+  renamed?: boolean;
+}
+
+/** A design's saved versions (designs/history, lumilang-ha issue 247): newest first, the last `max` kept, `dropped` older saves gone. */
+export interface DesignVersion { rev: number; saved: string; name: string; pages: number; tiles: number; room?: boolean }
+export interface DesignHistory { versions: DesignVersion[]; kept: number; saves: number; dropped: number; max: number }
+
+/** unknown: not heard for 3 minutes after saying online (the broker kept its "online"), or not heard at all yet. */
+export type PanelStatus = "online" | "offline" | "attention" | "unknown";
+
+export interface Panel {
+  panel_id: string;
+  device_id?: string;
+  name: string;
+  area_id?: string | null;
+  status: PanelStatus;
+  since?: string | null;
+  /** Its last live message (not a retained one). */
+  last_seen?: string | null;
+  design_id?: string | null;
+  screen?: string | null;
+  board: string | null;
+  fw?: string | null;
+  virtual?: boolean;
+  /** Removing it revokes its broker login, which restarts the Mosquitto add-on. */
+  broker_restart_on_delete?: boolean;
+  /** The colour tokens it defines: its own theme contract's, else lumilang-theme's. */
+  theme_tokens?: string[];
+  /** Why it needs attention: each open repair of it, by its translation key (websocket.py `_attention`). */
+  attention?: { issue_id: string; key: string | null; placeholders?: Record<string, string> }[];
+  /** The glass it announced: its size, and the features (`caps`) a document for it may use. */
+  display?: { w: number; h: number; dpi?: number; shape?: string; caps?: string[] } | null;
+}
+
+/** Why a panel the broker shows can't be added by hand (seen.py). */
+export type FoundReason = "no_remote" | "version" | "unreadable" | "no_announce" | "install_link";
+
+/** A panel a broker shows that is not added (docs/api.md `panels/list`'s `found`). */
+export interface FoundPanel {
+  panel_id: string;
+  name?: string | null;
+  board?: string | null;
+  fw?: string | null;
+  via: string;
+  broker?: string | null;
+  /** connecting: heard, its announce not here yet (seen.py ANNOUNCE_GRACE); it can't be added until it is. */
+  state: "waiting" | "connecting" | "blocked";
+  reason?: FoundReason | null;
+  ignored: boolean;
+  /** A live message since `listening_since`; else only what the broker kept. */
+  heard: boolean;
+  last_seen?: string | null;
+}
+
+export interface Fleet {
+  panels: Panel[];
+  found: FoundPanel[];
+  listening_since?: string | null;
+}
+
+export interface About {
+  version: string;
+  /** The commit and ref scripts/install_into_config.sh installed; null for a copy put there by hand. */
+  sha?: string | null;
+  ref?: string | null;
+}
+
+/** lumilang/account (account.py, HA-42): the linked account, if any. */
+export interface Account {
+  entry_id: string;
+  name: string | null;
+  state: "signed_in" | "unreachable" | "signed_out";
+}
+
+/** lumilang/link/* (link.py, HA-80): what an assistant link would share, and the links open now. */
+export interface LinkConsent { domains: string[]; names: boolean; areas: boolean; safety: string[]; exclude: string[] }
+export interface LinkPreview {
+  consent: LinkConsent;
+  domains: { domain: string; count: number; ticked: boolean }[];
+  safety: { group: string; count: number; ticked: boolean }[];
+  catalog: unknown;
+  pad: { origin: { id: string; rev: number } | null; documents: number; sidecar: boolean; entity_ids: string[]; bytes: number } | null;
+  /** What `linkCreate` must quote: the exact answer that was looked at. */
+  sha: string;
+}
+/** lumilang/assist/list (assist.py, HA-81): one render an assistant made, without its bulk. */
+export interface AssistEntry {
+  id: string;
+  time: string;
+  link: string;
+  board: string | null;
+  errors: number;
+  warnings: number;
+  /** Touch and layout findings of the cloud's own check; they never gate the picture. */
+  touch_errors: number | null;
+  findings: { id: string; path: string; severity: string; message: string }[];
+  pictures: number;
+  /** Pulled after a missed push, not pushed: not yet drawn by the cloud. */
+  caught_up: boolean;
+  /** The theme the cloud drew it in (the home's look); Try it and Preview wear it. */
+  theme?: ThemeMessage | null;
+  /** HA's hash of the document (assist_history.digest). */
+  version?: string;
+  /** Made in HA's own editor (assist/save) from the entry whose document hashes to `base_version`. */
+  edited?: boolean;
+  base_version?: string | null;
+  /** Copied from the store (store/reuse). */
+  source?: { item: string; version: string } | null;
+}
+/** lumilang/claim/* (claim.py, HA-82): what claiming an assistant's work as a screen file pair would do. */
+export type ClaimSource = { entry_id: string } | { link_id: string } | { url: string };
+export interface ClaimPad {
+  pad_id: string;
+  pages: number;
+  sidecar: boolean;
+  /** New against the current design; null when there is no design to compare with. */
+  diff: {
+    pages: [number, number];
+    nodes: [number, number];
+    entities_added: string[];
+    entities_removed: string[];
+    texts_added: string[];
+    texts_removed: string[];
+  } | null;
+  introduced: { entity_id: string; problem: "unknown_entity" | "safety" | null }[];
+  /** State keys bound to nothing: saved with sample or empty state. */
+  needs_entity: string[];
+  findings: { id: string; path: string; severity: string; message: string; page?: string }[];
+  errors: number;
+  warnings: number;
+  skipped: string[];
+  problems: string[];
+}
+export interface ClaimReview {
+  claim_id: string;
+  source: "entry" | "link" | "token";
+  name: string;
+  pads: ClaimPad[];
+  /** Screen files an earlier claim wrote at the proposed name: what a replace would overwrite. */
+  existing: string[];
+  blocked: boolean;
+  keep_seconds: number;
+}
+export interface ClaimResult {
+  files: { file: string; sidecar: string; stem: string }[];
+  folder: string;
+  /** The stems a replace overwrote, which `claimUndo` puts back. */
+  undo: string[];
+  /** null: nothing to hand over; false: written here, the cloud could not be told. */
+  handed_over: boolean | null;
+}
+export interface LinkStatus {
+  enabled: boolean;
+  /** The cloud address is plain http outside the home network: nothing is dialled (lumilang-ha issue 247). */
+  insecure?: boolean;
+  state: "closed" | "connecting" | "online" | "backoff";
+  links: { id: string; expires_at: number; first_seen: number | null; others: number; ops: number; missed: number; pad_gone: boolean }[];
+  /** INTERIM (SRV-24): who Home Assistant signs in to the cloud as; dates only, never the id or the secret. */
+  identity?: { kind: "account" | "installation"; made_at: number | null; used: boolean; renewed: { at: number; why: "reset" | "restored" } | null };
+}
+
+/** What a reset of the assistant identity did (lumilang/link/reset_identity). */
+export interface IdentityReset { revoked: number; unreached: number; hub: "retired" | "unsupported" | "unreachable" | "account" | "unused" }
+
+/** lumilang/diagnostics (checks.py). */
+export interface Diagnostics {
+  integration: About | null;
+  brokers: { kind: "ha" | "fleet"; state: "connected" | "down" | "missing"; broker?: string }[];
+  panels: (Pick<Panel, "panel_id" | "name" | "status" | "since" | "last_seen" | "board" | "fw" | "virtual"> & {
+    screen: boolean; render?: string | null; refused?: string | null; dn: "ok" | "unreadable" | null;
+  })[];
+  /** The setup records this Home Assistant sent; absent: the integration predates them. */
+  setup_data?: SetupData | null;
+  found: FoundPanel[];
+  listening_since?: string | null;
+  issues: string[];
+  entries_not_loaded: { title: string; state: string; reason?: string | null }[];
+}
+
+/** lumilang/setup_data (fingerprint.py): the setup records an earlier release sent when a board was identified. */
+export interface SetupData {
+  /** Records it sent and keeps the key for. */
+  sent: number;
+  /** Records deleted here that the service has not confirmed yet (retried hourly). */
+  undeleted: number;
+  /** After a delete: what was deleted now, and what is left to retry. */
+  deleted?: number;
+  failed?: number;
+}
+
+/** A board the install dialog offers (install.py `install/boards`): HA-84. `px` and `mm` are null when the register has no size. */
+export interface InstallBoard {
+  id: string;
+  name: string;
+  vendor?: string | null;
+  chip?: string | null;
+  px: [number, number] | null;
+  mm: [number, number] | null;
+  diagonal_in?: number | null;
+  shape: "rect" | "round";
+  touch: boolean;
+  kind: "lcd" | "amoled" | "epaper";
+  experimental: boolean;
+  note?: string | null;
+  /** Set on the rows offered while the board service is unreachable: the boards built into the panel firmware (HA-85). */
+  builtin?: boolean;
+}
+
+export interface InstallLink {
+  url: string;
+  panel_id: string;
+  /** Unix seconds. */
+  expires: number;
+  broker: "minted" | "typed";
+  /** Minting the login restarts HA's MQTT broker briefly (#58). */
+  broker_restart?: boolean;
+}
+
+export interface PreviewBundle {
+  url: string;
+  fw: string;
+  /** `color`: the board's colour format (display.py), the one its renderer draws in. */
+  display: { w: number; h: number; dpi: number; shape: string; color?: string };
+  /** The bundle carries render-2x.wasm; false or absent, it is never asked for. */
+  x2?: boolean;
+}
+
+export type PreviewEvent = { would_run?: string[]; tapped?: boolean; ended?: string; error?: string };
+
+/** The glass the editor shows an HA look on; the preview on a panel wears it too. */
+export type Glass = "light" | "dark";
+
+export interface LivePreview {
+  update(design: Design, page: number, glass?: Glass): Promise<void>;
+  stop(): void;
+}
+
+export interface TrySession {
+  emit: (leaf: string, payload: string) => Promise<void>;
+  stop: () => void;
+}
+
+/** The screen file a store install wrote and pinned (HA-76): which item and version, and the hash of the bytes. */
+export interface StorePin { item: string; version: string; sha256: string; label?: string; seq?: number; file: string;
+  /** Installed from a share link (an unlisted design): its token. */
+  share?: string;
+  /** The person's mapping it was installed with (port key -> entity id), and the panels showing it now. */
+  mapping?: PortMapping; panel_ids?: string[] }
+export interface StoreEntry { id: string; version: string; title: string; summary: string; boards: string[]; tags: string[]; licensed: boolean; label?: string; seq?: number; installed?: StorePin | null }
+/** What an install wrote and where; `shown` false says why in `problem` (the files stay, with a Repair). */
+export interface StoreInstall { file: string; sidecar: string; folder: string; panel_id: string; pin: Omit<StorePin, "file">; sample_values: boolean; replaced: boolean; shown: boolean;
+  /** The panel is online: false means it was sent, and the panel shows it once it is back. */
+  online?: boolean; problem: string | null; findings?: AdoptFinding[]; unmapped?: string[] }
+export interface StoreList { state: "off" | "ok" | "offline"; reason?: string; items: StoreEntry[] }
+
+/* The store page (store/*): browse, rate, adopt by mapping ports to this home's entities, publish (PLAN §4.1). */
+export type StoreSort = "rating" | "installs" | "new";
+export interface StoreQuery { q?: string; tag?: string; board?: string; sort?: StoreSort; cursor?: string; bindable_only?: boolean }
+export interface StoreRating { avg: number | null; count: number; score: number }
+export interface StorePortBrief { name: string; domain: string; required: boolean; device_class?: string | null; direction?: "in" | "out" }
+export interface StoreItem extends StoreEntry {
+  author: string | null;
+  official: boolean;
+  installs: number;
+  updated_at: string | null;
+  rating: StoreRating | null;
+  ports: StorePortBrief[];
+  forked_from: { item_id: string; version_id: string; seq: number; title: string } | null;
+  /** Every required port's domain has an entity in this home. */
+  bindable: boolean;
+  missing_domains: string[];
+  /** A newer version than the installed one. */
+  update: { version: string; label?: string; seq?: number } | null;
+  /** Opened from a share link (an unlisted design): the link's token. */
+  share?: string;
+}
+export interface StorePage extends Omit<StoreList, "items"> { items: StoreItem[]; next: string | null }
+export interface StoreVersion { id: string; seq: number; label?: string; changelog?: string | null; created_at?: string; yanked?: boolean; license?: string | null }
+export interface RatingRow { id?: string; author: string | null; stars: number; comment: string | null; created_at: string; updated_at: string; version_seq?: number | null }
+export interface MyRating { stars: number; comment: string | null; updated_at?: string; created_at?: string }
+export interface StoreItemDetail {
+  item: StoreItem & { description: string; versions: StoreVersion[] };
+  ratings: { summary: { avg: number | null; count: number; hist: number[] }; ratings: RatingRow[]; next: string | null } | null;
+  mine: MyRating | null;
+  /** An account is linked (rating and publishing need one). */
+  account: boolean;
+}
+export type WhyMatch = "domain" | "device_class" | "unit" | "area" | "name";
+export interface PortCandidate { entity_id: string; name: string; area: string | null; state: string; unit: string | null; score: number; why: WhyMatch[] }
+export interface StorePort {
+  key: string;
+  direction: "in" | "out";
+  domain: string;
+  device_class?: string | null;
+  unit?: string | null;
+  attribute?: string | null;
+  as?: string | null;
+  name_hint?: string | null;
+  required: boolean;
+  /** A lock, alarm, cover or garage/gate/door port: never picked by itself. */
+  safety: boolean;
+  sample?: unknown;
+  candidates: PortCandidate[];
+  /** The one strong candidate, picked for the person (never for a safety port). */
+  auto?: string | null;
+}
+export interface StorePorts { source: "bindings" | "state_keys"; ports: StorePort[] }
+/** Port key -> entity id. */
+export type PortMapping = Record<string, string>;
+export interface AdoptFinding { port?: string; code: string; level: "error" | "warning"; detail?: { have?: string; want?: string } }
+export interface StoreCheck { ok: boolean; findings: AdoptFinding[] }
+export interface StoreUpdate { file: string; panel_ids: string[]; pin: StorePin; title?: string; mapping?: PortMapping; latest: { id: string; seq: number; label?: string; changelog?: string | null }; new_ports: string[] }
+export interface StoreRemap { file: string; findings: AdoptFinding[]; unmapped: string[] }
+export interface StoreRemoved { removed: string[]; panels: string[]; kept: string[] }
+/** One of the account's own store items (My shares). */
+export interface StoreShare { id: string; title: string; visibility: PublishTarget; versions: number; updated_at: string | null; share_url: string | null;
+  submission: { id: string; target: "unlisted" | "public"; approve_url: string; expires_at: string | null } | null }
+/** A port as publishing proposes it: `from` is the key the document reads now (an entity id), `key` its shared name. */
+export interface PublishPort { from: string; key: string; domain: string; device_class?: string | null; unit?: string | null; attribute?: string | null; as?: string | null; name_hint: string; required: boolean }
+export interface PublishPreview { ports: PublishPort[]; document: unknown; bindings: { format: 1; ports: unknown[] }; state: Record<string, unknown>; leaks: { path: string; why: string }[] }
+export type PublishTarget = "private" | "unlisted" | "public";
+export interface PublishInput { entry_id: string; title: string; summary: string; tags: string[]; license: string; changelog?: string; ports: PublishPort[]; target: PublishTarget }
+/** A gate line that keeps a link or listing back, in the store's own words. */
+export interface GateLine { id: string; status: string; what: string; fix: string }
+export interface PublishResult { item_id: string; version_id: string; seq: number; created: boolean; submission?: { id: string; approve_url: string; status: string } | null;
+  /** The draft is saved but the store's checks refused the link or listing: which ones. */
+  gate?: { target: PublishTarget; failed: GateLine[] } }
+export interface DocCheck { errors: { path: string; message: string }[]; findings: { id: string; path: string; severity: string; message: string }[] }
+
+/** Everything the editor asks of the integration. `ws.ts` is the real one; `mock.ts` serves tests and dev mode. */
+export interface Api {
+  readonly kind: "ws" | "mock";
+  listDesigns(): Promise<Design[]>;
+  subscribeDesigns(cb: (designs: Design[]) => void): Promise<() => void>;
+  getDesign(id: string): Promise<Design>;
+  /** The designs of the store the person set (HA-30): `off` without an address (the pinned cards stay), `offline` when it did not answer. */
+  store?(): Promise<StoreList>;
+  /** One store design, checked by the integration, for a card's preview. */
+  storeDocument?(version: string): Promise<unknown>;
+  /** Show a store design on a panel as a screen file with the sample values it carries (HA-76); rejects with the reason as `code`. */
+  storeInstall?(input: { item: string; version: string; panelId: string; name: string; mapping?: PortMapping }): Promise<StoreInstall>;
+  /** The store page's list (store/list): searched, sorted, a page at a time; absent: an integration before it. */
+  storeList?(query: StoreQuery): Promise<StorePage>;
+  /** `share` is the token of the share link an unlisted design was opened or installed with. */
+  storeItem?(item: string, share?: string): Promise<StoreItemDetail>;
+  /** Rejects `no_account`, `store-rating-needs-use`, `store-rating-own-item`, `store-rating-comment-refused`, `store-limit`. */
+  storeRate?(input: { item: string; stars: number; comment?: string }): Promise<MyRating>;
+  storeUnrate?(item: string): Promise<void>;
+  /** A version's ports with this home's candidates for each, ranked in HA. */
+  storePorts?(version: string, panelId?: string): Promise<StorePorts>;
+  storeCheck?(input: { version: string; mapping: PortMapping; panel_id?: string }): Promise<StoreCheck>;
+  /** Pinned store screens with a newer version (never applied by itself). */
+  storeUpdates?(): Promise<StoreUpdate[]>;
+  /** Every store design installed here, listed or not (store/installed). */
+  storeInstalled?(): Promise<StorePin[]>;
+  /** Map an installed design's ports again (same version); rejects `mapping_invalid`, `not_store`. */
+  storeRemap?(input: { file: string; mapping: PortMapping }): Promise<StoreRemap>;
+  /** Delete an installed design's files; its panels go back to their room screen. */
+  storeRemove?(file: string): Promise<StoreRemoved>;
+  /** My shares: rejects `no_account`. */
+  storeShares?(): Promise<{ items: StoreShare[]; more: boolean }>;
+  storeUnlist?(itemId: string): Promise<void>;
+  /** A share link as an item for the adopt sheet; rejects `bad_link`, `other_store`, `not_found`. */
+  storeOpenShare?(url: string): Promise<StoreItem>;
+  /** An entry's document saved as a new entry (versions are immutable); the new id. */
+  assistSave?(input: { entry_id: string; document: unknown; state?: Record<string, unknown> }): Promise<string>;
+  assistCheck?(input: { document: unknown; state?: Record<string, unknown> }): Promise<DocCheck>;
+  /** What publishing this entry would send: ports proposed (or as edited in `ports`), the rewritten files, and leaks. */
+  assistPorts?(entryId: string, ports?: PublishPort[]): Promise<PublishPreview>;
+  /** Rejects `no_account`, `leak` (message: the path), `store-limit`; a refused link or listing answers `gate`. */
+  storePublish?(input: PublishInput): Promise<PublishResult>;
+  /** An entry with its document and state (assist/get), for the editor. */
+  assistEntry?(entryId: string): Promise<AssistEntry & { document: unknown; state: Record<string, unknown> | null }>;
+  /** The Displays page opened: its first display, made once on a store that never had one (HA-55); null otherwise. */
+  /** `theme`: HA's look in the mode the page is in (styleFor), which the first display starts in. */
+  seed?(theme?: string): Promise<Design | null>;
+  createDesign(input: { name: string; board: string; area_id?: string | null; title?: string }): Promise<Design>;
+  updateDesign(id: string, baseRev: number, design: Design): Promise<SaveResult>;
+  deleteDesign(id: string): Promise<void>;
+  duplicateDesign(id: string): Promise<Design>;
+  /** Every save is a version (lumilang-ha issue 247); optional: an older integration keeps none. */
+  history?(id: string): Promise<DesignHistory>;
+  /** A saved version back, as a new save (so it is undone the same way). */
+  restoreVersion?(id: string, rev: number, baseRev: number): Promise<SaveResult>;
+  /** Another design's tiles and arrangement saved over this one's; its name, board, room and look stay. */
+  copyLayout?(id: string, fromId: string, baseRev: number): Promise<SaveResult>;
+  /** The design as a screen file's YAML (designs/export). */
+  exportDesign?(id: string): Promise<string>;
+  /** A new design from a screen file's YAML (designs/import); rejects with the reason. */
+  importDesign?(name: string, yaml: string): Promise<Design>;
+  listBoards(): Promise<Board[]>;
+  /** Custom themes: the list at once and after every change. */
+  subscribeThemes(cb: (themes: CustomTheme[]) => void): Promise<() => void>;
+  createTheme(input: ThemeInput): Promise<CustomTheme>;
+  /** `rederived`: derived again for a newer lumilang-theme, which the list then says. */
+  updateTheme(id: string, changes: Partial<ThemeInput>, rederived?: boolean): Promise<CustomTheme>;
+  /** A YAML theme as this editor derived it (`key` its content as listed). */
+  deriveTheme(id: string, key: string, pin: string, variants: Partial<Record<ThemeMode, { message: ThemeMessage; shown: Record<string, string> }>>): Promise<CustomTheme>;
+  /** A look's colours as this editor derived them (styles.py `styled_key`'s `key`); optional: an older integration. */
+  setStyled?(key: string, pin: string, message: ThemeMessage, shown: Record<string, string>): Promise<void>;
+  /** The looks' colours a panel asked for that none has derived yet, by key. */
+  styledWanted?(): Promise<string[]>;
+  duplicateTheme(id: string): Promise<CustomTheme>;
+  /** Refused with code `in_use` while a design wears it. */
+  deleteTheme(id: string): Promise<void>;
+  /**
+   * `page` is the compiled page whose screen comes back. `preview`: the screen for the editor's renderer (the look's
+   * colours in the document, the bound values in `values`), with an HA look worn on `glass` when given.
+   */
+  compile(design: Design, board?: string, opts?: { page?: number; preview?: boolean; glass?: "light" | "dark"; caps?: string[] }): Promise<Compiled>;
+  /** Each panel shows the design (compiled for its own glass) and follows its saves. */
+  assign(designId: string, panelIds: string[]): Promise<Panel[]>;
+  /** Each panel goes back to its room screen. */
+  unassign(panelIds: string[]): Promise<Panel[]>;
+  listPanels(): Promise<Panel[]>;
+  subscribePanels(cb: (panels: Panel[]) => void): Promise<() => void>;
+  /** The added panels and the ones a broker shows that are not. */
+  subscribeFleet(cb: (fleet: Fleet) => void): Promise<() => void>;
+  /** Adds a waiting panel; its config entry id. */
+  addPanel(input: { panel_id: string; name?: string | null; area_id?: string | null }): Promise<string>;
+  about(): Promise<About>;
+  /** The linked account, null when none (linking is optional); absent: the integration predates it. */
+  account?(): Promise<Account | null>;
+  /** Unlinks it, which revokes its grant. */
+  unlinkAccount?(): Promise<void>;
+  /** Connect an assistant (HA-80); absent: the integration predates it. */
+  linkStatus?(): Promise<LinkStatus>;
+  linkPreview?(designId: string | null, consent?: Partial<LinkConsent>): Promise<LinkPreview>;
+  /** The link's address, which this answer is the only time it is shown. */
+  /** `mode`: HA's light or dark as the person sees it, the look the assistant draws in. */
+  linkCreate?(designId: string | null, consent: LinkConsent, accepted: string, mode?: "light" | "dark"): Promise<{ link_id: string; url: string; expires_at: number }>;
+  linkRevoke?(linkId: string): Promise<void>;
+  /** Revoke every open link, tell the hub, and make a new installation identity (lumilang-ha issue 247). */
+  linkResetIdentity?(): Promise<IdentityReset>;
+  /** Pulls the pad versions a missed push left out; how many were new. */
+  linkCatchUp?(linkId: string): Promise<number>;
+  /** Claim an assistant's work as a screen file pair (HA-82): review first, nothing is written by it. */
+  claimReview?(source: ClaimSource): Promise<ClaimReview>;
+  claimApply?(input: { claim_id: string; mode: "replace" | "new"; name?: string }): Promise<ClaimResult>;
+  claimUndo?(stem: string): Promise<void>;
+  assistList?(): Promise<AssistEntry[]>;
+  /** The entries as `assistList` gives them, now and after every change (a render landed, one was deleted); the unsubscribe. */
+  subscribeAssist?(cb: (entries: AssistEntry[], dropped: number) => void): Promise<() => void>;
+  /** An entry with its picture(s), document and state. */
+  assistGet?(entryId: string): Promise<{ renderings: { board: string; png: string }[] }>;
+  assistDelete?(entryId: string): Promise<void>;
+  /** Preview on a panel, not retained; an entry with errors needs `confirm_errors`. Refused `in_use` unless `force`. */
+  assistPreview?(input: { entry_id: string; panel_id: string; force?: boolean; mine?: boolean; confirm_errors?: boolean }, onEvent: (e: PreviewEvent) => void): Promise<{ stop: () => void }>;
+  /** Try it on an entry: the same messages as `tryIt`. */
+  tryEntry?(input: { entry_id: string; board: string }, onMessage: (leaf: string, payload: string) => void): Promise<TrySession>;
+  diagnostics(): Promise<Diagnostics>;
+  /** "Delete what this Home Assistant sent": every setup record, at once. Absent: the integration predates it. */
+  deleteSetupData?(): Promise<SetupData>;
+  /** Forgets panels not heard lately; the ones forgotten. */
+  forgetPanels(panelIds: string[]): Promise<string[]>;
+  /** Removes an added panel with its device and entities (what the device page's Delete does); refused while a
+   * physical panel is online. */
+  removePanel(panelId: string): Promise<void>;
+  /** The install dialog's board list; absent: the integration predates it (the editor's boards stand in). */
+  installBoards?(query?: string): Promise<InstallBoard[]>;
+  /** A board's setup (its register row), or null; later the setup service's answer (see model/boards.ts `boardSource`). */
+  installSetup?(id: string): Promise<InstallBoard | null>;
+  /** The install link; `board` alone is enough. */
+  installLink(input: { name?: string; design_id?: string; area_id?: string | null; board?: string; detect?: boolean; replace_panel_id?: string }): Promise<InstallLink>;
+  previewBundle(board: string): Promise<PreviewBundle>;
+  /** What the editor's own compiler reads besides hass.states (designs/compiler); absent: every edit is compiled by the
+   * integration. */
+  compiler?(): Promise<CompilerInfo>;
+  /** What tiles take and entities offer, to offer a tile only what fits it (HA-5); absent: nothing is narrowed. */
+  wiring?(): Promise<Wiring>;
+  /**
+   * The editor's live preview on a real panel (preview.py): `onEvent` gets `{would_run}`, `{tapped}` and `{ended}`.
+   * Refused with code `in_use` (message `tap:<s>` or `alert`) unless `force`; `mine`: the user's own device, so a recent
+   * tap is no reason. `handoff_from`: the panel whose preview moves to this one (it gets `{ended: "moved"}`).
+   */
+  livePreview(input: { design: Design; panel_id: string; page: number; force?: boolean; mine?: boolean; handoff_from?: string; glass?: Glass }, onEvent: (e: PreviewEvent) => void): Promise<LivePreview>;
+  /** onMessage gets the panel's dn/ leaves, `error`, and `would_run` (a JSON list): what a tap would have run on HA. */
+  tryIt(input: { design: Design; board: string; page: number; caps?: string[] }, onMessage: (leaf: string, payload: string) => void): Promise<TrySession>;
+}
+
+export class ApiError extends Error {
+  /** `message` is in the user's language when the integration sent a translation key (`key`, `placeholders`). */
+  constructor(public code: string, message: string, public key?: string, public placeholders: Record<string, string> = {}) {
+    super(message);
+  }
+}

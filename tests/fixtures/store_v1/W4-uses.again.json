@@ -1,0 +1,14 @@
+{
+ "route": "W4",
+ "method": "POST",
+ "path": "/v1/items/0b6f2a4e-6d0a-4c4e-9f43-2b1d7f0c9a11/uses",
+ "auth": "bearer",
+ "body": {
+  "kind": "install",
+  "version_id": "5c1e8b9d-2f4a-4e6b-8a7c-3d9e0f1a2b33"
+ },
+ "status": 200,
+ "response": {
+  "counted": false
+ }
+}

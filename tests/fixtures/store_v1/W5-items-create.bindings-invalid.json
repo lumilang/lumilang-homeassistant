@@ -1,0 +1,29 @@
+{
+ "route": "W5",
+ "method": "POST",
+ "path": "/v1/items",
+ "auth": "bearer",
+ "body": {
+  "title": "Leaky",
+  "files": [
+   {
+    "path": "main.lumi.json",
+    "content": "{\"lumilang\":1,\"root\":{\"type\":\"label\",\"text\":{\"$\":\"t\"}}}"
+   },
+   {
+    "path": "bindings.json",
+    "content": "{\"format\":1,\"ports\":[{\"key\":\"t\",\"placeholder\":\"{{t}}\",\"direction\":\"in\",\"domain\":\"sensor\",\"name_hint\":\"sensor.anna_room_temp\",\"required\":true}]}"
+   }
+  ]
+ },
+ "status": 422,
+ "response": {
+  "error": "invalid_request",
+  "error_description": "bindings.json is refused at bindings.json#/ports/0/name_hint: entity-id (sensor.a…)",
+  "code": "store-bindings-invalid",
+  "params": {
+   "path": "bindings.json#/ports/0/name_hint",
+   "detail": "entity-id (sensor.a…)"
+  }
+ }
+}

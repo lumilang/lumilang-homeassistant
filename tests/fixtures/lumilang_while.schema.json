@@ -1,0 +1,540 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Cut from lumilang-tools packages/lumilangcheck/lumilang.schema.json at lumilang-tools@11f51bf: `while` and what it reaches, with an entry's `state` also a value string (the checker reads it as the `$` or `expr` entry it stands for). Refresh with the firmware's schema when UI-66 changes.",
+  "$ref": "#/$defs/while",
+  "$defs": {
+    "colour": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        {
+          "enum": [
+            "bg",
+            "surface-1",
+            "surface-2",
+            "surface-3",
+            "outline",
+            "muted",
+            "fg",
+            "accent",
+            "on-accent",
+            "accent-container",
+            "on-accent-container",
+            "ok",
+            "warn",
+            "danger",
+            "heat",
+            "cool",
+            "water",
+            "grass",
+            "light",
+            "shade"
+          ]
+        }
+      ]
+    },
+    "length": {
+      "description": "A length. Millimetres (\"7mm\") are the unit to reach for wherever a finger or an eye measures the result - touch targets, gaps, padding, radii - because 44 px is 6.7 mm on one panel in this fleet and 2.4 mm on another; a bare number is device pixels, kept as the escape hatch for the one-pixel hairline and for documents written before this. SPEC.md section 3.",
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4096
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+)?mm$"
+        }
+      ]
+    },
+    "look_arc-color": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/colour"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "to"
+          ],
+          "properties": {
+            "to": {
+              "$ref": "#/$defs/colour"
+            },
+            "from": {
+              "$ref": "#/$defs/colour"
+            },
+            "duration": {
+              "$ref": "#/$defs/look_duration"
+            },
+            "timing-function": {
+              "$ref": "#/$defs/timing-function"
+            }
+          },
+          "description": "This property's own timing: `to` is its look; `from` where a repeating entry's pass starts (default: the look beneath); `duration`/`timing-function` override the entry's for this property alone."
+        }
+      ]
+    },
+    "look_background-color": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/colour"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "to"
+          ],
+          "properties": {
+            "to": {
+              "$ref": "#/$defs/colour"
+            },
+            "from": {
+              "$ref": "#/$defs/colour"
+            },
+            "duration": {
+              "$ref": "#/$defs/look_duration"
+            },
+            "timing-function": {
+              "$ref": "#/$defs/timing-function"
+            }
+          },
+          "description": "This property's own timing: `to` is its look; `from` where a repeating entry's pass starts (default: the look beneath); `duration`/`timing-function` override the entry's for this property alone."
+        }
+      ]
+    },
+    "look_background-opacity": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "to"
+          ],
+          "properties": {
+            "to": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "from": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "duration": {
+              "$ref": "#/$defs/look_duration"
+            },
+            "timing-function": {
+              "$ref": "#/$defs/timing-function"
+            }
+          },
+          "description": "This property's own timing: `to` is its look; `from` where a repeating entry's pass starts (default: the look beneath); `duration`/`timing-function` override the entry's for this property alone."
+        }
+      ],
+      "description": "A percentage: the fill alone."
+    },
+    "look_border-color": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/colour"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "to"
+          ],
+          "properties": {
+            "to": {
+              "$ref": "#/$defs/colour"
+            },
+            "from": {
+              "$ref": "#/$defs/colour"
+            },
+            "duration": {
+              "$ref": "#/$defs/look_duration"
+            },
+            "timing-function": {
+              "$ref": "#/$defs/timing-function"
+            }
+          },
+          "description": "This property's own timing: `to` is its look; `from` where a repeating entry's pass starts (default: the look beneath); `duration`/`timing-function` override the entry's for this property alone."
+        }
+      ]
+    },
+    "look_border-radius": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/length"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "to"
+          ],
+          "properties": {
+            "to": {
+              "$ref": "#/$defs/length"
+            },
+            "from": {
+              "$ref": "#/$defs/length"
+            },
+            "duration": {
+              "$ref": "#/$defs/look_duration"
+            },
+            "timing-function": {
+              "$ref": "#/$defs/timing-function"
+            }
+          },
+          "description": "This property's own timing: `to` is its look; `from` where a repeating entry's pass starts (default: the look beneath); `duration`/`timing-function` override the entry's for this property alone."
+        }
+      ]
+    },
+    "look_color": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/colour"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "to"
+          ],
+          "properties": {
+            "to": {
+              "$ref": "#/$defs/colour"
+            },
+            "from": {
+              "$ref": "#/$defs/colour"
+            },
+            "duration": {
+              "$ref": "#/$defs/look_duration"
+            },
+            "timing-function": {
+              "$ref": "#/$defs/timing-function"
+            }
+          },
+          "description": "This property's own timing: `to` is its look; `from` where a repeating entry's pass starts (default: the look beneath); `duration`/`timing-function` override the entry's for this property alone."
+        }
+      ]
+    },
+    "look_duration": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2000
+          }
+        }
+      ],
+      "description": "ms; 0 snaps. A number times both ways; [in, out] times the way in and the way back apart - a quick press can come in fast and leave slowly. Default: the entry's, else the state role's (a `pressed` entry: press_down entering, press_up leaving). Capped at motion.json ease_cap_ms."
+    },
+    "look_opacity": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "to"
+          ],
+          "properties": {
+            "to": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "from": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "duration": {
+              "$ref": "#/$defs/look_duration"
+            },
+            "timing-function": {
+              "$ref": "#/$defs/timing-function"
+            }
+          },
+          "description": "This property's own timing: `to` is its look; `from` where a repeating entry's pass starts (default: the look beneath); `duration`/`timing-function` override the entry's for this property alone."
+        }
+      ],
+      "description": "A percentage; the whole node through a layer every frame it changes - `background-opacity` fades the fill alone for nothing."
+    },
+    "look_rotate": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": -3600,
+          "maximum": 3600
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "to"
+          ],
+          "properties": {
+            "to": {
+              "type": "integer",
+              "minimum": -3600,
+              "maximum": 3600
+            },
+            "from": {
+              "type": "integer",
+              "minimum": -3600,
+              "maximum": 3600
+            },
+            "duration": {
+              "$ref": "#/$defs/look_duration"
+            },
+            "timing-function": {
+              "$ref": "#/$defs/timing-function"
+            }
+          },
+          "description": "This property's own timing: `to` is its look; `from` where a repeating entry's pass starts (default: the look beneath); `duration`/`timing-function` override the entry's for this property alone."
+        }
+      ],
+      "description": "Degrees, clockwise about the node's centre; negative turns the other way. A polygon or line adds it to its own `rotate`, through its points; an image turns by its own rotation; any other node through a layer every frame it turns."
+    },
+    "look_scale": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 400
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "to"
+          ],
+          "properties": {
+            "to": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 400
+            },
+            "from": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 400
+            },
+            "duration": {
+              "$ref": "#/$defs/look_duration"
+            },
+            "timing-function": {
+              "$ref": "#/$defs/timing-function"
+            }
+          },
+          "description": "This property's own timing: `to` is its look; `from` where a repeating entry's pass starts (default: the look beneath); `duration`/`timing-function` override the entry's for this property alone."
+        }
+      ],
+      "description": "A percentage of the node's own size, both axes, about its centre; drawn through a layer while it differs from 100."
+    },
+    "look_tint": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/colour"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "to"
+          ],
+          "properties": {
+            "to": {
+              "$ref": "#/$defs/colour"
+            },
+            "from": {
+              "$ref": "#/$defs/colour"
+            },
+            "duration": {
+              "$ref": "#/$defs/look_duration"
+            },
+            "timing-function": {
+              "$ref": "#/$defs/timing-function"
+            }
+          },
+          "description": "This property's own timing: `to` is its look; `from` where a repeating entry's pass starts (default: the look beneath); `duration`/`timing-function` override the entry's for this property alone."
+        }
+      ]
+    },
+    "look_track-color": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/colour"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "to"
+          ],
+          "properties": {
+            "to": {
+              "$ref": "#/$defs/colour"
+            },
+            "from": {
+              "$ref": "#/$defs/colour"
+            },
+            "duration": {
+              "$ref": "#/$defs/look_duration"
+            },
+            "timing-function": {
+              "$ref": "#/$defs/timing-function"
+            }
+          },
+          "description": "This property's own timing: `to` is its look; `from` where a repeating entry's pass starts (default: the look beneath); `duration`/`timing-function` override the entry's for this property alone."
+        }
+      ]
+    },
+    "scoped_name": {
+      "description": "A state key, or - inside an `each` template - `.field` of the current item.",
+      "type": "string",
+      "pattern": "^\\.?[a-z][a-z0-9_.]{0,31}$"
+    },
+    "timing-function": {
+      "enum": [
+        "linear",
+        "ease-in",
+        "ease-out",
+        "ease-in-out",
+        "step-end",
+        "overshoot",
+        "bounce"
+      ]
+    },
+    "while": {
+      "description": "SPEC 9, looks that hold while a condition does (UI-66). Every entry whose condition holds applies, layered in list order: a later entry overrides an earlier one only on the properties it names. When the set of matches changes, each changed property animates from where it is to its new look with the timing of the entry that sets it, and an entry that stops holding animates its properties back to what lies beneath. A class that does not animate snaps every look: a counted entry to where it ends, a loop to the look beneath. In a class or a node; a class's entries come first, in `class` order.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "$ref": "#/$defs/while_entry"
+      }
+    },
+    "while_entry": {
+      "description": "One look and the condition it holds under: its `state`, an interaction state or a value string, then the look and its timing.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state"
+          ],
+          "minProperties": 2,
+          "properties": {
+            "state": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pressed",
+                    "checked",
+                    "disabled",
+                    "focused",
+                    "edited",
+                    "dragging"
+                  ],
+                  "description": "An interaction state, LVGL's own, of the node or its control - the nearest tappable node, itself or an ancestor. `dragging` holds for every node inside a drag; `edited` on a text field while its keyboard is open, and on a slider or arc in key edit mode."
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\{.*\\}$",
+                  "maxLength": 255,
+                  "description": "A value string, true while its value is not 0: `{busy == 1}`. The interaction states are names in it (`{pressed}`)."
+                }
+              ]
+            },
+            "background-color": {
+              "$ref": "#/$defs/look_background-color"
+            },
+            "background-opacity": {
+              "$ref": "#/$defs/look_background-opacity"
+            },
+            "color": {
+              "$ref": "#/$defs/look_color"
+            },
+            "tint": {
+              "$ref": "#/$defs/look_tint"
+            },
+            "border-color": {
+              "$ref": "#/$defs/look_border-color"
+            },
+            "border-radius": {
+              "$ref": "#/$defs/look_border-radius"
+            },
+            "opacity": {
+              "$ref": "#/$defs/look_opacity"
+            },
+            "arc-color": {
+              "$ref": "#/$defs/look_arc-color"
+            },
+            "track-color": {
+              "$ref": "#/$defs/look_track-color"
+            },
+            "rotate": {
+              "$ref": "#/$defs/look_rotate"
+            },
+            "scale": {
+              "$ref": "#/$defs/look_scale"
+            },
+            "duration": {
+              "$ref": "#/$defs/look_duration"
+            },
+            "min": {
+              "$ref": "#/$defs/while_min"
+            },
+            "timing-function": {
+              "$ref": "#/$defs/timing-function"
+            },
+            "repeat": {
+              "description": "Passes a repeating entry plays: 1-100, then it holds where the last pass ended; -1 plays for as long as the condition holds. Without it the look is simply held, entered and left over the entry's timing.",
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                {
+                  "const": -1
+                }
+              ]
+            },
+            "alternate": {
+              "type": "boolean",
+              "description": "Which way each pass goes: true there and back (each repeat one round trip), false from `from` to `to` and again from `from`. Default true for repeat -1 and for an `on` motion, false for a counted entry."
+            }
+          }
+        }
+      ]
+    }
+  }
+}

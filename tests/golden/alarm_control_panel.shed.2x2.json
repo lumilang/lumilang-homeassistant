@@ -1,0 +1,485 @@
+{
+ "actions": {
+  "t0.arm_away": [
+   {
+    "if": [
+     {
+      "condition": "template",
+      "value_template": "{{ not is_state('alarm_control_panel.shed', 'armed_away') }}"
+     }
+    ],
+    "then": [
+     {
+      "action": "alarm_control_panel.alarm_arm_away",
+      "target": {
+       "entity_id": "alarm_control_panel.shed"
+      }
+     }
+    ]
+   }
+  ],
+  "t0.arm_home": [
+   {
+    "if": [
+     {
+      "condition": "template",
+      "value_template": "{{ not is_state('alarm_control_panel.shed', 'armed_home') }}"
+     }
+    ],
+    "then": [
+     {
+      "action": "alarm_control_panel.alarm_arm_home",
+      "target": {
+       "entity_id": "alarm_control_panel.shed"
+      }
+     }
+    ]
+   }
+  ],
+  "t0.disarm": [
+   {
+    "if": [
+     {
+      "condition": "template",
+      "value_template": "{{ not is_state('alarm_control_panel.shed', 'disarmed') }}"
+     }
+    ],
+    "then": [
+     {
+      "action": "alarm_control_panel.alarm_disarm",
+      "target": {
+       "entity_id": "alarm_control_panel.shed"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "bindings": {
+  "t0.by": {
+   "alarm": "alarm_control_panel.shed",
+   "default": "–",
+   "part": "by"
+  },
+  "t0.state": {
+   "alarm": "alarm_control_panel.shed",
+   "default": "–",
+   "part": "state"
+  },
+  "t0.tone": {
+   "as": "number",
+   "default": 0,
+   "entity_id": "alarm_control_panel.shed",
+   "map": {
+    "armed_away": 4,
+    "armed_custom_bypass": 4,
+    "armed_home": 4,
+    "armed_night": 4,
+    "armed_vacation": 4,
+    "arming": 6,
+    "pending": 6,
+    "triggered": 5
+   }
+  }
+ },
+ "document": {
+  "classes": {
+   "big": {
+    "color": "fg",
+    "font": "title"
+   },
+   "chip": {
+    "background-color": "surface-2",
+    "border-radius": "3.75mm",
+    "height": "7.5mm",
+    "width": "7.5mm"
+   },
+   "dot": {
+    "background-color": "fg",
+    "border-radius": "1.25mm",
+    "height": "2.5mm",
+    "width": "2.5mm"
+   },
+   "feature": {
+    "background-color": "surface-2",
+    "border-radius": "4.5mm",
+    "color": "fg",
+    "font": "icon",
+    "height": "9mm",
+    "states": {
+     "pressed": {
+      "background-color": "surface-3"
+     }
+    },
+    "width": "9mm"
+   },
+   "fill": {
+    "background-color": "accent",
+    "border-radius": "2mm"
+   },
+   "fill_light": {
+    "background-color": "light",
+    "border-radius": "2mm"
+   },
+   "fill_shade": {
+    "background-color": "shade",
+    "border-radius": "2mm"
+   },
+   "glyph": {
+    "color": "muted",
+    "font": "icon"
+   },
+   "glyph_key": {
+    "font": "icon"
+   },
+   "head": {
+    "border-radius": "2mm",
+    "states": {
+     "pressed": {
+      "background-color": "surface-2"
+     }
+    }
+   },
+   "key": {
+    "background-color": "surface-2",
+    "border-radius": "1.5mm",
+    "color": "fg",
+    "font": "label",
+    "height": "7mm",
+    "states": {
+     "checked": {
+      "background-color": "accent",
+      "background-opacity": 20
+     },
+     "pressed": {
+      "background-color": "surface-3"
+     }
+    }
+   },
+   "lit": {
+    "color": "bg"
+   },
+   "name": {
+    "color": "fg",
+    "font": "label"
+   },
+   "rail": {
+    "background-color": "surface-2",
+    "border-radius": "2mm"
+   },
+   "state": {
+    "color": "muted",
+    "font": "label"
+   },
+   "status": {
+    "color": "fg",
+    "font": "title"
+   },
+   "step": {
+    "background-color": "surface-2",
+    "border-radius": "3.5mm",
+    "color": "fg",
+    "font": "icon",
+    "height": "7mm",
+    "states": {
+     "pressed": {
+      "background-color": "surface-3"
+     }
+    },
+    "width": "7mm"
+   },
+   "tile": {
+    "background-color": "surface-1",
+    "border-color": "outline",
+    "border-radius": "2.5mm",
+    "border-width": 1,
+    "padding": "1.5mm",
+    "states": {
+     "pressed": {
+      "background-color": "surface-2"
+     }
+    }
+   },
+   "title": {
+    "color": "fg",
+    "font": "title"
+   },
+   "tone_cool": {
+    "background-color": "cool"
+   },
+   "tone_danger": {
+    "background-color": "danger"
+   },
+   "tone_heat": {
+    "background-color": "heat"
+   },
+   "tone_light": {
+    "background-color": "light"
+   },
+   "tone_ok": {
+    "background-color": "ok"
+   },
+   "tone_shade": {
+    "background-color": "shade"
+   },
+   "tone_warn": {
+    "background-color": "warn"
+   },
+   "tone_water": {
+    "background-color": "water"
+   },
+   "trace": {
+    "stroke-color": "accent",
+    "stroke-width": 2
+   }
+  },
+  "components": {
+   "alarm_card_keys": {
+    "params": {
+     "icon": null,
+     "l_arm_away": "",
+     "l_arm_home": "",
+     "l_by": "",
+     "l_disarm": "",
+     "lean": 0,
+     "lines": 1,
+     "name": null,
+     "no_arm_away": 0,
+     "no_arm_home": 0
+    },
+    "root": {
+     "children": [
+      {
+       "align": "center",
+       "children": [
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": [
+            "glyph",
+            "{tone > 0 ? 'lit' : ''}"
+           ],
+           "text": {
+            "param": "icon"
+           },
+           "type": "label"
+          }
+         ],
+         "class": [
+          "chip",
+          "{tone > 4 ? (tone == 5 ? 'tone_danger' : (tone == 6 ? 'tone_warn' : (tone == 7 ? 'tone_shade' : (tone == 8 ? 'tone_water' : '')))) : (tone == 1 ? 'tone_light' : (tone == 2 ? 'tone_heat' : (tone == 3 ? 'tone_cool' : (tone == 4 ? 'tone_ok' : ''))))}"
+         ],
+         "justify": "center",
+         "type": "col",
+         "when": {
+          "round": {
+           "hidden": true
+          }
+         }
+        },
+        {
+         "children": [
+          {
+           "class": "name",
+           "max-lines": 1,
+           "text": {
+            "param": "name"
+           },
+           "text-overflow": "ellipsis",
+           "type": "label",
+           "width": "fill"
+          },
+          {
+           "class": "big",
+           "text": "{state}",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "0.5mm",
+         "justify": "center",
+         "type": "col",
+         "width": "fill"
+        }
+       ],
+       "gap": "2mm",
+       "type": "row",
+       "width": "fill"
+      },
+      {
+       "align": "center",
+       "children": [
+        {
+         "class": "state",
+         "text": {
+          "param": "l_by"
+         },
+         "type": "label"
+        },
+        {
+         "class": "name",
+         "max-lines": 1,
+         "text": "{by}",
+         "type": "label",
+         "width": "fill"
+        }
+       ],
+       "gap": "2mm",
+       "hidden": "{lean > 0}",
+       "type": "row",
+       "width": "fill"
+      },
+      {
+       "align": "center",
+       "children": [
+        {
+         "class": "key",
+         "hidden": "{no_arm_home > 0}",
+         "id": "arm_home",
+         "on": {
+          "tap": "arm_home"
+         },
+         "text": {
+          "param": "l_arm_home"
+         },
+         "type": "button",
+         "width": "fill"
+        },
+        {
+         "class": "key",
+         "hidden": "{no_arm_away > 0}",
+         "id": "arm_away",
+         "on": {
+          "tap": "arm_away"
+         },
+         "text": {
+          "param": "l_arm_away"
+         },
+         "type": "button",
+         "width": "fill"
+        },
+        {
+         "class": "key",
+         "id": "disarm",
+         "on": {
+          "tap": "disarm"
+         },
+         "text": {
+          "param": "l_disarm"
+         },
+         "type": "button",
+         "width": "fill"
+        }
+       ],
+       "gap": "2mm",
+       "type": "row",
+       "width": "fill"
+      }
+     ],
+     "class": "tile",
+     "gap": "1mm",
+     "justify": "center",
+     "type": "col"
+    }
+   }
+  },
+  "globals": {
+   "g.time.hour": 0,
+   "g.time.minute": 0,
+   "g.time.valid": 0
+  },
+  "id": "ha_screen",
+  "lumilang": 1,
+  "root": {
+   "align": "center",
+   "children": [
+    {
+     "align": "center",
+     "children": [
+      {
+       "children": [
+        {
+         "class": "status",
+         "hidden": "{g.time.hour >= 10}",
+         "text": "0",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "text": "{g.time.hour}",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "text": ":",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "hidden": "{g.time.minute >= 10}",
+         "text": "0",
+         "type": "label"
+        },
+        {
+         "class": "status",
+         "text": "{g.time.minute}",
+         "type": "label"
+        }
+       ],
+       "gap": 0,
+       "hidden": "{g.time.valid == 0}",
+       "type": "row"
+      }
+     ],
+     "height": "4.3mm",
+     "id": "head",
+     "type": "row",
+     "width": "68.8mm"
+    },
+    {
+     "children": [
+      {
+       "at": [
+        50.0,
+        50.0
+       ],
+       "height": "40.9mm",
+       "icon": "",
+       "id": "t0",
+       "l_arm_away": "Away",
+       "l_arm_home": "Home",
+       "l_by": "Changed by",
+       "l_disarm": "Disarm",
+       "lean": 0,
+       "lines": 2,
+       "name": "Shed",
+       "no_arm_away": 0,
+       "no_arm_home": 0,
+       "type": "alarm_card_keys",
+       "width": "68.7mm"
+      }
+     ],
+     "height": "fill",
+     "id": "grid",
+     "type": "box",
+     "width": "68.8mm"
+    },
+    {
+     "height": "3.9mm",
+     "id": "dots",
+     "type": "row",
+     "width": "68.8mm"
+    }
+   ],
+   "gap": 0,
+   "height": "fill",
+   "style": {
+    "background-color": "bg"
+   },
+   "type": "col",
+   "width": "fill"
+  }
+ },
+ "state": {}
+}

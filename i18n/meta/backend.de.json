@@ -1,0 +1,2852 @@
+{
+  "config.flow_title": {
+    "sha": "5e291d7bcb2d",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.user.title": {
+    "sha": "a0aafced687e",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.user.menu_options.virtual": {
+    "sha": "8229d2012d4a",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.user.menu_options.esp": {
+    "sha": "a43e2338b4f9",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.user.menu_options.link": {
+    "sha": "199f37611495",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.esp.title": {
+    "sha": "a43e2338b4f9",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.esp.description": {
+    "sha": "439f84d31919",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.esp.menu_options.ha_mqtt": {
+    "sha": "e698f46fd564",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.esp.menu_options.fleet": {
+    "sha": "93db0da74407",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.confirm.description": {
+    "sha": "e1faebcedb09",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.confirm.data.area": {
+    "sha": "911ea89c43d9",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.confirm.data.name": {
+    "sha": "dcd1d5223f73",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.confirm.data_description.area": {
+    "sha": "ce705f8da81c",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.confirm.data_description.name": {
+    "sha": "f86c4d8cb6cc",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.fleet.title": {
+    "sha": "b807cecc28e7",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.fleet.data.host": {
+    "sha": "4a823118b9ba",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.fleet.data.port": {
+    "sha": "72e9a59f5a1d",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.fleet.data.username": {
+    "sha": "e3b89e9d33f8",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.fleet.data.password": {
+    "sha": "e7cf3ef4f17c",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.fleet.data.tls": {
+    "sha": "d1c18ec0b109",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.fleet.data_description.username": {
+    "sha": "3bfc3463b796",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.pick.title": {
+    "sha": "724049cb26b5",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.pick.data.panel_id": {
+    "sha": "d0d91173008b",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.link.title": {
+    "sha": "8bc007d7bbad",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.link.description": {
+    "sha": "9bdc88d707cc",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.link.data.url": {
+    "sha": "7c11be272f92",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.link.data_description.url": {
+    "sha": "a9e7547fc699",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.reauth_confirm.title": {
+    "sha": "61687bf1580a",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.step.reauth_confirm.description": {
+    "sha": "4f73d7fe399e",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.error.cannot_connect": {
+    "sha": "46c9f3b7520f",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.error.wrong_digits": {
+    "sha": "f7139cdbdd1c",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-08"
+  },
+  "config.error.licence_required": {
+    "sha": "0fed6b599d16",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-08"
+  },
+  "config.error.photo_type": {
+    "sha": "be4c25b69369",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-08"
+  },
+  "config.error.photo_too_large": {
+    "sha": "32caec008690",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-08"
+  },
+  "config.error.shop_url_invalid": {
+    "sha": "0149d5bf045a",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-08"
+  },
+  "config.abort.already_configured": {
+    "sha": "c2936e02a0d2",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.abort.awaiting_claim": {
+    "sha": "2f27929f5972",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.abort.invalid_discovery_info": {
+    "sha": "80aefdfb503c",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.abort.mqtt_not_configured": {
+    "sha": "ca83d57518b0",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config.abort.no_panels": {
+    "sha": "3db1ff3200da",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config.abort.already_linked": {
+    "sha": "e58cb17feaf4",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.abort.link_denied": {
+    "sha": "457e13b72dd2",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.abort.link_expired": {
+    "sha": "a8527cf77544",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.abort.wrong_account": {
+    "sha": "432ce0f78a67",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.abort.cannot_connect": {
+    "sha": "46c9f3b7520f",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.abort.reauth_successful": {
+    "sha": "e5b83989735c",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.create_entry.virtual": {
+    "sha": "d3a055316de3",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config.progress.link_wait": {
+    "sha": "fee0c7d74959",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.init.title": {
+    "sha": "d0d91173008b",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.init.menu_options.screen": {
+    "sha": "6e56137e21d3",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.init.menu_options.display": {
+    "sha": "21deda5db1be",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-13"
+  },
+  "options.step.init.menu_options.ai": {
+    "sha": "148a11401802",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-13"
+  },
+  "options.step.init.menu_options.setup_data": {
+    "sha": "c9643d50fb75",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-08"
+  },
+  "options.step.screen.title": {
+    "sha": "6e56137e21d3",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.screen.description": {
+    "sha": "d33eb2d16f29",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.screen.data.template": {
+    "sha": "6e56137e21d3",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.entities.title": {
+    "sha": "3267d01ef928",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.entities.description": {
+    "sha": "81240055313e",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.entities.data.entities": {
+    "sha": "7fdb3ccec0e0",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.entities.data.entity": {
+    "sha": "2ed3bb60c9af",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.entities.data.title": {
+    "sha": "7e8cd2056da7",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.entities.data_description.entities": {
+    "sha": "63d5c2912011",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-23"
+  },
+  "options.step.entities.data_description.title": {
+    "sha": "48e2527ea07c",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.display.title": {
+    "sha": "21deda5db1be",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-13"
+  },
+  "options.step.display.description": {
+    "sha": "5f2f9c9d3285",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.display.data.board": {
+    "sha": "df9f1ac5c031",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-13"
+  },
+  "options.step.display.data.theme": {
+    "sha": "a0de5719f595",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.display.data.look": {
+    "sha": "1508e3ec8202",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "options.step.display.data.seed": {
+    "sha": "d19f6e96e117",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.display.data.optimise": {
+    "sha": "0703a6da79b1",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.display.data_description.board": {
+    "sha": "fc0fb4cd2dff",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.display.data_description.theme": {
+    "sha": "15cdb67cd5bc",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.display.data_description.look": {
+    "sha": "c90968f139fa",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "options.step.display.data_description.seed": {
+    "sha": "337c3b1c8dcf",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.display.data_description.optimise": {
+    "sha": "014bb2ca8160",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.custom.title": {
+    "sha": "12e9b0fa371a",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-13"
+  },
+  "options.step.custom.data.w": {
+    "sha": "bad5f0ee7ade",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.custom.data.h": {
+    "sha": "a8af39afa89d",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.custom.data.dpi": {
+    "sha": "61b281f3c6dd",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.custom.data.shape": {
+    "sha": "e0e492707f85",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.custom.data.nodes": {
+    "sha": "f527cc540ba6",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.custom.data_description.nodes": {
+    "sha": "cbe1aa9cf21b",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.ai.title": {
+    "sha": "148a11401802",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-13"
+  },
+  "options.step.ai.description": {
+    "sha": "722e42049142",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-14"
+  },
+  "options.step.ai.data.lumilang_mcp_url": {
+    "sha": "a788a9c1db09",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "options.step.ai.data_description.lumilang_mcp_url": {
+    "sha": "1fc144b9b574",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-08"
+  },
+  "options.step.setup_data.title": {
+    "sha": "b12c200bf234",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-08"
+  },
+  "options.step.setup_data.description": {
+    "sha": "8b6c281be12f",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-08"
+  },
+  "options.step.setup_data.data.delete": {
+    "sha": "c9643d50fb75",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-08"
+  },
+  "options.step.setup_data_deleted.title": {
+    "sha": "369a0e97c38f",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-08"
+  },
+  "options.step.setup_data_deleted.description": {
+    "sha": "b573e7584403",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-08"
+  },
+  "options.error.not_shown": {
+    "sha": "871bed71730c",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.template.options.room": {
+    "sha": "acfb5eea31f6",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.template.options.entities": {
+    "sha": "a321ccbd07c7",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.template.options.lights": {
+    "sha": "18786940ec53",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.template.options.climate": {
+    "sha": "b56901697f36",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.template.options.media": {
+    "sha": "d357175cfe89",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.board.options.auto": {
+    "sha": "0286249762f7",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.board.options.esp32_2432s024": {
+    "sha": "96276c60bb91",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.board.options.dlc35010r": {
+    "sha": "7b973dbbe9c1",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.board.options.esp32_8048s070c": {
+    "sha": "d5b5dd319b75",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.board.options.gc9a01": {
+    "sha": "7c3dbd95a1bc",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.board.options.amoled_143": {
+    "sha": "277168d4a77e",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.board.options.esp32c3": {
+    "sha": "4d9e6607fcdf",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.board.options.esp32": {
+    "sha": "95d4bdff7846",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.board.options.esp32s3": {
+    "sha": "216d527e28e0",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.board.options.nm-epd-420": {
+    "sha": "1ae2a424f2a3",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.board.options.custom": {
+    "sha": "494ca78f7374",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.theme.options.ha": {
+    "sha": "faa072fbff75",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.theme.options.ha_dark": {
+    "sha": "5559fe547609",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.theme.options.ha_light": {
+    "sha": "a04c06e28a1c",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.theme.options.panel": {
+    "sha": "fd72a7c25eee",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.theme.options.seed": {
+    "sha": "d19f6e96e117",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.look.options.standard": {
+    "sha": "ef6691545d2c",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "selector.look.options.material": {
+    "sha": "616cb218a65b",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "selector.look.options.glass": {
+    "sha": "82c268188cd6",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "selector.shape.options.rect": {
+    "sha": "8afbc02f6fcf",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "selector.shape.options.round": {
+    "sha": "cd9558acfc38",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "entity.binary_sensor.online.name": {
+    "sha": "0d21bd52022c",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "entity.sensor.screen.name": {
+    "sha": "6e56137e21d3",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "entity.sensor.render.name": {
+    "sha": "8b8dc7d824e8",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "entity.sensor.render.state.built": {
+    "sha": "cfe0e6cbcf5c",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "entity.sensor.render.state.refused": {
+    "sha": "66b873543aeb",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "entity.sensor.firmware.name": {
+    "sha": "c2a314c3b32b",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "entity.sensor.temperature.name": {
+    "sha": "b6f8ad72db37",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "entity.sensor.humidity.name": {
+    "sha": "c016e28c828b",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "entity.sensor.free_heap.name": {
+    "sha": "63277dcd29f2",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "entity.sensor.last_restart.name": {
+    "sha": "1140fc03f0c0",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "entity.sensor.last_seen.name": {
+    "sha": "21fd79c7de52",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "entity.event.emit.name": {
+    "sha": "d77070920b63",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "entity.event.emit.state_attributes.event_type.state.emit": {
+    "sha": "d77070920b63",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "entity.number.brightness.name": {
+    "sha": "ec811d30a89c",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "entity.select.screen_select.name": {
+    "sha": "12409af2396e",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "entity.select.screen_select.state.room": {
+    "sha": "911ea89c43d9",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "entity.select.screen_select.state.configured": {
+    "sha": "f92cfd2a19af",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "entity.button.revert_ai.name": {
+    "sha": "c1cc5fa985f6",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.show.name": {
+    "sha": "1705b70e2576",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.show.description": {
+    "sha": "cd6e80847c7f",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.show.fields.device_id.name": {
+    "sha": "d010ff390617",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.show.fields.device_id.description": {
+    "sha": "4f9f3fc27b5b",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.show.fields.spec.name": {
+    "sha": "9bdc1337d701",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.show.fields.spec.description": {
+    "sha": "e55f2fccd9ca",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-08"
+  },
+  "services.show.fields.document.name": {
+    "sha": "d6bd8c0aeee8",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.show.fields.document.description": {
+    "sha": "0a72650c10d9",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.show.fields.page.name": {
+    "sha": "0a30a815d67d",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.show.fields.page.description": {
+    "sha": "932942104f70",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.show.fields.bindings.name": {
+    "sha": "7697ab84cd81",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.show.fields.bindings.description": {
+    "sha": "6593238bea9e",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.show.fields.state.name": {
+    "sha": "a3b50c476732",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.show.fields.state.description": {
+    "sha": "c1962aa0dfe0",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.show.fields.actions.name": {
+    "sha": "ff8059dc6752",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.show.fields.actions.description": {
+    "sha": "51d124e9f37a",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.show.fields.wait.name": {
+    "sha": "b82d77b9bd12",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.show.fields.wait.description": {
+    "sha": "dfc4e755c358",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.cycle.name": {
+    "sha": "c824f6f81de2",
+    "review": "machine",
+    "by": "claude"
+  },
+  "services.cycle.description": {
+    "sha": "791e8ee3cf66",
+    "review": "machine",
+    "by": "claude"
+  },
+  "services.cycle.fields.device_id.name": {
+    "sha": "d010ff390617",
+    "review": "machine",
+    "by": "claude"
+  },
+  "services.cycle.fields.device_id.description": {
+    "sha": "348c40fd166b",
+    "review": "machine",
+    "by": "claude"
+  },
+  "services.cycle.fields.screens.name": {
+    "sha": "4727a1a2b79c",
+    "review": "machine",
+    "by": "claude"
+  },
+  "services.cycle.fields.screens.description": {
+    "sha": "f185b089f48b",
+    "review": "machine",
+    "by": "claude"
+  },
+  "services.cycle.fields.minutes.name": {
+    "sha": "81f4adc5b854",
+    "review": "machine",
+    "by": "claude"
+  },
+  "services.cycle.fields.minutes.description": {
+    "sha": "ff6efa520812",
+    "review": "machine",
+    "by": "claude"
+  },
+  "services.clear.name": {
+    "sha": "88770de08c83",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.clear.description": {
+    "sha": "d8d3e2143fdb",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.clear.fields.device_id.name": {
+    "sha": "d010ff390617",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.clear.fields.device_id.description": {
+    "sha": "e1b555d1e1c4",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.page.name": {
+    "sha": "7389142d0447",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.page.description": {
+    "sha": "213ab10d0abe",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.page.fields.device_id.name": {
+    "sha": "d010ff390617",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.page.fields.device_id.description": {
+    "sha": "b33f492be9f3",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.page.fields.page.name": {
+    "sha": "0a30a815d67d",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.page.fields.page.description": {
+    "sha": "2cc5cc75e2b6",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.patch.name": {
+    "sha": "57077470fb25",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.patch.description": {
+    "sha": "02143cd5373e",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.patch.fields.device_id.name": {
+    "sha": "d010ff390617",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.patch.fields.device_id.description": {
+    "sha": "b33f492be9f3",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.patch.fields.state.name": {
+    "sha": "a3b50c476732",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.patch.fields.state.description": {
+    "sha": "6161c07088c8",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-08"
+  },
+  "services.alert.name": {
+    "sha": "d2251cdb5bd7",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.alert.description": {
+    "sha": "3a20f94ae0a0",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "services.alert.fields.title.name": {
+    "sha": "7e8cd2056da7",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.alert.fields.title.description": {
+    "sha": "4b723ad3f883",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.alert.fields.text.name": {
+    "sha": "71988c4d8e08",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.alert.fields.text.description": {
+    "sha": "5292be22bfeb",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.alert.fields.icon.name": {
+    "sha": "a35abcd6dac9",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.alert.fields.icon.description": {
+    "sha": "fc1a2f666a83",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.alert.fields.buttons.name": {
+    "sha": "d452583a74d0",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.alert.fields.buttons.description": {
+    "sha": "b48aaac19971",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "services.alert.fields.timeout.name": {
+    "sha": "70594d932950",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.alert.fields.timeout.description": {
+    "sha": "3329d14dbc97",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.reload_themes.name": {
+    "sha": "3ea0705d0158",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.reload_themes.description": {
+    "sha": "df32835c2909",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "exceptions.unknown_panel.message": {
+    "sha": "ec99de4ba68d",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "exceptions.bad_document.message": {
+    "sha": "1d31ffd35516",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "exceptions.refused.message": {
+    "sha": "eb8cb98c88a6",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "exceptions.not_possible.message": {
+    "sha": "dd71634c12e1",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "exceptions.mqtt_not_set_up.message": {
+    "sha": "0c51b5ec4e1c",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.fleet_not_connected.message": {
+    "sha": "712bc08afb9b",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.themes_yaml_errors.message": {
+    "sha": "1f0abc0a7258",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.mosquitto_not_running.message": {
+    "sha": "0edd677bec5f",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.rollback_failed.message": {
+    "sha": "2e7aa820de59",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.no_design.message": {
+    "sha": "108c05fc839c",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.no_panel_to_replace.message": {
+    "sha": "0ef322faf97e",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.replace_needs_ha_mqtt.message": {
+    "sha": "6b205d0a46e5",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.install_needs_mqtt.message": {
+    "sha": "7ae7e64340bb",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "exceptions.no_install_link.message": {
+    "sha": "8232560706cb",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.panel_not_added_flow.message": {
+    "sha": "636a49bb62af",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.replaced_panel_gone.message": {
+    "sha": "cd56ef856551",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.no_ai_change.message": {
+    "sha": "e67e1a8aaea6",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.no_panel_ids.message": {
+    "sha": "11c8d2fa7592",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.try_running.message": {
+    "sha": "3f80c6ec3aa2",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.no_try_session.message": {
+    "sha": "482da9cf18f0",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.not_linked.message": {
+    "sha": "255fb0ac5502",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.panel_not_added.message": {
+    "sha": "a73b7ec94495",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.panel_not_loaded.message": {
+    "sha": "986f987fdd16",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.panel_not_set_up.message": {
+    "sha": "0a524f90a5b9",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.no_preview.message": {
+    "sha": "efb5b783d368",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.not_holder.message": {
+    "sha": "486502a1a1bb",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.not_virtual.message": {
+    "sha": "f07385ed0dd8",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.panel_not_seen.message": {
+    "sha": "61043fe69d12",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.cannot_add.message": {
+    "sha": "475a21495794",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.still_sending.message": {
+    "sha": "601166c8647a",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.screen_not_shown.message": {
+    "sha": "c1d9746307ff",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.design_conflict.message": {
+    "sha": "0ca2c1564ce4",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.design_newer.message": {
+    "sha": "80f55d2997a5",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.no_theme.message": {
+    "sha": "d4f2cd19afcc",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.too_many_themes.message": {
+    "sha": "f5053d09a2bb",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.theme_yaml_changed.message": {
+    "sha": "f62d1640110b",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.theme_in_use.message": {
+    "sha": "ce06e5d0b99f",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.theme_yaml_read_only.message": {
+    "sha": "c99120625608",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.theme_name_taken.message": {
+    "sha": "393e2794688b",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "issues.camera_http.title": {
+    "sha": "2efdb17ab66d",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.camera_http.description": {
+    "sha": "7e01a22a3f3d",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.entity_missing.title": {
+    "sha": "6117eaff8ba3",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.entity_missing.fix_flow.step.replace.title": {
+    "sha": "b53554be4590",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.entity_missing.fix_flow.step.replace.description": {
+    "sha": "780dd5b16138",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.entity_missing.fix_flow.step.replace.data.entity_id": {
+    "sha": "cefd66522974",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.entity_missing.fix_flow.abort.panel_not_loaded": {
+    "sha": "dd5ca90a33fc",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.screen_refused.title": {
+    "sha": "1c2adf12d807",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.screen_refused.description": {
+    "sha": "9ed5441a202b",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.mqtt_missing.title": {
+    "sha": "45a98fa042be",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.mqtt_missing.description": {
+    "sha": "e3606ca94d83",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.file_broken.title": {
+    "sha": "2d62e4687891",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.file_broken.description": {
+    "sha": "3e7773a7e9d3",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.copy_stopped.title": {
+    "sha": "c83c554e922d",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "issues.copy_stopped.description": {
+    "sha": "3dc89a731d20",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "issues.file_refused.title": {
+    "sha": "04d82c55ba4c",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "issues.file_refused.description": {
+    "sha": "647baf41f2d9",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "issues.file_stopped.title": {
+    "sha": "d3aa784e33a2",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "issues.file_stopped.description": {
+    "sha": "9d5788fd622a",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "issues.theme_walked.title": {
+    "sha": "db9ceecb3b75",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.theme_walked.description": {
+    "sha": "702cb80c621f",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.panels_waiting.title": {
+    "sha": "937bd6bacb32",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.panels_waiting.description": {
+    "sha": "ec2bb30b44f2",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.panel_away.title": {
+    "sha": "8ffd48c4d4e4",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.panel_away.description": {
+    "sha": "248669793521",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.panel_away_never.title": {
+    "sha": "976cd32662d9",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.panel_away_never.description": {
+    "sha": "248669793521",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.bindings_broken.title": {
+    "sha": "bc5ed96bb5b5",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.bindings_broken.fix_flow.step.pick.title": {
+    "sha": "cf1eabae49ec",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.bindings_broken.fix_flow.step.pick.description": {
+    "sha": "15ccbd9f9691",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.bindings_broken.fix_flow.step.pick.data.tile": {
+    "sha": "6ea3c1948e82",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.bindings_broken.fix_flow.step.replace.title": {
+    "sha": "6d426aaf2cb1",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.bindings_broken.fix_flow.step.replace.description": {
+    "sha": "5cf2fe236f76",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.bindings_broken.fix_flow.step.replace.data.entity_id": {
+    "sha": "cefd66522974",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.bindings_broken.fix_flow.step.replace.data.keep": {
+    "sha": "80e0527ecd23",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.bindings_broken.fix_flow.error.pick_one": {
+    "sha": "03e3f81b40fa",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.bindings_broken.fix_flow.abort.fixed": {
+    "sha": "427bdf0ec5fd",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.library_unavailable.title": {
+    "sha": "2d7b5861c97d",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.library_unavailable.description": {
+    "sha": "f918da9c0db4",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.screen_refused_limit.title": {
+    "sha": "b945f8a20f7c",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.screen_refused_limit.description": {
+    "sha": "9bd246e6c55f",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.screen_refused_memory.title": {
+    "sha": "67c071cf0f57",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.screen_refused_memory.description": {
+    "sha": "6c8a8d8bda4b",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.screen_refused_unreadable.title": {
+    "sha": "5ffada782bfb",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.screen_refused_unreadable.description": {
+    "sha": "1287f7ac05e4",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.screen_refused_incomplete.title": {
+    "sha": "63e351f502b5",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.screen_refused_incomplete.description": {
+    "sha": "88b34bef43b6",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.screen_refused_image.title": {
+    "sha": "15989744c0a8",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.screen_refused_image.description": {
+    "sha": "7de03cc01f6a",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.screen_refused_zone.title": {
+    "sha": "7df0c4600083",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "issues.screen_refused_zone.description": {
+    "sha": "b0ffe096cc0b",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "device_automation.trigger_type.tile_used": {
+    "sha": "257f9355b019",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "device_automation.trigger_type.emit": {
+    "sha": "bf14cabb065e",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.empty": {
+    "sha": "343caea0a933",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.no_room": {
+    "sha": "584d63f71056",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.empty_room": {
+    "sha": "9fe6886d04a3",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.position": {
+    "sha": "6d031af10da7",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.tilt": {
+    "sha": "9498a1877483",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.unlock_ask": {
+    "sha": "380d0ddc4a23",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.unlock": {
+    "sha": "4ac709aa58bc",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.cancel": {
+    "sha": "19766ed6ccb2",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.target": {
+    "sha": "978354db0c00",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.disarm": {
+    "sha": "0449aa195af9",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.arm_home": {
+    "sha": "3a78695388b3",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.arm_away": {
+    "sha": "af16c830c510",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.arm_night": {
+    "sha": "4e9f8db8242b",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.min_left": {
+    "sha": "841b292256e4",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.page": {
+    "sha": "a456627ace38",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.warm": {
+    "sha": "316f24288be5",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.neutral": {
+    "sha": "1c6ac69f1e5d",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.cool": {
+    "sha": "0b0fd31e2478",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.date_format": {
+    "sha": "e87b96ce3e44",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.percent": {
+    "sha": "e788d887ad87",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.decimal": {
+    "sha": "cdb4ee2aea69",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.not_connected": {
+    "sha": "0303e1824670",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.today": {
+    "sha": "2b065c7c9ce4",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.weekdays": {
+    "sha": "b83cdf69740c",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.now": {
+    "sha": "fe18013d93d2",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.next_24h": {
+    "sha": "05a4deaccc94",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.panel.section_lights": {
+    "sha": "18786940ec53",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.section_switches": {
+    "sha": "3b1e802e312d",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.section_climate": {
+    "sha": "b56901697f36",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.section_covers": {
+    "sha": "011cca67a9fb",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.section_security": {
+    "sha": "2263f43c34ca",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.section_media": {
+    "sha": "d357175cfe89",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.section_scenes": {
+    "sha": "31f358966b5d",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.section_sensors": {
+    "sha": "76140e34f635",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.section_other": {
+    "sha": "f97e9da0e3b8",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.energy_solar": {
+    "sha": "31ce6e791780",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.energy_grid": {
+    "sha": "0d7d12ac624c",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.energy_battery": {
+    "sha": "dfcb7c1619d5",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.energy_day": {
+    "sha": "5c37cf8f018b",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.energy_peak": {
+    "sha": "5f519fcd8ef3",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.panel.energy_none": {
+    "sha": "1c21f50d9110",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "config_panel.text.camera_https": {
+    "sha": "58f722638430",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-08"
+  },
+  "config_panel.text.adopted_title": {
+    "sha": "cb50a34199a4",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "config_panel.text.adopted": {
+    "sha": "19e927768afb",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "config_panel.text.adopted_showing": {
+    "sha": "5b5bc336e02a",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "config_panel.text.replaced": {
+    "sha": "b82fbddff4af",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "config_panel.text.fp_deleted": {
+    "sha": "7610cae51def",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-08"
+  },
+  "config_panel.text.fp_deleted_pending": {
+    "sha": "a951f1b14977",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-08"
+  },
+  "config_panel.text.first_display": {
+    "sha": "d7dc31cb9d6f",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "selector.template.options.weather": {
+    "sha": "f57936f6bdcf",
+    "review": "machine",
+    "by": "claude"
+  },
+  "services.show_weather.name": {
+    "sha": "a7a5c8d81e5e",
+    "review": "machine",
+    "by": "claude"
+  },
+  "services.show_weather.description": {
+    "sha": "571c4eef90fe",
+    "review": "machine",
+    "by": "claude"
+  },
+  "services.show_weather.fields.device_id.name": {
+    "sha": "d010ff390617",
+    "review": "machine",
+    "by": "claude"
+  },
+  "services.show_weather.fields.device_id.description": {
+    "sha": "dd3b23420ef5",
+    "review": "machine",
+    "by": "claude"
+  },
+  "services.show_weather.fields.entity_id.name": {
+    "sha": "64dca57b3cd3",
+    "review": "machine",
+    "by": "claude"
+  },
+  "services.show_weather.fields.entity_id.description": {
+    "sha": "e9aa59f371c7",
+    "review": "machine",
+    "by": "claude"
+  },
+  "exceptions.not_weather.message": {
+    "sha": "675469351b30",
+    "review": "machine",
+    "by": "claude"
+  },
+  "exceptions.cycle_waste_removed.message": {
+    "sha": "a8114f0c0c51",
+    "review": "machine",
+    "by": "claude"
+  },
+  "exceptions.cycle_screen_type.message": {
+    "sha": "75705eb68f34",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.panel.no_events": {
+    "sha": "7fb2fa8e3508",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.panel.all_day": {
+    "sha": "34233e542b7b",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.panel.list_empty": {
+    "sha": "a288a348be3e",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.panel.battery": {
+    "sha": "dfcb7c1619d5",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.panel.energy_today": {
+    "sha": "4bda52031336",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.panel.energy_from_grid": {
+    "sha": "2cff9baabf56",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.panel.energy_to_grid": {
+    "sha": "3664895579f0",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.panel.energy_home": {
+    "sha": "3a78695388b3",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.panel.energy_unset": {
+    "sha": "94b768af7423",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.panel.alarm_code": {
+    "sha": "e8bc27289e88",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.panel.changed_by": {
+    "sha": "b1a75baafbfa",
+    "review": "machine",
+    "by": "claude"
+  },
+  "options.step.init.menu_options.store": {
+    "sha": "0fed4b631711",
+    "review": "machine",
+    "by": "claude-sonnet-5-5"
+  },
+  "options.step.store.title": {
+    "sha": "0fed4b631711",
+    "review": "machine",
+    "by": "claude-sonnet-5-5"
+  },
+  "options.step.store.description": {
+    "sha": "c0538890b164",
+    "review": "machine",
+    "by": "claude-sonnet-5-5"
+  },
+  "options.step.store.data.store_url": {
+    "sha": "5767d8782ffa",
+    "review": "machine",
+    "by": "claude-sonnet-5-5"
+  },
+  "options.step.store.data_description.store_url": {
+    "sha": "ea76f063760b",
+    "review": "machine",
+    "by": "claude-sonnet-5-5"
+  },
+  "options.step.init.menu_options.cloud": {
+    "sha": "9c5fb7f2221a",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-13"
+  },
+  "options.step.cloud.title": {
+    "sha": "9c5fb7f2221a",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-13"
+  },
+  "options.step.cloud.description": {
+    "sha": "2d6f6a54fc49",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-09"
+  },
+  "options.step.cloud.data.cloud_url": {
+    "sha": "b4ab823d8a70",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "options.step.cloud.data_description.cloud_url": {
+    "sha": "e86e14fd5f07",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.link_off.message": {
+    "sha": "de8560bfbfeb",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.link_no_account.message": {
+    "sha": "cea4925e9e37",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.link_offline.message": {
+    "sha": "e39a82405cf4",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.link_timeout.message": {
+    "sha": "4a5ae978bdef",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.link_stale.message": {
+    "sha": "664a8c75d5dc",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.link_too_many.message": {
+    "sha": "1f52168f8cbd",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.link_no_design.message": {
+    "sha": "93164d7c641f",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.link_pad_big.message": {
+    "sha": "b2bb424a932c",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.link_unknown.message": {
+    "sha": "e7398d0e45b0",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.claim_off.message": {
+    "sha": "f12ced42db15",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.claim_no_account.message": {
+    "sha": "8f21f305ef84",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.claim_offline.message": {
+    "sha": "51e2d63b8a12",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.claim_url.message": {
+    "sha": "287efd43782d",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.claim_unknown.message": {
+    "sha": "36d397e7af3c",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.claim_mismatch.message": {
+    "sha": "01a32f705077",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.claim_limit.message": {
+    "sha": "a9beb3e20723",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.claim_gone.message": {
+    "sha": "ac285f07e9af",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.claim_no_entry.message": {
+    "sha": "fd55cb382988",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.claim_empty.message": {
+    "sha": "359afa4f938f",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.claim_bad_pad.message": {
+    "sha": "2a269057c6c1",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.claim_too_big.message": {
+    "sha": "0e837487d181",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.claim_taken.message": {
+    "sha": "bcd052eb6aa5",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.claim_name.message": {
+    "sha": "439b04be584e",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.claim_expired.message": {
+    "sha": "6934f4be3c34",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.claim_no_undo.message": {
+    "sha": "756810cb3db4",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.claim_failed.message": {
+    "sha": "770379ca3e60",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.link_refused.message": {
+    "sha": "1eb75d63cbcf",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.no_entry.message": {
+    "sha": "3b10dbd3fba1",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "exceptions.entry_has_errors.message": {
+    "sha": "e5626a0386b0",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "entity.notify.alert.name": {
+    "sha": "44a57b22e03d",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "services.alert.fields.camera.name": {
+    "sha": "03494b0d1f80",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "services.alert.fields.camera.description": {
+    "sha": "03294614ca4e",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "services.alert.fields.flash.name": {
+    "sha": "f3577cb543db",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "services.alert.fields.flash.description": {
+    "sha": "76750de3aeab",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "exceptions.no_panel_in_target.message": {
+    "sha": "0a5dfc271e02",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "device_automation.trigger_type.alert_ended": {
+    "sha": "41d30abb7b73",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "device_automation.trigger_subtype.ok": {
+    "sha": "4cc29069017e",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "device_automation.trigger_subtype.button2": {
+    "sha": "aaeaf3d68e9a",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "device_automation.trigger_subtype.timeout": {
+    "sha": "3dcd80f1b15f",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "device_automation.trigger_subtype.replaced": {
+    "sha": "6c1aa50442a9",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "config_panel.panel.alert_ok": {
+    "sha": "565339bc4d33",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "entity.select.page.name": {
+    "sha": "0a30a815d67d",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "entity.button.identify.name": {
+    "sha": "4786cd5110a4",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "entity.button.restart.name": {
+    "sha": "6b983a81e5e8",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "services.alert.fields.device_id.name": {
+    "sha": "d010ff390617",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "services.alert.fields.device_id.description": {
+    "sha": "f39b0431b954",
+    "review": "machine",
+    "by": "legacy"
+  },
+  "exceptions.no_version.message": {
+    "sha": "45cf6ff6253b",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "exceptions.copy_layout_self.message": {
+    "sha": "86c9ae205bc2",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "exceptions.panel_offline.message": {
+    "sha": "556bb0bba2c9",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "exceptions.control_not_sent.message": {
+    "sha": "18dec4f935f0",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "exceptions.control_no_answer.message": {
+    "sha": "e04c7832fdea",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "exceptions.control_refused.message": {
+    "sha": "1d99d18978da",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "exceptions.identify_not_shown.message": {
+    "sha": "b6ef90f056c7",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "exceptions.page_not_found.message": {
+    "sha": "90f1ce69d9c7",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "exceptions.page_not_shown.message": {
+    "sha": "6a65b7315227",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "config_panel.panel.identify_hint": {
+    "sha": "e263da9d8c36",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "exceptions.virtual_not_yours.message": {
+    "sha": "8bc82d5432f9",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "exceptions.virtual_admin_only.message": {
+    "sha": "3273089dc23e",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "exceptions.link_insecure.message": {
+    "sha": "7d66356f1ba1",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "exceptions.claim_insecure.message": {
+    "sha": "de0a2ad7c780",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "options.step.init.menu_options.identity": {
+    "sha": "1d223392eab6",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-13"
+  },
+  "options.step.identity.title": {
+    "sha": "a9335181b681",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-13"
+  },
+  "options.step.identity.description": {
+    "sha": "7607b3624b24",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-13"
+  },
+  "options.abort.identity_reset": {
+    "sha": "56bcf7a4a463",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-13"
+  },
+  "options.error.cloud_insecure": {
+    "sha": "46c5093cc6c8",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-13"
+  },
+  "config.step.fleet.data_description.host": {
+    "sha": "8c49e93348a9",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config.step.fleet.data_description.port": {
+    "sha": "db49b9fae361",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config.step.fleet.data_description.password": {
+    "sha": "c0a4c5185eca",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config.step.fleet.data_description.tls": {
+    "sha": "94c3ce2e2194",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config.step.pick.data_description.panel_id": {
+    "sha": "ddca47cbb21d",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "options.step.screen.data_description.template": {
+    "sha": "46ebd2997d7d",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-13"
+  },
+  "options.step.entities.data_description.entity": {
+    "sha": "ad77da51f3f5",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "options.step.custom.data_description.w": {
+    "sha": "d4c83b81f940",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-13"
+  },
+  "options.step.custom.data_description.h": {
+    "sha": "0888c1bc23b6",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-13"
+  },
+  "options.step.custom.data_description.dpi": {
+    "sha": "beb0fa95b670",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-13"
+  },
+  "options.step.custom.data_description.shape": {
+    "sha": "76642c0067be",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-13"
+  },
+  "options.step.setup_data.data_description.delete": {
+    "sha": "e44e8592e1bd",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config.error.cloud_insecure": {
+    "sha": "bb6a01cf8a03",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-13"
+  },
+  "config_panel.panel.months": {
+    "sha": "4864b4162289",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "exceptions.still_online.message": {
+    "sha": "6d7555efdafc",
+    "review": "machine",
+    "by": "claude",
+    "date": "2026-10-11"
+  },
+  "exceptions.link_account_elsewhere.message": {
+    "sha": "5bb9e4a711a8",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "exceptions.claim_account_elsewhere.message": {
+    "sha": "2a2cdad8c5b4",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "entity.binary_sensor.presence.name": {
+    "sha": "14197828d10c",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "entity.binary_sensor.moving.name": {
+    "sha": "5018afeaf972",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "entity.binary_sensor.charging.name": {
+    "sha": "a64f1da979b7",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "entity.binary_sensor.usb_power.name": {
+    "sha": "8c00a98104d2",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "entity.binary_sensor.charger_fault.name": {
+    "sha": "02b9f19bae80",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "entity.sensor.pressure.name": {
+    "sha": "274a6ed8355e",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "entity.sensor.carbon_dioxide.name": {
+    "sha": "ec889feb454b",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "entity.sensor.voc_index.name": {
+    "sha": "5ca44978abb3",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "entity.sensor.illuminance.name": {
+    "sha": "d16e7d953e86",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "entity.sensor.light_level.name": {
+    "sha": "bd0fc5cc81ae",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "entity.sensor.distance.name": {
+    "sha": "870185cc0295",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "entity.sensor.orientation.name": {
+    "sha": "d3ebd408c63f",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "entity.sensor.orientation.state.portrait": {
+    "sha": "f71094c30160",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "entity.sensor.orientation.state.landscape": {
+    "sha": "e658d3ae034a",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "entity.sensor.orientation.state.portrait_flipped": {
+    "sha": "cc04b4daaea7",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "entity.sensor.orientation.state.landscape_flipped": {
+    "sha": "4717478e2154",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "entity.sensor.orientation.state.face_up": {
+    "sha": "b2b3bad42752",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "entity.sensor.orientation.state.face_down": {
+    "sha": "1702acf23995",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "entity.sensor.battery.name": {
+    "sha": "6b69757bd51f",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "entity.sensor.battery_voltage.name": {
+    "sha": "ff0e2bd28fe9",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "entity.sensor.battery_current.name": {
+    "sha": "854ff12a5db8",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "options.step.init.menu_options.adding": {
+    "sha": "f155c2d8d001",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-23"
+  },
+  "options.step.adding.title": {
+    "sha": "e470dd821793",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "options.step.adding.description": {
+    "sha": "3ecb59612fd8",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "options.step.adding.data.automatic": {
+    "sha": "1efdd096d208",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "options.step.adding.data_description.automatic": {
+    "sha": "5916d7634bf9",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "entity.select.rotation.name": {
+    "sha": "57b5e2fc1bba",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "entity.select.rotation.state.0": {
+    "sha": "b907ad4dc78c",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "entity.select.rotation.state.90": {
+    "sha": "882f8deed62e",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "entity.select.rotation.state.180": {
+    "sha": "ed9d69cda379",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "entity.select.rotation.state.270": {
+    "sha": "bcc211fef127",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "entity.select.rotation_method.name": {
+    "sha": "a7533149c08c",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "entity.select.rotation_method.state.auto": {
+    "sha": "d461a493a375",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "entity.select.rotation_method.state.controller": {
+    "sha": "317e067adc56",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "entity.select.rotation_method.state.cpu": {
+    "sha": "54aac653f06e",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "entity.select.rotation_method.state.ppa": {
+    "sha": "ebf2f097dba2",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "exceptions.rotation_refused.message": {
+    "sha": "40c93bc7ff20",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "exceptions.rotation_no_answer.message": {
+    "sha": "dc3432b0200b",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "issues.rotation_reverted.title": {
+    "sha": "59e21adf2160",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "issues.rotation_reverted.description": {
+    "sha": "20527ec660b6",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config_panel.text.panel_sized": {
+    "sha": "50967d8435b9",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config_panel.text.panel_unnamed": {
+    "sha": "1a084057b1b2",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config_panel.text.panel_virtual": {
+    "sha": "a00a50a66c45",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config_panel.text.pick_other": {
+    "sha": "d4664de6ec3c",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config_panel.text.added_automatically": {
+    "sha": "2dd636f10696",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config_panel.text.pick_entry": {
+    "sha": "f0ec41be115c",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config_panel.text.pick_entry_sized": {
+    "sha": "d9d5ce6450f3",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config_panel.panel.unavailable": {
+    "sha": "ca1844969742",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-23"
+  },
+  "config_panel.panel.unknown": {
+    "sha": "b764cdc0eab7",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-23"
+  },
+  "issues.entity_disabled.title": {
+    "sha": "368aca473da6",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-23"
+  },
+  "issues.entity_disabled.fix_flow.step.replace.title": {
+    "sha": "b53554be4590",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-23"
+  },
+  "issues.entity_disabled.fix_flow.step.replace.description": {
+    "sha": "3ce4343c16a7",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-23"
+  },
+  "issues.entity_disabled.fix_flow.step.replace.data.entity_id": {
+    "sha": "cefd66522974",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-23"
+  },
+  "issues.entity_disabled.fix_flow.abort.panel_not_loaded": {
+    "sha": "dd5ca90a33fc",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-23"
+  },
+  "config_panel.panel.open_lock": {
+    "sha": "ed077f3d8125",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-23"
+  },
+  "config_panel.panel.not_found": {
+    "sha": "4d2a154c984d",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-23"
+  },
+  "config.step.esp.menu_options.local_broker": {
+    "sha": "87388ad5b9bd",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config.step.local_broker.title": {
+    "sha": "2ccb99b9f4d7",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config.step.local_broker.description": {
+    "sha": "fa5a5100e00a",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config.step.local_broker.data.enabled": {
+    "sha": "5a1f096a0d8d",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config.step.local_broker.data.port": {
+    "sha": "72e9a59f5a1d",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config.step.local_broker.data_description.enabled": {
+    "sha": "f03345cb49f2",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config.step.local_broker.data_description.port": {
+    "sha": "f3de4f9bdb94",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config.error.port_in_use": {
+    "sha": "5017c87eabd1",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config.error.no_lan_address": {
+    "sha": "4c2443bb47f9",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config.error.cannot_listen": {
+    "sha": "54d328c06a8f",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config.error.unavailable": {
+    "sha": "c2de149897fb",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config.abort.local_broker_ready": {
+    "sha": "e49eeda9600b",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "config.abort.local_broker_off": {
+    "sha": "fbb93df520a3",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "issues.local_broker_unavailable_port_in_use.title": {
+    "sha": "b8daa022e5be",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "issues.local_broker_unavailable_port_in_use.description": {
+    "sha": "6717e2b520ce",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "issues.local_broker_unavailable_no_lan_address.title": {
+    "sha": "d2a54abd39c3",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "issues.local_broker_unavailable_no_lan_address.description": {
+    "sha": "9f4c2f5f3687",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "issues.local_broker_unavailable_cannot_listen.title": {
+    "sha": "f0d5916037e6",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "issues.local_broker_unavailable_cannot_listen.description": {
+    "sha": "9619e876943d",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "issues.bindings_broken.fix_flow.step.gone.title": {
+    "sha": "f85c552b6c58",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.bindings_broken.fix_flow.step.gone.description": {
+    "sha": "8cef98f3372f",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.bindings_broken.fix_flow.step.gone.data.entity_id": {
+    "sha": "cefd66522974",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.bindings_broken.fix_flow.step.gone.data.remove": {
+    "sha": "deb5562555cc",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.bindings_broken.fix_flow.step.replace.data.remove": {
+    "sha": "deb5562555cc",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.bindings_broken.fix_flow.step.broken.title": {
+    "sha": "f33595b7ea54",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.bindings_broken.fix_flow.step.broken.description": {
+    "sha": "642aafc44c24",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.bindings_broken.fix_flow.step.broken.data.remove": {
+    "sha": "deb5562555cc",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config.step.join.title": {
+    "sha": "20456ab6da38",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config.step.join.description": {
+    "sha": "4b4ce85f61b4",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config.step.join.data.code": {
+    "sha": "340f463033e0",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config.step.join.data.area": {
+    "sha": "911ea89c43d9",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config.step.join.data.name": {
+    "sha": "dcd1d5223f73",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config.step.join.data_description.code": {
+    "sha": "a81ab5d5a3d5",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config.step.join.data_description.area": {
+    "sha": "ce705f8da81c",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config.step.join.data_description.name": {
+    "sha": "f86c4d8cb6cc",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config.error.code_wrong": {
+    "sha": "ddaf1e943eee",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config.error.code_renewed": {
+    "sha": "23f87e0ef015",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config.abort.join_gone": {
+    "sha": "e0ee5c471cb5",
+    "review": "machine",
+    "by": "claude"
+  }
+}

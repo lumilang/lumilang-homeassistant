@@ -1,0 +1,6 @@
+-c https://raw.githubusercontent.com/home-assistant/core/2026.9.4/homeassistant/package_constraints.txt
+pytest-homeassistant-custom-component==0.13.367  # homeassistant==2026.9.4
+paho-mqtt
+jsonschema
+pytest-xdist
+quickjs-ng==0.18.0.2  # write_out.py REQUIREMENT

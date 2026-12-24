@@ -1,0 +1,84 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ClaimReview } from "../src/api/types";
+import { App } from "../src/context";
+import { Claim } from "../src/editor/Claim";
+import { translator } from "../src/i18n";
+
+afterEach(cleanup);
+
+const REVIEW: ClaimReview = {
+  claim_id: "c1",
+  source: "link",
+  name: "kitchen",
+  existing: [],
+  blocked: false,
+  keep_seconds: 900,
+  pads: [{
+    pad_id: "p1",
+    pages: 2,
+    sidecar: true,
+    diff: { pages: [1, 2], nodes: [4, 9], entities_added: ["light.ghost"], entities_removed: [], texts_added: ["Hello"], texts_removed: [] },
+    introduced: [{ entity_id: "light.ghost", problem: "unknown_entity" }, { entity_id: "light.hall", problem: null }],
+    needs_entity: ["temp"],
+    findings: [],
+    errors: 0,
+    warnings: 1,
+    skipped: ["gen/source.js"],
+    problems: [],
+  }],
+};
+
+function mount(review: ClaimReview, extra: Record<string, unknown> = {}) {
+  const api: any = {
+    claimReview: vi.fn(async () => review),
+    claimApply: vi.fn(async () => ({ files: [{ file: "kitchen.lumi.json", sidecar: "kitchen.lumi.yaml", stem: "kitchen" }], folder: "lumilang/screens", undo: [], handed_over: true })),
+    claimUndo: vi.fn(async () => {}),
+    ...extra,
+  };
+  const ctx: any = { api, t: translator("en"), toast: vi.fn() };
+  render(<App.Provider value={ctx}><Claim source={{ link_id: "l1" }} onClose={() => {}} /></App.Provider>);
+  return api;
+}
+
+describe("Keep as a screen (HA-82)", () => {
+  it("shows the differences, the entities the assistant added and the values that need an entity", async () => {
+    const api = mount(REVIEW);
+    await screen.findByText(/can no longer be edited in the tile editor/);
+    expect(api.claimReview).toHaveBeenCalledWith({ link_id: "l1" });
+    expect(screen.getByText("Pages: 1 before, 2 now. Elements: 4 before, 9 now.")).toBeTruthy();
+    expect(screen.getByText("no such entity here")).toBeTruthy();
+    expect(screen.getByText("exists")).toBeTruthy();
+    expect(screen.getByText("needs an entity")).toBeTruthy();
+    expect(screen.getByText(/1 other file was not copied. Generator code is never copied/)).toBeTruthy();
+  });
+
+  it("saves as new under the typed name, and offers replace only when an earlier claim exists", async () => {
+    const api = mount(REVIEW);
+    await screen.findByText(/can no longer be edited/);
+    expect((screen.getByLabelText(/Replace/) as HTMLInputElement).disabled).toBe(true);
+    fireEvent.input(screen.getByLabelText("Name of the screen file"), { target: { value: "hall" } });
+    fireEvent.click(screen.getAllByText("Keep as a screen").find((e) => e.tagName === "BUTTON")!);
+    await screen.findByText(/1 screen file saved in lumilang\/screens/);
+    expect(api.claimApply).toHaveBeenCalledWith({ claim_id: "c1", mode: "new", name: "hall" });
+  });
+
+  it("replaces an earlier claim and offers undo", async () => {
+    const api = mount({ ...REVIEW, existing: ["kitchen"] }, { claimApply: vi.fn(async () => ({ files: [{ file: "kitchen.lumi.json", sidecar: "kitchen.lumi.yaml", stem: "kitchen" }], folder: "f", undo: ["kitchen"], handed_over: false })) });
+    await screen.findByText(/Replace kitchen; the old copy is kept for undo/);
+    fireEvent.click(screen.getAllByText("Keep as a screen").find((e) => e.tagName === "BUTTON")!);
+    await screen.findByText(/the cloud could not be told/);
+    expect(api.claimApply).toHaveBeenCalledWith({ claim_id: "c1", mode: "replace" });
+    fireEvent.click(screen.getByText("Undo: bring back the old kitchen"));
+    await waitFor(() => expect(api.claimUndo).toHaveBeenCalledWith("kitchen"));
+  });
+
+  it("cannot be kept while a file is damaged, and shows a refusal", async () => {
+    mount({ ...REVIEW, blocked: true, pads: [{ ...REVIEW.pads[0], problems: ["state/sidecar.json"] }] });
+    await screen.findByText(/These files cannot be used: state\/sidecar.json/);
+    expect((screen.getAllByText("Keep as a screen").find((e) => e.tagName === "BUTTON") as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+    mount(REVIEW, { claimReview: vi.fn(async () => { throw new Error("This claim link is unknown, expired, or already used."); }) });
+    await screen.findByText(/unknown, expired, or already used/);
+  });
+});

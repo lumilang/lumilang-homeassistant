@@ -1,0 +1,223 @@
+{
+ "route": "R1",
+ "method": "GET",
+ "path": "/v1/items",
+ "auth": "none",
+ "query": {
+  "sort": "rating",
+  "has_ports": "true",
+  "board": "epd-4.2",
+  "limit": "2"
+ },
+ "status": 200,
+ "response": {
+  "items": [
+   {
+    "id": "0b6f2a4e-6d0a-4c4e-9f43-2b1d7f0c9a11",
+    "slug": "weather-epaper",
+    "kind": "scene",
+    "title": "Weather (e-paper)",
+    "summary": "Today's weather and the outdoor temperature.",
+    "tags": [
+     "weather"
+    ],
+    "author": "ola",
+    "official": false,
+    "licensed": true,
+    "stars": 17,
+    "installs": 41,
+    "updated_at": "2026-10-12T08:00:00.000Z",
+    "rating": {
+     "avg": 4.4,
+     "count": 17,
+     "score": 4.25
+    },
+    "ports": [
+     {
+      "name": "outdoor_temp",
+      "domain": "sensor",
+      "device_class": "temperature",
+      "direction": "in",
+      "required": true
+     },
+     {
+      "name": "weather",
+      "domain": "weather",
+      "device_class": null,
+      "direction": "in",
+      "required": true
+     },
+     {
+      "name": "lamp",
+      "domain": "light",
+      "device_class": null,
+      "direction": "out",
+      "required": false
+     }
+    ],
+    "forked_from": null,
+    "latest": {
+     "id": "5c1e8b9d-2f4a-4e6b-8a7c-3d9e0f1a2b33",
+     "seq": 3,
+     "label": "1.2.0",
+     "content_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "license": "CC-BY-4.0",
+     "licensed": true,
+     "created_at": "2026-10-12T08:00:00.000Z",
+     "yanked_at": null,
+     "deprecated": false,
+     "manifest": {
+      "requirements": [
+       {
+        "kind": "lumilang",
+        "key": "1"
+       },
+       {
+        "kind": "ha_domain",
+        "key": "light"
+       },
+       {
+        "kind": "ha_domain",
+        "key": "sensor"
+       },
+       {
+        "kind": "ha_domain",
+        "key": "weather"
+       },
+       {
+        "kind": "node",
+        "key": "label"
+       },
+       {
+        "kind": "state",
+        "key": "outdoor_temp"
+       },
+       {
+        "kind": "state",
+        "key": "weather"
+       }
+      ],
+      "board_classes": [
+       "epd-4.2"
+      ],
+      "placeholders": [
+       {
+        "name": "outdoor_temp",
+        "domain": "sensor",
+        "device_class": "temperature",
+        "direction": "in",
+        "required": true
+       },
+       {
+        "name": "weather",
+        "domain": "weather",
+        "device_class": null,
+        "direction": "in",
+        "required": true
+       },
+       {
+        "name": "lamp",
+        "domain": "light",
+        "device_class": null,
+        "direction": "out",
+        "required": false
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "7e2c4d6f-8a1b-4c3d-9e5f-6a7b8c9d0e44",
+    "slug": "garden-weather",
+    "kind": "scene",
+    "title": "Garden weather (remix)",
+    "summary": "",
+    "tags": [
+     "weather"
+    ],
+    "author": "ada",
+    "official": false,
+    "licensed": true,
+    "stars": 1,
+    "installs": 1,
+    "updated_at": "2026-10-12T08:00:00.000Z",
+    "rating": {
+     "avg": 5,
+     "count": 1,
+     "score": 4.07
+    },
+    "ports": [
+     {
+      "name": "outdoor_temp",
+      "domain": "sensor",
+      "device_class": "temperature",
+      "direction": "in",
+      "required": true
+     }
+    ],
+    "forked_from": {
+     "item_id": "0b6f2a4e-6d0a-4c4e-9f43-2b1d7f0c9a11",
+     "version_id": "5c1e8b9d-2f4a-4e6b-8a7c-3d9e0f1a2b33",
+     "seq": 3,
+     "title": "Weather (e-paper)"
+    },
+    "latest": {
+     "id": "8f3d5e7a-9b2c-4d4e-8f6a-7b8c9d0e1f55",
+     "seq": 1,
+     "label": null,
+     "content_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+     "license": "CC-BY-4.0",
+     "licensed": true,
+     "created_at": "2026-10-13T09:30:00.000Z",
+     "yanked_at": null,
+     "deprecated": false,
+     "manifest": {
+      "requirements": [
+       {
+        "kind": "lumilang",
+        "key": "1"
+       },
+       {
+        "kind": "ha_domain",
+        "key": "light"
+       },
+       {
+        "kind": "ha_domain",
+        "key": "sensor"
+       },
+       {
+        "kind": "ha_domain",
+        "key": "weather"
+       },
+       {
+        "kind": "node",
+        "key": "label"
+       },
+       {
+        "kind": "state",
+        "key": "outdoor_temp"
+       },
+       {
+        "kind": "state",
+        "key": "weather"
+       }
+      ],
+      "board_classes": [
+       "epd-4.2"
+      ],
+      "placeholders": [
+       {
+        "name": "outdoor_temp",
+        "domain": "sensor",
+        "device_class": "temperature",
+        "direction": "in",
+        "required": true
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "next": "WyI0LjA3MDAwMDAwMDAwMDAwMDAiLCI3ZTJjNGQ2Zi04YTFiLTRjM2QtOWU1Zi02YTdiOGM5ZDBlNDQiXQ"
+ }
+}

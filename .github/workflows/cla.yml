@@ -1,0 +1,18 @@
+# Each commit author of a pull request has signed the LumiLang contributor agreement; signatures live in the cla-signatures branch.
+name: CLA
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, closed]
+  issue_comment:
+    types: [created]
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+  statuses: write
+
+jobs:
+  cla:
+    uses: lumilang/.github/.github/workflows/cla.yml@v1.1.0

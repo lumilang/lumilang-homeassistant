@@ -1,0 +1,681 @@
+# The LumiLang Home Assistant integration's own requirements.
+# Code carries `@req <ID>` markers back to an entry here or in lumilang-interfaces, the shared
+# register pinned as a submodule; `python3 lumilang-interfaces/tools/reqtrace.py check` enforces both directions.
+# Fields and vocabulary: lumilang-interfaces/requirements/FIELDS.md.
+#
+# Entries follow `requirements:`, sorted by id, one key order, lists on one line,
+# a blank line apart: `python3 lumilang-interfaces/tools/register_format.py write` restores that and
+# `python3 lumilang-interfaces/tools/reqsplit.py apply` does it for a new entry (REG-1).
+
+meta:
+  project: lumilang-ha
+  stage: proof of concept
+
+requirements:
+
+  - id: HA-3
+    title: "The editor always offers a place for one more widget"
+    status: next
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-3.md
+
+  - id: HA-4
+    title: "Widgets are reordered by drag and drop, within and across pages, by pointer, touch and keyboard"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-2]
+    text: requirements/HA-4.md
+
+  - id: HA-5
+    title: "Widget wiring is automatic and type-checked: a wrong binding cannot be made without an explicit expert override"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [FMT-5]
+    text: requirements/HA-5.md
+
+  - id: HA-6
+    title: "Demo devices let a person design and try a screen without owning the devices"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-5, HA-13]
+    text: requirements/HA-6.md
+
+  - id: HA-7
+    title: "A screen is composed from a layout template filled with widgets"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-5, HA-10]
+    text: requirements/HA-7.md
+
+  - id: HA-8
+    title: "A widget is composed from library components and declares typed inputs; reusing it asks only for those inputs"
+    status: next
+    kind: capability
+    projects: [ha, lumilang]
+    depends_on: [FMT-5, UI-58, HA-5, HA-10, HA-12]
+    text: requirements/HA-8.md
+
+  - id: HA-9
+    title: "A free design mode allows unbound and decorative elements, labelled as such"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-5, HA-12]
+    text: requirements/HA-9.md
+
+  - id: HA-10
+    title: "A saved design stays editable after the layout, widget or library it was built from changes or disappears"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [FMT-5]
+    text: requirements/HA-10.md
+
+  - id: HA-11
+    title: "A broken binding is highlighted in the editor, the designs list, HA Repairs and on the panel"
+    status: next
+    kind: capability
+    projects: [ha, panel]
+    depends_on: [HA-5, HA-13]
+    text: requirements/HA-11.md
+
+  - id: HA-12
+    title: "A control that does nothing, or a display that never shows a value, is highlighted"
+    status: next
+    kind: capability
+    projects: [ha, lumilang]
+    depends_on: [HA-5, HA-13]
+    text: requirements/HA-12.md
+
+  - id: HA-13
+    title: "Consistency checks warn and never block a render, a save or a deploy, and a warning does not nag"
+    status: next
+    kind: capability
+    projects: [ha, panel, lumilang]
+    text: requirements/HA-13.md
+
+  - id: HA-14
+    title: "Every warning leads straight to the node it is about, in the editor"
+    status: parked
+    kind: capability
+    projects: [ha, lumilang]
+    depends_on: [HA-11, HA-12, HA-13]
+    text: requirements/HA-14.md
+
+  - id: HA-15
+    title: "Every measurement the editor or the virtual panel reports is taken at 1x"
+    status: next
+    kind: capability
+    projects: [ha, lumilang]
+    depends_on: [HA-1]
+    text: requirements/HA-15.md
+
+  - id: HA-16
+    title: "A person's own widgets and components live in a local library, each saved as a new version"
+    status: next
+    kind: capability
+    projects: [ha, lumilang]
+    depends_on: [FMT-5, HA-8, HA-10]
+    text: requirements/HA-16.md
+
+  - id: HA-17
+    title: "AI creates and edits widgets and components only as proposals, checked, rendered and wired through typed inputs before anyone accepts them"
+    status: next
+    kind: capability
+    projects: [ha, lumilang]
+    depends_on: [HA-5, HA-8, HA-13, HA-15, HA-16]
+    text: requirements/HA-17.md
+
+  - id: HA-18
+    title: "AI runs only when asked, through the person's own AI, sees the live states it needs, and says what it sends once per provider"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-17]
+    text: requirements/HA-18.md
+
+  - id: HA-19
+    title: "A ChatGPT or Claude conversation can propose widgets and components into the editor through a connector"
+    status: next
+    kind: capability
+    projects: [ha, server]
+    depends_on: [HA-17, HA-18]
+    text: requirements/HA-19.md
+
+  - id: HA-21
+    title: "Every board of the catalogue can be filled with every device the editor offers, saved and reloaded identical, proven in a real browser"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-1, HA-3]
+    text: requirements/HA-21.md
+
+  - id: HA-22
+    title: "A tile added from a drop zone of Edit layout is drawn where the zone was, on every board, and the renderer draws the zones"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-4, HA-21]
+    text: requirements/HA-22.md
+
+  - id: HA-24
+    title: "A design chooses how its pages are laid out (grid, scroll, carousel, focus) in the editor, and a board that cannot have the choice says so"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-3, HA-4, HA-22]
+    text: requirements/HA-24.md
+
+  - id: HA-25
+    title: "A screen control runs any script with its value, and shows while it runs or when it failed"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-5, HA-23]
+    text: requirements/HA-25.md
+
+  - id: HA-30
+    title: "Home Assistant browses the store for what fits a panel, previews it, installs it by binding placeholders to entities with validation, and says when a newer version exists"
+    status: gap
+    kind: capability
+    projects: [ha]
+    depends_on: [CLD-63, HA-17, CLD-42, HA-51]
+    text: requirements/HA-30.md
+
+  - id: HA-31
+    title: "A render made in a chat appears live in the person's linked Home Assistant, as a proposal and nowhere else"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-17, HA-19, SRV-12]
+    text: requirements/HA-31.md
+
+  - id: HA-32
+    title: "A model the person connected reads the linked Home Assistant's rooms, entities, services, scripts and calendars, all but what the person left out, and names only what exists"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-18, HA-19]
+    text: requirements/HA-32.md
+
+  - id: HA-33
+    title: "Home Assistant checks every entity, service and script a document names before it is accepted, and tells the model what is missing"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-11, HA-12, HA-13, HA-26, HA-32]
+    text: requirements/HA-33.md
+
+  - id: HA-34
+    title: "While a design is edited, the glass works as on a panel but never acts on Home Assistant; editing a tile and using one are told apart by a mode, and both work by touch"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-1, HA-4, HA-22]
+    text: requirements/HA-34.md
+
+  - id: HA-35
+    title: "An editor previews a design live on a panel it picks, only when asked, without interrupting the panel's use, and the panel gets its own screen back"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-34, HA-31]
+    text: requirements/HA-35.md
+
+  - id: HA-42
+    title: "Home Assistant can link to the account, shows who is signed in, and stays fully usable without"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [SRV-22, SRV-12]
+    text: requirements/HA-42.md
+
+  - id: HA-43
+    title: "The Home Assistant plugin claims a discovered panel with what the glass shows, locally or into the signed-in cloud account"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [PROV-2, SEC-15, SEC-11, HA-42]
+    text: requirements/HA-43.md
+
+  - id: HA-44
+    title: "The large weather tile shows each day's low and high as a bar on one scale shared by the days it shows"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-26]
+    text: requirements/HA-44.md
+
+  - id: HA-45
+    title: "An energy tile shows the home's live power flow from Home Assistant's own Energy setup, with nothing to set up"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [UI-36, UI-37]
+    text: requirements/HA-45.md
+
+  - id: HA-46
+    title: "Any tile can take a whole page: a switch is one key the size of the glass, a thermostat its room temperature with its modes"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-7]
+    text: requirements/HA-46.md
+
+  - id: HA-47
+    title: "A bedside page shows the panel's own time as large as the glass allows, with up to three round keys under it"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-7, HA-40, UI-89]
+    text: requirements/HA-47.md
+
+  - id: HA-48
+    title: "A new design is set up in two guided steps, layout and style then devices, each drawn by the panel's renderer"
+    status: obsolete
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-1, HA-7, HA-24]
+    superseded_by: [HA-57, HA-58, HA-59]
+    text: requirements/HA-48.md
+
+  - id: HA-49
+    title: "A sensor's large tile is a history card: a finger on its graph shows that hour's value and time in the header until it lifts"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-26, HA-44]
+    text: requirements/HA-49.md
+
+  - id: HA-50
+    title: "A page is a fixed grid sized to the glass, its tiles placed in cells, under a one-line header that takes no row"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-7, HA-22, HA-40, UI-57, UI-89]
+    text: requirements/HA-50.md
+
+  - id: HA-51
+    title: "Home Assistant turns a widget instance's domain contract and entity into the bindings and actions that drive it"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-52, HA-25, HA-33, HA-5]
+    text: requirements/HA-51.md
+
+  - id: HA-52
+    title: "One Home Assistant package in lumilang-ha holds the HA catalog, the domain contracts, and the lumilangcheck plugin and MCP module that use them"
+    status: next
+    kind: capability
+    projects: [ha, server]
+    depends_on: [HA-5, FMT-10]
+    text: requirements/HA-52.md
+
+  - id: HA-55
+    title: "The Displays home lists displays, one virtual display is there on the first open, and every design a person had is a display"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-7, HA-24]
+    text: requirements/HA-55.md
+
+  - id: HA-56
+    title: "A display's name is never refused for being taken: a default is free, a typed one shows what it will be saved as, and HA numbers it"
+    status: next
+    kind: constraint
+    projects: [ha]
+    depends_on: [HA-55]
+    text: requirements/HA-56.md
+
+  - id: HA-57
+    title: "Adding a display asks which glass, each drawn at true relative size, or a custom size and dpi, and goes on without a name"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-55, HA-56]
+    text: requirements/HA-57.md
+
+  - id: HA-58
+    title: "A new display's layout step offers promoted store designs, creating one with AI, and the built-in layouts, each drawn on its glass"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-57, HA-30, HA-17, HA-24]
+    text: requirements/HA-58.md
+
+  - id: HA-59
+    title: "A new display's widgets are added in the setup in the order chosen, without placing them"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-58]
+    text: requirements/HA-59.md
+
+  - id: HA-60
+    title: "Pages belong to the glass, not to Home Assistant's navigation: no tabs, turned by dragging the glass, and an empty page goes on preview"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-3, HA-4, UI-98]
+    text: requirements/HA-60.md
+
+  - id: HA-61
+    title: "A tile dragged on the glass is drawn whole under the pointer, the place under it is marked and held, and it may land on cells it covers"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-4, HA-22, HA-50]
+    text: requirements/HA-61.md
+
+  - id: HA-63
+    title: "An install link needs no broker: Home Assistant mints the panel's login itself and a re-install or deletion restarts nothing"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-62, WEB-16, DEV-16]
+    text: requirements/HA-63.md
+
+  - id: HA-66
+    title: A weather entity's next 24 hours reach a document as arrays, the temperature on one scale and the rain by the hour
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-44]
+    text: requirements/HA-66.md
+
+  - id: HA-67
+    title: The e-paper weather screen is picked from a weather entity, with no document written
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-66, REG-7]
+    text: requirements/HA-67.md
+
+  - id: HA-68
+    title: A sensor's history card names its lowest and highest hour and the change over the day beneath the graph
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-49]
+    text: requirements/HA-68.md
+
+  - id: HA-69
+    title: A calendar's coming events are an agenda on the panel, refreshed by Home Assistant when an event starts or ends
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-44, HA-40]
+    text: requirements/HA-69.md
+
+  - id: HA-70
+    title: A to-do list is a tile on the panel, and a tap on an item completes it or reopens it in Home Assistant
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-25, HA-26, HA-44]
+    text: requirements/HA-70.md
+
+  - id: HA-71
+    title: The sun's day is an arc on the panel with its rise, its set and where the day stands now
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-49, HA-40]
+    text: requirements/HA-71.md
+
+  - id: HA-72
+    title: A person tile says where they are, how far from home and since when, and never shows a coordinate
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-44, HA-40]
+    text: requirements/HA-72.md
+
+  - id: HA-73
+    title: Today's energy is a tile on the panel with its import, its production and its use, read from the Energy preferences
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-45, HA-40]
+    text: requirements/HA-73.md
+
+  - id: HA-74
+    title: An alarm panel is a tile on the panel with its state and who changed it, and arms or disarms from the panel only when asked to and only when it needs no code
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-25, HA-26, HA-44]
+    text: requirements/HA-74.md
+
+  - id: HA-75
+    title: A vacuum or lawn mower is a tile on the panel with its state and battery, and its keys start, pause and dock it in Home Assistant
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-25, HA-26, HA-44]
+    text: requirements/HA-75.md
+
+  - id: HA-76
+    title: "A store scene is shown on a panel as a screen file pinned to its version, mapped to the person's entities, and updated or removed on request"
+    status: gap
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-30, HA-33, HA-17, CLD-63, CLD-64]
+    text: requirements/HA-76.md
+
+  - id: HA-77
+    title: "Every port of a store item, a state key it reads and an emit it sends, is assigned to an entity or a service in one sheet, and a safety domain is never chosen for the person"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-76, HA-30, HA-33, HA-74, CLD-69]
+    text: requirements/HA-77.md
+
+  - id: HA-78
+    title: "A store component is placed in a layout as a tile, and its ports are assigned in the inspector"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-77, HA-76, FMT-5, CLD-63, UI-58]
+    text: requirements/HA-78.md
+
+  - id: HA-79
+    title: "A store collection is installed in one step with one mapping sheet, and each member lands as a screen or a component"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-76, HA-77, HA-78]
+    text: requirements/HA-79.md
+
+  - id: HA-80
+    title: "A Home Assistant administrator requests a temporary assistant link that reads the whole home but its secrets and what the person takes out"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-42, CLD-77, CLD-79]
+    text: requirements/HA-80.md
+
+  - id: HA-81
+    title: "Home Assistant keeps a history of what the assistant rendered, marked with its errors and warnings, and the person test-drives or previews an entry"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [CLD-78, HA-34, HA-35]
+    text: requirements/HA-81.md
+
+  - id: HA-82
+    title: "A person claims the assistant's scratchpad in Home Assistant after reviewing the differences, and entity ids the assistant introduced are flagged, never guessed"
+    status: next
+    kind: capability
+    projects: [ha, server]
+    depends_on: [HA-81, HA-33, HA-76]
+    provisional:
+      when: >
+        the account sign-in for the MCP (SRV-24) is live and registering is
+        the default path
+      release: reconsider
+      revisit: >
+        a deliberate lever: claiming a pad without an account is removed to
+        push people to register; claiming into an account stays
+    text: requirements/HA-82.md
+
+  - id: HA-83
+    title: "Home Assistant queues and relays a panel's fingerprint with the same firmware gate as the install page"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HW-52, WEB-28, SRV-28]
+    text: requirements/HA-83.md
+
+  - id: HA-84
+    title: "Installing a panel from Home Assistant starts with the board, supported and experimental, or detection; room and design come after the panel is up"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-57, HA-83]
+    text: requirements/HA-84.md
+
+  - id: HA-85
+    title: "Home Assistant lists boards from the fleet API and relays a panel's setup reports, never one whose owner opted out"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-83, SRV-28]
+    text: requirements/HA-85.md
+
+  - id: HA-86
+    title: "Home Assistant's install dialog ends with where to get help: the install page's Get help and the community forum"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-84, WEB-37]
+    text: requirements/HA-86.md
+
+  - id: HA-88
+    title: Home Assistant treats a sleeping panel as available until its next wake is overdue, and answers a show at once with when it will appear
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [DEV-38, HA-87]
+    text: requirements/HA-88.md
+
+  - id: HA-89
+    title: Home Assistant shows a panel's battery, wake time and sleep settings and lets the person change them
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [DEV-38, PWR-3]
+    text: requirements/HA-89.md
+
+  - id: HA-90
+    title: A panel announcing on Home Assistant's broker is offered for adding with a readable name, whatever Home Assistant's discovery did with its earlier announce
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-43, DEV-35]
+    text: requirements/HA-90.md
+
+  - id: HA-91
+    title: Home Assistant adds a new panel announcing on its own broker without a dialog, names it and says how to rename it, and the person can turn that off
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-90, SEC-10]
+    text: requirements/HA-91.md
+
+  - id: HA-92
+    title: The manual panel list shows each panel's model and display size, puts the latest seen first and leaves out the panels already added
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-90]
+    text: requirements/HA-92.md
+
+  - id: HA-93
+    title: A panel's screens take turns by Home Assistant's clock, so a panel that sleeps between wakes finds the slot's own screen waiting
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-67, HA-88, UI-117]
+    hypothesis: |
+      A TRMNL OG 7.5" in deep sleep, with this cycle on a 15-minute slot, wakes to the screen of the slot it wakes in. Seen on the dev broker's retained topics (the document alternates at consecutive quarter hours); not seen on glass.
+    text: requirements/HA-93.md
+
+  - id: HA-96
+    title: Each reading a panel sends becomes one Home Assistant entity, only on a panel that sends it, and none stays unknown
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-64, DEV-32]
+    text: requirements/HA-96.md
+
+  - id: HA-97
+    title: A panel's battery shows as one set of entities, with the level, charging, USB power and a charger fault at first sight
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-89, HA-96]
+    hypothesis: |
+      The M5Stack Tab5 sends its battery current with the wrong sign until its board file is corrected (lumilang-firmware); one up/power with the charger in and one without settles it on a board. Charging does not depend on it.
+    text: requirements/HA-97.md
+
+  - id: HA-98
+    title: A release is one versioned zip that HACS and a manual install both take, holding the integration as it is checked in
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: []
+    text: requirements/HA-98.md
+
+  - id: HA-99
+    title: "On a round board, what a screen gives a person to read or press lies inside the glass's circle and inside its tile"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-44]
+    text: requirements/HA-99.md
+
+  - id: HA-100
+    title: The studio shows a screen of the linked account on a panel only once an admin allowed it, with values only from what that allowance shares
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-42, HA-80]
+    text: requirements/HA-100.md
+
+  - id: HA-101
+    title: A document reaches a panel with nothing in it that only a sender reads
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: []
+    text: requirements/HA-101.md
+
+  - id: HA-103
+    title: "A tap on a panel acts in Home Assistant without a stored permission, and what opens the home asks for Home Assistant's own confirmation at every use"
+    status: next
+    kind: constraint
+    projects: [ha]
+    depends_on: [HA-25, HA-26, HA-82, SEC-8, SEC-19]
+    text: requirements/HA-103.md
+
+  - id: PLG-97
+    title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
+    status: next
+    kind: capability
+    projects: [ha, plugins, lumilang]
+    depends_on: [PLG-95, PLG-98, PLG-99, HA-5, SEC-1, SEC-2]
+    text: requirements/PLG-97.md
+
+  - id: PLG-99
+    title: "A camera simulator gives every test a deterministic camera it can size, slow, break and re-token, and never ships"
+    status: next
+    kind: capability
+    projects: [ha, plugins]
+    depends_on: [PLG-95]
+    text: requirements/PLG-99.md

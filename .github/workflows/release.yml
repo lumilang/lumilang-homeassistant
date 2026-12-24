@@ -1,0 +1,42 @@
+name: release
+# @req HA-98
+# A tag vX.Y.Z (the version manifest.json holds) publishes a GitHub release with lumilang.zip, which HACS installs
+# (hacs.json zip_release) and a manual install unpacks into custom_components/lumilang. A pull request that touches the
+# release builds the zip and keeps it a day, publishing nothing.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: [".github/workflows/release.yml", "scripts/release_zip.py", "scripts/install_into_config.sh", "hacs.json"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release:
+    # Our runners for trusted code, GitHub's for a fork's pull request (lumilang/.github README, Runner choice).
+    runs-on: ${{ (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (startsWith(github.event_name, 'pull_request') && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","lumilang"]') || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions:
+      contents: write  # gh release create, on a tag only
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build lumilang.zip
+        run: |
+          tag=""
+          [ "$GITHUB_REF_TYPE" = tag ] && tag="--tag $GITHUB_REF_NAME"
+          python3 scripts/release_zip.py "$RUNNER_TEMP/release/lumilang.zip" $tag
+          (cd "$RUNNER_TEMP/release" && sha256sum lumilang.zip > lumilang.zip.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lumilang-zip
+          retention-days: 1
+          path: ${{ runner.temp }}/release/
+      - name: Publish the release
+        # Tags of this repository only; a fork's copy of the workflow publishes nothing.
+        if: github.ref_type == 'tag' && github.repository == 'lumilang/lumilang-homeassistant'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/release/lumilang.zip" "$RUNNER_TEMP/release/lumilang.zip.sha256" \
+            --repo "$GITHUB_REPOSITORY" --title "LumiLang $GITHUB_REF_NAME" --verify-tag \
+            --notes "Install: HACS, or unpack lumilang.zip into config/custom_components/lumilang and restart Home Assistant (README, Install)."

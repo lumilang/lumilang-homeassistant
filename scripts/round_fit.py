@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Every screen a round board can get, for frontend/perf/roundfit.mjs to draw and hold inside the glass.  @req HA-99
+
+    python scripts/round_fit.py OUT && node frontend/perf/roundfit.mjs OUT
+
+Each round board of display.py's table gets each test entity (tests/test_spec.py's) as a tile of each size, on the
+layout a round glass shows for any choice (`focus`) and on `bedside`. Every binding reads its default, but a blank text
+reads SAMPLE and a forecast a week of days, so what a screen shows when it has data is drawn. OUT holds the
+documents and screens.json, one entry per screen: name, document, size, dpi, state.
+"""
+
+from __future__ import annotations
+
+import argparse
+from datetime import date, timedelta
+import json
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from custom_components.lumilang import display, forecast  # noqa: E402
+from custom_components.lumilang.spec import compile_spec  # noqa: E402
+from custom_components.lumilang.tiles import SIZES  # noqa: E402
+from tests.test_spec import CTX, ENTITIES  # noqa: E402
+
+LAYOUTS = ("focus", "bedside")
+SAMPLE = "21.5"
+TODAY = date(2026, 10, 5)
+WEEK = [
+    {"datetime": f"{TODAY + timedelta(days=day)}T10:00:00+00:00", "condition": "rainy", "temperature": 12 + day}
+    | {"templow": 4 + day % 3}
+    for day in range(forecast.MAX_DAYS)
+]
+
+
+def state_of(bindings: dict) -> dict:
+    """What the screen draws with data: the defaults, a blank text SAMPLE, a forecast WEEK."""
+    state = {}
+    for key, binding in bindings.items():
+        if "forecast" in binding and "part" in binding:
+            days = forecast.parts(WEEK, binding["days"], TODAY, binding.get("names"), binding.get("map"))
+            state[key] = days[binding["part"]]
+        elif "default" in binding:
+            state[key] = SAMPLE if binding["default"] in ("", forecast.DASH) else binding["default"]
+    return state
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("out", type=Path)
+    out = parser.parse_args().out
+    out.mkdir(parents=True, exist_ok=True)
+    screens = []
+    for board_id, board in display.BOARDS.items():
+        if board.shape != "round":
+            continue
+        for layout in LAYOUTS:
+            for entity_id in ENTITIES:
+                for size in SIZES:
+                    name = f"{board_id}.{layout}.{entity_id}.{size}"
+                    spec = {"layout": layout, "tiles": [{"entity": entity_id, "size": size}]}
+                    screen = compile_spec(spec, board, CTX)
+                    (out / f"{name}.lumi.json").write_text(json.dumps(screen["document"]))
+                    size_px = f"{board.w}x{board.h}"
+                    state = state_of(screen["bindings"])
+                    screens.append(
+                        {"name": name, "doc": f"{name}.lumi.json", "size": size_px, "dpi": board.dpi, "state": state}
+                    )
+    (out / "screens.json").write_text(json.dumps(screens))
+    print(f"{len(screens)} round screens in {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

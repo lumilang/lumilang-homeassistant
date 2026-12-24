@@ -1,0 +1,123 @@
+/* The store page (/store, HA-30): search, tags, board, sort by rating, installs or newest, "only what I can bind", a
+ * page of cards at a time. A card opens the item sheet (versions, ratings, your rating, Use on a display); an
+ * "Update available" chip opens the adopt sheet in update mode, never applying anything itself. A share link opens an
+ * unlisted design for the adopt sheet; My shares lists what this account shared. @req HA-30 @req HA-76 */
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { Board, Panel, StoreItem, StorePage as Page, StoreSort } from "../api/types";
+import { useApp } from "../context";
+import { boardById, recommended, productBoards } from "../model/boards";
+import { holdRenderer, snapshotsFor } from "../setup/Snapshots";
+import { Icon } from "../ui/Icon";
+import { AdoptSheet, type AdoptMode } from "./AdoptSheet";
+import { ItemSheet } from "./ItemSheet";
+import { Installed } from "./Installed";
+import { MyShares, OpenShare } from "./MyShares";
+import { StoreCard } from "./StoreCard";
+
+/** ms after the last key before the search is asked. */
+export const DEBOUNCE_MS = 300;
+
+export function StorePage() {
+  const { t, api, boards } = useApp();
+  const [q, setQ] = useState("");
+  const [typed, setTyped] = useState("");
+  const [tag, setTag] = useState("");
+  const [board, setBoard] = useState("");
+  const [sort, setSort] = useState<StoreSort>("rating");
+  const [bindable, setBindable] = useState(false);
+  const [page, setPage] = useState<Page | null>(null);
+  const [more, setMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [panels, setPanels] = useState<Panel[]>([]);
+  const [open, setOpen] = useState<{ id: string; share?: string } | null>(null);
+  const [adopt, setAdopt] = useState<{ item: StoreItem; mode: AdoptMode } | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [again, setAgain] = useState(0);
+  const tags = useRef<Set<string>>(new Set());
+
+  useEffect(() => { api.listPanels().then(setPanels).catch(() => {}); }, [api]);
+  useEffect(() => {
+    const id = setTimeout(() => setQ(typed.trim()), DEBOUNCE_MS);
+    return () => clearTimeout(id);
+  }, [typed]);
+  const query = { q: q || undefined, tag: tag || undefined, board: board || undefined, sort, bindable_only: bindable || undefined };
+  useEffect(() => {
+    let gone = false;
+    setError(null);
+    api.storeList!(query).then((p) => {
+      if (gone) return;
+      p.items.forEach((i) => i.tags.forEach((x) => tags.current.add(x)));
+      setPage(p);
+    }).catch((e) => !gone && setError(e?.message ?? String(e)));
+    return () => { gone = true; };
+  }, [api, q, tag, board, sort, bindable, again]);
+  const loadMore = async () => {
+    if (!page?.next) return;
+    setMore(true);
+    try {
+      const p = await api.storeList!({ ...query, cursor: page.next });
+      p.items.forEach((i) => i.tags.forEach((x) => tags.current.add(x)));
+      setPage({ ...p, items: [...page.items, ...p.items] });
+    } catch (e: any) { setError(e?.message ?? String(e)); } finally { setMore(false); }
+  };
+
+  const panelBoards = useMemo(() => [...new Set(panels.map((p) => p.board).filter(Boolean))].map((id) => boardById(boards, id)), [panels, boards]);
+  // The preview's glass: the first panel's board, else the one the setup recommends.
+  const glass: Board = panelBoards[0] ?? boardById(boards, recommended(productBoards(boards)));
+  const snaps = useMemo(() => snapshotsFor(api, glass), [api, glass.id]);
+  useEffect(() => holdRenderer(glass), [glass.id]);
+  const boardChoices = useMemo(() => {
+    const ids = new Set<string>(panelBoards.map((b) => b.id));
+    page?.items.forEach((i) => i.boards.forEach((b) => ids.add(b)));
+    return [...ids];
+  }, [panelBoards, page]);
+
+  if (page?.state === "off") return <div class="pad"><div class="alert" role="status"><Icon name="information-outline" /><span>{t("store.off")}</span></div></div>;
+  return (
+    <div class="pad store-page">
+      <div class="store-controls">
+        <label class="search grow">
+          <Icon name="magnify" />
+          <input type="search" aria-label={t("store.search")} placeholder={t("store.search")} value={typed} onInput={(e) => setTyped((e.currentTarget as HTMLInputElement).value)} />
+        </label>
+        <label class="fld inline">
+          <span class="lbl">{t("store.board")}</span>
+          <select aria-label={t("store.board")} value={board} onChange={(e) => setBoard((e.currentTarget as HTMLSelectElement).value)}>
+            <option value="">{t("store.board.any")}</option>
+            {boardChoices.map((b) => <option value={b}>{boards.find((x) => x.id === b)?.name ?? b}</option>)}
+          </select>
+        </label>
+        <div class="seg" role="group" aria-label={t("store.sort")}>
+          {(["rating", "installs", "new"] as const).map((s) => (
+            <button type="button" aria-pressed={sort === s} onClick={() => setSort(s)}>{t(`store.sort.${s}`)}</button>
+          ))}
+        </div>
+        <label class="chk"><input type="checkbox" checked={bindable} onChange={(e) => setBindable((e.currentTarget as HTMLInputElement).checked)} />{t("store.bindable_only")}</label>
+        {api.storeOpenShare && <button type="button" class="btn text" onClick={() => setOpening(true)}><Icon name="link-variant" />{t("share.open")}</button>}
+      </div>
+      {tags.current.size > 0 && (
+        <div class="row wrap store-tags" role="group" aria-label={t("store.tags")}>
+          <button type="button" class={`chip chipbtn${!tag ? " info" : ""}`} aria-pressed={!tag} onClick={() => setTag("")}>{t("store.tag.all")}</button>
+          {[...tags.current].sort().map((x) => (
+            <button type="button" class={`chip chipbtn${tag === x ? " info" : ""}`} aria-pressed={tag === x} onClick={() => setTag(tag === x ? "" : x)}>{x}</button>
+          ))}
+        </div>
+      )}
+      {error && <div class="alert err" role="alert"><Icon name="alert-circle-outline" /><span>{t("common.error", { reason: error })}</span></div>}
+      {page?.state === "offline" && <div class="alert warn" role="status"><b>{t("store.offline")}</b> {t("store.offline.body")}</div>}
+      {!page && !error && <p class="muted" aria-busy="true">{t("store.loading")}</p>}
+      {page?.state === "ok" && !page.items.length && <p class="muted">{t("store.none_found")}</p>}
+      <div class="bgrid thumbs store-grid">
+        {page?.items.map((i) => (
+          <StoreCard key={i.id} item={i} board={glass} panelBoards={panelBoards} snaps={snaps} onOpen={() => setOpen({ id: i.id })} onUpdate={() => setAdopt({ item: i, mode: "update" })} />
+        ))}
+      </div>
+      {page?.next && <button type="button" class="btn out" disabled={more} onClick={loadMore}>{t("store.load_more")}</button>}
+      <Installed panels={panels} board={glass} snaps={snaps} again={again} onChange={() => setAgain((n) => n + 1)} />
+      {api.storeShares && <MyShares />}
+      {open && <ItemSheet itemId={open.id} share={open.share} onClose={() => setOpen(null)} onAdopt={(item, mode) => { setOpen(null); setAdopt({ item, mode }); }} onRemoved={() => setAgain((n) => n + 1)} />}
+      {opening && <OpenShare onClose={() => setOpening(false)} onOpen={(item) => { setOpening(false); setOpen({ id: item.id, share: item.share }); }} />}
+      {adopt && <AdoptSheet item={adopt.item} mode={adopt.mode} panels={panels} snaps={snaps} board={glass} onClose={() => setAdopt(null)} onDone={() => setAgain((n) => n + 1)} />}
+    </div>
+  );
+}

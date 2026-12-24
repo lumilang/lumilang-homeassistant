@@ -1,0 +1,126 @@
+{
+ "version": 1,
+ "minor_version": 2,
+ "key": "lumilang.designs",
+ "data": {
+  "designs": {
+   "d0a1b2c3d": {
+    "id": "d0a1b2c3d",
+    "name": "Kitchen",
+    "board": "dlc35010r",
+    "area_id": null,
+    "spec": {
+     "title": "Kitchen",
+     "pages": [
+      {
+       "title": "Lights",
+       "tiles": [
+        {
+         "entity": "light.kitchen",
+         "uid": "hue:k1"
+        },
+        {
+         "entity": "switch.coffee",
+         "size": "2x1",
+         "name": "Coffee",
+         "uid": "tplink:c1"
+        },
+        {
+         "entity": "light.pantry",
+         "tap": [
+          {
+           "action": "light.toggle",
+           "target": {
+            "entity_id": "light.pantry"
+           }
+          }
+         ],
+         "uid": "hue:p1"
+        },
+        {
+         "entity": "sensor.yaml_only"
+        }
+       ]
+      },
+      {
+       "title": "More",
+       "tiles": [
+        {
+         "tile": "clock"
+        },
+        {
+         "tile": "page",
+         "page": 1
+        },
+        {
+         "tile": "lumilang",
+         "node": {
+          "type": "label",
+          "text": {
+           "$": "k"
+          }
+         },
+         "bindings": {
+          "k": "sensor.outside"
+         },
+         "actions": {}
+        }
+       ]
+      }
+     ],
+     "library": {
+      "version": "2.0.0",
+      "sha256": "eada36aff503aaab49cc3a5413810c5f92407041109fc03623ab430edcc548d2"
+     }
+    },
+    "rev": 8,
+    "created": "2026-09-20T10:00:00+00:00",
+    "updated": "2026-09-28T21:14:03+00:00",
+    "format": 2
+   },
+   "d4e5f6a7b": {
+    "id": "d4e5f6a7b",
+    "name": "Hall",
+    "board": {
+     "w": 480,
+     "h": 480,
+     "dpi": 160,
+     "shape": "round",
+     "touch": true,
+     "color": "full"
+    },
+    "area_id": "hall",
+    "spec": {
+     "area": "this"
+    },
+    "rev": 1,
+    "created": "2026-09-21T08:00:00+00:00",
+    "updated": "2026-09-21T08:00:00+00:00",
+    "format": 2
+   },
+   "d8c9d0e1f": {
+    "id": "d8c9d0e1f",
+    "name": "Bedside",
+    "board": "esp32_8048s070c",
+    "area_id": null,
+    "spec": {
+     "tiles": [
+      {
+       "entity": "light.kitchen",
+       "uid": "hue:k1"
+      },
+      {
+       "entity": "sensor.outside",
+       "uid": "met:o1"
+      }
+     ],
+     "theme": "ha_dark"
+    },
+    "rev": 2,
+    "created": "2026-09-22T08:00:00+00:00",
+    "updated": "2026-09-22T09:00:00+00:00",
+    "format": 2
+   }
+  }
+ }
+}

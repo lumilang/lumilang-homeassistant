@@ -1,0 +1,50 @@
+{
+  "lumilang": 1,
+  "id": "scale_gauge",
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "padding": "1.5mm",
+    "gap": "1mm",
+    "children": [
+      {
+        "type": "label",
+        "id": "title",
+        "style": { "font": "title", "color": "fg" },
+        "text": "Tank level"
+      },
+      {
+        "type": "col",
+        "width": "fill",
+        "gap": "0.6mm",
+        "style": { "background-color": "surface-1", "border-radius": "1.5mm", "padding": "1.2mm" },
+        "children": [
+          { "type": "bar", "id": "level", "width": "fill", "height": 12, "value": 68 },
+          {
+            "type": "scale",
+            "id": "ticks",
+            "style": {
+              "scale-color": "outline",
+              "scale-width": "0.6mm",
+              "scale-tick-length": "1.4mm"
+            },
+            "width": "fill",
+            "height": 18,
+            "scale-mode": "horizontal-bottom",
+            "min": 0,
+            "max": 100,
+            "scale-ticks": 11,
+            "scale-major-every": 5
+          },
+          {
+            "type": "label",
+            "id": "level_txt",
+            "style": { "font": "label", "color": "muted" },
+            "text": "68%"
+          }
+        ]
+      }
+    ]
+  }
+}

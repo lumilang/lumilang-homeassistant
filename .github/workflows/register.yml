@@ -1,0 +1,16 @@
+# This repository's register checked with the shared one it pins (lumilang-interfaces): markers, coverage, free ids, no private leak.
+name: register
+on:
+  push: {branches: [main]}
+  pull_request:
+  workflow_dispatch:
+permissions: {contents: read, pull-requests: read}
+concurrency:
+  group: register-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  register:
+    # A fork's pull request gets no secret and cannot read the private shared register: it skips.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    uses: lumilang/.github/.github/workflows/register.yml@v1.1.0
+    secrets: {read-token: "${{ secrets.LUMILANG_READ_TOKEN }}"}

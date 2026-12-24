@@ -1,0 +1,134 @@
+# One entity per domain the tiles cover, each backed by an input_* helper so every state is set here.
+input_boolean:
+  kitchen_power: {name: Kitchen power}
+  coffee: {name: Coffee}
+  hall: {name: Hall}
+  ceiling: {name: Ceiling fan power}
+  blind_open: {name: Blind open}
+  door_locked: {name: Door locked, initial: true}
+  heater: {name: Heater}
+  speaker_playing: {name: Speaker playing}
+  evening: {name: Evening mood}
+
+input_number:
+  kitchen_brightness: {name: Kitchen brightness, min: 0, max: 255, step: 1, initial: 0}
+  living_temperature: {name: Living temperature, min: 0, max: 40, step: 0.5, initial: 19}
+  script_runs: {name: Script runs, min: 0, max: 1000, step: 1, initial: 0}
+
+input_button:
+  doorbell: {name: Doorbell}
+
+template:
+  - sensor:
+      - name: Porch temperature
+        unique_id: porch_temperature  # registered, so a test can put it in an area
+        state: "12.5"
+        unit_of_measurement: "°C"
+        device_class: temperature
+    binary_sensor:
+      - name: Window
+        state: "{{ false }}"
+        device_class: window
+    light:
+      - name: Kitchen
+        unique_id: kitchen_light
+        state: "{{ is_state('input_boolean.kitchen_power', 'on') }}"
+        level: "{{ states('input_number.kitchen_brightness') | int(0) }}"
+        turn_on:
+          - action: input_boolean.turn_on
+            target: {entity_id: input_boolean.kitchen_power}
+        turn_off:
+          - action: input_boolean.turn_off
+            target: {entity_id: input_boolean.kitchen_power}
+        set_level:
+          - action: input_number.set_value
+            target: {entity_id: input_number.kitchen_brightness}
+            data: {value: "{{ brightness }}"}
+          - action: "input_boolean.turn_{{ 'on' if brightness | int(0) > 0 else 'off' }}"
+            target: {entity_id: input_boolean.kitchen_power}
+    switch:
+      - name: Coffee
+        unique_id: coffee_switch
+        state: "{{ is_state('input_boolean.coffee', 'on') }}"
+        turn_on:
+          - action: input_boolean.turn_on
+            target: {entity_id: input_boolean.coffee}
+        turn_off:
+          - action: input_boolean.turn_off
+            target: {entity_id: input_boolean.coffee}
+    fan:
+      - name: Ceiling
+        state: "{{ is_state('input_boolean.ceiling', 'on') }}"
+        turn_on:
+          - action: input_boolean.turn_on
+            target: {entity_id: input_boolean.ceiling}
+        turn_off:
+          - action: input_boolean.turn_off
+            target: {entity_id: input_boolean.ceiling}
+    cover:
+      - name: Blind
+        state: "{{ 'open' if is_state('input_boolean.blind_open', 'on') else 'closed' }}"
+        open_cover:
+          - action: input_boolean.turn_on
+            target: {entity_id: input_boolean.blind_open}
+        close_cover:
+          - action: input_boolean.turn_off
+            target: {entity_id: input_boolean.blind_open}
+    lock:
+      - name: Door
+        state: "{{ 'locked' if is_state('input_boolean.door_locked', 'on') else 'unlocked' }}"
+        lock:
+          - action: input_boolean.turn_on
+            target: {entity_id: input_boolean.door_locked}
+        unlock:
+          - action: input_boolean.turn_off
+            target: {entity_id: input_boolean.door_locked}
+    weather:
+      - name: Home
+        condition: sunny
+        temperature: "21"
+        temperature_unit: "°C"
+        humidity: "40"
+
+climate:
+  - platform: generic_thermostat
+    name: Living
+    unique_id: living_thermostat
+    heater: input_boolean.heater
+    target_sensor: input_number.living_temperature
+    initial_hvac_mode: heat
+    target_temp: 20
+    min_temp: 7
+    max_temp: 35
+    precision: 0.5
+
+media_player:
+  - platform: universal
+    name: Speaker
+    state_template: "{{ 'playing' if is_state('input_boolean.speaker_playing', 'on') else 'paused' }}"
+    commands:
+      media_play:
+        action: input_boolean.turn_on
+        target: {entity_id: input_boolean.speaker_playing}
+      media_pause:
+        action: input_boolean.turn_off
+        target: {entity_id: input_boolean.speaker_playing}
+      media_play_pause:
+        action: input_boolean.toggle
+        target: {entity_id: input_boolean.speaker_playing}
+
+scene:
+  - name: Evening
+    entities:
+      input_boolean.evening: "on"
+
+script:
+  count_run:
+    alias: Count a run
+    sequence:
+      - action: input_number.increment
+        target: {entity_id: input_number.script_runs}
+
+person:
+  - name: Anna
+    id: anna

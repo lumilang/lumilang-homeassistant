@@ -1,0 +1,136 @@
+{
+ "route": "W5",
+ "method": "POST",
+ "path": "/v1/items",
+ "auth": "bearer",
+ "body": {
+  "kind": "scene",
+  "title": "Garden weather",
+  "summary": "",
+  "tags": [
+   "weather"
+  ],
+  "license": "CC-BY-4.0",
+  "forked_from_version_id": "5c1e8b9d-2f4a-4e6b-8a7c-3d9e0f1a2b33",
+  "files": [
+   {
+    "path": "main.lumi.json",
+    "content": "{\"lumilang\":1,\"root\":{\"type\":\"label\",\"text\":{\"$\":\"outdoor_temp\"}}}"
+   },
+   {
+    "path": "bindings.json",
+    "content": "{\"format\":1,\"ports\":[{\"key\":\"outdoor_temp\",\"placeholder\":\"{{outdoor_temp}}\",\"direction\":\"in\",\"domain\":\"sensor\",\"device_class\":\"temperature\",\"unit\":\"°C\",\"as\":\"number\",\"name_hint\":\"Outdoor temperature\",\"required\":true}]}"
+   },
+   {
+    "path": "state/sample.json",
+    "content": "{\"outdoor_temp\":12.5}"
+   }
+  ]
+ },
+ "status": 201,
+ "response": {
+  "item": {
+   "id": "7e2c4d6f-8a1b-4c3d-9e5f-6a7b8c9d0e44",
+   "kind": "scene",
+   "slug": "garden-weather",
+   "title": "Garden weather",
+   "summary": "",
+   "description": "",
+   "tags": [
+    "weather"
+   ],
+   "visibility": "private",
+   "share_path": null,
+   "share_url": null,
+   "moderation": "ok",
+   "created_at": "2026-10-13T09:30:00.000Z",
+   "updated_at": "2026-10-13T09:30:00.000Z"
+  },
+  "version": {
+   "id": "8f3d5e7a-9b2c-4d4e-8f6a-7b8c9d0e1f55",
+   "seq": 1,
+   "label": null,
+   "content_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+   "document_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "doc_ref": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "license": "CC-BY-4.0",
+   "manifest": {
+    "requirements": [
+     {
+      "kind": "lumilang",
+      "key": "1"
+     },
+     {
+      "kind": "ha_domain",
+      "key": "light"
+     },
+     {
+      "kind": "ha_domain",
+      "key": "sensor"
+     },
+     {
+      "kind": "ha_domain",
+      "key": "weather"
+     },
+     {
+      "kind": "node",
+      "key": "label"
+     },
+     {
+      "kind": "state",
+      "key": "outdoor_temp"
+     },
+     {
+      "kind": "state",
+      "key": "weather"
+     }
+    ],
+    "board_classes": [],
+    "placeholders": [
+     {
+      "name": "outdoor_temp",
+      "domain": "sensor",
+      "device_class": "temperature",
+      "direction": "in",
+      "required": true
+     }
+    ]
+   },
+   "changelog": "",
+   "created_at": "2026-10-13T09:30:00.000Z",
+   "yanked_at": null,
+   "yank_reason": null,
+   "deprecated": false,
+   "replacement_id": null,
+   "moderation": "ok",
+   "released_at": null,
+   "provenance": null,
+   "prompt_public": false,
+   "forked_from_version_id": "5c1e8b9d-2f4a-4e6b-8a7c-3d9e0f1a2b33",
+   "files": [
+    {
+     "path": "bindings.json",
+     "role": "bindings",
+     "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "size": 612,
+     "media_type": "application/json"
+    },
+    {
+     "path": "main.lumi.json",
+     "role": "document",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "size": 2310,
+     "media_type": "application/json"
+    },
+    {
+     "path": "state/sample.json",
+     "role": "state",
+     "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+     "size": 88,
+     "media_type": "application/json"
+    }
+   ],
+   "created": true
+  }
+ }
+}

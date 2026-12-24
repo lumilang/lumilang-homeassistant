@@ -1,0 +1,148 @@
+show:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: lumilang
+          multiple: true
+    spec:
+      example: '{"title": "Kitchen", "tiles": ["light.kitchen", "climate.kitchen", "sensor.kitchen_temperature"]}'
+      selector:
+        object:
+    page:
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 20
+          mode: box
+    document:
+      example: '{"lumilang": 1, "id": "hello", "root": {"type": "label", "text": {"$": "msg"}}}'
+      selector:
+        object:
+    bindings:
+      example: '{"msg": "sensor.outside_temperature"}'
+      selector:
+        object:
+    state:
+      selector:
+        object:
+    actions:
+      example: '{"lamp.set": [{"action": "light.toggle", "target": {"entity_id": "light.kitchen"}}]}'
+      selector:
+        object:
+    wait:
+      default: false
+      selector:
+        boolean:
+show_weather:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: lumilang
+          multiple: true
+    entity_id:
+      required: true
+      selector:
+        entity:
+          domain: weather
+cycle:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: lumilang
+          multiple: true
+    screens:
+      required: true
+      example: '[{"type": "weather", "entity_id": "weather.home"}, {"type": "calendar", "entity_id": "calendar.family", "icons": {"Papier": "bundle", "Restmüll": "sack"}, "weather": "weather.home"}]'
+      selector:
+        object:
+    minutes:
+      default: 15
+      selector:
+        number:
+          min: 5
+          max: 1440
+          unit_of_measurement: min
+clear:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: lumilang
+          multiple: true
+page:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: lumilang
+          multiple: true
+    page:
+      required: true
+      example: next
+      selector:
+        text:
+patch:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: lumilang
+          multiple: true
+    state:
+      required: true
+      example: '{"msg": "Dinner is ready"}'
+      selector:
+        object:
+alert:
+  target:
+    entity:
+      integration: lumilang
+      domain: notify
+  fields:
+    title:
+      required: true
+      example: Someone is at the door
+      selector:
+        text:
+    text:
+      example: Front door, 18:02
+      selector:
+        text:
+          multiline: true
+    icon:
+      example: mdi:bell
+      selector:
+        icon:
+    buttons:
+      example: '[{"title": "Open", "action": "open_door"}, "Ignore"]'
+      selector:
+        object:
+    camera:
+      example: camera.front_door
+      selector:
+        entity:
+          domain: camera
+    flash:
+      default: false
+      selector:
+        boolean:
+    timeout:
+      default: 60
+      selector:
+        number:
+          min: 0
+          max: 3600
+          unit_of_measurement: s
+          mode: box
+
+reload_themes:
