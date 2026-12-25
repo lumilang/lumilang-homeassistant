@@ -8,3 +8,4 @@ frontend/perf/bundle/
 frontend/perf/out/
 /out/
 harness/.installed/
+custom_components/lumilang/firmware/

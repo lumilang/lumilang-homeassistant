@@ -43,6 +43,7 @@ from . import (
     assistant_document,
     control,
     display as displays,
+    firmware,
     legacy,
     lumilangopt,
     messages,
@@ -69,6 +70,7 @@ from .const import (
     CONF_SEED,
     CONF_TEMPLATE,
     CONF_THEME,
+    CONF_TRANSPORT,
     DN_BRIGHTNESS,
     DN_DOC,
     DN_OUT,
@@ -78,6 +80,7 @@ from .const import (
     DN_STATE,
     DN_THEME,
     DN_TIME,
+    DN_UPDATE,
     DOC_SETTLE_S,
     DOMAIN,
     EVENT_EMIT,
@@ -93,6 +96,7 @@ from .const import (
     SLEEPER_QUIET,
     SLEEPING,
     TOPIC_ROOT,
+    TRANSPORT_HA,
     UP_ANNOUNCE,
     UP_BRIGHTNESS,
     UP_CTRL,
@@ -106,6 +110,7 @@ from .const import (
     UP_SETUP,
     UP_STATUS,
     UP_THEME,
+    UP_UPDATE,
     WAKE_ID,
 )
 from .cycle import Cycle
@@ -236,6 +241,9 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._unsubs: list[Callable[[], None]] = []
         self.rotation = Rotation(self)
         self.replies = control.Replies()  # control commands waiting for the panel's `@@` line
+        self.update_steps: Callable[[str], None] | None = None  # a firmware install's ear for up/update
+        self.firmware_refused: str | None = None  # the shipped version it called older than what it ran; kept
+        self._managed_for: tuple[Any, Any, bool] | None = None  # the image_of the last dn/update word was for
         self.cycle = Cycle(self)
         self._status: str | None = None  # up/status as last said
         self._has_health = False  # it publishes up/health, so a silence longer than HEALTH_STALE means it is gone
@@ -340,6 +348,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             UP_DEVICE: self.rotation.on_device,
             UP_SETUP: self.rotation.on_setup,
             UP_CTRL: self.replies.heard,
+            UP_UPDATE: self._on_update_step,
         }
         self._listening_since, self._listening_at = dt_util.utcnow(), self.hass.loop.time()
         for leaf, handler in handlers.items():
@@ -372,6 +381,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if self.data.battery is None and (self.data.power is None or self.interval) and isinstance(battery, dict):
             self.data.battery = battery
         self._sent_doc = stored.pop("sent_doc", None)
+        self.firmware_refused = stored.pop("firmware_refused", None)
         kept = stored.pop("wake_off", [])
         self.data.wake_off = [name for name in kept if isinstance(name, str) and WAKE_ID.fullmatch(name)]
         answer, answered_fw = stored.pop("theme", None), stored.pop("theme_fw", None)
@@ -388,6 +398,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         await self._async_send_time()
         await self._async_send_clock()
         self._unsubs.append(async_track_time_interval(self.hass, self._async_send_clock, CLOCK_EVERY))
+        await self._async_send_managed()
         await self.cycle.async_start()
         self._watch_away()  # one never heard from at all is away too
 
@@ -787,6 +798,30 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if isinstance(health, dict) and isinstance(health.get("brightness"), int | float):
             changes["brightness"] = int(health["brightness"])
         self._update(**changes)
+        if self._loaded and firmware.image_of(self.data) != self._managed_for:
+            self.hass.async_create_task(self._async_send_managed(), eager_start=True)
+
+    async def _async_send_managed(self) -> None:
+        """The retained word that HA manages this panel's firmware, so it asks no store (firmware.py, OTA-24).
+
+        Only on HA's own broker, where removal clears it, and only while the bundle carries an image for the panel's
+        chip signed with the panel's key: its health names the key, so nothing is said before the first one."""
+        if self.data.health is None or self.preview is not None:  # a preview holds what is sent: the next health asks
+            return
+        self._managed_for = firmware.image_of(self.data)
+        if self.config_entry.data.get(CONF_TRANSPORT, TRANSPORT_HA) != TRANSPORT_HA:
+            return
+        bundle = await firmware.async_bundle(self.hass)
+        word = firmware.MANAGED if bundle.version_for(self.data) else ""
+        try:
+            await self.async_send(DN_UPDATE, word, retain=True)  # sent again when the broker missed or lost it
+        except HomeAssistantError as err:
+            _LOGGER.warning("%s: firmware word not sent: %s", self.panel_id, err)
+
+    @callback
+    def _on_update_step(self, payload: str, retained: bool) -> None:
+        if self.update_steps is not None and not retained:
+            self.update_steps(payload)
 
     @callback
     def _on_env(self, payload: str, _retained: bool) -> None:
@@ -1277,6 +1312,11 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self.alert_kept = kept
         await self._async_save()
 
+    async def async_refused_firmware(self, version: str) -> None:
+        """The panel ran a newer build than `version`: it is not offered again, over a restart too."""
+        self.firmware_refused = version
+        await self._async_save()
+
     async def _async_send_screen_again(self) -> None:
         """The screen's document again, as the optimiser makes it now (its switch or the panel's classes changed),
         when that differs and the glass shows it rather than an alert's or a preview's."""
@@ -1521,6 +1561,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         data = {**(self.screen or {}), **({"before_ai": self.before_ai} if self.before_ai is not None else {})}
         if self.alert_kept is not None:
             data["alert"] = self.alert_kept
+        if self.firmware_refused is not None:
+            data["firmware_refused"] = self.firmware_refused
         if self._layered:
             data["layered"] = True
         if self.data.wake_off:

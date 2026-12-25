@@ -75,6 +75,7 @@ from .const import (
     DN_REV,
     DN_STATE,
     DN_THEME,
+    DN_UPDATE,
     DOMAIN,
     SERVICE_CLEAR,
     SERVICE_PAGE,
@@ -108,6 +109,7 @@ PLATFORMS = [
     Platform.SELECT,
     Platform.SENSOR,
     Platform.SWITCH,
+    Platform.UPDATE,
 ]
 # Panels are config entries; YAML holds only themes, as HA's `frontend: themes:` (themes.py).
 CONFIG_SCHEMA = vol.Schema(
@@ -470,7 +472,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         await Store(hass, 1, key).async_remove()
     if entry.data.get(CONF_TRANSPORT, TRANSPORT_HA) == TRANSPORT_HA and "mqtt" in hass.config.components:
         # HA's screen off the broker, so the panel shows its own "add me" screen again, not one whose taps go nowhere
-        for leaf in (DN_DOC, DN_STATE, DN_REV, DN_THEME):
+        for leaf in (DN_DOC, DN_STATE, DN_REV, DN_THEME, DN_UPDATE):  # DN_UPDATE: its firmware follows the store again
             try:
                 await mqtt.async_publish(hass, f"{TOPIC_ROOT}/{entry.data[CONF_PANEL_ID]}/{leaf}", "", retain=True)
             except HomeAssistantError as err:

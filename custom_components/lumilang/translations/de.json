@@ -507,6 +507,11 @@
       "wake_source": {
         "name": "Wecken durch {n}"
       }
+    },
+    "update": {
+      "firmware": {
+        "name": "Firmware-Update"
+      }
     }
   },
   "services": {
@@ -931,6 +936,18 @@
     },
     "rotation_no_answer": {
       "message": "{panel} hat nicht innerhalb von {seconds} s geantwortet und hat sich daher vielleicht nicht gedreht. Seine Firmware ist vielleicht zu alt für eine Drehung aus der Ferne."
+    },
+    "firmware_none": {
+      "message": "{panel}: Es wird kein Firmware-Update angeboten: {why}."
+    },
+    "firmware_no_url": {
+      "message": "{panel}: Home Assistant hat keine Adresse, von der das Panel die Firmware laden kann. Lege eine unter Einstellungen → System → Netzwerk fest."
+    },
+    "firmware_no_answer": {
+      "message": "{panel} hat nicht innerhalb von 20 Minuten gemeldet, dass {version} läuft. Prüfe Strom und WLAN; die laufende Firmware bleibt."
+    },
+    "firmware_refused": {
+      "message": "{panel} hat {version} nicht installiert: {why}. Die laufende Firmware bleibt."
     }
   },
   "issues": {

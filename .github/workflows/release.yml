@@ -1,13 +1,14 @@
 name: release
 # @req HA-98
 # A tag vX.Y.Z (the version manifest.json holds) publishes a GitHub release with lumilang.zip, which HACS installs
+# (with the panel firmware deps/firmware.json pins, OTA-24)
 # (hacs.json zip_release) and a manual install unpacks into custom_components/lumilang. A pull request that touches the
 # release builds the zip and keeps it a day, publishing nothing.
 on:
   push:
     tags: ["v*"]
   pull_request:
-    paths: [".github/workflows/release.yml", "scripts/release_zip.py", "scripts/install_into_config.sh", "hacs.json"]
+    paths: [".github/workflows/release.yml", "scripts/release_zip.py", "scripts/install_into_config.sh", "hacs.json", "scripts/firmware_pin.py", "deps/firmware.json"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,6 +21,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Build lumilang.zip
         run: |
+          python3 scripts/firmware_pin.py fetch custom_components/lumilang/firmware
           tag=""
           [ "$GITHUB_REF_TYPE" = tag ] && tag="--tag $GITHUB_REF_NAME"
           python3 scripts/release_zip.py "$RUNNER_TEMP/release/lumilang.zip" $tag
