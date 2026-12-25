@@ -9,8 +9,26 @@ concurrency:
   group: register-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  # Whether the check has anything to read the private register for: a diff that moves no register file and adds no
+  # @req marker leaves it deciding what the base already decided, so a run that gets no secret (Dependabot's) stops
+  # going red over a register it cannot have changed. The guard writes what it carried to the job summary.
+  guard:
+    # Our runners for trusted code, GitHub's for a fork's pull request (lumilang/.github README, Runner choice).
+    runs-on: ${{ (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (startsWith(github.event_name, 'pull_request') && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","lumilang"]') || 'ubuntu-latest' }}
+    timeout-minutes: 2
+    outputs:
+      carry: ${{ steps.register.outputs.carry }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2  # a pull request is checked out as its merge commit, whose first parent is the base
+      - id: register
+        run: |
+          if python3 scripts/ci_carryover.py register; then carry=true; else carry=false; fi
+          echo "carry=$carry" >> "$GITHUB_OUTPUT"
   register:
+    needs: guard
     # A fork's pull request gets no secret and cannot read the private shared register: it skips.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: needs.guard.outputs.carry != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     uses: lumilang/.github/.github/workflows/register.yml@v1.1.0
     secrets: {read-token: "${{ secrets.LUMILANG_READ_TOKEN }}"}

@@ -32,15 +32,33 @@ jobs:
       # Four processes, a test file to one worker (more starve the jobs beside it on the shared runner): each test has its own config dir (conftest own_config_dir), and
       # module fixtures stay with their file. The suite outgrew the 8 minutes run in one process.
       - run: python -m pytest -q -p no:cacheprovider -m "not documents and not interop" -n 4 --dist loadfile
+  # Whether the two pin checks below have anything to prove: a diff that moves none of their inputs leaves them
+  # deciding what the base already decided, so a run that gets no secret (Dependabot's, a fork's) still reaches a
+  # verdict instead of skipping them away green.
+  guard:
+    runs-on: *runner
+    timeout-minutes: 2
+    outputs:
+      pins: ${{ steps.pins.outputs.carry }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2  # a pull request is checked out as its merge commit, whose first parent is the base
+      - id: pins
+        run: |
+          if python3 scripts/ci_carryover.py pins; then carry=true; else carry=false; fi
+          echo "carry=$carry" >> "$GITHUB_OUTPUT"
+  # The renderer and the `ha` library built from deps/lumilang.json, for the two pin checks below (#5).
+  # A fork's pull request gets no secret to read the private firmware, so this does not run there; the pin checks
+  # still do, and refuse unless the guard carried them.
+  lumilang:
+    needs: guard
+    if: needs.guard.outputs.pins != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    uses: ./.github/workflows/lumilang.yml
+    secrets: inherit
   # The document optimiser (lumilangopt.py) changes nothing a panel draws or sends: the golden corpus before and after on the
   # pinned renderer, every board and state pixel for pixel, and the same taps emit the same events. The rewrite itself is
   # held to the panel's expression code in pytest (tests/fixtures/lumiexpr_vectors.json.gz).
-  # The renderer and the `ha` library built from deps/lumilang.json, for the two pin checks below (#5).
-  # A fork's pull request gets no secret to read the private firmware: this and the two pin checks after it skip.
-  lumilang:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    uses: ./.github/workflows/lumilang.yml
-    secrets: inherit
   equivalence:
     runs-on: *runner
     timeout-minutes: 10
@@ -182,31 +200,47 @@ jobs:
       - run: ruff format --check .
   # The shipped renderer is the pinned one and what deps/lumilang.json builds, file for file (#5, #12).
   virtual-panel-pin:
-    needs: lumilang
+    needs: [guard, lumilang]
+    # Reports a verdict even where the build above failed or was held back, so a required check never skips green
+    # (display-fleet CI-14): it is carried, or it runs, or it is red.
+    if: ${{ !cancelled() }}
     runs-on: *runner
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/cache/restore@v4
+        with:
+          fetch-depth: 2
+      - if: needs.guard.outputs.pins == 'true'
+        run: python3 scripts/ci_carryover.py pins
+      - if: needs.guard.outputs.pins != 'true'
+        uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/lumilang
           key: ${{ needs.lumilang.outputs.key }}
           fail-on-cache-miss: true
-      - run: python3 scripts/vp_pin_check.py "$RUNNER_TEMP/lumilang"
-      # Every job runs on our own pool (display-fleet CI-28); a hosted one queues for nothing or bills.
+      - if: needs.guard.outputs.pins != 'true'
+        run: python3 scripts/vp_pin_check.py "$RUNNER_TEMP/lumilang"
   # The pinned `ha` library is the one deps/lumilang.json builds, byte for byte, and so is the copy the integration ships (#157).
   library-pin:
-    needs: lumilang
+    needs: [guard, lumilang]
+    # Carried, run, or red; never skipped (display-fleet CI-14), as for the pin check above.
+    if: ${{ !cancelled() }}
     runs-on: *runner
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/cache/restore@v4
+        with:
+          fetch-depth: 2
+      - if: needs.guard.outputs.pins == 'true'
+        run: python3 scripts/ci_carryover.py pins
+      - if: needs.guard.outputs.pins != 'true'
+        uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/lumilang
           key: ${{ needs.lumilang.outputs.key }}
           fail-on-cache-miss: true
-      - run: python3 scripts/lib_pin_check.py "$RUNNER_TEMP/lumilang"
+      - if: needs.guard.outputs.pins != 'true'
+        run: python3 scripts/lib_pin_check.py "$RUNNER_TEMP/lumilang"
   frontend:
     runs-on: *runner
     timeout-minutes: 5
