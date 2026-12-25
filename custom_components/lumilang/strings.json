@@ -219,7 +219,7 @@
           "lumilang_mcp_url": "LumiLang MCP server"
         },
         "data_description": {
-          "lumilang_mcp_url": "Its /mcp address, e.g. {example_url}; it checks designs fully and renders them."
+          "lumilang_mcp_url": "Its address without an account, e.g. {example_url}; it checks designs fully and renders them."
         }
       },
       "setup_data": {

@@ -31,6 +31,7 @@ EVENT_LINK_USED = "link.used"
 # and the hub may forget the old one. A hub without it answers `op_unknown`, which HA reports as "not supported yet".
 INSTALLATION_RETIRE = "installation.retire"
 MCP_PATH = "/mcp/l/"
+LUMILANG_AI_MCP = "https://lumilang.ai/mcp"
 MAX_DOCUMENTS = 8  # documents in an initial pad
 MAX_ORIGIN = 200
 CHUNK = 512 * 1024  # bytes of a file one pad.pull call returns
@@ -98,11 +99,18 @@ def link_of(args: dict[str, Any]) -> str | None:
 
 
 def link_base(cloud: str | None, lumilang_mcp: str | None) -> str | None:
-    """Where an assistant's link points: the LumiLang MCP server when one is set (its `/mcp` address without `/mcp`),
-    since the link is an MCP address and the MCP may live on another host than the hub; else the cloud address."""
+    """Where an assistant's link points: the LumiLang MCP server when one is set (its address without `/mcp` or
+    `/mcp/anonymous`), since the link is an MCP address and the MCP may live on another host than the hub; else the
+    cloud address."""
     if lumilang_mcp and (mcp := lumilang_mcp.strip().rstrip("/")):
-        return mcp[: -len("/mcp")] if mcp.endswith("/mcp") else mcp
+        return mcp.removesuffix("/anonymous").removesuffix("/mcp")
     return cloud
+
+
+def without_account(lumilang_mcp: str) -> str:
+    """The address for this integration's own checks and pictures: it has no sign-in, and lumilang.ai's `/mcp` asks."""
+    mcp = lumilang_mcp.strip().rstrip("/")
+    return f"{mcp}/anonymous" if mcp == LUMILANG_AI_MCP else mcp
 
 
 def mcp_url(base: str, secret: str) -> str:

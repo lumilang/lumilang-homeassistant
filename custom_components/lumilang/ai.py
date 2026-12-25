@@ -50,6 +50,7 @@ from .const import CONF_LUMILANG_MCP, DOMAIN, RENDER_PATH
 from .display import BOARDS
 from .lumilang import LumiLangError, count_nodes, parse_document, state_keys
 from .panel import DisplayPanel
+from .relay_protocol import without_account
 from .spec import SPEC_SCHEMA, SpecError, entity_ids, expand
 from .tiles import states_as_while
 from .write_out import async_write_out
@@ -333,7 +334,7 @@ async def _mcp(hass: HomeAssistant, url: str, tool: str, arguments: dict[str, An
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": arguments}}
     try:
         async with async_get_clientsession(hass).post(
-            url,
+            without_account(url),
             json=body,
             headers={"Accept": "application/json, text/event-stream"},
             timeout=aiohttp.ClientTimeout(total=MCP_TIMEOUT),
