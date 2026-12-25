@@ -98,10 +98,11 @@ def link_of(args: dict[str, Any]) -> str | None:
 
 
 def link_base(cloud: str | None, lumilang_mcp: str | None) -> str | None:
-    """Where an assistant's link points: the LumiLang MCP server when one is set (its `/mcp` address without `/mcp`),
-    since the link is an MCP address and the MCP may live on another host than the hub; else the cloud address."""
+    """Where an assistant's link points: the LumiLang MCP server when one is set (its address without `/mcp` or
+    `/mcp/anonymous`), since the link is an MCP address and the MCP may live on another host than the hub; else the
+    cloud address."""
     if lumilang_mcp and (mcp := lumilang_mcp.strip().rstrip("/")):
-        return mcp[: -len("/mcp")] if mcp.endswith("/mcp") else mcp
+        return mcp.removesuffix("/anonymous").removesuffix("/mcp")
     return cloud
 
 
