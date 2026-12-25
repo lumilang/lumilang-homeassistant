@@ -40,30 +40,48 @@ export async function traceCpu(page) {
   };
 }
 
-/** What `page` does while nothing changes: its main-thread CPU time as a multiple of a fixed loop's in the same frames
- * (`work`; what slows a runner slows both), and the callbacks, timers, layouts and paints beyond the glass's one callback
- * a frame (`extra`, a count). */
-export async function idleWork(page) {
+/** What `page` does while nothing changes, over `seconds`: how many callbacks its glass ran (`steps`), how many of
+ * those asked the renderer for a frame (`renders`), the CPU time those callbacks cost (`glass_ms`), the main thread's
+ * whole CPU time (`task_ms`, a level), the animation frames and timers beyond the ones the glass owns (`extra`), and
+ * the page's layout and paint work (`dom`, a level).
+ *
+ * `steps`, `renders` and `extra` are counts, which a runner's speed does not move: a starved runner can only lower
+ * them. `glass_ms` is the glass's own callbacks alone and is read against an edit's CPU in the same run (perf/run.mjs's
+ * `idle_share`), never against a constant. `task_ms` is not gated: most of it is Chromium's own frame pipeline for a
+ * 1440x900 page (measured: 616 tasks in 2 s against 122 animation frames, 136 ms of which 23 ms was the glass's), a
+ * floor that differs by machine -- the reason a frozen ratio over it decided by runner (lumilang-homeassistant#23). */
+export async function idleWork(page, seconds = 2) {
   await page.evaluate(() => {
     window.__watching = false; // the frame sampler of perf/run.mjs is not the editor's work
-    const memory = new Int32Array(16384);
-    window.__calibrating = true;
-    function calibrate() {
-      let x = 1;
-      for (let i = 0; i < 300000; i++) { x = (Math.imul(x, 1103515245) + 12345) | 0; memory[(x >>> 8) & 16383] += x; }
-      if (window.__calibrating) requestAnimationFrame(calibrate);
-    }
-    requestAnimationFrame(calibrate);
+    // The glass counts its own callbacks and renders (PanelPreview's `step`), so nothing here drives a frame of its
+    // own: an idle glass that asks for no animation frame must leave the page with none.
+    window.__dfPerf = Object.assign(window.__dfPerf ?? {}, {
+      steps: 0, renders: 0, tick() { this.steps++; }, render() { this.renders++; },
+    });
   });
   await page.waitForTimeout(1500);
+  const before = await page.evaluate(() => [window.__dfPerf.steps, window.__dfPerf.renders]);
   const stop = await traceCpu(page);
-  await page.waitForTimeout(2000);
+  await page.waitForTimeout(seconds * 1000);
+  // Read before the trace is stopped: a callback between the two would otherwise count against the trace's events and
+  // hide an added timer, which is the one direction that must not be hidden.
+  const [steps, renders] = await page.evaluate((was) => [window.__dfPerf.steps - was[0], window.__dfPerf.renders - was[1]], before);
   const { main } = await stop();
-  await page.evaluate(() => { window.__calibrating = false; });
   const named = (...names) => main.filter((e) => names.includes(e.name));
-  const cpu = (list) => list.reduce((sum, e) => sum + (e.tdur ?? 0) / 1000, 0);
-  const loop = named("FunctionCall").filter((e) => e.args?.data?.functionName === "calibrate");
-  const work = cpu(named("ThreadControllerImpl::RunTask")) / cpu(loop) - 1;
-  const extra = Math.max(0, named("FireAnimationFrame").length - 2 * loop.length) + named("TimerFire", "Layout", "UpdateLayoutTree", "Paint").length;
-  return { work, extra, frames: loop.length, loop_ms: cpu(loop) / loop.length };
+  const cpuOf = (list) => list.reduce((sum, e) => sum + (e.tdur ?? 0) / 1000, 0);
+  // Every animation frame and timer the page ran, the glass's own included, so a loop, an interval or a second
+  // renderer anywhere on the page shows here whatever it costs; `extra_why` names them, so one run says what it was.
+  const fired = named("FireAnimationFrame", "TimerFire");
+  const beyond = fired.slice(steps);
+  const extra = beyond.length;
+  // The page's layout and paint work, a level and not a gate: the editor's own DOM settles after the edits this run
+  // made, and a glass that draws while idle needs a render, which `renders` already counts.
+  const dom = named("Layout", "UpdateLayoutTree", "Paint");
+  const counted = (list) => [...list.reduce((m, e) => m.set(e.name, (m.get(e.name) ?? 0) + 1), new Map())].map(([n, k]) => `${n} x${k}`).join(", ") || "none";
+  return {
+    steps, renders, extra, seconds, extra_why: counted(beyond),
+    dom: counted(dom),
+    glass_ms: cpuOf(fired),
+    task_ms: cpuOf(named("ThreadControllerImpl::RunTask")),
+  };
 }
