@@ -83,6 +83,7 @@ from .const import (
     CONF_THEME,
     CONF_TLS,
     CONF_TRANSPORT,
+    DEFAULT_CLOUD_URL,
     DOMAIN,
     INSTALLS_KEY,
     TOPIC_ROOT,
@@ -503,7 +504,7 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="link",
             data_schema=self.add_suggested_values_to_schema(
                 vol.Schema({vol.Required(account.CONF_URL): url}),
-                user_input or {account.CONF_URL: account.DEFAULT_URL or ""},
+                user_input or {account.CONF_URL: DEFAULT_CLOUD_URL},
             ),
             errors=errors,
         )

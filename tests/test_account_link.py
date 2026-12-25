@@ -133,6 +133,8 @@ async def _link(hass, url: str = BASE) -> dict:
     assert result["type"] is FlowResultType.MENU and "link" in result["menu_options"]
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "link"})
     assert result["type"] is FlowResultType.FORM and result["step_id"] == "link"
+    (field,) = result["data_schema"].schema
+    assert field.description == {"suggested_value": "https://lumilang.ai"}  # a suggestion: any address may replace it
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {account.CONF_URL: url})
     if result["type"] is not FlowResultType.SHOW_PROGRESS:
         return result

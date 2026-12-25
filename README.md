@@ -214,7 +214,7 @@ itself, so a browser panel needs no internet.
 
 ## Account link (optional)
 Home Assistant works fully without an account. *Add integration → LumiLang → Link a LumiLang account* asks
-for the account service's address (no default until LumiLang's cloud has its production address), shows a code
+for the account service's address (`https://lumilang.ai` unless you type another), shows a code
 and a link, and finishes once the code is approved in a browser (OAuth device grant, client
 `df-ha`, no secret). The tokens live in that config entry, the refresh token rotates on use, and the Displays → Panels
 page says *Signed in as NAME* with *Unlink*, which revokes the grant. A refused refresh asks to link again under
@@ -269,7 +269,7 @@ colours over the panel's own direction.
 ### Board names and the install list
 The install dialog lists the boards of the fleet API's `GET /v1/boards`; without a route to it, only the boards built
 into the panel firmware. A panel's electrical fingerprint is not read here: the web installer identifies a blank
-board. The service is the linked account's, else the default; a local one (for tests) is set with
+board. The service is the linked account's; with no account linked nothing is asked. A local one (for tests) is set with
 ```yaml
 lumilang:
   identify_url: http://lumilang-fleet-api:8080

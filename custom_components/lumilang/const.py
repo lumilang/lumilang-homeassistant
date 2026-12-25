@@ -85,10 +85,8 @@ CONF_ASK_BEFORE_ADDING: Final = "ask_before_adding"  # settings: set while "Add 
 AUTO_ADD_PER_HOUR: Final = 10  # panels added without a dialog per hour; a forged announce flood stops here
 CONF_STORE: Final = "store_url"  # a LumiLang store the picker reads (HA-30); empty keeps the pinned list
 CONF_CLOUD: Final = "cloud_url"  # the cloud an assistant link goes through (HA-80); empty: no link, no connection
-# LumiLang's cloud address this release ships: the account sign-in's default and the board service. None until the
-# production host exists (#247): nothing is dialled, the boards built into the firmware are listed with no warning,
-# and an account link asks for its address. Setting it is this line and nothing else (docs/DEPENDENCIES.md).
-DEFAULT_CLOUD_URL: Final[str | None] = None
+# The address the account link's form starts with. Nothing is dialled at it until a person submits the form.
+DEFAULT_CLOUD_URL: Final = "https://lumilang.ai"
 
 EVENT_EMIT: Final = "lumilang_emit"
 EVENT_ALERT_ENDED: Final = "lumilang_alert_ended"  # reason: ok, button2, timeout, replaced (alerts.py)
