@@ -2,6 +2,11 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release lists **Action required** first.
 
+## Unreleased
+
+### Changed
+- The virtual panel in the editor runs the renderer of lumilang-firmware 1421373e (2026-12-24) instead of 5ddaf565 (2026-12-11): it now takes the values a server sends per source (`lumilang/state/<name>`), as a panel does, and draws the same pixels as today's engine. A daily check opens an issue when a copy of another LumiLang repository falls behind.
+
 ## 0.3.0 — 2026-12-24
 
 ### Added

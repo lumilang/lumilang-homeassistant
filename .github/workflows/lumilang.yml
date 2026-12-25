@@ -5,6 +5,11 @@
 name: lumilang
 on:
   workflow_call:
+    inputs:
+      commit:
+        description: a lumilang-firmware commit to build instead of deps/lumilang.json's (vendor-fresh.yml builds main)
+        type: string
+        default: ""
     secrets:
       LUMILANG_READ_TOKEN:
         required: true
@@ -28,8 +33,11 @@ jobs:
             deps
             scripts
       - id: pin
+        env:
+          COMMIT: ${{ inputs.commit }}
         run: |
-          sha=$(python3 -c 'import json; print(json.load(open("ha/deps/lumilang.json"))["commit"])')
+          sha=${COMMIT:-$(python3 -c 'import json; print(json.load(open("ha/deps/lumilang.json"))["commit"])')}
+          [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "not a commit: $sha"; exit 1; }
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "key=lumilang-$sha-${{ hashFiles('ha/scripts/lumilang_build.sh', 'ha/scripts/write_out_build.mjs') }}" >> "$GITHUB_OUTPUT"
           cp ha/scripts/lumilang_build.sh ha/scripts/write_out_build.mjs "$RUNNER_TEMP/"
