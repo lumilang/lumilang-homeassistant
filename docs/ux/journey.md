@@ -183,25 +183,17 @@ design card, with [Install it now] for when it arrives.
 [Install it now] (on the design card, or on "I already have a panel") opens a
 dialog in HA:
 
-> **Install a panel**
-> The install page asks which board you have, or detects it, and installs the panel.
-> 1. Plug the board into this computer with a USB data cable.
-> 2. Open the install page. It works in Chrome or Edge on this computer.
-> [Make the install link] → [Open the install page]
-> This link works once and for 30 minutes. It tells the panel how to reach Home Assistant, so you won't have to type it.
->
-> Once the panel is on: what should it show? Its name and room are set on its device page. Both are skippable.
+> **Panels are installed on lumilang.ai**
+> After you install the panel there, it appears in Home Assistant, where you add it with the code it shows.
+> You need a USB data cable and a computer with Chrome or Edge.
+> [Open lumilang.ai]
 
-Home Assistant asks nothing about the board (HA-84): the install page holds the whole catalogue, its search and the
-probe, so the link names no board and asks the page to detect it, and the page shows its own chooser with detection
-offered. Detection works on a board that already runs the panel software; the install page identifies a blank one. The
-link is made on the press, not on opening the dialog, because making one mints a broker login.
+The button opens the plain `https://lumilang.ai/install/` in a new tab (HA-84): Home Assistant makes no link and no
+login, and the page asks which board it is or detects it. The panel then finds Home Assistant on the home network,
+shows a code, and is added with that code, a room and a name. Its design is chosen afterwards (*Show on*).
 
-The link is `https://<site>/install/#t=<token>` (a fragment, so the token never
-reaches a server log). The token is one-time, 30 minutes, and carries: the
-broker host, port, TLS flag, per-panel MQTT credentials HA minted for this
-panel, the panel id HA reserved, the design id, and the request to detect the
-board. HA holds the token server-side; the page only relays it to the panel.
+An install link (`https://<site>/install/#t=<token>`, docs/api.md §2) still works, but no screen makes one. With one,
+the page writes the panel's login and claim, and the panel adds itself. The steps below describe that flow.
 
 *Changes existing behaviour.* Today a person types broker, panel id and
 password into `install.html` (PR #1006, step 4 of its glass check). With a

@@ -248,17 +248,15 @@ define is left out, one of its own is sent as the theme gives it. `panels/list` 
 
 ## 2. The install link
 
-"Install a panel" in HA makes a one-time link that the LumiLang install page (WEB-16) reads, so the only
-thing a person types is their Wi-Fi password.
+A one-time link that the LumiLang install page (WEB-16) reads, so the only thing a person types is their Wi-Fi password.
+No screen makes one: *Install a panel* opens the plain page, and the panel joins with the code it shows (HA-84).
 
 ### Making one
 
 `lumilang/install/link` (admin) with `name`? (the panel's name, default "Display"), `area_id`?,
-`design_id`?, `detect`? (no board goes in the link: the install page asks which board it is or detects it, which is
-what the dialog sends), `board`? (a catalogue id or a glass, for a caller that knows the board; default: the design's
-board, and nothing with `detect`) and `replace_panel_id`? (a panel being replaced; see below) returns. Nothing is
-asked before the link: Home Assistant asks for no board, and for a design and a room only once the panel is on
-(HA-84).
+`design_id`?, `detect`? (no board goes in the link: the install page asks which board it is or detects it), `board`? (a catalogue id or a glass, for a caller that knows the board; default: the design's
+board, and nothing with `detect`) and `replace_panel_id`? (a panel being replaced; see below) returns.
+Home Assistant lists no board (HA-84).
 
 ```json
 {"url": "https://lumilang.ai/install/#t=eyJ2Ijox...", "panel_id": "dfp_3fa9c1d2e4b5a6f7",

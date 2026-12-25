@@ -86,7 +86,7 @@ panel that is gone) are listed under *Not heard from* with **Forget**, and
 **Forget all** for the lot: it removes their discovered card and what they
 left on the broker. A panel that comes back announces again and reappears.
 
-Install links (Displays → *Install a panel*) skip this journey: the panel adds
+An install link (no screen makes one any more, HA-84) skips this journey: the panel adds
 itself with the room and design the link carried (`ux/journey.md` §5-6).
 
 A browser can be a panel too: Displays → *Use this browser as a panel*.

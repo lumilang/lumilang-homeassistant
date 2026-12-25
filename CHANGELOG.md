@@ -8,7 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - A panel's firmware updates from Home Assistant: a release that ships panel firmware gives each panel it fits an update entity (*Firmware update*), which installs the signed image over the home network with one press and shows the progress, a rollback's reason or the panel's refusal. Such a panel then asks no online store. This version ships no firmware yet, so nothing changes until one does.
 
 ### Changed
-- *Install a panel* asks nothing about the board: Home Assistant makes the install link and hands over to the install page, which lists every board it can install, searches them and detects one from its own fingerprint. The dialog's board list is gone, with the board list Home Assistant served for it; a design's board no longer goes in the link, so the page always shows its own chooser.
+- *Install a panel* sends you to https://lumilang.ai/install/, where panels are installed. The installed panel then appears in Home Assistant, and you add it with the code it shows; you choose its design afterwards. The dialog no longer lists boards or makes an install link. Links made earlier keep working.
 - *Link a LumiLang account* starts with `https://lumilang.ai`; another address can still be typed. Nothing is dialled until the form is submitted.
 - The virtual panel in the editor runs the renderer of lumilang-firmware 1421373e (2026-12-24) instead of 5ddaf565 (2026-12-11): it now takes the values a server sends per source (`lumilang/state/<name>`), as a panel does, and draws the same pixels as today's engine. A daily check opens an issue when a copy of another LumiLang repository falls behind.
 

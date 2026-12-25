@@ -2,7 +2,7 @@ import type { CompilerInfo } from "../compile/index";
 import type { Hass } from "../hass";
 import { boardsIn, boardsOut } from "../model/boards";
 import type { Offer, Wiring } from "../model/wiring";
-import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type IdentityReset, type InstallLink, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type PreviewBundle, type SaveResult, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type DocCheck, type PublishPreview, type PublishResult } from "./types";
+import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type PreviewBundle, type SaveResult, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type DocCheck, type PublishPreview, type PublishResult } from "./types";
 
 const T = "lumilang/";
 
@@ -131,7 +131,6 @@ export function wsApi(hass: () => Hass): Api {
     deleteSetupData: () => call<SetupData>("setup_data/delete"),
     forgetPanels: async (panel_ids) => (await call<{ forgotten: string[] }>("panels/forget", { panel_ids })).forgotten,
     removePanel: async (panel_id) => { await call("panels/remove", { panel_id }); },
-    installLink: (input) => call<InstallLink>("install/link", input),
     previewBundle: (board) => call<PreviewBundle>("designs/preview_bundle", { board }),
     compiler: () => call<CompilerInfo>("designs/compiler"),
     wiring: async () => {

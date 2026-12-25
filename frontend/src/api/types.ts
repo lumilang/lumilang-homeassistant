@@ -438,16 +438,6 @@ export interface SetupData {
   failed?: number;
 }
 
-export interface InstallLink {
-  url: string;
-  panel_id: string;
-  /** Unix seconds. */
-  expires: number;
-  broker: "minted" | "typed";
-  /** Minting the login restarts HA's MQTT broker briefly (#58). */
-  broker_restart?: boolean;
-}
-
 export interface PreviewBundle {
   url: string;
   fw: string;
@@ -688,8 +678,6 @@ export interface Api {
   /** Removes an added panel with its device and entities (what the device page's Delete does); refused while a
    * physical panel is online. */
   removePanel(panelId: string): Promise<void>;
-  /** The install link. `detect` leaves the board to the install page, which asks for it or detects it (HA-84). */
-  installLink(input: { name?: string; design_id?: string; area_id?: string | null; board?: string; detect?: boolean; replace_panel_id?: string }): Promise<InstallLink>;
   previewBundle(board: string): Promise<PreviewBundle>;
   /** What the editor's own compiler reads besides hass.states (designs/compiler); absent: every edit is compiled by the
    * integration. */

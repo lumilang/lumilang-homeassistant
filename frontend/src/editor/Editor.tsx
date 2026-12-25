@@ -1251,7 +1251,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       {link && <LinkSheet designId={designId} onClose={() => setLink(false)} onHistory={() => { setLink(false); setAssist(true); }} />}
       {assist && <AssistHistory board={board} panels={panels} onClose={() => setAssist(false)} />}
       {ai && <AiSheet name={design.name} board={board} onLink={api.linkStatus ? () => { setAi(false); setLink(true); } : undefined} onClose={() => setAi(false)} onDraft={(pages) => { edit((d) => ({ ...d, pages }), t("ai.drafted")); setPage(0); setSub(0); setSel(null); toast(t("ai.drafted")); }} />}
-      {install && <InstallDialog onClose={() => setInstall(false)} design={design} designs={[design]} />}
+      {install && <InstallDialog onClose={() => setInstall(false)} />}
       <div class="sr" aria-live="polite">{live}</div>
     </div>
   );

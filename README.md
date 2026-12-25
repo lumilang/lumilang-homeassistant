@@ -265,7 +265,7 @@ Until the editor has derived one (the first Displays page load after a change), 
 colours over the panel's own direction.
 
 ### Board names and the install page
-The install dialog asks for no board: the install page lists every board it can install, searches them and identifies a
+The install dialog opens https://lumilang.ai/install/ and asks for nothing: that page lists every board it can install, searches them and identifies a
 blank one from its own fingerprint. A panel's electrical fingerprint is not read here. The identification service, which
 Home Assistant asks only to delete records an earlier release sent, is the linked account's; with no account linked
 nothing is asked. A local one (for tests) is set with
@@ -273,7 +273,7 @@ nothing is asked. A local one (for tests) is set with
 lumilang:
   identify_url: http://lumilang-fleet-api:8080
 ```
-An install link opens https://lumilang.ai/install/; `install_page:` under `lumilang:` names another page (a local build).
+An install link (made over the websocket API only) opens the same page; `install_page:` under `lumilang:` names another page (a local build).
 
 The editor's websocket API (designs, compile with the placed layout and findings, boards,
 panels, Try it) and the install link's contract are in [docs/api.md](docs/api.md).

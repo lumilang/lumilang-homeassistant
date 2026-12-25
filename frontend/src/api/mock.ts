@@ -298,7 +298,6 @@ export function mockApi(opts: {
     livePreview: async () => {
       throw new ApiError("not_supported", "The live preview needs a newer LumiLang integration.");
     },
-    installLink: async () => wait({ url: "https://lumilang.ai/install/#t=demo", panel_id: "dfp_demo", expires: Math.floor(Date.now() / 1000) + 1800, broker: "minted" as const }),
     previewBundle: async () => {
       throw new ApiError("not_supported", "The live preview needs a newer LumiLang integration.");
     },

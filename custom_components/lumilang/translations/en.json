@@ -86,7 +86,7 @@
       },
       "local_broker": {
         "title": "LumiLang's own broker",
-        "description": "Home Assistant itself becomes the panels' MQTT broker, on your home network only ({addresses}). Nothing to install, and no internet needed. Each panel gets its own login from its install link.",
+        "description": "Home Assistant itself becomes the panels' MQTT broker, on your home network only ({addresses}). Nothing to install, and no internet needed. Each panel gets its own login when you add it.",
         "data": {
           "enabled": "Turn on",
           "port": "Port"
@@ -126,7 +126,7 @@
       "wrong_account": "That is a different account. Approve the code with the account that was linked, or unlink it first.",
       "cannot_connect": "Failed to connect",
       "reauth_successful": "Re-authentication was successful",
-      "local_broker_ready": "The broker runs at {uri}. Next: open Displays → Install a panel; the install link gives the panel this broker and its own login.",
+      "local_broker_ready": "The broker runs at {uri}. Next: open Displays → Install a panel. The installed panel finds this broker by itself.",
       "local_broker_off": "The broker is off. Panels that used it go offline until they get another broker.",
       "join_gone": "The panel stopped waiting. Open its setup screen again."
     },
