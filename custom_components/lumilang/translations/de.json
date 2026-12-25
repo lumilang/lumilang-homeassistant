@@ -219,7 +219,7 @@
           "lumilang_mcp_url": "LumiLang-MCP-Server"
         },
         "data_description": {
-          "lumilang_mcp_url": "Seine /mcp-Adresse, z. B. {example_url}; er prüft Entwürfe vollständig und rendert sie."
+          "lumilang_mcp_url": "Seine Adresse ohne Konto, z. B. {example_url}; er prüft Entwürfe vollständig und rendert sie."
         }
       },
       "setup_data": {

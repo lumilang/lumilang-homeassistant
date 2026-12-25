@@ -720,6 +720,7 @@ def test_link_base():
     assert proto.link_base("https://hub", None) == "https://hub"
     assert proto.link_base("https://hub", "") == "https://hub"
     assert proto.link_base("https://hub", "https://m.test/mcp/") == "https://m.test"
+    assert proto.link_base("https://hub", "https://m.test/mcp/anonymous") == "https://m.test"
     assert proto.link_base("https://hub", "https://m.test/x") == "https://m.test/x"
 
 

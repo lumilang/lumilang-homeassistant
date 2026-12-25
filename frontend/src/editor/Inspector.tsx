@@ -3,6 +3,7 @@ import { useState } from "preact/hooks";
 import { LookSegment } from "../setup/LookSegment";
 import type { ActionSeq, Board, Compiled, CustomTheme, Design, Finding, Header, Hold, Layout, Panel, Size, Tap, Tile, WhileEntry } from "../api/types";
 import { SIZES } from "../api/types";
+import { D } from "../compile/data";
 import { lookOf } from "../compile/looks";
 import { check } from "../compile/value";
 import { useApp } from "../context";
@@ -18,6 +19,8 @@ import { toneVar } from "./Glass";
 import { LayoutSelect } from "./LayoutSelect";
 import { ScriptControl } from "./ScriptControl";
 import type { Wired } from "../model/wiring";
+/** How a history card may draw its hours, the default first (history.py `CHARTS`). */
+const CHARTS: string[] = D.tiles.CHARTS;
 
 type ActKind = "default" | "more_info" | "script" | "scene" | "service" | "page" | "none";
 
@@ -391,6 +394,14 @@ export function Inspector(p: InspectorProps) {
           </label>
         );
       })}
+      {size === "2x2" && feats.some((f) => f.key === "history") && on.includes("history") && (
+        <div class="fld">
+          <label for="df-t-chart">{t("inspector.chart")}</label>
+          <select id="df-t-chart" value={tile.chart ?? CHARTS[0]} onChange={(e) => { const chart = (e.target as HTMLSelectElement).value; p.onTile({ chart: chart === CHARTS[0] ? undefined : chart }); }}>
+            {CHARTS.map((chart) => <option value={chart}>{t(`inspector.chart_${chart}` as Key)}</option>)}
+          </select>
+        </div>
+      )}
       {d === "alarm_control_panel" && (
         <label class="chk">
           <input type="checkbox" checked={tile.write === true} onChange={(e) => p.onTile({ write: (e.target as HTMLInputElement).checked || undefined })} />

@@ -187,6 +187,14 @@ async def test_render_on_the_mcp_server_links_an_image_the_chat_shows(hass, ai, 
     assert (await client.get(render["image_url"].replace(".png", "x.png"))).status == 404
 
 
+async def test_a_server_that_asks_for_a_sign_in_is_used_without_an_account(hass, ai, aioclient_mock):
+    await hass.data[SETTINGS].async_set(**{CONF_LUMILANG_MCP: MCP})
+    aioclient_mock.post(MCP, status=401)
+    aioclient_mock.post(f"{MCP}/anonymous", text=_mcp_reply({"structuredContent": {"text": "t", "topics": []}}))
+    assert (await call(hass, "guide"))["text"] == "t"
+    assert [str(call[1]) for call in aioclient_mock.mock_calls] == [MCP, f"{MCP}/anonymous"]
+
+
 async def test_a_spec_render_reads_current_lumilang_and_hides_the_compilers_warnings(hass, ai, aioclient_mock):
     await hass.data[SETTINGS].async_set(**{CONF_LUMILANG_MCP: MCP})
     aioclient_mock.post(MCP, text=_mcp_reply(_rendered([WARNING, ERROR]), sse=False))

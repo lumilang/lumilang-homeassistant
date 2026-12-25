@@ -154,8 +154,8 @@ your own key) can design screens. Home Assistant's built-in agent cannot: it has
 2. In the agent's options, under *Control Home Assistant*, turn on **LumiLang** (next to *Assist*, if you want
    it to control your home as well).
 3. Pick that agent in an assistant (*Settings → Voice assistants*) and open Assist.
-4. Optional, for pictures: set a **LumiLang MCP server** under any panel's *Configure → Design with Assist*; it is one
-   setting for every panel. That page and the panel's diagnostics name the agents that have LumiLang on.
+4. Optional, for pictures: set a **LumiLang MCP server** under any panel's *Configure → Design with Assist*, such as
+   `https://lumilang.ai/mcp/anonymous` (the integration has no MCP sign-in, `/mcp` asks for one); it is one setting for every panel. That page and the panel's diagnostics name the agents that have LumiLang on.
 
 Then ask, e.g. "make the kitchen panel a screen with the four lights" or "show my energy flow on the living room
 panel". Your key stays in that integration; LumiLang stores none.
@@ -214,7 +214,7 @@ itself, so a browser panel needs no internet.
 
 ## Account link (optional)
 Home Assistant works fully without an account. *Add integration → LumiLang → Link a LumiLang account* asks
-for the account service's address (no default until LumiLang's cloud has its production address), shows a code
+for the account service's address (`https://lumilang.ai` unless you type another), shows a code
 and a link, and finishes once the code is approved in a browser (OAuth device grant, client
 `df-ha`, no secret). The tokens live in that config entry, the refresh token rotates on use, and the Displays → Panels
 page says *Signed in as NAME* with *Unlink*, which revokes the grant. A refused refresh asks to link again under
@@ -269,7 +269,7 @@ colours over the panel's own direction.
 ### Board names and the install list
 The install dialog lists the boards of the fleet API's `GET /v1/boards`; without a route to it, only the boards built
 into the panel firmware. A panel's electrical fingerprint is not read here: the web installer identifies a blank
-board. The service is the linked account's, else the default; a local one (for tests) is set with
+board. The service is the linked account's; with no account linked nothing is asked. A local one (for tests) is set with
 ```yaml
 lumilang:
   identify_url: http://lumilang-fleet-api:8080

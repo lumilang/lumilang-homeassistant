@@ -2962,6 +2962,65 @@
      ]
     }
    ]
+  },
+  "history_charts": {
+   "name": "History charts",
+   "title": "Charts",
+   "board": "esp32_8048s070c",
+   "pages": [
+    {
+     "title": "Charts",
+     "tiles": [
+      {
+       "entity": "sensor.humidity",
+       "size": "2x2",
+       "chart": "line"
+      },
+      {
+       "entity": "sensor.humidity",
+       "size": "2x2",
+       "chart": "columns"
+      },
+      {
+       "entity": "sensor.humidity",
+       "size": "2x2",
+       "chart": "segments"
+      },
+      {
+       "entity": "sensor.humidity",
+       "size": "2x2",
+       "chart": "area"
+      },
+      {
+       "entity": "sensor.hallway_temp",
+       "size": "2x2"
+      }
+     ]
+    }
+   ]
+  },
+  "history_charts_glass": {
+   "name": "History charts, glass",
+   "title": "Charts",
+   "board": "dlc35010r",
+   "look": "glass",
+   "pages": [
+    {
+     "title": "Charts",
+     "tiles": [
+      {
+       "entity": "sensor.humidity",
+       "size": "2x2",
+       "chart": "line"
+      },
+      {
+       "entity": "sensor.hallway_temp",
+       "size": "2x2",
+       "chart": "area"
+      }
+     ]
+    }
+   ]
   }
  },
  "glasses": {
@@ -3074,6 +3133,14 @@
    "light"
   ],
   "weather_page": [
+   "dark",
+   "light"
+  ],
+  "history_charts": [
+   "dark",
+   "light"
+  ],
+  "history_charts_glass": [
    "dark",
    "light"
   ]

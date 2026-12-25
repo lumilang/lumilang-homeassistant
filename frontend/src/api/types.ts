@@ -37,6 +37,8 @@ export interface Tile {
   page?: number;
   min?: number;
   max?: number;
+  /** A sensor's history card: how it draws its hours, one of history.py `CHARTS`; absent, thin bars (HA-49). */
+  chart?: string;
   /** A script tile: the field its control drives (HA-25); absent, the tile is a button. */
   field?: string;
   /** A script tile: its other fields' constants. */

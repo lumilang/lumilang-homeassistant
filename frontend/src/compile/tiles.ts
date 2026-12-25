@@ -586,10 +586,12 @@ function sensor(b: Build, span: number): Tile {
   if (robotCard(b)) return robot(b);
   if (partOf(b, "history")) {
     // tiles.py `_history`: the last 24 hours, scrubbed by a finger on the panel alone.  @req HA-49
-    const t = withReading(tile(instance(b, "history", { now: b.texts.now }), {}, { state: { [key(b, "hr")]: -1, [key(b, "scrub")]: 0 } }), b);
+    const chart: string = b.opts.chart || T.CHARTS[0], arrays = ["first", "second", ...T.HISTORY_NEXT];
+    const shape = chart === T.CHARTS[0] ? "history" : `history_${chart}`;
+    const t = withReading(tile(instance(b, shape, { now: b.texts.now }), {}, { state: { [key(b, "hr")]: -1, [key(b, "scrub")]: 0 } }), b);
     const source = { history: e.entity_id, unit: e.attributes?.unit_of_measurement || "", decimal: b.texts.decimal };
-    for (const part of T.HISTORY_PARTS as string[]) {
-      t.bindings[key(b, part)] = { ...source, part, default: part === "first" || part === "second" ? Array(T.HISTORY_HALF).fill(0) : "" };
+    for (const part of [...T.HISTORY_PARTS, ...(T.CHART_PARTS[chart] ?? [])] as string[]) {
+      t.bindings[key(b, part)] = { ...source, part, default: arrays.includes(part) ? Array(T.HISTORY_HALF).fill(0) : "" };
     }
     t.rows = b.rows_fit >= 3 ? 3 : 2;
     return t;

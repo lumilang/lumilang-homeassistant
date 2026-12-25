@@ -34,7 +34,7 @@ from . import (
 )
 from .calls import only_from
 from .library import PREFIX
-from .values import calc, chain, check, cmp, lone_key, pick, read
+from .values import Expr, calc, chain, check, cmp, lone_key, pick, read
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -788,37 +788,48 @@ def _shown_while(cond: str, **style: Any) -> dict[str, Any]:
 
 _SCRUB = "{scrub == 1}"
 _HOUR_X = calc(f"(round(hr) + 0.5) * {100 / histories.HOURS:.4f}")
-_HISTORY_HEAD = {
-    "type": "box",
-    "width": "fill",
-    "height": f"{float(CLASSES['chip']['height'].removesuffix('mm')):g}mm",
-    "padding": 0,
-    "children": [
-        _row(
-            # A narrow or round glass gives the name and reading the chip's width.
-            {**_chip(toned=False), "when": {"compact": {"hidden": True}, "round": {"hidden": True}}},
-            _texts(reading=True),
-            width="fill",
-            height="fill",
-            style={"while": [{"state": _SCRUB, "opacity": 0, "duration": 0}]},
-        ),
-        # One label an hour: a look may not read a repeat's `i`, and a class picked by the finger's hour rebuilds.
-        *(
-            {
-                "type": "label",
-                "class": "big",
-                "width": "fill",
-                "text-overflow": "ellipsis",
-                "max-lines": 1,
-                "at": {"x": 50, "y": 50},
-                "text": read(f"read{k}"),
-                "style": _shown_while(calc(f"round(hr) == {k}")),  # hr is -1 but under a finger
-                "when": {"compact": {"class": "name"}},  # "05:00 · 45 %" on a narrow glass's one line
-            }
-            for k in range(histories.HOURS)
-        ),
-    ],
-}
+
+
+def _history_head(headline: bool = False) -> dict[str, Any]:
+    """The card's header: the chip, name and reading, or under a finger that hour's line; `headline`, the reading in
+    `numeral`, the area chart's."""
+    texts = _texts(reading=True)
+    if headline:
+        texts["children"][1]["class"] = "headline"
+    return {
+        "type": "box",
+        "width": "fill",
+        "height": "11mm" if headline else f"{float(CLASSES['chip']['height'].removesuffix('mm')):g}mm",
+        "padding": 0,
+        "children": [
+            _row(
+                # A narrow or round glass gives the name and reading the chip's width.
+                {**_chip(toned=False), "when": {"compact": {"hidden": True}, "round": {"hidden": True}}},
+                texts,
+                width="fill",
+                height="fill",
+                style={"while": [{"state": _SCRUB, "opacity": 0, "duration": 0}]},
+            ),
+            # One label an hour: a look may not read a repeat's `i`, and a class picked by the finger's hour rebuilds.
+            *(
+                {
+                    "type": "label",
+                    "class": "big",
+                    "width": "fill",
+                    "text-overflow": "ellipsis",
+                    "max-lines": 1,
+                    "at": {"x": 50, "y": 50},
+                    "text": read(f"read{k}"),
+                    "style": _shown_while(calc(f"round(hr) == {k}")),  # hr is -1 but under a finger
+                    "when": {"compact": {"class": "name"}},  # "05:00 · 45 %" on a narrow glass's one line
+                }
+                for k in range(histories.HOURS)
+            ),
+        ],
+    }
+
+
+_HISTORY_HEAD = _history_head()
 _HISTORY_GRAPH = {
     "type": "box",
     "id": "graph",
@@ -885,6 +896,177 @@ _HISTORY_STATS = _row(
     width="fill",
     when={"compact": {"hidden": True}, "round": {"hidden": True}},  # a small face keeps its graph's height
 )
+
+
+# The card's other charts (HA-49 `chart`): the same hours and finger, the graph drawn another way. A height `v` is the
+# hour's percent of the graph; `n` the next hour's, which a line runs to; the newest hour is the second half's last.
+_HOUR_STEP = 100 / histories.HOURS
+_NEWEST = f"i == {histories.HALF - 1}"
+
+
+def _hours(half: int, offset: float, index: str = "i") -> str:
+    """Hour `index` of half `half`, `offset` hours on, as an x in percent of the graph."""
+    return calc(f"({index} + {half * histories.HALF + offset}) * {_HOUR_STEP:.4f}")
+
+
+def _halves(*shapes_of: Any, index_name: str | None = None, with_next: bool = False) -> list[dict[str, Any]]:
+    """A repeat over each half's hours; `shapes_of(half)` gives the shapes of the half numbered `half`."""
+    return [
+        {
+            "type": "repeat",
+            "count": histories.HALF,
+            **({"as": index_name} if index_name else {}),
+            "binding": {"v": {"$": name}, **({"n": {"$": histories.NEXT[half]}} if with_next else {})},
+            "children": [shape for make in shapes_of for shape in make(half)],
+        }
+        for half, name in enumerate(("first", "second"))
+    ]
+
+
+def _shapes(*children: Any) -> dict[str, Any]:
+    return {"type": "shapes", "width": "fill", "height": "fill", "children": list(children)}
+
+
+_RULE = {"type": "box", "class": "chart_rule", "width": "100%", "height": "0.25mm"}
+_LINE_Y = "(96 - {} * 0.9)"  # a height to a y, kept off both edges so the stroke and the dot stay whole
+
+
+def _line_segment(half: int) -> list[dict[str, Any]]:
+    """Hour to next hour: the fill under it, then the stroke; the newest hour has no next."""
+    x_from, x_to = _hours(half, 0.5, "hour"), _hours(half, 1.5, "hour")
+    y_from, y_to = calc(_LINE_Y.format("v")), calc(_LINE_Y.format("n"))
+    hidden = {"hidden": calc(f"hour == {histories.HALF - 1}")} if half else {}
+    return [
+        {
+            "type": "polygon",
+            "class": "chart_area",
+            **hidden,
+            "points": [[x_from, y_from], [x_to, y_to], [x_to, 100], [x_from, 100]],
+        },
+        {"type": "line", "class": "chart_line", **hidden, "points": [[x_from, y_from], [x_to, y_to]]},
+    ]
+
+
+_CHART_GRAPHS: dict[str, list[dict[str, Any]]] = {
+    # A thin line over a soft fill, the newest hour a ringed dot.
+    "line": [
+        _shapes(
+            {**_RULE, "at": {"x": 50, "y": 99}},
+            *_halves(_line_segment, index_name="hour", with_next=True),
+            {
+                "type": "repeat",
+                "count": histories.HALF,
+                "binding": {"v": {"$": "second"}},
+                "children": [
+                    {
+                        "type": "box",
+                        "class": "chart_dot",
+                        "hidden": calc(f"i != {histories.HALF - 1}"),
+                        "at": {"x": _hours(1, 0.5), "y": calc(_LINE_Y.format("v"))},
+                    }
+                ],
+            },
+        )
+    ],
+    # Bold rounded columns, the newest whole, the day's high marked by a rule and its value.
+    "columns": [
+        _shapes(
+            {**_RULE, "at": {"x": 50, "y": 14}},
+            *_halves(
+                lambda half: [
+                    {
+                        "type": "box",
+                        "class": pick(_NEWEST, "col_now", "col") if half else "col",
+                        "width": "3.4%",
+                        "height": calc("v * 0.86 * 1%"),
+                        "at": {"x": _hours(half, 0.5), "y": calc("100 - v * 0.43")},
+                    }
+                ]
+            ),
+            {"type": "label", "class": "state", "text": "{high}", "at": {"x": 88, "y": 6}},
+        )
+    ],
+    # A meter of ten cells an hour, lit up to the hour's height, the rest dim.
+    "segments": [
+        _shapes(
+            *_halves(
+                lambda half: [
+                    {
+                        "type": "box",
+                        "class": pick(
+                            f"v >= {cell * 10 + 5}",
+                            Expr(pick(_NEWEST, "led_now", "led_on")[1:-1]) if half else "led_on",
+                            "led_off",
+                        ),
+                        "width": "3.2%",
+                        "height": "8%",
+                        "at": {"x": _hours(half, 0.5), "y": round(100 - (cell + 0.5) * 10, 2)},
+                    }
+                    for cell in range(10)
+                ]
+            )
+        )
+    ],
+    # A stepped area fading from the accent down, no rule or scale: the reading above it is the headline.
+    "area": [
+        _shapes(
+            *_halves(
+                lambda half: [
+                    {
+                        "type": "box",
+                        "class": "area_fill",
+                        "width": "4.2%",
+                        "height": calc("v * 0.92 * 1%"),
+                        "at": {"x": _hours(half, 0.5), "y": calc("100 - v * 0.46")},
+                    },
+                    {
+                        "type": "box",
+                        "class": "area_cap",
+                        "width": "4.2%",
+                        "height": "0.6mm",
+                        "at": {"x": _hours(half, 0.5), "y": calc("100 - v * 0.92")},
+                    },
+                ]
+            )
+        )
+    ],
+}
+CHART_CLASSES: dict[str, dict[str, Any]] = {
+    "chart_line": {"stroke-color": "accent", "stroke-width": "0.6mm"},
+    "chart_area": {"fill-color": "accent", "opacity": 22},
+    "chart_dot": {
+        "background-color": "accent",
+        "border-radius": "1.5mm",
+        "width": "3mm",
+        "height": "3mm",
+        "border-width": "0.6mm",
+        "border-color": "fg",
+    },
+    "chart_rule": {"background-color": "outline"},
+    "col": {"background-color": "accent", "opacity": 45, "border-radius": "1mm"},
+    "col_now": {"background-color": "accent", "border-radius": "1mm"},
+    "led_on": {"background-color": "accent", "opacity": 60, "border-radius": "0.4mm"},
+    "led_now": {"background-color": "accent", "border-radius": "0.4mm"},
+    "led_off": {"background-color": "outline", "opacity": 35, "border-radius": "0.4mm"},
+    "area_fill": {"background-color": "accent", "gradient-to": "surface-1", "gradient-direction": "to-bottom"},
+    "area_cap": {"background-color": "accent"},
+    "headline": {"font": "numeral", "color": "fg"},
+}
+
+
+CHART_COMPONENTS = tuple(f"history_{chart}" for chart in _CHART_GRAPHS)
+assert _CHART_GRAPHS.keys() == set(histories.CHARTS[1:]), "every chart but the default bars has its graph"
+
+
+def _history_chart(chart: str) -> dict[str, Any]:
+    """The history card drawing its hours as `chart`; the area's reading is its headline, with no range line."""
+    graph = {
+        **_HISTORY_GRAPH,
+        "children": [_HISTORY_GRAPH["children"][0], *_CHART_GRAPHS[chart], _HISTORY_GRAPH["children"][-1]],
+    }
+    if chart != "area":
+        return _tile(_HISTORY_HEAD, graph, _HISTORY_AXIS, _HISTORY_STATS, tall=True, gap="1mm")
+    return _tile(_history_head(headline=True), graph, _HISTORY_AXIS, tall=True, gap="1mm")
 
 
 _PRESENCE = _texts(state=False)
@@ -1296,6 +1478,11 @@ COMPONENTS: dict[str, dict[str, Any]] = {
     "history": {
         "params": {**_NAMED, "now": "Now"},
         "root": _tile(_HISTORY_HEAD, _HISTORY_GRAPH, _HISTORY_AXIS, _HISTORY_STATS, tall=True, gap="1mm"),
+    },
+    # The same card with its hours drawn as another chart (HA-49 `chart`).
+    **{
+        f"history_{chart}": {"params": {**_NAMED, "now": "Now"}, "root": _history_chart(chart)}
+        for chart in _CHART_GRAPHS
     },
     "sun_arc": {
         "params": _NAMED,
@@ -2046,10 +2233,12 @@ def _history(b: Build, bindings: dict[str, Any]) -> Tile:
         "unit": e.attributes.get("unit_of_measurement") or "",
         "decimal": b.texts["decimal"],
     }
-    for part in histories.CARD:
+    chart = b.opts.get("chart") or histories.CHARTS[0]
+    for part in (*histories.CARD, *histories.CHART_PARTS.get(chart, ())):
         bindings[b.key(part)] = {**source, "part": part, "default": histories.empty(part)}
     state = {b.key("hr"): -1, b.key("scrub"): 0}
-    return Tile(_instance(b, "history", now=b.texts["now"]), bindings, state=state, rows=3 if b.rows_fit >= 3 else 2)
+    shape = "history" if chart == histories.CHARTS[0] else f"history_{chart}"
+    return Tile(_instance(b, shape, now=b.texts["now"]), bindings, state=state, rows=3 if b.rows_fit >= 3 else 2)
 
 
 def _presence(b: Build, bindings: dict[str, Any]) -> Tile:
