@@ -170,13 +170,12 @@ class Relay:
 
     @property
     def base(self) -> str | None:
-        """`lumilang: identify_url:` (YAML), else the linked account's service, else the default one, else None (no
-        service: nothing is dialled); no account token is ever sent."""
+        """`lumilang: identify_url:` (YAML), else the linked account's service, else None (no service: nothing is
+        dialled); no account token is ever sent."""
         if url := self.hass.data.get(IDENTIFY_URL):
             return url.rstrip("/")
         linked = self.hass.data.get(account.ACCOUNT)
-        base = linked.client.base if linked else account.DEFAULT_URL
-        return base.rstrip("/") if base else None
+        return linked.client.base if linked else None
 
     async def async_reachable(self) -> bool:
         """Whether HA's backend reaches the service now: `GET /v1/health` ({ok: true}), or on an older server without it

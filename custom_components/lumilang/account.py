@@ -21,13 +21,12 @@ from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
 from . import messages
-from .const import DEFAULT_CLOUD_URL, DOMAIN
+from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
 CLIENT_ID = "df-ha"
 DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
-DEFAULT_URL = DEFAULT_CLOUD_URL  # None: the link form starts empty (README)
 CONF_KIND = "kind"
 KIND_ACCOUNT = "account"
 CONF_URL = "url"

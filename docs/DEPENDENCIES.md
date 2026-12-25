@@ -59,10 +59,9 @@ HACS (`hacs/action`, category integration):
 Decisions this release waits on (#247):
 
 - **Production cloud host.** `DEFAULT_CLOUD_URL` in `custom_components/lumilang/const.py` is the one address of
-  LumiLang's cloud the release ships (the account sign-in's default and the board service). It is None until the
-  production host is chosen: nothing is dialled, the install dialog lists the boards built into the firmware with no
-  warning, and an account link asks for its address. Switching is that constant alone. The assistant link's cloud address is a setting with no default. Either
-  address may be plain http only to this machine or the home network (a loopback, private or link-local address,
+  LumiLang's cloud the release ships, `https://lumilang.ai`: the account link's form starts with it, and it is dialled
+  only once a person submits the form. With no account linked the install dialog lists the boards built into the
+  firmware, with no warning. The assistant link's cloud address is a setting with no default. Either address may be plain http only to this machine or the home network (a loopback, private or link-local address,
   `localhost`, a name without a dot or under `.local`, `.lan`, `.home.arpa`, `.internal`, `.test`); anything else must be https.
 
 ## hassfest and strings.json
