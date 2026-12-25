@@ -44,16 +44,6 @@
           "name": "Leer lassen, um es nach seinem Raum zu benennen."
         }
       },
-      "join_again": {
-        "title": "{name} möchte sich neu koppeln",
-        "description": "{name} ist bereits hinzugefügt, hat aber seine Anmeldung verloren, zum Beispiel weil es gelöscht oder neu installiert wurde. Gib den sechsstelligen Code nur ein, wenn dein eigenes {name} ihn gerade anzeigt. Name, Raum und Bildschirm bleiben erhalten.",
-        "data": {
-          "code": "Code"
-        },
-        "data_description": {
-          "code": "Die sechs Ziffern auf dem Bildschirm des Panels; Leerzeichen sind erlaubt."
-        }
-      },
       "fleet": {
         "title": "Fleet-Broker",
         "data": {
@@ -138,8 +128,7 @@
       "reauth_successful": "Die erneute Authentifizierung war erfolgreich",
       "local_broker_ready": "Der Broker läuft unter {uri}. Weiter: Öffne Displays → Panel installieren; der Installationslink gibt dem Panel diesen Broker und seine eigene Anmeldung.",
       "local_broker_off": "Der Broker ist aus. Panels, die ihn nutzten, gehen offline, bis sie einen anderen Broker bekommen.",
-      "join_gone": "Das Panel wartet nicht mehr. Öffne seine Einrichtung erneut.",
-      "joined_again": "Das Panel ist wieder gekoppelt. Name, Raum und Bildschirm sind geblieben."
+      "join_gone": "Das Panel wartet nicht mehr. Öffne seine Einrichtung erneut."
     },
     "create_entry": {
       "virtual": "Öffne [{link}]({link}) in dem Browser, der das Panel sein soll. Er zeigt den Bildschirm seines Raums; den Raum wählst du auf der Geräteseite. Der Link enthält kein Passwort."

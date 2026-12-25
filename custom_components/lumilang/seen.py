@@ -196,16 +196,14 @@ class Sightings:
         }
 
     def rows(self) -> list[dict[str, Any]]:
-        """Each panel seen that is not added: waiting, connecting (announce on the way) or blocked, with why; and an
-        added one that waits for its code to pair again."""
+        """Each panel seen that is not added: waiting, connecting (announce on the way) or blocked, with why."""
         entries = {e.unique_id: e for e in self.hass.config_entries.async_entries(DOMAIN, include_ignore=True)}
         installs = self.hass.data.get(INSTALLS_KEY)
         out = []
         coded = self._coded()
         for s in (self._seen | coded).values():
             entry = entries.get(s.panel_id)
-            added = entry is not None and entry.source != SOURCE_IGNORE
-            if added and s.panel_id not in coded:
+            if entry is not None and entry.source != SOURCE_IGNORE:
                 continue
             connecting = _connecting(s)
             reason = None if connecting else _blocked(s)
@@ -215,16 +213,15 @@ class Sightings:
             out.append(
                 {
                     "panel_id": s.panel_id,
-                    "name": entry.title if added else announce.get("name"),
+                    "name": announce.get("name"),
                     "board": announce.get("board") or announce.get("model"),
                     "fw": announce.get("fw"),
                     "via": s.via,
                     "broker": s.broker["host"] if s.broker else None,
                     "state": "connecting" if connecting else "blocked" if reason else "waiting",
                     "reason": reason,
-                    "ignored": entry is not None and not added,
+                    "ignored": entry is not None,
                     "code": s.panel_id in coded,
-                    "added": added,
                     "heard": s.live_at is not None,
                     "last_seen": s.live_at.isoformat() if s.live_at else None,
                     "status": s.status,
@@ -234,7 +231,7 @@ class Sightings:
 
     async def async_add(self, panel_id: str, name: str | None, area_id: str | None, code: str | None = None) -> str:
         """Add a waiting panel as its card would: the entry id, or HomeAssistantError with the reason. One that shows
-        a code is added, or paired again, only by that code (SEC-36)."""
+        a code is added only by that code (SEC-36)."""
         coded = self._coded().get(panel_id)
         s = coded or self._seen.get(panel_id)
         if code and coded is None:
@@ -250,6 +247,8 @@ class Sightings:
         if entry is not None and entry.source == SOURCE_IGNORE:
             await hass.config_entries.async_remove(entry.entry_id)
         progress = flows.async_progress_by_handler(DOMAIN, match_context={"unique_id": panel_id})
+        if coded:  # a card another broker opened for this id has no field for the code
+            progress = [flow for flow in progress if flow["step_id"] == "join"]
         if progress:
             flow_id = progress[0]["flow_id"]
         else:
@@ -260,16 +259,13 @@ class Sightings:
             if result["type"] is not FlowResultType.FORM:
                 raise messages.error("cannot_add", panel_id=panel_id, reason=result.get("reason"))
             flow_id = result["flow_id"]
-        step = flows.async_get(flow_id)["step_id"]
-        answer = {k: v for k, v in ((CONF_NAME, name), (CONF_AREA, area_id)) if v and step != "join_again"}
+        answer = {k: v for k, v in ((CONF_NAME, name), (CONF_AREA, area_id)) if v}
         if coded:
             answer[CONF_CODE] = code or ""
         result = await flows.async_configure(flow_id, answer)
         if result["type"] is FlowResultType.CREATE_ENTRY:
             return result["result"].entry_id
         reason = result.get("reason")
-        if reason == "joined_again" and entry is not None:
-            return entry.entry_id
         if reason == "join_gone":
             raise messages.error("pairing_gone")
         errors = result.get("errors") or {}

@@ -1212,13 +1212,12 @@ describe("the editor", () => {
     expect(screen.getByText("Connecting…")).toBeTruthy();
   });
 
-  it("adds a panel by the code on its glass, and pairs an added one again (SEC-36)", async () => {
-    const coded = (id: string, added: boolean): FoundPanel => ({ panel_id: id, name: added ? "Hall" : null, via: "ws", state: "waiting", ignored: false, heard: true, code: true, added });
-    const api = mockApi({ found: [coded("new-1", false), coded("old-1", true)] });
+  it("adds a panel by the code on its glass (SEC-36)", async () => {
+    const api = mockApi({ found: [{ panel_id: "new-1", name: null, via: "ws", state: "waiting", ignored: false, heard: true, code: true }] });
     const addPanel = vi.spyOn(api, "addPanel");
     render(<Harness api={api} hass={fakeHass()} start="/panels" />);
     fireEvent.click(await screen.findByRole("button", { name: "Add new-1" }));
-    let dialog = within(await screen.findByRole("dialog", { name: "Add new-1" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Add new-1" }));
     const add = dialog.getByRole("button", { name: "Add" }) as HTMLButtonElement;
     expect(add.disabled).toBe(true);
     fireEvent.input(dialog.getByLabelText("Code on the panel"), { target: { value: "111 111" } });
@@ -1228,15 +1227,6 @@ describe("the editor", () => {
     fireEvent.click(add);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(addPanel).toHaveBeenLastCalledWith({ panel_id: "new-1", name: null, area_id: null, code: "123456" });
-
-    fireEvent.click(screen.getByRole("button", { name: "Pair Hall again" }));
-    dialog = within(await screen.findByRole("dialog", { name: "Pair Hall again" }));
-    expect(dialog.queryByLabelText("Room")).toBeNull();
-    expect(dialog.getByText(/only if your own Hall shows it/)).toBeTruthy();
-    fireEvent.input(dialog.getByLabelText("Code on the panel"), { target: { value: "123456" } });
-    fireEvent.click(dialog.getByRole("button", { name: "Pair again" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(addPanel).toHaveBeenLastCalledWith({ panel_id: "old-1", code: "123456" });
   });
 
   it("forgets every panel not heard from, after asking", async () => {

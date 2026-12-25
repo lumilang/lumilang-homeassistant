@@ -2849,31 +2849,6 @@
     "review": "machine",
     "by": "claude"
   },
-  "config.step.join_again.title": {
-    "sha": "3236c46dff9f",
-    "review": "machine",
-    "by": "claude"
-  },
-  "config.step.join_again.description": {
-    "sha": "8449d9cc3cb2",
-    "review": "machine",
-    "by": "claude"
-  },
-  "config.step.join_again.data.code": {
-    "sha": "340f463033e0",
-    "review": "machine",
-    "by": "claude"
-  },
-  "config.step.join_again.data_description.code": {
-    "sha": "a81ab5d5a3d5",
-    "review": "machine",
-    "by": "claude"
-  },
-  "config.abort.joined_again": {
-    "sha": "164a1ed008fd",
-    "review": "machine",
-    "by": "claude"
-  },
   "exceptions.pairing_code_wrong.message": {
     "sha": "ddaf1e943eee",
     "review": "machine",

@@ -44,16 +44,6 @@
           "name": "Leave empty to name it after its room."
         }
       },
-      "join_again": {
-        "title": "{name} wants to pair again",
-        "description": "{name} is already added, but it has lost its login, for example because it was erased or installed again. Enter the six-digit code only if your own {name} shows it now. Its name, room and screen stay.",
-        "data": {
-          "code": "Code"
-        },
-        "data_description": {
-          "code": "The six digits on the panel's screen; spaces are fine."
-        }
-      },
       "fleet": {
         "title": "Fleet broker",
         "data": {
@@ -138,8 +128,7 @@
       "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]",
       "local_broker_ready": "The broker runs at {uri}. Next: open Displays → Install a panel; the install link gives the panel this broker and its own login.",
       "local_broker_off": "The broker is off. Panels that used it go offline until they get another broker.",
-      "join_gone": "The panel stopped waiting. Open its setup screen again.",
-      "joined_again": "The panel is paired again. Its name, room and screen stayed."
+      "join_gone": "The panel stopped waiting. Open its setup screen again."
     },
     "create_entry": {
       "virtual": "Open [{link}]({link}) in the browser that should be the panel. It shows its room's screen; pick the room on the device page. The link holds no password."

@@ -299,8 +299,6 @@ export interface FoundPanel {
   ignored: boolean;
   /** It shows a code, which alone adds it (docs/api.md `panels/add`). */
   code?: boolean;
-  /** It is added already and waits for its code to pair again. */
-  added?: boolean;
   /** A live message since `listening_since`; else only what the broker kept. */
   heard: boolean;
   last_seen?: string | null;

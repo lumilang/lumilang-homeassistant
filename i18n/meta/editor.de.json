@@ -5970,31 +5970,6 @@
     "review": "machine",
     "by": "claude"
   },
-  "panels.pair_again_row": {
-    "sha": "4f45b5b34b2f",
-    "review": "machine",
-    "by": "claude"
-  },
-  "panels.pair_again": {
-    "sha": "b0545ee3486b",
-    "review": "machine",
-    "by": "claude"
-  },
-  "panels.pair_again_title": {
-    "sha": "43771f3cb224",
-    "review": "machine",
-    "by": "claude"
-  },
-  "panels.pair_again_body": {
-    "sha": "c7d84581f374",
-    "review": "machine",
-    "by": "claude"
-  },
-  "panels.paired_again_toast": {
-    "sha": "d4932ecb0e20",
-    "review": "machine",
-    "by": "claude"
-  },
   "panels.code": {
     "sha": "c61bceb4f305",
     "review": "machine",

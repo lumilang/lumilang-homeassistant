@@ -34,7 +34,7 @@ async def test_a_panel_that_shows_a_code_is_on_the_page_until_it_stops(hass, bro
     hass.data[seen.SEEN].async_listen(lambda: told.append(1))
     panel, _flow = await _card(hass, broker, guest)
     row = _row(hass)
-    assert (row["state"], row["code"], row["added"], row["heard"], row["via"]) == ("waiting", True, False, True, "ws")
+    assert (row["state"], row["code"], row["heard"], row["via"]) == ("waiting", True, True, "ws")
     assert told and ir.async_get(hass).async_get_issue(DOMAIN, seen.WAITING)
     assert panel.code not in json.dumps(row) and panel.nonce not in json.dumps(row)
     told.clear()
@@ -109,3 +109,12 @@ async def test_a_join_cancelled_after_the_right_code_can_start_again(hass, broke
     await until(lambda: NEW not in broker.link.live)
     panel, _flow = await _card(hass, broker, guest)
     assert (await _add(hass, hass_ws_client, panel, panel.code))["success"]
+
+
+async def test_a_card_of_another_broker_does_not_get_the_code(hass, broker, guest, hass_ws_client):  # noqa: F811
+    _panel, flow_id = await _card(hass, broker, guest)
+    hass.config_entries.flow._progress[flow_id].cur_step["step_id"] = "confirm"
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": f"{DOMAIN}/panels/add", "panel_id": NEW, "code": "123456"})
+    message = await client.receive_json()
+    assert message["error"]["code"] == "not_added" and not hass.config_entries.async_entries(DOMAIN)
