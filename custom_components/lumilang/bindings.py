@@ -8,7 +8,8 @@ A binding is one of
      "map": {"on": "On"}, "default": ...}  or {"template": ..., ...}
     {"camera": "camera.door", "width": 240, "height": 135, "fit": "contain|cover", "pace": 15}
                                           a link to the camera's frame, or a media player's artwork
-                                          (camera_feed.py); the glass by default. Their `entity_picture` is the same
+                                          (camera_feed.py); the glass by default; `pace` (s) only slows it.
+                                          Their `entity_picture` is the same
     {"forecast": "weather.home", "part": "highs", "days": 7, "names": [...], "map": {...}}
                                           one array of the daily forecast (forecast.py)
     {"entity_id": "weather.home", "as": "string", "translate": true}
@@ -78,7 +79,7 @@ from . import (
     robot,
     todo,
 )
-from .camera_feed import FITS, PACE_FULL, PACE_TILE, async_bind
+from .camera_feed import FITS, async_bind
 from .sources import Source
 from .values import numeric_keys_in
 
@@ -487,14 +488,13 @@ class BindingSet:
 
     def _start_camera(self, b: Binding) -> None:
         box = b.box or self.glass
-        pace = b.pace or (PACE_FULL if box == self.glass else PACE_TILE)
 
         @callback
         def rotated(diff: dict[str, Any]) -> None:
             self.values.update(diff)
             self.on_change(diff)
 
-        self.values[b.key], stop = async_bind(self.hass, b.key, b.camera, box, b.fit, pace, rotated)
+        self.values[b.key], stop = async_bind(self.hass, b.key, b.camera, box, b.fit, b.pace or 0.0, rotated)
         self._unsubs.append(stop)
 
     def _start_forecasts(self) -> None:

@@ -81,7 +81,8 @@ async def test_nothing_is_sent_again_when_nothing_was_missed(hass, mqtt_mock, pa
     fire(hass, "dn/lumilang/doc", own, retain=True)  # the broker kept it: its replay on HA's new subscription
     fire(hass, "up/status", "online")
     await hass.async_block_till_done()
-    assert [c.args[0] for c in mqtt_mock.async_publish.call_args_list[before:]] == []
+    sent = [c.args[0] for c in mqtt_mock.async_publish.call_args_list[before:] if c.args[3]]  # live time (HA-40) aside
+    assert sent == []
 
 
 async def test_a_broker_that_kept_nothing_gets_the_screen_again(hass, mqtt_mock, panel_entry, broker):

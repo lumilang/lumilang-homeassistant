@@ -1,9 +1,96 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$comment": "Cut from lumilang-tools packages/lumilangcheck/lumilang.schema.json at lumilang-tools@11f51bf: `while` and what it reaches, with an entry's `state` also a value string (the checker reads it as the `$` or `expr` entry it stands for). Refresh with the firmware's schema when UI-66 changes.",
+  "$comment": "Cut from lumilang-tools packages/lumilangcheck/lumilang.schema.json at lumilang-tools@e9b8b3c: `while` and what it reaches, with an entry's `state` also a value string (the checker reads it as the `$` or `expr` entry it stands for). Refresh with the firmware's schema when UI-66 changes.",
   "$ref": "#/$defs/while",
   "$defs": {
-    "colour": {
+    "ease": {
+      "description": "A binding's own easing (UI-49, SPEC.md section 9): `\"follow\"` sweeps for one observed update interval (motion.json's follow role), an object sweeps with its own `timing-function` (default ease-out) for its own `duration` in ms (default 300). The value snaps without it, and on a display class that does not animate.",
+      "oneOf": [
+        {
+          "enum": [
+            "follow"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "timing-function": {
+              "enum": [
+                "linear",
+                "ease-in",
+                "ease-out",
+                "ease-in-out",
+                "step-end",
+                "overshoot",
+                "bounce"
+              ]
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2000
+            }
+          }
+        }
+      ]
+    },
+    "expr_binding": {
+      "description": "$defs/binding's expression arm: `expr` compiles with the lumilang_expr grammar (panel/main/lumilang_expr.h) instead of naming one state key, for a bound `width`/`height` ($defs/bound_size) and a flag ($defs/flag). A size reads a bare number as pixels, `mm` as millimetres and `%` as of the parent's content box (UI-55). `min` is the fallback on an unresolved name, never a clamp; the other comparison keys are here for parity with the `$` arm. lumilangcheck.js refuses the names `g.uptime`/`tick`/`progress`/`vw`/`vh`/`mm`/`pct` (no per-frame or resize trigger here) and `i`/`total` outside a `repeat` (UI-41, UI-51).",
+      "type": "object",
+      "required": [
+        "expr"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "expr": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "eq": {
+          "type": "number"
+        },
+        "ne": {
+          "type": "number"
+        },
+        "gt": {
+          "type": "number"
+        },
+        "lt": {
+          "type": "number"
+        },
+        "ge": {
+          "type": "number"
+        },
+        "le": {
+          "type": "number"
+        },
+        "ease": {
+          "$ref": "#/$defs/ease"
+        },
+        "cyclic": {
+          "description": "On a shapes group's binding with an `ease`: the loop the value runs on (360 for a whole dial), a number or a value string; the eased value takes the short way round it. 0 or absent: a plain sweep.",
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "$ref": "#/$defs/expr_binding"
+            }
+          ]
+        }
+      }
+    },
+    "fixed_colour": {
+      "description": "A colour that does not follow the state.",
       "oneOf": [
         {
           "type": "string",
@@ -46,13 +133,16 @@
         {
           "type": "string",
           "pattern": "^[0-9]+(\\.[0-9]+)?mm$"
+        },
+        {
+          "$ref": "#/$defs/expr_binding"
         }
       ]
     },
     "look_arc-color": {
       "anyOf": [
         {
-          "$ref": "#/$defs/colour"
+          "$ref": "#/$defs/fixed_colour"
         },
         {
           "type": "object",
@@ -62,10 +152,10 @@
           ],
           "properties": {
             "to": {
-              "$ref": "#/$defs/colour"
+              "$ref": "#/$defs/fixed_colour"
             },
             "from": {
-              "$ref": "#/$defs/colour"
+              "$ref": "#/$defs/fixed_colour"
             },
             "duration": {
               "$ref": "#/$defs/look_duration"
@@ -81,7 +171,7 @@
     "look_background-color": {
       "anyOf": [
         {
-          "$ref": "#/$defs/colour"
+          "$ref": "#/$defs/fixed_colour"
         },
         {
           "type": "object",
@@ -91,10 +181,10 @@
           ],
           "properties": {
             "to": {
-              "$ref": "#/$defs/colour"
+              "$ref": "#/$defs/fixed_colour"
             },
             "from": {
-              "$ref": "#/$defs/colour"
+              "$ref": "#/$defs/fixed_colour"
             },
             "duration": {
               "$ref": "#/$defs/look_duration"
@@ -146,7 +236,7 @@
     "look_border-color": {
       "anyOf": [
         {
-          "$ref": "#/$defs/colour"
+          "$ref": "#/$defs/fixed_colour"
         },
         {
           "type": "object",
@@ -156,10 +246,10 @@
           ],
           "properties": {
             "to": {
-              "$ref": "#/$defs/colour"
+              "$ref": "#/$defs/fixed_colour"
             },
             "from": {
-              "$ref": "#/$defs/colour"
+              "$ref": "#/$defs/fixed_colour"
             },
             "duration": {
               "$ref": "#/$defs/look_duration"
@@ -204,7 +294,7 @@
     "look_color": {
       "anyOf": [
         {
-          "$ref": "#/$defs/colour"
+          "$ref": "#/$defs/fixed_colour"
         },
         {
           "type": "object",
@@ -214,10 +304,10 @@
           ],
           "properties": {
             "to": {
-              "$ref": "#/$defs/colour"
+              "$ref": "#/$defs/fixed_colour"
             },
             "from": {
-              "$ref": "#/$defs/colour"
+              "$ref": "#/$defs/fixed_colour"
             },
             "duration": {
               "$ref": "#/$defs/look_duration"
@@ -361,7 +451,7 @@
     "look_tint": {
       "anyOf": [
         {
-          "$ref": "#/$defs/colour"
+          "$ref": "#/$defs/fixed_colour"
         },
         {
           "type": "object",
@@ -371,10 +461,10 @@
           ],
           "properties": {
             "to": {
-              "$ref": "#/$defs/colour"
+              "$ref": "#/$defs/fixed_colour"
             },
             "from": {
-              "$ref": "#/$defs/colour"
+              "$ref": "#/$defs/fixed_colour"
             },
             "duration": {
               "$ref": "#/$defs/look_duration"
@@ -390,7 +480,7 @@
     "look_track-color": {
       "anyOf": [
         {
-          "$ref": "#/$defs/colour"
+          "$ref": "#/$defs/fixed_colour"
         },
         {
           "type": "object",
@@ -400,10 +490,10 @@
           ],
           "properties": {
             "to": {
-              "$ref": "#/$defs/colour"
+              "$ref": "#/$defs/fixed_colour"
             },
             "from": {
-              "$ref": "#/$defs/colour"
+              "$ref": "#/$defs/fixed_colour"
             },
             "duration": {
               "$ref": "#/$defs/look_duration"
@@ -415,11 +505,6 @@
           "description": "This property's own timing: `to` is its look; `from` where a repeating entry's pass starts (default: the look beneath); `duration`/`timing-function` override the entry's for this property alone."
         }
       ]
-    },
-    "scoped_name": {
-      "description": "A state key, or - inside an `each` template - `.field` of the current item.",
-      "type": "string",
-      "pattern": "^\\.?[a-z][a-z0-9_.]{0,31}$"
     },
     "timing-function": {
       "enum": [
@@ -535,6 +620,12 @@
           }
         }
       ]
+    },
+    "while_min": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000,
+      "description": "ms: once on, the entry stays on at least this long, or until its way in has played if that is longer, however soon its condition drops - a 30 ms tap plays the whole press. A condition back on inside it simply keeps it on. Nothing on a class that does not animate."
     }
   }
 }

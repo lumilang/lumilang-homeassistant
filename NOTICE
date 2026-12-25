@@ -9,12 +9,14 @@ Third-party code
 
 | Code | Where | Version | Licence | Notice |
 |---|---|---|---|---|
-| amqtt (the WebSocket link's broker) | custom_components/lumilang/_amqtt/ | 0.12.1, deps/amqtt.json | MIT | _amqtt/LICENSE.md |
+| The virtual panel's renderer (render.wasm): LVGL, LwJSON, MicroPython; wasi-libc, compiler-rt builtins; the fonts Montserrat, Figtree, Young Serif; Phosphor icons | custom_components/lumilang/vendor/virtual-panel.tgz | lumilang-firmware at deps/lumilang.json's commit | MIT; Apache-2.0 WITH LLVM-exception, MIT, CC0-1.0; OFL-1.1; MIT | LICENSES inside the tarball |
 | Preact | bundled into custom_components/lumilang/frontend/displays.js | 10.29.8, frontend/package-lock.json | MIT | below |
 
-Everything else in this repository is LumiLang's own and AGPL-3.0-only, the lumilang-theme copy in
-frontend/src/vendor/lumilang-theme included (lumilang-tools, same licence). Build and test tools (Vite, TypeScript,
-Vitest, Playwright, pytest and the like) are not distributed with the integration.
+Everything else in this repository is LumiLang's own and AGPL-3.0-only, including the copies of other LumiLang
+repositories: the lumilang-theme copy in frontend/src/vendor/lumilang-theme (lumilang-tools), the renderer's own
+code and panel.js in virtual-panel.tgz, and vendor/write-out.js and the vendor/*.lib.json libraries
+(lumilang-firmware, lumilang-engine, lumilang-tools). Build and test tools (Vite, TypeScript, Vitest, Playwright,
+pytest and the like) are not distributed with the integration.
 
 Preact
 
