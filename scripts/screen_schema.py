@@ -14,6 +14,7 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from custom_components.lumilang.energy import SIZES as ENERGY_SIZES  # noqa: E402
+from custom_components.lumilang.history import CHARTS  # noqa: E402
 from custom_components.lumilang.spec import FEATURES, HOLDS, LAYOUTS, TAPS, WHILE_CONDITIONS  # noqa: E402
 from custom_components.lumilang.styles import STYLES  # noqa: E402
 from custom_components.lumilang.theme import CUSTOM_LOOK, THEMES  # noqa: E402
@@ -57,6 +58,7 @@ def schema() -> dict:
                     "page": {"type": "integer", "minimum": 1, "description": "tile: page: the spec page it shows"},
                     "min": {"type": "number", "description": "a sensor's trend: its bottom"},
                     "max": {"type": "number", "description": "a sensor's trend: its top"},
+                    "chart": {"enum": list(CHARTS), "description": "a sensor's history card: how it draws its hours"},
                     "uid": {
                         "type": "string",
                         "description": "the entity's registry unique id, platform:unique_id: renamed, the tile follows",

@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 
 import pytest
+import voluptuous as vol
 
 from custom_components.lumilang import display as displays, history as histories
 from custom_components.lumilang.bindings import BindingSet, async_values, parse_bindings
@@ -22,7 +23,8 @@ from custom_components.lumilang.history import (
     parts,
     window,
 )
-from custom_components.lumilang.spec import compile_spec
+from custom_components.lumilang.spec import SPEC_SCHEMA, compile_spec
+from custom_components.lumilang.tiles import CHART_CLASSES
 
 from .test_spec import CTX, _ok
 
@@ -106,6 +108,50 @@ def test_a_numeric_sensors_2x2_tile_is_a_history_card_on_every_glass(glass):
     b = screen["bindings"]
     assert all(b[f"t0.{p}"]["history"] == "sensor.humidity" and b[f"t0.{p}"]["part"] == p for p in histories.CARD)
     assert b["t0.read0"]["unit"] == "%" and screen["state"] == {"t0.hr": -1, "t0.scrub": 0}
+
+
+def test_each_hour_names_the_next_so_a_line_can_join_them():
+    p = parts(means_from_stats(_rows(DAY), START), START, "%")
+    following = [*p["first_next"], *p["second_next"]]
+    assert following[:-1] == _bars(p)[1:] and following[-1] == _bars(p)[-1]  # the newest hour runs to itself
+
+
+GLASSES = [
+    displays.Display(480, 480, 150, nodes=200),
+    displays.Display(320, 240, 167),
+    displays.Display(800, 480, 133, nodes=200),
+]
+
+
+@pytest.mark.parametrize("glass", GLASSES)
+@pytest.mark.parametrize("chart", histories.CHARTS[1:])
+def test_a_history_card_draws_its_hours_as_the_chart_asked_for(chart, glass):
+    screen = compile_spec({"tiles": [{"entity": "sensor.humidity", "size": "2x2", "chart": chart}]}, glass, CTX)
+    _ok(screen)
+    doc, bound = screen["document"], screen["bindings"]
+    assert f'"type": "history_{chart}"' in json.dumps(doc["root"]) and CHART_CLASSES.items() <= doc["classes"].items()
+    asked = (*histories.CARD, *histories.CHART_PARTS.get(chart, ()))
+    assert all(
+        bound[f"t0.{part}"] | {"default": None} == {**bound["t0.since"], "part": part, "default": None}
+        for part in asked
+    )
+    bars = compile_spec({"tiles": [{"entity": "sensor.humidity", "size": "2x2"}]}, glass, CTX)["document"]
+    graph = _graph(doc["components"][f"history_{chart}"]["root"])
+    assert graph["drag"] == _graph(bars["components"]["history"]["root"])["drag"]  # the same scrub
+    assert "hr" not in json.dumps(graph["children"][1:-1])  # the chart reads no finger key: a scrub patches in place
+
+
+def test_thin_bars_are_the_default_and_bring_no_chart_classes():
+    screen = compile_spec(
+        {"tiles": [{"entity": "sensor.humidity", "size": "2x2"}]}, displays.Display(480, 320, 165), CTX
+    )
+    assert '"type": "history"' in json.dumps(screen["document"]["root"])
+    assert not CHART_CLASSES.keys() & screen["document"]["classes"].keys() and "t0.first_next" not in screen["bindings"]
+
+
+def test_a_chart_the_card_does_not_draw_is_refused():
+    with pytest.raises(vol.Invalid):
+        SPEC_SCHEMA({"tiles": [{"entity": "sensor.humidity", "size": "2x2", "chart": "pie"}]})
 
 
 def _graph(doc: dict) -> dict:

@@ -7,6 +7,7 @@ import { face, mdiCapable, pick, pickMdi } from "./icons";
 import * as looks from "./looks";
 import * as styles from "./styles";
 import { capitalize, format, get, has, type Json, type Obj } from "./py";
+import { grow, lone } from "./fill";
 import { calc, loneKey, pick as pickValue, read } from "./value";
 import {
   ALIASES, BUILDERS, CHIP_MM, CLASSES, COMPONENTS, GLYPH_EM, LABEL_PX, NAME_TWO_LINES_PX, NO_ENTITY, PREFIX, ROUNDS, ROWS, SIZES, WAIT_KINDS, WHILE_CAP, WHILE_CLASSES,
@@ -707,31 +708,11 @@ function content(tiles: Tile[], grid: Grid, kind: Layout, empty: string, gridId 
   return [{ type: "label", class: "state", width: "fill", "text-align": "center", "max-lines": 6, text: empty }];
 }
 
-/** spec.py `_lone`: the screen's only tile, on a filled page, is drawn as a focus page's. */
-export const lone = (pages: { fill?: boolean; tiles: unknown[] }[]): boolean => pages.length === 1 && !!pages[0].fill && pages[0].tiles.length === 1;
-
 /** spec.py `_filled`: a filled screen's grid, its tiles grown right, then down, over the cells left free. */
 function fillScreen(tiles: Tile[], grid: Grid, lay: Lay): void {
   const boxes = grow(tiles.map((t) => [...lay.cells.get(t)!, Math.min(spanOf(t), grid.columns), Math.min(t.rows, grid.rows)]), grid.columns);
   tiles.forEach((t, k) => lay.grown.set(t, [boxes.tiles[k][2], boxes.tiles[k][3]]));
   lay.filled.set(tiles[0], { ...grid, rows: boxes.rows, row_mm: (grid.room_mm - GAP * (boxes.rows - 1)) / boxes.rows });
-}
-
-/** Tiles as [column, row, columns, rows], each grown right, then down, over the cells left free in the rows they take. */
-export function grow(tiles: number[][], columns: number): { rows: number; tiles: number[][] } {
-  const rows = Math.max(...tiles.map(([, row, , high]) => row + high));
-  const taken = new Set<number>();
-  const cellsOf = ([col, row, wide, high]: number[]) => Array.from({ length: wide * high }, (_, k) => (row + Math.floor(k / wide)) * columns + col + (k % wide));
-  const take = (box: number[]) => cellsOf(box).forEach((c) => taken.add(c));
-  tiles.forEach(take);
-  return {
-    rows,
-    tiles: tiles.map(([col, row, wide, high]) => {
-      for (let next; col + wide < columns && !cellsOf((next = [col + wide, row, 1, high])).some((c) => taken.has(c)); wide++) take(next);
-      for (let next; row + high < rows && !cellsOf((next = [col, row + high, wide, 1])).some((c) => taken.has(c)); high++) take(next);
-      return [col, row, wide, high];
-    }),
-  };
 }
 
 /** spec.py `_shell`: the document around a screen's nodes; `banded`: the header's band, the content, the dots' band. */
@@ -741,7 +722,7 @@ function shell(docId: string, children: Obj[], tiles: Tile[], grid: Grid, touch:
   const doc: Obj = {
     lumilang: 1,
     id: docId,
-    classes: { ...(looksWhile ? WHILE_CLASSES : CLASSES), title: { font: "title", color: "fg" }, status: { ...S.HEADER_CLASS.status, font: grid.head }, ...(dotted ? S.PAGE_DOTS : {}) },
+    classes: { ...(looksWhile ? WHILE_CLASSES : CLASSES), title: { font: "title", color: "fg" }, status: { ...S.HEADER_CLASS.status, font: grid.head }, ...(dotted ? S.PAGE_DOTS : {}), ...((D.tiles.CHART_COMPONENTS as string[]).some((name) => used.has(name)) ? D.tiles.CHART_CLASSES : {}) },
     root: { type: "col", width: "fill", height: "fill", ...inset, style: { "background-color": "bg" }, children },
   };
   const own: Obj = {};
