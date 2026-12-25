@@ -21,6 +21,9 @@ PRIVILEGED = {
 SAME_REPOSITORY = "github.event.pull_request.head.repo.full_name == github.repository"
 SHARED = re.compile(r"^lumilang/\.github/\.github/workflows/[^@]+@v(\d+)\.(\d+)\.(\d+)$")
 PULL_REQUEST_CODE = re.compile(r"pull_request\.head|refs/pull/|github\.head_ref|merge_commit_sha")
+# Our runners have no gh (v0.3.0's release failed on it); a run step calling it fails there.
+GH_COMMAND = re.compile(r"(?:^|[\s;&|(`])gh\s", re.MULTILINE)
+COMMIT_PIN = re.compile(r"@[0-9a-f]{40}$")
 
 
 def _load(path: Path) -> tuple[set[str], dict, str]:
@@ -75,6 +78,37 @@ def test_a_shared_workflow_is_pinned_at_a_release_that_chooses_runners(path):
             assert pin and tuple(map(int, pin.groups())) >= (1, 1, 0), f"{path.name}: {name} pins {uses}"
 
 
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
+def test_a_step_on_our_runners_calls_no_gh(path):
+    _events, jobs, _shared = _load(path)
+    for name, job in jobs.items():
+        if "self-hosted" not in str(job.get("runs-on", "")):
+            continue
+        for step in job.get("steps") or []:
+            assert not GH_COMMAND.search(str(step.get("run", ""))), f"{path.name}: {name} runs gh, not on our runners"
+
+
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
+def test_a_job_that_writes_pins_each_outside_action_at_a_commit(path):
+    _events, jobs, shared = _load(path)
+    for name, job in jobs.items():
+        if "write" not in _text(job.get("permissions", {})) and "write" not in shared:
+            continue
+        for step in job.get("steps") or []:
+            uses = str(step.get("uses", ""))
+            if uses and not uses.startswith(("actions/", "lumilang/", "./")):
+                assert COMMIT_PIN.search(uses), f"{path.name}: {name} writes with {uses}, not pinned at a commit"
+
+
+def test_only_the_release_publish_job_writes_and_only_for_this_repositorys_tags():
+    _events, jobs, shared = _load(WORKFLOWS[0].parent / "release.yml")
+    assert "write" not in shared
+    assert [name for name, job in jobs.items() if "write" in _text(job.get("permissions", {}))] == ["publish"]
+    condition = jobs["publish"]["if"]
+    assert "github.ref_type == 'tag'" in condition
+    assert "github.repository == 'lumilang/lumilang-homeassistant'" in condition
+
+
 def test_the_checks_fail_on_the_workflows_they_guard_against(tmp_path):
     """The rules above, each fed a workflow that breaks it."""
     checkout = {"uses": "actions/checkout@v5", "with": {"ref": "${{ github.head_ref }}"}}
@@ -98,6 +132,17 @@ def test_the_checks_fail_on_the_workflows_they_guard_against(tmp_path):
         (
             test_a_shared_workflow_is_pinned_at_a_release_that_chooses_runners,
             {"on": "push", "jobs": {"a": {"uses": "lumilang/.github/.github/workflows/cla.yml@main"}}},
+        ),
+        (
+            test_a_step_on_our_runners_calls_no_gh,
+            {"on": "push", "jobs": {"a": {"runs-on": ["self-hosted"], "steps": [{"run": "x=1; gh release view"}]}}},
+        ),
+        (
+            test_a_job_that_writes_pins_each_outside_action_at_a_commit,
+            {
+                "on": "push",
+                "jobs": {"a": {"permissions": {"contents": "write"}, "steps": [{"uses": "someone/release@v3"}]}},
+            },
         ),
     )
     for check, workflow in cases:

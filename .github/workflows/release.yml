@@ -12,12 +12,10 @@ on:
 permissions:
   contents: read
 jobs:
-  release:
+  build:
     # Our runners for trusted code, GitHub's for a fork's pull request (lumilang/.github README, Runner choice).
-    runs-on: ${{ (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (startsWith(github.event_name, 'pull_request') && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","lumilang"]') || 'ubuntu-latest' }}
+    runs-on: &runner ${{ (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (startsWith(github.event_name, 'pull_request') && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","lumilang"]') || 'ubuntu-latest' }}
     timeout-minutes: 5
-    permissions:
-      contents: write  # gh release create, on a tag only
     steps:
       - uses: actions/checkout@v5
       - name: Build lumilang.zip
@@ -31,12 +29,31 @@ jobs:
           name: lumilang-zip
           retention-days: 1
           path: ${{ runner.temp }}/release/
-      - name: Publish the release
-        # Tags of this repository only; a fork's copy of the workflow publishes nothing.
-        if: github.ref_type == 'tag' && github.repository == 'lumilang/lumilang-homeassistant'
-        env:
-          GH_TOKEN: ${{ github.token }}
+  publish:
+    # Tags of this repository only; a fork's copy of the workflow publishes nothing.
+    if: github.ref_type == 'tag' && github.repository == 'lumilang/lumilang-homeassistant'
+    needs: build
+    runs-on: *runner
+    timeout-minutes: 5
+    permissions:
+      contents: write  # the release and its files
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: lumilang-zip
+          path: ${{ runner.temp }}/release
+      # Our runners have no gh, so an action publishes; it would create a missing tag on the default branch.
+      - name: Check that the tag exists and names this commit
         run: |
-          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/release/lumilang.zip" "$RUNNER_TEMP/release/lumilang.zip.sha256" \
-            --repo "$GITHUB_REPOSITORY" --title "LumiLang $GITHUB_REF_NAME" --verify-tag \
-            --notes "Install: HACS, or unpack lumilang.zip into config/custom_components/lumilang and restart Home Assistant (README, Install)."
+          tagged=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/tags/$GITHUB_REF_NAME" "refs/tags/$GITHUB_REF_NAME^{}" | tail -n 1 | cut -f 1)
+          [ "$tagged" = "$GITHUB_SHA" ] || { echo "::error::tag $GITHUB_REF_NAME names '${tagged:-nothing}', not $GITHUB_SHA"; exit 1; }
+      - name: Publish the release
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: LumiLang ${{ github.ref_name }}
+          body: "Install: HACS, or unpack lumilang.zip into config/custom_components/lumilang and restart Home Assistant (README, Install)."
+          files: |
+            ${{ runner.temp }}/release/lumilang.zip
+            ${{ runner.temp }}/release/lumilang.zip.sha256
+          fail_on_unmatched_files: true
