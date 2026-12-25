@@ -141,7 +141,7 @@ PAD, GAP, ROW_H = 2.0, 2.0, 12.0
 # The line over the grid: the panel's own time, the page's title, or nothing; it and the page dots each sit in a band
 # inside the glass's padding where that is deeper, so neither takes a row (a 3.5" holds three). The dots' band is a
 # caption line and BAND_INSET above and below it; the header's one line of the largest HEAD_FONTS role that leaves the
-# grid the rows the dots' band would, since it is read at a glance from arm's length (title on a 3.5", body on a 7").
+# grid the rows the dots' band would (title on a 3.5", body on a 7").
 HEADERS = ("status", "title", "none")
 BAND_INSET = 0.75  # mm
 HEAD_FONTS = (("title", 22), ("body", 17))  # role, px

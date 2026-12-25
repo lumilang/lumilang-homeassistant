@@ -37,8 +37,8 @@ and the glyph `muted`. HA's own 20 % tint is not copied: its glyph on the tint
 measured APCA Lc 21-46 against a mark's 45 (amber on HA's light card, 21),
 where the whole circle holds 47-76 in every look but night (33-55, night's
 floor 30). That icon-in-a-circle is the one shape that says "Home Assistant"
-from across the room; it is kept at every size. A value read from across the
-room (a sensor's, the weather's temperature, the time) is `title` under its
+at a glance; it is kept at every size. A value that leads its tile
+(a sensor's, the weather's temperature, the time) is `title` under its
 name; the state line under a name is `label`, not `caption`, so `muted`
 holds its 60 floor.
 
