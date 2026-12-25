@@ -11,17 +11,74 @@ tap on the panel switches the light, opens the blind or sets the thermostat in H
   Assistant.
 - No LumiLang account and no cloud service: everything runs in your home.
 
-## Install in five steps
-1. **Download.** With HACS: *HACS → ⋮ → Custom repositories*, add `https://github.com/lumilang/lumilang-homeassistant` as
-   *Integration*, open *LumiLang* and *Download*. Without HACS: download `lumilang.zip` from the newest
-   [release](https://github.com/lumilang/lumilang-homeassistant/releases) and unpack it into `config/custom_components/lumilang`
-   (or run `scripts/install_into_config.sh lumilang.zip /config`, which keeps the previous copy).
-2. **Restart Home Assistant.** *Displays* appears in the sidebar.
-3. **Power the panel on.** On Home Assistant's own broker it is found with nothing to set up: it appears under
-   *Displays → Panels → Waiting to be added*. No panel yet? *Displays → Use this browser as a panel*.
-4. **Add it.** **Add** asks for a name and a room; the room's devices become its first screen.
-5. **Check it.** Its row says *Online*; **Live view** shows what its glass shows. Tap a tile on the panel: the device
-   follows in Home Assistant, and a change in Home Assistant shows on the panel within a second or two.
+## Get started
+
+Five parts, in this order. None of them needs a LumiLang account or the cloud.
+
+### 1. Install the integration
+1. In HACS: *⋮ → Custom repositories*, add `https://github.com/lumilang/lumilang-homeassistant` with type
+   *Integration*. Then search for *LumiLang* and press *Download*.
+   Without HACS: download `lumilang.zip` from the newest
+   [release](https://github.com/lumilang/lumilang-homeassistant/releases) and unpack it into
+   `config/custom_components/lumilang`.
+2. Restart Home Assistant (*Settings → System → ⋮ → Restart Home Assistant*).
+3. *Settings → Devices & services → Add integration*, search for **LumiLang**, then pick **ESP board** and the broker
+   your panels will use:
+   - **LumiLang's own broker in Home Assistant (no add-on)** if you have no MQTT broker. Press *Submit*.
+   - **Home Assistant's MQTT broker** if you already use the Mosquitto add-on.
+
+   **Displays** now shows in the sidebar. The restart alone does not add it.
+
+### 2. Put LumiLang on a panel
+1. *Displays → Install a panel*. Pick your board, or *Detect my board*. Then give the panel a name and a room.
+2. Plug the board into this computer with a USB data cable, then press *Open the install page*. Use Chrome or Edge.
+   The page installs the firmware and gives the panel your Wi-Fi, Home Assistant's address and the panel's own login.
+   You type no address and no password.
+3. The panel restarts and joins your Wi-Fi. Within a minute it shows its room's devices.
+
+No board yet? *Displays → Use this browser as a panel* makes this browser tab a panel.
+
+### 3. Check the panel
+1. *Displays → Panels* lists it as **Online**. A panel you installed from its install link adds itself.
+   A panel found on Home Assistant's MQTT broker waits under *Waiting to be added*: press **Add**, then pick a name
+   and a room.
+2. Tap a tile on the panel: the device changes in Home Assistant. Change the device in Home Assistant: the panel
+   follows within a second or two. **Live view** shows what the panel shows.
+
+### 4. Let an AI make a screen (MCP)
+Claude, or any other assistant that speaks MCP, can design screens for your panels with LumiLang's tools. Home
+Assistant's own MCP server hands them out on your home network; no LumiLang account is needed.
+1. *Settings → Devices & services → Add integration → Model Context Protocol Server*, then *Submit*.
+2. Optional, so the assistant can read LumiLang's guide and see each design as a picture: *Settings → Devices &
+   services → LumiLang*, a panel's *Configure → Design with Assist (every panel)*, set **LumiLang MCP server** to
+   `https://lumilang.ai/mcp`. The designs it checks are then sent there. Without it, Home Assistant still checks
+   each design, but draws none, and tile screens (specs) work best.
+3. Make a token as an administrator: your profile (bottom left) → *Security → Long-lived access tokens → Create
+   token*.
+4. Add the server to your assistant. Its address is `http://<Home Assistant's address>:8123/api/mcp/lumilang`: it
+   offers only LumiLang's tools.
+   - Claude Code:
+     `claude mcp add --transport http lumilang http://homeassistant.local:8123/api/mcp/lumilang --header "Authorization: Bearer <token>"`,
+     then `claude mcp list` shows *lumilang … Connected*.
+   - claude.ai (*Settings → Connectors → Add custom connector*) reaches only an https address on the internet, such
+     as your Home Assistant Cloud remote address or your own reverse proxy:
+     `https://<your remote address>/api/mcp/lumilang`. Pick *Use Claude's published identity* as the OAuth client,
+     then log in to Home Assistant. Home Assistant's
+     [MCP page](https://www.home-assistant.io/integrations/mcp_server/) has the details.
+5. Ask, for example: "Put the hall light and the outside temperature on the hall panel." The assistant reads
+   `guide`, `list_panels` and `list_entities`, checks its design with `render_document` and puts it on the panel with
+   `apply_screen`. `revert_screen`, or *Revert last AI change* on the panel's device page, puts back the screen it
+   replaced (one step). To give the panel its room's screen again, ask for the spec `{"area": "this"}`. Without
+   an external address in Home Assistant, a render's `image_url` is a path: open it on `http://<Home Assistant's address>:8123`.
+
+The assistant sees and controls only the entities exposed under *Settings → Voice assistants → Expose*.
+
+### 5. Make screens yourself
+- *Displays → Add a display*: drag devices onto the panel, then save. On the panel's page, *Change design* puts the
+  design on it.
+- Files: a `/config/lumilang/screens/<name>.yaml` (tiles) or `<name>.lumi.json` (a LumiLang document) shows in
+  the panel's *Active screen* list (see [Screen files](#screen-files)).
+- From an automation: `lumilang.show` puts any LumiLang document on a panel (see [`lumilang.show`](#lumilangshow)).
 
 ![Displays → Panels with a panel online](docs/images/panels-online.png)
 
@@ -30,7 +87,7 @@ LumiLang broker*, with an account that reads `disp/+/up/#` and `disp/+/dn/#` and
 
 ## The first screen
 A new panel shows its room's devices, a page per room, as tiles: lights and switches toggle with a tap, a thermostat
-or a blind opens a sheet with its controls. To make your own: *Displays → New design*, drag devices onto the panel,
+or a blind opens a sheet with its controls. To make your own: *Displays → Add a display*, drag devices onto the panel,
 save, then *Change design* on the panel.
 
 ![A panel showing its first screen](docs/images/first-screen.png)
@@ -153,8 +210,8 @@ your own key) can design screens. Home Assistant's built-in agent cannot: it has
 2. In the agent's options, under *Control Home Assistant*, turn on **LumiLang** (next to *Assist*, if you want
    it to control your home as well).
 3. Pick that agent in an assistant (*Settings → Voice assistants*) and open Assist.
-4. Optional, for pictures: set a **LumiLang MCP server** under any panel's *Configure → Design with Assist*; it is one
-   setting for every panel. That page and the panel's diagnostics name the agents that have LumiLang on.
+4. Optional, for pictures: set a **LumiLang MCP server** (`https://lumilang.ai/mcp`) under any panel's *Configure →
+   Design with Assist*; it is one setting for every panel. That page and the panel's diagnostics name the agents that have LumiLang on.
 
 Then ask, e.g. "make the kitchen panel a screen with the four lights" or "show my energy flow on the living room
 panel". Your key stays in that integration; LumiLang stores none.

@@ -15,7 +15,7 @@ log". The editor's design is in `ux/editor.md`, the design-to-wall journey
 | 5 | See whether it is online, and why not | Displays → Panels; the device page | |
 | 6 | Watch it live | Displays → Panels → Live view | |
 | 7 | Edit its screen | Displays → a design | |
-| 8 | Start from a design or starter | Displays → New design; Configure → Screen | |
+| 8 | Start from a design or starter | Displays → Add a display; Configure → Screen | |
 | 9 | Troubleshoot | Displays → Panels → Diagnostics; Settings → Repairs | |
 
 The last column is this document's to-do list: a change that builds a step
@@ -168,7 +168,7 @@ also switches a light.
 
 ## 8. Designs and starters
 
-- Displays → **New design**: pick a board (or the panel you have) and a room;
+- Displays → **Add a display**: pick a board (or the panel you have) and a room;
   the room's devices are the first tiles.
 - Configure on the device's integration entry → *Screen*: a starter screen
   (room, lights, climate, media, entities) without the editor.
