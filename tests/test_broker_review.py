@@ -147,7 +147,8 @@ async def test_3_a_burst_of_small_packets_is_cut_off_and_never_holds_the_loop(ha
         answered = max(len(answer) - len(b"<end>") for answer in answers) // 2  # PINGRESPs, out of 32768 sent
         assert answered <= wslink_broker.PACKET_BURST + wslink_broker.PACKET_RATE * seconds  # the burst and its refill
         logging.getLogger(__name__).warning(
-            "%s flooding panels: loop held at most %.1f ms of CPU (%.1f ms of wall clock), at most %s PINGREQs answered",
+            "%s flooding panels: loop held at most %.1f ms of CPU (%.1f ms of wall clock), "
+            "at most %s PINGREQs answered",
             count,
             lag.worst_cpu * 1e3,
             lag.worst * 1e3,

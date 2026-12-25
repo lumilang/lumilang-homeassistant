@@ -43,7 +43,8 @@ async def test_new_1_one_subscribe_with_thousands_of_filters_never_holds_the_loo
         held.append(lag.worst_cpu)
         stalled.append(lag.worst)
     logging.getLogger(__name__).warning(
-        "id of %s chars, SUBSCRIBE of %s filters: loop held worst %.0f ms of CPU (%.0f ms of wall clock), summed over 10 logins %.0f ms of CPU",
+        "id of %s chars, SUBSCRIBE of %s filters: loop held worst %.0f ms of CPU (%.0f ms of wall clock), "
+        "summed over 10 logins %.0f ms of CPU",
         len(panel_id),
         count,
         max(held) * 1e3,
