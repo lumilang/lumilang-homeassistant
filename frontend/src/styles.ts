@@ -170,8 +170,6 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .bcard h4 { margin: 0; font-size: 15px; font-weight: 500; }
 .bcard .spec { font-size: 12px; color: var(--secondary-text-color); display: flex; gap: 6px 10px; flex-wrap: wrap; }
 .setup-step { margin: 0 0 8px; font-size: 13px; }
-.inst-glass { display: block; box-sizing: border-box; border: 2px solid var(--secondary-text-color); background: var(--df-hover); }
-.bgrid.thumbs .gl:has(.inst-glass) { height: 100px; }
 /* A picker's thumbnails (the setup's steps): every choice at one width (thumbScale), two to a row on a phone. */
 .bgrid.thumbs { grid-template-columns: repeat(auto-fill, minmax(min(214px, calc(50% - 6px)), 1fr)); gap: 10px; }
 .bgrid.thumbs > .bcard { padding: 10px; gap: 6px; position: relative; min-width: 0; }

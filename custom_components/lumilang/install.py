@@ -299,7 +299,12 @@ class Installs:
             raise messages.error("install_needs_mqtt")
         if local and replace_panel_id:
             raise messages.error("replace_needs_ha_mqtt")
-        board = self._board(board) if board is not None else (design or {}).get("board")
+        if board is not None:
+            board = self._board(board)
+        elif detect:  # a board in the link hides the install page's own chooser (HA-84)
+            board = None
+        else:
+            board = (design or {}).get("board")
         claim = _b64(secrets.token_bytes(CLAIM_BYTES))
         password = _b64(secrets.token_bytes(24))
         panel_id, added = await self._async_new_login(password, broker[1])
@@ -658,22 +663,6 @@ async def ws_link(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     connection.send_result(msg["id"], link)
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/install/boards", vol.Optional("q"): str})
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_boards(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """The install dialog's board list: the fleet API's boards through this backend; the service away, only the
-    boards built into the panel firmware, said (`source: "builtin"`) and counted.  @req HA-84 @req HA-85"""
-    relay = hass.data[fingerprint.SETUP_DATA].relay
-    cards = await relay.async_boards(msg.get("q", ""))
-    if cards is None:
-        boards = fingerprint.builtin_boards(away=relay.base is not None)
-        answer = {"boards": boards, "source": "builtin", "failures": relay.failures}
-    else:
-        answer = {"boards": [r for c in cards if (r := fingerprint.board_from_card(c))], "source": "api"}
-    connection.send_result(msg["id"], answer)
-
-
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/install/cancel", vol.Required("panel_id"): str})
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -697,5 +686,5 @@ def ws_pending(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
 async def async_setup(hass: HomeAssistant, page: str | None = None) -> None:
     hass.data[INSTALLS] = Installs(hass, page=page)
     await hass.data[INSTALLS].async_load()
-    for command in (ws_link, ws_boards, ws_cancel, ws_pending):
+    for command in (ws_link, ws_cancel, ws_pending):
         websocket_api.async_register_command(hass, command)

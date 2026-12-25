@@ -254,9 +254,11 @@ thing a person types is their Wi-Fi password.
 ### Making one
 
 `lumilang/install/link` (admin) with `name`? (the panel's name, default "Display"), `area_id`?,
-`design_id`?, `board`? (an id of `install/boards`, or a catalogue id or a glass; default: the design's board) and
-`replace_panel_id`? (a panel being replaced; see below) returns. The board alone is enough: the dialog asks for a
-design and a room only once the panel is on (HA-84).
+`design_id`?, `detect`? (no board goes in the link: the install page asks which board it is or detects it, which is
+what the dialog sends), `board`? (a catalogue id or a glass, for a caller that knows the board; default: the design's
+board, and nothing with `detect`) and `replace_panel_id`? (a panel being replaced; see below) returns. Nothing is
+asked before the link: Home Assistant asks for no board, and for a design and a room only once the panel is on
+(HA-84).
 
 ```json
 {"url": "https://lumilang.ai/install/#t=eyJ2Ijox...", "panel_id": "dfp_3fa9c1d2e4b5a6f7",
@@ -272,11 +274,6 @@ design and a room only once the panel is on (HA-84).
   so beforehand as `broker_restart_on_delete`. A cancelled link's login goes at once as well. An expired link's
   login never causes a restart: it leaves the add-on's options, and the broker, at its next restart for any
   other reason.
-- `lumilang/install/boards` (admin, `q`?) lists what the dialog's first step shows: the fleet API's `GET /v1/boards`
-  through this backend (HA-85; `source: "api"`, `{boards: [{id, name, vendor, chip, px, mm, diagonal_in, shape, touch, kind,
-  experimental, note}]}`). The service unreachable, only the boards whose configuration is built into the panel firmware
-  (`source: "builtin"`, each row `builtin: true`, `failures`: the unanswered calls since start): the dialog says so.
-  Nothing else is offered then; `install/link` still accepts any catalogue board id.
 - `lumilang/install/cancel` (`panel_id`) withdraws an unused link and removes its login.
 - `lumilang/install/pending` lists unused links (`{pending: [{panel_id, name, area_id, design_id, expires,
   replaces}]}`), for "waiting for a Kitchen panel" on a design's card.
@@ -292,7 +289,8 @@ log. The page removes the fragment from the address bar on load and shows, logs 
   "exp": 1790001800,
   "id": "dfp_3fa9c1d2e4b5a6f7",
   "name": "Kitchen panel",
-  "board": "dlc35010r",
+  "board": null,
+  "detect": true,
   "design": "Kitchen",
   "mqtt": {"uri": "mqtt://192.168.1.10:1883", "id": "dfp_3fa9c1d2e4b5a6f7", "pass": "…", "cn": null},
   "claim": "Q2xhaW1TZWNyZXQxMjM0NQ"
@@ -305,6 +303,7 @@ log. The page removes the fragment from the address bar on load and shows, logs 
 | `exp` | Unix seconds, 30 min after the link was made. After it the page refuses the link ("This install link has expired. Make a new one in Home Assistant: Displays → Install a panel.") and offers the typed flow |
 | `id` | The panel id HA picked: `dfp_` and 16 random hex digits, never taken from anything a board announced, never an existing login's name. It is the panel's topic id and its broker username (mqtt-link uses one for both) |
 | `name`, `board`, `design` | For the page to show ("Expecting: …", the design's name); `board` and `design` may be null |
+| `detect` | Present and true when the link names no board: the page shows its own board chooser and offers detection. The dialog always sends it |
 | `mqtt` | What the page writes into mqtt-link's `keep`. With `broker: typed`, `pass` is null and the page asks for it. (HA refuses to make a link without its MQTT integration: it could never hear the claim) |
 | `claim` | 128 random bits, base64url (22 characters; the panel keeps at most 47). The panel's proof that it was installed from this link |
 

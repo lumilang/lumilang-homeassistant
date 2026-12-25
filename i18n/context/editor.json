@@ -111,14 +111,6 @@
     "link.identity.confirm": "A button's second, confirming label: what Reset does.",
     "design.copy_layout": "A menu item that opens a dialog to take another display's pages and tiles; the ellipsis says a dialog follows.",
     "editor.draft": "A banner when the editor opens and this browser kept unsaved edits; {time} is a local date and time.",
-    "install.step.board": "Name of step 1 of the install dialog (shown after 'Step 1 of 2:'): choosing which board is being installed.",
-    "install.step.install": "Name of step 2 of the install dialog (after 'Step 2 of 2:'): the one-time link to the install page.",
-    "install.board.body": "Intro above the list of boards in the install dialog. 'Experimental' is the badge text of the same dialog.",
-    "install.detect.title": "Title of the first card in the board list: the person lets Home Assistant find out which board they hold.",
-    "install.detect.hint": "One line under the Detect card's title.",
-    "install.detect.notice": "Shown when the person chooses Detect, before anything is sent. Must say that setup data is recorded temporarily (90 days) and that picking a board sends nothing. Keep 'MAC' and 'IP'.",
-    "install.experimental": "Badge on a board that installs but has had little testing. One word.",
-    "install.experimental.what": "One line shown when an experimental board is chosen: what 'experimental' means.",
     "install.design_fixed": "Said in the install dialog when it was opened from a design; {design} is the design's name.",
     "install.after.title": "Heading of the optional part of the install dialog that applies once the panel is on.",
     "install.after.waiting": "Said before the panel is on: design and room can be set then, and closing the dialog skips both.",
@@ -127,11 +119,7 @@
     "install.after.leave": "Option of that select: do not change what the panel shows.",
     "install.after.show": "Button that puts the chosen design on the panel.",
     "install.after.shown": "The same button after it was used.",
-    "install.after.room": "Said before a link to the panel's device page (Home Assistant's), where its name and room are set.",
-    "install.search": "Label of the search field above the list of boards in the install dialog.",
-    "install.search.hint": "Placeholder of that field: what can be searched.",
-    "install.probe.name": "Shown in step 2 of the install dialog instead of a board name when Detect was chosen: the probe is a small program that reads the board's fingerprint.",
-    "install.detect.probe": "Button under the Detect notice: install the probe first, then the board is identified."
+    "install.after.room": "Said before a link to the panel's device page (Home Assistant's), where its name and room are set."
   },
   "placeholders": {
     "attribute": "an entity attribute's name, as Home Assistant names it (pressure)",

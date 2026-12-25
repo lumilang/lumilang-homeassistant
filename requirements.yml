@@ -533,7 +533,7 @@ requirements:
     text: requirements/HA-83.md
 
   - id: HA-84
-    title: "Installing a panel from Home Assistant starts with the board, supported and experimental, or detection; room and design come after the panel is up"
+    title: "Installing a panel from Home Assistant asks for no board: the install page picks or detects it, and room and design come after the panel is up"
     status: next
     kind: capability
     projects: [ha]
@@ -541,7 +541,7 @@ requirements:
     text: requirements/HA-84.md
 
   - id: HA-85
-    title: "Home Assistant lists boards from the fleet API and relays a panel's setup reports, never one whose owner opted out"
+    title: "Home Assistant relays a panel's setup reports, never one whose owner opted out"
     status: next
     kind: capability
     projects: [ha]

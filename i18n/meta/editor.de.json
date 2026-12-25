@@ -256,11 +256,6 @@
     "review": "machine",
     "by": "legacy"
   },
-  "board.round": {
-    "sha": "cd9558acfc38",
-    "review": "machine",
-    "by": "legacy"
-  },
   "board.grid": {
     "sha": "8187794b55fa",
     "review": "machine",
@@ -2466,6 +2461,16 @@
     "sha": "a56a3a05ea33",
     "review": "machine",
     "by": "legacy"
+  },
+  "install.body": {
+    "sha": "54d47772d4be",
+    "review": "machine",
+    "by": "agent"
+  },
+  "install.make": {
+    "sha": "6af82e1247ac",
+    "review": "machine",
+    "by": "agent"
   },
   "install.step1": {
     "sha": "5ee485bee4b5",
@@ -5675,54 +5680,6 @@
     "review": "machine",
     "by": "claude-opus-5-5"
   },
-  "install.step.board": {
-    "sha": "4816cbfd74aa",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.step.install": {
-    "sha": "569ca49f4aaf",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.board.body": {
-    "sha": "919adbbdbed0",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.detect.title": {
-    "sha": "98404e70d818",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.detect.hint": {
-    "sha": "3b9afe4446de",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.detect.notice": {
-    "sha": "cc8cfde46fd6",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.experimental": {
-    "sha": "3dc9f569422d",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.experimental.what": {
-    "sha": "059d43f2f530",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
   "install.design_fixed": {
     "sha": "2c2335cfe68f",
     "review": "machine",
@@ -5773,30 +5730,6 @@
   },
   "install.after.room": {
     "sha": "acab73d6a893",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.search": {
-    "sha": "4b04e25f3152",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.search.hint": {
-    "sha": "682610c95b90",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.probe.name": {
-    "sha": "146cc240b475",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.detect.probe": {
-    "sha": "2cc0048f3856",
     "review": "machine",
     "by": "claude-sonnet-5-5",
     "date": "2026-10-13"

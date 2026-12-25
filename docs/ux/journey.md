@@ -183,27 +183,25 @@ design card, with [Install it now] for when it arrives.
 [Install it now] (on the design card, or on "I already have a panel") opens a
 dialog in HA:
 
-> **Install a panel** · Step 1 of 2: Board
-> *Detect my board* · the supported boards, then the experimental ones (an *Experimental* badge), each with its chip,
-> size and shape · [Next]
->
-> Step 2 of 2: Install
+> **Install a panel**
+> The install page asks which board you have, or detects it, and installs the panel.
 > 1. Plug the board into this computer with a USB data cable.
 > 2. Open the install page. It works in Chrome or Edge on this computer.
-> [Open the install page]
+> [Make the install link] → [Open the install page]
 > This link works once and for 30 minutes. It tells the panel how to reach Home Assistant, so you won't have to type it.
 >
 > Once the panel is on: what should it show? Its name and room are set on its device page. Both are skippable.
 
-The board comes first and is all the link needs (HA-84). *Detect my board* shows, when it is chosen, that setup data is
-recorded temporarily to identify the board; choosing a board from the list sends nothing. Detection works on a board
-that already runs the panel software; the install page identifies a blank one.
+Home Assistant asks nothing about the board (HA-84): the install page holds the whole catalogue, its search and the
+probe, so the link names no board and asks the page to detect it, and the page shows its own chooser with detection
+offered. Detection works on a board that already runs the panel software; the install page identifies a blank one. The
+link is made on the press, not on opening the dialog, because making one mints a broker login.
 
 The link is `https://<site>/install/#t=<token>` (a fragment, so the token never
 reaches a server log). The token is one-time, 30 minutes, and carries: the
 broker host, port, TLS flag, per-panel MQTT credentials HA minted for this
-panel, the panel id HA reserved, the design id, and the board the design
-targets. HA holds the token server-side; the page only relays it to the panel.
+panel, the panel id HA reserved, the design id, and the request to detect the
+board. HA holds the token server-side; the page only relays it to the panel.
 
 *Changes existing behaviour.* Today a person types broker, panel id and
 password into `install.html` (PR #1006, step 4 of its glass check). With a
