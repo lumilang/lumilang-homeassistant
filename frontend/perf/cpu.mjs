@@ -63,20 +63,25 @@ export async function idleWork(page, seconds = 2) {
   const before = await page.evaluate(() => [window.__dfPerf.steps, window.__dfPerf.renders]);
   const stop = await traceCpu(page);
   await page.waitForTimeout(seconds * 1000);
-  const { main } = await stop();
+  // Read before the trace is stopped: a callback between the two would otherwise count against the trace's events and
+  // hide an added timer, which is the one direction that must not be hidden.
   const [steps, renders] = await page.evaluate((was) => [window.__dfPerf.steps - was[0], window.__dfPerf.renders - was[1]], before);
+  const { main } = await stop();
   const named = (...names) => main.filter((e) => names.includes(e.name));
   const cpuOf = (list) => list.reduce((sum, e) => sum + (e.tdur ?? 0) / 1000, 0);
-  // Every animation frame and timer the page ran, less the ones the glass says are its own: a loop, an interval or a
-  // second renderer someone adds shows here whatever it costs.
-  const extra = Math.max(0, named("FireAnimationFrame", "TimerFire").length - steps);
+  // Every animation frame and timer the page ran, the glass's own included, so a loop, an interval or a second
+  // renderer anywhere on the page shows here whatever it costs; `extra_why` names them, so one run says what it was.
+  const fired = named("FireAnimationFrame", "TimerFire");
+  const beyond = fired.slice(steps);
+  const extra = beyond.length;
   // The page's layout and paint work, a level and not a gate: the editor's own DOM settles after the edits this run
   // made, and a glass that draws while idle needs a render, which `renders` already counts.
   const dom = named("Layout", "UpdateLayoutTree", "Paint");
+  const counted = (list) => [...list.reduce((m, e) => m.set(e.name, (m.get(e.name) ?? 0) + 1), new Map())].map(([n, k]) => `${n} x${k}`).join(", ") || "none";
   return {
-    steps, renders, extra, seconds,
-    dom: [...dom.reduce((m, e) => m.set(e.name, (m.get(e.name) ?? 0) + 1), new Map())].map(([n, k]) => `${n} x${k}`).join(", ") || "none",
-    glass_ms: cpuOf(named("FireAnimationFrame", "TimerFire")),
+    steps, renders, extra, seconds, extra_why: counted(beyond),
+    dom: counted(dom),
+    glass_ms: cpuOf(fired),
     task_ms: cpuOf(named("ThreadControllerImpl::RunTask")),
   };
 }

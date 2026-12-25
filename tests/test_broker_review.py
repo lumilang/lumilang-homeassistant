@@ -49,12 +49,14 @@ async def read_all(reader, within=0.5) -> bytes:
 
 
 #: The CPU one turn of the event loop may hold it for. A finding of the review is work that grows with the packet
-#: (_subscribe was O(n^2) in its filters), and CPU is what that work costs; 20 ms is under half of what the wall-clock
-#: gate before it allowed, so the gate is tighter than the one it replaces, not looser.
+#: (_subscribe was O(n^2) in its filters), and CPU is what that work costs. 20 ms is under half of the 50 ms the
+#: wall-clock gate before it allowed, so for work this is the tighter gate; the tests below print the figure they
+#: reached, so a miss says at once what to set it to.
 HELD_CPU = 0.020
-#: A hold that burns no CPU -- a blocking read, a sleep, a lock on the loop thread -- shows only in wall time, which on
-#: a shared runner is also the runner's own descheduling. So wall time is held to a second, far above any descheduling
-#: measured (a 16-CPU host with 16 busy workers beside it: 92 ms worst, against 25 ms idle), and catches a true stall.
+#: A hold that burns no CPU -- a blocking read, a sleep, a lock on the loop thread -- shows only in wall time, and on a
+#: shared runner wall time is mostly the runner's own descheduling: the gate before this read 50.1, 63 and 217 ms on
+#: three heads that touch no Python. A second is far above that and still catches a true stall, at the price of no
+#: longer catching a no-CPU hold under it, which is the one thing this change loosens.
 STALL = 1.0
 
 
@@ -65,8 +67,10 @@ class LoopLag:
     descheduling this process stretches it with no broker involved, and the same assertion has read 50.1, 63 and 217 ms
     on three heads that touch no Python at all (lumilang-homeassistant#23). So what the tests assert is `worst_cpu`,
     the CPU the loop's own thread burnt between two turns: the work one callback did, which is what the review's
-    findings describe. The same load that moved wall time from 25 to 92 ms on a 16-CPU host moved thread CPU from 25
-    to 29 ms. `worst` is kept, logged, and held to STALL, so a hold that burns no CPU is still caught.
+    findings describe. In this shape, with a loop held by a known amount of integer work, 12 busy workers beside it on
+    a 16-CPU host moved the wall figure from 23-25 ms to 41-92 ms and the CPU figure from 24-26 ms to 28-29 ms, while
+    four times the work moved the CPU figure to 110 ms: it follows the work and not the machine's load. `worst` is
+    kept, logged, and held to STALL, so a hold that burns no CPU is still caught.
     """
 
     def __init__(self) -> None:

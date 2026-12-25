@@ -193,6 +193,9 @@ export function ownsDrag(nodes: { x: number; y: number; w: number; h: number; ge
 /** Longer than the renderer's pointer read period (LVGL's 33 ms). */
 const READ_MS = 40;
 
+/** What perf/run.mjs hangs on the page to count what a glass does; absent everywhere else. */
+const dfPerf = () => (globalThis as { __dfPerf?: { tick?(): void; render?(): void; drawn?(s: Screen, b: Boxes): void } }).__dfPerf;
+
 /**
  * How often a glass with nothing moving asks the renderer for a frame. It then asks for no animation frame at all, so
  * the browser stops driving it and the tab goes quiet; a frame the renderer draws, an edit, a patch, a message from the
@@ -257,16 +260,23 @@ export function PanelPreview(p: PreviewProps) {
     // When something last changed: a frame the renderer drew, or anything sent to it. Until IDLE_MS after that the
     // glass draws on every animation frame; after it, every IDLE_MS on a timer and on no animation frame at all, so a
     // still glass costs four renders a second rather than sixty and leaves the browser's frame pipeline alone.
-    let awake = performance.now(), parked = false;
-    // Set once the renderer runs: one more animation frame of the pump below.
-    let resume: (() => void) | null = null;
+    // `beat` is the whole state of the pump: set while the glass is parked on its timer, 0 while it draws on
+    // animation frames. `pump` is `step` below, reachable from here once the renderer runs.
+    let awake = performance.now();
+    let pump: ((now: number) => void) | null = null;
     const wake = () => {
       awake = performance.now();
-      if (!parked || !on || !resume) return;
-      parked = false;
+      if (!beat || !on || !pump) return;
       clearTimeout(beat);
-      resume();
+      beat = 0;
+      raf = requestAnimationFrame(pump);
     };
+    // A hidden tab runs no animation frame, so a glass drawing on them stopped by itself; one on a timer would not,
+    // and a background tab would keep rendering. So the timer is not armed while the page is hidden, and showing it
+    // again wakes the glass.
+    const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
+    const onShown = () => { if (!hidden()) wake(); };
+    addEventListener("visibilitychange", onShown);
     let session: { stop: () => void; emit: (l: string, p: string) => Promise<void> } | null = null;
     live.current = null;
     pending.current = null;
@@ -383,15 +393,17 @@ export function PanelPreview(p: PreviewProps) {
         // The area the renderer drew, from its own memory: valid only until its next frame, so put at once.
         const put = (f: { image: ImageData | null; dirty: [number, number, number, number] }) => { if (f.image) ctx.putImageData(f.image, 0, 0, ...f.dirty); };
         const step = async (now: number) => {
+          dfPerf()?.tick?.(); // perf/run.mjs counts an idle glass's callbacks
           if (!on || busy || said.s === "failed") return;
-          (globalThis as { __dfPerf?: { tick?(): void } }).__dfPerf?.tick?.(); // perf/run.mjs counts an idle glass's callbacks
           busy = true;
+          // Both ways in are cancelled: `kick` can arrive while a beat is pending, and two pumps would then run.
           cancelAnimationFrame(raf);
+          if (beat) { clearTimeout(beat); beat = 0; }
           let again: { s: Screen; laid: LaidPage } | null = null;
           try {
             const drawing = sent.current, dt = now - last;
             pumped.current += Math.max(0, dt);
-            (globalThis as { __dfPerf?: { render?(): void } }).__dfPerf?.render?.(); // perf/run.mjs counts an idle glass's renders
+            dfPerf()?.render?.(); // perf/run.mjs counts an idle glass's renders
             let f = await panel.frame(dt); // null: nothing changed
             if (meter !== panel) await meter.frame(dt); // its clock and tree follow the glass's, unseen
             if (next) {
@@ -414,7 +426,7 @@ export function PanelPreview(p: PreviewProps) {
               pending.current = null; // only once the boxes are in hand: a tree() that throws is asked again next frame
               if (!sizingShown.current) rest.current = { page: w.laid.page, level: level.current };
               latest.current.onDrawn?.(w.s, w.laid, boxes, level.current);
-              (globalThis as { __dfPerf?: { drawn(s: Screen, b: Boxes): void } }).__dfPerf?.drawn(w.s, boxes); // perf/run.mjs
+              dfPerf()?.drawn?.(w.s, boxes); // perf/run.mjs
             } else if (f) put(f);
             if (f && first) { first = false; clearTimeout(wait); say({ s: "ready" }); }
           } catch (e) {
@@ -429,15 +441,15 @@ export function PanelPreview(p: PreviewProps) {
           // driving this glass, and ask the renderer again on a timer. It is still asked, so its own clock moves and a
           // document that animates by itself goes on; `dt` carries the whole gap, so that clock is right either way.
           // Anything that changes calls wake(), which goes back to one render an animation frame. @req HA-1
-          parked = now - awake > IDLE_MS && !pending.current && !held.current && !next;
-          if (parked) beat = setTimeout(() => { parked = false; step(performance.now()); }, IDLE_MS) as unknown as number;
-          else raf = requestAnimationFrame(step);
+          if (now - awake > IDLE_MS && !pending.current && !held.current && !next) {
+            if (!hidden()) beat = setTimeout(() => { beat = 0; step(performance.now()); }, IDLE_MS) as unknown as number;
+          } else raf = requestAnimationFrame(step);
           const h = held.current;
           if (h) { held.current = null; show(h.s, h.laid); }
           else if (again) { level.current++; show(again.s, again.laid); }
         };
-        resume = () => { raf = requestAnimationFrame(step); };
-        live.current = { send: inbox, kick: () => step(performance.now()), busy: () => busy, wake };
+        pump = step;
+        live.current = { send: inbox, kick: () => { wake(); step(performance.now()); }, busy: () => busy, wake };
         if (!p.session && latest.current.screen && latest.current.laid) show(latest.current.screen, latest.current.laid);
         raf = requestAnimationFrame(step);
       } catch (e) {
@@ -449,6 +461,7 @@ export function PanelPreview(p: PreviewProps) {
       live.current = null;
       pending.current = null;
       sessionRef.current = null;
+      removeEventListener("visibilitychange", onShown);
       cancelAnimationFrame(raf);
       clearTimeout(beat);
       clearTimeout(wait);
@@ -507,13 +520,10 @@ export function PanelPreview(p: PreviewProps) {
     const c = canvas.current as any, w = shown.current;
     const panel = c?._meter ?? c?._panel; // the 1x renderer's tree is the figures (HA-15); every renderer is touched
     if (!panel?.touch || !w) return;
-    const glass = c._panel;
     // One sample of the drag: the renderer reads its pointer on its own clock, so a sample it was given less than a read period for is never seen.
     const sample = async (sx: number, sy: number, down: boolean) => {
       const from = pumped.current;
-      panel.touch(sx, sy, down);
-      if (glass !== panel) glass.touch(sx, sy, down);
-      live.current?.wake(); // as `finger`: a sample the renderer has not read yet
+      finger(sx, sy, down);
       for (let i = 0; i < 120 && live.current && pumped.current - from < READ_MS; i++) await new Promise<void>((r) => requestAnimationFrame(() => r()));
     };
     // A drag that starts on a slider (gesture "exclude") moves the slider, not the scroller: start in the scroller's own corner instead.
