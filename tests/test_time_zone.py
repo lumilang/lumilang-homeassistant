@@ -1,12 +1,17 @@
-"""The panel time contract (display-fleet HA-40): HA publishes the zone, retained, and never a time."""
+"""The panel time contract (lumilang-interfaces HA-40): HA publishes the zone, retained, and the time only on events."""
 
+from datetime import timedelta
 import json
+import time
 
+from homeassistant.util import dt as dt_util
 import pytest
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
+from custom_components.lumilang.panel import CLOCK_EVERY
 from custom_components.lumilang.timezone import posix_rule
 
-from .conftest import published
+from .conftest import fire, published
 
 
 @pytest.mark.parametrize(
@@ -24,7 +29,12 @@ def test_a_zone_is_its_tzif_footer(tz, rule):
 
 
 def _sent(mqtt_mock) -> list:
-    return [(json.loads(p), r) for p, r in published(mqtt_mock, "dn/config/time")]
+    return [(json.loads(p), r) for p, r in published(mqtt_mock, "dn/config/time") if r]
+
+
+def _times(mqtt_mock) -> list:
+    """The not-retained messages: each carries the time."""
+    return [json.loads(p) for p, r in published(mqtt_mock, "dn/config/time") if not r]
 
 
 async def test_a_panel_is_told_the_zone_and_each_change_of_it(hass, mqtt_mock, panel_entry):
@@ -36,3 +46,36 @@ async def test_a_panel_is_told_the_zone_and_each_change_of_it(hass, mqtt_mock, p
     await hass.config.async_update(location_name="elsewhere")  # the zone did not change: nothing sent
     await hass.async_block_till_done()
     assert len(_sent(mqtt_mock)) == 2
+
+
+async def test_the_time_goes_out_on_start_on_coming_online_and_hourly_never_retained(hass, mqtt_mock, entry):
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    tz = hass.config.time_zone
+    (first,) = _times(mqtt_mock)
+    assert first["tz"] == tz and first["posix"] == posix_rule(tz), "HA starting the panel"
+    assert abs(first["utc"] - time.time()) < 5, "with HA's own time"
+    fire(hass, "up/status", "online")  # live: the panel has just subscribed
+    await hass.async_block_till_done()
+    assert len(_times(mqtt_mock)) == 2, "the panel coming online"
+    fire(hass, "up/status", "online", retain=True)  # the broker's kept copy is no event
+    await hass.async_block_till_done()
+    assert len(_times(mqtt_mock)) == 2
+    for minute in range(1, 60):  # never per minute
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=minute))
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(_times(mqtt_mock)) == 2
+    assert timedelta(hours=1) == CLOCK_EVERY
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(hours=1, seconds=1))
+    await hass.async_block_till_done(wait_background_tasks=True)  # a timer's job runs as a background task
+    assert len(_times(mqtt_mock)) == 3, "once an hour"
+
+
+async def test_a_panel_known_offline_is_sent_no_time(hass, mqtt_mock, panel_entry):
+    fire(hass, "up/status", "offline")
+    await hass.async_block_till_done()
+    sent = len(_times(mqtt_mock))
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(hours=1, seconds=1))
+    await hass.async_block_till_done(wait_background_tasks=True)  # a timer's job runs as a background task
+    assert len(_times(mqtt_mock)) == sent

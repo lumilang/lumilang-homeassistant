@@ -1,7 +1,8 @@
-"""The panel time contract (display-fleet HA-40): Home Assistant names the zone, the panel's own clock ticks.
+"""The panel time contract (lumilang-interfaces HA-40): Home Assistant names the zone, the panel's own clock ticks.
 
 Published retained on `dn/config/time` as `{"tz", "posix"}` when a panel starts and when the time zone
-changes; never a time value. `posix` is the zone's rule as newlib's tzset() reads it.
+changes, and not retained with `"utc"` added when the panel comes online, when HA starts it and hourly; never a
+per-minute tick. `posix` is the zone's rule as newlib's tzset() reads it.
 """
 
 from __future__ import annotations
