@@ -79,3 +79,12 @@ async def test_a_panel_known_offline_is_sent_no_time(hass, mqtt_mock, panel_entr
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(hours=1, seconds=1))
     await hass.async_block_till_done(wait_background_tasks=True)  # a timer's job runs as a background task
     assert len(_times(mqtt_mock)) == sent
+
+
+async def test_a_panel_back_from_offline_is_told_the_time_at_once(hass, mqtt_mock, panel_entry):
+    fire(hass, "up/status", "offline")
+    await hass.async_block_till_done()
+    sent = len(_times(mqtt_mock))
+    fire(hass, "up/status", "online")
+    await hass.async_block_till_done()
+    assert len(_times(mqtt_mock)) == sent + 1

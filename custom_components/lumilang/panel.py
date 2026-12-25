@@ -689,7 +689,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         status = payload.strip().lower()
         if status == "online" and not _retained:
             self._catch_up()  # a panel back on the broker reads its retained copy: it must be the current one
-            self.hass.async_create_task(self._async_send_clock(), eager_start=True)  # it has subscribed: told now
+            # it has subscribed: told now, once `online` is settled (eager, it would still read the panel as offline)
+            self.hass.async_create_task(self._async_send_clock(), eager_start=False)
         if status == "online" and self._status != "online":
             self.table.clear()  # a restarted panel counts from HA's clock again: its old stamps mean nothing
         was_asleep = self.sleeping
