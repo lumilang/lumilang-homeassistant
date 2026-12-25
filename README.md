@@ -92,9 +92,10 @@ Every emit also fires `lumilang_emit` (`device_id`, `panel_id`, `verb`, `doc`, `
 A camera binding's value is a link to the snapshot, rotated every minute and ended 90 s after it is issued. A panel
 adds the box it draws and the format it decodes (`?w=320&h=240&fmt=raw|jpeg`; each side 1 to 2048, at most
 1,048,576 pixels, else 400); without them it gets the binding's size as raw. `raw` is one LVGL RGB565 image, `jpeg`
-a baseline 4:2:0 JPEG at quality 75. Panels asking for the same camera at the same size share one fetch, made only
-when someone asks and the last is older than the pace (4 s full screen, 15 s smaller). Every answer has an ETag;
-`If-None-Match` gets a 304 for an unchanged frame. The link is https when HA has it; otherwise a repair issue
+a baseline 4:2:0 JPEG at quality 75. Panels asking for the same camera at the same size share one fetch, made when
+someone asks, as often as the source bears (at most every four times the last fetch took, or the binding's `pace` in
+seconds where it asks for a slower picture). Every answer has an ETag; a panel that sends the newest one in
+`If-None-Match` waits up to a second for the next frame, then gets a 304 whose `Retry-After` says when to ask again. The link is https when HA has it; otherwise a repair issue
 recommends HTTPS.
 
 ## `lumilang.cycle`

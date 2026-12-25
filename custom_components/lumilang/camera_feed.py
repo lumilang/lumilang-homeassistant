@@ -1,8 +1,9 @@
 """A camera's or a media player's picture for a panel (PLG-95, PLG-98).
 
 A binding gets a link that rotates; the panel fetches it with the box it draws and the format it decodes
-(`?w=&h=&fmt=raw|jpeg`). Panels that ask for the same picture at the same size share one fetch, and a picture is
-fetched again only when someone asks and it is older than its pace: nobody asking, nothing fetched.
+(`?w=&h=&fmt=raw|jpeg`). Panels that ask for the same picture at the same size share one fetch. A picture is fetched
+again when someone asks, as soon as the source can bear it (SLOW_FACTOR); a panel that holds the newest frame is held
+up to HOLD_SECONDS for the next one, else told by Retry-After when to ask. Nobody asking, nothing fetched.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ import hashlib
 from http import HTTPStatus
 import io
 import logging
+import math
 import secrets
 import struct
 from time import monotonic
@@ -36,8 +38,7 @@ from .pictures import blanked
 _LOGGER = logging.getLogger(__name__)
 
 PATH = CAMERA_PATH
-PACE_FULL = 4.0  # s between fetches of a picture that fills the glass
-PACE_TILE = 15.0  # s, a smaller one
+HOLD_SECONDS = 1.0  # a request for the frame it holds waits this long for the next; under the panel's 4 s read timeout
 LINK_SECONDS = 90  # a link's life; it outlives the next rotation so a panel loading it then still gets the picture
 ROTATE_SECONDS = 60
 GONE_SECONDS = 600  # an ended link answers 410 this long, then 404
@@ -52,7 +53,7 @@ MAX_PIXELS = 1_048_576  # 2 MiB as RGB565: a 1280x720 glass with room
 MAX_SOURCE_BYTES = 16 * 1024 * 1024
 MAX_SOURCE_PIXELS = 50_000_000  # a source over it is refused before decode (PLG-98)
 JPEG_QUALITY = 75
-FORMAT_KEEP = 3  # a format nobody asked for in this many paces is no longer encoded
+FORMAT_SECONDS = 60.0  # a format nobody asked for this long is no longer encoded
 SLOW_FACTOR = 4  # a picture whose fetch took t s is fetched at most every SLOW_FACTOR * t s
 LV_IMAGE_HEADER_MAGIC = 0x19
 LV_COLOR_FORMAT_RGB565 = 0x12
@@ -174,7 +175,7 @@ class Slot:
     entity_id: str
     box: tuple[int, int]
     fit: str
-    pace: float
+    pace: float  # s between fetches at the least; 0 unless a binding asks for a slower picture
     formats: dict[str, float] = field(default_factory=dict)  # format -> when last asked (monotonic)
     bodies: dict[str, tuple[bytes, str]] = field(default_factory=dict)  # format -> (body, ETag)
     fetched: float | None = None  # monotonic start of the last fetch
@@ -182,10 +183,14 @@ class Slot:
     error: str | None = None
     task: asyncio.Task[None] | None = None
 
+    def wait(self, now: float) -> float:
+        """Seconds until a fetch may start: 0 when it may now."""
+        if self.fetched is None:
+            return 0.0
+        return max(0.0, self.fetched + max(self.pace, SLOW_FACTOR * self.took) - now)
+
     def due(self, now: float) -> bool:
-        return self.task is None and (
-            self.fetched is None or now - self.fetched >= max(self.pace, SLOW_FACTOR * self.took)
-        )
+        return self.task is None and self.wait(now) == 0.0
 
 
 @dataclass
@@ -213,7 +218,7 @@ class CameraFeed:
             del self.slots[key]
 
     def link(
-        self, entity_id: str, box: tuple[int, int], fit: str, pace: float, sizes: set[Any] | None = None
+        self, entity_id: str, box: tuple[int, int], fit: str, pace: float = 0.0, sizes: set[Any] | None = None
     ) -> str | None:
         """A new token for the picture, or None when there are too many; `sizes` is shared by a binding's tokens."""
         now = monotonic()
@@ -258,7 +263,7 @@ class CameraFeed:
         try:
             async with asyncio.timeout(FETCH_SECONDS):
                 raw = await _snapshot(self.hass, slot.entity_id, *slot.box)
-            asked = [fmt for fmt, when in slot.formats.items() if started - when < FORMAT_KEEP * slot.pace]
+            asked = [fmt for fmt, when in slot.formats.items() if started - when < FORMAT_SECONDS]
             formats = tuple(sorted(asked or ["raw"]))
             slot.bodies = await self.hass.async_add_executor_job(_encode, raw, slot.box, slot.fit, formats)
         except TimeoutError:
@@ -290,7 +295,8 @@ class CameraFeed:
             return web.Response(status=HTTPStatus.BAD_REQUEST, text=str(err))
         slot = self._slot(link, box)
         if slot is None:
-            return web.Response(status=HTTPStatus.TOO_MANY_REQUESTS, text="too many sizes")
+            headers = {"Retry-After": str(ROTATE_SECONDS)}  # the next link may ask for other sizes
+            return web.Response(status=HTTPStatus.TOO_MANY_REQUESTS, text="too many sizes", headers=headers)
         new_format = fmt not in slot.formats
         slot.formats[fmt] = now
         if slot.due(now) or (new_format and slot.task is None and fmt not in slot.bodies):
@@ -299,15 +305,30 @@ class CameraFeed:
             with contextlib.suppress(TimeoutError):
                 async with asyncio.timeout(FIRST_FRAME_SECONDS):
                     await asyncio.shield(slot.task)
+        elif fmt in slot.bodies and (slot.bodies[fmt][1] in etags or "*" in etags):
+            await self._next(slot)
         if fmt not in slot.bodies:
-            retry = str(round(slot.pace))
+            retry = str(max(1, math.ceil(slot.wait(monotonic()))))
             text = slot.error or "stream not ready"
             return web.Response(status=HTTPStatus.SERVICE_UNAVAILABLE, text=text, headers={"Retry-After": retry})
         body, etag = slot.bodies[fmt]
         headers = {"ETag": etag, "Cache-Control": "no-cache"}
         if etag in etags or "*" in etags:
+            headers["Retry-After"] = "0" if slot.task else str(int(slot.wait(monotonic())))
             return web.Response(status=HTTPStatus.NOT_MODIFIED, headers=headers)
         return web.Response(body=body, content_type=FORMATS[fmt][1], headers=headers)
+
+    async def _next(self, slot: Slot) -> None:
+        """Up to HOLD_SECONDS for a frame newer than the one the asker holds: started once the source can bear it."""
+        ends = monotonic() + HOLD_SECONDS
+        if slot.task is None and (wait := slot.wait(monotonic())) <= HOLD_SECONDS:
+            await _sleep(wait)
+            if slot.due(monotonic()):
+                self._start(slot)
+        if slot.task and (left := ends - monotonic()) > 0:
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(left):
+                    await asyncio.shield(slot.task)
 
     def diagnostics(self) -> dict[str, Any]:
         """Counts and sizes; never a token."""
@@ -329,6 +350,9 @@ class CameraFeed:
                 for slot in self.slots.values()
             ],
         }
+
+
+_sleep = asyncio.sleep  # tests replace it with their clock
 
 
 def _asked(query: Any, bound: tuple[int, int]) -> tuple[tuple[int, int], str]:

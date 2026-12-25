@@ -42,6 +42,11 @@ class Clock:
 def clock(monkeypatch) -> Clock:
     c = Clock()
     monkeypatch.setattr(camera_feed, "monotonic", c)
+
+    async def sleep(seconds: float) -> None:
+        c.now += seconds
+
+    monkeypatch.setattr(camera_feed, "_sleep", sleep)
     return c
 
 
@@ -68,6 +73,16 @@ async def rotate(hass) -> None:
         await hass.async_block_till_done()
 
 
+def taking(clock: Clock, colour=(255, 0, 0)):
+    """A snapshot that takes 0.5 s, so the next may start 2 s after it started (SLOW_FACTOR)."""
+
+    async def snapshot(*_args) -> bytes:
+        clock.now += 0.5
+        return png(colour)
+
+    return snapshot
+
+
 def token_path(url: str) -> str:
     return url[url.index(PATH) :]
 
@@ -89,6 +104,7 @@ async def test_etag_304_and_the_last_frame_first(hass, mqtt_mock, panel_entry, h
     assert url.startswith("https://ha.local:8123" + PATH + "/")
     client = await hass_client_no_auth()
 
+    snapshot.side_effect = taking(clock)
     first = await client.get(token_path(url))
     assert first.status == HTTPStatus.OK and first.headers["Cache-Control"] == "no-cache"
     body, etag = await first.read(), first.headers["ETag"]
@@ -97,7 +113,7 @@ async def test_etag_304_and_the_last_frame_first(hass, mqtt_mock, panel_entry, h
 
     same = await client.get(token_path(url), headers={"If-None-Match": etag})
     assert same.status == HTTPStatus.NOT_MODIFIED and await same.read() == b"" and same.headers["ETag"] == etag
-    assert snapshot.await_count == 1  # within the 4 s pace: no second fetch
+    assert same.headers["Retry-After"] == "1" and snapshot.await_count == 1  # 1.5 s to go: told, not held
 
     released = asyncio.Event()  # the new frame waits here, so no scheduling can finish it before the answer
 
@@ -106,17 +122,41 @@ async def test_etag_304_and_the_last_frame_first(hass, mqtt_mock, panel_entry, h
         return png((0, 255, 0))
 
     snapshot.side_effect = slow_snapshot
-    clock.now += 4
-    stale = await client.get(token_path(url), headers={"If-None-Match": etag})
-    assert stale.status == HTTPStatus.NOT_MODIFIED  # the last frame at once; the fetch runs behind it
+    clock.now += 1  # 0.5 s to go: held, slept, then started
+    held = asyncio.ensure_future(client.get(token_path(url), headers={"If-None-Match": etag}))
+    for _ in range(200):  # the held request reaches the server and starts the fetch
+        if snapshot.await_count == 2:
+            break
+        await asyncio.sleep(0.01)
+    assert snapshot.await_count == 2 and not held.done()
+    other = await client.get(token_path(url))
+    assert other.status == HTTPStatus.OK and other.headers["ETag"] == etag  # without the frame: the last one at once
     released.set()
-    await hass.async_block_till_done(wait_background_tasks=True)
-    assert snapshot.await_count == 2
-    fresh = await client.get(token_path(url), headers={"If-None-Match": etag})
+    fresh = await held
     assert fresh.status == HTTPStatus.OK and fresh.headers["ETag"] != etag
 
 
-async def test_a_fetch_that_fails_at_once_is_tried_again_after_the_pace(
+async def test_a_held_request_whose_frame_is_late_is_told_to_ask_again_now(
+    hass, mqtt_mock, panel_entry, hass_client_no_auth, clock, snapshot, monkeypatch
+):
+    url = await show_camera(hass, mqtt_mock, {"camera": "camera.door"})
+    client = await hass_client_no_auth()
+    etag = (await client.get(token_path(url))).headers["ETag"]
+    released = asyncio.Event()
+
+    async def stuck(*_args):
+        await released.wait()
+        return png((0, 0, 255))
+
+    snapshot.side_effect = stuck
+    monkeypatch.setattr(camera_feed, "HOLD_SECONDS", 0.05)
+    late = await client.get(token_path(url), headers={"If-None-Match": etag})
+    assert late.status == HTTPStatus.NOT_MODIFIED and late.headers["Retry-After"] == "0"
+    released.set()
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_a_fetch_that_failed_is_tried_again_on_the_next_request(
     hass, mqtt_mock, panel_entry, hass_client_no_auth, clock, snapshot
 ):
     snapshot.side_effect = ValueError("no snapshot")
@@ -125,9 +165,18 @@ async def test_a_fetch_that_fails_at_once_is_tried_again_after_the_pace(
     assert (await client.get(token_path(url))).status == HTTPStatus.SERVICE_UNAVAILABLE
     snapshot.side_effect = None
     snapshot.return_value = png()
-    clock.now += 4
     assert (await client.get(token_path(url))).status == HTTPStatus.OK
     assert snapshot.await_count == 2
+
+
+async def test_a_binding_pace_slows_the_picture(hass, mqtt_mock, panel_entry, hass_client_no_auth, clock, snapshot):
+    url = await show_camera(hass, mqtt_mock, {"camera": "camera.door", "pace": 30})
+    client = await hass_client_no_auth()
+    etag = (await client.get(token_path(url))).headers["ETag"]
+    clock.now += 10
+    again = await client.get(token_path(url), headers={"If-None-Match": etag})
+    assert again.status == HTTPStatus.NOT_MODIFIED and again.headers["Retry-After"] == "20"
+    assert snapshot.await_count == 1
 
 
 async def test_expired_revoked_and_unknown_links(hass, mqtt_mock, panel_entry, hass_client_no_auth, clock, snapshot):
@@ -145,7 +194,7 @@ async def test_expired_revoked_and_unknown_links(hass, mqtt_mock, panel_entry, h
     clock.now += camera_feed.LINK_SECONDS - camera_feed.ROTATE_SECONDS
     assert (await client.get(token_path(url))).status == HTTPStatus.GONE
     assert (await client.get(token_path(rotated))).status == HTTPStatus.OK
-    assert hass.data[DOMAIN]["camera"].slots[("camera.door", (240, 135), "contain")].pace == camera_feed.PACE_TILE
+    assert hass.data[DOMAIN]["camera"].slots[("camera.door", (240, 135), "contain")].pace == 0.0
 
     await hass.services.async_call(DOMAIN, "clear", {"device_id": device_id(hass)}, blocking=True)
     assert (await client.get(token_path(rotated))).status == HTTPStatus.GONE
@@ -180,7 +229,7 @@ async def test_no_snapshot_is_503_and_diagnostics_hide_it(hass, mqtt_mock, panel
     with patch.object(camera_feed, "_snapshot", AsyncMock(side_effect=OSError("down"))):
         url = await show_camera(hass, mqtt_mock, {"camera": "camera.door"})
         answer = await (await hass_client_no_auth()).get(token_path(url))
-    assert answer.status == HTTPStatus.SERVICE_UNAVAILABLE and answer.headers["Retry-After"] == "4"
+    assert answer.status == HTTPStatus.SERVICE_UNAVAILABLE and answer.headers["Retry-After"] == "1"
     from custom_components.lumilang.diagnostics import async_get_config_entry_diagnostics
 
     diag = await async_get_config_entry_diagnostics(hass, panel_entry)
@@ -216,13 +265,13 @@ async def test_the_panel_asks_size_and_format_and_one_fetch_serves_both(
     assert (picture.format, picture.size, picture.info.get("progressive")) == ("JPEG", (200, 100), None)
     assert jpeg.headers["ETag"] != raw.headers["ETag"]
 
-    clock.now += camera_feed.PACE_FULL
+    snapshot.side_effect = taking(clock)  # so the jpeg asked for right after it is not yet due again
     await client.get(token_path(url) + "?w=200&h=100&fmt=raw")
     await hass.async_block_till_done(wait_background_tasks=True)
     calls = snapshot.await_count
     again = await client.get(token_path(url) + "?w=200&h=100&fmt=jpeg", headers={"If-None-Match": jpeg.headers["ETag"]})
     assert again.status == HTTPStatus.NOT_MODIFIED and snapshot.await_count == calls  # one fetch made both
-    assert calls == 3  # the first, the jpeg asked for the first time, the paced one
+    assert calls == 3  # the first, the jpeg asked for the first time, the next one
     assert snapshot.await_args.args[2:] == (200, 100)
 
 
@@ -240,20 +289,22 @@ async def test_panels_share_a_picture_and_a_link_asks_few_sizes(
     hass, mqtt_mock, panel_entry, hass_client_no_auth, clock, snapshot
 ):
     feed = camera_feed.async_feed(hass)
-    first = feed.link("camera.door", (480, 480), "contain", camera_feed.PACE_FULL)
-    second = feed.link("camera.door", (480, 480), "contain", camera_feed.PACE_FULL)
+    first = feed.link("camera.door", (480, 480), "contain")
+    second = feed.link("camera.door", (480, 480), "contain")
+    snapshot.side_effect = taking(clock)
     client = await hass_client_no_auth()
     for token in (first, second):
         assert (await client.get(f"{PATH}/{token}?w=320&h=240")).status == HTTPStatus.OK
     assert snapshot.await_count == 1
     for side in range(1, camera_feed.SLOTS_PER_LINK + 1):
-        status = (await client.get(f"{PATH}/{first}?w={side}&h={side}")).status
-    assert status == HTTPStatus.TOO_MANY_REQUESTS
+        answer = await client.get(f"{PATH}/{first}?w={side}&h={side}")
+    assert answer.status == HTTPStatus.TOO_MANY_REQUESTS
+    assert answer.headers["Retry-After"] == str(camera_feed.ROTATE_SECONDS)
 
     feed.end(first)
     feed.end(second)
     clock.now += 1
-    feed.link("camera.other", (10, 10), "contain", camera_feed.PACE_TILE)  # prunes what no live link asks for
+    feed.link("camera.other", (10, 10), "contain")  # prunes what no live link asks for
     assert set(feed.slots) == {("camera.other", (10, 10), "contain")}
 
 

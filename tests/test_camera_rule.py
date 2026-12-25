@@ -507,7 +507,7 @@ async def test_an_assistants_camera_is_live_on_the_panel(
     assert (await past_events(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="new", name="Door"))["success"]
     await hass.data[FILES].async_poll()
     snapshot.return_value = png((255, 0, 0))
-    clock.now += camera_feed.PACE_FULL
+    clock.now += 1
     await panel_entry.runtime_data.async_show_file("door.lumi.json")
     await hass.async_block_till_done()
     await watch(hass, glass, clock, snapshot)

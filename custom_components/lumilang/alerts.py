@@ -292,7 +292,7 @@ class Alert:
             self.state[FLASH] = 1
         if box := picture_box(self.panel.display, data):
             link, self._camera = camera_feed.async_bind(
-                self.hass, PICTURE, data["camera"], box, "cover", camera_feed.PACE_FULL, self._set
+                self.hass, PICTURE, data["camera"], box, "cover", 0.0, self._set
             )
             self.state[PICTURE] = link or ""
         if self.panel.preview is not None:  # an alert is urgent: the editor's preview gives the glass back
