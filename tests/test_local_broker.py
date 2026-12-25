@@ -292,6 +292,9 @@ async def test_an_install_link_names_the_local_broker_and_its_panel_adopts_itsel
     entry = hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, IDENT)
     assert (entry.title, entry.data["transport"], entry.data["broker_login"]) == ("Hall panel", TRANSPORT_WS, account)
     await until(lambda: any(t == f"disp/{IDENT}/dn/claim" for t, _p, _r in panel.messages))
+    await client.send_json_auto_id({"type": f"{DOMAIN}/panels/list"})
+    listed = (await client.receive_json())["result"]["panels"]
+    assert listed[0]["broker_restart_on_delete"] is False  # the built-in broker restarts nothing
     await panel.stop(hass)
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()

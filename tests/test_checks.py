@@ -58,3 +58,14 @@ async def test_dn_handed_back_is_ok(hass, mqtt_mock, panel_entry, hass_ws_client
 
 async def test_diagnostics_are_for_admins(hass, mqtt_mock, panel_entry, hass_ws_client, hass_read_only_access_token):
     assert (await _run(hass, hass_ws_client, hass_read_only_access_token))["error"]["code"] == "unauthorized"
+
+
+async def test_the_built_in_broker_needs_no_mqtt_integration(hass, broker, hass_ws_client):
+    result = (await _run(hass, hass_ws_client))["result"]
+    assert result["brokers"] == [] and result["wslink"]["ws"] == "on"
+
+
+async def test_no_broker_at_all_says_mqtt_is_missing(hass, hass_ws_client, monkeypatch):
+    assert await async_setup_component(hass, DOMAIN, {})
+    monkeypatch.setattr(checks.wslink, "status", lambda _hass: {"ws": "off", "reason": "test"})
+    assert (await _run(hass, hass_ws_client))["result"]["brokers"] == [{"kind": "ha", "state": "missing"}]
