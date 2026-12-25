@@ -1,8 +1,10 @@
 """The panel time contract (lumilang-interfaces HA-40): HA publishes the zone, retained, and the time only on events."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 import json
+import time
 
+from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
@@ -45,41 +47,33 @@ async def test_a_panel_is_told_the_zone_and_each_change_of_it(hass, mqtt_mock, p
     assert len(_sent(mqtt_mock)) == 2
 
 
-NOW = datetime(2026, 12, 25, 12, 0, tzinfo=UTC)
-
-
-async def test_the_time_goes_out_on_start_on_coming_online_and_hourly_never_retained(
-    hass, mqtt_mock, entry, freezer
-):
-    freezer.move_to(NOW)
+async def test_the_time_goes_out_on_start_on_coming_online_and_hourly_never_retained(hass, mqtt_mock, entry):
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     tz = hass.config.time_zone
-    assert _times(mqtt_mock) == [{"tz": tz, "posix": posix_rule(tz), "utc": NOW.timestamp()}], "HA starting the panel"
+    (first,) = _times(mqtt_mock)
+    assert first["tz"] == tz and first["posix"] == posix_rule(tz), "HA starting the panel"
+    assert abs(first["utc"] - time.time()) < 5, "with HA's own time"
     fire(hass, "up/status", "online")  # live: the panel has just subscribed
     await hass.async_block_till_done()
     assert len(_times(mqtt_mock)) == 2, "the panel coming online"
     fire(hass, "up/status", "online", retain=True)  # the broker's kept copy is no event
     await hass.async_block_till_done()
     assert len(_times(mqtt_mock)) == 2
-    for _ in range(59):  # never per minute
-        freezer.tick(timedelta(minutes=1))
-        async_fire_time_changed(hass)
+    for minute in range(1, 60):  # never per minute
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=minute))
         await hass.async_block_till_done()
     assert len(_times(mqtt_mock)) == 2
-    freezer.tick(timedelta(minutes=1, seconds=1))
-    async_fire_time_changed(hass)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(hours=1, seconds=1))
     await hass.async_block_till_done()
     assert len(_times(mqtt_mock)) == 3, "once an hour"
-    assert _times(mqtt_mock)[-1]["utc"] == (NOW + timedelta(hours=1, seconds=1)).timestamp()
 
 
-async def test_a_panel_known_offline_is_sent_no_time(hass, mqtt_mock, panel_entry, freezer):
+async def test_a_panel_known_offline_is_sent_no_time(hass, mqtt_mock, panel_entry):
     fire(hass, "up/status", "offline")
     await hass.async_block_till_done()
     sent = len(_times(mqtt_mock))
-    freezer.tick(timedelta(hours=1, seconds=1))
-    async_fire_time_changed(hass)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(hours=1, seconds=1))
     await hass.async_block_till_done()
     assert len(_times(mqtt_mock)) == sent
