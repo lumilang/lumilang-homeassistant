@@ -200,8 +200,8 @@ def _walk(v: Any, visit: Any, skip: str | None = None) -> None:
 
 def state_keys(doc: dict[str, Any]) -> set[str]:
     """Every state key the document binds, with {"$": key} or in a value string, scoped by component instance; a name
-    a `repeat`'s `binding` gives its children or a component's parameters is that one's own, not a key, and a global
-    (`g.`, UI-89) is the panel's."""
+    a `repeat`'s `binding` or `as` gives its children or a component's parameters is that one's own, not a key, and a
+    global (`g.`, UI-89) is the panel's."""
     keys: set[str] = set()
 
     def visit(v: Any, prefix: str, own: frozenset[str], local: frozenset[str] = frozenset()) -> None:
@@ -218,8 +218,10 @@ def state_keys(doc: dict[str, Any]) -> set[str]:
         keys.update(_scoped(prefix, n) for n in names if not n.startswith((".", "g.")) and n not in local | own)
         if not isinstance(v, dict):
             return
-        named = v.get("binding")
+        named, index = v.get("binding"), v.get("as")
         inner = local | set(named) if isinstance(named, dict) else local
+        if isinstance(index, str):  # a repeat's own name for its index, and its count's
+            inner |= {index, f"{index}_total"}
         for k, x in v.items():
             visit(x, prefix, own, local if k == "binding" else inner)
 

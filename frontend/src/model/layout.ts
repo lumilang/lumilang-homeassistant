@@ -1,7 +1,7 @@
 import { SCROLLING, type Board, type Compiled, type Design, type Finding, type Header, type LaidPage, type LaidTile, type Layout, type Size, type Verdict } from "../api/types";
 import type { Hass } from "../hass";
 import { D } from "../compile/data";
-import { grow, lone } from "../compile/spec";
+import { grow, lone } from "../compile/fill";
 import { mm } from "./boards";
 import { shape, sizeSpan, tallSizes, tileSize } from "./tiles";
 

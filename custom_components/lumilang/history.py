@@ -1,7 +1,8 @@
 """A sensor's last 24 hours as the arrays a history card draws (display-fleet HA-49).
 
 A binding `{"history": "sensor.humidity", "part": "first"}` is one of PARTS: `first` and `second` are the heights of
-the older and newer twelve hours' bars, in percent of the graph on one scale; `read<k>` is hour k's header line while a
+the older and newer twelve hours' bars, in percent of the graph on one scale, `first_next` and `second_next` each
+hour's following hour, the end a line through them is drawn to; `read<k>` is hour k's header line while a
 finger is on it ("14:00 · 45 %"); `since` the first hour's time under the graph. The hours are the recorder's hourly
 statistics means, and for an hour that has none (a sensor without `state_class`, or the hour still running) the
 time-weighted mean of the sensor's state history. Fetched when the screen starts, when the sensor changes at most every
@@ -18,15 +19,19 @@ from typing import Any
 HOURS = 24
 HALF = HOURS // 2  # a repeat holds 16 at most: the bars are two runs of 12
 STATS = ("low", "high", "range", "change")
-PARTS = ("first", "second", "since", *STATS, *(f"read{k}" for k in range(HOURS)))
-CARD = tuple(p for p in PARTS if p not in ("low", "high"))  # the 2x2 tile's: its range line, not the ends
+NEXT = ("first_next", "second_next")  # each hour's following hour, so a line joins the two (the last hour its own)
+PARTS = ("first", "second", *NEXT, "since", *STATS, *(f"read{k}" for k in range(HOURS)))
+CARD = tuple(p for p in PARTS if p not in ("low", "high", *NEXT))  # the 2x2 tile's: its range line, not the ends
+# How the card draws its hours (HA-49): a spec tile's `chart`; the first is the default. The parts each adds to CARD.
+CHARTS = ("bars", "line", "columns", "segments", "area")
+CHART_PARTS = {"line": NEXT, "columns": ("high",)}
 DASH = "–"
 FLOOR = 8.0  # the lowest hour's bar, in percent: every hour with a value stays visible beside an outlier
 
 
 def empty(part: str) -> Any:
     """A part's value before the first fetch: no bars, blank texts."""
-    return [0] * HALF if part in ("first", "second") else ""
+    return [0] * HALF if part in ("first", "second", *NEXT) else ""
 
 
 def as_number(v: Any) -> float | None:
@@ -114,7 +119,9 @@ def parts(
         return round(FLOOR + (100 - FLOOR) * (m - lo) / (hi - lo), 1)
 
     heights = [height(m) for m in means]
+    following = heights[1:] + heights[-1:]
     out: dict[str, Any] = {"first": heights[:HALF], "second": heights[HALF:], "since": f"{start.hour:02d}:00"}
+    out |= {"first_next": following[:HALF], "second_next": following[HALF:]}
     out |= stats(seen, digits, unit, decimal)
     for k, m in enumerate(means):
         at = start + timedelta(hours=k)

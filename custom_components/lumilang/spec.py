@@ -42,7 +42,7 @@ from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import energy, icons, legacy, styles, theme as looks
+from . import energy, history as histories, icons, legacy, styles, theme as looks
 from .calls import scripts as script_services
 from .const import DOMAIN, TEXTS_CATEGORY
 from .display import Display
@@ -60,6 +60,8 @@ from .tiles import (
     ALIASES,
     BESIDE_MM,
     BUILDERS,
+    CHART_CLASSES,
+    CHART_COMPONENTS,
     CHIP_MM,
     CLASSES,
     COMPONENTS,
@@ -119,6 +121,7 @@ HOLDS = ("more_info", "none")
 CARDS = (
     "week",
     "history",
+    *CHART_COMPONENTS,
     "agenda",
     "sun_arc",
     "robot_card",
@@ -308,6 +311,7 @@ TILE_SCHEMA = vol.Any(
                 vol.Optional("page"): vol.All(vol.Coerce(int), vol.Range(min=1)),
                 vol.Optional("min"): vol.Coerce(float),
                 vol.Optional("max"): vol.Coerce(float),
+                vol.Optional("chart"): vol.In(histories.CHARTS),  # how a history card draws its hours  @req HA-49
                 # an expert's explicit switch: the entity drives this tile although it does not fit it.  @req HA-5
                 vol.Optional("write"): bool,  # an alarm panel's keys arm and disarm; off unless true  @req HA-74
                 vol.Optional("override"): bool,
@@ -1703,6 +1707,7 @@ def _shell(
             "title": {"font": "title", "color": "fg"},
             "status": {**HEADER_CLASS["status"], "font": grid.head},
             **(PAGE_DOTS if dotted else {}),
+            **(CHART_CLASSES if used.intersection(CHART_COMPONENTS) else {}),
         },
         "root": {"type": "col", "width": "fill", "height": "fill"}
         | inset
