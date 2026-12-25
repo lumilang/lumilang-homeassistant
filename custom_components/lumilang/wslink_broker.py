@@ -452,6 +452,13 @@ class Link:
             _LOGGER.warning("local broker: %s (client id %r) refused: %s", account, login.client_id[:80], reason)
         return False
 
+    def _removed_knocks(self, account: str) -> None:
+        if (account, "removed") not in self.refused:  # once per login and start
+            self.refused.add((account, "removed"))
+            _LOGGER.warning(
+                "local broker: %s keeps signing in, but its panel was removed; install it again to add it back", account
+            )
+
     def _admit_guest(self, login: codec.Connect) -> str | None:
         """JOIN under an id no login or configured panel holds; VERIFY under a LAN-joined panel's id; else None."""
         if CLIENT_ID.fullmatch(login.client_id) is None:
@@ -492,6 +499,10 @@ class Link:
             login = await self._login(connection)
             as_guest = not isinstance(login, int) and login.username == GUEST and not login.password
             guest = self._admit_guest(login) if as_guest else None
+            if not isinstance(login, int) and not as_guest and self.secrets.removed(login.username or ""):
+                self._removed_knocks(login.username or "")  # its panel was removed but is still on: no strike
+                await self._refuse(connection, codec.NOT_AUTHORIZED)
+                return
             if isinstance(login, int) or not (guest if as_guest else self._admit(login)):
                 if not connection.pushed_out:
                     self._strike(address)

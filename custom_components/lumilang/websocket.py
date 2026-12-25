@@ -304,6 +304,8 @@ def _panel_info(hass: HomeAssistant, panel: Any) -> dict[str, Any]:
         # Deleting it removes its add-on login, which restarts the Mosquitto add-on (the built-in broker's does not).
         "broker_restart_on_delete": bool(panel.config_entry.data.get(CONF_LOGIN))
         and panel.config_entry.data.get(CONF_TRANSPORT) != TRANSPORT_WS,
+        # A revoked login can't sign in again, so the panel never shows up as waiting: the dialog says so.
+        "login_revoked_on_delete": bool(panel.config_entry.data.get(CONF_LOGIN)),
         "display": panel.display.as_dict(),
         "theme_tokens": list(panel.theme_tokens),  # its own contract's colour tokens, else lumilang-theme's
     }

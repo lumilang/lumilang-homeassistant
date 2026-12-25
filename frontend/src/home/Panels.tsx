@@ -39,7 +39,7 @@ export function Panels() {
     }
   };
   const remove = async (p: Panel) => {
-    const body = [p.virtual ? t("panels.remove_body_virtual") : t("panels.remove_body"), !p.virtual && p.broker_restart_on_delete ? t("panels.remove_restart") : ""].filter(Boolean).join(" ");
+    const body = [p.virtual ? t("panels.remove_body_virtual") : p.login_revoked_on_delete ? t("panels.remove_body_login") : t("panels.remove_body"), !p.virtual && p.broker_restart_on_delete ? t("panels.remove_restart") : ""].filter(Boolean).join(" ");
     if (!(await confirm({ title: t("panels.remove_title", { name: p.name }), body, ok: t("panels.remove"), cancel: t("common.cancel"), danger: true }))) return;
     try {
       await api.removePanel(p.panel_id);

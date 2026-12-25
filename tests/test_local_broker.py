@@ -295,11 +295,13 @@ async def test_an_install_link_names_the_local_broker_and_its_panel_adopts_itsel
     await client.send_json_auto_id({"type": f"{DOMAIN}/panels/list"})
     listed = (await client.receive_json())["result"]["panels"]
     assert listed[0]["broker_restart_on_delete"] is False  # the built-in broker restarts nothing
+    assert listed[0]["login_revoked_on_delete"] is True  # so the dialog says it can't come back by itself
     await panel.stop(hass)
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     again = await TcpPanel(broker.port, account, secret).start()
     assert again.refused is not None  # a removed panel's login is gone
+    assert hass.data[WSLINK].secrets.removed(account) and hass.data[WSLINK].link.shut == {}  # refused without a strike
     await hass.async_add_executor_job(again.client.loop_stop)
     assert account not in hass.data[INSTALLS].data.adopted  # nor is its claim answered any more
 

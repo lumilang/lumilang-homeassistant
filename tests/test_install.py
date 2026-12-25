@@ -454,6 +454,7 @@ async def test_removing_the_panel_removes_its_login(hass, ws, mqtt_mock, addon):
     await ws.send_json_auto_id({"type": f"{DOMAIN}/panels/list"})
     listed = (await ws.receive_json())["result"]["panels"]
     assert listed[0]["broker_restart_on_delete"] is True
+    assert listed[0]["login_revoked_on_delete"] is True
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     assert t["id"] not in addon.logins and hass.data[INSTALLS].data.logins == []

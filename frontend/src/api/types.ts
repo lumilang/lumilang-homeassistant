@@ -270,8 +270,10 @@ export interface Panel {
   board: string | null;
   fw?: string | null;
   virtual?: boolean;
-  /** Removing it revokes its broker login, which restarts the Mosquitto add-on. */
+  /** Removing it revokes its add-on login, which restarts the Mosquitto add-on. */
   broker_restart_on_delete?: boolean;
+  /** Removing it revokes its broker login: it can only come back by being installed again. */
+  login_revoked_on_delete?: boolean;
   /** The colour tokens it defines: its own theme contract's, else lumilang-theme's. */
   theme_tokens?: string[];
   /** Why it needs attention: each open repair of it, by its translation key (websocket.py `_attention`). */

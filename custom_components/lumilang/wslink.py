@@ -31,6 +31,7 @@ from .const import CONF_LOGIN, DOMAIN
 _LOGGER = logging.getLogger(__name__)
 PATH = "/api/lumilang/mqtt"
 SECRET_BYTES = 24
+REMOVED_MAX = 64  # revoked logins remembered; the oldest are forgotten, and strike again
 WS_UNAVAILABLE = "ws_unavailable"
 TCP_UNAVAILABLE = "local_broker_unavailable"
 REASON_MAX = 300
@@ -78,6 +79,9 @@ class Secrets:
         self._hashes: dict[str, tuple[bytes, bytes]] = {}
         self._bound: dict[str, str] = {}
         self._keys: dict[str, str] = {}  # a LAN-joined login's pairing key: the server proves it (SEC-36)
+        # Logins revoked with their panel, newest last: a panel still switched on keeps trying them (REMOVED_MAX kept).
+        self._removed_store: Store[list[str]] = Store(hass, 1, f"{DOMAIN}.wslink_removed", private=True)
+        self._removed: dict[str, None] = {}
         self._decoy = (rng.token_bytes(16), rng.token_bytes(32))
 
     async def async_load(self) -> None:
@@ -85,6 +89,7 @@ class Secrets:
         self._hashes = {pid: (bytes.fromhex(row[0]), bytes.fromhex(row[1])) for pid, row in stored.items()}
         self._bound = {pid: row[2] for pid, row in stored.items() if len(row) > 2}
         self._keys = {pid: row[3] for pid, row in stored.items() if len(row) > 3}
+        self._removed = dict.fromkeys(await self._removed_store.async_load() or [])
 
     def _rows(self) -> dict[str, list[str]]:
         return {
@@ -148,6 +153,9 @@ class Secrets:
         self._hashes[panel_id] = (salt, self._hash(salt, secret))
         self._bound.pop(panel_id, None)
         self._keys.pop(panel_id, None)
+        if panel_id in self._removed:  # installed again under the same id
+            del self._removed[panel_id]
+            await self._removed_store.async_save(list(self._removed))
         await self._async_save()
         return secret
 
@@ -160,8 +168,18 @@ class Secrets:
             self._bound.pop(pid, None)
             self._keys.pop(pid, None)
         if gone:
+            for pid in gone:
+                self._removed.pop(pid, None)
+                self._removed[pid] = None
+            while len(self._removed) > REMOVED_MAX:
+                del self._removed[next(iter(self._removed))]
+            await self._removed_store.async_save(list(self._removed))
             await self._async_save()
         return closed
+
+    def removed(self, account: str) -> bool:
+        """A login revoked with its panel: refused, but a panel still switched on is no attacker (no strike)."""
+        return account in self._removed
 
     def verify(self, panel_id: str, secret: str | None) -> bool:
         """Constant time, and the same work for an id nobody holds."""

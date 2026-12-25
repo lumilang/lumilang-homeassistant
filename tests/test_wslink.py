@@ -8,7 +8,7 @@ import logging
 from homeassistant.helpers import issue_registry as ir
 import pytest
 
-from custom_components.lumilang import checks, wslink
+from custom_components.lumilang import checks, wslink, wslink_broker
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.wslink import PATH
 
@@ -151,6 +151,37 @@ async def test_a_revoked_panel_loses_its_connection_at_once_and_is_refused_next(
     await wslink.async_revoke(hass, PID)
     await closed(sock)
     assert (await login(link))[1] == CONNACK_REFUSED
+
+
+async def test_a_removed_panel_still_switched_on_never_shuts_out_its_neighbours(hass, hass_storage, link, caplog):
+    """A removed panel keeps retrying its revoked login; behind one address (a NAT, a published port) it must not shut
+    the address and lock out every other panel there for ten minutes at a time."""
+    other = "dfp_bbbbbbbbbbbbbbbb"
+    other_secret = await link.secrets.async_mint(other)
+    await wslink.async_revoke(hass, PID)
+    for _ in range(wslink_broker.BAD_LOGINS * 2):
+        assert (await login(link))[1] == CONNACK_REFUSED
+    assert link.link.shut == {}
+    assert (await login(link, panel_id=other, secret=other_secret))[1][3] == 0
+    assert caplog.text.count("its panel was removed") == 1
+    assert hass_storage[f"{DOMAIN}.wslink_removed"]["data"] == [PID]
+
+
+async def test_a_removed_login_is_remembered_across_a_restart_and_freed_by_a_new_install(hass, hass_storage, link):
+    await wslink.async_revoke(hass, PID)
+    restarted = wslink.Secrets(hass)
+    await restarted.async_load()
+    assert restarted.removed(PID)
+    await restarted.async_mint(PID)
+    assert not restarted.removed(PID) and hass_storage[f"{DOMAIN}.wslink_removed"]["data"] == []
+
+
+async def test_removed_logins_are_bounded_and_the_oldest_strike_again(hass, link):
+    for index in range(wslink.REMOVED_MAX + 1):
+        account = f"dfp_{index:016x}"
+        await link.secrets.async_mint(account)
+        await wslink.async_revoke(hass, account)
+    assert not link.secrets.removed(f"dfp_{0:016x}") and link.secrets.removed(f"dfp_{wslink.REMOVED_MAX:016x}")
 
 
 async def test_the_state_is_on_in_the_health_line(hass, link):

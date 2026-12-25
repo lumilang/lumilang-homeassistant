@@ -601,6 +601,7 @@
   "panels.remove_title": "„{name}“ entfernen?",
   "panels.remove_body_virtual": "Das Panel wird mit seinem Gerät und seinen Entitäten aus Home Assistant gelöscht, und der Browser, der es nutzt, ist kein Panel mehr. Du kannst jederzeit ein neues hinzufügen.",
   "panels.remove_body": "Das Panel wird mit seinem Gerät und seinen Entitäten aus Home Assistant gelöscht und sein Broker-Zugang widerrufen. Das Panel selbst bleibt unberührt: Ist es noch eingeschaltet, erscheint es wieder unter „Warten aufs Hinzufügen“.",
+  "panels.remove_body_login": "Das Panel wird mit seinem Gerät und seinen Entitäten aus Home Assistant gelöscht und sein Broker-Zugang widerrufen, sodass es sich nicht mehr anmelden kann. Ist es noch eingeschaltet, bleibt es offline: Um es wieder hinzuzufügen, installiere es erneut über „Display hinzufügen“.",
   "panels.remove_restart": "Das Widerrufen des Zugangs startet das Mosquitto-Add-on neu.",
   "panels.removed": "{name} wurde entfernt.",
   "panels.ignored": "Ignoriert",

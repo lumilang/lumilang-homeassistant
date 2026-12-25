@@ -601,6 +601,7 @@
   "panels.remove_title": "Remove “{name}”?",
   "panels.remove_body_virtual": "The panel is deleted from Home Assistant with its device and entities, and the browser that uses it stops being a panel. You can add one again at any time.",
   "panels.remove_body": "The panel is deleted from Home Assistant with its device and entities, and its broker login is revoked. The panel itself isn't touched: if it is still switched on, it appears under “Waiting to be added” again.",
+  "panels.remove_body_login": "The panel is deleted from Home Assistant with its device and entities, and its broker login is revoked, so it can't sign in again. A panel that is still switched on stays offline: to add it back, install it again with “Add a display”.",
   "panels.remove_restart": "Revoking its login restarts the Mosquitto add-on.",
   "panels.removed": "{name} was removed.",
   "panels.ignored": "Ignored",

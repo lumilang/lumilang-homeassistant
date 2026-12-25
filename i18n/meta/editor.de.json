@@ -2926,6 +2926,12 @@
     "by": "claude",
     "date": "2026-10-11"
   },
+  "panels.remove_body_login": {
+    "sha": "de8e339af489",
+    "review": "machine",
+    "by": "claude",
+    "date": "2026-12-25"
+  },
   "panels.remove_restart": {
     "sha": "306c36831f18",
     "review": "machine",
