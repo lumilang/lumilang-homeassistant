@@ -14,7 +14,7 @@ import pytest
 
 from custom_components.lumilang import wslink_broker
 
-from .test_broker_review import LoopLag, read_all, sign_in
+from .test_broker_review import HELD_CPU, STALL, LoopLag, read_all, sign_in
 from .test_local_broker import ACCOUNT, IDENT
 from .wslink_wire import CONNACK_OK, CONNACK_REFUSED, DISCONNECT, _packet, _s, connect, publish, until, ws
 
@@ -34,21 +34,24 @@ async def test_new_1_one_subscribe_with_thousands_of_filters_never_holds_the_loo
     filters = b"".join(_s(f"{prefix}{n:03x}") + b"\x01" for n in range(count))
     packet = _packet(0x82, b"\x00\x01" + filters)
     assert len(packet) <= wslink_broker.MAX_PACKET
-    held = []
+    held, stalled = [], []
     for _ in range(10):
         reader, writer = await sign_in(broker, panel_id, "dfp_5555555555555555", key)
         async with LoopLag() as lag:
             writer.write(packet)
             await read_all(reader, 3.0)
-        held.append(lag.worst)
+        held.append(lag.worst_cpu)
+        stalled.append(lag.worst)
     logging.getLogger(__name__).warning(
-        "id of %s chars, SUBSCRIBE of %s filters: loop held worst %.0f ms, summed over 10 logins %.0f ms",
+        "id of %s chars, SUBSCRIBE of %s filters: loop held worst %.0f ms of CPU (%.0f ms of wall clock), summed over 10 logins %.0f ms of CPU",
         len(panel_id),
         count,
         max(held) * 1e3,
+        max(stalled) * 1e3,
         sum(held) * 1e3,
     )
-    assert max(held) < 0.05, f"one SUBSCRIBE held the event loop {max(held) * 1e3:.0f} ms"
+    assert max(held) < HELD_CPU, f"one SUBSCRIBE held the event loop {max(held) * 1e3:.0f} ms of CPU"
+    assert max(stalled) < STALL, f"one SUBSCRIBE stalled the event loop {max(stalled) * 1e3:.0f} ms"
 
 
 async def test_new_2_retained_publishes_past_the_cap_write_one_warning(hass, broker, caplog):
@@ -192,7 +195,8 @@ async def test_new_9_a_flood_of_large_retained_publishes_holds_the_loop_briefly(
             writer.write(publish(f"disp/{IDENT}/up/t{n % 40}", big, retain=True))
         await read_all(reader, 3.0)
     logging.getLogger(__name__).warning(
-        "400 x 60 KB retained publishes: loop held at most %.1f ms, %.1f s",
+        "400 x 60 KB retained publishes: loop held at most %.1f ms of CPU (%.1f ms of wall clock), %.1f s",
+        lag.worst_cpu * 1e3,
         lag.worst * 1e3,
         time.perf_counter() - start,
     )
