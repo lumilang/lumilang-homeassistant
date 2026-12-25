@@ -18,7 +18,7 @@ from homeassistant.config_entries import (
     ConfigEntry,
     ConfigEntryState,
 )
-from homeassistant.const import CONF_NAME, EVENT_HOMEASSISTANT_STOP
+from homeassistant.const import CONF_CODE, CONF_NAME, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError
@@ -29,7 +29,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import messages
+from . import discovery_lan, messages
 from .const import (
     CONF_ANNOUNCE,
     CONF_AREA,
@@ -43,6 +43,7 @@ from .const import (
     TRANSPORT_FLEET,
     TRANSPORT_HA,
     TRANSPORT_VIRTUAL,
+    TRANSPORT_WS,
     UP_ANNOUNCE,
     UP_FINGERPRINT,
     UP_HEALTH,
@@ -97,7 +98,8 @@ def _blocked(s: Sighting) -> str | None:
 
 
 class Sightings:
-    """Announce, status and health of every panel on HA's broker and the fleet brokers in use."""
+    """Announce, status and health of every panel on HA's broker and the fleet brokers in use, and the panels that
+    wait for their code on the local broker (discovery_lan)."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
@@ -184,14 +186,26 @@ class Sightings:
         for listener in list(self._listeners):
             listener()
 
+    def _coded(self) -> dict[str, Sighting]:
+        """The panels that show a code now, newer than anything another broker keeps of them."""
+        join = self.hass.data.get(discovery_lan.LAN)
+        waiting = join.waiting if join else {}
+        return {
+            panel_id: Sighting(panel_id, TRANSPORT_WS, announce=one.announce, live_at=one.since)
+            for panel_id, one in waiting.items()
+        }
+
     def rows(self) -> list[dict[str, Any]]:
-        """Each panel seen that is not added: waiting, connecting (announce on the way) or blocked, with why."""
+        """Each panel seen that is not added: waiting, connecting (announce on the way) or blocked, with why; and an
+        added one that waits for its code to pair again."""
         entries = {e.unique_id: e for e in self.hass.config_entries.async_entries(DOMAIN, include_ignore=True)}
         installs = self.hass.data.get(INSTALLS_KEY)
         out = []
-        for s in self._seen.values():
+        coded = self._coded()
+        for s in (self._seen | coded).values():
             entry = entries.get(s.panel_id)
-            if entry is not None and entry.source != SOURCE_IGNORE:
+            added = entry is not None and entry.source != SOURCE_IGNORE
+            if added and s.panel_id not in coded:
                 continue
             connecting = _connecting(s)
             reason = None if connecting else _blocked(s)
@@ -201,14 +215,16 @@ class Sightings:
             out.append(
                 {
                     "panel_id": s.panel_id,
-                    "name": announce.get("name"),
+                    "name": entry.title if added else announce.get("name"),
                     "board": announce.get("board") or announce.get("model"),
                     "fw": announce.get("fw"),
                     "via": s.via,
                     "broker": s.broker["host"] if s.broker else None,
                     "state": "connecting" if connecting else "blocked" if reason else "waiting",
                     "reason": reason,
-                    "ignored": entry is not None,
+                    "ignored": entry is not None and not added,
+                    "code": s.panel_id in coded,
+                    "added": added,
                     "heard": s.live_at is not None,
                     "last_seen": s.live_at.isoformat() if s.live_at else None,
                     "status": s.status,
@@ -216,9 +232,13 @@ class Sightings:
             )
         return sorted(out, key=lambda r: (not r["heard"], str(r["name"] or r["panel_id"]).casefold()))
 
-    async def async_add(self, panel_id: str, name: str | None, area_id: str | None) -> str:
-        """Add a waiting panel as the confirm step would: the entry id, or HomeAssistantError with the reason."""
-        s = self._seen.get(panel_id)
+    async def async_add(self, panel_id: str, name: str | None, area_id: str | None, code: str | None = None) -> str:
+        """Add a waiting panel as its card would: the entry id, or HomeAssistantError with the reason. One that shows
+        a code is added, or paired again, only by that code (SEC-36)."""
+        coded = self._coded().get(panel_id)
+        s = coded or self._seen.get(panel_id)
+        if code and coded is None:
+            raise messages.error("pairing_gone")
         if s is None or (reason := _blocked(s)):
             raise (
                 messages.error("cannot_add", panel_id=panel_id, reason=reason)
@@ -234,15 +254,28 @@ class Sightings:
             flow_id = progress[0]["flow_id"]
         else:
             data = {CONF_ANNOUNCE: s.announce, CONF_BROKER: s.broker, CONF_VIA: s.via}
+            if coded:
+                data = {"lan": s.announce}
             result = await flows.async_init(DOMAIN, context={"source": SOURCE_INTEGRATION_DISCOVERY}, data=data)
             if result["type"] is not FlowResultType.FORM:
                 raise messages.error("cannot_add", panel_id=panel_id, reason=result.get("reason"))
             flow_id = result["flow_id"]
-        answer = {k: v for k, v in ((CONF_NAME, name), (CONF_AREA, area_id)) if v}
+        step = flows.async_get(flow_id)["step_id"]
+        answer = {k: v for k, v in ((CONF_NAME, name), (CONF_AREA, area_id)) if v and step != "join_again"}
+        if coded:
+            answer[CONF_CODE] = code or ""
         result = await flows.async_configure(flow_id, answer)
-        if result["type"] is not FlowResultType.CREATE_ENTRY:
-            raise messages.error("cannot_add", panel_id=panel_id, reason=result.get("reason") or result.get("errors"))
-        return result["result"].entry_id
+        if result["type"] is FlowResultType.CREATE_ENTRY:
+            return result["result"].entry_id
+        reason = result.get("reason")
+        if reason == "joined_again" and entry is not None:
+            return entry.entry_id
+        if reason == "join_gone":
+            raise messages.error("pairing_gone")
+        errors = result.get("errors") or {}
+        if (wrong := errors.get(CONF_CODE)) is not None:
+            raise messages.error(f"pairing_{wrong}")
+        raise messages.error("cannot_add", panel_id=panel_id, reason=reason or errors)
 
     async def async_forget(self, panel_ids: list[str]) -> list[str]:
         """Drop panels not heard lately: their discovered cards, and what they left retained on the broker."""
@@ -308,13 +341,16 @@ async def ws_remove(hass: HomeAssistant, connection: websocket_api.ActiveConnect
         vol.Required("panel_id"): str,
         vol.Optional(CONF_NAME): vol.Any(None, str),
         vol.Optional("area_id"): vol.Any(None, str),
+        vol.Optional(CONF_CODE): vol.Any(None, str),
     }
 )
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_add(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     try:
-        entry_id = await hass.data[SEEN].async_add(msg["panel_id"], msg.get(CONF_NAME), msg.get("area_id"))
+        entry_id = await hass.data[SEEN].async_add(
+            msg["panel_id"], msg.get(CONF_NAME), msg.get("area_id"), msg.get(CONF_CODE)
+        )
     except HomeAssistantError as err:
         send_translated(connection, msg["id"], "not_added", err)
         return
@@ -338,6 +374,7 @@ async def async_setup(hass: HomeAssistant) -> Sightings:
         websocket_api.async_register_command(hass, command)
     hass.data[SEEN] = sightings = Sightings(hass)
     async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, callback(lambda *_: sightings._changed()))
+    async_dispatcher_connect(hass, discovery_lan.SIGNAL_WAITING, sightings._changed)
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, sightings.async_stop)
     return sightings
 

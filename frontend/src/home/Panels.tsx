@@ -73,7 +73,7 @@ export function Panels() {
         {waiting.length === 0 && <div class="empty-p">{t("panels.waiting_none")}</div>}
         {waiting.map((f) => (
           <FoundRow f={f}>
-            {f.state === "connecting" ? <span class="muted" aria-busy="true">{t("panels.connecting")}</span> : <button class="btn" onClick={() => setAdding(f)} aria-label={t("panels.add_name", { name: f.name || f.panel_id })}>{t("panels.add")}</button>}
+            {f.state === "connecting" ? <span class="muted" aria-busy="true">{t("panels.connecting")}</span> : <button class="btn" onClick={() => setAdding(f)} aria-label={t(f.added ? "panels.pair_again_title" : "panels.add_name", { name: f.name || f.panel_id })}>{t(f.added ? "panels.pair_again" : "panels.add")}</button>}
           </FoundRow>
         ))}
       </div>
@@ -143,6 +143,7 @@ function FoundRow({ f, children }: { f: FoundPanel; children?: ComponentChildren
       <span class="pmeta">
         <b>{f.name || f.panel_id}{f.ignored && <span class="chip" style={{ marginLeft: 8 }}>{t("panels.ignored")}</span>}</b>
         <span class="row">{facts.join(" · ")}</span>
+        {f.code && <span class="row">{t(f.added ? "panels.pair_again_row" : "panels.shows_code")}</span>}
         {f.reason && <span class="row">{t(`panels.reason.${f.reason}`)}</span>}
       </span>
       <span class="pacts">{children}</span>
@@ -155,15 +156,19 @@ function AddDialog({ f, onClose }: { f: FoundPanel; onClose: () => void }) {
   const areas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
   const [name, setName] = useState(f.name ?? "");
   const [area, setArea] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const digits = code.replace(/\s/g, "");
+  const ready = !f.code || /^[0-9]{6}$/.test(digits);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const label = f.name || f.panel_id;
   const add = async () => {
+    if (busy || !ready) return;
     setBusy(true);
     setErr(null);
     try {
-      await api.addPanel({ panel_id: f.panel_id, name: name.trim() || null, area_id: area });
-      toast(t("panels.added_toast", { name: name.trim() || label }));
+      await api.addPanel({ panel_id: f.panel_id, ...(f.added ? {} : { name: name.trim() || null, area_id: area }), ...(f.code ? { code: digits } : {}) });
+      toast(f.added ? t("panels.paired_again_toast", { name: label }) : t("panels.added_toast", { name: name.trim() || label }));
       onClose();
     } catch (e: any) {
       setErr(e?.message ?? String(e));
@@ -171,11 +176,19 @@ function AddDialog({ f, onClose }: { f: FoundPanel; onClose: () => void }) {
     }
   };
   return (
-    <Dialog title={t("panels.add_title", { name: label })} onClose={onClose} footer={<>
+    <Dialog title={t(f.added ? "panels.pair_again_title" : "panels.add_title", { name: label })} onClose={onClose} footer={<>
       <button class="btn text" onClick={onClose}>{t("common.cancel")}</button>
-      <button class="btn" disabled={busy} onClick={add}>{t("panels.add")}</button>
+      <button class="btn" disabled={busy || !ready} onClick={add}>{t(f.added ? "panels.pair_again" : "panels.add")}</button>
     </>}>
-      <div class="row" style={{ gap: 16, flexWrap: "wrap" }}>
+      {f.added && <p style={{ margin: "0 0 12px" }}>{t("panels.pair_again_body", { name: label })}</p>}
+      {f.code && (
+        <div class="fld">
+          <label for="df-a-code">{t("panels.code")}</label>
+          <input id="df-a-code" value={code} inputMode="numeric" autocomplete="one-time-code" maxLength={7} autoFocus aria-describedby="df-a-code-hint" style={{ fontSize: 24, letterSpacing: "0.2em", height: 52 }} onInput={(e) => setCode((e.target as HTMLInputElement).value)} onKeyDown={(e) => e.key === "Enter" && add()} />
+          <span id="df-a-code-hint" class="fine">{t("panels.code_hint")}</span>
+        </div>
+      )}
+      {!f.added && <div class="row" style={{ gap: 16, flexWrap: "wrap" }}>
         <div class="fld grow" style={{ minWidth: 180 }}>
           <label for="df-a-name">{t("panels.name")}</label>
           <input id="df-a-name" value={name} placeholder={area && hass.areas?.[area] ? t("panels.default_name", { room: hass.areas[area].name }) : f.panel_id} onInput={(e) => setName((e.target as HTMLInputElement).value)} onKeyDown={(e) => e.key === "Enter" && add()} />
@@ -187,8 +200,8 @@ function AddDialog({ f, onClose }: { f: FoundPanel; onClose: () => void }) {
             {areas.map((a) => <option value={a.area_id}>{a.name}</option>)}
           </select>
         </div>
-      </div>
-      <p class="fine" style={{ margin: "4px 0 0" }}>{t("panels.name_hint")} {t("panels.add_fine")}</p>
+      </div>}
+      {!f.added && <p class="fine" style={{ margin: "4px 0 0" }}>{t("panels.name_hint")} {t("panels.add_fine")}</p>}
       {err && <div class="alert err" role="alert" style={{ marginTop: 12 }}><Icon name="alert-circle-outline" />{t("panels.add_failed", { reason: err })}</div>}
     </Dialog>
   );

@@ -44,6 +44,16 @@
           "name": "Leer lassen, um es nach seinem Raum zu benennen."
         }
       },
+      "join_again": {
+        "title": "{name} möchte sich neu koppeln",
+        "description": "{name} ist bereits hinzugefügt, hat aber seine Anmeldung verloren, zum Beispiel weil es gelöscht oder neu installiert wurde. Gib den sechsstelligen Code nur ein, wenn dein eigenes {name} ihn gerade anzeigt. Name, Raum und Bildschirm bleiben erhalten.",
+        "data": {
+          "code": "Code"
+        },
+        "data_description": {
+          "code": "Die sechs Ziffern auf dem Bildschirm des Panels; Leerzeichen sind erlaubt."
+        }
+      },
       "fleet": {
         "title": "Fleet-Broker",
         "data": {
@@ -128,7 +138,8 @@
       "reauth_successful": "Die erneute Authentifizierung war erfolgreich",
       "local_broker_ready": "Der Broker läuft unter {uri}. Weiter: Öffne Displays → Panel installieren; der Installationslink gibt dem Panel diesen Broker und seine eigene Anmeldung.",
       "local_broker_off": "Der Broker ist aus. Panels, die ihn nutzten, gehen offline, bis sie einen anderen Broker bekommen.",
-      "join_gone": "Das Panel wartet nicht mehr. Öffne seine Einrichtung erneut."
+      "join_gone": "Das Panel wartet nicht mehr. Öffne seine Einrichtung erneut.",
+      "joined_again": "Das Panel ist wieder gekoppelt. Name, Raum und Bildschirm sind geblieben."
     },
     "create_entry": {
       "virtual": "Öffne [{link}]({link}) in dem Browser, der das Panel sein soll. Er zeigt den Bildschirm seines Raums; den Raum wählst du auf der Geräteseite. Der Link enthält kein Passwort."
@@ -948,6 +959,15 @@
     },
     "firmware_refused": {
       "message": "{panel} hat {version} nicht installiert: {why}. Die laufende Firmware bleibt."
+    },
+    "pairing_code_wrong": {
+      "message": "Der Code stimmt nicht. Sieh auf das Panel und versuche es erneut."
+    },
+    "pairing_code_renewed": {
+      "message": "Der Code war dreimal falsch, darum zeigt das Panel einen neuen. Gib den neuen Code ein."
+    },
+    "pairing_gone": {
+      "message": "Das Panel wartet nicht mehr. Tippe auf dem Panel auf „New code“ und versuche es dann erneut."
     }
   },
   "issues": {

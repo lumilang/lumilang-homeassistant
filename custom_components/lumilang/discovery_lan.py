@@ -23,6 +23,7 @@ import asyncio
 from collections import OrderedDict
 import contextlib
 from dataclasses import dataclass, field
+from datetime import datetime
 import hashlib
 import hmac
 import json
@@ -34,9 +35,10 @@ from typing import Any
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers import discovery_flow
-from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
 from . import wslink
@@ -55,6 +57,7 @@ ANSWER_WITHIN = 10.0  # s the panel has to answer on up/adopt, each time
 WINDOW = 600.0  # s a card stays after the panel's last announce: the guest's own limit (wslink_broker.GUEST_FOR)
 MAX_PENDING = 8  # panels waiting for their code; the oldest card goes first
 LAN: HassKey[LanJoin] = HassKey(f"{DOMAIN}_lan")
+SIGNAL_WAITING = f"{DOMAIN}_lan_waiting"  # a panel began or stopped waiting for its code
 
 
 def _mac(key: str, message: str) -> str:
@@ -90,6 +93,7 @@ class Waiting:
 
     announce: dict[str, Any]
     nonce: str
+    since: datetime = field(default_factory=dt_util.utcnow)
     expire: CALLBACK_TYPE | None = None
     answer: asyncio.Future[dict[str, Any] | None] | None = field(default=None, repr=False)  # None: the panel went
 
@@ -236,6 +240,7 @@ class LanJoin:
         while len(self.waiting) > MAX_PENDING:
             self.drop(next(iter(self.waiting)))
         discovery_flow.async_create_flow(self.hass, DOMAIN, {"source": "integration_discovery"}, {"lan": announce})
+        async_dispatcher_send(self.hass, SIGNAL_WAITING)
 
     @staticmethod
     def _cancel(waiting: Waiting) -> None:
@@ -254,6 +259,7 @@ class LanJoin:
         for flow in flows.async_progress_by_handler(DOMAIN, match_context={"unique_id": panel_id}):
             if flow["context"].get("source") == "integration_discovery":
                 flows.async_abort(flow["flow_id"])
+        async_dispatcher_send(self.hass, SIGNAL_WAITING)
 
     async def _ask(self, panel_id: str, waiting: Waiting, payload: str) -> dict[str, Any] | None:
         """Send on dn/adopt and wait for the panel's next up/adopt; None when it went or stayed silent."""
@@ -283,17 +289,24 @@ class LanJoin:
             return False
         account = f"dfp_{secrets.token_hex(8)}"  # as install.py names an install link's login
         password, key = await self.state.secrets.async_mint_paired(account, panel_id)
-        body = json.dumps(
-            {"v": 1, "server": self.server_id, "uri": uri, "login": account, "password": password, "key": key},
-            separators=(",", ":"),
-        )
-        answer = await self._ask(panel_id, waiting, f"{sign(code, waiting.nonce, body)}.{body}")
-        if answer is not None and answer.get("ok") is True:
-            self.waiting.pop(panel_id, None)
-            self._cancel(waiting)
-            return account
-        await self.state.secrets.async_revoke(account)  # it never confirmed: nothing stays usable
-        return None if answer is None else False
+        confirmed = False
+        try:
+            body = json.dumps(
+                {"v": 1, "server": self.server_id, "uri": uri, "login": account, "password": password, "key": key},
+                separators=(",", ":"),
+            )
+            answer = await self._ask(panel_id, waiting, f"{sign(code, waiting.nonce, body)}.{body}")
+            confirmed = answer is not None and answer.get("ok") is True
+        finally:
+            if not confirmed:  # refused, silent or cancelled: a login left behind would keep the panel from joining
+                await self.state.secrets.async_revoke(account)
+        if not confirmed:
+            return None if answer is None else False
+        if self.waiting.get(panel_id) is waiting:
+            del self.waiting[panel_id]
+        self._cancel(waiting)
+        async_dispatcher_send(self.hass, SIGNAL_WAITING)
+        return account
 
 
 async def async_join(hass: HomeAssistant, panel_id: str, code: str) -> str | bool | None:

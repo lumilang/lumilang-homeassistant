@@ -315,27 +315,25 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def _lan_found(self, announce: dict[str, Any]) -> ConfigFlowResult:
         """A panel with no server joined the local broker as a guest; a person confirms it with its code."""
-        await self.async_set_unique_id(announce["id"])
-        self._abort_if_unique_id_configured()
+        known = await self.async_set_unique_id(announce["id"])
+        if known is not None and known.source == SOURCE_IGNORE:
+            return self.async_abort(reason="already_configured")
         await self._async_announced(announce, TRANSPORT_WS, None)
+        self._label = known.title if known else self._label
         self.context["title_placeholders"] = {"name": self._label}
-        return await self.async_step_join()
+        return await (self.async_step_join_again() if known else self.async_step_join())
 
     async def async_step_join(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The code on the panel's glass: only that panel can check it (SEC-36)."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            code = re.sub(r"\s", "", user_input[CONF_CODE])
-            if not discovery_lan.CODE.fullmatch(code):
-                errors[CONF_CODE] = "code_wrong"
-            elif isinstance(answer := await discovery_lan.async_join(self.hass, self._announce["id"], code), str):
-                self._extra = {CONF_LOGIN: answer}
+            login, error = await self._login_for(user_input[CONF_CODE])
+            if login:
+                self._extra = {CONF_LOGIN: login}
                 return self._create(user_input.get(CONF_AREA), name=user_input.get(CONF_NAME))
-            elif answer is None:
+            if error is None:
                 return self.async_abort(reason="join_gone")
-            else:
-                self._wrong += 1
-                errors[CONF_CODE] = "code_wrong" if self._wrong % 3 else "code_renewed"
+            errors[CONF_CODE] = error
         answers = user_input or {CONF_AREA: _guess_area(self.hass, self._label), CONF_NAME: self._label}
         return self.async_show_form(
             step_id="join",
@@ -352,6 +350,50 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={"name": self._label},
             errors=errors,
         )
+
+    async def _login_for(self, typed: str) -> tuple[str | None, str | None]:
+        """The login a right code earns the panel, or the form's error; neither once the panel is gone."""
+        code = re.sub(r"\s", "", typed)
+        if not discovery_lan.CODE.fullmatch(code):
+            return None, "code_wrong"
+        answer = await discovery_lan.async_join(self.hass, self._announce["id"], code)
+        if answer is None or isinstance(answer, str):
+            return answer, None
+        self._wrong += 1
+        return None, "code_wrong" if self._wrong % 3 else "code_renewed"
+
+    async def async_step_join_again(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """A panel under an added panel's id lost its login (erased, installed again): its code gives the entry a new
+        one, and until then the entry and its login stay as they are (SEC-36)."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            login, error = await self._login_for(user_input[CONF_CODE])
+            if login:
+                return await self._renew(login)
+            if error is None:
+                return self.async_abort(reason="join_gone")
+            errors[CONF_CODE] = error
+        return self.async_show_form(
+            step_id="join_again",
+            data_schema=vol.Schema({vol.Required(CONF_CODE): str}),
+            description_placeholders={"name": self._label},
+            errors=errors,
+        )
+
+    async def _renew(self, login: str) -> ConfigFlowResult:
+        """The entry keeps its name, room and screen; its old login ends."""
+        entry = self.hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, self._announce["id"])
+        if entry is None:  # removed while the code was checked
+            self._extra = {CONF_LOGIN: login}
+            return self._create(None)
+        old = entry.data.get(CONF_LOGIN)
+        data = {key: value for key, value in entry.data.items() if key != CONF_BROKER}
+        data |= {CONF_TRANSPORT: self._transport, CONF_ANNOUNCE: self._announce, CONF_LOGIN: login}
+        result = self.async_update_reload_and_abort(entry, data=data, reason="joined_again")
+        if old:
+            await self.hass.data[wslink.WSLINK].secrets.async_revoke(old)
+            await self.hass.data[INSTALLS_KEY].async_revoke(self._announce["id"], old)
+        return result
 
     async def _discovered(
         self, announce: dict[str, Any], transport: str, broker: dict[str, Any] | None, automatic: bool = False
