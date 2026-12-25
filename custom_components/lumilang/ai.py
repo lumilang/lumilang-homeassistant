@@ -33,6 +33,7 @@ from homeassistant.helpers import (
     llm,
 )
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 from homeassistant.util.json import JsonObjectType
@@ -66,6 +67,7 @@ VALUE_TEMPLATE = re.compile(r"^\{\{\s*value(\s*\|\s*\w+(\([\d.,\s]*\))?)*\s*\}\}
 RENDERS_KEPT = 32  # a render measured 3-14 kB
 RENDER_SECONDS = 3600
 DIAGNOSTICS_SHOWN = 20
+MCP_PLATFORM = "mcp_server"  # Home Assistant's MCP server: an outside assistant that never saw PROMPT
 # What a free design needs of lumilang-mcp's guide, at most the 8 topics one call takes (about 10k tokens).
 GUIDE_TOPICS = (
     "syntax-nodes",
@@ -184,6 +186,15 @@ def _panel(hass: HomeAssistant, panel_id: str) -> DisplayPanel:
     return panel
 
 
+def _base_url(hass: HomeAssistant) -> str:
+    """Home Assistant's external address, for an assistant outside it; none without one (a home-network address is
+    never handed to an AI: pictures.blanked would remove the link), and the path then stays relative to the MCP URL."""
+    try:
+        return get_url(hass, allow_internal=False)
+    except NoURLAvailableError:
+        return ""
+
+
 def _exposed(hass: HomeAssistant, ctx: llm.LLMContext, entity_id: str) -> bool:
     return bool(ctx.assistant) and async_should_expose(hass, ctx.assistant, entity_id)
 
@@ -238,7 +249,10 @@ class _Tool(llm.Tool):
 
 class ListPanels(_Tool):
     name = "list_panels"
-    description = "The LumiLang panels: id, name, room, glass (px, dpi, shape), widget budget, online."
+    description = (
+        "The LumiLang panels: id, name, room, glass (px, dpi, shape), widget budget, online. "
+        "New here? Call `guide` once first: it says how a screen is written."
+    )
 
     async def _call(self, hass: HomeAssistant, args: dict[str, Any], ctx: llm.LLMContext) -> JsonObjectType:
         devices, areas = dr.async_get(hass), ar.async_get(hass)
@@ -320,12 +334,13 @@ class Guide(_Tool):
     )
 
     async def _call(self, hass: HomeAssistant, args: dict[str, Any], ctx: llm.LLMContext) -> JsonObjectType:
+        how = {"how": PROMPT} if ctx.platform == MCP_PLATFORM else {}  # an Assist agent has it as its prompt
         if not (url := hass.data[SETTINGS].data.get(CONF_LUMILANG_MCP)):
-            return {"note": "no LumiLang MCP server set in LumiLang's options, so no guide: prefer a spec"}
+            return how | {"note": "no LumiLang MCP server set in LumiLang's options, so no guide: prefer a spec"}
         found = (await _mcp(hass, url, "guide", {"topics": args.get("topics") or list(GUIDE_TOPICS)}))[
             "structuredContent"
         ]
-        return {k: found[k] for k in ("text", "topics") if k in found}
+        return how | {k: found[k] for k in ("text", "topics") if k in found}
 
 
 async def _mcp(hass: HomeAssistant, url: str, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
@@ -541,8 +556,9 @@ class RenderDocument(_Tool):
                     pngs.append(base64.b64decode(res["blob"], validate=True))
                 except (KeyError, binascii.Error):
                     continue
+        base = _base_url(hass) if ctx.platform == MCP_PLATFORM else ""  # an outside client cannot follow a path
         renders = [
-            {"board": r.get("board"), "image_url": self.renders.add(png)}
+            {"board": r.get("board"), "image_url": base + self.renders.add(png)}
             for r, png in zip(found.get("renders") or [], pngs, strict=False)
         ]
         out: dict[str, Any] = {

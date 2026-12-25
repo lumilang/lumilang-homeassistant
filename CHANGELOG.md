@@ -2,6 +2,11 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release lists **Action required** first.
 
+## Unreleased
+
+### Fixed
+- An assistant connected through Home Assistant's MCP server (Claude Code, claude.ai) gets how screens are written here from `guide`, which only Assist agents had in their prompt, and a render's `image_url` on Home Assistant's external address instead of a bare path it cannot open. The *Design with Assist* setting names `https://lumilang.ai/mcp` as its example.
+
 ## 0.3.0 — 2026-12-24
 
 ### Added

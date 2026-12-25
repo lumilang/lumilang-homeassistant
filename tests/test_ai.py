@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
 from homeassistant.core import Context
+from homeassistant.core_config import async_process_ha_core_config
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er, llm
 from homeassistant.setup import async_setup_component
@@ -20,7 +21,7 @@ try:
 except ImportError:  # HA before 2026.9
     from voluptuous_openapi import convert as to_openapi
 
-from custom_components.lumilang.ai import SETTINGS
+from custom_components.lumilang.ai import PROMPT, SETTINGS
 from custom_components.lumilang.const import CONF_LUMILANG_MCP, DOMAIN
 from custom_components.lumilang.lumilang import state_keys
 
@@ -57,8 +58,8 @@ async def ai(hass, mqtt_mock, panel_entry, monkeypatch):
     return panel_entry
 
 
-async def call(hass, tool: str, assistant: str | None = "conversation", **args):
-    ctx = llm.LLMContext(platform="test", context=Context(), language="en", assistant=assistant, device_id=None)
+async def call(hass, tool: str, assistant: str | None = "conversation", platform: str = "test", **args):
+    ctx = llm.LLMContext(platform=platform, context=Context(), language="en", assistant=assistant, device_id=None)
     api = await llm.async_get_api(hass, DOMAIN, ctx)
     # Not api.async_call_tool: it imports conversation, whose requirements CI's pytest job lacks.
     (found,) = (t for t in api.tools if t.name == tool)
@@ -187,6 +188,19 @@ async def test_render_on_the_mcp_server_links_an_image_the_chat_shows(hass, ai, 
     assert (await client.get(render["image_url"].replace(".png", "x.png"))).status == 404
 
 
+async def test_an_outside_mcp_client_gets_a_render_link_it_can_open(hass, ai, aioclient_mock):
+    await hass.data[SETTINGS].async_set(**{CONF_LUMILANG_MCP: MCP})
+    aioclient_mock.post(MCP, text=_mcp_reply(_rendered([])))
+    await async_process_ha_core_config(hass, {"internal_url": "http://192.168.1.20:8123"})
+    out = await call(hass, "render_document", platform="mcp_server", panel="disp-b2", document=DOC)
+    assert out["renders"][0]["image_url"].startswith("/api/lumilang/ai_render/")  # no home address to an AI
+    await async_process_ha_core_config(hass, {"external_url": "https://home.example.com"})
+    out = await call(hass, "render_document", platform="mcp_server", panel="disp-b2", document=DOC)
+    assert out["renders"][0]["image_url"].startswith("https://home.example.com/api/lumilang/ai_render/")
+    chat = await call(hass, "render_document", panel="disp-b2", document=DOC)  # HA's own chat keeps the path
+    assert chat["renders"][0]["image_url"].startswith("/api/lumilang/ai_render/")
+
+
 async def test_a_spec_render_reads_current_lumilang_and_hides_the_compilers_warnings(hass, ai, aioclient_mock):
     await hass.data[SETTINGS].async_set(**{CONF_LUMILANG_MCP: MCP})
     aioclient_mock.post(MCP, text=_mcp_reply(_rendered([WARNING, ERROR]), sse=False))
@@ -216,6 +230,12 @@ async def test_renders_are_kept_a_while(hass, ai, freezer):
     assert renders.get(first) is None
     links = [renders.add(PNG).rsplit("/", 1)[1].removesuffix(".png") for _ in range(RENDERS_KEPT + 1)]
     assert renders.get(links[0]) is None and renders.get(links[-1]) == PNG
+
+
+async def test_an_outside_mcp_client_reads_how_screens_are_written_in_the_guide(hass, ai):
+    out = await call(hass, "guide", platform="mcp_server")
+    assert out["how"] == PROMPT and "spec" in out["note"]
+    assert "how" not in await call(hass, "guide")  # an Assist agent has it as its prompt already
 
 
 async def test_the_guide_is_lumilang_mcps(hass, ai, aioclient_mock):

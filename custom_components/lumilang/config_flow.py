@@ -943,7 +943,7 @@ class PanelOptionsFlow(OptionsFlow):
         return self.async_show_form(
             step_id="ai",
             description_placeholders={
-                "example_url": "https://mcp.example.com/mcp",  # no URL in a string (hassfest)
+                "example_url": "https://lumilang.ai/mcp",  # no URL in a string (hassfest)
                 "agents": ", ".join(agents_with_api(self.hass)) or "-",
             },
             data_schema=self.add_suggested_values_to_schema(
