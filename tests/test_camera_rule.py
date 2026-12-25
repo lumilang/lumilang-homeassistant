@@ -460,19 +460,26 @@ RED, GREEN = (0xF800).to_bytes(2, "little"), (0x07E0).to_bytes(2, "little")
 KEY = f"{CAMERA}.entity_picture"
 
 
-async def watch(hass, panel: SimulatedPanel, clock, snapshot) -> str:
-    """The live picture on the panel: there, refreshed under a new address, the old one ended. The address now."""
-    assert camera_feed.LINK_SECONDS <= 120  # s an address outlives the picture's next one by, at most
-    status, pixel, first = await panel.shows()
-    assert (status, pixel) == (HTTPStatus.OK, RED)
-    snapshot.return_value = png((0, 255, 0))
-    clock.now += camera_feed.ROTATE_SECONDS
-    await panel.shows()  # the last frame at once, the next one fetched behind it
+async def shown(hass, panel: SimulatedPanel) -> tuple[int, bytes, str]:
+    """What the panel shows: the last frame at once. The next one, fetched behind it, is in when this returns."""
+    seen = await panel.shows()
     fetches = [slot.task for slot in camera_feed.async_feed(hass).slots.values() if slot.task]
     if fetches:  # not every background task: an assistant's link keeps one
         await asyncio.wait(fetches, timeout=10)
+    return seen
+
+
+async def watch(hass, panel: SimulatedPanel, clock, snapshot) -> str:
+    """The live picture on the panel: there, refreshed under a new address, the old one ended. The address now."""
+    assert camera_feed.LINK_SECONDS <= 120  # s an address outlives the picture's next one by, at most
+    await shown(hass, panel)  # a screen before this one may have left its last frame
+    status, pixel, first = await shown(hass, panel)
+    assert (status, pixel) == (HTTPStatus.OK, RED)
+    snapshot.return_value = png((0, 255, 0))
+    clock.now += camera_feed.ROTATE_SECONDS
+    await shown(hass, panel)
     await rotate(hass)
-    status, pixel, second = await panel.shows()
+    status, pixel, second = await shown(hass, panel)
     assert (status, pixel) == (HTTPStatus.OK, GREEN) and second != first
     clock.now += camera_feed.LINK_SECONDS - camera_feed.ROTATE_SECONDS
     assert (await panel.client.get(token_path(first))).status == HTTPStatus.GONE
