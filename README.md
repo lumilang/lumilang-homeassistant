@@ -1,14 +1,14 @@
 # LumiLang for Home Assistant
 
-LumiLang puts your Home Assistant devices on small touch screens: an ESP32 panel on the wall or a browser tab. You pick which devices a screen shows; the panel draws them, follows their states as they change, and a
+LumiLang puts your Home Assistant devices on small touch screens: a panel on the wall, built on the ESP32 or another 32-bit embedded processor, or a browser tab. You pick which devices a screen shows; the panel draws them, follows their states as they change, and a
 tap on the panel switches the light, opens the blind or sets the thermostat in Home Assistant. Swipe for more pages.
 
 ## What you need
 - Home Assistant 2026.2 or newer. Home Assistant can be the panels' broker itself (*LumiLang's own broker*, see
   [docs/local-setup.md](docs/local-setup.md)); a broker of your own, such as the Mosquitto add-on, works too.
-- A panel: an ESP32 touch board with LumiLang's panel firmware, or no hardware at all (a browser can be a panel).
-  Install the firmware from your browser at https://lumilang.ai/install/; later firmware updates come through Home
-  Assistant.
+- A panel: a touch board with an ESP32 or another 32-bit embedded processor that runs LumiLang, or no hardware at all
+  (a browser can be a panel). On an ESP32 board, install LumiLang's panel firmware from your browser at
+  https://lumilang.ai/install/; later firmware updates come through Home Assistant.
 - No LumiLang account and no cloud service: everything runs in your home.
 
 ## Install in five steps
