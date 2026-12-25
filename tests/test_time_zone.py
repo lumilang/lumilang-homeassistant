@@ -8,6 +8,7 @@ from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
+from custom_components.lumilang.panel import CLOCK_EVERY
 from custom_components.lumilang.timezone import posix_rule
 
 from .conftest import fire, published
@@ -65,7 +66,8 @@ async def test_the_time_goes_out_on_start_on_coming_online_and_hourly_never_reta
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=minute))
         await hass.async_block_till_done()
     assert len(_times(mqtt_mock)) == 2
-    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(hours=1, seconds=1))
+    assert timedelta(hours=1) == CLOCK_EVERY
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(hours=1, seconds=1), fire_all=True)
     await hass.async_block_till_done()
     assert len(_times(mqtt_mock)) == 3, "once an hour"
 
@@ -74,6 +76,6 @@ async def test_a_panel_known_offline_is_sent_no_time(hass, mqtt_mock, panel_entr
     fire(hass, "up/status", "offline")
     await hass.async_block_till_done()
     sent = len(_times(mqtt_mock))
-    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(hours=1, seconds=1))
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(hours=1, seconds=1), fire_all=True)
     await hass.async_block_till_done()
     assert len(_times(mqtt_mock)) == sent
