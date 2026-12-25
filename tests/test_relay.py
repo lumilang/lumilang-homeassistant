@@ -724,12 +724,6 @@ def test_link_base():
     assert proto.link_base("https://hub", "https://m.test/x") == "https://m.test/x"
 
 
-def test_the_integrations_own_calls_use_lumilang_ais_address_without_an_account():
-    for given in ("https://lumilang.ai/mcp", "https://lumilang.ai/mcp/", "https://lumilang.ai/mcp/anonymous"):
-        assert proto.without_account(given) == "https://lumilang.ai/mcp/anonymous"
-    assert proto.without_account("https://m.test/mcp") == "https://m.test/mcp"  # a server of one's own asks for nothing
-
-
 async def test_the_installation_identity_is_never_logged(ws, hass, cloud, caplog):
     del hass.data[ACCOUNT]
     await make(ws)

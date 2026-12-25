@@ -50,7 +50,6 @@ from .const import CONF_LUMILANG_MCP, DOMAIN, RENDER_PATH
 from .display import BOARDS
 from .lumilang import LumiLangError, count_nodes, parse_document, state_keys
 from .panel import DisplayPanel
-from .relay_protocol import without_account
 from .spec import SPEC_SCHEMA, SpecError, entity_ids, expand
 from .tiles import states_as_while
 from .write_out import async_write_out
@@ -330,17 +329,22 @@ class Guide(_Tool):
 
 
 async def _mcp(hass: HomeAssistant, url: str, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
-    """One tools/call on a stateless Streamable HTTP MCP server: its result, structuredContent required."""
+    """One tools/call on a stateless Streamable HTTP MCP server: its result, structuredContent required.
+    This integration has no MCP sign-in: a server that asks for one is asked again at its address without an account."""
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": arguments}}
     try:
-        async with async_get_clientsession(hass).post(
-            without_account(url),
-            json=body,
-            headers={"Accept": "application/json, text/event-stream"},
-            timeout=aiohttp.ClientTimeout(total=MCP_TIMEOUT),
-        ) as resp:
-            resp.raise_for_status()
-            text = await resp.text()
+        for address in (url, f"{url.rstrip('/')}/anonymous"):
+            async with async_get_clientsession(hass).post(
+                address,
+                json=body,
+                headers={"Accept": "application/json, text/event-stream"},
+                timeout=aiohttp.ClientTimeout(total=MCP_TIMEOUT),
+            ) as resp:
+                if resp.status == 401 and address == url:
+                    continue
+                resp.raise_for_status()
+                text = await resp.text()
+                break
         if text.lstrip().startswith("{"):
             reply = json.loads(text)
         else:
