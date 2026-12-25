@@ -19,7 +19,7 @@ export function StoreCards({ board, snaps }: { board: Board; snaps: Snapshots | 
   useEffect(() => {
     let gone = false;
     (api.store?.() ?? Promise.resolve<StoreList>({ state: "off", items: [] }))
-      .then((l) => !gone && setList(l)).catch(() => !gone && setList({ state: "offline", items: [] }));
+      .then((l) => !gone && setList(l)).catch((e) => !gone && setList({ state: "offline", reason: e instanceof ApiError ? e.code : undefined, items: [] }));
     return () => { gone = true; };
   }, [api, again]);
   if (!list || list.state === "off") return null;

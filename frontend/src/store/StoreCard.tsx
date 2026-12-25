@@ -31,7 +31,7 @@ export function StorePreview({ entry, version, board, snaps, state, px }: { entr
   return (
     <>
       <div class="gl" ref={ref}><GlassShot board={board} px={px ?? thumbScale(board)} drawn={drawn} label={entry.title} /></div>
-      {refused && <p class="alert warn" role="status">{t("store.preview_failed", { reason: refusal(t, refused) })}</p>}
+      {refused && <span class="alert warn" role="status">{t("store.preview_failed", { reason: refusal(t, refused) })}</span>}
     </>
   );
 }
