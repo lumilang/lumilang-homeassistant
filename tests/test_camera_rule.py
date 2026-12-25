@@ -460,6 +460,12 @@ RED, GREEN = (0xF800).to_bytes(2, "little"), (0x07E0).to_bytes(2, "little")
 KEY = f"{CAMERA}.entity_picture"
 
 
+async def fetched(hass) -> None:
+    """The feed's fetches are done; not every background task, since an assistant's link keeps one."""
+    if fetches := [slot.task for slot in camera_feed.async_feed(hass).slots.values() if slot.task]:
+        await asyncio.wait(fetches, timeout=10)
+
+
 async def watch(hass, panel: SimulatedPanel, clock, snapshot) -> str:
     """The live picture on the panel: there, refreshed under a new address, the old one ended. The address now."""
     assert camera_feed.LINK_SECONDS <= 120  # s an address outlives the picture's next one by, at most
@@ -468,14 +474,13 @@ async def watch(hass, panel: SimulatedPanel, clock, snapshot) -> str:
     snapshot.return_value = png((0, 255, 0))
     clock.now += camera_feed.ROTATE_SECONDS
     await panel.shows()  # the last frame at once, the next one fetched behind it
-    fetches = [slot.task for slot in camera_feed.async_feed(hass).slots.values() if slot.task]
-    if fetches:  # not every background task: an assistant's link keeps one
-        await asyncio.wait(fetches, timeout=10)
+    await fetched(hass)
     await rotate(hass)
     status, pixel, second = await panel.shows()
     assert (status, pixel) == (HTTPStatus.OK, GREEN) and second != first
     clock.now += camera_feed.LINK_SECONDS - camera_feed.ROTATE_SECONDS
     assert (await panel.client.get(token_path(first))).status == HTTPStatus.GONE
+    await fetched(hass)  # one still running keeps this picture for the next link to the same camera
     return second
 
 
