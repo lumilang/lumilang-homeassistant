@@ -507,6 +507,11 @@
       "wake_source": {
         "name": "Wake by {n}"
       }
+    },
+    "update": {
+      "firmware": {
+        "name": "Firmware update"
+      }
     }
   },
   "services": {
@@ -931,6 +936,18 @@
     },
     "cycle_screen_type": {
       "message": "A screen of type {type} is not known. Use weather or calendar."
+    },
+    "firmware_none": {
+      "message": "{panel}: no firmware update is offered: {why}."
+    },
+    "firmware_no_url": {
+      "message": "{panel}: Home Assistant has no address the panel can download the firmware from. Set one under Settings → System → Network."
+    },
+    "firmware_no_answer": {
+      "message": "{panel} did not report running {version} within 20 minutes. Check its power and Wi-Fi; it keeps the firmware it runs."
+    },
+    "firmware_refused": {
+      "message": "{panel} did not install {version}: {why}. It keeps the firmware it runs."
     }
   },
   "issues": {

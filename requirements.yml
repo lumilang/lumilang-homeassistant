@@ -664,6 +664,14 @@ requirements:
     depends_on: [HA-25, HA-26, HA-82, SEC-8, SEC-19]
     text: requirements/HA-103.md
 
+  - id: HA-104
+    title: "The integration ships panel firmware, and each panel's update entity installs it from Home Assistant"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [OTA-24, HA-98]
+    text: requirements/HA-104.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next

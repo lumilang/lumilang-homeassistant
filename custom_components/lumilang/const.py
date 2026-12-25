@@ -45,6 +45,8 @@ DN_CTRL: Final = "dn/ctrl"  # one control line (display-fleet panel/CONTROL.md, 
 UP_CTRL: Final = "up/ctrl"
 UP_DEVICE: Final = "up/device"  # what the panel is made of and how it is turned, retained (display-fleet DEV-28)
 UP_SETUP: Final = "up/setup"  # the verdict of a board-settings trial, on images that report one (display-fleet DEV-29)
+DN_UPDATE: Final = "dn/update"  # a manifest url HA offers the panel, never retained (firmware.py, OTA-24)
+UP_UPDATE: Final = "up/update"  # each step of that update as `<percent> <state>`
 
 CONF_PANEL_ID: Final = "panel_id"
 CONF_TRANSPORT: Final = "transport"
