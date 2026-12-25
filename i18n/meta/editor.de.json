@@ -3515,6 +3515,11 @@
     "review": "machine",
     "by": "claude-sonnet-5-5"
   },
+  "store.offline.reason": {
+    "sha": "ce6276fcd0c8",
+    "review": "machine",
+    "by": "claude-opus-5"
+  },
   "store.empty": {
     "sha": "dfc103bf9993",
     "review": "machine",
@@ -3564,6 +3569,11 @@
     "sha": "631a88acaa1d",
     "review": "machine",
     "by": "claude-sonnet-5-5"
+  },
+  "store.preview_failed": {
+    "sha": "cbe0fe46405b",
+    "review": "machine",
+    "by": "claude-opus-5"
   },
   "store.done": {
     "sha": "f7cb2481875c",

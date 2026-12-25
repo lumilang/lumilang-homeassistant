@@ -1,10 +1,19 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../src/api/types";
 import { StorePage } from "../src/store/StorePage";
 import { mountWith } from "./storeHelpers";
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const titles = () => screen.getAllByRole("heading", { level: 4 }).map((h) => h.textContent);
+
+/** happy-dom's IntersectionObserver reports nothing, and a card draws only once one says it is in view. */
+const inView = () => vi.stubGlobal("IntersectionObserver", class {
+  constructor(private told: (seen: { isIntersecting: boolean; target: Element }[]) => void) {}
+  observe(el: Element) { queueMicrotask(() => this.told([{ isIntersecting: true, target: el }])); }
+  unobserve() {}
+  disconnect() {}
+});
 
 describe("the store page", () => {
   it("asks the store only after typing stops, with the words typed", async () => {
@@ -65,5 +74,21 @@ describe("the store page", () => {
     fireEvent.click(screen.getByLabelText("Only what I can bind"));
     await waitFor(() => expect(list).toHaveBeenCalledWith(expect.objectContaining({ bindable_only: true })));
     await waitFor(() => expect(screen.queryByText("Garden irrigation")).toBeNull());
+  });
+
+  it("says on the card why a design cannot be shown, instead of leaving a blank panel", async () => {
+    inView();
+    mountWith(<StorePage />, { api: { storeDocument: async () => { throw new ApiError("bad_document", "bad_document"); } } });
+    const said = await screen.findAllByText("This design cannot be shown: the design is not a valid LumiLang document.");
+    expect(said).toHaveLength(titles().length);
+  });
+
+  it("says what the store answered when its answer cannot be used, and only then that it did not answer", async () => {
+    const page = { state: "offline" as const, reason: "bad_answer", items: [], next: null };
+    mountWith(<StorePage />, { api: { storeList: async () => page } });
+    expect(await screen.findByText(/cannot use its answer: the store answered in a way that cannot be read/)).toBeTruthy();
+    cleanup();
+    mountWith(<StorePage />, { api: { storeList: async () => ({ ...page, reason: "unreachable" }) } });
+    expect(await screen.findByText(/Your store did not answer/)).toBeTruthy();
   });
 });

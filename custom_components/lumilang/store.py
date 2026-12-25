@@ -241,6 +241,8 @@ class Store:
         try:
             doc = parse_document(raw.decode())
         except (UnicodeDecodeError, LumiLangError) as err:
+            # The card can only name the code: the log is where the reason for an unreadable store design is.
+            _LOGGER.warning("store design %s (%s) cannot be read: %s", item, sha[:12], err)
             raise StoreError("bad_document") from err
         return Fetched(
             raw,

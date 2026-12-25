@@ -1,25 +1,39 @@
 /* A store design's card (HA-30): its preview drawn by the pinned renderer, title, author, rating, installs, whether it
  * fits this home's panels, the ports it needs and what is installed. The setup's cards draw with the same preview. */
-import { useRef } from "preact/hooks";
-import type { Board, StoreEntry, StoreItem } from "../api/types";
+import { useRef, useState } from "preact/hooks";
+import { ApiError, type Board, type StoreEntry, type StoreItem } from "../api/types";
 import { useApp } from "../context";
 import { thumbScale } from "../editor/Glass";
 import { GlassShot, useInView, useShot } from "../setup/draw";
 import type { Snapshots } from "../setup/Snapshots";
+import { refusal } from "./RatingInput";
 
 export const versionOf = (p: { label?: string; seq?: number }) => p.label || `v${p.seq ?? 0}`;
 
-/** A version's document on `board`'s glass, drawn once in view; `state`: the values it shows (none: its own). */
+/** A version's document on `board`'s glass, drawn once in view; `state`: the values it shows (none: its own). A design
+ * the integration would not give says why here, so an unreadable or withdrawn one is never a blank panel. */
 export function StorePreview({ entry, version, board, snaps, state, px }: { entry: Pick<StoreEntry, "title">; version: string; board: Board; snaps: Snapshots | null; state?: Record<string, unknown>; px?: number }) {
-  const { api } = useApp();
+  const { t, api } = useApp();
   const ref = useRef<HTMLDivElement>(null);
   const visible = useInView(ref);
+  const [refused, setRefused] = useState<string | null>(null);
   const key = state ? `${version}:${JSON.stringify(state)}` : version;
   const drawn = useShot(snaps, key, async () => {
-    const document = await api.storeDocument!(version);
-    return { screen: { document, state: state ?? {}, page: 0 }, crop: "glass" };
+    try {
+      const document = await api.storeDocument!(version);
+      setRefused(null);
+      return { screen: { document, state: state ?? {}, page: 0 }, crop: "glass" };
+    } catch (e) {
+      setRefused(e instanceof ApiError ? e.code : "unknown");
+      throw e;
+    }
   }, visible);
-  return <div class="gl" ref={ref}><GlassShot board={board} px={px ?? thumbScale(board)} drawn={drawn} label={entry.title} /></div>;
+  return (
+    <>
+      <div class="gl" ref={ref}><GlassShot board={board} px={px ?? thumbScale(board)} drawn={drawn} label={entry.title} /></div>
+      {refused && <p class="alert warn" role="status">{t("store.preview_failed", { reason: refusal(t, refused) })}</p>}
+    </>
+  );
 }
 
 /** Whether the item suits one of `boards` (an item naming none suits any). */

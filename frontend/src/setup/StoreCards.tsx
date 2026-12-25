@@ -1,11 +1,11 @@
-/* The setup's cards from the person's own store (display-fleet HA-30): read-only previews drawn by the pinned renderer,
+/* The setup's cards from the person's own store (HA-30): read-only previews drawn by the pinned renderer,
  * the first nine fetched as they come into view. Without an address nothing shows; an unreachable store says so, and the
  * pinned cards above stay. A card shows its design on a panel as a screen file with the sample values it carries, and
  * says which version it installed; the person's own entities for its values are a later step (HA-76). @req HA-30 @req HA-76 */
 import { useEffect, useState } from "preact/hooks";
 import { ApiError, type Board, type Panel, type StoreEntry, type StoreList } from "../api/types";
 import { useApp } from "../context";
-import { STRINGS, type Key } from "../i18n";
+import { refusal } from "../store/RatingInput";
 import { StorePreview, versionOf } from "../store/StoreCard";
 import type { Snapshots } from "./Snapshots";
 
@@ -26,7 +26,12 @@ export function StoreCards({ board, snaps }: { board: Board; snaps: Snapshots | 
   return (
     <section aria-labelledby="df-setup-store">
       <h3 class="sect" id="df-setup-store">{t("store.title")}</h3>
-      {list.state === "offline" && <div class="alert warn" role="status"><b>{t("store.offline")}</b> {t("store.offline.body")}</div>}
+      {list.state === "offline" && (
+        <div class="alert warn" role="status">
+          <b>{t("store.offline")}</b>{" "}
+          {list.reason && list.reason !== "unreachable" ? t("store.offline.reason", { reason: refusal(t, list.reason) }) : t("store.offline.body")}
+        </div>
+      )}
       {list.state === "ok" && !list.items.length && <p class="muted">{t("store.empty")}</p>}
       <div class="bgrid thumbs">
         {list.items.slice(0, SHOWN).map((e) => <StoreCard key={e.version} entry={e} board={board} snaps={snaps} installed={() => setAgain((n) => n + 1)} />)}
@@ -75,9 +80,7 @@ function ShowOnPanel({ entry, done }: { entry: StoreEntry; done: () => void }) {
       setOpen(false);
       done();
     } catch (e) {
-      const code = e instanceof ApiError ? e.code : "unknown";
-      const key = `store.err.${code}`;
-      setNote({ bad: true, text: t("store.err", { reason: key in STRINGS.en ? t(key as Key) : code }) });
+      setNote({ bad: true, text: t("store.err", { reason: refusal(t, e instanceof ApiError ? e.code : "unknown") }) });
     } finally { setBusy(false); }
   };
   return (

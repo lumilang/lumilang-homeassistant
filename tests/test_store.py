@@ -164,6 +164,16 @@ async def test_a_document_no_panel_accepts_is_refused(hass, fake):
     assert err.value.code == "bad_document"
 
 
+async def test_a_design_in_an_older_document_format_is_refused_and_the_log_says_why(hass, fake, caplog):
+    """A design published before `facet` became `lumilang`: the card names the code, the log the reason."""
+    fake.blob = _blob({"facet": 1, "id": "clock", "root": {"type": "label", "id": "a", "text": "12:00"}})
+    with pytest.raises(store.StoreError) as err:
+        await store.Store(hass, fake.base).async_document(VER)
+    assert err.value.code == "bad_document"
+    said = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert any("cannot be read" in m and "'lumilang' must be 1" in m and ITEM in m for m in said), said
+
+
 async def test_bytes_that_do_not_hash_to_their_address_are_refused(hass, fake):
     fake.tamper = True
     with pytest.raises(store.StoreError) as err:
