@@ -1,0 +1,82 @@
+# Each copy of another LumiLang repository (the virtual panel, the ha and std libraries, the write-out, the theme, the
+# `while` schema cut, the register pin) against its source's main, daily: one issue lists what main would change and how
+# to refresh it, and closes when nothing is behind (scripts/vendor_fresh.py). Never on a pull request: a merge in another
+# repository must not turn one red. A run that cannot build or compare is red.
+name: vendor fresh
+on:
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+jobs:
+  heads:
+    # Our runners for trusted code, GitHub's for a fork's pull request (lumilang/.github README, Runner choice).
+    runs-on: &runner ${{ (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (startsWith(github.event_name, 'pull_request') && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","lumilang"]') || 'ubuntu-latest' }}
+    timeout-minutes: 3
+    outputs:
+      firmware: ${{ steps.heads.outputs.firmware }}
+      interfaces: ${{ steps.heads.outputs.interfaces }}
+    steps:
+      - id: heads
+        env:
+          TOKEN: ${{ secrets.LUMILANG_READ_TOKEN }}
+        run: |
+          auth="Authorization: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          for repo in firmware interfaces; do
+            sha=$(git -c http.extraHeader="$auth" ls-remote "https://github.com/lumilang/lumilang-$repo.git" refs/heads/main | cut -f1)
+            [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "lumilang-$repo: no main"; exit 1; }
+            echo "$repo=$sha" >> "$GITHUB_OUTPUT"
+          done
+  build:
+    needs: heads
+    uses: ./.github/workflows/lumilang.yml
+    with:
+      commit: ${{ needs.heads.outputs.firmware }}
+    secrets: inherit
+  compare:
+    needs: [heads, build]
+    runs-on: *runner
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: lumilang/lumilang-tools
+          path: tools
+          token: ${{ secrets.LUMILANG_READ_TOKEN }}
+          sparse-checkout: packages
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/lumilang
+          key: ${{ needs.build.outputs.key }}
+          fail-on-cache-miss: true
+      - id: fresh
+        env:
+          INTERFACES: ${{ needs.heads.outputs.interfaces }}
+        run: |
+          code=0
+          python3 scripts/vendor_fresh.py --built "$RUNNER_TEMP/lumilang" --tools tools --interfaces "$INTERFACES" \
+            --report "$RUNNER_TEMP/report.md" || code=$?
+          [ "$code" = 0 ] || [ "$code" = 3 ] || exit "$code"
+      - uses: actions/github-script@v7
+        env:
+          REPORT: ${{ runner.temp }}/report.md
+        with:
+          script: |
+            const title = "Vendored copies are behind their sources";
+            const body = require("fs").readFileSync(process.env.REPORT, "utf8");
+            const { owner, repo } = context.repo;
+            const open = (await github.rest.issues.listForRepo({ owner, repo, state: "open", creator: "github-actions[bot]", per_page: 100 }))
+              .data.find((issue) => issue.title === title);
+            const behind = !body.startsWith("Every copy is fresh.");
+            if (behind && open) await github.rest.issues.update({ owner, repo, issue_number: open.number, body });
+            else if (behind) await github.rest.issues.create({ owner, repo, title, body });
+            else if (open) await github.rest.issues.update({ owner, repo, issue_number: open.number, body, state: "closed" });

@@ -33,8 +33,8 @@ from .const import CONF_TRANSPORT, DOMAIN, TRANSPORT_VIRTUAL, WS_BUNDLE
 from .messages import send_translated
 from .virtual import BUS
 
-VIRTUAL_FW = "0.1.3+400fe4b5.5ddaf56"  # the shipped bundle.json names it (vp_pin_check.py)
-VIRTUAL_SHA256 = "0950242001564cf88312637f4301f57256dd0c76d002a13b33e444c82a8c8dc9"
+VIRTUAL_FW = "0.1.3+27f94749.1421373"  # the shipped bundle.json names it (vp_pin_check.py)
+VIRTUAL_SHA256 = "0a326f86cc8301621e656e68a93f3ac5b04de44f7bac9662ca117c8a996f4c49"
 TGZ = Path(__file__).parent / "vendor" / "virtual-panel.tgz"
 FW = re.compile(r"[0-9A-Za-z][0-9A-Za-z.+-]{0,30}")  # mkwebsim.py's, never "." or "..": a board's fw names a folder
 FILES = ("render.wasm", "wasi.js", "panel.js", "bundle.json", "LICENSES")
