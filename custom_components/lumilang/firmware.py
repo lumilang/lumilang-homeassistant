@@ -65,9 +65,10 @@ class Bundle:
     def version_for(self, data: PanelData) -> str | None:
         """What the panel would take: its chip's version, when an image here is signed with the key it checks.
 
-        A panel that names no key checks no signature and refuses every offer (OTA-24)."""
-        chip, key = image_of(data)
-        if not isinstance(chip, str) or not key or key not in self.keys.get(chip, {key}):
+        A panel that names no key checks no signature and refuses every offer (OTA-24). One that sleeps between wakes
+        would miss an offer, so it is made none and keeps asking the store by itself."""
+        chip, key, sleeps = image_of(data)
+        if sleeps or not isinstance(chip, str) or not key or key not in self.keys.get(chip, {key}):
             return None
         return self.versions.get(chip)
 
@@ -88,9 +89,11 @@ class Bundle:
         return self.files.get(name)
 
 
-def image_of(data: PanelData) -> tuple[Any, Any]:
-    """The panel's chip and the digest of the key its running image checks updates with (health `ota_key`)."""
-    return data.announce.get("model"), (data.health or {}).get("ota_key")
+def image_of(data: PanelData) -> tuple[Any, Any, bool]:
+    """The panel's chip, the digest of the key its running image checks updates with (health `ota_key`), and whether
+    it sleeps between wakes (up/power's `interval_s`)."""
+    sleeps = bool((data.power or {}).get("interval_s"))
+    return data.announce.get("model"), (data.health or {}).get("ota_key"), sleeps
 
 
 def read_bundle(folder: Path = FOLDER) -> Bundle:
@@ -165,20 +168,21 @@ def _stamp(folder: Path) -> float | None:
 async def async_bundle(hass: HomeAssistant) -> Bundle:
     """The one bundle, its view registered on first use; read again in place when bundle.json changed on disk."""
     data = hass.data.setdefault(DOMAIN, {})
-    stamp = await hass.async_add_executor_job(_stamp, FOLDER)
-    bundle: Bundle | None = data.get("firmware")
-    if bundle is None or bundle.stamp != stamp:
-        fresh = await hass.async_add_executor_job(read_bundle, FOLDER)
-        fresh.stamp = stamp
-        if fresh.problem and stamp is not None:
-            _LOGGER.warning("Panel firmware updates are off: %s", fresh.problem)
-        if bundle is None:
-            data["firmware"] = bundle = fresh
-            hass.http.register_view(FirmwareView(bundle))
-        else:
-            fresh.links = bundle.links
-            bundle.__dict__.update(fresh.__dict__)
-    return bundle
+    async with data.setdefault("firmware_reading", asyncio.Lock()):  # panels start together: one bundle, one view
+        stamp = await hass.async_add_executor_job(_stamp, FOLDER)
+        bundle: Bundle | None = data.get("firmware")
+        if bundle is None or bundle.stamp != stamp:
+            fresh = await hass.async_add_executor_job(read_bundle, FOLDER)
+            fresh.stamp = stamp
+            if fresh.problem and stamp is not None:
+                _LOGGER.warning("Panel firmware updates are off: %s", fresh.problem)
+            if bundle is None:
+                data["firmware"] = bundle = fresh
+                hass.http.register_view(FirmwareView(bundle))
+            else:
+                fresh.links = bundle.links
+                bundle.__dict__.update(fresh.__dict__)
+        return bundle
 
 
 class Install:
@@ -187,6 +191,8 @@ class Install:
     def __init__(self, panel: DisplayPanel, version: str, progress: Callable[[int | None], None]) -> None:
         self.panel, self.version, self.progress = panel, version, progress
         self.done: asyncio.Future[str | None] = asyncio.get_running_loop().create_future()  # None: running it
+        self.restarted = not self.rolled_back()  # a panel names a rollback until its next update: one from before
+        # this install is its outcome only once the panel has restarted into the image again
 
     @callback
     def heard_step(self, payload: str) -> None:
@@ -194,11 +200,15 @@ class Install:
         if self.done.done() or not percent.isdigit():
             return
         if state in GOING:
+            self.restarted = self.restarted or state.endswith("restarting")
             self.progress(int(percent))
         elif state == "already up to date":  # it runs the version: done once it has kept it (heard_panel)
             self.heard_panel()
         else:
             self.done.set_result(state)
+
+    def rolled_back(self) -> bool:
+        return (self.panel.data.health or {}).get("rolled_back") == self.version
 
     def running(self) -> bool:
         """The new image runs and has kept itself: until then the panel may still roll it back."""
@@ -211,7 +221,7 @@ class Install:
             return
         if self.running():
             self.done.set_result(None)
-        elif (self.panel.data.health or {}).get("rolled_back") == self.version:
+        elif self.restarted and self.rolled_back():
             why = (self.panel.data.health or {}).get("rolled_back_why")
             self.done.set_result(f"rolled back: {why}" if why else "rolled back")
 

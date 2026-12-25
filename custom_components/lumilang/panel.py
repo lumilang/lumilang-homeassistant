@@ -243,7 +243,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self.replies = control.Replies()  # control commands waiting for the panel's `@@` line
         self.update_steps: Callable[[str], None] | None = None  # a firmware install's ear for up/update
         self.firmware_refused: str | None = None  # the shipped version it called older than what it ran; kept
-        self._managed_for: tuple[Any, Any] | None = None  # the chip and image key the last dn/update word was for
+        self._managed_for: tuple[Any, Any, bool] | None = None  # the image_of the last dn/update word was for
         self.cycle = Cycle(self)
         self._status: str | None = None  # up/status as last said
         self._has_health = False  # it publishes up/health, so a silence longer than HEALTH_STALE means it is gone
@@ -806,7 +806,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
 
         Only on HA's own broker, where removal clears it, and only while the bundle carries an image for the panel's
         chip signed with the panel's key: its health names the key, so nothing is said before the first one."""
-        if self.data.health is None:
+        if self.data.health is None or self.preview is not None:  # a preview holds what is sent: the next health asks
             return
         self._managed_for = firmware.image_of(self.data)
         if self.config_entry.data.get(CONF_TRANSPORT, TRANSPORT_HA) != TRANSPORT_HA:
@@ -814,7 +814,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         bundle = await firmware.async_bundle(self.hass)
         word = firmware.MANAGED if bundle.version_for(self.data) else ""
         try:
-            await self.transport.async_publish(self.topic(DN_UPDATE), word, retain=True)
+            await self.async_send(DN_UPDATE, word, retain=True)  # sent again when the broker missed or lost it
         except HomeAssistantError as err:
             _LOGGER.warning("%s: firmware word not sent: %s", self.panel_id, err)
 

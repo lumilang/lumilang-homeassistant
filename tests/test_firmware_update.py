@@ -10,8 +10,10 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+from unittest.mock import AsyncMock
 
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.setup import async_setup_component
 import pytest
 
 from custom_components.lumilang import firmware
@@ -132,6 +134,48 @@ async def test_a_rollback_is_an_error_naming_the_reason(hass, mqtt_mock, panel):
     await settle()
     state = hass.states.get(ENTITY)
     assert state.state == "on" and state.attributes["in_progress"] is False
+
+
+async def test_a_rollback_from_before_the_press_does_not_end_the_next_try(hass, mqtt_mock, panel):
+    before = {**health(OLD), "rolled_back": NEW, "rolled_back_why": "crash loop"}
+    fire(hass, "up/health", before)
+    task, _offer = await start_install(hass, mqtt_mock)
+    fire(hass, "up/update", "40 downloading")
+    fire(hass, "up/health", before)
+    await settle()
+    assert not task.done()
+    fire(hass, "up/update", "100 installed - restarting")
+    fire(hass, "up/health", before)
+    with pytest.raises(HomeAssistantError, match="crash loop"):
+        await asyncio.wait_for(task, 5)
+
+
+async def test_a_panel_that_sleeps_is_offered_nothing_and_keeps_its_store(hass, mqtt_mock, panel):
+    fire(hass, "up/power", {"interval_s": 900})
+    fire(hass, "up/health", health(OLD))
+    await hass.async_block_till_done()
+    assert hass.states.get(ENTITY).attributes["latest_version"] is None
+    assert published(mqtt_mock, "dn/update")[-1] == ("", True)
+
+
+async def test_panels_that_start_together_share_one_bundle(hass, mqtt_mock, bundle_folder):
+    assert await async_setup_component(hass, "http", {})
+    first, second = await asyncio.gather(firmware.async_bundle(hass), firmware.async_bundle(hass))
+    assert first is second
+
+
+async def test_the_managed_word_a_dead_broker_missed_is_sent_again(hass, mqtt_mock, panel, monkeypatch):
+    runtime = panel.runtime_data
+    with monkeypatch.context() as dead:
+        dead.setattr(runtime.transport, "async_publish", AsyncMock(side_effect=HomeAssistantError("gone")))
+        fire(hass, "up/health", health(OLD, DEV_KEY))
+        await hass.async_block_till_done()
+        fire(hass, "up/health", health(OLD))
+        await hass.async_block_till_done()
+    before = len(published(mqtt_mock, "dn/update"))
+    fire(hass, "up/status", "online")
+    await hass.async_block_till_done()
+    assert published(mqtt_mock, "dn/update")[before:] == [("managed", True)]
 
 
 async def test_a_refusal_is_an_error_naming_the_panels_reason(hass, mqtt_mock, panel):
