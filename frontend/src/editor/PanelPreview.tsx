@@ -194,6 +194,15 @@ export function ownsDrag(nodes: { x: number; y: number; w: number; h: number; ge
 const READ_MS = 40;
 
 /**
+ * How often a glass with nothing moving asks the renderer for a frame. It then asks for no animation frame at all, so
+ * the browser stops driving it and the tab goes quiet; a frame the renderer draws, an edit, a patch, a message from the
+ * session, a touch and a page turn all wake it to one render an animation frame again. Only a document that starts
+ * moving on the renderer's own clock (a minute rolling over on a clock face, an icon that arrived) waits, and never
+ * longer than this. Longer than READ_MS, so a wake covers a pointer read.
+ */
+const IDLE_MS = 250;
+
+/**
  * Square pixels when the glass is drawn at a whole number of device pixels per panel pixel; smooth scaling otherwise,
  * where nearest-neighbour makes some rows and columns twice as thick as others (a 2x renderer, display-fleet PR 1189, is the real fix).
  */
@@ -207,7 +216,7 @@ export function PanelPreview(p: PreviewProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   // The running renderer: its inbox (dn/ leaves), a frame drawn now rather than at the next animation frame, and the
   // screen sent but not yet on the glass.
-  const live = useRef<{ send: (leaf: string, payload: string) => void; kick: () => void; busy: () => boolean } | null>(null);
+  const live = useRef<{ send: (leaf: string, payload: string) => void; kick: () => void; busy: () => boolean; wake: () => void } | null>(null);
   // A screen shown while a frame is drawing: sent once it is done, so a frame draws only screens sent before it began.
   const held = useRef<{ s: Screen; laid: LaidPage } | null>(null);
   const pending = useRef<{ s: Screen; laid: LaidPage; seq: number } | null>(null);
@@ -244,7 +253,20 @@ export function PanelPreview(p: PreviewProps) {
   const [at1x, setAt1x] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    let on = true, raf = 0, panel: any = null, meter: any = null, next: any = null, wait = 0, refusal = "";
+    let on = true, raf = 0, beat = 0, panel: any = null, meter: any = null, next: any = null, wait = 0, refusal = "";
+    // When something last changed: a frame the renderer drew, or anything sent to it. Until IDLE_MS after that the
+    // glass draws on every animation frame; after it, every IDLE_MS on a timer and on no animation frame at all, so a
+    // still glass costs four renders a second rather than sixty and leaves the browser's frame pipeline alone.
+    let awake = performance.now(), parked = false;
+    // Set once the renderer runs: one more animation frame of the pump below.
+    let resume: (() => void) | null = null;
+    const wake = () => {
+      awake = performance.now();
+      if (!parked || !on || !resume) return;
+      parked = false;
+      clearTimeout(beat);
+      resume();
+    };
     let session: { stop: () => void; emit: (l: string, p: string) => Promise<void> } | null = null;
     live.current = null;
     pending.current = null;
@@ -262,6 +284,7 @@ export function PanelPreview(p: PreviewProps) {
       if (on && said.s !== "failed") console.error(LOG, why, e);
       say({ s: "failed", why, reason });
       cancelAnimationFrame(raf);
+      clearTimeout(beat);
       clearTimeout(wait);
       live.current = null;
       session?.stop();
@@ -282,6 +305,7 @@ export function PanelPreview(p: PreviewProps) {
       if (leaf === "lumilang/patch") patches.push(payload);
       else { kept.delete(leaf); kept.set(leaf, payload); if (leaf === "lumilang/state") patches = []; }
       delivers.forEach((d) => d(leaf, payload));
+      wake(); // a document, state, patch or theme the renderer has not drawn yet: frames at full rate again
     };
     (async () => {
       try {
@@ -360,12 +384,14 @@ export function PanelPreview(p: PreviewProps) {
         const put = (f: { image: ImageData | null; dirty: [number, number, number, number] }) => { if (f.image) ctx.putImageData(f.image, 0, 0, ...f.dirty); };
         const step = async (now: number) => {
           if (!on || busy || said.s === "failed") return;
+          (globalThis as { __dfPerf?: { tick?(): void } }).__dfPerf?.tick?.(); // perf/run.mjs counts an idle glass's callbacks
           busy = true;
           cancelAnimationFrame(raf);
           let again: { s: Screen; laid: LaidPage } | null = null;
           try {
             const drawing = sent.current, dt = now - last;
             pumped.current += Math.max(0, dt);
+            (globalThis as { __dfPerf?: { render?(): void } }).__dfPerf?.render?.(); // perf/run.mjs counts an idle glass's renders
             let f = await panel.frame(dt); // null: nothing changed
             if (meter !== panel) await meter.frame(dt); // its clock and tree follow the glass's, unseen
             if (next) {
@@ -375,6 +401,7 @@ export function PanelPreview(p: PreviewProps) {
               if (g) { panel = next; next = null; size(2); f = g; }
             }
             last = now;
+            if (f) awake = now; // it drew: something is moving, so keep asking every frame
             crashes = 0;
             again = refused.current && level.current < LEVELS ? shown.current : null; // too big with its marks: fewer
             if (refused.current && first && !again) throw new LoadError("refused", `the panel refused the document${refusal ? ` (${refusal})` : ""}`);
@@ -398,12 +425,19 @@ export function PanelPreview(p: PreviewProps) {
           }
           busy = false;
           if (!on) return;
-          raf = requestAnimationFrame(step);
+          // Nothing has changed for IDLE_MS and nothing is waiting: ask for no animation frame, so the browser stops
+          // driving this glass, and ask the renderer again on a timer. It is still asked, so its own clock moves and a
+          // document that animates by itself goes on; `dt` carries the whole gap, so that clock is right either way.
+          // Anything that changes calls wake(), which goes back to one render an animation frame. @req HA-1
+          parked = now - awake > IDLE_MS && !pending.current && !held.current && !next;
+          if (parked) beat = setTimeout(() => { parked = false; step(performance.now()); }, IDLE_MS) as unknown as number;
+          else raf = requestAnimationFrame(step);
           const h = held.current;
           if (h) { held.current = null; show(h.s, h.laid); }
           else if (again) { level.current++; show(again.s, again.laid); }
         };
-        live.current = { send: inbox, kick: () => step(performance.now()), busy: () => busy };
+        resume = () => { raf = requestAnimationFrame(step); };
+        live.current = { send: inbox, kick: () => step(performance.now()), busy: () => busy, wake };
         if (!p.session && latest.current.screen && latest.current.laid) show(latest.current.screen, latest.current.laid);
         raf = requestAnimationFrame(step);
       } catch (e) {
@@ -416,6 +450,7 @@ export function PanelPreview(p: PreviewProps) {
       pending.current = null;
       sessionRef.current = null;
       cancelAnimationFrame(raf);
+      clearTimeout(beat);
       clearTimeout(wait);
       session?.stop();
       panel?.close?.();
@@ -478,6 +513,7 @@ export function PanelPreview(p: PreviewProps) {
       const from = pumped.current;
       panel.touch(sx, sy, down);
       if (glass !== panel) glass.touch(sx, sy, down);
+      live.current?.wake(); // as `finger`: a sample the renderer has not read yet
       for (let i = 0; i < 120 && live.current && pumped.current - from < READ_MS; i++) await new Promise<void>((r) => requestAnimationFrame(() => r()));
     };
     // A drag that starts on a slider (gesture "exclude") moves the slider, not the scroller: start in the scroller's own corner instead.
@@ -525,6 +561,7 @@ export function PanelPreview(p: PreviewProps) {
     const c = canvas.current as any;
     c?._panel?.touch?.(x, y, down);
     if (c?._meter && c._meter !== c._panel) c._meter.touch(x, y, down);
+    live.current?.wake(); // the renderer reads its pointer on its own clock: frames at full rate until it has
   };
   /** A page verb the renderer emitted (a header step, a dot's page.show): the glass turned, and the editor follows. */
   const turned = (payload: string) => {
