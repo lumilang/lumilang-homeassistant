@@ -64,11 +64,11 @@ async def test_the_time_goes_out_on_start_on_coming_online_and_hourly_never_reta
     assert len(_times(mqtt_mock)) == 2
     for minute in range(1, 60):  # never per minute
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=minute))
-        await hass.async_block_till_done()
+        await hass.async_block_till_done(wait_background_tasks=True)
     assert len(_times(mqtt_mock)) == 2
     assert timedelta(hours=1) == CLOCK_EVERY
-    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(hours=1, seconds=1), fire_all=True)
-    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(hours=1, seconds=1))
+    await hass.async_block_till_done(wait_background_tasks=True)  # a timer's job runs as a background task
     assert len(_times(mqtt_mock)) == 3, "once an hour"
 
 
@@ -76,6 +76,6 @@ async def test_a_panel_known_offline_is_sent_no_time(hass, mqtt_mock, panel_entr
     fire(hass, "up/status", "offline")
     await hass.async_block_till_done()
     sent = len(_times(mqtt_mock))
-    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(hours=1, seconds=1), fire_all=True)
-    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(hours=1, seconds=1))
+    await hass.async_block_till_done(wait_background_tasks=True)  # a timer's job runs as a background task
     assert len(_times(mqtt_mock)) == sent
