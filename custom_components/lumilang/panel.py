@@ -30,6 +30,7 @@ from homeassistant.helpers.event import (
     async_call_later,
     async_track_device_registry_updated_event,
     async_track_state_change_event,
+    async_track_time_interval,
 )
 from homeassistant.helpers.script import SCRIPT_MODE_PARALLEL, Script
 from homeassistant.helpers.start import async_at_started
@@ -151,6 +152,8 @@ def digest(text: str) -> str:
         value = ((value ^ byte) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
     return f"{value:016x}"
 
+
+CLOCK_EVERY = timedelta(hours=1)  # the time goes out this often while a panel is online; never per minute (HA-40)
 
 OPTIMISE_INLINE = 32_000  # bytes: a smaller document is optimised on the loop (~20 ms), a larger one in the executor
 
@@ -383,6 +386,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._loaded = True
         await self._async_send_theme()
         await self._async_send_time()
+        await self._async_send_clock()
+        self._unsubs.append(async_track_time_interval(self.hass, self._async_send_clock, CLOCK_EVERY))
         await self.cycle.async_start()
         self._watch_away()  # one never heard from at all is away too
 
@@ -684,6 +689,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         status = payload.strip().lower()
         if status == "online" and not _retained:
             self._catch_up()  # a panel back on the broker reads its retained copy: it must be the current one
+            self.hass.async_create_task(self._async_send_clock(), eager_start=True)  # it has subscribed: told now
         if status == "online" and self._status != "online":
             self.table.clear()  # a restarted panel counts from HA's clock again: its old stamps mean nothing
         was_asleep = self.sleeping
@@ -940,16 +946,22 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             return
         self._theme_sent = payload
 
-    async def _async_send_time(self) -> None:
-        """Publish HA's time zone, retained, when it changed: the panel's own clock converts in it (HA-40)."""
+    async def _zone(self) -> dict[str, str] | None:
+        """HA's time zone as the panel takes it, `{"tz", "posix"}`; None: a transport with no clock, or no rule."""
         if not getattr(self.transport, "has_clock", True):
-            return
+            return None
         tz = self.hass.config.time_zone
         posix = await self.hass.async_add_executor_job(timezone.posix_rule, tz)
         if posix is None:
             _LOGGER.warning("%s: time zone %s has no POSIX rule; the panel keeps its own", self.panel_id, tz)
+            return None
+        return {"tz": tz, "posix": posix}
+
+    async def _async_send_time(self) -> None:
+        """Publish HA's time zone, retained, when it changed: the panel's own clock converts in it (HA-40)."""
+        if (zone := await self._zone()) is None:
             return
-        payload = json.dumps({"tz": tz, "posix": posix}, separators=(",", ":"))
+        payload = json.dumps(zone, separators=(",", ":"))
         if payload == self._time_sent:
             return
         try:
@@ -959,6 +971,17 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             _LOGGER.warning("%s: time zone not sent: %s", self.panel_id, err)
             return
         self._time_sent = payload
+
+    async def _async_send_clock(self, *_args: Any) -> None:
+        """Publish the zone with the time, not retained: a panel no time server answers sets its clock from it. Only on
+        the panel coming online, HA starting it and hourly; a retained time is stale on the next connect (HA-40)."""
+        if self.data.online is False or (zone := await self._zone()) is None:
+            return
+        payload = json.dumps({**zone, "utc": round(time.time(), 3)}, separators=(",", ":"))
+        try:
+            await self.transport.async_publish(self.topic(DN_TIME), payload, retain=False, qos=0)
+        except HomeAssistantError as err:
+            _LOGGER.debug("%s: time not sent: %s", self.panel_id, err)
 
     @callback
     def _on_core_config(self, _event: Event) -> None:
