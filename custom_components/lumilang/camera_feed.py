@@ -55,6 +55,7 @@ MAX_SOURCE_PIXELS = 50_000_000  # a source over it is refused before decode (PLG
 JPEG_QUALITY = 75
 FORMAT_SECONDS = 60.0  # a format nobody asked for this long is no longer encoded
 SLOW_FACTOR = 4  # a picture whose fetch took t s is fetched at most every SLOW_FACTOR * t s
+FAILED_MAX_SECONDS = 60.0  # a source that keeps failing is tried after 2, 4, 8 ... s, at most this
 LV_IMAGE_HEADER_MAGIC = 0x19
 LV_COLOR_FORMAT_RGB565 = 0x12
 ISSUE_HTTP = "camera_http"
@@ -181,13 +182,15 @@ class Slot:
     fetched: float | None = None  # monotonic start of the last fetch
     took: float = 0.0  # s the last fetch and encode took
     error: str | None = None
+    failures: int = 0  # fetches failed in a row
     task: asyncio.Task[None] | None = None
 
     def wait(self, now: float) -> float:
         """Seconds until a fetch may start: 0 when it may now."""
         if self.fetched is None:
             return 0.0
-        return max(0.0, self.fetched + max(self.pace, SLOW_FACTOR * self.took) - now)
+        failing = min(FAILED_MAX_SECONDS, 2.0**self.failures) if self.failures else 0.0
+        return max(0.0, self.fetched + max(self.pace, SLOW_FACTOR * self.took, failing) - now)
 
     def due(self, now: float) -> bool:
         return self.task is None and self.wait(now) == 0.0
@@ -259,7 +262,7 @@ class CameraFeed:
 
     async def _fetch(self, slot: Slot) -> None:
         """One snapshot, encoded in every format asked for; on failure the last frames stay."""
-        started = monotonic()
+        started, before = monotonic(), slot.error
         try:
             async with asyncio.timeout(FETCH_SECONDS):
                 raw = await _snapshot(self.hass, slot.entity_id, *slot.box)
@@ -272,11 +275,13 @@ class CameraFeed:
             slot.error = str(err)
         except (HomeAssistantError, OSError, ValueError) as err:
             slot.error = "source unreachable"
-            _LOGGER.warning("Camera %s: %s", slot.entity_id, blanked(str(err)))
+            if before != slot.error:  # once a run of failures, not once a request
+                _LOGGER.warning("Camera %s: %s", slot.entity_id, blanked(str(err)))
         else:
             slot.error = None
         finally:
             slot.took = monotonic() - started
+            slot.failures = slot.failures + 1 if slot.error else 0
             slot.task = None
         if slot.error:
             _LOGGER.debug("Camera %s: %s", slot.entity_id, slot.error)

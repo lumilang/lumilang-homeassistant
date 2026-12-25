@@ -163,10 +163,15 @@ async def test_a_fetch_that_failed_is_tried_again_on_the_next_request(
     url = await show_camera(hass, mqtt_mock, {"camera": "camera.door"})
     client = await hass_client_no_auth()
     assert (await client.get(token_path(url))).status == HTTPStatus.SERVICE_UNAVAILABLE
+    again = await client.get(token_path(url))
+    assert again.headers["Retry-After"] == "2" and snapshot.await_count == 1  # a failed source rests 2 s
+    clock.now += 2
+    assert (await client.get(token_path(url))).headers["Retry-After"] == "4"  # then 4 s, doubling to a minute
     snapshot.side_effect = None
     snapshot.return_value = png()
+    clock.now += 4
     assert (await client.get(token_path(url))).status == HTTPStatus.OK
-    assert snapshot.await_count == 2
+    assert snapshot.await_count == 3
 
 
 async def test_a_binding_pace_slows_the_picture(hass, mqtt_mock, panel_entry, hass_client_no_auth, clock, snapshot):
@@ -229,7 +234,7 @@ async def test_no_snapshot_is_503_and_diagnostics_hide_it(hass, mqtt_mock, panel
     with patch.object(camera_feed, "_snapshot", AsyncMock(side_effect=OSError("down"))):
         url = await show_camera(hass, mqtt_mock, {"camera": "camera.door"})
         answer = await (await hass_client_no_auth()).get(token_path(url))
-    assert answer.status == HTTPStatus.SERVICE_UNAVAILABLE and answer.headers["Retry-After"] == "1"
+    assert answer.status == HTTPStatus.SERVICE_UNAVAILABLE and answer.headers["Retry-After"] == "2"
     from custom_components.lumilang.diagnostics import async_get_config_entry_diagnostics
 
     diag = await async_get_config_entry_diagnostics(hass, panel_entry)
