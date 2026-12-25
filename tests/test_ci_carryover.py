@@ -35,8 +35,11 @@ INPUTS = (
 
 
 def commit(repo: Path, message: str) -> None:
+    # Signing and hooks are off: a runner whose global git config sets either would fail these commits.
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-    subprocess.run(["git", "commit", "-q", "--no-verify", "-m", message], cwd=repo, check=True)
+    subprocess.run(
+        ["git", "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", message], cwd=repo, check=True
+    )
 
 
 @pytest.fixture
