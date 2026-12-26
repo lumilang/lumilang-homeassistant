@@ -274,9 +274,8 @@ class Sightings:
         if reason == "join_gone":
             raise messages.error("pairing_gone")
         errors = result.get("errors") or {}
-        if CONF_CODE in errors:  # the panel draws a new code after each one it refused; six digits did reach it
-            sent = discovery_lan.CODE.fullmatch("".join((code or "").split()))
-            raise messages.error("pairing_code_renewed" if sent else "pairing_code_wrong")
+        if (wrong := errors.get(CONF_CODE)) is not None:  # the flow already told wrong from renewed (every third)
+            raise messages.error(f"pairing_{wrong}")
         raise messages.error("cannot_add", panel_id=panel_id, reason=reason or errors)
 
     async def async_forget(self, panel_ids: list[str]) -> list[str]:

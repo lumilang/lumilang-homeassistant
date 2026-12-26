@@ -67,7 +67,7 @@ async def test_a_wrong_code_adds_nothing_and_the_panel_keeps_waiting(hass, broke
     panel, _flow = await _card(hass, broker, guest)
     wrong = f"{(int(panel.code) + 1) % 10**6:06d}"
     message = await _add(hass, hass_ws_client, panel, wrong)
-    assert message["error"]["translation_key"] == "pairing_code_renewed"
+    assert message["error"]["translation_key"] == "pairing_code_wrong"
     assert not hass.config_entries.async_entries(DOMAIN) and _row(hass)
     assert (await _add(hass, hass_ws_client, panel, panel.code))["success"]
 
