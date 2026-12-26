@@ -1,4 +1,6 @@
-"""The broker panels sign in to inside Home Assistant (HA-62, HA-105): MQTT 3.1.1 over a WebSocket, no port of its own.
+"""The broker panels sign in to inside Home Assistant (HA-62, HA-105): MQTT 3.1.1 over a WebSocket, which opens no
+port of its own. An installation updated from a version that listened on a LAN port keeps that port for the panels
+that were on it, and for nothing else, until each has moved to the WebSocket (HA-108).
 
 A panel reads only `disp/<its id>/dn/#` and writes only `disp/<its id>/up/#`, so nothing is ever routed from one
 panel to another: Home Assistant's publishes go to the one panel they name, and a panel's go to Home Assistant's
@@ -10,7 +12,7 @@ behind it (this broker, or the relay to the configured one) changes nothing a li
 A panel signs in as `guest`, with no password, for GUEST_FOR s (SEC-36): with an id no login or panel holds, to join
 (publish its live `up/announce` and `up/adopt`, read its `dn/adopt`); with the id of a panel that joined on the LAN and
 is not signed in, to have the server prove its pairing key (publish `up/verify`, read `dn/verify`). Nothing else.
-"""  # @req HA-62 @req HA-105 @req SEC-36
+"""  # @req HA-62 @req HA-105 @req HA-108 @req SEC-36
 
 from __future__ import annotations
 
@@ -86,6 +88,7 @@ class Connection:
         self.pushed_out = False  # aborted by the door to make room, not for anything it did
         self.sender: asyncio.Task[None] | None = None
         self.local = ""  # host:port the panel dialed (endpoint), which a pairing proof names
+        self.tcp = False  # the old LAN port, kept for the panels that have not moved to the WebSocket
 
     async def receive(self) -> bytes | None:
         raise NotImplementedError
@@ -166,6 +169,26 @@ def endpoint(sockname: Any) -> str:
     return f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
 
 
+class TcpConnection(Connection):
+    """A panel on the port an older version listened on, kept open for the panels that were on it alone."""
+
+    def __init__(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter, address: str) -> None:
+        super().__init__(address, writer.transport.abort)
+        self.reader, self.writer = reader, writer
+        self.tcp = True
+        self.local = endpoint(writer.get_extra_info("sockname"))
+
+    async def receive(self) -> bytes | None:
+        try:
+            return await self.reader.read(4096)
+        except (ConnectionError, OSError):
+            return None
+
+    async def transmit(self, data: bytes) -> None:
+        self.writer.write(data)
+        await self.writer.drain()
+
+
 class WsConnection(Connection):
     def __init__(self, ws: web.WebSocketResponse, transport: Any, address: str) -> None:
         super().__init__(address, transport.abort if transport else lambda: None)
@@ -178,6 +201,13 @@ class WsConnection(Connection):
 
     async def transmit(self, data: bytes) -> None:
         await self.ws.send_bytes(data)
+
+
+def _panel_sent(topic: str) -> bool:
+    """A panel's own message, where a second hand-on would be a doubled tap; Home Assistant's `dn/` is not one: it
+    hears those back to learn what the broker kept."""
+    parts = topic.split("/")
+    return len(parts) > 3 and parts[0] == TOPIC_ROOT and parts[2] == "up"
 
 
 def topic_id(login: codec.Connect) -> str:
@@ -302,13 +332,34 @@ class Link:
         self.now: Callable[[], float] = time.monotonic
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.wslink_retained", private=True)
         self.broker_relay: Any = None  # wslink_relay.Relay: the configured broker, when there is one
+        self._tcp: asyncio.Server | None = None  # the old LAN port, only while panels are still on it
+        self.tcp_port = 0
+        self.moving: set[str] = set()  # the panels the old port is still kept for (HA-108)
+        self.moved: Callable[[str], None] | None = None  # one of them signed in over the WebSocket
 
     async def async_start(self) -> None:
         for topic, text in ((await self._store.async_load()) or {}).get("dn", {}).items():
             if DN_TOPIC.fullmatch(topic):
                 self.retained[topic] = (text.encode(), 1)
 
+    async def async_start_tcp(self, addresses: list[str], port: int) -> None:
+        """The old LAN port on these addresses only (never all interfaces); OSError when the port is taken."""
+        self._tcp = await asyncio.start_server(self._tcp_client, host=addresses, port=port)
+        self.tcp_port = port
+        _LOGGER.info("local broker: the old port %s is open for %s panel(s) still on it", port, len(self.moving))
+
+    async def async_stop_tcp(self) -> None:
+        """Close the old port and end what is on it; a panel there dials the WebSocket its server announces."""
+        if self._tcp is not None:
+            server, self._tcp = self._tcp, None
+            server.close()
+            self.tcp_port = 0
+            await asyncio.gather(
+                *(self.async_close(panel_id) for panel_id, panel in list(self.live.items()) if panel.connection.tcp)
+            )
+
     async def async_stop(self) -> None:
+        await self.async_stop_tcp()
         await asyncio.gather(*(self.async_close(panel_id) for panel_id in list(self.live)))
         await self._store.async_save(self._dn())
 
@@ -354,6 +405,8 @@ class Link:
         listener can tell which route carried it.
         """
         if retain:
+            if _panel_sent(topic) and self.retained.get(topic, (None,))[0] == payload:
+                return  # the broker sent a panel's message again: every listener has had it once (HA-105)
             self._remember(topic, payload, qos)  # what the configured broker holds, so a panel reads it here too
         self.hear(topic, payload, retain)
         parts = topic.split("/")
@@ -476,6 +529,13 @@ class Link:
             _LOGGER.warning("local broker: %s (client id %r) refused: %s", account, login.client_id[:80], reason)
         return False
 
+    def _still_moving(self, login: codec.Connect, guest: str | None) -> bool:
+        """May this login use the old port: a panel that was on it and has not been seen over the WebSocket.
+
+        A guest is refused there, so nothing new is ever paired over the old port (HA-108).
+        """
+        return not guest and topic_id(login) in self.moving
+
     def _admit_guest(self, login: codec.Connect) -> str | None:
         """JOIN under an id no login or configured panel holds; VERIFY under a LAN-joined panel's id; else None."""
         if CLIENT_ID.fullmatch(login.client_id) is None:
@@ -516,7 +576,10 @@ class Link:
             login = await self._login(connection)
             as_guest = not isinstance(login, int) and login.username == GUEST and not login.password
             guest = self._admit_guest(login) if as_guest else None
-            if isinstance(login, int) or not (guest if as_guest else self._admit(login)):
+            admitted = not isinstance(login, int) and (guest if as_guest else self._admit(login))
+            if admitted and connection.tcp and not self._still_moving(login, guest):
+                admitted = None  # the old port carries the panels that were on it and nothing else (HA-108)
+            if not admitted:
                 if not connection.pushed_out:
                     self._strike(address)
                 if login != 0:
@@ -540,6 +603,8 @@ class Link:
                 return
             panel = self.live[panel_id] = Panel(self, connection, login, guest)
             connection.send(codec.connack(codec.ACCEPTED))
+            if not connection.tcp and not guest and panel_id in self.moving and self.moved is not None:
+                self.moved(panel_id)  # it is here over the WebSocket: the old port is not kept for it any more
             try:
                 await panel.run()
             except Ended as err:
@@ -558,6 +623,13 @@ class Link:
         finally:
             await connection.flush()  # what was answered still leaves, for at most a second
             connection.abort()
+
+    async def _tcp_client(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        address = str((writer.get_extra_info("peername") or ("?",))[0])
+        if self._shut(address) or sum(c.address == address for c in self.waiting) >= MAX_WAITING_PER_ADDRESS:
+            writer.transport.abort()
+            return
+        await self._serve(TcpConnection(reader, writer, address))
 
     async def handle(self, request: web.Request) -> web.StreamResponse:
         address = request.remote or "?"

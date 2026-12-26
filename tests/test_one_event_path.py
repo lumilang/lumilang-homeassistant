@@ -9,7 +9,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from custom_components.lumilang import transport, wslink, wslink_broker
+from custom_components.lumilang import transport, wslink
 from custom_components.lumilang.transport import WsTransport
 
 from .wslink_wire import PID, login, publish, until
@@ -79,10 +79,17 @@ async def test_every_panel_but_a_fleet_or_virtual_one_reads_the_broker_in_home_a
     assert panel_entry.runtime_data.transport.link is hass.data[wslink.WSLINK].link
 
 
-def test_the_broker_opens_no_listener_and_holds_nothing_that_could():
+def test_nothing_can_turn_a_listening_port_on_again():
+    """The old port opens for the panels an update found on it and for nothing else: no setting, no verb, no page."""
     source = "".join((integration() / name).read_text(encoding="utf-8") for name in sorted(BROKER_FILES))
-    for forbidden in ("start_server", "create_server", "TcpConnection", "async_enable_tcp", "tcp_port", "socket("):
+    for forbidden in ("async_enable_tcp", "async_disable_tcp", "create_server", "socket("):
         assert forbidden not in source, forbidden
-    for gone in ("async_start_tcp", "async_stop_tcp", "async_enable_tcp", "async_disable_tcp", "TCP_PORT"):
+    for gone in ("async_enable_tcp", "async_disable_tcp"):
         assert not hasattr(wslink, gone), gone
-    assert not hasattr(wslink_broker.Link, "async_start_tcp")
+    rest = {
+        path.name: path.read_text(encoding="utf-8")
+        for path in integration().glob("*.py")
+        if path.name not in BROKER_FILES
+    }
+    for name, text in rest.items():  # only the broker's own files know the old port at all
+        assert "async_start_tcp" not in text and "tcp_port" not in text, name

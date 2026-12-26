@@ -237,6 +237,15 @@ class Stack:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text)
 
+    def read(self, path: str) -> str:
+        """What stands under HA's /config at `path`, or "" where there is no such file."""
+        if self.backend == "compose":
+            got = self._compose("exec", "-T", "homeassistant", "cat", f"/config/{path}", check=False)
+            return got.stdout if got.returncode == 0 else ""
+        assert self.workdir is not None
+        target = self.workdir / "config" / path
+        return target.read_text() if target.exists() else ""
+
     def remove(self, path: str) -> None:
         if self.backend == "compose":
             self._compose("exec", "-T", "homeassistant", "rm", "-f", f"/config/{path}")

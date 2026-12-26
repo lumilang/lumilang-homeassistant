@@ -8,11 +8,16 @@ dials, so that installation announces as before.
 
 from __future__ import annotations
 
+import base64
+import json
+
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
 import pytest
 
 from custom_components.lumilang import discovery_lan, wslink
 from custom_components.lumilang.const import DOMAIN
+from custom_components.lumilang.install import INSTALLS
 
 from .wslink_wire import until
 
@@ -20,6 +25,12 @@ from .wslink_wire import until
 def announced(records: list) -> dict[str, str]:
     """The TXT keys of the newest announcement, as text."""
     return {key.decode(): value.decode() for key, value in records[-1][1].properties.items()}
+
+
+def dialled(made: dict) -> str:
+    """The address an install link hands the device that opens it."""
+    token = json.loads(base64.urlsafe_b64decode(made["url"].split("#t=", 1)[1] + "=="))
+    return token["mqtt"]["uri"]
 
 
 def raised(hass, key: str) -> bool:
@@ -69,3 +80,21 @@ async def test_without_a_home_network_address_the_person_is_told(hass, join, zer
     await join.async_announce()
     assert raised(hass, discovery_lan.NO_ADDRESS) and not raised(hass, discovery_lan.HTTPS_ONLY)
     assert zeroconf_records[-1][0] == "unregister"
+
+
+async def test_a_link_for_the_app_carries_an_address_it_can_dial(hass, mqtt_mock, link):
+    """The Android app speaks plain MQTT only: its link names Home Assistant's broker, never the WebSocket."""
+    installs = hass.data[INSTALLS]
+    made = await installs.async_link(name="Phone", speaks=["mqtt"])
+    assert dialled(made).startswith("mqtt://")
+    panel = await installs.async_link(name="Hall")  # panel firmware takes both, and the WebSocket costs no port
+    assert dialled(panel).startswith("ws://")
+
+
+async def test_an_app_link_says_there_is_no_broker_before_one_is_made(hass, link):
+    """Nothing is reserved and nobody is sent an address that answers nowhere."""
+    installs = hass.data[INSTALLS]
+    with pytest.raises(HomeAssistantError) as refused:
+        await installs.async_link(name="Phone", speaks=["mqtt"])
+    assert refused.value.translation_key == "install_needs_broker"
+    assert not installs.reserved

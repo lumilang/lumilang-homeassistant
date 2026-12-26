@@ -215,6 +215,22 @@ class WireStream:
             await self.session.close()
 
 
+async def on_the_old_port(port: int, data: bytes, within: float = 3.0) -> bytes:
+    """Send bytes to the port an older version listened on; what came back before it closed (or `within` passed)."""
+    reader, writer = await asyncio.open_connection("127.0.0.1", port)
+    writer.write(data)
+    await writer.drain()
+    out = b""
+    try:
+        async with asyncio.timeout(within):
+            while chunk := await reader.read(4096):
+                out += chunk
+    except TimeoutError:
+        out += b"<open>"
+    writer.close()
+    return out
+
+
 async def dial(state: Any, **kw: Any) -> WireStream:
     """A panel's connection to the broker on Home Assistant's own http server; the fixture closes it."""
     session = ClientSession(**kw)

@@ -926,6 +926,9 @@
     "install_needs_address": {
       "message": "Home Assistant hat keine Adresse, die ein Panel erreichen kann, daher lässt sich kein Installationslink erstellen. Einstellungen → Reparaturen nennt den Grund; ein verbundenes LumiLang-Konto bringt einen eigenen Broker mit."
     },
+    "install_needs_broker": {
+      "message": "Home Assistant hat keinen MQTT-Broker, deshalb lässt sich kein Link für die App erstellen. Die App wählt einen Broker direkt: Richte die MQTT-Integration ein oder verbinde ein LumiLang-Konto, das einen eigenen Broker mitbringt."
+    },
     "mqtt_not_connected": {
       "message": "Der MQTT-Broker von Home Assistant hat nicht geantwortet."
     },
@@ -1111,9 +1114,9 @@
       "title": "Der MQTT-Broker von Home Assistant hat eine Nachricht eines Panels abgewiesen",
       "description": "**Warum:** Der Broker hat die Verbindung angenommen, eine Nachricht aber nicht: {reason}\n\n**Lösung:** Prüfe unter Einstellungen → Geräte & Dienste → MQTT, ob seine Anmeldung die Themen unter `disp/` schreiben darf. Bis dahin zeigt ein Panel, was es zuletzt hatte."
     },
-    "local_broker_port_gone": {
-      "title": "Installiere diese Panels erneut: {panels}",
-      "description": "**Warum:** Der Broker von LumiLang hat früher auf einem eigenen Port gelauscht und tut das nicht mehr; Panels erreichen Home Assistant stattdessen unter dessen eigener Adresse. Ein Panel, das Home Assistant im Netzwerk gefunden hat, sucht es von selbst wieder, doch diese haben die alte Adresse aus einem Installationslink bekommen und suchen nie: {panels}\n\n**Lösung:** Öffne Displays → Panel installieren und installiere jedes davon erneut."
+    "local_broker_old_port": {
+      "title": "Diese Panels nutzen noch den alten Port: {panels}",
+      "description": "**Warum:** Der Broker von LumiLang hat früher auf dem eigenen Port {port} gelauscht. Er bleibt für die Panels offen, die darauf waren, und für nichts sonst, und schließt endgültig, sobald sich das letzte über die eigene Adresse von Home Assistant anmeldet. Ein Panel, das Home Assistant im Netzwerk gefunden hat, wechselt von selbst; diese haben die alte Adresse aus einem Installationslink bekommen und behalten sie, bis ihre Firmware eine neue Adresse annehmen kann: {panels}\n\n**Lösung:** Es ist nichts nötig. Um ein Panel jetzt zu wechseln, öffne Displays → Panel installieren und installiere es erneut."
     },
     "no_panel_address_https": {
       "title": "Panels erreichen Home Assistant über HTTPS nicht",

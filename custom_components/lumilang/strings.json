@@ -926,6 +926,9 @@
     "install_needs_address": {
       "message": "Home Assistant has no address a panel can reach, so an install link cannot be made. Settings → Repairs says why; a linked LumiLang account brings a broker of its own."
     },
+    "install_needs_broker": {
+      "message": "Home Assistant has no MQTT broker, so a link for the app cannot be made. The app dials a broker directly: set the MQTT integration up, or link a LumiLang account, which brings a broker of its own."
+    },
     "mqtt_not_connected": {
       "message": "Home Assistant's MQTT broker did not answer."
     },
@@ -1111,9 +1114,9 @@
       "title": "Home Assistant's MQTT broker refused a panel's message",
       "description": "**Why:** the broker took the connection but not a message: {reason}\n\n**Fix:** check under Settings → Devices & services → MQTT that its login may write the topics under `disp/`. Until it may, a panel shows what it last had."
     },
-    "local_broker_port_gone": {
-      "title": "Install these panels again: {panels}",
-      "description": "**Why:** LumiLang's broker used to listen on a port of its own and no longer does; panels reach Home Assistant at its own address instead. A panel that found Home Assistant on the network looks for it again by itself, but these were given the old address by an install link and never look: {panels}\n\n**Fix:** open Displays → Install a panel and install each of them again."
+    "local_broker_old_port": {
+      "title": "These panels still use the old port: {panels}",
+      "description": "**Why:** LumiLang's broker used to listen on port {port} of its own. It stays open for the panels that were on it and for nothing else, and closes for good once the last one signs in over Home Assistant's own address. A panel that found Home Assistant on the network moves by itself; these were given the old address by an install link and keep it until their firmware can be told a new one: {panels}\n\n**Fix:** nothing is needed. To move a panel now, open Displays → Install a panel and install it again."
     },
     "no_panel_address_https": {
       "title": "Panels cannot reach Home Assistant over HTTPS",

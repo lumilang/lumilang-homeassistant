@@ -57,7 +57,7 @@ class Relay:
         self._route: asyncio.Task[None] | None = None
         self._settle: Any = None  # the filter of a route just left, until its last answers are in
         self._pending: deque[tuple[str, bytes, bool, int]] = deque()  # out, not answered by the broker yet
-        self._replays: dict[str, Any] = {}  # a filter asked for a replay, until its subscription goes
+        self._replays: list[Any] = []  # the replay subscriptions open now, until each one's own time is up
         self._following = False
 
     @property
@@ -99,10 +99,10 @@ class Relay:
                 await self._async_stop()
 
     async def _async_start(self) -> None:
-        if (stale := self._settle) is not None:  # the same broker is back: what it still owes comes back on the
-            self._settle = None  # new filter, so the old one goes without handing anything on
-            self._pending.clear()
+        if (stale := self._settle) is not None:  # the same broker is back before its filter went: the old filter
+            self._settle = None  # goes, and what it still owes is answered on the new one or handed on at SETTLE
             stale()
+            async_call_later(self.hass, SETTLE, self._settled_pending)
         try:
             if not await mqtt.async_wait_for_mqtt_client(self.hass):
                 raise messages.error("mqtt_not_connected")
@@ -126,36 +126,39 @@ class Relay:
         flag cleared (MQTT-3.3.1-9), so the broker is the only place it still is: subscribing again is what replays
         it. The replay comes in on the one filter this relay reads, so nothing is handed on twice.
         """
-        if not self.on or topic_filter in self._replays:
+        if not self.on:
             return
-        self._replays[topic_filter] = None
         self.hass.async_create_background_task(
             self._async_replay(topic_filter), f"{DOMAIN} relay replay", eager_start=False
         )
 
     async def _async_replay(self, topic_filter: str) -> None:
+        """Every listener asks for itself, even where one is already asking: what it waits for may have been
+        published since, and Home Assistant subscribes again for each one, which is what makes the broker send."""
+        if not self.on:
+            return
         try:
             unsubscribe = await mqtt.async_subscribe(self.hass, topic_filter, _hears_nothing, qos=1, encoding=None)
         except HomeAssistantError as err:
-            self._replays.pop(topic_filter, None)
             self._trouble(UNREACHABLE, err)
             return
-        if topic_filter not in self._replays:  # the route changed while this was subscribing
+        if not self.on:  # the route changed while this was subscribing
             unsubscribe()
             return
-        self._replays[topic_filter] = unsubscribe
-        async_call_later(self.hass, REPLAY_WAIT, partial(self._replayed, topic_filter))
+        self._replays.append(unsubscribe)
+        async_call_later(self.hass, REPLAY_WAIT, partial(self._replayed, unsubscribe))
 
     @callback
-    def _replayed(self, topic_filter: str, _now: Any = None) -> None:
-        if (unsubscribe := self._replays.pop(topic_filter, None)) is not None:
+    def _replayed(self, unsubscribe: Any, _now: Any = None) -> None:
+        if unsubscribe in self._replays:
+            self._replays.remove(unsubscribe)
             unsubscribe()
 
     @callback
     def _drop_replays(self) -> None:
-        """Every replay filter goes with the route; what the broker kept is in the link by now."""
-        for topic_filter in list(self._replays):
-            self._replayed(topic_filter)
+        """Every replay subscription goes with the route; what the broker kept is in the link by now."""
+        for unsubscribe in list(self._replays):
+            self._replayed(unsubscribe)
 
     async def _async_stop(self) -> None:
         """Back to serving the panels here, losing nothing: what went out is answered before the filter goes."""
@@ -181,6 +184,12 @@ class Relay:
             return
         self._settle = None
         unsubscribe()
+        while self._pending:
+            self.link.inbound(*self._pending.popleft())
+
+    @callback
+    def _settled_pending(self, _now: Any = None) -> None:
+        """What the broker never answered after a route that came back: nothing else would ever deliver it."""
         while self._pending:
             self.link.inbound(*self._pending.popleft())
 

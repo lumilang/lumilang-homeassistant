@@ -34,14 +34,16 @@ async def test_a_listener_new_to_the_link_asks_the_broker_for_what_it_kept(hass,
     assert own in relayed.filters(), relayed.filters()
 
 
-async def test_the_filter_that_asked_goes_again_and_is_not_asked_for_twice(hass, relayed):
+async def test_a_second_listener_asks_again_for_the_same_filter(hass, relayed):
+    """A panel reloaded while the first ask is still open needs what the broker took in between: on a real broker,
+    an entry reload left its readings behind until every listener asked for itself."""
     own = f"disp/{PID}/up/#"
     await relayed.panels.async_subscribe(own, lambda *_args: None)
     await hass.async_block_till_done()
     asked = relayed.filters().count(own)
     await relayed.panels.async_subscribe(own, lambda *_args: None)  # a second listener, the same filter
     await hass.async_block_till_done()
-    assert relayed.filters().count(own) == asked
+    assert relayed.filters().count(own) == asked + 1
 
 
 async def test_what_the_broker_replays_is_handed_on_once(hass, relayed):

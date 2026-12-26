@@ -81,6 +81,7 @@ ADDON_HOSTS = ("core-mosquitto", "core_mosquitto", "addon_core_mosquitto")
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1", *ADDON_HOSTS)
 PANEL_PREFIX = "dfp_"
 BOARD_ID = re.compile(r"[a-z0-9][a-z0-9_.-]{0,63}")
+SPEAKS_WS, SPEAKS_MQTT = "ws", "mqtt"  # what a device opening an install link can dial, as it says itself
 CLAIM_BYTES = 16  # 128 bits: 22 base64url characters; the panel keeps at most 47 (MQTT_LINK_CLAIM_MAX)
 CLAIM = vol.All(str, vol.Match(r"^[A-Za-z0-9_-]{1,47}$"))
 DN_CLAIM = "dn/claim"
@@ -274,8 +275,14 @@ class Installs:
         board: Any = None,
         replace_panel_id: str | None = None,
         detect: bool = False,
+        speaks: list[str] | None = None,
     ) -> dict[str, Any]:
-        """Reserve a new id, add its broker login if HA can, and make the link."""
+        """Reserve a new id, add its broker login if HA can, and make the link.
+
+        `speaks` is what the device that will open this link can dial, as it says itself: panel firmware takes a
+        WebSocket (`ws`) and plain MQTT (`mqtt`), the Android app only `mqtt`. A link never carries an address its
+        device cannot use, so an app asks for a broker's address and is told plainly when there is none.
+        """
         design = self.hass.data[DESIGNS].get(design_id) if design_id else None
         if design_id and design is None:
             raise messages.error("no_design", design_id=design_id)
@@ -286,10 +293,11 @@ class Installs:
             if entry.data.get(CONF_TRANSPORT, TRANSPORT_WS) == TRANSPORT_FLEET:
                 raise messages.error("replace_on_fleet")
             name = name or entry.title
-        local = await wslink.async_ws_uri(self.hass)
+        reaches = tuple(speaks or (SPEAKS_WS, SPEAKS_MQTT))
+        local = await wslink.async_ws_uri(self.hass) if SPEAKS_WS in reaches else None
         broker = (local, False) if local else await self._async_broker()
         if broker is None:  # the claim would never be heard
-            raise messages.error("install_needs_address")
+            raise messages.error("install_needs_broker" if SPEAKS_WS not in reaches else "install_needs_address")
         board = self._board(board) if board is not None else (design or {}).get("board")
         claim = _b64(secrets.token_bytes(CLAIM_BYTES))
         password = _b64(secrets.token_bytes(24))
@@ -598,6 +606,7 @@ async def _lan_address(hass: HomeAssistant) -> str:
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/install/link",
+        vol.Optional("speaks"): [vol.In((SPEAKS_WS, SPEAKS_MQTT))],
         vol.Optional("name"): vol.All(str, vol.Length(min=1, max=60)),
         vol.Optional("area_id"): str,
         vol.Optional("design_id"): str,
@@ -609,7 +618,8 @@ async def _lan_address(hass: HomeAssistant) -> str:
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_link(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    fields = {k: msg[k] for k in ("name", "area_id", "design_id", "board", "replace_panel_id", "detect") if k in msg}
+    asked = ("name", "area_id", "design_id", "board", "replace_panel_id", "detect", "speaks")
+    fields = {k: msg[k] for k in asked if k in msg}
     try:
         link = await hass.data[INSTALLS].async_link(**fields)
     except (HomeAssistantError, vol.Invalid) as err:

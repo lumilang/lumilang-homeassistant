@@ -696,6 +696,14 @@ requirements:
     depends_on: [HA-105]
     text: requirements/HA-107.md
 
+  - id: HA-108
+    title: "An updated installation keeps the old port for the panels on it until each has moved, then closes it"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-105, PROV-2]
+    text: requirements/HA-108.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next

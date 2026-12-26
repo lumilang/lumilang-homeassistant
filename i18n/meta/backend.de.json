@@ -2738,13 +2738,13 @@
     "review": "machine",
     "by": "agent"
   },
-  "issues.local_broker_port_gone.title": {
-    "sha": "38331ac3d111",
+  "issues.local_broker_old_port.title": {
+    "sha": "8c8e22a39a92",
     "review": "machine",
     "by": "agent"
   },
-  "issues.local_broker_port_gone.description": {
-    "sha": "1de4140a61e6",
+  "issues.local_broker_old_port.description": {
+    "sha": "c9c39d409642",
     "review": "machine",
     "by": "agent"
   },
@@ -2778,6 +2778,11 @@
     "sha": "9ac82f42b719",
     "review": "machine",
     "by": "claude-opus-5-5"
+  },
+  "exceptions.install_needs_broker.message": {
+    "sha": "7e683cd6e010",
+    "review": "machine",
+    "by": "agent"
   },
   "issues.ws_unavailable.title": {
     "sha": "cb5d0062247b",

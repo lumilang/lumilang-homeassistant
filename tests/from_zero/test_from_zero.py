@@ -198,5 +198,6 @@ def link_login(home) -> tuple[dict[str, str], str]:
 
 
 def lumilang_entries(home) -> list[str]:
+    """The panels added, beside the one entry that holds the page and the connection and names no panel (HA-107)."""
     entries = HA(home.url, home.token).rest("GET", "/api/config/config_entries/entry")
-    return [entry["title"] for entry in entries if entry["domain"] == "lumilang"]
+    return [entry["title"] for entry in entries if entry["domain"] == "lumilang" and entry["source"] != "import"]

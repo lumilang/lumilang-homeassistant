@@ -7,7 +7,7 @@ message in one place, `wslink_broker.Link.inbound`.
 
 Anything wrong with the broker, for any cause, is `ws=off` with a reason and one repair; the route stays
 unregistered and the rest of the integration loads as before.
-"""  # @req HA-62 @req HA-105
+"""  # @req HA-62 @req HA-105 @req HA-108
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ import secrets as rng
 from typing import Any
 
 from homeassistant.components import network
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.start import async_at_started
@@ -35,7 +35,8 @@ _LOGGER = logging.getLogger(__name__)
 PATH = "/api/lumilang/mqtt"
 SECRET_BYTES = 24
 WS_UNAVAILABLE = "ws_unavailable"
-PORT_GONE = "local_broker_port_gone"  # the TCP listener an older version offered is gone; who has to be re-installed
+TCP_PORT = 1883  # the port the older version listened on by default, and the only one its setting could name
+OLD_PORT_OPEN = "local_broker_old_port"  # the port an older version listened on, still open for the panels on it
 REASON_MAX = 300
 
 
@@ -189,6 +190,7 @@ class WsLinkState:
     secrets: Secrets
     link: Any = None  # wslink_broker.Link when on
     broker_relay: Any = None  # wslink_relay.Relay when on
+    old_port: Any = None  # OldPort while an updated installation still has panels on the port it listened on
     reason: str = ""
 
     @property
@@ -230,41 +232,115 @@ async def async_setup(hass: HomeAssistant) -> None:
     mod = await hass.async_add_import_executor_job(importlib.import_module, f"{__package__}.wslink_relay")
     state.broker_relay = mod.Relay(hass, link)
     link.broker_relay = state.broker_relay
-    await _async_port_gone(hass, secrets)
+    await _async_old_port(hass, state)
     async_at_started(hass, state.broker_relay.async_follow_mqtt)
 
 
-async def _async_port_gone(hass: HomeAssistant, secrets: Secrets) -> None:
-    """An older version could listen on a LAN port; panels installed from a link while it did must be installed again.
+async def _async_old_port(hass: HomeAssistant, state: WsLinkState) -> None:
+    """A version before this one could listen on a LAN port. It is never opened for a new installation; where panels
+    were on it, it opens for exactly those, until each has signed in over the WebSocket, and then never again.
 
-    A panel that found Home Assistant on the LAN carries a pairing key and looks for it again by itself, so it
-    recovers without anyone's help; a panel from an install link was told one address and never looks.
+    Today's firmware takes no new address over its connection: a panel that found Home Assistant on the LAN moves by
+    itself once its server stops answering (it holds a pairing key and looks the server up again), a panel from an
+    install link was told one address and never looks. So the port stays for them, and the record of who is still on
+    it is written before the port opens: a restart in the middle of a move finds the same panels there.
     """
     settings: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.local_broker", private=True)
     stored = await settings.async_load()
-    if stored is None:
+    if stored is None or not stored.get("tcp"):
         return
-    await settings.async_remove()  # its only keys were the listener's; the broker has no setting left
-    if not stored.get("tcp"):
-        return
-    told = sorted(
-        entry.title
-        for entry in hass.config_entries.async_entries(DOMAIN)
-        if (login := entry.data.get(CONF_LOGIN))
-        and secrets.bound(login) == entry.data.get(CONF_PANEL_ID)
-        and not secrets.pairing_key(entry.data[CONF_PANEL_ID])
-    )
-    if not told:
-        return
-    ir.async_create_issue(
-        hass,
-        DOMAIN,
-        PORT_GONE,
-        is_fixable=False,
-        severity=ir.IssueSeverity.WARNING,
-        translation_key=PORT_GONE,
-        translation_placeholders={"panels": ", ".join(told)},
-    )
+    panels = stored.get("moving")
+    if panels is None:  # the first start after the update: the panels that could be on the port are its panels
+        panels = sorted(
+            panel_id
+            for entry in hass.config_entries.async_entries(DOMAIN)
+            if (login := entry.data.get(CONF_LOGIN))
+            and (panel_id := entry.data.get(CONF_PANEL_ID))
+            and state.secrets.bound(login) == panel_id
+        )
+    port = int(stored.get("port", TCP_PORT))
+    state.old_port = OldPort(hass, settings, state, port, set(panels))
+    await state.old_port.async_start()
+
+
+@dataclass
+class OldPort:
+    """The port an older version listened on, open for the panels that have not moved to the WebSocket."""
+
+    hass: HomeAssistant
+    settings: Store[dict[str, Any]]
+    state: WsLinkState
+    port: int
+    moving: set[str]
+
+    async def async_start(self) -> None:
+        if not self.moving:
+            await self.async_close()
+            return
+        await self._async_keep()
+        self.state.link.moving = self.moving
+        self.state.link.moved = self.panel_moved
+        addresses = await async_lan_addresses(self.hass)
+        if not addresses:
+            _LOGGER.warning("local broker: no LAN address for the old port %s; its panels cannot reach it", self.port)
+            return
+        try:
+            await self.state.link.async_start_tcp(addresses, self.port)
+        except OSError as err:  # taken by another program: the panels on it stay offline until it is free again
+            _LOGGER.warning("local broker: the old port %s is not open: %s", self.port, err)
+        self._async_notice()
+
+    @callback
+    def panel_moved(self, panel_id: str) -> None:
+        """A panel of the old port signed in over the WebSocket: it is written off the port at once."""
+        if panel_id in self.moving:
+            self.moving.discard(panel_id)
+            self.hass.async_create_task(self._async_shrink(), f"{DOMAIN} old port", eager_start=False)
+
+    async def async_removed(self, panel_id: str) -> None:
+        """A panel removed in Home Assistant: nothing is left to move, so it holds the old port open no longer."""
+        if panel_id in self.moving:
+            self.moving.discard(panel_id)
+            await self._async_shrink()
+
+    async def _async_shrink(self) -> None:
+        await self._async_keep()
+        if not self.moving:
+            await self.async_close()
+
+    async def _async_keep(self) -> None:
+        """Who is still on the port, stored before it opens and before it closes, so no restart loses a move."""
+        await self.settings.async_save({"tcp": True, "port": self.port, "moving": sorted(self.moving)})
+
+    async def async_close(self) -> None:
+        """The last panel has moved: the port closes and stays closed, whatever starts next."""
+        await self.settings.async_save({"tcp": False})
+        if self.state.link is not None:
+            self.state.link.moving = set()
+            await self.state.link.async_stop_tcp()
+        ir.async_delete_issue(self.hass, DOMAIN, OLD_PORT_OPEN)
+        _LOGGER.info("local broker: the old port is closed; every panel signs in over the WebSocket")
+
+    @callback
+    def _async_notice(self) -> None:
+        """The panels that cannot move by themselves, named: a person sees why the port is still open."""
+        stuck = sorted(
+            entry.title
+            for entry in self.hass.config_entries.async_entries(DOMAIN)
+            if entry.data.get(CONF_PANEL_ID) in self.moving
+            and not self.state.secrets.pairing_key(entry.data[CONF_PANEL_ID])
+        )
+        if not stuck:
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            OLD_PORT_OPEN,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=OLD_PORT_OPEN,
+            translation_placeholders={"panels": ", ".join(stuck), "port": str(self.port)},
+        )
 
 
 async def async_stop(hass: HomeAssistant, _event: Any = None) -> None:
@@ -277,6 +353,8 @@ async def async_stop(hass: HomeAssistant, _event: Any = None) -> None:
 async def async_revoke(hass: HomeAssistant, panel_id: str) -> None:
     """A removed panel: its secret is forgotten and its live connection ends at once, so its next login is refused."""
     if state := hass.data.get(WSLINK):
+        if state.old_port is not None:
+            await state.old_port.async_removed(panel_id)  # a panel nobody will move no longer holds the port open
         if state.link:
             for client_id in {panel_id, *await state.secrets.async_revoke(panel_id)}:
                 await state.link.async_close(client_id)
