@@ -720,20 +720,12 @@ requirements:
     depends_on: [HA-24, HA-55, HA-103, WEB-23]
     text: requirements/HA-110.md
 
-  - id: HA-111
-    title: "A person describes a screen in a sentence, and the AI they already have in Home Assistant makes it from their own devices, for a card or a panel"
-    status: next
-    kind: capability
-    projects: [ha]
-    depends_on: [HA-17, HA-18, HA-33, HA-110]
-    text: requirements/HA-111.md
-
   - id: HA-112
     title: "A person asks for a card for any integration they installed, and gets one with that integration's data and actions"
     status: next
     kind: capability
     projects: [ha]
-    depends_on: [HA-32, HA-51, HA-111]
+    depends_on: [HA-32, HA-51, HA-117]
     text: requirements/HA-112.md
 
   - id: HA-113
@@ -767,6 +759,14 @@ requirements:
     projects: [ha, server]
     depends_on: [HA-32, HA-33, HA-80, HA-82, HA-103]
     text: requirements/HA-116.md
+
+  - id: HA-117
+    title: "A person describes a screen in a sentence, and the AI they already have in Home Assistant makes it from their own devices, for a card or a panel"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-17, HA-18, HA-33, HA-110]
+    text: requirements/HA-117.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
