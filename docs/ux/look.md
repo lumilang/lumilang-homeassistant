@@ -103,7 +103,7 @@ concretely:
 10. **Night.** Keep contrast floors (UI-11) as the limit; the glass never uses
     pure white text on pure black at full brightness after sunset: brightness
     follows HA's existing brightness entity, and the theme stays HA's.
-11. **Round faces show fewer keys, not smaller ones.** TOUCH.md's 7 mm floor
+11. **Round faces show fewer keys, not smaller ones.** TOUCH.md's 6.5 mm floor
     holds on a 1.28" or 1.43" round panel too, and such a disc fits about two
     7 mm keys across its inscribed square. So on a round face a tile shows at
     most two keys, at 7 mm with at least 1 mm between them. Every other key is
@@ -132,5 +132,5 @@ concretely:
 - On glass: every `ha_widgets` gallery page on 320x240, 480x320 and 800x480,
   and on the 240x240 and 466x466 rounds, in its own state, flipped and
   pressed, settled and mid-motion: no node clipped, off the panel or starved,
-  no missing glyph, and every tap target's grab box at least 7 mm on the rect
+  no missing glyph, and every tap target's grab box at least 6.5 mm on the rect
   boards (LumiLang's `tools/lumilangdump/test_ha_dump.py`).

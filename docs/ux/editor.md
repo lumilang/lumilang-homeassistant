@@ -459,7 +459,7 @@ The editor runs the same checks the compile does, after every change
   fitting one first, or keeps the tile as what the device still offers.
 - The advanced layout judgements (clipping, starved fills, grab areas; the
   internal `tools/lumilangdump`) are **not** shown here: they stay internal. The
-  compile's own guarantees (TILE_MIN_W, the 7 mm target rule in `spec.py`)
+  compile's own guarantees (TILE_MIN_W, the target rule in `spec.py`)
   already keep the editor's tiles legal.
 
 ## Comparing boards
