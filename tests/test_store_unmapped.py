@@ -108,6 +108,17 @@ async def test_the_page_a_design_opens_on_is_no_reading(hass, store_env, sent):
     assert state["page"] == 1 and state["outdoor_temp"] is None
 
 
+async def test_the_size_of_a_drawing_group_is_no_input(hass, store_env, sent):
+    """`w` and `h` are the group's own size in its `binding` and in where its shapes stand, and state keys elsewhere."""
+    document = _texts("outdoor_temp")
+    shape = {"type": "box", "at": ["{w / 2}", "{half}"], "width": "1mm", "height": "1mm", "hidden": "{h == 1}"}
+    group = {"type": "shapes", "width": "10mm", "height": "10mm", "binding": {"half": "{h / 2}"}, "children": [shape]}
+    document["root"]["children"].append(group)
+    store_env.fake.add_version(THIRD, ITEM, document, {"outdoor_temp": 12.5}, None, 4)
+    assert (await _install(store_env, THIRD))["unmapped"] == ["h", "outdoor_temp"]
+    assert "w" not in sent()
+
+
 async def test_every_input_of_a_design_with_more_than_a_pin_lists_is_missing(hass, store_env, sent):
     keys = [f"value_{at:03}" for at in range(70)]
     store_env.fake.add_version(THIRD, ITEM, _texts(*keys), dict.fromkeys(keys, 7), None, 4)
