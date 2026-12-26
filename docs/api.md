@@ -302,7 +302,7 @@ log. The page removes the fragment from the address bar on load and shows, logs 
 | `exp` | Unix seconds, 30 min after the link was made. After it the page refuses the link ("This install link has expired. Make a new one in Home Assistant: Displays → Install a panel.") and offers the typed flow |
 | `id` | The panel id HA picked: `dfp_` and 16 random hex digits, never taken from anything a board announced, never an existing login's name. It is the panel's topic id and its broker username (mqtt-link uses one for both) |
 | `name`, `board`, `design` | For the page to show ("Expecting: …", the design's name); `board` and `design` may be null |
-| `detect` | Present and true when the link names no board: the page shows its own board chooser and offers detection. The dialog always sends it |
+| `detect` | Present and true when the link names no board: the page shows its own board chooser and offers detection. Only a websocket caller sends it |
 | `mqtt` | What the page writes into mqtt-link's `keep`. With `broker: typed`, `pass` is null and the page asks for it. (HA refuses to make a link without its MQTT integration: it could never hear the claim) |
 | `claim` | 128 random bits, base64url (22 characters; the panel keeps at most 47). The panel's proof that it was installed from this link |
 
