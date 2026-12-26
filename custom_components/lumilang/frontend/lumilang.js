@@ -9,6 +9,7 @@ const TEXT = fetch(Object.assign(new URL("text.json", import.meta.url), { search
 const beside = (name) => Object.assign(new URL(name, import.meta.url), { search: new URL(import.meta.url).search }).href;
 let fit = null;   // card.js once loaded: a LumiLang screen as a card, and what suits a home (HA-110)
 const CARD = import(beside("card.js")).then((m) => (fit = m));
+CARD.catch(() => {});   // each user of it says so itself; without this the page logs it as lost
 const bundles = new Map();
 const gpus = new Map();
 const lists = new Map();
@@ -788,8 +789,10 @@ class LumiLangCard extends Screen {
     async _mount() {
         if (this._mounting) return;
         this._mounting = true;
-        const [{ CardView }, all] = await Promise.all([CARD, TEXT]);
+        const [card, all] = await Promise.all([CARD.catch(() => null), TEXT]);
         this._strings = all;
+        if (!card) { this._text("card_no_engine"); return; }   // the file did not arrive: a reload asks again
+        const { CardView } = card;
         const box = document.createElement("div");
         box.style.height = "100%";
         this.shadowRoot.replaceChildren(Object.assign(document.createElement("style"), { textContent: ":host { display: block; height: 100%; }" }), box);
