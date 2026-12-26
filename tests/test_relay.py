@@ -1047,7 +1047,7 @@ async def test_a_home_that_never_linked_makes_no_identity(hass, hass_storage):
         ("http://fleet-api.example.svc.cluster.local", None),
         ("http://hub", None),
         ("http://hub.home.arpa", None),
-        ("http://lumilang-fleet-api.tail0000.ts.net", None),
+        ("http://hub.example.ts.net", None),
         ("http://100.101.102.103:8080", None),
         ("http://[fd7a:115c:a1e0::1]", None),
         ("http://cloud.ts.net.example.com", "insecure"),

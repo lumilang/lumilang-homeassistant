@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 from collections.abc import Iterator
+import contextlib
 from functools import partial
 import json
 import os
@@ -32,19 +33,23 @@ from stack import Stack
 RELEASED = "v0.3.0"  # the version a person updates from; its own code writes the storage this test starts with
 
 
-def free_port() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
+def free_ports(count: int) -> list[int]:
+    """Ports nothing listens on, all different: each is held until the last is taken."""
+    with contextlib.ExitStack() as held:
+        probes = [held.enter_context(socket.socket()) for _ in range(count)]
+        for probe in probes:
+            probe.bind(("127.0.0.1", 0))
+        return [probe.getsockname()[1] for probe in probes]
 
 
 def released_stack() -> Stack:
     """Home Assistant with the released 0.3.0 installed, on ports of its own beside the session's stack."""
+    ha_port, mqtt_port = free_ports(2)
     return Stack(
         os.environ["HA_VERSION"],
         os.environ.get("E2E_BACKEND", "auto"),
-        ha_port=free_port(),
-        mqtt_port=free_port(),
+        ha_port=ha_port,
+        mqtt_port=mqtt_port,
         install=RELEASED,
     ).up()
 
@@ -100,8 +105,7 @@ def emulator(tmp: Path, panel_id: str, login: dict[str, str], claim: str) -> sub
         panel_id,
         "--display",
         DISPLAY,
-        "--claim",
-        claim,
+        f"--claim={claim}",  # one word: a claim may begin with a dash
         "--client-id",
         panel_id,  # the broker inside Home Assistant wants the panel's own id, as the firmware signs in
         "--commands",
@@ -129,12 +133,17 @@ def signs_in(host: str, port: int, account: str, secret: str, client_id: str) ->
     return answers[0]
 
 
+def emptied(folder: Path) -> bool:
+    """Everything in `folder` deleted; an OSError where Home Assistant wrote a __pycache__ file meanwhile."""
+    for path in folder.iterdir():
+        shutil.rmtree(path) if path.is_dir() else path.unlink()
+    return True
+
+
 def update_to_this_checkout(stack: Stack) -> None:
     """What a person's update does: the installed folder becomes this code, and Home Assistant restarts."""
     installed = stack._installed()  # the folder the stack mounted or linked for Home Assistant
-    for name in os.listdir(installed):
-        path = installed / name
-        shutil.rmtree(path) if path.is_dir() else path.unlink()
+    wait_for(partial(emptied, installed), "the installed folder emptied", 10)
     for name in os.listdir(ROOT / "custom_components" / "lumilang"):
         source = ROOT / "custom_components" / "lumilang" / name
         target = installed / name
@@ -157,9 +166,22 @@ def stored(stack: Stack, key: str) -> dict:
     return json.loads(stack.read(f".storage/{key}") or "{}").get("data", {})
 
 
+def test_a_claim_that_begins_with_a_dash_reaches_the_panel(tmp_path):
+    """0.3.0 makes a claim of random base64url text, so one in 64 begins with a dash."""
+    with socket.create_server(("127.0.0.1", 0)) as broker:
+        broker.settimeout(15)
+        login = {"MQTT_HOST": "127.0.0.1", "MQTT_PORT": str(broker.getsockname()[1])}
+        panel = emulator(tmp_path, "dfp_dash", login, "-" + "x" * 42)
+        try:
+            broker.accept()[0].close()  # the panel dials its broker, so it took its arguments
+        finally:
+            panel.kill()
+            panel.wait()
+
+
 def test_an_installation_updated_from_0_3_0_keeps_the_panels_on_its_old_port(released, tmp_path):
     ha = HA(released.url, released.token)
-    port = free_port()
+    (port,) = free_ports(1)
     flow = ha.flow("", {"handler": "lumilang"})
     ha.flow(f"/{flow['flow_id']}", {"next_step_id": "esp"})
     ha.flow(f"/{flow['flow_id']}", {"next_step_id": "local_broker"})

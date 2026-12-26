@@ -432,8 +432,8 @@ failure.
 FFA_DIR=path/to/cloud-server HASS_BIN=/opt/ha/bin/hass E2E_PYTHON=/opt/ha/bin/python scripts/store-e2e.sh 2026.9.4
 ```
 `tests/store_e2e/staging_smoke.py` is the one check against the real identity provider: a staging sign-in and
-one device link at a hub that uses it (`E2E_STAGING=1 STAGING_EMAIL=… STAGING_PASSWORD=…`). Nothing runs it
-automatically; it needs a staging user with a password.
+one device link at a hub that uses it (`E2E_STAGING=1 STAGING_HUB=https://… STAGING_EMAIL=… STAGING_PASSWORD=…`).
+Nothing runs it automatically; it needs a staging user with a password.
 
 ## Contributing
 Pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report a security problem as [SECURITY.md](SECURITY.md) says.
