@@ -1,18 +1,18 @@
 # Each commit author of a pull request has signed the LumiLang contributor agreement; signatures live in the cla-signatures branch.
 name: CLA
 
+# The repository's Actions policy for this file must allow both events, or every comment's run is a startup failure.
 on:
   pull_request_target:
     types: [opened, synchronize, closed]
   issue_comment:
     types: [created]
 
-permissions:
-  actions: write
-  contents: write
-  pull-requests: write
-  statuses: write
+permissions: {}
 
 jobs:
   cla:
-    uses: lumilang/.github/.github/workflows/cla.yml@v1.1.0
+    permissions: {actions: write, contents: write, pull-requests: write, statuses: write}
+    uses: lumilang/.github/.github/workflows/cla.yml@5a7011e8d0c29d446c98316bd930885569cbb8fb # v1.1.0
+    with:
+      runs-on: '["ubuntu-latest"]'

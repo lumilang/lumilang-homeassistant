@@ -3,6 +3,7 @@
  * edit of the design's pages, made only of entities Home Assistant has.  @req HA-58 HA-80 */
 import { useEffect, useState } from "preact/hooks";
 import type { Board, Page, Tile } from "../api/types";
+import { apiError } from "../api/ws";
 import { useApp } from "../context";
 import { newTile } from "../model/tiles";
 import { Dialog } from "../ui/Dialog";
@@ -61,8 +62,8 @@ export function AiSheet({ name, board, onDraft, onClose, onLink }: { name: strin
       const pages = draftOf(answer, hass.states);
       if (pages) { onDraft(pages); onClose(); return; }
       setSaid(t("ai.no_draft", { answer: answer.slice(0, 300) || "…" }));
-    } catch (e: any) {
-      setSaid(t("ai.failed", { reason: e?.message ?? String(e) }));
+    } catch (e) {
+      setSaid(t("ai.failed", { reason: (await apiError(hass, e)).message }));
     }
     setBusy(false);
   };

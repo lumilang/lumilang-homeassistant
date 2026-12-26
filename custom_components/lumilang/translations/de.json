@@ -110,7 +110,9 @@
       "cannot_listen": "Der Broker konnte seinen Port nicht öffnen. Das Protokoll nennt den Grund.",
       "unavailable": "Der Broker konnte nicht starten; Einstellungen → Reparaturen sagt, warum.",
       "code_wrong": "Der Code stimmt nicht. Sieh auf das Panel und versuche es erneut.",
-      "code_renewed": "Der Code war dreimal falsch, darum zeigt das Panel einen neuen. Gib den neuen Code ein."
+      "code_renewed": "Der Code war dreimal falsch, darum zeigt das Panel einen neuen. Gib den neuen Code ein.",
+      "code_replaced": "Der Code war falsch, deshalb zeigt das Panel einen neuen an. Gib den neuen Code ein.",
+      "join_busy": "Ein anderer Versuch, dieses Panel hinzuzufügen, läuft noch. Warte einen Moment und versuche es dann erneut."
     },
     "abort": {
       "already_configured": "Gerät ist bereits konfiguriert",
@@ -128,7 +130,8 @@
       "reauth_successful": "Die erneute Authentifizierung war erfolgreich",
       "local_broker_ready": "Der Broker läuft unter {uri}. Weiter: Öffne Displays → Panel installieren. Das installierte Panel findet diesen Broker selbst.",
       "local_broker_off": "Der Broker ist aus. Panels, die ihn nutzten, gehen offline, bis sie einen anderen Broker bekommen.",
-      "join_gone": "Das Panel wartet nicht mehr. Öffne seine Einrichtung erneut."
+      "join_gone": "Das Panel wartet nicht mehr. Öffne seine Einrichtung erneut.",
+      "join_declined": "Der Code war richtig, aber das Panel konnte seine neue Anmeldung nicht speichern. Wähle dieses Home Assistant auf dem Panel erneut aus."
     },
     "create_entry": {
       "virtual": "Öffne [{link}]({link}) in dem Browser, der das Panel sein soll. Er zeigt den Bildschirm seines Raums; den Raum wählst du auf der Geräteseite. Der Link enthält kein Passwort."
@@ -248,17 +251,17 @@
       },
       "cloud": {
         "title": "Eigene KI verbinden (alle Panels)",
-        "description": "Ein Assistent wie Claude kann ein Display über einen befristeten Link bearbeiten. Home Assistant verbindet sich nach außen zu diesem Cloud-Dienst, angemeldet mit deinem verknüpften Konto; nach innen verbindet sich nichts. Lass die Adresse leer, um das auszuschalten.",
+        "description": "Ein Assistent wie Claude kann ein Design über einen befristeten Link bearbeiten. Home Assistant verbindet sich nach außen zu diesem Cloud-Dienst, angemeldet mit deinem verknüpften Konto oder, ohne eines, als diese Installation (siehe Assistenten-Identität); nach innen verbindet sich nichts. Lass die Adresse leer, um das auszuschalten.",
         "data": {
           "cloud_url": "Cloud-Adresse"
         },
         "data_description": {
-          "cloud_url": "Deine Adresse, z. B. {example_url}; nur http oder https."
+          "cloud_url": "Seine Adresse, z. B. {example_url}; https, oder http nur zu diesem Rechner oder deinem Heimnetz."
         }
       },
       "identity": {
         "title": "Assistenten-Identität (alle Panels)",
-        "description": "Ohne verknüpftes Konto meldet sich Home Assistant bei der Cloud als diese Installation an: mit einer zufälligen ID und einem Geheimnis, die es selbst erzeugt und in seinem eigenen Speicher behält. Das ist weder deine MAC-Adresse noch die eigene ID von Home Assistant noch etwas über dich; die Cloud nutzt es nur, um deine Assistenten-Links von denen anderer Haushalte zu trennen. Eine aus einem Backup wiederhergestellte Kopie dieses Home Assistant erzeugt sich eine neue.\n\nSenden Sie ab, um sie zurückzusetzen: Jeder offene Link endet (jetzt {count}) und eine neue ID und ein neues Geheimnis werden erzeugt."
+        "description": "Ohne verknüpftes Konto meldet sich Home Assistant bei der Cloud als diese Installation an: mit einer zufälligen ID und einem Geheimnis, die es selbst erzeugt und in seinem eigenen Speicher behält. Das ist weder deine MAC-Adresse noch die eigene ID von Home Assistant noch etwas über dich; die Cloud nutzt es nur, um deine Assistenten-Links von denen anderer Haushalte zu trennen. Eine aus einem Backup wiederhergestellte Kopie dieses Home Assistant erzeugt sich eine neue.\n\nSende ab, um sie zurückzusetzen: Jeder offene Link endet (jetzt {count}) und eine neue ID und ein neues Geheimnis werden erzeugt."
       },
       "studio": {
         "title": "LumiLang-Studio (alle Panels)",
@@ -814,6 +817,24 @@
     "link_unknown": {
       "message": "Diesen Assistenten-Link gibt es nicht."
     },
+    "link_signed_out": {
+      "message": "Deine Anmeldung bei LumiLang ist beendet. Melde dich neu an und tippe dann auf „Meinen Assistenten verbinden“."
+    },
+    "link_account_unreachable": {
+      "message": "LumiLang konnte deine Anmeldung gerade nicht bestätigen, daher wurde nichts verbunden. Versuche es gleich noch einmal."
+    },
+    "link_unsupported": {
+      "message": "Dieser LumiLang-Server unterstützt das Verbinden mit einem Konto noch nicht. Ein Probelink funktioniert."
+    },
+    "link_waiting": {
+      "message": "Eine andere Verbindung deines Kontos wartet noch auf ihren Assistenten. Beende sie in der Liste, in der du sie erstellt hast, oder warte, bis ihre zehn Minuten vorbei sind."
+    },
+    "link_trial_limit": {
+      "message": "Zwei Probelinks sind offen, und mehr sind nicht möglich. Widerrufe zuerst einen."
+    },
+    "link_design_by_trial": {
+      "message": "Ein vorhandenes Design wird mit einem Probelink übergeben. Beginne mit einer leeren Seite, um dich mit deinem Konto zu verbinden."
+    },
     "claim_off": {
       "message": "Lege zuerst in den Optionen eine Cloud-Adresse fest."
     },
@@ -948,6 +969,36 @@
     },
     "firmware_refused": {
       "message": "{panel} hat {version} nicht installiert: {why}. Die laufende Firmware bleibt."
+    },
+    "pairing_code_wrong": {
+      "message": "Der Code stimmt nicht. Sieh auf das Panel und versuche es erneut."
+    },
+    "pairing_code_renewed": {
+      "message": "Der Code war falsch, deshalb zeigt das Panel einen neuen an. Gib den neuen Code ein."
+    },
+    "pairing_gone": {
+      "message": "Das Panel wartet nicht mehr. Tippe auf dem Panel auf „New code“ und versuche es dann erneut."
+    },
+    "pairing_busy": {
+      "message": "Ein anderer Versuch, dieses Panel hinzuzufügen, läuft noch. Warte einen Moment und versuche es dann erneut."
+    },
+    "pairing_declined": {
+      "message": "Der Code war richtig, aber das Panel konnte seine neue Anmeldung nicht speichern. Wähle dieses Home Assistant auf dem Panel erneut aus."
+    },
+    "link_address_unusable": {
+      "message": "Die Cloud-Adresse unter Optionen ist keine Web-Adresse. Lösche sie, um den LumiLang-MCP-Server zu nutzen."
+    },
+    "link_sign_in_first": {
+      "message": "Melde dich zuerst bei LumiLang an: Die Anmeldung erlaubt deinen Assistenten."
+    },
+    "link_full": {
+      "message": "Es sind vier Assistenten verbunden. Widerrufe zuerst einen."
+    },
+    "link_not_connected": {
+      "message": "Diesen verbundenen Assistenten gibt es nicht."
+    },
+    "link_not_wanted": {
+      "message": "Der Assistent wartet nicht mehr auf diese Verbindung. Tippe erneut auf Verbinden und sprich den Assistenten noch einmal an."
     }
   },
   "issues": {

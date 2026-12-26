@@ -1,7 +1,9 @@
-# The store story on the stub stack (scripts/store-e2e.sh): a proposal, started by hand, never a required check.
+# The store story on the stub stack (scripts/store-e2e.sh), every night and by hand, never a required check.
 # It reads the private lumilang/private-server repository with LUMILANG_READ_TOKEN, the repository's one read token.
 name: store-e2e
 on:
+  schedule:
+    - cron: "41 3 * * *"
   workflow_dispatch:
     inputs:
       ffa_ref: {description: "lumilang/private-server ref", default: main}
@@ -9,26 +11,40 @@ permissions:
   contents: read
 jobs:
   story:
-    runs-on: ubuntu-latest  # GitHub's runners on purpose: started by hand, never required; it installs packages with sudo
+    environment: {name: ci, deployment: false}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: lumilang/private-server
           ref: ${{ inputs.ffa_ref }}
           token: ${{ secrets.LUMILANG_READ_TOKEN }}
           path: ffa
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "24"
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.14"
-      - run: sudo apt-get update -q && sudo apt-get install -y -q mosquitto  # PostgreSQL is on the runner already
+      - run: sudo apt-get update -q && sudo apt-get install -y -q mosquitto apparmor-utils  # PostgreSQL is here already
+      # The story runs native processes, because a Home Assistant container cannot reach the hub on the host's
+      # loopback; the host's profile then lets mosquitto read a config only from /etc/mosquitto, and the harness
+      # writes one per run (harness/mosquitto.conf), so the profile only warns here.
+      - run: sudo aa-complain /usr/sbin/mosquitto
+      # private-server's vendor/ is git-ignored: without the checker it pins there, its store gate cannot be imported
+      # and the hub never starts. The script's own header says it runs before `npm ci`, which the harness then skips.
+      - run: scripts/fetch-upstream.sh
+        working-directory: ffa
+        env:
+          LUMILANG_READ_TOKEN: ${{ secrets.LUMILANG_READ_TOKEN }}
+      - run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+        working-directory: ffa
       - run: |
           python -m venv /tmp/ha
-          /tmp/ha/bin/pip install -q homeassistant==2026.9.4 home-assistant-frontend==20260826.7 -r harness/requirements.txt \
+          # demo imports numpy, PyTurboJPEG and mutagen; without one, Home Assistant has none of the lights the story maps.
+          /tmp/ha/bin/pip install -q homeassistant==2026.9.4 home-assistant-frontend==20260826.7 numpy PyTurboJPEG mutagen -r harness/requirements.txt \
             -c https://raw.githubusercontent.com/home-assistant/core/2026.9.4/homeassistant/package_constraints.txt
           /tmp/ha/bin/playwright install --with-deps --only-shell chromium
       - run: scripts/store-e2e.sh 2026.9.4
@@ -40,7 +56,7 @@ jobs:
       # For the person who started the run; a refused upload never reddens the story.
       - if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: store-e2e
           path: out/store-e2e

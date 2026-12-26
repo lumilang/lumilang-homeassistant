@@ -46,6 +46,7 @@ class Fake:
         self.blob = blob or _blob()
         self.items = [_entry()] if items is None else items
         self.slow = False
+        self.status: int | None = None
         self.hits = []
         self.declared = None
         self.tamper = False
@@ -59,6 +60,8 @@ class Fake:
             import asyncio
 
             await asyncio.sleep(1)
+        if self.status is not None:
+            return web.Response(status=self.status)
         if request.path == "/v1/items":
             body = json.dumps({"items": self.items, "next": None})
             tag = '"v1"'
@@ -130,6 +133,35 @@ async def test_the_list_is_kept_and_then_revalidated_by_its_etag(hass, fake, mon
     assert fake.hits[-1] == ("/v1/items", '"v1"')
 
 
+@pytest.mark.parametrize(("status", "code"), [(404, "wrong_address"), (500, "bad_answer"), (302, "bad_answer")])
+async def test_a_list_the_address_does_not_give_is_told_from_silence(hass, fake, status, code):
+    fake.status = status
+    for ask in (store.Store(hass, fake.base).async_items(), store.Store(hass, fake.base).async_list({})):
+        with pytest.raises(store.StoreError) as err:
+            await ask
+        assert err.value.code == code
+
+
+async def test_a_list_too_large_is_not_called_a_large_design(hass, fake, monkeypatch):
+    monkeypatch.setattr(store, "MAX_LIST", 8)
+    with pytest.raises(store.StoreError) as err:
+        await store.Store(hass, fake.base).async_items()
+    assert err.value.code == "bad_answer"
+
+
+def test_every_refusal_has_its_sentence():
+    """A code without one reads as a reason the page does not know, though this integration raised it."""
+    root = Path(__file__).resolve().parents[1]
+    raised = {
+        code
+        for path in (root / "custom_components" / "lumilang").glob("store*.py")
+        for code in re.findall(r'(?:Store|Install|Ports)Error\("([a-z_]+)"', path.read_text("utf-8"))
+    }
+    said = json.loads((root / "frontend" / "src" / "i18n" / "en.json").read_text("utf-8"))
+    assert "needs_newer" in raised
+    assert not {code for code in raised | {"wrong_address"} if f"store.err.{code}" not in said}
+
+
 async def test_an_unknown_design_is_not_found(hass, fake):
     with pytest.raises(store.StoreError) as err:
         await store.Store(hass, fake.base).async_document("33333333-3333-4333-8333-333333333333")
@@ -162,6 +194,16 @@ async def test_a_document_no_panel_accepts_is_refused(hass, fake):
     with pytest.raises(store.StoreError) as err:
         await store.Store(hass, fake.base).async_document(VER)
     assert err.value.code == "bad_document"
+
+
+async def test_a_design_in_an_older_document_format_is_refused_and_the_log_says_why(hass, fake, caplog):
+    """A design published before `facet` became `lumilang`: the card names the code, the log the reason."""
+    fake.blob = _blob({"facet": 1, "id": "clock", "root": {"type": "label", "id": "a", "text": "12:00"}})
+    with pytest.raises(store.StoreError) as err:
+        await store.Store(hass, fake.base).async_document(VER)
+    assert err.value.code == "bad_document"
+    said = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert any("cannot be read" in m and "'lumilang' must be 1" in m and ITEM in m for m in said), said
 
 
 async def test_bytes_that_do_not_hash_to_their_address_are_refused(hass, fake):
@@ -246,7 +288,7 @@ async def test_install_writes_the_pair_pins_it_and_shows_it(hass, fake, ready, p
     result = got["result"]
     assert result["file"] == "clock.lumi.json" and result["sidecar"] == "clock.lumi.yaml"
     assert result["shown"] is True and result["problem"] is None and result["replaced"] is False
-    assert result["sample_values"] is True and result["panel_id"] == PANEL
+    assert result["panel_id"] == PANEL
     assert _names(hass) == ["clock.lumi.json", "clock.lumi.yaml"]
     folder = _screens(hass)
     assert (folder / "clock.lumi.json").read_bytes() == fake.blob

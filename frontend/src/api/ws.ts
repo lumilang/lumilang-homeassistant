@@ -1,5 +1,6 @@
 import type { CompilerInfo } from "../compile/index";
-import type { Hass } from "../hass";
+import type { Hass, HassConnection } from "../hass";
+import { translator } from "../i18n";
 import { boardsIn, boardsOut } from "../model/boards";
 import type { Offer, Wiring } from "../model/wiring";
 import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type PreviewBundle, type SaveResult, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type DocCheck, type PublishPreview, type PublishResult } from "./types";
@@ -15,6 +16,23 @@ async function localized(hass: Hass, e: any): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+/** home-assistant-js-websocket's own codes (its errors.ts) that a loaded page can meet; the rest belong to its set-up. */
+const LIBRARY_CODES: Record<number, "connection_lost" | "sign_in_lost"> = { 1: "connection_lost", 2: "sign_in_lost", 3: "connection_lost" };
+
+/** What a websocket call was rejected with, as an ApiError whose message a person can read: Home Assistant's error, the
+ * library's `{type, success: false, error}` around one, or its bare number. */
+export async function apiError(hass: Hass, thrown: any): Promise<ApiError> {
+  const e = typeof thrown === "number" ? { code: thrown } : thrown?.error?.code !== undefined ? thrown.error : thrown;
+  const t = translator(hass.locale?.language ?? hass.language);
+  if (typeof e?.code === "number") {
+    const known = LIBRARY_CODES[e.code], code = known ?? `websocket_${e.code}`;
+    return new ApiError(code, known ? t(`common.${known}`) : t("store.refusal.unknown", { code }));
+  }
+  const code = e?.code ?? "unknown_error";
+  const message = (await localized(hass, e)) ?? e?.message ?? (typeof e === "string" ? e : t("store.refusal.unknown", { code }));
+  return new ApiError(code, message, e?.translation_key, e?.translation_placeholders ?? {});
 }
 let sessions = 0;
 
@@ -32,11 +50,18 @@ export function wsApi(hass: () => Hass): Api {
       // A custom glass is an id in the editor and a {w, h, dpi…} in HA (model/boards.ts).
       return boardsIn(await hass().callWS<R>({ type: T + type, ...boardsOut(body) }));
     } catch (e: any) {
-      throw new ApiError(e?.code ?? "unknown_error", (await localized(hass(), e)) ?? e?.message ?? String(e), e?.translation_key, e?.translation_placeholders ?? {});
+      throw await apiError(hass(), e);
+    }
+  };
+  const listen: HassConnection["subscribeMessage"] = async (cb, msg, opts) => {
+    try {
+      return await hass().connection.subscribeMessage(cb, msg, opts);
+    } catch (e) {
+      throw await apiError(hass(), e);
     }
   };
   const subscribe = async <E>(type: string, cb: (e: E) => void, body: Record<string, unknown> = {}) => {
-    const unsub = await hass().connection.subscribeMessage<E>((e) => cb(boardsIn(e)), { type: T + type, ...boardsOut(body) });
+    const unsub = await listen<E>((e) => cb(boardsIn(e)), { type: T + type, ...boardsOut(body) });
     return () => void unsub().catch(() => {});
   };
   return {
@@ -96,8 +121,9 @@ export function wsApi(hass: () => Hass): Api {
     unlinkAccount: async () => void (await call("account/unlink")),
     linkStatus: () => call<LinkStatus>("link/status"),
     linkPreview: (design_id, consent) => call<LinkPreview>("link/preview", { design_id, ...(consent ? { consent } : {}) }),
-    linkCreate: (design_id, consent, accepted, mode) => call("link/create", { design_id, consent, accepted, ...(mode ? { mode } : {}) }),
-    linkRevoke: async (link_id) => void (await call("link/revoke", { link_id })),
+    linkCreate: (design_id, consent, accepted, how) => call("link/create", { design_id, consent, accepted, ...(how ?? {}) }),
+    linkMove: async (link_id) => void (await call<{ moved: boolean }>("link/move", { link_id })),
+    linkRevoke: async (link_id) => void (await call<{ confirmed: boolean }>("link/revoke", { link_id })),
     linkResetIdentity: () => call<IdentityReset>("link/reset_identity"),
     linkCatchUp: async (link_id) => (await call<{ added: number }>("link/catch_up", { link_id })).added,
     claimReview: (source) => call("claim/review", source),
@@ -108,12 +134,12 @@ export function wsApi(hass: () => Hass): Api {
     assistGet: (entry_id) => call("assist/get", { entry_id }),
     assistDelete: async (entry_id) => void (await call("assist/delete", { entry_id })),
     assistPreview: async (input, onEvent) => {
-      const unsub = await hass().connection.subscribeMessage<PreviewEvent>(onEvent, { type: T + "assist/preview", ...input }, { resubscribe: false });
+      const unsub = await listen<PreviewEvent>(onEvent, { type: T + "assist/preview", ...input }, { resubscribe: false });
       return { stop: () => void unsub().catch(() => {}) };
     },
     tryEntry: async (input, onMessage) => {
       const session = `en-${Date.now().toString(36)}-${(sessions++).toString(36)}`;
-      const unsub = await hass().connection.subscribeMessage<{ leaf?: string; payload?: string; error?: string; would_run?: string[] }>(
+      const unsub = await listen<{ leaf?: string; payload?: string; error?: string; would_run?: string[] }>(
         (m) => {
           if (m.error) onMessage("error", m.error);
           else if (m.would_run) onMessage("would_run", JSON.stringify(m.would_run));
@@ -138,7 +164,7 @@ export function wsApi(hass: () => Hass): Api {
       return { inputs: b.inputs, items: Object.fromEntries(p.items.map((i) => [i.entity_id, { kind: i.kind, offers: i.offers }])) };
     },
     livePreview: async (input, onEvent) => {
-      const unsub = await hass().connection.subscribeMessage<PreviewEvent>(onEvent, { type: T + "designs/preview", ...boardsOut(input) }, { resubscribe: false });
+      const unsub = await listen<PreviewEvent>(onEvent, { type: T + "designs/preview", ...boardsOut(input) }, { resubscribe: false });
       return {
         update: (design, page, glass) => call<void>("designs/preview_update", { panel_id: input.panel_id, design, page, ...(glass ? { glass } : {}) }),
         stop: () => void unsub().catch(() => {}),
@@ -147,7 +173,7 @@ export function wsApi(hass: () => Hass): Api {
     tryIt: async (input, onMessage) => {
       // try_emit finds the session by this name: the websocket library doesn't expose a subscription's id.
       const session = `ed-${Date.now().toString(36)}-${(sessions++).toString(36)}`;
-      const unsub = await hass().connection.subscribeMessage<{ leaf?: string; payload?: string; error?: string; would_run?: string[] }>(
+      const unsub = await listen<{ leaf?: string; payload?: string; error?: string; would_run?: string[] }>(
         (m) => {
           if (m.error) onMessage("error", m.error);
           else if (m.would_run) onMessage("would_run", JSON.stringify(m.would_run));

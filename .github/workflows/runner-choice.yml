@@ -1,9 +1,12 @@
-# Every job here uses our runners only for trusted code (lumilang/.github README, Runner choice).
+# No job a fork's pull request starts reaches our runners (lumilang/.github README, Runner choice); tests/test_workflow_trust.py
+# holds this repository to more: every job runs on GitHub's runners.
 name: runner choice
 on:
   push: {branches: [main]}
   pull_request:
+  merge_group:  # the required checks report in the merge queue
 permissions: {contents: read}
 jobs:
   runner-choice:
-    uses: lumilang/.github/.github/workflows/runner-choice.yml@v1.1.0
+    uses: lumilang/.github/.github/workflows/runner-choice.yml@5a7011e8d0c29d446c98316bd930885569cbb8fb # v1.1.0
+    with: {runs-on: '["ubuntu-latest"]'}

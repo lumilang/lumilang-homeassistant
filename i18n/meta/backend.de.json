@@ -1948,6 +1948,42 @@
     "by": "claude-sonnet-5-5",
     "date": "2026-10-09"
   },
+  "exceptions.link_signed_out.message": {
+    "sha": "75fa8e0f8c0e",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "exceptions.link_account_unreachable.message": {
+    "sha": "5e5f56ea6f89",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "exceptions.link_unsupported.message": {
+    "sha": "e98973984f28",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "exceptions.link_waiting.message": {
+    "sha": "050b21ef0954",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "exceptions.link_trial_limit.message": {
+    "sha": "2dea12dc9fa0",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "exceptions.link_design_by_trial.message": {
+    "sha": "6ac2938e6cbe",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
   "exceptions.claim_off.message": {
     "sha": "f12ced42db15",
     "review": "machine",
@@ -2848,5 +2884,75 @@
     "sha": "e0ee5c471cb5",
     "review": "machine",
     "by": "claude"
+  },
+  "exceptions.pairing_code_wrong.message": {
+    "sha": "ddaf1e943eee",
+    "review": "machine",
+    "by": "claude"
+  },
+  "exceptions.pairing_code_renewed.message": {
+    "sha": "faadccb52514",
+    "review": "machine",
+    "by": "claude"
+  },
+  "exceptions.pairing_gone.message": {
+    "sha": "b9a3a217af81",
+    "review": "machine",
+    "by": "claude"
+  },
+  "exceptions.pairing_busy.message": {
+    "sha": "879f6183e432",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config.error.code_replaced": {
+    "sha": "faadccb52514",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config.error.join_busy": {
+    "sha": "879f6183e432",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config.abort.join_declined": {
+    "sha": "933db0eff7c7",
+    "review": "machine",
+    "by": "claude"
+  },
+  "exceptions.pairing_declined.message": {
+    "sha": "933db0eff7c7",
+    "review": "machine",
+    "by": "claude"
+  },
+  "exceptions.link_address_unusable.message": {
+    "sha": "bb4f44632b7f",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "exceptions.link_sign_in_first.message": {
+    "sha": "6d2863bfb8b4",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "exceptions.link_full.message": {
+    "sha": "f3c7b7e18718",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "exceptions.link_not_connected.message": {
+    "sha": "7478bf1d1e18",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "exceptions.link_not_wanted.message": {
+    "sha": "c69ac9fe2904",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   }
 }

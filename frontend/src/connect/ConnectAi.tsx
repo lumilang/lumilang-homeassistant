@@ -1,8 +1,9 @@
-/* "Connect your own AI" (HA-80, HA-81): the Displays app's own page for designing with an assistant over MCP. Until the
- * assistant has drawn anything: three steps (the link, made here; where to paste it; what to ask) beside the panel's
- * renderer playing a game, under a line that says where the connection is. The first picture Home Assistant checks
- * replaces the game; from then on the page is split: every version the assistant drew on the left, newest first, and
- * the selected one live on the glass on the right. */
+/* "Connect your own AI (MCP server)" (HA-80, HA-81, HA-105): the Displays app's own page for designing with an
+ * assistant over MCP. Until the assistant has drawn anything: the MCP server address, which is the same in every
+ * installation, above three steps (sign in and connect; add the address to the assistant; what to ask) beside the
+ * panel's renderer playing a game, over a line that says where the connection is. The first picture Home Assistant checks replaces the game; from then on the
+ * page is split: every version the assistant drew on the left, newest first, and the selected one live on the glass on
+ * the right. */
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AssistEntry, Board, LinkStatus, Panel } from "../api/types";
 import { useApp } from "../context";
@@ -12,7 +13,7 @@ import { PublishSheet } from "../store/PublishSheet";
 import { DocEditor } from "./DocEditor";
 import { countsText, Picture, useShowOnPanel } from "../editor/AssistHistory";
 import { Glass } from "../editor/Glass";
-import { LinkPanel, type MadeLink } from "../editor/LinkSheet";
+import { LinkPanel, McpAddress, type MadeLink } from "../editor/LinkSheet";
 import { PanelPreview, type LocalSession } from "../editor/PanelPreview";
 import { isPaper, mmScale, naturalScale, paperLook } from "../editor/paper";
 import { boardById, customBoard, customId, productBoards, recommended, type Glass as GlassSize } from "../model/boards";
@@ -42,11 +43,11 @@ export function boardOf(entry: Pick<AssistEntry, "board"> | null, boards: Board[
   return g ? customBoard(customId(g), g) : fallback;
 }
 
-/** Where the connection is: no link open, a link nobody has used yet, or an assistant connected through it. */
+/** Where the connection is: nothing connected, something connected that has not been used, or an assistant using it. */
 export type Phase = "start" | "connect" | "connected";
 export const phaseOf = (s: LinkStatus | null, now = Date.now() / 1000): Phase => {
-  const open = (s?.links ?? []).filter((l) => l.expires_at > now);
-  return !open.length ? "start" : open.some((l) => l.first_seen) ? "connected" : "connect";
+  const open = (s?.assistants ?? []).filter((a) => a.expires_at === null || a.expires_at > now);
+  return !open.length ? "start" : open.some((a) => a.first_seen) ? "connected" : "connect";
 };
 
 /** The entries as they change, and how many older ones the history's caps dropped: pushed where the integration can,
@@ -71,7 +72,7 @@ function useEntries(): [AssistEntry[] | null, string | null, number] {
   return [entries, error, dropped];
 }
 
-/** The link's status, read again every POLL_MS while `watch`: the page learns that the assistant connected. */
+/** The connection's status, read again every POLL_MS while `watch`: the page learns that the assistant connected. */
 function useLinkStatus(watch: boolean): [LinkStatus | null, (s: LinkStatus) => void] {
   const { api } = useApp();
   const [status, setStatus] = useState<LinkStatus | null>(null);
@@ -167,11 +168,11 @@ export function ConnectAi() {
   }, [entries]);
   const game = useMemo<LocalSession>(() => ({ name: "flappy", start: flappySession(waitBoard, { tap: t("cai.game.tap"), score: (n) => t("cai.game.score", { n }) }) }), [waitBoard.id, t]);
   const [emu, room] = useRoom();
-  // The link just made lives here, not in the card: the page turns from the steps to the versions when the first one
-  // lands, and the link with its Copy stays in view through that.
+  // The assistant just connected lives here, not in the card: the page turns from the steps to the versions when the
+  // first picture lands, and a trial link's address with its Copy stays in view through that.
   const [made, setMade] = useState<MadeLink | null>(null);
-  // The Connection card opens where there is no link, and then is the person's to open and close: making a link
-  // never folds it away (it used to follow the phase, so Create the link hid the link it made).
+  // The Connection card opens where nothing is connected, and then is the person's to open and close: connecting
+  // never folds it away (it used to follow the phase, so Connect hid the address it showed).
   const [connOpen, setConnOpen] = useState<boolean | null>(null);
   useEffect(() => { if (status && connOpen === null) setConnOpen(phaseOf(status) === "start"); }, [status]);
   useEffect(() => { if (made) setConnOpen(true); }, [made]);
@@ -197,12 +198,13 @@ export function ConnectAi() {
     const done = (after: Phase[]) => (after.includes(phase) ? " done" : "");
     return (
       <div class="pad cai">
+        {status && <div class="card cai-address"><McpAddress address={status.address} /></div>}
         <div class="cai-wait">
           <section class="cai-steps">
-            <p class="cai-lead">{t("cai.intro")}</p>
+            <p class="cai-lead">{t("cai.lead")}</p>
             <ol class="cai-ol">
               <li class={`cai-step${done(["connect", "connected"])}`}>
-                <h3>{t("cai.step.link")}</h3>
+                <h3>{t("cai.step.connect")}</h3>
                 <LinkPanel designId={null} howTo={false} compact onStatus={setStatus} made={made} onMade={setMade} />
               </li>
               <li class={`cai-step${done(["connected"])}`}>
@@ -218,7 +220,7 @@ export function ConnectAi() {
           </section>
           <section class="cai-emu" ref={emu} aria-label={t("cai.emulator")}>
             {glass(game, waitBoard)}
-            <p class={`cai-status ${phase}`} role="status"><span class="cai-dot" />{t(`cai.status.${phase}`)}</p>
+            <p class={`cai-status ${phase}`} role="status"><span class="cai-dot" />{t(phase === "start" ? "cai.phase.start" : `cai.status.${phase}`)}</p>
             <p class="muted cai-hint">{t("cai.play")}</p>
           </section>
         </div>
@@ -306,7 +308,7 @@ export function ConnectAi() {
             <details class="card cai-conn" open={connOpen ?? phase === "start"} onToggle={(e) => setConnOpen((e.currentTarget as HTMLDetailsElement).open)}>
               <summary>
                 <Icon name="link-variant" /><span class="grow">{t("cai.connection")}</span>
-                <span class={`chip ${phase === "connected" ? "ok" : ""}`}>{phase === "connected" ? t("cai.live") : phase === "connect" ? t("cai.status.connect") : t("cai.no_link")}</span>
+                <span class={`chip ${phase === "connected" ? "ok" : ""}`}>{phase === "connected" ? t("cai.live") : phase === "connect" ? t("cai.status.connect") : t("cai.none_connected")}</span>
               </summary>
               <LinkPanel designId={null} compact onStatus={setStatus} made={made} onMade={setMade} />
             </details>
@@ -326,7 +328,7 @@ function editedFrom(e: AssistEntry, entries: AssistEntry[], t: ReturnType<typeof
   return at >= 0 ? t("cai.edit.edited_from", { n: entries.length - at }) : t("cai.edit.edited");
 }
 
-/** Where the link goes, per assistant: one at a time, chosen by tabs. */
+/** Where the address goes, per assistant, in that assistant's own words: one at a time, chosen by tabs. */
 function Clients() {
   const { t } = useApp();
   const kinds = ["claude", "chatgpt", "other"] as const;
@@ -338,7 +340,7 @@ function Clients() {
           <button role="tab" aria-selected={kind === k} class={kind === k ? "on" : ""} onClick={() => setKind(k)}>{t(`cai.client.${k}`)}</button>
         ))}
       </div>
-      <p role="tabpanel">{t(`link.how.${kind}`)}</p>
+      <p role="tabpanel">{t(`link.add.${kind}`)}</p>
     </div>
   );
 }

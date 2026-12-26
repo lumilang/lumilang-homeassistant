@@ -14,11 +14,10 @@ permissions:
   contents: read
 jobs:
   build:
-    # Our runners for trusted code, GitHub's for a fork's pull request (lumilang/.github README, Runner choice).
-    runs-on: &runner ${{ (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (startsWith(github.event_name, 'pull_request') && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","lumilang"]') || 'ubuntu-latest' }}
+    runs-on: &runner ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Build lumilang.zip
         run: |
           python3 scripts/firmware_pin.py fetch custom_components/lumilang/firmware
@@ -26,7 +25,7 @@ jobs:
           [ "$GITHUB_REF_TYPE" = tag ] && tag="--tag $GITHUB_REF_NAME"
           python3 scripts/release_zip.py "$RUNNER_TEMP/release/lumilang.zip" $tag
           (cd "$RUNNER_TEMP/release" && sha256sum lumilang.zip > lumilang.zip.sha256)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: lumilang-zip
           retention-days: 1
@@ -40,11 +39,11 @@ jobs:
     permissions:
       contents: write  # the release and its files
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           name: lumilang-zip
           path: ${{ runner.temp }}/release
-      # Our runners have no gh, so an action publishes; it would create a missing tag on the default branch.
+      # This action would create a missing tag on the default branch.
       - name: Check that the tag exists and names this commit
         run: |
           tagged=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/tags/$GITHUB_REF_NAME" "refs/tags/$GITHUB_REF_NAME^{}" | tail -n 1 | cut -f 1)

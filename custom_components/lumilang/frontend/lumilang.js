@@ -20,9 +20,9 @@ function load(url) {
     return bundles.get(url);
 }
 
-/* The bundle's draw_mode.js where it carries the GPU drawing modes (display-fleet WEB-109), else null: the glass is pixel-exact. */
-function gpuOf(url) {
-    if (!gpus.has(url)) gpus.set(url, import(`${url}draw_mode.js`).catch(() => null));
+/* The bundle's draw_mode.js where it carries the GPU drawing modes (WEB-109), else null: the glass is pixel-exact. */
+function gpuOf({ url, drawing_modes: carried }) {
+    if (!gpus.has(url)) gpus.set(url, carried ? import(`${url}draw_mode.js`).catch(() => null) : null);
     return gpus.get(url);
 }
 
@@ -518,7 +518,7 @@ class Screen extends HTMLElement {
         try {
             const info = this._info = await hass.callWS({ type: WS.bundle, panel_id: id });
             this._head?.();
-            const [[{ startPanel }, module], draw] = await Promise.all([load(info.url), gpuOf(info.url)]);
+            const [[{ startPanel }, module], draw] = await Promise.all([load(info.url), gpuOf(info)]);
             const mode = draw ? draw.chosenMode(this._modeView) : "exact";
             const listModule = mode === "exact" ? null : await listOf(info.url);
             await new Promise(requestAnimationFrame);   // laid out, so size() measures the page
@@ -708,7 +708,7 @@ class LumiLangPanel extends Screen {
         const names = this._modeNames(), label = this._str("drawing");
         return ["accelerated", "exact", "diff"].map((mode) => ({
             text: `${label}: ${names[mode]}${mode === draw.mode && draw.why ? ` (${draw.why})` : ""}`, checked: mode === draw.mode,
-            run: () => { gpuOf(this._info.url).then((got) => { got?.rememberMode(mode, this._modeView); this._start(); }); },
+            run: () => { gpuOf(this._info).then((got) => { got?.rememberMode(mode, this._modeView); this._start(); }); },
         }));
     }
 

@@ -68,7 +68,7 @@ async def test_a_linked_account_holds_the_socket_but_nothing_is_answered_until_a
     mqtt_mock,
     panel_entry,
 ):
-    hass.data[STUDIO].links.relay.keep()
+    hass.data[STUDIO].assistants.relay.keep()
     await cloud.connected.wait()  # no link: the account alone keeps it, so the studio can say "not allowed yet"
     for op, args in ((proto.PANELS_LIST, {}), (proto.PANEL_SHOW, {"panel": "disp-b2", "screen": SCREEN})):
         answer = await cloud.ask(op, **args)

@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { About, Account, Design, Fleet, FoundPanel, Panel } from "../api/types";
 import { useApp } from "../context";
 import { Dialog } from "../ui/Dialog";
@@ -143,6 +143,7 @@ function FoundRow({ f, children }: { f: FoundPanel; children?: ComponentChildren
       <span class="pmeta">
         <b>{f.name || f.panel_id}{f.ignored && <span class="chip" style={{ marginLeft: 8 }}>{t("panels.ignored")}</span>}</b>
         <span class="row">{facts.join(" · ")}</span>
+        {f.code && <span class="row">{t("panels.shows_code")}</span>}
         {f.reason && <span class="row">{t(`panels.reason.${f.reason}`)}</span>}
       </span>
       <span class="pacts">{children}</span>
@@ -155,26 +156,41 @@ function AddDialog({ f, onClose }: { f: FoundPanel; onClose: () => void }) {
   const areas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
   const [name, setName] = useState(f.name ?? "");
   const [area, setArea] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const digits = code.replace(/\s/g, "");
+  const ready = !f.code || /^[0-9]{6}$/.test(digits);
   const [busy, setBusy] = useState(false);
+  const adding = useRef(false); // at once, where `busy` waits for the next draw: a second Enter sends nothing
   const [err, setErr] = useState<string | null>(null);
   const label = f.name || f.panel_id;
   const add = async () => {
+    if (adding.current || !ready) return;
+    adding.current = true;
     setBusy(true);
     setErr(null);
     try {
-      await api.addPanel({ panel_id: f.panel_id, name: name.trim() || null, area_id: area });
+      await api.addPanel({ panel_id: f.panel_id, name: name.trim() || null, area_id: area, ...(f.code ? { code: digits } : {}) });
       toast(t("panels.added_toast", { name: name.trim() || label }));
       onClose();
     } catch (e: any) {
+      if (e?.key === "pairing_code_renewed") setCode(""); // the panel shows another one now
       setErr(e?.message ?? String(e));
+      adding.current = false;
       setBusy(false);
     }
   };
   return (
     <Dialog title={t("panels.add_title", { name: label })} onClose={onClose} footer={<>
       <button class="btn text" onClick={onClose}>{t("common.cancel")}</button>
-      <button class="btn" disabled={busy} onClick={add}>{t("panels.add")}</button>
+      <button class="btn" disabled={busy || !ready} onClick={add}>{t("panels.add")}</button>
     </>}>
+      {f.code && (
+        <div class="fld">
+          <label for="df-a-code">{t("panels.code")}</label>
+          <input id="df-a-code" value={code} inputMode="numeric" autocomplete="one-time-code" maxLength={7} autoFocus aria-describedby="df-a-code-hint" style={{ fontSize: 24, letterSpacing: "0.2em", height: 52 }} onInput={(e) => setCode((e.target as HTMLInputElement).value)} onKeyDown={(e) => e.key === "Enter" && add()} />
+          <span id="df-a-code-hint" class="fine">{t("panels.code_hint")}</span>
+        </div>
+      )}
       <div class="row" style={{ gap: 16, flexWrap: "wrap" }}>
         <div class="fld grow" style={{ minWidth: 180 }}>
           <label for="df-a-name">{t("panels.name")}</label>

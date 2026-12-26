@@ -30,7 +30,7 @@ CONTRACT = ROOT / "custom_components/lumilang/lumilang_theme.json"
 SOURCE = "packages/lumilang-theme"
 FILES = ("theme.js", "data.js")
 # The pin: lumilang-tools' commit and each file's sha256 there. Written by --from; edit nothing here by hand.
-COMMIT = "e9b8b3c49eab892e42f872a61fa2c166910316b2"
+COMMIT = "3063272969d75b43d5bdf0026592253dc90079c5"
 SHA256 = {
     "theme.js": "920fcf8e0f4cdd38735fad4a9010ba90611aa7341051fdecc29e1dee3f90a316",
     "data.js": "8cfa3ef478a6269dc6a75eac69d2ea3b44e009a89b11a87e4de5e7624a554bdd",

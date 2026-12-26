@@ -271,7 +271,6 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
         self._device: dict[str, Any] = {}
         self._poll: asyncio.Task[dict[str, Any]] | None = None
         self._linked: dict[str, Any] = {}
-        self._wrong = 0  # codes the panel refused; its third draws a new code (SEC-36)
 
     @staticmethod
     @callback
@@ -331,11 +330,12 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
             elif isinstance(answer := await discovery_lan.async_join(self.hass, self._announce["id"], code), str):
                 self._extra = {CONF_LOGIN: answer}
                 return self._create(user_input.get(CONF_AREA), name=user_input.get(CONF_NAME))
-            elif answer is None:
-                return self.async_abort(reason="join_gone")
+            elif answer is discovery_lan.JoinEnd.BUSY:  # another window's attempt keeps this card
+                errors["base"] = "join_busy"
+            elif answer is not discovery_lan.JoinEnd.WRONG:
+                return self.async_abort(reason=f"join_{answer.value}")
             else:
-                self._wrong += 1
-                errors[CONF_CODE] = "code_wrong" if self._wrong % 3 else "code_renewed"
+                errors[CONF_CODE] = "code_replaced"  # the panel draws a new code after each one it refuses
         answers = user_input or {CONF_AREA: _guess_area(self.hass, self._label), CONF_NAME: self._label}
         return self.async_show_form(
             step_id="join",
@@ -1024,16 +1024,16 @@ class PanelOptionsFlow(OptionsFlow):
 
     async def async_step_identity(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """INTERIM (SRV-24): what the assistant identity is, and Reset: every open link ends, a new id and secret."""
-        from .link import LINKS  # here: link -> websocket -> ... -> frontend imports this module
+        from .link import ASSISTANTS  # here: link -> websocket -> ... -> frontend imports this module
 
         if user_input is not None:
-            done = await self.hass.data[LINKS].reset_identity()
+            done = await self.hass.data[ASSISTANTS].reset_identity()
             return self.async_abort(
                 reason="identity_reset", description_placeholders={"count": str(done["revoked"] + done["unreached"])}
             )
         return self.async_show_form(
             step_id="identity",
-            description_placeholders={"count": str(len(self.hass.data[LINKS].links))},
+            description_placeholders={"count": str(len(self.hass.data[ASSISTANTS].grants))},
             data_schema=vol.Schema({}),
         )
 

@@ -130,7 +130,7 @@ export function Home() {
             <div class="acts">
               <button class="btn big" onClick={() => setPicker({})}><Icon name="view-grid-plus" />{t("home.empty.design")}</button>
               <button class="btn out big" onClick={() => setInstall(true)}><Icon name="usb" />{t("home.empty.have")}</button>
-              {api.linkStatus && <button class="btn out big" onClick={() => navigate("/ai")}><Icon name="robot-outline" />{t("cai.title")}</button>}
+              {api.linkStatus && <button class="btn out big" onClick={() => navigate("/ai")}><Icon name="robot-outline" />{t("cai.page")}</button>}
               {api.storeList && <button class="btn out big" onClick={() => navigate("/store")} title={t("home.store.title")}><Icon name="cart-outline" />{t("home.store")}</button>}
             </div>
           </div>
@@ -141,7 +141,7 @@ export function Home() {
           {/* Add a display sits in the section's header, as HA's lists put theirs: the cards are only displays. */}
           <div class="row sect-head">
             <h2 class="sect grow" style={{ margin: 0 }}>{t("home.displays")}</h2>
-            {api.linkStatus && <button class="btn text" onClick={() => navigate("/ai")} title={t("cai.card")}><Icon name="robot-outline" />{t("cai.title")}</button>}
+            {api.linkStatus && <button class="btn text" onClick={() => navigate("/ai")} title={t("cai.card")}><Icon name="robot-outline" />{t("cai.page")}</button>}
             {api.storeList && <button class="btn text" onClick={() => navigate("/store")} title={t("home.store.title")}><Icon name="cart-outline" />{t("home.store")}{updates > 0 && <span class="chip info">{updates}</span>}</button>}
             {api.importDesign && <button class="btn text" onClick={() => setImporting(true)}><Icon name="upload" />{t("design.import")}</button>}
             <button class="btn" onClick={() => setPicker({})}><Icon name="plus" />{t("home.new")}</button>

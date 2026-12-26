@@ -1,0 +1,48 @@
+# The public store, read daily by the integration's own code on main (scripts/store_check.py): a design no install accepts, an empty list
+# or a store that does not answer turns the run red and opens one issue, which closes when all is well again.
+# Never on a pull request: the store's content must not turn one red.
+name: store check
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: lumilang/.github/actions/pyenv@5a7011e8d0c29d446c98316bd930885569cbb8fb # v1.1.0
+        with:
+          python-version: "3.14"
+          requirements: tests/requirements/ha-2026.9.txt
+      - id: check
+        timeout-minutes: 5  # under the job's, so a store that never ends still gets its issue
+        run: python scripts/store_check.py --report "$RUNNER_TEMP/report.md"
+      - if: always() && steps.check.outcome != 'skipped'
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          REPORT: ${{ runner.temp }}/report.md
+          GOOD: ${{ steps.check.outcome == 'success' }}
+        with:
+          script: |
+            const title = "The public store serves something no install can use";
+            const fs = require("fs"), good = process.env.GOOD === "true";
+            const body = fs.existsSync(process.env.REPORT) ? fs.readFileSync(process.env.REPORT, "utf8") : "The check stopped before it had a report.";
+            const text = `${body}\nRun: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const { owner, repo } = context.repo;
+            const open = (await github.rest.issues.listForRepo({ owner, repo, state: "open", creator: "github-actions[bot]", per_page: 100 }))
+              .data.find((issue) => issue.title === title);
+            if (!good && open) await github.rest.issues.update({ owner, repo, issue_number: open.number, body: text });
+            else if (!good) await github.rest.issues.create({ owner, repo, title, body: text });
+            else if (open) await github.rest.issues.update({ owner, repo, issue_number: open.number, body: text, state: "closed" });

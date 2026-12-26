@@ -1,10 +1,24 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/preact";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/preact";
+import { useState } from "preact/hooks";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../src/api/types";
+import { StorePreview } from "../src/store/StoreCard";
 import { StorePage } from "../src/store/StorePage";
+import { FALLBACK_BOARDS } from "../src/model/boards";
+import { wsApi } from "../src/api/ws";
+import { fakeHass } from "./fixtures";
 import { mountWith } from "./storeHelpers";
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const titles = () => screen.getAllByRole("heading", { level: 4 }).map((h) => h.textContent);
+
+/** happy-dom's IntersectionObserver reports nothing, and a card draws only once one says it is in view. */
+const inView = () => vi.stubGlobal("IntersectionObserver", class {
+  constructor(private told: (seen: { isIntersecting: boolean; target: Element }[]) => void) {}
+  observe(el: Element) { queueMicrotask(() => this.told([{ isIntersecting: true, target: el }])); }
+  unobserve() {}
+  disconnect() {}
+});
 
 describe("the store page", () => {
   it("asks the store only after typing stops, with the words typed", async () => {
@@ -65,5 +79,76 @@ describe("the store page", () => {
     fireEvent.click(screen.getByLabelText("Only what I can bind"));
     await waitFor(() => expect(list).toHaveBeenCalledWith(expect.objectContaining({ bindable_only: true })));
     await waitFor(() => expect(screen.queryByText("Garden irrigation")).toBeNull());
+  });
+
+  it("says on the card why a design cannot be shown, instead of leaving a blank panel", async () => {
+    inView();
+    mountWith(<StorePage />, { api: { storeDocument: async () => { throw new ApiError("bad_document", "bad_document"); } } });
+    const said = await screen.findAllByText("This design cannot be shown: the design is not a valid LumiLang document.");
+    expect(said).toHaveLength(titles().length);
+  });
+
+  it("says it does not know the reason when the code is not one it knows, instead of showing the bare code", async () => {
+    inView();
+    mountWith(<StorePage />, { api: { storeDocument: async () => { throw new ApiError("unknown_error", "unknown_error"); } } });
+    const said = await screen.findAllByText("This design cannot be shown: the reason is one this version does not know (unknown_error).");
+    expect(said).toHaveLength(titles().length);
+  });
+
+  it("says what the store answered when its answer cannot be used, and only then that it did not answer", async () => {
+    const page = { state: "offline" as const, reason: "bad_answer", items: [], next: null };
+    mountWith(<StorePage />, { api: { storeList: async () => page } });
+    expect(await screen.findByText(/cannot use its answer: the store answered in a way that cannot be read/)).toBeTruthy();
+    expect(screen.queryByText("Store offline")).toBeNull();  // a store that answered is not offline
+    cleanup();
+    mountWith(<StorePage />, { api: { storeList: async () => ({ ...page, reason: "unreachable" }) } });
+    expect(await screen.findByText(/Your store did not answer/)).toBeTruthy();
+  });
+
+  it("names both routes to a store when no address is set, instead of one grey line", async () => {
+    const off = { state: "off" as const, items: [], next: null };
+    mountWith(<StorePage />, { api: { storeList: async () => off } });
+    const said = (await screen.findByRole("status")).textContent ?? "";
+    expect(said).toContain("Settings → Devices & services → LumiLang → Configure → Read a store (every panel)");
+    expect(said).toContain("Store address");
+    expect(said).toContain("Link a LumiLang account");
+  });
+
+  it("says the connection to Home Assistant was lost, on the page and on a card, when the websocket library drops the call", async () => {
+    inView();
+    const lost = { type: "result", success: false, error: { code: 3, message: "Connection lost" } };
+    const ws = wsApi(() => fakeHass({ callWS: async () => { throw lost; } }));
+    mountWith(<StorePage />, { api: { storeList: ws.storeList } });
+    expect(await screen.findByText(/^Something went wrong: the connection to Home Assistant was lost/)).toBeTruthy();
+    cleanup();
+    mountWith(<StorePage />, { api: { storeDocument: ws.storeDocument } });
+    expect((await screen.findAllByText(/^This design cannot be shown: the connection to Home Assistant was lost/)).length).toBe(titles().length);
+  });
+
+  it("asks for a lapsed account to be linked again, since a second one would be refused", async () => {
+    mountWith(<StorePage />, { api: { storeList: async () => ({ state: "off" as const, items: [], next: null }), account: async () => ({ entry_id: "a", name: "T", state: "signed_out" as const }) } });
+    expect(await screen.findByText(/The account link has lapsed/)).toBeTruthy();
+    expect(screen.queryByText(/Link a LumiLang account/)).toBeNull();
+  });
+
+  it("keeps a refusal that comes late off the preview that replaced it", async () => {
+    inView();
+    const fail: Record<string, (e: unknown) => void> = {};
+    const storeDocument = (version: string) => new Promise<any>((_, reject) => { fail[version] = reject; });
+    const snaps = { draw: async () => null, forget: () => {} } as any;
+    let show!: (version: string) => void;
+    const Sheet = () => {
+      const [version, set] = useState("v1");
+      show = set;
+      return <StorePreview entry={{ title: "Clock" }} version={version} board={FALLBACK_BOARDS[0]} snaps={snaps} />;
+    };
+    mountWith(<Sheet />, { api: { storeDocument } });
+    await waitFor(() => expect(fail.v1).toBeTruthy());
+    await act(async () => show("v2"));
+    await waitFor(() => expect(fail.v2).toBeTruthy());
+    await act(async () => fail.v1(new ApiError("unreachable", "unreachable")));
+    expect(screen.queryByText(/This design cannot be shown/)).toBeNull();
+    await act(async () => fail.v2(new ApiError("yanked", "yanked")));
+    expect(await screen.findByText(/This design cannot be shown: the store withdrew this version/)).toBeTruthy();
   });
 });

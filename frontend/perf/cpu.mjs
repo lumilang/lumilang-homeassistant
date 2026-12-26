@@ -40,10 +40,24 @@ export async function traceCpu(page) {
   };
 }
 
+/** The longest wait for the glass to park; a glass that never does is measured as it is. */
+export const SETTLE_MS = 6000;
+
+/** Waits until `page`'s glass has parked on its timer, which the glass reports itself (PanelPreview's `park`). */
+async function waitUntilParked(page) {
+  const started = Date.now();
+  const settled = await page.waitForFunction(() => window.__dfPerf.parked, null, { timeout: SETTLE_MS, polling: 50 }).then(() => true, () => false);
+  return { settle_ms: Date.now() - started, settled };
+}
+
 /** What `page` does while nothing changes, over `seconds`: how many callbacks its glass ran (`steps`), how many of
  * those asked the renderer for a frame (`renders`), the CPU time those callbacks cost (`glass_ms`), the main thread's
  * whole CPU time (`task_ms`, a level), the animation frames and timers beyond the ones the glass owns (`extra`), and
  * the page's layout and paint work (`dom`, a level).
+ *
+ * The span starts once the glass says it has parked, not after a fixed wait a loaded runner outlasts: a span begun
+ * inside the settle counts the settle's frames against an idle glass (perf/limits.json's note has the readings).
+ * `settle_ms` is how long that wait took, `settled` whether the glass parked within SETTLE_MS.
  *
  * `steps`, `renders` and `extra` are counts, which a runner's speed does not move: a starved runner can only lower
  * them. `glass_ms` is the glass's own callbacks alone and is read against an edit's CPU in the same run (perf/run.mjs's
@@ -56,10 +70,14 @@ export async function idleWork(page, seconds = 2) {
     // The glass counts its own callbacks and renders (PanelPreview's `step`), so nothing here drives a frame of its
     // own: an idle glass that asks for no animation frame must leave the page with none.
     window.__dfPerf = Object.assign(window.__dfPerf ?? {}, {
-      steps: 0, renders: 0, tick() { this.steps++; }, render() { this.renders++; },
+      steps: 0, renders: 0, parked: false,
+      tick() { this.steps++; }, render() { this.renders++; }, park(on) { this.parked = on; },
     });
   });
-  await page.waitForTimeout(1500);
+  // The last edit's toast closes on its own timer up to 6 s later: an idle page is one without it.
+  const toast = () => !document.querySelector("lumilang-displays").shadowRoot.querySelector(".toast");
+  await page.waitForFunction(toast, null, { timeout: 10_000, polling: 50 }).catch(() => {});
+  const { settle_ms, settled } = await waitUntilParked(page);
   const before = await page.evaluate(() => [window.__dfPerf.steps, window.__dfPerf.renders]);
   const stop = await traceCpu(page);
   await page.waitForTimeout(seconds * 1000);
@@ -79,7 +97,7 @@ export async function idleWork(page, seconds = 2) {
   const dom = named("Layout", "UpdateLayoutTree", "Paint");
   const counted = (list) => [...list.reduce((m, e) => m.set(e.name, (m.get(e.name) ?? 0) + 1), new Map())].map(([n, k]) => `${n} x${k}`).join(", ") || "none";
   return {
-    steps, renders, extra, seconds, extra_why: counted(beyond),
+    steps, renders, extra, seconds, settle_ms, settled, extra_why: counted(beyond),
     dom: counted(dom),
     glass_ms: cpuOf(fired),
     task_ms: cpuOf(named("ThreadControllerImpl::RunTask")),

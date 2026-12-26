@@ -601,8 +601,14 @@ describe("the cards from the person's store (HA-30)", () => {
     await waitFor(() => expect((api.storeDocument as any).mock.calls.length).toBe(9));
   });
 
+  it("says nothing about the store when Home Assistant itself did not answer", async () => {
+    await toLook(withStore(async () => { throw new Error("Connection lost"); }));
+    expect(await screen.findByText("Something went wrong: Connection lost")).toBeTruthy();
+    expect(screen.queryByText(/Your store|Store offline/)).toBeNull();
+  });
+
   it("says the store is offline and keeps the pinned cards", async () => {
-    await toLook(withStore(async () => { throw new Error("down"); }));
+    await toLook(withStore(async () => ({ state: "offline", reason: "unreachable", items: [] })));
     expect(await screen.findByText("Store offline")).toBeTruthy();
     expect(document.querySelectorAll("[data-store]").length).toBe(0);
     expect(document.querySelector('[data-value="weather"]')).toBeTruthy();
@@ -610,7 +616,7 @@ describe("the cards from the person's store (HA-30)", () => {
 
   describe("showing a card on a panel (HA-76)", () => {
     const panel = { panel_id: "p1", name: "Kitchen", status: "online", board: null } as Panel;
-    const ok = { file: "design-0.lumi.json", sidecar: "design-0.lumi.yaml", folder: "lumilang/screens", panel_id: "p1", pin: { item: "i0", version: "v0", sha256: "a" }, sample_values: true, replaced: false, shown: true, problem: null };
+    const ok = { file: "design-0.lumi.json", sidecar: "design-0.lumi.yaml", folder: "lumilang/screens", panel_id: "p1", pin: { item: "i0", version: "v0", sha256: "a" }, replaced: false, shown: true, problem: null };
     const withInstall = (storeInstall: Api["storeInstall"], items: any[] = [entry(0)]) =>
       ({ ...withStore(async () => ({ state: "ok", items })), listPanels: async () => [panel], storeInstall }) as Api;
     const open = async () => {
@@ -618,11 +624,11 @@ describe("the cards from the person's store (HA-30)", () => {
       await screen.findByRole("option", { name: "Kitchen" });
     };
 
-    it("offers an action instead of a preview-only tag, and says the values are samples", async () => {
+    it("offers an action instead of a preview-only tag, and says the values stay empty", async () => {
       await toLook(withInstall(vi.fn(async () => ok)));
       await open();
       expect(screen.queryByText("Preview only")).toBeNull();
-      expect(screen.getByText(/sample values, not your entities/)).toBeTruthy();
+      expect(screen.getByText(/the panel leaves the values empty/)).toBeTruthy();
     });
 
     it("installs the card's item and version on the chosen panel under its title, then says where", async () => {

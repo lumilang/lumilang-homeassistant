@@ -14,7 +14,8 @@ open an issue to arrange it.
 ## Pull requests
 
 - Branch from `main`, one change per pull request, titled as a full sentence.
-- CI (`test`, `validate`, `e2e`) runs on every pull request; `main` takes it once they pass.
+- CI (`test`, `validate`, `e2e`) runs on every pull request. `main` takes it through the merge queue, which runs them
+  once more on the merged result.
 - Requirement ids in `@req <ID>` markers are this repository's `requirements.yml`, or lumilang-interfaces' for shared ones.
 - What you contribute is licensed as the rest of the repository, AGPL-3.0-only (LICENSE); third-party code keeps its
   own licence and is listed in NOTICE, so a pull request that adds some adds its row there.

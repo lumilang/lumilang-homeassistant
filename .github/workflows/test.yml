@@ -1,6 +1,7 @@
 name: test
 on:
   pull_request:
+  merge_group:  # the required checks report in the merge queue
   push:
     branches: [main]
 permissions:
@@ -11,8 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   pytest:
-    # Our runners for trusted code, GitHub's for a fork's pull request (lumilang/.github README, Runner choice).
-    runs-on: &runner ${{ (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (startsWith(github.event_name, 'pull_request') && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","lumilang"]') || 'ubuntu-latest' }}
+    runs-on: &runner ubuntu-latest
     timeout-minutes: 8
     strategy:
       fail-fast: false
@@ -22,10 +22,10 @@ jobs:
           - {ha: "2026.9", python: "3.14"}
     name: pytest (HA ${{ matrix.ha }})
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       # Every package at the version this Home Assistant pins. To move one: edit both versions in tests/requirements/ha-<release>.in, then run the command at the top of its .txt.
       # The environment is built once a node and week (lumilang/.github actions/pyenv); equivalence and parity share the 3.14 one.
-      - uses: lumilang/.github/actions/pyenv@v1.1.0
+      - uses: lumilang/.github/actions/pyenv@5a7011e8d0c29d446c98316bd930885569cbb8fb # v1.1.0
         with:
           python-version: ${{ matrix.python }}
           requirements: tests/requirements/ha-${{ matrix.ha }}.txt
@@ -36,22 +36,22 @@ jobs:
   # pinned renderer, every board and state pixel for pixel, and the same taps emit the same events. The rewrite itself is
   # held to the panel's expression code in pytest (tests/fixtures/lumiexpr_vectors.json.gz).
   # The renderer and the `ha` library built from deps/lumilang.json, for the two pin checks below (#5).
-  # A fork's pull request gets no secret to read the private firmware: this and the two pin checks after it skip.
+  # A fork's and Dependabot's pull requests get no secret to read the private firmware: this skips, and the pin checks accept only untouched pins.
   lumilang:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
     uses: ./.github/workflows/lumilang.yml
     secrets: inherit
   equivalence:
     runs-on: *runner
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       # pytest (HA 2026.9)'s packages, so the three jobs share one environment.
-      - uses: lumilang/.github/actions/pyenv@v1.1.0
+      - uses: lumilang/.github/actions/pyenv@5a7011e8d0c29d446c98316bd930885569cbb8fb # v1.1.0
         with:
           python-version: "3.14"
           requirements: tests/requirements/ha-2026.9.txt
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "24"
       - run: sh frontend/perf/bundle.sh
@@ -64,7 +64,7 @@ jobs:
       - run: node frontend/perf/lumilangopt.mjs "$RUNNER_TEMP/board" --json "$RUNNER_TEMP/board/result.json"
       # For a person reading a failure.
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: lumilangopt-equivalence
           retention-days: 1
@@ -77,9 +77,9 @@ jobs:
     runs-on: *runner
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       # pytest (HA 2026.9)'s packages, so the three jobs share one environment.
-      - uses: lumilang/.github/actions/pyenv@v1.1.0
+      - uses: lumilang/.github/actions/pyenv@5a7011e8d0c29d446c98316bd930885569cbb8fb # v1.1.0
         with:
           python-version: "3.14"
           requirements: tests/requirements/ha-2026.9.txt
@@ -90,7 +90,7 @@ jobs:
       - run: python scripts/browser_compiler.py --parity "$RUNNER_TEMP/parity"
       # Every document the integration builds holds no old value form: built once here, not in each pytest job.
       - run: python -m pytest -q -p no:cacheprovider -m documents tests/test_leftovers.py
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "24"
           cache: npm
@@ -109,8 +109,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "24"
           cache: npm
@@ -166,7 +166,7 @@ jobs:
           cat perf/out/edges-*.log perf/out/edges.md; exit $s
       # Screenshots (most of up to 27 MB), reports and logs, for a person reading a failure.
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: perf
           retention-days: 3
@@ -175,38 +175,49 @@ jobs:
     runs-on: *runner
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/ruff-action@v3
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: astral-sh/ruff-action@4919ec5cf1f49eff0871dbcea0da843445b837e6 # v3
         with:
           version: "0.16.9"
       - run: ruff format --check .
   # The shipped renderer is the pinned one and what deps/lumilang.json builds, file for file (#5, #12).
+  # Both pin checks are required, so they run and judge the build's result themselves: a skipped check blocks no merge (#44).
   virtual-panel-pin:
     needs: lumilang
+    if: ${{ !cancelled() }}
     runs-on: *runner
     timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/cache/restore@v4
+      - &checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 2  # a pull request's merge commit and the base it is compared with
+      - &built
+        run: scripts/pins_built.sh "$RESULT"
+        env:
+          RESULT: ${{ needs.lumilang.result }}
+      - run: python3 scripts/vp_pin_check.py  # the shipped file against its own pin, which needs no build
+      - &restore
+        if: needs.lumilang.result == 'success'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}/lumilang
           key: ${{ needs.lumilang.outputs.key }}
           fail-on-cache-miss: true
-      - run: python3 scripts/vp_pin_check.py "$RUNNER_TEMP/lumilang"
-      # Every job runs on our own pool (display-fleet CI-28); a hosted one queues for nothing or bills.
+      - if: needs.lumilang.result == 'success'
+        run: python3 scripts/vp_pin_check.py "$RUNNER_TEMP/lumilang"
   # The pinned `ha` library is the one deps/lumilang.json builds, byte for byte, and so is the copy the integration ships (#157).
   library-pin:
     needs: lumilang
+    if: ${{ !cancelled() }}
     runs-on: *runner
     timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/cache/restore@v4
-        with:
-          path: ${{ runner.temp }}/lumilang
-          key: ${{ needs.lumilang.outputs.key }}
-          fail-on-cache-miss: true
-      - run: python3 scripts/lib_pin_check.py "$RUNNER_TEMP/lumilang"
+      - *checkout
+      - *built
+      - *restore
+      - if: needs.lumilang.result == 'success'
+        run: python3 scripts/lib_pin_check.py "$RUNNER_TEMP/lumilang"
   frontend:
     runs-on: *runner
     timeout-minutes: 5
@@ -214,8 +225,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "24"
           cache: npm
