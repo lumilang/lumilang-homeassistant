@@ -74,6 +74,9 @@ export async function idleWork(page, seconds = 2) {
       tick() { this.steps++; }, render() { this.renders++; }, park(on) { this.parked = on; },
     });
   });
+  // The last edit's toast closes on its own timer up to 6 s later: an idle page is one without it.
+  const toast = () => !document.querySelector("lumilang-displays").shadowRoot.querySelector(".toast");
+  await page.waitForFunction(toast, null, { timeout: 10_000, polling: 50 }).catch(() => {});
   const { settle_ms, settled } = await waitUntilParked(page);
   const before = await page.evaluate(() => [window.__dfPerf.steps, window.__dfPerf.renders]);
   const stop = await traceCpu(page);

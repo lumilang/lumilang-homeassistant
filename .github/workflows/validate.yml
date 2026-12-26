@@ -13,8 +13,7 @@ concurrency:
 jobs:
   # Home Assistant's own manifest, translation and config-flow checks, on the image of the day, so a new Core rule can fail a run that changed nothing here.
   hassfest:
-    # Our runners for trusted code, GitHub's for a fork's pull request (lumilang/.github README, Runner choice).
-    runs-on: &runner ${{ (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (startsWith(github.event_name, 'pull_request') && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","lumilang"]') || 'ubuntu-latest' }}
+    runs-on: &runner ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5

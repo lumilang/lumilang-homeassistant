@@ -13,4 +13,5 @@ jobs:
     # A fork's pull request gets no secret and cannot read the private shared register: it skips.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     uses: lumilang/.github/.github/workflows/register.yml@v1.1.0
+    with: {runs-on: '["ubuntu-latest"]'}
     secrets: {read-token: "${{ secrets.LUMILANG_READ_TOKEN }}"}
