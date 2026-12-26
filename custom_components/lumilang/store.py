@@ -26,7 +26,7 @@ from .account import ACCOUNT, SIGNED_OUT
 from .ai import SETTINGS
 from .const import CONF_STORE, DOMAIN
 from .files import FILES, pinned
-from .lumilang import LumiLangError, parse_document
+from .lumilang import MOST_ENDS, LumiLangError, ends_together, parse_outside
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -247,7 +247,7 @@ class Store:
     ) -> Fetched:
         raw = await self._blob(sha, MAX_DOC, token)
         try:
-            doc = parse_document(raw.decode())
+            doc = parse_outside(raw.decode())
         except (UnicodeDecodeError, LumiLangError) as err:
             # The card can only name the code: the log is where the reason for an unreadable store design is.
             _LOGGER.warning("store design %s (%s) cannot be read: %s", item, sha[:12], err)
@@ -330,7 +330,7 @@ class Store:
             state = json.loads((await self._blob(sha, MAX_STATE, token)).decode())
         except (ValueError, UnicodeDecodeError) as err:
             raise StoreError("bad_document") from err
-        if not isinstance(state, dict):
+        if not isinstance(state, dict) or ends_together(state) > MOST_ENDS:
             raise StoreError("bad_document")
         return state
 

@@ -17,15 +17,13 @@ import orjson
 
 from . import messages
 from .const import DOMAIN, TOPIC_ROOT
+from .lumilang import MOST_ENDS, ends_together
 
 _LOGGER = logging.getLogger(__name__)
 
 PANEL_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # one topic level: Home Assistant subscribes and publishes under it
 LEVEL = re.compile(r"[A-Za-z0-9_.:-]{1,64}")  # one level of a topic Home Assistant publishes to a panel's server
 SHOWN, SHOWN_MAX = ("name", "board", "model", "fw"), 100  # what lists and cards show of an announce, and how long
-# Lists and objects inside each other, at most: a panel's messages use a handful. orjson, which writes down what Home
-# Assistant saves and lists, writes past its buffer when over a hundred lists end together (GHSA-x24x-6cph-g679).
-MAX_NESTING = 32
 TOPIC = re.compile(rf"{TOPIC_ROOT}(?:/{LEVEL.pattern}){{1,8}}")
 
 type MessageCallback = Callable[[str, str, bool], None]
@@ -52,22 +50,13 @@ def _check(topic: str) -> None:
         raise messages.error("topic_refused", topic=topic.encode("unicode_escape").decode()[:120])
 
 
-def _nests(value: Any, levels: int = MAX_NESTING) -> bool:
-    """Whether lists and objects lie more than `levels` deep in `value`."""
-    if isinstance(value, dict):
-        value = value.values()
-    elif not isinstance(value, list):
-        return False
-    return levels == 0 or any(_nests(inner, levels - 1) for inner in value)
-
-
 def read_message(payload: str | bytes) -> dict[str, Any] | None:
     """The JSON object a panel sent, or None where Home Assistant could not write it down again (half a character, a
-    number past 64 bits, lists too deep): one such value in an entry or a card would fail whatever is saved or listed
-    with it."""
+    number past 64 bits, too many lists ending together): one such value in an entry or a card would fail whatever is
+    saved or listed with it."""
     try:
         message = json.loads(payload)
-        if _nests(message):
+        if ends_together(message) > MOST_ENDS:
             return None
         orjson.dumps(message)
     except (ValueError, TypeError, RecursionError):  # orjson's own error is a TypeError

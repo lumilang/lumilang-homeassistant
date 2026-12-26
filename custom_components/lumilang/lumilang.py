@@ -65,6 +65,37 @@ def _deeper_than(value: Any, limit: int) -> bool:
     return True
 
 
+# Lists and objects ending together, at most, in what comes from outside. orjson, which writes what Home Assistant sends
+# and saves, writes past its buffer when 32 of them do (GHSA-x24x-6cph-g679); the rest is for what is written around
+# it. @req HA-111
+MOST_ENDS = 24
+
+
+def ends_together(value: Any) -> int:
+    """How many lists and objects end at one place in `value`, at most: each is the last thing in the one around it."""
+    most, level = 0, [(value, 1)]
+    while level:
+        inner: list[tuple[Any, int]] = []
+        for part, ends in level:
+            if isinstance(part, dict):
+                part = list(part.values())
+            elif not isinstance(part, list):
+                continue
+            most = max(most, ends)
+            inner += [(x, 1) for x in part[:-1]]
+            inner += [(x, ends + 1) for x in part[-1:]]
+        level = inner
+    return most
+
+
+def parse_outside(value: Any) -> dict[str, Any]:
+    """`parse_document` for a document somebody else wrote."""
+    document = parse_document(value)
+    if ends_together(document) > MOST_ENDS:
+        raise LumiLangError(f"more than {MOST_ENDS} lists and objects end together")
+    return document
+
+
 def parse_document(value: Any) -> dict[str, Any]:
     """A document from a mapping, JSON text or XML text, checked and without its notes."""
     try:

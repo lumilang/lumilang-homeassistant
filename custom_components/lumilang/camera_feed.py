@@ -53,7 +53,7 @@ MAX_SIDE = 2048
 MAX_PIXELS = 1_048_576  # 2 MiB as RGB565: a 1280x720 glass with room
 MAX_SOURCE_BYTES = 16 * 1024 * 1024
 MAX_SOURCE_PIXELS = 50_000_000  # a source over it is refused before decode (PLG-98)
-# What a camera or a player sends; Pillow would else try its decoder of every format it knows on a picture from outside.
+# What a camera or a player sends; Pillow would else try each decoder it has on one. @req HA-111
 SOURCE_FORMATS = ("JPEG", "PNG", "WEBP", "GIF")
 # A lossless JPEG's frame marker. Pillow before 13 writes past its buffer when it decodes one at a reduced size
 # (GHSA-8g5g-8vmr-9782). Pixel data never holds these bytes; a comment that does costs a decode at full size.

@@ -8,9 +8,10 @@ import json
 import pytest
 
 from custom_components.lumilang import store, store_ports
+from custom_components.lumilang.lumilang import MOST_ENDS
 from custom_components.lumilang.store_publish import bindings_file
 
-from .fake_store import EXAMPLES, ITEM, OLD_VERSION, TOKEN, VERSION, example
+from .fake_store import DOCUMENT, EXAMPLES, ITEM, OLD_VERSION, SAMPLE, TOKEN, VERSION, example
 
 TEMP = {"device_class": "temperature", "unit_of_measurement": "°C", "friendly_name": "Garden thermometer"}
 
@@ -48,6 +49,28 @@ def test_a_newer_bindings_format_is_refused_with_its_own_code():
     with pytest.raises(store_ports.PortsError) as err:
         store_ports.parse_bindings_file({"format": 1, "ports": [{"key": "Bad", "domain": "sensor"}]})
     assert err.value.path == "/ports/0/key"
+
+
+async def test_a_design_in_which_too_many_lists_end_together_reaches_no_command(hass, store_env):
+    """The document goes to the preview and a sample value to the mapping step: both are held to one limit."""
+    new = "5c1e8b9d-2f4a-4e6b-8a7c-3d9e0f1a2b99"
+
+    def nested(levels: int) -> list:
+        value: list = [""]
+        for _ in range(levels - 1):
+            value = [value]
+        return value
+
+    for levels, refused in ((MOST_ENDS - 1, False), (MOST_ENDS, True)):  # and the object they lie in
+        held = new[:-1] + str(int(refused))
+        store_env.fake.add_version(held, ITEM, {**DOCUMENT, "x": nested(levels)}, SAMPLE, example("bindings"), seq=9)
+        got = await store_env.ws("designs/store_document", version=held)
+        assert (got.get("error") or {}).get("code") == ("bad_document" if refused else None)
+        held = new[:-1] + str(2 + int(refused))
+        sample = {**SAMPLE, "weather": nested(levels)}
+        store_env.fake.add_version(held, ITEM, DOCUMENT, sample, example("bindings"), seq=9)
+        got = await store_env.ws("store/ports", version=held)
+        assert (got.get("error") or {}).get("code") == ("bad_document" if refused else None)
 
 
 # --- browse --------------------------------------------------------------------------------------------------------

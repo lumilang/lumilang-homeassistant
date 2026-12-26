@@ -34,9 +34,10 @@ what raises them, never this integration.
 - `tests/requirements/*.txt` are for tests and reach nobody's Home Assistant. Each holds the exact packages of the
   Home Assistant release it tests, so an advisory against one of them stays listed until that release is no longer
   tested. The older file is the oldest release `hacs.json` allows.
-- Where the integration hands something from outside to one of those packages, it narrows it first: `camera_feed.py`
-  reads four picture formats and decodes a lossless JPEG only at full size, `transport.py` refuses a message nested too
-  deep.
+- What the integration checks before one of those packages sees it (HA-111): a picture, in `camera_feed.py` (four
+  formats, a lossless JPEG only at full size); and how many lists and objects end together, in an announcement or a
+  pairing message (`transport.py`), a store design with its sample values (`store.py`) and a claimed screen
+  (`claim.py`). Everything else is read as it comes.
 
 ## Vendoring
 

@@ -14,7 +14,7 @@ demo cameras are 3 fixed pictures with no failure and no size.
 
 - a simulator adds dummy camera entities to a Home Assistant (a custom component beside the lumilang one) and a plain HTTP origin that serves the same frames as a snapshot URL and an MJPEG stream, so PLG-97's entity and webcam forms are both testable
 - frames are deterministic: frame N of a camera is a pure function of its id, seed and N, so two runs give byte-identical bodies and the same SHA-256, and a frame draws its own N and id so a pixel diff or a panel screenshot shows which frame it is
-- size, format, rate, failure and token rotation are set per camera while it runs, by a service call and the origin's control URL, without a restart: width and height (1x1 to 400 MP), body bytes (padded), format (baseline, progressive, grayscale and CMYK JPEG, PNG, RGBA PNG, WebP, GIF, BMP, EXIF-rotated)
+- size, format, rate, failure and token rotation are set per camera while it runs, by a service call and the origin's control URL, without a restart: width and height (1x1 to 400 MP), body bytes (padded), format (baseline, progressive, grayscale and CMYK JPEG, PNG, RGBA PNG, WebP, GIF, EXIF-rotated, and BMP as one that is refused, HA-111)
 - frames per second from still to 30 and the token interval from 5 minutes down to 1 s are set the same way
 - failures cover every reason PLG-98 lists and each has a scenario: timeout, 500, truncated, garbage, wrong content type, decompression bomb, camera unavailable, stream not ready, source that dies after a good frame
 - the token interval reaches the entity's `access_token`, so a rotation and PLG-95's link rotation are seen in seconds, not minutes (today 300 s, measured)
