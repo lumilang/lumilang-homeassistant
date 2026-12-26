@@ -31,6 +31,14 @@ def test_every_list_row_of_the_example_is_read_with_its_rating_ports_and_fork():
     assert fork["forked_from"]["item_id"] == ITEM and fork["forked_from"]["title"]
 
 
+def test_a_row_keeps_only_the_kind_of_value_it_names():
+    raw = example("R1-items-list")["response"]["items"][1]
+    odd = {"item_id": [[]], "version_id": {}, "seq": [[]], "title": "t"}
+    got = store.row({**raw, "forked_from": odd, "rating": {"count": [[]]}})
+    assert got["forked_from"] == {"item_id": None, "version_id": None, "seq": None, "title": "t"}
+    assert got["rating"] == {"avg": None, "count": 0, "score": None}
+
+
 def test_the_example_bindings_file_parses_and_ours_validates_against_the_store_schema():
     ports = store_ports.parse_bindings_file(example("bindings"))
     assert [p["key"] for p in ports] == ["outdoor_temp", "weather", "lamp"]

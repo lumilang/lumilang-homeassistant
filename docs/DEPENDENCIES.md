@@ -35,9 +35,9 @@ what raises them, never this integration.
   Home Assistant release it tests, so an advisory against one of them stays listed until that release is no longer
   tested. The older file is the oldest release `hacs.json` allows.
 - What the integration checks before one of those packages sees it (HA-111): a picture, in `camera_feed.py` (four
-  formats, a lossless JPEG only at full size); and how many lists and objects end together, in an announcement or a
-  pairing message (`transport.py`), a store design with its sample values (`store.py`) and a claimed screen
-  (`claim.py`). Everything else is read as it comes.
+  formats, a lossless JPEG only at full size); and how many lists and objects end together, in a panel's messages
+  (`transport.py`), a store design with its sample values (`store.py`) and a claimed screen (`claim.py`). Everything
+  else is read as it comes.
 
 ## Vendoring
 

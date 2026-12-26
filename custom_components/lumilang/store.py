@@ -120,7 +120,11 @@ def row(raw: Any) -> dict[str, Any] | None:
         "installs": raw.get("installs") if type(raw.get("installs")) is int else 0,
         "updated_at": _text(raw.get("updated_at"), 40) or None,
         "rating": (
-            {"avg": _num(rating.get("avg")), "count": rating.get("count") or 0, "score": _num(rating.get("score"))}
+            {
+                "avg": _num(rating.get("avg")),
+                "count": rating["count"] if type(rating.get("count")) is int else 0,
+                "score": _num(rating.get("score")),
+            }
             if rating
             else None
         ),
@@ -137,9 +141,9 @@ def row(raw: Any) -> dict[str, Any] | None:
         ],
         "forked_from": (
             {
-                "item_id": fork.get("item_id"),
-                "version_id": fork.get("version_id"),
-                "seq": fork.get("seq"),
+                "item_id": _text(fork.get("item_id"), 64) or None,
+                "version_id": _text(fork.get("version_id"), 64) or None,
+                "seq": fork["seq"] if type(fork.get("seq")) is int else None,
                 "title": _text(fork.get("title"), 80),
             }
             if isinstance(fork, dict)
