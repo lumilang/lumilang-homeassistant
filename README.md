@@ -1,4 +1,21 @@
-# LumiLang for Home Assistant
+<p align="center">
+  <a href="https://lumilang.ai">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lumilang/.github/main/profile/images/logo-dark.svg">
+      <img src="https://raw.githubusercontent.com/lumilang/.github/main/profile/images/logo-light.svg" width="320" alt="LumiLang">
+    </picture>
+  </a>
+</p>
+
+<h1 align="center">LumiLang for Home Assistant</h1>
+
+<p align="center">Put your Home Assistant devices on small touch screens that LumiLang draws.</p>
+
+<p align="center"><a href="https://lumilang.ai">lumilang.ai</a> · <a href="https://lumilang.ai/docs/">Docs</a> · <a href="https://github.com/lumilang/lumilang-engine">Engine</a> · <a href="https://github.com/lumilang/lumilang-tools">Tools</a> · <a href="https://github.com/lumilang/lumilang-interfaces">Interfaces</a> · <strong>Home Assistant</strong></p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/lumilang/.github/main/profile/images/home-assistant.png" width="480" alt="A panel made by the Home Assistant integration: the living room light at 60 %, the heating set to 21 degrees and a blind open at 70 %.">
+</p>
 
 LumiLang puts your Home Assistant devices on small touch screens: a panel on the wall, built on the ESP32 or another
 32-bit embedded processor, or a browser tab. **This is an early preview.** Installing it and adding a panel is tested on
@@ -335,6 +352,22 @@ remove the integration in HACS, or delete `custom_components/lumilang`, and rest
 panels show stays retained on their broker until something else is sent; designs and assistant history stay in
 `.storage/lumilang*` until you delete those files.
 
+## How the repositories fit together
+
+A document says what a screen shows. The tools check it, the engine draws it, and a server such as the Home
+Assistant integration sends it to a panel together with the values it shows.
+
+| Repository | What it holds |
+|---|---|
+| [lumilang-engine](https://github.com/lumilang/lumilang-engine) | The LumiLang language and the engine that draws it. |
+| [lumilang-tools](https://github.com/lumilang/lumilang-tools) | The document checker, the formatter and the editor support. |
+| [lumilang-interfaces](https://github.com/lumilang/lumilang-interfaces) | The contracts the repositories share: requirements, ids and test vectors. |
+| [lumilang-homeassistant](https://github.com/lumilang/lumilang-homeassistant) | LumiLang for Home Assistant: your devices on LumiLang screens. |
+| [.github](https://github.com/lumilang/.github) | Shared workflows, the contributor agreement and the organisation profile. |
+
+The engine, the tools and the Home Assistant integration each hold lumilang-interfaces as a submodule; the engine
+also holds lumilang-tools. The panel firmware and LumiLang for Android are not public yet.
+
 ## Development
 ```sh
 uv venv -p 3.14 && uv pip install -r tests/requirements/ha-2026.9.txt ruff==0.16.9
@@ -395,3 +428,10 @@ FFA_DIR=../private-server HASS_BIN=/opt/ha/bin/hass E2E_PYTHON=/opt/ha/bin/pytho
 `tests/store_e2e/staging_smoke.py` is the one check against the real identity provider: a WorkOS Staging sign-in and
 one device link at a hub using AuthKit Staging (`E2E_STAGING=1 STAGING_EMAIL=… STAGING_PASSWORD=…`). Nothing runs it
 automatically; it needs a Staging user with a password.
+
+## Contributing
+Pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report a security problem as [SECURITY.md](SECURITY.md) says.
+
+## Licence
+AGPL-3.0-only, see [LICENSE](LICENSE). [NOTICE](NOTICE) lists third-party parts and their licences. The licence does not
+grant the LumiLang name or logo.
