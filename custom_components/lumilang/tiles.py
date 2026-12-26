@@ -615,7 +615,7 @@ def _narrow(feature: dict[str, Any]) -> dict[str, Any]:
     if feature.get("class") == "rail":
         return {**feature, "width": f"{SLIDER_SHARE:.0%}"}
     # A key beside the name is 8.5 mm: a 12 mm row less its padding leaves 9 mm, which rounds a 9 mm key's last
-    # pixel off on a 3.5" glass (uicheck TOUCH-16). Still above TOUCH.md's 7 mm.
+    # pixel off on a 3.5" glass (uicheck TOUCH-16). Still above TOUCH.md's 6.5 mm.
     kids = [
         {**k, "width": "12mm"}
         if k.get("class") == "big"

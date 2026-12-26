@@ -12,8 +12,8 @@ and 800x480 @ 133 from the same demo entities. Sheets, per domain, on the
 `screenshots` branch: `ha-look/ha-look-{light,climate,cover,lock,media,sensor}.png`.
 
 Two things win over HA when they disagree, and only these two:
-**millimetres** (`TOUCH.md` in LumiLang: a target is at least 7 mm, 9 mm
-when hit often, 2 mm clear of its neighbour; HA's pixel sizes are desktop
+**millimetres** (`TOUCH.md` in LumiLang: a touch area is at least 6.5 mm, 9 mm
+when hit often, 0.2 mm clear of its neighbour's; HA's pixel sizes are desktop
 density and would put a 42 px feature button at 6.4 mm on a 167 dpi panel),
 and **the panel's contrast floors** (LumiLang's `UI-11`, graded on what the
 glass can show). Everything else follows HA.

@@ -1596,7 +1596,7 @@ def _dots(pages: int, page: int) -> dict[str, Any]:
 
 def _paged_dots(pages: int) -> dict[str, Any]:
     """`_dots` for every page at once: the lit dot (or the count) follows the page key. They only show where the
-    screen is: a swipe turns the page. A dot to tap would be a 7 mm target, in a band that would then take a row."""
+    screen is: a swipe turns the page. A dot to tap would be a 6.5 mm target, in a band that would then take a row."""
     if pages > MAX_DOTS:
         counts = [
             {"type": "label", "class": "state", "width": "fill", "text-align": "center", "text": f"{k + 1} / {pages}"}
