@@ -1,21 +1,29 @@
-"""A panel with no server finds Home Assistant on the LAN and joins with its code, end to end and offline (SEC-36).
+"""The firmware's own panel code pairs with real Home Assistants on this machine's network, and stays paired.
 
-    python scripts/lan_e2e.py --workdir DIR [--online-ok] [--ha-port 8123] [--mqtt-port 1883]
+    python scripts/lan_e2e.py --workdir DIR --panel EXE [--ha-port 8123] [STORY ...]
 
-Starts Home Assistant with this checkout and its local broker over TCP, then twice (a new panel, then the same machine
-reset to a new id): scripts/panel_emulator.py --join browses `_lumilang._tcp` over real multicast, signs in as a guest
-and shows a code; the card "New LumiLang panel found" appears; a wrong code is refused; the right one adds the panel,
-whose login arrives under the MAC; its screen arrives and a tap switches the hall light. Then Home Assistant restarts
-where the panel's stored address no longer answers, and the panel finds it again by its server id, with no user
-step. Last, a stranger announces the same server id and relays to Home Assistant; the panel's check refuses it and
-accepts the real record. Each step prints its time since the panel started. The panel is the emulator, not the
-firmware: it speaks the wire format, it draws nothing.
+EXE is the firmware's panel for Linux (`python3 plugin/host/live_panel.py --out EXE` in a firmware checkout): its own
+mDNS browse, code exchange, mbedTLS and screens. $HASS_BIN is the Home Assistant to run. The stories, all by default:
+
+plain      over HTTP: the card, the six digits, a wrong code, the right one, restarts of either side, a new address.
+https      Home Assistant serves its own self-signed certificate: pinned; a changed one is refused and said.
+both       two Home Assistants, one behind an HTTPS proxy: the choice, the other one drops the panel, a renewed public
+           certificate is taken, one no authority vouches for is refused, and nothing falls back to HTTP.
+mosquitto  the person's own server with a login and an ACL: the card by itself, added only by a person, and a hostile
+           neighbour there that cannot make Home Assistant lose its connection.
+hostile    guests at Home Assistant's own port: no code, a crowd, a stolen id, guessing, a login under another id.
+relayed    a stranger announces itself and relays to Home Assistant: it reads neither the code nor the login's secret.
+
+Each check prints one line; one that fails makes the exit code 1.  @req SEC-36 @req SEC-37 @req SEC-40 @req PROV-2
 """
 
 from __future__ import annotations
 
 import argparse
+import asyncio
+from collections.abc import Callable
 import contextlib
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -23,254 +31,577 @@ import re
 import secrets
 import shutil
 import socket
+import ssl
 import subprocess
 import sys
 import threading
 import time
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "harness"))
-from ha import HA, HAError, wait_for
-from local_e2e import ROOT, Home, local_broker, outbound_blocked, say, tappable
-import panel_emulator
+import paho.mqtt.client as paho
 
-# default_config carries zeroconf; the hall light in the form Home Assistant 2026.9 still reads
-EXTRA = """zeroconf:
-template:
-  - switch:
-      - name: Hall light
-        unique_id: lan_hall_light
-        state: "{{ is_state('input_boolean.hall_light_power', 'on') }}"
-        turn_on: {action: input_boolean.turn_on, target: {entity_id: input_boolean.hall_light_power}}
-        turn_off: {action: input_boolean.turn_off, target: {entity_id: input_boolean.hall_light_power}}
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "tests")]
+from cpace_panel import PanelExchange  # noqa: E402
+from local_e2e import PATH, HAError, Home, LivePanel, lan_address, say, since, wait_for  # noqa: E402
+
+HOST_NAME = "home.lumilang.test"  # behind the proxy: a name only this machine's /etc/hosts knows
+FAILED: list[str] = []
+
+
+def check(what: str, probe: Callable[[], Any], timeout: float = 30) -> Any:
+    """`probe` within `timeout` seconds, or as it is now with 0; said, and counted when it does not hold."""
+    start = time.monotonic()
+    try:
+        value = wait_for(probe, what, timeout) if timeout else probe()
+    except (HAError, TimeoutError, StopIteration):
+        value = None
+    if not value:
+        FAILED.append(what)
+    say("ok    " if value else "FAILED", what, since(start))
+    return value
+
+
+class House(Home):
+    """A Home Assistant with the cards and panels of the integration; `certificate` makes it serve HTTPS itself."""
+
+    def __init__(self, workdir: Path, port: int, name: str, certificate: Path | None = None, url: str = "") -> None:
+        super().__init__(workdir / name.lower(), port, name)
+        self.config = self.dir / "configuration.yaml"
+        if certificate:
+            files = f"  ssl_certificate: {certificate}.pem\n  ssl_key: {certificate}.key\n"
+            self.change(f"  server_port: {port}\n", f"  server_port: {port}\n{files}")
+            self.ha.url = self.ha.url.replace("http:", "https:")
+        if url:
+            self.change(f"  name: {name}\n", f"  name: {name}\n  internal_url: {url}\n")
+
+    def change(self, old: str, new: str) -> None:
+        self.config.write_text(self.config.read_text().replace(old, new))
+
+    def move(self, port: int) -> None:
+        """Another address. A lab machine cannot change its IP, so the port changes: the same stale endpoint."""
+        self.stop()
+        self.change(f"server_port: {self.port}", f"server_port: {port}")
+        for kept in self.dir.glob(".storage/http"):  # Home Assistant 2026.9 reads the file's settings only once
+            kept.write_text(re.sub(r'"server_port": \d+', f'"server_port": {port}', kept.read_text()))
+        self.ha.url = self.ha.url.replace(str(self.port), str(port))
+        self.port = port
+        self.start()
+
+    def cards(self) -> dict[str, dict[str, Any]]:
+        """What the Integrations page lists as discovered, by panel id."""
+        flows = self.ha.ws(type="config_entries/flow/progress")
+        return {f["context"].get("unique_id"): f for f in flows if f["handler"] == "lumilang"}
+
+    def card(self) -> dict[str, Any] | None:
+        return next(iter(self.cards().values()), None)
+
+    def answer(self, card: dict[str, Any], **values: str) -> dict[str, Any]:
+        return self.ha.rest("POST", f"/api/config/config_entries/flow/{card['flow_id']}", values)
+
+    def fields(self, card: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        form = self.ha.rest("GET", f"/api/config/config_entries/flow/{card['flow_id']}")
+        return {field["name"]: field for field in form["data_schema"]}
+
+    def panels(self) -> dict[str, str]:
+        """The panels added here: their id, and their entry's."""
+        entries = {
+            e["entry_id"] for e in self.ha.rest("GET", "/api/config/config_entries/entry") if e["domain"] == "lumilang"
+        }
+        return {
+            ident: entry
+            for device in self.ha.ws(type="config/device_registry/list")
+            for entry in entries.intersection(device["config_entries"])
+            for _domain, ident in device["identifiers"]
+            if re.fullmatch(r"[0-9a-f]{32}", ident)
+        }
+
+    def remove(self, entry: str) -> None:
+        self.ha.rest("DELETE", f"/api/config/config_entries/entry/{entry}")
+
+
+def certificate(folder: Path, name: str, hosts: list[str], signer: Path | None = None) -> Path:
+    """`folder/name`.pem and .key for `hosts`: self-signed, or signed by the authority `signer`."""
+    folder.mkdir(parents=True, exist_ok=True)
+    base = folder / name
+    names = ",".join(f"{'IP' if re.fullmatch(r'[0-9.]+', host) else 'DNS'}:{host}" for host in hosts)
+
+    def openssl(*argv: str) -> None:
+        subprocess.run(["openssl", *argv], check=True, capture_output=True)
+
+    openssl("ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", f"{base}.key")
+    subject = ["-key", f"{base}.key", "-subj", f"/CN={hosts[0]}"]
+    if signer is None:
+        more = ["-addext", f"subjectAltName={names}", "-addext", "keyUsage=critical,digitalSignature,keyCertSign"]
+        openssl("req", "-x509", "-new", *subject, "-days", "30", *more, "-out", f"{base}.pem")
+        return base
+    extensions = base.with_suffix(".ext")
+    extensions.write_text(
+        f"subjectAltName={names}\nbasicConstraints=CA:FALSE\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid\n"
+    )
+    openssl("req", "-new", *subject, "-out", f"{base}.csr")
+    signing = ["-CA", f"{signer}.pem", "-CAkey", f"{signer}.key", "-CAcreateserial", "-extfile", str(extensions)]
+    openssl("x509", "-req", "-in", f"{base}.csr", *signing, "-days", "30", "-out", f"{base}.pem")
+    return base
+
+
+def pin(base: Path) -> str:
+    return "pin:" + hashlib.sha256(ssl.PEM_cert_to_DER_cert(Path(f"{base}.pem").read_text())).hexdigest()
+
+
+class Front:
+    """A port that passes every byte on to `to`, over TLS with a certificate as a proxy in the home does, or in the
+    clear as a stranger's relay; `seen` is what passed."""
+
+    def __init__(self, port: int, to: int, base: Path | None = None) -> None:
+        self.port, self.to, self.seen, self.loop = port, to, bytearray(), asyncio.new_event_loop()
+        threading.Thread(target=self.loop.run_forever, daemon=True).start()
+        self.server: asyncio.Server | None = None
+        self.links: set[asyncio.StreamWriter] = set()
+        self.serve(base)
+
+    def _run(self, work: Any) -> Any:
+        return asyncio.run_coroutine_threadsafe(work, self.loop).result(10)
+
+    def serve(self, base: Path | None) -> None:
+        """Serve with this certificate from now on; every link open so far ends."""
+        self.stop()
+        context = None
+        if base:
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.load_cert_chain(f"{base}.pem", f"{base}.key")
+        self.server = self._run(asyncio.start_server(self._link, "0.0.0.0", self.port, ssl=context))
+
+    def stop(self) -> None:
+        async def close() -> None:
+            if self.server:
+                self.server.close()
+            for writer in self.links:
+                writer.transport.abort()
+            self.links.clear()
+
+        self._run(close())
+
+    async def _pipe(self, source: asyncio.StreamReader, sink: asyncio.StreamWriter) -> None:
+        with contextlib.suppress(OSError):
+            while data := await source.read(65536):
+                self.seen += data
+                sink.write(data)
+                await sink.drain()
+        sink.close()
+
+    async def _link(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        self.links.add(writer)
+        try:
+            to_reader, to_writer = await asyncio.open_connection("127.0.0.1", self.to)
+        except OSError:
+            writer.close()
+            return
+        await asyncio.gather(self._pipe(reader, to_writer), self._pipe(to_reader, writer))
+
+
+def wrong(code: str) -> str:
+    return f"{(int(code) + 1) % 10**6:06d}"
+
+
+def pair(home: House, panel: LivePanel, **more: str) -> bool:
+    """The card, the code on the glass, one wrong try and the right one."""
+    card = check("Home Assistant shows the panel as new", home.card)
+    code = check("the panel shows six digits", panel.code)
+    if not card or not code:
+        return False
+    refused = home.answer(card, code=wrong(code))
+    check(
+        "a wrong code is said and adds nothing",
+        lambda: refused.get("errors") == {"code": "code_wrong"} and not home.panels(),
+        0,
+    )
+    check("the panel says so too", lambda: panel.pairing()["phase"] == "wrong_code", 10)
+    home.answer(card, code=panel.code() or "", **more)
+    check("the right code adds the panel", home.panels, 5)
+    return bool(check("the panel connects with a login of its own", panel.connects, 40))
+
+
+def back(panel: LivePanel, what: str, change: Callable[[], None], timeout: float = 120) -> None:
+    before = panel.connects()
+    change()
+    check(what, lambda: panel.connects() > before, timeout)
+
+
+def pair_again(home: House, panel: LivePanel) -> None:
+    """What Forget server in the panel's settings does: it erases the login and restarts."""
+    panel.ask("forget")
+    panel.restart()
+    code = check("forgetting the server brings a code again", panel.code, 60)
+    card = check("Home Assistant offers to pair it again", home.card)
+    if code and card:
+        check("its entry stays", lambda: home.answer(card, code=code).get("reason") == "join_renewed", 0)
+        check("and it connects", panel.connects, 60)
+
+
+def plain(work: Path, args: argparse.Namespace) -> None:
+    with running(House(work, args.ha_port, "Alpha")) as home, live(work, args, 11) as panel:
+        pair(home, panel)
+        check("over HTTP, as only that is served", lambda: (panel.kept("uri") or "").startswith("ws://"), 0)
+        panel.tap("pair_go")
+        check("a tap on Done closes the pairing screen", lambda: not panel.says("The panel is paired"), 1)
+        back(panel, "it is back after Home Assistant's restart", lambda: (home.stop(), home.start()))
+        panel.restart()
+        check("it is back after its own restart", panel.connects, 60)
+        back(panel, "it finds the same Home Assistant at another address", lambda: home.move(args.ha_port + 1), 240)
+        login, secret = panel.kept("id"), panel.kept("!pass")
+        panel.stop()
+        ident, entry = next(iter(home.panels().items()))
+        home.remove(entry)
+        guest = Guest(home.port, ident=ident, user=login, password=secret)
+        check("removing it ends its login at once", lambda: guest.refused, 0)
+
+
+def https(work: Path, args: argparse.Namespace) -> None:
+    hosts = ["homeassistant.local", lan_address()]
+    first, second = certificate(work / "tls", "first", hosts), certificate(work / "tls", "second", hosts)
+    served = work / "tls" / "served"
+
+    def serve(base: Path) -> None:
+        for end in (".pem", ".key"):
+            shutil.copy(f"{base}{end}", f"{served}{end}")
+
+    serve(first)
+    with running(House(work, args.ha_port, "Alpha", certificate=served)) as home, live(work, args, 12) as panel:
+        pair(home, panel)
+        check("over HTTPS", lambda: (panel.kept("uri") or "").startswith("wss://"), 0)
+        check("with that certificate pinned", lambda: panel.kept("cn") == pin(first), 0)
+        back(panel, "it is back after Home Assistant's restart", lambda: (home.stop(), home.start()))
+        home.stop()
+        serve(second)
+        connects = panel.connects()
+        home.start()
+        check("a changed certificate is said on the panel", lambda: panel.says("The certificate has changed"), 120)
+        time.sleep(40)  # its search for a silent server falls in here
+        check("and never connected to", lambda: panel.connects() == connects, 0)
+        pair_again(home, panel)
+        check("with the new certificate pinned", lambda: panel.kept("cn") == pin(second), 0)
+
+
+def both(work: Path, args: argparse.Namespace) -> None:
+    authority = certificate(work / "tls", "authority", ["LumiLang test authority"])
+    first, renewed = (certificate(work / "tls", name, [HOST_NAME], authority) for name in ("first", "renewed"))
+    foreign = certificate(work / "tls", "foreign", [HOST_NAME])
+    proxy = args.ha_port + 2
+    front = Front(proxy, args.ha_port, first)
+    alpha = House(work, args.ha_port, "Alpha", url=f"https://{HOST_NAME}:{proxy}")
+    beta = House(work, args.ha_port + 1, "Beta")
+    with (
+        hosts_line(),
+        public(authority),
+        running(alpha),
+        running(beta),
+        live(work, args, 13, Path(f"{authority}.pem")) as panel,
+    ):
+        card, other = check("Alpha shows the panel", alpha.card), check("so does Beta", beta.card)
+        check(
+            "Alpha offers both, HTTPS chosen first", lambda: alpha.fields(card)["connection"]["default"] == "https", 0
+        )
+        check("Beta has nothing to choose", lambda: "connection" not in beta.fields(other), 0)
+        pair(alpha, panel, connection="https")
+        check("over HTTPS by the proxy's name", lambda: (panel.kept("uri") or "").startswith(f"wss://{HOST_NAME}:"), 0)
+        check("whose certificate is checked, not pinned", lambda: panel.kept("cn") == f"name:{HOST_NAME}", 0)
+        check("Beta stops showing it", lambda: not beta.cards(), 60)
+        check("and added nothing", lambda: not beta.panels(), 0)
+        back(panel, "a renewed certificate changes nothing", lambda: front.serve(renewed))
+        connects = panel.connects()
+        front.serve(foreign)
+        check("one no authority vouches for is said", lambda: panel.says("The certificate is not valid"), 120)
+        time.sleep(40)
+        check("nothing went back to HTTP", lambda: panel.connects() == connects, 0)
+        back(panel, "it is back once the certificate is right", lambda: front.serve(renewed), 180)
+    front.stop()
+
+
+def mosquitto(work: Path, args: argparse.Namespace) -> None:
+    port, home = args.ha_port + 3, House(work, args.ha_port, "Alpha")
+    with own_server(work, port) as log, running(home), live(work, args, 14) as panel:
+        step = home.ha.flow("", {"handler": "mqtt"})
+        login = {"broker": lan_address(), "port": port, "username": "homeassistant", "password": "homeassistant-pw"}
+        if "other_settings" in {field["name"] for field in step["data_schema"]}:  # Home Assistant 2026.9
+            login["other_settings"] = {"set_client_cert": False, "set_ca_cert": "off"}
+        home.ha.flow(f"/{step['flow_id']}", login)
+        panel.ask(f"server mqtt://kitchen:kitchen-pw@{lan_address()}:{port}")
+        panel.restart()
+        check("the panel is on the person's own server", panel.connects, 60)
+        card = check("Home Assistant shows it by itself", home.card)
+        check("and adds it only when a person says so", lambda: not home.panels(), 0)
+        home.answer(card, name="Kitchen")
+        ident = next(iter(check("Add adds it", home.panels, 10) or {}), "")
+        check("its screen comes over that server", lambda: f"disp/{ident}/dn/lumilang/doc" in log(), 30)
+        connections = log().count("u'homeassistant'")
+        storm(port, ident)
+        cards = {key: value for key, value in home.cards().items() if value["step_id"] == "confirm"}
+        for hostile in cards.values():
+            home.answer(hostile)
+        time.sleep(5)
+        check(
+            "Home Assistant kept its connection through the storm",
+            lambda: log().count("u'homeassistant'") == connections,
+            0,
+        )
+        home.remove(home.panels()[ident])
+        check("removed, the panel is offered again", lambda: ident in home.cards(), 60)
+
+
+def storm(port: int, victim: str) -> None:
+    """A neighbour with a login of its own there: at the victim's topics, and with names no topic can carry."""
+    names = ["a\x85b", "a\x00b", "a\x7fb", "\ufffe", "../x", "+", "#", "a/b", "x" * 5000, "\ud800", {"a": 1}, None, 7]
+    guest = Guest(port, user="mallory", password="mallory-pw", path=None)
+    guest.link.subscribe("#")
+    guest.link.publish(f"disp/{victim}/dn/ctrl", "REBOOT", 1)
+    guest.link.publish(f"disp/{victim}/up/announce", "", 1, retain=True)
+    for name in names:
+        output = {"name": name, "kind": "switch"}
+        guest.say("announce", {"v": 1, "id": guest.id, "name": name, "model": name, "outputs": [output]})
+        for leaf in ("health", "lumilang/emit", "lumilang/report", "ctrl"):
+            guest.say(leaf, {"doc": name, "v": name, "t": name, "value": name})
+    time.sleep(5)
+    check(
+        "its login reads only its own topics", lambda: all(t.startswith(f"disp/{guest.id}/") for t, _ in guest.got), 0
+    )
+
+
+@contextlib.contextmanager
+def own_server(work: Path, port: int):
+    """A real Mosquitto with a password file and an ACL that gives a login its own panel; yields its log's reader."""
+    # a packaged Mosquitto is confined to files directly in /etc/mosquitto
+    folder = Path("/etc/mosquitto") if Path("/etc/mosquitto").is_dir() else work
+    conf, words, rules, log = (folder / f"lan-e2e.{end}" for end in ("conf", "passwd", "acl", "log"))
+    log = work / "mosquitto.log"
+    words.write_text("")
+    for user in ("homeassistant", "kitchen", "mallory"):
+        subprocess.run(["mosquitto_passwd", "-b", str(words), user, f"{user}-pw"], check=True, capture_output=True)
+    rules.write_text("user homeassistant\ntopic readwrite #\n\npattern readwrite disp/%c/#\n")
+    for file in (words, rules):
+        file.chmod(0o600)
+    logins = f"allow_anonymous false\npassword_file {words}\nacl_file {rules}\n"
+    conf.write_text(f"listener {port} 0.0.0.0\n{logins}user root\nlog_type all\nlog_dest stdout\n")
+    with log.open("w") as out:
+        proc = subprocess.Popen(["mosquitto", "-c", str(conf)], stdout=out, stderr=subprocess.STDOUT)
+    try:
+        time.sleep(1)
+        yield lambda: log.read_text(errors="replace")
+    finally:
+        proc.terminate()
+        proc.wait(30)
+        for file in (conf, words, rules):
+            file.unlink()
+
+
+class Guest:
+    """A client that is no panel: at Home Assistant's port as `guest`, or with a login; it answers a code exchange."""
+
+    def __init__(
+        self,
+        port: int,
+        host: str = "127.0.0.1",
+        ident: str | None = None,
+        user: str | None = "guest",
+        password: str | None = None,
+        path: str | None = PATH,
+    ) -> None:
+        self.id, self.nonce, self.got = ident or secrets.token_hex(16), secrets.token_hex(16), []
+        self.exchanges, self.exchange, self.refused = 0, None, False
+        transport = "websockets" if path else "tcp"
+        self.link = paho.Client(paho.CallbackAPIVersion.VERSION2, client_id=self.id, transport=transport)
+        if path:
+            self.link.ws_set_options(path=path)
+        self.link.username_pw_set(user, password)
+        self.link.reconnect_delay_set(60, 60)
+        answered = threading.Event()
+
+        def connected(_link: Any, _data: Any, _flags: Any, reason: Any, _more: Any = None) -> None:
+            self.refused = reason.is_failure
+            answered.set()
+
+        self.link.on_connect, self.link.on_message = connected, self._message
+        self.link.connect(host, port)
+        self.link.loop_start()
+        answered.wait(5)
+        self.link.subscribe(f"disp/{self.id}/dn/adopt", 1)
+        time.sleep(0.2)
+
+    def say(self, leaf: str, value: dict[str, Any]) -> None:
+        self.link.publish(f"disp/{self.id}/up/{leaf}", json.dumps(value), 1)
+
+    def offer(self, **more: Any) -> Guest:
+        self.say(
+            "announce", {"v": 1, "id": self.id, "name": "Kitchen", "pair": 2, "nonce": self.nonce, "tls": False, **more}
+        )
+        return self
+
+    def _message(self, _link: Any, _data: Any, message: Any) -> None:
+        self.got.append((message.topic, message.payload))
+        text = message.payload.decode()
+        if message.topic.endswith("/dn/adopt") and text.startswith("2."):
+            self.exchanges += 1
+            self.exchange = PanelExchange("123456", self.id, self.nonce, text)
+            self.say("adopt", {"y": self.exchange.share.hex()})
+        elif message.topic.endswith("/dn/adopt") and self.exchange:
+            self.say("adopt", {"ok": self.exchange.confirm()} if self.exchange.open(text) else {"ok": False})
+
+    def close(self) -> None:
+        self.link.disconnect()
+        self.link.loop_stop()
+
+
+def hostile(work: Path, args: argparse.Namespace) -> None:
+    with running(House(work, args.ha_port, "Alpha")) as home:
+        silent = [Guest(home.port).offer(pair=1), Guest(home.port).offer(pair=None)]
+        time.sleep(3)
+        for card in home.cards().values():
+            home.answer(card, code="000000")
+        check("one that shows no code is not added", lambda: not home.panels(), 0)
+        for guest in silent:
+            guest.close()
+        crowd = [Guest(home.port).offer() for _ in range(12)]
+        ours = {guest.id for guest in crowd}
+        time.sleep(3)
+        check("twelve from one address get at most two cards", lambda: len(ours & home.cards().keys()) <= 2, 0)
+        with live(work, args, 15) as panel:
+            ident = next(
+                iter(check("the real panel still gets its card", lambda: home.cards().keys() - ours, 40) or [""])
+            )
+            thief = Guest(home.port, ident=ident).offer()
+            spy = Guest(home.port)
+            spy.link.subscribe([("#", 1), (f"disp/{ident}/#", 1), ("disp/+/dn/adopt", 1)])
+            spy.link.publish(f"disp/{ident}/up/adopt", '{"ok":false}', 1)
+            time.sleep(2)
+            home.answer(home.cards()[ident], code=panel.code() or "")
+            check("the panel is added beside them", lambda: ident in home.panels(), 5)
+            check("and connects", panel.connects, 40)
+            check(
+                "a thief of its id and a spy heard nothing",
+                lambda: not [t for t, _ in spy.got + thief.got if ident in t],
+                0,
+            )
+            guessed = Guest(home.port, host=lan_address()).offer()
+            card = check("one more offers itself", lambda: home.cards().get(guessed.id), 10)
+            answers = [home.answer(card, code=f"{guess:06d}") for guess in range(9)]
+            last = home.answer(card, code="000009") if answers[-1]["type"] == "form" else answers[-1]
+            check("guessing ends after nine exchanges", lambda: last["type"] == "abort" and guessed.exchanges <= 9, 0)
+            check("and added nothing", lambda: list(home.panels()) == [ident], 0)
+            login, secret = panel.kept("id"), panel.kept("!pass")
+            other = Guest(home.port, ident=secrets.token_hex(16), user=login, password=secret)
+            check("a panel's login opens nothing under another id", lambda: other.refused, 0)
+
+
+def relayed(work: Path, args: argparse.Namespace) -> None:
+    from zeroconf import ServiceInfo, Zeroconf
+
+    with running(House(work, args.ha_port, "Alpha")) as home:
+        front, zeroconf = Front(args.ha_port + 4, home.port), Zeroconf()
+        service, name = "_lumilang._tcp.local.", "Stranger"
+        text = {"v": "1", "id": secrets.token_hex(8), "name": name, "tr": "ws", "path": PATH, "pair": "2"}
+        address = [socket.inet_aton(lan_address())]
+        zeroconf.register_service(
+            ServiceInfo(service, f"{name}.{service}", port=front.port, properties=text, addresses=address)
+        )
+        try:
+            with live(work, args, 16) as panel:
+                pair(home, panel)
+                wait_for(lambda: panel.kept("!pass"), "the login kept", 10)
+                seen = unmasked(front.seen)
+                check("the stranger's relay was dialed", lambda: b"Sec-WebSocket-Protocol: mqtt" in seen, 0)
+                check(
+                    "the panel keeps Home Assistant's own address",
+                    lambda: f":{home.port}/" in (panel.kept("uri") or ""),
+                    0,
+                )
+                secret, key = (panel.kept("!pass") or "?").encode(), (panel.kept("!pair") or "?").encode()
+                check(
+                    "neither the login nor the pairing key passed it", lambda: secret not in seen and key not in seen, 0
+                )
+        finally:
+            zeroconf.close()
+            front.stop()
+
+
+def unmasked(seen: bytes) -> bytes:
+    """What passed, once as it is and once for each place the live panel's fixed WebSocket mask can start at."""
+    mask = b"\x5a\xa5\x3c\xc3"
+    return bytes(seen) + b"".join(bytes(b ^ mask[(at + turn) % 4] for at, b in enumerate(seen)) for turn in range(4))
+
+
+@contextlib.contextmanager
+def running(home: House):
+    try:
+        home.start()
+        yield home
+    finally:
+        home.stop()
+
+
+@contextlib.contextmanager
+def live(work: Path, args: argparse.Namespace, seed: int, authorities: Path | None = None):
+    panel = LivePanel(work, args.panel, seed, authorities)
+    try:
+        yield panel
+    finally:
+        panel.stop()
+
+
+@contextlib.contextmanager
+def hosts_line():
+    """HOST_NAME leads to this machine while the story runs."""
+    file = Path("/etc/hosts")
+    before = file.read_text()
+    file.write_text(f"{before.rstrip()}\n{lan_address()} {HOST_NAME}\n")
+    try:
+        yield
+    finally:
+        file.write_text(before)
+
+
+PUBLIC = """import certifi, shutil
+shutil.copy(certifi.where(), {file!r})
+with open({file!r}, "a") as known, open({more!r}) as added:
+    known.write(added.read())
+certifi.where = lambda: {file!r}
 """
 
 
-class JoiningPanel:
-    """scripts/panel_emulator.py --join: a panel with no server, under its own new id."""
-
-    def __init__(self, workdir: Path, name: str) -> None:
-        self.ident = secrets.token_hex(16)
-        self.dir = workdir / f"panel-{self.ident[:6]}"
-        self.dir.mkdir()
-        self.log, self.fifo = self.dir / "panel.log", self.dir / "commands"
-        os.mkfifo(self.fifo)
-        env = {k: v for k, v in os.environ.items() if not k.startswith("MQTT_")}
-        cmd = [sys.executable, str(ROOT / "scripts" / "panel_emulator.py"), self.ident, "--join", "--name", name]
-        cmd += ["--commands", str(self.fifo), "--out", str(self.dir), "--display", "480x480@160"]
-        self.proc = subprocess.Popen(cmd, env=env, stdout=open(self.log, "w"), stderr=subprocess.STDOUT)  # noqa: SIM115
-        self.writer = os.fdopen(os.open(self.fifo, os.O_RDWR), "w")
-
-    def lines(self, word: str) -> list[str]:
-        if self.proc.poll() is not None:
-            raise RuntimeError(f"the panel exited ({self.proc.returncode}): {self.log.read_text()[-400:]}")
-        return [line.split(" ", 1)[1] for line in self.log.read_text().splitlines() if f" {word}" in line]
-
-    def code(self) -> str | None:
-        found = [match for line in self.lines("code") if (match := re.match(r"code (\d{3}) (\d{3})", line))]
-        return "".join(found[-1].groups()) if found else None
-
-    def tile(self) -> str | None:
-        if not (self.dir / "doc.json").exists():
-            return None
-        doc = json.loads((self.dir / "doc.json").read_text())
-        return tappable(doc["root"], doc.get("components") or {})
-
-    def tap(self, node: str) -> None:
-        self.writer.write(f"tap {node}\n")
-        self.writer.flush()
-
-    def stop(self) -> None:
-        self.writer.close()
-        self.proc.terminate()
-        self.proc.wait(10)
-
-
-def card(ha: HA, panel_id: str) -> dict[str, Any] | None:
-    flows = ha.ws(type="config_entries/flow/progress")  # what the Integrations page lists as discovered
-    return next((f for f in flows if f["handler"] == "lumilang" and f["context"].get("unique_id") == panel_id), None)
-
-
-def tap_switches(ha: HA, panel: JoiningPanel, node: str, entity: str) -> str:
-    before = ha.state(entity)["state"]
-    panel.tap(node)
-    wait_for(lambda: ha.state(entity)["state"] != before, f"the tap switching {entity}", 15)
-    return f"{node} -> {entity} {before} -> {ha.state(entity)['state']}"
-
-
-def join_once(ha: HA, work: Path, area: str, entity: str, label: str, keep: bool = False) -> JoiningPanel:
-    start = time.monotonic()
-
-    def mark(*parts: Any) -> None:
-        say(f"[{label} +{time.monotonic() - start:5.1f} s]", *parts)
-
-    panel = JoiningPanel(work, "Hall panel")
+@contextlib.contextmanager
+def public(authority: Path):
+    """A Home Assistant started now counts `authority` among the public ones, as certifi would carry a real one."""
+    folder = authority.parent / "public"
+    folder.mkdir()
+    text = PUBLIC.format(file=str(folder / "authorities.pem"), more=f"{authority}.pem")
+    (folder / "sitecustomize.py").write_text(text)
+    before = os.environ.get("PYTHONPATH")
+    os.environ["PYTHONPATH"] = str(folder)
     try:
-        wait_for(lambda: panel.lines("server found"), "the panel finding the server", 15)
-        mark("panel: found", panel.lines("server found")[-1], "| rows:", len(panel.lines("server row")))
-        wait_for(panel.code, "the code on the panel", 15)
-        mark("panel: shows code", panel.code())
-        wait_for(lambda: card(ha, panel.ident), "the discovery card", 30)
-        flow = card(ha, panel.ident)
-        mark("home assistant: card", flow["step_id"], json.dumps(flow["context"].get("title_placeholders")))
-        code = panel.code()
-        wrong = f"{(int(code) + 1) % 10**6:06d}"
-        refused = ha.rest("POST", f"/api/config/config_entries/flow/{flow['flow_id']}", {"code": wrong})
-        mark("home assistant: wrong code ->", refused.get("errors"))
-        done = ha.rest("POST", f"/api/config/config_entries/flow/{flow['flow_id']}", {"code": code, "area": area})
-        if done.get("type") != "create_entry":
-            raise HAError(f"the right code did not add the panel: {done}")
-        mark("home assistant: added", done["title"])
-        wait_for(lambda: panel.lines("login arrived"), "the login on the panel", 10)
-        mark("panel:", panel.lines("login arrived")[-1])
-        wait_for(lambda: panel.lines("connected"), "the panel signing in with its own login", 30)
-        mark("panel: signed in with its own login")
-        wait_for(panel.tile, "the first screen on the panel", 60)
-        node = panel.tile()
-        mark("panel: first screen arrived, tile", node)
-        mark("tap:", tap_switches(ha, panel, node, entity))
-    except BaseException:
-        panel.stop()
-        raise
-    if not keep:
-        panel.stop()
-    return panel
-
-
-def moved(home: Home, panel: JoiningPanel, entity: str, port: int) -> None:
-    """Home Assistant restarts where the panel's stored address no longer answers; the panel finds it by its id.
-
-    A lab pod cannot change its IP address, so the broker's port changes instead: the same stale endpoint."""
-    settings = home.dir / ".storage" / "lumilang.local_broker"
-    home.stop()
-    stored = json.loads(settings.read_text())
-    stored["data"]["port"] = port
-    settings.write_text(json.dumps(stored))
-    connects, start = len(panel.lines("connected")), time.monotonic()
-    home.start()
-    say(f"[moved +{time.monotonic() - start:5.1f} s] home assistant: running again, its broker now on port {port}")
-    wait_for(lambda: panel.lines("rediscovered"), "the panel finding the server again", 90)
-    say(f"[moved +{time.monotonic() - start:5.1f} s] panel:", panel.lines("rediscovered")[-1])
-    wait_for(lambda: len(panel.lines("connected")) > connects, "the panel signed in again", 30)
-    say(f"[moved +{time.monotonic() - start:5.1f} s] panel: signed in again with its own login, no user step")
-    node = panel.tile()
-    wait_for(lambda: home.ha.state(entity)["state"] in ("on", "off"), "the entity back", 60)
-    say(f"[moved +{time.monotonic() - start:5.1f} s] tap:", tap_switches(home.ha, panel, node, entity))
-
-
-def relay(target: tuple[str, int]) -> int:
-    """A stranger's TCP relay to `target`, as an attacker on the LAN would run one; its port."""
-    listener = socket.create_server(("", 0))
-
-    def pipe(source: socket.socket, sink: socket.socket) -> None:
-        with source, sink, contextlib.suppress(OSError):
-            while data := source.recv(4096):
-                sink.sendall(data)
-
-    def serve() -> None:
-        while True:
-            panel, _address = listener.accept()
-            server = socket.create_connection(target)
-            threading.Thread(target=pipe, args=(panel, server), daemon=True).start()
-            threading.Thread(target=pipe, args=(server, panel), daemon=True).start()
-
-    threading.Thread(target=serve, daemon=True).start()
-    return listener.getsockname()[1]
-
-
-def fake_server(home: Home, panel: JoiningPanel) -> None:
-    """A fake answer with the server's id, relaying to it, is refused by the panel's check; the real one passes."""
-    from zeroconf import ServiceInfo, Zeroconf
-
-    server_id = json.loads((home.dir / ".storage" / "lumilang.lan").read_text())["data"]["id"]
-    rows = json.loads((home.dir / ".storage" / "lumilang.wslink").read_text())["data"].values()
-    key = next(row[3] for row in rows if len(row) > 3 and row[2] == panel.ident)  # read, never printed
-    (host, port, txt), *_ = panel_emulator.browse(10, server_id)
-    fake_port = relay((host, port))
-    zc = Zeroconf()
-    name = f"Fake {server_id}.{panel_emulator.SERVICE}"
-    fake = ServiceInfo(panel_emulator.SERVICE, name, port=fake_port, properties=txt, addresses=[socket.inet_aton(host)])
-    zc.register_service(fake)
-    try:
-        start = time.monotonic()
-        found: dict[int, str] = {}
-        for _ in range(5):  # a responder answers one query a second at most: gather until both are seen
-            found |= {p: h for h, p, _t in panel_emulator.browse(10, server_id)}
-            if {port, fake_port} <= found.keys():
-                break
-        rows = [f"{h}:{p}" for p, h in found.items()]
-        say(f"[fake +{time.monotonic() - start:5.1f} s] rows for the server id:", rows)
-        if fake_port not in found:
-            raise RuntimeError("the fake record was not seen")
-        verdicts = {p: panel_emulator.proven(panel.ident, h, p, server_id, key) for p, h in found.items()}
-        say(
-            f"[fake +{time.monotonic() - start:5.1f} s] panel check:",
-            {
-                f"{'relay' if p == fake_port else 'real'} :{p}": "accepted" if ok else "refused"
-                for p, ok in verdicts.items()
-            },
-        )
-        if verdicts != {port: True, fake_port: False}:
-            raise RuntimeError(f"the panel's check did not tell the relay from the server: {verdicts}")
+        yield
     finally:
-        zc.unregister_service(fake)
-        zc.close()
+        os.environ.pop("PYTHONPATH")
+        if before is not None:
+            os.environ["PYTHONPATH"] = before
 
 
-def announced() -> tuple[str, int, dict[str, str]]:
-    """The record as a panel that starts now sees it (a fresh cache), once it names the TCP broker."""
-    for _ in range(15):
-        with contextlib.suppress(SystemExit):
-            return panel_emulator.browse(1)[0]
-    raise RuntimeError("Home Assistant never announced its TCP broker")
-
-
-def hall(ha: HA, entity: str) -> str:
-    """A Hall area holding `entity`; its id."""
-    area = ha.ws(type="config/area_registry/create", name="Hall")["area_id"]
-    ha.ws(type="config/entity_registry/update", entity_id=entity, area_id=area)
-    return area
+STORIES = {story.__name__: story for story in (plain, https, both, mosquitto, hostile, relayed)}
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
+    ap.add_argument("stories", nargs="*", choices=[[], *STORIES], metavar="STORY")
     ap.add_argument("--workdir", required=True)
-    ap.add_argument("--ha-port", type=int, default=8123)
-    ap.add_argument("--mqtt-port", type=int, default=1883)
-    ap.add_argument("--online-ok", action="store_true", help="skip the offline check (to debug the script itself)")
+    ap.add_argument("--panel", required=True, help="the firmware's live panel for Linux")
+    ap.add_argument("--ha-port", type=int, default=8123, help="this port and the four after it are used")
     args = ap.parse_args()
-    work = Path(args.workdir)
-    shutil.rmtree(work, ignore_errors=True)
-    work.mkdir(parents=True)
-    say("outbound:", "not checked (--online-ok)" if args.online_ok else outbound_blocked())
-    home = Home(work, args.ha_port)
-    with (home.dir / "configuration.yaml").open("a") as config:
-        config.write(EXTRA)
-    try:
-        home.start()
-        ha = home.ha
-        say("home assistant: running, version", ha.rest("GET", "/api/config")["version"])
-        ready = local_broker(ha, args.mqtt_port)
-        say("broker: LumiLang's own,", ready["reason"], ready["description_placeholders"]["uri"])
-        start = time.monotonic()
-        host, port, _txt = announced()
-        say(f"[announce +{time.monotonic() - start:5.1f} s] the record names the TCP broker at {host}:{port}")
-        entity = "switch.hall_light"
-        area = hall(ha, entity)
-        join_once(ha, work, area, entity, "new panel")
-        panel = join_once(ha, work, area, entity, "reset panel", keep=True)
-        try:
-            moved(home, panel, entity, args.mqtt_port + 1)
-        finally:
-            panel.stop()
-        fake_server(home, panel)
-        entries = [e["title"] for e in ha.rest("GET", "/api/config/config_entries/entry") if e["domain"] == "lumilang"]
-        say("proof: passed; entries", entries)
-    except (HAError, TimeoutError, RuntimeError) as err:
-        sys.exit(f"FAILED: {err}")
-    finally:
-        home.stop()
+    for name in args.stories or STORIES:
+        work = Path(args.workdir).resolve() / name
+        shutil.rmtree(work, ignore_errors=True)
+        work.mkdir(parents=True)
+        say("---", name)
+        STORIES[name](work, args)
+    if FAILED:
+        sys.exit(f"{len(FAILED)} failed: " + "; ".join(FAILED))
+    say("proof: passed")
 
 
 if __name__ == "__main__":

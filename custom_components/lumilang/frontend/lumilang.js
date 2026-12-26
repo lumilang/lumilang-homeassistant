@@ -743,6 +743,8 @@ class LumiLangPanel extends Screen {
         try {
             const api = (path, body) => this._hass.callApi("POST", `config/config_entries/flow${path}`, body);
             const flow = await api("", { handler: "lumilang" });
+            // It opens on the panels waiting on the broker where there are any; "other" is that list's way to the menu.
+            if (flow.step_id === "pick") await api(`/${flow.flow_id}`, { panel_id: "other" });
             const done = await api(`/${flow.flow_id}`, { next_step_id: "virtual" });
             const id = new URL(done.description_placeholders.link, location.href).searchParams.get("panel");
             history.replaceState(null, "", `${location.pathname}?panel=${id}`);

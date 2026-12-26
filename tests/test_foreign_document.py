@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 
 from homeassistant.helpers import area_registry as ar, device_registry as dr
@@ -130,13 +131,13 @@ async def test_a_deliberate_show_or_resend_replaces_a_foreign_document(hass, mqt
 
 
 def _replay_on_subscribe(monkeypatch, payload: str | None) -> None:
-    """A broker's retained copy arrives after the subscription is answered, as HA's MQTT client delivers it."""
+    """A broker's retained copy arrives after the subscription is answered, as a broker delivers it."""
     real = HaMqttTransport.async_subscribe
 
     async def subscribe(self, topic, cb):
         undo = await real(self, topic, cb)
         if payload is not None and topic.endswith(DN_DOC):
-            self.hass.loop.call_later(0.05, cb, topic, payload, True)
+            asyncio.get_running_loop().call_later(0.05, cb, topic, payload, True)
         return undo
 
     monkeypatch.setattr(HaMqttTransport, "async_subscribe", subscribe)

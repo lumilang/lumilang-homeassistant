@@ -149,11 +149,11 @@ started), and a design gets a `binding_missing` or `binding_mismatch` finding.
 | `boards/list` | | `{boards, kinds, sizes, features, holds, types, inputs}`; `types` are the input types (HA-5: `onoff`, `number`, `value`, `run`, `options`, `page`, and the panel's own `time`, `date`, `nav`), `inputs` each kind's `[{name, type, part, size, domains}]` (`part`: only that part of an entity fits; `size`: drawn at that size or larger only; `domains`: the kind is for those alone); a board is `{id, name, vendor, diagonal_in, kind (lcd, amoled, epaper), price_usd, note, w, h, dpi, shape, touch, color, nodes, caps, mm: [w, h], recommended}`, largest glass first |
 | `designs/wire` | one of `entity_id` (an entity, script or scene), `device_id`, `area_id`; or `service` with the `entity_id` it acts on and its `data`? | `{tiles}` (HA-5): what was picked as tiles to add, each `{tile, kind, size, parts, unfilled?}`: `tile` as the spec takes it (`tile` set only where the kind is not the domain's default), `parts` each drawn input with the offer that fills it (`{input, type, part, service?, ...}` as the palette's `offers`), `unfilled` the required fields of a script or service with no value. A device's and a room's entities come in a room screen's order, hidden, disabled and config ones left out; `not_found` for an unknown entity, device, area or service |
 | `palette` | `area_id`?, `domain`?, `search`?, `controllable`? | `{items, areas}` (optional: the editor may build its palette from `hass` itself); an item is `{entity_id, name, domain, area_id, device_id, icon, device_class, unit, kind, controllable, features, supported_features, offers}`; `kind` is the tile it gets (wiring.kind_for), `offers` what it offers, each `{type, part, service?, field?, attribute?, lo?, hi?, step?, unit?, device_class?, options?, fields?}` (`fields`: a script's own, run by its own service) |
-| `panels/list` | | `{panels: [panel], found: [found], listening_since}`; a panel is `{panel_id, device_id, name, area_id, status (online, offline, attention: a repair is open for it), attention (each repair that makes it so: `{issue_id, key, placeholders}`, its translation key, so the page says why), since (when online last changed, or null), last_seen (its last live message, or null), design_id, screen, board, fw, virtual, display, broker_restart_on_delete}`; a found one is a panel a broker shows that is not added: `{panel_id, name, board, fw, via, broker, state (waiting, connecting: heard but its announce not here yet, for up to 30 s; blocked), reason (no_remote, version, unreadable, no_announce, install_link, or null), ignored, code (it shows a code, which `panels/add` needs), heard (a live message since listening_since), last_seen, status}` |
+| `panels/list` | | `{panels: [panel], found: [found], listening_since}`; a panel is `{panel_id, device_id, name, area_id, status (online, offline, attention: a repair is open for it), attention (each repair that makes it so: `{issue_id, key, placeholders}`, its translation key, so the page says why), since (when online last changed, or null), last_seen (its last live message, or null), design_id, screen, board, fw, virtual, display, broker_restart_on_delete}`; a found one is a panel a broker shows that is not added: `{panel_id, name, board, fw, via, broker, state (waiting, connecting: heard but its announce not here yet, for up to 30 s; blocked), reason (no_remote, version, unreadable, no_announce, install_link, or null), ignored, code (it shows a code, which `panels/add` needs), both (Home Assistant is reached over HTTPS and HTTP, so `panels/add` takes a `connection`), heard (a live message since listening_since), last_seen, status}` |
 | `panels/subscribe` | | result null, then events like `panels/list`'s result at once and whenever a panel, its screen, a design, the set or a found panel changes |
-| `panels/add` | `panel_id`, `name?`, `area_id?`, `code?` | adds a waiting panel as its *Discovered* card would (undoing an ignore); one whose row has `code` needs the six digits on its glass; `{entry_id}`, else error `not_added` with the reason. No name: the room's ("Kitchen panel") |
+| `panels/add` | `panel_id`, `name?`, `area_id?`, `code?`, `connection?` | adds a waiting panel as its *Discovered* card would (undoing an ignore); one whose row has `code` needs the six digits on its glass; `connection` is `https` (the default where there is a choice) or `http`; `{entry_id}`, else error `not_added` with the reason. No name: the room's ("Kitchen panel") |
 | `panels/forget` | `panel_ids` | for panels not heard for 3 minutes: ends their discovered cards and clears their retained `up/announce`, `up/status`, `up/health`; `{forgotten}`, error `not_forgotten` for one still sending |
-| `panels/remove` | `panel_id` | admin: removes an added panel as the device page's Delete does (its device, entities, broker login, claim; a virtual panel's retained state, and the browser holding it is sent `{end: "removed"}`); `{removed}`, error `not_removed` for an id not added or a physical panel that is online |
+| `panels/remove` | `panel_id` | admin: removes an added panel as the device page's Delete does (its device, entities, broker login, claim; a virtual panel's retained state, and the browser holding it is sent `{end: "removed"}`); `{removed}`, error `not_removed` for an id not added or a panel on another server than the built-in one that is online |
 | `designs/preview` | `panel_id`, `design`, `page?`, `force?`, `mine?`, `handoff_from?` | subscription: the editor's live preview on that panel (preview.py): its document and state go out not retained, its taps run nothing; events `{would_run}`, `{tapped}`, `{ended: closed, idle, replaced, moved, alert, reconnected, unloaded}`; error `in_use` (`tap:<s>` or `alert`) unless `force`; `mine` skips the recent-tap warning for the user's own device (an alert still asks). `handoff_from` is the panel whose preview moves here: it gets `{ended: moved}` and its saved screen, and this one starts on the page it showed, on the same counter. Ending sends the panel's saved screen again |
 | `designs/preview_update` | `panel_id`, `design`, `page?` | the next state of the previewed design (the editor sends it 300 ms after the last edit); the document only when it changed, else a patch |
 | `panels/resend` | `panel_id` | sends the panel its screen again, or its room's when it has none; error `not_sent` with the reason |
@@ -261,18 +261,10 @@ design and a room only once the panel is on (HA-84).
 
 ```json
 {"url": "https://lumilang.ai/install/#t=eyJ2Ijox...", "panel_id": "dfp_3fa9c1d2e4b5a6f7",
- "expires": 1790001800, "broker": "minted"}
+ "expires": 1790001800, "broker": "builtin"}
 ```
 
-- `broker`: `minted` when HA's MQTT broker is the Mosquitto add-on, running: HA adds the panel a login of the
-  add-on's own (Supervisor add-on options, `logins`), not a Home Assistant user, so it cannot sign in to Home
-  Assistant. `typed` on any other broker: the page asks for the broker's password.
-- `broker_restart`: true when making the link restarted the add-on (it reads its logins as it starts), so the
-  dialog can say "Home Assistant's MQTT broker restarts briefly; other devices reconnect within seconds".
-  Deleting a panel whose login HA added restarts it too (a revocation takes effect at once); `panels/list` says
-  so beforehand as `broker_restart_on_delete`. A cancelled link's login goes at once as well. An expired link's
-  login never causes a restart: it leaves the add-on's options, and the broker, at its next restart for any
-  other reason.
+- `broker` is always `builtin`: the login is one of the broker inside Home Assistant and opens nothing else.
 - `lumilang/install/boards` (admin, `q`?) lists what the dialog's first step shows: the fleet API's `GET /v1/boards`
   through this backend (HA-85; `source: "api"`, `{boards: [{id, name, vendor, chip, px, mm, diagonal_in, shape, touch, kind,
   experimental, note}]}`). The service unreachable, only the boards whose configuration is built into the panel firmware
@@ -295,7 +287,7 @@ log. The page removes the fragment from the address bar on load and shows, logs 
   "name": "Kitchen panel",
   "board": "dlc35010r",
   "design": "Kitchen",
-  "mqtt": {"uri": "mqtt://192.168.1.10:1883", "id": "dfp_3fa9c1d2e4b5a6f7", "pass": "…", "cn": null},
+  "mqtt": {"uri": "ws://192.168.1.10:8123/api/lumilang/mqtt", "id": "dfp_3fa9c1d2e4b5a6f7", "pass": "…", "cn": null},
   "claim": "Q2xhaW1TZWNyZXQxMjM0NQ"
 }
 ```
@@ -306,7 +298,7 @@ log. The page removes the fragment from the address bar on load and shows, logs 
 | `exp` | Unix seconds, 30 min after the link was made. After it the page refuses the link ("This install link has expired. Make a new one in Home Assistant: Displays → Install a panel.") and offers the typed flow |
 | `id` | The panel id HA picked: `dfp_` and 16 random hex digits, never taken from anything a board announced, never an existing login's name. It is the panel's topic id and its broker username (mqtt-link uses one for both) |
 | `name`, `board`, `design` | For the page to show ("Expecting: …", the design's name); `board` and `design` may be null |
-| `mqtt` | What the page writes into mqtt-link's `keep`. With `broker: typed`, `pass` is null and the page asks for it. (HA refuses to make a link without its MQTT integration: it could never hear the claim) |
+| `mqtt` | What the page writes into mqtt-link's `keep`. HA makes no link where it answers only over HTTPS: a link carries no certificate, so such a panel is paired with its code |
 | `claim` | 128 random bits, base64url (22 characters; the panel keeps at most 47). The panel's proof that it was installed from this link |
 
 ### What the page writes
@@ -339,42 +331,44 @@ Then it waits for the panel to reach the broker ("Connecting to Home Assistant�
 - HA then publishes `{"adopted": true}` on `disp/<id>/dn/claim`, non-retained, QoS 1. The panel erases its
   claim and stops sending it; until then it resends on every reconnect, and HA answers a matching claim for an
   adopted panel with the ack again (never adopting twice).
+- After the ack HA publishes `{"password": "…"}` on `disp/<id>/dn/login`, not retained, QoS 1: a new password for the same
+  login, since the link's was in a browser's address bar. The panel stores it and signs in again; from then on the old
+  one is refused. Firmware that does not know the message keeps the link's password, which then stays valid.
 - A reserved id's ordinary (retained) announce gets no discovery card (`awaiting_claim`). A wrong, missing,
   used or late claim adopts nothing. A link nobody used expires at `exp` + 2 hours, and its login goes.
 
 ### Replacing a panel
 
-With `replace_panel_id` (a panel on HA's own MQTT broker), the new board gets a new id, login and claim. When it claims, the old panel's entry,
+With `replace_panel_id`, the new board gets a new id, login and claim. When it claims, the old panel's entry,
 device and entities move to the new id (entity ids, and so automations, stay), and only then is the old login
 removed. Cancelling or letting the link expire changes nothing on the existing panel.
 
-### Keeping logins right
-
-HA tracks every login it adds from before it exists until the add-on's options no longer hold it. After HA
-starts, and after every change, it takes out any it no longer needs (an interrupted add, a failed removal) and
-retries a restart that failed. Changes to the add-on's options are made one at a time, keeping every login and
-option HA didn't make as it found them.
-
 ### Residual risk
 
-The Mosquitto add-on has no per-topic access control: any login on it, a panel's included, can read and
-publish every topic on that broker, as any device on a shared broker can. A stolen panel login is therefore a
-login to the whole broker (not to Home Assistant). Removing the panel removes its login. Per-panel ACLs
-(`disp/<id>/#` only) are future, opt-in work.
+The login works for whoever signs in with it first, until a panel has claimed the link or it ran out: read the link to
+nobody. A login reads and writes only its panel's own topics.
 
 ## 3. The WebSocket link
 
-Status: implemented (HA-62, HA-63). With the local broker turned on (config flow *LumiLang's own broker*) an install
-link names it as `mqtt://<HA's home-network address>:<port>` with `broker: builtin` and a login minted in Home
-Assistant's store; the same broker also listens over plain TCP on that port, on the enabled home-network adapters'
-private IPv4 addresses only (no tailnet or link-local one); the link names the one Home Assistant routes by.
+Status: implemented (HA-62, HA-63, HA-109). The broker opens no port of its own: a panel reaches it only over the
+WebSocket on Home Assistant's own HTTP server, announced on the network (PROV-2) and named by an install link as
+`ws://<HA's home-network address>:<port>/api/lumilang/mqtt` with `broker: builtin` and a login minted in Home
+Assistant's store. The address is taken from the enabled home-network adapters' private IPv4 addresses only (no
+tailnet or link-local one), the one Home Assistant routes by first.
+
+The announcement also says how to reach Home Assistant over HTTPS (SEC-37): on its own port, or at the address its
+network settings name when that leads to this server from inside the home. A panel paired there is told how to check the
+certificate: `name:<host>` for one a public authority vouches for, else `pin:<SHA-256 of the certificate>`.
+
+A panel that a person connected to Home Assistant's own MQTT server is read and written there. Nothing passes from one
+server to the other (HA-109).
 
 `/api/lumilang/mqtt` on Home Assistant's own port is MQTT 3.1.1 over a WebSocket: subprotocol `mqtt`, binary frames,
 no Home Assistant token. The panel signs in with its CONNECT: the username is its account (the install link's `dfp_`
 id), the password its secret, and the client id its own id, the one it names its topics by (or that id with a
 `-suffix`, as the phone app's `<id>-android`, when its last will is under `disp/<id>/up/`); the first login binds that
 id to the account (refused when another login or a configured panel holds it) and a later login with another id is
-refused. Path and subprotocol are a contract every released panel honours. Everything below holds over TCP too.
+refused. Path and subprotocol are a contract every released panel honours.
 
 The broker is our own (`wslink_broker.py`, `mqtt_codec.py`): a panel never receives what another panel sent, so it
 routes only between Home Assistant and one panel. Each connection is one task that handles one packet at a time.
@@ -385,6 +379,10 @@ routes only between Home Assistant and one panel. Each connection is one task th
   CONNACK 5 and a close, whatever the cause (unknown account, wrong secret, a taken id, a will outside
   `disp/<id>/up/`); 5 strikes from one address within a minute shut it (HTTP 429) for ten minutes. Panels behind one
   address (a NAT or proxy) share its strikes.
+- A panel with no login signs in as `guest`, with no password, for ten minutes (SEC-36, PROV-4): it may publish its live
+  `up/announce` and `up/adopt` and read `dn/adopt`; under the id of a panel that is added and not signed in it may also
+  ask the server to prove itself (`up/verify`, `dn/verify`). Only the pairing hears it. At most 8 guests at once and 2 per
+  address, 8 more under ids of added panels; one that says nothing within 15 s goes. A card goes 30 s after its panel left.
 - MQTT 5 gets CONNACK 1 and a close. QoS 2 (a publish, a subscribe or a will) closes the connection; QoS 0 and 1 are
   served. Sessions are never kept: whatever `clean session` says, nothing is queued for a panel that is away.
 - A panel reads only `disp/<id>/dn/#` and writes only `disp/<id>/up/#`; a publish or subscribe outside them, a topic
@@ -396,9 +394,9 @@ routes only between Home Assistant and one panel. Each connection is one task th
 - One connection per panel id: a newer login cuts off the older at once, and the older's will is not sent. Removing
   the panel cuts off its connection, forgets its secret and drops its retained messages.
 - Retained `dn/` messages are kept in `.storage/lumilang.wslink_retained`; Home Assistant keeps a salted SHA-256 of
-  each secret (`.storage/lumilang.wslink`), compared in constant time. Both, the local broker's setting and the install
-  links are written readable by their owner only.
-- *Diagnostics* reports `wslink: {ws: on|off, reason, tcp: on|off, addresses, port, tcp_reason}`. `off` means the
+  each secret (`.storage/lumilang.wslink`), compared in constant time. Both and the install links are written
+  readable by their owner only.
+- *Diagnostics* reports `wslink: {ws: on|off, reason, live}`. `off` means the
   broker module could not load (one repair says why); the route is then not registered.
 
 ## 4. Connected assistants (HA-80, HA-105)

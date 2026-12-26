@@ -6,7 +6,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
-import json
 import logging
 from typing import Any
 
@@ -34,6 +33,7 @@ from .const import (
     CONF_ANNOUNCE,
     CONF_AREA,
     CONF_BROKER,
+    CONF_CONNECTION,
     CONF_PANEL_ID,
     CONF_TRANSPORT,
     DOMAIN,
@@ -50,7 +50,7 @@ from .const import (
     UP_STATUS,
 )
 from .messages import send_translated
-from .transport import BrokerConfig, Transport
+from .transport import PANEL_ID, BrokerConfig, Transport, read_announce
 
 _LOGGER = logging.getLogger(__name__)
 SEEN: HassKey[Sightings] = HassKey(f"{DOMAIN}_seen")
@@ -64,7 +64,7 @@ ANNOUNCE_GRACE = 30  # seconds a heard panel's announce may trail its status or 
 @dataclass
 class Sighting:
     panel_id: str
-    via: str  # TRANSPORT_HA or TRANSPORT_FLEET
+    via: str  # TRANSPORT_WS, TRANSPORT_HA or TRANSPORT_FLEET
     broker: dict[str, Any] | None = None
     announce: dict[str, Any] | None = None
     unreadable: str | None = None  # why its announce can't be used: "unreadable" or "version"
@@ -82,10 +82,10 @@ class Sighting:
 # how the join step ends without a panel, as the Panels page says them
 PAIRING_ERRORS = {
     "code_wrong": "pairing_code_wrong",
-    "code_replaced": "pairing_code_renewed",
     "join_busy": "pairing_busy",
-    "join_declined": "pairing_declined",
     "join_gone": "pairing_gone",
+    "join_tries": "pairing_tries",
+    "join_address": "pairing_address",
 }
 
 
@@ -108,8 +108,8 @@ def _blocked(s: Sighting) -> str | None:
 
 
 class Sightings:
-    """Announce, status and health of every panel on HA's broker and the fleet brokers in use, and the panels that
-    wait for their code on the local broker (discovery_lan)."""
+    """Announce, status and health of every panel on the broker inside Home Assistant, on Home Assistant's own MQTT and
+    on the fleet brokers in use, and the panels that wait for their code (discovery_lan)."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
@@ -139,7 +139,12 @@ class Sightings:
         parts = topic.split("/")
         if len(parts) != 4 or not payload:  # an empty retained payload is a forgotten panel's
             return
+        if PANEL_ID.fullmatch(parts[1]) is None:  # Home Assistant subscribes and publishes under it
+            return
         s = self._seen.get(parts[1])
+        if s is not None and not retained and (s.via, s.broker) != (via, broker):  # it speaks on another server now
+            s.cancel_grace()
+            s = None
         if s is None:
             s = self._seen[parts[1]] = Sighting(parts[1], via, broker)
         if not retained:
@@ -150,11 +155,8 @@ class Sightings:
                     s.grace_timer = async_call_later(self.hass, ANNOUNCE_GRACE + 1, partial(self._grace_over, s))
         leaf = "/".join(parts[2:])
         if leaf == UP_ANNOUNCE:
-            try:
-                msg = json.loads(payload)
-            except ValueError:
-                msg = None
-            ok = isinstance(msg, dict) and msg.get("id", parts[1]) == parts[1]
+            msg = read_announce(payload)
+            ok = msg is not None and msg.get("id", parts[1]) == parts[1]
             s.unreadable = None if ok and msg.get("v") == 1 else ("version" if ok else "unreadable")
             s.announce = {**msg, "id": parts[1]} if ok else None
             s.cancel_grace()
@@ -232,6 +234,7 @@ class Sightings:
                     "reason": reason,
                     "ignored": entry is not None,
                     "code": s.panel_id in coded,
+                    "both": discovery_lan.reached_over_both(self.hass, s.panel_id),
                     "heard": s.live_at is not None,
                     "last_seen": s.live_at.isoformat() if s.live_at else None,
                     "status": s.status,
@@ -239,9 +242,16 @@ class Sightings:
             )
         return sorted(out, key=lambda r: (not r["heard"], str(r["name"] or r["panel_id"]).casefold()))
 
-    async def async_add(self, panel_id: str, name: str | None, area_id: str | None, code: str | None = None) -> str:
+    async def async_add(
+        self,
+        panel_id: str,
+        name: str | None,
+        area_id: str | None,
+        code: str | None = None,
+        connection: str | None = None,
+    ) -> str:
         """Add a waiting panel as its card would: the entry id, or HomeAssistantError with the reason. One that shows
-        a code is added only by that code (SEC-36)."""
+        a code is added only by that code (SEC-36), over the connection picked where there are two (SEC-37)."""
         coded = self._coded().get(panel_id)
         s = coded or self._seen.get(panel_id)
         if code and coded is None:
@@ -274,6 +284,8 @@ class Sightings:
         answer = {k: v for k, v in ((CONF_NAME, name), (CONF_AREA, area_id)) if v}
         if coded:
             answer[CONF_CODE] = code or ""
+            if connection and discovery_lan.reached_over_both(hass, panel_id):
+                answer[CONF_CONNECTION] = connection
         result = await flows.async_configure(flow_id, answer)
         if result["type"] is FlowResultType.CREATE_ENTRY:
             return result["result"].entry_id
@@ -312,9 +324,10 @@ class Sightings:
 
 
 def removal_refusal(entry: ConfigEntry) -> str | None:
-    """Why an added panel may not be removed now, else None: a browser's panel always may; a physical one that is
-    online would only announce itself again, so it is switched off first (the same rule as forgetting)."""
-    if entry.data.get(CONF_TRANSPORT) == TRANSPORT_VIRTUAL or entry.state is not ConfigEntryState.LOADED:
+    """Why an added panel may not be removed now, else None. One on the built-in server always may: its login ends
+    with it. One on another server would only announce itself again, so it is switched off first."""
+    ours = entry.data.get(CONF_TRANSPORT) in (TRANSPORT_VIRTUAL, TRANSPORT_WS)
+    if ours or entry.state is not ConfigEntryState.LOADED:
         return None
     return "still_online" if entry.runtime_data.data.online else None
 
@@ -349,6 +362,7 @@ async def ws_remove(hass: HomeAssistant, connection: websocket_api.ActiveConnect
         vol.Optional(CONF_NAME): vol.Any(None, str),
         vol.Optional("area_id"): vol.Any(None, str),
         vol.Optional(CONF_CODE): vol.Any(None, str),
+        vol.Optional(CONF_CONNECTION): vol.In(("https", "http")),
     }
 )
 @websocket_api.require_admin
@@ -356,7 +370,7 @@ async def ws_remove(hass: HomeAssistant, connection: websocket_api.ActiveConnect
 async def ws_add(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     try:
         entry_id = await hass.data[SEEN].async_add(
-            msg["panel_id"], msg.get(CONF_NAME), msg.get("area_id"), msg.get(CONF_CODE)
+            msg["panel_id"], msg.get(CONF_NAME), msg.get("area_id"), msg.get(CONF_CODE), msg.get(CONF_CONNECTION)
         )
     except HomeAssistantError as err:
         send_translated(connection, msg["id"], "not_added", err)
@@ -386,12 +400,20 @@ async def async_setup(hass: HomeAssistant) -> Sightings:
     return sightings
 
 
+async def async_watch_link(hass: HomeAssistant, transport: Transport) -> None:
+    """The broker inside Home Assistant, which every panel added here signs in to (wslink.py)."""
+    try:
+        await hass.data[SEEN].async_watch(transport, TRANSPORT_WS)
+    except HomeAssistantError as err:
+        _LOGGER.debug("not watching the panels' broker: %s", err)
+
+
 async def async_watch_ha(hass: HomeAssistant, transport: Transport) -> None:
-    """HA's own broker, once its MQTT integration is up."""
+    """Home Assistant's own MQTT, once it is up: the panels a person connected to that server by hand (PROV-5)."""
     try:
         await hass.data[SEEN].async_watch(transport, TRANSPORT_HA)
     except HomeAssistantError as err:
-        _LOGGER.debug("not watching HA's broker: %s", err)
+        _LOGGER.debug("not watching Home Assistant's MQTT: %s", err)
 
 
 async def async_watch_fleet(hass: HomeAssistant, transport: Transport, broker: dict[str, Any]) -> None:

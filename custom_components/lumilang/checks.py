@@ -45,21 +45,20 @@ async def probe_dn(panel: Any) -> str | None:
     return "ok"
 
 
-def _needs_ha_mqtt(hass: HomeAssistant) -> bool:
-    """Whether a missing MQTT integration matters: a panel on it, or no built-in broker to stand in for it."""
-    on_ha = any(
+def _on_ha_mqtt(hass: HomeAssistant) -> bool:
+    """Whether a missing MQTT integration matters: a panel is connected to that server by hand."""
+    return any(
         CONF_PANEL_ID in e.data and e.data.get(CONF_TRANSPORT, TRANSPORT_HA) == TRANSPORT_HA
         for e in hass.config_entries.async_entries(DOMAIN)
     )
-    return on_ha or wslink.status(hass)["ws"] != "on"
 
 
 def _brokers(hass: HomeAssistant) -> list[dict[str, Any]]:
     out = []
-    if entries := hass.config_entries.async_entries("mqtt"):
+    if entries := hass.config_entries.async_entries("mqtt"):  # the panels a person connected to it by hand (PROV-5)
         loaded = entries[0].state is ConfigEntryState.LOADED
         out.append({"kind": "ha", "state": "connected" if loaded and mqtt.is_connected(hass) else "down"})
-    elif _needs_ha_mqtt(hass):
+    elif _on_ha_mqtt(hass):
         out.append({"kind": "ha", "state": "missing"})
     for key, transport in hass.data.get(DOMAIN, {}).get("fleet", {}).items():
         out.append(

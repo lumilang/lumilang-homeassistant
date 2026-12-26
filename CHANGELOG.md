@@ -9,9 +9,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - A panel that shows a pairing code is listed under *Displays → Panels*, and its code is entered there.
 
 ### Changed
+- Panels reach Home Assistant over the WebSocket on its own address, and nobody is asked about a broker any more. The port LumiLang's own broker used to listen on is gone; an installation updated from a version that listened there keeps it for the panels that were on it and for nothing else, until each has moved, and names them in a repair.
+- A panel is paired with the six digits on its screen in a way that gives nothing away: they never cross the network, a stranger who listens cannot work them out, and a panel or a Home Assistant that does not know them learns no login. Firmware older than this version cannot be paired by code; update it first.
+- Panels can use HTTPS, on Home Assistant's own port or behind a proxy its network settings name. Where HTTP works too, you pick one when you add the panel. A certificate no public authority vouches for is pinned.
+- A panel that lost its login (it was reset, or the certificate changed) shows a new code and pairs again under its entry; its room, name and screen stay.
+- No panel is added without you: a panel on your own MQTT server waits for *Add*. The option to add new panels automatically is gone.
+- No login is made on the Mosquitto add-on any more, since the add-on limits none to a panel's own topics. An install link always names Home Assistant itself.
 - The README's installation starts from a Home Assistant with nothing in it: the Marketplace, or five commands that a test runs on every change, then the set-up step that puts *Displays* in the sidebar. It says first that this is an early preview and what does not work yet.
 - *Link a LumiLang account* starts with `https://lumilang.ai`; another address can still be typed. Nothing is dialled until the form is submitted.
 - The virtual panel in the editor runs the renderer of lumilang-firmware 1421373e (2026-12-24) instead of 5ddaf565 (2026-12-11): it now takes the values a server sends per source (`lumilang/state/<name>`), as a panel does, and draws the same pixels as today's engine. A daily check opens an issue when a copy of another LumiLang repository falls behind.
+
+### Security
+- One message from a panel could end the connection of Home Assistant's whole MQTT integration, through a control character in a name the panel chose. Such names are refused.
+- A stranger on the network can no longer push a waiting panel off the list, nor speak for a panel that is added.
 
 ### Fixed
 - A store design shows an input you connected to nothing as missing, no longer with the design's sample value as if it were a reading of your home (HA-76). What only the design's own controls write, such as a view switch, still starts as the design says. Designs installed with 0.3.0 follow after the update; until then they keep showing the samples.
@@ -30,6 +40,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - Home Assistant's broker for panels (the WebSocket link and the new local broker) is now our own small broker instead of the vendored amqtt 0.12.1. An independent review had shown, on the old one, that a panel with a login received other panels' retained screens when it connected, could pass a 120 MB message through the 64 KiB limit, could hold Home Assistant's event loop for seconds with a burst of small packets, grew memory without bound by not reading, and that idle sockets from one stranger kept every panel from logging in. Each of the review's findings is a test in tests/test_broker_review.py; the stores the broker and install links write are now readable by their owner only.
 
 ### Fixed
+- *Displays* and the panels' broker survive a restart before the first panel is added: Home Assistant now loads LumiLang from an entry of its own, which setting the integration up leaves behind, so the page answers and a panel being installed at that moment still finds somewhere to sign in. An installation that already has panels gets that entry at its next start and keeps every panel.
 - The LumiLang phone app can sign in to Home Assistant's own broker: it signs in as `<its id>-android` and names its topics by its id, and the broker refused every such login. A client id that only adds a `-suffix` to the id its last will names now lives under that id.
 - An install link's panel on current firmware adopts itself again: the firmware names its topics by its own key's id and signs in with the link's id, and Home Assistant looked the claim up by the topic's id, so it never matched: the panel came up as a newly discovered one, without the link's name, room and design.
 

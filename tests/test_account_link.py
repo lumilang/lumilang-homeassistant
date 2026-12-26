@@ -17,6 +17,8 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClien
 from custom_components.lumilang import account, ai, diagnostics
 from custom_components.lumilang.const import DOMAIN
 
+from .conftest import added
+
 BASE = "http://lumilang-fleet-api.test"  # what HA dials, as in a cluster
 ISSUER = "https://fleet.example"  # what discovery names: never dialled
 USER = "6f1c0a52-1111-4222-8333-444455556666"
@@ -195,7 +197,7 @@ async def test_a_denied_or_expired_code_links_nothing(hass, fake, waits, error, 
     fake.polls = ["authorization_pending", error]
     result = await _link(hass)
     assert result["type"] is FlowResultType.ABORT and result["reason"] == reason
-    assert not hass.config_entries.async_entries(DOMAIN)
+    assert not added(hass)
 
 
 async def test_refresh_rotates_and_rewrites_the_entry(hass, fake, aioclient_mock):  # @req HA-42
@@ -254,7 +256,7 @@ async def test_unlink_revokes_and_diagnostics_redact(hass, fake, ws):  # @req HA
     assert "a1" not in str(diag) and "r1" not in str(diag)
     assert (await ws("account/unlink"))["success"]
     await hass.async_block_till_done()
-    assert fake.revoked == ["r1"] and not hass.config_entries.async_entries(DOMAIN)
+    assert fake.revoked == ["r1"] and not added(hass)
     assert (await ws("account"))["result"] is None
     assert (await ws("account/unlink"))["error"]["code"] == "not_linked"
 
@@ -274,7 +276,7 @@ async def test_a_service_that_is_down_breaks_nothing(hass, fake, panel_entry, wa
 
     assert (await ws("account/unlink"))["success"]  # unlinking still works; the grant lapses on its own
     await hass.async_block_till_done()
-    assert hass.config_entries.async_entries(DOMAIN) == [panel_entry]
+    assert added(hass) == [panel_entry]
 
 
 async def test_endpoints_off_the_issuer_are_never_dialled(hass, fake, aioclient_mock):  # @req HA-42
@@ -287,7 +289,7 @@ async def test_endpoints_off_the_issuer_are_never_dialled(hass, fake, aioclient_
 async def test_an_account_service_on_the_internet_over_plain_http_is_refused(hass, fake):  # #247
     result = await _link(hass, "http://accounts.example.com")
     assert result["type"] is FlowResultType.FORM and result["errors"] == {account.CONF_URL: "cloud_insecure"}
-    assert fake.revoked == [] and not hass.config_entries.async_entries(DOMAIN)
+    assert fake.revoked == [] and not added(hass)
 
 
 def test_same_origin_is_scheme_host_and_port():

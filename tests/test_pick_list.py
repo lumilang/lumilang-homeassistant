@@ -28,9 +28,8 @@ ALL = {announce["id"]: announce for announce in (EARLY, LATE, NEVER, ADDED)}
 async def open_list(hass, found):
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
     assert result["type"] is FlowResultType.MENU
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "esp"})
     with patch("custom_components.lumilang.config_flow.collect_announces", return_value=found):
-        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "ha_mqtt"})
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "esp"})
     assert result["step_id"] == "pick"
     return result["data_schema"].schema["panel_id"].config["options"]
 

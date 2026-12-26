@@ -1232,13 +1232,27 @@ describe("the editor", () => {
     fireEvent.input(code, { target: { value: "111 111" } });
     fireEvent.keyDown(code, { key: "Enter" });
     fireEvent.keyDown(code, { key: "Enter" });
-    expect((await dialog.findByRole("alert")).textContent).toContain("shows a new one");
+    expect((await dialog.findByRole("alert")).textContent).toContain("The code did not match");
     expect(addPanel).toHaveBeenCalledTimes(1);
-    expect(code.value).toBe("");
+    expect(dialog.queryByLabelText("Connection")).toBeNull(); // HTTP alone: nothing to pick
     fireEvent.input(dialog.getByLabelText("Code on the panel"), { target: { value: "123 456" } });
     fireEvent.click(add);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(addPanel).toHaveBeenLastCalledWith({ panel_id: "new-1", name: null, area_id: null, code: "123456" });
+  });
+
+  it("adds a panel over HTTPS unless the person picks HTTP, where both exist (SEC-37)", async () => {
+    const api = mockApi({ found: [{ panel_id: "new-1", name: null, via: "ws", state: "waiting", ignored: false, heard: true, code: true, both: true }] });
+    const addPanel = vi.spyOn(api, "addPanel");
+    render(<Harness api={api} hass={fakeHass()} start="/panels" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add new-1" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Add new-1" }));
+    const connection = dialog.getByLabelText("Connection") as HTMLSelectElement;
+    expect(connection.value).toBe("https");
+    fireEvent.change(connection, { target: { value: "http" } });
+    fireEvent.input(dialog.getByLabelText("Code on the panel"), { target: { value: "123456" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(addPanel).toHaveBeenLastCalledWith({ panel_id: "new-1", name: null, area_id: null, code: "123456", connection: "http" }));
   });
 
   it("forgets every panel not heard from, after asking", async () => {

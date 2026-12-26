@@ -21,7 +21,7 @@ from custom_components.lumilang.const import (
     WS_PUBLISH,
 )
 
-from .conftest import ANNOUNCE
+from .conftest import ANNOUNCE, added
 
 
 def info(payload, topic="disp/disp-b2/up/announce") -> MqttServiceInfo:
@@ -66,13 +66,21 @@ async def test_mqtt_discovery_refuses_junk(hass, mqtt_mock):
         assert result["type"] is FlowResultType.ABORT and result["reason"] == "invalid_discovery_info"
 
 
-async def esp_board(hass: HomeAssistant) -> str:
-    """The flow id of "Add a panel" -> ESP board."""
+async def add_a_panel(hass: HomeAssistant) -> str:
+    """The flow id of "Add a panel", whose menu asks about no broker: the panels all arrive on the one link."""
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
-    assert result["type"] is FlowResultType.MENU and result["menu_options"] == ["virtual", "esp", "link"]
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "esp"})
-    assert result["type"] is FlowResultType.MENU and result["menu_options"] == ["ha_mqtt", "local_broker", "fleet"]
+    assert result["type"] is FlowResultType.MENU and result["menu_options"] == ["virtual", "esp", "fleet", "link"]
     return result["flow_id"]
+
+
+async def esp_board(hass: HomeAssistant, found: dict | None = None):
+    """ "Add a panel": the panels that announced themselves, through *ESP board* when the dialog opens on the menu."""
+    with patch("custom_components.lumilang.config_flow.collect_announces", return_value=found or {}):
+        result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+        if result["type"] is not FlowResultType.MENU:
+            return result
+        assert result["menu_options"] == ["virtual", "esp", "fleet", "link"]
+        return await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "esp"})
 
 
 async def _add_virtual(hass) -> config_entries.ConfigFlowResult:
@@ -133,19 +141,13 @@ async def test_a_virtual_id_is_never_a_boards(hass, mqtt_mock):
     assert result["result"].unique_id == "v00000002"
 
 
-async def test_user_ha_mqtt_needs_mqtt(hass):
-    result = await hass.config_entries.flow.async_configure(await esp_board(hass), {"next_step_id": "ha_mqtt"})
-    assert result["type"] is FlowResultType.ABORT and result["reason"] == "mqtt_not_configured"
-
-
-async def test_user_ha_mqtt_picks_an_announced_panel(hass, mqtt_mock):
+async def test_an_esp_board_is_added_without_a_word_about_a_broker(hass, mqtt_mock):
+    """@req HA-109"""
     # A discovery flow for the same panel may already be waiting; picking it by hand still wins.
     await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_MQTT}, data=info(ANNOUNCE)
     )
-    flow_id = await esp_board(hass)
-    with patch("custom_components.lumilang.config_flow.collect_announces", return_value={"disp-b2": ANNOUNCE}):
-        result = await hass.config_entries.flow.async_configure(flow_id, {"next_step_id": "ha_mqtt"})
+    result = await esp_board(hass, {"disp-b2": ANNOUNCE})
     assert result["step_id"] == "pick"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"panel_id": "disp-b2"})
     assert result["step_id"] == "confirm"
@@ -155,8 +157,7 @@ async def test_user_ha_mqtt_picks_an_announced_panel(hass, mqtt_mock):
 
 async def test_a_first_install_with_no_panel_yet_still_gets_displays(hass, mqtt_mock):
     # Nothing sets LumiLang up before its first entry: no Displays page and no install links.
-    with patch("custom_components.lumilang.config_flow.collect_announces", return_value={}):
-        result = await hass.config_entries.flow.async_configure(await esp_board(hass), {"next_step_id": "ha_mqtt"})
+    result = await esp_board(hass)
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "no_panels"
     assert DOMAIN in hass.config.components
 
@@ -167,7 +168,7 @@ async def test_user_fleet_broker(hass, mqtt_mock):
         patch(f"{base}.FleetTransport.async_connect", side_effect=ConnectionError("no")),
         patch(f"{base}.FleetTransport.async_close"),
     ):
-        result = await hass.config_entries.flow.async_configure(await esp_board(hass), {"next_step_id": "fleet"})
+        result = await hass.config_entries.flow.async_configure(await add_a_panel(hass), {"next_step_id": "fleet"})
         assert result["step_id"] == "fleet"
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {"host": "broker", "port": 1883, "username": "server", "password": "pw", "tls": False}
@@ -303,7 +304,7 @@ async def test_a_board_that_moves_to_its_ident_id_takes_its_entry_along(hass, pa
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "moved"
     assert panel_entry.unique_id == IDENT_A and panel_entry.data["panel_id"] == IDENT_A
-    assert len(hass.config_entries.async_entries(DOMAIN)) == 1
+    assert len(added(hass)) == 1
     moved = device_keyed(hass, panel_entry.entry_id, IDENT_A)
     assert moved and moved.id == device.id, "the same device, re-keyed"
     after = er.async_entries_for_config_entry(er.async_get(hass), panel_entry.entry_id)

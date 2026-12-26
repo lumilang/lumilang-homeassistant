@@ -299,6 +299,8 @@ export interface FoundPanel {
   ignored: boolean;
   /** It shows a code, which alone adds it (docs/api.md `panels/add`). */
   code?: boolean;
+  /** Home Assistant is reached over HTTPS and HTTP, so the person picks one. */
+  both?: boolean;
   /** A live message since `listening_since`; else only what the broker kept. */
   heard: boolean;
   last_seen?: string | null;
@@ -714,7 +716,7 @@ export interface Api {
   /** The added panels and the ones a broker shows that are not. */
   subscribeFleet(cb: (fleet: Fleet) => void): Promise<() => void>;
   /** Adds a waiting panel; its config entry id. */
-  addPanel(input: { panel_id: string; name?: string | null; area_id?: string | null; code?: string }): Promise<string>;
+  addPanel(input: { panel_id: string; name?: string | null; area_id?: string | null; code?: string; connection?: "https" | "http" }): Promise<string>;
   about(): Promise<About>;
   /** The linked account, null when none (linking is optional); absent: the integration predates it. */
   account?(): Promise<Account | null>;

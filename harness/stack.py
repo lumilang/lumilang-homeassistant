@@ -114,7 +114,9 @@ class Stack:
         return config / "custom_components" / "lumilang"
 
     def _command(self, *args: str) -> list[str]:
-        return ["docker", "compose", "-f", str(HERE / "compose.yml"), *args]
+        """A project of its own per stack, so bringing one up never tears another down."""
+        project = f"lumilang-e2e-{self.ha_port}"
+        return ["docker", "compose", "-p", project, "-f", str(HERE / "compose.yml"), *args]
 
     def _variables(self) -> dict[str, str]:
         return {
@@ -236,6 +238,15 @@ class Stack:
         target = self.workdir / "config" / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text)
+
+    def read(self, path: str) -> str:
+        """What stands under HA's /config at `path`, or "" where there is no such file."""
+        if self.backend == "compose":
+            got = self._compose("exec", "-T", "homeassistant", "cat", f"/config/{path}", check=False)
+            return got.stdout if got.returncode == 0 else ""
+        assert self.workdir is not None
+        target = self.workdir / "config" / path
+        return target.read_text() if target.exists() else ""
 
     def remove(self, path: str) -> None:
         if self.backend == "compose":

@@ -94,6 +94,7 @@ async def test_the_will_is_published_only_when_the_socket_goes_without_a_disconn
     await panel.start(hass)
     await panel.stop(hass, clean=clean)
     await until(lambda: PID not in link.link.live)
+    # Live, not retained: a broker keeps a retained will and hands it to the subscribers it already has at retain 0.
     assert link.heard == ([] if clean else [(f"disp/{PID}/up/status", b"offline", True)])
 
 
@@ -154,7 +155,7 @@ async def test_a_revoked_panel_loses_its_connection_at_once_and_is_refused_next(
 
 
 async def test_the_state_is_on_in_the_health_line(hass, link):
-    assert wslink.status(hass) == {"ws": "on", "reason": "", "live": [], "tcp": "off", "tcp_reason": ""}
+    assert wslink.status(hass) == {"ws": "on", "reason": "", "live": []}
     assert checks._brokers(hass) is not None
     assert (await checks.async_run(hass))["wslink"]["ws"] == "on"
     assert ir.async_get(hass).async_get_issue(DOMAIN, wslink.WS_UNAVAILABLE) is None

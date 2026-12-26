@@ -49,6 +49,8 @@ DN_UPDATE: Final = "dn/update"  # a manifest url HA offers the panel, never reta
 UP_UPDATE: Final = "up/update"  # each step of that update as `<percent> <state>`
 
 CONF_PANEL_ID: Final = "panel_id"
+CONF_KIND: Final = "kind"  # what an entry is where it is no panel: a linked account (account.py) or the hub
+KIND_HUB: Final = "hub"  # the entry Home Assistant loads the integration from, so Displays and the broker survive
 CONF_TRANSPORT: Final = "transport"
 CONF_BROKER: Final = "broker"
 CONF_TLS: Final = "tls"
@@ -63,6 +65,7 @@ CONF_DESIGN: Final = "design"  # an install link's design: in a new entry's data
 CONF_LOGIN: Final = "broker_login"  # the broker login install.py added for this panel: its username
 
 TRANSPORT_HA: Final = "ha_mqtt"
+CONF_CONNECTION: Final = "connection"  # the choice when a panel is added where both HTTPS and HTTP lead here
 TRANSPORT_FLEET: Final = "fleet"
 TRANSPORT_VIRTUAL: Final = "virtual"
 TRANSPORT_WS: Final = "ws"  # the WebSocket link: panels dial in to Home Assistant itself (wslink.py)
@@ -83,8 +86,6 @@ CONF_OPTIMISE: Final = "optimise"  # documents go through lumilangopt.py on thei
 BOARD_AUTO: Final = "auto"
 BOARD_CUSTOM: Final = "custom"
 CONF_LUMILANG_MCP: Final = "lumilang_mcp_url"
-CONF_ASK_BEFORE_ADDING: Final = "ask_before_adding"  # settings: set while "Add new panels automatically" is off
-AUTO_ADD_PER_HOUR: Final = 10  # panels added without a dialog per hour; a forged announce flood stops here
 CONF_STORE: Final = "store_url"  # a LumiLang store the picker reads (HA-30); empty keeps the pinned list
 CONF_CLOUD: Final = "cloud_url"  # the cloud an assistant link goes through (HA-80); empty: no link, no connection
 # The address the account link's form starts with. Nothing is dialled at it until a person submits the form.

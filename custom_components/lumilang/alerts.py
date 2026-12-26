@@ -16,6 +16,7 @@ import logging
 import time
 from typing import Any
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_AREA_ID, ATTR_ENTITY_ID, ATTR_FLOOR_ID, ATTR_LABEL_ID, ENTITY_MATCH_ALL
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
@@ -90,10 +91,15 @@ ALERT_SCHEMA = vol.All(
 )
 
 
+def _driven(entry: ConfigEntry) -> Any:
+    """The panel this entry drives; None for an entry that drives none (the hub, a linked account)."""
+    return getattr(entry, "runtime_data", None)
+
+
 def _panel_of(hass: HomeAssistant, device_id: str) -> DisplayPanel | None:
     device = dr.async_get(hass).async_get(device_id)
     for entry in hass.config_entries.async_loaded_entries(DOMAIN):
-        if device and entry.entry_id in device.config_entries and isinstance(entry.runtime_data, DisplayPanel):
+        if device and entry.entry_id in device.config_entries and isinstance(_driven(entry), DisplayPanel):
             return entry.runtime_data
     return None
 
@@ -102,9 +108,9 @@ def targets(hass: HomeAssistant, data: dict[str, Any]) -> list[DisplayPanel]:
     """The panels an alert's target names: `device_id: all` every one, else its devices, areas, floors, labels and
     entities (a panel's notify entity, say). A device that is not a panel, or a target that holds none, is refused."""
     panels = {
-        e.runtime_data.panel_id: e.runtime_data
+        panel.panel_id: panel
         for e in hass.config_entries.async_loaded_entries(DOMAIN)
-        if isinstance(e.runtime_data, DisplayPanel)
+        if isinstance(panel := _driven(e), DisplayPanel)
     }
     if data.get(ATTR_DEVICE_ID) == ENTITY_MATCH_ALL:
         found = list(panels.values())

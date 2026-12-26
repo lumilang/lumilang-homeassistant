@@ -31,7 +31,7 @@ jobs:
           requirements: tests/requirements/ha-${{ matrix.ha }}.txt
       # Four processes, a test file to one worker (more starve the jobs beside it on the shared runner): each test has its own config dir (conftest own_config_dir), and
       # module fixtures stay with their file. The suite outgrew the 8 minutes run in one process.
-      - run: python -m pytest -q -p no:cacheprovider -m "not documents and not interop" -n 4 --dist loadfile
+      - run: python -m pytest -q -p no:cacheprovider -m "not documents" -n 4 --dist loadfile
   # The document optimiser (lumilangopt.py) changes nothing a panel draws or sends: the golden corpus before and after on the
   # pinned renderer, every board and state pixel for pixel, and the same taps emit the same events. The rewrite itself is
   # held to the panel's expression code in pytest (tests/fixtures/lumiexpr_vectors.json.gz).

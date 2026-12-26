@@ -1,27 +1,21 @@
 """Install links (docs/api.md §2): a one-time link the install page reads, so nobody types a broker or an id.
 
-HA picks the panel's id (random, `dfp_` + 16 hex, also its broker username) and a random 128-bit claim. On the
-Mosquitto add-on it adds that panel a broker login through the Supervisor's add-on options: a login of the
-broker only, which cannot sign in to Home Assistant. The link carries the broker, the login and the claim to
-the install page, which writes them into mqtt-link's `keep`. HA keeps only a hash of the claim.
+HA picks a login (random, `dfp_` + 16 hex) and a random 128-bit claim, and mints the login in its own store: it signs in
+to the broker inside Home Assistant (wslink.py) and to nothing else. The link carries the address, the login and the
+claim to the install page, which writes them into mqtt-link's `keep`. HA keeps only a hash of the claim.
 
 The panel proves it was installed from the link: on each broker connect, after its retained announce, it
-publishes the same announce NOT retained with `"claim"`. HA reads claims only from non-retained announces
-(a retained one could have been left by anyone), compares hashes in constant time, adopts once (no discovery
-card) and only then acknowledges on `disp/<id>/dn/claim`; an adopted panel's matching claim is acknowledged
-again, as the panel resends until it hears one. A link nobody used expires at exp + 2 h, with its login.
-
-Every login HA adds is tracked from before it exists until the add-on's options no longer hold it, and
-reconciled after start and after every change, so an interrupted add or a failed removal is put right later.
-
-With the local broker on (wslink.py, HA-63) the link names it instead: HA mints the login in its own store, nothing
-restarts, and the claim is heard and answered on that broker.
+publishes the same announce NOT retained with `"claim"`. HA reads claims only from non-retained announces of a panel
+signed in with the link's own login, compares hashes in constant time, adopts once (no discovery card) and only then
+acknowledges on `disp/<id>/dn/claim`; an adopted panel's matching claim is acknowledged again, as the panel resends
+until it hears one. A link nobody used expires at exp + 2 h, with its login.
 
 The panel announces under its own key's id and signs in with the account the link gave it (`announce.account`), so
 a reservation is looked up by that account.
 
-Residual risk, stated in docs/api.md: the add-on has no per-topic ACL, so any login on it, a panel's
-included, reaches every topic on that broker, as any device on a shared broker does.
+A link never names another MQTT broker, and no login is added to one (HA-109). An older version added logins to the
+Mosquitto add-on: those are tracked until the add-on's options no longer hold them, and each goes with its panel or its
+unused link.
 """
 
 from __future__ import annotations
@@ -39,15 +33,12 @@ import re
 import secrets
 import time
 from typing import Any
-from urllib.parse import urlsplit
 
 from homeassistant import config_entries
 from homeassistant.components import persistent_notification, websocket_api
-from homeassistant.components.network import async_get_source_ip
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
-from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_point_in_time
 from homeassistant.helpers.hassio import is_hassio
 from homeassistant.helpers.start import async_at_started
@@ -66,25 +57,25 @@ from .const import (
     INSTALL_PAGE,
     INSTALLS_KEY,
     TOPIC_ROOT,
-    TRANSPORT_HA,
+    TRANSPORT_FLEET,
     TRANSPORT_WS,
 )
 from .designs import DESIGNS, board_ref
 from .messages import send_translated
+from .transport import read_announce
 
 _LOGGER = logging.getLogger(__name__)
 INSTALLS: HassKey[Installs] = HassKey(INSTALLS_KEY)
 LINK_S = 30 * 60  # the page refuses a link past this
 ADOPT_S = LINK_S + 2 * 3600  # a board may claim this long after the link was made (an install takes a while)
 ADDON_SLUG = "core_mosquitto"
-ADDON_HOSTS = ("core-mosquitto", "core_mosquitto", "addon_core_mosquitto")
-LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1", *ADDON_HOSTS)
 PANEL_PREFIX = "dfp_"
 BOARD_ID = re.compile(r"[a-z0-9][a-z0-9_.-]{0,63}")
+SPEAKS_WS, SPEAKS_MQTT = "ws", "mqtt"  # what a device opening an install link can dial, as it says itself
 CLAIM_BYTES = 16  # 128 bits: 22 base64url characters; the panel keeps at most 47 (MQTT_LINK_CLAIM_MAX)
 CLAIM = vol.All(str, vol.Match(r"^[A-Za-z0-9_-]{1,47}$"))
 DN_CLAIM = "dn/claim"
-MQTT_CONNECTION_STATE = "mqtt_connection_state"  # HA's MQTT signal (mqtt.async_subscribe_connection_status)
+DN_LOGIN = "dn/login"  # a new password for the panel's own login: the one in the link ends once it is used
 
 
 def _b64(raw: bytes) -> str:
@@ -107,9 +98,9 @@ class Reservation:
     board: Any
     made: float
     claim_hash: str
-    login: bool = False  # a broker login was added for panel_id
+    login: bool = False  # an older version added an add-on login for panel_id: it goes with the link
     replaces: str | None = None  # the panel id this board takes over from
-    builtin: bool = False  # the login is the local broker's (wslink.Secrets), not the add-on's
+    builtin: bool = False  # the login is this Home Assistant's own; a link without one is no longer honoured
 
     @property
     def expires(self) -> float:
@@ -120,12 +111,8 @@ class Reservation:
         return self.made + ADOPT_S
 
 
-class RollbackFailed(HomeAssistantError):
-    """A login went into the add-on's options, its restart failed, and taking it out again failed too."""
-
-
 class AddonLogins:
-    """The Mosquitto add-on's own logins (its options' `logins`), through the Supervisor; not HA users.
+    """The logins an older version added to the Mosquitto add-on's options, through the Supervisor: only taken out.
 
     One read-modify-write at a time: each change re-reads the options, keeps every other login and option as
     it found them, and writes once.
@@ -141,45 +128,11 @@ class AddonLogins:
         return AddonManager(self.hass, _LOGGER, "Mosquitto broker", ADDON_SLUG)
 
     async def _options(self, manager: Any) -> dict[str, Any] | None:
-        """The running add-on's options, or None when there is no running add-on to add logins on."""
+        """The running add-on's options, or None when there is no running add-on."""
         info = await manager.async_get_addon_info()
         if info.state.value != "running" or not isinstance(info.options.get("logins"), list):
             return None
         return dict(info.options)
-
-    async def async_add(self, username: str, password: str) -> str:
-        """Add a login: `added`, `taken` (the add-on has that name: nothing changes) or `unavailable`."""
-        if not is_hassio(self.hass):
-            return "unavailable"
-        async with self.lock:
-            manager = self._manager()
-            try:
-                options = await self._options(manager)
-            except HomeAssistantError:
-                return "unavailable"
-            if options is None:
-                return "unavailable"
-            if any(login.get("username") == username for login in options["logins"]):
-                return "taken"
-            await manager.async_set_addon_options(
-                {**options, "logins": [*options["logins"], {"username": username, "password": password}]}
-            )
-            try:
-                await manager.async_restart_addon()  # the add-on reads its logins as it starts
-            except HomeAssistantError as err:
-                try:  # a login the broker never took is no login: out again, re-reading what is there now
-                    now = await self._options(manager) or options
-                    kept = [login for login in now["logins"] if login.get("username") != username]
-                    await manager.async_set_addon_options({**now, "logins": kept})
-                except HomeAssistantError as rollback:
-                    raise RollbackFailed(
-                        messages.english("rollback_failed", error=err, rollback=rollback),
-                        translation_domain=DOMAIN,
-                        translation_key="rollback_failed",
-                        translation_placeholders={"error": str(err), "rollback": str(rollback)},
-                    ) from rollback
-                raise
-            return "added"
 
     async def async_names(self) -> set[str] | None:
         """The logins the add-on's options hold now; None when that can't be read."""
@@ -208,7 +161,7 @@ class AddonLogins:
 @dataclass
 class _Data:
     reserved: dict[str, Reservation] = field(default_factory=dict)
-    logins: list[str] = field(default_factory=list)  # logins HA added, until the add-on's options drop them
+    logins: list[str] = field(default_factory=list)  # an older version's add-on logins, until the options drop them
     adopted: dict[str, str] = field(default_factory=dict)  # panel id -> the hash of the claim it was adopted with
     restart_pending: bool = False  # a revocation's options were written but the restart failed
     revoke_pending: list[str] = field(default_factory=list)  # logins to remove WITH a restart (revocations)
@@ -226,8 +179,6 @@ class Installs:
         self._timers: dict[str, Callable[[], None]] = {}
         self._claim_locks: dict[str, asyncio.Lock] = {}
         self._reconcile_lock = asyncio.Lock()
-        self._unsub_claims: Callable[[], None] | None = None
-        self._claims_client: Any = None
         self._unsubs: list[Callable[[], None]] = []
         self._local_heard: Callable[[str, bytes, bool], None] | None = None
 
@@ -247,7 +198,6 @@ class Installs:
         )
         for r in self.reserved.values():
             self._schedule(r)
-        self._unsubs.append(async_dispatcher_connect(self.hass, MQTT_CONNECTION_STATE, self._on_mqtt_state))
 
         async def started(_hass: HomeAssistant) -> None:
             self.hass.async_create_background_task(self._async_after_start(), f"{DOMAIN} install links")
@@ -264,9 +214,6 @@ class Installs:
             unsub()
         self._timers.clear()
         self._unsubs.clear()
-        if self._unsub_claims:
-            self._unsub_claims()
-            self._unsub_claims = None
 
     async def _async_save(self) -> None:
         await self._store.async_save(asdict(self.data) | {"reserved": [asdict(r) for r in self.reserved.values()]})
@@ -281,8 +228,14 @@ class Installs:
         board: Any = None,
         replace_panel_id: str | None = None,
         detect: bool = False,
+        speaks: list[str] | None = None,
     ) -> dict[str, Any]:
-        """Reserve a new id, add its broker login if HA can, and make the link."""
+        """Reserve a new login and make the link.
+
+        `speaks` is what the device that will open this link can dial, as it says itself: panel firmware takes a
+        WebSocket (`ws`). A device that names only plain MQTT is told plainly that it cannot connect: a link never
+        carries the address of another broker.
+        """
         design = self.hass.data[DESIGNS].get(design_id) if design_id else None
         if design_id and design is None:
             raise messages.error("no_design", design_id=design_id)
@@ -290,23 +243,21 @@ class Installs:
             entry = self.hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, replace_panel_id)
             if entry is None:
                 raise messages.error("no_panel_to_replace", panel_id=replace_panel_id)
-            if entry.data.get(CONF_TRANSPORT, TRANSPORT_HA) != TRANSPORT_HA:
-                raise messages.error("replace_needs_ha_mqtt")
+            if entry.data.get(CONF_TRANSPORT, TRANSPORT_WS) == TRANSPORT_FLEET:
+                raise messages.error("replace_on_fleet")
             name = name or entry.title
-        local = wslink.tcp_uri(self.hass)
-        broker = (local, False) if local else await self._async_broker()
-        if broker is None:  # the claim would never be heard
-            raise messages.error("install_needs_mqtt")
-        if local and replace_panel_id:
-            raise messages.error("replace_needs_ha_mqtt")
+        if speaks and SPEAKS_WS not in speaks:
+            raise messages.error("install_needs_websocket")
+        state = self.hass.data[wslink.WSLINK]
+        uri = await wslink.async_ws_uri(self.hass) if state.on else None
+        if uri is None:
+            raise messages.error("install_needs_address")
         board = self._board(board) if board is not None else (design or {}).get("board")
         claim = _b64(secrets.token_bytes(CLAIM_BYTES))
-        password = _b64(secrets.token_bytes(24))
-        panel_id, added = await self._async_new_login(password, broker[1])
-        if local:
-            password = await self.hass.data[wslink.WSLINK].secrets.async_mint(panel_id)
+        panel_id = self._new_id()
+        password = await state.secrets.async_mint(panel_id)
         r = Reservation(panel_id, name or "Display", area_id, design_id, board, time.time(), claim_hash(claim))
-        r.replaces, r.login, r.builtin = replace_panel_id, added, bool(local)
+        r.replaces, r.builtin = replace_panel_id, True
         self.reserved[panel_id] = r
         await self._async_save()
         self._schedule(r)
@@ -319,15 +270,14 @@ class Installs:
             "board": r.board,
             **({"detect": True} if detect else {}),  # no board yet: the page installs the probe, then identifies
             "design": (design or {}).get("name"),
-            "mqtt": {"uri": broker[0], "id": panel_id, "pass": password if added or local else None, "cn": None},
+            "mqtt": {"uri": uri, "id": panel_id, "pass": password, "cn": None},
             "claim": claim,
         }
         return {
             "url": f"{self.page}#t={_b64(json.dumps(token, separators=(',', ':')).encode())}",
             "panel_id": panel_id,
             "expires": int(r.expires),
-            "broker": "builtin" if local else "minted" if added else "typed",
-            "broker_restart": added,  # adding the login restarted the add-on: MQTT clients reconnected
+            "broker": "builtin",
         }
 
     def _board(self, board: Any) -> Any:
@@ -338,32 +288,12 @@ class Installs:
             return board  # a board of the fleet API's list: the install page says whether it can install it
         return board_ref(board)
 
-    async def _async_new_login(self, password: str, addon: bool) -> tuple[str, bool]:
-        """A fresh id, and whether HA added it a login (tracked first, so an interrupted add is reconciled)."""
-        taken = {e.unique_id for e in self.hass.config_entries.async_entries(DOMAIN)} | set(self.reserved)
-        while True:
-            panel_id = f"{PANEL_PREFIX}{secrets.token_hex(8)}"
-            if panel_id in taken or panel_id in self.data.logins:
-                continue
-            if not addon:
-                return panel_id, False
-            self.data.logins.append(panel_id)
-            await self._async_save()
-            try:
-                result = await self.logins.async_add(panel_id, password)
-            except RollbackFailed:
-                raise  # it may be live: it stays tracked, and reconcile takes it out
-            except HomeAssistantError:
-                self.data.logins.remove(panel_id)
-                await self._async_save()
-                raise
-            if result == "added":
-                return panel_id, True
-            self.data.logins.remove(panel_id)
-            await self._async_save()
-            if result == "unavailable":
-                return panel_id, False
-            taken.add(panel_id)  # the add-on has that name: never touch it, pick another
+    def _new_id(self) -> str:
+        taken = {e.unique_id for e in self.hass.config_entries.async_entries(DOMAIN)}
+        taken |= {*self.reserved, *self.data.logins}
+        while (panel_id := f"{PANEL_PREFIX}{secrets.token_hex(8)}") in taken:
+            pass
+        return panel_id
 
     async def async_cancel(self, panel_id: str) -> None:
         r = self.reserved.get(panel_id)
@@ -449,95 +379,55 @@ class Installs:
                 self.data.revoke_pending = [login for login in self.data.revoke_pending if login in self.data.logins]
             await self._async_save()
 
-    async def _async_broker(self) -> tuple[str, bool] | None:
-        """HA's MQTT broker as a panel reaches it, and whether it is the add-on; None: no MQTT entry."""
-        entries = self.hass.config_entries.async_entries("mqtt")
-        if not entries:
-            return None
-        data = entries[0].data
-        host, port = str(data.get("broker") or ""), int(data.get("port") or 1883)
-        tls = bool(data.get("certificate")) or port == 8883
-        addon = host in ADDON_HOSTS
-        if host in LOCAL_HOSTS:
-            host = await _lan_address(self.hass)
-        return f"{'mqtts' if tls else 'mqtt'}://{_bracketed(host)}:{port}", addon
-
     # --- claims -----------------------------------------------------------------------------
 
-    @callback
-    def _on_mqtt_state(self, connected: Any) -> None:
-        if connected and (self.reserved or self.data.adopted):
-            self.hass.async_create_task(self._async_listen())
-
-    def _listen_local(self) -> None:
-        """Live announces on the local broker, once: its listeners hear every message a panel sends."""
+    async def _async_listen(self) -> None:
+        """Live announces from the broker inside Home Assistant, once: its listeners carry every panel's."""
         state = self.hass.data.get(wslink.WSLINK)
         if self._local_heard is not None or state is None or not state.on:
             return
         from paho.mqtt.client import topic_matches_sub
 
         def heard(topic: str, payload: bytes, retain: bool) -> None:
-            if not retain and topic_matches_sub(ANNOUNCE_SUB, topic):
+            if not retain and topic_matches_sub(ANNOUNCE_SUB, topic):  # a retained announce is anyone's: claims live
                 text = payload.decode("utf8", "replace")
-                self.hass.async_create_task(self.async_claim(topic.split("/")[1], text, TRANSPORT_WS))
+                self.hass.async_create_task(self.async_claim(topic.split("/")[1], text))
 
         self._local_heard = heard
         state.link.listeners.append(heard)
 
-    async def _async_listen(self) -> None:
-        """Subscribe to live announces once MQTT is up, and again after its entry reloads (a new client)."""
-        from homeassistant.components import mqtt
-
-        self._listen_local()
-        if not self.hass.config_entries.async_entries("mqtt") or mqtt.DATA_MQTT not in self.hass.data:
-            return  # the connection-state signal calls this again
-        if not mqtt.is_connected(self.hass):
-            return
-        client = self.hass.data[mqtt.DATA_MQTT].client
-        if self._unsub_claims and self._claims_client is client:
-            return
-        self._unsub_claims, self._claims_client = None, client
-
-        @callback
-        def received(msg: Any) -> None:
-            if msg.retain:  # anyone could have left a retained announce: claims come live only
-                return
-            payload = msg.payload if isinstance(msg.payload, str) else msg.payload.decode("utf8", "replace")
-            self.hass.async_create_task(self.async_claim(msg.topic.split("/")[1], payload))
-
-        self._unsub_claims = await mqtt.async_subscribe(self.hass, ANNOUNCE_SUB, received, qos=1)
-
-    async def async_claim(self, panel_id: str, payload: str, transport: str = TRANSPORT_HA) -> bool:
+    async def async_claim(self, panel_id: str, payload: str) -> bool:
         """A live announce that may carry a claim: adopt (or re-acknowledge) when it matches, else nothing.
 
         `panel_id` is the topic's id; the reservation is the link's id, which the panel signs in with (`account`).
         One claim per id at a time; the reservation is used up and the ack sent only once adoption succeeded.
         """
         try:
-            announce = json.loads(payload)
-            claim = CLAIM(announce.get("claim")) if isinstance(announce, dict) else None
-        except (ValueError, vol.Invalid):
+            announce = read_announce(payload)
+            claim = CLAIM(announce.get("claim")) if announce is not None else None
+        except vol.Invalid:
             return False
         if claim is None or announce.get("id") != panel_id:
             return False
         account = announce.get("account")
         key = account if isinstance(account, str) and account.startswith(PANEL_PREFIX) else panel_id
-        if transport == TRANSPORT_WS and self.hass.data[wslink.WSLINK].secrets.bound(key) != panel_id:
-            return False  # on our own broker the account is the login the panel signed in with, not a claim's word
+        if self.hass.data[wslink.WSLINK].secrets.bound(key) != panel_id:
+            return False  # the account is the login the panel signed in with, not a claim's word
         if key not in self.reserved and key not in self.data.adopted:
             return False  # nothing to claim: no lock is kept for a made-up account
         digest = claim_hash(claim)
         async with self._claim_locks.setdefault(key, asyncio.Lock()):
             if (adopted := self.data.adopted.get(key)) is not None:
                 if hmac.compare_digest(adopted, digest):
-                    await self._async_ack(panel_id, transport)  # the last ack may have been lost
+                    await self._async_renew(key, panel_id)  # the last answer may have been lost
+                    await self._async_ack(panel_id)
                     return True
                 return False
             r = self.reserved.get(key)
             if r is None or time.time() > r.adoptable_until or not hmac.compare_digest(r.claim_hash, digest):
                 return False
-            if r.builtin != (transport == TRANSPORT_WS):
-                return False  # a claim heard on the other broker than its link named
+            if not r.builtin:
+                return False  # an older version's link to another broker: it only expires
             announce.pop("claim")
             try:
                 await (self._async_take_over(r, announce) if r.replaces else self._async_adopt(r, announce))
@@ -547,17 +437,22 @@ class Installs:
             self._drop(r)
             self.data.adopted[key] = digest
             await self._async_save()
-            await self._async_ack(panel_id, transport)
+            await self._async_renew(key, panel_id)
+            await self._async_ack(panel_id)
             return True
 
-    async def _async_ack(self, panel_id: str, transport: str = TRANSPORT_HA) -> None:
-        topic, ack = f"{TOPIC_ROOT}/{panel_id}/{DN_CLAIM}", json.dumps({"adopted": True})
-        if transport == TRANSPORT_WS:
-            await self.hass.data[wslink.WSLINK].link.async_publish(topic, ack.encode(), False, 1)
-            return
-        from homeassistant.components import mqtt
+    async def _async_renew(self, account: str, panel_id: str) -> None:
+        """The link's password was in a browser's address bar: the panel gets one nobody else has seen. It goes before
+        the ack, which ends the claim, so a panel that missed it asks again with its claim. Firmware that does not know
+        the message keeps the old one, which then stays valid."""
+        state = self.hass.data[wslink.WSLINK]
+        if (secret := await state.secrets.async_renew(account)) is not None:
+            topic = f"{TOPIC_ROOT}/{panel_id}/{DN_LOGIN}"
+            await state.link.async_publish(topic, json.dumps({"password": secret}).encode(), False, 1)
 
-        await mqtt.async_publish(self.hass, topic, ack, qos=1, retain=False)
+    async def _async_ack(self, panel_id: str) -> None:
+        topic, ack = f"{TOPIC_ROOT}/{panel_id}/{DN_CLAIM}", json.dumps({"adopted": True})
+        await self.hass.data[wslink.WSLINK].link.async_publish(topic, ack.encode(), False, 1)
 
     async def _async_adopt(self, r: Reservation, announce: dict[str, Any]) -> None:
         """A new panel from its link: an entry with the link's name, room and design, and no card to confirm."""
@@ -567,8 +462,7 @@ class Installs:
             context={"source": config_entries.SOURCE_INTEGRATION_DISCOVERY},
             data={
                 "adopt": adopt,
-                "login": r.panel_id if (r.login or r.builtin) else None,
-                "transport": TRANSPORT_WS if r.builtin else TRANSPORT_HA,
+                "login": r.panel_id,
             },
         )
         if result.get("type") != "create_entry":
@@ -576,8 +470,9 @@ class Installs:
         _notify(self.hass, result["result"].entry_id, r.name, self.hass.data[DESIGNS].get(r.design_id or ""))
 
     async def _async_take_over(self, r: Reservation, announce: dict[str, Any]) -> None:
-        """A replacement board: the old panel's entry, device and entities move to the new id; then the old
-        panel's login is revoked, as nothing announces with it any more."""
+        """A replacement board: the old panel's entry, device and entities move to the id it announces under; then the
+        old panel's login is revoked, as nothing announces with it any more."""
+        new = announce["id"]
         entry = self.hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, r.replaces or "")
         if entry is None:
             raise messages.error("replaced_panel_gone", panel_id=r.replaces)
@@ -585,18 +480,17 @@ class Installs:
         old_login = entry.data.get(CONF_LOGIN)
         devices, entities = dr.async_get(self.hass), er.async_get(self.hass)
         if device := devices.async_get_device({(DOMAIN, old)}):
-            devices.async_update_device(device.id, new_identifiers={(DOMAIN, r.panel_id)})
+            devices.async_update_device(device.id, new_identifiers={(DOMAIN, new)})
         for ent in er.async_entries_for_config_entry(entities, entry.entry_id):
             if ent.unique_id.startswith(f"{old}_"):
-                entities.async_update_entity(ent.entity_id, new_unique_id=r.panel_id + ent.unique_id[len(old) :])
-        data = {k: v for k, v in entry.data.items() if k != CONF_LOGIN}
-        data |= {CONF_PANEL_ID: r.panel_id, "announce": announce, CONF_TRANSPORT: TRANSPORT_HA}
-        if r.login:
-            data[CONF_LOGIN] = r.panel_id
-        self.hass.config_entries.async_update_entry(entry, unique_id=r.panel_id, data=data)
+                entities.async_update_entity(ent.entity_id, new_unique_id=new + ent.unique_id[len(old) :])
+        data = {**entry.data, CONF_PANEL_ID: new, "announce": announce}
+        data |= {CONF_TRANSPORT: TRANSPORT_WS, CONF_LOGIN: r.panel_id}  # wherever the old board dialled
+        self.hass.config_entries.async_update_entry(entry, unique_id=new, data=data)
         await self.hass.config_entries.async_reload(entry.entry_id)
         _notify(self.hass, entry.entry_id, entry.title, None, replaced=True)
         self.data.adopted.pop(old, None)
+        await wslink.async_revoke(self.hass, old)  # a login minted here goes with the board it named
         if old_login:
             self.data.revoke_pending.append(old_login)
             self.hass.async_create_task(self.async_reconcile())
@@ -620,24 +514,13 @@ def _notify(
     hass.async_create_task(notify(), eager_start=True)
 
 
-def _bracketed(host: str) -> str:
-    return f"[{host}]" if ":" in host and not host.startswith("[") else host
-
-
-async def _lan_address(hass: HomeAssistant) -> str:
-    """HA's own address on the LAN, which a panel reaches the add-on's broker at."""
-    try:
-        return await async_get_source_ip(hass)
-    except (HomeAssistantError, OSError):
-        return urlsplit(hass.config.internal_url or "http://homeassistant.local").hostname or "homeassistant.local"
-
-
 # --- websocket ------------------------------------------------------------------------------
 
 
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/install/link",
+        vol.Optional("speaks"): [vol.In((SPEAKS_WS, SPEAKS_MQTT))],
         vol.Optional("name"): vol.All(str, vol.Length(min=1, max=60)),
         vol.Optional("area_id"): str,
         vol.Optional("design_id"): str,
@@ -649,7 +532,8 @@ async def _lan_address(hass: HomeAssistant) -> str:
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_link(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    fields = {k: msg[k] for k in ("name", "area_id", "design_id", "board", "replace_panel_id", "detect") if k in msg}
+    asked = ("name", "area_id", "design_id", "board", "replace_panel_id", "detect", "speaks")
+    fields = {k: msg[k] for k in asked if k in msg}
     try:
         link = await hass.data[INSTALLS].async_link(**fields)
     except (HomeAssistantError, vol.Invalid) as err:
