@@ -26,6 +26,14 @@ jobs:
         with:
           python-version: "3.14"
       - run: sudo apt-get update -q && sudo apt-get install -y -q mosquitto  # PostgreSQL is on the runner already
+      # private-server's vendor/ is git-ignored: without the checker it pins there, its store gate cannot be imported
+      # and the hub never starts. The script's own header says it runs before `npm ci`, which the harness then skips.
+      - run: scripts/fetch-upstream.sh
+        working-directory: ffa
+        env:
+          LUMILANG_READ_TOKEN: ${{ secrets.LUMILANG_READ_TOKEN }}
+      - run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+        working-directory: ffa
       - run: |
           python -m venv /tmp/ha
           /tmp/ha/bin/pip install -q homeassistant==2026.9.4 home-assistant-frontend==20260826.7 -r harness/requirements.txt \
