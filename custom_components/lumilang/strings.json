@@ -953,10 +953,13 @@
       "message": "The code does not match. Check the panel and try again."
     },
     "pairing_code_renewed": {
-      "message": "The code was wrong three times, so the panel shows a new one. Enter the new code."
+      "message": "The code did not match, so the panel shows a new one. Enter the new code."
     },
     "pairing_gone": {
       "message": "The panel stopped waiting. Tap \"New code\" on the panel, then try again."
+    },
+    "pairing_busy": {
+      "message": "Another attempt to add this panel is still running. Wait a moment, then try again."
     }
   },
   "issues": {

@@ -2855,12 +2855,17 @@
     "by": "claude"
   },
   "exceptions.pairing_code_renewed.message": {
-    "sha": "23f87e0ef015",
+    "sha": "faadccb52514",
     "review": "machine",
     "by": "claude"
   },
   "exceptions.pairing_gone.message": {
     "sha": "b9a3a217af81",
+    "review": "machine",
+    "by": "claude"
+  },
+  "exceptions.pairing_busy.message": {
+    "sha": "879f6183e432",
     "review": "machine",
     "by": "claude"
   }

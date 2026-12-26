@@ -94,6 +94,7 @@ class Waiting:
     announce: dict[str, Any]
     nonce: str
     since: datetime = field(default_factory=dt_util.utcnow)
+    joining: bool = False  # a code is being checked: a second one would end the first's card
     expire: CALLBACK_TYPE | None = None
     answer: asyncio.Future[dict[str, Any] | None] | None = field(default=None, repr=False)  # None: the panel went
 
@@ -276,8 +277,17 @@ class LanJoin:
     async def async_join(self, panel_id: str, code: str) -> str | bool | None:
         """The login for a panel that proved the code; False for a wrong code, None when the panel is gone."""
         waiting = self.waiting.get(panel_id)
+        if waiting is None or waiting.joining:
+            return None
+        waiting.joining = True
+        try:
+            return await self._join(panel_id, code, waiting)
+        finally:
+            waiting.joining = False
+
+    async def _join(self, panel_id: str, code: str, waiting: Waiting) -> str | bool | None:
         uri = await self.broker_uri()
-        if waiting is None or waiting.answer is not None or uri is None or not self._guest(panel_id):
+        if uri is None or not self._guest(panel_id):
             return None
         challenge = secrets.token_hex(16)
         answer = await self._ask(panel_id, waiting, f"c.{challenge}")
@@ -289,12 +299,12 @@ class LanJoin:
             return False
         account = f"dfp_{secrets.token_hex(8)}"  # as install.py names an install link's login
         password, key = await self.state.secrets.async_mint_paired(account, panel_id)
+        body = json.dumps(
+            {"v": 1, "server": self.server_id, "uri": uri, "login": account, "password": password, "key": key},
+            separators=(",", ":"),
+        )
         confirmed = False
         try:
-            body = json.dumps(
-                {"v": 1, "server": self.server_id, "uri": uri, "login": account, "password": password, "key": key},
-                separators=(",", ":"),
-            )
             answer = await self._ask(panel_id, waiting, f"{sign(code, waiting.nonce, body)}.{body}")
             confirmed = answer is not None and answer.get("ok") is True
         finally:

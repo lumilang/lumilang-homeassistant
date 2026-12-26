@@ -953,10 +953,13 @@
       "message": "Der Code stimmt nicht. Sieh auf das Panel und versuche es erneut."
     },
     "pairing_code_renewed": {
-      "message": "Der Code war dreimal falsch, darum zeigt das Panel einen neuen. Gib den neuen Code ein."
+      "message": "Der Code war falsch, deshalb zeigt das Panel einen neuen an. Gib den neuen Code ein."
     },
     "pairing_gone": {
       "message": "Das Panel wartet nicht mehr. Tippe auf dem Panel auf „New code“ und versuche es dann erneut."
+    },
+    "pairing_busy": {
+      "message": "Ein anderer Versuch, dieses Panel hinzuzufügen, läuft noch. Warte einen Moment und versuche es dann erneut."
     }
   },
   "issues": {

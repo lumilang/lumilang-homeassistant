@@ -206,8 +206,9 @@ class Sightings:
             if entry is not None and entry.source != SOURCE_IGNORE:
                 continue
             connecting = _connecting(s)
-            reason = None if connecting else _blocked(s)
-            if reason is None and not connecting and installs and installs.is_reserved(s.panel_id):
+            free = connecting or s.panel_id in coded  # its code alone admits it, as on its card
+            reason = None if free else _blocked(s)
+            if reason is None and not free and installs and installs.is_reserved(s.panel_id):
                 reason = "install_link"
             announce = s.announce or {}
             out.append(
@@ -236,7 +237,9 @@ class Sightings:
         s = coded or self._seen.get(panel_id)
         if code and coded is None:
             raise messages.error("pairing_gone")
-        if s is None or (reason := _blocked(s)):
+        if coded and self.hass.data[discovery_lan.LAN].waiting[panel_id].joining:
+            raise messages.error("pairing_busy")
+        if s is None or (reason := None if coded else _blocked(s)):
             raise (
                 messages.error("cannot_add", panel_id=panel_id, reason=reason)
                 if s
@@ -247,14 +250,16 @@ class Sightings:
         if entry is not None and entry.source == SOURCE_IGNORE:
             await hass.config_entries.async_remove(entry.entry_id)
         progress = flows.async_progress_by_handler(DOMAIN, match_context={"unique_id": panel_id})
-        if coded:  # a card another broker opened for this id has no field for the code
+        if coded:  # a card another broker opened for this id has no field for the code and would keep this one out
+            for flow in progress:
+                if flow["step_id"] != "join":
+                    flows.async_abort(flow["flow_id"])
             progress = [flow for flow in progress if flow["step_id"] == "join"]
         if progress:
             flow_id = progress[0]["flow_id"]
         else:
-            data = {CONF_ANNOUNCE: s.announce, CONF_BROKER: s.broker, CONF_VIA: s.via}
-            if coded:
-                data = {"lan": s.announce}
+            seen = {CONF_ANNOUNCE: s.announce, CONF_BROKER: s.broker, CONF_VIA: s.via}
+            data = {"lan": s.announce} if coded else seen
             result = await flows.async_init(DOMAIN, context={"source": SOURCE_INTEGRATION_DISCOVERY}, data=data)
             if result["type"] is not FlowResultType.FORM:
                 raise messages.error("cannot_add", panel_id=panel_id, reason=result.get("reason"))
@@ -269,8 +274,9 @@ class Sightings:
         if reason == "join_gone":
             raise messages.error("pairing_gone")
         errors = result.get("errors") or {}
-        if (wrong := errors.get(CONF_CODE)) is not None:
-            raise messages.error(f"pairing_{wrong}")
+        if CONF_CODE in errors:  # the panel draws a new code after each one it refused; six digits did reach it
+            sent = discovery_lan.CODE.fullmatch("".join((code or "").split()))
+            raise messages.error("pairing_code_renewed" if sent else "pairing_code_wrong")
         raise messages.error("cannot_add", panel_id=panel_id, reason=reason or errors)
 
     async def async_forget(self, panel_ids: list[str]) -> list[str]:

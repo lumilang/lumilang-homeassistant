@@ -4,14 +4,25 @@ from __future__ import annotations
 
 import asyncio
 import json
+from unittest.mock import patch
 
 from homeassistant import config_entries
 from homeassistant.helpers import issue_registry as ir
 import pytest
 
 from custom_components.lumilang import seen
-from custom_components.lumilang.const import CONF_LOGIN, CONF_TRANSPORT, DOMAIN, TRANSPORT_WS
+from custom_components.lumilang.const import (
+    CONF_ANNOUNCE,
+    CONF_BROKER,
+    CONF_LOGIN,
+    CONF_TRANSPORT,
+    DOMAIN,
+    INSTALLS_KEY,
+    TRANSPORT_HA,
+    TRANSPORT_WS,
+)
 
+from .conftest import ANNOUNCE
 from .test_lan_join import NEW, _card, _joined, cards, guest, mac  # noqa: F401  (guest: the fixture)
 from .wslink_wire import publish, until
 
@@ -56,7 +67,7 @@ async def test_a_wrong_code_adds_nothing_and_the_panel_keeps_waiting(hass, broke
     panel, _flow = await _card(hass, broker, guest)
     wrong = f"{(int(panel.code) + 1) % 10**6:06d}"
     message = await _add(hass, hass_ws_client, panel, wrong)
-    assert message["error"]["translation_key"] == "pairing_code_wrong"
+    assert message["error"]["translation_key"] == "pairing_code_renewed"
     assert not hass.config_entries.async_entries(DOMAIN) and _row(hass)
     assert (await _add(hass, hass_ws_client, panel, panel.code))["success"]
 
@@ -111,10 +122,34 @@ async def test_a_join_cancelled_after_the_right_code_can_start_again(hass, broke
     assert (await _add(hass, hass_ws_client, panel, panel.code))["success"]
 
 
-async def test_a_card_of_another_broker_does_not_get_the_code(hass, broker, guest, hass_ws_client):  # noqa: F811
-    _panel, flow_id = await _card(hass, broker, guest)
-    hass.config_entries.flow._progress[flow_id].cur_step["step_id"] = "confirm"
+async def test_a_card_of_another_broker_makes_way_for_the_code(hass, mqtt_mock, broker, guest, hass_ws_client):  # noqa: F811
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": config_entries.SOURCE_INTEGRATION_DISCOVERY},
+        data={CONF_ANNOUNCE: ANNOUNCE | {"id": NEW}, CONF_BROKER: None, seen.CONF_VIA: TRANSPORT_HA},
+    )
+    assert result["step_id"] != "join", result
+    panel = await guest()
+    await panel.open()
+    await panel.join()
+    await until(lambda: (_row(hass) or {}).get("code"))
+    assert (await _add(hass, hass_ws_client, panel, panel.code))["success"]
+
+
+async def test_its_code_is_enough_where_another_broker_would_block_it(hass, broker, guest, hass_ws_client):  # noqa: F811
+    panel, _flow = await _card(hass, broker, guest)
+    hass.data[seen.discovery_lan.LAN].waiting[NEW].announce.pop("remote", None)
+    with patch.object(type(hass.data[INSTALLS_KEY]), "is_reserved", return_value=True):
+        assert (_row(hass)["state"], _row(hass)["reason"]) == ("waiting", None)
+        assert (await _add(hass, hass_ws_client, panel, panel.code))["success"]
+
+
+async def test_a_second_code_does_not_end_the_first_ones_card(hass, broker, guest, hass_ws_client):  # noqa: F811
+    panel, flow_id = await _card(hass, broker, guest)
+    first = hass.async_create_task(hass.config_entries.flow.async_configure(flow_id, {"code": panel.code}))
+    await until(lambda: hass.data[seen.discovery_lan.LAN].waiting[NEW].joining)
     client = await hass_ws_client(hass)
-    await client.send_json_auto_id({"type": f"{DOMAIN}/panels/add", "panel_id": NEW, "code": "123456"})
-    message = await client.receive_json()
-    assert message["error"]["code"] == "not_added" and not hass.config_entries.async_entries(DOMAIN)
+    await client.send_json_auto_id({"type": f"{DOMAIN}/panels/add", "panel_id": NEW, "code": panel.code})
+    assert (await client.receive_json())["error"]["translation_key"] == "pairing_busy"
+    await panel.answer()
+    assert (await first)["type"] == "create_entry"
