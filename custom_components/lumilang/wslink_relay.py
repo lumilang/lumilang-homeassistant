@@ -8,7 +8,8 @@ nothing about it is stored.
 
 Exactly once: while relaying, nothing is handed to Home Assistant's listeners where it is published - only what the
 broker sends back reaches `Link.inbound`. A relayed message is therefore never distinguished from a new one, because
-there is only one of it.
+there is only one of it. A message the broker never takes, and one it takes without ever sending back before the
+route changes, is handed on here instead, so a panel's event is not lost with the broker that was carrying it.
 """  # @req HA-105
 
 from __future__ import annotations
@@ -53,7 +54,7 @@ class Relay:
         self._lock = asyncio.Lock()
         self._route: asyncio.Task[None] | None = None
         self._settle: Any = None  # the filter of a route just left, until its last answers are in
-        self._pending: deque[tuple[str, bytes, bool, int]] = deque(maxlen=WAITING)  # out, not answered yet
+        self._pending: deque[tuple[str, bytes, bool, int]] = deque()  # out, not answered by the broker yet
         self._following = False
 
     @property
@@ -103,10 +104,10 @@ class Relay:
             if not await mqtt.async_wait_for_mqtt_client(self.hass):
                 raise messages.error("mqtt_not_connected")
             unsubscribe = await mqtt.async_subscribe(self.hass, FILTER, self._heard, qos=1, encoding=None)
-            watch = mqtt.async_subscribe_connection_status(self.hass, self._reconnected)
         except HomeAssistantError as err:
             self._trouble(UNREACHABLE, err)
             return
+        watch = mqtt.async_subscribe_connection_status(self.hass, self._reconnected)  # after it: nothing to undo
         self._queue = asyncio.Queue(WAITING)
         self._unsubscribe, self._watch = unsubscribe, watch  # the link now publishes outward and hands on nothing
         self._cleared()
@@ -154,9 +155,11 @@ class Relay:
         await self._send_one(topic, payload, retain, qos)
 
     async def _drained(self) -> None:
+        """Wait for the message the worker has in hand, which it gives up after SEND_WAIT of its own, so what it
+        sends and what a route change hands on stay in the order the panel sent them."""
         if (worker := self._worker) is not None and not worker.done():
             with contextlib.suppress(TimeoutError, asyncio.CancelledError):
-                async with asyncio.timeout(SETTLE):
+                async with asyncio.timeout(SEND_WAIT + SETTLE):
                     await worker
 
     def publish(self, topic: str, payload: bytes, retain: bool, qos: int) -> None:
@@ -187,6 +190,8 @@ class Relay:
 
     async def _send_one(self, topic: str, payload: bytes, retain: bool, qos: int) -> None:
         sent = (topic, payload, retain, qos)
+        if len(self._pending) == WAITING:  # a broker that takes messages and sends none back (an ACL that forbids
+            self.link.inbound(*self._pending.popleft())  # reading them): the oldest is handed on, never dropped
         self._pending.append(sent)  # from here until the filter brings it back, or the route change hands it on
         try:
             async with asyncio.timeout(SEND_WAIT):
