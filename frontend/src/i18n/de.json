@@ -1240,5 +1240,6 @@
   "adopt.port.stays_empty_sample": "Optional: Ohne Entität bleibt es auf dem Panel leer. Die Vorschau zeigt den Beispielwert {value}.",
   "adopt.port.panel_only": "Optional: Ohne Entität wirkt dieses Bedienelement nur auf dem Panel.",
   "adopt.unmapped_empty": "{n, plural, one {# Eingang hat keine Entität und bleibt leer.} other {# Eingänge haben keine Entität und bleiben leer.}}",
-  "store.values_empty": "Noch ist keine deiner Entitäten verbunden, deshalb lässt das Panel die Werte leer; die Entitäten wählst du später."
+  "store.values_empty": "Noch ist keine deiner Entitäten verbunden, deshalb lässt das Panel die Werte leer; die Entitäten wählst du später.",
+  "link.shares_later": "Fügst du später ein Gerät hinzu, dessen Art du hier teilst, sieht der Assistent es auch."
 }

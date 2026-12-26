@@ -67,6 +67,7 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     await screen.findByText(/Light \(3\)/);
     expect((screen.getByText("Connect my assistant").closest("button") as HTMLButtonElement).disabled).toBe(false);
     // Before it is pressed the page says what happens: ten minutes, the same account, the first one.
+    expect(screen.getByText(/If you share a kind here, the assistant also sees devices of that kind that you add later/)).toBeTruthy();
     expect(screen.getByText(/your assistant has 10 minutes to sign in with the same account/)).toBeTruthy();
     fireEvent.click(screen.getByText("Connect my assistant"));
     await waitFor(() => expect(api.linkCreate).toHaveBeenCalledWith(null, PREVIEW.consent, "abc", { kind: "account" }));

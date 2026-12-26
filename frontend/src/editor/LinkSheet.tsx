@@ -202,7 +202,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
   const domainTitle = useDomainTitles(hass, shown?.domains.map((d) => d.domain) ?? []);
   const boxes = (shown: LinkPreview) => (
     <div class="consent">
-      <p>{t("link.shares")}</p>
+      <p>{t("link.shares")}{!compact && ` ${t("link.shares_later")}`}</p>
       <ul class="plain">
         {shown.domains.map((d) => (
           <li><label><input type="checkbox" checked={d.ticked} onChange={(e) => setConsent({ ...shown.consent, domains: toggle(shown.consent.domains, d.domain, (e.target as HTMLInputElement).checked) })} /> {domainTitle(d.domain)} ({d.count})</label></li>
@@ -261,7 +261,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
             <a class="btn" href={SIGN_IN_HREF} target="_top"><Icon name="account" />{t("link.sign_in")}</a>
           </>
         )}
-        {shown && compact && <p class="link-sum"><Icon name="information-outline" /><span>{t("link.shares_summary", { n: shown.domains.filter((d) => d.ticked).reduce((n, d) => n + d.count, 0), domains: shown.domains.filter((d) => d.ticked).map((d) => domainTitle(d.domain)).join(", ") })}</span></p>}
+        {shown && compact && <p class="link-sum"><Icon name="information-outline" /><span>{t("link.shares_summary", { n: shown.domains.filter((d) => d.ticked).reduce((n, d) => n + d.count, 0), domains: shown.domains.filter((d) => d.ticked).map((d) => domainTitle(d.domain)).join(", ") })} {t("link.shares_later")}</span></p>}
         {signedIn && (withDesign ? <p class="muted">{t("link.design_by_trial")}</p> : (
           <>
             <div class="acts">
