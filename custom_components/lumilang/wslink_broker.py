@@ -69,17 +69,18 @@ GUEST_TOPICS = {JOIN: (("up/announce", "up/adopt"), ("dn/adopt",))}
 GUEST_TOPICS[KNOWN] = ((*GUEST_TOPICS[JOIN][0], "up/verify"), (*GUEST_TOPICS[JOIN][1], "dn/verify"))
 MAX_GUESTS = 8  # of each kind, so strangers never take the seats of the panels that are added
 MAX_GUESTS_PER_ADDRESS = 2
+MAX_GUESTS_PER_NETWORK = 6  # one IPv6 host may pick any address of its network, which is a whole home: two seats stay
 GUEST_SPEAKS = 15.0  # s a guest has to say what it came for
 GUEST_FOR = 600.0  # s a guest stays signed in, busy or not
 
 
-def whose(address: str) -> str:
-    """What the limits count as one machine: an IPv4 address, or the IPv6 network whose addresses a host picks from."""
+def network_of(address: str) -> str | None:
+    """The IPv6 network one host may pick many addresses from; None for IPv4, where it holds the one it has."""
     with contextlib.suppress(ValueError):
         ip = ipaddress.ip_address(address.partition("%")[0])
-        if ip.version == 6:
-            return str(ip.ipv4_mapped or ipaddress.ip_network((ip, 64), strict=False).network_address)
-    return address
+        if ip.version == 6 and ip.ipv4_mapped is None:
+            return str(ipaddress.ip_network((ip, 64), strict=False).network_address)
+    return None
 
 
 class Ended(Exception):
@@ -511,7 +512,10 @@ class Link:
 
     def _guest_room(self, address: str, kind: str) -> bool:
         guests = [panel.connection.address for panel in self.live.values() if panel.guest == kind]
-        return len(guests) < MAX_GUESTS and guests.count(address) < MAX_GUESTS_PER_ADDRESS
+        network = network_of(address)
+        near = 0 if network is None else [network_of(guest) for guest in guests].count(network)
+        crowded = guests.count(address) >= MAX_GUESTS_PER_ADDRESS or near >= MAX_GUESTS_PER_NETWORK
+        return len(guests) < MAX_GUESTS and not crowded
 
     async def _refuse(self, connection: Connection, code: int) -> None:
         connection.send(codec.connack(code))
@@ -593,14 +597,14 @@ class Link:
             connection.abort()
 
     async def _tcp_client(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
-        address = whose(str((writer.get_extra_info("peername") or ("?",))[0]))
+        address = str((writer.get_extra_info("peername") or ("?",))[0])
         if self._shut(address) or sum(c.address == address for c in self.waiting) >= MAX_WAITING_PER_ADDRESS:
             writer.transport.abort()
             return
         await self._serve(TcpConnection(reader, writer, address))
 
     async def handle(self, request: web.Request) -> web.StreamResponse:
-        address = whose(request.remote or "?")
+        address = request.remote or "?"
         if self._shut(address) or sum(c.address == address for c in self.waiting) >= MAX_WAITING_PER_ADDRESS:
             return web.Response(status=HTTPStatus.TOO_MANY_REQUESTS)
         ws = web.WebSocketResponse(protocols=(SUBPROTOCOL,), max_msg_size=MAX_PACKET + 8)

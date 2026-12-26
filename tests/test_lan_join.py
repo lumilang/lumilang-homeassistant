@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 import secrets
 from typing import Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from aiohttp import TCPConnector
 from homeassistant.data_entry_flow import FlowResultType, UnknownFlow
@@ -456,6 +456,47 @@ async def test_a_dialog_closed_during_the_check_leaves_no_login(hass, broker, gu
     assert await (await guest()).open() == b"\x20\x02\x00\x00"
 
 
+async def test_a_check_cut_off_after_an_added_panel_took_its_login(hass, broker, guest):
+    """Its older login has ended by then, so the new one goes into the entry even with no dialog left to put it there."""
+    await _joined(hass, broker, guest)
+    panel = await guest()
+    await panel.open()
+    await panel.join()
+    await until(lambda: cards(hass))
+    saved = wslink.Secrets.async_only
+
+    async def slow(self, *args):
+        await saved(self, *args)
+        await asyncio.sleep(5)
+
+    with patch.object(discovery_lan, "ENTRY_WITHIN", 0.05), patch.object(wslink.Secrets, "async_only", slow):
+        task = hass.async_create_task(hass.data[discovery_lan.LAN].async_join(NEW, panel.code))
+        body = await panel.answer()
+        await until(lambda: NEW not in hass.data[discovery_lan.LAN].waiting)
+        task.cancel()
+        await until(lambda: added(hass)[0].data[CONF_LOGIN] == body["login"])
+    assert broker.secrets.verify(body["login"], body["password"])
+
+
+async def test_a_check_cancelled_while_its_login_is_saved_leaves_none(hass, broker, guest):
+    panel, _flow = await _card(hass, broker, guest)
+    saved = wslink.Secrets.async_mint_paired
+
+    async def slow(self, *args):
+        await saved(self, *args)
+        await asyncio.sleep(5)
+
+    with patch.object(wslink.Secrets, "async_mint_paired", slow):
+        task = hass.async_create_task(hass.data[discovery_lan.LAN].async_join(NEW, panel.code))
+        panel.exchange = PanelExchange(panel.code, NEW, panel.nonce, await panel.adopt_message())
+        await panel.say({"y": panel.exchange.share.hex()})
+        await until(lambda: broker.secrets.held(NEW))
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    assert not broker.secrets.held(NEW)
+
+
 async def test_a_login_whose_entry_was_never_made_ends_at_the_next_start(hass, broker):
     """Home Assistant stopped between the panel's last word and the entry."""
     await broker.secrets.async_mint_paired("dfp_ffffffffffffffff", NEW, "00" * 32)
@@ -528,10 +569,22 @@ async def test_a_guest_costs_the_loop_little(hass, broker, guest):
         codec.read(b"\xa2" + bytes([2 + 17 * 3]) + b"\0\1" + b"\0\1x" * 17)
 
 
-def test_one_machine_is_one_address_to_the_limits():
-    assert wslink_broker.whose("fd00:1:2:3:aaaa::1") == wslink_broker.whose("fd00:1:2:3::2%eth0") == "fd00:1:2:3::"
-    assert wslink_broker.whose("::ffff:192.0.2.7") == wslink_broker.whose("192.0.2.7") == "192.0.2.7"
-    assert wslink_broker.whose("?") == "?"
+def test_one_host_with_many_addresses_leaves_seats_for_the_home(broker):
+    """An IPv6 host picks any address of its network, which it shares with the whole home."""
+    link = broker.link
+
+    def seat(address: str) -> bool:
+        if room := link._guest_room(address, wslink_broker.JOIN):
+            link.live[address] = Mock(guest=wslink_broker.JOIN, connection=Mock(address=address))
+        return room
+
+    try:
+        assert [seat(f"fd00:1:2:3::{host:x}") for host in range(1, 9)] == [True] * 6 + [False] * 2
+        assert seat("192.0.2.7") and seat("::ffff:192.0.2.8") and not seat("192.0.2.9")
+    finally:
+        link.live.clear()
+    assert wslink_broker.network_of("fd00:1:2:3:aaaa::1") == wslink_broker.network_of("fd00:1:2:3::2%eth0")
+    assert wslink_broker.network_of("?") is None
 
 
 async def test_a_login_the_panel_does_not_confirm_is_revoked(hass, broker, guest):

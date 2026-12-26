@@ -26,6 +26,7 @@ import re
 import secrets
 from typing import Any
 
+from homeassistant.config_entries import SOURCE_IGNORE
 from homeassistant.const import EVENT_CORE_CONFIG_UPDATE, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers import discovery_flow, issue_registry as ir
@@ -36,7 +37,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 
 from . import endpoints, pairing, wslink
-from .const import CONF_LOGIN, DOMAIN, TOPIC_ROOT, UP_ANNOUNCE
+from .const import CONF_BROKER, CONF_LOGIN, CONF_TRANSPORT, DOMAIN, TOPIC_ROOT, TRANSPORT_WS, UP_ANNOUNCE
 from .transport import read_announce, read_message
 
 _LOGGER = logging.getLogger(__name__)
@@ -386,10 +387,10 @@ class LanJoin:
         if not exchange.take(answer.get("y")):
             return JoinEnd.WRONG
         account = f"dfp_{secrets.token_hex(8)}"  # as install.py names an install link's login
-        password = await self.state.secrets.async_mint_paired(account, panel_id, exchange.pairing_key())
-        body = {"v": 2, "server": self.server_id, "uri": where.uri, "login": account, "password": password}
         confirmed = False
         try:
+            password = await self.state.secrets.async_mint_paired(account, panel_id, exchange.pairing_key())
+            body = {"v": 2, "server": self.server_id, "uri": where.uri, "login": account, "password": password}
             answer = await self._ask(panel_id, waiting, exchange.seal(body | ({"tls": where.tls} if where.tls else {})))
             confirmed = answer is not None and exchange.confirmed(answer.get("ok"))
         finally:
@@ -407,10 +408,20 @@ class LanJoin:
         return account
 
     async def _settle(self, account: str, panel_id: str, _now: Any) -> None:
-        """The dialog was closed while the panel checked the code: no entry came of it, so its login ends too."""
-        if not any(entry.data.get(CONF_LOGIN) == account for entry in self.hass.config_entries.async_entries(DOMAIN)):
+        """The dialog was closed while the panel checked the code. A panel that is added keeps its entry, with the login
+        it has now; for a new one no entry came of it, so its login ends too."""
+        if self.state.secrets.bound(account) != panel_id:
+            return  # paired again since, or removed
+        entry = self.hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, panel_id)
+        if entry is None or entry.source == SOURCE_IGNORE:
             await self.state.secrets.async_revoke(account)
             await self.state.link.async_close(panel_id)
+        elif entry.data.get(CONF_LOGIN) != account:
+            data = {key: value for key, value in entry.data.items() if key != CONF_BROKER}
+            self.hass.config_entries.async_update_entry(
+                entry, data=data | {CONF_TRANSPORT: TRANSPORT_WS, CONF_LOGIN: account}
+            )
+            self.hass.config_entries.async_schedule_reload(entry.entry_id)
 
 
 async def async_join(hass: HomeAssistant, panel_id: str, code: str, connection: str | None = None) -> str | JoinEnd:
