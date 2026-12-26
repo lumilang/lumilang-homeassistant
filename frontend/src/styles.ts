@@ -517,7 +517,7 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .cai-wait, .cai-split { display: grid; gap: 32px; align-items: start; }
 .cai-wait { grid-template-columns: minmax(320px, 1fr) minmax(0, 1.15fr); }
 .cai-split { grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 24px; }
-.cai-ol { list-style: none; counter-reset: cai; margin: 0; padding: 0; display: grid; gap: 0; }
+.cai-ol { list-style: none; counter-reset: cai; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
 .cai-step { counter-increment: cai; position: relative; padding: 0 0 24px 48px; }
 /* The rail joining the steps' numbers. */
 .cai-step:not(:last-child)::after { content: ""; position: absolute; left: 15px; top: 36px; bottom: 4px; width: 2px; border-radius: 1px; background: var(--divider-color); }
@@ -541,7 +541,7 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .link-address.trial [role="timer"] { font-weight: 500; }
 .link-who { display: flex; align-items: center; gap: 8px; }
 .link-main .btn { margin-bottom: 8px; }
-.link-lifetime { min-width: 0; border: 1px solid var(--divider-color); border-radius: 8px; padding: 8px 12px; margin: 0 0 12px; }
+.link-lifetime { border: 1px solid var(--divider-color); border-radius: 8px; padding: 8px 12px; margin: 0 0 12px; }
 .link-lifetime label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: inherit; }
 .link-lifetime p.muted { margin: 4px 0 0; font-size: 13px; }
 .link-trial { margin: 8px 0; font-size: 13px; }
@@ -549,6 +549,7 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .link-list { margin: 16px 0; }
 .link-row { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; line-height: 1.5; }
 .link-row .grow > .chip { display: flex; width: fit-content; margin-bottom: 4px; }
+.link-row .grow { min-width: 0; }
 .link-row + .link-row { border-top: 1px solid var(--divider-color); }
 .link-sum { display: flex; gap: 8px; align-items: flex-start; color: var(--secondary-text-color); font-size: 13px; line-height: 1.45; }
 .link-sum .i { flex: none; width: 18px; height: 18px; margin-top: 1px; }
