@@ -4,6 +4,7 @@ name: runner choice
 on:
   push: {branches: [main]}
   pull_request:
+  merge_group:  # the required checks report in the merge queue
 permissions: {contents: read}
 jobs:
   runner-choice:
