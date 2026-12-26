@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Assistant, LinkPreview, LinkStatus } from "../src/api/types";
 import { App } from "../src/context";
 import { AiSheet } from "../src/editor/AiSheet";
-import { LinkSheet, SIGN_IN_HREF, timeLeft } from "../src/editor/LinkSheet";
+import { LinkSheet, SIGN_IN_HREF } from "../src/editor/LinkSheet";
 import { translator } from "../src/i18n";
 
 afterEach(cleanup);
@@ -180,12 +180,6 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     await screen.findByText(/Claude: Öffne Einstellungen, dann Konnektoren/);
     expect(screen.getByText(/ChatGPT: Schalte den Entwicklermodus ein/)).toBeTruthy();
     expect(screen.getByText("Adresse kopieren")).toBeTruthy();
-  });
-
-  it("formats the time left", () => {
-    expect(timeLeft(61)).toBe("1:01");
-    expect(timeLeft(7322)).toBe("2:02:02");
-    expect(timeLeft(-3)).toBe("0:00");
   });
 });
 

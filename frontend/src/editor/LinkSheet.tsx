@@ -13,13 +13,6 @@ import { Icon } from "../ui/Icon";
 /** Where Home Assistant's own pages open the LumiLang flow, so signing in is a button and not an errand. */
 export const SIGN_IN_HREF = "/config/integrations/dashboard/add?domain=lumilang";
 
-/** Time left as m:ss, or h:mm:ss from an hour up. */
-export function timeLeft(seconds: number): string {
-  const s = Math.max(0, Math.floor(seconds));
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return s >= 3600 ? `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}` : `${Math.floor(s / 60)}:${pad(s % 60)}`;
-}
-
 const toggle = (list: string[], x: string, on: boolean) => (on ? [...new Set([...list, x])] : list.filter((y) => y !== x));
 
 /** The assistant just connected: an account one carries the shared address, a trial one its own secret address. */

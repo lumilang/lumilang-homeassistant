@@ -3895,47 +3895,11 @@
     "by": "claude-sonnet-5-5",
     "date": "2026-10-09"
   },
-  "link.create": {
-    "sha": "b21fb751594d",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-09"
-  },
-  "link.create_another": {
-    "sha": "01181d17696f",
-    "review": "machine",
-    "by": "claude-opus-5-5",
-    "date": "2026-10-11"
-  },
-  "link.lost": {
-    "sha": "d8a41b86cdfc",
-    "review": "machine",
-    "by": "claude-opus-5-5",
-    "date": "2026-10-11"
-  },
   "link.close": {
     "sha": "7d9eb7acb13e",
     "review": "machine",
     "by": "claude-sonnet-5-5",
     "date": "2026-10-09"
-  },
-  "link.url": {
-    "sha": "c6743739932d",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-09"
-  },
-  "link.once": {
-    "sha": "fcc91dbd26b8",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-09"
-  },
-  "link.copy": {
-    "sha": "dbf362d4f210",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-10"
   },
   "link.copied": {
     "sha": "8d525e5f158b",
@@ -3945,18 +3909,6 @@
   },
   "link.copy_manual": {
     "sha": "64f3800ee033",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-10"
-  },
-  "link.expires_in": {
-    "sha": "43315d79d02c",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-10"
-  },
-  "link.expired": {
-    "sha": "4bf5cdfc1203",
     "review": "machine",
     "by": "claude-sonnet-5-5",
     "date": "2026-10-10"
@@ -3990,18 +3942,6 @@
     "review": "machine",
     "by": "claude-opus-5",
     "date": "2026-12-25"
-  },
-  "link.open": {
-    "sha": "d09d67be2910",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-09"
-  },
-  "link.connected": {
-    "sha": "12a7bd86e0a4",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-09"
   },
   "link.others": {
     "sha": "9a8827049c0a",
