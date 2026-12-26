@@ -73,8 +73,8 @@ added, restarting Home Assistant removes *Displays* again, and you repeat this p
 Without a board: *Displays → Use this browser as a panel*. The tab is a panel for as long as it stays open.
 
 With a board:
-1. Open [lumilang.ai/install](https://lumilang.ai/install/) in Chrome or Edge, plug the board in and follow the page. It
-   puts LumiLang on the board and the board on your Wi-Fi.
+1. Open [lumilang.ai/install](https://lumilang.ai/install/) in Chrome or Edge on a computer, plug the board in by USB
+   and follow the page. It puts LumiLang on the board and the board on your Wi-Fi; there is nothing to download.
 2. The panel looks for Home Assistant on your network. Tap your home on its screen; it then shows a six-digit code.
 3. In Home Assistant, *Displays → Panels* lists it under *Waiting to be added*. Press *Add* and enter the code. If the code
    was wrong or you closed the dialog, enter the one the panel shows now.
@@ -330,7 +330,7 @@ Home Assistant asks only to delete records an earlier release sent, is the linke
 nothing is asked. A local one (for tests) is set with
 ```yaml
 lumilang:
-  identify_url: http://lumilang-fleet-api:8080
+  identify_url: http://127.0.0.1:8080
 ```
 An install link (made over the websocket API only) opens the same page; `install_page:` under `lumilang:` names another page (a local build).
 
@@ -365,7 +365,8 @@ Assistant integration sends it to a panel together with the values it shows.
 | [.github](https://github.com/lumilang/.github) | Shared workflows, the contributor agreement and the organisation profile. |
 
 The engine, the tools and the Home Assistant integration each hold lumilang-interfaces as a submodule; the engine
-also holds lumilang-tools. The panel firmware and LumiLang for Android are not public yet.
+also holds lumilang-tools. The [organisation page](https://github.com/lumilang)
+says what is not public yet.
 
 ## Development
 ```sh
@@ -410,7 +411,8 @@ Without docker, `E2E_BACKEND=native HASS_BIN=<venv>/bin/hass` runs `hass` (exact
 ### Store story on a stub stack
 `scripts/store-e2e.sh [HA version]` plays the store user story (find, adopt with ports, install pinned, update, edit,
 share private and unlisted, approve, open a share link, re-map, remove, unlink) on a stack of its own and tears it
-down: `harness/hub.py` starts lumilang-fleet-api (`FFA_DIR`, or `FFA_REF=<ref>` to clone it) with `IDP=stub` on a fresh,
+down: `harness/hub.py` starts LumiLang's cloud server, which is not public (`FFA_DIR`,
+its checkout, or `FFA_REF=<ref>` to clone it) with `IDP=stub` on a fresh,
 migrated Postgres, random secrets and `STORE_CHANNEL=dev`; `harness/stack.py` starts HA natively with this checkout
 installed by `scripts/install_into_config.sh`, its store and cloud addresses set to that hub only. The personas sign
 in through the hub's stub form (any name and email; the hub refuses `IDP=stub` with `NODE_ENV=production`): Anna
@@ -425,11 +427,11 @@ the secret `LUMILANG_READ_TOKEN` of the environment `ci`); it is not a required 
 verdict only and it uploads nothing, since the private server's output must not be published: run it locally to read a
 failure.
 ```sh
-FFA_DIR=../private-server HASS_BIN=/opt/ha/bin/hass E2E_PYTHON=/opt/ha/bin/python scripts/store-e2e.sh 2026.9.4
+FFA_DIR=path/to/cloud-server HASS_BIN=/opt/ha/bin/hass E2E_PYTHON=/opt/ha/bin/python scripts/store-e2e.sh 2026.9.4
 ```
-`tests/store_e2e/staging_smoke.py` is the one check against the real identity provider: a WorkOS Staging sign-in and
-one device link at a hub using AuthKit Staging (`E2E_STAGING=1 STAGING_EMAIL=… STAGING_PASSWORD=…`). Nothing runs it
-automatically; it needs a Staging user with a password.
+`tests/store_e2e/staging_smoke.py` is the one check against the real identity provider: a staging sign-in and
+one device link at a hub that uses it (`E2E_STAGING=1 STAGING_EMAIL=… STAGING_PASSWORD=…`). Nothing runs it
+automatically; it needs a staging user with a password.
 
 ## Contributing
 Pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report a security problem as [SECURITY.md](SECURITY.md) says.
