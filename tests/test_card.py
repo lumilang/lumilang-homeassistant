@@ -12,8 +12,7 @@ from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant_custom_component.common import async_mock_service
 
-from custom_components.lumilang import theme
-from custom_components.lumilang import card, tiles
+from custom_components.lumilang import card, theme, tiles
 from custom_components.lumilang.const import DOMAIN
 
 GLASS = {"w": 360, "h": 182}  # three of Home Assistant's rows, less the card's frame
@@ -223,11 +222,17 @@ def test_every_ready_screen_is_plain_controls() -> None:
 
 @pytest.mark.parametrize(
     ("card", "key", "text"),
-    [("#ffffff", "#e5e5e5", "#141414"), ("#1c1c1c", "#282828", "#e1e1e1"), ("#434c5e", "#4c566a", "#aab3c5"),
-     ("#323a4a", "#e5e5e5", "#ffffff")],
+    [
+        ("#ffffff", "#e5e5e5", "#141414"),
+        ("#1c1c1c", "#282828", "#e1e1e1"),
+        ("#434c5e", "#4c566a", "#aab3c5"),
+        ("#323a4a", "#e5e5e5", "#ffffff"),
+    ],
 )
 def test_a_key_stands_out_from_its_card_and_its_text_reads(card, key, text):
-    colors = theme.keyed({"seed": "#0099cc", "mode": "dark", "colors": {"surface-1": card, "surface-2": key, "fg": text}})
+    colors = theme.keyed(
+        {"seed": "#0099cc", "mode": "dark", "colors": {"surface-1": card, "surface-2": key, "fg": text}}
+    )
     now = colors["colors"]["surface-2"]
     assert theme._wcag(now, card) >= theme.KEY_CONTRAST
     assert theme._wcag(text, now) >= min(4.5, theme._wcag(text, card) * 0.7)
@@ -235,7 +240,11 @@ def test_a_key_stands_out_from_its_card_and_its_text_reads(card, key, text):
 
 def test_a_compared_word_is_no_colour():
     """`mode == 'heat'` asks for the mode; only what a choice gives is a colour."""
-    colours = {"seed": "#0099cc", "mode": "light", "colors": {t: "#141414" for t in (*theme.TINTED, "fg", "muted", "bg", "surface-1", "surface-2", "outline")}}
+    colours = {
+        "seed": "#0099cc",
+        "mode": "light",
+        "colors": {t: "#141414" for t in (*theme.TINTED, "fg", "muted", "bg", "surface-1", "surface-2", "outline")},
+    }
     colours["colors"]["on-accent"] = "#ffffff"
     said = "{mode=='heat' ? 'on-accent' : 'heat'!=mode ? 'fg' : 'heat'}"
     got = theme.apply({"root": {"type": "label", "style": {"color": said}}}, "ha", colours)["root"]["style"]["color"]

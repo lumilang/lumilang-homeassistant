@@ -1432,9 +1432,7 @@ COMPONENTS: dict[str, dict[str, Any]] = {
     "card_media": {"params": _NAMED, "root": _featured(_art(), _PLAYER, top=_TITLE)},
     "card_media_volume": {
         "params": {**_NAMED, **_RANGE},
-        "root": _featured(
-            _art(), _PLAYER, _row({**_VOLUME, "class": "glyph"}, _rail("vol"), width="fill"), top=_TITLE
-        ),
+        "root": _featured(_art(), _PLAYER, _row({**_VOLUME, "class": "glyph"}, _rail("vol"), width="fill"), top=_TITLE),
     },
     # A 2x1 blind: position and tilt side by side in one feature row, so tilt survives two rows of room.
     "blind_pair": {

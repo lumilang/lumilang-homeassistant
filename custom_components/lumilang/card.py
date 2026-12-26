@@ -100,7 +100,11 @@ def ready_spec(ready: str, entities: list[str]) -> dict[str, Any]:
     domain, most = READY[ready]
     mine = [e for e in entities if split_entity_id(e)[0] == domain][:most]
     size = "2x1" if ready == "lights" else "2x2"
-    return {"header": "none", "theme": "ha", "pages": [{"fill": True, "tiles": [{"entity": e, "size": size} for e in mine]}]}
+    return {
+        "header": "none",
+        "theme": "ha",
+        "pages": [{"fill": True, "tiles": [{"entity": e, "size": size} for e in mine]}],
+    }
 
 
 def _named(entity_id: str) -> str:
@@ -133,7 +137,9 @@ class CardSession(TrySession):
         self.connection, self.msg_id = connection, msg["id"]
         self.user = connection.user
         ref = {**msg["glass"], "dpi": DPI}
-        super().__init__(hass, spec, ref, None, self._leaf, connection.context(msg), lambda m: self._event({"error": m}))
+        super().__init__(
+            hass, spec, ref, None, self._leaf, connection.context(msg), lambda m: self._event({"error": m})
+        )
         self.caps = frozenset(msg["caps"])
         self.colours = msg.get("theme")
         self.own_colours = bool(msg.get("own_colours"))
@@ -203,8 +209,18 @@ class CardSession(TrySession):
         kept = {k: b for k, b in bindings.items() if self._readable(parsed[k])}
         if any(k.split(".")[0] not in screen["tiles"] for k in bindings if k not in kept):
             # A drawing with a value missing would say something false: "0 °C" for a reading not shown.
-            root = {**HIDDEN_TILE, "height": "fill", "children": [{"type": "label", "class": "state", "text": hidden_text}]}
-            return {**screen, "bindings": {}, "actions": {}, "state": {}, "document": {**screen["document"], "root": root}}
+            root = {
+                **HIDDEN_TILE,
+                "height": "fill",
+                "children": [{"type": "label", "class": "state", "text": hidden_text}],
+            }
+            return {
+                **screen,
+                "bindings": {},
+                "actions": {},
+                "state": {},
+                "document": {**screen["document"], "root": root},
+            }
         document = _without(screen["document"], hidden, hidden_text) if hidden else screen["document"]
         actions = {v: a for v, a in screen["actions"].items() if v.split(".")[0] not in hidden}
         state = {k: v for k, v in screen["state"].items() if k.split(".")[0] not in hidden}
@@ -251,7 +267,9 @@ class CardSession(TrySession):
         ids = sorted(set(screen["tiles"].values()) | self._drawn(screen))
         shapes = {e: _shape(self.hass.states.get(e)) for e in ids}
         gone = [e for e in ids if shapes[e] is None]
-        self._event({"gone": [_named(e) for e in gone if self.may_read(e)], "all": bool(gone) and len(gone) == len(ids)})
+        self._event(
+            {"gone": [_named(e) for e in gone if self.may_read(e)], "all": bool(gone) and len(gone) == len(ids)}
+        )
         if not ids:
             return
 
@@ -420,7 +438,9 @@ CARD_CLASSES = {
 def _flat(document: dict[str, Any]) -> dict[str, Any]:
     """The document as a part of its card: no frames of its own, Home Assistant's corners."""
     classes = {
-        n: {k: v for k, v in c.items() if k not in FRAME} if n in ("tile", "ha_tile") else {**c, **CARD_CLASSES.get(n, {})}
+        n: {k: v for k, v in c.items() if k not in FRAME}
+        if n in ("tile", "ha_tile")
+        else {**c, **CARD_CLASSES.get(n, {})}
         for n, c in (document.get("classes") or {}).items()
     }
     if "key" in classes:
@@ -579,7 +599,9 @@ async def ws_press(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
     """A tap on this connection's card, or the yes to its question."""
     session = hass.data[CARDS].get((id(connection), msg["session"]))
     if session is None:
-        messages.send_error(connection, msg["id"], websocket_api.ERR_NOT_FOUND, "no_try_session", session=msg["session"])
+        messages.send_error(
+            connection, msg["id"], websocket_api.ERR_NOT_FOUND, "no_try_session", session=msg["session"]
+        )
         return
     if "confirm" in msg:
         session.confirm(msg["confirm"])

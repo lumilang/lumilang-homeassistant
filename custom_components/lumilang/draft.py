@@ -55,7 +55,10 @@ GLYPHS = str.maketrans({"\u2212": "\u2013", "\u2026": "...", "\u202f": " ", "\u0
 FILLS = ("accent", "light", "heat", "cool", "water", "shade", "ok", "warn", "danger")
 # Percentages an entity reports in another scale.
 PERCENT = {
-    ("light", "brightness_pct"): "{{% if is_state('{e}', 'on') %}}{{{{ ((state_attr('{e}', 'brightness') or 255) / 2.55) "
+    (
+        "light",
+        "brightness_pct",
+    ): "{{% if is_state('{e}', 'on') %}}{{{{ ((state_attr('{e}', 'brightness') or 255) / 2.55) "
     "| round | int }}}}{{% else %}}0{{% endif %}}",
     ("media_player", "volume_pct"): "{{{{ ((state_attr('{e}', 'volume_level') or 0) * 100) | round | int }}}}",
 }
@@ -186,7 +189,9 @@ def home(hass: HomeAssistant, wish: str, used: set[str]) -> dict[str, Any]:
         if len(full) >= FULL:
             brief.append(pictures.without({k: item[k] for k in ("entity", "name", "room")}, s.domain))
             continue
-        attributes = {k: _short(v) for k, v in s.attributes.items() if k not in ("friendly_name", "icon", "attribution")}
+        attributes = {
+            k: _short(v) for k, v in s.attributes.items() if k not in ("friendly_name", "icon", "attribution")
+        }
         extra = [name for domain, name in PERCENT if domain == s.domain]
         item["can"] = [do for do in DO if _can(s, do)]
         item["attributes"] = attributes | dict.fromkeys(extra, "0-100")
@@ -267,7 +272,7 @@ def _can(state: State, do: str) -> bool:
 def _input(hass: HomeAssistant, name: str, spec: Any, allowed: set[str]) -> dict[str, Any]:
     """The binding of one input, written here from what the answer names."""
     if not isinstance(spec, dict) or not isinstance(spec.get("entity"), str):
-        raise Faults([f"inputs.{name}: write {{\"entity\": …}}"])
+        raise Faults([f'inputs.{name}: write {{"entity": …}}'])
     e, attribute = spec["entity"], spec.get("attribute")
     if e not in allowed or (state := hass.states.get(e)) is None:
         raise Faults([f"inputs.{name}: there is no entity {str(e)[:80]} in the data"])
@@ -304,7 +309,9 @@ def _control(hass: HomeAssistant, verb: str, spec: Any, allowed: set[str]) -> di
         if e not in allowed or (state := hass.states.get(e)) is None:
             raise Faults([f"{where}: there is no entity {str(e)[:80]} in the data"])
         if not _can(state, do):
-            raise Faults([f"{where}: {e} cannot {do}; it can {', '.join(x for x in DO if _can(state, x)) or 'nothing'}"])
+            raise Faults(
+                [f"{where}: {e} cannot {do}; it can {', '.join(x for x in DO if _can(state, x)) or 'nothing'}"]
+            )
         states.append(state)
     if len({s.domain for s in states}) > 1:
         raise Faults([f"{where}: entities of one kind only; give the verb a list of controls for several kinds"])
@@ -323,9 +330,13 @@ def _control(hass: HomeAssistant, verb: str, spec: Any, allowed: set[str]) -> di
     for given in (to, by):
         if given is not None and (isinstance(given, bool) or not isinstance(given, (int, float))):
             raise Faults([f"{where}: `to` and `by` are numbers"])
-    lo, hi = (first.attributes.get(b, 0 if i == 0 else 100) if isinstance(b, str) else b for i, b in enumerate(d.bounds))
+    lo, hi = (
+        first.attributes.get(b, 0 if i == 0 else 100) if isinstance(b, str) else b for i, b in enumerate(d.bounds)
+    )
     now = f"({(d.now or '0').format(e=first.entity_id)}) | float({float(lo)})"
-    value = str(float(to)) if to is not None else f"({now}) + ({float(by)})" if by is not None else f"value | float({now})"
+    value = (
+        str(float(to)) if to is not None else f"({now}) + ({float(by)})" if by is not None else f"value | float({now})"
+    )
     value = f"[[({value}), {float(lo)}] | max, {float(hi)}] | min"
     return {**step, "data": {d.field: f"{{{{ ({value}){f' / {d.scale}' if d.scale != 1 else ''} }}}}"}}
 
@@ -399,9 +410,11 @@ def _rows_there_are(node: Any, lists: set[str]) -> None:
         for v in node:
             _rows_there_are(v, lists)
     elif isinstance(node, dict):
-        read = [v.get("$") for v in (node.get("binding") or {}).values() if isinstance(v, dict)] if isinstance(
-            node.get("binding"), dict
-        ) else []
+        read = (
+            [v.get("$") for v in (node.get("binding") or {}).values() if isinstance(v, dict)]
+            if isinstance(node.get("binding"), dict)
+            else []
+        )
         if node.get("type") == "repeat" and (mine := [n for n in read if n in lists]):
             index = node["as"] if isinstance(node.get("as"), str) else "i"
             for kid in node.get("children") or []:
@@ -517,7 +530,9 @@ def build(hass: HomeAssistant, answer: dict[str, Any], allowed: set[str]) -> dic
             root["justify"] = "center"  # the card becomes as high as its content, so nothing is spread over it
     except Faults as err:
         raise Faults([*faults, *err.faults]) from err
-    lists = {n for n, b in bindings.items() if n in (answer.get("inputs") or {}) and "| list }}" in b.get("template", "")}
+    lists = {
+        n for n, b in bindings.items() if n in (answer.get("inputs") or {}) and "| list }}" in b.get("template", "")
+    }
     _rows_there_are(root, lists)
     for name in lists:
         bindings[f"{name}_count"] = {"template": bindings[name]["template"].replace("| list }}", "| list | count }}")}
@@ -666,7 +681,9 @@ def unshared(hass: HomeAssistant, wish: str) -> list[str]:
         return name.lower() in low if " " in name else len(name) > 3 and name[0].isupper() and name in wish
 
     return sorted(
-        s.name for s in hass.states.async_all() if named(s.name) and not async_should_expose(hass, ASSISTANT, s.entity_id)
+        s.name
+        for s in hass.states.async_all()
+        if named(s.name) and not async_should_expose(hass, ASSISTANT, s.entity_id)
     )[:5]
 
 
@@ -744,7 +761,12 @@ async def async_make(hass: HomeAssistant, msg: dict[str, Any], context: Any, sai
                 raise Failed("ai_poor") from err
             faults, card = err.faults, answer or card
     draft_id = await drafts.async_put(msg.get("draft"), wish, answer, again)
-    said({"made": made(hass, draft_id, answer, wish) | {"seconds": round(time.monotonic() - began), "mended": bool(faults)}})
+    said(
+        {
+            "made": made(hass, draft_id, answer, wish)
+            | {"seconds": round(time.monotonic() - began), "mended": bool(faults)}
+        }
+    )
 
 
 def made(hass: HomeAssistant, draft_id: str, answer: dict[str, Any], wish: str) -> dict[str, Any]:
