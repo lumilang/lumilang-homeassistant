@@ -328,7 +328,7 @@ def mosquitto(work: Path, args: argparse.Namespace) -> None:
         panel.ask(f"server mqtt://kitchen:kitchen-pw@{lan_address()}:{port}")
         panel.restart()
         check("the panel is on the person's own server", panel.connects, 60)
-        # An earlier story's guests may still have cards of their own here, which ask for a code.
+        # Another panel on this network that waits for its code has a card here too.
         card = check("Home Assistant shows it by itself", lambda: home.card("confirm"))
         check("and adds it only when a person says so", lambda: not home.panels(), 0)
         home.answer(card, name="Kitchen")
