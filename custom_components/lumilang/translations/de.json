@@ -110,7 +110,9 @@
       "cannot_listen": "Der Broker konnte seinen Port nicht öffnen. Das Protokoll nennt den Grund.",
       "unavailable": "Der Broker konnte nicht starten; Einstellungen → Reparaturen sagt, warum.",
       "code_wrong": "Der Code stimmt nicht. Sieh auf das Panel und versuche es erneut.",
-      "code_renewed": "Der Code war dreimal falsch, darum zeigt das Panel einen neuen. Gib den neuen Code ein."
+      "code_renewed": "Der Code war dreimal falsch, darum zeigt das Panel einen neuen. Gib den neuen Code ein.",
+      "code_replaced": "Der Code war falsch, deshalb zeigt das Panel einen neuen an. Gib den neuen Code ein.",
+      "join_busy": "Ein anderer Versuch, dieses Panel hinzuzufügen, läuft noch. Warte einen Moment und versuche es dann erneut."
     },
     "abort": {
       "already_configured": "Gerät ist bereits konfiguriert",
@@ -128,7 +130,8 @@
       "reauth_successful": "Die erneute Authentifizierung war erfolgreich",
       "local_broker_ready": "Der Broker läuft unter {uri}. Weiter: Öffne Displays → Panel installieren; der Installationslink gibt dem Panel diesen Broker und seine eigene Anmeldung.",
       "local_broker_off": "Der Broker ist aus. Panels, die ihn nutzten, gehen offline, bis sie einen anderen Broker bekommen.",
-      "join_gone": "Das Panel wartet nicht mehr. Öffne seine Einrichtung erneut."
+      "join_gone": "Das Panel wartet nicht mehr. Öffne seine Einrichtung erneut.",
+      "join_declined": "Der Code war richtig, aber das Panel konnte seine neue Anmeldung nicht speichern. Wähle dieses Home Assistant auf dem Panel erneut aus."
     },
     "create_entry": {
       "virtual": "Öffne [{link}]({link}) in dem Browser, der das Panel sein soll. Er zeigt den Bildschirm seines Raums; den Raum wählst du auf der Geräteseite. Der Link enthält kein Passwort."
@@ -948,6 +951,21 @@
     },
     "firmware_refused": {
       "message": "{panel} hat {version} nicht installiert: {why}. Die laufende Firmware bleibt."
+    },
+    "pairing_code_wrong": {
+      "message": "Der Code stimmt nicht. Sieh auf das Panel und versuche es erneut."
+    },
+    "pairing_code_renewed": {
+      "message": "Der Code war falsch, deshalb zeigt das Panel einen neuen an. Gib den neuen Code ein."
+    },
+    "pairing_gone": {
+      "message": "Das Panel wartet nicht mehr. Tippe auf dem Panel auf „New code“ und versuche es dann erneut."
+    },
+    "pairing_busy": {
+      "message": "Ein anderer Versuch, dieses Panel hinzuzufügen, läuft noch. Warte einen Moment und versuche es dann erneut."
+    },
+    "pairing_declined": {
+      "message": "Der Code war richtig, aber das Panel konnte seine neue Anmeldung nicht speichern. Wähle dieses Home Assistant auf dem Panel erneut aus."
     }
   },
   "issues": {
