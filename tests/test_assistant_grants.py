@@ -142,7 +142,15 @@ async def test_every_grant_stands_in_the_list_and_nothing_the_hub_says_can_add_o
     mine = await make(ws, kind=ACCOUNT_KIND)
     await cloud.arrive()
     for n in range(60):
-        cloud.grants[f"{n:032x}"] = {"home": 1, "wanted": None, "created": 1.0, "claimed": 1.0, "used": 1.0, "client": str(n), "name": f"No {n}"}
+        cloud.grants[f"{n:032x}"] = {
+            "home": 1,
+            "wanted": None,
+            "created": 1.0,
+            "claimed": 1.0,
+            "used": 1.0,
+            "client": str(n),
+            "name": f"No {n}",
+        }
     await reconnect(hass, cloud)
     shown = await status(ws)
     assert set(listed(shown)) == {mine["link_id"]}
@@ -286,20 +294,24 @@ async def test_a_revoke_is_not_called_confirmed_by_a_cloud_that_knows_another_ac
     """@req HA-105 Planted: `_strange` always says no. Watched: "the cloud confirmed that it is ended" in the logbook
     while the hub still held it under the account it was made with."""
     said = async_capture_events(hass, "logbook_entry")
-    made, _other = await make(ws, kind=ACCOUNT_KIND), await make(ws)
-    another = FakeAccount(hass.data[ACCOUNT].base, "another-entry")
+    made = await make(ws, kind=ACCOUNT_KIND)
+
+    async def switch() -> None:
+        hass.data[ACCOUNT] = FakeAccount(hass.data[ACCOUNT].base, "another-entry")
+        cloud.grants.clear()  # the hub shows and ends an account's own only
+        await reconnect(hass, cloud)
+
     if when == "before the revoke":
-        hass.data[ACCOUNT] = another
-    cloud.hook = lambda op, args: ("timeout", "no") if op == proto.GRANT_REVOKE else None
-    assert await ok(ws, type=f"{T}/revoke", link_id=made["link_id"]) == {"confirmed": False}
-    hass.data[ACCOUNT] = another
-    cloud.hook = lambda op, args: None
-    asked = len(cloud.seen)
-    await hass.data[links.ASSISTANTS]._resync()
+        await switch()
+        assert made["link_id"] not in listed(await status(ws))
+    else:
+        cloud.hook = lambda op, args: ("timeout", "no") if op == proto.GRANT_REVOKE else None
+        assert await ok(ws, type=f"{T}/revoke", link_id=made["link_id"]) == {"confirmed": False}
+        cloud.hook = lambda op, args: None
+        await switch()
     lines = [e.data["message"] for e in said]
-    assert not any("confirmed" in line for line in lines), lines
-    assert sum("another sign-in" in line and "not asked" in line for line in lines) == 1, lines
-    assert not [f for f in cloud.seen[asked:] if f["op"] == proto.GRANT_REVOKE]
+    assert not any("confirmed" in line or line.endswith(" ended") for line in lines), lines
+    assert sum("another sign-in" in line for line in lines) == 1, lines
     shown = await status(ws)
     assert shown["ending"] == [] and made["link_id"] not in listed(shown)
 

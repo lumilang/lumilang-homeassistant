@@ -43,6 +43,7 @@ CALL_TIMEOUT = 20.0  # s the cloud takes to answer
 READY_WAIT = 5.0  # s the hub takes to answer hello
 IN_FLIGHT = 4  # cloud requests answered at once
 Handler = Callable[[str, dict[str, Any]], Awaitable[Any]]
+AS_INSTALLATION = "installation"
 INSTALLATION_STORE = f"{DOMAIN}.relay_installation"
 
 
@@ -236,6 +237,7 @@ class Relay:
         self._slots = asyncio.Semaphore(IN_FLIGHT)
         self._jobs: set[asyncio.Task[None]] = set()
         self.on_change: Callable[[], None] = lambda: None
+        self.signed_as: str | None = None  # who the last socket signed in as: an account's id, or AS_INSTALLATION
 
     def _wanted(self) -> bool:
         return self._live() or time.monotonic() < self._grace
@@ -362,6 +364,7 @@ class Relay:
                 first = await ws.receive()
             if first.type != aiohttp.WSMsgType.TEXT or proto.parse(first.data)["t"] != "ready":
                 raise proto.ProtocolError("no_ready")
+            self.signed_as = AS_INSTALLATION if account is None else account.id
             if as_installation:
                 await installation(self.hass).mark_used()
             self._online.set()

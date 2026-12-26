@@ -99,7 +99,7 @@ class FakeAccount:
         self.base = base
         self.id = f"user of {entry_id}"
         self.client = SimpleNamespace(base=base)  # the service it signed in with, which is also the hub by default
-        self.entry = SimpleNamespace(entry_id=entry_id, unique_id=f"user of {entry_id}")  # which account: an allowance belongs to one
+        self.entry = SimpleNamespace(entry_id=entry_id)  # which account: an allowance belongs to one
         self.state = SIGNED_IN
         self.found = None  # what the service says when it is asked: the state `async_update` finds; None: no news
 

@@ -105,6 +105,28 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     await waitFor(() => expect(api.linkRevoke).toHaveBeenCalledWith("l1"));
   });
 
+  it("names the assistant that belongs to another Home Assistant, as text, and moves it only when pressed", async () => {
+    const waits = { name: null, first_seen: null, expires_at: Date.now() / 1000 + 600 };
+    const api = mount(status({ signed_in: SIGNED_IN, assistants: [assistant({ ...waits, elsewhere: { name: "<b>Claude</b>" } })] }), { linkMove: vi.fn(async () => {}) }, "en", true);
+    expect(await screen.findByText(/“<b>Claude<\/b>” wants this connection and still belongs to another Home Assistant/)).toBeTruthy();
+    expect(api.linkMove).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Move it here"));
+    await waitFor(() => expect(api.linkMove).toHaveBeenCalledWith("l1"));
+    await waitFor(() => expect(api.linkStatus).toHaveBeenCalledTimes(2));
+  });
+
+  it("offers no move for a connection no other assistant wants, and says why one failed", async () => {
+    const waits = { name: null, first_seen: null, expires_at: Date.now() / 1000 + 600 };
+    mount(status({ signed_in: SIGNED_IN, assistants: [assistant({ ...waits, elsewhere: null })] }), { linkMove: vi.fn() }, "en", true);
+    await screen.findByText("This connection waits for your assistant");
+    expect(screen.queryByText("Move it here")).toBeNull();
+    cleanup();
+    mount(status({ signed_in: SIGNED_IN, assistants: [assistant({ ...waits, elsewhere: { name: null } })] }), { linkMove: vi.fn(async () => { throw new Error("it no longer waits"); }) }, "en", true);
+    expect(await screen.findByText(/An assistant wants this connection/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Move it here"));
+    expect(await screen.findByText("it no longer waits")).toBeTruthy();
+  });
+
   it("reads the list again while a connection waits, and shows the assistant that took it", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

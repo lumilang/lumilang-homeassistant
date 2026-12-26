@@ -59,7 +59,6 @@ MAX_UNKNOWN = 20  # rows of the hub's list Home Assistant did not make that are 
 GRACE = 5.0  # seconds past the end of a wait before the hub is asked whether an assistant came
 END_RETRY = 60.0  # seconds until the hub is asked again to end what it has not confirmed
 RESTORE_RETRY = (5.0, 60.0)  # seconds between tries to reach the cloud for restored links: first, most
-INSTALLATION = "installation"  # the owner of what was made with no account linked
 STRANGE = "was made with another sign-in than the present one and reads nothing here"
 KINDS = (proto.KIND_ACCOUNT, proto.KIND_TRIAL)
 KEPT = (
@@ -175,7 +174,9 @@ class Assistants:
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
         self.grants: dict[str, Grant] = {}
-        self.ending: dict[str, dict[str, Any]] = {}  # id: {kind, name, owner}, revoked here and not yet confirmed by the hub
+        self.ending: dict[
+            str, dict[str, Any]
+        ] = {}  # id: {kind, name, owner}, revoked here and not yet confirmed by the hub
         self.unknown: list[dict[str, Any]] = []  # {id, kind, name}: what the hub lists and Home Assistant never made
         self.unknown_count = 0
         self._creating = asyncio.Lock()
@@ -624,7 +625,7 @@ class Assistants:
                 proto.origin_ref(pad["origin"]) if pad else None,
                 kind=kind,
                 shares=shares,
-                owner=self._speaker(),
+                owner=self.relay.signed_as,
                 mode=mode if mode in MODES else None,
             )
             self.grants[link_id] = grant
@@ -654,7 +655,7 @@ class Assistants:
         down as one to end before the hub is asked, so one whose answer never comes is ended, not left behind."""
         grant_id = secrets.token_hex(16)
         self._opening = grant_id
-        self.ending[grant_id] = {"kind": proto.KIND_ACCOUNT, "name": None, "owner": self._speaker()}
+        self.ending[grant_id] = {"kind": proto.KIND_ACCOUNT, "name": None, "owner": self.relay.signed_as}
         await self._store.async_save(self._kept())
         try:
             result = await self.relay.request(proto.GRANT_CREATE, {"grant_id": grant_id}) or {}
@@ -662,6 +663,7 @@ class Assistants:
                 raise RelayError("bad_answer")
         except BaseException as err:
             self._opening = None
+            self.ending[grant_id]["owner"] = self.relay.signed_as  # the socket it was asked on
             if isinstance(err, RelayError) and err.code not in ("offline", "timeout", "bad_answer", "internal"):
                 self.ending.pop(grant_id, None)  # refused: the hub made none
                 self._save()
@@ -700,7 +702,7 @@ class Assistants:
             self.ending[link_id] = {"kind": grant.kind, "name": grant.name, "owner": grant.owner}
             self._forget(link_id, "revoked")
         elif found is not None:
-            self.ending[link_id] = {"kind": found["kind"], "name": found["name"], "owner": self._speaker()}
+            self.ending[link_id] = {"kind": found["kind"], "name": found["name"], "owner": self.relay.signed_as}
             self.unknown.remove(found)
             self.unknown_count -= 1
         await self._store.async_save(self._kept())
@@ -713,11 +715,6 @@ class Assistants:
             return False
         if row["kind"] == proto.KIND_ACCOUNT and linked(self.hass) is None:
             return False  # only that account can: asked again once it is signed in
-        if self._strange(row.get("owner")):  # the hub would confirm it to anybody and end nothing
-            self.ending.pop(link_id, None)
-            self._save()
-            self.audit(f"Assistant {link_id[:8]} {STRANGE}; the cloud was not asked to end it")
-            return False
         ask = (
             (proto.GRANT_REVOKE, {"grant_id": link_id})
             if row["kind"] == proto.KIND_ACCOUNT
@@ -733,21 +730,19 @@ class Assistants:
             return False
         self.ending.pop(link_id, None)
         self._save()
+        if self._strange(row.get("owner")):  # the hub says "revoked" of what it does not find, too
+            self.audit(f"Assistant {link_id[:8]} {STRANGE}; the cloud could not end it")
+            return False
         self.audit(f"Assistant {link_id[:8]}: the cloud confirmed that it is ended")
         return True
 
-    @callback
-    def _speaker(self) -> str | None:
-        """Who Home Assistant is at the hub now: the linked account's id, or the installation."""
-        account = linked(self.hass)
-        return account.id if account is not None else INSTALLATION
-
     def _strange(self, owner: str | None) -> bool:
-        """Whether the hub keeps it under another sign-in than the present one; what was stored without one is ours."""
-        return owner is not None and owner != self._speaker()
+        """Whether the hub that just answered took Home Assistant for somebody else than the one it was made as; what
+        was stored without an owner is ours."""
+        return owner is not None and owner != self.relay.signed_as
 
     async def move(self, link_id: str) -> None:
-        """The person confirmed it: the assistant that wants the waiting connection leaves its other home for this one."""
+        """The person confirmed it: the assistant that wants the waiting connection leaves its other home."""
         if (grant := self.grants.get(link_id)) is None or grant.kind != proto.KIND_ACCOUNT:
             raise RelayError("unknown_link")
         await self._verified()
