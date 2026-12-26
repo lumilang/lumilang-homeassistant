@@ -68,7 +68,9 @@ rm lumilang.zip
    add it.
 2. A dialog offers ways to add a panel.
    - Version 0.3.0: choose *ESP board*, then *LumiLang's own broker in Home Assistant*, then *Submit*. Panels talk to
-     Home Assistant through it. If you skip this, restarting Home Assistant removes *Displays* again.
+     Home Assistant through it. If you already use an MQTT broker with Home Assistant, choose *Home Assistant's MQTT
+     broker* instead. Until the first panel is added, restarting Home Assistant removes *Displays* again; then repeat
+     this part.
    - Later versions: there is no broker to choose; close the dialog.
 
 **Displays** is now in the sidebar. *Displays → Panels* names the version you have at the bottom.
@@ -79,7 +81,7 @@ Without a board: *Displays → Use this browser as a panel*. The tab is a panel 
 With a board:
 1. Open [lumilang.ai/install](https://lumilang.ai/install/) in Chrome or Edge on a computer, plug the board in by USB
    and follow the page. It puts LumiLang on the board and the board on your Wi-Fi; there is nothing to download.
-2. The panel looks for Home Assistant on your network. Tap your home on its screen; it then shows a six-digit code.
+2. The panel looks for Home Assistant on your network and shows a six-digit code. If it lists your home first, tap it.
 3. In Home Assistant, *Settings → Devices & services* shows the new panel as a card. Press *Add*, enter the code and pick
    the panel's room. If the code was wrong or you closed the dialog, enter the one the panel shows now. Versions after
    0.3.0 also list the panel under *Displays → Panels*, *Waiting to be added*.
