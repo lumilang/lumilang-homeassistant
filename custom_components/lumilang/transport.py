@@ -55,6 +55,7 @@ class WsTransport:
             if topic_matches_sub(topic, msg_topic):
                 cb(msg_topic, kept.decode("utf8", "replace"), True)
         self.link.listeners.append(deliver)
+        self.link.replay(topic)  # and what a broker behind the link kept, which reaches `deliver` like any message
 
         @callback
         def unsubscribe() -> None:

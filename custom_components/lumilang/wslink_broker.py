@@ -404,6 +404,16 @@ class Link:
             except Exception:  # one listener's fault must not keep the others from the message
                 _LOGGER.exception("local broker: a listener failed on %s", topic)
 
+    def replay(self, topic_filter: str) -> None:
+        """What a broker behind this one kept of what panels sent, for a listener that just arrived.
+
+        Only their own `up/` topics: what Home Assistant retained is in this broker already, and asking the other
+        one for it would hand it on a second time.
+        """
+        parts = topic_filter.split("/")
+        if (relay := self.broker_relay) is not None and len(parts) > 2 and parts[0] == TOPIC_ROOT:
+            relay.replay(f"{TOPIC_ROOT}/{parts[1]}/up/#")
+
     def guest_only(self, panel_id: str) -> bool:
         """The panel is signed in as a guest, so it holds no login and its card is what shows it (SEC-36)."""
         panel = self.live.get(panel_id)

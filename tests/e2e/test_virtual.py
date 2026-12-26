@@ -115,7 +115,7 @@ def add_virtual(ha) -> tuple[str, str]:
     menu = ha.flow("", {"handler": "lumilang"})
     if menu["type"] == "form":  # panels wait on the broker: the list's last choice leads to the menu
         menu = ha.flow(f"/{menu['flow_id']}", {"panel_id": "other"})
-    assert menu["type"] == "menu" and menu["menu_options"] == ["virtual", "esp", "link"]
+    assert menu["type"] == "menu" and menu["menu_options"] == ["virtual", "esp", "fleet", "link"]
     done = ha.flow(f"/{menu['flow_id']}", {"next_step_id": "virtual"})
     assert done["type"] == "create_entry"
     link = urlsplit(done["description_placeholders"]["link"])

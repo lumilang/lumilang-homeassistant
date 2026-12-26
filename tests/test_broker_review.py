@@ -48,10 +48,12 @@ async def read_all(stream, within=0.5) -> bytes:
 
 
 #: The CPU one turn of the event loop may hold it for. A finding of the review is work that grows with the packet
-#: (_subscribe was O(n^2) in its filters), and CPU is what that work costs. 20 ms is under half of the 50 ms the
-#: wall-clock gate before it allowed, so for work this is the tighter gate; the tests below print the figure they
-#: reached, so a miss says at once what to set it to.
-HELD_CPU = 0.020
+#: (_subscribe was O(n^2) in its filters), and CPU is what that work costs; the tests below print the figure they
+#: reached, so a miss says at once what to set it to. 20 ms sat inside the runner's own noise: the flood of 20
+#: panels held the loop at most 13.3 ms on main and 12.3 ms here (worst of three runs each, one lab pod, HA
+#: 2026.2.3), and 20.6 ms on a loaded CI runner. 30 ms clears that and still catches work that grows with the
+#: packet, which costs hundreds of ms.
+HELD_CPU = 0.030
 #: A hold that burns no CPU -- a blocking read, a sleep, a lock on the loop thread -- shows only in wall time, and on a
 #: shared runner wall time is mostly the runner's own descheduling: the gate before this read 50.1, 63 and 217 ms on
 #: three heads that touch no Python. A second is far above that and still catches a true stall, at the price of no

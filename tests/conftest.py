@@ -17,7 +17,7 @@ from custom_components.lumilang.const import CONF_ANNOUNCE, CONF_PANEL_ID, CONF_
 from custom_components.lumilang.wslink import WSLINK
 
 from .fake_store import store_env  # noqa: F401  (the Store tests' fixture)
-from .local_broker_fixtures import broker, lan, serving  # noqa: F401  (the broker's own fixtures)
+from .local_broker_fixtures import broker, lan, serve_for_real, serving  # noqa: F401  (the broker's fixtures)
 from .wslink_wire import PID
 
 ANNOUNCE = {
