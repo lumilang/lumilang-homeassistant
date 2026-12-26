@@ -15,13 +15,17 @@ export const SHOWN = 9;
 export function StoreCards({ board, snaps }: { board: Board; snaps: Snapshots | null }) {
   const { t, api } = useApp();
   const [list, setList] = useState<StoreList | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   const [again, setAgain] = useState(0);
   useEffect(() => {
     let gone = false;
     (api.store?.() ?? Promise.resolve<StoreList>({ state: "off", items: [] }))
-      .then((l) => !gone && setList(l)).catch((e) => !gone && setList({ state: "offline", reason: e instanceof ApiError ? e.code : undefined, items: [] }));
+      .then((l) => { if (!gone) { setFailed(null); setList(l); } })
+      // Home Assistant did not answer the page: that says nothing about the store.
+      .catch((e) => !gone && setFailed(e?.message ?? String(e)));
     return () => { gone = true; };
   }, [api, again]);
+  if (failed) return <div class="alert err" role="alert">{t("common.error", { reason: failed })}</div>;
   if (!list || list.state === "off") return null;
   return (
     <section aria-labelledby="df-setup-store">

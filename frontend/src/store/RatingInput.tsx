@@ -7,13 +7,11 @@ import { STRINGS, type Key } from "../i18n";
 
 export const COMMENT_MAX = 1000;
 
-/** The sentence for a refusal's code: rate.* where the sheet has one, else store.err.*, else that none was given. */
+/** The sentence for a refusal's code: rate.* where the sheet has one, else store.err.*, else that this version does not know it. */
 export function refusal(t: ReturnType<typeof useApp>["t"], code: string): string {
   const own: Record<string, Key> = { no_account: "rate.needs_account", "store-rating-needs-use": "rate.needs_use", "store-rating-own-item": "rate.own_item" };
   if (own[code]) return t(own[code]);
   const key = `store.err.${code}`;
-  // Home Assistant's own `unknown_error`, a dropped socket, a code newer than this build: the person reads a
-  // sentence and the code stays for a report, because a bare token tells them nothing.
   return key in STRINGS.en ? t(key as Key) : t("store.refusal.unknown", { code });
 }
 

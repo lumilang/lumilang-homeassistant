@@ -1,6 +1,6 @@
 /* A store design's card (HA-30): its preview drawn by the pinned renderer, title, author, rating, installs, whether it
  * fits this home's panels, the ports it needs and what is installed. The setup's cards draw with the same preview. */
-import { useRef, useState } from "preact/hooks";
+import { useRef } from "preact/hooks";
 import { ApiError, type Board, type StoreEntry, type StoreItem } from "../api/types";
 import { useApp } from "../context";
 import { thumbScale } from "../editor/Glass";
@@ -16,28 +16,20 @@ export function StorePreview({ entry, version, board, snaps, state, px }: { entr
   const { t, api } = useApp();
   const ref = useRef<HTMLDivElement>(null);
   const visible = useInView(ref);
-  const [refused, setRefused] = useState<string | null>(null);
   const key = state ? `${version}:${JSON.stringify(state)}` : version;
   const drawn = useShot(snaps, key, async () => {
-    try {
-      const document = await api.storeDocument!(version);
-      setRefused(null);
-      return { screen: { document, state: state ?? {}, page: 0 }, crop: "glass" };
-    } catch (e) {
-      setRefused(e instanceof ApiError ? e.code : "unknown");
-      throw e;
-    }
+    const document = await api.storeDocument!(version);
+    return { screen: { document, state: state ?? {}, page: 0 }, crop: "glass" };
   }, visible);
   return (
     <>
       <div class="gl" ref={ref}><GlassShot board={board} px={px ?? thumbScale(board)} drawn={drawn} label={entry.title} /></div>
-      {refused && <span class="alert warn" role="status">{t("store.preview_failed", { reason: refusal(t, refused) })}</span>}
+      {drawn.error instanceof ApiError && <span class="alert warn" role="status">{t("store.preview_failed", { reason: refusal(t, drawn.error.code) })}</span>}
     </>
   );
 }
 
-/** Why the store's own designs are missing: it did not answer, or it answered something the integration cannot use.
- * A store that answered is never called offline, so the heading never contradicts the sentence under it. */
+/** Why the store's own designs are missing: it did not answer, or it answered something the integration cannot use. */
 export function StoreOffline({ reason }: { reason?: string }) {
   const { t } = useApp();
   if (reason && reason !== "unreachable") {

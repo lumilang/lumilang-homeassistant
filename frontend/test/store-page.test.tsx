@@ -1,7 +1,10 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/preact";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/preact";
+import { useState } from "preact/hooks";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../src/api/types";
+import { StorePreview } from "../src/store/StoreCard";
 import { StorePage } from "../src/store/StorePage";
+import { FALLBACK_BOARDS } from "../src/model/boards";
 import { mountWith } from "./storeHelpers";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -83,10 +86,10 @@ describe("the store page", () => {
     expect(said).toHaveLength(titles().length);
   });
 
-  it("says there is no reason when the code is not one it knows, instead of showing the bare code", async () => {
+  it("says it does not know the reason when the code is not one it knows, instead of showing the bare code", async () => {
     inView();
     mountWith(<StorePage />, { api: { storeDocument: async () => { throw new ApiError("unknown_error", "unknown_error"); } } });
-    const said = await screen.findAllByText("This design cannot be shown: no reason was given (unknown_error).");
+    const said = await screen.findAllByText("This design cannot be shown: the reason is one this version does not know (unknown_error).");
     expect(said).toHaveLength(titles().length);
   });
 
@@ -107,5 +110,32 @@ describe("the store page", () => {
     expect(said).toContain("Settings → Devices & services → LumiLang → Configure → Read a store (every panel)");
     expect(said).toContain("Store address");
     expect(said).toContain("Link a LumiLang account");
+  });
+
+  it("asks for a lapsed account to be linked again, since a second one would be refused", async () => {
+    mountWith(<StorePage />, { api: { storeList: async () => ({ state: "off" as const, items: [], next: null }), account: async () => ({ entry_id: "a", name: "T", state: "signed_out" as const }) } });
+    expect(await screen.findByText(/The account link has lapsed/)).toBeTruthy();
+    expect(screen.queryByText(/Link a LumiLang account/)).toBeNull();
+  });
+
+  it("keeps a refusal that comes late off the preview that replaced it", async () => {
+    inView();
+    const fail: Record<string, (e: unknown) => void> = {};
+    const storeDocument = (version: string) => new Promise<any>((_, reject) => { fail[version] = reject; });
+    const snaps = { draw: async () => null, forget: () => {} } as any;
+    let show!: (version: string) => void;
+    const Sheet = () => {
+      const [version, set] = useState("v1");
+      show = set;
+      return <StorePreview entry={{ title: "Clock" }} version={version} board={FALLBACK_BOARDS[0]} snaps={snaps} />;
+    };
+    mountWith(<Sheet />, { api: { storeDocument } });
+    await waitFor(() => expect(fail.v1).toBeTruthy());
+    await act(async () => show("v2"));
+    await waitFor(() => expect(fail.v2).toBeTruthy());
+    await act(async () => fail.v1(new ApiError("unreachable", "unreachable")));
+    expect(screen.queryByText(/This design cannot be shown/)).toBeNull();
+    await act(async () => fail.v2(new ApiError("yanked", "yanked")));
+    expect(await screen.findByText(/This design cannot be shown: the store withdrew this version/)).toBeTruthy();
   });
 });
