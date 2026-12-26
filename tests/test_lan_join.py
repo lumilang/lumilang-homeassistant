@@ -32,6 +32,8 @@ from custom_components.lumilang.const import (
     TRANSPORT_VIRTUAL,
     TRANSPORT_WS,
 )
+from custom_components.lumilang.lumilang import MOST_ENDS
+from custom_components.lumilang.transport import read_message
 
 from .conftest import ANNOUNCE, added
 from .cpace_panel import PanelExchange, mac
@@ -558,6 +560,16 @@ async def test_an_announce_never_breaks_what_lists_or_stores_it(hass, broker, gu
     for waiting in hass.data[discovery_lan.LAN].waiting.values():
         assert key not in waiting.announce
     orjson.dumps([flow["context"] for flow in cards(hass)])
+
+
+def test_a_message_in_which_too_many_lists_end_together_is_ignored():
+    def nested(levels: int, last: bytes = b"") -> bytes:
+        return b'{"a":' + b"[" * (levels - 1) + last + b"]" * (levels - 1) + b"}"
+
+    assert read_message(nested(MOST_ENDS, b'""')) is not None
+    assert read_message(nested(MOST_ENDS + 1, b'""')) is None
+    assert read_message(nested(MOST_ENDS + 1)) is None
+    assert read_message(b'{"a":[' + b",".join([b"[0]"] * 500) + b"]}") is not None  # long is not deep
 
 
 async def test_a_confirmation_that_is_no_tag_is_a_wrong_code(hass, broker, guest):

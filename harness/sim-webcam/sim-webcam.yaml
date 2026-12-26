@@ -37,7 +37,7 @@ spec:
       containers:
         - name: sim-webcam
           image: python:3.13-slim
-          command: ["sh", "-c", "pip install -q --no-cache-dir --target /deps pillow==12.* && PYTHONPATH=/deps exec python /app/server.py"]
+          command: ["sh", "-c", "pip install -q --no-cache-dir --target /deps pillow==13.* && PYTHONPATH=/deps exec python /app/server.py"]
           env:
             - {name: PIP_DISABLE_PIP_VERSION_CHECK, value: "1"}
             - {name: PIP_ROOT_USER_ACTION, value: ignore}
