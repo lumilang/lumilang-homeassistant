@@ -1278,7 +1278,7 @@ def main() -> int:
     try:
         hub = Hub(ffa, port=int(os.environ.get("E2E_HUB_PORT", 18080))).up()
         run.log(f"hub {hub.url} from {ffa} (IDP=stub), Postgres {hub.database_url}")
-        stack = Stack(os.environ.get("HA_VERSION", LATEST), os.environ.get("E2E_BACKEND", "auto"), install=install)
+        stack = Stack(os.environ.get("HA_VERSION", LATEST), os.environ.get("E2E_BACKEND", "native"), install=install)
         stack.seed = {".storage/lumilang.assist_history": json.dumps(assistant_version())}
         stack.up()
         run.log(f"HA {stack.version} at {stack.url}, lumilang installed from {install}")
