@@ -84,11 +84,13 @@ class EmptyHome(Stack):
     def panel(
         self, ident: str, *arguments: str, name: str = "Hall panel", login: dict[str, str] | None = None
     ) -> Panel:
+        """With no login it looks for this Home Assistant and shows a code."""
         return Panel(self, ident, [ident, "--name", name, "--display", "480x480@160", *arguments], login or {})
 
 
 class Panel:
-    """scripts/panel_emulator.py on a machine of its own; `power_off` cuts it without a goodbye."""
+    """scripts/panel_emulator.py on a machine of its own, scripts/panel_join.py until it is paired; `power_off` cuts it
+    without a goodbye."""
 
     started = 0
 
@@ -97,11 +99,14 @@ class Panel:
         assert home.workdir is not None
         self.home, self.ident, self.container = home, ident, f"lumilang-panel-{Panel.started}"
         self.log = home.workdir / f"panel-{Panel.started}.log"
+        script = "panel_emulator.py" if login else "panel_join.py"
         if home.backend == "compose":
             variables = [f"--env={key}" for key in login]  # by name: a value would show in the process list
-            command = home._command("run", "--rm", "-T", "--no-deps", f"--name={self.container}", *variables, "panel")
+            command = home._command(
+                "run", "--rm", "-T", "--no-deps", f"--name={self.container}", *variables, "panel", f"/panel/{script}"
+            )
         else:
-            command = [sys.executable, str(ROOT / "scripts" / "panel_emulator.py")]
+            command = [sys.executable, str(ROOT / "scripts" / script)]
         environment = {**home._variables(), **login}
         self.process = subprocess.Popen(
             [*command, *arguments],

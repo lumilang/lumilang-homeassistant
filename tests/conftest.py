@@ -11,7 +11,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 # Plugin order follows site-packages' directory order; pytest-aiohttp's fixture would win and freeze the router.
 from pytest_homeassistant_custom_component.plugins import aiohttp_client  # noqa: F401
 
-from custom_components.lumilang import is_hub
+from custom_components.lumilang import endpoints, is_hub
 from custom_components.lumilang.const import CONF_ANNOUNCE, CONF_PANEL_ID, CONF_TRANSPORT, DOMAIN, TRANSPORT_HA
 from custom_components.lumilang.wslink import WSLINK
 
@@ -34,6 +34,17 @@ ANNOUNCE = {
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     return
+
+
+@pytest.fixture(autouse=True)
+def names_lead_nowhere(monkeypatch):
+    """No test asks a name server: only a numeric address, or this machine, leads home."""
+    at_home = endpoints._at_home
+
+    async def numeric(hass, host: str, port: int) -> bool:
+        return (host == "localhost" or endpoints._is_address(host)) and await at_home(hass, host, port)
+
+    monkeypatch.setattr(endpoints, "_at_home", numeric)
 
 
 @pytest.fixture(autouse=True)

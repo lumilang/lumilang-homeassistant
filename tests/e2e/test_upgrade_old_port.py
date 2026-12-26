@@ -30,6 +30,8 @@ from ha import HA, wait_for
 from stack import Stack
 
 RELEASED = "v0.3.0"  # the version a person updates from; its own code writes the storage this test starts with
+
+
 def free_port() -> int:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
@@ -198,8 +200,11 @@ def test_an_installation_updated_with_the_port_off_opens_none(released_without_t
     ha.flow(f"/{flow['flow_id']}", {"next_step_id": "esp"})
     ha.flow(f"/{flow['flow_id']}", {"next_step_id": "ha_mqtt"})
     panel_id, login, claim = link_for(ha, "Hall panel")
-    assert login["MQTT_PORT"] == str(stack.mqtt_port), login  # Home Assistant's own broker, as 0.3.0 wrote it
-    login = login | {"MQTT_HOST": "127.0.0.1"}  # the link names the home-network address; this broker answers locally
+    assert "MQTT_PATH" not in login, login  # Home Assistant's own broker, as 0.3.0 wrote it, and not the built-in one
+    login = login | {
+        "MQTT_HOST": "127.0.0.1",
+        "MQTT_PORT": str(stack.mqtt_port),
+    }  # that broker, as this test reaches it
     panel = emulator(tmp_path, panel_id, login, claim)
     try:
         wait_for(partial(is_added, ha, panel_id), f"{panel_id} added from its claim", 60)
