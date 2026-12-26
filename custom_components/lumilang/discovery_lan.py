@@ -24,6 +24,7 @@ import hmac
 import logging
 import re
 import secrets
+import time
 from typing import Any
 
 from homeassistant.config_entries import SOURCE_IGNORE, ConfigEntry
@@ -99,6 +100,7 @@ class Waiting:
     tries: int = 0
     joining: bool = False  # a code is being checked: a second one would end the first's card
     over: bool = False  # it went or its time was up meanwhile: the card goes once the check has ended
+    since: float = field(default_factory=time.monotonic)  # when its code was announced
     expire: CALLBACK_TYPE | None = None
     answer: asyncio.Future[dict[str, Any] | None] | None = field(default=None, repr=False)  # None: the panel went
 
@@ -111,6 +113,7 @@ class JoinEnd(Enum):
     TRIES = "tries"  # MAX_TRIES codes failed at this panel
     ADDRESS = "address"  # no address of this server the panel could keep
     GONE = "gone"  # it left or stayed silent
+    EXPIRED = "expired"  # its code ran out: the card waits for the next one
 
 
 class LanJoin:
@@ -120,6 +123,7 @@ class LanJoin:
         self.hass, self.state = hass, state
         self.server_id = ""
         self.waiting: OrderedDict[str, Waiting] = OrderedDict()
+        self.lapsed: dict[str, CALLBACK_TYPE] = {}  # cards whose code ran out
         self._store: Store[dict[str, str]] = Store(hass, 1, f"{DOMAIN}.lan", private=True)
         self._info: Any = None  # zeroconf.asyncio.AsyncServiceInfo while announced
         self.own: endpoints.Endpoint | None = None  # what is announced: Home Assistant's own port...
@@ -297,6 +301,8 @@ class LanJoin:
     def _announced(self, panel_id: str, announce: dict[str, Any], nonce: str) -> None:
         _LOGGER.debug("%s waits for its code", panel_id)
         panel = self.state.link.live[panel_id]
+        if cancel := self.lapsed.pop(panel_id, None):
+            cancel()
         if old := self.waiting.pop(panel_id, None):
             self._cancel(old)
         elif not self._seat(panel):
@@ -333,11 +339,32 @@ class LanJoin:
             waiting.over = True
             return
         del self.waiting[panel_id]
+        if time.monotonic() - waiting.since >= WINDOW * 0.95:  # ran out: an open dialog must be able to say so
+            self._lapse(panel_id)
+        else:
+            self._end_card(panel_id)
+        async_dispatcher_send(self.hass, SIGNAL_WAITING)
+
+    def _lapse(self, panel_id: str) -> None:
+        """The card outlives its code by one window: the panel's next code fills the same dialog."""
+        if len(self.lapsed) >= MAX_PENDING:
+            self._forget_lapsed(next(iter(self.lapsed)))
+
+        @callback
+        def over(_now: Any) -> None:
+            self._forget_lapsed(panel_id)
+
+        self.lapsed[panel_id] = async_call_later(self.hass, WINDOW, over)
+
+    def _forget_lapsed(self, panel_id: str) -> None:
+        self.lapsed.pop(panel_id)()
+        self._end_card(panel_id)
+
+    def _end_card(self, panel_id: str) -> None:
         flows = self.hass.config_entries.flow
         for flow in flows.async_progress_by_handler(DOMAIN, match_context={"unique_id": panel_id}):
             if flow["context"].get("source") == "integration_discovery":
                 flows.async_abort(flow["flow_id"])
-        async_dispatcher_send(self.hass, SIGNAL_WAITING)
 
     async def _ask(self, panel_id: str, waiting: Waiting, payload: str) -> dict[str, Any] | None:
         """Send on dn/adopt and wait for the panel's next up/adopt; None when it went or stayed silent."""
@@ -371,6 +398,8 @@ class LanJoin:
     async def async_join(self, panel_id: str, code: str, connection: str | None = None) -> str | JoinEnd:
         """The login for a panel that showed this code, or why there is none."""
         waiting = self.waiting.get(panel_id)
+        if panel_id in self.lapsed:
+            return JoinEnd.EXPIRED
         if waiting is None or not self._here(panel_id, waiting):
             return JoinEnd.GONE
         if waiting.joining:

@@ -100,6 +100,7 @@
       "shop_url_invalid": "The shop link must start with https:// and hold no login. Correct it, or leave it empty.",
       "cloud_insecure": "Plain http only goes to this machine or your home network (a private address, localhost, a .local name or your Tailscale tailnet). Use https for a service on the internet.",
       "code_wrong": "The code did not match. Check the panel and type the code it shows now: after three wrong ones it shows a new one.",
+      "join_expired": "The code has run out. Choose New code on the panel and type the new one here.",
       "join_busy": "Another attempt to add this panel is still running. Wait a moment, then try again.",
       "join_address": "The panel reached Home Assistant at an HTTPS address that could not be confirmed. Enter that address under Settings → System → Network as the local network address, or type Home Assistant's own address on the panel."
     },
