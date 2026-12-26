@@ -194,7 +194,7 @@ export function ownsDrag(nodes: { x: number; y: number; w: number; h: number; ge
 const READ_MS = 40;
 
 /** What perf/run.mjs hangs on the page to count what a glass does; absent everywhere else. */
-const dfPerf = () => (globalThis as { __dfPerf?: { tick?(): void; render?(): void; drawn?(s: Screen, b: Boxes): void } }).__dfPerf;
+const dfPerf = () => (globalThis as { __dfPerf?: { tick?(): void; render?(): void; park?(on: boolean): void; drawn?(s: Screen, b: Boxes): void } }).__dfPerf;
 
 /**
  * How often a glass with nothing moving asks the renderer for a frame. It then asks for no animation frame at all, so
@@ -269,6 +269,7 @@ export function PanelPreview(p: PreviewProps) {
       if (!beat || !on || !pump) return;
       clearTimeout(beat);
       beat = 0;
+      dfPerf()?.park?.(false);
       raf = requestAnimationFrame(pump);
     };
     // A hidden tab runs no animation frame, so a glass drawing on them stopped by itself; one on a timer would not,
@@ -441,7 +442,9 @@ export function PanelPreview(p: PreviewProps) {
           // driving this glass, and ask the renderer again on a timer. It is still asked, so its own clock moves and a
           // document that animates by itself goes on; `dt` carries the whole gap, so that clock is right either way.
           // Anything that changes calls wake(), which goes back to one render an animation frame. @req HA-1
-          if (now - awake > IDLE_MS && !pending.current && !held.current && !next) {
+          const parking = now - awake > IDLE_MS && !pending.current && !held.current && !next;
+          dfPerf()?.park?.(parking); // perf/run.mjs waits for a parked glass before it measures an idle one
+          if (parking) {
             if (!hidden()) beat = setTimeout(() => { beat = 0; step(performance.now()); }, IDLE_MS) as unknown as number;
           } else raf = requestAnimationFrame(step);
           const h = held.current;

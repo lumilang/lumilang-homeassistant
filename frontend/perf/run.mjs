@@ -15,7 +15,7 @@ import { createServer } from "node:http";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import { chromium } from "playwright-core";
-import { idleWork, traceCpu } from "./cpu.mjs";
+import { SETTLE_MS, idleWork, traceCpu } from "./cpu.mjs";
 
 const STALL_WORK = 8; // ms of main-thread work in a drag frame below which a long frame is not the editor's
 const HERE = new URL(".", import.meta.url).pathname;
@@ -213,8 +213,8 @@ async function runCase(browser, base, c, idleFrom = null) {
   for (const r of results) r.cpu = r.t0 == null ? r.latency : cpu(r.t0, r.t1);
   // Each drag frame with the main thread's own work in it: a long frame the editor did not fill is the runner's.
   const dragFrames = drag.map(([ts, dt, at]) => ({ dt, cpu: cpu(ts - dt, ts), at, why: () => cpu.why(ts - dt, ts) }));
-  // The idle glass: nothing changes for 2 s (after 1.5 s to settle). Its gates fail at once, so an attempt after the
-  // first can only re-measure a pass: attempt 1's figures are carried instead of paying the 3.5 s and the trace again.
+  // The idle glass: nothing changes for 2 s, once it has parked. Its gates fail at once, so an attempt after the first
+  // can only re-measure a pass: attempt 1's figures are carried instead of paying the wait and the trace again.
   const idle = idleFrom ?? (await idleWork(page));
   // Every sampled frame's outlines against the renderer's own boxes for the document then on the glass.
   const truth = await page.evaluate(async (glass) => {
@@ -269,6 +269,7 @@ async function runCase(browser, base, c, idleFrom = null) {
     // The idle glass's own callbacks against one edit's CPU, both from this run on this machine: a figure the runner's
     // speed largely cancels out of, where a constant calibrated on one machine did not (#23).
     idle_seconds: idle.seconds, idle_share: idle.glass_ms / q(cpus, 0.5), idle_extra: idle.extra,
+    idle_settle_ms: idle.settle_ms, idle_settled: idle.settled,
     idle_extra_why: idle.extra_why, idle_dom: idle.dom, errors,
   };
 }
@@ -294,8 +295,9 @@ function verdict(r, limits) {
   if (r.p95 > l.p95_ms) wall(`p95 ${r.p95.toFixed(1)} ms over the limit ${l.p95_ms} ms`);
   if (r.drag_max_frame > l.drag_frame_ms) wall(`a drag frame of ${r.drag_max_frame.toFixed(1)} ms, over ${l.drag_frame_ms} ms`);
   if (!r.idle_renders) hard("an idle glass asked the renderer for no frame at all: its clock would stop");
-  if (r.idle_renders > l.idle_renders) hard(`an idle glass asked the renderer for ${r.idle_renders} frames in ${r.idle_seconds} s, over ${l.idle_renders}`);
-  if (r.idle_share > l.idle_share) hard(`an idle glass spends ${r.idle_share.toFixed(2)} of one edit's main-thread CPU time, over ${l.idle_share}`);
+  const never = r.idle_settled ? "" : ` (it never parked in the ${SETTLE_MS} ms before the span, so the span holds its settle)`;
+  if (r.idle_renders > l.idle_renders) hard(`an idle glass asked the renderer for ${r.idle_renders} frames in ${r.idle_seconds} s, over ${l.idle_renders}${never}`);
+  if (r.idle_share > l.idle_share) hard(`an idle glass spends ${r.idle_share.toFixed(2)} of one edit's main-thread CPU time, over ${l.idle_share}${never}`);
   if (r.idle_extra > l.idle_extra) hard(`an idle page ran ${r.idle_extra} animation frames or timers (${r.idle_extra_why}) beyond the glass's own ${r.idle_steps}, over ${l.idle_extra}`);
   return fails;
 }
@@ -315,7 +317,7 @@ try {
       const r = await runCase(browser, base, c, attempt > 1 ? report.at(-1).idle : null);
       r.attempt = attempt;
       report.push(r);
-      console.log(`${r.case}${attempt > 1 ? ` (attempt ${attempt})` : ""}: edits ${r.edits} p50 ${f(r.p50)} p95 ${f(r.p95)} max ${f(r.max)} ms, main-thread CPU p50 ${f(r.cpu_p50)} p95 ${f(r.cpu_p95)} ms | frames checked ${r.frames_checked}, disagreeing ${r.frames_disagreeing} | drag max frame ${f(r.drag_max_frame)} ms (raw ${f(r.drag_raw_max_frame)}; most work in one ${f(r.drag_max_work)} ms), over 20 ms ${r.drag_frames_over_20ms}/${r.drag_frames} | idle renders ${r.idle_renders} in ${r.idle_steps} callbacks over ${r.idle_seconds} s, glass CPU ${f(r.idle_glass_ms)} ms = ${r.idle_share.toFixed(2)} of an edit's (main thread ${f(r.idle_task_ms)} ms), extra ${r.idle_extra} (${r.idle_extra_why}), DOM ${r.idle_dom}`);
+      console.log(`${r.case}${attempt > 1 ? ` (attempt ${attempt})` : ""}: edits ${r.edits} p50 ${f(r.p50)} p95 ${f(r.p95)} max ${f(r.max)} ms, main-thread CPU p50 ${f(r.cpu_p50)} p95 ${f(r.cpu_p95)} ms | frames checked ${r.frames_checked}, disagreeing ${r.frames_disagreeing} | drag max frame ${f(r.drag_max_frame)} ms (raw ${f(r.drag_raw_max_frame)}; most work in one ${f(r.drag_max_work)} ms), over 20 ms ${r.drag_frames_over_20ms}/${r.drag_frames} | idle renders ${r.idle_renders} in ${r.idle_steps} callbacks over ${r.idle_seconds} s, glass CPU ${f(r.idle_glass_ms)} ms = ${r.idle_share.toFixed(2)} of an edit's (main thread ${f(r.idle_task_ms)} ms), extra ${r.idle_extra} (${r.idle_extra_why}), DOM ${r.idle_dom}, parked after ${r.idle_settle_ms} ms${r.idle_settled ? "" : " (never)"}`);
       for (const [k, v] of Object.entries(r.byKind)) console.log(`    ${k.padEnd(8)} n ${v.n} p50 ${f(v.p50)} p95 ${f(v.p95)} CPU p95 ${f(v.cpu_p95)}`);
       for (const lf of r.drag_long_frames.slice(0, 5)) console.log(`    long drag frame ${f(lf.dt)} ms (frame ${lf.at} of its drag), main-thread work ${f(lf.cpu)} ms`);
       console.log(`    busiest drag frames: ${r.drag_busiest.map((x) => `${f(x.cpu)} ms (frame ${x.at}, ${f(x.dt)} ms long)`).join(", ")}`);

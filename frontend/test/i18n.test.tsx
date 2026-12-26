@@ -7,6 +7,7 @@ import { mockApi } from "../src/api/mock";
 import { STRINGS, addCatalogue, pickLanguage, translator, type Key } from "../src/i18n";
 import { format, parse } from "../src/i18n/icu";
 import { CLOSE, OPEN, pseudo } from "../src/i18n/pseudo";
+import { refusal } from "../src/store/RatingInput";
 import { fakeHass } from "./fixtures";
 
 afterEach(cleanup);
@@ -61,6 +62,36 @@ describe("the editor's catalogues (display-fleet's translation contract)", () =>
     expect(err).toBeInstanceOf(ApiError);
     expect(err.message).toBe("Es gibt kein Design d1.");
     expect([err.key, err.placeholders]).toEqual(["no_design", { design_id: "d1" }]);
+  });
+
+  // What home-assistant-js-websocket 9.11 rejects with (dist/messages.js `error`, dist/errors.js): a result around the
+  // error, or a bare number.
+  const result = (code: number | string, message: string) => ({ type: "result", success: false, error: { code, message } });
+  const failing = (thrown: unknown, language = "en") => wsApi(() => Object.assign(fakeHass(), {
+    locale: { language }, callWS: async () => { throw thrown; }, connection: { subscribeMessage: async () => { throw thrown; } },
+  }));
+
+  it("a lost connection says so and what to do, in HA's language, for a call and a subscription", async () => {
+    for (const thrown of [result(3, "Connection lost"), 3]) for (const [lang, said] of [["en", /connection to Home Assistant was lost.*reload this page/], ["de", /Verbindung zu Home Assistant ist abgebrochen.*lade diese Seite neu/]] as const) {
+      const api = failing(thrown, lang);
+      for (const err of [await api.listDesigns().catch((e) => e), await api.subscribeDesigns(() => {}).catch((e) => e)]) {
+        expect(err).toBeInstanceOf(ApiError);
+        expect(err.code).toBe("connection_lost");
+        expect(err.message).toMatch(said);
+        expect(refusal(translator(lang), err.code)).toBe(err.message);
+      }
+    }
+  });
+
+  it("no code of the websocket library, nor an error of an unknown shape, reads as an object or a bare number", async () => {
+    for (const code of [1, 2, 3, 4, 5, 6, 99]) for (const thrown of [result(code, "x"), code]) {
+      const { message, code: name } = await failing(thrown).listDesigns().catch((e) => e);
+      for (const said of [message, refusal(translator("en"), name)]) expect(said, String(code)).toMatch(/^[a-zH].{20,}/);
+    }
+    expect((await failing(2).listDesigns().catch((e) => e)).message).toMatch(/sign in again/);
+    for (const thrown of [{}, undefined, null, { error: {} }]) expect((await failing(thrown).listDesigns().catch((e) => e)).message).toMatch(/does not know \(unknown_error\)/);
+    expect((await failing(new Error("boom")).listDesigns().catch((e) => e)).message).toBe("boom");
+    expect(await failing(result("not_found", "Gone.")).listDesigns().catch((e) => e)).toMatchObject({ code: "not_found", message: "Gone." });
   });
 
   it("smoke: with HA in German the Displays page speaks German", async () => {
