@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ### Added
 - A panel's firmware updates from Home Assistant: a release that ships panel firmware gives each panel it fits an update entity (*Firmware update*), which installs the signed image over the home network with one press and shows the progress, a rollback's reason or the panel's refusal. Such a panel then asks no online store. This version ships no firmware yet, so nothing changes until one does.
+- A panel that shows a pairing code is listed under *Displays → Panels*, and its code is entered there.
 
 ### Changed
 - The README's installation starts from a Home Assistant with nothing in it: the Marketplace, or five commands that a test runs on every change, then the set-up step that puts *Displays* in the sidebar. It says first that this is an early preview and what does not work yet.

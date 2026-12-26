@@ -110,7 +110,9 @@
       "cannot_listen": "The broker could not open its port. The log names the reason.",
       "unavailable": "The broker could not start; Settings → Repairs says why.",
       "code_wrong": "The code does not match. Check the panel and try again.",
-      "code_renewed": "The code was wrong three times, so the panel shows a new one. Enter the new code."
+      "code_renewed": "The code was wrong three times, so the panel shows a new one. Enter the new code.",
+      "code_replaced": "The code did not match, so the panel shows a new one. Enter the new code.",
+      "join_busy": "Another attempt to add this panel is still running. Wait a moment, then try again."
     },
     "abort": {
       "already_configured": "Device is already configured",
@@ -128,7 +130,8 @@
       "reauth_successful": "Re-authentication was successful",
       "local_broker_ready": "The broker runs at {uri}. Next: open Displays → Install a panel; the install link gives the panel this broker and its own login.",
       "local_broker_off": "The broker is off. Panels that used it go offline until they get another broker.",
-      "join_gone": "The panel stopped waiting. Open its setup screen again."
+      "join_gone": "The panel stopped waiting. Open its setup screen again.",
+      "join_declined": "The code was right, but the panel could not keep its new login. Choose this Home Assistant on the panel again."
     },
     "create_entry": {
       "virtual": "Open [{link}]({link}) in the browser that should be the panel. It shows its room's screen; pick the room on the device page. The link holds no password."
@@ -948,6 +951,21 @@
     },
     "firmware_refused": {
       "message": "{panel} did not install {version}: {why}. It keeps the firmware it runs."
+    },
+    "pairing_code_wrong": {
+      "message": "The code does not match. Check the panel and try again."
+    },
+    "pairing_code_renewed": {
+      "message": "The code did not match, so the panel shows a new one. Enter the new code."
+    },
+    "pairing_gone": {
+      "message": "The panel stopped waiting. Tap \"New code\" on the panel, then try again."
+    },
+    "pairing_busy": {
+      "message": "Another attempt to add this panel is still running. Wait a moment, then try again."
+    },
+    "pairing_declined": {
+      "message": "The code was right, but the panel could not keep its new login. Choose this Home Assistant on the panel again."
     }
   },
   "issues": {
