@@ -8,7 +8,7 @@ oder den kleinen Broker, den LumiLang in Home Assistant selbst betreibt. (In Eng
 
 | Schritt | Braucht |
 |---|---|
-| Die Integration installieren (HACS oder das Zip) | das Internet, einmal |
+| Die Integration installieren (Marketplace, HACS oder das Zip) | das Internet, einmal |
 | Ein Panel mit der Installationsseite flashen | das Internet, einmal: Seite und Firmware kommen aus dem Netz |
 | Der allererste Start des Panels | nichts: ohne Internet wartet es etwa 30 Sekunden auf die Uhr und erzeugt dann trotzdem seinen eigenen Schlüssel. Firmware vor dem 23.12.2026 braucht einmal das Internet |
 | Alles danach: Bildschirme, Tippen, Änderungen an der Anzeige | nur dein Heimnetz |
@@ -26,8 +26,26 @@ einem simulierten Panel; noch nicht auf einem echten Gerät.
 
 ## 1. Die Integration installieren
 
-1. HACS → drei Punkte → *Benutzerdefinierte Repositories* → dieses Repository als *Integration* hinzufügen → *Herunterladen*.
-2. Home Assistant neu starten (Einstellungen → System → drei Punkte → *Neu starten*).
+Dies ist eine frühe Vorschau. Installieren und Hinzufügen eines Panels sind mit einem simulierten Panel getestet, noch
+nicht mit einem echten Board. Der Store mit fertigen Bildschirmen ist noch nicht offen, und für Bildschirme von deiner
+eigenen KI sind Einstellungen nötig, die diese Anleitung nicht beschreibt.
+
+- Home Assistant 2026.11 oder neuer: Einstellungen → *Marketplace* → Repository per Link hinzufügen, mit
+  `https://github.com/lumilang/lumilang-homeassistant`. Dafür brauchst du einmal ein kostenloses GitHub-Konto.
+- Jede Version, ohne Konto: Öffne ein Terminal in Home Assistant (Home Assistant OS: Einstellungen → *Apps*, früher
+  *Add-ons*, dort **Terminal & SSH** installieren und starten; Container: `docker exec -it homeassistant bash`) und füge ein:
+  ```sh
+  cd /config
+  wget -O lumilang.zip https://github.com/lumilang/lumilang-homeassistant/releases/latest/download/lumilang.zip
+  mkdir -p custom_components/lumilang
+  unzip -o lumilang.zip -d custom_components/lumilang
+  rm lumilang.zip
+  ```
+- Ältere Versionen mit HACS, das in Home Assistant nicht enthalten ist: HACS → drei Punkte → *Benutzerdefinierte
+  Repositories* → dieses Repository als *Integration* hinzufügen → *Herunterladen*.
+
+Starte Home Assistant danach neu (Einstellungen → System → drei Punkte → *Neu starten*). *Displays* erscheint erst nach dem
+nächsten Schritt, nicht schon nach dem Neustart.
 
 ## 2. Den Broker wählen
 
