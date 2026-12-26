@@ -21,6 +21,10 @@ jobs:
       firmware: ${{ steps.heads.outputs.firmware }}
       interfaces: ${{ steps.heads.outputs.interfaces }}
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          sparse-checkout: deps
+          persist-credentials: false
       - id: heads
         env:
           TOKEN: ${{ secrets.LUMILANG_READ_TOKEN }}
@@ -30,10 +34,11 @@ jobs:
           GIT_CONFIG_VALUE_0="Authorization: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
           echo "::add-mask::$GIT_CONFIG_VALUE_0"
           export GIT_CONFIG_VALUE_0
-          for repo in firmware interfaces; do
-            sha=$(git ls-remote "https://github.com/lumilang/lumilang-$repo.git" refs/heads/main | cut -f1)
-            [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "lumilang-$repo: no main"; exit 1; }
-            echo "$repo=$sha" >> "$GITHUB_OUTPUT"
+          source=$(python3 -c 'import json; print(json.load(open("deps/lumilang.json"))["source"])')
+          for name in "firmware=${source%@*}" interfaces=lumilang/lumilang-interfaces; do
+            sha=$(git ls-remote "https://github.com/${name#*=}.git" refs/heads/main | cut -f1)
+            [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "${name#*=}: no main"; exit 1; }
+            echo "${name%%=*}=$sha" >> "$GITHUB_OUTPUT"
           done
   build:
     needs: heads

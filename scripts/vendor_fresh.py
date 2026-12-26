@@ -71,7 +71,7 @@ def behind(built: Path, tools: Path, interfaces: str) -> list[str]:
     if differ:
         lines.append(
             f"- virtual-panel.tgz is {bundle_json(shipped)['fw']}, firmware main builds {bundle_json(made)['fw']}"
-            f" ({', '.join(differ)} differ): set deps/lumilang.json's commit to {bundle_json(made)['commit']}, then"
+            f" ({', '.join(differ)} differ): set the commit in deps/lumilang.json's source to {bundle_json(made)['commit']}, then"
             " `scripts/lumilang_build.sh FIRMWARE OUT && scripts/vp_pin_check.py OUT --refresh`, then set the two"
             " constants it prints"
         )

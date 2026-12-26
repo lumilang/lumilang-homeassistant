@@ -1,6 +1,4 @@
 {
-  "name": "lumilang-firmware",
-  "url": "https://github.com/lumilang/lumilang-firmware.git",
-  "commit": "1421373e4cac3cf0bbb2568f25e7ec3a27cf4d58",
-  "note": "CI builds the virtual panel's renderer and the `ha` library from this commit and the lumilang-engine and lumilang-tools commits it pins as submodules (scripts/lumilang_build.sh); the shipped integration still fetches both from frontend.py's and library.py's INDEX."
+  "source": "lumilang/lumilang-firmware-next@fd362b4cea8221214e3ac4edfaf3540a6e8e4dae",
+  "note": "CI builds the virtual panel's renderer and the `ha` library from this commit of the panel firmware and the lumilang-engine and lumilang-tools commits it pins as submodules (scripts/lumilang_build.sh). The firmware's public home is lumilang/lumilang-firmware from its first public release; `source` is the only line to change then."
 }
