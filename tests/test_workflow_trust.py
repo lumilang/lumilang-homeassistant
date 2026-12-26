@@ -112,7 +112,7 @@ def test_every_outside_action_and_workflow_is_pinned_at_a_commit(path):
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
 def test_a_workflow_grants_no_write_to_all_its_jobs(path):
     granted = yaml.safe_load(path.read_text("utf-8")).get("permissions")
-    assert granted == "read-all" or isinstance(granted, dict) and set(granted.values()) <= {"read", "none"}, (
+    assert granted == "read-all" or (isinstance(granted, dict) and set(granted.values()) <= {"read", "none"}), (
         f"{path.name}: declare read-only or empty permissions at the top; a job asks for more"
     )
 
