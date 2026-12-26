@@ -283,11 +283,11 @@ class OldPort:
         addresses = await async_lan_addresses(self.hass)
         if not addresses:
             _LOGGER.warning("local broker: no LAN address for the old port %s; its panels cannot reach it", self.port)
-            return
-        try:
-            await self.state.link.async_start_tcp(addresses, self.port)
-        except OSError as err:  # taken by another program: the panels on it stay offline until it is free again
-            _LOGGER.warning("local broker: the old port %s is not open: %s", self.port, err)
+        else:
+            try:
+                await self.state.link.async_start_tcp(addresses, self.port)
+            except OSError as err:  # taken by another program: the panels on it stay offline until it is free again
+                _LOGGER.warning("local broker: the old port %s is not open: %s", self.port, err)
         self._async_notice()
 
     @callback
