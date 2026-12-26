@@ -6,7 +6,7 @@ import { thumbScale } from "../editor/Glass";
 import type { CompilerInfo } from "../compile/index";
 import { RenderedThumb, useDrawInfo } from "../setup/draw";
 import type { HassEntityState } from "../hass";
-import { CUSTOM_DPI, CUSTOM_PX, boardOfPanel as panelBoard, customBoard, customId, glassOf, inches, mm, productBoards, recommended, type Glass } from "../model/boards";
+import { CUSTOM_DPI, CUSTOM_PX, allPriced, boardOfPanel as panelBoard, customBoard, customId, glassOf, inches, mm, productBoards, recommended, type Glass } from "../model/boards";
 import { newTile } from "../model/tiles";
 import { demoStates } from "../setup/demo";
 import { gridFor } from "../model/layout";
@@ -59,7 +59,7 @@ export function BoardPicker({ onClose, onNext, initial, taken = [], panels = [],
   const info = useDrawInfo(api);
   const why = useIssueTitle();
   const list = productBoards(boards);
-  const priced = list.every((b) => b.price_usd != null); // as in the comparison: a price on one model alone misleads
+  const priced = allPriced(list);
   const rec = recommended(list);
   const was = initial?.board ? glassOf(initial.board) : null;
   // The user's own panels come first: one showing no display yet is chosen, and the new display goes on it at Finish.

@@ -166,7 +166,8 @@ describe("the GPU drawing modes (display-fleet WEB-109)", () => {
   });
 
   it("asks for no drawing modes of a bundle that Home Assistant says has none", async () => {
-    const m = page({ mirror: "disp-b2", page: true }, { is_admin: true }, `${GPU_BUNDLE}./`, false);
+    const elsewhere = `${GPU_BUNDLE}./`; // another address for the same files: the page keeps each bundle by its address
+    const m = page({ mirror: "disp-b2", page: true }, { is_admin: true }, elsewhere, false);
     await m.connected();
     await vi.waitFor(() => expect((m.el as any)._panel).toBeTruthy());
     expect(m.q(".modes").hidden).toBe(true);

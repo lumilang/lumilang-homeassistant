@@ -168,9 +168,9 @@ async def test_the_shipped_renderer_is_the_pinned_one(hass, ws, aioclient_mock, 
     """vendor/virtual-panel.tgz as installed: it unpacks, names VIRTUAL_FW and is served, with no network."""
     reply = await bundle(ws)
     assert reply["success"], reply
-    meta = json.loads(await (await (await hass_client()).get(reply["result"]["url"] + "bundle.json")).read())
-    assert meta["fw"] == frontend.VIRTUAL_FW
     client = await hass_client()
+    meta = json.loads(await (await client.get(reply["result"]["url"] + "bundle.json")).read())
+    assert meta["fw"] == frontend.VIRTUAL_FW
     served = await client.get(reply["result"]["url"] + "draw_mode.js")
     assert reply["result"]["drawing_modes"] is (served.status == 200), "the page asks for draw_mode.js by this answer"
     assert aioclient_mock.call_count == 0

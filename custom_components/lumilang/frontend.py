@@ -158,7 +158,7 @@ class Bundles:
                     await self.hass.async_add_executor_job(_precompress, folder)
                 url = f"{STATIC}/virtual-panel/{slug}"
                 await self.hass.http.async_register_static_paths([StaticPathConfig(url, str(folder), True)])
-                self.has_drawing_modes = await self.hass.async_add_executor_job((folder / "draw_mode.js").is_file)
+                self.has_drawing_modes = await self.hass.async_add_executor_job((folder / GPU_FILES[0]).is_file)
                 self.has_2x = await self.hass.async_add_executor_job((folder / "render-2x.wasm").is_file)
                 self._url = url + "/"
         return self._url
