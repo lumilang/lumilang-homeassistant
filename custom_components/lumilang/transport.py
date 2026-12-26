@@ -1,8 +1,4 @@
-"""How the integration reaches a panel: the broker inside Home Assistant, or a fleet broker.
-
-There is no transport of Home Assistant's own MQTT: a panel on that broker is reached through the same
-`WsTransport`, because the broker relays to it (wslink_relay.py). One route in, so no consumer can drift.
-"""
+"""How the integration reaches a panel: the broker inside Home Assistant, HA's own MQTT, or a fleet broker."""
 
 from __future__ import annotations
 
@@ -13,6 +9,7 @@ import logging
 import ssl
 from typing import Any, Protocol
 
+from homeassistant.components import mqtt
 from homeassistant.core import HomeAssistant, callback
 
 from . import messages
@@ -37,6 +34,36 @@ class Transport(Protocol):
         """Call `cb` each time the client is connected to the broker again; the result stops it."""
 
 
+class HaMqttTransport:
+    """Home Assistant's own MQTT client, for a panel a person pointed at that broker by hand. Nothing a panel on the
+    WebSocket sends or reads passes here (HA-105)."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+
+    async def async_subscribe(self, topic: str, cb: MessageCallback) -> Callable[[], None]:
+        if not await mqtt.async_wait_for_mqtt_client(self.hass):
+            raise messages.error("mqtt_not_set_up")
+
+        @callback
+        def on_message(msg: mqtt.ReceiveMessage) -> None:
+            payload = msg.payload if isinstance(msg.payload, str) else msg.payload.decode("utf8", "replace")
+            cb(msg.topic, payload, msg.retain)
+
+        return await mqtt.async_subscribe(self.hass, topic, on_message, qos=1)
+
+    async def async_publish(self, topic: str, payload: str, retain: bool = False, qos: int = 1) -> None:
+        await mqtt.async_publish(self.hass, topic, payload, qos=qos, retain=retain)
+
+    def async_listen_connected(self, cb: Callable[[], None]) -> Callable[[], None]:
+        @callback
+        def changed(connected: bool) -> None:
+            if connected:
+                cb()
+
+        return mqtt.async_subscribe_connection_status(self.hass, changed)
+
+
 class WsTransport:
     """The WebSocket link's broker, in this process: HA's side of the panels that dial in (HA-62)."""
 
@@ -46,16 +73,14 @@ class WsTransport:
     async def async_subscribe(self, topic: str, cb: MessageCallback) -> Callable[[], None]:
         from paho.mqtt.client import topic_matches_sub
 
-        def deliver(msg_topic: str, payload: bytes, retain: bool) -> None:
-            # Retained only where a broker says so: a replay to a new subscriber, never a live message (MQTT 3.1.1).
+        def deliver(msg_topic: str, payload: bytes, _retain: bool) -> None:
             if topic_matches_sub(topic, msg_topic):
-                cb(msg_topic, payload.decode("utf8", "replace"), retain)
+                cb(msg_topic, payload.decode("utf8", "replace"), False)  # live, as a broker forwards it
 
         for msg_topic, (kept, _qos) in list(self.link.retained.items()):  # retained first, no gap before live
             if topic_matches_sub(topic, msg_topic):
                 cb(msg_topic, kept.decode("utf8", "replace"), True)
         self.link.listeners.append(deliver)
-        self.link.replay(topic)  # and what a broker behind the link kept, which reaches `deliver` like any message
 
         @callback
         def unsubscribe() -> None:
@@ -68,8 +93,7 @@ class WsTransport:
         await self.link.async_publish(topic, payload.encode(), retain, qos)
 
     def async_listen_connected(self, cb: Callable[[], None]) -> Callable[[], None]:
-        # This broker never drops Home Assistant; the broker it relays to can, and the link says when it is back.
-        return self.link.listen_back(cb)
+        return lambda: None  # the broker is in this process: it never drops HA
 
 
 @dataclass(frozen=True)

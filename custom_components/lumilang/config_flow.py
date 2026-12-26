@@ -11,10 +11,8 @@ import logging
 import math
 import re
 import secrets
-import time
 from typing import Any
 
-from homeassistant.components import persistent_notification
 from homeassistant.config_entries import (
     SOURCE_IGNORE,
     SOURCE_REAUTH,
@@ -34,9 +32,7 @@ from homeassistant.helpers import (
     entity_registry as er,
     selector,
 )
-from homeassistant.helpers.discovery_flow import DiscoveryKey
 from homeassistant.helpers.network import NoURLAvailableError
-from homeassistant.helpers.service_info.mqtt import MqttServiceInfo
 from homeassistant.setup import async_setup_component
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
@@ -56,16 +52,14 @@ from . import (
     themes,
     wslink,
 )
-from .ai import SETTINGS, Settings, agents_with_api
+from .ai import SETTINGS, agents_with_api
 from .camera_feed import HTTPS_DOCS, base_url
 from .const import (
     ANNOUNCE_SUB,
-    AUTO_ADD_PER_HOUR,
     BOARD_AUTO,
     BOARD_CUSTOM,
     CONF_ANNOUNCE,
     CONF_AREA,
-    CONF_ASK_BEFORE_ADDING,
     CONF_BOARD,
     CONF_BROKER,
     CONF_CLOUD,
@@ -92,7 +86,6 @@ from .const import (
     TRANSPORT_FLEET,
     TRANSPORT_VIRTUAL,
     TRANSPORT_WS,
-    UP_ANNOUNCE,
 )
 from .lumilang import LumiLangError
 from .spec import SpecError
@@ -102,21 +95,15 @@ from .transport import (
     BrokerConfig,
     FleetTransport,
     Transport,
-    WsTransport,
 )
 
 _LOGGER = logging.getLogger(__name__)
 COLLECT_SECONDS = 2.0
-PROPOSE_SECONDS = 0.5  # the Add dialog's look at the broker: retained announces arrive at once
-PROPOSE_WAIT = 5.0  # s; an MQTT client that is not up yet must not hold the dialog
 SCREEN_KEYS = (CONF_TEMPLATE, "entities", "entity", "title")
 # HA's namespace for virtual panel ids: the relay lets a browser be no other.
 VIRTUAL_ID = re.compile(r"v\d{8}")
-# Ids a board announced this run, on HA's broker or a fleet one: never a browser's.
+# Ids a board announced this run: never a browser's.
 BOARDS: HassKey[set[str]] = HassKey(f"{DOMAIN}_boards")
-# When panels were last added without a dialog (time.monotonic).
-AUTO_ADDED: HassKey[list[float]] = HassKey(f"{DOMAIN}_auto_added")
-CONF_AUTOMATIC = "automatic"  # the options field; the stored setting says the opposite
 SIDEBAR = "/lumilang"  # a contract: the sidebar page (V3) serves this path and reads `?panel=`
 PREDECESSOR = "display_fleet"
 OTHER = "other"  # the pick list's way back to the menu: a virtual panel, an account
@@ -286,14 +273,6 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
 
     # --- discovery -----------------------------------------------------------
 
-    async def async_step_mqtt(self, discovery_info: MqttServiceInfo) -> ConfigFlowResult:
-        """A panel announced itself on HA's broker."""
-        announce = parse_announce(discovery_info.topic, discovery_info.payload)
-        if announce is None:
-            return self.async_abort(reason="invalid_discovery_info")
-        # A retained announce may be stale or left by anyone: only one heard live is added unasked.
-        return await self._discovered(announce, TRANSPORT_WS, None, automatic=not discovery_info.retain)
-
     async def async_step_integration_discovery(self, discovery_info: dict[str, Any]) -> ConfigFlowResult:
         """A panel announced itself on a fleet broker another entry already uses, or claimed its install link."""
         if "adopt" in discovery_info:
@@ -356,7 +335,7 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def _discovered(
-        self, announce: dict[str, Any], transport: str, broker: dict[str, Any] | None, automatic: bool = False
+        self, announce: dict[str, Any], transport: str, broker: dict[str, Any] | None
     ) -> ConfigFlowResult:
         self.hass.data.setdefault(BOARDS, set()).add(announce["id"])
         if moved := moved_entry(self._async_current_entries(include_ignore=False), announce):
@@ -372,31 +351,7 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
         if installs and (installs.is_reserved(announce["id"]) or installs.is_reserved(announce.get("account"))):
             # From an install link: it adopts itself when its live, claimed announce comes (install.py).
             return self.async_abort(reason="awaiting_claim")
-        if automatic and await self._async_may_add_automatically():
-            return await self._async_add_automatically()
         return await self.async_step_confirm()
-
-    async def _async_may_add_automatically(self) -> bool:
-        """Only a panel that can be driven, on HA's own broker, while the setting is on and under the hourly limit."""
-        settings = self.hass.data.get(SETTINGS)
-        if settings is None:  # the first panel of an install: the integration is not set up yet
-            settings = Settings(self.hass)
-            await settings.async_load()
-        if settings.data.get(CONF_ASK_BEFORE_ADDING):
-            return False
-        if self._announce.get("remote") is not True:
-            return False
-        recent = [moment for moment in self.hass.data.get(AUTO_ADDED, []) if time.monotonic() - moment < 3600]
-        self.hass.data[AUTO_ADDED] = recent
-        return len(recent) < AUTO_ADD_PER_HOUR
-
-    async def _async_add_automatically(self) -> ConfigFlowResult:
-        """The confirm step answered by its own suggestions, and a notification that says what happened."""
-        self.hass.data[AUTO_ADDED].append(time.monotonic())
-        message = await messages.async_text(self.hass, "added_automatically", name=self._label)
-        title = await messages.async_text(self.hass, "adopted_title")
-        persistent_notification.async_create(self.hass, message, title, f"{DOMAIN}_added_{self._announce['id']}")
-        return self._create(_guess_area(self.hass, self._label), name=self._label)
 
     async def _async_announced(self, announce: dict[str, Any], transport: str, broker: dict[str, Any] | None) -> None:
         self._announce, self._transport, self._broker = announce, transport, broker
@@ -430,11 +385,6 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
         }
         if self._broker:
             data[CONF_BROKER] = self._broker
-        if self._transport == TRANSPORT_WS:  # removing the entry offers the panel again, once it announces anew
-            self.context.setdefault(
-                "discovery_key",
-                DiscoveryKey(domain="mqtt", key=f"{TOPIC_ROOT}/{self._announce['id']}/{UP_ANNOUNCE}", version=1),
-            )
         data |= {k: v for k, v in self._extra.items() if v}
         return self.async_create_entry(title=self._apart(name or self._default_name(area)), data=data, **finish)
 
@@ -456,9 +406,9 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
     # --- by hand -------------------------------------------------------------
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Panels waiting on the broker first, picked with one click; the menu when none is."""
+        """Panels that show a code first, picked with one click; the menu when none does."""
         await self._async_set_up()  # a first install has no broker yet, and a panel waiting on it is the point
-        self._found = await self._async_announcing()
+        self._found = self._showing()
         if self._choices():
             self._transport, self._other = TRANSPORT_WS, True
             return await self.async_step_pick()
@@ -469,16 +419,10 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
         # broker instead of this Home Assistant. Nothing else asks about a broker (HA-105).
         return self.async_show_menu(step_id="user", menu_options=["virtual", "esp", "fleet", "link"])
 
-    async def _async_announcing(self) -> dict[str, dict[str, Any]]:
-        """The announces the broker has now; none when it is off or too slow to hold the dialog."""
-        state = self.hass.data.get(wslink.WSLINK)
-        if state is None or not state.on:
-            return {}
-        try:
-            async with asyncio.timeout(PROPOSE_WAIT):
-                return await collect_announces(WsTransport(state.link), PROPOSE_SECONDS)
-        except (HomeAssistantError, TimeoutError):
-            return {}
+    def _showing(self) -> dict[str, dict[str, Any]]:
+        """The boards that show a code now: the only ones this Home Assistant adds from its own broker (SEC-36)."""
+        join = self.hass.data.get(discovery_lan.LAN)
+        return {panel_id: waiting.announce for panel_id, waiting in join.showing().items()} if join else {}
 
     def _by_last_seen(self, choices: dict[str, dict[str, Any]]) -> list[str]:
         """The panel ids, the one heard from most recently first, then the rest by id."""
@@ -613,7 +557,7 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
         if state is None or not state.on:
             return self.async_abort(reason="unavailable")
         self._transport = TRANSPORT_WS
-        self._found = await collect_announces(WsTransport(state.link))
+        self._found = self._showing()
         return await self.async_step_pick()
 
     async def _async_set_up(self) -> None:
@@ -681,7 +625,7 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
             await self.async_set_unique_id(panel_id, raise_on_progress=False)
             self._abort_if_unique_id_configured()
             await self._async_announced(choices[panel_id], self._transport, self._broker)
-            return await self.async_step_confirm()
+            return await (self.async_step_join() if self._transport == TRANSPORT_WS else self.async_step_confirm())
         options = [
             selector.SelectOptionDict(value=panel_id, label=await _async_entry_label(self.hass, choices[panel_id]))
             for panel_id in self._by_last_seen(choices)
@@ -713,7 +657,7 @@ class PanelOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return self.async_show_menu(
             step_id="init",
-            menu_options=["screen", "display", "ai", "store", "adding", "cloud", "studio", "identity", "setup_data"],
+            menu_options=["screen", "display", "ai", "store", "cloud", "studio", "identity", "setup_data"],
         )
 
     def _save(self, **changes: Any) -> ConfigFlowResult:
@@ -982,20 +926,6 @@ class PanelOptionsFlow(OptionsFlow):
                     }
                 ),
                 {CONF_STUDIO_ALLOWED: studio.data["allowed"], CONF_STUDIO_DOMAINS: kept.get("domains", [])},
-            ),
-        )
-
-    async def async_step_adding(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Whether a new panel on HA's own broker is added without a dialog (HA-91)."""
-        settings = self.hass.data[SETTINGS]
-        if user_input is not None:
-            await settings.async_set(**{CONF_ASK_BEFORE_ADDING: not user_input[CONF_AUTOMATIC]})
-            return self._save()
-        return self.async_show_form(
-            step_id="adding",
-            data_schema=self.add_suggested_values_to_schema(
-                vol.Schema({vol.Required(CONF_AUTOMATIC): selector.BooleanSelector()}),
-                {CONF_AUTOMATIC: not settings.data.get(CONF_ASK_BEFORE_ADDING)},
             ),
         )
 

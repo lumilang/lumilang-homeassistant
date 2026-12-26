@@ -15,6 +15,7 @@ from homeassistant.helpers import (
     config_validation as cv,
     device_registry as dr,
     entity_registry as er,
+    issue_registry as ir,
     llm,
 )
 from homeassistant.helpers.reload import async_integration_yaml_config
@@ -38,6 +39,7 @@ from . import (
     link,
     messages,
     preview,
+    repairs,
     seen,
     store,
     store_browse,
@@ -85,6 +87,7 @@ from .const import (
     TRANSPORT_FLEET,
     TRANSPORT_HA,
     TRANSPORT_VIRTUAL,
+    TRANSPORT_WS,
 )
 from .designs import DESIGNS, DesignStore
 from .files import FILES, ScreenFiles
@@ -400,9 +403,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: LumiLangConfigEntry) -> 
             raise ConfigEntryNotReady(str(err)) from err
         if transport.watch_unsub is None:
             await async_watch_fleet(hass, transport, entry.data[CONF_BROKER])
+    elif kind == TRANSPORT_HA:
+        # Only an entry an older version made: the panel dials that broker itself, and no new one is added there.
+        if not hass.config_entries.async_entries("mqtt"):
+            repairs.async_mqtt_missing(hass)
+            raise ConfigEntryNotReady("Home Assistant's MQTT integration is not set up")
+        ir.async_delete_issue(hass, DOMAIN, repairs.MQTT_MISSING)
+        transport = HaMqttTransport(hass)
     else:
-        # A panel on Home Assistant's own MQTT reads and writes the same topics on the same broker as one on the
-        # WebSocket, because the broker relays to it (wslink_relay.py): one route into the integration, not two.
         if not (state := hass.data[wslink.WSLINK]).on:
             raise ConfigEntryNotReady(f"The WebSocket link is unavailable: {state.reason}")
         transport = WsTransport(state.link)
@@ -484,11 +492,16 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await hass.data[INSTALLS].async_revoke(entry.data[CONF_PANEL_ID], entry.data.get(CONF_LOGIN))
     kind = entry.data.get(CONF_TRANSPORT, TRANSPORT_HA)
     state = hass.data.get(wslink.WSLINK)
-    if kind not in (TRANSPORT_VIRTUAL, TRANSPORT_FLEET) and state is not None and state.on:
+    cleared: Any = None
+    if kind == TRANSPORT_WS and state is not None and state.on:
+        cleared = WsTransport(state.link)
+    elif kind == TRANSPORT_HA and "mqtt" in hass.config.components:
+        cleared = HaMqttTransport(hass)
+    if cleared is not None:
         # HA's screen off the broker, so the panel shows its own "add me" screen again, not one whose taps go nowhere
         for leaf in (DN_DOC, DN_STATE, DN_REV, DN_THEME, DN_UPDATE):  # DN_UPDATE: its firmware follows the store again
             try:
-                await state.link.async_publish(f"{TOPIC_ROOT}/{entry.data[CONF_PANEL_ID]}/{leaf}", b"", True, 1)
+                await cleared.async_publish(f"{TOPIC_ROOT}/{entry.data[CONF_PANEL_ID]}/{leaf}", "", retain=True)
             except HomeAssistantError as err:
                 _LOGGER.warning("%s: %s not cleared: %s", entry.title, leaf, err)
     await wslink.async_revoke(hass, entry.data[CONF_PANEL_ID])

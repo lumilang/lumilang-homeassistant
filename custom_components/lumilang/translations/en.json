@@ -95,8 +95,7 @@
       "held_by_predecessor": "This panel is set up in an earlier integration that LumiLang replaces. Delete it there first, so only one integration drives it.",
       "moved": "This panel already has an entry. It now answers under its own id, and its entry, device and entities moved with it.",
       "awaiting_claim": "This panel was installed from an install link; it adds itself once it has proved that.",
-      "invalid_discovery_info": "The panel's announcement could not be read, so it cannot be added. Restart the panel to announce it again.",
-      "no_panels": "No unconfigured panel announced itself on this broker. Power the panel on and check that it reaches the broker, or install a new one under Displays → Install a panel.",
+      "no_panels": "No panel shows a code now. Power the panel on, connect it to your Wi-Fi and wait until it shows six digits, or install a new one under Displays → Install a panel.",
       "already_linked": "An account is already linked. Unlink it on the Displays page first.",
       "link_denied": "The link was denied, so no account is linked. Start again for a new code.",
       "link_expired": "The code expired before it was approved. Start again for a new one.",
@@ -123,7 +122,6 @@
           "display": "Panel model and look",
           "ai": "Design with Assist (every panel)",
           "store": "Read a store (every panel)",
-          "adding": "Adding new panels (every panel)",
           "setup_data": "Delete what this Home Assistant sent",
           "cloud": "Connect your own AI (every panel)",
           "studio": "LumiLang studio (every panel)",
@@ -221,16 +219,6 @@
         },
         "data_description": {
           "store_url": "Its address, e.g. {example_url}; http or https only."
-        }
-      },
-      "adding": {
-        "title": "Adding new panels",
-        "description": "A panel that announces itself on Home Assistant's broker is added at once, named after its board, and a notification says how to rename it. Turn this off to be asked about each panel.",
-        "data": {
-          "automatic": "Add new panels automatically"
-        },
-        "data_description": {
-          "automatic": "Only panels that announce they can be driven are added, and at most ten an hour."
         }
       },
       "cloud": {
@@ -668,9 +656,6 @@
     "mosquitto_not_running": {
       "message": "The Mosquitto add-on is not running, so no panel login can be added."
     },
-    "rollback_failed": {
-      "message": "The Mosquitto add-on did not restart ({error}), and taking the new login out again failed too: {rollback}"
-    },
     "no_design": {
       "message": "There is no design {design_id}."
     },
@@ -924,16 +909,10 @@
       "message": "A panel on a LumiLang broker cannot be replaced from an install link."
     },
     "install_needs_address": {
-      "message": "Home Assistant has no address a panel can reach, so an install link cannot be made. Settings → Repairs says why; a linked LumiLang account brings a broker of its own."
+      "message": "Home Assistant has no address a panel can reach, so an install link cannot be made. Settings → Repairs says why."
     },
-    "install_needs_broker": {
-      "message": "Home Assistant has no MQTT broker, so a link for the app cannot be made. The app dials a broker directly: set the MQTT integration up, or link a LumiLang account, which brings a broker of its own."
-    },
-    "mqtt_not_connected": {
-      "message": "Home Assistant's MQTT broker did not answer."
-    },
-    "relay_waiting_full": {
-      "message": "Home Assistant's MQTT broker has not taken the {count} messages waiting for it."
+    "install_needs_websocket": {
+      "message": "This app cannot connect to Home Assistant yet: it speaks plain MQTT, and panels sign in over a WebSocket. Update the app, or install a board from Displays → Install a panel."
     },
     "pairing_code_wrong": {
       "message": "The code does not match. Check the panel and try again."
@@ -1106,13 +1085,9 @@
       "title": "{panel} put its rotation back",
       "description": "**Why:** you asked it for {asked} and nobody confirmed that on its glass in time, so the panel reverted: not confirmed on the panel.\n\n**Fix:** turn it again and touch the four corner targets the panel shows. This repair closes itself when a turn is confirmed."
     },
-    "relay_unreachable": {
-      "title": "LumiLang cannot reach Home Assistant's MQTT broker",
-      "description": "**Why:** the panels' messages are passed on to the broker Home Assistant's MQTT integration uses, and it did not take the connection: {reason}\n\n**Fix:** open Settings → Devices & services → MQTT and check that it is connected. Home Assistant serves the panels itself meanwhile, and takes the broker again as soon as it answers."
-    },
-    "relay_refused": {
-      "title": "Home Assistant's MQTT broker refused a panel's message",
-      "description": "**Why:** the broker took the connection but not a message: {reason}\n\n**Fix:** check under Settings → Devices & services → MQTT that its login may write the topics under `disp/`. Until it may, a panel shows what it last had."
+    "mqtt_missing": {
+      "title": "Panels from an earlier version need Home Assistant's MQTT integration",
+      "description": "**Why:** panels that an earlier version of LumiLang added dial the broker of Home Assistant's MQTT integration, and it is not set up.\n\n**Fix:** add it under Settings → Devices & services → Add integration → MQTT, or install the panel again under Displays → Install a panel. It then connects to Home Assistant itself and needs no MQTT integration."
     },
     "local_broker_old_port": {
       "title": "These panels still use the old port: {panels}",
@@ -1215,7 +1190,6 @@
       "panel_unnamed": "Display panel",
       "panel_virtual": "Virtual panel",
       "pick_other": "Add something else, such as a virtual panel or an account.",
-      "added_automatically": "{name} was added because it announced itself on Home Assistant's broker. To rename it, open its device page and choose the pencil icon. To be asked about new panels first, turn off adding them automatically in the integration's options.",
       "pick_entry": "{name} (id ending {id})",
       "pick_entry_sized": "{name}, {n}\" (id ending {id})"
     }

@@ -107,8 +107,8 @@ def _blocked(s: Sighting) -> str | None:
 
 
 class Sightings:
-    """Announce, status and health of every panel on HA's broker and the fleet brokers in use, and the panels that
-    wait for their code on the local broker (discovery_lan)."""
+    """Announce, status and health of every panel on the broker inside Home Assistant and the fleet brokers in use, and
+    the panels that wait for their code (discovery_lan)."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
@@ -389,7 +389,7 @@ async def async_setup(hass: HomeAssistant) -> Sightings:
 
 
 async def async_watch_link(hass: HomeAssistant, transport: Transport) -> None:
-    """The broker panels reach, whichever route carries them (wslink.py)."""
+    """The broker inside Home Assistant, which every panel added here signs in to (wslink.py)."""
     try:
         await hass.data[SEEN].async_watch(transport, TRANSPORT_WS)
     except HomeAssistantError as err:

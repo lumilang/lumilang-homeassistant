@@ -6,8 +6,8 @@ A panel reads only `disp/<its id>/dn/#` and writes only `disp/<its id>/up/#`, so
 panel to another: Home Assistant's publishes go to the one panel they name, and a panel's go to Home Assistant's
 listeners. Every connection is one task that reads, checks and handles one packet at a time, with a bound on
 everything it can make Home Assistant hold (bytes, packets per second, subscriptions, retained topics, queued output).
-Every message it hands on, from a panel or from Home Assistant, leaves through `Link.inbound` alone, so the route
-behind it (this broker, or the relay to the configured one) changes nothing a listener can see.
+Nothing here leaves for another broker: what a panel sends reaches Home Assistant's listeners in this process, and
+what a panel reads was published by this Home Assistant (HA-105).
 
 A panel signs in as `guest`, with no password, for GUEST_FOR s (SEC-36): with an id no login or panel holds, to join
 (publish its live `up/announce` and `up/adopt`, read its `dn/adopt`); with the id of a panel that joined on the LAN and
@@ -203,13 +203,6 @@ class WsConnection(Connection):
         await self.ws.send_bytes(data)
 
 
-def _panel_sent(topic: str) -> bool:
-    """A panel's own message, where a second hand-on would be a doubled tap; Home Assistant's `dn/` is not one: it
-    hears those back to learn what the broker kept."""
-    parts = topic.split("/")
-    return len(parts) > 3 and parts[0] == TOPIC_ROOT and parts[2] == "up"
-
-
 def topic_id(login: codec.Connect) -> str:
     """The id a panel's topics carry: its client id, or the id its will names when the client id only adds a
     `-suffix` to it (the phone app signs in as `<id>-android`, so it never replaces a board's own session)."""
@@ -322,7 +315,6 @@ class Link:
         self.secrets = secrets
         self.live: dict[str, Panel] = {}
         self.listeners: list[Callable[[str, bytes, bool], None]] = []
-        self.back: list[Callable[[], None]] = []  # called when the broker behind the link is reachable again
         self.retained: dict[str, tuple[bytes, int]] = {}
         self.waiting: deque[Connection] = deque()
         self.bad: dict[str, list[float]] = {}  # address to the times of its recent refused or silent CONNECTs
@@ -331,7 +323,6 @@ class Link:
         self.refused: set[tuple[str, str]] = set()  # logins already warned of why they were refused
         self.now: Callable[[], float] = time.monotonic
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.wslink_retained", private=True)
-        self.broker_relay: Any = None  # wslink_relay.Relay: the configured broker, when there is one
         self._tcp: asyncio.Server | None = None  # the old LAN port, only while panels are still on it
         self.tcp_port = 0
         self.moving: set[str] = set()  # the panels the old port is still kept for (HA-108)
@@ -370,60 +361,17 @@ class Link:
         }
 
     async def async_publish(self, topic: str, payload: bytes, retain: bool, qos: int) -> None:
-        """HA tells a panel something; on the relay it goes out and comes back, so it is handed on exactly once."""
+        """HA tells a panel something (or its own listeners, as a broker would): live, and kept if retained."""
         if retain:
-            self._remember(topic, payload, qos)
-        if self._relaying():
-            await self.broker_relay.async_publish(topic, payload, retain, qos)
-        else:
-            self.inbound(topic, payload, False, qos)
-
-    def _relaying(self) -> bool:
-        return self.broker_relay is not None and self.broker_relay.on
-
-    def _hand_on(self, topic: str, payload: bytes, retain: bool, qos: int) -> None:
-        """A panel's message, from a callback that cannot wait: out to the configured broker, or straight on."""
-        if self._relaying():
-            self.broker_relay.publish(topic, payload, retain, qos)
-        else:
-            self.inbound(topic, payload, False, qos)
-
-    def listen_back(self, cb: Callable[[], None]) -> Callable[[], None]:
-        """Call `cb` whenever the broker behind this link is reachable again; the result stops it."""
-        self.back.append(cb)
-        return lambda: cb in self.back and self.back.remove(cb)
-
-    def came_back(self) -> None:
-        """The relay's broker answers again: it may have lost what it held, so Home Assistant sends it afresh."""
-        for cb in list(self.back):
-            cb()
-
-    def inbound(self, topic: str, payload: bytes, retain: bool, qos: int = 1) -> None:
-        """Every message this broker hands on, whichever route brought it: HA's listeners and the panel it names.
-
-        `retain` marks a replay to a new subscriber, as a broker does; a live message is never retained, so no
-        listener can tell which route carried it.
-        """
-        if retain:
-            if _panel_sent(topic) and self.retained.get(topic, (None,))[0] == payload:
-                return  # the broker sent a panel's message again: every listener has had it once (HA-105)
-            self._remember(topic, payload, qos)  # what the configured broker holds, so a panel reads it here too
-        self.hear(topic, payload, retain)
+            if payload:
+                self.retained[topic] = (payload, min(qos, 1))
+            else:
+                self.retained.pop(topic, None)
+            self._store.async_delay_save(self._dn, SAVE_AFTER)
+        self.hear(topic, payload, False)
         parts = topic.split("/")
         if len(parts) > 2 and parts[0] == TOPIC_ROOT and (panel := self.live.get(parts[1])):
-            panel.deliver(topic, payload, min(qos, 1), retain)
-
-    def _remember(self, topic: str, payload: bytes, qos: int) -> None:
-        """A retained message, kept where it belongs: a panel's own up/ under its bound, HA's dn/ for the next start."""
-        parts = topic.split("/")
-        if len(parts) > 3 and parts[0] == TOPIC_ROOT and parts[2] == "up":
-            self._retain_up(parts[1], topic, payload, qos)
-            return
-        if payload:
-            self.retained[topic] = (payload, min(qos, 1))
-        else:
-            self.retained.pop(topic, None)
-        self._store.async_delay_save(self._dn, SAVE_AFTER)
+            panel.deliver(topic, payload, min(qos, 1), False)
 
     def forget(self, panel_id: str) -> None:
         """A removed panel: whatever is retained for it or from it goes."""
@@ -436,7 +384,7 @@ class Link:
     def panel_published(self, panel: Panel, packet: codec.Packet) -> None:
         if packet.retain:
             self._retain_up(panel.id, packet.topic, packet.payload, packet.qos)
-        self._hand_on(packet.topic, packet.payload, packet.retain, packet.qos)
+        self.hear(packet.topic, packet.payload, packet.retain)
 
     def _retain_up(self, panel_id: str, topic: str, payload: bytes, qos: int) -> None:
         if not payload:
@@ -456,16 +404,6 @@ class Link:
                 listener(topic, payload, retain)
             except Exception:  # one listener's fault must not keep the others from the message
                 _LOGGER.exception("local broker: a listener failed on %s", topic)
-
-    def replay(self, topic_filter: str) -> None:
-        """What a broker behind this one kept of what panels sent, for a listener that just arrived.
-
-        Only their own `up/` topics: what Home Assistant retained is in this broker already, and asking the other
-        one for it would hand it on a second time.
-        """
-        parts = topic_filter.split("/")
-        if (relay := self.broker_relay) is not None and len(parts) > 2 and parts[0] == TOPIC_ROOT:
-            relay.replay(f"{TOPIC_ROOT}/{parts[1]}/up/#")
 
     def guest_only(self, panel_id: str) -> bool:
         """The panel is signed in as a guest, so it holds no login and its card is what shows it (SEC-36)."""
@@ -616,7 +554,7 @@ class Link:
                     topic, message, retain, qos = panel.will
                     if retain:
                         self._retain_up(panel.id, topic, message, qos)
-                    self._hand_on(topic, message, retain, qos)
+                    self.hear(topic, message, retain)
                 panel.done.set()
                 if self.live.get(panel.id) is panel:
                     del self.live[panel.id]

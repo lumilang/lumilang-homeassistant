@@ -13,7 +13,7 @@ from homeassistant.helpers import issue_registry as ir
 import voluptuous as vol
 
 from . import fingerprint, wslink
-from .const import CONF_TRANSPORT, DN_DOC, DOMAIN, TRANSPORT_VIRTUAL
+from .const import CONF_PANEL_ID, CONF_TRANSPORT, DN_DOC, DOMAIN, TRANSPORT_HA, TRANSPORT_VIRTUAL
 from .frontend import ABOUT
 from .websocket import _loaded, found, panels
 
@@ -45,11 +45,21 @@ async def probe_dn(panel: Any) -> str | None:
     return "ok"
 
 
+def _on_ha_mqtt(hass: HomeAssistant) -> bool:
+    """Whether a missing MQTT integration matters: a panel an older version added still dials that broker."""
+    return any(
+        CONF_PANEL_ID in e.data and e.data.get(CONF_TRANSPORT, TRANSPORT_HA) == TRANSPORT_HA
+        for e in hass.config_entries.async_entries(DOMAIN)
+    )
+
+
 def _brokers(hass: HomeAssistant) -> list[dict[str, Any]]:
     out = []
-    if entries := hass.config_entries.async_entries("mqtt"):  # no panel needs it: the broker relays to it (HA-105)
+    if entries := hass.config_entries.async_entries("mqtt"):  # only panels an older version added are on it (HA-105)
         loaded = entries[0].state is ConfigEntryState.LOADED
         out.append({"kind": "ha", "state": "connected" if loaded and mqtt.is_connected(hass) else "down"})
+    elif _on_ha_mqtt(hass):
+        out.append({"kind": "ha", "state": "missing"})
     for key, transport in hass.data.get(DOMAIN, {}).get("fleet", {}).items():
         out.append(
             {"kind": "fleet", "broker": key.split("@", 1)[-1], "state": "connected" if transport.connected else "down"}

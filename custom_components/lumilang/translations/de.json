@@ -95,8 +95,7 @@
       "held_by_predecessor": "Dieses Panel ist in einer früheren Integration eingerichtet, die LumiLang ersetzt. Lösche es zuerst dort, damit nur eine Integration es steuert.",
       "moved": "Dieses Panel hat bereits einen Eintrag. Es meldet sich jetzt unter seiner eigenen Kennung, und Eintrag, Gerät und Entitäten sind mitgezogen.",
       "awaiting_claim": "Dieses Panel wurde über einen Installationslink eingerichtet; es fügt sich selbst hinzu, sobald es das nachgewiesen hat.",
-      "invalid_discovery_info": "Die Ankündigung des Panels konnte nicht gelesen werden, daher kann es nicht hinzugefügt werden. Starte das Panel neu, damit es sich erneut ankündigt.",
-      "no_panels": "Kein noch nicht eingerichtetes Panel hat sich an diesem Broker gemeldet. Schalte das Panel ein und prüfe, ob es den Broker erreicht, oder installiere ein neues unter Displays → Panel installieren.",
+      "no_panels": "Gerade zeigt kein Panel einen Code. Schalte das Panel ein, verbinde es mit deinem WLAN und warte, bis es sechs Ziffern zeigt, oder installiere ein neues unter Displays → Panel installieren.",
       "already_linked": "Es ist bereits ein Konto verknüpft. Trenne es zuerst auf der Seite Displays.",
       "link_denied": "Die Verknüpfung wurde abgelehnt, daher ist kein Konto verknüpft. Starte neu, um einen neuen Code zu erhalten.",
       "link_expired": "Der Code ist abgelaufen, bevor er bestätigt wurde. Starte erneut für einen neuen.",
@@ -123,7 +122,6 @@
           "display": "Panel-Modell und Aussehen",
           "ai": "Mit Assist entwerfen (alle Panels)",
           "store": "Einen Store lesen (alle Panels)",
-          "adding": "Neue Panels hinzufügen (alle Panels)",
           "setup_data": "Von diesem Home Assistant Gesendetes löschen",
           "cloud": "Eigene KI verbinden (alle Panels)",
           "studio": "LumiLang-Studio (alle Panels)",
@@ -247,16 +245,6 @@
         "data_description": {
           "studio_allowed": "Aus: Anfragen des Studios werden abgelehnt, und kein Panel folgt einem Studio-Bildschirm.",
           "studio_domains": "Jeder Wert, den ein Studio-Bildschirm liest, muss eine Entität dieser Typen sein; Vorlagen werden nie angenommen."
-        }
-      },
-      "adding": {
-        "title": "Neue Panels hinzufügen",
-        "description": "Ein Panel, das sich am Broker von Home Assistant meldet, wird sofort hinzugefügt und nach seinem Board benannt; eine Benachrichtigung sagt, wie du es umbenennst. Schalte dies aus, um bei jedem Panel gefragt zu werden.",
-        "data": {
-          "automatic": "Neue Panels automatisch hinzufügen"
-        },
-        "data_description": {
-          "automatic": "Hinzugefügt werden nur Panels, die melden, dass sie gesteuert werden können, und höchstens zehn pro Stunde."
         }
       }
     },
@@ -668,9 +656,6 @@
     "mosquitto_not_running": {
       "message": "Das Mosquitto-Add-on läuft nicht, daher kann keine Panel-Anmeldung hinzugefügt werden."
     },
-    "rollback_failed": {
-      "message": "Das Mosquitto-Add-on wurde nicht neu gestartet ({error}) und die neue Anmeldung konnte auch nicht wieder entfernt werden: {rollback}"
-    },
     "no_design": {
       "message": "Es gibt kein Design {design_id}."
     },
@@ -924,16 +909,10 @@
       "message": "Ein Panel an einem LumiLang-Broker lässt sich nicht über einen Installationslink ersetzen."
     },
     "install_needs_address": {
-      "message": "Home Assistant hat keine Adresse, die ein Panel erreichen kann, daher lässt sich kein Installationslink erstellen. Einstellungen → Reparaturen nennt den Grund; ein verbundenes LumiLang-Konto bringt einen eigenen Broker mit."
+      "message": "Home Assistant hat keine Adresse, die ein Panel erreicht, deshalb kann kein Installationslink erstellt werden. Einstellungen → Reparaturen nennt den Grund."
     },
-    "install_needs_broker": {
-      "message": "Home Assistant hat keinen MQTT-Broker, deshalb lässt sich kein Link für die App erstellen. Die App wählt einen Broker direkt: Richte die MQTT-Integration ein oder verbinde ein LumiLang-Konto, das einen eigenen Broker mitbringt."
-    },
-    "mqtt_not_connected": {
-      "message": "Der MQTT-Broker von Home Assistant hat nicht geantwortet."
-    },
-    "relay_waiting_full": {
-      "message": "Der MQTT-Broker von Home Assistant hat die {count} wartenden Nachrichten nicht angenommen."
+    "install_needs_websocket": {
+      "message": "Diese App kann sich noch nicht mit Home Assistant verbinden: Sie spricht einfaches MQTT, und Panels melden sich über ein WebSocket an. Aktualisiere die App, oder installiere ein Board unter Displays → Panel installieren."
     },
     "pairing_code_wrong": {
       "message": "Der Code stimmt nicht. Sieh auf das Panel und versuche es erneut."
@@ -1106,13 +1085,9 @@
       "title": "{panel} hat seine Drehung zurückgesetzt",
       "description": "**Warum:** Du hast {asked} verlangt, und niemand hat das rechtzeitig auf seinem Bildschirm bestätigt, daher hat das Panel zurückgedreht: nicht auf dem Panel bestätigt.\n\n**Lösung:** Drehe es noch einmal und tippe die vier Eckziele an, die das Panel zeigt. Diese Reparatur schließt sich selbst, sobald eine Drehung bestätigt ist."
     },
-    "relay_unreachable": {
-      "title": "LumiLang erreicht den MQTT-Broker von Home Assistant nicht",
-      "description": "**Warum:** Die Nachrichten der Panels werden an den Broker weitergegeben, den die MQTT-Integration von Home Assistant nutzt, und der hat die Verbindung nicht angenommen: {reason}\n\n**Lösung:** Öffne Einstellungen → Geräte & Dienste → MQTT und prüfe, ob er verbunden ist. Home Assistant bedient die Panels so lange selbst und nutzt den Broker wieder, sobald er antwortet."
-    },
-    "relay_refused": {
-      "title": "Der MQTT-Broker von Home Assistant hat eine Nachricht eines Panels abgewiesen",
-      "description": "**Warum:** Der Broker hat die Verbindung angenommen, eine Nachricht aber nicht: {reason}\n\n**Lösung:** Prüfe unter Einstellungen → Geräte & Dienste → MQTT, ob seine Anmeldung die Themen unter `disp/` schreiben darf. Bis dahin zeigt ein Panel, was es zuletzt hatte."
+    "mqtt_missing": {
+      "title": "Panels aus einer früheren Version brauchen die MQTT-Integration von Home Assistant",
+      "description": "**Warum:** Panels, die eine frühere Version von LumiLang hinzugefügt hat, wählen den Broker der MQTT-Integration von Home Assistant, und die ist nicht eingerichtet.\n\n**Lösung:** Füge sie unter Einstellungen → Geräte & Dienste → Integration hinzufügen → MQTT hinzu, oder installiere das Panel unter Displays → Panel installieren neu. Dann verbindet es sich mit Home Assistant selbst und braucht keine MQTT-Integration."
     },
     "local_broker_old_port": {
       "title": "Diese Panels nutzen noch den alten Port: {panels}",
@@ -1215,7 +1190,6 @@
       "panel_unnamed": "Display-Panel",
       "panel_virtual": "Virtuelles Panel",
       "pick_other": "Etwas anderes hinzufügen, etwa ein virtuelles Panel oder ein Konto.",
-      "added_automatically": "{name} wurde hinzugefügt, weil es sich am Broker von Home Assistant gemeldet hat. Zum Umbenennen öffne seine Geräteseite und wähle das Stiftsymbol. Um vor neuen Panels gefragt zu werden, schalte in den Optionen der Integration das automatische Hinzufügen aus.",
       "pick_entry": "{name} (ID endet auf {id})",
       "pick_entry_sized": "{name}, {n}\" (ID endet auf {id})"
     }

@@ -1,9 +1,8 @@
 """The broker panels reach (HA-62): MQTT over a WebSocket on Home Assistant's own HTTP server, and no port of its own.
 
-The route is `PATH` on HA's aiohttp app, so the broker adds no listening socket to the machine. Behind it sit two
-routes, and nobody is asked which: with Home Assistant's MQTT integration set up, panel traffic is relayed to that
-broker (wslink_relay.py); without one, this broker serves the panels itself. Either way the integration reads every
-message in one place, `wslink_broker.Link.inbound`.
+The route is `PATH` on HA's aiohttp app, so the broker adds no listening socket to the machine. It serves every panel in
+this process and has no way out to another broker: whether Home Assistant's MQTT integration is set up changes nothing,
+and no panel's message reaches the person's own MQTT server (HA-105).
 
 Anything wrong with the broker, for any cause, is `ws=off` with a reason and one repair; the route stays
 unregistered and the rest of the integration loads as before.
@@ -24,7 +23,6 @@ from homeassistant.components import network
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 
@@ -189,7 +187,6 @@ class WsLinkState:
 
     secrets: Secrets
     link: Any = None  # wslink_broker.Link when on
-    broker_relay: Any = None  # wslink_relay.Relay when on
     old_port: Any = None  # OldPort while an updated installation still has panels on the port it listened on
     reason: str = ""
 
@@ -229,11 +226,7 @@ async def async_setup(hass: HomeAssistant) -> None:
         return
     state.link = link
     ir.async_delete_issue(hass, DOMAIN, WS_UNAVAILABLE)
-    mod = await hass.async_add_import_executor_job(importlib.import_module, f"{__package__}.wslink_relay")
-    state.broker_relay = mod.Relay(hass, link)
-    link.broker_relay = state.broker_relay
     await _async_old_port(hass, state)
-    async_at_started(hass, state.broker_relay.async_follow_mqtt)
 
 
 async def _async_old_port(hass: HomeAssistant, state: WsLinkState) -> None:
@@ -345,8 +338,6 @@ class OldPort:
 
 async def async_stop(hass: HomeAssistant, _event: Any = None) -> None:
     if (state := hass.data.get(WSLINK)) and state.link:
-        if state.broker_relay:
-            await state.broker_relay.async_stop()
         await state.link.async_stop()
 
 
@@ -364,15 +355,8 @@ async def async_revoke(hass: HomeAssistant, panel_id: str) -> None:
 
 
 def status(hass: HomeAssistant) -> dict[str, Any]:
-    """The health line: `ws=on` or `ws=off` with its reason, and which route carries the panels; nothing secret."""
+    """The health line: `ws=on` or `ws=off` with its reason; nothing secret."""
     state = hass.data.get(WSLINK)
     if state is None or not state.on:
         return {"ws": "off", "reason": state.reason if state else "not set up"}
-    relayed = state.broker_relay is not None and state.broker_relay.on
-    return {
-        "ws": "on",
-        "reason": "",
-        "live": sorted(state.link.live),
-        "route": "relay" if relayed else "own",
-        "relay_reason": "" if relayed or state.broker_relay is None else state.broker_relay.reason,
-    }
+    return {"ws": "on", "reason": "", "live": sorted(state.link.live)}

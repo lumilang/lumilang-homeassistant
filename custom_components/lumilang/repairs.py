@@ -21,6 +21,8 @@ ENTITY_DISABLED = "entity_disabled"  # the same repair and fix, its own words
 SCREEN_REFUSED = "screen_refused"
 THEME_WALKED = "theme_walked"
 ROTATION_REVERTED = "rotation_reverted"
+MQTT_MISSING = "mqtt_missing"
+MQTT_DOCS = "https://www.home-assistant.io/integrations/mqtt/"
 PANEL_AWAY = "panel_away"
 COPY_STOPPED = "copy_stopped"
 
@@ -316,3 +318,16 @@ async def async_create_fix_flow(hass: HomeAssistant, issue_id: str, data: dict[s
     if issue_id.startswith("bindings_broken."):
         return BindingsFlow(str(data.get("design_id")))
     return EntityMissingFlow(str(data.get("entry_id")), str(data.get("entity_id")))
+
+
+def async_mqtt_missing(hass: HomeAssistant) -> None:
+    """A panel an older version added dials the broker of Home Assistant's MQTT integration, which is gone."""
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        MQTT_MISSING,
+        is_fixable=False,
+        severity=ir.IssueSeverity.ERROR,
+        translation_key=MQTT_MISSING,
+        learn_more_url=MQTT_DOCS,
+    )
