@@ -1277,7 +1277,7 @@
       "ask_position": "Set to {n}%",
       "ask_reaches": "Includes: {names}",
       "ask_remote": "Not now: this panel was operated from afar. Try again in a minute.",
-      "ask_outside": "Only at home: Home Assistant cannot tell that this panel is in the home network."
+      "ask_outside": "This works only while the panel is in the home network."
     }
   }
 }

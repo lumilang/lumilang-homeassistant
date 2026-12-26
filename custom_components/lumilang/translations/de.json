@@ -1276,8 +1276,8 @@
       "ask_turn_off": "Ausschalten",
       "ask_position": "Auf {n} % stellen",
       "ask_reaches": "Betrifft auch: {names}",
-      "ask_remote": "Jetzt nicht: Dieses Panel wurde aus der Ferne bedient. Versuche es in einer Minute noch einmal.",
-      "ask_outside": "Nur zu Hause: Home Assistant erkennt nicht, dass dieses Panel im Heimnetz ist."
+      "ask_remote": "Gerade aus der Ferne bedient. Versuche es in einer Minute noch einmal.",
+      "ask_outside": "Das geht nur, solange das Panel im Heimnetz ist."
     }
   }
 }

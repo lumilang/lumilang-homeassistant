@@ -274,7 +274,7 @@ def document(words: Words, glass: Display, token: str) -> dict[str, Any]:
         return {"type": "label", "style": style, "width": wide(share), "text-overflow": "ellipsis", "text": shown}
 
     def key(value: str, answer: str, fill: str, ink: str, share: float) -> dict[str, Any]:
-        style = {"background-color": fill, "color": ink, "border-radius": "2mm", "height": "6.7mm" if tight else "10mm"}
+        style = {"background-color": fill, "color": ink, "border-radius": "2mm", "height": "6.6mm" if tight else "10mm"}
         shape = {"width": wide(share)} if stacked or not words.yes else {"grow": 1}
         tap = {"tap": {"emit": f"ask.{token}.{answer}"}}
         return {"type": "button", "id": answer, "style": style, **shape, "text": literal(value), "on": tap}
@@ -282,12 +282,12 @@ def document(words: Words, glass: Display, token: str) -> dict[str, Any]:
     kids = []
     if words.head and not rounded and height >= SMALL_MM:
         kids.append(text(words.head, "body", "muted", 1, 0.6))
-    kids.append(text(words.name, "body" if tight else "title", "fg", 1 if tight and words.detail else 2, 0.56))
+    kids.append(text(words.name, "body" if tight else "title", "fg", 1 if tight and words.detail else 2, 0.5))
     if words.detail:
         lines = 5 if not words.yes else 2 if tight else 3
         kids.append(text(words.detail, "body", "fg", lines, 0.7))
     yes = [key(words.yes, "yes", "accent", "on-accent", 0.72)] if words.yes else []
-    no = key(words.no, "no", "surface-3", "fg", 0.54)
+    no = key(words.no, "no", "surface-3", "fg", 0.5)
     # Stacked, the key that lets it is the upper one, where the round glass is widest.
     kids += [*yes, no] if stacked else [{"type": "row", "width": wide(1), "gap": "3mm", "children": [no, *yes]}]
     root = {
@@ -296,7 +296,7 @@ def document(words: Words, glass: Display, token: str) -> dict[str, Any]:
         "height": "fill",
         "justify": "center",
         "align": "center",
-        "gap": "0.5mm" if tight else "1.5mm" if rounded else "2mm" if stacked else "3mm",
+        "gap": "0.4mm" if tight else "1.5mm" if rounded else "2mm" if stacked else "3mm",
         "style": {"background-color": "bg"},
         "children": kids,
     }

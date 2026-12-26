@@ -11,7 +11,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 # Plugin order follows site-packages' directory order; pytest-aiohttp's fixture would win and freeze the router.
 from pytest_homeassistant_custom_component.plugins import aiohttp_client  # noqa: F401
 
-from custom_components.lumilang import at_home, endpoints, is_hub
+from custom_components.lumilang import asking, at_home, endpoints, is_hub
 from custom_components.lumilang.const import CONF_ANNOUNCE, CONF_PANEL_ID, CONF_TRANSPORT, DOMAIN, TRANSPORT_HA
 from custom_components.lumilang.wslink import WSLINK
 
@@ -143,6 +143,18 @@ async def panel_entry(hass, mqtt_mock, entry):
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     return entry
+
+
+@pytest.fixture
+def confirmed(monkeypatch):
+    """Someone at the panel says yes to every question (HA-103): for tests about what an action does. What asks, and
+    who may answer, is test_asking.py's."""
+
+    async def yes(_self, words) -> bool:
+        return bool(words.yes)
+
+    monkeypatch.setattr(asking.Asks, "_async_put", yes)
+    monkeypatch.setattr(asking, "SETTLE", 0.0)
 
 
 def added(hass) -> list:
