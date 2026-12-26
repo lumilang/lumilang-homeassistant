@@ -15,8 +15,7 @@ concurrency:
 jobs:
   # The browser panel draws with the renderer the integration ships (custom_components/lumilang/vendor), as a user's does.
   e2e:
-    # Our runners for trusted code, GitHub's for a fork's pull request (lumilang/.github README, Runner choice).
-    runs-on: &runner ${{ (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (startsWith(github.event_name, 'pull_request') && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","lumilang"]') || 'ubuntu-latest' }}
+    runs-on: &runner ubuntu-latest
     # p95 3 min (the builder's 3 smoke cases about 1.5 min of it); the nightly matrix of 46 cases about 30 min
     timeout-minutes: ${{ contains(fromJSON('["schedule","workflow_dispatch"]'), github.event_name) && 45 || 10 }}
     strategy:
@@ -32,7 +31,7 @@ jobs:
         with:
           python-version: "3.13"
           requirements: harness/requirements.txt
-      # This playwright's own headless shell, into ~/.cache/ms-playwright (a runner pod starts each job with an empty home).
+      # This playwright's own headless shell, into ~/.cache/ms-playwright (each job starts without it).
       - &chromium
         run: |
           python -m playwright install --with-deps --only-shell chromium
@@ -44,9 +43,8 @@ jobs:
           refs=$(python harness/stack.py images --ha ${{ matrix.ha }})
           echo "refs=$refs" >> "$GITHUB_OUTPUT"
           echo "key=e2e-images-$(echo "$refs" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-      # GitHub's runners keep the images in the Actions cache; ours load them from the node's BuildKit (stack.py).
+      # The images, kept in the Actions cache.
       - id: cache
-        if: runner.environment == 'github-hosted'
         uses: actions/cache@v4
         with:
           path: /tmp/e2e-images.tar
@@ -61,7 +59,7 @@ jobs:
           E2E_BACKEND: compose
           E2E_ARTIFACTS: e2e-logs
           E2E_BUILDER: ${{ contains(fromJSON('["schedule","workflow_dispatch"]'), github.event_name) && 'full' || 'smoke' }}
-      - if: runner.environment == 'github-hosted' && steps.cache.outputs.cache-hit != 'true'
+      - if: steps.cache.outputs.cache-hit != 'true'
         run: docker save -o /tmp/e2e-images.tar ${{ steps.images.outputs.refs }}
       - if: failure()
         uses: actions/upload-artifact@v4

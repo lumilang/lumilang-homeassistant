@@ -1,7 +1,7 @@
-"""What a fork can trigger never reaches our runners, a secret or a checkout of its code with a write token.
+"""No job runs on our runners, and no fork reaches a secret or a checkout of its code with a write token.
 
-Runner choice (the `runner choice` workflow, lumilang/.github) evaluates each job's runs-on for untrusted events; this
-holds the rest for every workflow edit: secrets, the privileged triggers, and shared workflows pinned at a release.
+This holds every workflow edit to GitHub's runners and checks secrets, the privileged triggers, and shared workflows
+pinned at a release. It cannot stop a fork's own edit of a workflow: the organisation's runner group does that.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
-WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.y*ml"))  # GitHub runs .yaml files too
 # Events whose run holds the base repository's secrets or a write token even when a fork triggered it.
 PRIVILEGED = {
     "pull_request_target", "issue_comment", "workflow_run", "pull_request_review_comment", "discussion_comment",
@@ -25,8 +25,8 @@ ON_A_TAG_ONLY = "github.ref_type == 'tag'"
 RUNS_ANYWAY = ("!cancelled()", "always()")
 SHARED = re.compile(r"^lumilang/\.github/\.github/workflows/[^@]+@v(\d+)\.(\d+)\.(\d+)$")
 PULL_REQUEST_CODE = re.compile(r"pull_request\.head|refs/pull/|github\.head_ref|merge_commit_sha")
-# Our runners have no gh (v0.3.0's release failed on it); a run step calling it fails there.
-GH_COMMAND = re.compile(r"(?:^|[\s;&|(`])gh\s", re.MULTILINE)
+HOSTED = "ubuntu-latest"
+SHARED_HOSTED = f'["{HOSTED}"]'  # a shared workflow takes its runners as a JSON array
 COMMIT_PIN = re.compile(r"@[0-9a-f]{40}$")
 
 
@@ -83,13 +83,19 @@ def test_a_shared_workflow_is_pinned_at_a_release_that_chooses_runners(path):
 
 
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
-def test_a_step_on_our_runners_calls_no_gh(path):
+def test_every_job_runs_on_githubs_runners(path):
+    """This repository is public, so no job of it asks for our runners, whatever started it."""
     _events, jobs, _shared = _load(path)
     for name, job in jobs.items():
-        if "self-hosted" not in str(job.get("runs-on", "")):
+        uses = job.get("uses", "")
+        if uses.startswith("./"):  # a workflow of this repository, checked as its own file
             continue
-        for step in job.get("steps") or []:
-            assert not GH_COMMAND.search(str(step.get("run", ""))), f"{path.name}: {name} runs gh, not on our runners"
+        if uses:
+            assert (job.get("with") or {}).get("runs-on") == SHARED_HOSTED, (
+                f"{path.name}: {name} passes no {SHARED_HOSTED}"
+            )
+        else:
+            assert job.get("runs-on") == HOSTED, f"{path.name}: {name} runs on {job.get('runs-on')}, not {HOSTED}"
 
 
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
@@ -180,9 +186,11 @@ def test_the_checks_fail_on_the_workflows_they_guard_against(tmp_path):
             test_a_shared_workflow_is_pinned_at_a_release_that_chooses_runners,
             {"on": "push", "jobs": {"a": {"uses": "lumilang/.github/.github/workflows/cla.yml@main"}}},
         ),
+        (test_every_job_runs_on_githubs_runners, {"on": "push", "jobs": {"a": {"runs-on": ["self-hosted"]}}}),
+        (test_every_job_runs_on_githubs_runners, {"on": "push", "jobs": {"a": {"runs-on": "${{ matrix.runner }}"}}}),
         (
-            test_a_step_on_our_runners_calls_no_gh,
-            {"on": "push", "jobs": {"a": {"runs-on": ["self-hosted"], "steps": [{"run": "x=1; gh release view"}]}}},
+            test_every_job_runs_on_githubs_runners,
+            {"on": "push", "jobs": {"a": {"uses": "lumilang/.github/.github/workflows/cla.yml@v1.1.0"}}},
         ),
         (
             test_a_pull_requests_check_never_skips_because_its_dependency_failed,
