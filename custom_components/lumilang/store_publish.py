@@ -24,7 +24,7 @@ from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
 from .assist_history import HISTORY
-from .bindings import numeric_keys
+from .bindings import SHORT, named_entity, numeric_keys
 from .const import DOMAIN
 from .lumilang import MOST_ENDS, ends_together, strip_notes
 from .store import StoreError
@@ -102,12 +102,12 @@ def propose(hass: HomeAssistant, document: dict[str, Any], state: dict[str, Any]
     domains = {s.domain for s in hass.states.async_all()}
     for key in dict.fromkeys([*keys, *state]):
         m = _ENTITY_KEY.match(key)
-        if not m or not (hass.states.get(f"{m[1]}.{m[2]}") or m[1] in domains):
+        if not m or not ((st := named_entity(hass, f"{m[1]}.{m[2]}")) or m[1] in domains):
             continue
-        st = hass.states.get(f"{m[1]}.{m[2]}")
+        domain = st.domain if st else m[1]  # a short name's own
         dc = st.attributes.get("device_class") if st else None
         unit = st.attributes.get("unit_of_measurement") if st else None
-        base = re.sub(r"[^a-z0-9_]", "_", (m[3] or dc or m[1]).lower()).strip("_") or "value"
+        base = re.sub(r"[^a-z0-9_]", "_", (m[3] or dc or domain).lower()).strip("_") or "value"
         base = base if KEY.match(base) else f"p_{base}"[:60]
         name, n = base, 2
         while name in used:
@@ -116,8 +116,8 @@ def propose(hass: HomeAssistant, document: dict[str, Any], state: dict[str, Any]
         port: dict[str, Any] = {
             "from": key,
             "key": name,
-            "domain": m[1],
-            "name_hint": _hint(m[1], dc if isinstance(dc, str) else None, m[3]),
+            "domain": domain,
+            "name_hint": _hint(domain, dc if isinstance(dc, str) else None, m[3]),
             "required": True,
         }
         if isinstance(dc, str) and not m[3]:
@@ -230,7 +230,7 @@ def _scan(
         return
     low = v.strip().lower()
     why = None
-    if any(m[1].lower() in domains for m in _ID_IN_TEXT.finditer(v)):
+    if any(m[1].lower() in domains or SHORT.fullmatch(m[0]) for m in _ID_IN_TEXT.finditer(v)):
         why = "entity_id"
     elif _HOST.search(v):
         why = "host"

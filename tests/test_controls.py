@@ -9,12 +9,17 @@ import json
 from pathlib import Path
 
 import homeassistant.components as components
-from homeassistant.helpers import area_registry as ar, device_registry as dr, issue_registry as ir
+from homeassistant.helpers import (
+    area_registry as ar,
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+)
 from homeassistant.util.yaml import load_yaml
 import pytest
 from pytest_homeassistant_custom_component.common import async_capture_events
 
-from custom_components.lumilang import asking, catalog, controls, relay_protocol as proto
+from custom_components.lumilang import asking, catalog, controls, relay_protocol as proto, store_publish
 from custom_components.lumilang.bindings import implied, named_entity, short_name
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.controls import NoControl
@@ -137,6 +142,7 @@ async def test_a_known_name_is_one_action_with_literal_values(hass, home, name, 
         ("climate.hall.hvac_mode.boost", None, "off, heat"),
         ("cover.window_blind.position", None, "needs a value"),
         ("cover.window_blind.position", "nan", "needs a value"),
+        ("cover.window_blind.position", 10**400, "needs a value"),
         ("cover.window_blind.position", {"entity_id": "lock.front_1"}, "needs a value"),
         ("cover.window_blind.position.500", None, "from 0.0 to 100.0"),
         ("cover.window_blind.open.now", None, "takes nothing after it"),
@@ -406,6 +412,19 @@ async def test_an_entity_that_goes_is_named_and_replaced_in_the_controls(ws, has
     assert ran(calls) == [("light.toggle", {"entity_id": "light.lamp"})]
 
 
+async def test_the_names_of_a_players_sources_go_only_with_names(hass, home):
+    """A source is called what somebody called it ("Somebody's console"): no list and no answer to a guess tells it."""
+    state = {"supported_features": 2048 | 1, "source_list": ["Tuner", "Somebodys console"], "source": None}
+    hass.states.async_set("media_player.den", "on", state)
+    document = screen(press("media_player.den.source.tuner"), press("media_player.den.source.nope", "c"))
+    for shared in (False, True):
+        consent = catalog.normalise({"names": shared}, {"media_player": 1})
+        answer = json.dumps(await catalog.build(hass, consent)).lower()
+        found = await catalog.findings(hass, consent, document, handled={})
+        assert ("console" in answer, "console" in json.dumps(found).lower()) == (shared, shared)
+        assert len(found) == (1 if shared else 2)
+
+
 async def test_the_assistant_learns_the_panels_as_far_as_the_person_shares(hass, ws, panel_entry):
     devices = dr.async_get(hass)
     device = devices.async_get(panel_entry.runtime_data.device_id)
@@ -425,6 +444,115 @@ async def test_an_action_home_assistant_lacks_is_a_finding_at_any_depth(hass, ho
     steps = [{"if": [], "then": [{"action": "light.nonsense"}]}, {"action": "light.toggle"}, {"action": "{{ x }}"}]
     found = await catalog.findings(hass, catalog.normalise({}, {"light": 1}), screen(), {"go": steps})
     assert [f["message"] for f in found] == ["go: there is no action light.nonsense"]
+
+
+async def test_a_service_that_is_not_shared_answers_as_one_that_is_not_there(hass, home, calls):
+    """An assistant names services it guesses: the answer is no way to learn a script's or a phone's name."""
+    for service in ("script.secret_door", "notify.phone_of_somebody"):
+        hass.services.async_register(*service.split("."), lambda call: None)
+    hass.states.async_set("script.secret_door", "off")
+    consent = catalog.normalise({"exclude": ["script.secret_door"]}, {"light": 1, "script": 1})
+    guesses = ["script.secret_door", "script.nope", "notify.phone_of_somebody", "notify.nope"]
+    actions = {f"a{n}": [{"action": g}] for n, g in enumerate(guesses)}
+    actions |= {f"c{n}": {"call": g} for n, g in enumerate(guesses)}
+    actions |= {"ok": [{"action": "script.bell"}, {"action": "script.turn_on"}, {"action": "homeassistant.toggle"}]}
+    for service in ("script.bell", "homeassistant.toggle"):
+        hass.services.async_register(*service.split("."), lambda call: None)
+    found = await catalog.findings(hass, consent, screen(), actions)
+    want = [f"{kind}{n}: there is no action {g}" for kind in "ac" for n, g in enumerate(guesses)]
+    assert [f["message"] for f in found] == want
+    own = {"tile": [{"action": "notify.phone_of_somebody"}]}  # the design's own, which it was sent
+    assert not await catalog.findings(hass, consent, screen(), own, handled=own)
+
+
+async def test_the_review_names_every_device_a_screen_operates(ws, hass, cloud, home):
+    """However many come before it: what a person agrees to is never cut short."""
+    every = [*(f"light.a{n:02}" for n in range(70)), "switch.last"]
+    for entity_id in every:
+        hass.states.async_set(entity_id, "on")
+    entry = await entry_of(ws, cloud, screen(*(press(f"{e}.on", f"b{n}") for n, e in enumerate(every))))
+    review = await ok(ws, type=f"{C}/review", entry_id=entry["entry_id"])
+    assert [c["entity_id"] for c in review["pads"][0]["controls"]] == every
+
+
+async def test_a_short_name_is_reviewed_as_the_entity_it_stands_for(ws, hass, cloud, home):
+    garage = "cover.the_garage_door_at_the_back_of_the_house"
+    hass.states.async_set(garage, "closed", {"supported_features": 3, "device_class": "garage"})
+    document = screen(press(f"{short_name(garage)}.open"), press(f"{short_name(LONG)}.toggle", "c"))
+    review = await ok(ws, type=f"{C}/review", entry_id=(await entry_of(ws, cloud, document))["entry_id"])
+    pad = review["pads"][0]
+    assert pad["introduced"] == [{"entity_id": garage, "problem": "safety"}, {"entity_id": LONG, "problem": None}]
+    assert [f["message"] for f in pad["findings"]] == [f"{garage}: a safety entity"]
+
+
+async def test_a_key_that_names_an_entity_shows_that_one(ws, hass, cloud, home):
+    slider = {"type": "slider", "id": "p", "value": {"$": "light.sofa.brightness"}, "min": 0, "max": 255}
+    document = screen({**slider, "on": {"change": "cover.window_blind.position"}})
+    _, file = await keep(ws, (await entry_of(ws, cloud, document))["entry_id"])
+    assert hass.data[FILES].screens[file].sidecar["bindings"]["light.sofa.brightness"]["entity_id"] == "light.sofa"
+
+
+NEW = "light.another_long_name_for_the_same_table"
+
+
+@pytest.mark.parametrize(("how", "new"), [("renamed", NEW), ("repaired", NEW), ("repaired", "light.sofa")])
+@pytest.mark.parametrize("by", [short_name(LONG), LONG])
+async def test_a_renamed_or_replaced_entity_keeps_its_buttons_and_values(
+    ws, hass, cloud, panel_entry, mqtt_mock, home, calls, how, new, by
+):
+    was = hass.states.get(LONG)
+    hass.states.async_remove(LONG)
+    entry = er.async_get(hass).async_get_or_create("light", "x", "1", suggested_object_id=LONG.partition(".")[2])
+    assert entry.entity_id == LONG
+    hass.states.async_set(LONG, was.state, was.attributes)
+    label = {"type": "label", "id": "l", "text": f"{{{short_name(LONG)}.brightness}}"}
+    _, file = await keep(ws, (await entry_of(ws, cloud, screen(press(f"{by}.toggle"), label)))["entry_id"])
+    panel = panel_entry.runtime_data
+    await panel.async_show_file(file)
+    now = ("on", {"brightness": 9, "supported_color_modes": ["brightness"]})
+    if how == "renamed":  # as Home Assistant does it: the registry first, the new state after it
+        er.async_get(hass).async_update_entity(LONG, new_entity_id=new)
+        hass.states.async_remove(LONG)
+        hass.states.async_set(new, *now)
+    else:
+        hass.states.async_set(new, *now)
+        er.async_get(hass).async_remove(LONG)
+        hass.states.async_remove(LONG)
+        await hass.async_block_till_done()
+        assert [i for i in ir.async_get(hass).issues if LONG in i[1]]
+        await panel.async_replace_entity(LONG, new)
+    await hass.async_block_till_done()
+    sent = json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0])["root"]["children"]
+    verb, key = sent[0]["on"]["tap"], sent[1]["text"].strip("{}")
+    assert len(verb) <= controls.VERB_LEN and len(key) <= controls.KEY_LEN
+    assert panel._bindings.values[key] == 9
+    await tap(hass, verb)
+    assert ran(calls) == [("light.toggle", {"entity_id": new})]
+
+
+async def test_a_button_alone_names_its_entity_once_that_is_gone(ws, hass, cloud, panel_entry, home, calls):
+    _, file = await keep(ws, (await entry_of(ws, cloud, screen(press(f"{short_name(LONG)}.toggle"))))["entry_id"])
+    await panel_entry.runtime_data.async_show_file(file)
+    hass.states.async_remove(LONG)
+    await hass.async_block_till_done()
+    assert [i for i in ir.async_get(hass).issues if LONG in i[1]]
+
+
+async def test_a_short_name_does_not_leave_with_a_shared_screen(hass, home):
+    """It is made from the entity's id, so a published screen would let somebody check a guess."""
+    short = short_name(LONG)
+    document = screen(press(f"{short}.toggle"), {"type": "label", "id": "l", "text": {"$": f"{short}.brightness"}})
+    ports = store_publish.propose(hass, document, {})
+    assert [(p["from"], p["key"], p["domain"]) for p in ports] == [(f"{short}.brightness", "brightness", "light")]
+    shared, _, _, leaks = store_publish.parametrize(hass, document, {}, ports)
+    assert shared["root"]["children"][1]["text"] == {"$": "brightness"}
+    assert leaks == [{"path": "main.lumi.json#/root/children/0/on/tap", "why": "entity_id"}]
+
+
+async def test_one_odd_entity_does_not_take_the_catalogue_down(hass, home):
+    hass.states.async_set("select.odd", "a", {"options": 5, "supported_features": "all"})
+    answer = await catalog.build(hass, catalog.normalise({}, {"select": 1}))
+    assert {e["entity_id"] for e in answer["entities"]} == {"select.scene", "select.odd"}
 
 
 async def test_a_kept_screen_is_listed_and_put_on_a_panel_in_one_step(

@@ -19,7 +19,7 @@ from homeassistant.helpers import area_registry as ar, device_registry as dr, en
 
 from . import assistant_document, controls, pictures
 from .bindings import SHORT, named_entity
-from .calls import async_problems, missing_actions
+from .calls import async_problems, named_actions
 from .const import DOMAIN
 from .controls import SAFETY, safety_of
 from .lumilang import LumiLangError, parse_document
@@ -125,7 +125,7 @@ async def build(hass: HomeAssistant, consent: dict[str, Any], values: bool = Tru
         area_id = (entry and entry.area_id) or (device and device.area_id)
         if area_id and (area := areas.async_get_area(area_id)):
             item["area"] = area.name
-        item |= controls.described(state)
+        item |= controls.described(state, names)
         out_entities.append(pictures.without(item, domain))
     operated = {item["domain"] for item in out_entities if "verb" in item}
     _, safety = counts(hass)
@@ -179,19 +179,39 @@ async def findings(
         for m in _ID.finditer(text):
             entity_id = m.group(0)
             if SHORT.fullmatch(entity_id):
-                if (meant := named_entity(hass, entity_id)) is None or meant.entity_id not in visible:
-                    out.append(_finding("unknown_entity", path, f"{entity_id}: no such entity"))
-                continue
-            if m.group(1) not in domains:
+                meant = named_entity(hass, entity_id)
+                entity_id = meant.entity_id if meant and meant.entity_id in visible else entity_id
+            elif m.group(1) not in domains:
                 continue  # an ordinary dotted word
             if entity_id not in visible:
                 out.append(_finding("unknown_entity", path, f"{entity_id}: no such entity"))
             elif safety_of(entity_id, visible[entity_id][1]):
                 out.append(_finding("safety", path, f"{entity_id}: a safety entity"))
-    dead = controls.dead(hass, document, handled, state, visible)
-    for message in [*await async_problems(hass, actions or {}, document), *missing_actions(hass, actions or {})]:
+    dead = controls.dead(hass, document, handled, state, visible, consent["names"])
+    lacking = _lacking(hass, actions or {}, visible, handled if isinstance(handled, dict) else {})
+    known = {verb: steps for verb, steps in (actions or {}).items() if verb not in lacking}
+    for message in [*await async_problems(hass, known, document), *(m for found in lacking.values() for m in found)]:
         out.append(_finding("action", "/actions", message))
     out += [_finding("dead_control", _path_of(document, verb), why) for verb, why in dead]
+    return out
+
+
+def _lacking(
+    hass: HomeAssistant, actions: dict[str, Any], visible: Container[str], own: dict[str, Any]
+) -> dict[str, list[str]]:
+    """{verb: what to say of each service it names that is not here}. One of a domain, or a script, that is not shared
+    answers as one that is not here; `own`, the design's actions, were told already."""
+    told = {name for _, name in named_actions(own)}
+    domains = {"homeassistant", *(entity_id.partition(".")[0] for entity_id in visible)}
+    out: dict[str, list[str]] = {}
+    for verb, name in named_actions(actions):
+        domain, _, service = name.lower().partition(".")
+        may = domain in domains
+        if domain == "script" and service not in ("turn_on", "turn_off", "toggle", "reload"):  # a script's own service
+            script = er.async_get(hass).async_get_entity_id("script", "script", service) or f"script.{service}"
+            may = script in visible
+        if not (may or name in told) or not hass.services.has_service(domain, service):
+            out.setdefault(verb, []).append(f"{verb}: there is no action {name}")
     return out
 
 

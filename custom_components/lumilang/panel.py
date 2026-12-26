@@ -288,6 +288,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._bindings: BindingSet | None = None
         self._actions: dict[str, Script] = {}
         self._controls: dict[str, str] = {}  # a kept screen's verbs that name an entity's control (controls.py)
+        self._operated: set[str] = set()  # the entities they named when it was shown: a short name dies with its entity
         self._verbs: set[str] | None = set()  # what the document on the glass may emit; None: not known before it does
         self._state: dict[str, Any] = {}
         self._pending: dict[str, Any] = {}
@@ -549,11 +550,15 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             return set()
         if spec := self.screen.get("spec"):
             return entity_ids(SPEC_SCHEMA(spec))
-        return {
-            e
-            for b in (self._bindings.bindings if self._bindings else [])
-            if (e := b.entity_id or b.forecast or b.history or b.subject)
-        } | controls.entities(self.hass, self._controls)
+        return (
+            {
+                e
+                for b in (self._bindings.bindings if self._bindings else [])
+                if (e := b.entity_id or b.forecast or b.history or b.subject)
+            }
+            | self._operated
+            | controls.entities(self.hass, self._controls)
+        )
 
     @callback
     def _check_missing(self) -> None:
@@ -586,7 +591,10 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         options = renamed(dict(self.config_entry.options), old, new)
         if options != self.config_entry.options:
             self.hass.config_entries.async_update_entry(self.config_entry, options=options)
-        screen = renamed(self.screen, old, new)
+        if self.screen.get("controls"):
+            screen = controls.replaced(self.hass, self.screen, old, new)
+        else:
+            screen = renamed(self.screen, old, new)
         if spec := screen.get("spec"):
             state = self.hass.states.get(new)
             if state and new.split(".", 1)[0] != old.split(".", 1)[0]:  # its tile becomes what the other kind offers
@@ -1930,6 +1938,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         runs = acts if verbs is None else {v: a for v, a in acts.items() if v not in unknown}
         self._actions = action_scripts(self.asks.hass, runs, self.panel_id)  # what opens the home asks first (HA-103)
         self._controls = controls.names_in(doc, state) if (extra or {}).get("controls") else {}
+        self._operated = controls.entities(self.hass, self._controls)
         size = (self.display.w, self.display.h)
         self._bindings = BindingSet(self.hass, parsed, self._bound_changed, size)
         sends = not held_back and (republish or wait or (glass is not doc and not self._layered))
@@ -2011,7 +2020,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._rotate_unsub()
             self._rotate_unsub = None
         self._pending = {}
-        self._actions, self._controls = {}, {}
+        self._actions, self._controls, self._operated = {}, {}, set()
         self._verbs = set()
         self._waits.stop()
 

@@ -38,7 +38,7 @@ from . import assistant_document, catalog, controls, messages, pictures, relay_p
 from .account import AccountError, linked
 from .ai import SETTINGS
 from .assist_history import HISTORY
-from .bindings import implied, numeric_keys
+from .bindings import SHORT, implied, named_entity, numeric_keys
 from .const import CONF_CLOUD, DOMAIN
 from .designs import DESIGNS
 from .files import DOC_SUFFIXES, FILES, SCREENS_DIR, SIDECAR, SIDECAR_SCHEMA, templated
@@ -328,14 +328,12 @@ def _state(folder: Path, stem: str) -> str:
 
 
 def _ids(hass: Any, *parts: Any) -> set[str]:
+    """The entities the parts name, one written by its short name as its id."""
     domains = {s.domain for s in hass.states.async_all()}
-    return {
-        m.group(0)
-        for part in parts
-        for _, text in catalog._walk(part)
-        for m in catalog._ID.finditer(text)
-        if m.group(1) in domains
-    }
+    found = [m for part in parts for _, text in catalog._walk(part) for m in catalog._ID.finditer(text)]
+    short = {m.group(0) for m in found if SHORT.fullmatch(m.group(0))}
+    meant = {name: state.entity_id for name in short if (state := named_entity(hass, name))}
+    return {meant.get(m.group(0), m.group(0)) for m in found if m.group(1) in domains or m.group(0) in short}
 
 
 def _texts(*docs: Any) -> set[str]:
@@ -451,10 +449,10 @@ class Claims:
             docs = [await async_readable(self.hass, d) for _, d in pad.docs]  # judged below as a panel gets them
             keys = {k for d in docs for k in state_keys(d) - written_keys(d)} - set(own)
             numeric = {k for d in docs for k in numeric_keys(d)}
-            found = implied(self.hass, keys, numeric)
-            for d in docs:  # and a slider's or a drag's own key to what its control sets
+            found: dict[str, Any] = {}
+            for d in docs:  # a slider's or a drag's own key to what its control sets
                 found |= controls.shown_by(self.hass, d)
-            if found:
+            if found := {**found, **implied(self.hass, keys, numeric)}:  # a key that names an entity shows that one
                 pad.sidecar = {**pad.sidecar, "bindings": {**found, **own}}
             for slug, doc in pad.docs:
                 if why := await assistant_document.async_refusal(self.hass, doc, pad.sidecar):
@@ -529,7 +527,7 @@ class Claims:
                     "introduced": [
                         {"entity_id": e, "problem": problem.get(e)} for e in sorted(introduced)[: SHOWN * 5]
                     ],
-                    "controls": controls.listed(self.hass, names)[: SHOWN * 5],
+                    "controls": controls.listed(self.hass, names),  # all: what the person agrees to
                     "needs_entity": needs[: SHOWN * 5],
                     "findings": found[: SHOWN * 5],
                     "errors": errors,

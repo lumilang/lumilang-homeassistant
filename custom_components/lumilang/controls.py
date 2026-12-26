@@ -20,6 +20,7 @@ from typing import Any, NamedTuple
 from homeassistant.core import Context, HomeAssistant, State
 
 from .bindings import SHORT, named_entity, short_name
+from .designs import renamed
 from .lumilang import _instances, _scoped, _walk
 from .spec import PAGE_VERBS
 from .wiring import NUMBER, OFFERS, OPTIONS, Attr, Row, _has, _resolve
@@ -30,6 +31,8 @@ COVER = "cover"
 KEY_LEN, VERB_LEN = 32, 48  # characters of a state key and of a verb (the document language's)
 WORDS = 40  # choices listed of one entity
 UP, DOWN = "_up", "_down"
+# Choices that carry names people and their devices were given: told only where the person shares names.
+NAMED = ("source",)
 
 
 class NoControl(ValueError):
@@ -143,7 +146,8 @@ def _choices(domain: str) -> dict[str, Row]:
 
 
 def _bits(state: State) -> int:
-    return int(state.attributes.get("supported_features") or 0)
+    bits = state.attributes.get("supported_features")
+    return int(bits) if isinstance(bits, int) else 0
 
 
 def _meets(state: State, masks: tuple[int, ...]) -> bool:
@@ -199,12 +203,13 @@ def called(state: State) -> str:
     return state.entity_id if len(state.entity_id) <= room else short_name(state.entity_id)
 
 
-def described(state: State) -> dict[str, Any]:
+def described(state: State, names: bool = True) -> dict[str, Any]:
     """What an assistant is told of one entity beside its domain's table: `key`, the short name its state keys need;
-    `verb`, what its controls' names start with; `lacks` and `choices`. No `verb`: it can only be shown."""
+    `verb`, what its controls' names start with; `lacks` and `choices`. No `verb`: it can only be shown. Without
+    `names` a control of NAMED is one it lacks."""
     name = called(state)
     out: dict[str, Any] = {} if name == state.entity_id else {"key": name}
-    if not (has := offered(state)):
+    if not (has := [name for name in offered(state) if names or name not in NAMED]):
         return out
     every = [*PLAIN.get(state.domain, {}), *_ranges(state.domain), *_choices(state.domain)]
     lacks = [name for name in every if name not in has]
@@ -242,7 +247,7 @@ def _number(text: Any) -> float | None:
         return None
     try:
         number = float(text)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     return number if number - number == 0 else None  # neither infinite nor NaN
 
@@ -464,10 +469,11 @@ def dead(
     handled: Container[str] | None,
     state: dict[str, Any] | None = None,
     visible: Container[str] | None = None,
+    names: bool = True,
 ) -> list[tuple[str, str]]:
     """[(verb, why)] for every control of a document that would do nothing once a person kept it. `handled`: the verbs
     something else answers, None where that is not known (then only a control's name is judged); `visible`: the entities
-    the asker may learn of, any other is one that does not exist."""
+    the asker may learn of, any other is one that does not exist; `names`: whether it may learn the choices of NAMED."""
     out: dict[str, str] = {}
     for e in emits(document):
         if e.verb in out or e.verb in PAGE_VERBS or (handled is not None and e.verb in handled):
@@ -476,13 +482,13 @@ def dead(
             if handled is not None:
                 out[e.verb] = f"{e.verb}: nothing answers this verb, so its control does nothing. {HOW}"
             continue
-        if why := _why(hass, e.name, visible, e.valued):
+        if why := _why(hass, e.name, visible, e.valued, names):
             out[e.verb] = why
     if takes_verbs(document) and handled is not None:
-        names = {n for v, n in names_in(document, state).items() if v not in handled}
-        if not names and not handled:
+        taken = {n for v, n in names_in(document, state).items() if v not in handled}
+        if not taken and not handled:
             out["emit"] = f"a control takes its verb from a row or a parameter, and none there is a control. {HOW}"
-        out |= {n: why for n in sorted(names) if n not in out and (why := _why(hass, n, visible, True))}
+        out |= {n: why for n in sorted(taken) if n not in out and (why := _why(hass, n, visible, True, names))}
     return list(out.items())
 
 
@@ -497,14 +503,34 @@ def entities(hass: HomeAssistant, names: dict[str, str]) -> set[str]:
     return out
 
 
+def replaced(hass: HomeAssistant, screen: dict[str, Any], old: str, new: str) -> dict[str, Any]:
+    """A kept screen with the entity `new` in `old`'s place, under whichever name the document has it, and by the name
+    of `new` its keys and verbs have room for. The bindings aim at the entity itself."""
+    state = hass.states.get(new)  # none yet while it is being renamed
+    name, short = called(state) if state else short_name(new), short_name(old)
+
+    def names(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {names(k): names(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [names(v) for v in value]
+        return renamed(renamed(value, old, name), short, short_name(new))
+
+    out = renamed(screen, old, new)
+    out |= {part: names(screen[part]) for part in ("document", "source", "state") if part in screen}
+    return out | {"bindings": {names(key): bound for key, bound in out["bindings"].items()}}
+
+
 HOW = "Write an entity's control: <verb of the entity>.<control of its kind>, as cover.window.open"
 
 
-def _why(hass: HomeAssistant, name: str, visible: Container[str] | None, valued: bool) -> str | None:
+def _why(hass: HomeAssistant, name: str, visible: Container[str] | None, valued: bool, names: bool) -> str | None:
     entity = ".".join(name.split(".", 2)[:2])
     state = named_entity(hass, entity)
     if visible is not None and (state is None or state.entity_id not in visible):
         return f"{name}: no such entity, so this control does nothing"  # as one that is not shared
+    if not names and name.split(".", 3)[2] in NAMED:  # the same whatever the word is
+        return f"{name}: its choices are not shared, as they hold names. Use another control of {entity}"
     try:
         found = find(hass, name)
     except NoControl as err:

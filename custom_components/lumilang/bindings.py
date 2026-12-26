@@ -303,7 +303,7 @@ def numeric_keys(document: Any) -> set[str]:
 SHORT = re.compile(r"e\.[a-z2-7]{6}")  # an entity's short name; no Home Assistant domain is `e`
 
 
-@lru_cache(maxsize=4096)
+@lru_cache(maxsize=65536)  # each look-up goes through every entity of the home
 def short_name(entity_id: str) -> str:
     """The name that stands for an entity where a state key or a verb has no room for its id: always the same one."""
     digest = hashlib.sha256(entity_id.encode()).digest()

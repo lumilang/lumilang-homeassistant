@@ -131,22 +131,17 @@ async def async_problems(hass: HomeAssistant, actions: dict[str, Any], document:
     return [m for _, m in problems(actions, lambda s: service_fields(hass, descriptions, s), document)]
 
 
-def missing_actions(hass: HomeAssistant, actions: dict[str, Any]) -> list[str]:
-    """What the action sequences name, at any depth, that HA lacks: a tap would fail on it. A templated name is left
-    to the tap, a call mapping to problems()."""
+def named_actions(actions: dict[str, Any]) -> list[tuple[str, str]]:
+    """(verb, service) for each service the action sequences and call mappings name, at any depth. A templated name is
+    left to the tap."""
 
     def named(value: Any) -> list[str]:
         if isinstance(value, dict):
-            own = [value[k] for k in ("action", "service") if isinstance(value.get(k), str)]
+            own = [value[k] for k in ("action", "service", "call") if isinstance(value.get(k), str)]
             return own + [n for k, v in value.items() if k not in ("data", "target", "variables") for n in named(v)]
         return [n for v in value for n in named(v)] if isinstance(value, list) else []
 
-    return [
-        f"{verb}: there is no action {name}"
-        for verb, steps in actions.items()
-        for name in dict.fromkeys(named(steps))
-        if "{" not in name and not hass.services.has_service(*name.partition(".")[::2])
-    ]
+    return [(verb, name) for verb, steps in actions.items() for name in dict.fromkeys(named(steps)) if "{" not in name]
 
 
 def script_service(hass: HomeAssistant, reg: er.RegistryEntry | None) -> dict[str, Any] | None:
