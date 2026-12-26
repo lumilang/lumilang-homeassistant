@@ -1262,7 +1262,7 @@
       "pick_entry_sized": "{name}, {n}\" (id ending {id})",
       "ask_head": "Please confirm",
       "ask_cancel": "Cancel",
-      "ask_close": "Close",
+      "ask_close": "OK",
       "ask_confirm": "Confirm",
       "ask_open": "Open",
       "ask_stop": "Stop",

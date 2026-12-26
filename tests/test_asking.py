@@ -639,6 +639,7 @@ async def test_a_press_that_may_stem_from_a_touch_from_afar_opens_nothing(hass, 
     await asked(panel)
     shown = question(mqtt_mock)
     assert set(keys(shown)) == {"no"} and any("operated from afar" in t for t in texts(shown["root"]))
+    assert keys(shown)["no"]["text"] == "OK"  # "Close" under a garage door's name would read as closing it
     press(hass, mqtt_mock, "no")
     await over(panel)
     assert not calls
