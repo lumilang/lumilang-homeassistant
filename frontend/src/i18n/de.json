@@ -970,6 +970,8 @@
   "store.loading": "Store wird geladen…",
   "store.none_found": "Kein Design passt.",
   "store.off": "Es ist keine Store-Adresse gesetzt. Setze eine in den Optionen der Integration, um geteilte Designs zu durchsuchen.",
+  "store.off.route": "Setze eine unter Einstellungen → Geräte & Dienste → LumiLang → Konfigurieren → Einen Store lesen (alle Panels), im Feld Store-Adresse.",
+  "store.off.account": "Ein verknüpftes LumiLang-Konto liest seinen eigenen Store, ohne dass du eine Adresse eintippst: Einstellungen → Geräte & Dienste → Integration hinzufügen → LumiLang → LumiLang-Konto verknüpfen; dessen Formular schlägt die Adresse von LumiLang vor.",
   "store.rating": "★ {avg} ({count})",
   "store.rating.none": "Noch keine Bewertungen",
   "store.installs": "{n, plural, one {# Installation} other {# Installationen}}",

@@ -4885,6 +4885,16 @@
     "review": "machine",
     "by": "agent"
   },
+  "store.off.route": {
+    "sha": "b93afbaea03f",
+    "review": "machine",
+    "by": "claude-opus-5"
+  },
+  "store.off.account": {
+    "sha": "1de698e580ef",
+    "review": "machine",
+    "by": "claude-opus-5"
+  },
   "store.rating": {
     "sha": "91aceda06381",
     "review": "machine",

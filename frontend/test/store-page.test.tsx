@@ -91,4 +91,13 @@ describe("the store page", () => {
     mountWith(<StorePage />, { api: { storeList: async () => ({ ...page, reason: "unreachable" }) } });
     expect(await screen.findByText(/Your store did not answer/)).toBeTruthy();
   });
+
+  it("names both routes to a store when no address is set, instead of one grey line", async () => {
+    const off = { state: "off" as const, items: [], next: null };
+    mountWith(<StorePage />, { api: { storeList: async () => off } });
+    const said = (await screen.findByRole("status")).textContent ?? "";
+    expect(said).toContain("Settings → Devices & services → LumiLang → Configure → Read a store (every panel)");
+    expect(said).toContain("Store address");
+    expect(said).toContain("Link a LumiLang account");
+  });
 });

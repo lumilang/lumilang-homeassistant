@@ -73,7 +73,17 @@ export function StorePage() {
     return [...ids];
   }, [panelBoards, page]);
 
-  if (page?.state === "off") return <div class="pad"><div class="alert" role="status"><Icon name="information-outline" /><span>{t("store.off")}</span></div></div>;
+  // No address and no linked account: the page names both routes to a store, or it is a button to nowhere.
+  if (page?.state === "off") {
+    return (
+      <div class="pad">
+        <div class="alert" role="status">
+          <Icon name="information-outline" />
+          <span>{t("store.off")} {t("store.off.route")} {t("store.off.account")}</span>
+        </div>
+      </div>
+    );
+  }
   return (
     <div class="pad store-page">
       <div class="store-controls">
