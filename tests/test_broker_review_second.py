@@ -14,7 +14,7 @@ import pytest
 
 from custom_components.lumilang import wslink_broker
 
-from .test_broker_review import HELD_CPU, STALL, LoopLag, read_all, sign_in
+from .test_broker_review import FILTER_WORK, STALL, LoopLag, read_all, sign_in
 from .test_local_broker import ACCOUNT, IDENT
 from .wslink_wire import CONNACK_OK, CONNACK_REFUSED, DISCONNECT, _packet, _s, connect, publish, until, ws
 
@@ -40,18 +40,17 @@ async def test_new_1_one_subscribe_with_thousands_of_filters_never_holds_the_loo
         async with LoopLag() as lag:
             writer.write(packet)
             await read_all(reader, 3.0)
-        held.append(lag.worst_cpu)
+        held.append(lag.worst_work)
         stalled.append(lag.worst)
     logging.getLogger(__name__).warning(
-        "id of %s chars, SUBSCRIBE of %s filters: loop held worst %.0f ms of CPU (%.0f ms of wall clock), "
-        "summed over 10 logins %.0f ms of CPU",
+        "id of %s chars, SUBSCRIBE of %s filters: at most %s calls and loop passes in one pass of the loop "
+        "(%.0f ms of wall clock)",
         len(panel_id),
         count,
-        max(held) * 1e3,
+        max(held),
         max(stalled) * 1e3,
-        sum(held) * 1e3,
     )
-    assert max(held) < HELD_CPU, f"one SUBSCRIBE held the event loop {max(held) * 1e3:.0f} ms of CPU"
+    assert 0 < max(held) < FILTER_WORK * count, f"one SUBSCRIBE of {count} filters: {max(held)} calls and loop passes"
     assert max(stalled) < STALL, f"one SUBSCRIBE stalled the event loop {max(stalled) * 1e3:.0f} ms"
 
 
@@ -196,8 +195,8 @@ async def test_new_9_a_flood_of_large_retained_publishes_holds_the_loop_briefly(
             writer.write(publish(f"disp/{IDENT}/up/t{n % 40}", big, retain=True))
         await read_all(reader, 3.0)
     logging.getLogger(__name__).warning(
-        "400 x 60 KB retained publishes: loop held at most %.1f ms of CPU (%.1f ms of wall clock), %.1f s",
-        lag.worst_cpu * 1e3,
+        "400 x 60 KB retained publishes: at most %s calls and loop passes in one pass of the loop (%.1f ms), %.1f s",
+        lag.worst_work,
         lag.worst * 1e3,
         time.perf_counter() - start,
     )
