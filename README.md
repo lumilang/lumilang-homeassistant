@@ -59,8 +59,8 @@ With a board:
 1. Open [lumilang.ai/install](https://lumilang.ai/install/) in Chrome or Edge, plug the board in and follow the page. It
    puts LumiLang on the board and the board on your Wi-Fi.
 2. The panel looks for Home Assistant on your network. Tap your home on its screen; it then shows a six-digit code.
-3. In Home Assistant, *Settings → Devices & services* shows the panel under *Discovered*. Press *Add* and enter the code.
-   After a wrong code you can type it again. If you closed the dialog, press *Add* again and enter the code the panel shows then.
+3. In Home Assistant, *Displays → Panels* lists it under *Waiting to be added*. Press *Add* and enter the code. If the code
+   was wrong or you closed the dialog, enter the one the panel shows now.
 4. *Displays → Panels* shows it as **Online**, and it draws its first screen. Tap a tile: the device follows in Home
    Assistant, and a change in Home Assistant shows on the panel within a second or two.
 

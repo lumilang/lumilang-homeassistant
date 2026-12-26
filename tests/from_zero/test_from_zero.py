@@ -112,9 +112,8 @@ def test_an_abandoned_install_dialog_leaves_nothing_behind(home, person, running
 def test_a_new_panel_shows_on_the_panels_page(person, panels, running):
     panels(BOARD, "--join").code()
     person.open(PANELS)
-    person.sees("Waiting to be added")
-    with known_fault("#34, a panel showing a code"):
-        person.sees("Hall panel", 10)
+    person.sees("Hall panel")
+    person.sees("It shows a six-digit code")
 
 
 def test_a_wrong_code_says_so_and_leaves_the_panel_waiting(home, person, panels, running):
@@ -129,8 +128,11 @@ def test_a_wrong_code_says_so_and_leaves_the_panel_waiting(home, person, panels,
 
 def test_a_second_try_with_the_same_board_adds_it(person, panels, running):
     panel = panels(BOARD, "--join")  # its power was cut, and it starts again
-    person.opens_the_found_panel("Hall panel")
-    person.types_the_code(panel.code())
+    panel.code()
+    person.open(PANELS)
+    person.sees("Hall panel")
+    person.page.get_by_text("Add", exact=True).locator("visible=true").click()
+    person.types_the_code(panel.code(), "Code on the panel", "Add")
     wait_for(lambda: panel.said("connected"), "the panel signing in with its own login", 30)
     person.open(PANELS)
     person.sees("Online", 30)

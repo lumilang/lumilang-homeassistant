@@ -158,6 +158,6 @@ class Person:
         card.get_by_text("Add", exact=True).locator("visible=true").last.click()
         self.sees("Code")
 
-    def types_the_code(self, code: str) -> None:
-        self.page.get_by_role("textbox", name="Code").locator("visible=true").last.fill(code)
-        self.presses("Submit")
+    def types_the_code(self, code: str, field: str = "Code", button: str = "Submit") -> None:
+        self.page.get_by_role("textbox", name=field).locator("visible=true").last.fill(code)
+        self.presses(button)
