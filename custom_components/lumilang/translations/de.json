@@ -86,7 +86,9 @@
       "shop_url_invalid": "Der Shop-Link muss mit https:// beginnen und darf keine Anmeldedaten enthalten. Korrigiere ihn oder lass ihn leer.",
       "cloud_insecure": "Einfaches http geht nur zu diesem Rechner oder deinem Heimnetz (private Adresse, localhost, ein .local-Name oder dein Tailscale-Tailnet). Nutze https für einen Dienst im Internet.",
       "code_wrong": "Der Code stimmt nicht. Sieh auf das Panel und versuche es erneut.",
-      "code_renewed": "Der Code war dreimal falsch, darum zeigt das Panel einen neuen. Gib den neuen Code ein."
+      "code_renewed": "Der Code war dreimal falsch, darum zeigt das Panel einen neuen. Gib den neuen Code ein.",
+      "code_replaced": "Der Code war falsch, deshalb zeigt das Panel einen neuen an. Gib den neuen Code ein.",
+      "join_busy": "Ein anderer Versuch, dieses Panel hinzuzufügen, läuft noch. Warte einen Moment und versuche es dann erneut."
     },
     "abort": {
       "already_configured": "Gerät ist bereits konfiguriert",
@@ -102,7 +104,8 @@
       "cannot_connect": "Verbindung fehlgeschlagen",
       "reauth_successful": "Die erneute Authentifizierung war erfolgreich",
       "join_gone": "Das Panel wartet nicht mehr. Öffne seine Einrichtung erneut.",
-      "unavailable": "Home Assistant kann noch keine Panels annehmen. Einstellungen → Reparaturen nennt den Grund."
+      "unavailable": "Home Assistant kann noch keine Panels annehmen. Einstellungen → Reparaturen nennt den Grund.",
+      "join_declined": "Der Code war richtig, aber das Panel konnte seine neue Anmeldung nicht speichern. Wähle dieses Home Assistant auf dem Panel erneut aus."
     },
     "create_entry": {
       "virtual": "Öffne [{link}]({link}) in dem Browser, der das Panel sein soll. Er zeigt den Bildschirm seines Raums; den Raum wählst du auf der Geräteseite. Der Link enthält kein Passwort."
@@ -222,17 +225,17 @@
       },
       "cloud": {
         "title": "Eigene KI verbinden (alle Panels)",
-        "description": "Ein Assistent wie Claude kann ein Display über einen befristeten Link bearbeiten. Home Assistant verbindet sich nach außen zu diesem Cloud-Dienst, angemeldet mit deinem verknüpften Konto; nach innen verbindet sich nichts. Lass die Adresse leer, um das auszuschalten.",
+        "description": "Ein Assistent wie Claude kann ein Design über einen befristeten Link bearbeiten. Home Assistant verbindet sich nach außen zu diesem Cloud-Dienst, angemeldet mit deinem verknüpften Konto oder, ohne eines, als diese Installation (siehe Assistenten-Identität); nach innen verbindet sich nichts. Lass die Adresse leer, um das auszuschalten.",
         "data": {
           "cloud_url": "Cloud-Adresse"
         },
         "data_description": {
-          "cloud_url": "Deine Adresse, z. B. {example_url}; nur http oder https."
+          "cloud_url": "Seine Adresse, z. B. {example_url}; https, oder http nur zu diesem Rechner oder deinem Heimnetz."
         }
       },
       "identity": {
         "title": "Assistenten-Identität (alle Panels)",
-        "description": "Ohne verknüpftes Konto meldet sich Home Assistant bei der Cloud als diese Installation an: mit einer zufälligen ID und einem Geheimnis, die es selbst erzeugt und in seinem eigenen Speicher behält. Das ist weder deine MAC-Adresse noch die eigene ID von Home Assistant noch etwas über dich; die Cloud nutzt es nur, um deine Assistenten-Links von denen anderer Haushalte zu trennen. Eine aus einem Backup wiederhergestellte Kopie dieses Home Assistant erzeugt sich eine neue.\n\nSenden Sie ab, um sie zurückzusetzen: Jeder offene Link endet (jetzt {count}) und eine neue ID und ein neues Geheimnis werden erzeugt."
+        "description": "Ohne verknüpftes Konto meldet sich Home Assistant bei der Cloud als diese Installation an: mit einer zufälligen ID und einem Geheimnis, die es selbst erzeugt und in seinem eigenen Speicher behält. Das ist weder deine MAC-Adresse noch die eigene ID von Home Assistant noch etwas über dich; die Cloud nutzt es nur, um deine Assistenten-Links von denen anderer Haushalte zu trennen. Eine aus einem Backup wiederhergestellte Kopie dieses Home Assistant erzeugt sich eine neue.\n\nSende ab, um sie zurückzusetzen: Jeder offene Link endet (jetzt {count}) und eine neue ID und ein neues Geheimnis werden erzeugt."
       },
       "studio": {
         "title": "LumiLang-Studio (alle Panels)",
@@ -928,6 +931,21 @@
     },
     "relay_waiting_full": {
       "message": "Der MQTT-Broker von Home Assistant hat die {count} wartenden Nachrichten nicht angenommen."
+    },
+    "pairing_code_wrong": {
+      "message": "Der Code stimmt nicht. Sieh auf das Panel und versuche es erneut."
+    },
+    "pairing_code_renewed": {
+      "message": "Der Code war falsch, deshalb zeigt das Panel einen neuen an. Gib den neuen Code ein."
+    },
+    "pairing_gone": {
+      "message": "Das Panel wartet nicht mehr. Tippe auf dem Panel auf „New code“ und versuche es dann erneut."
+    },
+    "pairing_busy": {
+      "message": "Ein anderer Versuch, dieses Panel hinzuzufügen, läuft noch. Warte einen Moment und versuche es dann erneut."
+    },
+    "pairing_declined": {
+      "message": "Der Code war richtig, aber das Panel konnte seine neue Anmeldung nicht speichern. Wähle dieses Home Assistant auf dem Panel erneut aus."
     }
   },
   "issues": {
@@ -1103,7 +1121,7 @@
     },
     "no_panel_address": {
       "title": "Panels haben keine Adresse, unter der sie Home Assistant erreichen",
-      "description": "**Warum:** Home Assistant hat keine Adresse im Heimnetz, deshalb wird nichts angekündigt, und ein Panel erfährt nicht, wo es sich anmelden soll.\n\n**Lösung:** Öffnen Sie Einstellungen → System → Netzwerk und aktivieren Sie den Adapter des Heimnetzes. Diese Meldung schließt sich, sobald eine Adresse vorhanden ist."
+      "description": "**Warum:** Home Assistant hat keine Adresse im Heimnetz, deshalb wird nichts angekündigt, und ein Panel erfährt nicht, wo es sich anmelden soll.\n\n**Lösung:** Öffne Einstellungen → System → Netzwerk und aktiviere den Adapter des Heimnetzes. Diese Meldung schließt sich, sobald eine Adresse vorhanden ist."
     }
   },
   "device_automation": {

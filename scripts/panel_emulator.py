@@ -39,8 +39,17 @@ import subprocess
 import threading
 import time
 from typing import Any
+from urllib.parse import urlsplit
 
 import paho.mqtt.client as paho
+
+
+def client(client_id: str, path: str | None) -> paho.Client:
+    """An MQTT client over TCP, or over the WebSocket at `path` on Home Assistant's own port."""
+    made = paho.Client(paho.CallbackAPIVersion.VERSION2, client_id=client_id, transport="websockets" if path else "tcp")
+    if path:
+        made.ws_set_options(path=path)
+    return made
 
 
 def find_node(node: Any, node_id: str, comps: dict, prefix: str = "") -> tuple[dict, str] | None:
@@ -231,7 +240,7 @@ class Panel:
         self.inbox, self.outbox = (DelayLine(lag), DelayLine(lag)) if lag else (None, None)
         self.renders = 0
         self.lock = threading.Lock()
-        c = paho.Client(paho.CallbackAPIVersion.VERSION2, client_id=a.client_id or f"emu-{self.id}")
+        c = client(a.client_id or f"emu-{self.id}", os.environ.get("MQTT_PATH"))
         c.username_pw_set(os.environ.get("MQTT_USER"), os.environ.get("MQTT_PASS"))
         c.will_set(self.t("up/status"), "offline", qos=1, retain=True)
         c.on_connect = self.on_connect
@@ -511,8 +520,10 @@ class Panel:
                 rows = browse(10, self.a.server)
             except SystemExit:
                 continue
-            for host, port, _txt in rows:
-                if not proven(self.id, host, port, self.a.server, self.a.key):
+            for host, port, txt in rows:
+                if txt.get("path") != os.environ.get("MQTT_PATH"):
+                    continue  # paho fixes a client's transport when it is made
+                if not proven(self.id, host, port, self.a.server, self.a.key, txt.get("path")):
                     self.log("refused", f"{host}:{port}", "does not hold the pairing key")
                     continue
                 self.log("rediscovered", f"{host}:{port}", f"after {time.monotonic() - lost:.1f} s")
@@ -532,8 +543,8 @@ SERVICE = "_lumilang._tcp.local."
 
 
 def browse(within: float = 10.0, server: str | None = None) -> list[tuple[str, int, dict[str, str]]]:
-    """`_lumilang._tcp` records with v=1 and tr=mqtt as (address, port, TXT): the first one, or for `server` every
-    record naming that id within a second of the first, since a stranger may answer with the same id."""
+    """`_lumilang._tcp` records with v=1 as (address, port, TXT): the first one, or for `server` every record naming
+    that id within a second of the first, since a stranger may answer with the same id."""
     from zeroconf import ServiceBrowser, ServiceStateChange, Zeroconf
 
     found: list[tuple[str, int, dict[str, str]]] = []
@@ -546,7 +557,7 @@ def browse(within: float = 10.0, server: str | None = None) -> list[tuple[str, i
         txt = {k.decode(): (v or b"").decode() for k, v in info.properties.items()}
         stamp("server row", json.dumps(txt))
         wanted = server is None or txt.get("id") == server
-        if wanted and txt.get("v") == "1" and txt.get("tr") == "mqtt" and info.parsed_addresses():
+        if wanted and txt.get("v") == "1" and txt.get("tr") in ("mqtt", "ws") and info.parsed_addresses():
             found.append((info.parsed_addresses()[0], info.port, txt))
 
     browser = ServiceBrowser(zc, SERVICE, handlers=[changed])
@@ -566,10 +577,10 @@ def mac(key: str, message: str) -> str:
     return hmac.new(key.encode(), message.encode(), hashlib.sha256).hexdigest()
 
 
-def proven(panel: str, host: str, port: int, server: str, key: str) -> bool:
+def proven(panel: str, host: str, port: int, server: str, key: str, path: str | None = None) -> bool:
     """As a guest under its own id: does the server at host:port hold its pairing key? (SEC-36)"""
     nonce, answers = secrets.token_hex(16), queue.Queue()
-    c = paho.Client(paho.CallbackAPIVersion.VERSION2, client_id=panel)
+    c = client(panel, path)
     c.username_pw_set("guest", None)
 
     def connected(client: Any, _u: Any, _f: Any, reason: Any, _p: Any = None) -> None:
@@ -599,6 +610,16 @@ def stamp(*msg: Any) -> None:
     print(time.strftime("%H:%M:%S"), *msg, flush=True)
 
 
+def dial(uri: str, user: str, password: str) -> None:
+    """Point Panel at the broker a login names: `mqtt://host:port`, or `ws://host:port/path`."""
+    where = urlsplit(uri)
+    if where.scheme not in ("mqtt", "ws") or not where.hostname or not where.port:
+        raise SystemExit(f"this emulator dials mqtt:// or ws:// with a port, not {uri}")
+    os.environ |= {"MQTT_HOST": where.hostname, "MQTT_PORT": str(where.port), "MQTT_USER": user, "MQTT_PASS": password}
+    if where.scheme == "ws":
+        os.environ["MQTT_PATH"] = where.path
+
+
 def join(a: argparse.Namespace) -> None:
     """As a panel with no server: a guest window per code, three wrong codes draw a new one; then its own login."""
     host, port, txt = browse()[0]
@@ -607,7 +628,7 @@ def join(a: argparse.Namespace) -> None:
     wrong = 0
     code = nonce = ""
     done = threading.Event()
-    c = paho.Client(paho.CallbackAPIVersion.VERSION2, client_id=a.panel)
+    c = client(a.panel, txt.get("path"))
     c.username_pw_set("guest", None)
 
     def fresh() -> None:
@@ -652,12 +673,7 @@ def join(a: argparse.Namespace) -> None:
     time.sleep(0.5)  # the ok leaves before the guest goes
     c.disconnect()
     c.loop_stop()
-    uri = login["uri"]
-    if not uri.startswith("mqtt://"):
-        raise SystemExit(f"this emulator dials plain MQTT only, not {uri}")
-    address, _colon, port_text = uri[len("mqtt://") :].rpartition(":")
-    os.environ |= {"MQTT_HOST": address, "MQTT_PORT": port_text, "MQTT_USER": login["login"]}
-    os.environ["MQTT_PASS"] = login["password"]
+    dial(login["uri"], login["login"], login["password"])
     a.client_id = a.client_id or a.panel
     a.server, a.key = login["server"], login["key"]  # where it is now is found again by this id and key
 

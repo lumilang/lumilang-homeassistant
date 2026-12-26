@@ -680,6 +680,14 @@ requirements:
     depends_on: [HA-62, HA-63, PROV-2]
     text: requirements/HA-105.md
 
+  - id: HA-106
+    title: "A stranger installs LumiLang into an empty Home Assistant by the README alone, and gets a panel on the wall"
+    status: next
+    kind: constraint
+    projects: [ha]
+    depends_on: [HA-84, HA-85]
+    text: requirements/HA-106.md
+
   - id: HA-107
     title: "Home Assistant loads LumiLang from an entry of its own, so Displays and the panels' broker survive a restart"
     status: next

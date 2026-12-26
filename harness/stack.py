@@ -31,10 +31,14 @@ HA_IMAGES = {  # hacs.json's minimum, and the latest release
     "2026.9.4": "sha256:3e6710a7ab2a61311d9d899b719f6c3657791c63e8f4942cec4ebc42401d6b76",
 }
 LATEST = "2026.9.4"
+# What a person who installs Home Assistant today gets: harness/empty_home.py starts it with nothing in it.
+NEWEST = "2026.12.3"
+NEWEST_IMAGE = "sha256:fa89e5dd48140095bf5294949a4c8fdf5fd1bcf25bd2ef5b94638a68a140bbae"
 
 
 def pinned(version: str) -> list[str]:
-    return [f"ghcr.io/home-assistant/home-assistant:{version}@{HA_IMAGES[version]}", MOSQUITTO]
+    digest = NEWEST_IMAGE if version == NEWEST else HA_IMAGES[version]
+    return [f"ghcr.io/home-assistant/home-assistant:{version}@{digest}", MOSQUITTO]
 
 
 def local(ref: str) -> str:
@@ -73,8 +77,7 @@ class Stack:
     def up(self) -> Stack:
         if self.version not in HA_IMAGES:
             raise SystemExit(f"--ha {self.version}: not pinned; pinned: {', '.join(HA_IMAGES)}")
-        if self.backend == "auto":
-            self.backend = "compose" if has_docker() else "native"
+        self._choose_backend()
         self.workdir = Path(tempfile.mkdtemp(prefix="dfha-e2e-"))
         try:
             broker = self._compose_up() if self.backend == "compose" else self._native_up()
@@ -87,6 +90,10 @@ class Stack:
             self.down()
             raise
         return self
+
+    def _choose_backend(self) -> None:
+        if self.backend == "auto":
+            self.backend = "compose" if has_docker() else "native"
 
     def _ready(self) -> bool:
         if any(p.poll() is not None for p in self.procs):
@@ -106,8 +113,11 @@ class Stack:
             subprocess.run([str(ROOT / "scripts/install_into_config.sh"), self.install, str(config)], check=True)
         return config / "custom_components" / "lumilang"
 
-    def _compose(self, *args: str, check: bool = True, stdin: str | bytes | None = None) -> subprocess.CompletedProcess:
-        env = {
+    def _command(self, *args: str) -> list[str]:
+        return ["docker", "compose", "-f", str(HERE / "compose.yml"), *args]
+
+    def _variables(self) -> dict[str, str]:
+        return {
             **os.environ,
             "LUMILANG_DIR": str(self._installed()),
             "HA_IMAGE": images(self.version)[0],
@@ -115,9 +125,12 @@ class Stack:
             "HA_PORT": str(self.ha_port),
             "MQTT_PORT": str(self.mqtt_port),
         }
-        cmd = ["docker", "compose", "-f", str(HERE / "compose.yml"), *args]
+
+    def _compose(self, *args: str, check: bool = True, stdin: str | bytes | None = None) -> subprocess.CompletedProcess:
         text = not isinstance(stdin, bytes)
-        return subprocess.run(cmd, env=env, check=check, capture_output=True, text=text, input=stdin)
+        return subprocess.run(
+            self._command(*args), env=self._variables(), check=check, capture_output=True, text=text, input=stdin
+        )
 
     @staticmethod
     def _has(image: str) -> bool:

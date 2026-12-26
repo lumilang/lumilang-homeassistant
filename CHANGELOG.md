@@ -6,11 +6,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ### Added
 - A panel's firmware updates from Home Assistant: a release that ships panel firmware gives each panel it fits an update entity (*Firmware update*), which installs the signed image over the home network with one press and shows the progress, a rollback's reason or the panel's refusal. Such a panel then asks no online store. This version ships no firmware yet, so nothing changes until one does.
+- A panel that shows a pairing code is listed under *Displays → Panels*, and its code is entered there.
 
 ### Changed
 - Panels reach Home Assistant only over the WebSocket on its own address, and nobody is asked about a broker any more. The port LumiLang's own broker used to listen on is gone, so nothing new listens on the machine and a firewall needs no rule; the choice *Home Assistant's MQTT broker / LumiLang's own broker* and its form have gone with it. Where Home Assistant's MQTT integration is set up, panel messages are passed to that broker and read back from it, so that broker carries the panels as before; where it is not, Home Assistant serves them itself, and adding or removing the MQTT integration switches between the two with the panels connected. A panel that found Home Assistant on the network looks for it again by itself; one that an install link gave the old port to is named in a repair, with the panels to install again. A Home Assistant that answers only over HTTPS announces no address, because a panel speaks a plain WebSocket, and says so in a repair.
+- The README's installation starts from a Home Assistant with nothing in it: the Marketplace, or five commands that a test runs on every change, then the set-up step that puts *Displays* in the sidebar. It says first that this is an early preview and what does not work yet.
 - *Link a LumiLang account* starts with `https://lumilang.ai`; another address can still be typed. Nothing is dialled until the form is submitted.
 - The virtual panel in the editor runs the renderer of lumilang-firmware 1421373e (2026-12-24) instead of 5ddaf565 (2026-12-11): it now takes the values a server sends per source (`lumilang/state/<name>`), as a panel does, and draws the same pixels as today's engine. A daily check opens an issue when a copy of another LumiLang repository falls behind.
+
+### Fixed
+- A browser panel no longer asks for a file the integration does not ship (`draw_mode.js`, a 404 in the console at every start).
+- Choosing a panel model shows no price while only one model has one.
+- German: the cloud address field states the rule (https, or http only to this computer or the home network); it said http is fine anywhere.
 
 ## 0.3.0 — 2026-12-24
 

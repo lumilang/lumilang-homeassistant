@@ -10,7 +10,7 @@ inside Home Assistant serves the panels. (Auf Deutsch: [local-setup.de.md](local
 
 | Step | Needs |
 |---|---|
-| Installing the integration (HACS or the zip) | the internet, once |
+| Installing the integration (Marketplace, HACS or the zip) | the internet, once |
 | Flashing a panel with the install page | the internet, once: the page and the firmware come from the web |
 | The panel's very first start | nothing: without the internet it waits about 30 seconds for the clock, then makes its own key anyway. Firmware older than 2026-12-23 needs the internet once |
 | Everything after that: screens, taps, updates of what the panel shows | only your home network |
@@ -27,8 +27,15 @@ not yet on a real board. The listener on a port of its own is gone: everything r
 
 ## 1. Install the integration
 
-1. HACS → three dots → *Custom repositories* → add this repository as an *Integration* → *Download*.
-2. Restart Home Assistant (Settings → System → three dots → *Restart*).
+This is an early preview; the [README](../README.md#install) says what does not work yet and has each click.
+
+- Home Assistant 2026.11 or newer: Settings → *Marketplace* → *Add from link*, with this repository's address. It asks
+  for a free GitHub account once.
+- Any version, no account: the five commands under [Without the Marketplace](../README.md#without-the-marketplace).
+- Older versions with HACS, which Home Assistant does not include: [step 1 of the README](../README.md#1-get-lumilang-into-home-assistant).
+
+Then restart Home Assistant (Settings → System → three dots → *Restart*). *Displays* appears after the next step, not
+after the restart.
 
 ## 2. Nothing to set up for the broker
 

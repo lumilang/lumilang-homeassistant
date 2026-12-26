@@ -404,6 +404,11 @@ class Link:
             except Exception:  # one listener's fault must not keep the others from the message
                 _LOGGER.exception("local broker: a listener failed on %s", topic)
 
+    def guest_only(self, panel_id: str) -> bool:
+        """The panel is signed in as a guest, so it holds no login and its card is what shows it (SEC-36)."""
+        panel = self.live.get(panel_id)
+        return panel is not None and panel.guest is not None
+
     def kick(self, panel_id: str) -> None:
         if panel := self.live.get(panel_id):
             panel.connection.abort()

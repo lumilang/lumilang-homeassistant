@@ -1123,6 +1123,14 @@ describe("the editor", () => {
     expect(within(sheet).queryByText("Price")).toBeNull();
   });
 
+  it("choosing a panel model shows no price while only some models have one", async () => {
+    render(<Harness api={mockApi()} hass={fakeHass()} start="" />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Add a display" }))[0]);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getAllByRole("radio").length).toBeGreaterThan(3);
+    expect(dialog.textContent).not.toMatch(/\$\d/);
+  });
+
   it("says a continuation screen is the page it continues", async () => {
     const d = { ...kitchen, pages: [{ title: "Kitchen", tiles: ["light.kitchen_ceiling", "switch.coffee", "light.kitchen_counter", "lock.front_door", "switch.coffee", "light.kitchen_ceiling", "switch.coffee"].map((entity) => ({ entity })) }] };
     render(<Harness api={mockApi({ designs: [d] })} hass={fakeHass()} start="/design/k1" />);
@@ -1210,6 +1218,27 @@ describe("the editor", () => {
     expect(screen.getByText("Kitchen panel")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add disp-a1" })).toBeNull();
     expect(screen.getByText("Connecting…")).toBeTruthy();
+  });
+
+  it("adds a panel by the code on its glass (SEC-36)", async () => {
+    const api = mockApi({ found: [{ panel_id: "new-1", name: null, via: "ws", state: "waiting", ignored: false, heard: true, code: true }] });
+    const addPanel = vi.spyOn(api, "addPanel");
+    render(<Harness api={api} hass={fakeHass()} start="/panels" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add new-1" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Add new-1" }));
+    const add = dialog.getByRole("button", { name: "Add" }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    const code = dialog.getByLabelText("Code on the panel") as HTMLInputElement;
+    fireEvent.input(code, { target: { value: "111 111" } });
+    fireEvent.keyDown(code, { key: "Enter" });
+    fireEvent.keyDown(code, { key: "Enter" });
+    expect((await dialog.findByRole("alert")).textContent).toContain("shows a new one");
+    expect(addPanel).toHaveBeenCalledTimes(1);
+    expect(code.value).toBe("");
+    fireEvent.input(dialog.getByLabelText("Code on the panel"), { target: { value: "123 456" } });
+    fireEvent.click(add);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(addPanel).toHaveBeenLastCalledWith({ panel_id: "new-1", name: null, area_id: null, code: "123456" });
   });
 
   it("forgets every panel not heard from, after asking", async () => {

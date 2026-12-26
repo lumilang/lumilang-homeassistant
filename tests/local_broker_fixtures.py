@@ -50,7 +50,7 @@ async def serving(hass, socket_enabled, lan, disable_http_server):
         assert await async_setup_component(hass, DOMAIN, {})
         state = hass.data[WSLINK]
         assert state.on, state.reason
-        state.port = port
+        state.port = hass.config.api.port  # another fixture may have set http up already, on a port of its own
         state.secret = await state.secrets.async_mint(ACCOUNT)
         state.heard = []
         state.streams = []  # every connection a test dialled, closed below
