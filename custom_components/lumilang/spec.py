@@ -196,7 +196,7 @@ KEYS = ("light", "toggle", "button")  # on a focus page, one key the size of the
 # 1.5 times as wide as tall. Under it, as many round keys as fit, at most BEDSIDE_KEYS.
 BEDSIDE_KEYS = 3
 READS = ("alarm", "sensor", "weather", "climate")  # a round key's line is their state; any other's, its name
-KEY_MM = (7.0, 14.0)  # a round key's diameter: at least this (over TOUCH.md's 6.5 mm floor), past which it only takes the time's room
+KEY_MM = (7.0, 14.0)  # a round key's diameter: from here (over TOUCH.md's floor); past the top it only takes the time's room
 CLOCK_ASPECT, PAIR_ASPECT = 3, 1.5
 DIGITS = ("abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg", "abc", "abcdefg", "abcdfg", "g")  # 10: a dash
 SEG = {"background-color": "fg", "border-radius": "50mm"}  # a radius past half its width: a pill
