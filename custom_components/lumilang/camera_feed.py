@@ -18,6 +18,7 @@ from http import HTTPStatus
 import io
 import logging
 import math
+import re
 import secrets
 import struct
 from time import monotonic
@@ -52,6 +53,11 @@ MAX_SIDE = 2048
 MAX_PIXELS = 1_048_576  # 2 MiB as RGB565: a 1280x720 glass with room
 MAX_SOURCE_BYTES = 16 * 1024 * 1024
 MAX_SOURCE_PIXELS = 50_000_000  # a source over it is refused before decode (PLG-98)
+# What a camera or a player sends; Pillow would else try its decoder of every format it knows on a picture from outside.
+SOURCE_FORMATS = ("JPEG", "PNG", "WEBP", "GIF")
+# A lossless JPEG's frame marker. Pillow before 13 writes past its buffer when it decodes one at a reduced size
+# (GHSA-8g5g-8vmr-9782). Pixel data never holds these bytes; a comment that does costs a decode at full size.
+LOSSLESS_JPEG = re.compile(rb"\xff[\xc3\xc7\xcb\xcf]")
 JPEG_QUALITY = 75
 FORMAT_SECONDS = 60.0  # a format nobody asked for this long is no longer encoded
 SLOW_FACTOR = 4  # a picture whose fetch took t s is fetched at most every SLOW_FACTOR * t s
@@ -83,7 +89,7 @@ def _picture(raw: bytes, box: tuple[int, int], fit: str) -> Image.Image:
     if len(raw) > MAX_SOURCE_BYTES:
         raise Refused("too large")
     try:
-        source = Image.open(io.BytesIO(raw))
+        source = Image.open(io.BytesIO(raw), formats=SOURCE_FORMATS)
     except UnidentifiedImageError as err:
         raise Refused("not an image") from err
     except Image.DecompressionBombError as err:
@@ -92,7 +98,8 @@ def _picture(raw: bytes, box: tuple[int, int], fit: str) -> Image.Image:
         raise Refused("too many pixels")
     turned = source.getexif().get(ExifTags.Base.Orientation, 1) in (5, 6, 7, 8)  # drawn a quarter turn round
     size = _scaled_size(source.size, box[::-1] if turned else box, fit)
-    source.draft("RGB", size)  # a JPEG decodes at 1/2, 1/4 or 1/8 where that still covers `size`
+    if LOSSLESS_JPEG.search(raw) is None:
+        source.draft("RGB", size)  # a JPEG decodes at 1/2, 1/4 or 1/8 where that still covers `size`
     try:
         source.load()
     except OSError as err:
@@ -136,7 +143,7 @@ FORMATS: dict[str, tuple[Callable[[Image.Image], bytes], str]] = {
 
 
 def rgb565(raw: bytes, box: tuple[int, int], fit: str) -> bytes:
-    """`raw` (any picture Pillow reads) as one LVGL RGB565 image in `box`."""
+    """`raw` (a picture in one of SOURCE_FORMATS) as one LVGL RGB565 image in `box`."""
     return _lvgl(_picture(raw, box, fit))
 
 

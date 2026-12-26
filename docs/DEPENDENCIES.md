@@ -25,6 +25,19 @@ It is not in the manifest: a manifest requirement that cannot be installed stops
 `write_out.py` asks Home Assistant to install it when a document first needs it; if that fails, that document is refused
 with the reason. No Core package uses it, so it is pinned with `==`; the guard checks it with the manifest's.
 
+## Security advisories
+
+Only `paho-mqtt`, `quickjs-ng` and the bundled `displays.js` come from this repository. aiohttp, Pillow, orjson,
+cryptography and zeroconf come with Home Assistant, whose release sets their versions: an update of Home Assistant is
+what raises them, never this integration.
+
+- `tests/requirements/*.txt` are for tests and reach nobody's Home Assistant. Each holds the exact packages of the
+  Home Assistant release it tests, so an advisory against one of them stays listed until that release is no longer
+  tested. The older file is the oldest release `hacs.json` allows.
+- Where the integration hands something from outside to one of those packages, it narrows it first: `camera_feed.py`
+  reads four picture formats and decodes a lossless JPEG only at full size, `transport.py` refuses a message nested too
+  deep.
+
 ## Vendoring
 
 HACS does not forbid vendored code (its documentation, checked 2026-10-08, has no rule on requirements or vendored
