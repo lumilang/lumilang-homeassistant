@@ -16,6 +16,7 @@ from homeassistant.core import HomeAssistant, callback
 import orjson
 
 from . import messages
+from .at_home import address_in_home, async_host_in_home
 from .const import DOMAIN, TOPIC_ROOT
 
 _LOGGER = logging.getLogger(__name__)
@@ -40,6 +41,9 @@ class Transport(Protocol):
 
     def async_listen_connected(self, cb: Callable[[], None]) -> Callable[[], None]:
         """Call `cb` each time the client is connected to the broker again; the result stops it."""
+
+    async def async_in_home(self, panel_id: str) -> bool:
+        """Whether what this panel says now comes from inside the home (HA-103); what cannot be told is outside."""
 
 
 def _check(topic: str) -> None:
@@ -99,6 +103,10 @@ class HaMqttTransport:
 
         return mqtt.async_subscribe_connection_status(self.hass, changed)
 
+    async def async_in_home(self, panel_id: str) -> bool:
+        entries = self.hass.config_entries.async_entries("mqtt")
+        return bool(entries) and await async_host_in_home(self.hass, entries[0].data.get(mqtt.CONF_BROKER))
+
 
 class WsTransport:
     """The WebSocket link's broker, in this process: HA's side of the panels that dial in (HA-62)."""
@@ -130,6 +138,10 @@ class WsTransport:
 
     def async_listen_connected(self, cb: Callable[[], None]) -> Callable[[], None]:
         return lambda: None  # the broker is in this process: it never drops HA
+
+    async def async_in_home(self, panel_id: str) -> bool:
+        connection = panel.connection if (panel := self.link.live.get(panel_id)) else None
+        return connection is not None and not connection.cloud and address_in_home(connection.address)
 
 
 @dataclass(frozen=True)
@@ -225,6 +237,9 @@ class FleetTransport:
     def async_listen_connected(self, cb: Callable[[], None]) -> Callable[[], None]:
         self._reconnected.append(cb)
         return lambda: cb in self._reconnected and self._reconnected.remove(cb)
+
+    async def async_in_home(self, panel_id: str) -> bool:
+        return await async_host_in_home(self.hass, self.config.host)
 
     @callback
     def _dispatch(self, topic: str, payload: bytes, retain: bool) -> None:

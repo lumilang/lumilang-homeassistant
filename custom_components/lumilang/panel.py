@@ -40,6 +40,7 @@ from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from . import (
+    asking,
     assistant_document,
     control,
     display as displays,
@@ -72,6 +73,7 @@ from .const import (
     CONF_THEME,
     CONF_TRANSPORT,
     DN_BRIGHTNESS,
+    DN_CTRL,
     DN_DOC,
     DN_OUT,
     DN_PATCH,
@@ -186,6 +188,7 @@ def action_scripts(hass: HomeAssistant, actions: dict[str, Any], owner: str) -> 
     }
 
 
+_GLASS = (DN_DOC, DN_PATCH, DN_STATE, DN_THEME)  # what a question on the glass holds back (HA-103)
 FILE_SUFFIX = " (file)"  # a screen file named like a design, in the select
 
 
@@ -265,6 +268,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._optimise = entry.options.get(CONF_OPTIMISE, True)
         self._opt_last: tuple[str, frozenset[str] | None, str] | None = None  # (asked, classes, sent): reused
         self._screen_sent: str | None = None  # the screen's document as last published, optimised
+        self.asks = asking.Asks(hass, self)  # what a tap that opens the home asks first (HA-103)
+        self._question_left = False  # a question Home Assistant forgot at its restart is still on the glass
         self.preview: Any = None  # an editor's live preview (preview.py) while it holds the glass
         self.last_tap: float | None = None  # time.monotonic() of the panel's last emit
         self.system_verbs_dropped = 0  # `sys.` emits, which Home Assistant implements none of
@@ -355,7 +360,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             UP_THEME: self._on_theme,
             UP_DEVICE: self.rotation.on_device,
             UP_SETUP: self.rotation.on_setup,
-            UP_CTRL: self.replies.heard,
+            UP_CTRL: self._on_control,
             UP_UPDATE: self._on_update_step,
         }
         self._listening_since, self._listening_at = dt_util.utcnow(), self.hass.loop.time()
@@ -364,6 +369,10 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 await self.transport.async_subscribe(self.topic(leaf), lambda _t, p, r, h=handler: self._heard(h, p, r))
             )
         self._unsubs.append(await self.transport.async_subscribe(self.topic(DN_DOC), self._on_broker_doc))
+        # Its control lines too, whoever writes them: a touch sent from afar answers no question (HA-103).
+        self._unsubs.append(
+            await self.transport.async_subscribe(self.topic(DN_CTRL), lambda _t, p, r: self.asks.control_line(p, r))
+        )
         if listen := getattr(self.transport, "async_listen_connected", None):  # a virtual panel's bus has none
             self._unsubs.append(listen(self._reconnected))
         if self.device_id:
@@ -402,6 +411,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             await self._logged(self._async_restore(stored, previous=stored.get("document"), automatic=True))
         self._loaded = True
         await self._async_send_theme()
+        if self._question_left:
+            await self._logged(self.async_restore_glass())
         await self._async_send_time()
         await self._async_send_clock()
         self._unsubs.append(async_track_time_interval(self.hass, self._async_send_clock, CLOCK_EVERY))
@@ -414,6 +425,9 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._recompiler.async_cancel()
         self.rotation.stop()
         self.cycle.stop()
+        if self.asks.up:
+            self.asks.end()
+            await self._logged(self.async_restore_glass())
         if self.preview is not None:
             self.preview.async_end("unloaded")
         issues = ir.async_get(self.hass).issues
@@ -469,6 +483,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         except ValueError:
             parsed = None
         held_id = parsed.get("id") if isinstance(parsed, dict) else None
+        if held_id == asking.DOC_ID:  # a question goes by; the broker keeps the screen
+            return
         self._broker_doc = (held_id, digest(payload)) if payload else None
         self._doc_heard.set()
 
@@ -703,6 +719,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     def _on_status(self, payload: str, _retained: bool) -> None:
         status = payload.strip().lower()
         if status == "online" and not _retained:
+            self.asks.end()  # it reads its retained screen: a question is off its glass
             self._catch_up()  # a panel back on the broker reads its retained copy: it must be the current one
             self.hass.async_create_task(self._async_send_clock(), eager_start=True)  # it has subscribed: told now
         if status == "online" and self._status != "online":
@@ -781,7 +798,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     async def _async_send_rev(self) -> None:  # @req HA-88
         """Publish dn/lumilang/rev after the doc and state it names, once a sleeper could read it and the pair
         changed."""
-        if not self._sleeper or self.preview is not None:
+        if not self._sleeper or self.lent:
             return
         digests = (digest(self.sent.get(DN_DOC, "")), digest(self.sent.get(DN_STATE, "")))
         if self._held or digests == self._rev_sent:
@@ -822,6 +839,11 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             await self.async_send(DN_UPDATE, word, retain=True)  # sent again when the broker missed or lost it
         except HomeAssistantError as err:
             _LOGGER.warning("%s: firmware word not sent: %s", self.panel_id, err)
+
+    @callback
+    def _on_control(self, payload: str, retained: bool) -> None:
+        self.asks.control_line(payload, retained)
+        self.replies.heard(payload, retained)
 
     @callback
     def _on_update_step(self, payload: str, retained: bool) -> None:
@@ -1075,6 +1097,12 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             return
         if not isinstance(report, dict):
             return
+        if report.get("id") == asking.DOC_ID:  # a question's, which no entity shows
+            if _retained and not self.asks.up:  # Home Assistant restarted meanwhile and knows it no more
+                self._question_left = True
+                if self._loaded:
+                    self.hass.async_create_task(self._logged(self.async_restore_glass()), eager_start=True)
+            return
         # It may quote a picture's link; an entity, a repair and the log show it (HA-82).
         report = {k: v if k == "id" else pictures.blanked(v) for k, v in report.items()}
         changes: dict[str, Any] = {"report": report}
@@ -1115,7 +1143,9 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         """`doc` went on the glass besides `async_show` (an alert's layer over the screen): its verbs are answered."""
         self._verbs = declared_verbs(doc)
 
-    def _on_emit(self, payload: str, _retained: bool) -> None:
+    def _on_emit(self, payload: str, retained: bool) -> None:
+        if retained:  # one the broker kept is no tap of a person now
+            return
         self.last_tap = time.monotonic()
         if self.preview is not None:  # the glass shows the editor's preview: its taps run nothing here
             self.preview.tapped(payload)
@@ -1125,6 +1155,12 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         except ValueError:
             return
         if not isinstance(emit, dict) or not isinstance(emit.get("v"), str):
+            return
+        if self.asks.up:  # a question is on the glass: its own keys are heard, and nothing else runs (HA-103)
+            self.asks.heard(emit)
+            return
+        if emit.get("doc") == asking.DOC_ID:  # one that is over, or that a restart forgot: it runs nothing and goes
+            self.hass.async_create_task(self._logged(self.async_restore_glass()), eager_start=True)
             return
         if emit["v"].startswith(SYSTEM_PREFIX):
             self.system_verbs_dropped += 1
@@ -1203,6 +1239,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         shown = self.screen  # a script's run may outlast it
         try:
             await script.async_run(variables, context)
+        except asking.Unconfirmed:  # Home Assistant asked, and nobody said yes
+            _LOGGER.info("%s: %s runs nothing: it was not confirmed on the panel", self.panel_id, variables["verb"])
         except Exception as err:  # a script's own failure, whatever it is, is the tap's
             _LOGGER.warning("%s: %s failed: %s", self.panel_id, variables["verb"], pictures.blanked(str(err)))
             if waiting and self.screen is shown:
@@ -1210,6 +1248,13 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         else:
             if waiting and self.screen is shown:
                 self._waits.settled(waiting)
+        finally:
+            self.asks.forget(context)
+
+    @callback
+    def async_pause_wait(self, context_id: str) -> Callable[[], None]:
+        """A tap waits for its question now, not for its entity; the result starts the entity's wait again."""
+        return self._waits.pause(context_id)
 
     def _tile_state(self, tid: str) -> dict[str, Any]:
         """`tid`'s bound keys as their entities have them now: what a tap flipped ahead of the answer goes back."""
@@ -1227,7 +1272,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         """Publish under the panel's topic, kept for a live view the broker won't serve (virtual.py's mirror)."""
         if retain:
             self._unsent.pop(leaf, None)  # a newer payload: what failed before is not sent again
-        if self.preview is None:  # an editor's preview holds the glass: what is saved meanwhile goes out when it ends
+        # An editor's preview or a question holds the glass: what is saved meanwhile goes out when it ends.
+        if self.preview is None and not (self.asks.up and leaf in _GLASS):
             if self.sleeping and retain and leaf in (DN_DOC, DN_STATE):
                 self._held[leaf] = payload  # a sleeper reads the broker's copy when it wakes: keep only the newest
                 if self._release_unsub:
@@ -1253,6 +1299,11 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     def async_add_sent_listener(self, listener: Callable[[str, str, bool], None]) -> Callable[[], None]:
         self._sent_listeners.append(listener)
         return lambda: self._sent_listeners.remove(listener)
+
+    @property
+    def lent(self) -> bool:
+        """The glass shows something besides the panel's own screen: an editor's preview, or a question (HA-103)."""
+        return self.preview is not None or self.asks.up
 
     async def async_restore_glass(self) -> None:
         """The saved screen again, exactly: its theme, state and document, or nothing when it has none."""
@@ -1331,7 +1382,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     async def _async_send_screen_again(self) -> None:
         """The screen's document again, as the optimiser makes it now (its switch or the panel's classes changed),
         when that differs and the glass shows it rather than an alert's or a preview's."""
-        if not self.screen or self.preview is not None or self.sent.get(DN_DOC) != self._screen_sent:
+        if not self.screen or self.lent or self.sent.get(DN_DOC) != self._screen_sent:
             return
         if self._foreign_to(self.screen["document"].get("id")):
             return
@@ -1850,6 +1901,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         `screen["document"]` is what the panel got; `screen["source"]` what was asked, when it was written out or its
         looks were rewritten. One marked `assistant` in `extra` is judged as the panel would get it."""
         source = parse_document(document)
+        if source["id"] == asking.DOC_ID:
+            raise LumiLangError(f"the id {asking.DOC_ID} is the one of Home Assistant's own question: use another")
         if not (extra or {}).get("spec") and (left := legacy.old_forms(source)):  # drawn as text: said, not shown
             more = f" and {len(left) - 1} more" if len(left) > 1 else ""
             raise LumiLangError(
@@ -1887,7 +1940,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._verbs = declared_verbs(glass) if glass is not doc else verbs
         # A verb the document cannot emit gets no script: a panel that sends it anyway is not answered (HA-26).
         runs = acts if verbs is None else {v: a for v, a in acts.items() if v not in unknown}
-        self._actions = action_scripts(self.hass, runs, self.panel_id)
+        self._actions = action_scripts(self.asks.hass, runs, self.panel_id)  # what opens the home asks first (HA-103)
         size = (self.display.w, self.display.h)
         self._bindings = BindingSet(self.hass, parsed, self._bound_changed, size)
         sends = not held_back and (republish or wait or (glass is not doc and not self._layered))

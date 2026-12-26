@@ -284,6 +284,7 @@ async def ws_preview(hass: HomeAssistant, connection: websocket_api.ActiveConnec
         old.async_end("replaced")
     session = DocumentPreview(hass, panel, notify, entry, connection.context(msg))
     hass.data[PREVIEWS][panel.panel_id] = session
+    panel.asks.end()
     panel.preview = session
     connection.subscriptions[msg["id"]] = lambda: session.async_end("closed")
     connection.send_result(msg["id"])

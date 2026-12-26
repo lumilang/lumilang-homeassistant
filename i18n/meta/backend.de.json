@@ -2980,5 +2980,125 @@
     "sha": "d9d5ce6450f3",
     "review": "machine",
     "by": "claude-opus-5-5"
+  },
+  "options.step.init.menu_options.ask": {
+    "sha": "dee5ca592e28",
+    "review": "machine",
+    "by": "claude"
+  },
+  "options.step.ask.title": {
+    "sha": "dee5ca592e28",
+    "review": "machine",
+    "by": "claude"
+  },
+  "options.step.ask.description": {
+    "sha": "c095608014df",
+    "review": "machine",
+    "by": "claude"
+  },
+  "options.step.ask.data.ask_every_time": {
+    "sha": "57265cedc084",
+    "review": "machine",
+    "by": "claude"
+  },
+  "options.step.ask.data_description.ask_every_time": {
+    "sha": "9d8e4754bdde",
+    "review": "machine",
+    "by": "claude"
+  },
+  "exceptions.not_confirmed.message": {
+    "sha": "ed8e159e5670",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.text.ask_head": {
+    "sha": "bf12c1b9ad74",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.text.ask_cancel": {
+    "sha": "19766ed6ccb2",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.text.ask_close": {
+    "sha": "7d9eb7acb13e",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.text.ask_confirm": {
+    "sha": "eebdd24a77d9",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.text.ask_open": {
+    "sha": "ed077f3d8125",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.text.ask_stop": {
+    "sha": "cae7d57bc067",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.text.ask_lock": {
+    "sha": "db44b8db4f05",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.text.ask_unlock": {
+    "sha": "4ac709aa58bc",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.text.ask_disarm": {
+    "sha": "0449aa195af9",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.text.ask_run": {
+    "sha": "00d60e31a4e6",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.text.ask_activate": {
+    "sha": "24433c70eba5",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.text.ask_press": {
+    "sha": "9ed1273e9b5a",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.text.ask_turn_on": {
+    "sha": "5a1f096a0d8d",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.text.ask_turn_off": {
+    "sha": "06f0e210b27d",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.text.ask_position": {
+    "sha": "949591eb10f8",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.text.ask_reaches": {
+    "sha": "107c171e8312",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.text.ask_remote": {
+    "sha": "b50cec3e1974",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config_panel.text.ask_outside": {
+    "sha": "e178b3787b69",
+    "review": "machine",
+    "by": "claude"
   }
 }

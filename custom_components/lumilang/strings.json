@@ -141,7 +141,8 @@
           "setup_data": "Delete what this Home Assistant sent",
           "cloud": "Connect your own AI (every panel)",
           "studio": "LumiLang studio (every panel)",
-          "identity": "Assistant identity (every panel)"
+          "identity": "Assistant identity (every panel)",
+          "ask": "Ask every time (every panel)"
         }
       },
       "screen": {
@@ -261,6 +262,16 @@
         "data_description": {
           "studio_allowed": "Off: the studio's calls are refused and no panel follows a studio screen.",
           "studio_domains": "Each value a studio screen reads must be an entity of these types; templates are never taken."
+        }
+      },
+      "ask": {
+        "title": "Ask every time (every panel)",
+        "description": "Locks, alarm systems, valves, garage doors, windows, doors and gates always ask on the panel before they move, and so does a cover whose kind Home Assistant does not know. Mark any other device here to be asked for it too, for example a switch that opens a gate. A script, an automation, a scene or a button asks when Home Assistant can see that it uses such a device. Where it cannot see that, the tap acts at once unless you mark it here.",
+        "data": {
+          "ask_every_time": "Also ask for"
+        },
+        "data_description": {
+          "ask_every_time": "Each tap on a panel that uses one of these asks for a confirmation on that panel first. Nothing here removes a question."
         }
       }
     },
@@ -986,6 +997,9 @@
     },
     "topic_refused": {
       "message": "Nothing was sent: the panel names something in a way an MQTT server refuses ({topic})."
+    },
+    "not_confirmed": {
+      "message": "{service} was not confirmed on the panel, so nothing was run."
     }
   },
   "issues": {
@@ -1245,7 +1259,25 @@
       "panel_virtual": "Virtual panel",
       "pick_other": "Add something else, such as a virtual panel or an account.",
       "pick_entry": "{name} (id ending {id})",
-      "pick_entry_sized": "{name}, {n}\" (id ending {id})"
+      "pick_entry_sized": "{name}, {n}\" (id ending {id})",
+      "ask_head": "Please confirm",
+      "ask_cancel": "Cancel",
+      "ask_close": "Close",
+      "ask_confirm": "Confirm",
+      "ask_open": "Open",
+      "ask_stop": "Stop",
+      "ask_lock": "Lock",
+      "ask_unlock": "Unlock",
+      "ask_disarm": "Disarm",
+      "ask_run": "Run",
+      "ask_activate": "Activate",
+      "ask_press": "Press",
+      "ask_turn_on": "Turn on",
+      "ask_turn_off": "Turn off",
+      "ask_position": "Set to {n}%",
+      "ask_reaches": "Includes: {names}",
+      "ask_remote": "Not now: this panel was operated from afar. Try again in a minute.",
+      "ask_outside": "Only at home: Home Assistant cannot tell that this panel is in the home network."
     }
   }
 }
