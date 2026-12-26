@@ -30,14 +30,16 @@ from urllib.request import Request, urlopen
 
 from playwright.sync_api import Browser, BrowserContext, Locator, Page, sync_playwright
 
-from custom_components.lumilang.values import read
-
+# Run as a script, sys.path[0] is this directory: the checkout and its harness go on the path before anything of
+# theirs is imported.
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "harness"))
+sys.path[:0] = [str(ROOT), str(ROOT / "harness")]
 
 from ha import HA  # noqa: E402
 from hub import PERSONAS, Hub, Persona  # noqa: E402
 from stack import LATEST, Stack  # noqa: E402
+
+from custom_components.lumilang.values import read  # noqa: E402
 
 DESKTOP = {"width": 1400, "height": 900}
 LAMP = "light.living_room_rgbww_lights"  # demo entities (harness/config/configuration.yaml has demo:)
@@ -422,6 +424,9 @@ class Story:
 
     # -- setup ------------------------------------------------------------------------------------------------------
 
+    def _entities(self) -> set[str]:
+        return {s["entity_id"] for s in self.ha.rest("GET", "/api/states")}
+
     def setup_home(self) -> None:
         """Anna's home: three template sensors, a new virtual panel open in its own 480x480 tab, and the store and
         cloud addresses set to the test hub (the only hub this HA may know)."""
@@ -443,10 +448,11 @@ class Story:
         entry = done["result"]["entry_id"]
         for step, key in (("store", "store_url"), ("cloud", "cloud_url")):
             options(self.ha, entry, step, {key: self.hub.url})
-        states = {s["entity_id"].split(".")[0] for s in self.ha.rest("GET", "/api/states")}
-        assert FENCED_DOMAIN not in states and {T_C, T_F, HUM} <= {
-            s["entity_id"] for s in self.ha.rest("GET", "/api/states")
-        }
+        needed = {T_C, T_F, HUM, LAMP, OUTSIDE}
+        entities = until(lambda: (e := self._entities()) >= needed and e, 30) or self._entities()
+        if missing := needed - entities:
+            raise SystemExit(f"Home Assistant lacks {', '.join(sorted(missing))}: did demo load (ha.log)?")
+        assert FENCED_DOMAIN not in {e.split(".")[0] for e in entities}
         self.panel = self.ctx.new_page()
         self.panel.set_viewport_size({"width": 480, "height": 480})
         self.panel.goto(f"{self.stack.url}/lumilang?panel={self.vp}")
@@ -1286,9 +1292,13 @@ def main() -> int:
                 Story(run, hub, stack, browser).play()
             finally:
                 browser.close()
+    except SystemExit as err:  # a hub or stack that would not start carries its reason as a note, which it never prints
+        run.log("\n".join([str(err), *getattr(err, "__notes__", [])]))
+        raise
     finally:
         if stack:
-            (out / "ha.log").write_text(stack.log())
+            with contextlib.suppress(OSError):  # a stack that would not start has taken its log down with it
+                (out / "ha.log").write_text(stack.log())
             stack.down()
         if hub:
             hub.down(keep=out)
@@ -1299,7 +1309,9 @@ def main() -> int:
         )
         (out / "results.md").write_text(run.table(head))
         run.log(f"results: {out / 'results.md'}")
-    return 0 if all(r["pass"] is not False for r in run.rows) and run.rows else 1
+    # A run that proves nothing is not a pass: no row may fail, and at least one must have passed (13 and 14 are
+    # N/A by design, so a story that answered only N/A has shown nothing).
+    return 0 if any(r["pass"] is True for r in run.rows) and all(r["pass"] is not False for r in run.rows) else 1
 
 
 if __name__ == "__main__":

@@ -601,8 +601,14 @@ describe("the cards from the person's store (HA-30)", () => {
     await waitFor(() => expect((api.storeDocument as any).mock.calls.length).toBe(9));
   });
 
+  it("says nothing about the store when Home Assistant itself did not answer", async () => {
+    await toLook(withStore(async () => { throw new Error("Connection lost"); }));
+    expect(await screen.findByText("Something went wrong: Connection lost")).toBeTruthy();
+    expect(screen.queryByText(/Your store|Store offline/)).toBeNull();
+  });
+
   it("says the store is offline and keeps the pinned cards", async () => {
-    await toLook(withStore(async () => { throw new Error("down"); }));
+    await toLook(withStore(async () => ({ state: "offline", reason: "unreachable", items: [] })));
     expect(await screen.findByText("Store offline")).toBeTruthy();
     expect(document.querySelectorAll("[data-store]").length).toBe(0);
     expect(document.querySelector('[data-value="weather"]')).toBeTruthy();
