@@ -2848,5 +2848,45 @@
     "sha": "e0ee5c471cb5",
     "review": "machine",
     "by": "claude"
+  },
+  "exceptions.pairing_code_wrong.message": {
+    "sha": "ddaf1e943eee",
+    "review": "machine",
+    "by": "claude"
+  },
+  "exceptions.pairing_code_renewed.message": {
+    "sha": "faadccb52514",
+    "review": "machine",
+    "by": "claude"
+  },
+  "exceptions.pairing_gone.message": {
+    "sha": "b9a3a217af81",
+    "review": "machine",
+    "by": "claude"
+  },
+  "exceptions.pairing_busy.message": {
+    "sha": "879f6183e432",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config.error.code_replaced": {
+    "sha": "faadccb52514",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config.error.join_busy": {
+    "sha": "879f6183e432",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config.abort.join_declined": {
+    "sha": "933db0eff7c7",
+    "review": "machine",
+    "by": "claude"
+  },
+  "exceptions.pairing_declined.message": {
+    "sha": "933db0eff7c7",
+    "review": "machine",
+    "by": "claude"
   }
 }
