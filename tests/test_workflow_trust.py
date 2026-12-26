@@ -21,9 +21,10 @@ PRIVILEGED = {
     "issues", "discussion", "fork", "watch",
 }  # fmt: skip
 SAME_REPOSITORY = "github.event.pull_request.head.repo.full_name == github.repository"
+NOT_DEPENDABOT = "github.actor != 'dependabot[bot]'"  # its runs get no Actions secret either
 ON_A_TAG_ONLY = "github.ref_type == 'tag'"
 RUNS_ANYWAY = ("!cancelled()", "always()")
-SHARED = re.compile(r"^lumilang/\.github/\.github/workflows/[^@]+@v(\d+)\.(\d+)\.(\d+)$")
+SHARED = re.compile(r"uses: lumilang/\.github/\.github/workflows/\S+@[0-9a-f]{40} # v(\d+)\.(\d+)\.(\d+)$", re.M)
 PULL_REQUEST_CODE = re.compile(r"pull_request\.head|refs/pull/|github\.head_ref|merge_commit_sha")
 HOSTED = "ubuntu-latest"
 SHARED_HOSTED = f'["{HOSTED}"]'  # a shared workflow takes its runners as a JSON array
@@ -69,17 +70,17 @@ def test_a_job_with_a_secret_skips_a_forks_pull_request(path):
     assert "secrets" not in shared, f"{path.name}: a secret in its env reaches every job, a fork's included"
     for name, job in jobs.items():
         if "secrets" in _text({key: value for key, value in job.items() if key != "if"}):
-            assert SAME_REPOSITORY in str(job.get("if", "")), f"{path.name}: {name} needs a secret a fork lacks"
+            for guard in (SAME_REPOSITORY, NOT_DEPENDABOT):
+                assert guard in str(job.get("if", "")), f"{path.name}: {name} runs without its secret unless: {guard}"
 
 
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
 def test_a_shared_workflow_is_pinned_at_a_release_that_chooses_runners(path):
     _events, jobs, _shared = _load(path)
-    for name, job in jobs.items():
-        uses = job.get("uses", "")
-        if uses.startswith("lumilang/"):
-            pin = SHARED.match(uses)
-            assert pin and tuple(map(int, pin.groups())) >= (1, 1, 0), f"{path.name}: {name} pins {uses}"
+    called = [job["uses"] for job in jobs.values() if job.get("uses", "").startswith("lumilang/")]
+    released = [tuple(map(int, version)) for version in SHARED.findall(path.read_text("utf-8"))]
+    assert len(released) == len(called), f"{path.name}: {called} name no commit with its release in a comment"
+    assert all(version >= (1, 1, 0) for version in released), f"{path.name}: {released}"
 
 
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
@@ -99,15 +100,21 @@ def test_every_job_runs_on_githubs_runners(path):
 
 
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
-def test_a_job_that_writes_pins_each_outside_action_at_a_commit(path):
-    _events, jobs, shared = _load(path)
+def test_every_outside_action_and_workflow_is_pinned_at_a_commit(path):
+    _events, jobs, _shared = _load(path)
     for name, job in jobs.items():
-        if "write" not in _text(job.get("permissions", {})) and "write" not in shared:
-            continue
-        for step in job.get("steps") or []:
+        for step in [job, *(job.get("steps") or [])]:
             uses = str(step.get("uses", ""))
-            if uses and not uses.startswith(("actions/", "lumilang/", "./")):
-                assert COMMIT_PIN.search(uses), f"{path.name}: {name} writes with {uses}, not pinned at a commit"
+            if uses and not uses.startswith("./"):
+                assert COMMIT_PIN.search(uses), f"{path.name}: {name} uses {uses}, not pinned at a commit"
+
+
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
+def test_a_workflow_grants_no_write_to_all_its_jobs(path):
+    granted = yaml.safe_load(path.read_text("utf-8")).get("permissions")
+    assert granted == "read-all" or (isinstance(granted, dict) and set(granted.values()) <= {"read", "none"}), (
+        f"{path.name}: declare read-only or empty permissions at the top; a job asks for more"
+    )
 
 
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
@@ -183,6 +190,10 @@ def test_the_checks_fail_on_the_workflows_they_guard_against(tmp_path):
             {"on": "issues", "jobs": {"a": {"env": {"T": "${{ secrets.TOKEN }}"}}}},
         ),
         (
+            test_a_job_with_a_secret_skips_a_forks_pull_request,
+            {"on": "pull_request", "jobs": {"a": {"if": SAME_REPOSITORY, "secrets": "inherit"}}},
+        ),
+        (
             test_a_shared_workflow_is_pinned_at_a_release_that_chooses_runners,
             {"on": "push", "jobs": {"a": {"uses": "lumilang/.github/.github/workflows/cla.yml@main"}}},
         ),
@@ -197,12 +208,14 @@ def test_the_checks_fail_on_the_workflows_they_guard_against(tmp_path):
             {"on": "pull_request", "jobs": {"a": {"needs": "b", "steps": [{"run": "true"}]}}},
         ),
         (
-            test_a_job_that_writes_pins_each_outside_action_at_a_commit,
+            test_every_outside_action_and_workflow_is_pinned_at_a_commit,
             {
                 "on": "push",
                 "jobs": {"a": {"permissions": {"contents": "write"}, "steps": [{"uses": "someone/release@v3"}]}},
             },
         ),
+        (test_a_workflow_grants_no_write_to_all_its_jobs, {"on": "push", "jobs": {}}),
+        (test_a_workflow_grants_no_write_to_all_its_jobs, {"on": "push", "permissions": {"contents": "write"}}),
     )
     for check, workflow in cases:
         path = tmp_path / f"{check.__name__}.yml"
