@@ -75,7 +75,10 @@ function AssistantRow({ it, onRevoke, onMove, onCatchUp, onClaim }: {
           <b>{t("link.item.waiting")}</b>
           {it.expires_at !== null && <p class="muted">{t("link.item.waiting_until", { time: formatTime(hass, it.expires_at * 1000) })}</p>}
           {it.elsewhere && onMove && (
-            <p role="status">{it.elsewhere.name ? t("link.item.elsewhere", { name: it.elsewhere.name }) : t("link.item.elsewhere_nameless")} <button class="btn text" onClick={onMove}>{t("link.move")}</button></p>
+            <div role="status">
+              <p>{it.elsewhere.name ? t("link.item.elsewhere", { name: it.elsewhere.name }) : t("link.item.elsewhere_nameless")}</p>
+              <button class="btn text" onClick={onMove}>{t("link.move")}</button>
+            </div>
           )}
         </span>
         <button class="btn text" onClick={onRevoke}>{t("common.cancel")}</button>
