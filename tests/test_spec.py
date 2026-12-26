@@ -341,7 +341,7 @@ def test_the_dots_show_the_page_and_a_swipe_turns_it():
     spec = {"title": "Kitchen", "tiles": KITCHEN}
     doc = compile_spec(spec, SIZES["480x320"], CTX)["document"]
     dots = _part(doc, "dots")["children"]
-    # They show where the screen is; a swipe turns it. A dot to tap would be a 7 mm target: a row's worth of band.
+    # They show where the screen is; a swipe turns it. A dot to tap would be a 6.5 mm target: a row's worth of band.
     assert [d["class"] for d in dots] == [f"{{floor(page) == {k} ? 'page_dot_on' : 'page_dot'}}" for k in range(2)]
     assert not [d for d in dots if "on" in d] and set(doc["on"]["swipe"]) == {"left", "right"}
 
