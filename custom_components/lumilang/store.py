@@ -163,9 +163,9 @@ async def _body(resp: aiohttp.ClientResponse, cap: int) -> bytes:
 class Store:
     """One store address: its list (kept 10 minutes, revalidated by ETag) and the designs fetched from it."""
 
-    def __init__(self, hass: HomeAssistant, base: str) -> None:
+    def __init__(self, hass: HomeAssistant, base: str, session: aiohttp.ClientSession | None = None) -> None:
         self.hass, self.base = hass, base
-        self._session = async_get_clientsession(hass)
+        self._session = session or async_get_clientsession(hass)
         self._items: list[dict[str, Any]] | None = None
         self._etag: str | None = None
         self._at = 0.0
