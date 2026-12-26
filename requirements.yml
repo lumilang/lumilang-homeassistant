@@ -672,6 +672,14 @@ requirements:
     depends_on: [OTA-24, HA-98]
     text: requirements/HA-104.md
 
+  - id: HA-106
+    title: "A stranger installs LumiLang into an empty Home Assistant by the README alone, and gets a panel on the wall"
+    status: next
+    kind: constraint
+    projects: [ha]
+    depends_on: [HA-84, HA-85]
+    text: requirements/HA-106.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next
