@@ -67,7 +67,7 @@ async def test_a_wrong_code_adds_nothing_and_the_panel_keeps_waiting(hass, broke
     panel, _flow = await _card(hass, broker, guest)
     wrong = f"{(int(panel.code) + 1) % 10**6:06d}"
     message = await _add(hass, hass_ws_client, panel, wrong)
-    assert message["error"]["translation_key"] == "pairing_code_wrong"
+    assert message["error"]["translation_key"] == "pairing_code_renewed"
     assert not hass.config_entries.async_entries(DOMAIN) and _row(hass)
     assert (await _add(hass, hass_ws_client, panel, panel.code))["success"]
 
@@ -153,3 +153,14 @@ async def test_a_second_code_does_not_end_the_first_ones_card(hass, broker, gues
     assert (await client.receive_json())["error"]["translation_key"] == "pairing_busy"
     await panel.answer()
     assert (await first)["type"] == "create_entry"
+
+
+async def test_a_code_on_the_card_does_not_end_the_pages_attempt(hass, broker, guest, hass_ws_client):  # noqa: F811
+    panel, flow_id = await _card(hass, broker, guest)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": f"{DOMAIN}/panels/add", "panel_id": NEW, "code": panel.code})
+    await until(lambda: hass.data[seen.discovery_lan.LAN].waiting[NEW].joining)
+    second = await hass.config_entries.flow.async_configure(flow_id, {"code": panel.code})
+    assert second["type"] == "form" and second["errors"] == {"base": "join_busy"}
+    await panel.answer()
+    assert (await client.receive_json())["success"]

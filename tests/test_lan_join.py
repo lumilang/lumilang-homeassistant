@@ -298,7 +298,7 @@ async def test_a_new_panel_joins_with_the_code_on_its_glass(hass, broker, guest)
     panel, flow_id = await _card(hass, broker, guest)
     wrong = f"{(int(panel.code) + 1) % 10**6:06d}"
     result, body = await _try(hass, flow_id, wrong, panel)
-    assert result["errors"] == {"code": "code_wrong"} and body is None
+    assert result["errors"] == {"code": "code_replaced"} and body is None
     assert not [entry for entry in hass.config_entries.async_entries(DOMAIN)]
     assert len(broker.secrets._hashes) == 1  # a wrong code mints nothing
 
@@ -324,7 +324,7 @@ async def test_a_guest_without_the_code_is_never_added_nor_sent_a_login(hass, br
         result, body = await _try(hass, flow_id, panel.code, panel, guess)
         errors.append(result["errors"]["code"])
         assert body is None
-    assert errors == ["code_wrong", "code_wrong", "code_renewed"]  # the person is told to read the glass again
+    assert errors == ["code_replaced"] * 3  # the person is told to read the glass again
     assert len(broker.secrets._hashes) == 1 and not hass.config_entries.async_entries(DOMAIN)
 
 
@@ -332,9 +332,9 @@ async def test_a_proof_seen_once_does_not_pass_again(hass, broker, guest):
     """Each try has a fresh challenge: the panel's own proof, replayed by a listener, opens nothing."""
     panel, flow_id = await _card(hass, broker, guest)
     wrong = f"{(int(panel.code) + 1) % 10**6:06d}"
-    assert (await _try(hass, flow_id, wrong, panel))[0]["errors"] == {"code": "code_wrong"}
+    assert (await _try(hass, flow_id, wrong, panel))[0]["errors"] == {"code": "code_replaced"}
     result, body = await _try(hass, flow_id, panel.code, panel, panel.proofs[-1])
-    assert result["errors"] == {"code": "code_wrong"} and body is None
+    assert result["errors"] == {"code": "code_replaced"} and body is None
     assert len(broker.secrets._hashes) == 1 and not hass.config_entries.async_entries(DOMAIN)
 
 
@@ -346,15 +346,15 @@ async def test_a_login_the_panel_does_not_confirm_is_revoked(hass, broker, guest
     await panel.send(publish(f"disp/{NEW}/up/adopt", json.dumps({"proof": made}).encode()))
     assert "." in await panel.adopt_message() and len(broker.secrets._hashes) == 2  # the login went out
     await panel.send(publish(f"disp/{NEW}/up/adopt", b'{"ok":false}'))  # and the panel did not take it
-    assert (await task)["errors"] == {"code": "code_wrong"}
+    assert (await task)["errors"] == {"code": "code_replaced"}
     assert len(broker.secrets._hashes) == 1 and not hass.config_entries.async_entries(DOMAIN)
 
 
-async def test_three_wrong_codes_say_the_panel_shows_a_new_one(hass, broker, guest):
+async def test_each_wrong_code_says_the_panel_shows_a_new_one(hass, broker, guest):
     panel, flow_id = await _card(hass, broker, guest)
     wrong = f"{(int(panel.code) + 1) % 10**6:06d}"
     errors = [(await _try(hass, flow_id, wrong, panel))[0]["errors"]["code"] for _ in range(3)]
-    assert errors == ["code_wrong", "code_wrong", "code_renewed"]
+    assert errors == ["code_replaced"] * 3  # as the firmware: mqtt_link_join.c renews its window on each `wrong`
     result, _body = await _try(hass, flow_id, "12345", None)  # not six digits: never sent, never counted
     assert result["errors"] == {"code": "code_wrong"}
 

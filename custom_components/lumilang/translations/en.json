@@ -110,7 +110,9 @@
       "cannot_listen": "The broker could not open its port. The log names the reason.",
       "unavailable": "The broker could not start; Settings → Repairs says why.",
       "code_wrong": "The code does not match. Check the panel and try again.",
-      "code_renewed": "The code was wrong three times, so the panel shows a new one. Enter the new code."
+      "code_renewed": "The code was wrong three times, so the panel shows a new one. Enter the new code.",
+      "code_replaced": "The code did not match, so the panel shows a new one. Enter the new code.",
+      "join_busy": "Another attempt to add this panel is still running. Wait a moment, then try again."
     },
     "abort": {
       "already_configured": "Device is already configured",

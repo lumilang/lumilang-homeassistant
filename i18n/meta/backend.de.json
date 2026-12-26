@@ -2868,5 +2868,15 @@
     "sha": "879f6183e432",
     "review": "machine",
     "by": "claude"
+  },
+  "config.error.code_replaced": {
+    "sha": "faadccb52514",
+    "review": "machine",
+    "by": "claude"
+  },
+  "config.error.join_busy": {
+    "sha": "879f6183e432",
+    "review": "machine",
+    "by": "claude"
   }
 }

@@ -79,6 +79,14 @@ class Sighting:
             self.grace_timer = None
 
 
+# the join step's form errors, as the Panels page says them
+PAIRING_ERRORS = {
+    "code_wrong": "pairing_code_wrong",
+    "code_replaced": "pairing_code_renewed",
+    "join_busy": "pairing_busy",
+}
+
+
 def _connecting(s: Sighting) -> bool:
     """Heard live, its announce not here yet, and still inside the grace: on its way, not missing."""
     if s.announce is not None or s.unreadable or s.first_live_at is None:
@@ -237,8 +245,6 @@ class Sightings:
         s = coded or self._seen.get(panel_id)
         if code and coded is None:
             raise messages.error("pairing_gone")
-        if coded and self.hass.data[discovery_lan.LAN].waiting[panel_id].joining:
-            raise messages.error("pairing_busy")
         if s is None or (reason := None if coded else _blocked(s)):
             raise (
                 messages.error("cannot_add", panel_id=panel_id, reason=reason)
@@ -274,8 +280,9 @@ class Sightings:
         if reason == "join_gone":
             raise messages.error("pairing_gone")
         errors = result.get("errors") or {}
-        if (wrong := errors.get(CONF_CODE)) is not None:  # the flow already told wrong from renewed (every third)
-            raise messages.error(f"pairing_{wrong}")
+        for error in errors.values():
+            if error in PAIRING_ERRORS:
+                raise messages.error(PAIRING_ERRORS[error])
         raise messages.error("cannot_add", panel_id=panel_id, reason=reason or errors)
 
     async def async_forget(self, panel_ids: list[str]) -> list[str]:

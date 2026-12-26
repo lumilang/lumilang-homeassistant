@@ -4,8 +4,8 @@ HA announces `_lumilang._tcp` over its own zeroconf while the local broker serve
 server id kept in the store), `name`, `tr` (`mqtt` when the TCP broker listens, else `ws` with `path`); nothing secret.
 Join (a panel with no server, signed in as a JOIN guest): it announces itself with an `adopt` nonce N, which opens a
 discovery card. For each code C the person types, HA sends `c.<S>` (S: 32 hex, fresh) on `dn/adopt`; the panel answers
-`{"proof": hmac(C_glass, "proof.N.S")}` on `up/adopt`. A wrong proof gets `wrong` (the panel draws a new code after
-three) and nothing else; a right one gets `<hmac(C, "N.J")>.<J>`, J holding the login HA mints as an install link
+`{"proof": hmac(C_glass, "proof.N.S")}` on `up/adopt`. A wrong proof gets `wrong` (the panel draws a new
+code) and nothing else; a right one gets `<hmac(C, "N.J")>.<J>`, J holding the login HA mints as an install link
 does and a pairing key K, and the panel is added once it answers `{"ok":true}`. So a guest that does not know the code
 never sees a login.
 Finding it again (a panel whose stored address stopped answering, signed in as a VERIFY guest under its own id): it
@@ -317,6 +317,13 @@ class LanJoin:
         self._cancel(waiting)
         async_dispatcher_send(self.hass, SIGNAL_WAITING)
         return account
+
+
+def joining(hass: HomeAssistant, panel_id: str) -> bool:
+    """Whether a code for this panel is being checked now."""
+    join = hass.data.get(LAN)
+    waiting = join.waiting.get(panel_id) if join else None
+    return waiting is not None and waiting.joining
 
 
 async def async_join(hass: HomeAssistant, panel_id: str, code: str) -> str | bool | None:
