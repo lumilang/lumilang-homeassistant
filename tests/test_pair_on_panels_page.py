@@ -23,8 +23,8 @@ from custom_components.lumilang.const import (
 )
 
 from .conftest import ANNOUNCE, added
-from .test_lan_join import NEW, _card, _joined, cards, guest, mac  # noqa: F401  (guest: the fixture)
-from .wslink_wire import publish, until
+from .test_lan_join import NEW, _card, _joined, cards, guest  # noqa: F401  (guest: the fixture)
+from .wslink_wire import until
 
 
 def _row(hass) -> dict | None:
@@ -67,7 +67,7 @@ async def test_a_wrong_code_adds_nothing_and_the_panel_keeps_waiting(hass, broke
     panel, _flow = await _card(hass, broker, guest)
     wrong = f"{(int(panel.code) + 1) % 10**6:06d}"
     message = await _add(hass, hass_ws_client, panel, wrong)
-    assert message["error"]["translation_key"] == "pairing_code_renewed"
+    assert message["error"]["translation_key"] == "pairing_code_wrong"
     assert not added(hass) and _row(hass)
     assert (await _add(hass, hass_ws_client, panel, panel.code))["success"]
 
@@ -107,10 +107,7 @@ async def test_a_removed_panel_pairs_again_from_the_page(hass, broker, guest, ha
 async def test_a_join_cancelled_after_the_right_code_can_start_again(hass, broker, guest, hass_ws_client):  # noqa: F811
     panel, flow_id = await _card(hass, broker, guest)
     task = hass.async_create_task(hass.config_entries.flow.async_configure(flow_id, {"code": panel.code}))
-    challenge = await panel.adopt_message()
-    made = mac(panel.code, f"proof.{panel.nonce}.{challenge[2:]}")
-    await panel.send(publish(f"disp/{NEW}/up/adopt", json.dumps({"proof": made}).encode()))
-    await panel.adopt_message()  # the login is minted and sent
+    await panel.begun()  # the login is minted and sent
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
@@ -175,17 +172,14 @@ async def test_a_panel_unplugged_while_it_shows_its_code_leaves_the_page(hass, b
     assert _row(hass) is None and ir.async_get(hass).async_get_issue(DOMAIN, seen.WAITING) is None
 
 
-async def test_a_panel_that_cannot_keep_its_login_says_so(hass, broker, guest, hass_ws_client):  # noqa: F811
+async def test_a_panel_that_cannot_keep_its_login_leaves_none_behind(hass, broker, guest, hass_ws_client):  # noqa: F811
     panel, _flow = await _card(hass, broker, guest)
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": f"{DOMAIN}/panels/add", "panel_id": NEW, "code": panel.code})
-    challenge = (await panel.adopt_message())[2:]
-    made = mac(panel.code, f"proof.{panel.nonce}.{challenge}")
-    await panel.send(publish(f"disp/{NEW}/up/adopt", json.dumps({"proof": made}).encode()))
-    await panel.adopt_message()
-    await panel.send(publish(f"disp/{NEW}/up/adopt", b'{"ok":false}'))
-    assert (await client.receive_json())["error"]["translation_key"] == "pairing_declined"
-    assert not broker.secrets.held(NEW) and _row(hass) is None
+    await panel.begun()
+    await panel.say({"ok": False})
+    assert (await client.receive_json())["error"]["translation_key"] == "pairing_code_wrong"
+    assert not broker.secrets.held(NEW) and _row(hass)["code"]
 
 
 async def test_a_reconnected_panel_is_listed_once_it_announces_its_code(hass, broker, guest):  # noqa: F811

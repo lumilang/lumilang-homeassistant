@@ -119,8 +119,8 @@ def read_connect(packet: bytes) -> Connect | int:
 
 
 def publishable(topic: str) -> bool:
-    """A topic a client may publish to: no wildcard, and none of the broker's own `$` topics."""
-    return bool(topic) and "+" not in topic and "#" not in topic and not topic.startswith("$")
+    """A topic a client may publish to: no wildcard, no control character, and none of the broker's own `$` topics."""
+    return topic.isprintable() and bool(topic) and "+" not in topic and "#" not in topic and not topic.startswith("$")
 
 
 def read(packet: bytes) -> Packet:

@@ -1,15 +1,11 @@
-"""HA-105, PROV-2: what Home Assistant announces for panels to dial, and what it says when it can announce nothing.
-
-A panel speaks a plain WebSocket and holds no certificate store, so a TLS endpoint is useless to it and none is
-offered: where Home Assistant itself answers only over HTTPS, the person is told instead of a panel searching for
-ever. Behind a reverse proxy Home Assistant still answers over HTTP inside the home network, which is what a panel
-dials, so that installation announces as before.
-"""
+"""PROV-2: what Home Assistant announces for panels to dial, and what it says when it can announce nothing. Over HTTPS:
+tests/test_https.py."""
 
 from __future__ import annotations
 
 import base64
 import json
+from unittest.mock import patch
 
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
@@ -47,29 +43,16 @@ async def test_over_plain_http_a_panel_is_told_the_address_and_nothing_is_wrong(
     assert announced(zeroconf_records)["tr"] == "ws"
     assert announced(zeroconf_records)["path"] == wslink.PATH
     assert zeroconf_records[-1][1].port == hass.config.api.port
-    assert not raised(hass, discovery_lan.HTTPS_ONLY) and not raised(hass, discovery_lan.NO_ADDRESS)
+    assert not raised(hass, discovery_lan.NO_ADDRESS)
     assert await wslink.async_ws_uri(hass) == f"ws://127.0.0.1:{hass.config.api.port}{wslink.PATH}"
 
 
-async def test_home_assistant_serving_https_itself_announces_nothing_and_says_so(hass, join, zeroconf_records):
-    hass.config.api.use_ssl = True
-    await join.async_announce()
-    assert zeroconf_records[-1][0] == "unregister" and join._info is None
-    assert raised(hass, discovery_lan.HTTPS_ONLY) and not raised(hass, discovery_lan.NO_ADDRESS)
-    assert await wslink.async_ws_uri(hass) is None  # no install link hands out an address a panel cannot use
-
-    hass.config.api.use_ssl = False  # the certificate moves to a proxy
-    await join.async_announce()
-    assert zeroconf_records[-1][0] == "register" and not raised(hass, discovery_lan.HTTPS_ONLY)
-
-
-async def test_behind_a_reverse_proxy_the_record_names_the_address_a_panel_dials(hass, join, zeroconf_records):
-    """Home Assistant answers over HTTP inside the network; the proxy holds the certificate for everyone else."""
-    await hass.config.async_update(external_url="https://home.example.org", internal_url="https://ha.example.org")
+async def test_a_proxy_that_does_not_answer_leaves_the_plain_address(hass, join, zeroconf_records):
+    await hass.config.async_update(internal_url="https://127.0.0.1:1")
     await join.async_announce()
     assert zeroconf_records[-1][1].parsed_addresses() == ["127.0.0.1"]
-    assert zeroconf_records[-1][1].port == hass.config.api.port
-    assert not raised(hass, discovery_lan.HTTPS_ONLY) and not raised(hass, discovery_lan.NO_ADDRESS)
+    assert zeroconf_records[-1][1].port == hass.config.api.port and "tls" not in announced(zeroconf_records)
+    assert not raised(hass, discovery_lan.NO_ADDRESS)
 
 
 async def test_without_a_home_network_address_the_person_is_told(hass, join, zeroconf_records, monkeypatch):
@@ -78,23 +61,15 @@ async def test_without_a_home_network_address_the_person_is_told(hass, join, zer
 
     monkeypatch.setattr(wslink, "async_lan_addresses", none)
     await join.async_announce()
-    assert raised(hass, discovery_lan.NO_ADDRESS) and not raised(hass, discovery_lan.HTTPS_ONLY)
+    assert raised(hass, discovery_lan.NO_ADDRESS)
     assert zeroconf_records[-1][0] == "unregister"
 
 
-async def test_a_link_for_the_app_carries_an_address_it_can_dial(hass, mqtt_mock, link):
-    """The Android app speaks plain MQTT only: its link names Home Assistant's broker, never the WebSocket."""
+async def test_a_device_that_speaks_no_websocket_is_told_so_and_gets_no_link(hass, link):
+    """Its link would have to name another server, whose login reaches everything there."""
     installs = hass.data[INSTALLS]
-    made = await installs.async_link(name="Phone", speaks=["mqtt"])
-    assert dialled(made).startswith("mqtt://")
-    panel = await installs.async_link(name="Hall")  # panel firmware takes both, and the WebSocket costs no port
-    assert dialled(panel).startswith("ws://")
-
-
-async def test_an_app_link_says_there_is_no_broker_before_one_is_made(hass, link):
-    """Nothing is reserved and nobody is sent an address that answers nowhere."""
-    installs = hass.data[INSTALLS]
-    with pytest.raises(HomeAssistantError) as refused:
-        await installs.async_link(name="Phone", speaks=["mqtt"])
-    assert refused.value.translation_key == "install_needs_broker"
-    assert not installs.reserved
+    with patch.object(wslink, "async_lan_addresses", return_value=["192.168.1.10"]):
+        with pytest.raises(HomeAssistantError) as refused:
+            await installs.async_link(name="Phone", speaks=["mqtt"])
+        assert refused.value.translation_key == "install_needs_websocket" and not installs.reserved
+        assert dialled(await installs.async_link(name="Hall", speaks=["ws", "mqtt"])).startswith("ws://")

@@ -78,6 +78,9 @@ async def serving(hass, socket_enabled, lan, serve_for_real):
         state.heard = []
         state.streams = []  # every connection a test dialled, closed below
         state.link.listeners.append(lambda topic, data, retain: state.heard.append((topic, data, retain)))
+        state.guests = []  # what guests said, which the join alone hears
+        joins = state.link.guest_listener
+        state.link.guest_listener = lambda topic, data: (state.guests.append((topic, data)), joins(topic, data))
         started.append(state)
         return state
 

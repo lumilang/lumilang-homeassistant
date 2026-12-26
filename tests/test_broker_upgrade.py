@@ -1,10 +1,10 @@
 """HA-105 and HA-108 on an installation that already exists: a broker somebody chose is kept, an accepted default is
 migrated, and the port an older version listened on stays open for the panels that were on it and for nothing else.
 
-A panel set up on Home Assistant's own MQTT reaches the integration through the relay on the same broker and the same
-topics, so its entry is left exactly as it is; a panel on a fleet broker with typed credentials keeps that broker and
-its own client. A panel on the old LAN port keeps it until it signs in over the WebSocket; then the port closes for
-good. Today's firmware takes no new address over its connection, so nothing hurries it.
+A panel set up on Home Assistant's own MQTT stays there and its entry is left exactly as it is; a panel on a fleet
+broker with typed credentials keeps that broker and its own client. A panel on the old LAN port keeps it until it signs
+in over the WebSocket; then the port closes for good. Today's firmware takes no new address over its connection, so
+nothing hurries it.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from custom_components.lumilang.const import (
     TRANSPORT_FLEET,
     TRANSPORT_HA,
 )
-from custom_components.lumilang.transport import FleetTransport, WsTransport
+from custom_components.lumilang.transport import FleetTransport, HaMqttTransport
 from custom_components.lumilang.wslink import OLD_PORT_OPEN
 
 from .conftest import ANNOUNCE, fire
@@ -76,15 +76,15 @@ def kept(hass_storage) -> dict:
     return hass_storage[f"{DOMAIN}.local_broker"]["data"]
 
 
-async def test_a_panel_on_home_assistants_own_mqtt_runs_on_the_relay_with_its_entry_untouched(hass, mqtt_mock, entry):
+async def test_a_panel_on_home_assistants_own_mqtt_stays_there_with_its_entry_untouched(hass, mqtt_mock, entry):
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    assert isinstance(entry.runtime_data.transport, WsTransport)
+    assert isinstance(entry.runtime_data.transport, HaMqttTransport)
     assert entry.data[CONF_TRANSPORT] == TRANSPORT_HA  # nobody's stored choice is rewritten
     fire(hass, "up/health", {"version": "0.9.1"}, panel=ANNOUNCE["id"])
     await hass.async_block_till_done()
-    assert hass.states.get("sensor.kitchen_panel_firmware").state == "0.9.1"  # heard over the relay
+    assert hass.states.get("sensor.kitchen_panel_firmware").state == "0.9.1"
 
 
 async def test_a_fleet_broker_with_typed_credentials_is_kept_exactly(hass, announce):

@@ -12,7 +12,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from pytest_homeassistant_custom_component.plugins import aiohttp_client  # noqa: F401
 
 from custom_components.lumilang import is_hub
-from custom_components.lumilang.config_flow import LumiLangConfigFlow
 from custom_components.lumilang.const import CONF_ANNOUNCE, CONF_PANEL_ID, CONF_TRANSPORT, DOMAIN, TRANSPORT_HA
 from custom_components.lumilang.wslink import WSLINK
 
@@ -35,16 +34,6 @@ ANNOUNCE = {
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     return
-
-
-@pytest.fixture(autouse=True)
-def ask_first(monkeypatch):
-    """Tests meet the confirm card; test_auto_add.py overrides this to meet the shipped default (HA-91)."""
-
-    async def refuse(self) -> bool:
-        return False
-
-    monkeypatch.setattr(LumiLangConfigFlow, "_async_may_add_automatically", refuse)
 
 
 @pytest.fixture(autouse=True)

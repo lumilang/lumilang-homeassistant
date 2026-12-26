@@ -8,7 +8,7 @@ from homeassistant.helpers import area_registry as ar, device_registry as dr, is
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.lumilang.const import DOMAIN, TRANSPORT_WS
+from custom_components.lumilang.const import DOMAIN, TRANSPORT_HA
 from custom_components.lumilang.seen import ANNOUNCE_GRACE, SEEN, WAITING
 
 from .conftest import ANNOUNCE, added, fire, published
@@ -150,7 +150,7 @@ async def test_add_takes_a_name_and_undoes_an_ignore(hass, mqtt_mock, hass_ws_cl
     msg = await client.receive_json()
     assert msg["success"], msg
     entry = hass.config_entries.async_get_entry(msg["result"]["entry_id"])
-    assert entry.title == "Hall" and entry.data["transport"] == TRANSPORT_WS
+    assert entry.title == "Hall" and entry.data["transport"] == TRANSPORT_HA
 
 
 async def test_a_blocked_panel_is_refused_with_the_reason(hass, mqtt_mock, hass_ws_client):

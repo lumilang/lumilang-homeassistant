@@ -321,7 +321,7 @@ async def async_create_fix_flow(hass: HomeAssistant, issue_id: str, data: dict[s
 
 
 def async_mqtt_missing(hass: HomeAssistant) -> None:
-    """A panel an older version added dials the broker of Home Assistant's MQTT integration, which is gone."""
+    """A panel is connected by hand to the server of Home Assistant's MQTT integration, and that integration is gone."""
     ir.async_create_issue(
         hass,
         DOMAIN,

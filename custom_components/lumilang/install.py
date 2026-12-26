@@ -74,6 +74,7 @@ SPEAKS_WS, SPEAKS_MQTT = "ws", "mqtt"  # what a device opening an install link c
 CLAIM_BYTES = 16  # 128 bits: 22 base64url characters; the panel keeps at most 47 (MQTT_LINK_CLAIM_MAX)
 CLAIM = vol.All(str, vol.Match(r"^[A-Za-z0-9_-]{1,47}$"))
 DN_CLAIM = "dn/claim"
+DN_LOGIN = "dn/login"  # a new password for the panel's own login: the one in the link ends once it is used
 
 
 def _b64(raw: bytes) -> str:
@@ -417,7 +418,8 @@ class Installs:
         async with self._claim_locks.setdefault(key, asyncio.Lock()):
             if (adopted := self.data.adopted.get(key)) is not None:
                 if hmac.compare_digest(adopted, digest):
-                    await self._async_ack(panel_id)  # the last ack may have been lost
+                    await self._async_ack(panel_id)  # the last ack may have been lost, and what came after it
+                    await self._async_renew(key, panel_id)
                     return True
                 return False
             r = self.reserved.get(key)
@@ -435,7 +437,16 @@ class Installs:
             self.data.adopted[key] = digest
             await self._async_save()
             await self._async_ack(panel_id)
+            await self._async_renew(key, panel_id)
             return True
+
+    async def _async_renew(self, account: str, panel_id: str) -> None:
+        """The link's password was in a browser's address bar: the panel gets one nobody else has seen. Firmware that
+        does not know the message keeps the old one, which then stays valid."""
+        state = self.hass.data[wslink.WSLINK]
+        if (secret := await state.secrets.async_renew(account)) is not None:
+            topic = f"{TOPIC_ROOT}/{panel_id}/{DN_LOGIN}"
+            await state.link.async_publish(topic, json.dumps({"password": secret}).encode(), False, 1)
 
     async def _async_ack(self, panel_id: str) -> None:
         topic, ack = f"{TOPIC_ROOT}/{panel_id}/{DN_CLAIM}", json.dumps({"adopted": True})

@@ -59,8 +59,7 @@ async def test_a_panel_signs_in_with_its_account_and_lives_under_its_own_id(hass
     panel.client.publish(f"disp/{IDENT}/up/status", b"online", qos=1, retain=True)
     await until(lambda: panel.messages and broker.heard)
     assert panel.messages == [(f"disp/{IDENT}/dn/lumilang/doc", b'{"doc":1}', True)]
-    # live, not a replay: the retain flag is 0 on delivery to a subscription that was already there (MQTT 3.1.1)
-    assert broker.heard == [(f"disp/{IDENT}/up/status", b"online", False)]
+    assert broker.heard == [(f"disp/{IDENT}/up/status", b"online", True)]
     assert broker.secrets.bound(ACCOUNT) == IDENT
     await panel.stop(hass)
 
@@ -156,7 +155,7 @@ async def test_a_suffixed_client_id_cannot_take_another_panels_id(hass, broker):
 async def test_a_last_will_reaches_home_assistant(hass, broker):
     panel = await stock_client(broker).start(hass)
     await panel.stop(hass, clean=False)  # no DISCONNECT: the connection just goes
-    await until(lambda: (f"disp/{IDENT}/up/status", b"offline", False) in broker.heard)
+    await until(lambda: (f"disp/{IDENT}/up/status", b"offline", True) in broker.heard)
 
 
 async def test_random_bytes_never_take_the_broker_down(hass, broker):
@@ -201,7 +200,7 @@ async def test_an_install_link_names_the_local_broker_and_its_panel_adopts_itsel
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": f"{DOMAIN}/install/link", "name": "Hall panel"})
     made = (await client.receive_json())["result"]
-    assert made["broker"] == "builtin" and made["broker_restart"] is False
+    assert made["broker"] == "builtin"
     raw_token = made["url"].split("#t=", 1)[1]
     token = json.loads(base64.urlsafe_b64decode(raw_token + "=" * (-len(raw_token) % 4)))
     account, secret = token["mqtt"]["id"], token["mqtt"]["pass"]

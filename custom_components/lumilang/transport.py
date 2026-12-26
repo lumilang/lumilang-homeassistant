@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 import logging
+import re
 import ssl
 from typing import Any, Protocol
 
@@ -13,9 +14,12 @@ from homeassistant.components import mqtt
 from homeassistant.core import HomeAssistant, callback
 
 from . import messages
-from .const import DOMAIN
+from .const import DOMAIN, TOPIC_ROOT
 
 _LOGGER = logging.getLogger(__name__)
+
+LEVEL = re.compile(r"[A-Za-z0-9_.:-]{1,64}")  # one level of a topic Home Assistant publishes to a panel's server
+TOPIC = re.compile(rf"{TOPIC_ROOT}(?:/{LEVEL.pattern}){{1,8}}")
 
 type MessageCallback = Callable[[str, str, bool], None]
 """topic, payload (text), retained."""
@@ -32,6 +36,13 @@ class Transport(Protocol):
 
     def async_listen_connected(self, cb: Callable[[], None]) -> Callable[[], None]:
         """Call `cb` each time the client is connected to the broker again; the result stops it."""
+
+
+def _check(topic: str) -> None:
+    """Refuse a topic a server could end the connection over (a control character, a wildcard, too many levels). A
+    panel names some of them itself (an output), and the connection is every MQTT device's, not only its own."""
+    if TOPIC.fullmatch(topic) is None:
+        raise messages.error("topic_refused", topic=topic.encode("unicode_escape").decode()[:120])
 
 
 class HaMqttTransport:
@@ -53,6 +64,7 @@ class HaMqttTransport:
         return await mqtt.async_subscribe(self.hass, topic, on_message, qos=1)
 
     async def async_publish(self, topic: str, payload: str, retain: bool = False, qos: int = 1) -> None:
+        _check(topic)
         await mqtt.async_publish(self.hass, topic, payload, qos=qos, retain=retain)
 
     def async_listen_connected(self, cb: Callable[[], None]) -> Callable[[], None]:
@@ -221,6 +233,7 @@ class FleetTransport:
     async def async_publish(self, topic: str, payload: str, retain: bool = False, qos: int = 1) -> None:
         if not self._connected.is_set():
             raise messages.error("fleet_not_connected", broker=self.config.key)
+        _check(topic)
         self._client.publish(topic, payload, qos=qos, retain=retain)
 
     async def async_close(self) -> None:

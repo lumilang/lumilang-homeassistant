@@ -46,7 +46,7 @@ async def probe_dn(panel: Any) -> str | None:
 
 
 def _on_ha_mqtt(hass: HomeAssistant) -> bool:
-    """Whether a missing MQTT integration matters: a panel an older version added still dials that broker."""
+    """Whether a missing MQTT integration matters: a panel is connected to that server by hand."""
     return any(
         CONF_PANEL_ID in e.data and e.data.get(CONF_TRANSPORT, TRANSPORT_HA) == TRANSPORT_HA
         for e in hass.config_entries.async_entries(DOMAIN)
@@ -55,7 +55,7 @@ def _on_ha_mqtt(hass: HomeAssistant) -> bool:
 
 def _brokers(hass: HomeAssistant) -> list[dict[str, Any]]:
     out = []
-    if entries := hass.config_entries.async_entries("mqtt"):  # only panels an older version added are on it (HA-105)
+    if entries := hass.config_entries.async_entries("mqtt"):  # the panels a person connected to it by hand (PROV-5)
         loaded = entries[0].state is ConfigEntryState.LOADED
         out.append({"kind": "ha", "state": "connected" if loaded and mqtt.is_connected(hass) else "down"})
     elif _on_ha_mqtt(hass):

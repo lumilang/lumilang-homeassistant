@@ -137,7 +137,7 @@ from .spec import (
 )
 from .themes import STYLED, SUN, THEMES, styled as styled_colours
 from .tiles import TEXTS, WHILE_CAP, Entity, states_as_while
-from .transport import Transport
+from .transport import LEVEL, Transport
 from .waits import WAITED, Waits, asks_change, key as busy_key
 from .write_out import Order, WriteOutError, async_write_out, needs_writing
 
@@ -847,7 +847,9 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             return
         outputs = document.get("out") if isinstance(document, dict) else None
         if isinstance(outputs, dict):
-            self._update(outputs={n: o for n, o in outputs.items() if isinstance(o, dict)})
+            # the name becomes a topic Home Assistant publishes to
+            named = {n: o for n, o in outputs.items() if isinstance(o, dict) and LEVEL.fullmatch(n)}
+            self._update(outputs=named)
 
     async def async_command_output(self, name: str, command: dict[str, Any]) -> None:
         """Ask one output for a state; the panel's next up/out says what it did, and the command is not retained."""

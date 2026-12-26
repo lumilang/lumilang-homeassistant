@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 from datetime import timedelta
 import json
 
@@ -35,7 +34,6 @@ from custom_components.lumilang.const import (
     WS_PUBLISH,
 )
 from custom_components.lumilang.virtual import BUS, MIRROR_GRACE
-from custom_components.lumilang.wslink import WSLINK
 
 from .conftest import ANNOUNCE, published
 
@@ -94,20 +92,6 @@ async def publish(client, leaf: str, payload, retain: bool = False, panel_id: st
 
 async def events(client, n: int) -> list[dict]:
     return [(await receive(client))["event"] for _ in range(n)]
-
-
-async def drained(client, after: float = 0.2) -> list[dict]:
-    """Every event already waiting, until none arrives for `after` seconds."""
-    got: list[dict] = []
-    with contextlib.suppress(TimeoutError):
-        while True:
-            got.append((await asyncio.wait_for(client.receive_json(), after))["event"])
-    return got
-
-
-def holding_nothing(hass) -> None:
-    """The broker with no retained `dn/` left: a mirror then sees only what the test sends it (HA-105)."""
-    hass.data[WSLINK].link.retained.clear()
 
 
 async def test_retained_dn_is_replayed_on_connect(hass, virtual_entry, ws):
@@ -253,7 +237,6 @@ async def test_an_emit_fires_a_device_trigger(hass, virtual_entry, ws):
 
 
 async def test_a_mirror_receives_and_cannot_publish(hass, mqtt_mock, panel_entry, ws):
-    holding_nothing(hass)
     client = await ws()
     assert (await call(client, type=WS_MIRROR, panel_id="disp-b2"))["success"]
     async_fire_mqtt_message(hass, "disp/disp-b2/dn/lumilang/state", '{"a":1}')
@@ -272,7 +255,6 @@ async def test_a_mirror_the_broker_serves_nothing_shows_what_ha_sent(hass, mqtt_
     hass.states.async_set("light.kitchen", "on")
     panel = panel_entry.runtime_data
     await panel.async_show_spec(TILES)
-    holding_nothing(hass)  # an ACL granting write only: nothing comes back, not even what the broker held
     client = await ws()
     assert (await call(client, type=WS_MIRROR, panel_id="disp-b2"))["success"]
     assert (await events(client, 1))[0]["status"]["screen"] is True
@@ -288,8 +270,9 @@ async def test_a_mirror_the_broker_serves_stays_on_the_broker(hass, mqtt_mock, p
     client = await ws()
     await panel_entry.runtime_data.async_show_spec(TILES)
     assert (await call(client, type=WS_MIRROR, panel_id="disp-b2"))["success"]
-    got = await drained(client)  # the broker hands over what it holds for this panel, retained
-    assert [e for e in got if "leaf" in e] and all(e["retain"] for e in got if "leaf" in e)
+    await events(client, 1)
+    async_fire_mqtt_message(hass, "disp/disp-b2/dn/lumilang/doc", "{}", retain=True)
+    assert (await events(client, 1))[0]["retain"] is True
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=MIRROR_GRACE + 1))
     await hass.async_block_till_done()
     with pytest.raises(TimeoutError):  # no fallback: the broker answered
@@ -494,7 +477,6 @@ async def test_whose_virtual_panel_it_is_outlives_a_restart(
 
 async def test_a_mirror_follows_a_page_the_panel_turned_itself(hass, mqtt_mock, panel_entry, ws):  # @req #125
     """HA sends nothing back for a local page turn, so the live view gets the page from the panel's own emit."""
-    holding_nothing(hass)
     client = await ws()
     assert (await call(client, type=WS_MIRROR, panel_id="disp-b2"))["success"]
     await events(client, 1)

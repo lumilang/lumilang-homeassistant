@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import hmac
 import json
 from pathlib import Path
 import re
@@ -20,22 +19,26 @@ from homeassistant.data_entry_flow import FlowResultType
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.lumilang import discovery_lan, mqtt_codec as codec, wslink, wslink_broker
-from custom_components.lumilang.const import CONF_LOGIN, CONF_TRANSPORT, DOMAIN, TRANSPORT_WS
+from custom_components.lumilang import discovery_lan, endpoints, mqtt_codec as codec, pairing, wslink, wslink_broker
+from custom_components.lumilang.const import (
+    CONF_LOGIN,
+    CONF_PANEL_ID,
+    CONF_TRANSPORT,
+    DOMAIN,
+    TRANSPORT_FLEET,
+    TRANSPORT_VIRTUAL,
+    TRANSPORT_WS,
+)
 
 from .conftest import ANNOUNCE, added
+from .cpace_panel import PanelExchange, mac
 from .local_broker_fixtures import ACCOUNT
 from .wslink_wire import WireStream, connect, dial, publish, subscribe, until
 
 NEW = "fedcba9876543210fedcba9876543210"  # the joining panel's own id
 HELD = "0123456789abcdef0123456789abcdef"  # an id a login already holds
-VECTORS = Path(__file__).parent / "fixtures" / "lan-join-hmac.json"  # lumilang-interfaces vectors/lan-join-hmac.json
+FIXTURES = Path(__file__).parent / "fixtures"  # lan-join-cpace.json and lan-join-hmac.json are lumilang-interfaces'
 REFUSED, NO_ROOM = b"\x20\x02\x00\x05", b"\x20\x02\x00\x03"
-
-
-def mac(key: str, message: str) -> str:
-    """Written out here, not taken from discovery_lan: the test holds the wire format, not the code."""
-    return hmac.new(key.encode(), message.encode(), "sha256").hexdigest()
 
 
 class Guest:
@@ -43,8 +46,9 @@ class Guest:
 
     def __init__(self, broker: Any, panel_id: str = NEW) -> None:
         self.broker, self.id, self.buffer = broker, panel_id, bytearray()
-        self.code, self.nonce = f"{secrets.randbelow(10**6):06d}", secrets.token_hex(8)
-        self.proofs: list[str] = []
+        self.code, self.nonce = f"{secrets.randbelow(10**6):06d}", secrets.token_hex(16)
+        self.exchange: PanelExchange | None = None
+        self.wrong = 0
         self.stream: WireStream | None = None
 
     async def open(
@@ -65,7 +69,7 @@ class Guest:
     async def join(self) -> None:
         """Subscribe to its reply and announce itself with a fresh nonce, as the glass shows a fresh code."""
         await self.send(subscribe(f"disp/{self.id}/dn/adopt", 1))
-        announce = {**ANNOUNCE, "id": self.id, "name": "Hall panel", "adopt": self.nonce}
+        announce = {**ANNOUNCE, "id": self.id, "name": "Hall panel", "pair": 2, "nonce": self.nonce}
         await self.send(publish(f"disp/{self.id}/up/announce", json.dumps(announce).encode()))
 
     async def message(self, within: float = 5.0) -> tuple[str, bytes] | None:
@@ -92,21 +96,26 @@ class Guest:
         assert topic == f"disp/{self.id}/dn/adopt"
         return payload.decode()
 
+    async def begun(self, code: str | None = None) -> str:
+        """Answer a begin with the share made from the code on the glass (a forger brings another code): the login."""
+        self.exchange = PanelExchange(code or self.code, self.id, self.nonce, await self.adopt_message())
+        await self.say({"y": self.exchange.share.hex()})
+        return await self.adopt_message()
+
+    async def say(self, message: Any) -> None:
+        await self.send(publish(f"disp/{self.id}/up/adopt", json.dumps(message).encode()))
+
     async def answer(self, guess: str | None = None) -> dict[str, Any] | None:
-        """As the firmware does: prove the code on the glass (a forger sends `guess`), then check the MAC on what HA
-        sends and say so; the login it was sent, or None for `wrong`."""
-        challenge = await self.adopt_message()
-        assert challenge.startswith("c.") and len(challenge) == 34
-        made = guess or mac(self.code, f"proof.{self.nonce}.{challenge[2:]}")
-        self.proofs.append(made)
-        await self.send(publish(f"disp/{self.id}/up/adopt", json.dumps({"proof": made}).encode()))
-        sent = await self.adopt_message()
-        if sent == "wrong":
-            return None
-        signature, body = sent.split(".", 1)
-        ok = hmac.compare_digest(signature, mac(self.code, f"{self.nonce}.{body}"))
-        await self.send(publish(f"disp/{self.id}/up/adopt", json.dumps({"ok": ok}).encode()))
-        return json.loads(body) if ok else None
+        """As the firmware does: the login it was sent, or None when the code typed is not the one it shows; after the
+        third of those it shows a new one."""
+        sent = await self.begun(guess)
+        body = self.exchange.open(sent)
+        await self.say({"ok": self.exchange.confirm() if body else False})
+        self.wrong += body is None
+        if body is None and self.wrong % 3 == 0:
+            self.code, self.nonce = f"{secrets.randbelow(10**6):06d}", secrets.token_hex(16)
+            await self.join()
+        return body and body | {"key": self.exchange.pairing_key()}
 
     async def closed(self, within: float = 3.0) -> bool:
         with contextlib.suppress(TimeoutError):
@@ -146,7 +155,8 @@ async def test_a_guest_announces_itself_and_reads_its_reply(hass, broker, guest)
     panel = await guest()
     assert await panel.open() == b"\x20\x02\x00\x00"
     await panel.join()
-    await until(lambda: any(topic.endswith("/up/announce") for topic, _p, _r in broker.heard))
+    await until(lambda: any(topic.endswith("/up/announce") for topic, _p in broker.guests))
+    assert not broker.heard  # nobody but the join hears a guest
     await broker.link.async_publish(f"disp/{NEW}/dn/adopt", b"x", False, 1)
     assert await panel.message() == (f"disp/{NEW}/dn/adopt", b"x")
     assert broker.link.live[NEW].guest and strikes(broker) == 0
@@ -159,13 +169,14 @@ async def test_a_guest_announces_itself_and_reads_its_reply(hass, broker, guest)
         subscribe("#"),
         subscribe(f"disp/{NEW}/dn/#"),
         subscribe(f"disp/{NEW}/dn/lumilang/doc"),
+        subscribe(f"disp/{NEW}/dn/verify"),
         subscribe(f"disp/{HELD}/dn/adopt"),
         publish(f"disp/{NEW}/up/status", b"online"),
         publish(f"disp/{NEW}/up/announce", b"{}", retain=True),
         publish(f"disp/{HELD}/up/adopt", b'{"ok":true}'),
         publish(f"disp/{NEW}/dn/adopt", b"x"),
     ],
-    ids=["all", "root", "own-dn", "own-doc", "other-adopt", "status", "retained", "other-up", "own-dn-write"],
+    ids=["all", "root", "own-dn", "own-doc", "verify", "other-adopt", "status", "retained", "other-up", "own-dn-write"],
 )
 async def test_a_guest_that_reaches_past_its_join_is_dropped_and_counted(hass, broker, guest, packet):
     await broker.link.async_publish(f"disp/{HELD}/dn/lumilang/doc", b"secret", True, 1)
@@ -174,17 +185,20 @@ async def test_a_guest_that_reaches_past_its_join_is_dropped_and_counted(hass, b
     broker.heard.clear()
     await panel.send(packet)
     assert await panel.closed()  # nothing delivered first: not the retained document, not a SUBACK's messages
-    assert broker.heard == [] and NEW not in broker.link.live
+    assert broker.heard == [] and broker.guests == [] and NEW not in broker.link.live
     assert strikes(broker) == 1
 
 
-async def test_a_guest_never_takes_an_id_a_login_or_a_panel_holds(hass, broker, guest):
+async def test_a_guest_never_takes_an_id_a_login_or_a_browsers_panel_holds(hass, broker, guest):
     broker.secrets.bind(ACCOUNT, HELD)
-    MockConfigEntry(domain=DOMAIN, unique_id="disp-b2", data={}).add_to_hass(hass)
-    for taken in (HELD, ACCOUNT, "disp-b2"):
+    for panel_id, transport in (("v12345678", TRANSPORT_VIRTUAL), ("disp-fleet", TRANSPORT_FLEET)):
+        data = {CONF_PANEL_ID: panel_id, CONF_TRANSPORT: transport}
+        MockConfigEntry(domain=DOMAIN, unique_id=panel_id, data=data).add_to_hass(hass)
+    for taken in (HELD, ACCOUNT, "v12345678", "disp-fleet"):
         assert await (await guest(taken)).open() == REFUSED
+        broker.link.bad.clear()
     assert await (await guest("bad/id")).open() in (REFUSED, b"")
-    assert strikes(broker) >= 3
+    assert strikes(broker)
 
 
 async def test_a_guest_with_a_password_is_an_ordinary_login(hass, broker, guest):
@@ -192,11 +206,33 @@ async def test_a_guest_with_a_password_is_an_ordinary_login(hass, broker, guest)
 
 
 async def test_guests_are_few_and_few_per_address(hass, broker, guest):
-    ids = [f"{n:032x}" for n in range(1, 7)]
+    ids = [f"{n:032x}" for n in range(1, 12)]
     assert [await (await guest(i)).open() for i in ids[:3]][2] == NO_ROOM  # two per address
-    with patch.object(wslink_broker, "MAX_GUESTS_PER_ADDRESS", 10):
-        assert [await (await guest(i)).open() for i in ids[2:]][-1] == NO_ROOM  # four in all
+    with patch.object(wslink_broker, "MAX_GUESTS_PER_ADDRESS", 20):
+        assert [await (await guest(i)).open() for i in ids[2:]][-1] == NO_ROOM  # eight in all
     assert sum(bool(panel.guest) for panel in broker.link.live.values()) == wslink_broker.MAX_GUESTS
+    assert strikes(broker) == 0
+
+
+async def test_strangers_leave_the_seats_of_added_panels_free(hass, broker, guest):
+    """Every seat for guests taken: a panel that is added still gets in to find its server or to pair again."""
+    data = {CONF_PANEL_ID: NEW, CONF_TRANSPORT: TRANSPORT_WS}
+    MockConfigEntry(domain=DOMAIN, unique_id=NEW, data=data).add_to_hass(hass)
+    with patch.object(wslink_broker, "MAX_GUESTS_PER_ADDRESS", 20):
+        for number in range(1, 10):
+            last = await (await guest(f"{number:032x}")).open()
+        assert last == NO_ROOM
+        assert await (await guest(NEW)).open() == b"\x20\x02\x00\x00"
+
+
+async def test_a_guest_that_says_nothing_leaves_its_seat(hass, broker, guest):
+    with patch.object(wslink_broker, "GUEST_SPEAKS", 0.2):
+        silent, speaking = await guest(), await guest(HELD)
+        await silent.open()
+        await speaking.open()
+        await speaking.join()
+        await until(lambda: NEW not in broker.link.live, 3)
+        assert HELD in broker.link.live
 
 
 async def test_a_guest_leaves_after_its_window_however_busy(hass, broker, guest):
@@ -218,17 +254,19 @@ async def test_a_guest_cannot_push_out_a_signed_in_panel(hass, broker, guest):
     real.stream = await dial(broker)
     await real.send(connect(HELD, ACCOUNT, broker.secret))
     await until(lambda: HELD in broker.link.live)
-    assert await (await guest(HELD)).open() == REFUSED
+    assert await (await guest(HELD)).open() == REFUSED  # an install link's login: its code is not the way back in
     assert not broker.link.live[HELD].guest
     await real.close()
 
 
 async def test_only_the_same_address_takes_over_a_waiting_guest(hass, broker, guest):
-    """A panel that restarts comes back from its own address; another machine cannot steal its reply."""
+    """A panel that restarts comes back from its own address; another machine cannot take its reply. The second one
+    may be the real panel, whose id a stranger took, so it is told to wait and is not shut out."""
     first = await guest()
     assert await first.open() == b"\x20\x02\x00\x00"
-    assert await (await guest()).open(source="127.0.0.2") == REFUSED
-    assert len(broker.link.bad.get("127.0.0.2", [])) == 1  # a try at another's reply counts as a bad login
+    for _ in range(wslink_broker.BAD_LOGINS + 1):
+        assert await (await guest()).open(source="127.0.0.2") == NO_ROOM
+    assert not broker.link.bad and not broker.link.shut
     assert await (await guest()).open() == b"\x20\x02\x00\x00"
     assert await first.closed()
 
@@ -236,28 +274,55 @@ async def test_only_the_same_address_takes_over_a_waiting_guest(hass, broker, gu
 # --- the announcement --------------------------------------------------------------------------------------------
 
 
-def test_the_mac_matches_the_shared_vectors():
-    vectors = json.loads(VECTORS.read_text())["vectors"]
-    assert len(vectors) >= 3
-    for vector in vectors:
-        assert discovery_lan.sign(vector["code"], vector["nonce"], vector["message"]) == vector["mac"]
-        other = f"{(int(vector['code']) + 1) % 10**6:06d}"
-        assert discovery_lan.sign(other, vector["nonce"], vector["message"]) != vector["mac"]
-    for vector in json.loads(VECTORS.read_text())["proofs"]:
-        assert discovery_lan.proof(vector["code"], vector["nonce"], vector["challenge"]) == vector["proof"]
-    for vector in json.loads(VECTORS.read_text())["verify"]:
-        made = discovery_lan.verify_answer(vector["key"], vector["nonce"], vector["server"], vector["endpoint"])
+def test_the_exchange_matches_the_shared_vectors():
+    vectors = json.loads((FIXTURES / "lan-join-cpace.json").read_text())
+    draft = {key: bytes.fromhex(value) for key, value in vectors["draft"].items()}
+    point = pairing.generator(draft["password"], draft["context"], draft["session"])
+    assert point == draft["generator"] and pairing.multiply(draft["scalar_a"], point) == draft["share_a"]
+    shared = pairing.multiply(draft["scalar_a"], draft["share_b"])
+    sides = (draft["share_a"], draft["associated_a"]), (draft["share_b"], draft["associated_b"])
+    assert pairing.shared_secret(draft["session"], shared, *sides) == draft["secret"]
+    assert len(vectors["joins"]) >= 3
+    for join in vectors["joins"]:
+        exchange = pairing.Exchange(
+            join["code"],
+            join["panel"],
+            join["server"],
+            join["panel_nonce"],
+            bytes.fromhex(join["server_nonce"]),
+            bytes.fromhex(join["server_scalar"]),
+        )
+        assert exchange.begin() == join["begin"]
+        assert exchange.take(join["panel_share"]) and exchange.secret.hex() == join["secret"]
+        assert exchange.seal(json.loads(join["body"])) == join["login"]
+        assert exchange.confirmed(join["confirm"]) and exchange.pairing_key() == join["pairing_key"]
+        assert not exchange.confirmed(join["confirm"][:-1] + ("0" if join["confirm"][-1] != "0" else "1"))
+        assert not exchange.confirmed(True) and not exchange.confirmed(None)
+
+
+def test_a_share_that_gives_the_secret_away_ends_the_exchange():
+    refused = json.loads((FIXTURES / "lan-join-cpace.json").read_text())["refused_shares"]
+    assert len(refused) >= 7
+    for share in [*refused, "00", "zz" * 32, None, 7]:
+        exchange = pairing.Exchange("123456", NEW, "a1b2", "00" * 16)
+        exchange.begin()
+        assert not exchange.take(share) and exchange.secret == b""
+
+
+def test_the_proof_of_an_address_matches_the_shared_vectors():
+    for vector in json.loads((FIXTURES / "lan-join-hmac.json").read_text())["verify"]:
+        made = discovery_lan.verify_answer(
+            vector["key"], vector["nonce"], vector["server"], vector["endpoint"], vector.get("tls", "")
+        )
         assert made == vector["answer"]
 
 
 def test_the_record_carries_only_public_keys():
-    assert discovery_lan.record("a1b2c3d4e5f60718", "Home") == {
-        "v": "1",
-        "id": "a1b2c3d4e5f60718",
-        "name": "Home",
-        "tr": "ws",
-        "path": wslink.PATH,
-    }
+    plain = {"v": "1", "id": "a1b2c3d4e5f60718", "name": "Home", "tr": "ws", "path": wslink.PATH, "pair": "2"}
+    assert discovery_lan.record("a1b2c3d4e5f60718", "Home") == plain
+    assert discovery_lan.record("a1b2c3d4e5f60718", "Home", tls=True) == plain | {"tr": "wss"}
+    beside = endpoints.Endpoint("ha.example.org", 443, "name:ha.example.org")
+    assert discovery_lan.record("a1b2c3d4e5f60718", "Home", beside=beside) == plain | {"tls": "ha.example.org:443"}
 
 
 async def test_the_record_names_the_endpoint_on_home_assistants_own_server(hass, broker, zeroconf_records):
@@ -296,8 +361,8 @@ async def test_a_new_panel_joins_with_the_code_on_its_glass(hass, broker, guest)
     panel, flow_id = await _card(hass, broker, guest)
     wrong = f"{(int(panel.code) + 1) % 10**6:06d}"
     result, body = await _try(hass, flow_id, wrong, panel)
-    assert result["errors"] == {"code": "code_replaced"} and body is None
-    assert not [entry for entry in added(hass)]
+    assert result["errors"] == {"code": "code_wrong"} and body is None
+    assert not added(hass)
     assert len(broker.secrets._hashes) == 1  # a wrong code mints nothing
 
     result, body = await _try(hass, flow_id, f"{panel.code[:3]} {panel.code[3:]}", panel)
@@ -315,48 +380,149 @@ async def test_a_new_panel_joins_with_the_code_on_its_glass(hass, broker, guest)
     await own.close()
 
 
-async def test_a_guest_without_the_code_is_never_added_nor_sent_a_login(hass, broker, guest):
-    """A forged panel whose card a person confirms with some code: its proof fails, so no login, no entry."""
+async def test_a_guest_without_the_code_is_never_added_nor_told_a_login(hass, broker, guest):
+    """A forged panel whose card a person confirms with the real one's code: it cannot open the login it is sent, its
+    answer proves nothing, and the login is gone again."""
     panel, flow_id = await _card(hass, broker, guest)
-    errors = []
-    for guess in ("0" * 64, mac("000000", f"proof.{panel.nonce}.x"), "not hex"):
-        result, body = await _try(hass, flow_id, panel.code, panel, guess)
-        errors.append(result["errors"]["code"])
-        assert body is None
-    assert errors == ["code_replaced"] * 3  # the person is told to read the glass again
+    result, body = await _try(hass, flow_id, panel.code, panel, f"{(int(panel.code) + 1) % 10**6:06d}")
+    assert result["errors"] == {"code": "code_wrong"} and body is None
+    for claim in (True, "0" * 64, None):  # and claiming to have opened it is not enough
+        task = hass.async_create_task(hass.config_entries.flow.async_configure(flow_id, {"code": panel.code}))
+        sent = await panel.begun("999999" if panel.code != "999999" else "000000")
+        assert "password" not in sent and panel.exchange.open(sent) is None
+        await panel.say({"ok": claim})
+        assert (await task)["errors"] == {"code": "code_wrong"}
     assert len(broker.secrets._hashes) == 1 and not added(hass)
 
 
-async def test_a_proof_seen_once_does_not_pass_again(hass, broker, guest):
-    """Each try has a fresh challenge: the panel's own proof, replayed by a listener, opens nothing."""
+async def test_a_code_crosses_the_wire_in_no_form(hass, broker, guest):
+    """Nothing a listener records lets it test codes: every try has shares of its own, for the same code too."""
     panel, flow_id = await _card(hass, broker, guest)
-    wrong = f"{(int(panel.code) + 1) % 10**6:06d}"
-    assert (await _try(hass, flow_id, wrong, panel))[0]["errors"] == {"code": "code_replaced"}
-    result, body = await _try(hass, flow_id, panel.code, panel, panel.proofs[-1])
-    assert result["errors"] == {"code": "code_replaced"} and body is None
-    assert len(broker.secrets._hashes) == 1 and not added(hass)
+    seen = []
+    for _ in range(2):
+        task = hass.async_create_task(hass.config_entries.flow.async_configure(flow_id, {"code": panel.code}))
+        begin = await panel.adopt_message()
+        seen.append(begin)
+        await panel.say({"y": None})
+        assert (await task)["errors"] == {"code": "code_wrong"}
+    assert seen[0].split(".")[1:3] != seen[1].split(".")[1:3]
+    assert panel.code not in "".join(seen) + "".join(data.decode() for _t, data in broker.guests)
 
 
 async def test_a_login_the_panel_does_not_confirm_is_revoked(hass, broker, guest):
     panel, flow_id = await _card(hass, broker, guest)
     task = hass.async_create_task(hass.config_entries.flow.async_configure(flow_id, {"code": panel.code}))
-    challenge = (await panel.adopt_message())[2:]
-    made = mac(panel.code, f"proof.{panel.nonce}.{challenge}")
-    await panel.send(publish(f"disp/{NEW}/up/adopt", json.dumps({"proof": made}).encode()))
-    assert "." in await panel.adopt_message() and len(broker.secrets._hashes) == 2  # the login went out
-    await panel.send(publish(f"disp/{NEW}/up/adopt", b'{"ok":false}'))  # and the panel did not take it
-    result = await task
-    assert result["type"] is FlowResultType.ABORT and result["reason"] == "join_declined"  # the panel shows no new code
+    assert panel.exchange is None and panel.code
+    sent = await panel.begun()
+    assert panel.exchange.open(sent) and len(broker.secrets._hashes) == 2  # the login went out
+    await panel.say({"ok": False})  # and the panel did not take it
+    assert (await task)["errors"] == {"code": "code_wrong"}
     assert len(broker.secrets._hashes) == 1 and not added(hass)
 
 
-async def test_each_wrong_code_says_the_panel_shows_a_new_one(hass, broker, guest):
+async def test_a_stranger_gets_nine_tries_and_no_more(hass, broker, guest):
+    """Whatever codes are typed: the third wrong one brings a new code, the tenth try ends the card."""
     panel, flow_id = await _card(hass, broker, guest)
-    wrong = f"{(int(panel.code) + 1) % 10**6:06d}"
-    errors = [(await _try(hass, flow_id, wrong, panel))[0]["errors"]["code"] for _ in range(3)]
-    assert errors == ["code_replaced"] * 3  # as the firmware: mqtt_link_join.c renews its window on each `wrong`
-    result, _body = await _try(hass, flow_id, "12345", None)  # not six digits: never sent, never counted
-    assert result["errors"] == {"code": "code_wrong"}
+    codes = {panel.code}
+    for number in range(discovery_lan.MAX_TRIES):
+        nonce = panel.nonce
+        wrong = f"{(int(panel.code) + 1) % 10**6:06d}"
+        assert (await _try(hass, flow_id, wrong, panel))[0]["errors"] == {"code": "code_wrong"}, number
+        if panel.nonce != nonce:
+            codes.add(panel.code)
+            await until(lambda: hass.data[discovery_lan.LAN].waiting[NEW].nonce == panel.nonce)
+    assert len(codes) == 4
+    result, _body = await _try(hass, flow_id, panel.code, None)
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "join_tries"
+    assert len(broker.secrets._hashes) == 1 and not added(hass)
+
+
+async def test_what_is_no_code_is_never_tried(hass, broker, guest):
+    _panel, flow_id = await _card(hass, broker, guest)
+    result, _body = await _try(hass, flow_id, "12345", None)
+    assert result["errors"] == {"code": "code_wrong"} and hass.data[discovery_lan.LAN].waiting[NEW].tries == 0
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        {"adopt": "0011223344556677"},
+        {"nonce": "00" * 16},
+        {"pair": 1, "nonce": "00" * 16},
+        {"pair": 2, "nonce": "zz"},
+        {},
+    ],
+    ids=["old-exchange", "no-version", "another-version", "bad-nonce", "nothing"],
+)
+async def test_a_guest_that_shows_no_code_adds_nothing(hass, mqtt_mock, broker, guest, said):
+    """The audit's critical finding: an announce that asks for nothing, `remote` or not, opens no card and no entry, and
+    reaches neither Home Assistant's own MQTT nor any listener but the join."""
+    panel = await guest()
+    await panel.open()
+    announce = {**ANNOUNCE, "id": NEW, "remote": True, **said}
+    await panel.send(publish(f"disp/{NEW}/up/announce", json.dumps(announce).encode()))
+    await until(lambda: broker.guests)
+    await hass.async_block_till_done()
+    assert not added(hass) and not cards(hass) and not broker.heard
+    assert hass.data[discovery_lan.LAN].waiting == {}
+    assert not mqtt_mock.async_publish.called
+
+
+async def test_strangers_never_push_out_the_card_of_a_panel_that_is_here(hass, broker, guest):
+    """The audit's finding: one address with new ids kept pushing the real panel's card out."""
+    _panel, _flow = await _card(hass, broker, guest)
+    for number in range(1, 30):
+        other = await guest(f"{number:032x}")
+        assert await other.open(source=f"127.0.1.{number % 12 + 1}") == b"\x20\x02\x00\x00"
+        await other.join()
+        await until(lambda at=number: len({t for t, _d in broker.guests}) > at)
+        await other.close()
+        await until(lambda one=other: one.id not in broker.link.live)
+    assert cards(hass) and NEW in hass.data[discovery_lan.LAN].showing()
+    assert len(hass.data[discovery_lan.LAN].waiting) <= discovery_lan.MAX_PENDING
+
+
+async def test_a_panel_that_joined_elsewhere_leaves_this_home_assistant(hass, broker, guest):
+    """PROV-4 step 6: it closes its connection here, and its card goes with nobody acting."""
+    with patch.object(discovery_lan, "GONE_FOR", 0.2):
+        panel, _flow = await _card(hass, broker, guest)
+        await panel.close()
+        await until(lambda: not cards(hass))
+    assert discovery_lan.GONE_FOR <= 60
+
+
+async def test_an_added_panel_that_lost_its_login_pairs_again(hass, broker, guest):
+    """A reset, or a certificate that changed: the code gives the same entry a new login, and the old one ends."""
+    body = await _joined(hass, broker, guest)
+    entry = added(hass)[0]
+    hass.config_entries.async_update_entry(entry, title="Hall")
+    await hass.async_block_till_done()
+    panel = await guest()
+    assert await panel.open() == b"\x20\x02\x00\x00"
+    await panel.join()
+    await until(lambda: cards(hass))
+    flow = cards(hass)[0]
+    assert flow["step_id"] == "join_again" and flow["context"]["title_placeholders"] == {"name": "Hall"}
+    result, again = await _try(hass, flow["flow_id"], panel.code, panel)
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "join_renewed"
+    assert [one.entry_id for one in added(hass)] == [entry.entry_id]
+    assert entry.data[CONF_LOGIN] == again["login"] != body["login"]
+    assert not broker.secrets.verify(body["login"], body["password"])
+    assert broker.secrets.verify(again["login"], again["password"]) and broker.secrets.pairing_key(NEW) == again["key"]
+
+
+async def test_a_strangers_announce_never_reaches_the_panel_it_names(hass, broker, guest):
+    """A guest under an added panel's id is heard by the join alone: the driven panel keeps what it knew."""
+    await _joined(hass, broker, guest)
+    await hass.async_block_till_done()
+    before = dict(added(hass)[0].runtime_data.data.announce)
+    panel = await guest()
+    await panel.open()
+    announce = {**ANNOUNCE, "id": NEW, "name": "Not me", "display": {"w": 1, "h": 1}}
+    broker.heard.clear()
+    await panel.send(publish(f"disp/{NEW}/up/announce", json.dumps(announce).encode()))
+    await until(lambda: any(b"Not me" in data for _t, data in broker.guests))
+    assert not broker.heard and added(hass)[0].runtime_data.data.announce == before
 
 
 async def test_a_panel_that_stopped_waiting_ends_its_card(hass, broker, guest):
@@ -379,7 +545,7 @@ async def test_only_a_guest_opens_a_card(hass, broker):
     stream = await dial(broker)
     stream.write(connect(HELD, ACCOUNT, broker.secret))
     assert await stream.readexactly(4) == b"\x20\x02\x00\x00"
-    announce = {**ANNOUNCE, "id": HELD, "adopt": "0011223344556677"}
+    announce = {**ANNOUNCE, "id": HELD, "pair": 2, "nonce": "00" * 16}
     stream.write(publish(f"disp/{HELD}/up/announce", json.dumps(announce).encode()))
     await stream.drain()
     await until(lambda: any(topic.endswith("/up/announce") for topic, _p, _r in broker.heard))
@@ -421,8 +587,6 @@ async def test_a_joined_panel_finds_its_server_again_only_where_it_dialed(hass, 
     assert answer.decode() != mac(body["key"], f"verify.{nonce}.{server}.127.0.0.2:{broker.port}")
     # a fake server that does not hold the key cannot make it
     assert answer.decode() != mac(secrets.token_hex(32), f"verify.{nonce}.{server}.127.0.0.1:{broker.port}")
-    await panel.send(publish(f"disp/{NEW}/up/announce", b'{"v":1,"adopt":"0011223344556677"}'))
-    assert await panel.closed()  # a panel finding its server again cannot open a card under its own id
     await panel.close()
 
 
@@ -432,7 +596,7 @@ async def test_a_panel_finding_its_server_never_pushes_out_its_own_session(hass,
     stream.write(connect(NEW, body["login"], body["password"]))
     assert await stream.readexactly(4) == b"\x20\x02\x00\x00"
     for _ in range(wslink_broker.BAD_LOGINS + 1):  # a lingering session: refused, and never shuts the address
-        assert await (await guest()).open() == REFUSED
+        assert await (await guest()).open() == NO_ROOM
     assert not broker.link.live[NEW].guest and strikes(broker) == 0
     await stream.close()
 

@@ -10,7 +10,7 @@ import pytest
 
 from custom_components.lumilang import panel as panel_module
 from custom_components.lumilang.const import CONF_OPTIMISE, DN_DOC, DOMAIN
-from custom_components.lumilang.transport import WsTransport
+from custom_components.lumilang.transport import HaMqttTransport
 
 from .conftest import ANNOUNCE, fire, published
 
@@ -132,7 +132,7 @@ async def test_a_deliberate_show_or_resend_replaces_a_foreign_document(hass, mqt
 
 def _replay_on_subscribe(monkeypatch, payload: str | None) -> None:
     """A broker's retained copy arrives after the subscription is answered, as a broker delivers it."""
-    real = WsTransport.async_subscribe
+    real = HaMqttTransport.async_subscribe
 
     async def subscribe(self, topic, cb):
         undo = await real(self, topic, cb)
@@ -140,7 +140,7 @@ def _replay_on_subscribe(monkeypatch, payload: str | None) -> None:
             asyncio.get_running_loop().call_later(0.05, cb, topic, payload, True)
         return undo
 
-    monkeypatch.setattr(WsTransport, "async_subscribe", subscribe)
+    monkeypatch.setattr(HaMqttTransport, "async_subscribe", subscribe)
     monkeypatch.setattr(panel_module, "DOC_SETTLE_S", 2.0)
 
 

@@ -28,12 +28,14 @@
         "data": {
           "code": "Code",
           "area": "Room",
-          "name": "Name"
+          "name": "Name",
+          "connection": "Connection"
         },
         "data_description": {
           "code": "The six digits on the panel's screen; spaces are fine.",
           "area": "Leave empty to pick one later on the device page.",
-          "name": "Leave empty to name it after its room."
+          "name": "Leave empty to name it after its room.",
+          "connection": "HTTPS encrypts everything between the panel and Home Assistant; HTTP does not."
         }
       },
       "fleet": {
@@ -75,6 +77,18 @@
       "reauth_confirm": {
         "title": "Link the account again",
         "description": "The account service no longer accepts this link to {name}. Link it again with a new code; panels keep working meanwhile."
+      },
+      "join_again": {
+        "title": "{name} wants to pair again",
+        "description": "This panel is added already but lost its login. Enter the six-digit code it shows; its room, its name and its screen stay as they are.",
+        "data": {
+          "code": "Code",
+          "connection": "Connection"
+        },
+        "data_description": {
+          "code": "The six digits on the panel's screen; spaces are fine.",
+          "connection": "HTTPS encrypts everything between the panel and Home Assistant; HTTP does not."
+        }
       }
     },
     "error": {
@@ -85,17 +99,16 @@
       "photo_too_large": "The photo is larger than 10 MB, so it can't be sent. Pick a smaller one.",
       "shop_url_invalid": "The shop link must start with https:// and hold no login. Correct it, or leave it empty.",
       "cloud_insecure": "Plain http only goes to this machine or your home network (a private address, localhost, a .local name or your Tailscale tailnet). Use https for a service on the internet.",
-      "code_wrong": "The code does not match. Check the panel and try again.",
-      "code_renewed": "The code was wrong three times, so the panel shows a new one. Enter the new code.",
-      "code_replaced": "The code did not match, so the panel shows a new one. Enter the new code.",
-      "join_busy": "Another attempt to add this panel is still running. Wait a moment, then try again."
+      "code_wrong": "The code did not match. Check the panel and type the code it shows now: after three wrong ones it shows a new one.",
+      "join_busy": "Another attempt to add this panel is still running. Wait a moment, then try again.",
+      "join_address": "The panel reached Home Assistant at an HTTPS address that could not be confirmed. Enter that address under Settings → System → Network as the local network address, or type Home Assistant's own address on the panel."
     },
     "abort": {
       "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
       "held_by_predecessor": "This panel is set up in an earlier integration that LumiLang replaces. Delete it there first, so only one integration drives it.",
       "moved": "This panel already has an entry. It now answers under its own id, and its entry, device and entities moved with it.",
       "awaiting_claim": "This panel was installed from an install link; it adds itself once it has proved that.",
-      "no_panels": "No panel shows a code now. Power the panel on, connect it to your Wi-Fi and wait until it shows six digits, or install a new one under Displays → Install a panel.",
+      "no_panels": "No panel is waiting to be added. Power the panel on, connect it to your Wi-Fi and wait until it shows six digits, or install a new one under Displays → Install a panel.",
       "already_linked": "An account is already linked. Unlink it on the Displays page first.",
       "link_denied": "The link was denied, so no account is linked. Start again for a new code.",
       "link_expired": "The code expired before it was approved. Start again for a new one.",
@@ -104,7 +117,9 @@
       "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]",
       "join_gone": "The panel stopped waiting. Open its setup screen again.",
       "unavailable": "Home Assistant cannot take panel connections yet. Settings → Repairs says why.",
-      "join_declined": "The code was right, but the panel could not keep its new login. Choose this Home Assistant on the panel again."
+      "join_tries": "Too many codes did not match, so this attempt is over. Start the search again on the panel and use the new code.",
+      "join_renewed": "The panel is paired again. Its room, its name and its screen are unchanged.",
+      "invalid_discovery_info": "The panel's announcement could not be read, so it cannot be added. Restart the panel to announce it again."
     },
     "create_entry": {
       "virtual": "Open [{link}]({link}) in the browser that should be the panel. It shows its room's screen; pick the room on the device page. The link holds no password."
@@ -302,6 +317,12 @@
       "options": {
         "rect": "Rectangular",
         "round": "Round"
+      }
+    },
+    "connection": {
+      "options": {
+        "https": "HTTPS (encrypted)",
+        "http": "HTTP (not encrypted)"
       }
     }
   },
@@ -915,10 +936,7 @@
       "message": "This app cannot connect to Home Assistant yet: it speaks plain MQTT, and panels sign in over a WebSocket. Update the app, or install a board from Displays → Install a panel."
     },
     "pairing_code_wrong": {
-      "message": "The code does not match. Check the panel and try again."
-    },
-    "pairing_code_renewed": {
-      "message": "The code did not match, so the panel shows a new one. Enter the new code."
+      "message": "The code did not match. Check the panel and type the code it shows now: after three wrong ones it shows a new one."
     },
     "pairing_gone": {
       "message": "The panel stopped waiting. Tap \"New code\" on the panel, then try again."
@@ -926,8 +944,14 @@
     "pairing_busy": {
       "message": "Another attempt to add this panel is still running. Wait a moment, then try again."
     },
-    "pairing_declined": {
-      "message": "The code was right, but the panel could not keep its new login. Choose this Home Assistant on the panel again."
+    "pairing_tries": {
+      "message": "Too many codes did not match, so this attempt is over. Start the search again on the panel and use the new code."
+    },
+    "pairing_address": {
+      "message": "The panel reached Home Assistant at an HTTPS address that could not be confirmed. Enter that address under Settings → System → Network as the local network address, or type Home Assistant's own address on the panel."
+    },
+    "topic_refused": {
+      "message": "Nothing was sent: the panel names something in a way an MQTT server refuses ({topic})."
     }
   },
   "issues": {
@@ -1086,16 +1110,12 @@
       "description": "**Why:** you asked it for {asked} and nobody confirmed that on its glass in time, so the panel reverted: not confirmed on the panel.\n\n**Fix:** turn it again and touch the four corner targets the panel shows. This repair closes itself when a turn is confirmed."
     },
     "mqtt_missing": {
-      "title": "Panels from an earlier version need Home Assistant's MQTT integration",
-      "description": "**Why:** panels that an earlier version of LumiLang added dial the broker of Home Assistant's MQTT integration, and it is not set up.\n\n**Fix:** add it under Settings → Devices & services → Add integration → MQTT, or install the panel again under Displays → Install a panel. It then connects to Home Assistant itself and needs no MQTT integration."
+      "title": "Panels on your own MQTT server need Home Assistant's MQTT integration",
+      "description": "**Why:** a panel was connected to your own MQTT server by hand, and Home Assistant does not reach that server yet.\n\n**Fix:** add the MQTT integration under Settings → Devices & services. Or choose Forget server on the panel and pair it with the code it shows; it then needs no MQTT integration."
     },
     "local_broker_old_port": {
       "title": "These panels still use the old port: {panels}",
       "description": "**Why:** LumiLang's broker used to listen on port {port} of its own. It stays open for the panels that were on it and for nothing else, and closes for good once the last one signs in over Home Assistant's own address. A panel that found Home Assistant on the network moves by itself; these were given the old address by an install link and keep it until their firmware can be told a new one: {panels}\n\n**Fix:** nothing is needed. To move a panel now, open Displays → Install a panel and install it again."
-    },
-    "no_panel_address_https": {
-      "title": "Panels cannot reach Home Assistant over HTTPS",
-      "description": "**Why:** Home Assistant answers only over HTTPS, and a panel speaks a plain WebSocket and carries no certificate store, so it cannot sign in. No address is announced on the network, and a new panel finds nothing to join.\n\n**Fix:** let a reverse proxy hold the certificate. Home Assistant then answers over HTTP in your home network, and panels find it again. This repair closes itself once panels have an address again."
     },
     "no_panel_address": {
       "title": "Panels have no address to reach Home Assistant at",

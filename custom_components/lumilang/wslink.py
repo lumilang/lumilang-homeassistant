@@ -27,10 +27,12 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 
 from . import relay
-from .const import CONF_LOGIN, CONF_PANEL_ID, DOMAIN
+from .const import CONF_LOGIN, CONF_PANEL_ID, CONF_TRANSPORT, DOMAIN, TRANSPORT_HA, TRANSPORT_WS
 
 _LOGGER = logging.getLogger(__name__)
 PATH = "/api/lumilang/mqtt"
+SUBPROTOCOL = "mqtt"
+SERVER_HEADER = "X-LumiLang-Server"  # this server's public id, by which it knows its own route behind a proxy
 SECRET_BYTES = 24
 WS_UNAVAILABLE = "ws_unavailable"
 TCP_PORT = 1883  # the port the older version listened on by default, and the only one its setting could name
@@ -65,10 +67,8 @@ def _home(address: str) -> bool:
 
 
 async def async_ws_uri(hass: HomeAssistant) -> str | None:
-    """The endpoint a panel dials, at the address HA routes by; None when no panel on the LAN could reach it.
-
-    A panel speaks MQTT over a plain WebSocket, so an HTTPS-only Home Assistant has no address to give it.
-    """
+    """The plain address an install link writes into a panel; None when there is none. A link carries no certificate
+    check, so an HTTPS-only Home Assistant takes panels by their code alone (endpoints.py)."""
     api = hass.config.api
     if api is None or api.use_ssl:
         return None
@@ -89,20 +89,29 @@ class Secrets:
         self._hashes: dict[str, tuple[bytes, bytes]] = {}
         self._bound: dict[str, str] = {}
         self._keys: dict[str, str] = {}  # a LAN-joined login's pairing key: the server proves it (SEC-36)
+        self._next: dict[str, tuple[bytes, bytes]] = {}  # a renewed secret its panel has not signed in with yet
         self._decoy = (rng.token_bytes(16), rng.token_bytes(32))
 
     async def async_load(self) -> None:
         stored = await self._store.async_load() or {}
         self._hashes = {pid: (bytes.fromhex(row[0]), bytes.fromhex(row[1])) for pid, row in stored.items()}
         self._bound = {pid: row[2] for pid, row in stored.items() if len(row) > 2}
-        self._keys = {pid: row[3] for pid, row in stored.items() if len(row) > 3}
+        self._keys = {pid: row[3] for pid, row in stored.items() if len(row) > 3 and row[3]}
+        self._next = {
+            pid: (bytes.fromhex(row[4]), bytes.fromhex(row[5])) for pid, row in stored.items() if len(row) > 5
+        }
 
     def _rows(self) -> dict[str, list[str]]:
-        return {
-            pid: [s.hex(), h.hex(), *([self._bound[pid]] if pid in self._bound else [])]
-            + ([self._keys[pid]] if pid in self._bound and pid in self._keys else [])
-            for pid, (s, h) in self._hashes.items()
-        }
+        rows = {}
+        for pid, (salt, digest) in self._hashes.items():
+            rows[pid] = row = [salt.hex(), digest.hex()]
+            if pid in self._bound:
+                row.append(self._bound[pid])
+                if pid in self._next:
+                    row += [self._keys.get(pid, ""), *(part.hex() for part in self._next[pid])]
+                elif pid in self._keys:
+                    row.append(self._keys[pid])
+        return rows
 
     async def _async_save(self) -> None:
         await self._store.async_save(self._rows())
@@ -134,19 +143,45 @@ class Secrets:
             return True
         return self._hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, client_id) is not None
 
+    def may_pair_again(self, client_id: str) -> bool:
+        """An added board's id, whose code may give its entry a new login; never a browser's or a fleet broker's."""
+        entry = self._hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, client_id)
+        kind = entry.data.get(CONF_TRANSPORT, TRANSPORT_HA) if entry is not None else None
+        return kind in (TRANSPORT_WS, TRANSPORT_HA) and CONF_PANEL_ID in entry.data
+
     def pairing_key(self, client_id: str) -> str | None:
         """The pairing key of the login bound to this topic id, if it joined on the LAN."""
         return next(
             (self._keys[pid] for pid, bound in self._bound.items() if bound == client_id and pid in self._keys), None
         )
 
-    async def async_mint_paired(self, account: str, client_id: str) -> tuple[str, str]:
-        """A new login bound to `client_id` at once, and its pairing key: (secret, key)."""
+    async def async_mint_paired(self, account: str, client_id: str, key: str) -> str:
+        """A new login's secret, bound at once to `client_id` and to the pairing key both sides derived."""
         secret = await self.async_mint(account)
         self._bound[account] = client_id
-        self._keys[account] = rng.token_hex(32)
+        self._keys[account] = key
         await self._async_save()
-        return secret, self._keys[account]
+        return secret
+
+    async def async_only(self, account: str, client_id: str) -> None:
+        """The panel paired again: this login is its one from now on, any older one bound to it ends."""
+        for other in [one for one, bound in self._bound.items() if bound == client_id and one != account]:
+            self._drop(other)
+        await self._async_save()
+
+    async def async_renew(self, account: str) -> str | None:
+        """A second secret for a login others may have seen (an install link's); the first one ends when the panel
+        signs in with this one."""
+        if account not in self._hashes:
+            return None
+        secret, salt = rng.token_urlsafe(SECRET_BYTES), rng.token_bytes(16)
+        self._next[account] = (salt, self._hash(salt, secret))
+        await self._async_save()
+        return secret
+
+    def _drop(self, account: str) -> None:
+        for held in (self._hashes, self._bound, self._keys, self._next):
+            held.pop(account, None)
 
     @staticmethod
     def _hash(salt: bytes, secret: str) -> bytes:
@@ -157,8 +192,8 @@ class Secrets:
         secret = rng.token_urlsafe(SECRET_BYTES)
         salt = rng.token_bytes(16)
         self._hashes[panel_id] = (salt, self._hash(salt, secret))
-        self._bound.pop(panel_id, None)
-        self._keys.pop(panel_id, None)
+        for held in (self._bound, self._keys, self._next):
+            held.pop(panel_id, None)
         await self._async_save()
         return secret
 
@@ -167,9 +202,7 @@ class Secrets:
         gone = [pid for pid in self._hashes if pid == panel_id or self._bound.get(pid) == panel_id]
         closed = [self._bound.get(pid) or pid for pid in gone]
         for pid in gone:
-            del self._hashes[pid]
-            self._bound.pop(pid, None)
-            self._keys.pop(pid, None)
+            self._drop(pid)
         if gone:
             await self._async_save()
         return closed
@@ -178,6 +211,12 @@ class Secrets:
         """Constant time, and the same work for an id nobody holds."""
         salt, digest = self._hashes.get(panel_id) or self._decoy
         ok = hmac.compare_digest(self._hash(salt, secret or ""), digest)
+        if (renewed := self._next.get(panel_id)) and hmac.compare_digest(
+            self._hash(renewed[0], secret or ""), renewed[1]
+        ):
+            self._hashes[panel_id] = self._next.pop(panel_id)  # the panel has it: the one others may know ends here
+            self._store.async_delay_save(self._rows, 0)
+            return True
         return ok and panel_id in self._hashes
 
 

@@ -28,12 +28,14 @@
         "data": {
           "code": "Code",
           "area": "Raum",
-          "name": "Name"
+          "name": "Name",
+          "connection": "Verbindung"
         },
         "data_description": {
           "code": "Die sechs Ziffern auf dem Bildschirm des Panels; Leerzeichen sind erlaubt.",
           "area": "Leer lassen, um später auf der Geräteseite einen zu wählen.",
-          "name": "Leer lassen, um es nach seinem Raum zu benennen."
+          "name": "Leer lassen, um es nach seinem Raum zu benennen.",
+          "connection": "HTTPS verschlüsselt alles zwischen Panel und Home Assistant, HTTP nicht."
         }
       },
       "fleet": {
@@ -75,6 +77,18 @@
       "reauth_confirm": {
         "title": "Konto erneut verknüpfen",
         "description": "Der Kontodienst akzeptiert diese Verknüpfung mit {name} nicht mehr. Verknüpfe es mit einem neuen Code erneut; die Panels laufen solange weiter."
+      },
+      "join_again": {
+        "title": "{name} möchte sich neu koppeln",
+        "description": "Dieses Panel ist schon hinzugefügt, hat aber seine Anmeldung verloren. Gib den sechsstelligen Code ein, den es zeigt; Raum, Name und Bildschirm bleiben, wie sie sind.",
+        "data": {
+          "code": "Code",
+          "connection": "Verbindung"
+        },
+        "data_description": {
+          "code": "Die sechs Ziffern auf dem Bildschirm des Panels; Leerzeichen stören nicht.",
+          "connection": "HTTPS verschlüsselt alles zwischen Panel und Home Assistant, HTTP nicht."
+        }
       }
     },
     "error": {
@@ -85,17 +99,16 @@
       "photo_too_large": "Das Foto ist größer als 10 MB und kann nicht gesendet werden. Wähle ein kleineres.",
       "shop_url_invalid": "Der Shop-Link muss mit https:// beginnen und darf keine Anmeldedaten enthalten. Korrigiere ihn oder lass ihn leer.",
       "cloud_insecure": "Einfaches http geht nur zu diesem Rechner oder deinem Heimnetz (private Adresse, localhost, ein .local-Name oder dein Tailscale-Tailnet). Nutze https für einen Dienst im Internet.",
-      "code_wrong": "Der Code stimmt nicht. Sieh auf das Panel und versuche es erneut.",
-      "code_renewed": "Der Code war dreimal falsch, darum zeigt das Panel einen neuen. Gib den neuen Code ein.",
-      "code_replaced": "Der Code war falsch, deshalb zeigt das Panel einen neuen an. Gib den neuen Code ein.",
-      "join_busy": "Ein anderer Versuch, dieses Panel hinzuzufügen, läuft noch. Warte einen Moment und versuche es dann erneut."
+      "code_wrong": "Der Code stimmte nicht. Sieh auf das Panel und gib den Code ein, den es jetzt zeigt: Nach drei falschen zeigt es einen neuen.",
+      "join_busy": "Ein anderer Versuch, dieses Panel hinzuzufügen, läuft noch. Warte einen Moment und versuche es dann erneut.",
+      "join_address": "Das Panel hat Home Assistant unter einer HTTPS-Adresse erreicht, die sich nicht bestätigen ließ. Trage diese Adresse unter Einstellungen → System → Netzwerk als Adresse im lokalen Netzwerk ein, oder gib am Panel die eigene Adresse von Home Assistant ein."
     },
     "abort": {
       "already_configured": "Gerät ist bereits konfiguriert",
       "held_by_predecessor": "Dieses Panel ist in einer früheren Integration eingerichtet, die LumiLang ersetzt. Lösche es zuerst dort, damit nur eine Integration es steuert.",
       "moved": "Dieses Panel hat bereits einen Eintrag. Es meldet sich jetzt unter seiner eigenen Kennung, und Eintrag, Gerät und Entitäten sind mitgezogen.",
       "awaiting_claim": "Dieses Panel wurde über einen Installationslink eingerichtet; es fügt sich selbst hinzu, sobald es das nachgewiesen hat.",
-      "no_panels": "Gerade zeigt kein Panel einen Code. Schalte das Panel ein, verbinde es mit deinem WLAN und warte, bis es sechs Ziffern zeigt, oder installiere ein neues unter Displays → Panel installieren.",
+      "no_panels": "Kein Panel wartet darauf, hinzugefügt zu werden. Schalte das Panel ein, verbinde es mit deinem WLAN und warte, bis es sechs Ziffern zeigt, oder installiere ein neues unter Displays → Panel installieren.",
       "already_linked": "Es ist bereits ein Konto verknüpft. Trenne es zuerst auf der Seite Displays.",
       "link_denied": "Die Verknüpfung wurde abgelehnt, daher ist kein Konto verknüpft. Starte neu, um einen neuen Code zu erhalten.",
       "link_expired": "Der Code ist abgelaufen, bevor er bestätigt wurde. Starte erneut für einen neuen.",
@@ -104,7 +117,9 @@
       "reauth_successful": "Die erneute Authentifizierung war erfolgreich",
       "join_gone": "Das Panel wartet nicht mehr. Öffne seine Einrichtung erneut.",
       "unavailable": "Home Assistant kann noch keine Panels annehmen. Einstellungen → Reparaturen nennt den Grund.",
-      "join_declined": "Der Code war richtig, aber das Panel konnte seine neue Anmeldung nicht speichern. Wähle dieses Home Assistant auf dem Panel erneut aus."
+      "join_tries": "Zu viele Codes stimmten nicht, daher ist dieser Versuch beendet. Starte die Suche am Panel neu und nimm den neuen Code.",
+      "join_renewed": "Das Panel ist wieder gekoppelt. Raum, Name und Bildschirm sind unverändert.",
+      "invalid_discovery_info": "Die Ankündigung des Panels konnte nicht gelesen werden, daher kann es nicht hinzugefügt werden. Starte das Panel neu, damit es sich erneut ankündigt."
     },
     "create_entry": {
       "virtual": "Öffne [{link}]({link}) in dem Browser, der das Panel sein soll. Er zeigt den Bildschirm seines Raums; den Raum wählst du auf der Geräteseite. Der Link enthält kein Passwort."
@@ -302,6 +317,12 @@
       "options": {
         "rect": "Rechteckig",
         "round": "Rund"
+      }
+    },
+    "connection": {
+      "options": {
+        "https": "HTTPS (verschlüsselt)",
+        "http": "HTTP (nicht verschlüsselt)"
       }
     }
   },
@@ -915,10 +936,7 @@
       "message": "Diese App kann sich noch nicht mit Home Assistant verbinden: Sie spricht einfaches MQTT, und Panels melden sich über ein WebSocket an. Aktualisiere die App, oder installiere ein Board unter Displays → Panel installieren."
     },
     "pairing_code_wrong": {
-      "message": "Der Code stimmt nicht. Sieh auf das Panel und versuche es erneut."
-    },
-    "pairing_code_renewed": {
-      "message": "Der Code war falsch, deshalb zeigt das Panel einen neuen an. Gib den neuen Code ein."
+      "message": "Der Code stimmte nicht. Sieh auf das Panel und gib den Code ein, den es jetzt zeigt: Nach drei falschen zeigt es einen neuen."
     },
     "pairing_gone": {
       "message": "Das Panel wartet nicht mehr. Tippe auf dem Panel auf „New code“ und versuche es dann erneut."
@@ -926,8 +944,14 @@
     "pairing_busy": {
       "message": "Ein anderer Versuch, dieses Panel hinzuzufügen, läuft noch. Warte einen Moment und versuche es dann erneut."
     },
-    "pairing_declined": {
-      "message": "Der Code war richtig, aber das Panel konnte seine neue Anmeldung nicht speichern. Wähle dieses Home Assistant auf dem Panel erneut aus."
+    "pairing_tries": {
+      "message": "Zu viele Codes stimmten nicht, daher ist dieser Versuch beendet. Starte die Suche am Panel neu und nimm den neuen Code."
+    },
+    "pairing_address": {
+      "message": "Das Panel hat Home Assistant unter einer HTTPS-Adresse erreicht, die sich nicht bestätigen ließ. Trage diese Adresse unter Einstellungen → System → Netzwerk als Adresse im lokalen Netzwerk ein, oder gib am Panel die eigene Adresse von Home Assistant ein."
+    },
+    "topic_refused": {
+      "message": "Es wurde nichts gesendet: Das Panel benennt etwas so, dass ein MQTT-Server es ablehnt ({topic})."
     }
   },
   "issues": {
@@ -1086,16 +1110,12 @@
       "description": "**Warum:** Du hast {asked} verlangt, und niemand hat das rechtzeitig auf seinem Bildschirm bestätigt, daher hat das Panel zurückgedreht: nicht auf dem Panel bestätigt.\n\n**Lösung:** Drehe es noch einmal und tippe die vier Eckziele an, die das Panel zeigt. Diese Reparatur schließt sich selbst, sobald eine Drehung bestätigt ist."
     },
     "mqtt_missing": {
-      "title": "Panels aus einer früheren Version brauchen die MQTT-Integration von Home Assistant",
-      "description": "**Warum:** Panels, die eine frühere Version von LumiLang hinzugefügt hat, wählen den Broker der MQTT-Integration von Home Assistant, und die ist nicht eingerichtet.\n\n**Lösung:** Füge sie unter Einstellungen → Geräte & Dienste → Integration hinzufügen → MQTT hinzu, oder installiere das Panel unter Displays → Panel installieren neu. Dann verbindet es sich mit Home Assistant selbst und braucht keine MQTT-Integration."
+      "title": "Panels auf deinem eigenen MQTT-Server brauchen die MQTT-Integration von Home Assistant",
+      "description": "**Warum:** Ein Panel wurde von Hand mit deinem eigenen MQTT-Server verbunden, und Home Assistant erreicht diesen Server noch nicht.\n\n**Lösung:** Füge die MQTT-Integration unter Einstellungen → Geräte & Dienste hinzu. Oder wähle am Panel „Server vergessen“ und koppele es mit dem Code, den es zeigt; dann braucht es keine MQTT-Integration."
     },
     "local_broker_old_port": {
       "title": "Diese Panels nutzen noch den alten Port: {panels}",
       "description": "**Warum:** Der Broker von LumiLang hat früher auf dem eigenen Port {port} gelauscht. Er bleibt für die Panels offen, die darauf waren, und für nichts sonst, und schließt endgültig, sobald sich das letzte über die eigene Adresse von Home Assistant anmeldet. Ein Panel, das Home Assistant im Netzwerk gefunden hat, wechselt von selbst; diese haben die alte Adresse aus einem Installationslink bekommen und behalten sie, bis ihre Firmware eine neue Adresse annehmen kann: {panels}\n\n**Lösung:** Es ist nichts nötig. Um ein Panel jetzt zu wechseln, öffne Displays → Panel installieren und installiere es erneut."
-    },
-    "no_panel_address_https": {
-      "title": "Panels erreichen Home Assistant über HTTPS nicht",
-      "description": "**Warum:** Home Assistant antwortet nur über HTTPS, und ein Panel spricht ein einfaches WebSocket und hat keinen Zertifikatsspeicher, kann sich also nicht anmelden. Im Netz wird keine Adresse angekündigt, und ein neues Panel findet nichts, dem es beitreten könnte.\n\n**Lösung:** Lass einen Reverse-Proxy das Zertifikat halten. Home Assistant antwortet dann im Heimnetz über HTTP, und die Panels finden es wieder. Diese Reparatur schließt sich selbst, sobald Panels wieder eine Adresse haben."
     },
     "no_panel_address": {
       "title": "Panels haben keine Adresse, unter der sie Home Assistant erreichen",

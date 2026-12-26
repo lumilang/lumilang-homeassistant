@@ -97,7 +97,7 @@ from .panel import DisplayPanel
 from .spec import AREA_THIS, SPEC_SCHEMA, SpecError
 from .studio import STUDIO
 from .themes import CONFIG_THEMES, THEMES, ThemeStore
-from .transport import BrokerConfig, WsTransport, async_fleet_transport, async_release_fleet
+from .transport import BrokerConfig, HaMqttTransport, WsTransport, async_fleet_transport, async_release_fleet
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [
@@ -241,6 +241,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.data[STUDIO].start()
     hass.async_create_background_task(library.async_start(hass), f"{DOMAIN} ha library")
     await seen.async_setup(hass)
+    if hass.config_entries.async_entries("mqtt"):
+        hass.async_create_background_task(seen.async_watch_ha(hass, HaMqttTransport(hass)), f"{DOMAIN} seen")
 
     async def show(call: ServiceCall) -> ServiceResponse:
         results: dict[str, Any] = {}
@@ -404,7 +406,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LumiLangConfigEntry) -> 
         if transport.watch_unsub is None:
             await async_watch_fleet(hass, transport, entry.data[CONF_BROKER])
     elif kind == TRANSPORT_HA:
-        # Only an entry an older version made: the panel dials that broker itself, and no new one is added there.
+        # A panel a person connected to that server by hand (PROV-5): a connection of its own.
         if not hass.config_entries.async_entries("mqtt"):
             repairs.async_mqtt_missing(hass)
             raise ConfigEntryNotReady("Home Assistant's MQTT integration is not set up")

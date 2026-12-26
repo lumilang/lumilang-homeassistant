@@ -15,8 +15,8 @@ from custom_components.lumilang.config_flow import VIRTUAL_ID
 from custom_components.lumilang.const import (
     DOMAIN,
     TRANSPORT_FLEET,
+    TRANSPORT_HA,
     TRANSPORT_VIRTUAL,
-    TRANSPORT_WS,
     WS_CONNECT,
     WS_PUBLISH,
 )
@@ -43,7 +43,7 @@ async def test_mqtt_discovery_zero_typing(hass, mqtt_mock):
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Kitchen panel"
-    assert result["data"]["panel_id"] == "disp-b2" and result["data"]["transport"] == TRANSPORT_WS
+    assert result["data"]["panel_id"] == "disp-b2" and result["data"]["transport"] == TRANSPORT_HA
     await hass.async_block_till_done()
 
     again = await hass.config_entries.flow.async_init(
@@ -152,7 +152,7 @@ async def test_an_esp_board_is_added_without_a_word_about_a_broker(hass, mqtt_mo
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"panel_id": "disp-b2"})
     assert result["step_id"] == "confirm"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
-    assert result["type"] is FlowResultType.CREATE_ENTRY and result["data"]["transport"] == TRANSPORT_WS
+    assert result["type"] is FlowResultType.CREATE_ENTRY and result["data"]["transport"] == TRANSPORT_HA
 
 
 async def test_a_first_install_with_no_panel_yet_still_gets_displays(hass, mqtt_mock):

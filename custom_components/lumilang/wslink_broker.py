@@ -9,9 +9,9 @@ everything it can make Home Assistant hold (bytes, packets per second, subscript
 Nothing here leaves for another broker: what a panel sends reaches Home Assistant's listeners in this process, and
 what a panel reads was published by this Home Assistant (HA-105).
 
-A panel signs in as `guest`, with no password, for GUEST_FOR s (SEC-36): with an id no login or panel holds, to join
-(publish its live `up/announce` and `up/adopt`, read its `dn/adopt`); with the id of a panel that joined on the LAN and
-is not signed in, to have the server prove its pairing key (publish `up/verify`, read `dn/verify`). Nothing else.
+A panel signs in as `guest`, with no password, for GUEST_FOR s (SEC-36): to join (publish its live `up/announce` and
+`up/adopt`, read its `dn/adopt`), and under the id of an added panel that is not signed in also to have the server
+prove its pairing key (publish `up/verify`, read `dn/verify`). What it says reaches discovery_lan.py and nobody else.
 """  # @req HA-62 @req HA-105 @req HA-108 @req SEC-36
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from homeassistant.helpers.storage import Store
 
 from . import mqtt_codec as codec
 from .const import DOMAIN, TOPIC_ROOT
-from .wslink import PATH, Secrets
+from .wslink import PATH, SERVER_HEADER, SUBPROTOCOL, Secrets
 
 _LOGGER = logging.getLogger(__name__)
 MAX_PACKET = 64 * 1024  # bytes of one packet, either way; a longer one from a panel ends its connection
@@ -54,15 +54,19 @@ BAD_LOGINS = 5  # refused or silent CONNECTs from one address within BAD_WINDOW 
 BAD_WINDOW = 60.0
 SHUT_FOR = 600.0
 MAX_ADDRESSES = 256  # addresses remembered; the oldest go first
-SUBPROTOCOL = "mqtt"
 CLIENT_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # a panel's topic id: one topic level, never a wildcard
 DN_TOPIC = re.compile(rf"{TOPIC_ROOT}/[A-Za-z0-9_-]{{1,64}}/dn/.+")
 SAVE_AFTER = 5.0  # s between a retained dn/ change and its write
 GUEST = "guest"  # the username of a panel joining with a code (SEC-36); it brings no password
-JOIN, VERIFY = "join", "verify"  # what a guest came for; each has the topics it may publish and the one it may read
-GUEST_TOPICS = {JOIN: (("up/announce", "up/adopt"), "dn/adopt"), VERIFY: (("up/verify",), "dn/verify")}
-MAX_GUESTS = 4
+JOIN, KNOWN = (
+    "join",
+    "known",
+)  # a guest nobody has added, and one under an added panel's id, which may also ask for proof
+GUEST_TOPICS = {JOIN: (("up/announce", "up/adopt"), ("dn/adopt",))}
+GUEST_TOPICS[KNOWN] = ((*GUEST_TOPICS[JOIN][0], "up/verify"), (*GUEST_TOPICS[JOIN][1], "dn/verify"))
+MAX_GUESTS = 8  # of each kind, so strangers never take the seats of the panels that are added
 MAX_GUESTS_PER_ADDRESS = 2
+GUEST_SPEAKS = 15.0  # s a guest has to say what it came for
 GUEST_FOR = 600.0  # s a guest stays signed in, busy or not
 
 
@@ -88,6 +92,7 @@ class Connection:
         self.pushed_out = False  # aborted by the door to make room, not for anything it did
         self.sender: asyncio.Task[None] | None = None
         self.local = ""  # host:port the panel dialed (endpoint), which a pairing proof names
+        self.host = ""  # the Host header: it picks one of the server's own addresses, and is never taken as a new one
         self.tcp = False  # the old LAN port, kept for the panels that have not moved to the WebSocket
 
     async def receive(self) -> bytes | None:
@@ -190,8 +195,9 @@ class TcpConnection(Connection):
 
 
 class WsConnection(Connection):
-    def __init__(self, ws: web.WebSocketResponse, transport: Any, address: str) -> None:
+    def __init__(self, ws: web.WebSocketResponse, transport: Any, address: str, host: str) -> None:
         super().__init__(address, transport.abort if transport else lambda: None)
+        self.host = host
         self.ws = ws
         self.local = endpoint(transport.get_extra_info("sockname") if transport else None)
 
@@ -220,7 +226,8 @@ class Panel:
         self.link, self.connection, self.guest = link, connection, guest
         self.id = login.client_id if guest else topic_id(login)  # a guest's will is dropped: it names no other id
         self.will = None if guest else login.will  # a guest leaves nothing behind
-        self.ends = asyncio.get_running_loop().time() + GUEST_FOR if guest else None
+        self.ends = asyncio.get_running_loop().time() + min(GUEST_SPEAKS, GUEST_FOR) if guest else None
+        self.spoke = False
         self.keepalive = min(login.keepalive or KEEPALIVE_MAX, KEEPALIVE_MAX) * 1.5
         self.filters: list[tuple[str, int]] = []
         self.clean = False  # a DISCONNECT came, or a newer login replaced it: no will
@@ -264,6 +271,8 @@ class Panel:
             if packet.kind == codec.PUBLISH:
                 if not self._may_publish(packet, own):
                     raise Misuse(f"publish outside what it may write: {packet.topic}")
+                if self.ends is not None and not self.spoke:
+                    self.spoke, self.ends = True, self.ends + GUEST_FOR - min(GUEST_SPEAKS, GUEST_FOR)
                 self.link.panel_published(self, packet)
                 if packet.qos:
                     self.connection.send(codec.puback(packet.packet_id))
@@ -286,7 +295,9 @@ class Panel:
         return packet.topic.startswith(own + "up/")
 
     def _may_read(self, a_filter: str, own: str) -> bool:
-        return a_filter == own + GUEST_TOPICS[self.guest][1] if self.guest else a_filter.startswith(own + "dn/")
+        if self.guest:
+            return a_filter in {own + leaf for leaf in GUEST_TOPICS[self.guest][1]}
+        return a_filter.startswith(own + "dn/")
 
     def _subscribe(self, packet: codec.Packet, own: str) -> None:
         wanted = packet.filters or []
@@ -315,6 +326,7 @@ class Link:
         self.secrets = secrets
         self.live: dict[str, Panel] = {}
         self.listeners: list[Callable[[str, bytes, bool], None]] = []
+        self.guest_listener: Callable[[str, bytes], None] | None = None  # the join alone hears a guest (SEC-36)
         self.retained: dict[str, tuple[bytes, int]] = {}
         self.waiting: deque[Connection] = deque()
         self.bad: dict[str, list[float]] = {}  # address to the times of its recent refused or silent CONNECTs
@@ -325,6 +337,7 @@ class Link:
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.wslink_retained", private=True)
         self._tcp: asyncio.Server | None = None  # the old LAN port, only while panels are still on it
         self.tcp_port = 0
+        self.server_id = ""  # this server's public id (discovery_lan.py), told to whoever opens the route
         self.moving: set[str] = set()  # the panels the old port is still kept for (HA-108)
         self.moved: Callable[[str], None] | None = None  # one of them signed in over the WebSocket
 
@@ -368,8 +381,9 @@ class Link:
             else:
                 self.retained.pop(topic, None)
             self._store.async_delay_save(self._dn, SAVE_AFTER)
-        self.hear(topic, payload, False)
         parts = topic.split("/")
+        if parts[2:] != ["dn", "login"]:  # a password goes to its panel alone, never to a listener
+            self.hear(topic, payload, False)
         if len(parts) > 2 and parts[0] == TOPIC_ROOT and (panel := self.live.get(parts[1])):
             panel.deliver(topic, payload, min(qos, 1), False)
 
@@ -382,6 +396,10 @@ class Link:
         self._store.async_delay_save(self._dn, 0)
 
     def panel_published(self, panel: Panel, packet: codec.Packet) -> None:
+        if panel.guest:  # it proved nothing yet: no other listener, the driven panel of this id included, hears it
+            if self.guest_listener is not None:
+                self.guest_listener(packet.topic, packet.payload)
+            return
         if packet.retain:
             self._retain_up(panel.id, packet.topic, packet.payload, packet.qos)
         self.hear(packet.topic, packet.payload, packet.retain)
@@ -404,11 +422,6 @@ class Link:
                 listener(topic, payload, retain)
             except Exception:  # one listener's fault must not keep the others from the message
                 _LOGGER.exception("local broker: a listener failed on %s", topic)
-
-    def guest_only(self, panel_id: str) -> bool:
-        """The panel is signed in as a guest, so it holds no login and its card is what shows it (SEC-36)."""
-        panel = self.live.get(panel_id)
-        return panel is not None and panel.guest is not None
 
     def kick(self, panel_id: str) -> None:
         if panel := self.live.get(panel_id):
@@ -475,15 +488,15 @@ class Link:
         return not guest and topic_id(login) in self.moving
 
     def _admit_guest(self, login: codec.Connect) -> str | None:
-        """JOIN under an id no login or configured panel holds; VERIFY under a LAN-joined panel's id; else None."""
+        """JOIN under an id nobody holds; KNOWN under an added panel's, which may have lost its login; else None."""
         if CLIENT_ID.fullmatch(login.client_id) is None:
             return None
         if not self.secrets.held(login.client_id):
             return JOIN
-        return VERIFY if self.secrets.pairing_key(login.client_id) else None
+        return KNOWN if self.secrets.may_pair_again(login.client_id) else None
 
-    def _guest_room(self, address: str) -> bool:
-        guests = [panel.connection.address for panel in self.live.values() if panel.guest]
+    def _guest_room(self, address: str, kind: str) -> bool:
+        guests = [panel.connection.address for panel in self.live.values() if panel.guest == kind]
         return len(guests) < MAX_GUESTS and guests.count(address) < MAX_GUESTS_PER_ADDRESS
 
     async def _refuse(self, connection: Connection, code: int) -> None:
@@ -526,16 +539,16 @@ class Link:
             panel_id = login.client_id if guest else topic_id(login)
             while old := self.live.get(panel_id):  # a newer login replaces it, and its will is not sent
                 if guest and not (old.guest and old.connection.address == address):
-                    if old.guest:  # a panel finding its server while its old session lingers is not struck
-                        self._strike(address)  # a guest never pushes out a panel, nor a guest from elsewhere
-                    await self._refuse(connection, codec.NOT_AUTHORIZED)
+                    # a guest never pushes out a panel, nor a guest from elsewhere; the panel itself may be the one
+                    # that came second (its old session lingers, a stranger took its id), so it is not struck
+                    await self._refuse(connection, codec.SERVER_UNAVAILABLE)
                     return
                 old.clean = True
                 await self.async_close(panel_id)  # logins racing for one id each wait here: loop again
                 if self.live.get(panel_id) is old:
                     del self.live[panel_id]  # its task did not let go in time; it is aborted all the same
             # from here to the assignment nothing awaits: no other login can slip in between
-            if len(self.live) >= MAX_LIVE or (guest and not self._guest_room(address)):
+            if len(self.live) >= MAX_LIVE or (guest and not self._guest_room(address, guest)):
                 _LOGGER.warning("local broker: no room for %s (%s connected); refused", panel_id, len(self.live))
                 await self._refuse(connection, codec.SERVER_UNAVAILABLE)
                 return
@@ -574,12 +587,13 @@ class Link:
         if self._shut(address) or sum(c.address == address for c in self.waiting) >= MAX_WAITING_PER_ADDRESS:
             return web.Response(status=HTTPStatus.TOO_MANY_REQUESTS)
         ws = web.WebSocketResponse(protocols=(SUBPROTOCOL,), max_msg_size=MAX_PACKET + 8)
+        ws.headers[SERVER_HEADER] = self.server_id
         transport = request.transport
         await ws.prepare(request)
         if ws.ws_protocol != SUBPROTOCOL:
             await ws.close()
             return ws
-        await self._serve(WsConnection(ws, transport, address))
+        await self._serve(WsConnection(ws, transport, address, request.host))
         return ws
 
 

@@ -29,7 +29,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import discovery_lan, messages, wslink
+from . import discovery_lan, messages
 from .const import (
     CONF_ANNOUNCE,
     CONF_AREA,
@@ -41,6 +41,7 @@ from .const import (
     INSTALLS_KEY,
     TOPIC_ROOT,
     TRANSPORT_FLEET,
+    TRANSPORT_HA,
     TRANSPORT_VIRTUAL,
     TRANSPORT_WS,
     UP_ANNOUNCE,
@@ -63,7 +64,7 @@ ANNOUNCE_GRACE = 30  # seconds a heard panel's announce may trail its status or 
 @dataclass
 class Sighting:
     panel_id: str
-    via: str  # TRANSPORT_WS or TRANSPORT_FLEET
+    via: str  # TRANSPORT_WS, TRANSPORT_HA or TRANSPORT_FLEET
     broker: dict[str, Any] | None = None
     announce: dict[str, Any] | None = None
     unreadable: str | None = None  # why its announce can't be used: "unreadable" or "version"
@@ -81,10 +82,10 @@ class Sighting:
 # how the join step ends without a panel, as the Panels page says them
 PAIRING_ERRORS = {
     "code_wrong": "pairing_code_wrong",
-    "code_replaced": "pairing_code_renewed",
     "join_busy": "pairing_busy",
-    "join_declined": "pairing_declined",
     "join_gone": "pairing_gone",
+    "join_tries": "pairing_tries",
+    "join_address": "pairing_address",
 }
 
 
@@ -107,8 +108,8 @@ def _blocked(s: Sighting) -> str | None:
 
 
 class Sightings:
-    """Announce, status and health of every panel on the broker inside Home Assistant and the fleet brokers in use, and
-    the panels that wait for their code (discovery_lan)."""
+    """Announce, status and health of every panel on the broker inside Home Assistant, on Home Assistant's own MQTT and
+    on the fleet brokers in use, and the panels that wait for their code (discovery_lan)."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
@@ -138,10 +139,10 @@ class Sightings:
         parts = topic.split("/")
         if len(parts) != 4 or not payload:  # an empty retained payload is a forgotten panel's
             return
-        state = self.hass.data.get(wslink.WSLINK)
-        if state is not None and state.link is not None and state.link.guest_only(parts[1]):
-            return  # a guest is on the page through its card alone, which goes when it stops showing a code
         s = self._seen.get(parts[1])
+        if s is not None and not retained and (s.via, s.broker) != (via, broker):  # it speaks on another server now
+            s.cancel_grace()
+            s = None
         if s is None:
             s = self._seen[parts[1]] = Sighting(parts[1], via, broker)
         if not retained:
@@ -314,9 +315,10 @@ class Sightings:
 
 
 def removal_refusal(entry: ConfigEntry) -> str | None:
-    """Why an added panel may not be removed now, else None: a browser's panel always may; a physical one that is
-    online would only announce itself again, so it is switched off first (the same rule as forgetting)."""
-    if entry.data.get(CONF_TRANSPORT) == TRANSPORT_VIRTUAL or entry.state is not ConfigEntryState.LOADED:
+    """Why an added panel may not be removed now, else None. One on the built-in server always may: its login ends
+    with it. One on another server would only announce itself again, so it is switched off first."""
+    ours = entry.data.get(CONF_TRANSPORT) in (TRANSPORT_VIRTUAL, TRANSPORT_WS)
+    if ours or entry.state is not ConfigEntryState.LOADED:
         return None
     return "still_online" if entry.runtime_data.data.online else None
 
@@ -394,6 +396,14 @@ async def async_watch_link(hass: HomeAssistant, transport: Transport) -> None:
         await hass.data[SEEN].async_watch(transport, TRANSPORT_WS)
     except HomeAssistantError as err:
         _LOGGER.debug("not watching the panels' broker: %s", err)
+
+
+async def async_watch_ha(hass: HomeAssistant, transport: Transport) -> None:
+    """Home Assistant's own MQTT, once it is up: the panels a person connected to that server by hand (PROV-5)."""
+    try:
+        await hass.data[SEEN].async_watch(transport, TRANSPORT_HA)
+    except HomeAssistantError as err:
+        _LOGGER.debug("not watching Home Assistant's MQTT: %s", err)
 
 
 async def async_watch_fleet(hass: HomeAssistant, transport: Transport, broker: dict[str, Any]) -> None:
