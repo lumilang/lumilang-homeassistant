@@ -457,7 +457,7 @@ async def test_a_dialog_closed_during_the_check_leaves_no_login(hass, broker, gu
 
 
 async def test_a_check_cut_off_after_an_added_panel_took_its_login(hass, broker, guest):
-    """Its older login has ended by then, so the new one goes into the entry even with no dialog left to put it there."""
+    """Its older login has ended by then, so the new one goes into the entry even with no dialog left."""
     await _joined(hass, broker, guest)
     panel = await guest()
     await panel.open()
