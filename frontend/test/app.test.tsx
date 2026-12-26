@@ -1220,6 +1220,27 @@ describe("the editor", () => {
     expect(screen.getByText("Connecting…")).toBeTruthy();
   });
 
+  it("adds a panel by the code on its glass (SEC-36)", async () => {
+    const api = mockApi({ found: [{ panel_id: "new-1", name: null, via: "ws", state: "waiting", ignored: false, heard: true, code: true }] });
+    const addPanel = vi.spyOn(api, "addPanel");
+    render(<Harness api={api} hass={fakeHass()} start="/panels" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add new-1" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Add new-1" }));
+    const add = dialog.getByRole("button", { name: "Add" }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    const code = dialog.getByLabelText("Code on the panel") as HTMLInputElement;
+    fireEvent.input(code, { target: { value: "111 111" } });
+    fireEvent.keyDown(code, { key: "Enter" });
+    fireEvent.keyDown(code, { key: "Enter" });
+    expect((await dialog.findByRole("alert")).textContent).toContain("shows a new one");
+    expect(addPanel).toHaveBeenCalledTimes(1);
+    expect(code.value).toBe("");
+    fireEvent.input(dialog.getByLabelText("Code on the panel"), { target: { value: "123 456" } });
+    fireEvent.click(add);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(addPanel).toHaveBeenLastCalledWith({ panel_id: "new-1", name: null, area_id: null, code: "123456" });
+  });
+
   it("forgets every panel not heard from, after asking", async () => {
     const gone = (id: string): FoundPanel => ({ panel_id: id, via: "ha_mqtt", state: "waiting", ignored: false, heard: false });
     render(<Harness api={mockApi({ found: [gone("lab-x"), gone("lab-y")] })} hass={fakeHass()} start="/panels" />);
