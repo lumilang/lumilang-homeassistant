@@ -19,7 +19,7 @@ dashes.
   turn to the next page, from the left edge for the previous one. It wraps from the last page to the first. A stroke
   that starts inside the screen stays the page's own: a tap, or a scroll.
 - **The dots** in the band under the grid show which page is on the glass; past 8 pages they become a count, "3 / 9".
-  They are not tapped: a 7 mm dot would need a band that takes a grid row (HA-50). The header is one line (the
+  They are not tapped: a 6.5 mm dot would need a band that takes a grid row (HA-50). The header is one line (the
   panel's time, the page's title, or nothing), with no arrows.
 - **A scroller** (scroll, list, sections) scrolls with a vertical drag anywhere inside it; a carousel with a sideways
   drag that starts inside the glass; an edge swipe still turns its pages.
