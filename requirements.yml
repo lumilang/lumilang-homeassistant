@@ -581,7 +581,7 @@ requirements:
     text: requirements/HA-90.md
 
   - id: HA-91
-    title: Home Assistant adds a new panel announcing on its own broker without a dialog, names it and says how to rename it, and the person can turn that off
+    title: "No panel is added without a person's action"
     status: next
     kind: capability
     projects: [ha]
@@ -673,7 +673,7 @@ requirements:
     text: requirements/HA-104.md
 
   - id: HA-105
-    title: "Panels reach Home Assistant only over its own WebSocket, and the broker behind it is nobody's choice"
+    title: "Panels reach Home Assistant over its own WebSocket, beside those a person connected to its MQTT server by hand"
     status: next
     kind: capability
     projects: [ha]

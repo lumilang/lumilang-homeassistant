@@ -65,6 +65,7 @@ from .const import (
     CONF_BOARD,
     CONF_BROKER,
     CONF_CLOUD,
+    CONF_CONNECTION,
     CONF_DESIGN,
     CONF_DISPLAY,
     CONF_IDENTS,
@@ -106,7 +107,6 @@ _LOGGER = logging.getLogger(__name__)
 COLLECT_SECONDS = 2.0
 PROPOSE_SECONDS = 0.5  # the Add dialog's look at Home Assistant's MQTT: retained announces arrive at once
 PROPOSE_WAIT = 5.0  # s; an MQTT client that is not up yet must not hold the dialog
-CONF_CONNECTION = "connection"  # the join form's choice where the server is reached over both
 HTTPS, HTTP = "https", "http"
 PANEL_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # one topic level: Home Assistant publishes under it
 SCREEN_KEYS = (CONF_TEMPLATE, "entities", "entity", "title")

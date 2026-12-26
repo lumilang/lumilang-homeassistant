@@ -34,6 +34,7 @@ from .const import (
     CONF_ANNOUNCE,
     CONF_AREA,
     CONF_BROKER,
+    CONF_CONNECTION,
     CONF_PANEL_ID,
     CONF_TRANSPORT,
     DOMAIN,
@@ -235,6 +236,7 @@ class Sightings:
                     "reason": reason,
                     "ignored": entry is not None,
                     "code": s.panel_id in coded,
+                    "both": discovery_lan.reached_over_both(self.hass, s.panel_id),
                     "heard": s.live_at is not None,
                     "last_seen": s.live_at.isoformat() if s.live_at else None,
                     "status": s.status,
@@ -242,9 +244,16 @@ class Sightings:
             )
         return sorted(out, key=lambda r: (not r["heard"], str(r["name"] or r["panel_id"]).casefold()))
 
-    async def async_add(self, panel_id: str, name: str | None, area_id: str | None, code: str | None = None) -> str:
+    async def async_add(
+        self,
+        panel_id: str,
+        name: str | None,
+        area_id: str | None,
+        code: str | None = None,
+        connection: str | None = None,
+    ) -> str:
         """Add a waiting panel as its card would: the entry id, or HomeAssistantError with the reason. One that shows
-        a code is added only by that code (SEC-36)."""
+        a code is added only by that code (SEC-36), over the connection picked where there are two (SEC-37)."""
         coded = self._coded().get(panel_id)
         s = coded or self._seen.get(panel_id)
         if code and coded is None:
@@ -277,6 +286,8 @@ class Sightings:
         answer = {k: v for k, v in ((CONF_NAME, name), (CONF_AREA, area_id)) if v}
         if coded:
             answer[CONF_CODE] = code or ""
+            if connection and discovery_lan.reached_over_both(hass, panel_id):
+                answer[CONF_CONNECTION] = connection
         result = await flows.async_configure(flow_id, answer)
         if result["type"] is FlowResultType.CREATE_ENTRY:
             return result["result"].entry_id
@@ -353,6 +364,7 @@ async def ws_remove(hass: HomeAssistant, connection: websocket_api.ActiveConnect
         vol.Optional(CONF_NAME): vol.Any(None, str),
         vol.Optional("area_id"): vol.Any(None, str),
         vol.Optional(CONF_CODE): vol.Any(None, str),
+        vol.Optional(CONF_CONNECTION): vol.In(("https", "http")),
     }
 )
 @websocket_api.require_admin
@@ -360,7 +372,7 @@ async def ws_remove(hass: HomeAssistant, connection: websocket_api.ActiveConnect
 async def ws_add(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     try:
         entry_id = await hass.data[SEEN].async_add(
-            msg["panel_id"], msg.get(CONF_NAME), msg.get("area_id"), msg.get(CONF_CODE)
+            msg["panel_id"], msg.get(CONF_NAME), msg.get("area_id"), msg.get(CONF_CODE), msg.get(CONF_CONNECTION)
         )
     except HomeAssistantError as err:
         send_translated(connection, msg["id"], "not_added", err)

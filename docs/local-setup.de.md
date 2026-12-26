@@ -2,9 +2,8 @@
 
 LumiLang-Panels und Home Assistant arbeiten in deinem Heimnetz zusammen, ohne LumiLang-Konto und ohne LumiLang-Cloud.
 Ein Panel spricht mit Home Assistant über ein WebSocket an dessen eigener Adresse, deshalb lauscht auf deinem Rechner
-nichts Neues und in der Firewall ist nichts zu öffnen. Welcher Broker die Nachrichten dahinter trägt, wählt niemand:
-Ist die MQTT-Integration von Home Assistant eingerichtet, trägt sie dieser Broker; ist sie es nicht, bedient der
-eigene Broker von LumiLang die Panels. (In English: [local-setup.md](local-setup.md).)
+nichts Neues und in der Firewall ist nichts zu öffnen. Der eigene Broker von LumiLang in Home Assistant bedient die
+Panels. Betreibst du einen eigenen MQTT-Server, kannst du ein Panel stattdessen von Hand mit diesem verbinden. (In English: [local-setup.md](local-setup.md).)
 
 ## Was das Internet braucht und was nicht
 
@@ -52,12 +51,9 @@ nächsten Schritt, nicht schon nach dem Neustart.
 ## 2. Für den Broker ist nichts einzurichten
 
 Es gibt keine Broker-Frage und keinen Port. Die Integration kündigt im Netz die Adresse an, die Panels wählen, und
-bedient sie selbst oder reicht ihre Nachrichten an den Broker weiter, den die MQTT-Integration von Home Assistant
-schon nutzt. Wird diese Integration hinzugefügt oder entfernt, wechselt der Weg von allein; die Panels laufen weiter.
-
-Nur ein Fall braucht deine Hand: Antwortet Home Assistant selbst ausschließlich über HTTPS, kann sich ein Panel nicht
-anmelden, denn es spricht ein einfaches WebSocket und hat keinen Zertifikatsspeicher. Eine Reparaturmeldung sagt das.
-Lege das Zertifikat auf einen Reverse-Proxy und lass Home Assistant im Heimnetz über HTTP antworten.
+bedient sie selbst. Antwortet Home Assistant auch über HTTPS, am eigenen Port oder hinter einem Proxy, den seine
+Netzwerkeinstellungen nennen, können Panels auch das nutzen: Du wählst beim Hinzufügen HTTPS oder HTTP, und HTTPS ist
+vorausgewählt.
 
 ## 3. Ein Panel installieren
 
@@ -67,6 +63,19 @@ Lege das Zertifikat auf einen Reverse-Proxy und lass Home Assistant im Heimnetz 
 3. Das Panel startet neu, tritt deinem WLAN bei und verbindet sich. Innerhalb einer Minute erscheint es unter
    *Displays → Panels* als **Online**, fügt sich mit Name und Raum aus dem Link selbst hinzu und zeigt die Geräte dieses
    Raums.
+
+Ein Panel, das schon geflasht ist, braucht keinen Link. In deinem WLAN sucht es jedes Home Assistant und zeigt sechs Ziffern:
+
+1. Öffne in dem Home Assistant, dem es gehören soll, die Karte des Panels unter Einstellungen → Geräte & Dienste (oder
+   seine Zeile unter *Displays → Panels*) und gib die Ziffern ein.
+2. Beide Seiten prüfen sie. Das Panel bekommt eine eigene Anmeldung, und deine anderen Home Assistants zeigen es nicht mehr.
+3. Nach drei falschen Codes zeigt das Panel einen neuen. Findet es kein Home Assistant, gib die Adresse in seinen
+   Einstellungen ein.
+
+Ein Panel an deinem eigenen MQTT-Server: Lege dort eine Anmeldung für das Panel an, gib Server und Anmeldung am Panel ein
+und drücke auf seiner Karte in Home Assistant *Hinzufügen*. Dafür muss die MQTT-Integration von Home Assistant
+eingerichtet sein. Gib dieser Anmeldung nur die eigenen Topics des Panels (`disp/<seine Kennung>/#`), wenn dein Server
+das kann.
 
 Ohne Installationsseite (ein schon geflashtes Panel, und eine serielle Konsole ist dir vertraut): Die USB-Konsole des
 Panels nimmt dieselben Einstellungen. Der Installationslink trägt sie: Der Teil nach `#t=` ist Base64 eines JSON-Objekts,
@@ -82,20 +91,18 @@ dessen `mqtt` `uri`, `id` und `pass` enthält und dessen `claim` der Claim ist. 
 - *Displays → Panels* zeigt das Panel **Online**, und die *Live-Ansicht* zeigt seinen Bildschirm.
 - Tippe auf dem Panel auf eine Kachel: Das Licht (oder der Schalter) ändert sich in Home Assistant. Ändere es in Home
   Assistant: Das Panel folgt innerhalb einer Sekunde.
-- *Displays → Panels → Diagnose* nennt `wslink: ws on`, welcher Weg die Panels trägt (`relay` oder `own`) und die
-  Kennung des Panels unter `live`.
+- *Displays → Panels → Diagnose* nennt `wslink: ws on` und die Kennung des Panels unter `live`.
 
 ## Wenn etwas nicht klappt
 
 | Was du siehst | Was es bedeutet | Was zu tun ist |
 |---|---|---|
-| Eine Reparatur *Panels erreichen Home Assistant über HTTPS nicht* | Home Assistant antwortet selbst nur über HTTPS, was ein Panel nicht spricht | Lass einen Reverse-Proxy das Zertifikat halten und Home Assistant im Heimnetz über HTTP antworten |
-| Eine Reparatur *LumiLang erreicht den MQTT-Broker von Home Assistant nicht* | Der Broker der MQTT-Integration hat die Verbindung nicht angenommen | Einstellungen → Geräte & Dienste → MQTT: prüfe, ob er verbunden ist. Solange bedient Home Assistant die Panels selbst |
 | *Home Assistant hat keine Adresse in einem Heimnetz* | Der Netzwerkadapter von Home Assistant ist aus oder hat nur eine öffentliche Adresse | Einstellungen → System → Netzwerk: Aktiviere den Adapter deines Heimnetzes |
 | Der Status des Panels (auf seinem Bildschirm oder der USB-Konsole) sagt *wrong username or password* | Die Anmeldung des Panels ist nicht die, die Home Assistant erzeugt hat, oder das Panel wurde entfernt | Erstelle einen neuen Installationslink und flashe oder tippe ihn erneut |
 | Das Panel zeigt *mqtt waiting for the identity* | Der erste Start des Panels hat kein Internet, um die Uhr zu stellen | Warte: nach etwa 30 Sekunden geht es weiter. Firmware vor dem 23.12.2026 braucht einmal das Internet und läuft danach offline |
 | Das Panel bleibt offline, ohne Fehler auf dem Bildschirm | Das Panel erreicht die Adresse von Home Assistant nicht: anderes Netz, Gast-WLAN, VLAN oder eine Firewall | Bring das Panel in das Netz von Home Assistant und lass es dessen eigenen Port erreichen |
 | Ein erneut installiertes Panel bleibt offline und meldet *wrong username or password* | Es ist noch unter seinem alten Eintrag hinzugefügt, der seinen Platz am Broker hält | Entferne es unter *Displays → Panels* und installiere es dann erneut |
+| Das Panel meldet, dass sich das Zertifikat des Servers geändert hat | Home Assistant oder der Proxy hat ein neues Zertifikat, für das keine öffentliche Stelle bürgt, oder jemand sitzt dazwischen | Hast du das Zertifikat geändert, wähle am Panel *Server vergessen* und gib den Code, den es zeigt, auf seiner Karte ein; Raum und Bildschirm bleiben |
 | Fünf falsche Anmeldungen in einer Minute | Der Broker sperrt diese Adresse für zehn Minuten | Korrigiere die Anmeldung; nach zehn Minuten kommt die Adresse wieder herein |
 | Das Panel verlor nach einem Neustart von Home Assistant seinen Bildschirm | Es verbindet sich in Sekunden selbst wieder; Home Assistant behält, was es zuletzt gesendet hat | Warte kurz; bleibt es so, sieh in *Displays → Panels → Diagnose* nach |
 
@@ -108,13 +115,24 @@ LumiLang-Broker* hinzu und installiere es erneut.
 
 ## Sicherheit
 
-Auf dem lokalen Weg ist der Verkehr zwischen Panel und Home Assistant weder verschlüsselt noch signiert: Wer in deinem
-Heimnetz mitlesen und senden kann, kann lesen, was deine Panels zeigen, und sie steuern. Jedes Panel hat trotzdem seine
-eigene Anmeldung, von Home Assistant erzeugt, die nur die eigenen Topics dieses Panels lesen und schreiben kann. Brauchst
-du mehr, nutze einen eigenen Broker mit TLS oder die LumiLang-Cloud.
+Über HTTPS ist alles zwischen Panel und Home Assistant verschlüsselt. Ein Zertifikat, für das eine öffentliche Stelle
+bürgt, wird über seinen Namen geprüft; jedes andere merkt sich das Panel beim Koppeln und lehnt ein anderes ab. Ein Panel,
+das HTTPS nutzt, wechselt nie von allein zu HTTP.
+
+Über HTTP ist das Koppeln trotzdem sicher: Die sechs Ziffern gehen nie über das Netz, und wer mithört, kann weder sie noch
+die Anmeldung herausfinden. Was danach kommt, ist nicht verschlüsselt: Wer in deinem Heimnetz mitlesen kann, kann lesen,
+was deine Panels zeigen und womit sie sich anmelden, und sie steuern.
+
+Jedes Panel hat seine eigene Anmeldung, von Home Assistant erzeugt, die nur die eigenen Topics dieses Panels liest und
+schreibt.
 
 - Home Assistant speichert von jedem Panel-Passwort nur einen gesalzenen Hash (`.storage/lumilang.wslink`); das Panel
   speichert sein Passwort in seinem Flash. Ein entferntes Panel verliert seine Anmeldung, und seine Verbindung endet sofort.
+- Das Koppeln hinterlässt in dieser Datei einen Schlüssel, mit dem Home Assistant sich dem Panel ausweist. Auch ein Backup
+  von Home Assistant enthält ihn: Wer das Backup hat, kann sich deinen Panels als dieses Home Assistant ausgeben;
+  verschlüssele deine Backups deshalb.
+- Wer einen Installationslink liest, kann ihn nutzen, bis ein Panel ihn verwendet hat, höchstens zweieinhalb Stunden
+  lang. Das Passwort darin endet, sobald das Panel ein eigenes hat.
 - Der eigene Broker von LumiLang lauscht nur auf den Adressen deines Heimnetzes (private Adressen der unter Einstellungen →
   System → Netzwerk aktivierten Adapter), nie auf einer öffentlichen, Tailnet- oder link-lokalen Adresse.
   Installationslinks nennen die Adresse, über die Home Assistant routet. Er antwortet außerdem auf dem Port von Home

@@ -6034,5 +6034,25 @@
     "sha": "81c5193cffc1",
     "review": "machine",
     "by": "claude"
+  },
+  "panels.connection": {
+    "sha": "639a40e82b9a",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.connection_https": {
+    "sha": "2f856ee5a2e2",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.connection_http": {
+    "sha": "6adf18606def",
+    "review": "machine",
+    "by": "claude"
+  },
+  "panels.connection_hint": {
+    "sha": "061ccab27edd",
+    "review": "machine",
+    "by": "claude"
   }
 }

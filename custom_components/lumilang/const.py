@@ -65,6 +65,7 @@ CONF_DESIGN: Final = "design"  # an install link's design: in a new entry's data
 CONF_LOGIN: Final = "broker_login"  # the broker login install.py added for this panel: its username
 
 TRANSPORT_HA: Final = "ha_mqtt"
+CONF_CONNECTION: Final = "connection"  # the choice when a panel is added where both HTTPS and HTTP lead here
 TRANSPORT_FLEET: Final = "fleet"
 TRANSPORT_VIRTUAL: Final = "virtual"
 TRANSPORT_WS: Final = "ws"  # the WebSocket link: panels dial in to Home Assistant itself (wslink.py)

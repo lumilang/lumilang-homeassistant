@@ -25,6 +25,7 @@ import pytest
 from custom_components.lumilang import discovery_lan, endpoints, wslink
 from custom_components.lumilang.const import CONF_LOGIN, DOMAIN
 from custom_components.lumilang.discovery_lan import JoinEnd
+from custom_components.lumilang.seen import SEEN
 
 from .cpace_panel import mac
 from .local_broker_fixtures import _free_port
@@ -319,3 +320,18 @@ async def test_a_panel_whose_certificate_changed_pairs_again_under_its_entry(has
     assert (await task)["reason"] == "join_renewed" and body["tls"] == f"pin:{new_pin}"
     entry = hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, NEW)
     assert entry.data[CONF_LOGIN] == body["login"] and not broker.secrets.verify(before["login"], before["password"])
+
+
+async def test_the_panels_page_offers_the_same_choice(hass, broker, join, front, authority, guest, hass_ws_client):
+    context, _pin = authority.certificate_for("localhost", trusted=False)
+    await front.serve(context)
+    await _beside(hass, join, front)
+    panel = await guest()
+    await _card_of(hass, panel)
+    (row,) = [one for one in hass.data[SEEN].rows() if one["panel_id"] == NEW]
+    assert row["code"] and row["both"]
+    client = await hass_ws_client(hass)
+    asked = {"type": f"{DOMAIN}/panels/add", "panel_id": NEW, "code": panel.code, "connection": "http"}
+    await client.send_json_auto_id(asked)
+    body = await panel.answer()
+    assert (await client.receive_json())["success"] and body["uri"].startswith("ws://")
