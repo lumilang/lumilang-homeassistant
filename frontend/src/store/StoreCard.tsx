@@ -36,6 +36,16 @@ export function StorePreview({ entry, version, board, snaps, state, px }: { entr
   );
 }
 
+/** Why the store's own designs are missing: it did not answer, or it answered something the integration cannot use.
+ * A store that answered is never called offline, so the heading never contradicts the sentence under it. */
+export function StoreOffline({ reason }: { reason?: string }) {
+  const { t } = useApp();
+  if (reason && reason !== "unreachable") {
+    return <div class="alert warn" role="status">{t("store.offline.reason", { reason: refusal(t, reason) })}</div>;
+  }
+  return <div class="alert warn" role="status"><b>{t("store.offline")}</b> {t("store.offline.body")}</div>;
+}
+
 /** Whether the item suits one of `boards` (an item naming none suits any). */
 export const fits = (item: Pick<StoreEntry, "boards">, boards: Board[]) =>
   !item.boards.length || boards.some((b) => item.boards.includes(b.id) || item.boards.includes(`${b.w}x${b.h}`));

@@ -751,6 +751,7 @@
   "store.err.no_panel": "that panel is not available",
   "store.err.name_taken": "a file of that name already exists in the screens folder and did not come from this design",
   "store.err.write_failed": "the file could not be written",
+  "store.refusal.unknown": "no reason was given ({code})",
   "featured.needs": "Needs {what}",
   "setup.ai": "Create your own with AI",
   "setup.ai.hint": "Describe it, and your own assistant drafts it in the editor",

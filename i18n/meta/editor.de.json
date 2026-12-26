@@ -3645,6 +3645,11 @@
     "review": "machine",
     "by": "claude-sonnet-5-5"
   },
+  "store.refusal.unknown": {
+    "sha": "69f0e8cbac9e",
+    "review": "machine",
+    "by": "claude-opus-5"
+  },
   "featured.needs": {
     "sha": "27d708da255a",
     "review": "machine",

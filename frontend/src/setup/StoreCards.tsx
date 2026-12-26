@@ -6,7 +6,7 @@ import { useEffect, useState } from "preact/hooks";
 import { ApiError, type Board, type Panel, type StoreEntry, type StoreList } from "../api/types";
 import { useApp } from "../context";
 import { refusal } from "../store/RatingInput";
-import { StorePreview, versionOf } from "../store/StoreCard";
+import { StoreOffline, StorePreview, versionOf } from "../store/StoreCard";
 import type { Snapshots } from "./Snapshots";
 
 /** Previews drawn at most; the rest are listed by name. */
@@ -26,12 +26,7 @@ export function StoreCards({ board, snaps }: { board: Board; snaps: Snapshots | 
   return (
     <section aria-labelledby="df-setup-store">
       <h3 class="sect" id="df-setup-store">{t("store.title")}</h3>
-      {list.state === "offline" && (
-        <div class="alert warn" role="status">
-          <b>{t("store.offline")}</b>{" "}
-          {list.reason && list.reason !== "unreachable" ? t("store.offline.reason", { reason: refusal(t, list.reason) }) : t("store.offline.body")}
-        </div>
-      )}
+      {list.state === "offline" && <StoreOffline reason={list.reason} />}
       {list.state === "ok" && !list.items.length && <p class="muted">{t("store.empty")}</p>}
       <div class="bgrid thumbs">
         {list.items.slice(0, SHOWN).map((e) => <StoreCard key={e.version} entry={e} board={board} snaps={snaps} installed={() => setAgain((n) => n + 1)} />)}

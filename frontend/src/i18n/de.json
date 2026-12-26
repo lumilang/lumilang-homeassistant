@@ -751,6 +751,7 @@
   "store.err.no_panel": "dieses Panel ist nicht verfügbar",
   "store.err.name_taken": "im Ordner der Bildschirmdateien gibt es schon eine Datei dieses Namens, die nicht von diesem Design stammt",
   "store.err.write_failed": "die Datei konnte nicht geschrieben werden",
+  "store.refusal.unknown": "es wurde kein Grund genannt ({code})",
   "featured.needs": "Braucht {what}",
   "setup.ai": "Mit KI selbst erstellen",
   "setup.ai.hint": "Beschreibe ihn, und dein eigener Assistent entwirft ihn im Editor",

@@ -12,8 +12,7 @@ import { AdoptSheet, type AdoptMode } from "./AdoptSheet";
 import { ItemSheet } from "./ItemSheet";
 import { Installed } from "./Installed";
 import { MyShares, OpenShare } from "./MyShares";
-import { refusal } from "./RatingInput";
-import { StoreCard } from "./StoreCard";
+import { StoreCard, StoreOffline } from "./StoreCard";
 
 /** ms after the last key before the search is asked. */
 export const DEBOUNCE_MS = 300;
@@ -115,12 +114,7 @@ export function StorePage() {
         </div>
       )}
       {error && <div class="alert err" role="alert"><Icon name="alert-circle-outline" /><span>{t("common.error", { reason: error })}</span></div>}
-      {page?.state === "offline" && (
-        <div class="alert warn" role="status">
-          <b>{t("store.offline")}</b>{" "}
-          {page.reason && page.reason !== "unreachable" ? t("store.offline.reason", { reason: refusal(t, page.reason) }) : t("store.offline.body")}
-        </div>
-      )}
+      {page?.state === "offline" && <StoreOffline reason={page.reason} />}
       {!page && !error && <p class="muted" aria-busy="true">{t("store.loading")}</p>}
       {page?.state === "ok" && !page.items.length && <p class="muted">{t("store.none_found")}</p>}
       <div class="bgrid thumbs store-grid">

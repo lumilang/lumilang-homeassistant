@@ -83,10 +83,18 @@ describe("the store page", () => {
     expect(said).toHaveLength(titles().length);
   });
 
+  it("says there is no reason when the code is not one it knows, instead of showing the bare code", async () => {
+    inView();
+    mountWith(<StorePage />, { api: { storeDocument: async () => { throw new ApiError("unknown_error", "unknown_error"); } } });
+    const said = await screen.findAllByText("This design cannot be shown: no reason was given (unknown_error).");
+    expect(said).toHaveLength(titles().length);
+  });
+
   it("says what the store answered when its answer cannot be used, and only then that it did not answer", async () => {
     const page = { state: "offline" as const, reason: "bad_answer", items: [], next: null };
     mountWith(<StorePage />, { api: { storeList: async () => page } });
     expect(await screen.findByText(/cannot use its answer: the store answered in a way that cannot be read/)).toBeTruthy();
+    expect(screen.queryByText("Store offline")).toBeNull();  // a store that answered is not offline
     cleanup();
     mountWith(<StorePage />, { api: { storeList: async () => ({ ...page, reason: "unreachable" }) } });
     expect(await screen.findByText(/Your store did not answer/)).toBeTruthy();
