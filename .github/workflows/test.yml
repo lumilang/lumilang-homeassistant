@@ -36,7 +36,7 @@ jobs:
   # pinned renderer, every board and state pixel for pixel, and the same taps emit the same events. The rewrite itself is
   # held to the panel's expression code in pytest (tests/fixtures/lumiexpr_vectors.json.gz).
   # The renderer and the `ha` library built from deps/lumilang.json, for the two pin checks below (#5).
-  # A fork's pull request gets no secret to read the private firmware: this and the two pin checks after it skip.
+  # A fork's pull request gets no secret to read the private firmware: this skips, and the pin checks accept only untouched pins.
   lumilang:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     uses: ./.github/workflows/lumilang.yml
@@ -181,32 +181,42 @@ jobs:
           version: "0.16.9"
       - run: ruff format --check .
   # The shipped renderer is the pinned one and what deps/lumilang.json builds, file for file (#5, #12).
+  # Both pin checks are required, so they run and judge the build's result themselves: a skipped check blocks no merge (#44).
   virtual-panel-pin:
     needs: lumilang
+    if: ${{ !cancelled() }}
     runs-on: *runner
     timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/cache/restore@v4
+      - &checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 2  # a pull request's merge commit and the base it is compared with
+      - &built
+        run: scripts/pins_built.sh "$RESULT"
+        env:
+          RESULT: ${{ needs.lumilang.result }}
+      - &restore
+        if: needs.lumilang.result == 'success'
+        uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/lumilang
           key: ${{ needs.lumilang.outputs.key }}
           fail-on-cache-miss: true
-      - run: python3 scripts/vp_pin_check.py "$RUNNER_TEMP/lumilang"
-      # Every job runs on our own pool (display-fleet CI-28); a hosted one queues for nothing or bills.
+      - if: needs.lumilang.result == 'success'
+        run: python3 scripts/vp_pin_check.py "$RUNNER_TEMP/lumilang"
   # The pinned `ha` library is the one deps/lumilang.json builds, byte for byte, and so is the copy the integration ships (#157).
   library-pin:
     needs: lumilang
+    if: ${{ !cancelled() }}
     runs-on: *runner
     timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/cache/restore@v4
-        with:
-          path: ${{ runner.temp }}/lumilang
-          key: ${{ needs.lumilang.outputs.key }}
-          fail-on-cache-miss: true
-      - run: python3 scripts/lib_pin_check.py "$RUNNER_TEMP/lumilang"
+      - *checkout
+      - *built
+      - *restore
+      - if: needs.lumilang.result == 'success'
+        run: python3 scripts/lib_pin_check.py "$RUNNER_TEMP/lumilang"
   frontend:
     runs-on: *runner
     timeout-minutes: 5

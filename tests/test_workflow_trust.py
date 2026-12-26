@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from pathlib import Path
 import re
+import shutil
+import subprocess
 
 import pytest
 import yaml
@@ -100,6 +102,51 @@ def test_a_job_that_writes_pins_each_outside_action_at_a_commit(path):
                 assert COMMIT_PIN.search(uses), f"{path.name}: {name} writes with {uses}, not pinned at a commit"
 
 
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
+def test_a_pull_requests_check_never_skips_because_its_dependency_failed(path):
+    """GitHub counts a skipped required check as passed: a job that needs another runs anyway and reads its result."""
+    events, jobs, _shared = _load(path)
+    if "pull_request" not in events:
+        return
+    for name, job in jobs.items():
+        if "github.ref_type == 'tag'" in str(job.get("if", "")):
+            continue  # never a pull request's check
+        needs = job.get("needs") or []
+        for needed in [needs] if isinstance(needs, str) else needs:
+            assert str(job.get("if", "")) == "${{ !cancelled() }}", f"{path.name}: {name} skips when {needed} fails"
+            first = _text(job["steps"][:2])
+            assert f"needs.{needed}.result" in first, f"{path.name}: {name} does not read how {needed} ended"
+
+
+def test_a_pin_check_passes_only_with_its_build_or_with_untouched_pins(tmp_path):
+    def git(*arguments):
+        identity = ("-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.hooksPath=/dev/null")
+        subprocess.run(["git", *identity, *arguments], cwd=tmp_path, check=True, capture_output=True)
+
+    def verdict(result):
+        return subprocess.run(["bash", str(script), result], capture_output=True, text=True).returncode
+
+    script = tmp_path / "scripts" / "pins_built.sh"
+    script.parent.mkdir()
+    shutil.copy(WORKFLOWS[0].parents[2] / "scripts" / "pins_built.sh", script)
+    pin = tmp_path / "deps" / "lumilang.json"
+    pin.parent.mkdir()
+    pin.write_text("1")
+    git("init")
+    git("add", ".")
+    git("commit", "-m", "base")
+    assert verdict("skipped") == 1, "no base to compare with proves nothing"
+    (tmp_path / "README.md").write_text("a fork's change")
+    git("add", ".")
+    git("commit", "-m", "elsewhere")
+    assert [verdict(result) for result in ("success", "skipped")] == [0, 0]
+    assert [verdict(result) for result in ("failure", "cancelled", "")] == [1, 1, 1]
+    pin.write_text("2")
+    git("add", ".")
+    git("commit", "-m", "the pin")
+    assert verdict("skipped") == 1
+
+
 def test_only_the_release_publish_job_writes_and_only_for_this_repositorys_tags():
     _events, jobs, shared = _load(WORKFLOWS[0].parent / "release.yml")
     assert "write" not in shared
@@ -136,6 +183,10 @@ def test_the_checks_fail_on_the_workflows_they_guard_against(tmp_path):
         (
             test_a_step_on_our_runners_calls_no_gh,
             {"on": "push", "jobs": {"a": {"runs-on": ["self-hosted"], "steps": [{"run": "x=1; gh release view"}]}}},
+        ),
+        (
+            test_a_pull_requests_check_never_skips_because_its_dependency_failed,
+            {"on": "pull_request", "jobs": {"a": {"needs": "b", "steps": [{"run": "true"}]}}},
         ),
         (
             test_a_job_that_writes_pins_each_outside_action_at_a_commit,
