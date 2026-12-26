@@ -74,18 +74,13 @@ export async function idleWork(page, seconds = 2) {
       tick() { this.steps++; }, render() { this.renders++; }, park(on) { this.parked = on; },
     });
   });
+  // The last edit's toast closes on its own timer up to 6 s later: an idle page is one without it.
+  const toast = () => !document.querySelector("lumilang-displays").shadowRoot.querySelector(".toast");
+  await page.waitForFunction(toast, null, { timeout: 10_000, polling: 50 }).catch(() => {});
   const { settle_ms, settled } = await waitUntilParked(page);
   const before = await page.evaluate(() => [window.__dfPerf.steps, window.__dfPerf.renders]);
   const stop = await traceCpu(page);
-  const from = await page.evaluate(() => {
-    window.__changed = [];
-    const root = document.querySelector("lumilang-displays").shadowRoot;
-    new MutationObserver((list) => { for (const m of list) window.__changed.push({ at: performance.now(), type: m.type, on: (m.target.className ?? m.target.parentElement?.className ?? "") + "", attribute: m.attributeName, html: (m.target.outerHTML ?? m.target.textContent ?? "").slice(0, 160), added: m.addedNodes.length, removed: [...m.removedNodes].map((n) => (n.outerHTML ?? n.textContent ?? "").slice(0, 120)) }); }).observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
-    return performance.now();
-  });
   await page.waitForTimeout(seconds * 1000);
-  const diag = await page.evaluate((t) => ({ fired: (window.__fired ?? []).filter((x) => x.at >= t && x.ms !== 250).map((x) => ({ ...x, at: x.at - t })), changed: window.__changed.slice(0, 8).map((x) => ({ ...x, at: x.at - t })) }), from);
-  if (diag.fired.length || diag.changed.length) console.log("DIAG", JSON.stringify(diag));
   // Read before the trace is stopped: a callback between the two would otherwise count against the trace's events and
   // hide an added timer, which is the one direction that must not be hidden.
   const [steps, renders] = await page.evaluate((was) => [window.__dfPerf.steps - was[0], window.__dfPerf.renders - was[1]], before);
