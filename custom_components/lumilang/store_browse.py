@@ -18,6 +18,7 @@ import voluptuous as vol
 
 from .const import DOMAIN
 from .files import FILES, pinned
+from .lumilang import panel_only_keys
 from .store import _UUID, SHARE_TOKEN, Fetched, Store, StoreError, _store
 from .store_client import async_call, linked
 from .store_ports import (
@@ -61,8 +62,15 @@ async def async_ports(store: Store, got: Fetched) -> tuple[list[dict[str, Any]],
         for p in ports:
             if p["key"] in sample:
                 p["sample"] = sample[p["key"]]
-        return ports, "bindings", sample
-    return legacy_ports(await async_readable(store.hass, got.document), sample), "state_keys", sample
+        source, document = "bindings", got.document
+    else:
+        source, document = "state_keys", await async_readable(store.hass, got.document)
+        ports = legacy_ports(document, sample)
+    own = panel_only_keys(document)
+    for p in ports:
+        if p["direction"] == "in" and p["key"] in own:
+            p["panel_only"] = True
+    return ports, source, sample
 
 
 def panel_area(hass: HomeAssistant, panel_id: str | None) -> str | None:

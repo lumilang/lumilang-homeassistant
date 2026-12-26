@@ -1235,5 +1235,10 @@
   "link.item.elsewhere": "„{name}“ möchte diese Verbindung und gehört noch zu einem anderen Home Assistant von dir. Wenn du ihn hierher holst, liest er diesen, und seine andere Verbindung endet.",
   "link.item.elsewhere_nameless": "Ein Assistent möchte diese Verbindung und gehört noch zu einem anderen Home Assistant von dir. Wenn du ihn hierher holst, liest er diesen, und seine andere Verbindung endet.",
   "link.move": "Hierher holen",
-  "link.moved": "Der Assistent liest jetzt diesen Home Assistant."
+  "link.moved": "Der Assistent liest jetzt diesen Home Assistant.",
+  "adopt.port.stays_empty": "Optional: Ohne Entität bleibt es auf dem Panel leer.",
+  "adopt.port.stays_empty_sample": "Optional: Ohne Entität bleibt es auf dem Panel leer. Die Vorschau zeigt den Beispielwert {value}.",
+  "adopt.port.panel_only": "Optional: Ohne Entität wirkt dieses Bedienelement nur auf dem Panel.",
+  "adopt.unmapped_empty": "{n, plural, one {# Eingang hat keine Entität und bleibt leer.} other {# Eingänge haben keine Entität und bleiben leer.}}",
+  "store.values_empty": "Noch ist keine deiner Entitäten verbunden, deshalb lässt das Panel die Werte leer; die Entitäten wählst du später."
 }
