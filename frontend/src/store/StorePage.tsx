@@ -12,8 +12,7 @@ import { AdoptSheet, type AdoptMode } from "./AdoptSheet";
 import { ItemSheet } from "./ItemSheet";
 import { Installed } from "./Installed";
 import { MyShares, OpenShare } from "./MyShares";
-import { refusal } from "./RatingInput";
-import { StoreCard } from "./StoreCard";
+import { StoreCard, StoreOffline } from "./StoreCard";
 
 /** ms after the last key before the search is asked. */
 export const DEBOUNCE_MS = 300;
@@ -34,6 +33,7 @@ export function StorePage() {
   const [adopt, setAdopt] = useState<{ item: StoreItem; mode: AdoptMode } | null>(null);
   const [opening, setOpening] = useState(false);
   const [again, setAgain] = useState(0);
+  const [lapsed, setLapsed] = useState(false);
   const tags = useRef<Set<string>>(new Set());
 
   useEffect(() => { api.listPanels().then(setPanels).catch(() => {}); }, [api]);
@@ -52,6 +52,9 @@ export function StorePage() {
     }).catch((e) => !gone && setError(e?.message ?? String(e)));
     return () => { gone = true; };
   }, [api, q, tag, board, sort, bindable, again]);
+  const off = page?.state === "off";
+  // A signed-out account also leaves no store, and Home Assistant refuses to link a second one.
+  useEffect(() => { if (off) api.account?.().then((a) => setLapsed(a?.state === "signed_out")).catch(() => {}); }, [api, off]);
   const loadMore = async () => {
     if (!page?.next) return;
     setMore(true);
@@ -74,12 +77,12 @@ export function StorePage() {
   }, [panelBoards, page]);
 
   // No address and no linked account: the page names both routes to a store, or it is a button to nowhere.
-  if (page?.state === "off") {
+  if (off) {
     return (
       <div class="pad">
         <div class="alert" role="status">
           <Icon name="information-outline" />
-          <span>{t("store.off")} {t("store.off.route")} {t("store.off.account")}</span>
+          <span>{t("store.off")} {t("store.off.route")} {t(lapsed ? "panels.signed_out" : "store.off.account")}</span>
         </div>
       </div>
     );
@@ -115,12 +118,7 @@ export function StorePage() {
         </div>
       )}
       {error && <div class="alert err" role="alert"><Icon name="alert-circle-outline" /><span>{t("common.error", { reason: error })}</span></div>}
-      {page?.state === "offline" && (
-        <div class="alert warn" role="status">
-          <b>{t("store.offline")}</b>{" "}
-          {page.reason && page.reason !== "unreachable" ? t("store.offline.reason", { reason: refusal(t, page.reason) }) : t("store.offline.body")}
-        </div>
-      )}
+      {page?.state === "offline" && <StoreOffline reason={page.reason} />}
       {!page && !error && <p class="muted" aria-busy="true">{t("store.loading")}</p>}
       {page?.state === "ok" && !page.items.length && <p class="muted">{t("store.none_found")}</p>}
       <div class="bgrid thumbs store-grid">

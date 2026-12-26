@@ -46,6 +46,7 @@ class Fake:
         self.blob = blob or _blob()
         self.items = [_entry()] if items is None else items
         self.slow = False
+        self.status: int | None = None
         self.hits = []
         self.declared = None
         self.tamper = False
@@ -59,6 +60,8 @@ class Fake:
             import asyncio
 
             await asyncio.sleep(1)
+        if self.status is not None:
+            return web.Response(status=self.status)
         if request.path == "/v1/items":
             body = json.dumps({"items": self.items, "next": None})
             tag = '"v1"'
@@ -128,6 +131,35 @@ async def test_the_list_is_kept_and_then_revalidated_by_its_etag(hass, fake, mon
     monkeypatch.setattr(store, "TTL", 0)
     assert len(await s.async_items()) == 1
     assert fake.hits[-1] == ("/v1/items", '"v1"')
+
+
+@pytest.mark.parametrize(("status", "code"), [(404, "wrong_address"), (500, "bad_answer"), (302, "bad_answer")])
+async def test_a_list_the_address_does_not_give_is_told_from_silence(hass, fake, status, code):
+    fake.status = status
+    for ask in (store.Store(hass, fake.base).async_items(), store.Store(hass, fake.base).async_list({})):
+        with pytest.raises(store.StoreError) as err:
+            await ask
+        assert err.value.code == code
+
+
+async def test_a_list_too_large_is_not_called_a_large_design(hass, fake, monkeypatch):
+    monkeypatch.setattr(store, "MAX_LIST", 8)
+    with pytest.raises(store.StoreError) as err:
+        await store.Store(hass, fake.base).async_items()
+    assert err.value.code == "bad_answer"
+
+
+def test_every_refusal_has_its_sentence():
+    """A code without one reads as a reason the page does not know, though this integration raised it."""
+    root = Path(__file__).resolve().parents[1]
+    raised = {
+        code
+        for path in (root / "custom_components" / "lumilang").glob("store*.py")
+        for code in re.findall(r'(?:Store|Install|Ports)Error\("([a-z_]+)"', path.read_text("utf-8"))
+    }
+    said = json.loads((root / "frontend" / "src" / "i18n" / "en.json").read_text("utf-8"))
+    assert "needs_newer" in raised
+    assert not {code for code in raised | {"wrong_address"} if f"store.err.{code}" not in said}
 
 
 async def test_an_unknown_design_is_not_found(hass, fake):
