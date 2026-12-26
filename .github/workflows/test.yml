@@ -196,6 +196,7 @@ jobs:
         run: scripts/pins_built.sh "$RESULT"
         env:
           RESULT: ${{ needs.lumilang.result }}
+      - run: python3 scripts/vp_pin_check.py  # the shipped file against its own pin, which needs no build
       - &restore
         if: needs.lumilang.result == 'success'
         uses: actions/cache/restore@v4

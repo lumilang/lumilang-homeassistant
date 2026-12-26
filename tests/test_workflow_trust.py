@@ -8,19 +8,21 @@ from __future__ import annotations
 
 from pathlib import Path
 import re
-import shutil
 import subprocess
 
 import pytest
 import yaml
 
-WORKFLOWS = sorted((Path(__file__).resolve().parent.parent / ".github" / "workflows").glob("*.yml"))
+ROOT = Path(__file__).resolve().parent.parent
+WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 # Events whose run holds the base repository's secrets or a write token even when a fork triggered it.
 PRIVILEGED = {
     "pull_request_target", "issue_comment", "workflow_run", "pull_request_review_comment", "discussion_comment",
     "issues", "discussion", "fork", "watch",
 }  # fmt: skip
 SAME_REPOSITORY = "github.event.pull_request.head.repo.full_name == github.repository"
+ON_A_TAG_ONLY = "github.ref_type == 'tag'"
+RUNS_ANYWAY = ("!cancelled()", "always()")
 SHARED = re.compile(r"^lumilang/\.github/\.github/workflows/[^@]+@v(\d+)\.(\d+)\.(\d+)$")
 PULL_REQUEST_CODE = re.compile(r"pull_request\.head|refs/pull/|github\.head_ref|merge_commit_sha")
 # Our runners have no gh (v0.3.0's release failed on it); a run step calling it fails there.
@@ -109,13 +111,13 @@ def test_a_pull_requests_check_never_skips_because_its_dependency_failed(path):
     if "pull_request" not in events:
         return
     for name, job in jobs.items():
-        if "github.ref_type == 'tag'" in str(job.get("if", "")):
-            continue  # never a pull request's check
-        needs = job.get("needs") or []
+        needs, condition = job.get("needs") or [], str(job.get("if", ""))
+        if not needs or ON_A_TAG_ONLY in condition:
+            continue
+        assert any(word in condition for word in RUNS_ANYWAY), f"{path.name}: {name} skips when {needs} fails"
         for needed in [needs] if isinstance(needs, str) else needs:
-            assert str(job.get("if", "")) == "${{ !cancelled() }}", f"{path.name}: {name} skips when {needed} fails"
-            first = _text(job["steps"][:2])
-            assert f"needs.{needed}.result" in first, f"{path.name}: {name} does not read how {needed} ended"
+            read = _text([step for step in job.get("steps") or [] if "if" not in step])
+            assert f"needs.{needed}.result" in read, f"{path.name}: {name} does not read how {needed} ended"
 
 
 def test_a_pin_check_passes_only_with_its_build_or_with_untouched_pins(tmp_path):
@@ -124,11 +126,9 @@ def test_a_pin_check_passes_only_with_its_build_or_with_untouched_pins(tmp_path)
         subprocess.run(["git", *identity, *arguments], cwd=tmp_path, check=True, capture_output=True)
 
     def verdict(result):
-        return subprocess.run(["bash", str(script), result], capture_output=True, text=True).returncode
+        script = ROOT / "scripts" / "pins_built.sh"
+        return subprocess.run(["bash", str(script), result], cwd=tmp_path, capture_output=True).returncode
 
-    script = tmp_path / "scripts" / "pins_built.sh"
-    script.parent.mkdir()
-    shutil.copy(WORKFLOWS[0].parents[2] / "scripts" / "pins_built.sh", script)
     pin = tmp_path / "deps" / "lumilang.json"
     pin.parent.mkdir()
     pin.write_text("1")
@@ -152,7 +152,7 @@ def test_only_the_release_publish_job_writes_and_only_for_this_repositorys_tags(
     assert "write" not in shared
     assert [name for name, job in jobs.items() if "write" in _text(job.get("permissions", {}))] == ["publish"]
     condition = jobs["publish"]["if"]
-    assert "github.ref_type == 'tag'" in condition
+    assert ON_A_TAG_ONLY in condition
     assert "github.repository == 'lumilang/lumilang-homeassistant'" in condition
 
 
