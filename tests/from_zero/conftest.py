@@ -16,7 +16,7 @@ else:
     from empty_home import EmptyHome
     from playwright.sync_api import sync_playwright
 
-    from .person import FIXED, Person
+    from .person import FIXED, Person, keep
 
     @pytest.fixture(scope="session")
     def home() -> Iterator[EmptyHome]:
@@ -24,9 +24,9 @@ else:
         try:
             yield empty
         finally:
-            _keep("home-assistant.log", empty.log())
+            keep("home-assistant.log", empty.log().encode())
             for log in empty.workdir.glob("panel-*.log"):
-                _keep(log.name, log.read_text())
+                keep(log.name, log.read_bytes())
             empty.down()
 
     @pytest.fixture(scope="session")
@@ -53,8 +53,3 @@ else:
         for fault in FIXED:
             line = f"{fault} is fixed here: delete its known_fault line in tests/from_zero"
             terminalreporter.write_line(f"::warning::{line}" if os.environ.get("GITHUB_ACTIONS") else line)
-
-    def _keep(name: str, text: str) -> None:
-        if folder := os.environ.get("E2E_ARTIFACTS"):
-            Path(folder).mkdir(parents=True, exist_ok=True)
-            (Path(folder) / name).write_text(text)

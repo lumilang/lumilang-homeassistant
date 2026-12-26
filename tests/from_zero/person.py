@@ -36,6 +36,13 @@ SCREEN = """() => {
 SETUP_STEPS = (r"ESP board", r"LumiLang.s own broker", r"^Submit$", r"^(Finish|Skip and finish)$")
 
 
+def keep(name: str, content: bytes) -> None:
+    """A file for whoever reads a failed run."""
+    if folder := os.environ.get("E2E_ARTIFACTS"):
+        Path(folder).mkdir(parents=True, exist_ok=True)
+        (Path(folder) / name).write_bytes(content)
+
+
 FIXED: list[str] = []  # the faults whose known_fault block held
 
 
@@ -60,10 +67,8 @@ class Person:
         self.page.on("response", lambda r: r.status >= 400 and "lumilang" in r.url and self.refused.append(r.url))
 
     def picture(self, name: str) -> None:
-        if folder := os.environ.get("E2E_ARTIFACTS"):
-            Path(folder).mkdir(parents=True, exist_ok=True)
-            self.page.screenshot(path=Path(folder) / f"{name}.png")
-            (Path(folder) / f"{name}.txt").write_text(f"{self.page.url}\n{self.reads()}")
+        keep(f"{name}.png", self.page.screenshot())
+        keep(f"{name}.txt", f"{self.page.url}\n{self.reads()}".encode())
 
     def open(self, path: str) -> None:
         self.page.goto(self.home.url + path)
@@ -99,7 +104,9 @@ class Person:
         self.button("Create account").click()
         # Which questions follow depends on whether Home Assistant could look up where it is.
         self.sees("Home location|country your home is in", 40)
+        deadline = time.monotonic() + 60
         while not re.search("All set!", self.reads()):
+            assert time.monotonic() < deadline, f"the welcome does not end:\n{self.reads()[-1500:]}"
             if (forward := self.page.get_by_role("button", name="Next", exact=True).locator("visible=true")).count():
                 forward.last.click()
             time.sleep(0.5)

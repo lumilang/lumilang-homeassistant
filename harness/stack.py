@@ -113,8 +113,11 @@ class Stack:
             subprocess.run([str(ROOT / "scripts/install_into_config.sh"), self.install, str(config)], check=True)
         return config / "custom_components" / "lumilang"
 
-    def _compose(self, *args: str, check: bool = True, stdin: str | bytes | None = None) -> subprocess.CompletedProcess:
-        env = {
+    def _command(self, *args: str) -> list[str]:
+        return ["docker", "compose", "-f", str(HERE / "compose.yml"), *args]
+
+    def _variables(self) -> dict[str, str]:
+        return {
             **os.environ,
             "LUMILANG_DIR": str(self._installed()),
             "HA_IMAGE": images(self.version)[0],
@@ -122,9 +125,12 @@ class Stack:
             "HA_PORT": str(self.ha_port),
             "MQTT_PORT": str(self.mqtt_port),
         }
-        cmd = ["docker", "compose", "-f", str(HERE / "compose.yml"), *args]
+
+    def _compose(self, *args: str, check: bool = True, stdin: str | bytes | None = None) -> subprocess.CompletedProcess:
         text = not isinstance(stdin, bytes)
-        return subprocess.run(cmd, env=env, check=check, capture_output=True, text=text, input=stdin)
+        return subprocess.run(
+            self._command(*args), env=self._variables(), check=check, capture_output=True, text=text, input=stdin
+        )
 
     @staticmethod
     def _has(image: str) -> bool:

@@ -31,8 +31,7 @@ This is an early preview; the [README](../README.md#install) says what does not 
 - Home Assistant 2026.11 or newer: Settings → *Marketplace* → *Add from link*, with this repository's address. It asks
   for a free GitHub account once.
 - Any version, no account: the five commands under [Without the Marketplace](../README.md#without-the-marketplace).
-- Older versions with HACS, which Home Assistant does not include: HACS → three dots → *Custom repositories* → add this
-  repository as an *Integration* → *Download*.
+- Older versions with HACS, which Home Assistant does not include: [step 1 of the README](../README.md#1-get-lumilang-into-home-assistant).
 
 Then restart Home Assistant (Settings → System → three dots → *Restart*). *Displays* appears after the next step, not
 after the restart.

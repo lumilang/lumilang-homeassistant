@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BY_HAND = re.compile(r"### Without the Marketplace\n.*?```sh\n(.*?)```", re.DOTALL)
 RELEASE = "https://github.com/lumilang/lumilang-homeassistant/releases/latest/download/lumilang.zip"
 BOARD = secrets.token_hex(16)  # the id the board keeps through every attempt, as its flash does
+LINKED = secrets.token_hex(16)  # another board, whose first install fails
 PANELS = "/lumilang/panels"
 
 
@@ -48,7 +49,7 @@ def panels(home):
 
 
 @pytest.fixture
-def running(home, person) -> None:
+def running(person) -> None:
     """LumiLang set up, whatever the test before did to it."""
     if not person.in_sidebar("Displays"):
         person.adds_lumilang()
@@ -126,7 +127,7 @@ def test_a_wrong_code_says_so_and_leaves_the_panel_waiting(home, person, panels,
     assert lumilang_entries(home) == []
 
 
-def test_a_second_try_with_the_same_board_adds_it(home, person, panels, running):
+def test_a_second_try_with_the_same_board_adds_it(person, panels, running):
     panel = panels(BOARD, "--join")  # its power was cut, and it starts again
     person.opens_the_found_panel("Hall panel")
     person.types_the_code(panel.code())
@@ -168,6 +169,7 @@ def test_a_second_link_installs_the_board_whose_first_failed(home, person, panel
 
 
 def test_this_browser_becomes_a_panel_and_every_file_is_there(person):
+    person.refused.clear()  # pages left open over a restart asked in vain too
     person.open("/lumilang")
     person.presses("Use this browser as a panel")
     person.sees("Exit panel mode")
@@ -175,9 +177,6 @@ def test_this_browser_becomes_a_panel_and_every_file_is_there(person):
     person.page.locator("canvas").locator("visible=true").first.wait_for(timeout=40_000)
     with known_fault("#39"):
         assert not person.refused, f"asked for and not there: {person.refused}"
-
-
-LINKED = secrets.token_hex(16)
 
 
 def link_login(home) -> tuple[dict[str, str], str]:

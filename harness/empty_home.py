@@ -29,14 +29,7 @@ class EmptyHome(Stack):
         # On a page of its own port: a configured stack may run beside it. Native uses the port HA picks unconfigured.
         super().__init__(NEWEST, backend, ha_port=18223, install=None)
 
-    def _compose(self, *args: str, check: bool = True, stdin: str | bytes | None = None) -> subprocess.CompletedProcess:
-        text = not isinstance(stdin, bytes)
-        return subprocess.run(
-            self._command(*args), env=self._variables(), check=check, capture_output=True, text=text, input=stdin
-        )
-
-    @staticmethod
-    def _command(*args: str) -> list[str]:
+    def _command(self, *args: str) -> list[str]:
         return ["docker", "compose", "-f", str(HERE / "empty_home.yml"), "--profile", "panel", *args]
 
     def _variables(self) -> dict[str, str]:
@@ -52,7 +45,7 @@ class EmptyHome(Stack):
                 self._compose("down", "--volumes", "--remove-orphans")
                 self._compose("up", "--detach", "homeassistant")
             else:
-                self._native_up()
+                self._start_native()
             wait_for(self._ready, "Home Assistant's first page", 300)
         except BaseException as err:
             err.add_note(self.log()[-4000:])
@@ -60,7 +53,7 @@ class EmptyHome(Stack):
             raise
         return self
 
-    def _native_up(self) -> tuple[str, int]:
+    def _start_native(self) -> None:
         assert self.workdir is not None
         self.ha_port = 8123  # an empty Home Assistant has no configuration that could name another
         (self.workdir / "config").mkdir()
@@ -68,7 +61,6 @@ class EmptyHome(Stack):
         self._env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"TZ": "UTC"}
         command = [os.environ.get("HASS_BIN", "hass"), "-c", str(self.workdir / "config")]
         self.procs.append(subprocess.Popen(command, env=self._env, stdout=self.logfile, stderr=subprocess.STDOUT))
-        return "", 0
 
     def restart_ha(self) -> None:
         if self.backend == "compose":
@@ -78,23 +70,20 @@ class EmptyHome(Stack):
         wait_for(self._answers, "Home Assistant answering again", 120)
         wait_for(lambda: HA(self.url, self.token).rest("GET", "/api/config")["state"] == "RUNNING", "it running", 120)
 
-    def terminal(self, commands: str, download: Path) -> str:
+    def terminal(self, commands: str, download: Path) -> None:
         """Type `commands` as in Home Assistant's own terminal, with `download` as what their `wget -O` line fetches."""
         fetched = re.search(r"^wget -O (\S+) (\S+)$", commands, re.MULTILINE)
         assert fetched, f"the commands download nothing: {commands}"
         script = commands.replace(fetched[0], f"cat > {fetched[1]}")
         if self.backend == "compose":
-            done = self._compose("exec", "-T", "homeassistant", "sh", "-ec", script, stdin=download.read_bytes())
-            return done.stdout.decode()
-        assert self.workdir is not None
-        script = script.replace("/config", str(self.workdir / "config"))
-        done = subprocess.run(["sh", "-ec", script], input=download.read_bytes(), check=True, capture_output=True)
-        return done.stdout.decode()
+            self._compose("exec", "-T", "homeassistant", "sh", "-ec", script, stdin=download.read_bytes())
+        else:
+            script = script.replace("/config", f"{self.workdir}/config")
+            subprocess.run(["sh", "-ec", script], input=download.read_bytes(), check=True, capture_output=True)
 
     def panel(
         self, ident: str, *arguments: str, name: str = "Hall panel", login: dict[str, str] | None = None
     ) -> Panel:
-        assert self.workdir is not None
         return Panel(self, ident, [ident, "--name", name, "--display", "480x480@160", *arguments], login or {})
 
 
@@ -133,7 +122,11 @@ class Panel:
             found = CODE.findall(self.log.read_text())
             return "".join(found[-1]) if found else None
 
-        return wait_for(shown, f"a code on {self.ident}'s glass: {self.log.read_text()[-600:]}", 40)
+        try:
+            return wait_for(shown, "a code on the panel's glass", 40)
+        except TimeoutError as err:
+            err.add_note(self.log.read_text()[-600:])
+            raise
 
     def document(self) -> dict | None:
         """What it draws now, asked of the panel itself."""
