@@ -157,7 +157,7 @@ def test_a_panel_that_does_not_prove_its_link_is_shown_with_a_reason(home, perso
 
 def test_a_second_link_installs_the_board_whose_first_failed(home, person, panels):
     login, claim = link_login(home)
-    panel = panels(LINKED, "--client-id", LINKED, "--claim", claim, name="Linked panel", login=login)
+    panel = panels(LINKED, "--client-id", LINKED, f"--claim={claim}", name="Linked panel", login=login)
     wait_for(lambda: panel.said("connected"), "the board reaching the broker", 20)
     with known_fault("#33"):
         assert "Success" in panel.said("connected")[-1], f"the board is refused: {panel.said('connected')[-1]}"
