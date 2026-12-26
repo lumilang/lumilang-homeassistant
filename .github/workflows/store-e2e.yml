@@ -25,13 +25,13 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
-      - run: sudo apt-get update -q && sudo apt-get install -y -q mosquitto  # PostgreSQL is on the runner already
+      - run: sudo apt-get update -q && sudo apt-get install -y -q mosquitto apparmor-utils  # PostgreSQL is here already
+      # The story runs native processes, because a Home Assistant container cannot reach the hub on the host's
+      # loopback; the host's profile then lets mosquitto read a config only from /etc/mosquitto, and the harness
+      # writes one per run (harness/mosquitto.conf), so the profile only warns here.
+      - run: sudo aa-complain /usr/sbin/mosquitto
       # private-server's vendor/ is git-ignored: without the checker it pins there, its store gate cannot be imported
       # and the hub never starts. The script's own header says it runs before `npm ci`, which the harness then skips.
-      # Native processes: a Home Assistant container cannot reach the hub, which listens on the host's loopback. The
-      # host's AppArmor profile lets mosquitto read a config only from /etc/mosquitto (harness/mosquitto.conf) and
-      # the harness writes one per run, so the profile only warns here.
-      - run: sudo aa-complain /usr/sbin/mosquitto
       - run: scripts/fetch-upstream.sh
         working-directory: ffa
         env:
