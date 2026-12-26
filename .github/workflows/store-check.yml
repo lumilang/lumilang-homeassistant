@@ -19,10 +19,10 @@ jobs:
       contents: read
       issues: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: lumilang/.github/actions/pyenv@v1.1.0
+      - uses: lumilang/.github/actions/pyenv@5a7011e8d0c29d446c98316bd930885569cbb8fb # v1.1.0
         with:
           python-version: "3.14"
           requirements: tests/requirements/ha-2026.9.txt
@@ -30,7 +30,7 @@ jobs:
         timeout-minutes: 5  # under the job's, so a store that never ends still gets its issue
         run: python scripts/store_check.py --report "$RUNNER_TEMP/report.md"
       - if: always() && steps.check.outcome != 'skipped'
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
           REPORT: ${{ runner.temp }}/report.md
           GOOD: ${{ steps.check.outcome == 'success' }}
