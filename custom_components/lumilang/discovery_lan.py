@@ -23,7 +23,7 @@ import asyncio
 from collections import OrderedDict
 import contextlib
 from dataclasses import dataclass, field
-from datetime import datetime
+from enum import Enum
 import hashlib
 import hmac
 import json
@@ -38,7 +38,6 @@ from homeassistant.helpers import discovery_flow
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
-from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
 from . import wslink
@@ -93,10 +92,18 @@ class Waiting:
 
     announce: dict[str, Any]
     nonce: str
-    since: datetime = field(default_factory=dt_util.utcnow)
     joining: bool = False  # a code is being checked: a second one would end the first's card
     expire: CALLBACK_TYPE | None = None
     answer: asyncio.Future[dict[str, Any] | None] | None = field(default=None, repr=False)  # None: the panel went
+
+
+class JoinEnd(Enum):
+    """Why a code did not bring the panel in."""
+
+    WRONG = "wrong"  # the panel refused the code and shows a new one
+    BUSY = "busy"  # another code for it is being checked
+    DECLINED = "declined"  # the code was right, but the panel could not keep the login: it shows no code now
+    GONE = "gone"  # it left or stayed silent
 
 
 class LanJoin:
@@ -194,6 +201,14 @@ class LanJoin:
         panel = self.state.link.live.get(panel_id)
         return panel.guest if panel is not None else None
 
+    def showing(self) -> dict[str, Waiting]:
+        """The panels that show a code and are connected now."""
+        return {panel_id: waiting for panel_id, waiting in self.waiting.items() if self._guest(panel_id)}
+
+    async def _tell_when_gone(self, panel: Any) -> None:
+        await panel.done.wait()
+        async_dispatcher_send(self.hass, SIGNAL_WAITING)
+
     @callback
     def _heard(self, topic: str, payload: bytes, retain: bool) -> None:
         parts = topic.split("/")
@@ -241,6 +256,9 @@ class LanJoin:
         while len(self.waiting) > MAX_PENDING:
             self.drop(next(iter(self.waiting)))
         discovery_flow.async_create_flow(self.hass, DOMAIN, {"source": "integration_discovery"}, {"lan": announce})
+        self.hass.async_create_background_task(
+            self._tell_when_gone(self.state.link.live[panel_id]), f"{DOMAIN} waiting panel"
+        )
         async_dispatcher_send(self.hass, SIGNAL_WAITING)
 
     @staticmethod
@@ -274,29 +292,31 @@ class LanJoin:
         finally:
             waiting.answer = None
 
-    async def async_join(self, panel_id: str, code: str) -> str | bool | None:
-        """The login for a panel that proved the code; False for a wrong code, None when the panel is gone."""
+    async def async_join(self, panel_id: str, code: str) -> str | JoinEnd:
+        """The login for a panel that proved the code, or why there is none."""
         waiting = self.waiting.get(panel_id)
-        if waiting is None or waiting.joining:
-            return None
+        if waiting is None:
+            return JoinEnd.GONE
+        if waiting.joining:
+            return JoinEnd.BUSY
         waiting.joining = True
         try:
             return await self._join(panel_id, code, waiting)
         finally:
             waiting.joining = False
 
-    async def _join(self, panel_id: str, code: str, waiting: Waiting) -> str | bool | None:
+    async def _join(self, panel_id: str, code: str, waiting: Waiting) -> str | JoinEnd:
         uri = await self.broker_uri()
         if uri is None or not self._guest(panel_id):
-            return None
+            return JoinEnd.GONE
         challenge = secrets.token_hex(16)
         answer = await self._ask(panel_id, waiting, f"c.{challenge}")
         if answer is None:
-            return None
+            return JoinEnd.GONE
         made = answer.get("proof")
         if not isinstance(made, str) or not hmac.compare_digest(made, proof(code, waiting.nonce, challenge)):
             await self.state.link.async_publish(f"{TOPIC_ROOT}/{panel_id}/{DN_ADOPT}", b"wrong", False, 1)
-            return False
+            return JoinEnd.WRONG
         account = f"dfp_{secrets.token_hex(8)}"  # as install.py names an install link's login
         password, key = await self.state.secrets.async_mint_paired(account, panel_id)
         body = json.dumps(
@@ -310,26 +330,19 @@ class LanJoin:
         finally:
             if not confirmed:  # refused, silent or cancelled: a login left behind would keep the panel from joining
                 await self.state.secrets.async_revoke(account)
-        if not confirmed:
-            return None if answer is None else False
+        if answer is None:
+            return JoinEnd.GONE
         if self.waiting.get(panel_id) is waiting:
             del self.waiting[panel_id]
         self._cancel(waiting)
         async_dispatcher_send(self.hass, SIGNAL_WAITING)
-        return account
+        return account if confirmed else JoinEnd.DECLINED
 
 
-def joining(hass: HomeAssistant, panel_id: str) -> bool:
-    """Whether a code for this panel is being checked now."""
+async def async_join(hass: HomeAssistant, panel_id: str, code: str) -> str | JoinEnd:
+    """LanJoin.async_join; the panel counts as gone when the LAN join is off."""
     join = hass.data.get(LAN)
-    waiting = join.waiting.get(panel_id) if join else None
-    return waiting is not None and waiting.joining
-
-
-async def async_join(hass: HomeAssistant, panel_id: str, code: str) -> str | bool | None:
-    """LanJoin.async_join, or None when the LAN join is off."""
-    join = hass.data.get(LAN)
-    return None if join is None else await join.async_join(panel_id, code)
+    return JoinEnd.GONE if join is None else await join.async_join(panel_id, code)
 
 
 async def async_setup(hass: HomeAssistant) -> None:

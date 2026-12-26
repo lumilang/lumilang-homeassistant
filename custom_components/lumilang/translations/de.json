@@ -130,7 +130,8 @@
       "reauth_successful": "Die erneute Authentifizierung war erfolgreich",
       "local_broker_ready": "Der Broker läuft unter {uri}. Weiter: Öffne Displays → Panel installieren; der Installationslink gibt dem Panel diesen Broker und seine eigene Anmeldung.",
       "local_broker_off": "Der Broker ist aus. Panels, die ihn nutzten, gehen offline, bis sie einen anderen Broker bekommen.",
-      "join_gone": "Das Panel wartet nicht mehr. Öffne seine Einrichtung erneut."
+      "join_gone": "Das Panel wartet nicht mehr. Öffne seine Einrichtung erneut.",
+      "join_declined": "Der Code war richtig, aber das Panel konnte seine neue Anmeldung nicht speichern. Wähle dieses Home Assistant auf dem Panel erneut aus."
     },
     "create_entry": {
       "virtual": "Öffne [{link}]({link}) in dem Browser, der das Panel sein soll. Er zeigt den Bildschirm seines Raums; den Raum wählst du auf der Geräteseite. Der Link enthält kein Passwort."
@@ -962,6 +963,9 @@
     },
     "pairing_busy": {
       "message": "Ein anderer Versuch, dieses Panel hinzuzufügen, läuft noch. Warte einen Moment und versuche es dann erneut."
+    },
+    "pairing_declined": {
+      "message": "Der Code war richtig, aber das Panel konnte seine neue Anmeldung nicht speichern. Wähle dieses Home Assistant auf dem Panel erneut aus."
     }
   },
   "issues": {

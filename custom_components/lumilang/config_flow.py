@@ -327,13 +327,13 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
             code = re.sub(r"\s", "", user_input[CONF_CODE])
             if not discovery_lan.CODE.fullmatch(code):
                 errors[CONF_CODE] = "code_wrong"
-            elif discovery_lan.joining(self.hass, self._announce["id"]):  # another window's attempt keeps this card
-                errors["base"] = "join_busy"
             elif isinstance(answer := await discovery_lan.async_join(self.hass, self._announce["id"], code), str):
                 self._extra = {CONF_LOGIN: answer}
                 return self._create(user_input.get(CONF_AREA), name=user_input.get(CONF_NAME))
-            elif answer is None:
-                return self.async_abort(reason="join_gone")
+            elif answer is discovery_lan.JoinEnd.BUSY:  # another window's attempt keeps this card
+                errors["base"] = "join_busy"
+            elif answer is not discovery_lan.JoinEnd.WRONG:
+                return self.async_abort(reason=f"join_{answer.value}")
             else:
                 errors[CONF_CODE] = "code_replaced"  # the panel draws a new code after each one it refuses
         answers = user_input or {CONF_AREA: _guess_area(self.hass, self._label), CONF_NAME: self._label}

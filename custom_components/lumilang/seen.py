@@ -79,11 +79,13 @@ class Sighting:
             self.grace_timer = None
 
 
-# the join step's form errors, as the Panels page says them
+# how the join step ends without a panel, as the Panels page says them
 PAIRING_ERRORS = {
     "code_wrong": "pairing_code_wrong",
     "code_replaced": "pairing_code_renewed",
     "join_busy": "pairing_busy",
+    "join_declined": "pairing_declined",
+    "join_gone": "pairing_gone",
 }
 
 
@@ -197,10 +199,9 @@ class Sightings:
     def _coded(self) -> dict[str, Sighting]:
         """The panels that show a code now, newer than anything another broker keeps of them."""
         join = self.hass.data.get(discovery_lan.LAN)
-        waiting = join.waiting if join else {}
         return {
-            panel_id: Sighting(panel_id, TRANSPORT_WS, announce=one.announce, live_at=one.since)
-            for panel_id, one in waiting.items()
+            panel_id: Sighting(panel_id, TRANSPORT_WS, announce=one.announce, live_at=dt_util.utcnow())
+            for panel_id, one in (join.showing() if join else {}).items()
         }
 
     def rows(self) -> list[dict[str, Any]]:
@@ -277,10 +278,8 @@ class Sightings:
         if result["type"] is FlowResultType.CREATE_ENTRY:
             return result["result"].entry_id
         reason = result.get("reason")
-        if reason == "join_gone":
-            raise messages.error("pairing_gone")
         errors = result.get("errors") or {}
-        for error in errors.values():
+        for error in (reason, *errors.values()):
             if error in PAIRING_ERRORS:
                 raise messages.error(PAIRING_ERRORS[error])
         raise messages.error("cannot_add", panel_id=panel_id, reason=reason or errors)

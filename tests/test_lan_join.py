@@ -346,7 +346,8 @@ async def test_a_login_the_panel_does_not_confirm_is_revoked(hass, broker, guest
     await panel.send(publish(f"disp/{NEW}/up/adopt", json.dumps({"proof": made}).encode()))
     assert "." in await panel.adopt_message() and len(broker.secrets._hashes) == 2  # the login went out
     await panel.send(publish(f"disp/{NEW}/up/adopt", b'{"ok":false}'))  # and the panel did not take it
-    assert (await task)["errors"] == {"code": "code_replaced"}
+    result = await task
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "join_declined"  # the panel shows no new code
     assert len(broker.secrets._hashes) == 1 and not hass.config_entries.async_entries(DOMAIN)
 
 

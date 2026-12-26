@@ -164,3 +164,25 @@ async def test_a_code_on_the_card_does_not_end_the_pages_attempt(hass, broker, g
     assert second["type"] == "form" and second["errors"] == {"base": "join_busy"}
     await panel.answer()
     assert (await client.receive_json())["success"]
+
+
+async def test_a_panel_unplugged_while_it_shows_its_code_leaves_the_page(hass, broker, guest):  # noqa: F811
+    panel, _flow = await _card(hass, broker, guest)
+    told = []
+    hass.data[seen.SEEN].async_listen(lambda: told.append(1))
+    panel.close()
+    await until(lambda: told)
+    assert _row(hass) is None and ir.async_get(hass).async_get_issue(DOMAIN, seen.WAITING) is None
+
+
+async def test_a_panel_that_cannot_keep_its_login_says_so(hass, broker, guest, hass_ws_client):  # noqa: F811
+    panel, _flow = await _card(hass, broker, guest)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": f"{DOMAIN}/panels/add", "panel_id": NEW, "code": panel.code})
+    challenge = (await panel.adopt_message())[2:]
+    made = mac(panel.code, f"proof.{panel.nonce}.{challenge}")
+    await panel.send(publish(f"disp/{NEW}/up/adopt", json.dumps({"proof": made}).encode()))
+    await panel.adopt_message()
+    await panel.send(publish(f"disp/{NEW}/up/adopt", b'{"ok":false}'))
+    assert (await client.receive_json())["error"]["translation_key"] == "pairing_declined"
+    assert not broker.secrets.held(NEW) and _row(hass) is None
