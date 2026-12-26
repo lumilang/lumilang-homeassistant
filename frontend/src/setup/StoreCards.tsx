@@ -95,7 +95,7 @@ function ShowOnPanel({ entry, done }: { entry: StoreEntry; done: () => void }) {
               </select>
             </label>
           )}
-          <p class="muted">{t("store.samples")}</p>
+          <p class="muted">{t("store.values_empty")}</p>
           <button type="button" class="btn" disabled={busy || !panel} onClick={go}>{t("store.show.go")}</button>{" "}
           <button type="button" class="btn text" onClick={() => setOpen(false)}>{t("store.show.cancel")}</button>
         </div>

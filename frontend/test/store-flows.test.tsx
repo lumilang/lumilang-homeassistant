@@ -56,6 +56,15 @@ describe("the adopt sheet's panel", () => {
     expect((screen.getByRole("button", { name: "Install" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("says at an input without an entity that it stays empty on the panel, and what the preview shows for it (HA-76)", async () => {
+    mountWith(<StorePage />, { panels: [VIRTUAL] });
+    await openItem("Front door");
+    fireEvent.click(screen.getByRole("button", { name: "Use on a display…" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Use “Front door” on a display" }));
+    expect(await sheet.findByText("Optional: without an entity it stays empty on the panel. The preview shows the sample value disarmed.")).toBeTruthy();
+    expect(sheet.queryByText(/shows the demo value/)).toBeNull();
+  });
+
   it("never says an offline panel shows it: sent, shown once it is back", async () => {
     const { api } = mountWith(<StorePage />, { panels: [LAB], shop: { online: false } });
     const install = vi.spyOn(api, "storeInstall");

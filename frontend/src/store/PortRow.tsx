@@ -58,7 +58,7 @@ export function PortRow({ port, value, onChange, isNew }: { port: StorePort; val
         </select>
         {value && <span class="muted">{t("adopt.port.now", { value: `${shown(now)}${unit ? ` ${unit}` : ""}` })}</span>}
       </div>
-      {!value && !port.required && <p class="muted">{t("adopt.port.optional_demo", { value: shown(port.sample) })}</p>}
+      {!value && !port.required && <p class="muted">{t("adopt.port.stays_empty", { value: shown(port.sample) })}</p>}
     </div>
   );
 }

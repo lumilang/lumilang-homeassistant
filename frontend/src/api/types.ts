@@ -500,7 +500,7 @@ export interface StorePin { item: string; version: string; sha256: string; label
   mapping?: PortMapping; panel_ids?: string[] }
 export interface StoreEntry { id: string; version: string; title: string; summary: string; boards: string[]; tags: string[]; licensed: boolean; label?: string; seq?: number; installed?: StorePin | null }
 /** What an install wrote and where; `shown` false says why in `problem` (the files stay, with a Repair). */
-export interface StoreInstall { file: string; sidecar: string; folder: string; panel_id: string; pin: Omit<StorePin, "file">; sample_values: boolean; replaced: boolean; shown: boolean;
+export interface StoreInstall { file: string; sidecar: string; folder: string; panel_id: string; pin: Omit<StorePin, "file">; replaced: boolean; shown: boolean;
   /** The panel is online: false means it was sent, and the panel shows it once it is back. */
   online?: boolean; problem: string | null; findings?: AdoptFinding[]; unmapped?: string[] }
 export interface StoreList { state: "off" | "ok" | "offline"; reason?: string; items: StoreEntry[] }
@@ -589,7 +589,7 @@ export interface Api {
   store?(): Promise<StoreList>;
   /** One store design, checked by the integration, for a card's preview. */
   storeDocument?(version: string): Promise<unknown>;
-  /** Show a store design on a panel as a screen file with the sample values it carries (HA-76); rejects with the reason as `code`. */
+  /** Show a store design on a panel as a screen file; its values stay empty until entities are mapped (HA-76); rejects with the reason as `code`. */
   storeInstall?(input: { item: string; version: string; panelId: string; name: string; mapping?: PortMapping }): Promise<StoreInstall>;
   /** The store page's list (store/list): searched, sorted, a page at a time; absent: an integration before it. */
   storeList?(query: StoreQuery): Promise<StorePage>;

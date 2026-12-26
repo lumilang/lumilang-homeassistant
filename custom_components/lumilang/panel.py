@@ -134,6 +134,7 @@ from .spec import (
     expand,
     pushed,
 )
+from .store_ports import unmapped_state
 from .themes import STYLED, SUN, THEMES, styled as styled_colours
 from .tiles import TEXTS, WHILE_CAP, Entity, states_as_while
 from .transport import Transport
@@ -1594,7 +1595,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         return await self.async_show(
             screen.document,
             side.get("bindings"),
-            side.get("state"),
+            {**(side.get("state") or {}), **unmapped_state(side, screen.document)},
             side.get("actions"),
             wait=wait,
             previous=previous,

@@ -2,9 +2,9 @@
 each one, and whether a person's mapping holds. Pure functions over `hass.states` and the registries; no network.
 
 A port is a state key the document reads (`{"$": key}`). A shared version names its ports in `bindings.json`
-(format 1); an older version without one falls back to the state keys its document reads, each optional, its sample
-value shown until it is mapped. Safety entities (locks, alarm panels, garage/gate/door covers, ...) are never picked by
-themselves and are offered only to a port that names that class.
+(format 1); an older version without one falls back to the state keys its document reads, each optional. A port nobody
+mapped reaches a panel as missing; its sample value is the preview's. Safety entities (locks, alarm panels,
+garage/gate/door covers, ...) are never picked by themselves and are offered only to a port that names that class.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from homeassistant.helpers import area_registry as ar, device_registry as dr, en
 from .bindings import ON_OFF, TWO_STATE
 from .catalog import SAFETY, SAFETY_COVERS, safety_of
 from .lumilang import state_keys
+from .spec import PAGE_KEY
 
 FORMAT = 1
 MAX_PORTS = 64
@@ -291,6 +292,17 @@ def sidecar_bindings(
             spec["map"] = dict(ON_OFF)
         out[port["key"]] = spec
     return out
+
+
+def unmapped_state(sidecar: dict[str, Any], document: dict[str, Any]) -> dict[str, None]:
+    """What a panel is sent for the inputs of an installed store design that follow no entity: null, not the sample
+    its sidecar holds, and not nothing, for a panel keeps what it was last sent for a key left out."""  # @req HA-76
+    ports = (sidecar.get("store") or {}).get("ports") or []
+    keys = {port["key"] for port in ports if port["direction"] == "in"}
+    if len(ports) == MAX_PORTS:  # a pin lists no more: the design may read others
+        keys |= state_keys(document)
+    # The page a document opens on is its own, never a reading.
+    return dict.fromkeys(keys - set(sidecar.get("bindings") or {}) - {PAGE_KEY})
 
 
 PORT_FIELDS = ("key", "direction", "domain", "required", "device_class", "unit", "attribute", "as", "service")

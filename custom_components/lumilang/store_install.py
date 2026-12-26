@@ -124,7 +124,7 @@ async def async_install(
         pin["share"] = got.share
     if ports:
         pin["ports"] = port_snapshot(ports)
-    # A mapped key follows its entity; every other key keeps its sample value (HA-76: the card says so).
+    # The samples stay in the file; a panel gets an input that follows no entity as missing (unmapped_state).
     sidecar: dict[str, Any] = {"store": pin, "state": sample}
     if bindings:
         sidecar["bindings"] = bindings
@@ -151,7 +151,6 @@ async def async_install(
         "folder": "/".join(SCREENS_DIR),
         "panel_id": panel_id,
         "pin": {k: v for k, v in pin.items() if k != "ports"},
-        "sample_values": True,
         "replaced": replaced,
         "shown": problem is None,
         # Sent is not seen: an offline panel shows it once it is back (the page must not say it shows it now).

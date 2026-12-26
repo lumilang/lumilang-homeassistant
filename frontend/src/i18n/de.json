@@ -1173,5 +1173,8 @@
   "editor.where.why": "Eine Seite enthält die Kacheln, die du darauf legst. Passen sie nicht auf einmal auf das Display, zeigt das Panel sie auf mehreren Bildschirmen, und ein Wischen blättert zum nächsten.",
   "inspector.this_page_only": "Diese Seite",
   "inspector.more": "Mehr",
-  "inspector.page_title_n": "Titel von Seite {n}"
+  "inspector.page_title_n": "Titel von Seite {n}",
+  "adopt.port.stays_empty": "Optional: Ohne Entität bleibt es auf dem Panel leer. Die Vorschau zeigt den Beispielwert {value}.",
+  "adopt.unmapped_empty": "{n, plural, one {# Eingang hat keine Entität und bleibt leer.} other {# Eingänge haben keine Entität und bleiben leer.}}",
+  "store.values_empty": "Noch ist keine deiner Entitäten verbunden, deshalb lässt das Panel die Werte leer; die Entitäten wählst du später."
 }
