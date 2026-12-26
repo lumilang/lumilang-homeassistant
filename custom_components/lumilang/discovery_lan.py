@@ -301,13 +301,13 @@ class LanJoin:
     def _announced(self, panel_id: str, announce: dict[str, Any], nonce: str) -> None:
         _LOGGER.debug("%s waits for its code", panel_id)
         panel = self.state.link.live[panel_id]
-        if cancel := self.lapsed.pop(panel_id, None):
-            cancel()
         if old := self.waiting.pop(panel_id, None):
             self._cancel(old)
         elif not self._seat(panel):
             _LOGGER.warning("%s panels wait for their code already; %s is not shown", MAX_PENDING, panel_id)
             return
+        if cancel := self.lapsed.pop(panel_id, None):
+            cancel()
         if old is None or old.panel is not panel:
             self.hass.async_create_background_task(self._tell_when_gone(panel), f"{DOMAIN} waiting panel")
         # a new code on the same connection is the same panel: what it was tried with counts on

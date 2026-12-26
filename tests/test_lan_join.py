@@ -749,6 +749,18 @@ async def test_a_code_that_ran_out_is_said_and_the_next_one_fills_the_same_dialo
         assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
+async def test_a_run_out_card_still_ends_when_its_panels_next_code_finds_no_seat(hass, broker, guest):
+    with patch.object(discovery_lan, "WINDOW", 2.0):
+        panel, _flow = await _card(hass, broker, guest)
+        await until(lambda: NEW not in hass.data[discovery_lan.LAN].waiting)
+        await panel.close()
+        with patch.object(discovery_lan.LanJoin, "_seat", return_value=False):
+            again = await guest()
+            await again.open()
+            await again.join()
+            await until(lambda: not cards(hass))
+
+
 async def test_the_card_goes_a_window_after_its_code_ran_out(hass, broker, guest):
     with patch.object(discovery_lan, "WINDOW", 0.2):
         await _card(hass, broker, guest)
