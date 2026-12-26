@@ -64,12 +64,11 @@ async def test_a_version_no_home_assistant_would_open_is_not_shared(hass, store_
     for entry in (
         await _entry(hass, {**DOC, "x": deep}),
         await _entry(hass, noted),
+        await _entry(hass, {**DOC, "_doc": deep}),
         await _entry(hass, state={**STATE, "title": deep}),
     ):
         assert (await store_env.ws("assist/ports", entry_id=entry["id"]))["error"]["code"] == "bad_document"
         assert (await _publish(store_env, entry))["error"]["code"] == "bad_document"
-    entry = await _entry(hass, {**DOC, "_doc": deep})
-    assert (await store_env.ws("assist/ports", entry_id=entry["id"]))["success"]
 
 
 async def test_nothing_personal_is_in_any_byte_sent(hass, store_env):
