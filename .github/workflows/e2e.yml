@@ -16,7 +16,7 @@ jobs:
   # The browser panel draws with the renderer the integration ships (custom_components/lumilang/vendor), as a user's does.
   e2e:
     # Our runners for trusted code, GitHub's for a fork's pull request (lumilang/.github README, Runner choice).
-    runs-on: ${{ (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (startsWith(github.event_name, 'pull_request') && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","lumilang"]') || 'ubuntu-latest' }}
+    runs-on: &runner ${{ (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (startsWith(github.event_name, 'pull_request') && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","lumilang"]') || 'ubuntu-latest' }}
     # p95 3 min (the builder's 3 smoke cases about 1.5 min of it); the nightly matrix of 46 cases about 30 min
     timeout-minutes: ${{ contains(fromJSON('["schedule","workflow_dispatch"]'), github.event_name) && 45 || 10 }}
     strategy:
@@ -27,12 +27,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       # Built once a node and week (lumilang/.github actions/pyenv).
-      - uses: lumilang/.github/actions/pyenv@v1.1.0
+      - &python
+        uses: lumilang/.github/actions/pyenv@v1.1.0
         with:
           python-version: "3.13"
           requirements: harness/requirements.txt
       # This playwright's own headless shell, into ~/.cache/ms-playwright (a runner pod starts each job with an empty home).
-      - run: |
+      - &chromium
+        run: |
           python -m playwright install --with-deps --only-shell chromium
           dir=$(python -m playwright install --dry-run --only-shell chromium | sed -n 's/^ *Install location: *//p' | head -1)
           exe="$dir/chrome-headless-shell-linux64/chrome-headless-shell"
@@ -67,3 +69,23 @@ jobs:
           name: e2e-logs-${{ matrix.ha }}
           retention-days: 3
           path: e2e-logs
+  # HA-106: from an empty Home Assistant to a panel with its first screen, as a stranger does it. Beside the jobs above, so
+  # the run as a whole takes no longer.
+  from-zero:
+    runs-on: *runner
+    timeout-minutes: 10
+    name: from zero (an empty Home Assistant)
+    steps:
+      - uses: actions/checkout@v5
+      - *python
+      - *chromium
+      - run: scripts/from-zero.sh
+        env:
+          E2E_BACKEND: compose
+          E2E_ARTIFACTS: from-zero-logs
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: from-zero-logs
+          retention-days: 3
+          path: from-zero-logs

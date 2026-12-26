@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Board, Compiled, Design } from "../api/types";
 import { useApp } from "../context";
 import type { Key } from "../i18n";
-import { inches, mm, productBoards } from "../model/boards";
+import { allPriced, inches, mm, productBoards } from "../model/boards";
 import { localCompile } from "../model/layout";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
@@ -27,8 +27,7 @@ export function CompareSheet({ design, page, onUse, onClose }: { design: Design;
   const compiled = (b: Board) => remote[b.id] ?? local[b.id];
   // Every board side by side at one thumbnail width; each glass in the design's own look (light where it is light).
   const light = (b: Board) => design.theme === "ha_light" || isPaper(b);
-  // Prices only when every board has one: a missing price next to others reads as "free".
-  const priced = list.every((b) => b.price_usd != null);
+  const priced = allPriced(list);
   const verdict = (b: Board) => {
     const c = compiled(b);
     const fell = c.findings.find((f) => f.code === "layout_fallback" && f.to && f.to !== "focus");

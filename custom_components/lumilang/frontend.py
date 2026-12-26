@@ -133,6 +133,7 @@ class Bundles:
         self.hass = hass
         self.root = Path(hass.config.path(".storage", f"{DOMAIN}_virtual_panel"))
         self._url: str | None = None
+        self.has_drawing_modes = False  # the shipped bundle carries GPU_FILES (after async_url)
         self.has_2x = False  # the shipped bundle carries the optional render-2x.wasm (after async_url); today none does
         self._lock = asyncio.Lock()
 
@@ -157,6 +158,7 @@ class Bundles:
                     await self.hass.async_add_executor_job(_precompress, folder)
                 url = f"{STATIC}/virtual-panel/{slug}"
                 await self.hass.http.async_register_static_paths([StaticPathConfig(url, str(folder), True)])
+                self.has_drawing_modes = await self.hass.async_add_executor_job((folder / GPU_FILES[0]).is_file)
                 self.has_2x = await self.hass.async_add_executor_job((folder / "render-2x.wasm").is_file)
                 self._url = url + "/"
         return self._url
@@ -204,6 +206,7 @@ async def ws_bundle(hass: HomeAssistant, connection: websocket_api.ActiveConnect
         msg["id"],
         {
             "url": url,
+            "drawing_modes": hass.data[BUNDLES].has_drawing_modes,  # the page asks for no file the bundle lacks
             "fw": fw,
             "board_fw": board if board and board != fw else None,  # the live view says it isn't the board's own
             "display": entry.runtime_data.display.as_dict(),
