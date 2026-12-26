@@ -38,12 +38,12 @@ export function McpAddress({ address, trial = false, expires = null }: { address
     }
   };
   return (
-    <div class="fld link-address">
+    <div class={`fld link-address${trial ? " trial" : ""}`}>
       <label for={id}>{t(trial ? "link.trial.url" : "link.mcp.address")}</label>
       <input id={id} ref={box} readOnly value={address} onFocus={(e) => (e.target as HTMLInputElement).select()} />
-      <button class="btn" onClick={copy}><Icon name={copied ? "check" : "content-copy"} />{copied ? t("link.copied") : t("link.copy_address")}</button>
+      <button class={trial ? "btn text" : "btn"} onClick={copy}><Icon name={copied ? "check" : "content-copy"} />{copied ? t("link.copied") : t("link.copy_address")}</button>
       {manual && <p class="muted" role="status">{t("link.copy_manual")}</p>}
-      {trial && expires !== null && <p role="timer">{t("link.trial.ends", { time: formatTime(hass, expires * 1000) })}</p>}
+      {trial && expires !== null && <p role="timer">{t("link.trial.ends", { time: formatTime(hass, expires * 1000, { date: true }) })}</p>}
       {trial ? <p class="muted">{t("link.trial.once")}</p> : <p class="muted">{t("link.mcp.lead")}</p>}
     </div>
   );
@@ -57,7 +57,7 @@ function AssistantRow({ it, onRevoke, onCatchUp, onClaim }: {
   onClaim: (() => void) | null;
 }) {
   const { t, hass } = useApp();
-  const at = (s: number) => formatTime(hass, s * 1000);
+  const at = (s: number) => formatTime(hass, s * 1000, { date: true });
   return (
     <li class="link-row">
       <span class="grow">
@@ -199,11 +199,11 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
       {withDesign && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("link.design_sent")}</span></div>}
 
       {/* The way the page leads with: sign in, choose how long it lasts, connect. */}
-      <section class="link-main" aria-labelledby="df-link-main">
-        <h3 id="df-link-main">{t("link.main.title")}</h3>
-        {howTo && <McpAddress address={status?.address ?? ""} />}  {/* with the steps; the page gives it in step 2 */}
+      <section class="link-main" aria-label={t("link.main.title")}>
+        {howTo && <McpAddress address={status?.address ?? ""} />}
+        {howTo && <h3>{t("link.main.title")}</h3>}
         {signedIn ? (
-          <p role="status"><Icon name="account" />{t("link.signed_in", { name: signedIn.name ?? "?" })}</p>
+          <p class="link-who" role="status"><Icon name="account" />{t("link.signed_in", { name: signedIn.name ?? "?" })}</p>
         ) : (
           <>
             <p class="muted">{t("link.sign_in_why")}</p>
@@ -219,9 +219,11 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
             <p class="muted">{t("link.lifetime.hint")}</p>
           </fieldset>
         )}
-        <div class="acts">
-          <button class="btn" disabled={busy || !shown || !signedIn || full} onClick={() => create("account")}><Icon name="link-variant" />{t(open.some((a) => a.kind === "account") ? "link.connect_another" : "link.connect")}</button>
-        </div>
+        {signedIn && (
+          <div class="acts">
+            <button class="btn" disabled={busy || !shown || full} onClick={() => create("account")}><Icon name="link-variant" />{t(open.some((a) => a.kind === "account") ? "link.connect_another" : "link.connect")}</button>
+          </div>
+        )}
       </section>
 
       {/* Smaller, below it, with its own disclaimer: trying without an account. */}

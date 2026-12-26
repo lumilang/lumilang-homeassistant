@@ -48,6 +48,16 @@ describe("Connect your own AI", () => {
     expect(api.tryEntry).not.toHaveBeenCalled();
   });
 
+  it("shows the MCP server address once, before everything else on the page", async () => {
+    mount();
+    const address = await screen.findByLabelText("MCP server address");
+    const after = (el: Element) => address.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(after(screen.getByText(/Your own assistant designs a screen over MCP/))).toBeTruthy();
+    expect(after(screen.getByText("Sign in and connect your assistant"))).toBeTruthy();
+    expect(after(document.querySelector(".cai-emu")!)).toBeTruthy();
+    expect(screen.getAllByLabelText("MCP server address").length).toBe(1);
+  });
+
   it("makes the MCP link with the consent it showed, and switches the client steps by tab", async () => {
     const { api } = mount();
     await screen.findByText(/It will see 4 entities/); // Create quotes the answer it showed

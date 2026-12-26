@@ -70,10 +70,10 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     await waitFor(() => expect(api.linkCreate).toHaveBeenCalledWith("d1", PREVIEW.consent, "abc", { kind: "account", lifetime: "until_revoked" }));
   });
 
-  it("refuses to connect an account assistant with nobody signed in", async () => {
+  it("offers signing in, and no Connect, with nobody signed in", async () => {
     mount(status());
     await screen.findByText(/Light \(3\)/);
-    expect((screen.getByText("Connect my assistant").closest("button") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByText("Connect my assistant")).toBeNull();
     expect(screen.queryByText("How long it stays connected")).toBeNull();
   });
 
@@ -86,7 +86,9 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     fireEvent.click(screen.getByText("Make a trial link"));
     expect(((await screen.findByLabelText("Your trial link")) as HTMLInputElement).value).toBe(TRIAL);
     expect(api.linkCreate).toHaveBeenCalledWith("d1", PREVIEW.consent, "abc", { kind: "trial", lifetime: "expiring" });
-    expect(screen.getByRole("timer").textContent).toMatch(/^This link stops working at /);
+    // The end can be days away: a clock time without its day says the wrong thing.
+    const day = new Date(Date.now() + 600_000).toLocaleString("en", { day: "numeric", month: "short" });
+    expect(screen.getByRole("timer").textContent).toMatch(new RegExp(`^This link stops working on ${day}, `));
     expect(screen.getByText(/Anyone with this link can propose designs as you until it expires/)).toBeTruthy();
   });
 
@@ -108,6 +110,8 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     expect(screen.getByText("Signed in with your account")).toBeTruthy();
     expect(screen.getByText("Trial link")).toBeTruthy();
     expect(screen.getByText(/sees 3 entities/)).toBeTruthy();
+    const day = new Date(1900000000_000).toLocaleString("en", { day: "numeric", month: "short" });
+    expect(screen.getByText(new RegExp(`ends on ${day}, `))).toBeTruthy();
     expect(screen.getAllByText(/not used yet/).length).toBe(2);
     expect(screen.getByText(/stays until you revoke it/)).toBeTruthy();
     expect(screen.getByText(/1 more connections/)).toBeTruthy();

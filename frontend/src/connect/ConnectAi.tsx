@@ -1,7 +1,7 @@
 /* "Connect your own AI (MCP server)" (HA-80, HA-81, HA-105): the Displays app's own page for designing with an
- * assistant over MCP. Until the assistant has drawn anything: three steps (sign in and connect; paste the MCP server
- * address, which is the same in every installation; what to ask) beside the panel's renderer playing a game, under a
- * line that says where the connection is. The first picture Home Assistant checks replaces the game; from then on the
+ * assistant over MCP. Until the assistant has drawn anything: the MCP server address, which is the same in every
+ * installation, above three steps (sign in and connect; add the address to the assistant; what to ask) beside the
+ * panel's renderer playing a game, over a line that says where the connection is. The first picture Home Assistant checks replaces the game; from then on the
  * page is split: every version the assistant drew on the left, newest first, and the selected one live on the glass on
  * the right. */
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -198,6 +198,7 @@ export function ConnectAi() {
     const done = (after: Phase[]) => (after.includes(phase) ? " done" : "");
     return (
       <div class="pad cai">
+        {status && <div class="card cai-address"><McpAddress address={status.address} /></div>}
         <div class="cai-wait">
           <section class="cai-steps">
             <p class="cai-lead">{t("cai.intro")}</p>
@@ -208,7 +209,6 @@ export function ConnectAi() {
               </li>
               <li class={`cai-step${done(["connected"])}`}>
                 <h3>{t("cai.step.add")}</h3>
-                {status && <McpAddress address={status.address} />}
                 <Clients />
               </li>
               <li class="cai-step">
