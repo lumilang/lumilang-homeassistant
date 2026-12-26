@@ -117,7 +117,7 @@ from .cycle import Cycle
 from .designs import DESIGNS, pages_of, renamed
 from .files import FILES, templated
 from .health import kept
-from .lumilang import LumiLangError, check_document, declared_verbs, emit_verbs, parse_document
+from .lumilang import LumiLangError, check_document, declared_verbs, emit_verbs, parse_document, state_keys
 from .rotation import Rotation
 from .spec import (
     AREA_THIS,
@@ -134,7 +134,7 @@ from .spec import (
     expand,
     pushed,
 )
-from .store_ports import unmapped_state
+from .store_ports import missing_inputs, unmapped_state
 from .themes import STYLED, SUN, THEMES, styled as styled_colours
 from .tiles import TEXTS, WHILE_CAP, Entity, states_as_while
 from .transport import Transport
@@ -1520,16 +1520,19 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     ) -> dict[str, Any] | None:
         """Show `document`, a stored screen's own or the written-out one, with what is known of who made it."""
         file, bindings, actions = screen.get("file"), screen.get("bindings") or {}, screen.get("actions") or {}
-        marks = {k: screen[k] for k in ("assistant", "stopped") if k in screen}
+        marks = {k: screen[k] for k in ("assistant", "stopped", "store") if k in screen}
+        state = screen.get("state") or {}
         if file and "assistant" not in marks:  # stored before its origin was: an assistant's as likely as the person's
             own = {k: b for k, b in bindings.items() if not templated(b)}
             marks = {"assistant": True, "stopped": bool(actions) or len(own) < len(bindings)}
             bindings, actions = own, {}
+        if file and "store" not in marks:  # stored by 0.3.0, a store design's samples among its values: not told apart
+            state = {**state, **missing_inputs(screen["document"], state_keys(screen["document"]), bindings)}
         try:
             return await self.async_show(
                 document,
                 bindings,
-                screen.get("state") or {},
+                state,
                 actions,
                 wait=wait,
                 previous=previous,
@@ -1599,7 +1602,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             side.get("actions"),
             wait=wait,
             previous=previous,
-            extra={"assistant": "claim" in side},
+            extra={"assistant": "claim" in side, "store": "store" in side},
             file=name,
             automatic=automatic,
             refresh=refresh,

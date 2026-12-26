@@ -551,6 +551,8 @@ export interface StorePort {
   required: boolean;
   /** A lock, alarm, cover or garage/gate/door port: never picked by itself. */
   safety: boolean;
+  /** Only the design's own controls write it (a view switch): without an entity it keeps the design's value. */
+  panel_only?: boolean;
   sample?: unknown;
   candidates: PortCandidate[];
   /** The one strong candidate, picked for the person (never for a safety port). */

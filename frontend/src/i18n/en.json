@@ -1174,7 +1174,9 @@
   "inspector.this_page_only": "This page",
   "inspector.more": "More",
   "inspector.page_title_n": "Title of page {n}",
-  "adopt.port.stays_empty": "Optional: without an entity it stays empty on the panel. The preview shows the sample value {value}.",
+  "adopt.port.stays_empty": "Optional: without an entity it stays empty on the panel.",
+  "adopt.port.stays_empty_sample": "Optional: without an entity it stays empty on the panel. The preview shows the sample value {value}.",
+  "adopt.port.panel_only": "Optional: without an entity this control works only on the panel.",
   "adopt.unmapped_empty": "{n, plural, one {# input has no entity and stays empty.} other {# inputs have no entity and stay empty.}}",
   "store.values_empty": "None of your entities is connected yet, so the panel leaves the values empty; you choose the entities later."
 }

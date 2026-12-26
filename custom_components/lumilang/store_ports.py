@@ -17,7 +17,7 @@ from homeassistant.helpers import area_registry as ar, device_registry as dr, en
 
 from .bindings import ON_OFF, TWO_STATE
 from .catalog import SAFETY, SAFETY_COVERS, safety_of
-from .lumilang import state_keys
+from .lumilang import panel_only_keys, state_keys
 from .spec import PAGE_KEY
 
 FORMAT = 1
@@ -301,8 +301,13 @@ def unmapped_state(sidecar: dict[str, Any], document: dict[str, Any]) -> dict[st
     keys = {port["key"] for port in ports if port["direction"] == "in"}
     if len(ports) == MAX_PORTS:  # a pin lists no more: the design may read others
         keys |= state_keys(document)
-    # The page a document opens on is its own, never a reading.
-    return dict.fromkeys(keys - set(sidecar.get("bindings") or {}) - {PAGE_KEY})
+    return missing_inputs(document, keys, sidecar.get("bindings") or {})
+
+
+def missing_inputs(document: dict[str, Any], keys: set[str], bindings: dict[str, Any]) -> dict[str, None]:
+    """Those of `keys` that follow no entity, as missing. The page a document opens on and what only its own controls
+    write are the panel's, never a reading: they start as the design says."""
+    return dict.fromkeys(sorted(keys - set(bindings) - {PAGE_KEY} - panel_only_keys(document)))
 
 
 PORT_FIELDS = ("key", "direction", "domain", "required", "device_class", "unit", "attribute", "as", "service")

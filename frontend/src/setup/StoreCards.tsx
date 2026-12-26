@@ -1,6 +1,6 @@
 /* The setup's cards from the person's own store (HA-30): read-only previews drawn by the pinned renderer,
  * the first nine fetched as they come into view. Without an address nothing shows; an unreachable store says so, and the
- * pinned cards above stay. A card shows its design on a panel as a screen file with the sample values it carries, and
+ * pinned cards above stay. A card shows its design on a panel as a screen file whose values stay empty, and
  * says which version it installed; the person's own entities for its values are a later step (HA-76). @req HA-30 @req HA-76 */
 import { useEffect, useState } from "preact/hooks";
 import { ApiError, type Board, type Panel, type StoreEntry, type StoreList } from "../api/types";

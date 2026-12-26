@@ -251,6 +251,22 @@ def written_keys(doc: dict[str, Any]) -> set[str]:
     return keys
 
 
+def panel_only_keys(doc: dict[str, Any]) -> set[str]:
+    """The written keys no control reports: a view switch, an open drawer. A key an action writes and emits, or a drag
+    writes on a node that emits, stands for something of the home: a blind's position, a setpoint."""  # @req HA-76
+    reported: set[str] = set()
+    for prefix, tree, _ in _instances(doc):
+
+        def visit(node: dict[str, Any], prefix: str = prefix) -> None:
+            if "emit" in node and "set" in node:
+                reported.update(_scoped(prefix, key) for key in written_keys({"set": node["set"]}))
+            if isinstance(node.get("drag"), dict) and emit_verbs({"on": node.get("on")}):
+                reported.update(_scoped(prefix, key) for key in written_keys({"drag": node["drag"]}))
+
+        _walk(tree, visit, skip="set")
+    return written_keys(doc) - reported
+
+
 def emit_verbs(doc: dict[str, Any]) -> set[str]:
     """Every literal verb the document can emit, scoped by component instance."""
     verbs: set[str] = set()

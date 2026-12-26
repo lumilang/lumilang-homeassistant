@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreShare } from "../src/api/types";
 import { App } from "../src/context";
 import { HomeUpdates } from "../src/store/HomeUpdates";
+import { PortRow } from "../src/store/PortRow";
 import { PublishSheet } from "../src/store/PublishSheet";
 import { StorePage } from "../src/store/StorePage";
 import { reachable } from "../src/model/panels";
@@ -63,6 +64,14 @@ describe("the adopt sheet's panel", () => {
     const sheet = within(await screen.findByRole("dialog", { name: "Use “Front door” on a display" }));
     expect(await sheet.findByText("Optional: without an entity it stays empty on the panel. The preview shows the sample value disarmed.")).toBeTruthy();
     expect(sheet.queryByText(/shows the demo value/)).toBeNull();
+  });
+
+  it("promises no sample a design does not have, and says of a view switch that it works only on the panel (HA-76)", () => {
+    const port = { key: "view", direction: "in" as const, domain: "*", required: false, safety: false, candidates: [] };
+    mountWith(<><PortRow port={port} value="" onChange={vi.fn()} /><PortRow port={{ ...port, key: "tab", panel_only: true, sample: 2 }} value="" onChange={vi.fn()} /></>);
+    expect(within(screen.getByRole("group", { name: "view" })).getByText("Optional: without an entity it stays empty on the panel.")).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: "tab" })).getByText("Optional: without an entity this control works only on the panel.")).toBeTruthy();
+    expect(screen.queryByText(/sample value/)).toBeNull();
   });
 
   it("never says an offline panel shows it: sent, shown once it is back", async () => {

@@ -14,7 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - The virtual panel in the editor runs the renderer of lumilang-firmware 1421373e (2026-12-24) instead of 5ddaf565 (2026-12-11): it now takes the values a server sends per source (`lumilang/state/<name>`), as a panel does, and draws the same pixels as today's engine. A daily check opens an issue when a copy of another LumiLang repository falls behind.
 
 ### Fixed
-- A store design shows an input you connected to nothing as missing, no longer with the design's sample value as if it were a reading of your home (HA-76). Designs installed with 0.3.0 follow after the update; until then they keep showing the samples.
+- A store design shows an input you connected to nothing as missing, no longer with the design's sample value as if it were a reading of your home (HA-76). What only the design's own controls write, such as a view switch, still starts as the design says. Designs installed with 0.3.0 follow after the update; until then they keep showing the samples.
 - A browser panel no longer asks for a file the integration does not ship (`draw_mode.js`, a 404 in the console at every start).
 - Choosing a panel model shows no price while only one model has one.
 - German: the cloud address field states the rule (https, or http only to this computer or the home network); it said http is fine anywhere.

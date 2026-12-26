@@ -1,5 +1,5 @@
 /* One port of a store design and the entity of this home that feeds it: a picker of the port's domain (searchable),
- * the suggestions HA ranked with why, the live value; an optional port left empty shows its demo value (HA-76). A
+ * the suggestions HA ranked with why, the live value; an optional port left empty says what the panel then shows (HA-76). A
  * safety port (lock, alarm, cover, garage/gate/door) is never picked for the person (HA-30). */
 import { useMemo, useState } from "preact/hooks";
 import type { StorePort } from "../api/types";
@@ -28,6 +28,7 @@ export function PortRow({ port, value, onChange, isNew }: { port: StorePort; val
   const id = `df-port-${port.key}`;
   const now = value ? liveValue(hass, port, value) : undefined;
   const unit = value ? hass?.states[value]?.attributes?.unit_of_measurement : undefined;
+  const empty = port.panel_only ? t("adopt.port.panel_only") : port.sample === undefined || port.sample === null ? t("adopt.port.stays_empty") : t("adopt.port.stays_empty_sample", { value: shown(port.sample) });
   return (
     <div class="port-row" role="group" aria-labelledby={id} data-port={port.key}>
       <div class="row wrap">
@@ -58,7 +59,7 @@ export function PortRow({ port, value, onChange, isNew }: { port: StorePort; val
         </select>
         {value && <span class="muted">{t("adopt.port.now", { value: `${shown(now)}${unit ? ` ${unit}` : ""}` })}</span>}
       </div>
-      {!value && !port.required && <p class="muted">{t("adopt.port.stays_empty", { value: shown(port.sample) })}</p>}
+      {!value && !port.required && <p class="muted">{empty}</p>}
     </div>
   );
 }

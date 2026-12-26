@@ -119,6 +119,65 @@ async def test_the_size_of_a_drawing_group_is_no_input(hass, store_env, sent):
     assert "w" not in sent()
 
 
+def _controls():
+    """A view switch only the panel knows; a setpoint and a blind the design reports to the home."""
+    document = _texts("view", "goal", "blind")
+    document["root"]["children"] += [
+        {"type": "button", "id": "next", "on": {"tap": {"set": {"view": "{view + 1}"}}}},
+        {"type": "button", "id": "warmer", "on": {"tap": {"set": {"goal": "{goal + 1}"}, "emit": "heat.set"}}},
+        {
+            "type": "box",
+            "id": "slat",
+            "drag": {"mode": "relative", "y": {"set": "blind", "min": 0, "max": 100}},
+            "on": {"drag-end": "cover.set"},
+        },
+    ]
+    return document
+
+
+async def test_a_view_switch_keeps_its_value_and_a_reported_control_is_missing(hass, store_env, sent):
+    store_env.fake.add_version(THIRD, ITEM, _controls(), {"view": 2, "goal": 21, "blind": 55}, None, 4)
+    assert (await _install(store_env, THIRD))["unmapped"] == ["blind", "goal"]
+    state = sent()
+    assert (state["view"], state["goal"], state["blind"]) == (2, None, None)
+    ports = (await store_env.ws("store/ports", version=THIRD))["result"]["ports"]
+    assert {port["key"]: port.get("panel_only", False) for port in ports} == {
+        "blind": False,
+        "goal": False,
+        "view": True,
+    }
+
+
+async def test_a_control_inside_a_component_is_told_apart_too(hass, store_env, sent):
+    document = _texts("a.open", "a.level")
+    row = {"type": "col", "id": "r", "children": [{"type": "box", "id": "b", "on": {}}]}
+    row["children"][0]["on"] = {"tap": {"set": {"open": 1}}, "hold": {"set": {"level": 0}, "emit": "off"}}
+    document["components"] = {"tile": {"root": row}}
+    document["root"]["children"].append({"type": "tile", "id": "a"})
+    for child, key in zip(document["root"]["children"], ("a.open", "a.level"), strict=False):
+        child["text"] = f"{{{key}}}"
+    store_env.fake.add_version(THIRD, ITEM, document, {"a.open": 1, "a.level": 40}, None, 4)
+    assert (await _install(store_env, THIRD))["unmapped"] == ["a.level"]
+    assert sent()["a.open"] == 1 and sent()["a.level"] is None
+
+
+async def test_a_stored_screen_of_an_earlier_release_whose_file_is_gone_shows_no_sample(
+    hass, store_env, panel_entry, mqtt_mock, sent
+):
+    """The panel falls back to the screen it stored; 0.3.0 stored the samples in it and no word on the store."""
+    store_env.fake.add_version(THIRD, ITEM, _controls(), {"view": 2, "goal": 21, "blind": 55}, None, 4)
+    await _install(store_env, THIRD)
+    panel = panel_entry.runtime_data
+    old = {**panel.screen, "state": {"view": 2, "goal": 21, "blind": 55}}
+    old.pop("store")
+    hass.data[FILES].screens.pop("weather.lumi.json")
+    mqtt_mock.async_publish.reset_mock()
+    await panel._async_restore(old)
+    await _settle(hass)
+    state = sent()
+    assert (state["view"], state["goal"], state["blind"]) == (2, None, None)
+
+
 async def test_every_input_of_a_design_with_more_than_a_pin_lists_is_missing(hass, store_env, sent):
     keys = [f"value_{at:03}" for at in range(70)]
     store_env.fake.add_version(THIRD, ITEM, _texts(*keys), dict.fromkeys(keys, 7), None, 4)
