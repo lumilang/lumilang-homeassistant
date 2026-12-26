@@ -35,9 +35,9 @@ jobs:
   # pinned renderer, every board and state pixel for pixel, and the same taps emit the same events. The rewrite itself is
   # held to the panel's expression code in pytest (tests/fixtures/lumiexpr_vectors.json.gz).
   # The renderer and the `ha` library built from deps/lumilang.json, for the two pin checks below (#5).
-  # A fork's pull request gets no secret to read the private firmware: this skips, and the pin checks accept only untouched pins.
+  # A fork's and Dependabot's pull requests get no secret to read the private firmware: this skips, and the pin checks accept only untouched pins.
   lumilang:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
     uses: ./.github/workflows/lumilang.yml
     secrets: inherit
   equivalence:

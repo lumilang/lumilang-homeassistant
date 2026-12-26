@@ -1,6 +1,7 @@
 # Each commit author of a pull request has signed the LumiLang contributor agreement; signatures live in the cla-signatures branch.
 name: CLA
 
+# The repository's Actions policy for this file must allow both events, or every comment's run is a startup failure.
 on:
   pull_request_target:
     types: [opened, synchronize, closed]

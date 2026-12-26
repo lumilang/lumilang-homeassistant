@@ -21,6 +21,7 @@ PRIVILEGED = {
     "issues", "discussion", "fork", "watch",
 }  # fmt: skip
 SAME_REPOSITORY = "github.event.pull_request.head.repo.full_name == github.repository"
+NOT_DEPENDABOT = "github.actor != 'dependabot[bot]'"  # its runs get no Actions secret either
 ON_A_TAG_ONLY = "github.ref_type == 'tag'"
 RUNS_ANYWAY = ("!cancelled()", "always()")
 SHARED = re.compile(r"^lumilang/\.github/\.github/workflows/[^@]+@v(\d+)\.(\d+)\.(\d+)$")
@@ -69,7 +70,8 @@ def test_a_job_with_a_secret_skips_a_forks_pull_request(path):
     assert "secrets" not in shared, f"{path.name}: a secret in its env reaches every job, a fork's included"
     for name, job in jobs.items():
         if "secrets" in _text({key: value for key, value in job.items() if key != "if"}):
-            assert SAME_REPOSITORY in str(job.get("if", "")), f"{path.name}: {name} needs a secret a fork lacks"
+            for guard in (SAME_REPOSITORY, NOT_DEPENDABOT):
+                assert guard in str(job.get("if", "")), f"{path.name}: {name} runs without its secret unless: {guard}"
 
 
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
@@ -181,6 +183,10 @@ def test_the_checks_fail_on_the_workflows_they_guard_against(tmp_path):
         (
             test_a_privileged_trigger_reads_no_secret_and_checks_out_no_pull_request_code,
             {"on": "issues", "jobs": {"a": {"env": {"T": "${{ secrets.TOKEN }}"}}}},
+        ),
+        (
+            test_a_job_with_a_secret_skips_a_forks_pull_request,
+            {"on": "pull_request", "jobs": {"a": {"if": SAME_REPOSITORY, "secrets": "inherit"}}},
         ),
         (
             test_a_shared_workflow_is_pinned_at_a_release_that_chooses_runners,
