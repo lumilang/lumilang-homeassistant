@@ -1024,16 +1024,16 @@ class PanelOptionsFlow(OptionsFlow):
 
     async def async_step_identity(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """INTERIM (SRV-24): what the assistant identity is, and Reset: every open link ends, a new id and secret."""
-        from .link import LINKS  # here: link -> websocket -> ... -> frontend imports this module
+        from .link import ASSISTANTS  # here: link -> websocket -> ... -> frontend imports this module
 
         if user_input is not None:
-            done = await self.hass.data[LINKS].reset_identity()
+            done = await self.hass.data[ASSISTANTS].reset_identity()
             return self.async_abort(
                 reason="identity_reset", description_placeholders={"count": str(done["revoked"] + done["unreached"])}
             )
         return self.async_show_form(
             step_id="identity",
-            description_placeholders={"count": str(len(self.hass.data[LINKS].links))},
+            description_placeholders={"count": str(len(self.hass.data[ASSISTANTS].grants))},
             data_schema=vol.Schema({}),
         )
 

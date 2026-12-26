@@ -22,7 +22,7 @@ from custom_components.lumilang.bindings import async_source_values, async_value
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.designs import DESIGNS
 from custom_components.lumilang.files import FILES
-from custom_components.lumilang.link import LINKS
+from custom_components.lumilang.link import ASSISTANTS
 from custom_components.lumilang.lumilang import LumiLangError, parse_document, state_keys
 
 from .conftest import fire, published
@@ -568,7 +568,7 @@ async def test_a_design_home_assistant_compiled_comes_back(ws, hass, tile):
     d = await hass.data[DESIGNS].async_create(
         {"name": "D", "board": "dlc35010r", "spec": {"pages": [{"tiles": [{"entity": entity}]}]}}
     )
-    pad = await hass.data[LINKS].pad(d["id"])
+    pad = await hass.data[ASSISTANTS].pad(d["id"])
     for one in pad["documents"]:
         assert refusal(one["document"], pad["sidecar"]) is None
 

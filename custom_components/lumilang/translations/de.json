@@ -817,6 +817,24 @@
     "link_unknown": {
       "message": "Diesen Assistenten-Link gibt es nicht."
     },
+    "link_signed_out": {
+      "message": "Deine Anmeldung bei LumiLang ist beendet. Melde dich neu an und tippe dann auf „Meinen Assistenten verbinden“."
+    },
+    "link_account_unreachable": {
+      "message": "LumiLang konnte deine Anmeldung gerade nicht bestätigen, daher wurde nichts verbunden. Versuche es gleich noch einmal."
+    },
+    "link_unsupported": {
+      "message": "Dieser LumiLang-Server unterstützt das Verbinden mit einem Konto noch nicht. Ein Probelink funktioniert."
+    },
+    "link_waiting": {
+      "message": "Eine andere Verbindung deines Kontos wartet noch auf ihren Assistenten. Beende sie in der Liste, in der du sie erstellt hast, oder warte, bis ihre zehn Minuten vorbei sind."
+    },
+    "link_trial_limit": {
+      "message": "Zwei Probelinks sind offen, und mehr sind nicht möglich. Widerrufe zuerst einen."
+    },
+    "link_design_by_trial": {
+      "message": "Ein vorhandenes Design wird mit einem Probelink übergeben. Beginne mit einer leeren Seite, um dich mit deinem Konto zu verbinden."
+    },
     "claim_off": {
       "message": "Lege zuerst in den Optionen eine Cloud-Adresse fest."
     },
@@ -966,6 +984,21 @@
     },
     "pairing_declined": {
       "message": "Der Code war richtig, aber das Panel konnte seine neue Anmeldung nicht speichern. Wähle dieses Home Assistant auf dem Panel erneut aus."
+    },
+    "link_address_unusable": {
+      "message": "Die Cloud-Adresse unter Optionen ist keine Web-Adresse. Lösche sie, um den LumiLang-MCP-Server zu nutzen."
+    },
+    "link_sign_in_first": {
+      "message": "Melde dich zuerst bei LumiLang an: Die Anmeldung erlaubt deinen Assistenten."
+    },
+    "link_full": {
+      "message": "Es sind vier Assistenten verbunden. Widerrufe zuerst einen."
+    },
+    "link_not_connected": {
+      "message": "Diesen verbundenen Assistenten gibt es nicht."
+    },
+    "link_not_wanted": {
+      "message": "Der Assistent wartet nicht mehr auf diese Verbindung. Tippe erneut auf Verbinden und sprich den Assistenten noch einmal an."
     }
   },
   "issues": {
