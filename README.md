@@ -14,8 +14,10 @@
 <p align="center"><a href="https://lumilang.ai">lumilang.ai</a> · <a href="https://lumilang.ai/docs/">Docs</a> · <a href="https://github.com/lumilang/lumilang-engine">Engine</a> · <a href="https://github.com/lumilang/lumilang-tools">Tools</a> · <a href="https://github.com/lumilang/lumilang-interfaces">Interfaces</a> · <strong>Home Assistant</strong></p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/lumilang/.github/main/profile/images/home-assistant.png" width="480" alt="A panel made by the Home Assistant integration: the living room light at 60 %, the heating set to 21 degrees and a blind open at 70 %.">
+  <a href="https://lumilang.ai/home-assistant/"><img src="https://raw.githubusercontent.com/lumilang/.github/main/profile/images/home-assistant.png" width="480" alt="A panel made by the Home Assistant integration: the living room light at 60 %, the heating set to 21 degrees and a blind open at 70 %."></a>
 </p>
+
+<p align="center">Tap the picture to try the panel in your browser.</p>
 
 LumiLang puts your Home Assistant devices on small touch screens: a panel on the wall, built on the ESP32 or another
 32-bit embedded processor, or a browser tab. **This is an early preview.** Installing it and adding a panel is tested on
@@ -92,7 +94,7 @@ A new panel shows its room's devices, a page per room, as tiles: lights and swit
 or a blind opens a sheet with its controls. To make your own: *Displays → Add a display*, drag devices onto the panel,
 save, then *Change design* on the panel.
 
-![A panel showing its first screen](docs/images/first-screen.png)
+[![A panel showing its first screen](docs/images/first-screen.png)](https://lumilang.ai/home-assistant/)
 
 Every step, what you see when it goes wrong and what to do next: [docs/user-journeys.md](docs/user-journeys.md).
 
