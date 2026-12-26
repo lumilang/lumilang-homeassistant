@@ -13,7 +13,7 @@ on:
         default: ""
     secrets:
       LUMILANG_READ_TOKEN:
-        required: true
+        required: false  # the build job reads it from the environment ci
     outputs:
       key:
         value: ${{ jobs.build.outputs.key }}
@@ -21,6 +21,7 @@ permissions:
   contents: read
 jobs:
   build:
+    environment: {name: ci, deployment: false}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:

@@ -388,7 +388,7 @@ three are in `STORE_OPEN_ACCOUNTS` and approve their own releases on the store w
 `harness/requirements.txt`; `E2E_PYTHON` is the Python that has them), `mosquitto`, PostgreSQL (`initdb` from
 `PG_BIN`, else `/usr/lib/postgresql/*/bin`), node 24 (`NODE_BIN`) and Playwright's Chromium (or `E2E_CHROME`).
 `.github/workflows/store-e2e.yml` runs it every night and by hand (`workflow_dispatch`,
-secret `LUMILANG_READ_TOKEN`); it is not a required check.
+the secret `LUMILANG_READ_TOKEN` of the environment `ci`); it is not a required check.
 ```sh
 FFA_DIR=../private-server HASS_BIN=/opt/ha/bin/hass E2E_PYTHON=/opt/ha/bin/python scripts/store-e2e.sh 2026.9.4
 ```
