@@ -1,6 +1,7 @@
 name: test
 on:
   pull_request:
+  merge_group:  # the required checks report in the merge queue
   push:
     branches: [main]
 permissions:

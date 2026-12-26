@@ -153,6 +153,13 @@ def test_a_pin_check_passes_only_with_its_build_or_with_untouched_pins(tmp_path)
     assert verdict("skipped") == 1
 
 
+def test_every_required_check_reports_in_the_merge_queue():
+    """A workflow that holds a required check and skips `merge_group` would stop every merge."""
+    for name in ("e2e.yml", "runner-choice.yml", "test.yml", "validate.yml"):
+        events, _jobs, _shared = _load(ROOT / ".github" / "workflows" / name)
+        assert "merge_group" in events, f"{name}: does not run in the merge queue"
+
+
 def test_only_the_release_publish_job_writes_and_only_for_this_repositorys_tags():
     _events, jobs, shared = _load(WORKFLOWS[0].parent / "release.yml")
     assert "write" not in shared
