@@ -17,7 +17,7 @@ jobs:
     runs-on: &runner ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       # The action has no release tags; this is master's commit of 2026-10-08.
       - uses: home-assistant/actions/hassfest@06749dd8c0b54f350bc69c8752456cee498808a3
   # HACS's repository checks; the action's image is ghcr.io/hacs/action:main, so the checks move without this file.
@@ -27,8 +27,8 @@ jobs:
     runs-on: *runner
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
-      - uses: hacs/action@22.5.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: hacs/action@d556e736723344f83838d08488c983a15381059a # 22.5.0
         env:
           # Without it the action reads main in the merge queue; on other events this is the ref it chose itself.
           REPOSITORY_REF: ${{ github.event.merge_group.head_ref || github.head_ref || github.ref_name }}
