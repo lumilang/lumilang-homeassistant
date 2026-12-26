@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import logging
 
 from pytest_homeassistant_custom_component.common import async_capture_events, async_mock_service
 
 from custom_components.lumilang.const import DOMAIN, EVENT_EMIT
-from custom_components.lumilang.lumilang import declared_verbs
+from custom_components.lumilang.lumilang import MOST_ENDS, declared_verbs
 
 from .conftest import fire
 
@@ -74,3 +75,20 @@ async def test_a_panel_system_verb_is_dropped_and_counted_never_relayed(hass, mq
         await hass.async_block_till_done()
     assert (len(reset), len(events), panel.system_verbs_dropped) == (0, 0, 1)
     assert "a panel system verb Home Assistant does not implement: nothing runs (1 dropped)" in caplog.text
+
+
+async def test_a_panels_message_in_which_too_many_lists_end_together_is_ignored(hass, mqtt_mock, panel_entry):
+    events = async_capture_events(hass, EVENT_EMIT)  # @req HA-111
+    panel, kept = panel_entry.runtime_data, {}
+    await hass.services.async_call(DOMAIN, "show", {"device_id": panel.device_id, "document": DOC}, blocking=True)
+    for levels in (MOST_ENDS - 1, MOST_ENDS):  # and the object they lie in
+        deep = json.loads("[" * levels + "]" * levels)
+        fire(hass, "up/lumilang/emit", {"v": "lamp.toggle", "value": deep})
+        for leaf in ("env", "power", "health", "lumilang/report", "lumilang/theme"):
+            fire(hass, f"up/{leaf}", {"x": deep})
+        await hass.async_block_till_done()
+        data = panel.data
+        kept[levels] = [data.env, data.power, data.health, data.report, data.theme]
+        assert len(events) == 1
+    assert all(value and value["x"] for value in kept[MOST_ENDS - 1])
+    assert kept[MOST_ENDS] == kept[MOST_ENDS - 1]

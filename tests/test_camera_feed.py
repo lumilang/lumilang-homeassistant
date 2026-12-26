@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, patch
 
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
-from PIL import Image
+from PIL import Image, JpegImagePlugin
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
@@ -320,6 +320,50 @@ def test_a_source_too_large_is_refused_before_decode():
         camera_feed.rgb565(huge.getvalue(), (32, 32), "contain")
     with pytest.raises(camera_feed.Refused, match="not an image"):
         camera_feed.rgb565(b"nothing", (32, 32), "contain")
+
+
+@pytest.mark.parametrize("fmt", ["BMP", "TIFF", "PPM", "TGA", "ICO", "PCX"])
+def test_a_format_no_camera_sends_is_no_image(fmt):
+    out = io.BytesIO()
+    Image.new("RGB", (16, 16)).save(out, fmt)
+    with pytest.raises(camera_feed.Refused, match="not an image"):
+        rgb565(out.getvalue(), (8, 8), "contain")
+
+
+@pytest.mark.parametrize("fmt", ["JPEG", "PNG", "WEBP", "GIF", "MPO"])
+def test_what_cameras_and_players_send_is_drawn(fmt):
+    out = io.BytesIO()
+    more = {"save_all": True, "append_images": [Image.new("RGB", (64, 64))]} if fmt == "MPO" else {}
+    Image.new("RGB", (64, 64), (0, 0, 255)).save(out, fmt, **more)
+    assert int.from_bytes(rgb565(out.getvalue(), (8, 8), "contain")[-2:], "little") & 0x1F > 25
+
+
+def lossless_jpeg(width: int, height: int) -> bytes:
+    """A grey lossless JPEG (SOF3): the first sample is 63 below the middle, each other one equals its neighbour."""
+
+    def segment(marker: int, body: bytes) -> bytes:
+        return bytes((0xFF, marker)) + (len(body) + 2).to_bytes(2) + body
+
+    codes = segment(0xC4, bytes([0, 1, 1, *[0] * 14, 0, 6]))  # "0": no difference; "10": six bits of one follow
+    frame = segment(0xC3, bytes([8]) + height.to_bytes(2) + width.to_bytes(2) + bytes([1, 1, 0x11, 0]))
+    bits = "10" + "000000" + "0" * (width * height - 1)
+    bits += "1" * (-len(bits) % 8)
+    pixels = int(bits, 2).to_bytes(len(bits) // 8)
+    return b"\xff\xd8" + codes + frame + segment(0xDA, bytes([1, 1, 0, 1, 0, 0])) + pixels + b"\xff\xd9"
+
+
+def test_only_a_jpeg_that_scales_is_decoded_at_a_reduced_size(monkeypatch):
+    """Pillow before 13 writes past its buffer on a lossless one (GHSA-8g5g-8vmr-9782), so draft() never sees it."""
+    drafted = []
+    monkeypatch.setattr(JpegImagePlugin.JpegImageFile, "draft", lambda self, *_: drafted.append(self.size))
+    body = rgb565(lossless_jpeg(256, 256), (16, 16), "contain")
+    assert not drafted
+    assert body[12:] == ((65 >> 3) << 11 | (65 >> 2) << 5 | 65 >> 3).to_bytes(2, "little") * 256
+    out = io.BytesIO()
+    for progressive in (False, True):
+        Image.effect_noise((256, 256), 80).save(out, "JPEG", progressive=progressive)
+        rgb565(out.getvalue(), (16, 16), "contain")
+    assert drafted == [(256, 256)] * 2
 
 
 def test_a_picture_taken_on_its_side_is_drawn_upright():

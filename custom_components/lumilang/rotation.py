@@ -16,6 +16,7 @@ from homeassistant.core import CALLBACK_TYPE, callback
 from homeassistant.helpers.event import async_call_later
 
 from . import control, messages, repairs
+from .transport import read_message
 
 if TYPE_CHECKING:
     from .panel import DisplayPanel
@@ -79,11 +80,7 @@ class Rotation:
 
     @callback
     def on_device(self, payload: str, retained: bool) -> None:
-        try:
-            device = json.loads(payload)
-        except ValueError:
-            return
-        display = device.get("display") if isinstance(device, dict) else None
+        display = (read_message(payload) or {}).get("display")
         if not isinstance(display, dict):
             return
         self.display = display
@@ -94,11 +91,8 @@ class Rotation:
     @callback
     def on_setup(self, payload: str, _retained: bool) -> None:
         """The verdict of a trial, on the images that report one (display-fleet DEV-29)."""
-        try:
-            note = json.loads(payload)
-        except ValueError:
-            return
-        if not (isinstance(note, dict) and note.get("t") == "setup" and self.turn):
+        note = read_message(payload)
+        if not (note and note.get("t") == "setup" and self.turn):
             return
         if self.turn.state in (PENDING, UNKNOWN):
             if note.get("confirmed") is True:

@@ -712,6 +712,14 @@ requirements:
     depends_on: [HA-62, HA-63, PROV-2]
     text: requirements/HA-109.md
 
+  - id: HA-111
+    title: "A picture, a message, a store design or a claimed screen from somebody else is refused before a library with a known memory fault reads or writes it"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-30, HA-82, PLG-97]
+    text: requirements/HA-111.md
+
   - id: HA-118
     title: "A LumiLang screen is a card on any Home Assistant dashboard, looks like its neighbours and acts as the person who presses it"
     status: next

@@ -9,10 +9,13 @@ from pathlib import Path
 import pytest
 
 from custom_components.lumilang.lumilang import (
+    MOST_ENDS,
     LumiLangError,
     dead_parts,
     emit_verbs,
+    ends_together,
     parse_document,
+    parse_outside,
     state_keys,
     written_keys,
     xml_to_json,
@@ -167,6 +170,26 @@ def test_notes_are_dropped_before_the_check_and_the_wire():
     }
     assert "_doc" in doc["root"]  # the caller's own document is left as written
     assert parse_document(json.dumps(doc)) == got
+
+
+def test_what_ends_together_is_counted_at_the_deepest_end():
+    assert ends_together("a") == 0
+    assert ends_together([]) == ends_together({"a": 1}) == ends_together([[], 1]) == 1
+    assert ends_together({"a": [1, {"b": []}]}) == 4
+    assert ends_together([[[[0]]], {"a": 1}]) == 3  # the first item's lists end before the outer one goes on
+
+
+def test_a_document_from_outside_ends_at_most_so_much_at_once():
+    def doc(levels: int) -> dict:
+        inner: list = []
+        for _ in range(levels - 2):
+            inner = [inner]
+        return {"lumilang": 1, "id": "a", "root": {"type": "box"}, "x": inner}
+
+    assert parse_outside(doc(MOST_ENDS)) == doc(MOST_ENDS)
+    with pytest.raises(LumiLangError, match="end together"):
+        parse_outside(doc(MOST_ENDS + 1))
+    assert parse_document(doc(MOST_ENDS + 1))  # a person's own file is shown as before
 
 
 def test_components_are_node_types():

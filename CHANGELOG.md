@@ -25,6 +25,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ### Security
 - One message from a panel could end the connection of Home Assistant's whole MQTT integration, through a control character in a name the panel chose. Such names are refused.
 - A stranger on the network can no longer push a waiting panel off the list, nor speak for a panel that is added.
+- A camera's or a media player's picture is read only as JPEG, PNG, WebP or GIF; any other format is answered as *not an image*. Flaws known in the picture library's readers of rare formats, and in its shortcut for lossless JPEGs, are no longer reached.
+- A panel's message, a store design with its sample values, and a claimed screen are refused when more than 24 lists or objects end at one place in them: a library Home Assistant writes them with could write past its memory. The most in any of LumiLang's own examples is 22.
 
 ### Fixed
 - A store design shows an input you connected to nothing as missing, no longer with the design's sample value as if it were a reading of your home (HA-76). What only the design's own controls write, such as a view switch, still starts as the design says. Designs installed with 0.3.0 follow after the update; until then they keep showing the samples.

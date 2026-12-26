@@ -18,6 +18,7 @@ from custom_components.lumilang.account import ACCOUNT
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.designs import DESIGNS
 from custom_components.lumilang.files import FILES
+from custom_components.lumilang.lumilang import MOST_ENDS
 
 from .conftest import fire
 from .test_relay import SHOT, FakeAccount, T, call, cloud, ok, ws  # noqa: F401 - the fixtures
@@ -197,6 +198,18 @@ async def test_a_pad_with_a_bad_document_or_sidecar_cannot_be_applied(ws, hass, 
     review = await ok(ws, type=f"{C}/review", link_id=link)
     assert review["blocked"] and review["pads"][0]["problems"] == ["state/sidecar.json"]
     assert (await call(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="new"))["error"]["code"] == "bad_pad"
+
+
+async def test_a_pad_in_which_too_many_lists_end_together_cannot_be_applied(ws, hass, cloud):
+    link = (await ok(ws, type=f"{T}/create", kind="trial", accepted=(await ok(ws, type=f"{T}/preview"))["sha"]))[
+        "link_id"
+    ]
+    deep = json.loads("[" * MOST_ENDS + "]" * MOST_ENDS)  # and the object each lies in
+    side = json.dumps({"state": {"a": deep}}).encode()
+    files = {"main.lumi.json": json.dumps({**doc("a"), "x": deep}).encode(), "state/sidecar.json": side}
+    serve_pad(cloud, pad_files(files))
+    review = await ok(ws, type=f"{C}/review", link_id=link)
+    assert review["blocked"] and review["pads"][0]["problems"] == ["main.lumi.json", "state/sidecar.json"]
 
 
 async def test_a_file_whose_hash_differs_from_the_list_is_refused(ws, hass, cloud):
