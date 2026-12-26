@@ -125,7 +125,7 @@ async def build(hass: HomeAssistant, consent: dict[str, Any], values: bool = Tru
         area_id = (entry and entry.area_id) or (device and device.area_id)
         if area_id and (area := areas.async_get_area(area_id)):
             item["area"] = area.name
-        item |= controls.described(hass, state)
+        item |= controls.described(state)
         out_entities.append(pictures.without(item, domain))
     operated = {item["domain"] for item in out_entities if "verb" in item}
     _, safety = counts(hass)

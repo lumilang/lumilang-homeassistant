@@ -7,7 +7,8 @@
 The assistant writes the name and nothing else. Which service it calls, with which data, is this module's table (the
 ranges and choices are wiring.OFFERS', which the tiles use too), read at every tap against what the entity can do then;
 a name that is not in it runs nothing, and `NoControl` says what to write instead. A screen has these only once a person
-kept it (claim.py writes `claim: {controls: home}`), and only for the names its document holds. @req HA-82
+kept it (claim.py writes `claim: {controls: home}`), and only for the names its document holds; a lock, a garage door
+and the like ask on the panel at every use, as from any screen of the home (HA-103). @req HA-82
 """
 
 from __future__ import annotations
@@ -87,6 +88,14 @@ PLAIN: dict[str, dict[str, Plain]] = {
         "stop": Plain("stop", (8,)),
         "dock": Plain("return_to_base", (16,)),
     },
+    # These ask on the panel at every use, as a garage door does (HA-103): the call passes asking.py like any tap's.
+    "lock": {"lock": Plain("lock"), "unlock": Plain("unlock"), "open": Plain("open", (1,))},
+    "valve": {
+        "open": Plain("open_valve", (1,)),
+        "close": Plain("close_valve", (2,)),
+        "stop": Plain("stop_valve", (8,)),
+        "toggle": Plain("toggle", (3,)),
+    },
     "timer": {"start": Plain("start"), "pause": Plain("pause"), "cancel": Plain("cancel")},
 }
 # A tile's bar turns these into percent; a screen's slider holds the attribute as it is.
@@ -107,17 +116,6 @@ def safety_of(entity_id: str, device_class: Any) -> str | None:
     if domain in SAFETY:
         return domain
     return f"{COVER}.{device_class}" if domain == COVER and device_class in SAFETY_COVERS else None
-
-
-def opens_home(hass: HomeAssistant, state: State, seen: frozenset[str] = frozenset()) -> bool:
-    """Whether operating it opens or guards the home, or a group with such a member in it. Such a control asks at every
-    use (HA-103); until that question exists, no assistant's screen gets it."""
-    device_class = state.attributes.get("device_class")
-    if safety_of(state.entity_id, device_class) is not None or (state.domain == COVER and device_class == "window"):
-        return True
-    members, seen = state.attributes.get("entity_id"), seen | {state.entity_id}
-    named = [m for m in members if isinstance(m, str) and m not in seen] if isinstance(members, (list, tuple)) else []
-    return any((member := hass.states.get(m)) is not None and opens_home(hass, member, seen) for m in named)
 
 
 class Range(NamedTuple):
@@ -201,12 +199,12 @@ def called(state: State) -> str:
     return state.entity_id if len(state.entity_id) <= room else short_name(state.entity_id)
 
 
-def described(hass: HomeAssistant, state: State) -> dict[str, Any]:
+def described(state: State) -> dict[str, Any]:
     """What an assistant is told of one entity beside its domain's table: `key`, the short name its state keys need;
     `verb`, what its controls' names start with; `lacks` and `choices`. No `verb`: it can only be shown."""
     name = called(state)
     out: dict[str, Any] = {} if name == state.entity_id else {"key": name}
-    if opens_home(hass, state) or not (has := offered(state)):
+    if not (has := offered(state)):
         return out
     every = [*PLAIN.get(state.domain, {}), *_ranges(state.domain), *_choices(state.domain)]
     lacks = [name for name in every if name not in has]
@@ -233,7 +231,7 @@ class Found:
 
 
 def is_name(text: str) -> bool:
-    """Whether a verb is written as a control of an entity: of a kind that has controls, or that opens the home."""
+    """Whether a verb is written as a control of an entity: of a kind that has controls, or one that guards the home."""
     parts = text.split(".", 3)
     known = parts[0] in PLAIN or parts[0] in OFFERS or parts[0] in SAFETY
     return len(parts) > 2 and (known or SHORT.fullmatch(f"{parts[0]}.{parts[1]}") is not None)
@@ -257,11 +255,9 @@ def find(hass: HomeAssistant, name: str) -> Found:
     entity = f"{parts[0]}.{parts[1]}"
     if (state := named_entity(hass, entity)) is None:
         raise NoControl(f"{entity}: no such entity")
-    if opens_home(hass, state):
-        raise NoControl(f"{entity}: it opens or guards the home, which no assistant's screen operates; show its state")
     has, word = offered(state), parts[3] if len(parts) > 3 else None
     if parts[2] not in has:
-        raise NoControl(f"{entity} has no control {parts[2]}; it has {', '.join(has) or 'none'}")
+        raise NoControl(f"{entity} has no control {parts[2]}; it has {', '.join(has) or 'none: show its state'}")
     found = Found(state, parts[2], word)
     if (row := _choices(state.domain).get(found.control)) is not None:
         words = _words(state, row)
@@ -318,7 +314,8 @@ def _ranged(found: Found, value: Any) -> tuple[str, dict[str, Any]]:
 
 @dataclass(frozen=True)
 class Control:
-    """A kept screen's control as a panel runs it, a script's way: looked up at every tap. @req HA-82"""
+    """A kept screen's control as a panel runs it, a script's way: looked up at every tap. `hass` is the panel's
+    `asks.hass`, so what opens the home asks first (HA-103). @req HA-82"""
 
     hass: HomeAssistant
     name: str

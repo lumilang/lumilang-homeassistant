@@ -20,11 +20,12 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from custom_components.lumilang import display, forecast  # noqa: E402
+from custom_components.lumilang import asking, display, forecast  # noqa: E402
 from custom_components.lumilang.spec import compile_spec  # noqa: E402
 from custom_components.lumilang.tiles import SIZES  # noqa: E402
 from tests.test_spec import CTX, ENTITIES  # noqa: E402
 
+TRANSLATIONS = ROOT / "custom_components" / "lumilang" / "translations"
 LAYOUTS = ("focus", "bedside")
 SAMPLE = "21.5"
 TODAY = date(2026, 10, 5)
@@ -68,6 +69,22 @@ def main() -> int:
                     screens.append(
                         {"name": name, "doc": f"{name}.lumi.json", "size": size_px, "dpi": board.dpi, "state": state}
                     )
+        for language in ("en", "de"):  # Home Assistant's own question before a door opens (HA-103), and its refusals
+            said = json.loads((TRANSLATIONS / f"{language}.json").read_text("utf-8"))["config_panel"]["text"]
+            name, more = "The front door of the garden house", said["ask_reaches"].replace("{names}", "Garage, Gate")
+            for kind, words in {
+                "short": asking.Words("Garage", "", said["ask_open"], said["ask_cancel"], said["ask_head"]),
+                "name": asking.Words(name, "", said["ask_unlock"], said["ask_cancel"], said["ask_head"]),
+                "more": asking.Words(name, more, said["ask_disarm"], said["ask_cancel"], said["ask_head"]),
+                "remote": asking.Words(name, said["ask_remote"], "", said["ask_close"]),
+                "outside": asking.Words(name, said["ask_outside"], "", said["ask_close"]),
+            }.items():
+                called = f"{board_id}.question.{kind}.{language}"
+                (out / f"{called}.lumi.json").write_text(json.dumps(asking.document(words, board, "0" * 16)))
+                size_px = f"{board.w}x{board.h}"
+                screens.append(
+                    {"name": called, "doc": f"{called}.lumi.json", "size": size_px, "dpi": board.dpi, "state": {}}
+                )
     (out / "screens.json").write_text(json.dumps(screens))
     print(f"{len(screens)} round screens in {out}")
     return 0

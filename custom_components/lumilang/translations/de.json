@@ -141,7 +141,8 @@
           "setup_data": "Von diesem Home Assistant Gesendetes löschen",
           "cloud": "Eigene KI verbinden (alle Panels)",
           "studio": "LumiLang-Studio (alle Panels)",
-          "identity": "Assistenten-Identität (alle Panels)"
+          "identity": "Assistenten-Identität (alle Panels)",
+          "ask": "Jedes Mal fragen (alle Panels)"
         }
       },
       "screen": {
@@ -261,6 +262,16 @@
         "data_description": {
           "studio_allowed": "Aus: Anfragen des Studios werden abgelehnt, und kein Panel folgt einem Studio-Bildschirm.",
           "studio_domains": "Jeder Wert, den ein Studio-Bildschirm liest, muss eine Entität dieser Typen sein; Vorlagen werden nie angenommen."
+        }
+      },
+      "ask": {
+        "title": "Jedes Mal fragen (alle Panels)",
+        "description": "Schlösser, Alarmanlagen, Ventile, Garagentore, Fenster, Türen und Tore fragen immer auf dem Panel nach, bevor sie sich bewegen, ebenso eine Abdeckung, deren Art Home Assistant nicht kennt. Markiere hier weitere Geräte, bei denen du auch gefragt werden willst, zum Beispiel einen Schalter, der ein Tor öffnet. Ein Skript, eine Automation, eine Szene oder eine Taste fragt nach, wenn Home Assistant erkennt, dass sie ein solches Gerät verwendet. Wo es das nicht erkennt, wirkt das Tippen sofort, außer du markierst sie hier.",
+        "data": {
+          "ask_every_time": "Auch fragen bei"
+        },
+        "data_description": {
+          "ask_every_time": "Jedes Tippen auf einem Panel, das eines davon verwendet, fragt zuerst auf diesem Panel nach. Nichts hier nimmt eine Nachfrage weg."
         }
       }
     },
@@ -989,6 +1000,9 @@
     },
     "topic_refused": {
       "message": "Es wurde nichts gesendet: Das Panel benennt etwas so, dass ein MQTT-Server es ablehnt ({topic})."
+    },
+    "not_confirmed": {
+      "message": "{service} wurde auf dem Panel nicht bestätigt, es wurde nichts ausgeführt."
     }
   },
   "issues": {
@@ -1248,7 +1262,25 @@
       "panel_virtual": "Virtuelles Panel",
       "pick_other": "Etwas anderes hinzufügen, etwa ein virtuelles Panel oder ein Konto.",
       "pick_entry": "{name} (ID endet auf {id})",
-      "pick_entry_sized": "{name}, {n}\" (ID endet auf {id})"
+      "pick_entry_sized": "{name}, {n}\" (ID endet auf {id})",
+      "ask_head": "Bitte bestätigen",
+      "ask_cancel": "Abbrechen",
+      "ask_close": "Schließen",
+      "ask_confirm": "Bestätigen",
+      "ask_open": "Öffnen",
+      "ask_stop": "Stoppen",
+      "ask_lock": "Verriegeln",
+      "ask_unlock": "Entriegeln",
+      "ask_disarm": "Deaktivieren",
+      "ask_run": "Ausführen",
+      "ask_activate": "Aktivieren",
+      "ask_press": "Drücken",
+      "ask_turn_on": "Einschalten",
+      "ask_turn_off": "Ausschalten",
+      "ask_position": "Auf {n} % stellen",
+      "ask_reaches": "Betrifft auch: {names}",
+      "ask_remote": "Gerade aus der Ferne bedient. Versuche es in einer Minute noch einmal.",
+      "ask_outside": "Das geht nur, solange das Panel im Heimnetz ist."
     }
   }
 }

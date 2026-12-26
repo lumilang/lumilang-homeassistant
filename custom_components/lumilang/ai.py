@@ -432,8 +432,11 @@ class Checked:
     dead: list[str] = field(default_factory=list)  # the controls that would do nothing, each with what to do
 
 
-DEAD_HINT = "The screen shows, and these controls do nothing. Repair and apply it again, or tell the person which."
-DEAD = "nothing answers this verb, so its control does nothing: add it to `actions`, or take the control off"
+DEAD_HINT = "The screen shows, and these controls have no action. Repair and apply it again, or tell the person which."
+DEAD = (
+    "no action answers this verb, so its control does nothing unless an automation of the home listens for it: "
+    "add it to `actions`, or take the control off"
+)
 
 
 def _unanswered(document: dict[str, Any], actions: dict[str, Any]) -> list[str]:

@@ -14,7 +14,7 @@ from homeassistant.util.yaml import load_yaml
 import pytest
 from pytest_homeassistant_custom_component.common import async_capture_events
 
-from custom_components.lumilang import catalog, controls, relay_protocol as proto
+from custom_components.lumilang import asking, catalog, controls, relay_protocol as proto
 from custom_components.lumilang.bindings import implied, named_entity, short_name
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.controls import NoControl
@@ -32,6 +32,7 @@ HOME = {
     "cover.skylight": ("closed", {"supported_features": 15, "device_class": "window"}),
     "cover.everything": ("open", {"supported_features": 3, "entity_id": ["cover.plain", "cover.garage_1"]}),
     "lock.front_1": ("locked", {}),
+    "alarm_control_panel.home": ("armed_away", {"supported_features": 63}),
     "light.sofa": ("on", {"brightness": 100, "supported_color_modes": ["brightness"]}),
     "light.lamp": ("off", {"supported_color_modes": ["onoff"]}),
     LONG: ("on", {"brightness": 7, "supported_color_modes": ["brightness"]}),
@@ -54,6 +55,8 @@ HOME = {
     "script.bell": ("off", {}),
     "sensor.t": ("21", {}),
 }
+
+SAFE = {"safety": ["cover.garage", "lock"]}
 
 
 @pytest.fixture
@@ -106,6 +109,8 @@ def screen(*children, **more) -> dict:
         ("number.delay.value_up", None, "number.set_value", {"value": 7}),
         ("select.scene.option.movie_night", None, "select.select_option", {"option": "Movie night"}),
         ("scene.evening.activate", None, "scene.turn_on", {}),
+        ("lock.front_1.unlock", None, "lock.unlock", {}),
+        ("cover.garage_1.open", None, "cover.open_cover", {}),
         ("script.bell.run", None, "script.turn_on", {}),
     ],
 )
@@ -126,10 +131,8 @@ async def test_a_known_name_is_one_action_with_literal_values(hass, home, name, 
         ("sensor.t.on", None, "no control of an entity"),
         ("shell_command.reboot.now", None, "no control of an entity"),
         ("homeassistant.restart.now", None, "no control of an entity"),
-        ("lock.front_1.unlock", None, "opens or guards the home"),
-        ("cover.garage_1.open", None, "opens or guards the home"),
-        ("cover.skylight.open", None, "opens or guards the home"),
-        ("cover.everything.open", None, "opens or guards the home"),
+        ("lock.front_1.open", None, "it has lock, unlock"),
+        ("alarm_control_panel.home.disarm", None, "none: show its state"),
         ("climate.hall.hvac_mode", None, "off, heat"),
         ("climate.hall.hvac_mode.boost", None, "off, heat"),
         ("cover.window_blind.position", None, "needs a value"),
@@ -208,10 +211,8 @@ def test_each_control_needs_the_feature_home_assistant_names_for_it(domain, enum
 
 async def test_a_short_name_stands_for_a_long_id_in_keys_and_verbs(hass, home):
     short = short_name(LONG)
-    assert (
-        controls.described(hass, hass.states.get(LONG))["verb"] == short and len(f"{short}.current_tilt_position") <= 32
-    )
-    assert controls.described(hass, hass.states.get("light.sofa"))["verb"] == "light.sofa"
+    assert controls.described(hass.states.get(LONG))["verb"] == short and len(f"{short}.current_tilt_position") <= 32
+    assert controls.described(hass.states.get("light.sofa"))["verb"] == "light.sofa"
     assert controls.step(hass, f"{short}.toggle")["target"] == {"entity_id": LONG}
     assert implied(hass, [f"{short}.brightness"]) == {
         f"{short}.brightness": {"entity_id": LONG, "attribute": "brightness"}
@@ -220,12 +221,10 @@ async def test_a_short_name_stands_for_a_long_id_in_keys_and_verbs(hass, home):
 
 
 async def test_what_an_entity_lacks_and_offers_is_told(hass, home):
-    told = {e: controls.described(hass, hass.states.get(e)) for e in HOME}
+    told = {e: controls.described(hass.states.get(e)) for e in HOME}
     assert "position" in told["cover.plain"]["lacks"] and "lacks" not in told["scene.evening"]
     assert told["climate.hall"]["choices"] == {"hvac_mode": ["off", "heat"]}
-    assert not {"cover.garage_1", "cover.skylight", "cover.everything", "lock.front_1", "sensor.t"} & {
-        e for e in told if "verb" in told[e]
-    }
+    assert {e for e in told if "verb" not in told[e]} == {"alarm_control_panel.home", "sensor.t"}
     assert controls.table("cover")["position"] == "0..100, shown by .current_position"
     assert controls.table("climate")["hvac_mode.<word>"] == "a word of the entity's choices.hvac_mode"
 
@@ -299,9 +298,36 @@ async def test_a_kept_screen_runs_its_controls_on_a_panel_and_nothing_before(
 async def test_what_the_entity_can_do_is_read_at_the_tap(ws, hass, cloud, panel_entry, home, calls):
     _, file = await keep(ws, (await entry_of(ws, cloud, screen(press("cover.window_blind.open"))))["entry_id"])
     await panel_entry.runtime_data.async_show_file(file)
-    hass.states.async_set("cover.window_blind", "open", {"supported_features": 15, "device_class": "door"})
+    hass.states.async_set("cover.window_blind", "open", {"supported_features": 2, "device_class": "blind"})
     await tap(hass, "cover.window_blind.open")
     assert not ran(calls)
+
+
+@pytest.mark.parametrize(
+    "name", ["cover.garage_1.open", "cover.skylight.position.50", "cover.everything.open", "lock.front_1.unlock"]
+)
+async def test_what_opens_the_home_asks_on_the_panel_at_every_use(
+    ws, hass, cloud, panel_entry, home, calls, monkeypatch, name
+):
+    """HA-103's question, for a kept screen's control too: without a yes nothing moves, and each use asks again."""
+    asked, answers = [], [False, True, False]
+
+    async def put(_self, words) -> bool:
+        asked.append(words.name)
+        return answers[len(asked) - 1]
+
+    monkeypatch.setattr(asking.Asks, "_async_put", put)
+    monkeypatch.setattr(asking, "SETTLE", 0.0)
+    shown = await ok(ws, type=f"{T}/preview", consent=SAFE)
+    link = (await ok(ws, type=f"{T}/create", kind="trial", accepted=shown["sha"], consent=SAFE))["link_id"]
+    entry = await entry_of(ws, cloud, screen(press(name)), link)
+    assert not [f for f in entry["findings"] if f["id"] == "dead_control"]
+    _, file = await keep(ws, entry["entry_id"])
+    await panel_entry.runtime_data.async_show_file(file)
+    for ran_so_far in (0, 1, 1):
+        await tap(hass, name)
+        assert len(ran(calls)) == ran_so_far
+    assert len(asked) == 3
 
 
 async def test_a_row_and_a_component_take_their_verb_from_the_document(ws, hass, cloud, panel_entry, home, calls):
@@ -355,7 +381,7 @@ async def test_dead_buttons_reach_the_assistant_with_what_would_work(ws, hass, c
     assert "no such entity" in said[2] and "no such entity" in said[4]  # not shared answers as not there
     assert "position.50" in said[3]
     review = await ok(ws, type=f"{C}/review", entry_id=entry["entry_id"])  # and the person, before keeping
-    assert sum(f["id"] == "dead_control" for f in review["pads"][0]["findings"]) == 4  # the lamp is theirs to see
+    assert sum(f["id"] == "dead_control" for f in review["pads"][0]["findings"]) == 3  # the lamp and the garage are theirs
 
 
 async def test_the_designs_own_tiles_are_no_dead_buttons_and_still_act_when_kept(ws, hass, cloud, panel_entry, calls):

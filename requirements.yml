@@ -658,7 +658,7 @@ requirements:
 
   - id: HA-103
     title: "A tap on a panel acts in Home Assistant without a stored permission, and what opens the home asks for Home Assistant's own confirmation at every use"
-    status: next
+    status: done
     kind: constraint
     projects: [ha]
     depends_on: [HA-25, HA-26, HA-82, SEC-8, SEC-19]
