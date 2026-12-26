@@ -48,9 +48,9 @@ from .bindings import (
 )
 from .const import CONF_LUMILANG_MCP, DOMAIN, RENDER_PATH
 from .display import BOARDS
-from .lumilang import LumiLangError, count_nodes, parse_document, state_keys
+from .lumilang import LumiLangError, count_nodes, emit_verbs, parse_document, state_keys
 from .panel import DisplayPanel
-from .spec import SPEC_SCHEMA, SpecError, entity_ids, expand
+from .spec import PAGE_VERBS, SPEC_SCHEMA, SpecError, entity_ids, expand
 from .tiles import states_as_while
 from .write_out import async_write_out
 
@@ -100,7 +100,8 @@ layout (bigger buttons: 2x1 tiles, or "layout": "list").
 {"lumilang": 1, "id": "kitchen", "root": {...}}. "{key}" reads state key `key`; `bindings` map keys to an
 entity ("sensor.t") or attribute ("climate.x.temperature"), so the panel shows live values; a node with an id and
 "on": {"tap": "verb"} emits `verb`; `actions` map a verb to [{"action": "light.toggle", "target": {"entity_id":
-"light.x"}}], and "{{ value }}" in `data` is the value sent. The time comes from the panel: declare
+"light.x"}}], and "{{ value }}" in `data` is the value sent. A verb without its action does nothing: the answers of
+render_document and apply_screen name each one; repair it, or tell the person. The time comes from the panel: declare
 "globals": {"g.time.hour": 0, "g.time.minute": 0} and read them as state keys. The guide is written for LumiLang's
 own tools: here render_document checks and renders, and you send the whole document each time.
 A camera's or a player's picture: bind {"cam": {"camera": "camera.x"}} and draw {"type": "image", "src": "{cam}"}. The
@@ -386,6 +387,16 @@ def _strings(v: Any) -> list[str]:
     return [x for y in v for x in _strings(y)] if isinstance(v, list) else [v] if isinstance(v, str) else []
 
 
+def _callable(hass: HomeAssistant, actions: dict[str, Any]) -> None:
+    """Refuse an action this Home Assistant does not have, naming the ones it has: a tap would run nothing."""
+    for verb, steps in actions.items():
+        for step in steps if isinstance(steps, list) else [steps]:
+            domain, name = step["action"].split(".", 1)
+            if not hass.services.has_service(domain, name):
+                has = ", ".join(sorted(hass.services.async_services_for_domain(domain))) or "none"
+                raise vol.Invalid(f"{verb}: there is no action {domain}.{name}; {domain} has: {has}")
+
+
 def _targeted(actions: dict[str, Any]) -> set[str]:
     """The entities actions target; each step is one literal action on entities of its domain."""
     named: set[str] = set()
@@ -418,6 +429,17 @@ class Checked:
     spec: dict[str, Any] | None = None
     document: dict[str, Any] | None = None
     skipped: list[dict[str, str]] = field(default_factory=list)
+    dead: list[str] = field(default_factory=list)  # the controls that would do nothing, each with what to do
+
+
+DEAD_HINT = "The screen shows, and these controls do nothing. Repair and apply it again, or tell the person which."
+DEAD = "nothing answers this verb, so its control does nothing: add it to `actions`, or take the control off"
+
+
+def _unanswered(document: dict[str, Any], actions: dict[str, Any]) -> list[str]:
+    """What to say of each verb a document can send and `actions` lacks."""  # @req HA-12
+    left = emit_verbs(document) - set(actions) - set(PAGE_VERBS)
+    return [f"{verb}: {DEAD}" for verb in sorted(left) if "{" not in verb]  # one read from a row is known at the tap
 
 
 async def _checked(hass: HomeAssistant, args: dict[str, Any], ctx: llm.LLMContext) -> Checked:
@@ -442,17 +464,22 @@ async def _checked(hass: HomeAssistant, args: dict[str, Any], ctx: llm.LLMContex
     if hidden := sorted(e for e in named if not _exposed(hass, ctx, e)):
         raise HomeAssistantError(f"{NOT_EXPOSED}, so a screen may not use: {', '.join(hidden)}")
     if "spec" in args:
+        for tile in tiles:
+            tap = tile.get("tap")
+            _callable(hass, (tile.get("actions") or {}) | ({"tap": tap} if isinstance(tap, list) else {}))
         if nodes := [t["node"] for t in tiles if "node" in t]:  # together: one tile's node reads another's keys
             bound = {k: b for t in tiles for k, b in (t.get("bindings") or {}).items()}
             _held_inside({"root": {"children": nodes}}, {"bindings": bound})
-        return Checked(panel, spec=spec, skipped=skipped)
+        dead = [d for t in tiles if "node" in t for d in _unanswered({"root": t["node"]}, t.get("actions") or {})]
+        return Checked(panel, spec=spec, skipped=skipped, dead=dead)
+    _callable(hass, args.get("actions") or {})
     doc = parse_document(args["document"])
-    sent = await async_write_out(hass, doc)  # what the panel builds
+    sent = await async_write_out(hass, doc, strict=True)  # what the panel builds
     if (nodes := count_nodes(sent["root"], sent.get("components") or {})) > panel.display.nodes:
         raise LumiLangError(f"{nodes} widgets; this panel takes {panel.display.nodes}")
     if args.get("bindings"):
         _held_inside(doc, args)
-    return Checked(panel, document=doc)
+    return Checked(panel, document=doc, dead=_unanswered(sent, args.get("actions") or {}))
 
 
 async def _energy_reads(hass: HomeAssistant, kinds: set[Any]) -> set[str]:
@@ -516,9 +543,10 @@ class RenderDocument(_Tool):
                 document, bindings, state = screen.document, args.get("bindings") or {}, {}
         except (LumiLangError, SpecError, vol.Invalid) as err:
             return {"ok": False, "checked_by": API_NAME, "diagnostics": [{"severity": "error", "message": str(err)}]}
+        dead = [{"severity": "warning", "message": d} for d in screen.dead]
         if not (url := hass.data[SETTINGS].data.get(CONF_LUMILANG_MCP)):
             note = "checked here; nothing drawn: no LumiLang MCP server set in LumiLang's options"
-            return {"ok": True, "checked_by": API_NAME, "diagnostics": [], "renders": [], "note": note} | pages
+            return {"ok": True, "checked_by": API_NAME, "diagnostics": dead, "renders": [], "note": note} | pages
         bound = parse_bindings(hass, bindings)
         house = (
             state
@@ -537,7 +565,9 @@ class RenderDocument(_Tool):
         result = await _mcp(hass, url, "render", arguments)
         found = result["structuredContent"]
         # A spec's document is the compiler's: its warnings are not the model's to fix.
-        shown = [_found(d) for d in found.get("diagnostics", []) if screen.spec is None or d.get("severity") == "error"]
+        shown = dead + [
+            _found(d) for d in found.get("diagnostics", []) if screen.spec is None or d.get("severity") == "error"
+        ]
         pngs = []
         for item in result.get("content", []):
             res = item.get("resource") or {}
@@ -575,7 +605,8 @@ class ApplyScreen(_Tool):
             show = (args["document"], args.get("bindings"), args.get("state"), args.get("actions"))
             report = await panel.async_show(*show, wait=True)
         await panel.async_mark_ai(before)
-        return {"report": report, **({"skipped": screen.skipped} if screen.skipped else {})}
+        out: dict[str, Any] = {"report": report, **({"skipped": screen.skipped} if screen.skipped else {})}
+        return out | ({"dead_controls": screen.dead, "hint": DEAD_HINT} if screen.dead else {})
 
 
 class RevertScreen(_Tool):

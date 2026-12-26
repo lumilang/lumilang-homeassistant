@@ -1,0 +1,417 @@
+"""HA-82: what a kept screen's buttons do is a name Home Assistant knows, looked up at every tap."""
+
+# ruff: noqa: F811  # the fixtures are imported by name, then taken as arguments
+
+from __future__ import annotations
+
+import importlib
+import json
+from pathlib import Path
+
+import homeassistant.components as components
+from homeassistant.helpers import area_registry as ar, device_registry as dr, issue_registry as ir
+from homeassistant.util.yaml import load_yaml
+import pytest
+from pytest_homeassistant_custom_component.common import async_capture_events
+
+from custom_components.lumilang import catalog, controls, relay_protocol as proto
+from custom_components.lumilang.bindings import implied, named_entity, short_name
+from custom_components.lumilang.const import DOMAIN
+from custom_components.lumilang.controls import NoControl
+from custom_components.lumilang.files import FILES
+
+from .conftest import fire, published
+from .test_claim import C, design, link_for
+from .test_relay import SHOT, T, call, cloud, ok, ws  # noqa: F401 - the fixtures
+
+LONG = "light.the_long_table_in_the_dining_room"
+HOME = {
+    "cover.window_blind": ("open", {"supported_features": 15, "current_position": 40, "device_class": "blind"}),
+    "cover.plain": ("open", {"supported_features": 3}),
+    "cover.garage_1": ("closed", {"supported_features": 15, "device_class": "garage"}),
+    "cover.skylight": ("closed", {"supported_features": 15, "device_class": "window"}),
+    "cover.everything": ("open", {"supported_features": 3, "entity_id": ["cover.plain", "cover.garage_1"]}),
+    "lock.front_1": ("locked", {}),
+    "light.sofa": ("on", {"brightness": 100, "supported_color_modes": ["brightness"]}),
+    "light.lamp": ("off", {"supported_color_modes": ["onoff"]}),
+    LONG: ("on", {"brightness": 7, "supported_color_modes": ["brightness"]}),
+    "fan.attic": ("on", {"supported_features": 57, "percentage": 60, "percentage_step": 20, "preset_modes": ["Eco 2"]}),
+    "climate.hall": (
+        "heat",
+        {
+            "supported_features": 1,
+            "temperature": 20.5,
+            "min_temp": 7,
+            "max_temp": 21,
+            "target_temp_step": 0.5,
+            "hvac_modes": ["off", "heat"],
+        },
+    ),
+    "media_player.radio": ("playing", {"supported_features": 16384 | 1 | 4 | 8, "volume_level": 0.2}),
+    "number.delay": ("5", {"min": 1, "max": 9, "step": 2}),
+    "select.scene": ("a", {"options": ["Movie night", "{{ now() }}"]}),
+    "scene.evening": ("unknown", {}),
+    "script.bell": ("off", {}),
+    "sensor.t": ("21", {}),
+}
+
+
+@pytest.fixture
+def home(hass):
+    for entity_id, (state, attributes) in HOME.items():
+        hass.states.async_set(entity_id, state, attributes)
+
+
+@pytest.fixture
+def calls(hass):
+    """Every service call of the test, with each service of the table there to be called."""
+    for domain, by_name in controls.PLAIN.items():
+        for plain in by_name.values():
+            hass.services.async_register(domain, plain.service, lambda call: None)
+    for service in ("cover.set_cover_position", "light.turn_on", "climate.set_temperature", "climate.set_hvac_mode"):
+        hass.services.async_register(*service.split("."), lambda call: None)
+    return async_capture_events(hass, "call_service")
+
+
+def ran(calls) -> list[tuple[str, dict]]:
+    return [(f"{c.data['domain']}.{c.data['service']}", c.data["service_data"]) for c in calls]
+
+
+def press(verb, ident: str = "b") -> dict:
+    return {"type": "button", "id": ident, "text": "x", "on": {"tap": verb}}
+
+
+def screen(*children, **more) -> dict:
+    return {"lumilang": 1, "id": "s", "root": {"type": "col", "children": list(children)}, **more}
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "service", "data"),
+    [
+        ("cover.window_blind.open", None, "cover.open_cover", {}),
+        ("cover.window_blind.stop", None, "cover.stop_cover", {}),
+        ("cover.window_blind.position", 35, "cover.set_cover_position", {"position": 35}),
+        ("cover.window_blind.position", 135, "cover.set_cover_position", {"position": 100}),
+        ("cover.window_blind.position.50", None, "cover.set_cover_position", {"position": 50}),
+        ("light.sofa.toggle", None, "light.toggle", {}),
+        ("light.sofa.brightness", 128.4, "light.turn_on", {"brightness": 128.4}),
+        ("light.sofa.brightness_up", None, "light.turn_on", {"brightness": 126}),
+        ("fan.attic.percentage_up", None, "fan.set_percentage", {"percentage": 80}),
+        ("fan.attic.preset_mode.eco_2", None, "fan.set_preset_mode", {"preset_mode": "Eco 2"}),
+        ("climate.hall.temperature_up", None, "climate.set_temperature", {"temperature": 21}),
+        ("climate.hall.temperature_down", None, "climate.set_temperature", {"temperature": 20}),
+        ("climate.hall.hvac_mode.heat", None, "climate.set_hvac_mode", {"hvac_mode": "heat"}),
+        ("media_player.radio.mute", None, "media_player.volume_mute", {"is_volume_muted": True}),
+        ("media_player.radio.volume_level", "0.5", "media_player.volume_set", {"volume_level": 0.5}),
+        ("number.delay.value_up", None, "number.set_value", {"value": 7}),
+        ("select.scene.option.movie_night", None, "select.select_option", {"option": "Movie night"}),
+        ("scene.evening.activate", None, "scene.turn_on", {}),
+        ("script.bell.run", None, "script.turn_on", {}),
+    ],
+)
+async def test_a_known_name_is_one_action_with_literal_values(hass, home, name, value, service, data):
+    step = controls.step(hass, name, value)
+    target = {"entity_id": ".".join(name.split(".")[:2])}
+    assert step == {"action": service, "target": target, **({"data": data} if data else {})}
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "why"),
+    [
+        ("light.sofa.turn_on", None, "it has on, off, toggle, brightness"),
+        ("light.sofa.delete", None, "no control delete"),
+        ("light.lamp.brightness", 5, "no control brightness"),
+        ("cover.plain.position", 5, "no control position"),
+        ("light.ghost.toggle", None, "no such entity"),
+        ("sensor.t.on", None, "no control of an entity"),
+        ("shell_command.reboot.now", None, "no control of an entity"),
+        ("homeassistant.restart.now", None, "no control of an entity"),
+        ("lock.front_1.unlock", None, "opens or guards the home"),
+        ("cover.garage_1.open", None, "opens or guards the home"),
+        ("cover.skylight.open", None, "opens or guards the home"),
+        ("cover.everything.open", None, "opens or guards the home"),
+        ("climate.hall.hvac_mode", None, "off, heat"),
+        ("climate.hall.hvac_mode.boost", None, "off, heat"),
+        ("cover.window_blind.position", None, "needs a value"),
+        ("cover.window_blind.position", "nan", "needs a value"),
+        ("cover.window_blind.position", {"entity_id": "lock.front_1"}, "needs a value"),
+        ("cover.window_blind.position.500", None, "from 0.0 to 100.0"),
+        ("cover.window_blind.open.now", None, "takes nothing after it"),
+    ],
+)
+async def test_any_other_name_runs_nothing_and_says_what_would(hass, home, name, value, why):
+    with pytest.raises(NoControl, match=why):
+        controls.step(hass, name, value)
+
+
+def test_the_table_names_home_assistants_own_services_fields_and_features():
+    """Each service, field and feature bit is one Home Assistant has, so an update that renames one fails here."""
+    folder = Path(next(iter(components.__path__)))
+    for domain, by_name in controls.PLAIN.items():
+        listed = load_yaml(str(folder / domain / "services.yaml"))
+        for name, plain in by_name.items():
+            assert plain.service in listed, f"{domain}.{name}"
+    for domain in controls.PLAIN:
+        listed = load_yaml(str(folder / domain / "services.yaml"))
+        for name, r in controls._ranges(domain).items():
+            service = listed[r.service.split(".")[1]]["fields"]
+            flat = {**service, **{k: v for f in service.values() if "fields" in f for k, v in f["fields"].items()}}
+            assert name in flat, f"{domain}.{name}"
+        for name, row in controls._choices(domain).items():
+            assert name in listed[row.service.split(".")[1]]["fields"], f"{domain}.{name}"
+
+
+@pytest.mark.parametrize(
+    ("domain", "enum", "names"),
+    [
+        ("fan", "FanEntityFeature", {"on": "TURN_ON", "off": "TURN_OFF"}),
+        ("climate", "ClimateEntityFeature", {"on": "TURN_ON", "off": "TURN_OFF"}),
+        (
+            "cover",
+            "CoverEntityFeature",
+            {
+                "open": "OPEN",
+                "close": "CLOSE",
+                "stop": "STOP",
+                "tilt_open": "OPEN_TILT",
+                "tilt_close": "CLOSE_TILT",
+                "tilt_stop": "STOP_TILT",
+            },
+        ),
+        (
+            "media_player",
+            "MediaPlayerEntityFeature",
+            {
+                "play": "PLAY",
+                "pause": "PAUSE",
+                "stop": "STOP",
+                "next": "NEXT_TRACK",
+                "previous": "PREVIOUS_TRACK",
+                "mute": "VOLUME_MUTE",
+                "on": "TURN_ON",
+                "off": "TURN_OFF",
+            },
+        ),
+        (
+            "vacuum",
+            "VacuumEntityFeature",
+            {"start": "START", "pause": "PAUSE", "stop": "STOP", "dock": "RETURN_HOME"},
+        ),
+    ],
+)
+def test_each_control_needs_the_feature_home_assistant_names_for_it(domain, enum, names):
+    features = getattr(importlib.import_module(f"homeassistant.components.{domain}"), enum)
+    assert {name: controls.PLAIN[domain][name].masks for name in names} == {
+        name: (int(features[feature]),) for name, feature in names.items()
+    }
+
+
+async def test_a_short_name_stands_for_a_long_id_in_keys_and_verbs(hass, home):
+    short = short_name(LONG)
+    assert (
+        controls.described(hass, hass.states.get(LONG))["verb"] == short and len(f"{short}.current_tilt_position") <= 32
+    )
+    assert controls.described(hass, hass.states.get("light.sofa"))["verb"] == "light.sofa"
+    assert controls.step(hass, f"{short}.toggle")["target"] == {"entity_id": LONG}
+    assert implied(hass, [f"{short}.brightness"]) == {
+        f"{short}.brightness": {"entity_id": LONG, "attribute": "brightness"}
+    }
+    assert named_entity(hass, "e.aaaaaa") is None
+
+
+async def test_what_an_entity_lacks_and_offers_is_told(hass, home):
+    told = {e: controls.described(hass, hass.states.get(e)) for e in HOME}
+    assert "position" in told["cover.plain"]["lacks"] and "lacks" not in told["scene.evening"]
+    assert told["climate.hall"]["choices"] == {"hvac_mode": ["off", "heat"]}
+    assert not {"cover.garage_1", "cover.skylight", "cover.everything", "lock.front_1", "sensor.t"} & {
+        e for e in told if "verb" in told[e]
+    }
+    assert controls.table("cover")["position"] == "0..100, shown by .current_position"
+    assert controls.table("climate")["hvac_mode.<word>"] == "a word of the entity's choices.hvac_mode"
+
+
+# --- both ends: the assistant's document, the person's keep, the panel's tap --------------------------------
+
+
+async def entry_of(ws, cloud, document: dict, link: str | None = None, **more) -> dict:
+    if link is None:
+        shown = await ok(ws, type=f"{T}/preview")
+        link = (await ok(ws, type=f"{T}/create", kind="trial", accepted=shown["sha"]))["link_id"]
+    got = await cloud.ask(proto.HISTORY_ADD, link_id=link, document=document, renderings=SHOT, **more)
+    return got["result"]
+
+
+async def keep(ws, entry: str, name: str = "Kept") -> tuple[dict, str]:
+    review = await ok(ws, type=f"{C}/review", entry_id=entry)
+    made = await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="new", name=name)
+    return review["pads"][0], made["files"][0]["file"]
+
+
+async def tap(hass, verb: str, **more) -> None:
+    fire(hass, "up/lumilang/emit", {"doc": "s", "v": verb, **more})
+    await hass.async_block_till_done()
+
+
+async def test_a_kept_screen_runs_its_controls_on_a_panel_and_nothing_before(
+    ws, hass, hass_ws_client, cloud, panel_entry, mqtt_mock, home, calls
+):
+    slider = {
+        "type": "slider",
+        "id": "p",
+        "value": {"$": "pos"},
+        "min": 0,
+        "max": 100,
+        "on": {"change": "cover.window_blind.position"},
+    }
+    document = screen(press("cover.window_blind.open"), press("scene.evening.activate", "c"), slider)
+    entry = await entry_of(ws, cloud, document, state={"pos": 1})
+    assert entry["findings"] == []
+    viewer = await hass_ws_client(hass)
+    await ok(viewer, type=f"{DOMAIN}/assist/preview", entry_id=entry["entry_id"], panel_id="disp-b2")
+    await tap(hass, "cover.window_blind.open")
+    assert not ran(calls)  # drawn and tried on a panel, not kept
+    await viewer.close()
+    await hass.async_block_till_done()
+    pad, file = await keep(ws, entry["entry_id"])
+    await tap(hass, "cover.window_blind.open")
+    assert not ran(calls)  # kept, not on the panel
+    assert pad["controls"] == [
+        {"entity_id": "cover.window_blind", "name": "window blind", "controls": ["open", "position"]},
+        {"entity_id": "scene.evening", "name": "evening", "controls": ["activate"]},
+    ]
+    kept = hass.data[FILES].screens[file].sidecar
+    assert kept["actions"] == {} and kept["claim"]["controls"] == "home"  # names, never a call the cloud wrote
+    await panel_entry.runtime_data.async_show_file(file)
+    assert json.loads(published(mqtt_mock, "dn/lumilang/state")[-1][0])["pos"] == 40  # the slider follows the blind
+    await tap(hass, "cover.window_blind.open")
+    await tap(hass, "scene.evening.activate")
+    await tap(hass, "cover.window_blind.position", value=70)
+    assert ran(calls) == [
+        ("cover.open_cover", {"entity_id": "cover.window_blind"}),
+        ("scene.turn_on", {"entity_id": "scene.evening"}),
+        ("cover.set_cover_position", {"entity_id": "cover.window_blind", "position": 70}),
+    ]
+    calls.clear()
+    await tap(hass, "light.sofa.toggle")  # a real control, not one of this screen
+    assert not ran(calls)
+
+
+async def test_what_the_entity_can_do_is_read_at_the_tap(ws, hass, cloud, panel_entry, home, calls):
+    _, file = await keep(ws, (await entry_of(ws, cloud, screen(press("cover.window_blind.open"))))["entry_id"])
+    await panel_entry.runtime_data.async_show_file(file)
+    hass.states.async_set("cover.window_blind", "open", {"supported_features": 15, "device_class": "door"})
+    await tap(hass, "cover.window_blind.open")
+    assert not ran(calls)
+
+
+async def test_a_row_and_a_component_take_their_verb_from_the_document(ws, hass, cloud, panel_entry, home, calls):
+    own = {"params": ["verb"], "root": press({"emit": {"param": "verb"}})}
+    fixed = {"params": [], "root": press("light.sofa.off")}
+    rows = {"type": "repeat", "count": 1, "binding": {"it": {"$": "rows"}}, "children": [press({"emit": "{it}"}, "r")]}
+    document = screen(
+        {"type": "own", "id": "a", "verb": "light.sofa.toggle"},
+        {"type": "fixed", "id": "f"},
+        rows,
+        components={"own": own, "fixed": fixed},
+    )
+    entry = await entry_of(ws, cloud, document, state={"rows": ["scene.evening.activate"]})
+    assert entry["findings"] == []
+    _, file = await keep(ws, entry["entry_id"])
+    await panel_entry.runtime_data.async_show_file(file)
+    for verb in ("light.sofa.toggle", "f.light.sofa.off", "scene.evening.activate", "light.sofa.on"):
+        await tap(hass, verb)
+    assert [s for s, _ in ran(calls)] == ["light.toggle", "light.turn_off", "scene.turn_on"]
+
+
+async def test_a_verb_read_from_a_row_runs_when_the_document_holds_it(ws, hass, cloud, panel_entry, home, calls):
+    rows = {"type": "repeat", "count": 1, "binding": {"it": {"$": "rows"}}, "children": [press({"emit": "{it}"}, "r")]}
+    entry = await entry_of(ws, cloud, screen(rows), state={"rows": ["scene.evening.activate"]})
+    _, file = await keep(ws, entry["entry_id"])
+    await panel_entry.runtime_data.async_show_file(file)
+    for verb in ("scene.evening.activate", "light.sofa.on"):
+        await tap(hass, verb)
+    assert [s for s, _ in ran(calls)] == ["scene.turn_on"]
+
+
+async def test_dead_buttons_reach_the_assistant_with_what_would_work(ws, hass, cloud, home):
+    document = screen(
+        press("blinds.up", "a"),
+        press("light.sofa.explode", "b"),
+        press("light.hidden_one.toggle", "c"),
+        press("cover.window_blind.position", "d"),
+        press("cover.garage_1.open", "e"),
+        press("light.sofa.toggle", "f"),
+    )
+    hass.states.async_set("light.hidden_one", "on")
+    shown = await ok(ws, type=f"{T}/preview", consent={"exclude": ["light.hidden_one"]})
+    link = await ok(
+        ws, type=f"{T}/create", kind="trial", accepted=shown["sha"], consent={"exclude": ["light.hidden_one"]}
+    )
+    entry = await entry_of(ws, cloud, document, link["link_id"])
+    dead = {f["path"]: f["message"] for f in entry["findings"] if f["id"] == "dead_control"}
+    assert list(dead) == [f"/root/children/{n}/on/tap" for n in range(5)]
+    said = list(dead.values())
+    assert "cover.window.open" in said[0] and "it has on, off, toggle" in said[1]
+    assert "no such entity" in said[2] and "no such entity" in said[4]  # not shared answers as not there
+    assert "position.50" in said[3]
+    review = await ok(ws, type=f"{C}/review", entry_id=entry["entry_id"])  # and the person, before keeping
+    assert sum(f["id"] == "dead_control" for f in review["pads"][0]["findings"]) == 4  # the lamp is theirs to see
+
+
+async def test_the_designs_own_tiles_are_no_dead_buttons_and_still_act_when_kept(ws, hass, cloud, panel_entry, calls):
+    link = await link_for(ws, d := await design(hass))
+    history = await ok(ws, type=f"{DOMAIN}/assist/list")
+    start = await ok(ws, type=f"{DOMAIN}/assist/get", entry_id=history["entries"][0]["id"])
+    entry = await entry_of(ws, cloud, start["document"], link)
+    assert not [f for f in entry["findings"] if f["id"] == "dead_control"], d
+    _, file = await keep(ws, entry["entry_id"])
+    assert hass.data[FILES].screens[file].sidecar["actions"]
+
+
+async def test_an_entity_that_goes_is_named_and_replaced_in_the_controls(ws, hass, cloud, panel_entry, home, calls):
+    _, file = await keep(ws, (await entry_of(ws, cloud, screen(press("light.sofa.toggle"))))["entry_id"])
+    panel = panel_entry.runtime_data
+    await panel.async_show_file(file)
+    hass.states.async_remove("light.sofa")
+    await hass.async_block_till_done()
+    assert [i for i in ir.async_get(hass).issues if "light.sofa" in i[1]]
+    await panel.async_replace_entity("light.sofa", "light.lamp")
+    await tap(hass, "light.lamp.toggle")
+    assert ran(calls) == [("light.toggle", {"entity_id": "light.lamp"})]
+
+
+async def test_the_assistant_learns_the_panels_as_far_as_the_person_shares(hass, ws, panel_entry):
+    devices = dr.async_get(hass)
+    device = devices.async_get(panel_entry.runtime_data.device_id)
+    devices.async_update_device(device.id, name_by_user="Wall", area_id=ar.async_get(hass).async_create("Hall").id)
+    glass = panel_entry.runtime_data.display
+
+    async def told(**consent) -> list[dict]:
+        return (await ok(ws, type=f"{T}/preview", consent=consent))["catalog"]["panels"]
+
+    size = {"board": f"{glass.w}x{glass.h}", "dpi": glass.dpi, "shape": glass.shape}
+    assert await told() == [size]
+    assert await told(names=True) == [{**size, "name": "Wall"}]
+    assert await told(areas=True) == [{**size, "area": "Hall"}]
+
+
+async def test_an_action_home_assistant_lacks_is_a_finding_at_any_depth(hass, home, calls):
+    steps = [{"if": [], "then": [{"action": "light.nonsense"}]}, {"action": "light.toggle"}, {"action": "{{ x }}"}]
+    found = await catalog.findings(hass, catalog.normalise({}, {"light": 1}), screen(), {"go": steps})
+    assert [f["message"] for f in found] == ["go: there is no action light.nonsense"]
+
+
+async def test_a_kept_screen_is_listed_and_put_on_a_panel_in_one_step(
+    ws, hass, cloud, panel_entry, hass_ws_client, hass_read_only_access_token, home, calls
+):
+    _, file = await keep(ws, (await entry_of(ws, cloud, screen(press("light.sofa.toggle"))))["entry_id"])
+    assert await ok(ws, type=f"{DOMAIN}/screens/list") == {"screens": [{"file": file, "origin": "assistant"}]}
+    shown = await ok(ws, type=f"{DOMAIN}/screens/assign", file=file, panel_ids=["disp-b2"])
+    assert shown["panels"][0]["file"] == file and shown["reports"] == {"disp-b2": None}
+    await tap(hass, "light.sofa.toggle")
+    assert ran(calls) == [("light.toggle", {"entity_id": "light.sofa"})]
+    gone = await call(ws, type=f"{DOMAIN}/screens/assign", file="nope.lumi.json", panel_ids=["disp-b2"])
+    assert gone["error"]["translation_key"] == "no_screen"
+    guest = await hass_ws_client(hass, hass_read_only_access_token)
+    for op, ask in (("list", {}), ("assign", {"file": file, "panel_ids": []})):
+        assert (await call(guest, type=f"{DOMAIN}/screens/{op}", **ask))["error"]["code"] == "unauthorized"

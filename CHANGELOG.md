@@ -7,6 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ### Added
 - A panel's firmware updates from Home Assistant: a release that ships panel firmware gives each panel it fits an update entity (*Firmware update*), which installs the signed image over the home network with one press and shows the progress, a rollback's reason or the panel's refusal. Such a panel then asks no online store. This version ships no firmware yet, so nothing changes until one does.
 - A panel that shows a pairing code is listed under *Displays → Panels*, and its code is entered there.
+- Screens your own assistant drew now work: once you keep one and put it on a panel, its buttons and sliders operate your blinds, lights, fans, heating, players, scenes and more, and sliders follow the device. The assistant only names what a button does; Home Assistant decides what that is, and shows you the list before you keep the screen. Locks, alarms, garage doors, doors, gates and windows stay out of it for now. A screen you kept before this version has to be kept again for its buttons to work.
+- After *Keep as a screen*, one press shows the screen on a panel. *Change design* lists kept screens and installed ones too.
+- An assistant is told which buttons would do nothing, so that it can repair them, and which panel sizes you have. A panel's name and room are shared only where you share names and rooms.
 
 ### Changed
 - *Install a panel* sends you to https://lumilang.ai/install/, where panels are installed. The installed panel then appears in Home Assistant, and you add it with the code it shows; you choose its design afterwards. The dialog no longer lists boards or makes an install link. Links made earlier keep working.
@@ -25,6 +28,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - A stranger on the network can no longer push a waiting panel off the list, nor speak for a panel that is added.
 
 ### Fixed
+- Colours and fonts written directly on an element of a document are drawn; a panel ignored them.
 - A store design shows an input you connected to nothing as missing, no longer with the design's sample value as if it were a reading of your home (HA-76). What only the design's own controls write, such as a view switch, still starts as the design says. Designs installed with 0.3.0 follow after the update; until then they keep showing the samples.
 - A browser panel no longer asks for a file the integration does not ship (`draw_mode.js`, a 404 in the console at every start).
 - Choosing a panel model shows no price while only one model has one.

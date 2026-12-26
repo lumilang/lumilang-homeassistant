@@ -681,6 +681,9 @@
     "no_design": {
       "message": "Es gibt kein Design {design_id}."
     },
+    "no_screen": {
+      "message": "Es gibt keine Bildschirmdatei {file}, oder sie konnte nicht geladen werden; Einstellungen → Reparaturen nennt den Grund."
+    },
     "no_panel_to_replace": {
       "message": "Es gibt kein Panel {panel_id}, das ersetzt werden könnte."
     },

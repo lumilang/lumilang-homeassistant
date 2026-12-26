@@ -269,6 +269,8 @@ export interface Panel {
   last_seen?: string | null;
   design_id?: string | null;
   screen?: string | null;
+  /** The screen file it shows, where a file put its screen there. */
+  file?: string | null;
   board: string | null;
   fw?: string | null;
   virtual?: boolean;
@@ -281,6 +283,9 @@ export interface Panel {
   /** The glass it announced: its size, and the features (`caps`) a document for it may use. */
   display?: { w: number; h: number; dpi?: number; shape?: string; caps?: string[] } | null;
 }
+
+/** A screen file a panel can show: kept from an assistant, installed from the store, or written by hand. */
+export interface ScreenFile { file: string; origin: "assistant" | "store" | "file" }
 
 /** Why a panel the broker shows can't be added by hand (seen.py). */
 export type FoundReason = "no_remote" | "version" | "unreadable" | "no_announce" | "install_link";
@@ -377,6 +382,8 @@ export interface ClaimPad {
     texts_removed: string[];
   } | null;
   introduced: { entity_id: string; problem: "unknown_entity" | "safety" | null }[];
+  /** What the kept screen operates: each entity with the controls its document names (controls.py). */
+  controls?: { entity_id: string; name: string; controls: string[] }[];
   /** State keys bound to nothing: saved with sample or empty state. */
   needs_entity: string[];
   findings: { id: string; path: string; severity: string; message: string; page?: string }[];
@@ -681,6 +688,10 @@ export interface Api {
   compile(design: Design, board?: string, opts?: { page?: number; preview?: boolean; glass?: "light" | "dark"; caps?: string[] }): Promise<Compiled>;
   /** Each panel shows the design (compiled for its own glass) and follows its saves. */
   assign(designId: string, panelIds: string[]): Promise<Panel[]>;
+  /** The screen files a panel can show; absent: the integration predates it. */
+  listScreens?(): Promise<ScreenFile[]>;
+  /** Each panel shows the screen file and follows its saves; rejects with the reason where a panel can't. */
+  assignScreen?(file: string, panelIds: string[]): Promise<Panel[]>;
   /** Each panel goes back to its room screen. */
   unassign(panelIds: string[]): Promise<Panel[]>;
   listPanels(): Promise<Panel[]>;

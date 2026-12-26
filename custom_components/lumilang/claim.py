@@ -34,7 +34,7 @@ from homeassistant.util.hass_dict import HassKey
 from homeassistant.util.yaml import dump, parse_yaml
 import voluptuous as vol
 
-from . import assistant_document, catalog, messages, pictures, relay_protocol as proto
+from . import assistant_document, catalog, controls, messages, pictures, relay_protocol as proto
 from .account import AccountError, linked
 from .ai import SETTINGS
 from .assist_history import HISTORY
@@ -44,7 +44,7 @@ from .designs import DESIGNS
 from .files import DOC_SUFFIXES, FILES, SCREENS_DIR, SIDECAR, SIDECAR_SCHEMA, templated
 from .health import HEALTH
 from .link import ASSISTANTS, MAX_PAD
-from .lumilang import LumiLangError, parse_document, state_keys, written_keys
+from .lumilang import LumiLangError, emit_verbs, parse_document, state_keys, written_keys
 from .relay import RelayError, address_problem
 from .spec import PAGE_KEY
 from .write_out import async_readable
@@ -402,11 +402,19 @@ class Claims:
                 raise ClaimError("no_entry")
             kind, state = "entry", entry.get("state") if isinstance(entry.get("state"), dict) else {}
             try:
-                pads = [Pad("entry", "", None, [("main", parse_document(entry["document"]))], {"state": dict(state)})]
+                document = parse_document(entry["document"])
             except LumiLangError as err:
                 raise ClaimError("bad_pad") from err
             live = next((x for x in links.grants.values() if x.id[:8] == entry["link"]), None)
             origin = proto.origin_tag(live.origin["id"], live.origin["rev"]) if live and live.origin else None
+            # An entry is a document alone: what the design it started from does goes with it, as a pad brings it back.
+            own, keys, verbs = await self._own(origin), state_keys(document), emit_verbs(document)
+            side = {
+                "bindings": {k: b for k, b in own["bindings"].items() if k in keys},
+                "actions": {v: a for v, a in own["actions"].items() if v in verbs},
+                "state": dict(state),
+            }
+            pads = [Pad("entry", "", origin, [("main", document)], side)]
         elif link_id is not None:
             if link_id not in links.grants:
                 raise ClaimError("gone")
@@ -434,7 +442,10 @@ class Claims:
             docs = [await async_readable(self.hass, d) for _, d in pad.docs]  # judged below as a panel gets them
             keys = {k for d in docs for k in state_keys(d) - written_keys(d)} - set(own)
             numeric = {k for d in docs for k in numeric_keys(d)}
-            if found := implied(self.hass, keys, numeric):
+            found = implied(self.hass, keys, numeric)
+            for d in docs:  # and a slider's or a drag's own key to what its control sets
+                found |= controls.shown_by(self.hass, d)
+            if found:
                 pad.sidecar = {**pad.sidecar, "bindings": {**found, **own}}
             for slug, doc in pad.docs:
                 if why := await assistant_document.async_refusal(self.hass, doc, pad.sidecar):
@@ -445,15 +456,7 @@ class Claims:
 
     async def _own(self, origin: str | None) -> dict[str, Any]:
         """The bindings and actions Home Assistant compiles for the design a pad started from, none once it changed."""
-        ref = proto.origin_ref(origin)
-        try:
-            design = self.hass.data[DESIGNS].get(ref["id"]) if ref else None
-            # Tiles are named by position: after an edit `t0` may be another device.
-            design = await self.hass.data[ASSISTANTS].pad(ref["id"]) if design and design["rev"] == ref["rev"] else None
-        except RelayError:  # the design is gone, or has outgrown a pad
-            design = None
-        own = (design or {}).get("sidecar") or {}
-        checked = SIDECAR_SCHEMA({k: own[k] for k in ("bindings", "actions") if k in own})
+        checked = SIDECAR_SCHEMA(await self.hass.data[ASSISTANTS].own_sidecar(proto.origin_ref(origin)))
         return {k: checked[k] for k in ("bindings", "actions")}
 
     async def _keep_own(self, pad: Pad) -> None:
@@ -494,6 +497,7 @@ class Claims:
             found: list[dict[str, str]] = []
             for slug, doc in pad.docs:
                 side = {key: pad.sidecar.get(key) for key in ("state", "bindings")}
+                side["handled"] = pad.sidecar.get("actions") or {}
                 found += [{**f, "page": slug} for f in await catalog.findings(self.hass, everything, doc, **side)]
             diff = difference(self.hass, current, pad) if current is not None else None
             introduced = set(diff["entities_added"]) if diff else _ids(self.hass, [d for _, d in pad.docs])
@@ -506,6 +510,7 @@ class Claims:
             docs = [await async_readable(self.hass, d) for _, d in pad.docs]
             needs = sorted({k for d in docs for k in state_keys(d) - written_keys(d)} - bound)
             errors = sum(f["severity"] == "error" for f in found)
+            names = {v: n for d in docs for v, n in controls.names_in(d, pad.sidecar.get("state")).items()}
             out.append(
                 {
                     "pad_id": pad.pad_id,
@@ -515,6 +520,7 @@ class Claims:
                     "introduced": [
                         {"entity_id": e, "problem": problem.get(e)} for e in sorted(introduced)[: SHOWN * 5]
                     ],
+                    "controls": controls.listed(self.hass, names)[: SHOWN * 5],
                     "needs_entity": needs[: SHOWN * 5],
                     "findings": found[: SHOWN * 5],
                     "errors": errors,
@@ -569,6 +575,7 @@ class Claims:
                         "source": pending.kind,
                         "at": at,
                         "actions": "design",
+                        "controls": "home",
                         **({"origin": pad.origin} if pad.origin else {}),
                     },
                     "bindings": pad.sidecar.get("bindings") or {},

@@ -84,6 +84,8 @@ CLAIM_PIN = vol.Schema(
         vol.Optional("origin"): vol.All(str, vol.Length(max=200)),
         # Its actions and templates were held against the design it started from; without it, whose they are is unknown.
         vol.Optional("actions"): "design",
+        # A person kept it knowing what it operates: the controls its document names run (controls.py).
+        vol.Optional("controls"): "home",
     }
 )
 

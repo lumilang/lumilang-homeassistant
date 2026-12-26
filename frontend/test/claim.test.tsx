@@ -81,4 +81,20 @@ describe("Keep as a screen (HA-82)", () => {
     mount(REVIEW, { claimReview: vi.fn(async () => { throw new Error("This claim link is unknown, expired, or already used."); }) });
     await screen.findByText(/unknown, expired, or already used/);
   });
+
+  it("names what the screen will operate, and after keeping puts it on a panel with one press", async () => {
+    const panels = [{ panel_id: "a", name: "Hall", status: "online", file: null }, { panel_id: "b", name: "Bath", status: "online", file: null }];
+    const api = mount({ ...REVIEW, pads: [{ ...REVIEW.pads[0], controls: [{ entity_id: "cover.blind", name: "Blind", controls: ["open", "position"] }] }] }, {
+      listPanels: vi.fn(async () => panels),
+      assignScreen: vi.fn(async () => panels.map((p) => (p.panel_id === "b" ? { ...p, file: "kitchen.lumi.json" } : p))),
+    });
+    await screen.findByText(/open, position/);
+    fireEvent.click(screen.getAllByText("Keep as a screen").find((e) => e.tagName === "BUTTON")!);
+    await screen.findByText("Show kitchen on a panel now:");
+    expect(api.assignScreen).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Bath"));
+    await screen.findByText("Bath shows it");
+    expect(api.assignScreen).toHaveBeenCalledWith("kitchen.lumi.json", ["b"]);
+    expect(screen.getByText("Hall").tagName).toBe("BUTTON");
+  });
 });

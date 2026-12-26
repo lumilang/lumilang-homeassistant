@@ -131,6 +131,24 @@ async def async_problems(hass: HomeAssistant, actions: dict[str, Any], document:
     return [m for _, m in problems(actions, lambda s: service_fields(hass, descriptions, s), document)]
 
 
+def missing_actions(hass: HomeAssistant, actions: dict[str, Any]) -> list[str]:
+    """What the action sequences name, at any depth, that HA lacks: a tap would fail on it. A templated name is left
+    to the tap, a call mapping to problems()."""
+
+    def named(value: Any) -> list[str]:
+        if isinstance(value, dict):
+            own = [value[k] for k in ("action", "service") if isinstance(value.get(k), str)]
+            return own + [n for k, v in value.items() if k not in ("data", "target", "variables") for n in named(v)]
+        return [n for v in value for n in named(v)] if isinstance(value, list) else []
+
+    return [
+        f"{verb}: there is no action {name}"
+        for verb, steps in actions.items()
+        for name in dict.fromkeys(named(steps))
+        if "{" not in name and not hass.services.has_service(*name.partition(".")[::2])
+    ]
+
+
 def script_service(hass: HomeAssistant, reg: er.RegistryEntry | None) -> dict[str, Any] | None:
     """A script's own service and its fields (`script.<its id>`): what running it with its fields calls."""
     if reg is None or reg.domain != "script":

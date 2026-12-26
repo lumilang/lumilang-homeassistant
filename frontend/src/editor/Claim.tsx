@@ -2,8 +2,9 @@
  * added and what still needs an entity, then replaces an earlier copy (undo kept) or saves a new one. The result is a
  * screen file pair, never a tile design.  @req HA-82 */
 import { useEffect, useState } from "preact/hooks";
-import type { ClaimPad, ClaimResult, ClaimReview, ClaimSource } from "../api/types";
+import type { ClaimPad, ClaimResult, ClaimReview, ClaimSource, Panel } from "../api/types";
 import { useApp } from "../context";
+import { screenName } from "../home/PanelRow";
 import type { T } from "../i18n";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
@@ -38,6 +39,16 @@ function Pad({ pad, t }: { pad: ClaimPad; t: T }) {
       ) : (
         <p>{t("claim.none")}</p>
       )}
+      {pad.controls && (
+        <>
+          <p class="muted">{t("claim.controls")}</p>
+          {pad.controls.length ? (
+            <ul class="plain">{pad.controls.map((c) => <li>{c.name} <code>{c.entity_id}</code>: {c.controls.join(", ")}</li>)}</ul>
+          ) : (
+            <p>{t("claim.controls_none")}</p>
+          )}
+        </>
+      )}
       {pad.needs_entity.length > 0 && (
         <>
           <p class="muted">{t("claim.needs_entity")}</p>
@@ -48,6 +59,32 @@ function Pad({ pad, t }: { pad: ClaimPad; t: T }) {
       {pad.skipped.length > 0 && <p class="muted">{t("claim.skipped", { n: pad.skipped.length })}</p>}
       {pad.problems.length > 0 && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("claim.damaged", { files: pad.problems.join(", ") })}</span></div>}
     </section>
+  );
+}
+
+/** The step after keeping: each kept screen on a panel with one press. */
+function ShowKept({ files }: { files: ClaimResult["files"] }) {
+  const { api, t, toast } = useApp();
+  const [panels, setPanels] = useState<Panel[] | null>(null);
+  useEffect(() => { if (api.assignScreen) api.listPanels().then(setPanels).catch(() => {}); }, []);
+  if (!panels || !api.assignScreen) return null;
+  if (!panels.length) return <p>{t("claim.no_panel")}</p>;
+  const show = async (file: string, panel: Panel) => {
+    try { setPanels(await api.assignScreen!(file, [panel.panel_id])); } catch (e: any) { toast(t("common.error", { reason: e?.message ?? String(e) })); }
+  };
+  return (
+    <>
+      {files.map(({ file }) => (
+        <section>
+          <p>{t("claim.show_on", { file: screenName(file) })}</p>
+          <div class="row" style={{ flexWrap: "wrap" }}>
+            {panels.map((p) => (p.file === file
+              ? <span class="chip ok" role="status">{t("claim.shown_on", { panel: p.name })}</span>
+              : <button class="btn" onClick={() => show(file, p)}>{p.name}</button>))}
+          </div>
+        </section>
+      ))}
+    </>
   );
 }
 
@@ -104,6 +141,7 @@ export function Claim({ source, onClose, onDone }: { source: ClaimSource; onClos
         <>
           <p>{t("claim.saved", { n: done.files.length, folder: done.folder })}</p>
           <ul class="plain">{done.files.map((f) => <li><code>{f.file}</code></li>)}</ul>
+          <ShowKept files={done.files} />
           {done.handed_over === false && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("claim.not_told")}</span></div>}
           {done.undo.map((stem) => <button class="btn text" onClick={() => undo(stem)}>{t("claim.undo", { name: stem })}</button>)}
         </>

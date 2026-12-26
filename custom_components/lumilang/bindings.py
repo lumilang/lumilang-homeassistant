@@ -41,10 +41,12 @@ A binding is one of
 from __future__ import annotations
 
 import asyncio
+import base64
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import timedelta
-from functools import partial
+from functools import lru_cache, partial
+import hashlib
 import logging
 import math
 import re
@@ -52,7 +54,7 @@ from typing import Any
 
 from homeassistant.components.weather import WeatherEntityFeature
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.core import Event, EventStateChangedData, HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError, TemplateError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import (
@@ -298,6 +300,24 @@ def numeric_keys(document: Any) -> set[str]:
     return found
 
 
+SHORT = re.compile(r"e\.[a-z2-7]{6}")  # an entity's short name; no Home Assistant domain is `e`
+
+
+@lru_cache(maxsize=4096)
+def short_name(entity_id: str) -> str:
+    """The name that stands for an entity where a state key or a verb has no room for its id: always the same one."""
+    digest = hashlib.sha256(entity_id.encode()).digest()
+    return f"e.{base64.b32encode(digest[:5]).decode().lower()[:6]}"
+
+
+def named_entity(hass: HomeAssistant, name: str) -> State | None:
+    """The entity an id or a short name means; none for a short name two entities share."""
+    if not SHORT.fullmatch(name):
+        return hass.states.get(name)
+    found = [e for e in hass.states.async_entity_ids() if short_name(e) == name]
+    return hass.states.get(found[0]) if len(found) == 1 else None
+
+
 def implied(
     hass: HomeAssistant, keys: Iterable[str], numeric: set[str] | frozenset[str] = frozenset()
 ) -> dict[str, Any]:
@@ -305,11 +325,12 @@ def implied(
     its state) or one of its attributes (`light.kitchen.brightness`): an assistant's document binds entity ids and
     carries no bindings, so without these a panel (and Try it) would get no value for them. A two-state entity reads
     1 or 0 where the document reads the key as a number (`numeric`, numeric_keys), else HA's word for it (`on`); a
-    number reads as a number. A key that names nothing here is left out (its sample value, if any, stays)."""
+    number reads as a number; an entity's short name stands for its id. A key that names nothing here is left out (its
+    sample value, if any, stays)."""
     out: dict[str, dict[str, Any]] = {}
     for key in keys:
         parts = key.split(".")
-        if len(parts) not in (2, 3) or (st := hass.states.get(".".join(parts[:2]))) is None:
+        if len(parts) not in (2, 3) or (st := named_entity(hass, ".".join(parts[:2]))) is None:
             continue
         if len(parts) == 3:
             if parts[2] in st.attributes:

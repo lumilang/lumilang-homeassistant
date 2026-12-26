@@ -437,7 +437,9 @@ async def test_the_default_consent_has_values_but_no_name_no_safety_no_secret(ws
     light = next(e for e in shown["catalog"]["entities"] if e["entity_id"] == "light.kitchen")
     assert light["attributes"] == ["brightness", "secret_note"]
     assert next(e for e in shown["catalog"]["entities"] if e["entity_id"] == CANARY)["unit"] == "°C"
-    assert [s["service"] for s in shown["catalog"]["services"]] == ["light.turn_on"]  # lock.unlock stays off
+    # What a kept screen may do is a name, never a service; a lock's is never one.
+    assert "services" not in shown["catalog"] and "lock" not in shown["catalog"]["controls"]
+    assert light["verb"] == "light.kitchen" and shown["catalog"]["controls"]["light"]["toggle"] == ""
     assert shown["pad"] is None
 
 
@@ -458,7 +460,7 @@ async def test_names_areas_and_safety_are_opt_in(ws):
     shown = await ok(ws, type=f"{T}/preview", consent={"names": True, "safety": ["lock"], "exclude": [CANARY]})
     entities = {e["entity_id"]: e for e in shown["catalog"]["entities"]}
     assert entities["light.kitchen"]["name"] == "Kitchen" and "lock.front" in entities and CANARY not in entities
-    assert any(s["service"] == "lock.unlock" for s in shown["catalog"]["services"])
+    assert "verb" not in entities["lock.front"]  # its state may be shown, nothing operates it
 
 
 async def test_a_cloud_address_that_is_no_address_no_account_and_non_admins(

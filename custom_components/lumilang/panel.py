@@ -42,6 +42,7 @@ import voluptuous as vol
 from . import (
     assistant_document,
     control,
+    controls,
     display as displays,
     firmware,
     legacy,
@@ -281,6 +282,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._layered = False  # the document last sent carries an alert's layer (shown or hidden)
         self._bindings: BindingSet | None = None
         self._actions: dict[str, Script] = {}
+        self._controls: dict[str, str] = {}  # a kept screen's verbs that name an entity's control (controls.py)
         self._verbs: set[str] | None = set()  # what the document on the glass may emit; None: not known before it does
         self._state: dict[str, Any] = {}
         self._pending: dict[str, Any] = {}
@@ -535,7 +537,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             e
             for b in (self._bindings.bindings if self._bindings else [])
             if (e := b.entity_id or b.forecast or b.history or b.subject)
-        }
+        } | controls.entities(self.hass, self._controls)
 
     @callback
     def _check_missing(self) -> None:
@@ -584,7 +586,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 screen["bindings"],
                 screen["state"],
                 screen["actions"],
-                extra={k: screen[k] for k in ("assistant", "stopped") if k in screen},
+                extra={k: screen[k] for k in ("assistant", "stopped", "controls") if k in screen},
                 file=self.file,
             )
 
@@ -1135,7 +1137,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 self.system_verbs_dropped,
             )
             return
-        if self._verbs is not None and emit["v"] not in self._verbs and emit["v"] not in PAGE_VERBS:
+        known = (*PAGE_VERBS, *self._controls)
+        if self._verbs is not None and emit["v"] not in self._verbs and emit["v"] not in known:
             # HA-26: a panel acts only through its screen's verbs, so a spoofed or rooted one reaches nothing else.
             _LOGGER.warning("%s emitted %s, a verb its screen does not declare: nothing runs", self.panel_id, emit["v"])
             return
@@ -1198,8 +1201,13 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 self._waits.start(tid, data["entity_id"], context, value)
                 self._lead_until = self.hass.loop.time() + LEAD_FOR
             self.hass.async_create_task(self._run(script, variables, context, tid if waits else None), eager_start=True)
+        elif name := self._controls.get(emit["v"]):
+            control, variables = controls.Control(self.hass, name), {"verb": emit["v"], "value": emit.get("value")}
+            self.hass.async_create_task(self._run(control, variables, Context(), None), eager_start=True)
 
-    async def _run(self, script: Script, variables: dict[str, Any], context: Context, waiting: str | None) -> None:
+    async def _run(
+        self, script: Script | controls.Control, variables: dict[str, Any], context: Context, waiting: str | None
+    ) -> None:
         shown = self.screen  # a script's run may outlast it
         try:
             await script.async_run(variables, context)
@@ -1530,7 +1538,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     ) -> dict[str, Any] | None:
         """Show `document`, a stored screen's own or the written-out one, with what is known of who made it."""
         file, bindings, actions = screen.get("file"), screen.get("bindings") or {}, screen.get("actions") or {}
-        marks = {k: screen[k] for k in ("assistant", "stopped", "store") if k in screen}
+        marks = {k: screen[k] for k in ("assistant", "stopped", "store", "controls") if k in screen}
         state = screen.get("state") or {}
         if file and "assistant" not in marks:  # stored before its origin was: an assistant's as likely as the person's
             own = {k: b for k, b in bindings.items() if not templated(b)}
@@ -1612,7 +1620,11 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             side.get("actions"),
             wait=wait,
             previous=previous,
-            extra={"assistant": "claim" in side, "store": "store" in side},
+            extra={
+                "assistant": "claim" in side,
+                "store": "store" in side,
+                "controls": "controls" in (side.get("claim") or {}),
+            },
             file=name,
             automatic=automatic,
             refresh=refresh,
@@ -1888,6 +1900,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         # A verb the document cannot emit gets no script: a panel that sends it anyway is not answered (HA-26).
         runs = acts if verbs is None else {v: a for v, a in acts.items() if v not in unknown}
         self._actions = action_scripts(self.hass, runs, self.panel_id)
+        self._controls = controls.names_in(doc, state) if (extra or {}).get("controls") else {}
         size = (self.display.w, self.display.h)
         self._bindings = BindingSet(self.hass, parsed, self._bound_changed, size)
         sends = not held_back and (republish or wait or (glass is not doc and not self._layered))
@@ -1969,7 +1982,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._rotate_unsub()
             self._rotate_unsub = None
         self._pending = {}
-        self._actions = {}
+        self._actions, self._controls = {}, {}
         self._verbs = set()
         self._waits.stop()
 
