@@ -1,6 +1,7 @@
 name: e2e
 on:
   pull_request:
+  merge_group:  # the required checks report in the merge queue
   push:
     branches: [main]
   schedule:
@@ -24,10 +25,10 @@ jobs:
         ha: ["2026.2.0", "2026.9.4"]
     name: e2e (HA ${{ matrix.ha }})
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       # Built once a node and week (lumilang/.github actions/pyenv).
       - &python
-        uses: lumilang/.github/actions/pyenv@v1.1.0
+        uses: lumilang/.github/actions/pyenv@5a7011e8d0c29d446c98316bd930885569cbb8fb # v1.1.0
         with:
           python-version: "3.13"
           requirements: harness/requirements.txt
@@ -45,7 +46,7 @@ jobs:
           echo "key=e2e-images-$(echo "$refs" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       # The images, kept in the Actions cache.
       - id: cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: /tmp/e2e-images.tar
           key: ${{ steps.images.outputs.key }}
@@ -62,7 +63,7 @@ jobs:
       - if: steps.cache.outputs.cache-hit != 'true'
         run: docker save -o /tmp/e2e-images.tar ${{ steps.images.outputs.refs }}
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: e2e-logs-${{ matrix.ha }}
           retention-days: 3
@@ -74,7 +75,7 @@ jobs:
     timeout-minutes: 10
     name: from zero (an empty Home Assistant)
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - *python
       - *chromium
       - run: scripts/from-zero.sh
@@ -82,7 +83,7 @@ jobs:
           E2E_BACKEND: compose
           E2E_ARTIFACTS: from-zero-logs
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: from-zero-logs
           retention-days: 3
