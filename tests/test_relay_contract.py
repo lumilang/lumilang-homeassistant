@@ -1,4 +1,4 @@
-"""The hub's recorded requests and answers (private-server, contract/assistant-grants.json), replayed against the fake
+"""The hub's recorded requests and answers (the server's contract/assistant-grants.json), replayed against the fake
 cloud the other tests use: a fake that accepts what the hub refuses would keep them green over a broken connection."""
 
 # ruff: noqa: F811
