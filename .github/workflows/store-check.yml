@@ -1,4 +1,4 @@
-# The public store, read daily by the parser on main (scripts/store_check.py): a design no install accepts, an empty list
+# The public store, read daily by the integration's own code on main (scripts/store_check.py): a design no install accepts, an empty list
 # or a store that does not answer turns the run red and opens one issue, which closes when all is well again.
 # Never on a pull request: the store's content must not turn one red.
 name: store check
@@ -21,11 +21,14 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: lumilang/.github/actions/pyenv@v1.1.0
         with:
           python-version: "3.14"
           requirements: tests/requirements/ha-2026.9.txt
       - id: check
+        timeout-minutes: 5  # under the job's, so a store that never ends still gets its issue
         run: python scripts/store_check.py --report "$RUNNER_TEMP/report.md"
       - if: always() && steps.check.outcome != 'skipped'
         uses: actions/github-script@v7
