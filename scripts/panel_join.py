@@ -29,7 +29,7 @@ from cpace_panel import PanelExchange  # noqa: E402
 from panel_emulator import parse_display  # noqa: E402
 
 SERVICE = "_lumilang._tcp.local."
-TRIES = 3  # codes typed wrong before the glass shows new digits
+TRIES = 3  # exchanges with one code before the glass shows new digits
 
 
 def stamp(*words: Any) -> None:
@@ -52,6 +52,8 @@ def find() -> tuple[str, int, dict[str, str]]:
     browser = ServiceBrowser(asking, SERVICE, handlers=[changed])
     try:
         return rows.get(timeout=30)
+    except queue.Empty:
+        raise SystemExit("no Home Assistant that pairs by code answered") from None
     finally:
         browser.cancel()
         asking.close()
@@ -73,7 +75,14 @@ def pair(ident: str, announce: dict[str, Any], host: str, port: int, txt: dict[s
         stamp("code", code[:3], code[3:], "for", txt.get("name"))
         return code, nonce
 
-    link.on_connect = lambda client, *_rest: (client.subscribe(f"disp/{ident}/dn/adopt", 1), heard.put(""))
+    def connected(client: paho.Client, _data: Any, _flags: Any, reason: Any, _more: Any = None) -> None:
+        if reason.is_failure:
+            stamp("refused", reason)  # its last session may linger: paho dials again
+            return
+        client.subscribe(f"disp/{ident}/dn/adopt", 1)
+        heard.put("")
+
+    link.on_connect = connected
     link.on_message = lambda _client, _data, message: heard.put(message.payload.decode())
     link.connect(host, port, 30)
     link.loop_start()
@@ -96,7 +105,7 @@ def pair(ident: str, announce: dict[str, Any], host: str, port: int, txt: dict[s
                 link.loop_stop()
                 return login
             stamp("wrong code", tries)
-            if tries == TRIES:
+            if tries >= TRIES:
                 (code, nonce), tries = show(), 0
 
 
@@ -108,7 +117,8 @@ def main() -> None:
         announce["display"] = parse_display(options["--display"])
     login = pair(ident, announce, *find())
     where = urlsplit(login["uri"])
-    assert where.hostname and where.port
+    if where.scheme != "ws" or not where.hostname or not where.port:
+        raise SystemExit(f"the emulator dials ws:// with a port, not {login['uri']}")
     environment = os.environ | {
         "MQTT_HOST": where.hostname,
         "MQTT_PORT": str(where.port),

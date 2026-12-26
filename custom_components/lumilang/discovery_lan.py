@@ -26,7 +26,7 @@ import re
 import secrets
 from typing import Any
 
-from homeassistant.config_entries import SOURCE_IGNORE
+from homeassistant.config_entries import SOURCE_IGNORE, ConfigEntry
 from homeassistant.const import EVENT_CORE_CONFIG_UPDATE, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers import discovery_flow, issue_registry as ir
@@ -37,7 +37,18 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 
 from . import endpoints, pairing, wslink
-from .const import CONF_BROKER, CONF_LOGIN, CONF_TRANSPORT, DOMAIN, TOPIC_ROOT, TRANSPORT_WS, UP_ANNOUNCE
+from .const import (
+    CONF_ANNOUNCE,
+    CONF_BROKER,
+    CONF_LOGIN,
+    CONF_PANEL_ID,
+    CONF_TRANSPORT,
+    DOMAIN,
+    INSTALLS_KEY,
+    TOPIC_ROOT,
+    TRANSPORT_WS,
+    UP_ANNOUNCE,
+)
 from .transport import read_announce, read_message
 
 _LOGGER = logging.getLogger(__name__)
@@ -403,11 +414,11 @@ class LanJoin:
         self._cancel(waiting)
         self.state.link.pairing.discard(panel_id)  # it signs in with the new login next
         async_dispatcher_send(self.hass, SIGNAL_WAITING)
-        async_call_later(self.hass, ENTRY_WITHIN, partial(self._settle, account, panel_id))
+        async_call_later(self.hass, ENTRY_WITHIN, partial(self._settle, account, panel_id, waiting.announce))
         await self.state.secrets.async_only(account, panel_id)
         return account
 
-    async def _settle(self, account: str, panel_id: str, _now: Any) -> None:
+    async def _settle(self, account: str, panel_id: str, announce: dict[str, Any], _now: Any) -> None:
         """The dialog was closed while the panel checked the code. A panel that is added keeps its entry, with the login
         it has now; for a new one no entry came of it, so its login ends too."""
         if self.state.secrets.bound(account) != panel_id:
@@ -417,11 +428,18 @@ class LanJoin:
             await self.state.secrets.async_revoke(account)
             await self.state.link.async_close(panel_id)
         elif entry.data.get(CONF_LOGIN) != account:
-            data = {key: value for key, value in entry.data.items() if key != CONF_BROKER}
-            self.hass.config_entries.async_update_entry(
-                entry, data=data | {CONF_TRANSPORT: TRANSPORT_WS, CONF_LOGIN: account}
-            )
-            self.hass.config_entries.async_schedule_reload(entry.entry_id)
+            await async_give_login(self.hass, entry, account, announce)
+
+
+async def async_give_login(hass: HomeAssistant, entry: ConfigEntry, login: str, announce: dict[str, Any]) -> None:
+    """The entry of a panel that paired again, wherever it dialed before: its new login; an install's old one ends."""
+    old = entry.data.get(CONF_LOGIN)
+    data = {key: value for key, value in entry.data.items() if key != CONF_BROKER}
+    data |= {CONF_TRANSPORT: TRANSPORT_WS, CONF_LOGIN: login, CONF_ANNOUNCE: announce}
+    hass.config_entries.async_update_entry(entry, data=data)
+    hass.config_entries.async_schedule_reload(entry.entry_id)
+    if old and old != login and (installs := hass.data.get(INSTALLS_KEY)):
+        await installs.async_revoke(entry.data[CONF_PANEL_ID], old)
 
 
 async def async_join(hass: HomeAssistant, panel_id: str, code: str, connection: str | None = None) -> str | JoinEnd:

@@ -312,7 +312,7 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
         announce = adopt["announce"]
         await self.async_set_unique_id(announce["id"], raise_on_progress=False)
         self._abort_if_unique_id_configured()
-        await self._async_announced(announce, info.get("transport", TRANSPORT_WS), None)
+        await self._async_announced(announce, TRANSPORT_WS, None)
         login = info.get("login")
         self._extra = {CONF_DESIGN: adopt.get("design_id"), CONF_LOGIN: login if isinstance(login, str) else None}
         return self._create(adopt.get("area_id"))
@@ -376,13 +376,7 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def _renewed(self, entry: ConfigEntry, login: str) -> ConfigFlowResult:
         """The entry of a panel that paired again, wherever it dialed before: its new login, and the old ones end."""
-        old = entry.data.get(CONF_LOGIN)
-        data = {key: value for key, value in entry.data.items() if key != CONF_BROKER}
-        data |= {CONF_TRANSPORT: TRANSPORT_WS, CONF_LOGIN: login, CONF_ANNOUNCE: self._announce}
-        self.hass.config_entries.async_update_entry(entry, data=data)
-        self.hass.config_entries.async_schedule_reload(entry.entry_id)
-        if old and old != login and (installs := self.hass.data.get(INSTALLS_KEY)):
-            await installs.async_revoke(entry.data[CONF_PANEL_ID], old)
+        await discovery_lan.async_give_login(self.hass, entry, login, self._announce)
         return self.async_abort(reason="join_renewed")
 
     async def _discovered(

@@ -171,9 +171,10 @@ class Secrets:
 
     async def async_only(self, account: str, client_id: str) -> None:
         """The panel paired again: this login is its one from now on, any older one bound to it ends."""
-        for other in [one for one, bound in self._bound.items() if bound == client_id and one != account]:
-            self._drop(other)
-        await self._async_save()
+        if older := [one for one, bound in self._bound.items() if bound == client_id and one != account]:
+            for other in older:
+                self._drop(other)
+            await self._async_save()
 
     async def async_prune(self) -> None:
         """End the login of a panel that joined with its code but has no entry: Home Assistant stopped in between."""

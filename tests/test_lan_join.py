@@ -22,10 +22,12 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.lumilang import discovery_lan, endpoints, mqtt_codec as codec, pairing, wslink, wslink_broker
 from custom_components.lumilang.const import (
+    CONF_ANNOUNCE,
     CONF_LOGIN,
     CONF_PANEL_ID,
     CONF_TRANSPORT,
     DOMAIN,
+    INSTALLS_KEY,
     TRANSPORT_FLEET,
     TRANSPORT_VIRTUAL,
     TRANSPORT_WS,
@@ -457,8 +459,11 @@ async def test_a_dialog_closed_during_the_check_leaves_no_login(hass, broker, gu
 
 
 async def test_a_check_cut_off_after_an_added_panel_took_its_login(hass, broker, guest):
-    """Its older login has ended by then, so the new one goes into the entry even with no dialog left."""
-    await _joined(hass, broker, guest)
+    """Its older login has ended by then, so the new one goes into the entry even with no dialog left; what an install
+    link gave it on the person's own server ends as well."""
+    first = await _joined(hass, broker, guest)
+    installs = hass.data[INSTALLS_KEY]
+    hass.config_entries.async_update_entry(added(hass)[0], data=added(hass)[0].data | {CONF_ANNOUNCE: {"id": NEW}})
     panel = await guest()
     await panel.open()
     await panel.join()
@@ -469,12 +474,19 @@ async def test_a_check_cut_off_after_an_added_panel_took_its_login(hass, broker,
         await saved(self, *args)
         await asyncio.sleep(5)
 
-    with patch.object(discovery_lan, "ENTRY_WITHIN", 0.05), patch.object(wslink.Secrets, "async_only", slow):
+    with (
+        patch.object(discovery_lan, "ENTRY_WITHIN", 0.05),
+        patch.object(wslink.Secrets, "async_only", slow),
+        patch.object(installs, "async_revoke", AsyncMock()) as revoked,
+    ):
         task = hass.async_create_task(hass.data[discovery_lan.LAN].async_join(NEW, panel.code))
         body = await panel.answer()
         await until(lambda: NEW not in hass.data[discovery_lan.LAN].waiting)
         task.cancel()
         await until(lambda: added(hass)[0].data[CONF_LOGIN] == body["login"])
+        await until(lambda: revoked.await_count)
+    revoked.assert_awaited_once_with(NEW, first["login"])
+    assert added(hass)[0].data[CONF_ANNOUNCE]["name"]  # what it says of itself now, not what the link knew
     assert broker.secrets.verify(body["login"], body["password"])
 
 
