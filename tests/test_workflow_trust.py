@@ -14,7 +14,7 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
-WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.y*ml"))  # GitHub runs .yaml files too
 # Events whose run holds the base repository's secrets or a write token even when a fork triggered it.
 PRIVILEGED = {
     "pull_request_target", "issue_comment", "workflow_run", "pull_request_review_comment", "discussion_comment",
