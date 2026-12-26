@@ -1,4 +1,4 @@
-"""One empty Home Assistant and one person at its browser, for a whole run (scripts/from-zero.sh)."""
+"""One empty Home Assistant and one person at its browser, for a whole run (scripts/from-zero.sh).  @req HA-106"""
 
 from __future__ import annotations
 

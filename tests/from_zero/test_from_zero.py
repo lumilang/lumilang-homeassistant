@@ -112,7 +112,7 @@ def test_a_new_panel_shows_on_the_panels_page(person, panels, running):
     panels(BOARD, "--join").code()
     person.open(PANELS)
     person.sees("Waiting to be added")
-    with known_fault("#34"):
+    with known_fault("#34, a panel showing a code"):
         person.sees("Hall panel", 10)
 
 
@@ -121,7 +121,7 @@ def test_a_wrong_code_says_so_and_leaves_the_panel_waiting(home, person, panels,
     code = panel.code()
     person.opens_the_found_panel("Hall panel")
     person.types_the_code(f"{(int(code) + 1) % 10**6:06d}")
-    person.sees("not the code|wrong|does not match")
+    person.sees("(does|did) not match")
     person.page.keyboard.press("Escape")  # and the person walks away
     assert lumilang_entries(home) == []
 
@@ -150,7 +150,7 @@ def test_a_panel_that_does_not_prove_its_link_is_shown_with_a_reason(home, perso
     panels(LINKED, "--client-id", LINKED, "--claim", "x" * 43, name="Linked panel", login=link_login(home)[0])
     person.open(PANELS)
     person.sees("Waiting to be added")
-    with known_fault("#34"):
+    with known_fault("#34, a panel whose link did not hold"):
         person.sees("Linked panel|" + LINKED, 15)
 
 
