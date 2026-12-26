@@ -1,9 +1,9 @@
 """One connected assistant, two ways in, one list (HA-80, HA-105), against the fake cloud of test_relay.
 
-A grant that may last until the person revokes it is a standing credential, so these five tests are the ones that make
-the list worth trusting: nothing is minted by a flow that stops short, everything the hub holds stands in the list,
-revoking ends reading, the two lifetimes behave differently, and a trial link made before the fixed address keeps
-working and says so. Each was watched failing with the fault it guards planted; each docstring names that plant.
+A grant that lasts until the person revokes it is a standing credential, so these tests are the ones that make the list
+worth trusting: only a confirmed sign-in opens one, nothing is left by a connect that stops short, nothing the hub says
+can add one, and a revoke holds until the hub has confirmed it. Each was watched failing with the fault it guards
+planted; each docstring names that plant.
 """
 
 # The fixtures of test_relay are used by name, which shadows the import of each: that is how pytest takes them.
@@ -21,95 +21,289 @@ import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.lumilang import link as links, relay_protocol as proto
-from custom_components.lumilang.account import ACCOUNT
+from custom_components.lumilang.account import ACCOUNT, SIGNED_OUT, UNREACHABLE, Account
 from custom_components.lumilang.ai import SETTINGS
 from custom_components.lumilang.const import CONF_CLOUD, DEFAULT_CLOUD_URL, DOMAIN
+from custom_components.lumilang.designs import DESIGNS
 
 from .test_relay import FakeAccount, call, cloud, make, ok, until, ws  # noqa: F401  (fixtures)
 
 T = f"{DOMAIN}/link"
 STORE = f"{DOMAIN}.links"
+ACCOUNT_KIND = proto.KIND_ACCOUNT
 
 
 def listed(status: dict) -> dict[str, dict]:
     return {a["id"]: a for a in status["assistants"]}
 
 
-async def reconnect(hass, cloud) -> None:
-    """Drop the socket and let it come up again, which is when Home Assistant reconciles with the hub."""
-    assistants = hass.data[links.ASSISTANTS]
-    cloud.connected.clear()
-    await assistants.relay.async_close()
-    await assistants.relay.request(proto.LINK_LIST, {})  # dials again; the resync rides the state change
-    await until(lambda: assistants.relay.state == "online")
-    await asyncio.sleep(0.05)
+async def status(ws) -> dict:
+    return await ok(ws, type=f"{T}/status")
 
 
-async def test_a_sign_in_that_is_cancelled_or_abandoned_leaves_no_grant_behind(ws, hass, cloud):
-    """@req HA-105 Planted: the `no_account` refusal in `create` removed, so an account grant is minted with nobody
-    signed in. Watched: the hub saw `link.create` and the list held a grant that no sign-in stands behind."""
-    del hass.data[ACCOUNT]
+async def refused(ws, **ask) -> str:
+    """Why a connect is refused after a look at what it would share."""
     shown = await ok(ws, type=f"{T}/preview")
-    refused = await call(ws, type=f"{T}/create", accepted=shown["sha"])
-    assert refused["error"]["code"] == "no_account"
-    # Abandoning the look (the person reads what it shares and closes the page) mints nothing either, and neither does
+    return (await call(ws, type=f"{T}/create", accepted=shown["sha"], **ask))["error"]["code"]
+
+
+async def reads(cloud, link_id: str) -> bool:
+    """Whether an assistant on that connection is told anything about the home."""
+    answer = await cloud.ask(proto.BINDINGS_LIST, link_id=link_id)
+    assert answer["ok"] or answer["error"]["code"] == "unknown_link"
+    return answer["ok"] and bool(answer["result"]["entities"])
+
+
+async def reconnect(hass, cloud) -> None:
+    """Drop the socket and let it come up again, which is when Home Assistant asks the hub how things stand."""
+    assistants = hass.data[links.ASSISTANTS]
+    await assistants.relay.async_close()
+    assert await assistants._resync(dial=True)
+
+
+async def settled(done) -> None:
+    """Wait with the clock frozen, where a sleep never ends: only yield to the loop."""
+    for _ in range(100_000):
+        if done():
+            return
+        await asyncio.sleep(0)
+    raise AssertionError("never settled")
+
+
+def deaf(cloud, *ops: str) -> None:
+    """A hub that does what it is asked and whose answer never comes: Home Assistant can't know that it did."""
+
+    def hook(op, args):
+        if op in ops:
+            cloud.reply(op, args)
+            return ("timeout", "no answer")
+        return None
+
+    cloud.hook = hook
+
+
+async def test_a_sign_in_that_is_cancelled_or_abandoned_leaves_no_grant_behind(ws, hass, cloud, hass_storage):
+    """@req HA-105 Planted: the `no_account` refusal in `create` removed. Watched: the hub was asked for a grant with
+    nobody signed in, and refused it (`account_needed`)."""
+    del hass.data[ACCOUNT]
+    assert await refused(ws) == "no_account"
+    # Abandoning the look (the person reads what it shares and closes the page) opens nothing either, and neither does
     # coming back with a hash of what was shown before something changed.
     hass.data[ACCOUNT] = FakeAccount(cloud.url)
     stale = await call(ws, type=f"{T}/create", accepted="0" * 64)
     assert stale["error"]["code"] == "consent_stale"
-    assert cloud.seen == [] and cloud.alive == []
-    assert (await ok(ws, type=f"{T}/status"))["assistants"] == []
+    assert cloud.seen == [] and cloud.grants == {} and cloud.alive == []
+    assert (await status(ws))["assistants"] == [] and STORE not in hass_storage
 
 
-async def test_every_grant_the_hub_holds_stands_in_the_list_even_one_home_assistant_never_recorded(ws, hass, cloud):
-    """@req HA-105 Planted: `_adopt` not called from `_resync`, which is what the code did before. Watched: the hub
-    holds a grant, the list shows nothing, and the only way to end it would be editing storage by hand."""
-    mine = await make(ws)
-    # A create whose answer never arrived: the hub minted it, Home Assistant has no record of it.
-    cloud.alive.append("orphan")
-    cloud.held["orphan"] = {"kind": proto.KIND_TRIAL, "until": cloud.soon(7200), "unused_until": cloud.soon(600)}
+@pytest.mark.parametrize(
+    ("before", "found", "code"),
+    [
+        (SIGNED_OUT, None, "no_account"),
+        ("signed_in", SIGNED_OUT, "no_account"),  # signed out elsewhere since the page was opened
+        ("signed_in", UNREACHABLE, "account_unreachable"),
+        ("something_new", None, "account_unreachable"),
+    ],
+)
+async def test_only_a_sign_in_the_service_confirms_now_opens_a_grant(ws, hass, cloud, before, found, code):
+    """@req HA-105 Planted: `_verified` tests that an account object exists. Watched: all four went
+    past it; what refused the signed-out ones was the relay, one layer later and with another code."""
+    account = hass.data[ACCOUNT]
+    account.state, account.found = before, found
+    assert await refused(ws) == code
+    assert cloud.grants == {} and not [f for f in cloud.seen if f["op"] == proto.GRANT_CREATE]
+    shown = await status(ws)  # the page goes by the same state
+    assert shown["signed_in"] is None and shown["account_state"] == account.state
+
+
+async def test_an_account_is_not_signed_in_before_the_service_has_said_so(hass):
+    """@req HA-105 Planted: `Account` starts as signed in. Watched: a page opened before the first answer said so."""
+    entry = type("Entry", (), {"data": {"url": "https://lumilang.example"}, "entry_id": "e"})()
+    assert Account(hass, entry).state == UNREACHABLE
+
+
+async def test_a_waiting_connection_is_taken_by_one_assistant_and_named_by_what_it_says(ws, hass, cloud):
+    """@req HA-105 Planted: the hub's `grant.claimed` is not read. Watched: the row went on waiting."""
+    made = await make(ws, kind=ACCOUNT_KIND)
+    row = listed(await status(ws))[made["link_id"]]
+    assert row["first_seen"] is None and row["name"] is None
+    assert row["expires_at"] == pytest.approx(time.time() + 600, abs=5)
+    assert await cloud.arrive(name="Assis\u202etant\nA " + "x" * 200) == made["link_id"]
+    await until(lambda: hass.data[links.ASSISTANTS].grants[made["link_id"]].first_seen)
+    row = listed(await status(ws))[made["link_id"]]
+    assert row["name"].startswith("Assis tant A xxx") and len(row["name"]) == links.MAX_NAME
+    assert row["expires_at"] is None and row["last_used"]
+    assert await cloud.arrive("https://b.example/client", "Assistant B") == "relay-grant-taken"
+
+
+async def test_every_grant_stands_in_the_list_and_nothing_the_hub_says_can_add_one(ws, hass, cloud):
+    """@req HA-105 Planted: a row of the hub's list becomes a grant, as `_adopt` once did. Watched: 60 invented rows
+    stood as connected assistants, and the person's own was refused for the limit."""
+    mine = await make(ws, kind=ACCOUNT_KIND)
+    await cloud.arrive()
+    for n in range(60):
+        cloud.grants[f"{n:032x}"] = {"created": 1.0, "claimed": 1.0, "used": 1.0, "client": str(n), "name": f"No {n}"}
     await reconnect(hass, cloud)
-    shown = listed(await ok(ws, type=f"{T}/status"))
-    assert set(shown) == {mine["link_id"], "orphan"}
-    assert shown["orphan"]["recovered"] is True and shown["orphan"]["shares"] == 0
-    # It stands in the list and reads nothing: the consent it was adopted with shares not one entity.
-    answer = await cloud.ask(proto.BINDINGS_LIST, link_id="orphan")
-    assert answer["ok"] and answer["result"]["entities"] == []
-    # And it is revoked from the list like any other, with no storage editing.
-    assert (await call(ws, type=f"{T}/revoke", link_id="orphan"))["success"]
-    assert "orphan" not in cloud.alive
-    assert set(listed(await ok(ws, type=f"{T}/status"))) == {mine["link_id"]}
+    shown = await status(ws)
+    assert set(listed(shown)) == {mine["link_id"]}
+    assert len(shown["unknown"]) == links.MAX_UNKNOWN and shown["unknown_count"] == 60  # what is left out is counted
+    stranger = shown["unknown"][0]["id"]
+    assert not await reads(cloud, stranger) and await reads(cloud, mine["link_id"])
+    # It is ended from the list, with no storage editing, and connecting another one is not in its way.
+    assert await ok(ws, type=f"{T}/revoke", link_id=stranger) == {"confirmed": True}
+    assert stranger not in cloud.grants and (await status(ws))["unknown_count"] == 59
+    cloud.grants = {mine["link_id"]: cloud.grants[mine["link_id"]]}
+    assert (await make(ws, kind=ACCOUNT_KIND))["link_id"] in cloud.grants
 
 
-@pytest.mark.parametrize("kind", [proto.KIND_ACCOUNT, proto.KIND_TRIAL])
+async def test_a_connect_whose_answer_never_came_is_ended_and_not_left_behind(ws, hass, cloud):
+    """@req HA-105 Planted: the id is not written down before the hub is asked. Watched: the hub kept a grant that no
+    list in Home Assistant showed, open to the next assistant that signed in."""
+    deaf(cloud, proto.GRANT_CREATE)
+    assert await refused(ws) == "timeout"
+    (orphan,) = cloud.grants
+    shown = await status(ws)
+    assert shown["assistants"] == [] and [row["id"] for row in shown["ending"]] == [orphan]
+    assert not await reads(cloud, orphan)
+    cloud.hook = lambda op, args: None
+    await reconnect(hass, cloud)
+    assert cloud.grants == {} and (await status(ws))["ending"] == []
+
+
+async def test_a_refused_connect_leaves_nothing_to_end(ws, hass, cloud):
+    """@req HA-105 One waits at a time: the hub's refusal is said, and nothing is kept for it."""
+    await make(ws, kind=ACCOUNT_KIND)
+    assert await refused(ws) == "grant_waiting"
+    assert (await status(ws))["ending"] == [] and len(cloud.grants) == 1
+
+
+async def test_a_design_is_handed_over_by_a_trial_link_alone(ws, hass, cloud):
+    """@req HA-105 An account's grant has no pad to put it in: it is refused before anything is asked of the hub."""
+    design = await hass.data[DESIGNS].async_create(
+        {"name": "Hall", "board": "dlc35010r", "spec": {"pages": [{"tiles": []}]}}
+    )
+    assert await refused(ws, design_id=design["id"]) == "design_by_link"
+    assert cloud.seen == []
+
+
+async def test_a_hub_without_account_grants_says_so_and_a_trial_link_still_works(ws, hass, cloud):
+    """@req HA-105 An older hub: the refusal is a plain sentence, and the grants it knows nothing of are not dropped."""
+    kept = await make(ws, kind=ACCOUNT_KIND)
+    await cloud.arrive()
+    cloud.unknown_ops = {proto.GRANT_CREATE, proto.GRANT_LIST, proto.GRANT_REVOKE}
+    shown = await ok(ws, type=f"{T}/preview")
+    error = (await call(ws, type=f"{T}/create", accepted=shown["sha"]))["error"]
+    assert error["code"] == "op_unknown" and "does not support" in error["message"]
+    await reconnect(hass, cloud)
+    trial = await make(ws)
+    assert set(listed(await status(ws))) == {kept["link_id"], trial["link_id"]}
+
+
+@pytest.mark.parametrize("kind", [ACCOUNT_KIND, proto.KIND_TRIAL])
 async def test_revoking_ends_what_that_assistant_can_read(ws, hass, cloud, kind):
     """@req HA-105 Planted: `revoke` tells the hub and skips `_forget`. Watched: `bindings.list` still answered with
     the home's entities after the person had revoked it."""
     made = await make(ws, kind=kind)
-    before = await cloud.ask(proto.BINDINGS_LIST, link_id=made["link_id"])
-    assert before["ok"] and before["result"]["entities"]
-    assert (await call(ws, type=f"{T}/revoke", link_id=made["link_id"]))["success"]
-    after = await cloud.ask(proto.BINDINGS_LIST, link_id=made["link_id"])
-    assert not after["ok"] and after["error"]["code"] == "unknown_link"
-    assert (await ok(ws, type=f"{T}/status"))["assistants"] == []
+    assert await reads(cloud, made["link_id"])
+    other = await make(ws)  # keeps the socket, so the assistant can go on asking
+    assert await ok(ws, type=f"{T}/revoke", link_id=made["link_id"]) == {"confirmed": True}
+    assert not await reads(cloud, made["link_id"])
+    assert set(listed(await status(ws))) == {other["link_id"]}
 
 
-async def test_an_expiring_grant_lapses_and_one_that_lasts_until_revoked_does_not(ws, hass, cloud, freezer):
-    """@req HA-105 Planted: `_arm` given a timer for a grant with no end (`max(0.0, None or 0 - now)`). Watched: the
-    assistant the person said should last until they revoke it left the list on the next tick."""
-    forever = await make(ws, kind=proto.KIND_ACCOUNT, lifetime=proto.UNTIL_REVOKED)
-    expiring = await make(ws, kind=proto.KIND_TRIAL)
-    assert forever["expires_at"] is None and expiring["expires_at"] > time.time()
-    grants = hass.data[links.ASSISTANTS].grants
-    assert grants[forever["link_id"]].timers == []  # nothing is armed to end it; only a revoke can
-    assert grants[expiring["link_id"]].timers != []
-    freezer.tick(timedelta(seconds=700))  # past the trial's unused_until, long before any end of the other
+@pytest.mark.parametrize("kind", [ACCOUNT_KIND, proto.KIND_TRIAL])
+async def test_a_revoke_the_hub_did_not_confirm_holds_over_a_restart_and_is_asked_again(
+    ws, hass, cloud, hass_storage, kind
+):
+    """@req HA-105 Planted: `revoke` forgets and keeps no mark. Watched: after the restart the hub still held it, and
+    nothing in Home Assistant said so or asked again."""
+    made, other = await make(ws, kind=kind), await make(ws)
+    cloud.hook = lambda op, args: ("timeout", "no") if op in (proto.GRANT_REVOKE, proto.LINK_REVOKE) else None
+    assert await ok(ws, type=f"{T}/revoke", link_id=made["link_id"]) == {"confirmed": False}
+    shown = await status(ws)
+    assert [row["id"] for row in shown["ending"]] == [made["link_id"]] and set(listed(shown)) == {other["link_id"]}
+    assert not await reads(cloud, made["link_id"])
+    await reconnect(hass, cloud)  # the hub lists it still: it stays revoked, and is no unknown one either
+    shown = await status(ws)
+    assert len(shown["ending"]) == 1 and shown["unknown"] == [] and set(listed(shown)) == {other["link_id"]}
+    restarted = links.Assistants(hass)  # what the next start loads
+    await restarted.async_load()
+    assert [row["id"] for row in restarted.status()["ending"]] == [made["link_id"]]
+    cloud.hook = lambda op, args: None
+    assert await restarted._resync(dial=True)
+    assert restarted.ending == {} and made["link_id"] not in {**cloud.grants, **dict.fromkeys(cloud.alive)}
+    await restarted.async_stop()
+
+
+async def test_an_unconfirmed_revoke_is_asked_again_with_nothing_else_going_on(ws, hass, cloud, freezer):
+    """@req HA-105 Planted: `_end_later` arms nothing. Watched: the hub was never asked again until a restart."""
+    made = await make(ws, kind=ACCOUNT_KIND)
+    cloud.hook = lambda op, args: ("timeout", "no") if op == proto.GRANT_REVOKE else None
+    await ok(ws, type=f"{T}/revoke", link_id=made["link_id"])
+    cloud.hook = lambda op, args: None
+    freezer.tick(timedelta(seconds=links.END_RETRY + 1))
     async_fire_time_changed(hass)
-    await hass.async_block_till_done()
-    assert set(listed(await ok(ws, type=f"{T}/status"))) == {forever["link_id"]}
-    assert (await call(ws, type=f"{T}/revoke", link_id=forever["link_id"]))["success"]
-    # The hub reaches the same end a moment later; until it does, its copy would rightly come back into the list.
-    cloud.alive.clear()
+    await settled(lambda: cloud.grants == {} and not hass.data[links.ASSISTANTS].ending)
+
+
+async def test_a_trial_link_lapses_and_a_taken_grant_does_not(ws, hass, cloud, freezer):
+    """@req HA-105 Planted: `_arm` given a timer for a grant with no end. Watched: the assistant that should last until
+    it is revoked left the list on the next tick."""
+    forever, trial = await make(ws, kind=ACCOUNT_KIND), await make(ws)
+    await cloud.arrive()
+    await settled(lambda: hass.data[links.ASSISTANTS].grants[forever["link_id"]].first_seen)
+    for seconds in (700, 400 * 24 * 3600):
+        freezer.tick(timedelta(seconds=seconds))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        assert set(listed(await status(ws))) == {forever["link_id"]}
+    await reconnect(hass, cloud)
+    assert await reads(cloud, forever["link_id"]) and not await reads(cloud, trial["link_id"])
+
+
+async def test_a_grant_nobody_took_is_gone_after_ten_minutes(ws, hass, cloud, freezer):
+    """@req HA-105 Planted: `unused` does nothing for an account's grant. Watched: it stood in the list for good."""
+    waiting = await make(ws, kind=ACCOUNT_KIND)
+    freezer.tick(timedelta(seconds=600 + links.GRACE + 1))
+    async_fire_time_changed(hass)
+    await settled(lambda: hass.data[links.ASSISTANTS].grants == {})
+    assert cloud.grants == {} and not (await status(ws))["ending"], waiting
+
+
+async def test_a_grant_taken_while_the_news_was_lost_is_not_dropped_at_the_end_of_the_wait(ws, hass, cloud, freezer):
+    """@req HA-105 Planted: `unused` forgets without asking the hub. Watched: a connected assistant left the list."""
+    made = await make(ws, kind=ACCOUNT_KIND)
+    cloud.resolve("https://a.example/client", "Assistant A")  # taken, and the event never came
+    freezer.tick(timedelta(seconds=600 + links.GRACE + 1))
+    async_fire_time_changed(hass)
+    await settled(lambda: hass.data[links.ASSISTANTS].grants[made["link_id"]].first_seen)
+    assert listed(await status(ws))[made["link_id"]]["name"] == "Assistant A"
+
+
+async def test_nothing_dials_the_cloud_again_once_home_assistant_stops(ws, hass, cloud):
+    """@req HA-105 Planted: the relay closed, not stopped. Watched: a catch-up under way opened a new socket."""
+    await make(ws, kind=ACCOUNT_KIND)
+    assistants, dialled = hass.data[links.ASSISTANTS], len(cloud.auth)
+    catching_up = hass.async_create_task(assistants._resync(dial=True))
+    await assistants.async_stop()
+    assert await catching_up is False and not await assistants._resync(dial=True)
+    assert len(cloud.auth) == dialled and assistants.relay.state != "online"
+
+
+async def test_a_grant_survives_a_restart_and_storage_an_older_release_can_read(ws, hass, cloud, hass_storage):
+    """@req HA-105 Planted: account grants stored among `links`. Watched: a row without an end there, which 0.3.0
+    compares with the clock and fails to start on."""
+    made, trial = await make(ws, kind=ACCOUNT_KIND), await make(ws)
+    await cloud.arrive()
+    await until(lambda: hass.data[links.ASSISTANTS].grants[made["link_id"]].first_seen)
+    await hass.data[links.ASSISTANTS]._store.async_save(hass.data[links.ASSISTANTS]._kept())
+    kept = hass_storage[STORE]["data"]
+    assert [row["id"] for row in kept["links"]] == [trial["link_id"]] and all(row["until"] for row in kept["links"])
+    restarted = links.Assistants(hass)
+    await restarted.async_load()
+    assert set(restarted.grants) == {made["link_id"], trial["link_id"]}
+    assert restarted.grants[made["link_id"]].name == "Assistant A"
+    await restarted.async_stop()
 
 
 def an_old_row(until: float) -> dict:
@@ -158,14 +352,14 @@ async def test_the_mcp_server_address_is_one_constant_with_nothing_configured(ha
 
 async def test_an_account_assistant_is_given_the_shared_address_and_a_trial_link_its_own_secret(ws, hass, cloud):
     """@req HA-80 Both kinds stand in the one list, and no secret ever reaches the status."""
-    signed = await make(ws, kind=proto.KIND_ACCOUNT)
-    assert signed["url"] == f"{cloud.url}/mcp" and signed["kind"] == proto.KIND_ACCOUNT
+    signed = await make(ws, kind=ACCOUNT_KIND)
+    assert signed["url"] == f"{cloud.url}/mcp" and signed["kind"] == ACCOUNT_KIND
     trial = await make(ws, kind=proto.KIND_TRIAL)
     assert trial["url"].startswith(f"{cloud.url}/mcp/l/") and trial["kind"] == proto.KIND_TRIAL
-    status = await ok(ws, type=f"{T}/status")
-    assert {a["kind"] for a in status["assistants"]} == {proto.KIND_ACCOUNT, proto.KIND_TRIAL}
-    assert status["address"] == f"{cloud.url}/mcp"
-    assert proto.TRIAL_PATH not in json.dumps(status) and trial["url"].rsplit("/", 1)[1] not in json.dumps(status)
+    shown = await status(ws)
+    assert {a["kind"] for a in shown["assistants"]} == {proto.KIND_ACCOUNT, proto.KIND_TRIAL}
+    assert shown["address"] == f"{cloud.url}/mcp"
+    assert proto.TRIAL_PATH not in json.dumps(shown) and trial["url"].rsplit("/", 1)[1] not in json.dumps(shown)
 
 
 async def test_a_trial_link_is_made_with_nobody_signed_in(ws, hass, cloud):
@@ -174,7 +368,7 @@ async def test_a_trial_link_is_made_with_nobody_signed_in(ws, hass, cloud):
     made = await make(ws, kind=proto.KIND_TRIAL)
     assert made["url"].startswith(f"{cloud.url}/mcp/l/")
     assert cloud.auth and cloud.auth[-1].startswith("Installation ")  # signed in as this installation, not an account
-    assert listed(await ok(ws, type=f"{T}/status"))[made["link_id"]]["kind"] == proto.KIND_TRIAL
+    assert listed(await status(ws))[made["link_id"]]["kind"] == proto.KIND_TRIAL
 
 
 def test_a_grant_with_no_end_is_never_treated_as_expired():

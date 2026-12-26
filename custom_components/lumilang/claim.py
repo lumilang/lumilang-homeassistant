@@ -35,7 +35,7 @@ from homeassistant.util.yaml import dump, parse_yaml
 import voluptuous as vol
 
 from . import assistant_document, catalog, messages, pictures, relay_protocol as proto
-from .account import ACCOUNT, AccountError
+from .account import AccountError, linked
 from .ai import SETTINGS
 from .assist_history import HISTORY
 from .bindings import implied, numeric_keys
@@ -147,7 +147,7 @@ class TokenHub:
         self.hass, self.url, self.token = hass, f"{address.rstrip('/')}{proto.CLAIM_PATH}", token
 
     async def _post(self, body: dict[str, Any]) -> dict[str, Any]:
-        account = self.hass.data.get(ACCOUNT)
+        account = linked(self.hass)
         if account is None:
             raise ClaimError("no_account")
         if not account.serves(self.url):  # the account's token goes to the service it was issued by, never elsewhere

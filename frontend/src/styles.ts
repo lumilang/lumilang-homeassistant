@@ -541,9 +541,6 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .link-address.trial [role="timer"] { font-weight: 500; }
 .link-who { display: flex; align-items: center; gap: 8px; }
 .link-main .btn { margin-bottom: 8px; }
-.link-lifetime { border: 1px solid var(--divider-color); border-radius: 8px; padding: 8px 12px; margin: 0 0 12px; }
-.link-lifetime label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: inherit; }
-.link-lifetime p.muted { margin: 4px 0 0; font-size: 13px; }
 .link-trial { margin: 8px 0; font-size: 13px; }
 .link-trial summary, .link-identity summary { cursor: pointer; font-size: 13px; color: var(--secondary-text-color); padding: 4px 0; }
 .link-list { margin: 16px 0; }

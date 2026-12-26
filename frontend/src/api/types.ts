@@ -401,19 +401,20 @@ export interface ClaimResult {
   /** null: nothing to hand over; false: written here, the cloud could not be told. */
   handed_over: boolean | null;
 }
-/** One connected assistant (HA-80, HA-105): what it may read, how long it lasts, and what it has done. */
+/** One connected assistant (HA-80, HA-105): what it may read, when it ends, and what it has done. */
 export interface Assistant {
   id: string;
   /** How it was allowed in: the account sign-in, or a trial link that needs none. */
   kind: "account" | "trial";
-  /** When it stops working; null while it lasts until the person revokes it. */
+  /** What it calls itself: its own claim, never checked. */
+  name: string | null;
+  /** When it stops working: a trial link's end, or the end of an account connection's wait for its assistant; null once
+   * one has taken it, which lasts until the person revokes it. */
   expires_at: number | null;
   first_seen: number | null;
   last_used: number | null;
   /** Entities it was given when it was connected; null for one made before this was recorded. */
   shares: number | null;
-  /** Adopted from the cloud, which holds it and Home Assistant did not: it shares nothing until it is reviewed. */
-  recovered: boolean;
   /** Made before the fixed address: it keeps working at the address that was pasted, until it ends. */
   carried: boolean;
   others: number;
@@ -422,11 +423,17 @@ export interface Assistant {
   pad_gone: boolean;
 }
 
+/** A connection that reads nothing: one being ended until the cloud confirms it, or one the cloud lists and Home
+ * Assistant did not make. */
+export interface DeadLink { id: string; kind: "account" | "trial"; name: string | null }
+
 export interface LinkStatus {
   /** The MCP server address a person pastes into their assistant; the same for everyone unless one is configured. */
   address: string;
-  /** The linked account, or null while nobody is signed in. */
+  /** The account whose sign-in the service has confirmed; null otherwise. Connecting goes by the same state. */
   signed_in: Account | null;
+  /** The linked account's state, null with none linked: why `signed_in` is null. */
+  account_state?: Account["state"] | null;
   /** A typed cloud address is plain http outside the home network: nothing is dialled (lumilang-ha issue 247). */
   insecure?: boolean;
   /** A typed cloud address is no web address at all. */
@@ -435,6 +442,10 @@ export interface LinkStatus {
   account_elsewhere?: boolean;
   state: "closed" | "connecting" | "online" | "backoff";
   assistants: Assistant[];
+  ending?: DeadLink[];
+  unknown?: DeadLink[];
+  /** How many unknown ones there are: `unknown` holds the first of them. */
+  unknown_count?: number;
   /** How many may be connected at once. */
   max?: number;
   /** INTERIM (SRV-24): who Home Assistant signs in to the cloud as; dates only, never the id or the secret. */
@@ -709,9 +720,9 @@ export interface Api {
   linkStatus?(): Promise<LinkStatus>;
   linkPreview?(designId: string | null, consent?: Partial<LinkConsent>): Promise<LinkPreview>;
   /** Connect one assistant. A trial link's `url` carries its secret and this answer is the only time it is shown; an
-   * account assistant's `url` is the shared MCP server address. `expires_at` is null while it lasts until revoked.
+   * account assistant's `url` is the shared MCP server address, and `expires_at` the end of its wait for the assistant.
    * `mode`: HA's light or dark as the person sees it, the look the assistant draws in. */
-  linkCreate?(designId: string | null, consent: LinkConsent, accepted: string, how?: { mode?: "light" | "dark"; kind?: "account" | "trial"; lifetime?: "expiring" | "until_revoked" }): Promise<{ link_id: string; kind: "account" | "trial"; url: string; expires_at: number | null }>;
+  linkCreate?(designId: string | null, consent: LinkConsent, accepted: string, how?: { mode?: "light" | "dark"; kind?: "account" | "trial" }): Promise<{ link_id: string; kind: "account" | "trial"; url: string; expires_at: number | null }>;
   linkRevoke?(linkId: string): Promise<void>;
   /** Revoke every open link, tell the hub, and make a new installation identity (lumilang-ha issue 247). */
   linkResetIdentity?(): Promise<IdentityReset>;

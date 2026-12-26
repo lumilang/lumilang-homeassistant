@@ -201,7 +201,7 @@ export function ConnectAi() {
         {status && <div class="card cai-address"><McpAddress address={status.address} /></div>}
         <div class="cai-wait">
           <section class="cai-steps">
-            <p class="cai-lead">{t("cai.intro")}</p>
+            <p class="cai-lead">{t("cai.lead")}</p>
             <ol class="cai-ol">
               <li class={`cai-step${done(["connect", "connected"])}`}>
                 <h3>{t("cai.step.connect")}</h3>
@@ -220,7 +220,7 @@ export function ConnectAi() {
           </section>
           <section class="cai-emu" ref={emu} aria-label={t("cai.emulator")}>
             {glass(game, waitBoard)}
-            <p class={`cai-status ${phase}`} role="status"><span class="cai-dot" />{t(`cai.status.${phase}`)}</p>
+            <p class={`cai-status ${phase}`} role="status"><span class="cai-dot" />{t(phase === "start" ? "cai.phase.start" : `cai.status.${phase}`)}</p>
             <p class="muted cai-hint">{t("cai.play")}</p>
           </section>
         </div>
@@ -308,7 +308,7 @@ export function ConnectAi() {
             <details class="card cai-conn" open={connOpen ?? phase === "start"} onToggle={(e) => setConnOpen((e.currentTarget as HTMLDetailsElement).open)}>
               <summary>
                 <Icon name="link-variant" /><span class="grow">{t("cai.connection")}</span>
-                <span class={`chip ${phase === "connected" ? "ok" : ""}`}>{phase === "connected" ? t("cai.live") : phase === "connect" ? t("cai.status.connect") : t("cai.no_link")}</span>
+                <span class={`chip ${phase === "connected" ? "ok" : ""}`}>{phase === "connected" ? t("cai.live") : phase === "connect" ? t("cai.status.connect") : t("cai.none_connected")}</span>
               </summary>
               <LinkPanel designId={null} compact onStatus={setStatus} made={made} onMade={setMade} />
             </details>
@@ -340,7 +340,7 @@ function Clients() {
           <button role="tab" aria-selected={kind === k} class={kind === k ? "on" : ""} onClick={() => setKind(k)}>{t(`cai.client.${k}`)}</button>
         ))}
       </div>
-      <p role="tabpanel">{t(`link.how.${kind}`)}</p>
+      <p role="tabpanel">{t(`link.add.${kind}`)}</p>
     </div>
   );
 }

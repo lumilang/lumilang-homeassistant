@@ -66,6 +66,7 @@ def serve_pad(cloud, files: dict[str, bytes], origin: str | None = None, latest:
             }
         if op == proto.PAD_DONE:
             cloud.acks.append(args["acks"])
+            cloud.alive.remove(args["link_id"])  # a claimed link has ended at the hub too
             return {"deleted": len(args["acks"])}
         return None
 
@@ -80,7 +81,7 @@ async def design(hass) -> dict:
 
 async def link_for(ws, d: dict) -> str:
     shown = await ok(ws, type=f"{T}/preview", design_id=d["id"])
-    return (await ok(ws, type=f"{T}/create", accepted=shown["sha"], design_id=d["id"]))["link_id"]
+    return (await ok(ws, type=f"{T}/create", kind="trial", accepted=shown["sha"], design_id=d["id"]))["link_id"]
 
 
 def written(hass, stem: str) -> tuple[dict, str]:
@@ -115,17 +116,19 @@ async def test_the_live_pad_is_reviewed_then_claimed_as_screen_files_and_handed_
 
 async def test_a_second_claim_is_saved_as_new_or_replaces_with_undo(ws, hass, cloud):
     serve_pad(cloud, pad_files())
-    link = (await ok(ws, type=f"{T}/create", accepted=(await ok(ws, type=f"{T}/preview"))["sha"]))["link_id"]
+    link = (await ok(ws, type=f"{T}/create", kind="trial", accepted=(await ok(ws, type=f"{T}/preview"))["sha"]))[
+        "link_id"
+    ]
     first = await ok(ws, type=f"{C}/review", link_id=link)
     await ok(ws, type=f"{C}/apply", claim_id=first["claim_id"], mode="new")
-    again = await ok(ws, type=f"{T}/create", accepted=(await ok(ws, type=f"{T}/preview"))["sha"])
+    again = await ok(ws, type=f"{T}/create", kind="trial", accepted=(await ok(ws, type=f"{T}/preview"))["sha"])
     serve_pad(cloud, pad_files({"main.lumi.json": json.dumps(doc("changed")).encode()}))
     second = await ok(ws, type=f"{C}/review", link_id=again["link_id"])
     assert second["existing"] == ["assistant", "assistant-page-2"]
     new = await ok(ws, type=f"{C}/apply", claim_id=second["claim_id"], mode="new")
     assert new["files"][0]["stem"] == "assistant-2" and new["undo"] == []
 
-    third_link = await ok(ws, type=f"{T}/create", accepted=(await ok(ws, type=f"{T}/preview"))["sha"])
+    third_link = await ok(ws, type=f"{T}/create", kind="trial", accepted=(await ok(ws, type=f"{T}/preview"))["sha"])
     third = await ok(ws, type=f"{C}/review", link_id=third_link["link_id"])
     done = await ok(ws, type=f"{C}/apply", claim_id=third["claim_id"], mode="replace")
     assert done["undo"] == ["assistant", "assistant-page-2"]
@@ -140,7 +143,9 @@ async def test_replace_never_overwrites_a_file_no_claim_wrote(ws, hass, cloud):
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "assistant.lumi.json").write_text(json.dumps(doc("mine")))
     serve_pad(cloud, pad_files())
-    link = (await ok(ws, type=f"{T}/create", accepted=(await ok(ws, type=f"{T}/preview"))["sha"]))["link_id"]
+    link = (await ok(ws, type=f"{T}/create", kind="trial", accepted=(await ok(ws, type=f"{T}/preview"))["sha"]))[
+        "link_id"
+    ]
     review = await ok(ws, type=f"{C}/review", link_id=link)
     assert review["existing"] == []
     reply = await call(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="replace")
@@ -151,7 +156,9 @@ async def test_replace_never_overwrites_a_file_no_claim_wrote(ws, hass, cloud):
 
 
 async def test_a_history_entry_is_claimed_alone_and_its_unbound_keys_are_flagged(ws, hass, cloud):
-    link = (await ok(ws, type=f"{T}/create", accepted=(await ok(ws, type=f"{T}/preview"))["sha"]))["link_id"]
+    link = (await ok(ws, type=f"{T}/create", kind="trial", accepted=(await ok(ws, type=f"{T}/preview"))["sha"]))[
+        "link_id"
+    ]
     got = await cloud.ask(proto.HISTORY_ADD, link_id=link, document=doc("{temp}"), renderings=SHOT, state={"other": 1})
     entry = got["result"]["entry_id"]
     review = await ok(ws, type=f"{C}/review", entry_id=entry)
@@ -166,7 +173,9 @@ async def test_a_history_entry_is_claimed_alone_and_its_unbound_keys_are_flagged
 async def test_a_kept_entry_binds_the_keys_that_name_entities(ws, hass, cloud):
     """A key that names an entity of this house is no value to find: the kept screen binds it, as Try it drew it."""
     hass.states.async_set("light.porch", "on", {"brightness": 180})
-    link = (await ok(ws, type=f"{T}/create", accepted=(await ok(ws, type=f"{T}/preview"))["sha"]))["link_id"]
+    link = (await ok(ws, type=f"{T}/create", kind="trial", accepted=(await ok(ws, type=f"{T}/preview"))["sha"]))[
+        "link_id"
+    ]
     got = await cloud.ask(
         proto.HISTORY_ADD,
         link_id=link,
@@ -181,7 +190,9 @@ async def test_a_kept_entry_binds_the_keys_that_name_entities(ws, hass, cloud):
 
 
 async def test_a_pad_with_a_bad_document_or_sidecar_cannot_be_applied(ws, hass, cloud):
-    link = (await ok(ws, type=f"{T}/create", accepted=(await ok(ws, type=f"{T}/preview"))["sha"]))["link_id"]
+    link = (await ok(ws, type=f"{T}/create", kind="trial", accepted=(await ok(ws, type=f"{T}/preview"))["sha"]))[
+        "link_id"
+    ]
     serve_pad(cloud, pad_files({"state/sidecar.json": json.dumps({"actions": 5}).encode()}))
     review = await ok(ws, type=f"{C}/review", link_id=link)
     assert review["blocked"] and review["pads"][0]["problems"] == ["state/sidecar.json"]
@@ -189,7 +200,9 @@ async def test_a_pad_with_a_bad_document_or_sidecar_cannot_be_applied(ws, hass, 
 
 
 async def test_a_file_whose_hash_differs_from_the_list_is_refused(ws, hass, cloud):
-    link = (await ok(ws, type=f"{T}/create", accepted=(await ok(ws, type=f"{T}/preview"))["sha"]))["link_id"]
+    link = (await ok(ws, type=f"{T}/create", kind="trial", accepted=(await ok(ws, type=f"{T}/preview"))["sha"]))[
+        "link_id"
+    ]
     files = pad_files()
     serve_pad(cloud, files)
     summary = cloud.hook

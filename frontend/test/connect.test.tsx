@@ -11,7 +11,7 @@ afterEach(cleanup);
 const t = translator("en");
 const TRIAL = "https://mcp.example/mcp/l/secret";
 const entry = (over: Partial<AssistEntry>): AssistEntry => ({ id: "e1", time: "2026-10-10T10:00:00+00:00", link: "l1", board: "480x320", errors: 0, warnings: 0, touch_errors: null, findings: [], pictures: 1, caught_up: false, ...over });
-const link = (over: Partial<Assistant> = {}): Assistant => ({ id: "l1", kind: "trial", expires_at: Date.now() / 1000 + 600, first_seen: null, last_used: null, shares: 4, recovered: false, carried: false, others: 0, ops: 0, missed: 0, pad_gone: false, ...over });
+const link = (over: Partial<Assistant> = {}): Assistant => ({ id: "l1", kind: "trial", expires_at: Date.now() / 1000 + 600, first_seen: null, last_used: null, shares: 4, name: null, carried: false, others: 0, ops: 0, missed: 0, pad_gone: false, ...over });
 const status = (over: Partial<LinkStatus> = {}): LinkStatus => ({ address: "https://mcp.example/mcp", signed_in: null, state: "online", assistants: [], ...over });
 
 function mount(shown: LinkStatus = status(), boards = FALLBACK_BOARDS) {
@@ -62,7 +62,7 @@ describe("Connect your own AI", () => {
     const { api } = mount();
     await screen.findByText(/It will see 4 entities/); // Create quotes the answer it showed
     fireEvent.click(screen.getByText("Make a trial link"));
-    await waitFor(() => expect(api.linkCreate).toHaveBeenCalledWith(null, expect.objectContaining({ domains: ["light"] }), "s", { kind: "trial", lifetime: "expiring" }));
+    await waitFor(() => expect(api.linkCreate).toHaveBeenCalledWith(null, expect.objectContaining({ domains: ["light"] }), "s", { kind: "trial" }));
     expect(((await screen.findByLabelText("Your trial link")) as HTMLInputElement).value).toBe(TRIAL);
     expect(screen.getByRole("tabpanel").textContent).toMatch(/^Claude: open Settings, then Connectors/);
     fireEvent.click(screen.getByRole("tab", { name: "ChatGPT" }));

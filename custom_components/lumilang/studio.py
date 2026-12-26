@@ -23,7 +23,7 @@ from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
 from . import catalog, relay_protocol as proto
-from .account import ACCOUNT, SIGNAL_LINKED, SIGNAL_UNLINKED
+from .account import ACCOUNT, SIGNAL_LINKED, SIGNAL_UNLINKED, linked
 from .const import DOMAIN
 from .lumilang import LumiLangError
 from .relay import RelayError
@@ -83,9 +83,9 @@ class Studio:
         )
 
     def wanted(self) -> bool:
-        """The socket stays open while an account is linked (its bearer signs it), so the studio can say "not allowed
+        """The socket stays open while an account is signed in (its bearer signs it), so the studio can say "not allowed
         yet" instead of "not connected"; every op is refused until an admin allows it."""
-        return self.hass.data.get(ACCOUNT) is not None
+        return linked(self.hass) is not None
 
     async def async_allow(self, allowed: bool, consent: dict[str, Any] | None) -> None:
         domains, _ = catalog.counts(self.hass)
@@ -192,7 +192,7 @@ class Studio:
             _LOGGER.warning("%s: the studio's new version could not be shown: %s", panel.panel_id, err.code)
 
     def status(self) -> dict[str, Any]:
-        account = self.hass.data.get(ACCOUNT) is not None
+        account = linked(self.hass) is not None
         return {
             "allowed": self.data["allowed"],
             "consent": self.data["consent"],

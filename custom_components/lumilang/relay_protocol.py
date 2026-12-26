@@ -17,6 +17,9 @@ PATH = "/v1/relay/ha"
 CLAIM_PATH = "/v1/relay/claims/redeem"
 VERSION = 1
 LINK_CREATE, LINK_REVOKE, LINK_LIST = "link.create", "link.revoke", "link.list"
+# A signed-in assistant's grant (the hub's docs/relay-protocol.md, 3a); a hub without them answers op_unknown.
+GRANT_CREATE, GRANT_REVOKE, GRANT_LIST = "grant.create", "grant.revoke", "grant.list"
+EVENT_GRANT_CLAIMED = "grant.claimed"
 PAD_VERSIONS, PAD_PULL = "pad.versions", "pad.pull"  # catching up: nothing is snapshotted or deleted
 PAD_SUMMARY, PAD_DONE = "pad.summary", "pad.done"  # the claim
 BINDINGS_LIST, HISTORY_ADD = "bindings.list", "history.add"
@@ -34,9 +37,8 @@ INSTALLATION_RETIRE = "installation.retire"
 # the path because nothing else identifies a trial link: it is made without a sign-in.
 MCP_PATH = "/mcp"
 TRIAL_PATH = "/mcp/l/"
-# How long a connected assistant lasts, asked of the hub at `link.create` and answered as `until` (null: no end).
-EXPIRING, UNTIL_REVOKED = "expiring", "until_revoked"
-# Which way an assistant came in: the account sign-in, or a trial link that needs no account.
+# Which way an assistant came in: the account sign-in (a grant: it lasts until
+# revoked), or a trial link that needs no account (a link: it always ends). Home Assistant's own words, never sent.
 KIND_ACCOUNT, KIND_TRIAL = "account", "trial"
 MAX_DOCUMENTS = 8  # documents in an initial pad
 MAX_ORIGIN = 200

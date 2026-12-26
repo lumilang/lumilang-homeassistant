@@ -794,10 +794,10 @@
       "message": "{entity} is not a weather entity."
     },
     "link_off": {
-      "message": "The cloud address under Options is no web address. Clear it to use the LumiLang MCP server."
+      "message": "Set the cloud address under Options first."
     },
     "link_no_account": {
-      "message": "Sign in to LumiLang first: the account sign-in is what allows your assistant."
+      "message": "Link your account first: the assistant link goes through the account service."
     },
     "link_offline": {
       "message": "The cloud service cannot be reached."
@@ -809,7 +809,7 @@
       "message": "What would be shared changed since you looked. Look at it again."
     },
     "link_too_many": {
-      "message": "Four assistants are connected. Revoke one first."
+      "message": "Two assistant links are open. Revoke one first."
     },
     "link_no_design": {
       "message": "That design does not exist."
@@ -818,7 +818,25 @@
       "message": "This design is too big to send."
     },
     "link_unknown": {
-      "message": "There is no such connected assistant."
+      "message": "There is no such assistant link."
+    },
+    "link_signed_out": {
+      "message": "Your sign-in to LumiLang has ended. Sign in again, then press Connect."
+    },
+    "link_account_unreachable": {
+      "message": "LumiLang could not confirm your sign-in just now, so nothing was connected. Try again in a moment."
+    },
+    "link_unsupported": {
+      "message": "This LumiLang server does not support connecting with an account yet. A trial link works."
+    },
+    "link_waiting": {
+      "message": "Another connection of your account is still waiting for its assistant. End it in the list where you made it, or wait until its ten minutes are over."
+    },
+    "link_trial_limit": {
+      "message": "Two trial links are open, and no more can be. Revoke one first."
+    },
+    "link_design_by_trial": {
+      "message": "An existing design is handed over with a trial link. Start with an empty page to connect with your account."
     },
     "claim_off": {
       "message": "Set a cloud address in the options first."
@@ -966,6 +984,18 @@
     },
     "pairing_declined": {
       "message": "The code was right, but the panel could not keep its new login. Choose this Home Assistant on the panel again."
+    },
+    "link_address_unusable": {
+      "message": "The cloud address under Options is no web address. Clear it to use the LumiLang MCP server."
+    },
+    "link_sign_in_first": {
+      "message": "Sign in to LumiLang first: the account sign-in is what allows your assistant."
+    },
+    "link_full": {
+      "message": "Four assistants are connected. Revoke one first."
+    },
+    "link_not_connected": {
+      "message": "There is no such connected assistant."
     }
   },
   "issues": {

@@ -32,7 +32,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 
 from . import relay_protocol as proto
-from .account import ACCOUNT, AccountError
+from .account import ACCOUNT, SIGNED_OUT, AccountError
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -232,6 +232,7 @@ class Relay:
         self._waiting: dict[str, asyncio.Future[dict[str, Any]]] = {}
         self._ids = itertools.count(1)
         self._grace = 0.0
+        self._stopped = False
         self._slots = asyncio.Semaphore(IN_FLIGHT)
         self._jobs: set[asyncio.Task[None]] = set()
         self.on_change: Callable[[], None] = lambda: None
@@ -261,12 +262,19 @@ class Relay:
 
     def _problem(self) -> str | None:
         """Why the socket can't be dialled now: address_problem's, or "account_elsewhere" when an account is linked to
-        another service than the cloud address names (its bearer is never sent to a host it was not issued by)."""
+        another service than the cloud address names (its bearer is never sent to a host it was not issued by), or
+        "signed_out" when its sign-in has ended."""
+        if self._stopped:
+            return "offline"
         address = self._address()
         if problem := address_problem(address):
             return problem
         account = self.hass.data.get(ACCOUNT)
-        return "account_elsewhere" if account is not None and not account.serves(address) else None
+        if account is None:
+            return None
+        if account.state == SIGNED_OUT:  # never as the installation instead: its links would be another identity's
+            return "signed_out"
+        return None if account.serves(address) else "account_elsewhere"
 
     async def _open(self) -> None:
         if problem := self._problem():
@@ -284,6 +292,11 @@ class Relay:
         """Dial now and keep the socket while it is wanted, without asking anything (the studio's open socket)."""
         if self._problem() is None and self._wanted() and (self._task is None or self._task.done()):
             self._task = self.hass.async_create_background_task(self._run(), "lumilang relay")
+
+    async def async_stop(self) -> None:
+        """Close it for good: Home Assistant is stopping, and whatever still asks must not dial again."""
+        self._stopped = True
+        await self.async_close()
 
     async def async_close(self) -> None:
         task, self._task, self._grace = self._task, None, 0.0

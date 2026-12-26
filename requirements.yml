@@ -673,7 +673,7 @@ requirements:
     text: requirements/HA-104.md
 
   - id: HA-105
-    title: "Every assistant Home Assistant or the hub holds a permission for stands in one list, with what it shares, when it was last used, and a revoke"
+    title: "Every permission for an assistant that Home Assistant or the hub holds is on one page, with what it shares, when it was last used, and a revoke"
     status: next
     kind: constraint
     projects: [ha]

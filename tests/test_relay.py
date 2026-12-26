@@ -1,6 +1,6 @@
 """HA-80: the outbound relay client, the link request with its consent, and the answerers, against a fake cloud.
 
-The fake speaks relay_protocol (provisional until lumilang-fleet-api publishes docs/relay-protocol.md); no real hub yet.
+The fake refuses what the hub refuses: tests/test_relay_contract.py replays the hub's own recorded answers against it.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from homeassistant.setup import async_setup_component
 import pytest
 
 from custom_components.lumilang import assist_history, link as links, relay, relay_protocol as proto
-from custom_components.lumilang.account import ACCOUNT, SIGNED_IN, same_origin
+from custom_components.lumilang.account import ACCOUNT, SIGNED_IN, SIGNED_OUT, AccountError, same_origin
 from custom_components.lumilang.ai import SETTINGS
 from custom_components.lumilang.assist_history import HISTORY
 from custom_components.lumilang.const import CONF_CLOUD, DOMAIN
@@ -88,6 +88,10 @@ def pad_problem(pad) -> str | None:
     return None
 
 
+def iso(epoch: float) -> str:
+    return datetime.fromtimestamp(epoch, UTC).isoformat()
+
+
 class FakeAccount:
     """An account linked to the service at `base`; `serves` is the real origin check."""
 
@@ -96,6 +100,10 @@ class FakeAccount:
         self.client = SimpleNamespace(base=base)  # the service it signed in with, which is also the hub by default
         self.entry = SimpleNamespace(entry_id=entry_id)  # which account: an allowance belongs to one
         self.state = SIGNED_IN
+        self.found = None  # what the service says when it is asked: the state `async_update` finds; None: no news
+
+    async def async_update(self) -> None:
+        self.state = self.found or self.state
 
     def serves(self, address: str | None) -> bool:
         return same_origin(self.base, address)
@@ -104,6 +112,8 @@ class FakeAccount:
         return {"entry_id": self.entry.entry_id, "name": "Anna", "state": self.state}
 
     async def async_token(self) -> str:
+        if self.state == SIGNED_OUT:
+            raise AccountError(SIGNED_OUT)
         return "tok"
 
 
@@ -118,7 +128,9 @@ class FakeCloud:
         self.connected = asyncio.Event()
         self.waiting: dict[str, asyncio.Future] = {}
         self.n = 0
-        self.held: dict[str, dict] = {}  # what `link.list` says about a link beyond its id, for an adopted one
+        self.held: dict[str, dict] = {}  # what `link.list` says about a link beyond its id
+        self.grants: dict[str, dict] = {}  # an account's grants: {created, claimed, used, client, name}
+        self.taken = 0.0  # when an assistant last took a grant: one that comes just after is told so
         self.versions: list[dict] = []  # the pad's versions at the cloud: {seq, document}
         self.hellos: list[dict] = []
         self.pad_gone = False
@@ -136,6 +148,88 @@ class FakeCloud:
         held = self.held.get(link_id, {})
         ends = [datetime.fromisoformat(held[k]).timestamp() for k in ("until", "unused_until") if k in held]
         return any(end <= time.time() for end in ends)
+
+    def reply(self, op: str, args: dict, account: bool = True):
+        """What the hub answers: a result, or (code, message) where it refuses. `account`: who holds the socket."""
+        self.alive = [i for i in self.alive if not self.lapsed(i)]  # a hub forgets its own ends
+        now, wait = time.time(), 600
+        self.grants = {i: g for i, g in self.grants.items() if g["claimed"] or now < g["created"] + wait}
+        allowed = {
+            proto.LINK_CREATE: {"pad", "resume"},
+            proto.LINK_LIST: set(),
+            proto.LINK_REVOKE: {"link_id"},
+            proto.GRANT_CREATE: {"grant_id"},
+            proto.GRANT_LIST: set(),
+            proto.GRANT_REVOKE: {"grant_id"},
+        }
+        if op not in allowed:
+            return {}
+        if set(args) - allowed[op]:
+            return "args_invalid", "args"
+        if op.startswith("grant.") and not account:
+            return "account_needed", "sign in"
+        if op == proto.LINK_CREATE:
+            if (why := pad_problem(args["pad"]) if "pad" in args else None) is not None:
+                return "pad_invalid", why
+            if len(self.alive) >= 2:
+                return "link_limit", "two"
+            self.n += 1
+            link_id = f"link{self.n}"
+            self.alive.append(link_id)
+            self.held[link_id] = {"used": False, "unused_until": self.soon(600), "until": self.soon(600)}
+            ends = {"unused_until": self.soon(600), "until": self.soon(7200)}
+            return {"link_id": link_id, "secret": SECRET, "session_ref": f"s{self.n}", **ends}
+        if op == proto.LINK_LIST:
+            return {"links": [{"link_id": i, **self.held.get(i, {})} for i in self.alive]}
+        if op == proto.LINK_REVOKE:
+            self.alive = [i for i in self.alive if i != args.get("link_id")]
+            return {"revoked": True}
+        if op == proto.GRANT_CREATE:
+            if not re.fullmatch(r"[0-9a-f]{32}", str(args.get("grant_id"))):
+                return "args_invalid", "grant_id"
+            if any(not g["claimed"] for g in self.grants.values()):
+                return "grant_waiting", "one waits"
+            if len(self.grants) >= 8:
+                return "grant_limit", "eight"
+            row = {"created": now, "claimed": None, "used": None, "client": None, "name": None}
+            self.grants[args["grant_id"]] = row
+            return {"grant_id": args["grant_id"], "claim_until": self.soon(wait)}
+        if op == proto.GRANT_REVOKE:
+            self.grants.pop(args.get("grant_id"), None)
+            return {"revoked": True}
+        rows = []
+        for grant_id, g in self.grants.items():
+            row = {"grant_id": grant_id, "created_at": iso(g["created"])}
+            if g["claimed"]:
+                row |= {"claimed_at": iso(g["claimed"]), "last_used": iso(g["used"])}
+                row |= {"name": g["name"]} if g["name"] else {}
+            else:
+                row["claim_until"] = iso(g["created"] + wait)
+            rows.append(row)
+        return {"grants": rows}
+
+    def resolve(self, client: str, name: str | None = None) -> tuple[str, dict | None]:
+        """An assistant of the account comes to the MCP server: its grant, or the refusal's code; and the event."""
+        self.reply(proto.GRANT_LIST, {})  # ends what waited too long
+        now = time.time()
+        for grant_id, g in self.grants.items():
+            if g["client"] == client:
+                g["used"] = now
+                return grant_id, None
+        for grant_id, g in self.grants.items():
+            if not g["claimed"]:
+                g |= {"client": client, "name": name, "claimed": now, "used": now}
+                self.taken = now
+                said = {"name": name} if name else {}
+                return grant_id, {"grant_id": grant_id, "claimed_at": iso(now), **said}
+        return ("relay-grant-taken" if now - self.taken < 60 else "relay-grant-none"), None
+
+    async def arrive(self, client: str = "https://a.example/client", name: str | None = "Assistant A") -> str:
+        """`resolve`, with the hub's event to Home Assistant."""
+        found, event = self.resolve(client, name)
+        if event:
+            await self.ws.send_str(json.dumps({"t": "evt", "name": proto.EVENT_GRANT_CLAIMED, "args": event}))
+        return found
 
     async def redeem(self, request: web.Request) -> web.Response:
         """The hub's POST /v1/relay/claims/redeem; a test sets `redeem_reply`."""
@@ -167,32 +261,12 @@ class FakeCloud:
                 continue
             if hooked is not None:
                 result = hooked
-            elif op == proto.LINK_CREATE:
-                if (why := pad_problem(args["pad"]) if "pad" in args else None) is not None:
-                    await ws.send_str(proto.answer(frame["id"], error=("pad_invalid", why)))
-                    continue
-                self.n += 1
-                kind = args.get("kind", proto.KIND_TRIAL)
-                link_id = f"link{self.n}"
-                self.alive.append(link_id)
-                result = {"link_id": link_id, "kind": kind}
-                if kind == proto.KIND_TRIAL:  # nothing but its own secret identifies a trial link
-                    result["secret"] = SECRET
-                if args.get("lifetime", proto.EXPIRING) == proto.EXPIRING:
-                    result |= {"unused_until": self.soon(600), "until": self.soon(7200)}
-                self.held[link_id] = {k: v for k, v in result.items() if k != "link_id" and k != "secret"}
-            elif op == proto.LINK_LIST:
-                self.alive = [i for i in self.alive if not self.lapsed(i)]  # a hub forgets its own ends
-                result = {"links": [{"link_id": i, **self.held.get(i, {})} for i in self.alive]}
             elif op in (proto.PAD_VERSIONS, proto.PAD_PULL):
-                if self.pad_gone:
-                    await ws.send_str(proto.answer(frame["id"], error=("pad_unknown", "gone")))
-                    continue
-                result = self.pad_answer(op, args)
+                result = ("pad_unknown", "gone") if self.pad_gone else self.pad_answer(op, args)
             else:
-                self.alive = [i for i in self.alive if i != args.get("link_id")]
-                result = {}
-            await ws.send_str(proto.answer(frame["id"], result))
+                result = self.reply(op, args, account=(self.auth[-1] or "").startswith("Bearer "))
+            out = {"error": result} if isinstance(result, tuple) else {"result": result}
+            await ws.send_str(proto.answer(frame["id"], **out))
         return ws
 
     def pad_answer(self, op: str, args: dict) -> dict:
@@ -305,9 +379,9 @@ async def until(done) -> None:
 
 
 async def make(ws, **ask) -> dict:
-    """Connect one assistant: the look and then the create, with the same ask. `kind`/`lifetime` go to create alone;
+    """Connect one assistant: the look and then the create, with the same ask. `kind` goes to create alone;
     the default is the trial link, the way that needs no account."""
-    how = {"kind": proto.KIND_TRIAL, **{k: ask.pop(k) for k in ("kind", "lifetime") if k in ask}}
+    how = {"kind": proto.KIND_TRIAL, **{k: ask.pop(k) for k in ("kind",) if k in ask}}
     shown = await ok(ws, type=f"{T}/preview", **ask)
     return await ok(ws, type=f"{T}/create", accepted=shown["sha"], **ask, **how)
 
@@ -383,7 +457,7 @@ async def test_create_needs_the_hash_of_what_was_shown(ws, cloud):
     assert not [ask for ask in cloud.seen if ask["op"] == proto.LINK_CREATE]  # nothing minted by a refused create
     made = await ok(ws, type=f"{T}/create", accepted=shown["sha"], kind=proto.KIND_TRIAL)
     assert made["url"] == f"{cloud.url}/mcp/l/{SECRET}" and cloud.auth == ["Bearer tok"]
-    assert asked(cloud, proto.LINK_CREATE) == {"kind": proto.KIND_TRIAL, "lifetime": proto.EXPIRING}
+    assert asked(cloud, proto.LINK_CREATE) == {}
     status = await ok(ws, type=f"{T}/status")
     assert SECRET not in json.dumps(status) and status["assistants"][0]["id"] == made["link_id"]
 
@@ -394,7 +468,7 @@ async def test_the_design_is_sent_as_the_start_of_the_pad(ws, hass, cloud):
     )
     shown = await ok(ws, type=f"{T}/preview", design_id=design["id"])
     assert shown["pad"]["origin"] == {"id": design["id"], "rev": 1} and shown["pad"]["bytes"] > 100
-    await ok(ws, type=f"{T}/create", accepted=shown["sha"], design_id=design["id"])
+    await ok(ws, type=f"{T}/create", accepted=shown["sha"], kind="trial", design_id=design["id"])
     sent = asked(cloud, proto.LINK_CREATE)["pad"]
     assert pad_problem(sent) is None and set(sent) == {"documents", "sidecar", "origin"}
     assert sent["documents"][0]["slug"] == "page-1" and sent["documents"][0]["document"]["lumilang"] == 1
@@ -422,6 +496,7 @@ async def test_the_pad_is_in_while_which_is_all_the_hubs_checker_reads(ws, hass,
         ws,
         type=f"{T}/create",
         accepted=(await ok(ws, type=f"{T}/preview", design_id=design["id"]))["sha"],
+        kind="trial",
         design_id=design["id"],
     )
     sent = asked(cloud, proto.LINK_CREATE)["pad"]
@@ -508,10 +583,10 @@ async def test_the_design_compiling_differently_does_not_stale_the_consent_but_a
     shown = await ok(ws, type=f"{T}/preview", design_id=design["id"])
     again = await ok(ws, type=f"{T}/preview", design_id=design["id"])
     assert again["sha"] == shown["sha"]
-    assert (await ok(ws, type=f"{T}/create", accepted=shown["sha"], design_id=design["id"]))["link_id"]
+    assert (await ok(ws, type=f"{T}/create", accepted=shown["sha"], kind="trial", design_id=design["id"]))["link_id"]
     cloud.seen.clear()
     await hass.data[DESIGNS].async_update(design["id"], {"name": "Hall 2"}, design["rev"])
-    edited = await call(ws, type=f"{T}/create", accepted=shown["sha"], design_id=design["id"])
+    edited = await call(ws, type=f"{T}/create", accepted=shown["sha"], kind="trial", design_id=design["id"])
     assert edited["error"]["code"] == "consent_stale" and not cloud.seen
 
 
@@ -557,7 +632,7 @@ async def test_the_history_is_capped_and_starts_with_the_uploaded_design(ws, has
         {"name": "Kitchen", "board": "dlc35010r", "spec": {"pages": [{"tiles": [{"entity": "light.kitchen"}]}]}}
     )
     shown = await ok(ws, type=f"{T}/preview", design_id=design["id"])
-    link = (await ok(ws, type=f"{T}/create", accepted=shown["sha"], design_id=design["id"]))["link_id"]
+    link = (await ok(ws, type=f"{T}/create", accepted=shown["sha"], kind="trial", design_id=design["id"]))["link_id"]
     first = hass.data[HISTORY].entries[0]
     assert first["renderings"] == [] and first["base_version"] is None and first["document"]["lumilang"] == 1
     monkeypatch.setattr(assist_history, "MAX_ENTRIES", 3)
@@ -578,8 +653,11 @@ async def test_revoke_tells_the_cloud_and_closes_the_socket(ws, hass, cloud):
     assert (await call(ws, type=f"{T}/revoke", link_id="nope"))["error"]["code"] == "unknown_link"
 
 
-async def test_four_assistants_at_most(ws):
-    for _ in range(links.MAX_ASSISTANTS):
+async def test_four_assistants_at_most(ws, cloud):
+    for n in range(links.MAX_ASSISTANTS - 2):  # the hub lets one connection wait at a time, and two trial links live
+        await make(ws, kind=proto.KIND_ACCOUNT)
+        await cloud.arrive(f"https://a.example/{n}")
+    for _ in range(2):
         await make(ws)
     shown = await ok(ws, type=f"{T}/preview")
     assert (await call(ws, type=f"{T}/create", accepted=shown["sha"]))["error"]["code"] == "too_many_links"
@@ -782,7 +860,8 @@ async def test_hello_names_the_installation_without_its_id_and_the_hub_says_a_li
     await until(lambda: hass.data[links.ASSISTANTS].grants[link].others)
     state = hass.data[links.ASSISTANTS].grants[link]
     assert state.first_seen and state.others == 1
-    assert (await cloud.ask(proto.BINDINGS_LIST))["ok"]  # one live link: the hub need not name it
+    unnamed = await cloud.ask(proto.BINDINGS_LIST)  # the hub always names it: a question from nobody is not answered
+    assert unnamed["error"]["code"] == "unknown_link"
 
 
 async def test_every_page_goes_up_as_a_document_of_its_own(ws, hass, cloud):
@@ -795,7 +874,7 @@ async def test_every_page_goes_up_as_a_document_of_its_own(ws, hass, cloud):
         }
     )
     shown = await ok(ws, type=f"{T}/preview", design_id=design["id"])
-    await ok(ws, type=f"{T}/create", accepted=shown["sha"], design_id=design["id"])
+    await ok(ws, type=f"{T}/create", accepted=shown["sha"], kind="trial", design_id=design["id"])
     sent = asked(cloud, proto.LINK_CREATE)["pad"]
     assert pad_problem(sent) is None
     assert shown["pad"]["documents"] == len(sent["documents"]) > 1

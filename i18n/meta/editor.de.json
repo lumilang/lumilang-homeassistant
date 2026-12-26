@@ -3830,16 +3830,16 @@
     "date": "2026-10-10"
   },
   "link.body": {
-    "sha": "66a1ada34489",
+    "sha": "7f00913c9d42",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
   },
   "link.off": {
-    "sha": "9785e2bbc62c",
+    "sha": "962171da9572",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
   },
   "link.edit_this": {
     "sha": "fe7d0f9db8e5",
@@ -3895,11 +3895,47 @@
     "by": "claude-sonnet-5-5",
     "date": "2026-10-09"
   },
+  "link.create": {
+    "sha": "b21fb751594d",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "link.create_another": {
+    "sha": "01181d17696f",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
+  "link.lost": {
+    "sha": "d8a41b86cdfc",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-10-11"
+  },
   "link.close": {
     "sha": "7d9eb7acb13e",
     "review": "machine",
     "by": "claude-sonnet-5-5",
     "date": "2026-10-09"
+  },
+  "link.url": {
+    "sha": "c6743739932d",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "link.once": {
+    "sha": "fcc91dbd26b8",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "link.copy": {
+    "sha": "dbf362d4f210",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-10"
   },
   "link.copied": {
     "sha": "8d525e5f158b",
@@ -3913,6 +3949,18 @@
     "by": "claude-sonnet-5-5",
     "date": "2026-10-10"
   },
+  "link.expires_in": {
+    "sha": "43315d79d02c",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-10"
+  },
+  "link.expired": {
+    "sha": "4bf5cdfc1203",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-10"
+  },
   "link.warn_url": {
     "sha": "67d14fb76b05",
     "review": "machine",
@@ -3920,28 +3968,40 @@
     "date": "2026-10-10"
   },
   "link.how": {
-    "sha": "c17d21628044",
+    "sha": "6f76930d4594",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-10"
   },
   "link.how.claude": {
-    "sha": "711859f48c64",
+    "sha": "f7fdaaf60368",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-10"
   },
   "link.how.chatgpt": {
-    "sha": "2e4fc5247f47",
+    "sha": "c7ad246ba571",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-10"
   },
   "link.how.other": {
-    "sha": "bcc8c19a6a9c",
+    "sha": "0fa0096b0651",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-10"
+  },
+  "link.open": {
+    "sha": "d09d67be2910",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
+  },
+  "link.connected": {
+    "sha": "12a7bd86e0a4",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-09"
   },
   "link.others": {
     "sha": "9a8827049c0a",
@@ -4082,10 +4142,10 @@
     "date": "2026-10-09"
   },
   "cai.title": {
-    "sha": "0f9fcf2f9019",
+    "sha": "105d53e0fc8b",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-5",
+    "date": "2026-10-10"
   },
   "cai.card": {
     "sha": "0306c212c0ca",
@@ -4094,10 +4154,10 @@
     "date": "2026-10-10"
   },
   "cai.intro": {
-    "sha": "c194a2451edf",
+    "sha": "0f77c65c62dc",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-5",
+    "date": "2026-10-10"
   },
   "cai.step.link": {
     "sha": "f1c3c676ba91",
@@ -4196,10 +4256,10 @@
     "date": "2026-10-10"
   },
   "cai.status.start": {
-    "sha": "072fbf507dfb",
+    "sha": "3637cbf513ed",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-5",
+    "date": "2026-10-10"
   },
   "cai.status.connect": {
     "sha": "2ca653321790",
@@ -4244,10 +4304,10 @@
     "date": "2026-10-10"
   },
   "cai.no_link": {
-    "sha": "cf8e28c1a848",
+    "sha": "350fc83ad127",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-5",
+    "date": "2026-10-10"
   },
   "cai.keys": {
     "sha": "d7c6ef4c441b",
@@ -4673,10 +4733,10 @@
     "by": "claude-opus-5-5"
   },
   "link.insecure": {
-    "sha": "8b6e93573e3d",
+    "sha": "684698f3189e",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-5",
+    "date": "2026-10-13"
   },
   "link.identity.consent": {
     "sha": "16df710030db",
@@ -5920,196 +5980,352 @@
     "review": "machine",
     "by": "claude"
   },
+  "link.about": {
+    "sha": "66a1ada34489",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.address_missing": {
+    "sha": "9785e2bbc62c",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.add": {
+    "sha": "c17d21628044",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.add.claude": {
+    "sha": "711859f48c64",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.add.chatgpt": {
+    "sha": "2e4fc5247f47",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.add.other": {
+    "sha": "bcc8c19a6a9c",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "cai.page": {
+    "sha": "0f9fcf2f9019",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "cai.lead": {
+    "sha": "c194a2451edf",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "cai.phase.start": {
+    "sha": "072fbf507dfb",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "cai.none_connected": {
+    "sha": "cf8e28c1a848",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.address_insecure": {
+    "sha": "8b6e93573e3d",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
   "link.main.title": {
     "sha": "42a89b98ddf0",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.mcp.address": {
     "sha": "337118c6215d",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.mcp.lead": {
-    "sha": "e46081399f48",
+    "sha": "f33155e9c59a",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.copy_address": {
     "sha": "7c4e5224f9d4",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.sign_in": {
     "sha": "34109716560d",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.sign_in_why": {
-    "sha": "7ca97b4d1de2",
+    "sha": "d5ddeec1f06d",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.signed_in": {
     "sha": "55507f1a745b",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.connect": {
     "sha": "041e9551073f",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.connect_another": {
     "sha": "c66e28cfb5e8",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
-  },
-  "link.lifetime": {
-    "sha": "62fbdcf6ffb5",
-    "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
-  },
-  "link.lifetime.expiring": {
-    "sha": "fee77765e929",
-    "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
-  },
-  "link.lifetime.forever": {
-    "sha": "e8e80bdcf5ed",
-    "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
-  },
-  "link.lifetime.hint": {
-    "sha": "8add781dc390",
-    "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.trial.title": {
     "sha": "6d4769dacd1a",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.trial.body": {
     "sha": "b55a4d8d9c98",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.trial.create": {
     "sha": "796184dda3da",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.trial.url": {
     "sha": "5bbf72cfe088",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.trial.once": {
     "sha": "00b01429ec6b",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.trial.ends": {
     "sha": "16805481e56c",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.list": {
     "sha": "ab0e8198a8cd",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.list.none": {
     "sha": "48bb5e51bf13",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
-  },
-  "link.item.account": {
-    "sha": "5c9863ee890a",
-    "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.item.trial": {
     "sha": "9acc803bda64",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.item.forever": {
     "sha": "6e24b795c85a",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.item.until": {
     "sha": "cf830b00a2d4",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.item.shares": {
     "sha": "291ae464d624",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.item.unused": {
     "sha": "8b22857a03b3",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.item.used": {
     "sha": "8f3e61e7afe1",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
-  },
-  "link.item.recovered": {
-    "sha": "7a3ecd48bf64",
-    "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.item.carried": {
     "sha": "7ea183120707",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "link.account_elsewhere": {
     "sha": "7c8e6a41175d",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.sign_in_ended": {
+    "sha": "c70a15f539b7",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.sign_in_again": {
+    "sha": "51fbe1dc8a73",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.sign_in_unsure": {
+    "sha": "ee90a5c4aa6d",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.sign_in_check": {
+    "sha": "fb7099ad8e81",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.connect.hint": {
+    "sha": "f1e03271b779",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.connect.waiting": {
+    "sha": "2ce7fb854bf1",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.design_by_trial": {
+    "sha": "c4bb6c079900",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.full": {
+    "sha": "1922570edc12",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.item.name": {
+    "sha": "54c26694bf95",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.item.nameless": {
+    "sha": "12bfc157c341",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.item.claimed": {
+    "sha": "5d52c1789f4d",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.item.connected": {
+    "sha": "e0b22eabde67",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.item.waiting": {
+    "sha": "3dc5f716355d",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.item.waiting_until": {
+    "sha": "8d28ed2e6e05",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.item.revoked": {
+    "sha": "91333b556aa6",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.ending": {
+    "sha": "f09428e610f0",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.ending.why": {
+    "sha": "ab9f33661384",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.unknown": {
+    "sha": "d3e0bc5d7d3b",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.unknown.more": {
+    "sha": "499b9f751d13",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.identity.name": {
+    "sha": "b88da8f7cc36",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.identity.renew": {
+    "sha": "1b6d8260ab25",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   },
   "cai.step.connect": {
     "sha": "0a7f6db2e372",
     "review": "machine",
-    "by": "claude-opus-5",
-    "date": "2026-12-25"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   }
 }

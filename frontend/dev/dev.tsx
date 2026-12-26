@@ -104,7 +104,7 @@ if (q.has("ai")) {
   api.linkStatus = async () => ({ address: `${location.origin}/mcp`, signed_in: null, state: "online",
     assistants: made ? [{ id: "l1", kind: "trial", expires_at: made.expires_at,
       first_seen: Date.now() - made.at > 3000 ? made.at / 1000 + 3 : null, last_used: null, shares: 21,
-      recovered: false, carried: false, others: 0, ops: 0, missed: 0, pad_gone: false }] : [],
+      name: null, carried: false, others: 0, ops: 0, missed: 0, pad_gone: false }] : [],
     identity: { kind: "installation", made_at: Date.now() / 1000, used: true, renewed: null } });
   api.linkPreview = async () => ({
     consent: { domains: ["light", "sensor", "climate"], names: true, areas: true, safety: [], exclude: [] },
