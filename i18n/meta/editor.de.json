@@ -2609,6 +2609,16 @@
     "review": "machine",
     "by": "legacy"
   },
+  "common.connection_lost": {
+    "sha": "9d1455d6bf43",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "common.sign_in_lost": {
+    "sha": "64d959cc2e65",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
   "common.loading": {
     "sha": "ba3bbbe10d8b",
     "review": "machine",

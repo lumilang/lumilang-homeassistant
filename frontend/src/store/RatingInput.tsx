@@ -7,9 +7,9 @@ import { STRINGS, type Key } from "../i18n";
 
 export const COMMENT_MAX = 1000;
 
-/** The sentence for a refusal's code: rate.* where the sheet has one, else store.err.*, else that this version does not know it. */
+/** The sentence for a refusal's code: a key of its own where it has one, else store.err.*, else that this version does not know it. */
 export function refusal(t: ReturnType<typeof useApp>["t"], code: string): string {
-  const own: Record<string, Key> = { no_account: "rate.needs_account", "store-rating-needs-use": "rate.needs_use", "store-rating-own-item": "rate.own_item" };
+  const own: Record<string, Key> = { connection_lost: "common.connection_lost", sign_in_lost: "common.sign_in_lost", no_account: "rate.needs_account", "store-rating-needs-use": "rate.needs_use", "store-rating-own-item": "rate.own_item" };
   if (own[code]) return t(own[code]);
   const key = `store.err.${code}`;
   return key in STRINGS.en ? t(key as Key) : t("store.refusal.unknown", { code });

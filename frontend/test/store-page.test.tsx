@@ -5,6 +5,8 @@ import { ApiError } from "../src/api/types";
 import { StorePreview } from "../src/store/StoreCard";
 import { StorePage } from "../src/store/StorePage";
 import { FALLBACK_BOARDS } from "../src/model/boards";
+import { wsApi } from "../src/api/ws";
+import { fakeHass } from "./fixtures";
 import { mountWith } from "./storeHelpers";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -110,6 +112,17 @@ describe("the store page", () => {
     expect(said).toContain("Settings → Devices & services → LumiLang → Configure → Read a store (every panel)");
     expect(said).toContain("Store address");
     expect(said).toContain("Link a LumiLang account");
+  });
+
+  it("says the connection to Home Assistant was lost, on the page and on a card, when the websocket library drops the call", async () => {
+    inView();
+    const lost = { type: "result", success: false, error: { code: 3, message: "Connection lost" } };
+    const ws = wsApi(() => fakeHass({ callWS: async () => { throw lost; } }));
+    mountWith(<StorePage />, { api: { storeList: ws.storeList } });
+    expect(await screen.findByText(/^Something went wrong: the connection to Home Assistant was lost/)).toBeTruthy();
+    cleanup();
+    mountWith(<StorePage />, { api: { storeDocument: ws.storeDocument } });
+    expect((await screen.findAllByText(/^This design cannot be shown: the connection to Home Assistant was lost/)).length).toBe(titles().length);
   });
 
   it("asks for a lapsed account to be linked again, since a second one would be refused", async () => {

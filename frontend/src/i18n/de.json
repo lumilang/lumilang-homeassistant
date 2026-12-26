@@ -523,6 +523,8 @@
   "common.ok": "OK",
   "common.retry": "Nochmal versuchen",
   "common.error": "Etwas ist schiefgegangen: {reason}",
+  "common.connection_lost": "die Verbindung zu Home Assistant ist abgebrochen; prüfe, ob Home Assistant läuft, und lade diese Seite neu",
+  "common.sign_in_lost": "Home Assistant nimmt diese Anmeldung nicht mehr an; lade diese Seite neu und melde dich wieder an",
   "common.loading": "Lädt…",
   "time.now": "gerade eben",
   "common.menu": "Menü",
