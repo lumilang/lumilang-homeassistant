@@ -717,16 +717,12 @@ class Story:
             sel("Room temperature").select_option(T_C)
             sel("Room humidity").select_option("")
             until(lambda: "°F" not in findings(), 10)
-            hum = (
-                until(
-                    lambda: (x := text(dlg().locator('[data-port="humidity"]'))) and "demo value" in x.lower() and x, 10
-                )
-                or ""
-            )
+            humidity = dlg().locator('[data-port="humidity"]')
+            hum = until(lambda: (x := text(humidity)) and "stays empty" in x.lower() and x, 10) or ""
             return {
-                "pass": "°F" not in findings() and "demo value" in hum.lower(),
+                "pass": "°F" not in findings() and "stays empty" in hum.lower(),
                 "actual": f"findings: {findings() or '(none)'}; humidity row: {hum[:160]}",
-                "shot": r.shot(page, "09-celsius-humidity-demo"),
+                "shot": r.shot(page, "09-celsius-humidity-empty"),
             }
 
         def s10() -> dict:
