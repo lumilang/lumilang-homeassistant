@@ -1123,6 +1123,14 @@ describe("the editor", () => {
     expect(within(sheet).queryByText("Price")).toBeNull();
   });
 
+  it("choosing a panel model shows no price while only some models have one", async () => {
+    render(<Harness api={mockApi()} hass={fakeHass()} start="" />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Add a display" }))[0]);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getAllByRole("radio").length).toBeGreaterThan(3);
+    expect(dialog.textContent).not.toMatch(/\$\d/);
+  });
+
   it("says a continuation screen is the page it continues", async () => {
     const d = { ...kitchen, pages: [{ title: "Kitchen", tiles: ["light.kitchen_ceiling", "switch.coffee", "light.kitchen_counter", "lock.front_door", "switch.coffee", "light.kitchen_ceiling", "switch.coffee"].map((entity) => ({ entity })) }] };
     render(<Harness api={mockApi({ designs: [d] })} hass={fakeHass()} start="/design/k1" />);

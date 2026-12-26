@@ -251,17 +251,17 @@
       },
       "cloud": {
         "title": "Eigene KI verbinden (alle Panels)",
-        "description": "Ein Assistent wie Claude kann ein Display über einen befristeten Link bearbeiten. Home Assistant verbindet sich nach außen zu diesem Cloud-Dienst, angemeldet mit deinem verknüpften Konto; nach innen verbindet sich nichts. Lass die Adresse leer, um das auszuschalten.",
+        "description": "Ein Assistent wie Claude kann ein Design über einen befristeten Link bearbeiten. Home Assistant verbindet sich nach außen zu diesem Cloud-Dienst, angemeldet mit deinem verknüpften Konto oder, ohne eines, als diese Installation (siehe Assistenten-Identität); nach innen verbindet sich nichts. Lass die Adresse leer, um das auszuschalten.",
         "data": {
           "cloud_url": "Cloud-Adresse"
         },
         "data_description": {
-          "cloud_url": "Deine Adresse, z. B. {example_url}; nur http oder https."
+          "cloud_url": "Seine Adresse, z. B. {example_url}; https, oder http nur zu diesem Rechner oder deinem Heimnetz."
         }
       },
       "identity": {
         "title": "Assistenten-Identität (alle Panels)",
-        "description": "Ohne verknüpftes Konto meldet sich Home Assistant bei der Cloud als diese Installation an: mit einer zufälligen ID und einem Geheimnis, die es selbst erzeugt und in seinem eigenen Speicher behält. Das ist weder deine MAC-Adresse noch die eigene ID von Home Assistant noch etwas über dich; die Cloud nutzt es nur, um deine Assistenten-Links von denen anderer Haushalte zu trennen. Eine aus einem Backup wiederhergestellte Kopie dieses Home Assistant erzeugt sich eine neue.\n\nSenden Sie ab, um sie zurückzusetzen: Jeder offene Link endet (jetzt {count}) und eine neue ID und ein neues Geheimnis werden erzeugt."
+        "description": "Ohne verknüpftes Konto meldet sich Home Assistant bei der Cloud als diese Installation an: mit einer zufälligen ID und einem Geheimnis, die es selbst erzeugt und in seinem eigenen Speicher behält. Das ist weder deine MAC-Adresse noch die eigene ID von Home Assistant noch etwas über dich; die Cloud nutzt es nur, um deine Assistenten-Links von denen anderer Haushalte zu trennen. Eine aus einem Backup wiederhergestellte Kopie dieses Home Assistant erzeugt sich eine neue.\n\nSende ab, um sie zurückzusetzen: Jeder offene Link endet (jetzt {count}) und eine neue ID und ein neues Geheimnis werden erzeugt."
       },
       "studio": {
         "title": "LumiLang-Studio (alle Panels)",

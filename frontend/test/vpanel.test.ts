@@ -41,11 +41,11 @@ describe("fitScale", () => {
 const info = { url: BUNDLE, fw: "0.1.2", board_fw: "0.1.2+dev", name: "Kitchen panel", device_id: "dev1", display: { w: 8, h: 4, dpi: 96, shape: "rect" } };
 const GPU_BUNDLE = `file://${__dirname}/fake-bundle-gpu/`;
 
-function page(config: Record<string, unknown> | null, user = { is_admin: true }, bundle = BUNDLE) {
+function page(config: Record<string, unknown> | null, user = { is_admin: true }, bundle = BUNDLE, carried = bundle !== BUNDLE) {
   let events: ((ev: unknown) => void) | null = null;
   const hass = {
     language: "en", user,
-    callWS: async (msg: any) => (msg.type.endsWith("/bundle") ? { ...info, url: bundle } : null),
+    callWS: async (msg: any) => (msg.type.endsWith("/bundle") ? { ...info, url: bundle, drawing_modes: carried } : null),
     connection: { subscribeMessage: async (cb: (ev: unknown) => void) => { events = cb; return async () => {}; }, addEventListener() {}, removeEventListener() {} },
   };
   const el = document.createElement(config ? "lumilang-card" : "lumilang-panel") as any;
@@ -162,6 +162,14 @@ describe("the GPU drawing modes (display-fleet WEB-109)", () => {
     const items = [...m.root.querySelectorAll('.menu [role="menuitemradio"]')];
     expect(items.map((b) => b.textContent)).toEqual(["Drawing: Accelerated", "Drawing: Pixel-exact", "Drawing: Diff"]);
     expect(items[1].getAttribute("aria-checked")).toBe("true");
+    expect(m.q(".modes").hidden).toBe(true);
+  });
+
+  it("asks for no drawing modes of a bundle that Home Assistant says has none", async () => {
+    const elsewhere = `${GPU_BUNDLE}./`; // another address for the same files: the page keeps each bundle by its address
+    const m = page({ mirror: "disp-b2", page: true }, { is_admin: true }, elsewhere, false);
+    await m.connected();
+    await vi.waitFor(() => expect((m.el as any)._panel).toBeTruthy());
     expect(m.q(".modes").hidden).toBe(true);
   });
 
