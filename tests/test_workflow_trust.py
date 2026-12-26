@@ -8,17 +8,21 @@ from __future__ import annotations
 
 from pathlib import Path
 import re
+import subprocess
 
 import pytest
 import yaml
 
-WORKFLOWS = sorted((Path(__file__).resolve().parent.parent / ".github" / "workflows").glob("*.yml"))
+ROOT = Path(__file__).resolve().parent.parent
+WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 # Events whose run holds the base repository's secrets or a write token even when a fork triggered it.
 PRIVILEGED = {
     "pull_request_target", "issue_comment", "workflow_run", "pull_request_review_comment", "discussion_comment",
     "issues", "discussion", "fork", "watch",
 }  # fmt: skip
 SAME_REPOSITORY = "github.event.pull_request.head.repo.full_name == github.repository"
+ON_A_TAG_ONLY = "github.ref_type == 'tag'"
+RUNS_ANYWAY = ("!cancelled()", "always()")
 SHARED = re.compile(r"^lumilang/\.github/\.github/workflows/[^@]+@v(\d+)\.(\d+)\.(\d+)$")
 PULL_REQUEST_CODE = re.compile(r"pull_request\.head|refs/pull/|github\.head_ref|merge_commit_sha")
 # Our runners have no gh (v0.3.0's release failed on it); a run step calling it fails there.
@@ -100,12 +104,55 @@ def test_a_job_that_writes_pins_each_outside_action_at_a_commit(path):
                 assert COMMIT_PIN.search(uses), f"{path.name}: {name} writes with {uses}, not pinned at a commit"
 
 
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
+def test_a_pull_requests_check_never_skips_because_its_dependency_failed(path):
+    """GitHub counts a skipped required check as passed: a job that needs another runs anyway and reads its result."""
+    events, jobs, _shared = _load(path)
+    if "pull_request" not in events:
+        return
+    for name, job in jobs.items():
+        needs, condition = job.get("needs") or [], str(job.get("if", ""))
+        if not needs or ON_A_TAG_ONLY in condition:
+            continue
+        assert any(word in condition for word in RUNS_ANYWAY), f"{path.name}: {name} skips when {needs} fails"
+        for needed in [needs] if isinstance(needs, str) else needs:
+            read = _text([step for step in job.get("steps") or [] if "if" not in step])
+            assert f"needs.{needed}.result" in read, f"{path.name}: {name} does not read how {needed} ended"
+
+
+def test_a_pin_check_passes_only_with_its_build_or_with_untouched_pins(tmp_path):
+    def git(*arguments):
+        identity = ("-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.hooksPath=/dev/null")
+        subprocess.run(["git", *identity, *arguments], cwd=tmp_path, check=True, capture_output=True)
+
+    def verdict(result):
+        script = ROOT / "scripts" / "pins_built.sh"
+        return subprocess.run(["bash", str(script), result], cwd=tmp_path, capture_output=True).returncode
+
+    pin = tmp_path / "deps" / "lumilang.json"
+    pin.parent.mkdir()
+    pin.write_text("1")
+    git("init")
+    git("add", ".")
+    git("commit", "-m", "base")
+    assert verdict("skipped") == 1, "no base to compare with proves nothing"
+    (tmp_path / "README.md").write_text("a fork's change")
+    git("add", ".")
+    git("commit", "-m", "elsewhere")
+    assert [verdict(result) for result in ("success", "skipped")] == [0, 0]
+    assert [verdict(result) for result in ("failure", "cancelled", "")] == [1, 1, 1]
+    pin.write_text("2")
+    git("add", ".")
+    git("commit", "-m", "the pin")
+    assert verdict("skipped") == 1
+
+
 def test_only_the_release_publish_job_writes_and_only_for_this_repositorys_tags():
     _events, jobs, shared = _load(WORKFLOWS[0].parent / "release.yml")
     assert "write" not in shared
     assert [name for name, job in jobs.items() if "write" in _text(job.get("permissions", {}))] == ["publish"]
     condition = jobs["publish"]["if"]
-    assert "github.ref_type == 'tag'" in condition
+    assert ON_A_TAG_ONLY in condition
     assert "github.repository == 'lumilang/lumilang-homeassistant'" in condition
 
 
@@ -136,6 +183,10 @@ def test_the_checks_fail_on_the_workflows_they_guard_against(tmp_path):
         (
             test_a_step_on_our_runners_calls_no_gh,
             {"on": "push", "jobs": {"a": {"runs-on": ["self-hosted"], "steps": [{"run": "x=1; gh release view"}]}}},
+        ),
+        (
+            test_a_pull_requests_check_never_skips_because_its_dependency_failed,
+            {"on": "pull_request", "jobs": {"a": {"needs": "b", "steps": [{"run": "true"}]}}},
         ),
         (
             test_a_job_that_writes_pins_each_outside_action_at_a_commit,
