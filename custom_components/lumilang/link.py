@@ -322,7 +322,7 @@ class Assistants:
                 hub = "retired"
             except RelayError as err:
                 hub = "unsupported" if err.code == "op_unknown" else "unreachable"
-        # The new identity cannot speak for the old one's links: they lapse by themselves, and nothing here answers them.
+        # The new identity cannot speak for the old one's links: they lapse, and nothing here answers them.
         self.ending = {i: row for i, row in self.ending.items() if row["kind"] == proto.KIND_ACCOUNT}
         await self._store.async_save(self._kept())
         await self.relay.async_close()

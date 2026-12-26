@@ -185,17 +185,25 @@ class Store:
                 if resp.status == 404:
                     raise StoreError("not_found")
                 if resp.status != 200:
-                    raise StoreError("unreachable")
+                    raise StoreError("bad_answer")
                 return 200, await _body(resp, cap), resp.headers.get("ETag")
         except (aiohttp.ClientError, TimeoutError) as err:
             _LOGGER.debug("store %s: %s", path, type(err).__name__)
             raise StoreError("unreachable") from err
 
+    async def _get_list(self, path: str, headers: dict[str, str] | None = None) -> tuple[int, bytes, str | None]:
+        """`_get` for a list, whose refusals are about the address and the answer, not about one design."""
+        try:
+            return await self._get(path, MAX_LIST, headers)
+        except StoreError as err:
+            code = {"not_found": "wrong_address", "too_big": "bad_answer"}.get(err.code, err.code)
+            raise StoreError(code) from err
+
     async def async_items(self) -> list[dict[str, Any]]:
         if self._items is not None and time.monotonic() - self._at < TTL:
             return self._items
         headers = {"If-None-Match": self._etag} if self._etag and self._items is not None else None
-        status, body, etag = await self._get(f"/v1/items?kind=scene&limit={MAX_ENTRIES}", MAX_LIST, headers)
+        status, body, etag = await self._get_list(f"/v1/items?kind=scene&limit={MAX_ENTRIES}", headers)
         if status == 200:
             try:
                 raw = json.loads(body)["items"]
@@ -241,6 +249,8 @@ class Store:
         try:
             doc = parse_document(raw.decode())
         except (UnicodeDecodeError, LumiLangError) as err:
+            # The card can only name the code: the log is where the reason for an unreadable store design is.
+            _LOGGER.warning("store design %s (%s) cannot be read: %s", item, sha[:12], err)
             raise StoreError("bad_document") from err
         return Fetched(
             raw,
@@ -333,6 +343,10 @@ class Store:
 
     async def _json(self, path: str, cap: int = MAX_LIST) -> dict[str, Any]:
         _, body, _etag = await self._get(path, cap)
+        return self._object(body)
+
+    @staticmethod
+    def _object(body: bytes) -> dict[str, Any]:
         try:
             answer = json.loads(body)
         except ValueError as err:
@@ -348,7 +362,8 @@ class Store:
         if held and time.monotonic() - held[0] < QUERY_TTL:
             self._queries.move_to_end(key)
             return held[1], held[2]
-        answer = await self._json(f"/v1/items?{urlencode({'kind': 'scene', 'limit': MAX_ENTRIES, **query})}")
+        path = f"/v1/items?{urlencode({'kind': 'scene', 'limit': MAX_ENTRIES, **query})}"
+        answer = self._object((await self._get_list(path))[1])
         raw, nxt = answer.get("items"), answer.get("next")
         if not isinstance(raw, list):
             raise StoreError("bad_answer")

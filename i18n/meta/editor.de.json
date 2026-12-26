@@ -2609,6 +2609,16 @@
     "review": "machine",
     "by": "legacy"
   },
+  "common.connection_lost": {
+    "sha": "9d1455d6bf43",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "common.sign_in_lost": {
+    "sha": "64d959cc2e65",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
   "common.loading": {
     "sha": "ba3bbbe10d8b",
     "review": "machine",
@@ -3515,6 +3525,11 @@
     "review": "machine",
     "by": "claude-sonnet-5-5"
   },
+  "store.offline.reason": {
+    "sha": "ce6276fcd0c8",
+    "review": "machine",
+    "by": "claude-opus-5"
+  },
   "store.empty": {
     "sha": "dfc103bf9993",
     "review": "machine",
@@ -3564,6 +3579,11 @@
     "sha": "631a88acaa1d",
     "review": "machine",
     "by": "claude-sonnet-5-5"
+  },
+  "store.preview_failed": {
+    "sha": "cbe0fe46405b",
+    "review": "machine",
+    "by": "claude-opus-5"
   },
   "store.done": {
     "sha": "f7cb2481875c",
@@ -3620,6 +3640,11 @@
     "review": "machine",
     "by": "claude-sonnet-5-5"
   },
+  "store.err.wrong_address": {
+    "sha": "ba7fe7083393",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
   "store.err.no_panel": {
     "sha": "14efafe9586d",
     "review": "machine",
@@ -3634,6 +3659,11 @@
     "sha": "59e32e4b5739",
     "review": "machine",
     "by": "claude-sonnet-5-5"
+  },
+  "store.refusal.unknown": {
+    "sha": "cab5c80e4dbc",
+    "review": "machine",
+    "by": "claude-opus-5-6"
   },
   "featured.needs": {
     "sha": "27d708da255a",
@@ -4871,9 +4901,19 @@
     "by": "agent"
   },
   "store.off": {
-    "sha": "bf772e70ffe3",
+    "sha": "27d426612181",
     "review": "machine",
-    "by": "agent"
+    "by": "claude-opus-5-6"
+  },
+  "store.off.route": {
+    "sha": "2df029fd3cbc",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "store.off.account": {
+    "sha": "1de698e580ef",
+    "review": "machine",
+    "by": "claude-opus-5"
   },
   "store.rating": {
     "sha": "91aceda06381",
@@ -5014,6 +5054,21 @@
     "sha": "68f8bfa7b720",
     "review": "machine",
     "by": "agent"
+  },
+  "store.err.bad_bindings": {
+    "sha": "8dbc850568ee",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "store.err.needs_newer": {
+    "sha": "29e94fd9bd35",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "store.err.no_entry": {
+    "sha": "3a80decf73cc",
+    "review": "machine",
+    "by": "claude-opus-5-6"
   },
   "store.err.wrong_domain": {
     "sha": "7d80a9672337",
