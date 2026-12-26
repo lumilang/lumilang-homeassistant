@@ -94,10 +94,11 @@ export function useInView(ref: RefObject<Element>): boolean {
 
 /**
  * A card's drawing: `make` gives the screen and crop for what the card shows (`key` names it), drawn once the card is in
- * view. undefined while drawing; null where there is no drawing (the renderer couldn't be had, or drew no such tile).
+ * view. undefined while drawing; null where there is no drawing (the renderer couldn't be had, or drew no such tile),
+ * with the `error` that `make` or the renderer threw for this key.
  */
 export function useShot(snaps: Snapshots | null, key: string, make: () => Promise<{ screen: Screen | null; crop: Crop }>, visible: boolean): Drawn {
-  const [shot, setShot] = useState<{ key: string; s: Shot | null } | null>(null);
+  const [shot, setShot] = useState<{ key: string; s: Shot | null; error?: unknown } | null>(null);
   // Asked in the render that changed it, not a frame later: a colour picked is on the page by the next frame (S8).
   useLayoutEffect(() => {
     if (!snaps || !visible || shot?.key === key) return;
@@ -105,11 +106,12 @@ export function useShot(snaps: Snapshots | null, key: string, make: () => Promis
     make()
       .then(({ screen, crop }) => (screen ? snaps.draw(screen, crop, signal) : null))
       .then((s) => { if (!signal.gone) setShot({ key, s }); })
-      .catch(() => { if (!signal.gone) setShot({ key, s: null }); });
+      .catch((error) => { if (!signal.gone) setShot({ key, s: null, error }); });
     return () => snaps.forget(signal);
   }, [snaps, key, visible]);
   // The last drawing stays up while the next is drawn: no blank frame between two choices.
-  return { shot: shot ? shot.s : undefined, fresh: shot?.key === key };
+  const fresh = shot?.key === key;
+  return { shot: shot ? shot.s : undefined, fresh, error: fresh ? shot?.error : undefined };
 }
 
 /** A catalogue card's tile, drawn by `sheet` (sheet.ts) with the others once the card is near the view; as useShot's. */
@@ -124,7 +126,7 @@ export function useTileShot(sheet: TileSheets | null, key: string, tile: Tile, r
 }
 
 /** A card's drawing (the last one while the next is drawn), and whether it is of what the card shows now. */
-export interface Drawn { shot: Shot | null | undefined; fresh: boolean }
+export interface Drawn { shot: Shot | null | undefined; fresh: boolean; error?: unknown }
 
 /** A drawing on a canvas, `scale` CSS px per panel px whatever its density; `fill`: as wide as its box instead. */
 export function ShotCanvas({ shot, scale, label, fill }: { shot: Shot; scale: number; label?: string; fill?: boolean }) {

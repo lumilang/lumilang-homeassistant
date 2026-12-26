@@ -25,7 +25,8 @@ export function mountWith(node: ComponentChildren, opts: { account?: boolean; ap
   const entries = opts.entries ?? [];
   const api: Api = { ...mockApi({ hass: () => hass, panels: opts.panels ?? [KITCHEN],
     shop: { account: opts.account, entries: () => entries, addEntry: (e) => entries.unshift(e), ...opts.shop } }), ...opts.api };
-  if (opts.account !== false) api.account = async () => ({ entry_id: "a", name: "T", state: "signed_in" });
+  if (opts.api?.account) api.account = opts.api.account;
+  else if (opts.account !== false) api.account = async () => ({ entry_id: "a", name: "T", state: "signed_in" });
   else api.account = async () => null;
   const ctx: any = { api, t: translator("en"), hass, boards: FALLBACK_BOARDS, navigate: vi.fn(), toast: vi.fn(), confirm: vi.fn(async () => true) };
   render(<App.Provider value={ctx}>{node}</App.Provider>);
