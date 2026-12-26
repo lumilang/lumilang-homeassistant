@@ -256,11 +256,6 @@
     "review": "machine",
     "by": "legacy"
   },
-  "board.round": {
-    "sha": "cd9558acfc38",
-    "review": "machine",
-    "by": "legacy"
-  },
   "board.grid": {
     "sha": "8187794b55fa",
     "review": "machine",
@@ -2463,44 +2458,29 @@
     "by": "legacy"
   },
   "install.title": {
-    "sha": "a56a3a05ea33",
+    "sha": "139687fbdb63",
     "review": "machine",
-    "by": "legacy"
+    "by": "agent"
   },
-  "install.step1": {
-    "sha": "5ee485bee4b5",
+  "install.body": {
+    "sha": "7534c1add336",
     "review": "machine",
-    "by": "legacy"
+    "by": "agent"
   },
-  "install.step2": {
-    "sha": "97147d8b4a31",
+  "install.needs": {
+    "sha": "932d6b4bdf0b",
     "review": "machine",
-    "by": "legacy"
+    "by": "agent"
   },
   "install.open": {
-    "sha": "7a35f26339f9",
+    "sha": "ab2347468952",
     "review": "machine",
-    "by": "legacy"
+    "by": "agent"
   },
-  "install.fine": {
-    "sha": "e162fdda8795",
+  "install.help": {
+    "sha": "6824387b0669",
     "review": "machine",
-    "by": "legacy"
-  },
-  "install.making": {
-    "sha": "5315dd0a4ec0",
-    "review": "machine",
-    "by": "legacy"
-  },
-  "install.failed": {
-    "sha": "91893a4cca47",
-    "review": "machine",
-    "by": "legacy"
-  },
-  "install.expires": {
-    "sha": "023f7255b8a0",
-    "review": "machine",
-    "by": "legacy"
+    "by": "agent"
   },
   "preview.loading": {
     "sha": "5575110ab994",
@@ -2810,11 +2790,6 @@
   },
   "compare.lcd": {
     "sha": "69b2cba163db",
-    "review": "machine",
-    "by": "legacy"
-  },
-  "install.broker_restart": {
-    "sha": "6e444daa5995",
     "review": "machine",
     "by": "legacy"
   },
@@ -5729,156 +5704,6 @@
     "sha": "69d469a50834",
     "review": "machine",
     "by": "claude-opus-5-5"
-  },
-  "install.step.board": {
-    "sha": "4816cbfd74aa",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.step.install": {
-    "sha": "569ca49f4aaf",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.board.body": {
-    "sha": "919adbbdbed0",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.detect.title": {
-    "sha": "98404e70d818",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.detect.hint": {
-    "sha": "3b9afe4446de",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.detect.notice": {
-    "sha": "cc8cfde46fd6",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.experimental": {
-    "sha": "3dc9f569422d",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.experimental.what": {
-    "sha": "059d43f2f530",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.design_fixed": {
-    "sha": "2c2335cfe68f",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.after.title": {
-    "sha": "b5c505b6f699",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.after.waiting": {
-    "sha": "54b3960acd91",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.after.up": {
-    "sha": "da4dc353b2f6",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.after.design": {
-    "sha": "17c26d9dc96d",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.after.leave": {
-    "sha": "abfe12e4511a",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.after.show": {
-    "sha": "74484e014b8d",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.after.shown": {
-    "sha": "6ba2a0e0afd0",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.after.room": {
-    "sha": "acab73d6a893",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.search": {
-    "sha": "4b04e25f3152",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.search.hint": {
-    "sha": "682610c95b90",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.probe.name": {
-    "sha": "146cc240b475",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.detect.probe": {
-    "sha": "2cc0048f3856",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-13"
-  },
-  "install.help.title": {
-    "sha": "c225cdfb755f",
-    "review": "machine",
-    "by": "claude-opus-5-5",
-    "date": "2026-10-14"
-  },
-  "install.help.text": {
-    "sha": "91c35b1b4aed",
-    "review": "machine",
-    "by": "claude-opus-5-5",
-    "date": "2026-10-14"
-  },
-  "install.help.page": {
-    "sha": "0cc253b58519",
-    "review": "machine",
-    "by": "claude-opus-5-5",
-    "date": "2026-10-14"
-  },
-  "install.help.forum": {
-    "sha": "14508b6456eb",
-    "review": "machine",
-    "by": "claude-opus-5-5",
-    "date": "2026-10-14"
   },
   "editor.screen_back": {
     "sha": "6f6e69780569",

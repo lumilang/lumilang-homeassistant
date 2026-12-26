@@ -123,7 +123,7 @@ export function Panels() {
       )}
       {adding && <AddDialog f={adding} onClose={() => setAdding(null)} />}
       {change && <ChangeDesign panel={change} designs={designs} onClose={() => setChange(null)} />}
-      {install && <InstallDialog onClose={() => setInstall(false)} design={null} designs={designs} />}
+      {install && <InstallDialog onClose={() => setInstall(false)} />}
     </div>
   );
 }

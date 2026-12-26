@@ -86,7 +86,7 @@
       },
       "local_broker": {
         "title": "Eigener Broker von LumiLang",
-        "description": "Home Assistant wird selbst zum MQTT-Broker der Panels, nur in deinem Heimnetz ({addresses}). Nichts zu installieren, kein Internet nötig. Jedes Panel bekommt seine eigene Anmeldung über seinen Installationslink.",
+        "description": "Home Assistant wird selbst zum MQTT-Broker der Panels, nur in deinem Heimnetz ({addresses}). Nichts zu installieren, kein Internet nötig. Jedes Panel bekommt seine eigene Anmeldung, wenn du es hinzufügst.",
         "data": {
           "enabled": "Einschalten",
           "port": "Port"
@@ -128,7 +128,7 @@
       "wrong_account": "Das ist ein anderes Konto. Bestätige den Code mit dem verknüpften Konto oder trenne es zuerst.",
       "cannot_connect": "Verbindung fehlgeschlagen",
       "reauth_successful": "Die erneute Authentifizierung war erfolgreich",
-      "local_broker_ready": "Der Broker läuft unter {uri}. Weiter: Öffne Displays → Panel installieren; der Installationslink gibt dem Panel diesen Broker und seine eigene Anmeldung.",
+      "local_broker_ready": "Der Broker läuft unter {uri}. Weiter: Öffne Displays → Panel installieren. Das installierte Panel findet diesen Broker selbst.",
       "local_broker_off": "Der Broker ist aus. Panels, die ihn nutzten, gehen offline, bis sie einen anderen Broker bekommen.",
       "join_gone": "Das Panel wartet nicht mehr. Öffne seine Einrichtung erneut.",
       "join_declined": "Der Code war richtig, aber das Panel konnte seine neue Anmeldung nicht speichern. Wähle dieses Home Assistant auf dem Panel erneut aus."

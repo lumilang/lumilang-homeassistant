@@ -2706,9 +2706,9 @@
     "by": "claude-opus-5-5"
   },
   "config.step.local_broker.description": {
-    "sha": "fa5a5100e00a",
+    "sha": "d2ac72ec97cc",
     "review": "machine",
-    "by": "claude-opus-5-5"
+    "by": "agent"
   },
   "config.step.local_broker.data.enabled": {
     "sha": "5a1f096a0d8d",
@@ -2751,9 +2751,9 @@
     "by": "claude-opus-5-5"
   },
   "config.abort.local_broker_ready": {
-    "sha": "e49eeda9600b",
+    "sha": "3259b8c62dde",
     "review": "machine",
-    "by": "claude-opus-5-5"
+    "by": "agent"
   },
   "config.abort.local_broker_off": {
     "sha": "fbb93df520a3",

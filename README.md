@@ -90,8 +90,6 @@ Every step, what you see when it goes wrong and what to do next: [docs/user-jour
 - **The Wi-Fi dropped for a while.** The panel reconnects by itself and shows the current states; nothing to do.
 - **Restart or Identify on the panel's page says it did not answer.** The panel is offline; an answer that comes at
   once is no longer missed.
-- **The install dialog lists only a few boards.** Those are the boards built into the panel firmware; the full board
-  list needs LumiLang's board service, which this release does not use yet. *Detect my board* still works.
 - **A repair says the panel adjusted the theme's colours.** It opens only for a change you could see; a tiny shift
   opens none.
 - **You removed a panel and want it back.** Removing it clears its screen from the broker, so it shows its own
@@ -308,15 +306,16 @@ lumilang:
 Until the editor has derived one (the first Displays page load after a change), a panel is sent its seed, mode and
 colours over the panel's own direction.
 
-### Board names and the install list
-The install dialog lists the boards of the fleet API's `GET /v1/boards`; without a route to it, only the boards built
-into the panel firmware. A panel's electrical fingerprint is not read here: the web installer identifies a blank
-board. The service is the linked account's; with no account linked nothing is asked. A local one (for tests) is set with
+### Board names and the install page
+The install dialog opens https://lumilang.ai/install/ and asks for nothing: that page lists every board it can install, searches them and identifies a
+blank one from its own fingerprint. A panel's electrical fingerprint is not read here. The identification service, which
+Home Assistant asks only to delete records an earlier release sent, is the linked account's; with no account linked
+nothing is asked. A local one (for tests) is set with
 ```yaml
 lumilang:
   identify_url: http://lumilang-fleet-api:8080
 ```
-An install link opens https://lumilang.ai/install/; `install_page:` under `lumilang:` names another page (a local build).
+An install link (made over the websocket API only) opens the same page; `install_page:` under `lumilang:` names another page (a local build).
 
 The editor's websocket API (designs, compile with the placed layout and findings, boards,
 panels, Try it) and the install link's contract are in [docs/api.md](docs/api.md).

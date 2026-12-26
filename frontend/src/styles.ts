@@ -154,9 +154,6 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 }
 @keyframes fade { from { opacity: 0 } }
 @keyframes rise { from { opacity: 0; transform: translateY(8px) } }
-.steps { counter-reset: s; display: grid; gap: 14px; margin: 12px 0 18px; padding: 0; list-style: none; }
-.steps li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; align-items: start; line-height: 1.5; }
-.steps li::before { counter-increment: s; content: counter(s); width: 26px; height: 26px; border-radius: 50%; background: var(--df-sel); color: var(--primary-color); display: grid; place-items: center; font-size: 13px; font-weight: 500; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: color-mix(in srgb, var(--primary-text-color) 88%, var(--primary-background-color));
   color: var(--primary-background-color); border-radius: 6px; padding: 12px 16px; display: flex; align-items: center; gap: 16px; z-index: 60; box-shadow: var(--df-shadow); max-width: calc(100% - 32px); animation: rise .18s ease-out; }
 .toast button { background: none; border: 0; color: color-mix(in srgb, var(--primary-color) 60%, var(--primary-background-color)); font-weight: 500; cursor: pointer; text-transform: uppercase; letter-spacing: .3px; }
@@ -170,8 +167,6 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .bcard h4 { margin: 0; font-size: 15px; font-weight: 500; }
 .bcard .spec { font-size: 12px; color: var(--secondary-text-color); display: flex; gap: 6px 10px; flex-wrap: wrap; }
 .setup-step { margin: 0 0 8px; font-size: 13px; }
-.inst-glass { display: block; box-sizing: border-box; border: 2px solid var(--secondary-text-color); background: var(--df-hover); }
-.bgrid.thumbs .gl:has(.inst-glass) { height: 100px; }
 /* A picker's thumbnails (the setup's steps): every choice at one width (thumbScale), two to a row on a phone. */
 .bgrid.thumbs { grid-template-columns: repeat(auto-fill, minmax(min(214px, calc(50% - 6px)), 1fr)); gap: 10px; }
 .bgrid.thumbs > .bcard { padding: 10px; gap: 6px; position: relative; min-width: 0; }

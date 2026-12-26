@@ -45,7 +45,7 @@ Settings → Devices & services → *Add integration* → **LumiLang** → *ESP 
   integration is not set up*: add it, or take the next choice.
 - **LumiLang's own broker in Home Assistant (no add-on)**: no add-on, works on every kind of Home Assistant
   (OS, Supervised, Container, Core). The form shows the addresses it will listen on and the port (1883). Press
-  *Submit*. The answer reads: *The broker runs at mqtt://192.168.1.20:1883. Next: open Displays → Install a panel.*
+  *Submit*. The answer reads: *The broker runs at mqtt://192.168.1.20:1883. Next: open Displays → Install a panel. The installed panel finds this broker by itself.*
 - **A LumiLang broker**: a broker of your own elsewhere (an account that reads and writes `disp/#`), with or without TLS.
 
 Home Assistant Container: run the container with host networking (`network_mode: host`), or publish the port you
@@ -53,20 +53,12 @@ chose (`-p 1883:1883`), so panels can reach it.
 
 ## 3. Install a panel
 
-1. Open **Displays** in the sidebar → **Install a panel**. Pick the board, give it a name and a room.
-2. Open the install link on the computer with the panel plugged in by USB. The page flashes the panel and writes your
-   Wi-Fi and the panel's own broker login into it. Nobody types an address or a password.
-3. The panel restarts, joins your Wi-Fi and connects. Within a minute it appears under *Displays → Panels* as
-   **Online**, adds itself with the name and room from the link, and shows that room's devices.
-
-Without the install page (a panel already flashed, and you are at home on a serial console): the panel's USB console
-takes the same settings. The install link carries them: the part after `#t=` is base64 of a JSON object whose `mqtt`
-holds `uri`, `id` and `pass`, and whose `claim` is the claim. Type, with those values:
-
-    keep set mqtt-link id dfp_0a1b2c3d4e5f6a7b
-    keep secret mqtt-link pass <pass>
-    keep secret mqtt-link claim <claim>
-    keep set mqtt-link uri mqtt://192.168.1.20:1883
+1. Open **Displays** in the sidebar → **Install a panel** → **Open lumilang.ai**, on a computer with Chrome or Edge.
+2. Plug the panel in with a USB data cable. The page installs it and puts it on your Wi-Fi.
+3. The panel looks for Home Assistant on your network. Tap your home on its screen; it then shows a six-digit code.
+4. *Displays → Panels* lists it under *Waiting to be added* (*Settings → Devices & services* shows it as discovered).
+   Press *Add*, enter the code, and give the panel a room and a name. It then appears under *Displays → Panels* as
+   **Online**; choose its design there.
 
 ## 4. Check that it works
 
@@ -79,21 +71,21 @@ holds `uri`, `id` and `pass`, and whose `claim` is the claim. Type, with those v
 
 | What you see | What it means | What to do |
 |---|---|---|
-| *Another program on this machine already uses that port* (in the form) or a repair *LumiLang's broker cannot use port 1883* | The Mosquitto add-on or another broker already listens there | Use Home Assistant's MQTT broker instead, or pick another port (1884) and make a new install link |
+| *Another program on this machine already uses that port* (in the form) or a repair *LumiLang's broker cannot use port 1883* | The Mosquitto add-on or another broker already listens there | Use Home Assistant's MQTT broker instead, or pick another port (1884) |
 | *Home Assistant has no address on a home network* | Home Assistant's network adapter is off, or it has only a public address | Settings → System → Network: enable the adapter on your home network |
-| The panel's status (on its screen or its USB console) says *wrong username or password* | The panel's login is not the one Home Assistant made, or the panel was removed | Make a new install link and flash or type it again |
+| The panel's status (on its screen or its USB console) says *wrong username or password* | The panel's login is not the one Home Assistant made, or the panel was removed | Remove the panel under *Displays → Panels* and install it again |
 | The panel shows *mqtt waiting for the identity* | The panel's first start has no internet to set its clock | Wait: it goes on after about 30 seconds. Firmware older than 2026-12-23 needs the internet once, then works offline |
 | The panel stays offline, no error on its screen | The panel cannot reach Home Assistant's address: another network, a guest Wi-Fi, a VLAN, or a firewall on the port | Put the panel on the network Home Assistant is on, or open the port on the Home Assistant machine |
 | A panel installed again stays offline and says *wrong username or password* | It is still added under its old entry, which holds its place on the broker | Remove it under *Displays → Panels*, then install it again |
 | Five wrong logins in a minute | The broker shuts that address out for ten minutes | Correct the login; it lets the address in again after ten minutes |
-| Displays is missing after Home Assistant restarted, before the first panel was added | Home Assistant loads LumiLang at start only once it has a panel | Open *Add integration → LumiLang → ESP board* and pick your broker again: the page, the broker and a link still valid come back |
+| Displays is missing after Home Assistant restarted, before the first panel was added | Home Assistant loads LumiLang at start only once it has a panel | Open *Add integration → LumiLang → ESP board* and pick your broker again: the page and the broker come back |
 | The panel lost its screen after Home Assistant restarted | It reconnects by itself within seconds; Home Assistant keeps what it last sent | Wait a moment; if it stays, see *Displays → Panels → Diagnostics* |
 
 ## Moving to the cloud later, or never
 
 Nothing here needs an account. If you later link a LumiLang account (Settings → Devices & services → *Add integration* → LumiLang →
 *Link a LumiLang account*), panels keep their local broker; the account adds the cloud features. To move a panel to
-another broker, make a new install link while that broker is chosen and install the panel again.
+another broker, install the panel again and pick that server on its screen.
 
 ## Security
 

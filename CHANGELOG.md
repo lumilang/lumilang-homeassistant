@@ -9,6 +9,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - A panel that shows a pairing code is listed under *Displays → Panels*, and its code is entered there.
 
 ### Changed
+- *Install a panel* sends you to https://lumilang.ai/install/, where panels are installed. The installed panel then appears in Home Assistant, and you add it with the code it shows; you choose its design afterwards. The dialog no longer lists boards or makes an install link. Links made earlier keep working.
 - The README's installation starts from a Home Assistant with nothing in it: the Marketplace, or five commands that a test runs on every change, then the set-up step that puts *Displays* in the sidebar. It says first that this is an early preview and what does not work yet.
 - *Link a LumiLang account* starts with `https://lumilang.ai`; another address can still be typed. Nothing is dialled until the form is submitted.
 - The virtual panel in the editor runs the renderer of lumilang-firmware 1421373e (2026-12-24) instead of 5ddaf565 (2026-12-11): it now takes the values a server sends per source (`lumilang/state/<name>`), as a panel does, and draws the same pixels as today's engine. A daily check opens an issue when a copy of another LumiLang repository falls behind.

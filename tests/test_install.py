@@ -171,7 +171,6 @@ async def test_a_link_carries_its_design(hass, ws):
         {"type": f"{DOMAIN}/install/link"},
         {"type": f"{DOMAIN}/install/cancel", "panel_id": "dfp_1"},
         {"type": f"{DOMAIN}/install/pending"},
-        {"type": f"{DOMAIN}/install/boards"},
     ],
 )
 async def test_links_are_for_admins(hass, mqtt_mock, hass_ws_client, hass_read_only_access_token, addon, msg):

@@ -1,5 +1,6 @@
 """Adding a panel that sends a board fingerprint (display-fleet HA-84, HA-85): no board steps and no repair, since the
-fleet API identifies boards; the relay's timeout and failures, and the withdrawal of records an earlier release sent."""
+install page and the fleet API identify boards; the relay's timeout and failures, and the withdrawal of records an
+earlier release sent."""
 
 from __future__ import annotations
 
@@ -85,10 +86,6 @@ def service(aioclient_mock) -> FakeService:
     return FakeService(aioclient_mock)
 
 
-def _methods(aioclient_mock) -> list[str]:
-    return [str(c[0]).upper() for c in aioclient_mock.mock_calls]
-
-
 async def test_the_relay_uses_hass_session_with_a_10_s_timeout(hass):
     seen: dict[str, Any] = {}
 
@@ -169,22 +166,8 @@ async def test_a_deletion_still_owed_at_start_is_tried_without_waiting(hass, has
     assert service.deleted == ["s3"]
 
 
-async def test_the_service_url_can_be_a_local_one(hass, mqtt_mock, aioclient_mock):
+async def test_the_service_url_can_be_a_local_one(hass, mqtt_mock):
     """`lumilang: identify_url:` points the relay at a local lumilang-fleet-api (the end-to-end test's)."""
     local = "http://lumilang-fleet-api.local:8080"
-    aioclient_mock.get(f"{local}/v1/health", json={"ok": True, "version": "0.0.0"})
     assert await async_setup_component(hass, DOMAIN, {DOMAIN: {"identify_url": local + "/"}})
     assert hass.data[fingerprint.SETUP_DATA].relay.base == local
-    assert await hass.data[fingerprint.SETUP_DATA].relay.async_reachable()
-
-
-async def test_an_older_service_without_health_is_probed_by_its_preflight(hass, aioclient_mock):
-    aioclient_mock.get(f"{BASE}/v1/health", status=404)
-    aioclient_mock.request("options", f"{BASE}/v1/identify", status=204)
-    assert await fingerprint.Relay(hass).async_reachable()
-    assert _methods(aioclient_mock) == ["GET", "OPTIONS"]
-
-
-async def test_a_health_answer_that_is_not_ok_means_unreachable(hass, aioclient_mock):
-    aioclient_mock.get(f"{BASE}/v1/health", status=503)
-    assert not await fingerprint.Relay(hass).async_reachable()

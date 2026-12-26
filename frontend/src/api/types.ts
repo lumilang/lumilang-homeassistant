@@ -483,34 +483,6 @@ export interface SetupData {
   failed?: number;
 }
 
-/** A board the install dialog offers (install.py `install/boards`): HA-84. `px` and `mm` are null when the register has no size. */
-export interface InstallBoard {
-  id: string;
-  name: string;
-  vendor?: string | null;
-  chip?: string | null;
-  px: [number, number] | null;
-  mm: [number, number] | null;
-  diagonal_in?: number | null;
-  shape: "rect" | "round";
-  touch: boolean;
-  kind: "lcd" | "amoled" | "epaper";
-  experimental: boolean;
-  note?: string | null;
-  /** Set on the rows offered while the board service is unreachable: the boards built into the panel firmware (HA-85). */
-  builtin?: boolean;
-}
-
-export interface InstallLink {
-  url: string;
-  panel_id: string;
-  /** Unix seconds. */
-  expires: number;
-  broker: "minted" | "typed";
-  /** Minting the login restarts HA's MQTT broker briefly (#58). */
-  broker_restart?: boolean;
-}
-
 export interface PreviewBundle {
   url: string;
   fw: string;
@@ -756,12 +728,6 @@ export interface Api {
   /** Removes an added panel with its device and entities (what the device page's Delete does); refused while a
    * physical panel is online. */
   removePanel(panelId: string): Promise<void>;
-  /** The install dialog's board list; absent: the integration predates it (the editor's boards stand in). */
-  installBoards?(query?: string): Promise<InstallBoard[]>;
-  /** A board's setup (its register row), or null; later the setup service's answer (see model/boards.ts `boardSource`). */
-  installSetup?(id: string): Promise<InstallBoard | null>;
-  /** The install link; `board` alone is enough. */
-  installLink(input: { name?: string; design_id?: string; area_id?: string | null; board?: string; detect?: boolean; replace_panel_id?: string }): Promise<InstallLink>;
   previewBundle(board: string): Promise<PreviewBundle>;
   /** What the editor's own compiler reads besides hass.states (designs/compiler); absent: every edit is compiled by the
    * integration. */
