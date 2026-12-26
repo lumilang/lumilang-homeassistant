@@ -1,21 +1,29 @@
-"""How the integration reaches the broker: HA's own MQTT, or a fleet broker."""
+"""How the integration reaches a panel: the broker inside Home Assistant, HA's own MQTT, or a fleet broker."""
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
+import json
 import logging
+import re
 import ssl
 from typing import Any, Protocol
 
 from homeassistant.components import mqtt
 from homeassistant.core import HomeAssistant, callback
+import orjson
 
 from . import messages
-from .const import DOMAIN
+from .const import DOMAIN, TOPIC_ROOT
 
 _LOGGER = logging.getLogger(__name__)
+
+PANEL_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # one topic level: Home Assistant subscribes and publishes under it
+LEVEL = re.compile(r"[A-Za-z0-9_.:-]{1,64}")  # one level of a topic Home Assistant publishes to a panel's server
+SHOWN, SHOWN_MAX = ("name", "board", "model", "fw"), 100  # what lists and cards show of an announce, and how long
+TOPIC = re.compile(rf"{TOPIC_ROOT}(?:/{LEVEL.pattern}){{1,8}}")
 
 type MessageCallback = Callable[[str, str, bool], None]
 """topic, payload (text), retained."""
@@ -34,8 +42,36 @@ class Transport(Protocol):
         """Call `cb` each time the client is connected to the broker again; the result stops it."""
 
 
+def _check(topic: str) -> None:
+    """Refuse a topic a server could end the connection over (a control character, a wildcard, too many levels). A
+    panel names some of them itself (an output), and the connection is every MQTT device's, not only its own."""
+    if TOPIC.fullmatch(topic) is None:
+        raise messages.error("topic_refused", topic=topic.encode("unicode_escape").decode()[:120])
+
+
+def read_message(payload: str | bytes) -> dict[str, Any] | None:
+    """The JSON object a panel sent, or None where Home Assistant could not write it down again (half a character, a
+    number past 64 bits): one such value in an entry or a card would fail whatever is saved or listed with it."""
+    try:
+        message = json.loads(payload)
+        orjson.dumps(message)
+    except (ValueError, TypeError, RecursionError):  # orjson's own error is a TypeError
+        return None
+    return message if isinstance(message, dict) else None
+
+
+def read_announce(payload: str | bytes) -> dict[str, Any] | None:
+    """An announce, less what it calls itself where that is no text to show."""
+    if (announce := read_message(payload)) is not None:
+        for key in SHOWN:
+            if key in announce and not (isinstance(announce[key], str) and len(announce[key]) <= SHOWN_MAX):
+                del announce[key]
+    return announce
+
+
 class HaMqttTransport:
-    """Home Assistant's own MQTT integration and broker."""
+    """Home Assistant's own MQTT client, for a panel a person pointed at that broker by hand. Nothing a panel on the
+    WebSocket sends or reads passes here (HA-109)."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
@@ -52,6 +88,7 @@ class HaMqttTransport:
         return await mqtt.async_subscribe(self.hass, topic, on_message, qos=1)
 
     async def async_publish(self, topic: str, payload: str, retain: bool = False, qos: int = 1) -> None:
+        _check(topic)
         await mqtt.async_publish(self.hass, topic, payload, qos=qos, retain=retain)
 
     def async_listen_connected(self, cb: Callable[[], None]) -> Callable[[], None]:
@@ -220,6 +257,7 @@ class FleetTransport:
     async def async_publish(self, topic: str, payload: str, retain: bool = False, qos: int = 1) -> None:
         if not self._connected.is_set():
             raise messages.error("fleet_not_connected", broker=self.config.key)
+        _check(topic)
         self._client.publish(topic, payload, qos=qos, retain=retain)
 
     async def async_close(self) -> None:

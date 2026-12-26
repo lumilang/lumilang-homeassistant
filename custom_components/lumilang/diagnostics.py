@@ -12,9 +12,9 @@ from typing import Any
 from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.core import HomeAssistant
 
-from . import LumiLangConfigEntry, account, pictures, relay_protocol as proto
+from . import LumiLangConfigEntry, account, is_hub, pictures, relay_protocol as proto
 from .ai import SETTINGS, agents_with_api
-from .const import CONF_LUMILANG_MCP, DOMAIN
+from .const import CONF_LUMILANG_MCP, DOMAIN, KIND_HUB
 from .frontend import ABOUT
 from .library import LIB_HA_SHA256, LIB_HA_VERSION, LIBRARY, LIBRARY_ERROR
 from .link import ASSISTANTS
@@ -68,6 +68,8 @@ def _assistant(hass: HomeAssistant) -> dict[str, Any] | None:
 
 
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: LumiLangConfigEntry) -> dict[str, Any]:
+    if is_hub(entry):
+        return {"kind": KIND_HUB}  # it drives no panel: Home Assistant loads the integration from it
     if account.is_account(entry):
         return scrub(account.diagnostics(entry, hass))
     panel = entry.runtime_data.diagnostics()

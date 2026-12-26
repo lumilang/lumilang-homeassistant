@@ -11,7 +11,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.lumilang.const import DOMAIN, TRANSPORT_HA
 from custom_components.lumilang.seen import ANNOUNCE_GRACE, SEEN, WAITING
 
-from .conftest import ANNOUNCE, fire, published
+from .conftest import ANNOUNCE, added, fire, published
 
 BARE = {k: v for k, v in ANNOUNCE.items() if k != "name"} | {"id": "disp-a1"}  # what firmware sends: no name
 
@@ -160,7 +160,7 @@ async def test_a_blocked_panel_is_refused_with_the_reason(hass, mqtt_mock, hass_
     await client.send_json_auto_id({"type": f"{DOMAIN}/panels/add", "panel_id": "disp-a1"})
     msg = await client.receive_json()
     assert msg["error"]["code"] == "not_added" and "no_remote" in msg["error"]["message"]
-    assert not hass.config_entries.async_entries(DOMAIN)
+    assert not added(hass)
 
 
 async def test_forget_clears_a_gone_panel_and_refuses_a_live_one(hass, mqtt_mock, hass_ws_client):

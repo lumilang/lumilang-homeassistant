@@ -6,6 +6,7 @@ from collections.abc import Callable
 import contextlib
 import json
 import secrets
+import ssl
 import time
 from typing import Any
 from urllib.error import HTTPError
@@ -13,6 +14,9 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 import websocket
+
+UNCHECKED = ssl.create_default_context()  # for https://127.0.0.1: a test home's own certificate names its LAN address
+UNCHECKED.check_hostname, UNCHECKED.verify_mode = False, ssl.CERT_NONE
 
 
 class HAError(RuntimeError):
@@ -24,6 +28,9 @@ class HA:
         self.url = url.rstrip("/")
         self.token = token
 
+    def _tls(self) -> ssl.SSLContext | None:
+        return UNCHECKED if self.url.startswith("https://127.0.0.1:") else None
+
     def rest(self, method: str, path: str, body: Any = None, form: dict | None = None) -> Any:
         if form is not None:
             data, ctype = urlencode(form).encode(), "application/x-www-form-urlencoded"
@@ -33,7 +40,7 @@ class HA:
         if self.token:
             req.add_header("Authorization", f"Bearer {self.token}")
         try:
-            with urlopen(req, timeout=60) as resp:
+            with urlopen(req, timeout=60, context=self._tls()) as resp:
                 text = resp.read()
         except HTTPError as err:
             raise HAError(f"{method} {path}: {err.code} {err.read()[:500]!r}") from None
@@ -41,7 +48,8 @@ class HA:
 
     def ws(self, **msg: Any) -> Any:
         """One websocket command on its own connection."""
-        conn = websocket.create_connection(self.url.replace("http", "ws", 1) + "/api/websocket", timeout=60)
+        url, tls = self.url.replace("http", "ws", 1), self._tls()
+        conn = websocket.create_connection(f"{url}/api/websocket", timeout=60, sslopt={"context": tls} if tls else None)
         try:
             conn.recv()
             conn.send(json.dumps({"type": "auth", "access_token": self.token}))

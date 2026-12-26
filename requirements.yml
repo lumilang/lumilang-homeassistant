@@ -581,7 +581,7 @@ requirements:
     text: requirements/HA-90.md
 
   - id: HA-91
-    title: Home Assistant adds a new panel announcing on its own broker without a dialog, names it and says how to rename it, and the person can turn that off
+    title: "No panel is added without a person's action"
     status: next
     kind: capability
     projects: [ha]
@@ -687,6 +687,30 @@ requirements:
     projects: [ha]
     depends_on: [HA-84, HA-85]
     text: requirements/HA-106.md
+
+  - id: HA-107
+    title: "Home Assistant loads LumiLang from an entry of its own, so Displays and the panels' broker survive a restart"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-109]
+    text: requirements/HA-107.md
+
+  - id: HA-108
+    title: "An updated installation keeps the old port for the panels on it until each has moved, then closes it"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-109, PROV-2]
+    text: requirements/HA-108.md
+
+  - id: HA-109
+    title: "Panels reach Home Assistant over its own WebSocket, beside those a person connected to its MQTT server by hand"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-62, HA-63, PROV-2]
+    text: requirements/HA-109.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"

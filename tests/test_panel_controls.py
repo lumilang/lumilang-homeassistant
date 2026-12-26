@@ -185,15 +185,15 @@ async def test_the_page_select_is_unavailable_for_a_document(hass, mqtt_mock, pa
 async def test_a_reply_that_comes_at_once_is_heard(hass, mqtt_mock, entry, monkeypatch):
     """C7: HA's MQTT client reaches the broker with a new subscription a moment late; a reply made in that moment
     reaches only a subscription that was there before the command."""
-    from custom_components.lumilang.transport import HaMqttTransport
+    from custom_components.lumilang.transport import WsTransport
 
-    real = HaMqttTransport.async_subscribe
+    real = WsTransport.async_subscribe
 
     async def late(self, topic, cb):
         live_at = hass.loop.time() + 0.3
         return await real(self, topic, lambda t, p, r: hass.loop.time() >= live_at and cb(t, p, r))
 
-    monkeypatch.setattr(HaMqttTransport, "async_subscribe", late)
+    monkeypatch.setattr(WsTransport, "async_subscribe", late)
     monkeypatch.setattr(control, "ANSWER_WITHIN", 1.0)
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)

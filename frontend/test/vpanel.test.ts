@@ -41,10 +41,11 @@ describe("fitScale", () => {
 const info = { url: BUNDLE, fw: "0.1.2", board_fw: "0.1.2+dev", name: "Kitchen panel", device_id: "dev1", display: { w: 8, h: 4, dpi: 96, shape: "rect" } };
 const GPU_BUNDLE = `file://${__dirname}/fake-bundle-gpu/`;
 
-function page(config: Record<string, unknown> | null, user = { is_admin: true }, bundle = BUNDLE, carried = bundle !== BUNDLE) {
+function page(config: Record<string, unknown> | null, user = { is_admin: true }, bundle = BUNDLE, carried = bundle !== BUNDLE,
+  callApi: ((method: string, path: string, body?: any) => Promise<any>) | undefined = undefined) {
   let events: ((ev: unknown) => void) | null = null;
   const hass = {
-    language: "en", user,
+    language: "en", user, callApi,
     callWS: async (msg: any) => (msg.type.endsWith("/bundle") ? { ...info, url: bundle, drawing_modes: carried } : null),
     connection: { subscribeMessage: async (cb: (ev: unknown) => void) => { events = cb; return async () => {}; }, addEventListener() {}, removeEventListener() {} },
   };
@@ -123,6 +124,24 @@ describe("this browser as a panel", () => {
     m.send({ end: "removed" });
     expect(m.q(".say").textContent).toContain("was removed in Home Assistant");
     expect(localStorage.getItem("lumilang_panel_id")).toBeNull();
+  });
+
+  it("asks for a panel of its own past the panels waiting on the broker", async () => {
+    const asked: [string, any][] = [];
+    const callApi = async (_method: string, path: string, body?: any) => {
+      asked.push([path, body]);
+      if (body?.handler) return { flow_id: "f1", type: "form", step_id: "pick" };  // it opens on panels waiting
+      if (body?.panel_id === "other") return { flow_id: "f1", type: "menu", step_id: "user" };
+      if (body?.next_step_id !== "virtual") throw { body: { message: "extra keys not allowed" } };  // as the step says
+      return { type: "create_entry", description_placeholders: { link: "/lumilang?panel=v12345678" } };
+    };
+    const m = page(null, { is_admin: true }, BUNDLE, false, callApi);
+    await vi.waitFor(() => expect(m.q(".intro").hidden).toBe(false));
+    (m.root.querySelectorAll(".intro button")[1] as HTMLElement).click();
+    await vi.waitFor(() => expect(location.search).toBe("?panel=v12345678"));
+    expect(asked.map(([, body]) => body)).toEqual([
+      { handler: "lumilang" }, { panel_id: "other" }, { next_step_id: "virtual" },
+    ]);
   });
 
   it("gives a kiosk's user no way to Displays, only out of panel mode", async () => {

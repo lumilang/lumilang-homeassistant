@@ -75,6 +75,7 @@
     "option": "a screen's name",
     "panel": "a panel's name",
     "panel_id": "a panel's id",
+    "panels": "the names of panels, comma separated (not translated)",
     "power": "a power figure with its unit",
     "reason": "a reason in the system's words (may be English)",
     "reports": "the panel's report text",
@@ -116,6 +117,7 @@
     "uri": "an MQTT address such as mqtt://192.168.1.20:1883 (not translated)",
     "port": "a network port number",
     "tile": "the tile's name on the panel, or its entity id",
-    "editor": "a web address inside Home Assistant: keep the link"
+    "editor": "a web address inside Home Assistant: keep the link",
+    "topic": "an MQTT topic (not translated)"
   }
 }

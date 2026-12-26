@@ -9,6 +9,7 @@ import os
 import stat
 import time
 
+from aiohttp import TCPConnector
 from homeassistant.helpers.json import save_json
 import pytest
 
@@ -16,7 +17,18 @@ from custom_components.lumilang import wslink_broker
 
 from .test_broker_review import FILTER_WORK, STALL, LoopLag, read_all, sign_in
 from .test_local_broker import ACCOUNT, IDENT
-from .wslink_wire import CONNACK_OK, CONNACK_REFUSED, DISCONNECT, _packet, _s, connect, publish, until, ws
+from .wslink_wire import (
+    CONNACK_OK,
+    CONNACK_REFUSED,
+    DISCONNECT,
+    _packet,
+    _s,
+    connect,
+    dial,
+    publish,
+    until,
+    ws,
+)
 
 
 async def _short_id_panel(broker, account="dfp_5555555555555555", panel_id="a"):
@@ -36,10 +48,10 @@ async def test_new_1_one_subscribe_with_thousands_of_filters_never_holds_the_loo
     assert len(packet) <= wslink_broker.MAX_PACKET
     held, stalled = [], []
     for _ in range(10):
-        reader, writer = await sign_in(broker, panel_id, "dfp_5555555555555555", key)
+        stream = await sign_in(broker, panel_id, "dfp_5555555555555555", key)
         async with LoopLag() as lag:
-            writer.write(packet)
-            await read_all(reader, 3.0)
+            stream.write(packet)
+            await read_all(stream, 3.0)
         held.append(lag.worst_work)
         stalled.append(lag.worst)
     logging.getLogger(__name__).warning(
@@ -56,12 +68,12 @@ async def test_new_1_one_subscribe_with_thousands_of_filters_never_holds_the_loo
 
 async def test_new_2_retained_publishes_past_the_cap_write_one_warning(hass, broker, caplog):
     """Finding 13 again by another packet: every retained PUBLISH over MAX_RETAINED logs a WARNING."""
-    _reader, writer = await sign_in(broker)
+    stream = await sign_in(broker)
     for n in range(wslink_broker.MAX_RETAINED):
-        writer.write(publish(f"disp/{IDENT}/up/t{n}", b"x", retain=True))
-    writer.write(b"".join(publish(f"disp/{IDENT}/up/over{n}", b"x", retain=True) for n in range(300)))
+        stream.write(publish(f"disp/{IDENT}/up/t{n}", b"x", retain=True))
+    stream.write(b"".join(publish(f"disp/{IDENT}/up/over{n}", b"x", retain=True) for n in range(300)))
     await asyncio.sleep(0.5)
-    writer.write(DISCONNECT)
+    stream.write(DISCONNECT)
     warnings = [r for r in caplog.records if r.levelno >= logging.WARNING and "lumilang" in r.name]
     logging.getLogger(__name__).warning("%s warnings from 300 retained publishes", len(warnings))
     assert len(warnings) <= 1, f"{len(warnings)} warnings from one panel's 300 retained publishes"
@@ -80,26 +92,25 @@ async def test_new_3_two_logins_racing_for_a_live_id_leave_no_orphan_and_no_will
 
     broker.link.async_close = slow_close
     will = (f"disp/{IDENT}/up/status", b"offline", 1)
-    _r1, first = await sign_in(broker, will=will)
+    first = await sign_in(broker, will=will)
     hello = bytearray(connect(IDENT, ACCOUNT, broker.secret, will=will))
     hello[(3 if hello[1] & 0x80 else 2) + 7] |= 0x20  # a retained will, as the firmware's status will is
     hello = bytes(hello)
-    pairs = [await asyncio.open_connection("127.0.0.1", broker.port) for _ in range(2)]
-    for _reader, writer in pairs:
-        writer.write(hello)
+    racers = [await dial(broker) for _ in range(2)]
+    for racer in racers:
+        racer.write(hello)
     await asyncio.sleep(0.3)
-    live_port = broker.link.live[IDENT].connection.writer.get_extra_info("peername")[1]
-    orphan = next((r, w) for r, w in pairs if w.get_extra_info("sockname")[1] != live_port)
-    orphan_open = not (await read_all(orphan[0], 0.3)).endswith(b"<end>")  # no end: the server kept it
+    ends = [await read_all(racer, 0.3) for racer in racers]
+    kept = [racer for racer, end in zip(racers, ends, strict=True) if not end.endswith(b"<end>")]
+    orphan_open = len(kept) > 1  # one of them is live; a second one still open is the orphan
     broker.heard.clear()
-    orphan[1].transport.abort()
+    for orphan in kept[1:]:
+        await orphan.abort()  # an orphan's will must not be sent while the panel is online on the other connection
     await asyncio.sleep(0.3)
     stale = any(t == f"disp/{IDENT}/up/status" and m == b"offline" for t, m, _r in broker.heard)
     stale_kept = broker.link.retained.get(f"disp/{IDENT}/up/status", (b"",))[0] == b"offline"
     still_live = IDENT in broker.link.live
-    for _r, w in pairs:
-        w.transport.abort()
-    first.transport.abort()
+    await first.abort()
     assert not orphan_open and not (stale and still_live), (
         f"orphan kept open: {orphan_open}; its will heard while {IDENT} is live: {stale and still_live},"
         f" retained 'offline' left: {stale_kept}"
@@ -132,20 +143,19 @@ async def test_new_5_a_socket_pushed_out_of_the_waiting_line_is_not_struck(hass,
     victim = "127.0.0.50"
     attacker = iter(f"127.0.{block}.{host}" for block in range(1, 9) for host in range(2, 250))
     for _ in range(wslink_broker.BAD_LOGINS):
-        _vr, vw = await asyncio.open_connection("127.0.0.1", broker.port, local_addr=(victim, 0))
+        victim_stream = await dial(broker, connector=TCPConnector(local_addr=(victim, 0)))
         await until(lambda: any(c.address == victim for c in broker.link.waiting))
         crowd = []
         for _ in range(wslink_broker.MAX_WAITING):
-            address = next(attacker)
-            crowd.append((await asyncio.open_connection("127.0.0.1", broker.port, local_addr=(address, 0)))[1])
+            crowd.append(await dial(broker, connector=TCPConnector(local_addr=(next(attacker), 0))))
         await until(lambda: not any(c.address == victim for c in broker.link.waiting))
-        vw.transport.abort()
-        for writer in crowd:
-            writer.transport.abort()
+        await victim_stream.abort()
+        for one in crowd:
+            await one.abort()
         await until(lambda: not broker.link.waiting)
-    reader, writer = await asyncio.open_connection("127.0.0.1", broker.port, local_addr=(victim, 0))
-    writer.write(connect(IDENT, ACCOUNT, broker.secret))
-    answer = await read_all(reader, 1.0)
+    stream = await dial(broker, connector=TCPConnector(local_addr=(victim, 0)))
+    stream.write(connect(IDENT, ACCOUNT, broker.secret))
+    answer = await read_all(stream, 1.0)
     assert answer.startswith(CONNACK_OK), (
         f"the victim's right secret got {answer!r}; shut: {victim in broker.link.shut}"
     )
@@ -155,10 +165,10 @@ async def test_new_6_a_will_topic_with_a_wildcard_is_refused(hass, broker):
     """A PUBLISH topic with + or # is refused (codec.read); a will topic is only prefix-checked."""
     hello = bytearray(connect(IDENT, ACCOUNT, broker.secret, will=(f"disp/{IDENT}/up/#", b"x", 1)))
     hello[(3 if hello[1] & 0x80 else 2) + 7] |= 0x20  # the will's retain flag
-    reader, writer = await asyncio.open_connection("127.0.0.1", broker.port)
-    writer.write(bytes(hello))
-    assert await asyncio.wait_for(reader.readexactly(4), 5) == CONNACK_REFUSED
-    writer.transport.abort()
+    stream = await dial(broker)
+    stream.write(bytes(hello))
+    assert await asyncio.wait_for(stream.readexactly(4), 5) == CONNACK_REFUSED
+    await stream.abort()
     assert f"disp/{IDENT}/up/#" not in broker.link.retained
 
 
@@ -187,13 +197,13 @@ def test_new_8_private_store_files_are_owner_only_on_disk(tmp_path):
 
 async def test_new_9_a_flood_of_large_retained_publishes_holds_the_loop_briefly(hass, broker):
     """Level only: loop lag while one panel sends 400 retained publishes of 64 KiB at its cap."""
-    reader, writer = await sign_in(broker)
+    stream = await sign_in(broker)
     big = b"y" * 60000
     async with LoopLag() as lag:
         start = time.perf_counter()
         for n in range(400):
-            writer.write(publish(f"disp/{IDENT}/up/t{n % 40}", big, retain=True))
-        await read_all(reader, 3.0)
+            stream.write(publish(f"disp/{IDENT}/up/t{n % 40}", big, retain=True))
+        await read_all(stream, 3.0)
     logging.getLogger(__name__).warning(
         "400 x 60 KB retained publishes: at most %s calls and loop passes in one pass of the loop (%.1f ms), %.1f s",
         lag.worst_work,
@@ -206,23 +216,22 @@ async def test_new_3b_revoking_after_a_login_race_silences_every_connection(hass
     """A stolen login raced twice keeps a session outside link.live: async_revoke closes only live[id]."""
     from custom_components.lumilang import wslink
 
-    _r1, first = await sign_in(broker)
+    first = await sign_in(broker)
     hello = connect(IDENT, ACCOUNT, broker.secret)
-    pairs = [await asyncio.open_connection("127.0.0.1", broker.port) for _ in range(2)]
-    for _reader, writer in pairs:
-        writer.write(hello)
-    answers = [await read_all(r, 0.5) for r, _w in pairs]  # the later login wins; the earlier may be cut first
+    racers = [await dial(broker) for _ in range(2)]
+    for racer in racers:
+        racer.write(hello)
+    answers = [await read_all(racer, 0.5) for racer in racers]  # the later login wins; the earlier may be cut first
     assert any(answer.startswith(CONNACK_OK) for answer in answers)
     await asyncio.sleep(0.2)
     await wslink.async_revoke(hass, ACCOUNT)
     await asyncio.sleep(0.2)
     broker.heard.clear()
-    for _r, w in pairs:
-        if not w.is_closing():
-            w.write(publish(f"disp/{IDENT}/up/after-revoke", b"still here"))
+    for racer in racers:
+        racer.write(publish(f"disp/{IDENT}/up/after-revoke", b"still here"))
     await asyncio.sleep(0.3)
     heard = [t for t, _m, _r in broker.heard if t.endswith("after-revoke")]
-    for _r, w in pairs:
-        w.transport.abort()
-    first.transport.abort()
+    for racer in racers:
+        await racer.abort()
+    await first.abort()
     assert heard == [], f"after revocation HA still heard {heard} from the revoked login"

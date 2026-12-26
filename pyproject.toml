@@ -9,7 +9,6 @@ asyncio_mode = "auto"
 testpaths = ["tests"]
 markers = [
   "documents: builds every document the integration can produce (40 s); CI runs it once, in the parity job",
-  "interop: needs Mosquitto's clients, which CI's runners lack; run in a lab with -m interop",
 ]
 
 [tool.ruff]

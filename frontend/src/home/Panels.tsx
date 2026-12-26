@@ -157,6 +157,7 @@ function AddDialog({ f, onClose }: { f: FoundPanel; onClose: () => void }) {
   const [name, setName] = useState(f.name ?? "");
   const [area, setArea] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  const [connection, setConnection] = useState<"https" | "http">("https");
   const digits = code.replace(/\s/g, "");
   const ready = !f.code || /^[0-9]{6}$/.test(digits);
   const [busy, setBusy] = useState(false);
@@ -169,11 +170,10 @@ function AddDialog({ f, onClose }: { f: FoundPanel; onClose: () => void }) {
     setBusy(true);
     setErr(null);
     try {
-      await api.addPanel({ panel_id: f.panel_id, name: name.trim() || null, area_id: area, ...(f.code ? { code: digits } : {}) });
+      await api.addPanel({ panel_id: f.panel_id, name: name.trim() || null, area_id: area, ...(f.code ? { code: digits } : {}), ...(f.both ? { connection } : {}) });
       toast(t("panels.added_toast", { name: name.trim() || label }));
       onClose();
     } catch (e: any) {
-      if (e?.key === "pairing_code_renewed") setCode(""); // the panel shows another one now
       setErr(e?.message ?? String(e));
       adding.current = false;
       setBusy(false);
@@ -189,6 +189,16 @@ function AddDialog({ f, onClose }: { f: FoundPanel; onClose: () => void }) {
           <label for="df-a-code">{t("panels.code")}</label>
           <input id="df-a-code" value={code} inputMode="numeric" autocomplete="one-time-code" maxLength={7} autoFocus aria-describedby="df-a-code-hint" style={{ fontSize: 24, letterSpacing: "0.2em", height: 52 }} onInput={(e) => setCode((e.target as HTMLInputElement).value)} onKeyDown={(e) => e.key === "Enter" && add()} />
           <span id="df-a-code-hint" class="fine">{t("panels.code_hint")}</span>
+        </div>
+      )}
+      {f.both && (
+        <div class="fld">
+          <label for="df-a-connection">{t("panels.connection")}</label>
+          <select id="df-a-connection" value={connection} aria-describedby="df-a-connection-hint" onChange={(e) => setConnection((e.target as HTMLSelectElement).value as "https" | "http")}>
+            <option value="https">{t("panels.connection_https")}</option>
+            <option value="http">{t("panels.connection_http")}</option>
+          </select>
+          <span id="df-a-connection-hint" class="fine">{t("panels.connection_hint")}</span>
         </div>
       )}
       <div class="row" style={{ gap: 16, flexWrap: "wrap" }}>

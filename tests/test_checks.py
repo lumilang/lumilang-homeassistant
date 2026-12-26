@@ -32,6 +32,7 @@ async def test_a_panel_with_no_screen_has_nothing_to_probe(hass, mqtt_mock, pane
 async def test_dn_the_broker_does_not_hand_back_is_unreadable(hass, mqtt_mock, panel_entry, hass_ws_client):
     hass.states.async_set("light.kitchen", "on")
     await panel_entry.runtime_data.async_show_spec({"tiles": ["light.kitchen"]})
+    hass.data[checks.wslink.WSLINK].link.retained.clear()  # the broker lost what it was holding for the panel
     result = (await _run(hass, hass_ws_client))["result"]
     assert result["panels"][0]["dn"] == "unreadable"
 
@@ -65,7 +66,9 @@ async def test_the_built_in_broker_needs_no_mqtt_integration(hass, broker, hass_
     assert result["brokers"] == [] and result["wslink"]["ws"] == "on"
 
 
-async def test_no_broker_at_all_says_mqtt_is_missing(hass, hass_ws_client, monkeypatch):
+async def test_a_missing_mqtt_integration_is_no_missing_broker(hass, hass_ws_client, monkeypatch):
+    """@req HA-109"""
     assert await async_setup_component(hass, DOMAIN, {})
     monkeypatch.setattr(checks.wslink, "status", lambda _hass: {"ws": "off", "reason": "test"})
-    assert (await _run(hass, hass_ws_client))["result"]["brokers"] == [{"kind": "ha", "state": "missing"}]
+    result = (await _run(hass, hass_ws_client))["result"]
+    assert result["brokers"] == [] and result["wslink"]["ws"] == "off"  # nothing a person has to set up

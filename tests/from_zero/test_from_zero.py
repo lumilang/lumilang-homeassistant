@@ -89,8 +89,7 @@ def test_the_store_offers_something_or_says_how(person):
 def test_displays_survives_a_restart_before_the_first_panel(home, person):
     home.restart_ha()
     there = person.in_sidebar("Displays")
-    with known_fault("restarted before the first panel"):
-        assert there, "Displays is gone, and the panels' broker with it"
+    assert there, "Displays is gone, and the panels' broker with it"
 
 
 # --- a panel that shows a code --------------------------------------------------------------------------------------
@@ -110,14 +109,14 @@ def test_an_abandoned_install_dialog_leaves_nothing_behind(home, person, running
 
 
 def test_a_new_panel_shows_on_the_panels_page(person, panels, running):
-    panels(BOARD, "--join").code()
+    panels(BOARD).code()
     person.open(PANELS)
     person.sees("Hall panel")
     person.sees("It shows a six-digit code")
 
 
 def test_a_wrong_code_says_so_and_leaves_the_panel_waiting(home, person, panels, running):
-    panel = panels(BOARD, "--join")
+    panel = panels(BOARD)
     code = panel.code()
     person.opens_the_found_panel("Hall panel")
     person.types_the_code(f"{(int(code) + 1) % 10**6:06d}")
@@ -127,7 +126,7 @@ def test_a_wrong_code_says_so_and_leaves_the_panel_waiting(home, person, panels,
 
 
 def test_a_second_try_with_the_same_board_adds_it(person, panels, running):
-    panel = panels(BOARD, "--join")  # its power was cut, and it starts again
+    panel = panels(BOARD)  # its power was cut, and it starts again
     panel.code()
     person.open(PANELS)
     person.sees("Hall panel")
@@ -153,8 +152,7 @@ def test_a_panel_that_does_not_prove_its_link_is_shown_with_a_reason(home, perso
     panels(LINKED, "--client-id", LINKED, "--claim", "x" * 43, name="Linked panel", login=link_login(home)[0])
     person.open(PANELS)
     person.sees("Waiting to be added")
-    with known_fault("#34, a panel whose link did not hold"):
-        person.sees("Linked panel|" + LINKED, 15)
+    person.sees("Linked panel|" + LINKED, 15)
 
 
 def test_a_second_link_installs_the_board_whose_first_failed(home, person, panels):
@@ -177,8 +175,7 @@ def test_this_browser_becomes_a_panel_and_every_file_is_there(person):
     person.sees("Exit panel mode")
     person.presses("Use this browser as a panel")
     person.page.locator("canvas").locator("visible=true").first.wait_for(timeout=40_000)
-    with known_fault("#39"):
-        assert not person.refused, f"asked for and not there: {person.refused}"
+    assert not person.refused, f"asked for and not there: {person.refused}"
 
 
 def link_login(home) -> tuple[dict[str, str], str]:
@@ -198,5 +195,6 @@ def link_login(home) -> tuple[dict[str, str], str]:
 
 
 def lumilang_entries(home) -> list[str]:
+    """The panels added, beside the one entry that holds the page and the connection and names no panel (HA-107)."""
     entries = HA(home.url, home.token).rest("GET", "/api/config/config_entries/entry")
-    return [entry["title"] for entry in entries if entry["domain"] == "lumilang"]
+    return [entry["title"] for entry in entries if entry["domain"] == "lumilang" and entry["source"] != "import"]

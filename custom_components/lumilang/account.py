@@ -21,13 +21,12 @@ from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
 from . import messages
-from .const import DOMAIN
+from .const import CONF_KIND, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
 CLIENT_ID = "df-ha"
 DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
-CONF_KIND = "kind"
 KIND_ACCOUNT = "account"
 CONF_URL = "url"
 CONF_NAME = "name"

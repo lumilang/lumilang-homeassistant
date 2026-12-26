@@ -11,12 +11,12 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 # Plugin order follows site-packages' directory order; pytest-aiohttp's fixture would win and freeze the router.
 from pytest_homeassistant_custom_component.plugins import aiohttp_client  # noqa: F401
 
-from custom_components.lumilang.config_flow import LumiLangConfigFlow
+from custom_components.lumilang import endpoints, is_hub
 from custom_components.lumilang.const import CONF_ANNOUNCE, CONF_PANEL_ID, CONF_TRANSPORT, DOMAIN, TRANSPORT_HA
 from custom_components.lumilang.wslink import WSLINK
 
 from .fake_store import store_env  # noqa: F401  (the Store tests' fixture)
-from .local_broker_fixtures import broker, lan  # noqa: F401  (the local broker's fixtures)
+from .local_broker_fixtures import broker, lan, serve_for_real, serving  # noqa: F401  (the broker's fixtures)
 from .wslink_wire import PID
 
 ANNOUNCE = {
@@ -37,13 +37,14 @@ def auto_enable_custom_integrations(enable_custom_integrations):
 
 
 @pytest.fixture(autouse=True)
-def ask_first(monkeypatch):
-    """Tests meet the confirm card; test_auto_add.py overrides this to meet the shipped default (HA-91)."""
+def names_lead_nowhere(monkeypatch):
+    """No test asks a name server: only a numeric address, or this machine, leads home."""
+    at_home = endpoints._at_home
 
-    async def refuse(self) -> bool:
-        return False
+    async def numeric(hass, host: str, port: int) -> bool:
+        return (host == "localhost" or endpoints._is_address(host)) and await at_home(hass, host, port)
 
-    monkeypatch.setattr(LumiLangConfigFlow, "_async_may_add_automatically", refuse)
+    monkeypatch.setattr(endpoints, "_at_home", numeric)
 
 
 @pytest.fixture(autouse=True)
@@ -137,6 +138,11 @@ async def panel_entry(hass, mqtt_mock, entry):
     return entry
 
 
+def added(hass) -> list:
+    """The entries a person added, without the hub entry the integration keeps for itself (HA-107)."""
+    return [entry for entry in hass.config_entries.async_entries(DOMAIN) if not is_hub(entry)]
+
+
 def fire(hass, leaf: str, payload, retain: bool = False, panel: str = "disp-b2") -> None:
     if not isinstance(payload, str):
         payload = json.dumps(payload)
@@ -144,9 +150,13 @@ def fire(hass, leaf: str, payload, retain: bool = False, panel: str = "disp-b2")
 
 
 def published(mqtt_mock, leaf: str, panel: str = "disp-b2") -> list:
-    """Every payload published to a panel topic, in order, with its retain flag."""
+    """Every payload published to a panel topic, in order, with its retain flag; as text, the broker sends bytes."""
     topic = f"disp/{panel}/{leaf}"
-    return [(c.args[1], c.args[3]) for c in mqtt_mock.async_publish.call_args_list if c.args[0] == topic]
+    return [
+        (c.args[1].decode("utf8", "replace") if isinstance(c.args[1], bytes) else c.args[1], c.args[3])
+        for c in mqtt_mock.async_publish.call_args_list
+        if c.args[0] == topic
+    ]
 
 
 @pytest.fixture
@@ -155,9 +165,15 @@ async def link(hass, hass_client_no_auth):
     assert await async_setup_component(hass, DOMAIN, {})
     state = hass.data[WSLINK]
     assert state.on, state.reason
-    client = await hass_client_no_auth()
+    return await wired(hass, hass_client_no_auth)
+
+
+async def wired(hass, hass_client_no_auth):
+    """A client on HA's http app, a panel's secret, and every message the integration heard (an already set up
+    integration, for a test that has to set it up itself)."""
+    state = hass.data[WSLINK]
+    state.client = await hass_client_no_auth()
     state.secret = await state.secrets.async_mint(PID)
-    state.client = client
     state.heard = []
     state.link.listeners.append(lambda topic, data, retain: state.heard.append((topic, data, retain)))
     return state

@@ -9,5 +9,8 @@ services:
   panel:  # started by `docker compose run`, once per panel: each has an address of its own
     image: ${HA_IMAGE:?}
     profiles: [panel]
-    entrypoint: ["python3", "/panel_emulator.py"]
-    volumes: ["../scripts/panel_emulator.py:/panel_emulator.py:ro"]
+    entrypoint: ["python3"]
+    volumes:
+      - ../scripts/panel_emulator.py:/panel/panel_emulator.py:ro
+      - ../scripts/panel_join.py:/panel/panel_join.py:ro
+      - ../tests/cpace_panel.py:/panel/cpace_panel.py:ro

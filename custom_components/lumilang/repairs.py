@@ -22,9 +22,9 @@ SCREEN_REFUSED = "screen_refused"
 THEME_WALKED = "theme_walked"
 ROTATION_REVERTED = "rotation_reverted"
 MQTT_MISSING = "mqtt_missing"
+MQTT_DOCS = "https://www.home-assistant.io/integrations/mqtt/"
 PANEL_AWAY = "panel_away"
 COPY_STOPPED = "copy_stopped"
-MQTT_DOCS = "https://www.home-assistant.io/integrations/mqtt/"
 
 
 def missing_id(entry_id: str, entity_id: str) -> str:
@@ -161,18 +161,6 @@ def async_rotation_reverted(hass: HomeAssistant, entry_id: str, panel: str, aske
 
 def async_rotation_kept(hass: HomeAssistant, entry_id: str) -> None:
     ir.async_delete_issue(hass, DOMAIN, f"{ROTATION_REVERTED}.{entry_id}")
-
-
-def async_mqtt_missing(hass: HomeAssistant) -> None:
-    ir.async_create_issue(
-        hass,
-        DOMAIN,
-        MQTT_MISSING,
-        is_fixable=False,
-        severity=ir.IssueSeverity.ERROR,
-        translation_key=MQTT_MISSING,
-        learn_more_url=MQTT_DOCS,
-    )
 
 
 class EntityMissingFlow(RepairsFlow):
@@ -330,3 +318,16 @@ async def async_create_fix_flow(hass: HomeAssistant, issue_id: str, data: dict[s
     if issue_id.startswith("bindings_broken."):
         return BindingsFlow(str(data.get("design_id")))
     return EntityMissingFlow(str(data.get("entry_id")), str(data.get("entity_id")))
+
+
+def async_mqtt_missing(hass: HomeAssistant) -> None:
+    """A panel is connected by hand to the server of Home Assistant's MQTT integration, and that integration is gone."""
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        MQTT_MISSING,
+        is_fixable=False,
+        severity=ir.IssueSeverity.ERROR,
+        translation_key=MQTT_MISSING,
+        learn_more_url=MQTT_DOCS,
+    )
