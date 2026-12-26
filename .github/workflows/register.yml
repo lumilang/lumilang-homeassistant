@@ -3,6 +3,7 @@ name: register
 on:
   push: {branches: [main]}
   pull_request:
+  merge_group:  # the whole rule on a fork's change too, before it lands
   workflow_dispatch:
 permissions: {contents: read, pull-requests: read}
 concurrency:
@@ -10,8 +11,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   register:
-    # A fork's and Dependabot's pull requests get no secret and cannot read the private shared register: it skips.
-    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
-    uses: lumilang/.github/.github/workflows/register.yml@b255d9260d85d1af1fe207400bd811e76e019f3f # v1.2.0
+    # A fork's and Dependabot's pull requests get no secret: their run holds the public part of the rule and says so.
+    uses: lumilang/.github/.github/workflows/register.yml@7ec664035848bc0b31e7671236b15e40262a63e4 # lumilang/.github#12
     with: {runs-on: '["ubuntu-latest"]', environment: ci}
     secrets: inherit  # an environment's secret reaches a called workflow only this way
