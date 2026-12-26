@@ -2,8 +2,9 @@
 deps/lumilang.json builds.
 
 Offline: the tarball hashes to frontend.py's VIRTUAL_SHA256 and its bundle.json names VIRTUAL_FW. With BUILT
-(scripts/lumilang_build.sh's output): that build's bundle.json names the same sha256 for every file; its version ends in
-the firmware commit, which may move without changing a file. `--refresh BUILT` copies the build in and prints the two constants to set.
+(scripts/lumilang_build.sh's output): that build's bundle.json names the same sha256 for every file. Its version ends
+in the firmware commit, which may move without changing a file. `--refresh BUILT` copies the build in and prints the
+two constants to set.
 """
 
 from __future__ import annotations
