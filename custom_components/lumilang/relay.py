@@ -176,15 +176,15 @@ class RelayError(Exception):
 # Names that never leave the home network: plain http (ws) goes to these only, or to a loopback or private address.
 # (`.test`, RFC 6761, resolves nowhere on the internet either: only a local resolver can answer for it.)
 LOCAL_SUFFIXES = (".local", ".lan", ".home.arpa", ".internal", ".localhost", ".test")
-# The dev cloud's tailnet, until the production host is chosen (#247): Tailscale carries it inside WireGuard, so a
-# plain http address there is encrypted on the wire all the same (`*.ts.net`, 100.64.0.0/10, fd7a:115c:a1e0::/48).
+# A person's own Tailscale network (#247): Tailscale carries it inside WireGuard, so a plain http address there is
+# encrypted on the wire all the same (`*.ts.net`, 100.64.0.0/10, fd7a:115c:a1e0::/48).
 TAILNET_SUFFIXES = (".ts.net",)
 TAILNET_NETS = (ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network("fd7a:115c:a1e0::/48"))
 
 
 def is_local_host(host: str | None) -> bool:
     """Whether `host` is this machine or the home network: a loopback, private or link-local address, `localhost`,
-    a name without a dot, or one under LOCAL_SUFFIXES (a cluster's `*.svc.cluster.local`); or the tailnet (dev)."""
+    a name without a dot, or one under LOCAL_SUFFIXES (a cluster's `*.svc.cluster.local`); or a tailnet."""
     name = (host or "").strip("[]").lower().rstrip(".")
     if not name:
         return False

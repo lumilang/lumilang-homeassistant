@@ -1,4 +1,4 @@
-"""The studio story (HA-100, private-server SRV-118) on a throwaway stack: a screen kept in the studio reaches a panel.
+"""The studio story (HA-100, the server's SRV-118) on a throwaway stack: a screen kept in the studio reaches a panel.
 
 lumilang-fleet-api (IDP=stub, its own Postgres, STUDIO_URL set), a pinned HA linked to Anna's account, and
 scripts/panel_emulator.py as the panel, drawing each change with the engine's render_harness. Steps: the studio is
@@ -6,7 +6,7 @@ refused until HA's admin allows it; Anna's screen is shown on the panel; a value
 changes; a save in the studio reaches the panel without a new send; Ben reaches nothing of Anna's; withdrawing in HA
 refuses at once. Writes OUT/results.json and the panel's frames.
 
-    HASS_BIN=... PG_BIN=... NODE_BIN=... FFA_DIR=<private-server> python tests/store_e2e/studio_story.py \\
+    HASS_BIN=... PG_BIN=... NODE_BIN=... FFA_DIR=<server checkout> python tests/store_e2e/studio_story.py \\
         --render-harness <lumilang-engine>/lumilang/render_harness/build/render_harness --out OUT
 """
 
