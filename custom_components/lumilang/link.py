@@ -108,7 +108,8 @@ class Grant:
     timers: list[CALLBACK_TYPE] = field(default_factory=list, repr=False)
 
     def expires_at(self) -> float | None:
-        """When it stops working, or None while it lasts until the person revokes it."""
+        """When it stops working: its own end once an assistant has connected, the unused end before that. None while
+        it lasts until the person revokes it."""
         return self.until if self.first_seen else self.unused_until
 
     def view(self) -> dict[str, Any]:
@@ -207,8 +208,17 @@ class Assistants:
         self._restoring = self.hass.async_create_background_task(run(), "lumilang assistant restore")
 
     def _save(self) -> None:
+        """The store's name and its `links` key stay as they were: a release before this one wrote them."""
         grants = [{k: getattr(grant, k) for k in KEPT} for grant in self.grants.values()]
         self._store.async_delay_save(lambda: {"links": grants}, 0)
+
+    def _touch(self, grant: Grant) -> None:
+        """Note it was just used. Written at most once a minute: an assistant asks many times in a row, and the list
+        reads the time from memory anyway."""
+        now, before = time.time(), grant.last_used
+        grant.last_used = now
+        if before is None or now - before >= 60:
+            self._save()
 
     def _arm(self, grant: Grant) -> None:
         """The timers that end it. A grant made to last until the person revokes it gets none: that is the whole
@@ -337,7 +347,7 @@ class Assistants:
             found["link_id"],
             _epoch(found.get("until")),
             _epoch(found.get("unused_until")),
-            NOTHING_SHARED,
+            dict(NOTHING_SHARED),
             None,
             kind=found["kind"] if found.get("kind") in (proto.KIND_ACCOUNT, proto.KIND_TRIAL) else proto.KIND_TRIAL,
             first_seen=_epoch(found.get("first_seen")),
@@ -601,8 +611,7 @@ class Assistants:
         if link is None:
             raise RelayError("unknown_link")
         link.ops += 1
-        link.last_used = time.time()
-        self._save()
+        self._touch(link)
         self.audit(f"Assistant {link.id[:8]} asked {op}")
         if op == proto.BINDINGS_LIST:  # with the home's look, which the cloud draws in by default
             return {**await catalog.build(self.hass, link.consent), "theme": self.look(link)}
@@ -654,7 +663,7 @@ class Assistants:
         link = self.grants.get(args.get("link_id") or "")
         if name != proto.EVENT_LINK_USED or link is None:
             return
-        link.last_used = time.time()
+        link.last_used = time.time()  # saved below with the rest of what this event changes
         if args.get("first") and link.first_seen is None:
             link.first_seen = time.time()
             self.audit(f"Assistant {link.id[:8]} connected for the first time")
