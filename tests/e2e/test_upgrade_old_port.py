@@ -30,8 +30,6 @@ from ha import HA, wait_for
 from stack import Stack
 
 RELEASED = "v0.3.0"  # the version a person updates from; its own code writes the storage this test starts with
-
-
 def free_port() -> int:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
@@ -49,7 +47,7 @@ def released_stack() -> Stack:
     ).up()
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def released() -> Iterator[Stack]:
     """Home Assistant with the released 0.3.0 installed, on ports of its own beside the session's stack."""
     stack = released_stack()
@@ -60,7 +58,7 @@ def released() -> Iterator[Stack]:
         stack.down()
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def released_without_the_port() -> Iterator[Stack]:
     """The same release on an installation that never switched its port on: panels are on Home Assistant's broker."""
     stack = released_stack()
@@ -157,7 +155,7 @@ def stored(stack: Stack, key: str) -> dict:
     return json.loads(stack.read(f".storage/{key}") or "{}").get("data", {})
 
 
-async def test_an_installation_updated_from_0_3_0_keeps_the_panels_on_its_old_port(released, tmp_path):
+def test_an_installation_updated_from_0_3_0_keeps_the_panels_on_its_old_port(released, tmp_path):
     ha = HA(released.url, released.token)
     port = free_port()
     flow = ha.flow("", {"handler": "lumilang"})
@@ -192,7 +190,7 @@ async def test_an_installation_updated_from_0_3_0_keeps_the_panels_on_its_old_po
             proc.wait()
 
 
-async def test_an_installation_updated_with_the_port_off_opens_none(released_without_the_port, tmp_path):
+def test_an_installation_updated_with_the_port_off_opens_none(released_without_the_port, tmp_path):
     """Nobody switched the port on, so there is nothing to keep: the panel on Home Assistant's own broker goes on."""
     stack = released_without_the_port
     ha = HA(stack.url, stack.token)

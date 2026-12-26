@@ -114,7 +114,9 @@ class Stack:
         return config / "custom_components" / "lumilang"
 
     def _command(self, *args: str) -> list[str]:
-        return ["docker", "compose", "-f", str(HERE / "compose.yml"), *args]
+        """A project of its own per stack, so bringing one up never tears another down."""
+        project = f"lumilang-e2e-{self.ha_port}"
+        return ["docker", "compose", "-p", project, "-f", str(HERE / "compose.yml"), *args]
 
     def _variables(self) -> dict[str, str]:
         return {
