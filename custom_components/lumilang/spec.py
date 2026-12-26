@@ -690,7 +690,8 @@ def _tile(
     if kind == "lumilang":
         node = dict(tile["node"])
         if grid.focus:  # the page is its cell: a node that does not fill it sits in the middle, inside a round face
-            node = {"type": "col", "align": "center", "justify": "center", "children": [node]}
+            fills = {"width": "fill", "height": "fill"} if node.get("height") == "fill" else {}
+            node = {"type": "col", "align": "center", "justify": "center", **fills, "children": [node]}
         return Tile(node, dict(tile.get("bindings") or {}), dict(tile.get("actions") or {}))
     if kind in NO_ENTITY:
         n = tile.get("page", 0)

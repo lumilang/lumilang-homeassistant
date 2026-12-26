@@ -29,6 +29,7 @@ export function defineEditor(fit, Card) {
             const all = await Card.texts();
             this.say = (key, vars = {}) => Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, v), (all[lang] || all.en)[key] || all.en[key]);
             this.draw();
+            this.h.callWS({ type: "lumilang/draft/agents" }).then((r) => { this.ai = r; if (!this.busy) this.draw(); }, () => {});   // an administrator's
             // The list is an administrator's; anyone else who may edit a dashboard still has the ready screens.
             this.mine = await this.h.callWS({ type: "lumilang/designs/list" }).then((r) => r.designs ?? r, () => []);
             this.draw();
@@ -50,10 +51,20 @@ export function defineEditor(fit, Card) {
             if (!this.say || !this.config) return;
             const c = this.config, chosen = c.screen || c.ready;
             this.shadowRoot.innerHTML = `<style>
-                :host { display: block; color: var(--primary-text-color); font-size: 14px; line-height: 1.4; }
+                :host { display: block; position: relative; color: var(--primary-text-color); font-size: 14px; line-height: 1.4; }
                 h3 { margin: 20px 0 8px; font-size: 16px; font-weight: 500; } h4 { margin: 16px 0 8px; font-size: 14px; font-weight: 500; color: var(--secondary-text-color); }
                 .find { width: 100%; box-sizing: border-box; height: 48px; padding: 0 12px; font: inherit; border-radius: 8px; border: 1px solid var(--outline-color, var(--divider-color));
                     background: var(--card-background-color); color: inherit; }
+                textarea { width: 100%; box-sizing: border-box; min-height: 76px; padding: 12px; font: inherit; border-radius: 8px; border: 1px solid var(--outline-color, var(--divider-color));
+                    background: var(--card-background-color); color: inherit; resize: vertical; } textarea:focus-visible, .find:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -1px; }
+                .act { display: flex; align-items: center; gap: 12px; margin: 8px 0; flex-wrap: wrap; } .act .lead { margin: 0; flex: 1; min-width: 180px; font-size: 12px; }
+                .go { min-height: 40px; padding: 0 20px; border: 0; border-radius: 20px; background: var(--primary-color); color: var(--text-primary-color, #fff); font: inherit; font-weight: 500; cursor: pointer; }
+                .go[disabled] { opacity: .45; cursor: default; } .eg { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+                .eg button { min-height: 44px; padding: 8px 14px; border-radius: 22px; border: 1px solid var(--outline-color, var(--divider-color)); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+                .eg button:hover { border-color: var(--primary-color); } .said { padding: 12px; border-radius: 8px; background: var(--secondary-background-color); margin: 8px 0; }
+                select { min-height: 40px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--outline-color, var(--divider-color)); background: var(--card-background-color); color: inherit; font: inherit; }
+                .try { position: absolute; left: 0; top: 0; transform: scale(.01); transform-origin: 0 0; opacity: 0; pointer-events: none; }
+                .use { margin-bottom: 12px; } .use small { display: block; margin: 4px 0 0 12px; color: var(--secondary-text-color); }
                 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
                 .pick { position: relative; display: flex; flex-direction: column; padding: 0; border-radius: 12px; border: 1px solid var(--outline-color, var(--divider-color)); overflow: hidden;
                     background: var(--secondary-background-color); color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -72,6 +83,7 @@ export function defineEditor(fit, Card) {
                 label.own { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; } label.own input { width: 20px; height: 20px; margin: 0; accent-color: var(--primary-color); }
             </style><div class="body"></div>`;
             const body = this.shadowRoot.querySelector(".body");
+            if (this.busy) return this.drawBusy(body);
             if (chosen) this.drawChosen(body, c); else this.drawChoice(body, c);
         }
 
@@ -84,7 +96,8 @@ export function defineEditor(fit, Card) {
         drawChoice(body, c) {
             const { el } = this;
             if (c.panel_id || c.mirror) body.append(el("p", { className: "lead", textContent: this.say("ed_panel") }));
-            body.append(el("h3", { textContent: this.say("ed_choose_first") }));
+            this.drawWish(body, "ed_wish", this.examples());
+            body.append(el("h3", { textContent: this.say(this.ai ? "ed_choose" : "ed_choose_first") }));
             const find = el("input", { className: "find", type: "search", placeholder: this.say("ed_find"), value: this.find });
             find.setAttribute("aria-label", this.say("ed_find"));
             const lists = el("div");
@@ -93,6 +106,146 @@ export function defineEditor(fit, Card) {
             this.drawLists(lists);
             body.append(el("h3", { textContent: this.say("ed_open") }), el("p", { className: "lead", textContent: this.say("ed_open_lead") }),
                 el("a", { className: "link", href: "/lumilang", target: "_blank", rel: "noopener", textContent: this.say("ed_open") }));
+        }
+
+        // --- a screen from a sentence (HA-111) -------------------------------------------------
+
+        /* Three wishes this very home could have. */
+        examples() {
+            const { h } = this, name = (id) => h.states[id]?.attributes.friendly_name, room = fit.bestRoom(h)?.name;
+            const music = fit.devicesFor(h, "music")[0], warm = Object.keys(h.states).filter((id) => h.states[id].attributes.device_class === "temperature" || id.startsWith("climate."));
+            return [room && this.say("ed_eg_room", { room }), music && this.say("ed_eg_music", { name: name(music) }), warm.length > 1 && this.say("ed_eg_warm")].filter(Boolean);
+        }
+
+        drawWish(body, title, examples = []) {
+            if (!this.ai) return;
+            const { el } = this;
+            body.append(el("h3", { textContent: this.say(title) }));
+            if (!this.ai.agents.length) {
+                body.append(el("p", { className: "lead", textContent: this.say("ed_no_ai") }), el("a", { className: "link", href: "/config/integrations/dashboard", target: "_blank", textContent: this.say("ed_add_ai") }));
+                return;
+            }
+            const wish = el("textarea", { value: this.wish || "", maxLength: 1000 }), go = el("button", { type: "button", className: "go", textContent: this.say("ed_make"), disabled: !this.wish?.trim() });
+            wish.setAttribute("aria-label", this.say(title));
+            wish.oninput = () => { this.wish = wish.value; go.disabled = !wish.value.trim(); };
+            wish.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && this.wish?.trim()) this.make(); };
+            go.onclick = () => this.make();
+            if (this.failed) body.append(el("div", { className: "said", role: "status", textContent: this.failed }));
+            body.append(wish);
+            if (examples.length && !this.wish) body.append(el("div", { className: "eg" }, ...examples.map((text) => {
+                const b = el("button", { type: "button", textContent: text });
+                b.onclick = () => { this.wish = text; this.draw(); this.shadowRoot.querySelector("textarea").focus(); };
+                return b;
+            })));
+            const agent = this.agent || this.ai.preferred, act = el("div", { className: "act" }, go);
+            if (this.ai.agents.length > 1) {
+                const pick = el("select", {}, ...this.ai.agents.map((a) => el("option", { value: a.id, textContent: a.name, selected: a.id === agent })));
+                pick.setAttribute("aria-label", this.say("ed_which_ai"));
+                pick.onchange = () => { this.agent = pick.value; this.draw(); };
+                act.append(pick);
+            }
+            act.append(el("p", { className: "lead", textContent: this.say("ed_sends", { name: this.ai.agents.find((a) => a.id === agent)?.name || agent }) }));
+            body.append(act);
+        }
+
+        drawBusy(body) {
+            const { el } = this, stop = el("button", { type: "button", className: "link", textContent: this.say("ed_stop") });
+            stop.onclick = () => this.stop();
+            this.told = el("div", { textContent: this.say(`ed_step_${this.busy}`) });
+            const wait = document.createElement("ha-spinner");
+            wait.size = "small";
+            body.append(el("h3", { textContent: this.wish }), el("div", { className: "act", role: "status" }, wait, this.told, stop));
+        }
+
+        stop() {
+            this.unmake?.();
+            this.unmake = this.busy = null;
+            this.draw();
+        }
+
+        /* One ask. `faults`: what the browser found in the drawing, for the one time it is mended. */
+        async make(faults) {
+            const chosen = faults?.screen ?? (this.drawn ? this.config.screen : null);
+            this.failed = null;
+            this.busy = faults ? "correcting" : "drawing";
+            this.draw();
+            const wish = faults?.wish ?? this.wish.trim(), run = this.run = {};
+            const end = (key, vars) => { this.unmake?.(); this.unmake = this.busy = null; this.failed = key && this.say(key, vars); this.draw(); };
+            const off = this.h.connection.subscribeMessage(async (ev) => {
+                if (run !== this.run || !this.busy) return;
+                if (ev.step) { this.busy = ev.step; this.told.textContent = this.say(`ed_step_${ev.step}`); return; }
+                // A mending that fails leaves the drawing it was to mend, which is whole, if not perfect.
+                if (ev.failed) return faults ? this.take(faults) : end(ev.failed, ev.with);
+                const bad = ev.made.mended || faults ? [] : await this.look(ev.made).catch(() => []);
+                if (run !== this.run || !this.busy) return;
+                this.unmake?.();
+                if (bad.length) return this.make({ ...ev.made, wish, faults: bad });
+                this.take(ev.made);
+            }, { type: "lumilang/draft/make", wish, width: 460, language: this.h.locale?.language || "en", agent: this.agent || this.ai.preferred,
+                ...(chosen ? { draft: chosen } : {}), ...(faults ? { faults: faults.faults } : {}) }, { resubscribe: false });
+            this.unmake = () => off.then((f) => f()).catch(() => {});
+            off.catch((e) => end("ai_failed", { reason: e?.message || String(e) }));
+        }
+
+        take(made) {
+            this.unmake?.();
+            this.unmake = this.busy = this.failed = null;
+            this.wish = "";
+            this.drawn = made;
+            this.hint = made.unshared?.length ? this.say("ed_unshared", { name: made.unshared.join(", ") }) : null;
+            const { colours: _c, ...rest } = this.kept();
+            this.change({ ...rest, screen: made.screen, grid_options: { ...rest.grid_options, columns: 12, rows: made.rows } });
+            this.drawnOf(made.screen);
+        }
+
+        /* Draw it out of sight as wide as a dashboard column and as a phone, and say what does not fit. */
+        async look(made) {
+            const found = [];
+            for (const w of [460, 360]) {
+                const card = document.createElement("lumilang-card"), box = this.el("div", { className: "try" }, card), h = 64 * made.rows - 8;
+                Object.assign(box.style, { width: `${w}px`, height: `${h}px` });
+                card.layout = "grid";
+                card.setConfig({ screen: made.screen });
+                card.hass = this.h;
+                this.shadowRoot.append(box);
+                const tree = await card.drawnTree(8000);
+                box.remove();
+                found.push(...fit.faultsOf(tree, w, h));
+            }
+            return found.slice(0, 12);
+        }
+
+        /* What a drawn screen uses; null for one made otherwise. */
+        async drawnOf(screen, back = false) {
+            const made = await this.h.callWS({ type: "lumilang/draft/get", draft: screen, back }).catch(() => null);
+            this.asked = made?.screen ?? screen;
+            this.drawn = made;
+            if (back && made) { this.change({ ...this.config, screen: made.screen, grid_options: { ...this.config.grid_options, rows: made.rows } }); return; }
+            this.draw();
+        }
+
+        drawDrawn(body) {
+            const { el, drawn } = this;
+            if (drawn.note) body.append(el("p", { className: "lead", textContent: drawn.note }));
+            if (this.hint) body.append(el("div", { className: "said", textContent: this.hint }));
+            this.drawWish(body, "ed_change");
+            if (drawn.back) {
+                const back = el("button", { type: "button", className: "link", textContent: this.say("ed_back") });
+                back.onclick = () => this.drawnOf(this.config.screen, true);
+                body.append(back);
+            }
+            body.append(el("h4", { textContent: this.say("ed_uses") }), ...drawn.uses.map(({ entity, does }) => {
+                const pick = document.createElement("ha-selector");
+                Object.assign(pick, { hass: this.h, selector: { entity: { domain: entity.split(".")[0] } }, value: entity, required: true });
+                pick.addEventListener("value-changed", async (e) => {
+                    e.stopPropagation();
+                    const now = e.detail.value && await this.h.callWS({ type: "lumilang/draft/connect", draft: this.config.screen, old: entity, new: e.detail.value }).catch(() => null);
+                    this.hint = now && !now.unfit ? null : this.say("ed_unfit");
+                    if (now && !now.unfit) { this.drawn = now; this.asked = now.screen; this.change({ ...this.config, screen: now.screen }); } else this.draw();
+                });
+                const can = does.map((d) => this.say(`does_${d}`)).join(", ");
+                return el("div", { className: "use" }, pick, el("small", { textContent: can ? this.say("ed_does", { what: can }) : this.say("ed_shows") }));
+            }));
         }
 
         drawLists(into) {
@@ -126,11 +279,13 @@ export function defineEditor(fit, Card) {
 
         drawChosen(body, c) {
             const { el } = this;
-            const name = c.ready ? this.say(`ready_${c.ready}`) : (this.mine || []).find((d) => (d.design_id ?? d.id) === c.screen)?.name || "";
+            if (c.screen && this.asked !== c.screen) { this.asked = c.screen; this.drawn = null; this.drawnOf(c.screen); }
+            const name = c.ready ? this.say(`ready_${c.ready}`) : this.drawn?.title || (this.mine || []).find((d) => (d.design_id ?? d.id) === c.screen)?.name || "";
             const again = el("button", { type: "button", className: "link", textContent: this.say("ed_another") });
-            again.onclick = () => { this.find = ""; const { colours: _c, ...rest } = this.kept(); this.config = rest; this.draw(); };
+            again.onclick = () => { this.find = ""; this.failed = this.hint = this.drawn = this.asked = null; const { colours: _c, grid_options: _o, ...rest } = this.kept(); this.config = rest; this.draw(); };
             body.append(el("div", { className: "head" }, el("h3", { textContent: name }), again));
             if (c.ready) this.drawDevices(body, c);
+            if (this.drawn && c.screen) this.drawDrawn(body);
             const own = el("input", { type: "checkbox", checked: c.colours === "own" });
             own.onchange = () => { const { colours: _c, ...rest } = this.config; this.change(own.checked ? { ...rest, colours: "own" } : rest); };
             if (c.screen) body.append(el("label", { className: "own" }, own, this.say("ed_colours")),

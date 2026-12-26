@@ -1,7 +1,7 @@
 {
   "domain": "lumilang",
   "name": "LumiLang",
-  "after_dependencies": ["camera", "energy", "frontend", "hassio", "mqtt", "network", "panel_custom", "recorder", "zeroconf"],
+  "after_dependencies": ["ai_task", "camera", "energy", "frontend", "hassio", "lovelace", "mqtt", "network", "panel_custom", "recorder", "zeroconf"],
   "codeowners": ["@thomasnordquist"],
   "config_flow": true,
   "dependencies": ["file_upload", "http"],

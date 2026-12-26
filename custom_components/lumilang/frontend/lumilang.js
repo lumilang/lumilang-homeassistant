@@ -809,6 +809,17 @@ class LumiLangCard extends Screen {
 
     getGridOptions() { return this._shows ? { columns: 12, rows: rowsOf(this._config), min_columns: 6, min_rows: 2 } : {}; }
 
+    /* The engine's own account of what it drew, once it stands; [] if it does not in time (the editor's check). */
+    async drawnTree(most) {
+        const until = performance.now() + most;
+        while (performance.now() < until) {
+            const v = this._view;
+            if (v?.panel && !v.canvas.hidden && v.draws > 3) { await new Promise((r) => setTimeout(r, 300)); return v.panel?.tree() ?? []; }
+            await new Promise((r) => setTimeout(r, 50));
+        }
+        throw new Error("not drawn");
+    }
+
     get mirrorOf() { return this._config?.mirror || null; }
 
     /* `page: true` (the Displays page's live view) is a whole page with a header; on a dashboard it is a card. */

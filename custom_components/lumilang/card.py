@@ -31,6 +31,7 @@ from .bindings import parse_bindings
 from .catalog import safety_of
 from .const import DOMAIN
 from .designs import DESIGNS
+from .draft import DRAFTS, Faults
 from .frontend import BUNDLES, VIRTUAL_FW, BundleError
 from .lumilang import LumiLangError
 from .spec import AREA_THIS, SPEC_SCHEMA, SpecError
@@ -200,10 +201,25 @@ class CardSession(TrySession):
         bindings = {k: b for k, b in screen["bindings"].items() if k.split(".")[0] not in hidden}
         parsed = {b.key: b for b in parse_bindings(self.hass, bindings)}
         kept = {k: b for k, b in bindings.items() if self._readable(parsed[k])}
+        if any(k.split(".")[0] not in screen["tiles"] for k in bindings if k not in kept):
+            # A drawing with a value missing would say something false: "0 °C" for a reading not shown.
+            root = {**HIDDEN_TILE, "height": "fill", "children": [{"type": "label", "class": "state", "text": hidden_text}]}
+            return {**screen, "bindings": {}, "actions": {}, "state": {}, "document": {**screen["document"], "root": root}}
         document = _without(screen["document"], hidden, hidden_text) if hidden else screen["document"]
         actions = {v: a for v, a in screen["actions"].items() if v.split(".")[0] not in hidden}
         state = {k: v for k, v in screen["state"].items() if k.split(".")[0] not in hidden}
         return {**screen, "bindings": kept, "document": document, "actions": actions, "state": state}
+
+    def _drawn(self, screen: dict[str, Any]) -> set[str]:
+        """What a free drawing reads (HA-111): its keys belong to no tile of an entity."""
+        found: set[str] = set()
+        free = {k: b for k, b in screen["bindings"].items() if k.split(".")[0] not in screen["tiles"]}
+        for b in parse_bindings(self.hass, free):
+            if b.entity:
+                found.add(b.entity)
+            elif b.template is not None:
+                found |= b.template.async_render_to_info().entities
+        return found
 
     def _readable(self, binding: Any) -> bool:
         if binding.entity:
@@ -232,7 +248,7 @@ class CardSession(TrySession):
     def _follow(self, screen: dict[str, Any]) -> None:
         """Say which devices are gone, and compile anew when one comes back or can do something else."""
         self._unfollow()
-        ids = sorted(set(screen["tiles"].values()))
+        ids = sorted(set(screen["tiles"].values()) | self._drawn(screen))
         shapes = {e: _shape(self.hass.states.get(e)) for e in ids}
         gone = [e for e in ids if shapes[e] is None]
         self._event({"gone": [_named(e) for e in gone if self.may_read(e)], "all": bool(gone) and len(gone) == len(ids)})
@@ -463,7 +479,7 @@ async def ws_open(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     """Show a screen on a card: events `{leaf, payload}` as a panel's `dn/` messages, until unsubscribed."""
     design_id = msg.get("screen")
     try:
-        spec = _spec(hass, msg)
+        spec = await _async_spec(hass, connection, msg)
     except vol.Invalid:
         connection.send_result(msg["id"])
         connection.send_message(websocket_api.event_message(msg["id"], {"deleted": True}))
@@ -502,6 +518,20 @@ async def ws_open(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     connection.subscriptions[msg["id"]] = release
     connection.send_result(msg["id"])
     await session.async_show_safely(0)
+
+
+async def _async_spec(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """What the card shows; a draft (HA-111) only for an administrator, who makes them."""
+    if "screen" in msg and msg["screen"] not in hass.data[DESIGNS] and connection.user.is_admin:
+        drafts = hass.data[DRAFTS]
+        if (found := await drafts.async_get(msg["screen"])) is not None:
+            try:
+                return drafts.spec(found)
+            except Faults as err:
+                raise vol.Invalid(str(err)) from err
+    return _spec(hass, msg)
 
 
 def _spec(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:

@@ -431,6 +431,27 @@ export class CardView {
     }
 }
 
+/* What a drawn screen (HA-111) does wrong at the size it stands at, said for the AI that drew it: `tree` is the engine's. */
+export function faultsOf(tree, w, h) {
+    const out = new Set(), at = `at ${w} by ${h} px`, seen = tree.filter((n) => !n.hidden && n.w > 0 && n.h > 0);
+    const over = (a, b) => [Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)];
+    // A key and a row carry their label's text too: only what holds nothing further is a text on the glass.
+    const leaf = (n) => { const next = tree[tree.indexOf(n) + 1]; return !(next && next.depth > n.depth); };
+    const texts = seen.filter((n) => n.text && leaf(n) && !n.emit_change), keys = seen.filter((n) => n.emit || n.emit_change || n.clickable);
+    for (const n of texts) {
+        if (n.x < -1 || n.y < -1 || n.x + n.w > w + 1 || n.y + n.h > h + 1) out.add(`the text "${n.text.slice(0, 40)}" runs off the card ${at}`);
+    }
+    for (const n of keys) {
+        const name = n.name || n.emit || n.emit_change;
+        if (n.x < -1 || n.y < -1 || n.x + n.w > w + 1 || n.y + n.h > h + 1) out.add(`the control "${name}" runs off the card ${at}`);
+        if (n.w < 40 || n.h < 40) out.add(`the control "${name}" is ${n.w} by ${n.h} px ${at}; at least 42 by 42`);
+    }
+    keys.forEach((a, i) => keys.slice(i + 1).forEach((b) => { const [x, y] = over(a, b); if (x > 2 && y > 2) out.add(`the controls "${a.name}" and "${b.name}" overlap ${at}`); }));
+    texts.forEach((a, i) => texts.slice(i + 1).forEach((b) => { const [x, y] = over(a, b); if (x > 4 && y > 5) out.add(`the texts "${a.text.slice(0, 30)}" and "${b.text.slice(0, 30)}" lie on each other ${at}`); }));
+    if (!texts.length && !keys.length) out.add(`nothing readable is drawn ${at}`);
+    return [...out].slice(0, 6);
+}
+
 // --- what fits a home ---------------------------------------------------------------------------
 
 const OPENS = ["garage", "gate", "door", "window"];

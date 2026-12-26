@@ -117,6 +117,7 @@ MAPPING = {
     "shade": ("state-cover-active-color",),
 }
 TINTED = ("accent", "ok", "warn", "danger", "light", "heat", "cool", "water", "shade")
+_CHOICE = re.compile(r"'([a-z][a-z0-9-]*)'")  # a word a value string chooses
 TINT_OPACITY = 20  # HA's icon circle: the mark at 20 % over the card
 _DEPTH = 8
 _VAR = re.compile(r"var\(\s*--([\w-]+)\s*(?:,\s*(.+))?\)", re.S)
@@ -323,6 +324,12 @@ def apply(doc: dict[str, Any], look: str, msg: dict[str, Any] | None = None) -> 
             if name in classes:
                 classes[name] = {**classes[name], **extra}
 
+    def named(x: str) -> Any:
+        """A token's colour; in a choice, each token it names ("{on == 1 ? 'accent' : 'fg'}"), a tint left alone."""
+        if not x.startswith("{"):
+            return colours.get(x, x)
+        return _CHOICE.sub(lambda m: f"'{c}'" if isinstance(c := colours.get(m[1]), str) else m[0], x)
+
     def walk(v: Any) -> Any:
         if isinstance(v, list):
             return [walk(x) for x in v]
@@ -331,9 +338,7 @@ def apply(doc: dict[str, Any], look: str, msg: dict[str, Any] | None = None) -> 
         out: dict[str, Any] = {}
         for k, x in v.items():
             # `tone`: a library tile's colour parameter (FMT-5), a token like any colour key.
-            got = (
-                colours.get(x, x) if (k.endswith("color") or k in ("tint", "tone")) and isinstance(x, str) else walk(x)
-            )
+            got = named(x) if (k.endswith("color") or k in ("tint", "tone")) and isinstance(x, str) else walk(x)
             if isinstance(got, dict) and isinstance(x, str):
                 out.update(got if k == "background-color" else {k: x})  # a tint: the mark, faded
             else:
