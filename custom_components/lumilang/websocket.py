@@ -104,6 +104,7 @@ from .spec import (
 )
 from .themes import THEMES, ThemeError, ThemeInUse, ThemeNotFound, styled as styled_colours
 from .tiles import KINDS, NO_ENTITY, SIZES, Entity, states_as_while
+from .transport import read_message
 from .wiring import (
     TYPES,
     WireError,
@@ -1525,11 +1526,8 @@ class TrySession:
 
     async def _async_emit(self, payload: str) -> None:
         """Page verbs page here, the rest run their actions."""
-        try:
-            emit = json.loads(payload)
-        except ValueError:
-            return
-        if not isinstance(emit, dict) or not isinstance(emit.get("v"), str):
+        emit = read_message(payload)
+        if emit is None or not isinstance(emit.get("v"), str):
             return
         verb = emit["v"]
         if verb.startswith(SYSTEM_PREFIX):  # the panel firmware's own: this app implements none (display-fleet SEC-20)

@@ -141,7 +141,7 @@ from .spec import (
 from .store_ports import missing_inputs, unmapped_state
 from .themes import STYLED, SUN, THEMES, styled as styled_colours
 from .tiles import TEXTS, WHILE_CAP, Entity, states_as_while
-from .transport import LEVEL, Transport, read_announce
+from .transport import LEVEL, Transport, read_announce, read_message
 from .waits import WAITED, Waits, asks_change, key as busy_key
 from .write_out import Order, WriteOutError, async_write_out, needs_writing
 
@@ -736,13 +736,10 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     def _on_power(self, payload: str, retained: bool) -> None:
         """A live up/power is a wake (the retained copy a subscribe replays is not); the panel reads rev first."""
         self._sleeper = True
-        try:
-            power = json.loads(payload)
-        except ValueError:
-            power = None
-        power = power if isinstance(power, dict) else None
+        power = read_message(payload)
         before = self.data.battery
-        self._update(power=power, battery=self._battery_of(power))
+        if power is not None or not payload:  # an unreadable one leaves what it said last
+            self._update(power=power, battery=self._battery_of(power))
         if self._loaded and self.interval is not None and self.data.battery != before:
             self.hass.async_create_task(self._logged(self._async_save()), eager_start=True)
         if not retained:
@@ -812,10 +809,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
 
     @callback
     def _on_health(self, payload: str, _retained: bool) -> None:
-        try:
-            health = json.loads(payload)
-        except ValueError:
-            health = None
+        if (health := read_message(payload)) is None and payload:
+            return
         self._has_health = self._has_health or isinstance(health, dict)
         changes: dict[str, Any] = {"health": health}
         if isinstance(health, dict) and isinstance(health.get("brightness"), int | float):
@@ -854,20 +849,12 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
 
     @callback
     def _on_env(self, payload: str, _retained: bool) -> None:
-        try:
-            env = json.loads(payload)
-        except ValueError:
-            return
-        if isinstance(env, dict):
+        if (env := read_message(payload)) is not None:
             self._update(env=env)
 
     @callback
     def _on_outputs(self, payload: str, _retained: bool) -> None:
-        try:
-            document = json.loads(payload)
-        except ValueError:
-            return
-        outputs = document.get("out") if isinstance(document, dict) else None
+        outputs = (read_message(payload) or {}).get("out")
         if isinstance(outputs, dict):
             # the name becomes a topic Home Assistant publishes to
             named = {n: o for n, o in outputs.items() if isinstance(o, dict) and LEVEL.fullmatch(n)}
@@ -889,11 +876,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._theme_stale = False
             if retained:
                 return  # other firmware since it answered: this is the old answer the broker kept
-        try:
-            answer = json.loads(payload) if payload else {}
-        except ValueError:
-            return
-        if not isinstance(answer, dict):
+        if (answer := read_message(payload) if payload else {}) is None:
             return
         first = self.data.theme is None
         tokens = self.theme_tokens
@@ -1093,11 +1076,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
 
     @callback
     def _on_report(self, payload: str, _retained: bool) -> None:
-        try:
-            report = json.loads(payload) if payload else None
-        except ValueError:
-            return
-        if not isinstance(report, dict):
+        if (report := read_message(payload)) is None:
             return
         if report.get("id") == asking.DOC_ID:  # a question's, which no entity shows
             if _retained and not self.asks.up:  # Home Assistant restarted meanwhile and knows it no more
@@ -1152,11 +1131,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if self.preview is not None:  # the glass shows the editor's preview: its taps run nothing here
             self.preview.tapped(payload)
             return
-        try:
-            emit = json.loads(payload)
-        except ValueError:
-            return
-        if not isinstance(emit, dict) or not isinstance(emit.get("v"), str):
+        emit = read_message(payload)
+        if emit is None or not isinstance(emit.get("v"), str):
             return
         if self.asks.up:  # a question is on the glass: its own keys are heard, and nothing else runs (HA-103)
             self.asks.heard(emit)
