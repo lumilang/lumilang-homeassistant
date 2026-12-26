@@ -5,7 +5,7 @@ email; the hub refuses it under NODE_ENV=production), the cookie and service tok
 database is a new cluster in the run's work directory. The personas get fixed user ids before the hub starts, so
 STORE_OPEN_ACCOUNTS and DEV_OFFICIAL_OWNER can name them.
 
-    FFA_DIR=<private-server checkout> python harness/hub.py serve     # until Ctrl-C
+    FFA_DIR=<server checkout> python harness/hub.py serve     # until Ctrl-C
 """
 
 from __future__ import annotations
@@ -111,7 +111,7 @@ class Hub:
 
     def _check_source(self) -> None:
         if not (self.ffa_dir / "src" / "main.ts").is_file():
-            raise SystemExit(f"{self.ffa_dir} is not a private-server checkout (set FFA_DIR)")
+            raise SystemExit(f"{self.ffa_dir} is not a server checkout (set FFA_DIR)")
         found = subprocess.run([self.node, "--version"], capture_output=True, text=True, check=True).stdout.strip()
         if int(found.lstrip("v").split(".")[0]) < 24:
             raise SystemExit(f"{self.node} is {found}; the hub runs its TypeScript on node 24 or newer (NODE_BIN)")

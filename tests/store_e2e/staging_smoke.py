@@ -1,14 +1,14 @@
-"""WorkOS Staging smoke: one real sign-in at a hub that uses AuthKit Staging, and one device link. Run by hand only.
+"""Staging smoke: one real sign-in at a hub on the provider's staging side, and one device link. Run by hand only.
 
 The store story runs on the stub stack (story.py); this is the one check that the real identity provider still lets a
-person in and that a Home Assistant style device grant completes behind it. No CI job runs it: it needs a Staging user
-with a password, and Staging's password sign-in may be switched off (then this check has no user to sign in with).
+person in and that a Home Assistant style device grant completes behind it. No CI job runs it: it needs a staging user
+with a password, and the provider's password sign-in may be switched off (then this check has no user to sign in with).
 
-    E2E_STAGING=1 STAGING_EMAIL=... STAGING_PASSWORD=... [STAGING_HUB=https://lumilang-fleet-api.tail0000.ts.net] \
+    E2E_STAGING=1 STAGING_EMAIL=... STAGING_PASSWORD=... STAGING_HUB=https://... \
         python tests/store_e2e/staging_smoke.py
 
 It makes no account of its own and changes nothing on the hub but the grant it creates, which it revokes at the end.
-The password is read from the environment only and typed into AuthKit's own page; it is never printed.
+The password is read from the environment only and typed into the provider's own page; it is never printed.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from urllib.request import Request, urlopen
 
 from playwright.sync_api import sync_playwright
 
-HUB = os.environ.get("STAGING_HUB", "https://lumilang-fleet-api.tail0000.ts.net").rstrip("/")
+HUB = os.environ.get("STAGING_HUB", "").rstrip("/")
 CLIENT = "df-ha"  # Home Assistant's client at the hub (lumilang-fleet-api src/as/clients.ts)
 
 
@@ -37,8 +37,8 @@ def form(url: str, **fields: str) -> tuple[int, dict]:
 
 
 def main() -> int:
-    if os.environ.get("E2E_STAGING") != "1":
-        print("staging smoke: set E2E_STAGING=1 (and STAGING_EMAIL, STAGING_PASSWORD) to run it", file=sys.stderr)
+    if os.environ.get("E2E_STAGING") != "1" or not HUB:
+        print("staging smoke: set E2E_STAGING=1, STAGING_HUB, STAGING_EMAIL and STAGING_PASSWORD", file=sys.stderr)
         return 2
     email, password = os.environ["STAGING_EMAIL"], os.environ["STAGING_PASSWORD"]
     with urlopen(f"{HUB}/.well-known/openid-configuration", timeout=30) as r:

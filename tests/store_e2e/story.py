@@ -53,7 +53,7 @@ LIVING, CLIMATE, FENCED = "Living room", "Climate corner (e2e)", "Pool pump (e2e
 FENCED_DOMAIN = "water_heater_pump"  # a domain no HA has: the bindable filter must hide the design needing it
 SHARE_TITLE = "Living room climate (e2e)"
 
-# The second live run (2026-10-13 07:08-07:55 UTC, DEV hub + cluster HA, WorkOS staging users), per step id, as its
+# The second live run (2026-10-13 07:08-07:55 UTC, a real hub, HA and sign-in provider), per step id, as its
 # README reports it. Two of its PASSes did not hold in its own log: step 20's sheet had no approve link (results2.jsonl:
 # FAIL, the run went on from My shares, 20c) and step 7's virtual panel was listed offline (another panel was online).
 RUN2: dict[str, str] = {
@@ -1300,8 +1300,8 @@ def main() -> int:
             hub.down(keep=out)
         head = (
             f"# Store e2e on the stub stack, {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}\n\n"
-            f"HA {os.environ.get('HA_VERSION', LATEST)}, lumilang from `{install}`, private-server from `{ffa}`; "
-            "the live column is run 2 of 2026-10-13 (DEV hub, cluster HA, WorkOS staging users)."
+            f"HA {os.environ.get('HA_VERSION', LATEST)}, lumilang from `{install}`, the server from `{ffa}`; "
+            "the live column is run 2 of 2026-10-13 (a real hub, HA and sign-in provider)."
         )
         (out / "results.md").write_text(run.table(head))
         run.log(f"results: {out / 'results.md'}")
