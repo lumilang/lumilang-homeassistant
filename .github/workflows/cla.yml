@@ -8,14 +8,11 @@ on:
   issue_comment:
     types: [created]
 
-permissions:
-  actions: write
-  contents: write
-  pull-requests: write
-  statuses: write
+permissions: {}
 
 jobs:
   cla:
-    uses: lumilang/.github/.github/workflows/cla.yml@v1.1.0
+    permissions: {actions: write, contents: write, pull-requests: write, statuses: write}
+    uses: lumilang/.github/.github/workflows/cla.yml@5a7011e8d0c29d446c98316bd930885569cbb8fb # v1.1.0
     with:
       runs-on: '["ubuntu-latest"]'

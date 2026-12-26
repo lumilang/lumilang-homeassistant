@@ -48,14 +48,14 @@ jobs:
       contents: read
       issues: write
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: lumilang/lumilang-tools
           path: tools
           token: ${{ secrets.LUMILANG_READ_TOKEN }}
           sparse-checkout: packages
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}/lumilang
           key: ${{ needs.build.outputs.key }}
@@ -68,7 +68,7 @@ jobs:
           python3 scripts/vendor_fresh.py --built "$RUNNER_TEMP/lumilang" --tools tools --interfaces "$INTERFACES" \
             --report "$RUNNER_TEMP/report.md" || code=$?
           [ "$code" = 0 ] || [ "$code" = 3 ] || exit "$code"
-      - uses: actions/github-script@v7
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
           REPORT: ${{ runner.temp }}/report.md
         with:
