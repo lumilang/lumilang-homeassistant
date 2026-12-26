@@ -380,6 +380,18 @@ async def test_a_new_panel_joins_with_the_code_on_its_glass(hass, broker, guest)
     await own.close()
 
 
+async def test_a_stranger_under_a_waiting_panels_id_does_not_end_its_card(hass, broker, guest):
+    """The id is no secret on a home network: whoever signs in under it is refused, also while Add is at work."""
+    panel, flow_id = await _card(hass, broker, guest)
+    assert await (await guest()).open(source="127.0.0.2") == NO_ROOM
+    task = hass.async_create_task(hass.config_entries.flow.async_configure(flow_id, {"code": panel.code}))
+    await asyncio.sleep(0)
+    assert await (await guest()).open(source="127.0.0.2") == NO_ROOM
+    body = await panel.answer()
+    assert (await task)["type"] is FlowResultType.CREATE_ENTRY
+    assert added(hass)[0].data[CONF_LOGIN] == body["login"]
+
+
 async def test_a_guest_without_the_code_is_never_added_nor_told_a_login(hass, broker, guest):
     """A forged panel whose card a person confirms with the real one's code: it cannot open the login it is sent, its
     answer proves nothing, and the login is gone again."""

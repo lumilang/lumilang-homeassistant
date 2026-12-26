@@ -41,7 +41,7 @@ from .test_assist import call as past_events
 from .test_assistant_document import link_of, page, picture
 from .test_camera_feed import clock, png, rotate, snapshot, token_path, urls  # noqa: F401
 from .test_claim import C, serve_pad
-from .test_relay import SHOT, T, cloud, make, ok, ws  # noqa: F401
+from .test_relay import SHOT, T, asked, cloud, make, ok, proto, ws  # noqa: F401
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
@@ -185,7 +185,7 @@ async def test_a_design_handed_to_an_assistant_leaves_its_picture_addresses_out(
         {"name": "Door", "board": "dlc35010r", "spec": {"pages": [{"tiles": [tile]}]}}
     )
     link = (await make(ws, design_id=design["id"]))["link_id"]
-    pad = cloud.seen[0]["args"]["pad"]
+    pad = asked(cloud, proto.LINK_CREATE)["pad"]
     assert CAMERA in json.dumps(pad["sidecar"])  # the camera by its name
     assert_nothing_told(pad)
 

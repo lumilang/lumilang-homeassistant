@@ -17,7 +17,7 @@ from .ai import SETTINGS, agents_with_api
 from .const import CONF_LUMILANG_MCP, DOMAIN, KIND_HUB
 from .frontend import ABOUT
 from .library import LIB_HA_SHA256, LIB_HA_VERSION, LIBRARY, LIBRARY_ERROR
-from .link import LINKS
+from .link import ASSISTANTS
 
 TO_REDACT = {
     "password",
@@ -56,13 +56,14 @@ def scrub(data: Any, tokens: bool = False) -> Any:
 
 
 def _assistant(hass: HomeAssistant) -> dict[str, Any] | None:
-    """The assistant link's state: socket, links (their short ids), identity's dates; never a secret."""
-    if (links := hass.data.get(LINKS)) is None:
+    """The connected assistants' state: socket, each one (short ids), identity's dates; never a secret."""
+    if (assistants := hass.data.get(ASSISTANTS)) is None:
         return None
-    status = links.status()
+    status = assistants.status()
     return {
-        **{k: status[k] for k in ("enabled", "insecure", "state", "identity")},
-        "links": [{**x, "id": x["id"][:8]} for x in status["links"]],
+        **{k: status[k] for k in ("address", "insecure", "unusable", "state", "identity")},
+        "signed_in": status["signed_in"] is not None,
+        "assistants": [{**x, "id": x["id"][:8]} for x in status["assistants"]],
     }
 
 

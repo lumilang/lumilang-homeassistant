@@ -1,5 +1,5 @@
 """The broker inside Home Assistant on its real http server, with one panel's login: fixtures shared through
-conftest.py. The endpoint is a WebSocket on that server, which is the only way a panel reaches it (HA-105)."""
+conftest.py. The endpoint is a WebSocket on that server, which is the only way a panel reaches it (HA-109)."""
 
 from __future__ import annotations
 

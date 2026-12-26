@@ -794,6 +794,24 @@
     "link_unknown": {
       "message": "There is no such assistant link."
     },
+    "link_signed_out": {
+      "message": "Your sign-in to LumiLang has ended. Sign in again, then press Connect."
+    },
+    "link_account_unreachable": {
+      "message": "LumiLang could not confirm your sign-in just now, so nothing was connected. Try again in a moment."
+    },
+    "link_unsupported": {
+      "message": "This LumiLang server does not support connecting with an account yet. A trial link works."
+    },
+    "link_waiting": {
+      "message": "Another connection of your account is still waiting for its assistant. End it in the list where you made it, or wait until its ten minutes are over."
+    },
+    "link_trial_limit": {
+      "message": "Two trial links are open, and no more can be. Revoke one first."
+    },
+    "link_design_by_trial": {
+      "message": "An existing design is handed over with a trial link. Start with an empty page to connect with your account."
+    },
     "claim_off": {
       "message": "Set a cloud address in the options first."
     },
@@ -943,6 +961,21 @@
     },
     "pairing_busy": {
       "message": "Another attempt to add this panel is still running. Wait a moment, then try again."
+    },
+    "link_address_unusable": {
+      "message": "The cloud address under Options is no web address. Clear it to use the LumiLang MCP server."
+    },
+    "link_sign_in_first": {
+      "message": "Sign in to LumiLang first: the account sign-in is what allows your assistant."
+    },
+    "link_full": {
+      "message": "Four assistants are connected. Revoke one first."
+    },
+    "link_not_connected": {
+      "message": "There is no such connected assistant."
+    },
+    "link_not_wanted": {
+      "message": "The assistant no longer waits for this connection. Press Connect again, and ask the assistant again."
     },
     "pairing_tries": {
       "message": "Too many codes did not match, so this attempt is over. Start the search again on the panel and use the new code."

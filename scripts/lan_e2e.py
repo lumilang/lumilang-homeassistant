@@ -242,7 +242,8 @@ def plain(work: Path, args: argparse.Namespace) -> None:
     with running(House(work, args.ha_port, "Alpha")) as home, live(work, args, 11) as panel:
         pair(home, panel)
         check("over HTTP, as only that is served", lambda: (panel.kept("uri") or "").startswith("ws://"), 0)
-        check("the pairing leaves the glass", lambda: not panel.pairing()["open"], 20)
+        panel.tap("pair_go")
+        check("a tap on Done closes the pairing screen", lambda: not panel.says("The panel is paired"), 1)
         back(panel, "it is back after Home Assistant's restart", lambda: (home.stop(), home.start()))
         panel.restart()
         check("it is back after its own restart", panel.connects, 60)

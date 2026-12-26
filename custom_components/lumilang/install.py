@@ -13,7 +13,7 @@ until it hears one. A link nobody used expires at exp + 2 h, with its login.
 The panel announces under its own key's id and signs in with the account the link gave it (`announce.account`), so
 a reservation is looked up by that account.
 
-A link never names another MQTT broker, and no login is added to one (HA-105). An older version added logins to the
+A link never names another MQTT broker, and no login is added to one (HA-109). An older version added logins to the
 Mosquitto add-on: those are tracked until the add-on's options no longer hold them, and each goes with its panel or its
 unused link.
 """

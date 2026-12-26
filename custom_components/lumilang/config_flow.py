@@ -476,7 +476,7 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def _menu(self) -> ConfigFlowResult:
         # "fleet" is the only broker left to choose, and it is a place, not a setting: panels that dial a LumiLang
-        # broker instead of this Home Assistant. Nothing else asks about a broker (HA-105).
+        # broker instead of this Home Assistant. Nothing else asks about a broker (HA-109).
         return self.async_show_menu(step_id="user", menu_options=["virtual", "esp", "fleet", "link"])
 
     async def _async_waiting(self) -> None:
@@ -1006,16 +1006,16 @@ class PanelOptionsFlow(OptionsFlow):
 
     async def async_step_identity(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """INTERIM (SRV-24): what the assistant identity is, and Reset: every open link ends, a new id and secret."""
-        from .link import LINKS  # here: link -> websocket -> ... -> frontend imports this module
+        from .link import ASSISTANTS  # here: link -> websocket -> ... -> frontend imports this module
 
         if user_input is not None:
-            done = await self.hass.data[LINKS].reset_identity()
+            done = await self.hass.data[ASSISTANTS].reset_identity()
             return self.async_abort(
                 reason="identity_reset", description_placeholders={"count": str(done["revoked"] + done["unreached"])}
             )
         return self.async_show_form(
             step_id="identity",
-            description_placeholders={"count": str(len(self.hass.data[LINKS].links))},
+            description_placeholders={"count": str(len(self.hass.data[ASSISTANTS].grants))},
             data_schema=vol.Schema({}),
         )
 

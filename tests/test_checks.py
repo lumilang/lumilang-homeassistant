@@ -67,7 +67,7 @@ async def test_the_built_in_broker_needs_no_mqtt_integration(hass, broker, hass_
 
 
 async def test_a_missing_mqtt_integration_is_no_missing_broker(hass, hass_ws_client, monkeypatch):
-    """@req HA-105"""
+    """@req HA-109"""
     assert await async_setup_component(hass, DOMAIN, {})
     monkeypatch.setattr(checks.wslink, "status", lambda _hass: {"ws": "off", "reason": "test"})
     result = (await _run(hass, hass_ws_client))["result"]

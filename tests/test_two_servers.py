@@ -1,4 +1,4 @@
-"""Panels on the server inside Home Assistant and on Home Assistant's own MQTT server, side by side (HA-105, PROV-5).
+"""Panels on the server inside Home Assistant and on Home Assistant's own MQTT server, side by side (HA-109, PROV-5).
 
 Home Assistant reads and writes each server itself. Nothing is passed on from one to the other: a panel, a guest or a
 stranger on one can do nothing on the other.

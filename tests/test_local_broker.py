@@ -1,4 +1,4 @@
-"""The broker inside Home Assistant (HA-62, HA-63, HA-105): a panel on the home network signs in over the WebSocket
+"""The broker inside Home Assistant (HA-62, HA-63, HA-109): a panel on the home network signs in over the WebSocket
 with its account and secret, names its topics by its own id, and stays inside them; every bound holds and no packet
 takes Home Assistant down."""
 

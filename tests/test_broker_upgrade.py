@@ -1,4 +1,4 @@
-"""HA-105 and HA-108 on an installation that already exists: a broker somebody chose is kept, an accepted default is
+"""HA-109 and HA-108 on an installation that already exists: a broker somebody chose is kept, an accepted default is
 migrated, and the port an older version listened on stays open for the panels that were on it and for nothing else.
 
 A panel set up on Home Assistant's own MQTT stays there and its entry is left exactly as it is; a panel on a fleet

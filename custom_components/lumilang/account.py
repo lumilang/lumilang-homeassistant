@@ -161,8 +161,13 @@ class Account:
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.hass, self.entry = hass, entry
         self.client = Client(hass, entry.data[CONF_URL])
-        self.state = SIGNED_IN
+        self.state = UNREACHABLE  # until the service has confirmed the sign-in; set up is no proof of it
         self._lock = asyncio.Lock()
+
+    @property
+    def id(self) -> str | None:
+        """The service's id of the account."""
+        return self.entry.unique_id
 
     def serves(self, address: str | None) -> bool:
         """Whether `address` is the account service this account linked to: its bearer goes there and nowhere else,
@@ -171,6 +176,8 @@ class Account:
 
     async def async_token(self) -> str:
         """A live access token, refreshed first when it is about to lapse."""
+        if self.state == SIGNED_OUT:  # refused before: only a new sign-in, which makes a new Account, changes that
+            raise AccountError(SIGNED_OUT)
         async with self._lock:
             data = self.entry.data
             if data[EXPIRES] - EARLY > time.time():
@@ -208,6 +215,18 @@ class Account:
 
     def status(self) -> dict[str, Any]:
         return {"entry_id": self.entry.entry_id, "name": self.entry.data.get(CONF_NAME), "state": self.state}
+
+
+def signed_in(hass: HomeAssistant) -> Account | None:
+    """The account whose sign-in the service has confirmed; None without one, signed out, or not known."""
+    account = hass.data.get(ACCOUNT)
+    return account if account is not None and account.state == SIGNED_IN else None
+
+
+def linked(hass: HomeAssistant) -> Account | None:
+    """The account Home Assistant may still sign in with: one that was signed out is none, whatever its entry says."""
+    account = hass.data.get(ACCOUNT)
+    return account if account is not None and account.state != SIGNED_OUT else None
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

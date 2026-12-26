@@ -1,4 +1,4 @@
-"""HA-105: the integration adds no listening socket to the machine, so nothing new belongs in a firewall.
+"""HA-109: the integration adds no listening socket to the machine, so nothing new belongs in a firewall.
 
 The second test opens one, so the first is known to be able to see one.
 """

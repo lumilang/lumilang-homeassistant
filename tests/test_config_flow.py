@@ -142,7 +142,7 @@ async def test_a_virtual_id_is_never_a_boards(hass, mqtt_mock):
 
 
 async def test_an_esp_board_is_added_without_a_word_about_a_broker(hass, mqtt_mock):
-    """@req HA-105"""
+    """@req HA-109"""
     # A discovery flow for the same panel may already be waiting; picking it by hand still wins.
     await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_MQTT}, data=info(ANNOUNCE)

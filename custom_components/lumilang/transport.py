@@ -47,7 +47,7 @@ def _check(topic: str) -> None:
 
 class HaMqttTransport:
     """Home Assistant's own MQTT client, for a panel a person pointed at that broker by hand. Nothing a panel on the
-    WebSocket sends or reads passes here (HA-105)."""
+    WebSocket sends or reads passes here (HA-109)."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass

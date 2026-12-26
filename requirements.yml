@@ -493,7 +493,7 @@ requirements:
     text: requirements/HA-79.md
 
   - id: HA-80
-    title: "A Home Assistant administrator requests a temporary assistant link that reads the whole home but its secrets and what the person takes out"
+    title: "An assistant connects to one Home Assistant MCP server address, allowed in by the account sign-in or by a trial link that expires"
     status: next
     kind: capability
     projects: [ha]
@@ -673,11 +673,11 @@ requirements:
     text: requirements/HA-104.md
 
   - id: HA-105
-    title: "Panels reach Home Assistant over its own WebSocket, beside those a person connected to its MQTT server by hand"
+    title: "Every permission for an assistant that Home Assistant or the hub holds is on one page, with what it shares, when it was last used, and a revoke"
     status: next
-    kind: capability
+    kind: constraint
     projects: [ha]
-    depends_on: [HA-62, HA-63, PROV-2]
+    depends_on: [HA-42, HA-80]
     text: requirements/HA-105.md
 
   - id: HA-106
@@ -693,7 +693,7 @@ requirements:
     status: next
     kind: capability
     projects: [ha]
-    depends_on: [HA-105]
+    depends_on: [HA-109]
     text: requirements/HA-107.md
 
   - id: HA-108
@@ -701,8 +701,16 @@ requirements:
     status: next
     kind: capability
     projects: [ha]
-    depends_on: [HA-105, PROV-2]
+    depends_on: [HA-109, PROV-2]
     text: requirements/HA-108.md
+
+  - id: HA-109
+    title: "Panels reach Home Assistant over its own WebSocket, beside those a person connected to its MQTT server by hand"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-62, HA-63, PROV-2]
+    text: requirements/HA-109.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"

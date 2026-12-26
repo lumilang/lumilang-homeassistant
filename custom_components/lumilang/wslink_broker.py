@@ -1,4 +1,4 @@
-"""The broker panels sign in to inside Home Assistant (HA-62, HA-105): MQTT 3.1.1 over a WebSocket, which opens no
+"""The broker panels sign in to inside Home Assistant (HA-62, HA-109): MQTT 3.1.1 over a WebSocket, which opens no
 port of its own. An installation updated from a version that listened on a LAN port keeps that port for the panels
 that were on it, and for nothing else, until each has moved to the WebSocket (HA-108).
 
@@ -7,12 +7,12 @@ panel to another: Home Assistant's publishes go to the one panel they name, and 
 listeners. Every connection is one task that reads, checks and handles one packet at a time, with a bound on
 everything it can make Home Assistant hold (bytes, packets per second, subscriptions, retained topics, queued output).
 Nothing here leaves for another broker: what a panel sends reaches Home Assistant's listeners in this process, and
-what a panel reads was published by this Home Assistant (HA-105).
+what a panel reads was published by this Home Assistant (HA-109).
 
 A panel signs in as `guest`, with no password, for GUEST_FOR s (SEC-36): to join (publish its live `up/announce` and
 `up/adopt`, read its `dn/adopt`), and under the id of an added panel that is not signed in also to have the server
 prove its pairing key (publish `up/verify`, read `dn/verify`). What it says reaches discovery_lan.py and nobody else.
-"""  # @req HA-62 @req HA-105 @req HA-108 @req SEC-36
+"""  # @req HA-62 @req HA-109 @req HA-108 @req SEC-36
 
 from __future__ import annotations
 

@@ -2,11 +2,11 @@
 
 The route is `PATH` on HA's aiohttp app, so the broker adds no listening socket to the machine. It serves every panel in
 this process and has no way out to another broker: whether Home Assistant's MQTT integration is set up changes nothing,
-and no panel's message reaches the person's own MQTT server (HA-105).
+and no panel's message reaches the person's own MQTT server (HA-109).
 
 Anything wrong with the broker, for any cause, is `ws=off` with a reason and one repair; the route stays
 unregistered and the rest of the integration loads as before.
-"""  # @req HA-62 @req HA-105 @req HA-108
+"""  # @req HA-62 @req HA-109 @req HA-108
 
 from __future__ import annotations
 
