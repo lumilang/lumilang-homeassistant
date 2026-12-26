@@ -483,10 +483,18 @@ async def test_strangers_never_push_out_the_card_of_a_panel_that_is_here(hass, b
 
 
 async def test_a_panel_that_joined_elsewhere_leaves_this_home_assistant(hass, broker, guest):
-    """PROV-4 step 6: it closes its connection here, and its card goes with nobody acting."""
-    with patch.object(discovery_lan, "GONE_FOR", 0.2):
+    """PROV-4 step 6: it says goodbye here, and its card goes at once with nobody acting."""
+    panel, _flow = await _card(hass, broker, guest)
+    await panel.send(b"\xe0\x00")
+    await until(lambda: not cards(hass))
+
+
+async def test_a_panel_that_dropped_off_keeps_its_card_for_a_moment(hass, broker, guest):
+    with patch.object(discovery_lan, "GONE_FOR", 0.5):
         panel, _flow = await _card(hass, broker, guest)
         await panel.close()
+        await until(lambda: NEW not in broker.link.live)
+        assert cards(hass)  # its Wi-Fi may come back
         await until(lambda: not cards(hass))
     assert discovery_lan.GONE_FOR <= 60
 

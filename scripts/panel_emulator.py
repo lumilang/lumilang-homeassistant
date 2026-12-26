@@ -13,33 +13,24 @@ what its sensors read and its battery, as the whole retained up/env or up/power 
     MQTT_HOST=... MQTT_USER=... MQTT_PASS=... python scripts/panel_emulator.py ha-demo \
         [--display 800x480@133[:round]] [--board dlc35010r] [--render-harness PATH] [--out DIR] [--commands FIFO] \
         [--client-id ID --claim CLAIM]   # as a panel flashed from an install link
-    python scripts/panel_emulator.py <own id> --join   # as a panel with no server: find one on the LAN, join by code
-
-`--join` (SEC-36) browses `_lumilang._tcp`, signs in to the first server found as `guest`, logs `code NNN NNN` as
-the glass shows it, proves the code to each challenge, checks the MAC on the login, and runs with that login; when its
-server stops answering it browses for the same server id and dials the endpoint that proves its pairing key.
+A panel that pairs by a code is the firmware's own code (scripts/lan_e2e.py), not this stand-in.
 """
 
 from __future__ import annotations
 
 import argparse
 from collections.abc import Callable
-import hashlib
-import hmac
 import json
 import math
 import operator as op
 import os
 from pathlib import Path
-import queue
 import random
 import re
-import secrets
 import subprocess
 import threading
 import time
 from typing import Any
-from urllib.parse import urlsplit
 
 import paho.mqtt.client as paho
 
@@ -488,8 +479,6 @@ class Panel:
         self.c.connect(os.environ["MQTT_HOST"], int(os.environ.get("MQTT_PORT", "1883")), 30)
         self.c.loop_start()
         threading.Thread(target=self.health, daemon=True).start()
-        if getattr(self.a, "server", None):
-            threading.Thread(target=self.find_again, daemon=True).start()
         try:
             while True:
                 if self.a.commands:
@@ -505,177 +494,12 @@ class Panel:
             self.c.publish(self.t("up/status"), "offline", qos=1, retain=True).wait_for_publish(5)
             self.c.loop_stop()
 
-    def find_again(self) -> None:
-        """Its server's address stopped answering: browse for the same server id and dial where it is now."""
-        lost: float | None = None
-        while True:
-            time.sleep(1)
-            if self.c.is_connected():
-                lost = None
-                continue
-            lost = lost or time.monotonic()
-            if time.monotonic() - lost < 5:
-                continue
-            try:
-                rows = browse(10, self.a.server)
-            except SystemExit:
-                continue
-            for host, port, txt in rows:
-                if txt.get("path") != os.environ.get("MQTT_PATH"):
-                    continue  # paho fixes a client's transport when it is made
-                if not proven(self.id, host, port, self.a.server, self.a.key, txt.get("path")):
-                    self.log("refused", f"{host}:{port}", "does not hold the pairing key")
-                    continue
-                self.log("rediscovered", f"{host}:{port}", f"after {time.monotonic() - lost:.1f} s")
-                self.c.connect_async(host, port, 30)
-                lost = None
-                break
-
     def health(self) -> None:
         start = time.monotonic()
         while True:
             up = int((time.monotonic() - start) * 1000)
             self.c.publish(self.t("up/health"), json.dumps({"version": "emu-0.1", "up_ms": up}), retain=True)
             time.sleep(60)
-
-
-SERVICE = "_lumilang._tcp.local."
-
-
-def browse(within: float = 10.0, server: str | None = None) -> list[tuple[str, int, dict[str, str]]]:
-    """`_lumilang._tcp` records with v=1 as (address, port, TXT): the first one, or for `server` every record naming
-    that id within a second of the first, since a stranger may answer with the same id."""
-    from zeroconf import ServiceBrowser, ServiceStateChange, Zeroconf
-
-    found: list[tuple[str, int, dict[str, str]]] = []
-    zc = Zeroconf()
-
-    def changed(zeroconf: Zeroconf, service_type: str, name: str, state_change: ServiceStateChange) -> None:
-        info = zeroconf.get_service_info(service_type, name, 3000)
-        if state_change is ServiceStateChange.Removed or info is None:
-            return
-        txt = {k.decode(): (v or b"").decode() for k, v in info.properties.items()}
-        stamp("server row", json.dumps(txt))
-        wanted = server is None or txt.get("id") == server
-        if wanted and txt.get("v") == "1" and txt.get("tr") in ("mqtt", "ws") and info.parsed_addresses():
-            found.append((info.parsed_addresses()[0], info.port, txt))
-
-    browser = ServiceBrowser(zc, SERVICE, handlers=[changed])
-    deadline = time.monotonic() + within
-    while not found and time.monotonic() < deadline:
-        time.sleep(0.1)
-    if found and server:
-        time.sleep(1.0)
-    browser.cancel()
-    zc.close()
-    if not found:
-        raise SystemExit("No server found. Type its address.")
-    return list({(host, port): (host, port, txt) for host, port, txt in found}.values())
-
-
-def mac(key: str, message: str) -> str:
-    return hmac.new(key.encode(), message.encode(), hashlib.sha256).hexdigest()
-
-
-def proven(panel: str, host: str, port: int, server: str, key: str, path: str | None = None) -> bool:
-    """As a guest under its own id: does the server at host:port hold its pairing key? (SEC-36)"""
-    nonce, answers = secrets.token_hex(16), queue.Queue()
-    c = client(panel, path)
-    c.username_pw_set("guest", None)
-
-    def connected(client: Any, _u: Any, _f: Any, reason: Any, _p: Any = None) -> None:
-        if reason.is_failure:
-            answers.put("")
-            return
-        client.subscribe(f"disp/{panel}/dn/verify", 1)
-        client.publish(f"disp/{panel}/up/verify", json.dumps({"nonce": nonce}), qos=1)
-
-    c.on_connect = connected
-    c.on_message = lambda _c, _u, msg: answers.put(msg.payload.decode())
-    try:
-        c.connect(host, port, 30)
-    except OSError:
-        return False
-    c.loop_start()
-    try:
-        answer = answers.get(timeout=5)
-    except queue.Empty:
-        answer = ""
-    c.disconnect()
-    c.loop_stop()
-    return hmac.compare_digest(answer, mac(key, f"verify.{nonce}.{server}.{host}:{port}"))
-
-
-def stamp(*msg: Any) -> None:
-    print(time.strftime("%H:%M:%S"), *msg, flush=True)
-
-
-def dial(uri: str, user: str, password: str) -> None:
-    """Point Panel at the broker a login names: `mqtt://host:port`, or `ws://host:port/path`."""
-    where = urlsplit(uri)
-    if where.scheme not in ("mqtt", "ws") or not where.hostname or not where.port:
-        raise SystemExit(f"this emulator dials mqtt:// or ws:// with a port, not {uri}")
-    os.environ |= {"MQTT_HOST": where.hostname, "MQTT_PORT": str(where.port), "MQTT_USER": user, "MQTT_PASS": password}
-    if where.scheme == "ws":
-        os.environ["MQTT_PATH"] = where.path
-
-
-def join(a: argparse.Namespace) -> None:
-    """As a panel with no server: a guest window per code, three wrong codes draw a new one; then its own login."""
-    host, port, txt = browse()[0]
-    stamp("server found", txt["name"], f"{host}:{port}")
-    login: dict[str, Any] = {}
-    wrong = 0
-    code = nonce = ""
-    done = threading.Event()
-    c = client(a.panel, txt.get("path"))
-    c.username_pw_set("guest", None)
-
-    def fresh() -> None:
-        nonlocal code, nonce
-        code, nonce = f"{secrets.randbelow(10**6):06d}", secrets.token_hex(8)
-        stamp("code", f"{code[:3]} {code[3:]}", "for", txt["name"])  # what the glass shows
-        announce = {"v": 1, "id": a.panel, "name": a.name, "model": a.model, "lumilang": 1, "remote": True}
-        if a.display:
-            announce["display"] = parse_display(a.display)
-        c.publish(f"disp/{a.panel}/up/announce", json.dumps({**announce, "adopt": nonce}), qos=1)
-
-    def connected(client: Any, _u: Any, _f: Any, reason: Any, _p: Any = None) -> None:
-        stamp("guest", reason)
-        client.subscribe(f"disp/{a.panel}/dn/adopt", 1)
-        fresh()
-
-    def message(client: Any, _u: Any, msg: Any) -> None:
-        nonlocal wrong
-        text, up = msg.payload.decode(), f"disp/{a.panel}/up/adopt"
-        if text.startswith("c."):  # a challenge: prove the code on the glass, never send it
-            client.publish(up, json.dumps({"proof": mac(code, f"proof.{nonce}.{text[2:]}")}), qos=1)
-            return
-        if text == "wrong":
-            wrong += 1
-            stamp("wrong code", wrong)
-            if wrong % 3 == 0:
-                fresh()
-            return
-        signature, _dot, body = text.partition(".")
-        ok = hmac.compare_digest(signature, mac(code, f"{nonce}.{body}"))
-        client.publish(up, json.dumps({"ok": ok}), qos=1)
-        if ok:
-            login.update(json.loads(body))  # read only once the MAC holds
-            stamp("login arrived for", login["login"], "from server", login["server"])
-            done.set()
-
-    c.on_connect, c.on_message = connected, message
-    c.connect(host, port, 30)
-    c.loop_start()
-    if not done.wait(600):
-        raise SystemExit("the window ended without a code")
-    time.sleep(0.5)  # the ok leaves before the guest goes
-    c.disconnect()
-    c.loop_stop()
-    dial(login["uri"], login["login"], login["password"])
-    a.client_id = a.client_id or a.panel
-    a.server, a.key = login["server"], login["key"]  # where it is now is found again by this id and key
 
 
 def main() -> None:
@@ -693,11 +517,7 @@ def main() -> None:
     ap.add_argument("--client-id", help="the MQTT client id; the local broker wants the panel's own id")
     ap.add_argument("--claim", help="an install link's claim: announce it, not retained, until Home Assistant adopts")
     ap.add_argument("--latency", help="MIN:MAX ms each way through the broker, order kept (a slow Wi-Fi link)")
-    ap.add_argument("--join", action="store_true", help="no server yet: find one on the LAN and join by code")
-    args = ap.parse_args()
-    if args.join:
-        join(args)
-    Panel(args).run()
+    Panel(ap.parse_args()).run()
 
 
 if __name__ == "__main__":

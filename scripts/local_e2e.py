@@ -1,22 +1,19 @@
-"""The local setup end to end, offline: Home Assistant with this checkout, a broker on the home network, and a panel.
+"""The local setup end to end, offline: Home Assistant with this checkout, its own panel server, and a panel.
 
-    python scripts/local_e2e.py serve --workdir DIR            # HA with the local broker on, one panel login printed
-    python scripts/local_e2e.py prove --workdir DIR [--broker local|mosquitto] [--render-harness PATH]
-        [--firmware DIR [--websocket] | --linux-panel EXE]
+    python scripts/local_e2e.py serve --workdir DIR            # HA, one panel login printed
+    python scripts/local_e2e.py prove --workdir DIR [--render-harness PATH] [--firmware DIR | --linux-panel EXE]
 
-`prove` checks that no internet is reachable, starts HA (`$HASS_BIN`, pip skipped), turns on the chosen broker, makes
-an install link, starts the panel that link installed: scripts/panel_emulator.py, or with `--firmware DIR` the
-firmware's own esp32c3 image under QEMU (given the link over its serial console, plain MQTT or with `--websocket`
-ws://), or with `--linux-panel` the firmware's panel code built for Linux. It then shows: the panel is adopted and
-gets a screen, a tap changes an entity, a state change reaches the panel, and these survive a broker restart, a Home
-Assistant restart and (firmware panels) the panel's own restart. Each step prints one line with its time; the first
-failure stops it with a non-zero exit.
+`prove` checks that no internet is reachable, starts HA (`$HASS_BIN`, pip skipped), makes an install link and starts
+the panel that link installed: scripts/panel_emulator.py, or with `--firmware DIR` the firmware's own esp32c3 image
+under QEMU, or with `--linux-panel` the firmware's panel code built for Linux (its plugin/host/live_panel.py). It then
+shows: the panel is adopted and gets a screen, a tap changes an entity, a state change reaches the panel, and these
+survive a Home Assistant restart and (firmware panels) the panel's own restart. Each step prints one line with its
+time; the first failure stops it with a non-zero exit. scripts/lan_e2e.py proves the pairing with a code.
 """
 
 from __future__ import annotations
 
 import argparse
-import getpass
 import itertools
 import json
 import os
@@ -28,16 +25,18 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 from typing import Any
+from urllib.parse import urlsplit
 
-USER = getpass.getuser()  # Mosquitto started by root drops to an account that may not read its files
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "harness"))
 from ha import HA, HAError, wait_for  # noqa: E402
 
+PATH = "/api/lumilang/mqtt"  # wslink.PATH: the one way in for a panel
 CONFIG = """homeassistant:
-  name: Local test home
+  name: {name}
   latitude: 0
   longitude: 0
   elevation: 0
@@ -62,6 +61,7 @@ template:
         turn_on: {{action: input_boolean.turn_on, target: {{entity_id: input_boolean.hall_light_power}}}}
         turn_off: {{action: input_boolean.turn_off, target: {{entity_id: input_boolean.hall_light_power}}}}
 network:
+zeroconf:
 logger:
   default: warning
   logs:
@@ -105,14 +105,14 @@ def lan_address() -> str:
 class Home:
     """One Home Assistant process on a config folder that survives its restarts."""
 
-    def __init__(self, workdir: Path, ha_port: int) -> None:
+    def __init__(self, workdir: Path, ha_port: int, name: str = "Local test home") -> None:
         self.dir, self.port = workdir / "config", ha_port
         self.proc: subprocess.Popen | None = None
         self.ha = HA(f"http://127.0.0.1:{ha_port}")
         if not (self.dir / "configuration.yaml").exists():
             (self.dir / "custom_components").mkdir(parents=True)
             level = os.environ.get("LUMILANG_LOG", "info")
-            (self.dir / "configuration.yaml").write_text(CONFIG.format(ha_port=ha_port, log_level=level))
+            (self.dir / "configuration.yaml").write_text(CONFIG.format(ha_port=ha_port, log_level=level, name=name))
             (self.dir / "custom_components" / "lumilang").symlink_to(ROOT / "custom_components" / "lumilang")
 
     def start(self) -> None:
@@ -123,6 +123,7 @@ class Home:
         if not self.ha.token:
             self.ha.token = onboard(self.ha)
         wait_for(lambda: self.ha.rest("GET", "/api/config")["state"] == "RUNNING", "Home Assistant started", 180)
+        self.ha.flow("", {"handler": "lumilang"})  # opening Add integration is what loads LumiLang the first time
 
     def _answers(self) -> bool:
         if self.proc and self.proc.poll() is not None:
@@ -150,54 +151,6 @@ def onboard(ha: HA) -> str:
     return ha.ws(type="auth/long_lived_access_token", client_name="local-e2e", lifespan=1)
 
 
-def flow(ha: HA, *answers: dict[str, Any]) -> dict[str, Any]:
-    """Start LumiLang's config flow and answer each step in turn; the last result."""
-    step = ha.flow("", {"handler": "lumilang"})
-    for answer in answers:
-        step = ha.flow(f"/{step['flow_id']}", answer)
-    return step
-
-
-def local_broker(ha: HA, port: int, on: bool = True) -> dict[str, Any]:
-    return flow(ha, {"next_step_id": "esp"}, {"next_step_id": "local_broker"}, {"enabled": on, "port": port})
-
-
-class Mosquitto:
-    """A plain local Mosquitto with logins, as Home Assistant's own broker (the add-on's role)."""
-
-    def __init__(self, workdir: Path, port: int) -> None:
-        # $MOSQUITTO_DIR: a packaged, confined Mosquitto may read only files directly in /etc/mosquitto
-        self.dir, self.port, self.proc = Path(os.environ.get("MOSQUITTO_DIR") or workdir), port, None
-        self.conf, self.passwd = self.dir / f"e2e-{port}.conf", self.dir / f"e2e-{port}.passwd"
-        self.passwd.write_text("")
-        self.passwd.chmod(0o600)
-        self.conf.write_text(
-            f"listener {port}\nallow_anonymous false\npassword_file {self.passwd}\nuser {USER}\n"
-            f"listener {port + 1}\nprotocol websockets\n"  # `--websocket`: the panel dials this one
-        )
-
-    def login(self, user: str, password: str) -> None:
-        subprocess.run(["mosquitto_passwd", "-b", str(self.passwd), user, password], check=True, capture_output=True)
-        if self.proc:
-            self.proc.send_signal(signal.SIGHUP)  # reads the password file again
-
-    def start(self) -> None:
-        log = open(self.dir / f"e2e-{self.port}.log", "a")  # noqa: SIM115
-        self.proc = subprocess.Popen(["mosquitto", "-c", str(self.conf)], stdout=log, stderr=log)
-        time.sleep(1)
-
-    def stop(self) -> None:
-        if self.proc:
-            self.proc.terminate()
-            self.proc.wait(30)
-            self.proc = None
-
-    def remove(self) -> None:
-        self.stop()
-        for path in (self.conf, self.passwd, self.dir / f"e2e-{self.port}.log"):
-            path.unlink(missing_ok=True)
-
-
 class Panel:
     """scripts/panel_emulator.py as the panel an install link made: its own id, the link's login and claim."""
 
@@ -213,6 +166,7 @@ class Panel:
         env |= {"MQTT_USER": mqtt["id"], "MQTT_PASS": mqtt["pass"]}
         cmd = [sys.executable, str(ROOT / "scripts" / "panel_emulator.py"), self.ident, "--client-id", self.ident]
         cmd += [f"--claim={link['claim']}", "--name", link["name"]]  # `=`: a claim may start with "-"
+        env["MQTT_PATH"] = PATH
         cmd += ["--commands", str(self.fifo), "--out", str(self.out)]
         if harness:
             cmd += ["--render-harness", harness]
@@ -289,9 +243,7 @@ class QemuPanel(TreePanel):
     """The firmware's own image under QEMU (the firmware repository's panel/tools/espsim.py), given the link by its
     serial console as the install page's console route does; the broker is forwarded to the guest's 10.0.2.100."""
 
-    def __init__(
-        self, workdir: Path, link: dict[str, Any], host: str, port: int, firmware: str, path: str | None
-    ) -> None:
+    def __init__(self, workdir: Path, link: dict[str, Any], host: str, port: int, firmware: str) -> None:
         self.dir, self.log = Path(firmware), Path(firmware) / "panel" / ".sim" / "serial.log"
         self.work = workdir
         self.env = {
@@ -304,7 +256,7 @@ class QemuPanel(TreePanel):
         for line in (f"keep set mqtt-link id {mqtt['id']}", f"keep secret mqtt-link pass {mqtt['pass']}"):
             self.espsim("send", line, quiet=True)
         self.espsim("send", f"keep secret mqtt-link claim {link['claim']}", quiet=True)
-        uri = f"mqtt://10.0.2.100:{port}" if path is None else f"ws://10.0.2.100:{port}{path}"
+        uri = f"ws://10.0.2.100:{port}{PATH}"
         self.espsim("send", f"keep set mqtt-link uri {uri}", quiet=True)  # last: it starts the link
         self.espsim("restart")
         self.espsim("wait-boot", "--timeout", "180")
@@ -353,82 +305,103 @@ class QemuPanel(TreePanel):
         self.espsim("stop", quiet=True)
 
 
-class LinuxPanel(TreePanel):
-    """The firmware's panel code built for Linux (lumilang-android's panel-selftest with the env's command-file
-    patch), provisioned from its environment as the phone app is; plain MQTT only, its client has no ws:// transport."""
+class LivePanel(TreePanel):
+    """The firmware's panel code as a Linux process (its plugin/host/live_panel.py): its own browse, pairing, TLS,
+    MQTT client and screens; `kept` is what it would hold in flash. `authorities` is the PEM file of the public
+    authorities it knows, in place of this machine's."""
 
-    def __init__(self, workdir: Path, link: dict[str, Any], host: str, port: int, exe: str) -> None:
-        self.exe, self.dir = exe, workdir / "linux-panel"
-        (self.dir / "data").mkdir(parents=True, exist_ok=True)
-        (self.dir / "out").mkdir(exist_ok=True)
-        self.log, self.cmd = self.dir / "panel.log", self.dir / "cmd"
-        mqtt = link["mqtt"]
-        self.provision = {
-            "PANEL_PROVISION_URI": f"mqtt://{host}:{port}",
-            "PANEL_PROVISION_ID": mqtt["id"],
-            "PANEL_PROVISION_PASS": mqtt["pass"],
-            "PANEL_PROVISION_CLAIM": link["claim"],
-        }
-        self.proc: subprocess.Popen | None = None
-        self.claim = self.dir / "data" / "keep" / "mqtt-link" / "!claim"
-        self._start(self.provision)
-        wait_for(self.claim.exists, "the claim in the Linux panel's keep", 30)
+    PHASES = (
+        "looking",
+        "no_network",
+        "nothing",
+        "outdated",
+        "connecting",
+        "unreachable",
+        "code",
+        "wrong_code",
+        "new_code",
+        "lost",
+        "joined",
+        "expired",
+        "refused",
+        "typing",
+        "mistyped",
+    )
 
-    def _start(self, provision: dict[str, str]) -> None:
-        env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
-        env |= {"PANEL_DATA_DIR": str(self.dir / "data"), "PANEL_RUN_S": "864000", "PANEL_CMD_FILE": str(self.cmd)}
-        env |= {"PANEL_IDENT_SEED": self.dir.name, "PANEL_W": "480", "PANEL_H": "480", **provision}
-        self.cmd.unlink(missing_ok=True)
-        out = open(self.log, "a")  # noqa: SIM115
-        self.proc = subprocess.Popen([self.exe, str(self.dir / "out")], env=env, stdout=out, stderr=subprocess.STDOUT)
+    def __init__(self, workdir: Path, exe: str, seed: int, authorities: Path | None = None) -> None:
+        self.exe, self.dir, self.log = exe, workdir / f"live-{seed}", []
+        self.keep = self.dir / "keep" / "mqtt-link"
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("MQTT_")}
+        self.env |= {"CAP_KEEP_DIR": str(self.dir / "keep"), "PANEL_SEED": str(seed)}
+        self.env |= {"PANEL_AUTHORITIES": str(authorities)} if authorities else {}
+        self._start()
+
+    def _start(self) -> None:
+        self.log = []
+        command = [self.exe, "480", "480"]
+        self.proc = subprocess.Popen(
+            command, env=self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+        )
+        threading.Thread(target=self._read, args=(self.proc, self.log), daemon=True).start()
+        wait_for(lambda: "@@LIVE" in self.log, "the panel's boot", 30)
+
+    def _read(self, proc: subprocess.Popen, log: list[str]) -> None:
+        with (self.dir / "panel.log").open("a") as out:
+            for line in proc.stdout or ():
+                log.append(line.rstrip("\n"))
+                print(time.strftime("%H:%M:%S"), line, end="", file=out, flush=True)
+
+    def stop(self) -> None:
+        self.proc.kill()
+        self.proc.wait(30)
 
     def restart(self) -> None:
         self.stop()
-        self.log.rename(self.log.with_suffix(".log.before-restart"))
-        self._start({})  # its keep holds the link: a power cut, not a new install
+        self._start()
 
-    def _lines(self) -> list[str]:
-        if self.proc and self.proc.poll() is not None:
-            raise RuntimeError(f"the Linux panel exited ({self.proc.returncode}): {self.log.read_text()[-400:]}")
-        return self.log.read_text(errors="replace").splitlines() if self.log.exists() else []
-
-    def adopted(self) -> str | None:
-        # this build logs no ESP_LOGI line, so mqtt-link's "adopted" shows only as the claim it erased
-        return "claim erased from its keep" if self.connects() and not self.claim.exists() else None
-
-    def connects(self) -> int:
-        return sum('@@MQTT {"up":true' in ln for ln in self._lines())
-
-    def _run(self, *lines: str) -> str:
-        """Queue commands on the panel's command file (one a frame) and return the log they wrote."""
-        done = self.dir / f"done.{time.monotonic_ns()}"
-        wait_for(lambda: not self.cmd.exists(), "the panel taking its previous commands", 10)
-        mark = self.log.stat().st_size
-        staged = self.dir / "cmd.staged"
-        staged.write_text("\n".join([*lines, f"done {done}"]) + "\n")
-        staged.rename(self.cmd)
-        wait_for(lambda: self._lines() is not None and done.exists(), "the panel running its commands", 10)
-        done.unlink()
-        return self.log.read_bytes()[mark:].decode(errors="replace")
+    def ask(self, command: str) -> list[str]:
+        """One line typed at the panel; what it printed until it was done."""
+        if self.proc.poll() is not None or self.proc.stdin is None:
+            raise RuntimeError(f"the panel exited ({self.proc.returncode}): {self.log[-5:]}")
+        mark = len(self.log)
+        print(command, file=self.proc.stdin, flush=True)
+        wait_for(lambda: "@@DONE" in self.log[mark:], f"the panel doing {command.split()[0]}", 20)
+        return self.log[mark:]
 
     def _tree(self) -> list[dict[str, Any]]:
-        body = self._run("tree").split("@@TREE_BEGIN", 1)[-1].split("@@TREE_END", 1)[0]
-        return [json.loads(line[4:]) for line in body.splitlines() if line.startswith("@@W ")]
+        return [json.loads(line[4:]) for line in self.ask("tree") if line.startswith("@@W ")]
+
+    def says(self, words: str) -> bool:
+        return any(words in (node["text"] or "") for node in self._tree() if not node["hidden"])
+
+    def pairing(self, step: str = "") -> dict[str, Any]:
+        """The pairing's state, after the step (`address`, `skip`, ...) a button of its screen would take."""
+        line = next(line for line in self.ask(f"pair {step}".strip()) if line.startswith("@@PAIR"))
+        state = json.loads(line.removeprefix("@@PAIR"))
+        return {**state, "phase": self.PHASES[state["phase"]]}
+
+    def code(self) -> str | None:
+        return self.pairing()["code"] or None
+
+    def kept(self, key: str) -> str | None:
+        file = self.keep / key
+        return file.read_text() if file.exists() else None
+
+    def adopted(self) -> str | None:
+        return "claim erased from its keep" if self.connects() and self.kept("!claim") is None else None
+
+    def connects(self) -> int:
+        return sum('@@MQTT {"up":true' in line for line in list(self.log))
 
     def tap(self, node: str) -> None:
-        box = next(w for w in self._tree() if w["name"] == node)
-        self._run(f"touch {box['cx']} {box['cy']} 1", "wait 3", f"touch {box['cx']} {box['cy']} 0", "wait 3")
+        box = next(one for one in self._tree() if one["name"] == node)
+        self.ask(f"tap {box['cx']} {box['cy']}")
 
     def picture(self) -> str:
-        shot = self.dir / "linux.png"
-        self._run(f"shot {shot}")
+        shot = self.dir / "live.png"
+        self.ask(f"shot {shot}")
         return f"picture {shot}"
-
-    def stop(self) -> None:
-        if self.proc and self.proc.poll() is None:
-            self.proc.terminate()
-            self.proc.wait(30)
-        self.proc = None
 
 
 def token_of(url: str) -> dict[str, Any]:
@@ -452,48 +425,30 @@ def prove(args: argparse.Namespace) -> None:
     say("outbound:", "not checked (--online-ok)" if args.online_ok else outbound_blocked())
     host = lan_address()
     home = Home(work, args.ha_port)
-    mosquitto = Mosquitto(work, args.mqtt_port) if args.broker == "mosquitto" else None
     panel: Panel | TreePanel | None = None
     try:
-        ha_pass = secrets.token_hex(12)
-        if mosquitto:
-            mosquitto.login("homeassistant", ha_pass)
-            mosquitto.start()
         home.start()
         ha = home.ha
         say("home assistant: running, version", ha.rest("GET", "/api/config")["version"])
-        if mosquitto:
-            step = ha.flow("", {"handler": "mqtt"})
-            login = {"broker": host, "port": args.mqtt_port, "username": "homeassistant", "password": ha_pass}
-            step = ha.flow(f"/{step['flow_id']}", login)
-            picked = flow(ha, {"next_step_id": "esp"}, {"next_step_id": "ha_mqtt"})  # LumiLang set up on it
-            say("broker: Home Assistant's MQTT on Mosquitto", host, args.mqtt_port, step["type"], picked["reason"])
-        else:
-            ready = local_broker(ha, args.mqtt_port)
-            say("broker: LumiLang's own,", ready["reason"], ready["description_placeholders"]["uri"])
         hall, entity = hall_with_light(ha), "switch.hall_light"
         made = ha.ws(type="lumilang/install/link", name="Hall panel", area_id=hall)
         link = token_of(made["url"])
         installed = time.monotonic()
-        say("install link:", made["broker"], link["mqtt"]["uri"], "login", link["mqtt"]["id"], "(secret not shown)")
-        if mosquitto:  # a typed broker: the owner gives the panel a login, as the install page asks
-            link["mqtt"]["pass"] = secrets.token_urlsafe(18)
-            mosquitto.login(link["mqtt"]["id"], link["mqtt"]["pass"])
-        port = int(link["mqtt"]["uri"].rsplit(":", 1)[1])
-        address = link["mqtt"]["uri"].split("//")[1].rsplit(":", 1)[0]
+        say("install link:", link["mqtt"]["uri"], "login", link["mqtt"]["id"], "(secret not shown)")
+        where = urlsplit(link["mqtt"]["uri"])
+        address, port = where.hostname or host, where.port or args.ha_port
         if args.firmware:
-            path = None
-            if args.websocket:
-                port, path = (port + 1, "/mqtt") if mosquitto else (args.ha_port, "/api/lumilang/mqtt")
-            panel = QemuPanel(work, link, address, port, args.firmware, path)
-            say(
-                f"panel: the firmware under QEMU, dialling {'mqtt' if path is None else 'ws'}://, link given by console"
-            )
+            panel = QemuPanel(work, link, address, port, args.firmware)
+            say("panel: the firmware under QEMU, link given by console")
         elif args.linux_panel:
-            panel = LinuxPanel(work, link, address, port, args.linux_panel)
-            say("panel: the firmware's panel code on Linux, dialling mqtt://, link given by its environment")
+            panel = LivePanel(work, args.linux_panel, 1)
+            mqtt = link["mqtt"]
+            panel.ask(f"server ws://{mqtt['id']}:{mqtt['pass']}@{address}:{port}{PATH}#{link['claim']}")
+            panel.restart()
+            say("panel: the firmware's panel code on Linux, link given as its server line")
         else:
             panel = Panel(work, link, address, port, args.render_harness)
+            say("panel: the emulator")
         wait_for(panel.adopted, "the panel adopted", 120)
         entries = [e for e in ha.rest("GET", "/api/config/config_entries/entry") if e["domain"] == "lumilang"]
         say("adopted:", [e["title"] for e in entries], "|", panel.adopted(), since(installed))
@@ -541,29 +496,14 @@ def prove(args: argparse.Namespace) -> None:
 
         tap_changes(light_is())
         ha_reaches_panel()
-        # turning the local broker off closes its TCP port only: the WebSocket on HA's port stays, by design
-        if mosquitto or not args.websocket:
-            connects, cut = panel.connects(), time.monotonic()
-            if mosquitto:
-                mosquitto.stop()
-                mosquitto.start()
-            else:
-                local_broker(ha, args.mqtt_port, on=False)
-                local_broker(ha, args.mqtt_port)
-            wait_for(lambda: panel.connects() > connects, "the panel back after the broker restart", 90)
-            say("broker restart: the panel reconnected", since(cut))
-            time.sleep(2)
-            tap_changes(light_is())
-            ha_reaches_panel()
         connects = panel.connects()
         home.stop()
         say("home assistant: stopped")
         home.start()
         say("home assistant: running again")
-        if not mosquitto:  # its broker restarted with it: the panel dials again
-            back = time.monotonic()
-            wait_for(lambda: panel.connects() > connects, "the panel back after the restart", 120)
-            say("home assistant restart: the panel reconnected", since(back))
+        back = time.monotonic()
+        wait_for(lambda: panel.connects() > connects, "the panel back after the restart", 120)
+        say("home assistant restart: the panel reconnected", since(back))
         wait_for(lambda: ha.state(f"{entity}")["state"] in ("on", "off"), "the entity back", 60)
         time.sleep(3)
         tap_changes(light_is())
@@ -581,8 +521,6 @@ def prove(args: argparse.Namespace) -> None:
         if panel:
             panel.stop()
         home.stop()
-        if mosquitto:
-            mosquitto.remove()
 
 
 def hall_with_light(ha: HA) -> str:
@@ -597,13 +535,9 @@ def serve(args: argparse.Namespace) -> None:
     work.mkdir(parents=True, exist_ok=True)
     home = Home(work, args.ha_port)
     home.start()
-    ready = local_broker(home.ha, args.mqtt_port)
     made = home.ha.ws(type="lumilang/install/link", name="Test panel", area_id=hall_with_light(home.ha))
     link = token_of(made["url"])
-    out = {
-        "tcp": ready["description_placeholders"]["uri"],
-        "ws": f"ws://{lan_address()}:{args.ha_port}/api/lumilang/mqtt",
-    }
+    out = {"ws": link["mqtt"]["uri"]}
     out |= {"account": link["mqtt"]["id"], "password": link["mqtt"]["pass"], "claim": link["claim"]}
     (work / "login.json").write_text(json.dumps(out, indent=1))
     say("serving; login in", work / "login.json")
@@ -618,17 +552,12 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("command", choices=["serve", "prove"])
     ap.add_argument("--workdir", required=True)
-    ap.add_argument("--broker", choices=["local", "mosquitto"], default="local")
     ap.add_argument("--ha-port", type=int, default=8123)
-    ap.add_argument("--mqtt-port", type=int, default=1883)
     ap.add_argument("--online-ok", action="store_true", help="skip the offline check (to debug the script itself)")
     ap.add_argument("--render-harness", help="the engine's lumilang/render_harness/build/render_harness")
     ap.add_argument("--firmware", help="a firmware checkout whose panel/build holds an esp32c3 QEMU image: the panel")
-    ap.add_argument("--linux-panel", help="lumilang-android's panel-selftest, patched with the command file: the panel")
-    ap.add_argument("--websocket", action="store_true", help="the firmware dials the broker over ws://")
+    ap.add_argument("--linux-panel", help="the firmware's live panel (its plugin/host/live_panel.py): the panel")
     args = ap.parse_args()
-    if args.websocket and not args.firmware:
-        ap.error("--websocket needs --firmware")
     if args.firmware and args.linux_panel:
         ap.error("--firmware and --linux-panel name two panels; give one")
     try:

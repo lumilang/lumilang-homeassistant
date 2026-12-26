@@ -90,7 +90,13 @@ class Front:
 
     async def serve(self, context: ssl.SSLContext) -> None:
         await self.stop()
-        self.server = await asyncio.start_server(self._client, "127.0.0.1", self.port, ssl=context)
+
+        async def client(reader, writer) -> None:
+            with contextlib.suppress(OSError):  # a client that refuses the certificate breaks its handshake off
+                await writer.start_tls(context)
+                await self._client(reader, writer)
+
+        self.server = await asyncio.start_server(client, "127.0.0.1", self.port)
 
     async def stop(self) -> None:
         if self.server is not None:

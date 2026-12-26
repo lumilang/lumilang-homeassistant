@@ -356,6 +356,8 @@ async def test_the_password_in_the_link_ends_once_the_panel_has_its_own(hass, ws
         await hass.async_block_till_done()
     logins = [json.loads(payload)["password"] for topic, payload, _r in told if topic == f"disp/{t['id']}/dn/login"]
     assert len(logins) == 2 and not any(retain for topic, _p, retain in told if topic.endswith("dn/login"))
+    answers = [topic.rsplit("/", 1)[1] for topic, _p, _r in told if topic.endswith(("dn/login", "dn/claim"))]
+    assert answers == ["login", "claim"] * 2  # the ack ends the claim, so it comes last
     assert f"disp/{t['id']}/dn/login" not in heard  # no listener learns a password
     assert signs_in(hass, t["id"], t["mqtt"]["pass"])  # firmware that does not know the message keeps working
     assert not signs_in(hass, t["id"], logins[0]) and signs_in(hass, t["id"], logins[1])

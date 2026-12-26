@@ -49,7 +49,7 @@ UP_VERIFY = "up/verify"
 DN_VERIFY = "dn/verify"
 ANSWER_WITHIN = 10.0  # s the panel has to answer on up/adopt, each time
 WINDOW = 600.0  # s a card stays after the panel's last announce: the guest's own limit (wslink_broker.GUEST_FOR)
-GONE_FOR = 30.0  # s a panel may be away before its card goes: it joined another server, or lost its Wi-Fi for longer
+GONE_FOR = 30.0  # s a panel may be away without a goodbye before its card goes: its Wi-Fi may come back
 MAX_TRIES = 9  # codes tried at one panel within its window: three of its own codes, all typed wrong
 REFRESH = timedelta(minutes=5)  # how soon a changed address or certificate is announced
 MAX_PENDING = 8  # panels waiting for their code; a newcomer takes the place of one that left, never of one still here
@@ -218,7 +218,10 @@ class LanJoin:
             if (waiting := self.waiting.get(panel.id)) is not None and waiting.panel is panel:
                 self.drop(panel.id)
 
-        async_call_later(self.hass, GONE_FOR, gone)
+        said_goodbye = (
+            panel.clean and self.state.link.live.get(panel.id) is None
+        )  # it joined another server, or gave up
+        async_call_later(self.hass, 0 if said_goodbye else GONE_FOR, gone)
 
     @callback
     def _heard(self, topic: str, payload: bytes) -> None:
