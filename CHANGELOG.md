@@ -32,6 +32,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ### Security
 - One message from a panel could end the connection of Home Assistant's whole MQTT integration, through a control character in a name the panel chose. Such names are refused.
 - A stranger on the network can no longer push a waiting panel off the list, nor speak for a panel that is added.
+- A camera's or a media player's picture is read only as JPEG, PNG, WebP or GIF; any other format is answered as *not an image*. Flaws known in the picture library's readers of rare formats, and in its shortcut for lossless JPEGs, are no longer reached.
+- A panel's message, a store design with its sample values, and a claimed screen are refused when more than 24 lists or objects end at one place in them: a library Home Assistant writes them with could write past its memory. The most in any of LumiLang's own examples is 22.
 
 ### Fixed
 - *Displays* and the panels' broker survive a restart before the first panel is added: Home Assistant now loads LumiLang from an entry of its own, which setting the integration up leaves behind, so the page answers and a panel being installed at that moment still finds somewhere to sign in. An installation that already has panels gets that entry at its next start and keeps every panel.

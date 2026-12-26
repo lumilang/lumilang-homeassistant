@@ -1,5 +1,7 @@
 # Set up locally
 
+This guide is about the versions after 0.3.0. For 0.3.0, read [the guide of that version](https://github.com/lumilang/lumilang-homeassistant/blob/v0.3.0/docs/local-setup.md).
+
 LumiLang panels and Home Assistant work together on your home network with no LumiLang account and no LumiLang cloud.
 A panel talks to Home Assistant over a WebSocket on Home Assistant's own address, so nothing new listens on your
 machine and nothing has to be opened in a firewall. LumiLang's own broker inside Home Assistant serves the panels. If
