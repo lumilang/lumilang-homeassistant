@@ -4,7 +4,7 @@ What an owner does, sees, and does next when it goes wrong, for every task
 from installing the integration to fixing a panel that stopped. Each journey
 ends in a state the owner can see in Home Assistant; none ends in "check the
 log". The editor's design is in `ux/editor.md`, the design-to-wall journey
-(board choice, install link) in `ux/journey.md`.
+(the design, the install link) in `ux/journey.md`.
 
 | # | Journey | Where | Not built yet |
 |---|---|---|---|
@@ -86,7 +86,7 @@ panel that is gone) are listed under *Not heard from* with **Forget**, and
 **Forget all** for the lot: it removes their discovered card and what they
 left on the broker. A panel that comes back announces again and reappears.
 
-Install links (Displays → *Install a panel*) skip this journey: the panel adds
+An install link (no screen makes one any more, HA-84) skips this journey: the panel adds
 itself with the room and design the link carried (`ux/journey.md` §5-6).
 
 A browser can be a panel too: Displays → *Use this browser as a panel*.

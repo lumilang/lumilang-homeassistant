@@ -44,31 +44,19 @@ name, panels can use that too: you pick HTTPS or HTTP when you add the panel, an
 
 ## 3. Install a panel
 
-1. Open **Displays** in the sidebar → **Install a panel**. Pick the board, give it a name and a room.
-2. Open the install link on the computer with the panel plugged in by USB. The page flashes the panel and writes your
-   Wi-Fi and the panel's own broker login into it. Nobody types an address or a password.
-3. The panel restarts, joins your Wi-Fi and connects. Within a minute it appears under *Displays → Panels* as
-   **Online**, adds itself with the name and room from the link, and shows that room's devices.
+1. Open **Displays** in the sidebar → **Install a panel** → **Open lumilang.ai**, on a computer with Chrome or Edge.
+2. Plug the panel in with a USB data cable. The page installs it and puts it on your Wi-Fi.
+3. On your Wi-Fi the panel looks for every Home Assistant and shows six digits.
+4. In the Home Assistant that should own it, open the panel's card under Settings → Devices & services (or its row under
+   *Displays → Panels*, *Waiting to be added*) and type the digits. Both sides check them. The panel gets a login of its
+   own, and your other Home Assistants stop showing it. It then appears as **Online**; choose its design there.
 
-A panel that is flashed already needs no link. On your Wi-Fi it looks for every Home Assistant and shows six digits:
-
-1. In the Home Assistant that should own it, open the panel's card under Settings → Devices & services (or its row under
-   *Displays → Panels*) and type the digits.
-2. Both sides check them. The panel gets a login of its own, and your other Home Assistants stop showing it.
-3. After three wrong codes the panel shows a new one. If it finds no Home Assistant, type the address in its settings.
+A panel that is flashed already starts at step 3. After three wrong codes the panel shows a new one. If it finds no
+Home Assistant, type the address in its settings.
 
 A panel on your own MQTT server: make a login for it there, enter the server and the login on the panel, and press *Add*
 on its card in Home Assistant. Home Assistant's MQTT integration must be set up. Give that login only the panel's own
 topics (`disp/<its id>/#`) if your server can limit it.
-
-Without the install page (a panel already flashed, and you are at home on a serial console): the panel's USB console
-takes the same settings. The install link carries them: the part after `#t=` is base64 of a JSON object whose `mqtt`
-holds `uri`, `id` and `pass`, and whose `claim` is the claim. Type, with those values:
-
-    keep set mqtt-link id dfp_0a1b2c3d4e5f6a7b
-    keep secret mqtt-link pass <pass>
-    keep secret mqtt-link claim <claim>
-    keep set mqtt-link uri ws://192.168.1.20:8123/api/lumilang/mqtt
 
 ## 4. Check that it works
 
@@ -82,7 +70,7 @@ holds `uri`, `id` and `pass`, and whose `claim` is the claim. Type, with those v
 | What you see | What it means | What to do |
 |---|---|---|
 | A repair *Panels have no address to reach Home Assistant at* | Home Assistant's network adapter is off, or it has only a public address | Settings → System → Network: enable the adapter on your home network |
-| The panel's status (on its screen or its USB console) says *wrong username or password* | The panel's login is not the one Home Assistant made, or the panel was removed | Make a new install link and flash or type it again |
+| The panel's status (on its screen or its USB console) says *wrong username or password* | The panel's login is not the one Home Assistant made, or the panel was removed | Remove the panel under *Displays → Panels* and pair it again with the code it shows |
 | The panel shows *mqtt waiting for the identity* | The panel's first start has no internet to set its clock | Wait: it goes on after about 30 seconds. Firmware older than 2026-12-23 needs the internet once, then works offline |
 | The panel stays offline, no error on its screen | The panel cannot reach Home Assistant's address: another network, a guest Wi-Fi, a VLAN, or a firewall | Put the panel on the network Home Assistant is on, and let it reach Home Assistant's own port |
 | A panel installed again stays offline and says *wrong username or password* | It is still added under its old entry, which holds its place on the broker | Remove it under *Displays → Panels*, then install it again |

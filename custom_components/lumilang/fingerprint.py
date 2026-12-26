@@ -1,9 +1,9 @@
-"""Board names and sizes for the install list and the setup dialog (display-fleet HA-84, HA-85), and what this Home
-Assistant sent to the detection service before identification moved to the fleet API.
+"""Board names for the setup dialog, and what this Home Assistant sent to the detection service before identification
+moved to the fleet API.
 
-Boards come from the fleet API's list (`GET /v1/boards`) through this backend; with the service away, `display.py`'s
-catalogue answers. Nothing here ranks a panel's fingerprint. Records an earlier release sent stay deletable
-("Delete what this Home Assistant sent"); one the service could not be reached for is kept and deleted when it can be.
+Home Assistant lists no boards and ranks no fingerprint (HA-84): the install page asks the fleet API itself. Records an
+earlier release sent stay deletable ("Delete what this Home Assistant sent"); one the service could not be reached for
+is kept and deleted when it can be.
 """
 
 from __future__ import annotations
@@ -11,9 +11,7 @@ from __future__ import annotations
 import asyncio
 from datetime import timedelta
 import logging
-import time
 from typing import Any
-from urllib.parse import quote
 
 import aiohttp
 from homeassistant.components import websocket_api
@@ -32,8 +30,6 @@ _LOGGER = logging.getLogger(__name__)
 IDENTIFY_URL: HassKey[str] = HassKey(f"{DOMAIN}_identify_url")  # YAML `identify_url`: a local lumilang-fleet-api
 SETUP_DATA: HassKey[SetupData] = HassKey(f"{DOMAIN}_setup_data")
 TIMEOUT = aiohttp.ClientTimeout(total=10)
-PROBE_TIMEOUT = aiohttp.ClientTimeout(total=3)  # the reachability probe before the API's list is asked
-PROBE_FOR = 300.0  # s a probe's answer is trusted
 RETRY = timedelta(hours=1)  # how often records a person deleted are tried again while the service is away
 
 
@@ -49,59 +45,12 @@ def ha_board(board: str | None) -> str | None:
 
 
 # panel/main/panel_config.c `strlcpy(c->id, ...)`: the boards whose configuration the panel firmware carries itself.
-BUILTIN_CARDS = (
-    {
-        "id": "waveshare-p4-7b",
-        "name": "Waveshare ESP32-P4-WIFI6-Touch-LCD-7B",
-        "maker": "Waveshare",
-        "chip": "ESP32-P4",
-        "px": [1024, 600],
-        "inch": 7.0,
-        "tier": "experimental",
-    },
-)
-
-
-def builtin_boards(away: bool = True) -> list[dict[str, Any]]:
-    """The install rows of the boards built into the panel firmware, all the dialog offers without the service;
-    `builtin` (the dialog's "cannot be reached" note) only when a service is set and away.
-
-    @req HA-85
-    """
-    return [{**row, "builtin": True} if away else row for card in BUILTIN_CARDS if (row := board_from_card(card))]
-
-
-def board_from_card(card: dict[str, Any]) -> dict[str, Any] | None:
-    """An install-list row from the service's board card (`GET /v1/boards`), or None when the card has no id or name."""
-    px, size = card.get("px"), card.get("size") or {}
-    width, height = px if isinstance(px, list) and len(px) == 2 else (size.get("w"), size.get("h"))
-    inch = card.get("inch") if isinstance(card.get("inch"), int | float) else None
-    shape = "round" if card.get("shape") == "round" else "rect"
-    if not isinstance(card.get("id"), str) or not isinstance(card.get("name"), str):
-        return None
-    mm = None
-    if inch and isinstance(width, int) and isinstance(height, int) and width > 0 and height > 0:
-        scale = inch * 25.4 / (width * width + height * height) ** 0.5
-        mm = [round(width * scale, 1), round(height * scale, 1)]
-    return {
-        "id": card["id"],
-        "name": card["name"],
-        "vendor": card.get("maker"),
-        "chip": card.get("chip"),
-        "px": [width, height] if mm else None,
-        "mm": mm,
-        "diagonal_in": inch,
-        "shape": shape,
-        "touch": card.get("touch") is not False,
-        "kind": "epaper" if card.get("tech") == "epaper" else "lcd",
-        "experimental": card.get("tier") != "verified",
-        "note": None,
-    }
+BUILTIN_BOARDS = ("waveshare-p4-7b",)
 
 
 def install_board(board: str) -> str | None:
     """The id of the catalogue or built-in board `board` names (either spelling), or None."""
-    known = [*displays.CATALOGUE, *(card["id"] for card in BUILTIN_CARDS)]
+    known = [*displays.CATALOGUE, *BUILTIN_BOARDS]
     return next((b for b in known if _norm(b) == _norm(board)), None)
 
 
@@ -160,13 +109,12 @@ class SetupData:
 
 
 class Relay:
-    """lumilang-fleet-api's board list and record deletion, from HA's backend; never raises, a failure logged once."""
+    """lumilang-fleet-api record deletion, from HA's backend; never raises, a failure logged once."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
         self._failing = False
-        self.failures = 0  # every unanswered call, for diagnostics; the log line comes once
-        self._reachable: tuple[float, bool] | None = None  # (monotonic time, answer) of the last probe
+        self.failures = 0  # every unanswered call; the log line comes once
 
     @property
     def base(self) -> str | None:
@@ -176,34 +124,6 @@ class Relay:
             return url.rstrip("/")
         linked = self.hass.data.get(account.ACCOUNT)
         return linked.client.base if linked else None
-
-    async def async_reachable(self) -> bool:
-        """Whether HA's backend reaches the service now: `GET /v1/health` ({ok: true}), or on an older server without it
-        (404) the identify route's CORS preflight; PROBE_TIMEOUT s, remembered for PROBE_FOR s."""
-        if self.base is None:
-            return False
-        now = time.monotonic()
-        if self._reachable and now - self._reachable[0] < PROBE_FOR:
-            return self._reachable[1]
-        session = async_get_clientsession(self.hass)
-        try:
-            async with session.get(f"{self.base}/v1/health", timeout=PROBE_TIMEOUT) as resp:
-                status = resp.status
-                answer = await resp.json(content_type=None) if status == 200 else None
-            if status == 404:  # a server before /v1/health
-                headers = {"Origin": "https://home-assistant.invalid", "Access-Control-Request-Method": "POST"}
-                async with session.request(
-                    "OPTIONS", f"{self.base}/v1/identify", headers=headers, timeout=PROBE_TIMEOUT
-                ) as resp:
-                    ok = resp.status < 400
-            else:
-                ok = isinstance(answer, dict) and answer.get("ok") is True
-        except (aiohttp.ClientError, TimeoutError, ValueError):
-            ok = False
-        if not ok:
-            self._failed("GET /v1/health: unreachable")
-        self._reachable = (now, ok)
-        return ok
 
     async def _call(
         self, method: str, path: str, body: Any = None, key: str | None = None, data: Any = None
@@ -237,14 +157,6 @@ class Relay:
             _LOGGER.warning("the board detection service did not answer (%s); setup goes on without it", what)
         else:
             _LOGGER.debug("board detection service: %s", what)
-
-    async def async_boards(self, query: str) -> list[dict[str, Any]] | None:
-        """GET /v1/boards: the service's board cards for `query`, or None when it is away (the fallback stands)."""
-        if not await self.async_reachable():
-            return None
-        answer = await self._call("GET", "/v1/boards" + (f"?q={quote(query)}" if query else ""))
-        cards = (answer or {}).get("boards")
-        return [c for c in cards if isinstance(c, dict)] if isinstance(cards, list) else None
 
     async def async_delete(self, setup: dict[str, str]) -> bool:
         return await self._call("DELETE", f"/v1/identify/{setup['id']}", None, setup["key"]) is not None

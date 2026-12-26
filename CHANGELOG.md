@@ -9,6 +9,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - A panel that shows a pairing code is listed under *Displays → Panels*, and its code is entered there.
 
 ### Changed
+- *Install a panel* sends you to https://lumilang.ai/install/, where panels are installed. The installed panel then appears in Home Assistant, and you add it with the code it shows; you choose its design afterwards. The dialog no longer lists boards or makes an install link. Links made earlier keep working.
 - Panels reach Home Assistant over the WebSocket on its own address, and nobody is asked about a broker any more. The port LumiLang's own broker used to listen on is gone; an installation updated from a version that listened there keeps it for the panels that were on it and for nothing else, until each has moved, and names them in a repair.
 - A panel is paired with the six digits on its screen in a way that gives nothing away: they never cross the network, a stranger who listens cannot work them out, and a panel or a Home Assistant that does not know them learns no login. Firmware older than this version cannot be paired by code; update it first.
 - Panels can use HTTPS, on Home Assistant's own port or behind a proxy its network settings name. Where HTTP works too, you pick one when you add the panel. A certificate no public authority vouches for is pinned.

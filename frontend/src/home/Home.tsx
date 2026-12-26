@@ -57,7 +57,7 @@ export function Home() {
   // The setup (HA-48): the board picker, then its own steps; what the board step answered, kept for Back.
   const [picker, setPicker] = useState<Partial<Start> | null>(null);
   const [setup, setSetup] = useState<Start | null>(null);
-  const [install, setInstall] = useState<{ design?: Design | null; replace?: string } | null>(null);
+  const [install, setInstall] = useState(false);
   const [change, setChange] = useState<Panel | null>(null);
   const [del, setDel] = useState<Design | null>(null);
   const [importing, setImporting] = useState(false);
@@ -129,7 +129,7 @@ export function Home() {
             <p>{t("home.empty.body")}</p>
             <div class="acts">
               <button class="btn big" onClick={() => setPicker({})}><Icon name="view-grid-plus" />{t("home.empty.design")}</button>
-              <button class="btn out big" onClick={() => setInstall({ design: null })}><Icon name="usb" />{t("home.empty.have")}</button>
+              <button class="btn out big" onClick={() => setInstall(true)}><Icon name="usb" />{t("home.empty.have")}</button>
               {api.linkStatus && <button class="btn out big" onClick={() => navigate("/ai")}><Icon name="robot-outline" />{t("cai.page")}</button>}
               {api.storeList && <button class="btn out big" onClick={() => navigate("/store")} title={t("home.store.title")}><Icon name="cart-outline" />{t("home.store")}</button>}
             </div>
@@ -149,7 +149,7 @@ export function Home() {
           <HomeUpdates panels={panels} onCount={setUpdates} />
           <div class="grid-d">
             {designs.map((d) => (
-              <DesignCard design={d} info={info} panels={panels} onInstall={() => setInstall({ design: d })} onShowOn={panels.length ? () => setShowOn(d) : undefined} onDelete={() => setDel(d)}
+              <DesignCard design={d} info={info} panels={panels} onInstall={() => setInstall(true)} onShowOn={panels.length ? () => setShowOn(d) : undefined} onDelete={() => setDel(d)}
                 onDuplicate={() => api.duplicateDesign(d.id).catch(fail)}
                 onExport={api.exportDesign ? () => exportDesign(api, d, t, toast) : undefined}
                 onCopyLayout={api.copyLayout ? () => setCopyInto(d) : undefined} />
@@ -158,7 +158,7 @@ export function Home() {
           <div class="row sect-head">
             <h2 class="sect grow" style={{ margin: 0 }}>{t("home.unshown")}</h2>
             <a class="btn text" href="?device">{t("home.this_browser")}</a>
-            <button class="btn text" onClick={() => setInstall({ design: null })}><Icon name="usb" />{t("home.install")}</button>
+            <button class="btn text" onClick={() => setInstall(true)}><Icon name="usb" />{t("home.install")}</button>
             <button class="btn text" onClick={() => navigate("/panels")}><Icon name="tablet-dashboard" />{t("home.manage_panels")}</button>
           </div>
           <div class="card plist">
@@ -169,7 +169,7 @@ export function Home() {
       )}
       {picker && <BoardPicker initial={Object.keys(picker).length ? picker : undefined} panels={panels} designs={designs} taken={designs.map((d) => d.name)} onClose={() => setPicker(null)} onNext={(s) => { setPicker(null); setSetup(s); }} />}
       {setup && <Setup start={setup} onClose={() => setSetup(null)} onBack={(s) => { setSetup(null); setPicker(s); }} onDone={finish} />}
-      {install && <InstallDialog onClose={() => setInstall(null)} design={install.design} designs={designs} replacePanel={install.replace} />}
+      {install && <InstallDialog onClose={() => setInstall(false)} />}
       {importing && <ImportDialog onClose={() => setImporting(false)} onDone={(d) => { setImporting(false); toast(t("design.imported", { name: d.name }), { label: t("design.open"), run: () => navigate(`/design/${d.id}`) }); }} />}
       {copyInto && <CopyLayoutDialog design={copyInto} designs={designs} onClose={() => setCopyInto(null)} />}
       {showOn && <ShowOnPanels design={showOn} panels={panels} onClose={() => setShowOn(null)} />}

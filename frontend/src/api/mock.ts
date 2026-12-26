@@ -8,14 +8,7 @@ import { D } from "../compile/data";
 import { domainOf, offersOf, tileSize, unmetInputs, type KindInput } from "../model/tiles";
 import { kindOf } from "../model/wiring";
 import { mockStoreApi } from "./mockStore";
-import { ApiError, type Api, type Board, type CustomTheme, type Design, type Finding, type Fleet, type FoundPanel, type InstallBoard, type Panel, type SetupData } from "./types";
-
-/** The install dialog's list as install.py `install/boards` makes it, for the mock: the product boards, then two experimental ones. */
-const DEMO_INSTALL_BOARDS: InstallBoard[] = ([
-  ...FALLBACK_BOARDS.map((b): InstallBoard => ({ id: b.id, name: b.name, chip: b.w > 700 ? "ESP32-S3" : null, px: [b.w, b.h], mm: [Math.round((b.w / b.dpi) * 254) / 10, Math.round((b.h / b.dpi) * 254) / 10], diagonal_in: Math.round(Math.hypot(b.w, b.h) / b.dpi * 10) / 10, shape: b.shape, touch: b.touch, kind: b.id === "amoled_143" ? "amoled" : "lcd", experimental: false })),
-  { id: "esp32-4848s040c", name: 'Guition ESP32-4848S040 4.0" 480x480', chip: "ESP32-S3", px: [480, 480], mm: [71.8, 71.8], diagonal_in: 4, shape: "rect", touch: true, kind: "lcd", experimental: true },
-  { id: "nm-epd-420", name: "NM-EPD-420 E-Paper Board", chip: "ESP32-S3", px: [400, 300], mm: [85.4, 64], diagonal_in: 4.2, shape: "rect", touch: false, kind: "epaper", experimental: true },
-] satisfies InstallBoard[]).sort((a, b) => Number(a.experimental) - Number(b.experimental) || (b.diagonal_in ?? 0) - (a.diagonal_in ?? 0));
+import { ApiError, type Api, type Board, type CustomTheme, type Design, type Finding, type Fleet, type FoundPanel, type Panel, type SetupData } from "./types";
 
 /** wiring.py `check`'s mismatches, as designs/compile reports them: each drawn input of a tile its entity doesn't offer. */
 export function mismatches(design: Design, hass?: Hass): Finding[] {
@@ -306,9 +299,6 @@ export function mockApi(opts: {
     livePreview: async () => {
       throw new ApiError("not_supported", "The live preview needs a newer LumiLang integration.");
     },
-    installBoards: () => wait(DEMO_INSTALL_BOARDS),
-    installSetup: async (id) => DEMO_INSTALL_BOARDS.find((b) => b.id === id) ?? null,
-    installLink: async () => wait({ url: "https://lumilang.ai/install/#t=demo", panel_id: "dfp_demo", expires: Math.floor(Date.now() / 1000) + 1800, broker: "minted" as const }),
     previewBundle: async () => {
       throw new ApiError("not_supported", "The live preview needs a newer LumiLang integration.");
     },

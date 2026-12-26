@@ -1,4 +1,4 @@
-import type { Board, InstallBoard, Panel } from "../api/types";
+import type { Board, Panel } from "../api/types";
 
 /* display.py BOARDS (the product boards) with the names the board files give; used until boards/list answers. */
 export const FALLBACK_BOARDS: Board[] = [
@@ -17,35 +17,6 @@ export const inches = (b: Board): number => b.diagonal_in ?? Math.hypot(b.w, b.h
 /** Product boards, largest glass first (the board picker's order). */
 export function productBoards(all: Board[]): Board[] {
   return all.filter((b) => b.product !== false).sort((a, b) => inches(b) - inches(a));
-}
-
-/** An editor board as the install dialog lists one, for an integration that has no `install/boards` yet. */
-export function installBoardOf(b: Board): InstallBoard {
-  return { id: b.id, name: b.name, vendor: b.vendor, chip: null, px: [b.w, b.h], mm: mm(b), diagonal_in: inches(b), shape: b.shape, touch: b.touch, kind: b.kind ?? "lcd", experimental: false, note: b.note };
-}
-
-/** What the install dialog's list is asked: text matches name, vendor, chip, resolution or inches ("4.0", "480x480"). */
-export interface BoardQuery { text?: string; chip?: string }
-
-/** The one place the install dialog gets boards from: the integration, which asks the fleet API and falls back to the boards compiled into the panel image (HA-85). */
-export interface BoardSource {
-  listBoards(query?: BoardQuery): Promise<InstallBoard[]>;
-  fetchSetup(id: string): Promise<InstallBoard | null>;
-}
-
-const hay = (b: InstallBoard) => [b.name, b.vendor, b.chip, b.px && `${b.px[0]}x${b.px[1]}`, b.diagonal_in && `${b.diagonal_in}`, b.kind, b.shape].filter(Boolean).join(" ").toLowerCase();
-
-export function searchBoards(all: InstallBoard[], q: BoardQuery = {}): InstallBoard[] {
-  const words = (q.text ?? "").toLowerCase().split(/\s+/).filter(Boolean);
-  return all.filter((b) => words.every((w) => hay(b).includes(w.replace("×", "x"))) && (!q.chip || (b.chip ?? "").toLowerCase() === q.chip.toLowerCase()));
-}
-
-export function boardSource(api: { installBoards?(query?: string): Promise<InstallBoard[]>; installSetup?(id: string): Promise<InstallBoard | null> }, fallback: () => InstallBoard[]): BoardSource {
-  const all = async (q?: string) => api.installBoards?.(q).catch(fallback) ?? fallback();
-  return {
-    listBoards: async (query) => searchBoards(await all(query?.text), query),
-    fetchSetup: async (id) => (api.installSetup ? api.installSetup(id).catch(() => null) : (await all()).find((b) => b.id === id) ?? null),
-  };
 }
 
 export function recommended(all: Board[]): string {

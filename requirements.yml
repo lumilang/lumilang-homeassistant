@@ -533,7 +533,7 @@ requirements:
     text: requirements/HA-83.md
 
   - id: HA-84
-    title: "Installing a panel from Home Assistant starts with the board, supported and experimental, or detection; room and design come after the panel is up"
+    title: "Installing a panel from Home Assistant leads to lumilang.ai, and the panel comes back with the code it shows"
     status: next
     kind: capability
     projects: [ha]
@@ -541,7 +541,7 @@ requirements:
     text: requirements/HA-84.md
 
   - id: HA-85
-    title: "Home Assistant lists boards from the fleet API and relays a panel's setup reports, never one whose owner opted out"
+    title: "Home Assistant relays a panel's setup reports, never one whose owner opted out"
     status: next
     kind: capability
     projects: [ha]
@@ -549,7 +549,7 @@ requirements:
     text: requirements/HA-85.md
 
   - id: HA-86
-    title: "Home Assistant's install dialog ends with where to get help: the install page's Get help and the community forum"
+    title: "Home Assistant's install dialog links the community forum for help"
     status: next
     kind: capability
     projects: [ha]
