@@ -1,6 +1,7 @@
 name: validate
 on:
   pull_request:
+  merge_group:  # the required checks report in the merge queue
   push:
     branches: [main]
   schedule:
@@ -28,6 +29,9 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: hacs/action@d556e736723344f83838d08488c983a15381059a # 22.5.0
+        env:
+          # Without it the action reads main in the merge queue; on other events this is the ref it chose itself.
+          REPOSITORY_REF: ${{ github.event.merge_group.head_ref || github.head_ref || github.ref_name }}
         with:
           category: integration
           comment: "false"

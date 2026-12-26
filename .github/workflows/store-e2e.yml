@@ -1,16 +1,19 @@
 # The store story on the stub stack (scripts/store-e2e.sh), every night and by hand, never a required check.
 # It reads the private lumilang/private-server repository with LUMILANG_READ_TOKEN, the repository's one read token.
+# This repository's logs and artifacts are public: nothing the private server writes leaves the runner. The log shows
+# each step's verdict only, and nothing is uploaded; run scripts/store-e2e.sh yourself to read a failure.
 name: store-e2e
 on:
   schedule:
     - cron: "41 3 * * *"
   workflow_dispatch:
     inputs:
-      ffa_ref: {description: "lumilang/private-server ref", default: main}
+      ffa_ref: {description: "lumilang/private-server branch", default: main}
 permissions:
   contents: read
 jobs:
   story:
+    environment: {name: ci, deployment: false}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -18,7 +21,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: lumilang/private-server
-          ref: ${{ inputs.ffa_ref }}
+          # A branch only: for a commit or tag, checkout prints the private commit's subject.
+          ref: refs/heads/${{ inputs.ffa_ref || 'main' }}
           token: ${{ secrets.LUMILANG_READ_TOKEN }}
           path: ffa
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
@@ -34,11 +38,15 @@ jobs:
       - run: sudo aa-complain /usr/sbin/mosquitto
       # private-server's vendor/ is git-ignored: without the checker it pins there, its store gate cannot be imported
       # and the hub never starts. The script's own header says it runs before `npm ci`, which the harness then skips.
-      - run: scripts/fetch-upstream.sh
+      - run: |
+          scripts/fetch-upstream.sh > "$RUNNER_TEMP/fetch-upstream.log" 2>&1 ||
+            { echo "::error::private-server's fetch-upstream.sh failed (output withheld)"; exit 1; }
         working-directory: ffa
         env:
           LUMILANG_READ_TOKEN: ${{ secrets.LUMILANG_READ_TOKEN }}
-      - run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+      - run: |
+          npm ci --omit=dev --ignore-scripts --no-audit --no-fund > "$RUNNER_TEMP/npm-ci.log" 2>&1 ||
+            { echo "::error::private-server's npm ci failed (output withheld)"; exit 1; }
         working-directory: ffa
       - run: |
           python -m venv /tmp/ha
@@ -46,17 +54,15 @@ jobs:
           /tmp/ha/bin/pip install -q homeassistant==2026.9.4 home-assistant-frontend==20260826.7 numpy PyTurboJPEG mutagen -r harness/requirements.txt \
             -c https://raw.githubusercontent.com/home-assistant/core/2026.9.4/homeassistant/package_constraints.txt
           /tmp/ha/bin/playwright install --with-deps --only-shell chromium
-      - run: scripts/store-e2e.sh 2026.9.4
+      # A step's actual value, a traceback and every service log can carry the private server's content.
+      - run: |
+          code=0
+          scripts/store-e2e.sh 2026.9.4 > "$RUNNER_TEMP/store-e2e.log" 2>&1 || code=$?
+          sed -nE 's/^[0-9:]{8} (step [0-9A-Za-z]+ (PASS|FAIL|N\/A)):.*/\1/p' "$RUNNER_TEMP/store-e2e.log"
+          echo "store-e2e: exit $code"
+          exit "$code"
         env:
           FFA_DIR: ${{ github.workspace }}/ffa
           HASS_BIN: /tmp/ha/bin/hass
           E2E_PYTHON: /tmp/ha/bin/python
           E2E_OUT: ${{ github.workspace }}/out/store-e2e
-      # For the person who started the run; a refused upload never reddens the story.
-      - if: always()
-        continue-on-error: true
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: store-e2e
-          path: out/store-e2e
-          retention-days: 3

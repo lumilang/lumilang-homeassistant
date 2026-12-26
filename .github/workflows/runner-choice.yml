@@ -4,8 +4,9 @@ name: runner choice
 on:
   push: {branches: [main]}
   pull_request:
+  merge_group:  # the required checks report in the merge queue
 permissions: {contents: read}
 jobs:
   runner-choice:
-    uses: lumilang/.github/.github/workflows/runner-choice.yml@5a7011e8d0c29d446c98316bd930885569cbb8fb # v1.1.0
+    uses: lumilang/.github/.github/workflows/runner-choice.yml@b255d9260d85d1af1fe207400bd811e76e019f3f # v1.2.0
     with: {runs-on: '["ubuntu-latest"]'}
