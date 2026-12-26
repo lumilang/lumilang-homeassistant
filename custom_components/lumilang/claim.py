@@ -43,7 +43,7 @@ from .const import CONF_CLOUD, DOMAIN
 from .designs import DESIGNS
 from .files import DOC_SUFFIXES, FILES, SCREENS_DIR, SIDECAR, SIDECAR_SCHEMA, templated
 from .health import HEALTH
-from .link import LINKS, MAX_PAD
+from .link import ASSISTANTS, MAX_PAD
 from .lumilang import LumiLangError, parse_document, state_keys, written_keys
 from .relay import RelayError, address_problem
 from .spec import PAGE_KEY
@@ -98,7 +98,7 @@ class LinkHub:
     """The pad of an open link, over the relay socket (pad.summary, pad.pull, pad.done)."""
 
     def __init__(self, hass: HomeAssistant, link_id: str) -> None:
-        self.relay, self.link_id = hass.data[LINKS].relay, link_id
+        self.relay, self.link_id = hass.data[ASSISTANTS].relay, link_id
 
     async def _ask(self, op: str, args: dict[str, Any]) -> Any:
         try:
@@ -393,7 +393,7 @@ class Claims:
     async def review(self, entry_id: str | None, link_id: str | None, url: str | None) -> dict[str, Any]:
         """Fetch and check one source; what the person decides on, and `claim_id` to apply it with."""
         self._purge()
-        links = self.hass.data[LINKS]
+        links = self.hass.data[ASSISTANTS]
         hub: Hub | None = None
         origin: str | None = None
         if entry_id is not None:
@@ -405,14 +405,14 @@ class Claims:
                 pads = [Pad("entry", "", None, [("main", parse_document(entry["document"]))], {"state": dict(state)})]
             except LumiLangError as err:
                 raise ClaimError("bad_pad") from err
-            live = next((x for x in links.links.values() if x.id[:8] == entry["link"]), None)
+            live = next((x for x in links.grants.values() if x.id[:8] == entry["link"]), None)
             origin = proto.origin_tag(live.origin["id"], live.origin["rev"]) if live and live.origin else None
         elif link_id is not None:
-            if link_id not in links.links:
+            if link_id not in links.grants:
                 raise ClaimError("gone")
             kind, hub = "link", LinkHub(self.hass, link_id)
             pads = await fetch(hub)
-            link = links.links[link_id]
+            link = links.grants[link_id]
             for pad in pads:
                 if pad.origin is None and link.origin:
                     pad.origin = proto.origin_tag(link.origin["id"], link.origin["rev"])
@@ -449,7 +449,7 @@ class Claims:
         try:
             design = self.hass.data[DESIGNS].get(ref["id"]) if ref else None
             # Tiles are named by position: after an edit `t0` may be another device.
-            design = await self.hass.data[LINKS].pad(ref["id"]) if design and design["rev"] == ref["rev"] else None
+            design = await self.hass.data[ASSISTANTS].pad(ref["id"]) if design and design["rev"] == ref["rev"] else None
         except RelayError:  # the design is gone, or has outgrown a pad
             design = None
         own = (design or {}).get("sidecar") or {}
@@ -485,7 +485,7 @@ class Claims:
         current = None
         if design is not None:
             try:
-                current = await self.hass.data[LINKS].pad(design["id"])
+                current = await self.hass.data[ASSISTANTS].pad(design["id"])
             except RelayError:
                 current = None
         name = _stem(design["name"]) if design else "assistant"
@@ -593,12 +593,12 @@ class Claims:
                 await pending.hub.done([{"pad_id": p.pad_id, "sha256": p.sha} for p in pending.pads])
                 handed = True
                 if pending.link_id:
-                    self.hass.data[LINKS].handed_over(pending.link_id)
+                    self.hass.data[ASSISTANTS].handed_over(pending.link_id)
             except ClaimError as err:
                 _LOGGER.info("claim hand-over: %s", err.code)
                 handed = False  # written here; the cloud's copy ends by itself
         del self.pending[claim_id]
-        self.hass.data[LINKS].audit(f"Assistant work claimed as {len(writes)} screen file(s)")
+        self.hass.data[ASSISTANTS].audit(f"Assistant work claimed as {len(writes)} screen file(s)")
         return {
             "files": [{"file": f"{s}{_DOC}", "sidecar": f"{s}{SIDECAR}", "stem": s} for s, _, _ in writes],
             "folder": "/".join(SCREENS_DIR),

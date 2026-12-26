@@ -493,7 +493,7 @@ requirements:
     text: requirements/HA-79.md
 
   - id: HA-80
-    title: "A Home Assistant administrator requests a temporary assistant link that reads the whole home but its secrets and what the person takes out"
+    title: "An assistant connects to one Home Assistant MCP server address, allowed in by the account sign-in or by a trial link that expires"
     status: next
     kind: capability
     projects: [ha]
@@ -671,6 +671,14 @@ requirements:
     projects: [ha]
     depends_on: [OTA-24, HA-98]
     text: requirements/HA-104.md
+
+  - id: HA-105
+    title: "Every assistant Home Assistant or the hub holds a permission for stands in one list, with what it shares, when it was last used, and a revoke"
+    status: next
+    kind: constraint
+    projects: [ha]
+    depends_on: [HA-42, HA-80]
+    text: requirements/HA-105.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"

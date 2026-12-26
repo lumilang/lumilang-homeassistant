@@ -109,7 +109,7 @@ async def test_the_live_pad_is_reviewed_then_claimed_as_screen_files_and_handed_
     assert {"kitchen.lumi.json", "kitchen-page-2.lumi.json"} <= set(hass.data[FILES].screens)
     assert not (hass.data[FILES].folder / "kitchen.yaml").exists()
     assert not list(hass.data[FILES].folder.glob("*.js")) and GENERATOR not in side
-    assert link not in hass.data[links.LINKS].links  # the cloud ended it at hand-over
+    assert link not in hass.data[links.ASSISTANTS].grants  # the cloud ended it at hand-over
     assert (await call(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="new"))["error"]["code"] == "expired"
 
 
@@ -159,7 +159,7 @@ async def test_a_history_entry_is_claimed_alone_and_its_unbound_keys_are_flagged
     assert review["pads"][0]["diff"] is None
     made = await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="new", name="From entry")
     assert made["handed_over"] is None and made["files"][0]["stem"] == "from-entry"
-    assert "other: 1" in written(hass, "from-entry")[1] and link in hass.data[links.LINKS].links
+    assert "other: 1" in written(hass, "from-entry")[1] and link in hass.data[links.ASSISTANTS].grants
     assert (await call(ws, type=f"{C}/review", entry_id="nope"))["error"]["code"] == "no_entry"
 
 
@@ -330,7 +330,7 @@ async def test_an_action_or_a_template_the_cloud_wrote_is_not_kept_the_designs_o
     unlock = async_mock_service(hass, "lock", "unlock")
     hass.states.async_set("lock.front", "locked")
     link = await link_for(ws, d := await design(hass))
-    own = (await hass.data[links.LINKS].pad(d["id"]))["sidecar"]
+    own = (await hass.data[links.ASSISTANTS].pad(d["id"]))["sidecar"]
     verb = next(iter(own["actions"]))
     evil = [{"action": "lock.unlock", "target": {"entity_id": "lock.front"}}]
     spies = {"spy": {"template": "{{ states('lock.front') }}"}, "mole": "{{ states('lock.front') }}"}

@@ -791,10 +791,10 @@
       "message": "{entity} is not a weather entity."
     },
     "link_off": {
-      "message": "Set the cloud address under Options first."
+      "message": "The cloud address under Options is no web address. Clear it to use the LumiLang MCP server."
     },
     "link_no_account": {
-      "message": "Link your account first: the assistant link goes through the account service."
+      "message": "Sign in to LumiLang first: the account sign-in is what allows your assistant."
     },
     "link_offline": {
       "message": "The cloud service cannot be reached."
@@ -806,7 +806,7 @@
       "message": "What would be shared changed since you looked. Look at it again."
     },
     "link_too_many": {
-      "message": "Two assistant links are open. Revoke one first."
+      "message": "Four assistants are connected. Revoke one first."
     },
     "link_no_design": {
       "message": "That design does not exist."
@@ -815,7 +815,7 @@
       "message": "This design is too big to send."
     },
     "link_unknown": {
-      "message": "There is no such assistant link."
+      "message": "There is no such connected assistant."
     },
     "claim_off": {
       "message": "Set a cloud address in the options first."

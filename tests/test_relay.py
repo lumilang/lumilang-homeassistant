@@ -23,7 +23,7 @@ from homeassistant.setup import async_setup_component
 import pytest
 
 from custom_components.lumilang import assist_history, link as links, relay, relay_protocol as proto
-from custom_components.lumilang.account import ACCOUNT, same_origin
+from custom_components.lumilang.account import ACCOUNT, SIGNED_IN, same_origin
 from custom_components.lumilang.ai import SETTINGS
 from custom_components.lumilang.assist_history import HISTORY
 from custom_components.lumilang.const import CONF_CLOUD, DOMAIN
@@ -93,10 +93,15 @@ class FakeAccount:
 
     def __init__(self, base: str, entry_id: str = "account-entry") -> None:
         self.base = base
+        self.client = SimpleNamespace(base=base)  # the service it signed in with, which is also the hub by default
         self.entry = SimpleNamespace(entry_id=entry_id)  # which account: an allowance belongs to one
+        self.state = SIGNED_IN
 
     def serves(self, address: str | None) -> bool:
         return same_origin(self.base, address)
+
+    def status(self) -> dict:
+        return {"entry_id": self.entry.entry_id, "name": "Anna", "state": self.state}
 
     async def async_token(self) -> str:
         return "tok"
@@ -113,6 +118,7 @@ class FakeCloud:
         self.connected = asyncio.Event()
         self.waiting: dict[str, asyncio.Future] = {}
         self.n = 0
+        self.held: dict[str, dict] = {}  # what `link.list` says about a link beyond its id, for an adopted one
         self.versions: list[dict] = []  # the pad's versions at the cloud: {seq, document}
         self.hellos: list[dict] = []
         self.pad_gone = False
@@ -120,6 +126,16 @@ class FakeCloud:
         self.redeems: list[tuple[str | None, dict]] = []
         self.redeem_reply = lambda body: web.json_response({"error": {"code": "store-not-found"}}, status=404)
         self.unknown_ops: set[str] = set()  # ops this hub does not have yet: answered op_unknown, as the real one does
+
+    @staticmethod
+    def soon(seconds: float) -> str:
+        return datetime.fromtimestamp(time.time() + seconds, UTC).isoformat()
+
+    def lapsed(self, link_id: str) -> bool:
+        """Whether an end the hub named has passed: it stops listing such a link, as a real hub does."""
+        held = self.held.get(link_id, {})
+        ends = [datetime.fromisoformat(held[k]).timestamp() for k in ("until", "unused_until") if k in held]
+        return any(end <= time.time() for end in ends)
 
     async def redeem(self, request: web.Request) -> web.Response:
         """The hub's POST /v1/relay/claims/redeem; a test sets `redeem_reply`."""
@@ -156,11 +172,18 @@ class FakeCloud:
                     await ws.send_str(proto.answer(frame["id"], error=("pad_invalid", why)))
                     continue
                 self.n += 1
-                self.alive.append(f"link{self.n}")
-                soon = lambda s: datetime.fromtimestamp(time.time() + s, UTC).isoformat()  # noqa: E731
-                result = {"link_id": f"link{self.n}", "secret": SECRET, "unused_until": soon(600), "until": soon(7200)}
+                kind = args.get("kind", proto.KIND_TRIAL)
+                link_id = f"link{self.n}"
+                self.alive.append(link_id)
+                result = {"link_id": link_id, "kind": kind}
+                if kind == proto.KIND_TRIAL:  # nothing but its own secret identifies a trial link
+                    result["secret"] = SECRET
+                if args.get("lifetime", proto.EXPIRING) == proto.EXPIRING:
+                    result |= {"unused_until": self.soon(600), "until": self.soon(7200)}
+                self.held[link_id] = {k: v for k, v in result.items() if k != "link_id" and k != "secret"}
             elif op == proto.LINK_LIST:
-                result = {"links": [{"link_id": i} for i in self.alive]}
+                self.alive = [i for i in self.alive if not self.lapsed(i)]  # a hub forgets its own ends
+                result = {"links": [{"link_id": i, **self.held.get(i, {})} for i in self.alive]}
             elif op in (proto.PAD_VERSIONS, proto.PAD_PULL):
                 if self.pad_gone:
                     await ws.send_str(proto.answer(frame["id"], error=("pad_unknown", "gone")))
@@ -254,7 +277,7 @@ async def ws(hass, hass_ws_client, cloud):
         hass.services.async_register(domain, name, lambda call: None)
         async_set_service_schema(hass, domain, name, {"fields": {"brightness": {"selector": {"number": {}}}}})
     yield await hass_ws_client(hass)
-    await hass.data[links.LINKS].relay.async_close()
+    await hass.data[links.ASSISTANTS].relay.async_close()
 
 
 async def call(client, **msg) -> dict:
@@ -268,6 +291,11 @@ async def ok(client, **msg):
     return reply["result"]
 
 
+def asked(cloud, op: str) -> dict:
+    """The arguments of the last request of one op: the resync on connect means an op is no longer `seen[0]`."""
+    return next(ask["args"] for ask in reversed(cloud.seen) if ask["op"] == op)
+
+
 async def until(done) -> None:
     for _ in range(250):
         if done():
@@ -277,8 +305,11 @@ async def until(done) -> None:
 
 
 async def make(ws, **ask) -> dict:
+    """Connect one assistant: the look and then the create, with the same ask. `kind`/`lifetime` go to create alone;
+    the default is the trial link, the way that needs no account."""
+    how = {"kind": proto.KIND_TRIAL, **{k: ask.pop(k) for k in ("kind", "lifetime") if k in ask}}
     shown = await ok(ws, type=f"{T}/preview", **ask)
-    return await ok(ws, type=f"{T}/create", accepted=shown["sha"], **ask)
+    return await ok(ws, type=f"{T}/create", accepted=shown["sha"], **ask, **how)
 
 
 async def test_the_default_consent_has_values_but_no_name_no_safety_no_secret(ws, hass):
@@ -322,15 +353,19 @@ async def test_names_areas_and_safety_are_opt_in(ws):
     assert any(s["service"] == "lock.unlock" for s in shown["catalog"]["services"])
 
 
-async def test_no_cloud_address_no_account_and_non_admins(hass, ws, hass_ws_client, hass_read_only_access_token):
+async def test_a_cloud_address_that_is_no_address_no_account_and_non_admins(
+    hass, ws, hass_ws_client, hass_read_only_access_token
+):
     shown = await ok(ws, type=f"{T}/preview")
-    await hass.data[SETTINGS].async_set(**{CONF_CLOUD: ""})
+    await hass.data[SETTINGS].async_set(**{CONF_CLOUD: "not a url"})
     reply = await call(ws, type=f"{T}/create", accepted=shown["sha"])
     assert reply["error"]["code"] == "off"
-    assert (await ok(ws, type=f"{T}/status"))["enabled"] is False
+    assert (await ok(ws, type=f"{T}/status"))["unusable"] is True
     await hass.data[SETTINGS].async_set(**{CONF_CLOUD: "http://127.0.0.1:1"})
-    del hass.data[ACCOUNT]  # INTERIM (SRV-24): no account is no refusal; the installation signs in (test below)
-    assert (await call(ws, type=f"{T}/create", accepted=shown["sha"]))["error"]["code"] == "offline"
+    del hass.data[ACCOUNT]  # the account route needs one; the trial route signs in as the installation (test below)
+    assert (await call(ws, type=f"{T}/create", accepted=shown["sha"]))["error"]["code"] == "no_account"
+    trial = await call(ws, type=f"{T}/create", accepted=shown["sha"], kind=proto.KIND_TRIAL)
+    assert trial["error"]["code"] == "offline"
     guest = await hass_ws_client(hass, hass_read_only_access_token)
     for kind in ("status", "preview", "create", "revoke"):
         reply = await call(
@@ -344,12 +379,13 @@ async def test_no_cloud_address_no_account_and_non_admins(hass, ws, hass_ws_clie
 async def test_create_needs_the_hash_of_what_was_shown(ws, cloud):
     shown = await ok(ws, type=f"{T}/preview")
     reply = await call(ws, type=f"{T}/create", accepted="0" * 64)
-    assert reply["error"]["code"] == "consent_stale" and not cloud.seen
-    made = await ok(ws, type=f"{T}/create", accepted=shown["sha"])
+    assert reply["error"]["code"] == "consent_stale"
+    assert not [ask for ask in cloud.seen if ask["op"] == proto.LINK_CREATE]  # nothing minted by a refused create
+    made = await ok(ws, type=f"{T}/create", accepted=shown["sha"], kind=proto.KIND_TRIAL)
     assert made["url"] == f"{cloud.url}/mcp/l/{SECRET}" and cloud.auth == ["Bearer tok"]
-    assert cloud.seen[0]["op"] == proto.LINK_CREATE and cloud.seen[0]["args"] == {}
+    assert asked(cloud, proto.LINK_CREATE) == {"kind": proto.KIND_TRIAL, "lifetime": proto.EXPIRING}
     status = await ok(ws, type=f"{T}/status")
-    assert SECRET not in json.dumps(status) and status["links"][0]["id"] == made["link_id"]
+    assert SECRET not in json.dumps(status) and status["assistants"][0]["id"] == made["link_id"]
 
 
 async def test_the_design_is_sent_as_the_start_of_the_pad(ws, hass, cloud):
@@ -359,13 +395,13 @@ async def test_the_design_is_sent_as_the_start_of_the_pad(ws, hass, cloud):
     shown = await ok(ws, type=f"{T}/preview", design_id=design["id"])
     assert shown["pad"]["origin"] == {"id": design["id"], "rev": 1} and shown["pad"]["bytes"] > 100
     await ok(ws, type=f"{T}/create", accepted=shown["sha"], design_id=design["id"])
-    sent = cloud.seen[0]["args"]["pad"]
+    sent = asked(cloud, proto.LINK_CREATE)["pad"]
     assert pad_problem(sent) is None and set(sent) == {"documents", "sidecar", "origin"}
     assert sent["documents"][0]["slug"] == "page-1" and sent["documents"][0]["document"]["lumilang"] == 1
     assert sent["origin"] == f"{design['id']}@1" and set(sent["sidecar"]) == {"bindings", "actions"}
     assert "light.kitchen" in json.dumps(sent["sidecar"]["bindings"])  # entity ids are real
     assert shown["pad"]["documents"] == 1 and shown["pad"]["sidecar"] and "light.kitchen" in shown["pad"]["entity_ids"]
-    pad = hass.data[links.LINKS].links["link1"].origin
+    pad = hass.data[links.ASSISTANTS].grants["link1"].origin
     assert pad == {"id": design["id"], "rev": 1}
     bad = await call(ws, type=f"{T}/preview", design_id="nope")
     assert bad["error"]["code"] == "no_design"
@@ -388,7 +424,7 @@ async def test_the_pad_is_in_while_which_is_all_the_hubs_checker_reads(ws, hass,
         accepted=(await ok(ws, type=f"{T}/preview", design_id=design["id"]))["sha"],
         design_id=design["id"],
     )
-    sent = cloud.seen[0]["args"]["pad"]
+    sent = asked(cloud, proto.LINK_CREATE)["pad"]
     doc = sent["documents"][0]["document"]
     assert pad_problem(sent) is None and retired_states(doc) == []
     assert any("while" in body for body in doc["classes"].values())  # the pressed look is still there, as `while`
@@ -536,15 +572,15 @@ async def test_revoke_tells_the_cloud_and_closes_the_socket(ws, hass, cloud):
     hass.data.pop(ACCOUNT)  # a linked account would keep the socket for the studio (test_studio.py)
     await ok(ws, type=f"{T}/revoke", link_id=made["link_id"])
     assert cloud.seen[-1]["op"] == proto.LINK_REVOKE and cloud.alive == []
-    assert (await ok(ws, type=f"{T}/status"))["links"] == []
+    assert (await ok(ws, type=f"{T}/status"))["assistants"] == []
     await asyncio.sleep(0.1)
-    assert hass.data[links.LINKS].relay.state == "closed"
+    assert hass.data[links.ASSISTANTS].relay.state == "closed"
     assert (await call(ws, type=f"{T}/revoke", link_id="nope"))["error"]["code"] == "unknown_link"
 
 
-async def test_two_links_at_most(ws):
-    await make(ws)
-    await make(ws)
+async def test_four_assistants_at_most(ws):
+    for _ in range(links.MAX_ASSISTANTS):
+        await make(ws)
     shown = await ok(ws, type=f"{T}/preview")
     assert (await call(ws, type=f"{T}/create", accepted=shown["sha"]))["error"]["code"] == "too_many_links"
 
@@ -557,8 +593,8 @@ async def test_a_dropped_socket_is_redialled_and_a_link_the_cloud_lost_is_forgot
     await cloud.ws.close()
     async with asyncio.timeout(5):
         await cloud.connected.wait()
-        await until(lambda: first not in hass.data[links.LINKS].links)
-    assert list(hass.data[links.LINKS].links) == [second] and len(cloud.auth) == 2
+        await until(lambda: first not in hass.data[links.ASSISTANTS].grants)
+    assert list(hass.data[links.ASSISTANTS].grants) == [second] and len(cloud.auth) == 2
 
 
 async def test_a_bad_frame_closes_the_socket(ws, cloud):
@@ -598,7 +634,7 @@ async def test_making_a_link_adds_no_empty_version_for_the_start_the_cloud_alrea
     await cloud.ws.close()
     await asyncio.wait_for(cloud.connected.wait(), 5)
     assert (await ok(ws, type=f"{T}/catch_up", link_id=link))["added"] == 0
-    assert hass.data[HISTORY].entries == [] and (await ok(ws, type=f"{T}/status"))["links"][0]["missed"] == 0
+    assert hass.data[HISTORY].entries == [] and (await ok(ws, type=f"{T}/status"))["assistants"][0]["missed"] == 0
     # What the assistant saves after it is a version as before.
     cloud.versions.append({"seq": 2, "document": {**blank, "root": {"type": "label", "text": "mine"}}})
     cloud.connected.clear()
@@ -627,12 +663,12 @@ async def test_a_reconnect_finds_the_versions_pushes_missed_and_catches_up_unask
     await cloud.ws.close()
     await asyncio.wait_for(cloud.connected.wait(), 5)
     await until(lambda: len(hass.data[HISTORY].entries) == 3)  # pulled as the socket came up, nobody clicked
-    status = (await ok(ws, type=f"{T}/status"))["links"][0]
+    status = (await ok(ws, type=f"{T}/status"))["assistants"][0]
     assert (status["missed"], status["pad_gone"]) == (0, False)
     caught = hass.data[HISTORY].entries[1:]
     assert [e["caught_up"] for e in caught] == [True, True] and [e["renderings"] for e in caught] == [[], []]
     assert caught[1]["warnings"] == 1 and caught[0]["document"]["root"]["text"].startswith("twotwo")
-    assert (await ok(ws, type=f"{T}/status"))["links"][0]["missed"] == 0
+    assert (await ok(ws, type=f"{T}/status"))["assistants"][0]["missed"] == 0
     assert (await ok(ws, type=f"{T}/catch_up", link_id=link))["added"] == 0  # nothing twice
 
 
@@ -643,21 +679,22 @@ async def test_a_link_outlives_a_restart_and_what_came_while_it_was_down_is_caug
     saved meanwhile are pulled as it starts, in the order they were made. The cloud cannot be asked at first (on a
     real start the cloud address is not set up yet): it is asked again until it answers."""
     monkeypatch.setattr(links, "RESTORE_RETRY", (0.05, 0.1))
+    monkeypatch.setattr(relay, "BACKOFF", (0.05, 0.1))
     link = (await make(ws, consent={"names": True}))["link_id"]
     await hass.async_block_till_done()
     kept = hass_storage[f"{DOMAIN}.links"]["data"]["links"]
     assert [k["id"] for k in kept] == [link] and kept[0]["consent"]["names"] is True
-    old = hass.data[links.LINKS]
+    old = hass.data[links.ASSISTANTS]
     await old.relay.async_close()
-    for cancel in old.links[link].timers:
+    for cancel in old.grants[link].timers:
         cancel()
     doc = lambda text: {"lumilang": 1, "id": "d", "root": {"type": "label", "text": text}}  # noqa: E731
     cloud.versions = [{"seq": 1, "document": doc("while down")}]
     cloud.connected.clear()
-    await hass.data[SETTINGS].async_set(**{CONF_CLOUD: ""})  # not reachable yet
-    fresh = hass.data[links.LINKS] = links.Links(hass)  # what async_setup makes on the next start
+    await hass.data[SETTINGS].async_set(**{CONF_CLOUD: "https://127.0.0.1:1"})  # not reachable yet
+    fresh = hass.data[links.ASSISTANTS] = links.Assistants(hass)  # what async_setup makes on the next start
     await fresh.async_load()
-    assert list(fresh.links) == [link] and fresh.links[link].consent["names"] is True
+    assert list(fresh.grants) == [link] and fresh.grants[link].consent["names"] is True
     await asyncio.sleep(0.2)
     assert not cloud.connected.is_set()
     await hass.data[SETTINGS].async_set(**{CONF_CLOUD: cloud.url})
@@ -680,7 +717,7 @@ async def test_a_pad_gone_while_away_keeps_the_history_and_says_so(ws, hass, clo
     cloud.connected.clear()
     await cloud.ws.close()
     await asyncio.wait_for(cloud.connected.wait(), 5)
-    await until(lambda: hass.data[links.LINKS].links[link].pad_gone)
+    await until(lambda: hass.data[links.ASSISTANTS].grants[link].pad_gone)
     assert len(hass.data[HISTORY].entries) == 1
 
 
@@ -693,35 +730,38 @@ async def test_without_an_account_the_socket_signs_in_as_the_installation_kept_i
     """INTERIM (SRV-24): no account linked, the link is still made; the installation's id and secret are made once."""
     del hass.data[ACCOUNT]
     made = await make(ws)
-    assert made["link_id"] == "link1" and made["url"].endswith(proto.MCP_PATH + SECRET)
+    assert made["link_id"] == "link1" and made["url"].endswith(proto.TRIAL_PATH + SECRET)
     first = cloud.auth[-1]
     assert INSTALLATION.fullmatch(first)
     kept = hass_storage[relay.INSTALLATION_STORE]["data"]
     assert first == f"Installation {kept['id']}.{kept['secret']}"
-    await hass.data[links.LINKS].relay.async_close()
+    await hass.data[links.ASSISTANTS].relay.async_close()
     await make(ws)
     assert cloud.auth[-1] == first  # the same identity on every socket
     await ok(ws, type=f"{T}/revoke", link_id=made["link_id"])
     hass.data[ACCOUNT] = FakeAccount(cloud.url)
-    await hass.data[links.LINKS].relay.async_close()
+    await hass.data[links.ASSISTANTS].relay.async_close()
     await make(ws)
     assert cloud.auth[-1] == "Bearer tok"  # with an account, the account's bearer as before
 
 
-async def test_the_link_points_at_the_lumilang_mcp_server_when_one_is_set(ws, hass):
+async def test_the_address_points_at_the_lumilang_mcp_server_when_one_is_set(ws, hass):
     from custom_components.lumilang.const import CONF_LUMILANG_MCP
 
-    assert (await make(ws))["url"].startswith(hass.data[SETTINGS].data[CONF_CLOUD] + proto.MCP_PATH)
+    assert (await make(ws))["url"].startswith(hass.data[SETTINGS].data[CONF_CLOUD] + proto.TRIAL_PATH)
     await hass.data[SETTINGS].async_set(**{CONF_LUMILANG_MCP: "https://mcp.example.test/mcp"})
-    assert (await make(ws))["url"] == f"https://mcp.example.test{proto.MCP_PATH}{SECRET}"
+    assert (await make(ws))["url"] == f"https://mcp.example.test{proto.TRIAL_PATH}{SECRET}"
+    assert links.mcp_address(hass) == "https://mcp.example.test/mcp"
 
 
-def test_link_base():
-    assert proto.link_base("https://hub", None) == "https://hub"
-    assert proto.link_base("https://hub", "") == "https://hub"
-    assert proto.link_base("https://hub", "https://m.test/mcp/") == "https://m.test"
-    assert proto.link_base("https://hub", "https://m.test/mcp/anonymous") == "https://m.test"
-    assert proto.link_base("https://hub", "https://m.test/x") == "https://m.test/x"
+def test_the_mcp_host_and_the_addresses_on_it():
+    assert proto.mcp_host(None, "https://hub") == "https://hub"
+    assert proto.mcp_host("", "https://hub") == "https://hub"
+    assert proto.mcp_host("https://m.test/mcp/", "https://hub") == "https://m.test"
+    assert proto.mcp_host("https://m.test/mcp/anonymous", "https://hub") == "https://m.test"
+    assert proto.mcp_host("https://m.test/x", "https://hub") == "https://m.test/x"
+    assert proto.mcp_address("https://m.test/") == "https://m.test/mcp"
+    assert proto.trial_url("https://m.test", "s3cret") == "https://m.test/mcp/l/s3cret"
 
 
 async def test_the_installation_identity_is_never_logged(ws, hass, cloud, caplog):
@@ -739,8 +779,8 @@ async def test_hello_names_the_installation_without_its_id_and_the_hub_says_a_li
     assert hello["t"] == "hello" and len(hello["instance"]) == 32 and hello["v"] == 1
     await cloud.ws.send_str(json.dumps({"t": "evt", "name": "link.used", "args": {"link_id": link, "first": True}}))
     await cloud.ws.send_str(json.dumps({"t": "evt", "name": "link.used", "args": {"link_id": link, "first": False}}))
-    await until(lambda: hass.data[links.LINKS].links[link].others)
-    state = hass.data[links.LINKS].links[link]
+    await until(lambda: hass.data[links.ASSISTANTS].grants[link].others)
+    state = hass.data[links.ASSISTANTS].grants[link]
     assert state.first_seen and state.others == 1
     assert (await cloud.ask(proto.BINDINGS_LIST))["ok"]  # one live link: the hub need not name it
 
@@ -756,7 +796,7 @@ async def test_every_page_goes_up_as_a_document_of_its_own(ws, hass, cloud):
     )
     shown = await ok(ws, type=f"{T}/preview", design_id=design["id"])
     await ok(ws, type=f"{T}/create", accepted=shown["sha"], design_id=design["id"])
-    sent = cloud.seen[0]["args"]["pad"]
+    sent = asked(cloud, proto.LINK_CREATE)["pad"]
     assert pad_problem(sent) is None
     assert shown["pad"]["documents"] == len(sent["documents"]) > 1
     assert [d["slug"] for d in sent["documents"]] == [f"page-{n}" for n in range(1, len(sent["documents"]) + 1)]
@@ -808,7 +848,7 @@ async def test_reset_identity_revokes_every_link_tells_the_hub_and_signs_in_anew
     assert asked[-3:] == [proto.LINK_REVOKE, proto.LINK_REVOKE, proto.INSTALLATION_RETIRE]
     assert {f["args"].get("link_id") for f in cloud.seen[-3:-1]} == set(first)
     status = await ok(ws, type=f"{T}/status")
-    assert status["links"] == [] and status["identity"]["renewed"]["why"] == "reset"
+    assert status["assistants"] == [] and status["identity"]["renewed"]["why"] == "reset"
     assert status["identity"]["used"] is False
     await make(ws)
     assert INSTALLATION.fullmatch(cloud.auth[-1]) and cloud.auth[-1] != old  # a new id and a new secret
@@ -843,18 +883,18 @@ async def test_a_backup_restored_elsewhere_renews_the_identity_and_takes_no_link
     del hass.data[ACCOUNT]
     made = await make(ws)
     old = cloud.auth[-1]
-    await hass.data[links.LINKS].relay.async_close()
+    await hass.data[links.ASSISTANTS].relay.async_close()
     _restored_elsewhere(hass)
-    copy = links.Links(hass)
+    copy = links.Assistants(hass)
     await copy.async_load()
     await hass.async_block_till_done()
-    assert copy.links == {}  # the other home's link: not used here, and not revoked from here either
+    assert copy.grants == {}  # the other home's link: not used here, and not revoked from here either
     assert all(f["op"] != proto.LINK_REVOKE for f in cloud.seen)
     assert hass_storage[f"{DOMAIN}.links"]["data"]["links"] == []
     assert copy.status()["identity"]["renewed"]["why"] == "restored"
     kept = hass_storage[relay.INSTALLATION_STORE]["data"]
     assert f"Installation {kept['id']}.{kept['secret']}" != old
-    assert made["link_id"] in hass.data[links.LINKS].links  # (the original's own object, untouched)
+    assert made["link_id"] in hass.data[links.ASSISTANTS].grants  # (the original's own object, untouched)
 
 
 async def test_the_same_machine_after_a_restart_keeps_its_identity_and_an_old_one_is_bound_unchanged(
@@ -949,7 +989,7 @@ async def test_the_options_refuse_a_cleartext_cloud_and_reset_the_identity(ws, h
     result = await hass.config_entries.options.async_configure(result["flow_id"], {})
     assert result["type"] == "abort" and result["reason"] == "identity_reset"
     assert result["description_placeholders"] == {"count": "1"}
-    assert hass.data[links.LINKS].links == {} and cloud.seen[-1]["op"] == proto.INSTALLATION_RETIRE
+    assert hass.data[links.ASSISTANTS].grants == {} and cloud.seen[-1]["op"] == proto.INSTALLATION_RETIRE
 
 
 async def test_diagnostics_redact_every_secret(ws, hass, cloud, mqtt_mock, entry, hass_storage):
@@ -981,7 +1021,7 @@ async def test_diagnostics_redact_every_secret(ws, hass, cloud, mqtt_mock, entry
     text = json.dumps(diag, default=str)
     assert not [c for c in canaries if c in text], diag
     assert diag["entry"]["broker"]["password"] == "**REDACTED**" and diag["entry"]["broker"]["host"] == "mqtt.local"
-    assert diag["assistant"]["state"] == "online" and len(diag["assistant"]["links"]) == 1
+    assert diag["assistant"]["state"] == "online" and len(diag["assistant"]["assistants"]) == 1
     assert diag["assistant"]["identity"]["kind"] == "installation"
 
 

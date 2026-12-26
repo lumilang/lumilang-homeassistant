@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AssistEntry, LinkStatus } from "../src/api/types";
+import type { AssistEntry, Assistant, LinkStatus } from "../src/api/types";
 import { ConnectAi, boardOf, fitScale, phaseOf } from "../src/connect/ConnectAi";
 import { flappyDocument, flappySession, stateOf, stepWorld } from "../src/connect/flappy";
 import { App } from "../src/context";
@@ -9,18 +9,20 @@ import { FALLBACK_BOARDS } from "../src/model/boards";
 
 afterEach(cleanup);
 const t = translator("en");
+const TRIAL = "https://mcp.example/mcp/l/secret";
 const entry = (over: Partial<AssistEntry>): AssistEntry => ({ id: "e1", time: "2026-10-10T10:00:00+00:00", link: "l1", board: "480x320", errors: 0, warnings: 0, touch_errors: null, findings: [], pictures: 1, caught_up: false, ...over });
-const link = (over: Partial<LinkStatus["links"][number]> = {}) => ({ id: "l1", expires_at: Date.now() / 1000 + 600, first_seen: null, others: 0, ops: 0, missed: 0, pad_gone: false, ...over });
+const link = (over: Partial<Assistant> = {}): Assistant => ({ id: "l1", kind: "trial", expires_at: Date.now() / 1000 + 600, first_seen: null, last_used: null, shares: 4, recovered: false, carried: false, others: 0, ops: 0, missed: 0, pad_gone: false, ...over });
+const status = (over: Partial<LinkStatus> = {}): LinkStatus => ({ address: "https://mcp.example/mcp", signed_in: null, state: "online", assistants: [], ...over });
 
-function mount(status: LinkStatus = { enabled: true, state: "online", links: [] }, boards = FALLBACK_BOARDS) {
+function mount(shown: LinkStatus = status(), boards = FALLBACK_BOARDS) {
   let push: (e: AssistEntry[], dropped?: number) => void = () => {};
   const api: any = {
     subscribeAssist: vi.fn(async (cb: (e: AssistEntry[], dropped?: number) => void) => { push = cb; cb([], 0); return () => {}; }),
     assistGet: vi.fn(async () => ({ renderings: [{ board: "480x320", png: "AAAA" }] })),
     assistDelete: vi.fn(async () => {}),
-    linkStatus: vi.fn(async () => status),
+    linkStatus: vi.fn(async () => shown),
     linkPreview: vi.fn(async () => ({ consent: { domains: ["light"], names: true, areas: true, safety: [], exclude: [] }, domains: [{ domain: "light", count: 4, ticked: true }], safety: [], catalog: {}, pad: null, sha: "s" })),
-    linkCreate: vi.fn(async () => ({ link_id: "l1", url: "https://mcp.example/mcp/l/secret", expires_at: Date.now() / 1000 + 600 })),
+    linkCreate: vi.fn(async () => ({ link_id: "l1", kind: "trial", url: TRIAL, expires_at: Date.now() / 1000 + 600 })),
     subscribePanels: vi.fn(async () => () => {}),
     previewBundle: vi.fn(() => new Promise(() => {})),
     tryEntry: vi.fn(() => new Promise(() => {})),
@@ -34,11 +36,12 @@ function mount(status: LinkStatus = { enabled: true, state: "online", links: [] 
 describe("Connect your own AI", () => {
   it("waits with the three steps, the link one line about what it shares, and the game on the glass", async () => {
     const { api } = mount();
-    await screen.findByText("Make an MCP link");
+    await screen.findByText("Sign in and connect your assistant");
     expect(screen.getByText("Add it to your assistant")).toBeTruthy();
+    expect(((await screen.findByLabelText("MCP server address")) as HTMLInputElement).value).toBe("https://mcp.example/mcp");
     expect(screen.getByText("Ask it for a screen")).toBeTruthy();
     expect(await screen.findByText(/It will see 4 entities: Light/)).toBeTruthy();
-    expect(screen.getByText("Make a link to begin")).toBeTruthy();
+    expect(screen.getByText("Connect an assistant to begin")).toBeTruthy();
     expect(screen.getByText("Meanwhile, tap the screen to play.")).toBeTruthy();
     // The glass asks for the renderer; the game is its session, not HA's Try it.
     await waitFor(() => expect(api.previewBundle).toHaveBeenCalled());
@@ -48,48 +51,48 @@ describe("Connect your own AI", () => {
   it("makes the MCP link with the consent it showed, and switches the client steps by tab", async () => {
     const { api } = mount();
     await screen.findByText(/It will see 4 entities/); // Create quotes the answer it showed
-    fireEvent.click(screen.getByText("Create the link"));
-    await waitFor(() => expect(api.linkCreate).toHaveBeenCalledWith(null, expect.objectContaining({ domains: ["light"] }), "s"));
-    expect(((await screen.findByLabelText(/Your link, valid until/)) as HTMLInputElement).value).toBe("https://mcp.example/mcp/l/secret");
-    expect(screen.getByRole("tabpanel").textContent).toMatch(/^Claude: Settings, Connectors/);
+    fireEvent.click(screen.getByText("Make a trial link"));
+    await waitFor(() => expect(api.linkCreate).toHaveBeenCalledWith(null, expect.objectContaining({ domains: ["light"] }), "s", { kind: "trial", lifetime: "expiring" }));
+    expect(((await screen.findByLabelText("Your trial link")) as HTMLInputElement).value).toBe(TRIAL);
+    expect(screen.getByRole("tabpanel").textContent).toMatch(/^Claude: open Settings, then Connectors/);
     fireEvent.click(screen.getByRole("tab", { name: "ChatGPT" }));
-    expect(screen.getByRole("tabpanel").textContent).toMatch(/^ChatGPT: Developer mode/);
+    expect(screen.getByRole("tabpanel").textContent).toMatch(/^ChatGPT: turn on developer mode/);
   });
 
-  it("keeps the link it made in view, with Copy, when the first version lands and when versions are there already", async () => {
-    // The audit: Create the link folded the Connection card (it followed the phase) and the link went out of sight.
+  it("keeps the trial link it made in view, with Copy, when the first version lands and when versions are there already", async () => {
+    // The audit: making the link folded the Connection card (it followed the phase) and the link went out of sight.
     const { push } = mount();
     await screen.findByText(/It will see 4 entities/);
-    fireEvent.click(screen.getByText("Create the link"));
-    await screen.findByLabelText(/Your link, valid until/);
+    fireEvent.click(screen.getByText("Make a trial link"));
+    await screen.findByLabelText("Your trial link");
     push([entry({ id: "a" })]); // the page turns from the steps to the versions
     await screen.findByText("Versions");
-    const url = (await screen.findByLabelText(/Your link, valid until/)) as HTMLInputElement;
-    expect(url.value).toBe("https://mcp.example/mcp/l/secret");
+    const url = (await screen.findByLabelText("Your trial link")) as HTMLInputElement;
+    expect(url.value).toBe(TRIAL);
     expect(url.closest("details")!.open).toBe(true);
-    expect(screen.getByRole("button", { name: "Copy link" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Copy address" }).length).toBeGreaterThan(0);
   });
 
-  it("opens the Connection card with versions there and no link, and keeps it open after Create the link", async () => {
+  it("opens the Connection card with versions there and no assistant, and keeps it open after a trial link", async () => {
     const { push } = mount();
     push([entry({ id: "a" })]);
     await screen.findByText("Versions");
     const card = () => screen.getByText("Connection").closest("details")!;
     await waitFor(() => expect(card().open).toBe(true));
     await screen.findByText(/It will see 4 entities/);
-    fireEvent.click(screen.getByText("Create the link"));
-    await screen.findByLabelText(/Your link, valid until/);
+    fireEvent.click(screen.getByText("Make a trial link"));
+    await screen.findByLabelText("Your trial link");
     expect(card().open).toBe(true);
   });
 
   it("says when the assistant has connected", async () => {
-    mount({ enabled: true, state: "online", links: [link({ first_seen: Date.now() / 1000 })] });
+    mount(status({ assistants: [link({ first_seen: Date.now() / 1000 })] }));
     expect(await screen.findByText("Connected. Waiting for its first picture")).toBeTruthy();
   });
 
   it("turns into versions beside the glass when the first picture lands, and follows the newest", async () => {
     const { api, toast, push } = mount();
-    await screen.findByText("Make an MCP link");
+    await screen.findByText("Sign in and connect your assistant");
     push([entry({ id: "a" })]);
     expect(await screen.findByText("Versions")).toBeTruthy();
     expect(toast).toHaveBeenCalledWith("Your assistant's first picture is here");
@@ -111,7 +114,7 @@ describe("Connect your own AI", () => {
 
   it("says how many older versions the history no longer lists, and nothing while it lists them all", async () => {
     const { push } = mount();
-    await screen.findByText("Make an MCP link");
+    await screen.findByText("Sign in and connect your assistant");
     push([entry({ id: "a" })]);
     await screen.findAllByText("Version 1");
     expect(screen.queryByText(/no longer listed/)).toBeNull();
@@ -121,9 +124,9 @@ describe("Connect your own AI", () => {
 
   it("knows the phase, the board and the scale", () => {
     expect(phaseOf(null)).toBe("start");
-    expect(phaseOf({ enabled: true, state: "online", links: [link({ expires_at: 1 })] })).toBe("start");
-    expect(phaseOf({ enabled: true, state: "online", links: [link()] })).toBe("connect");
-    expect(phaseOf({ enabled: true, state: "online", links: [link({ first_seen: 1 })] })).toBe("connected");
+    expect(phaseOf(status({ assistants: [link({ expires_at: 1 })] }))).toBe("start");
+    expect(phaseOf(status({ assistants: [link()] }))).toBe("connect");
+    expect(phaseOf(status({ assistants: [link({ first_seen: 1 })] }))).toBe("connected");
     const fallback = FALLBACK_BOARDS[1];
     expect(boardOf(entry({ board: "480x320" }), FALLBACK_BOARDS, fallback).id).toBe("dlc35010r");
     expect(boardOf(entry({ board: "junk" }), FALLBACK_BOARDS, fallback)).toBe(fallback);
@@ -149,7 +152,7 @@ describe("Connect your own AI", () => {
 
   it("says a version has no picture, and lists the version's findings and the connection under the glass", async () => {
     const { api, push } = mount();
-    await screen.findByText("Make an MCP link");
+    await screen.findByText("Sign in and connect your assistant");
     push([entry({ id: "b", warnings: 1, findings: [{ id: "x", path: "/", severity: "warning", message: "light.ghost: no such entity" }] }), entry({ id: "a", pictures: 0 })]);
     expect(await screen.findByText("No picture yet")).toBeTruthy();
     expect(api.assistGet).toHaveBeenCalledTimes(1); // only the version that has one is fetched
@@ -164,7 +167,7 @@ describe("Connect your own AI", () => {
   it("draws an e-paper version on paper and any other in the board's colours", async () => {
     const boards = [...FALLBACK_BOARDS, { id: "nm-epd-420", name: "EPD", w: 400, h: 300, dpi: 119, shape: "rect" as const, touch: false, color: "bwr", kind: "epaper" as const, nodes: 100, product: true }];
     const { push } = mount(undefined, boards);
-    await screen.findByText("Make an MCP link");
+    await screen.findByText("Sign in and connect your assistant");
     push([entry({ id: "p", board: "nm-epd-420" })]);
     await screen.findByText("Versions");
     expect(document.querySelector(".cai-glass .glass")!.classList.contains("light")).toBe(true);

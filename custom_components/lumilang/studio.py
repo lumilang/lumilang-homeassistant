@@ -35,8 +35,8 @@ SHOWN, FOLLOW = "studio", "studio_follow"  # with the panel's screen: the studio
 
 
 class Studio:
-    def __init__(self, hass: HomeAssistant, links: Any) -> None:
-        self.hass, self.links = hass, links
+    def __init__(self, hass: HomeAssistant, assistants: Any) -> None:
+        self.hass, self.assistants = hass, assistants
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.studio", private=True)
         self.data: dict[str, Any] = {"allowed": False, "consent": None, "account": None}
 
@@ -47,15 +47,15 @@ class Studio:
 
     def start(self) -> None:
         """Once HA runs (the cloud address loads after this module): dial for a linked account."""
-        async_at_started(self.hass, callback(lambda _hass: self.links.relay.keep()))
+        async_at_started(self.hass, callback(lambda _hass: self.assistants.relay.keep()))
 
     @callback
     def redial(self) -> None:
         """Sign the socket again as it should be now: an account linked, or the cloud address changed."""
 
         async def again() -> None:
-            await self.links.relay.async_close()
-            self.links.relay.keep()
+            await self.assistants.relay.async_close()
+            self.assistants.relay.keep()
 
         self.hass.async_create_background_task(again(), "lumilang studio redial")
 
@@ -65,8 +65,8 @@ class Studio:
 
         async def withdraw() -> None:
             await self.async_allow(False, None)
-            await self.links.relay.async_close()
-            self.links.relay.keep()  # assistant links, if any, dial again as the installation
+            await self.assistants.relay.async_close()
+            self.assistants.relay.keep()  # connected assistants, if any, dial again as the installation
 
         self.hass.async_create_background_task(withdraw(), "lumilang studio unlinked")
 
@@ -92,9 +92,9 @@ class Studio:
         kept = catalog.normalise(consent or {"domains": []}, domains) if allowed else None  # no consent: no entity
         self.data = {"allowed": allowed, "consent": kept, "account": self._account() if allowed else None}
         await self._store.async_save(self.data)
-        self.links.audit("Studio allowed to show screens" if allowed else "Studio access withdrawn")
+        self.assistants.audit("Studio allowed to show screens" if allowed else "Studio access withdrawn")
         if allowed:
-            self.links.relay.keep()
+            self.assistants.relay.keep()
             return
         for panel in self._panels():
             if _forget(panel):
@@ -150,7 +150,7 @@ class Studio:
         )
         if follow:
             asked["follow"] = True
-        got = await self.links.relay.request(proto.SCREEN_GET, asked)
+        got = await self.assistants.relay.request(proto.SCREEN_GET, asked)
         if not isinstance(got, dict) or not isinstance(got.get("document"), str):
             raise RelayError("bad_answer")
         if not self._allowed():  # withdrawn while the screen was on its way
@@ -171,7 +171,7 @@ class Studio:
             raise RelayError("bad_document") from err
         if not self._allowed() and _forget(panel):  # withdrawn meanwhile
             await panel._async_save()
-        self.links.audit(f"Studio showed a screen on {panel.config_entry.title}")
+        self.assistants.audit(f"Studio showed a screen on {panel.config_entry.title}")
         return {"shown_at": dt_util.utcnow().isoformat(), "version": got.get("version"), "report": _report(report)}
 
     @callback
@@ -197,7 +197,7 @@ class Studio:
             "allowed": self.data["allowed"],
             "consent": self.data["consent"],
             "account": account,
-            "state": self.links.relay.state,
+            "state": self.assistants.relay.state,
         }
 
 
@@ -223,8 +223,8 @@ async def ws_allow(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
     connection.send_result(msg["id"], hass.data[STUDIO].status())
 
 
-async def async_setup(hass: HomeAssistant, links: Any) -> Studio:
-    studio = hass.data[STUDIO] = Studio(hass, links)
+async def async_setup(hass: HomeAssistant, assistants: Any) -> Studio:
+    studio = hass.data[STUDIO] = Studio(hass, assistants)
     await studio.async_load()
     for command in (ws_studio, ws_allow):
         websocket_api.async_register_command(hass, command)

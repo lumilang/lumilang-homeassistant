@@ -101,8 +101,10 @@ if (q.has("ai")) {
   const changed = () => subs.forEach((cb) => cb(listed()));
   // The link made here is "connected" 3 s later, as an assistant's first call would make it.
   let made: { at: number; expires_at: number } | null = null;
-  api.linkStatus = async () => ({ enabled: true, state: "online", links: made ? [{ id: "l1", expires_at: made.expires_at,
-    first_seen: Date.now() - made.at > 3000 ? made.at / 1000 + 3 : null, others: 0, ops: 0, missed: 0, pad_gone: false }] : [],
+  api.linkStatus = async () => ({ address: `${location.origin}/mcp`, signed_in: null, state: "online",
+    assistants: made ? [{ id: "l1", kind: "trial", expires_at: made.expires_at,
+      first_seen: Date.now() - made.at > 3000 ? made.at / 1000 + 3 : null, last_used: null, shares: 21,
+      recovered: false, carried: false, others: 0, ops: 0, missed: 0, pad_gone: false }] : [],
     identity: { kind: "installation", made_at: Date.now() / 1000, used: true, renewed: null } });
   api.linkPreview = async () => ({
     consent: { domains: ["light", "sensor", "climate"], names: true, areas: true, safety: [], exclude: [] },
@@ -111,7 +113,7 @@ if (q.has("ai")) {
   });
   api.linkCreate = async () => {
     made = { at: Date.now(), expires_at: Date.now() / 1000 + 3600 };
-    return { link_id: "l1", url: `${location.origin}/mcp/l/dev-${Math.random().toString(36).slice(2, 14)}`, expires_at: made.expires_at };
+    return { link_id: "l1", kind: "trial" as const, url: `${location.origin}/mcp/l/dev-${Math.random().toString(36).slice(2, 14)}`, expires_at: made.expires_at };
   };
   api.linkRevoke = async () => { made = null; };
   api.linkResetIdentity = async () => { const n = made ? 1 : 0; made = null; return { revoked: n, unreached: 0, hub: "unsupported" }; };

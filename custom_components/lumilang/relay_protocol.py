@@ -30,7 +30,14 @@ EVENT_LINK_USED = "link.used"
 # Proposed (display-fleet-ha #247), not yet in the hub's docs/relay-protocol.md: HA's installation identity is renewed
 # and the hub may forget the old one. A hub without it answers `op_unknown`, which HA reports as "not supported yet".
 INSTALLATION_RETIRE = "installation.retire"
-MCP_PATH = "/mcp/l/"
+# One MCP server address for every installation, and a trial link's own secret under it (HA-80). The secret is in
+# the path because nothing else identifies a trial link: it is made without a sign-in.
+MCP_PATH = "/mcp"
+TRIAL_PATH = "/mcp/l/"
+# How long a connected assistant lasts, asked of the hub at `link.create` and answered as `until` (null: no end).
+EXPIRING, UNTIL_REVOKED = "expiring", "until_revoked"
+# Which way an assistant came in: the account sign-in, or a trial link that needs no account.
+KIND_ACCOUNT, KIND_TRIAL = "account", "trial"
 MAX_DOCUMENTS = 8  # documents in an initial pad
 MAX_ORIGIN = 200
 CHUNK = 512 * 1024  # bytes of a file one pad.pull call returns
@@ -97,18 +104,22 @@ def link_of(args: dict[str, Any]) -> str | None:
     return link if isinstance(link, str) else None
 
 
-def link_base(cloud: str | None, lumilang_mcp: str | None) -> str | None:
-    """Where an assistant's link points: the LumiLang MCP server when one is set (its address without `/mcp` or
-    `/mcp/anonymous`), since the link is an MCP address and the MCP may live on another host than the hub; else the
-    cloud address."""
+def mcp_host(lumilang_mcp: str | None, hub: str) -> str:
+    """The host the MCP server is on: the LumiLang MCP server option when one names a self-hosted one (its address
+    without `/mcp` or `/mcp/anonymous`), else the hub this home talks to."""
     if lumilang_mcp and (mcp := lumilang_mcp.strip().rstrip("/")):
         return mcp.removesuffix("/anonymous").removesuffix("/mcp")
-    return cloud
+    return hub
 
 
-def mcp_url(base: str, secret: str) -> str:
-    """The address an assistant is given, on the cloud address."""
-    return f"{base.rstrip('/')}{MCP_PATH}{secret}"
+def mcp_address(host: str) -> str:
+    """The MCP server address a person pastes into their assistant; the same for everyone on the same host."""
+    return f"{host.rstrip('/')}{MCP_PATH}"
+
+
+def trial_url(host: str, secret: str) -> str:
+    """A trial link's address: the same MCP server, with the secret that stands in for a sign-in."""
+    return f"{host.rstrip('/')}{TRIAL_PATH}{secret}"
 
 
 def text_of(file: dict[str, Any]) -> bytes:

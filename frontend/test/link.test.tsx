@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { LinkPreview, LinkStatus } from "../src/api/types";
+import type { Assistant, LinkPreview, LinkStatus } from "../src/api/types";
 import { App } from "../src/context";
 import { AiSheet } from "../src/editor/AiSheet";
-import { LinkSheet, timeLeft } from "../src/editor/LinkSheet";
+import { LinkSheet, SIGN_IN_HREF, timeLeft } from "../src/editor/LinkSheet";
 import { translator } from "../src/i18n";
 
 afterEach(cleanup);
@@ -16,12 +16,25 @@ const PREVIEW: LinkPreview = {
   pad: { origin: { id: "d1", rev: 2 }, documents: 1, sidecar: true, entity_ids: [], bytes: 900 },
   sha: "abc",
 };
+const ADDRESS = "https://cloud.test/mcp";
+const TRIAL = "https://cloud.test/mcp/l/s3cret";
+const SIGNED_IN = { entry_id: "e1", name: "Ada", state: "signed_in" as const };
 
-function mount(status: LinkStatus, extra: Record<string, unknown> = {}, lang = "en") {
+/** A status as link/status answers it, with nobody signed in and nothing connected. */
+function status(over: Partial<LinkStatus> = {}): LinkStatus {
+  return { address: ADDRESS, signed_in: null, state: "closed", assistants: [], ...over };
+}
+
+const assistant = (over: Partial<Assistant> = {}): Assistant => ({
+  id: "l1", kind: "account", expires_at: 1900000000, first_seen: 1, last_used: null, shares: 3,
+  recovered: false, carried: false, others: 0, ops: 3, missed: 0, pad_gone: false, ...over,
+});
+
+function mount(s: LinkStatus, extra: Record<string, unknown> = {}, lang = "en") {
   const api: any = {
-    linkStatus: vi.fn(async () => status),
+    linkStatus: vi.fn(async () => s),
     linkPreview: vi.fn(async () => PREVIEW),
-    linkCreate: vi.fn(async () => ({ link_id: "l1", url: "https://cloud.test/mcp/l/s3cret", expires_at: 1900000000 })),
+    linkCreate: vi.fn(async () => ({ link_id: "l1", kind: "account", url: ADDRESS, expires_at: 1900000000 })),
     linkRevoke: vi.fn(async () => {}),
     ...extra,
   };
@@ -30,30 +43,93 @@ function mount(status: LinkStatus, extra: Record<string, unknown> = {}, lang = "
   return api;
 }
 
-describe("Connect an assistant (HA-80)", () => {
-  it("asks for a cloud address first, and previews nothing without one", async () => {
-    const api = mount({ enabled: false, state: "closed", links: [] });
-    await screen.findByText(/Set a cloud address/);
-    expect(api.linkPreview).not.toHaveBeenCalled();
-    expect((screen.getByText("Create the link") as HTMLButtonElement).disabled).toBe(true);
+const trialCreate = () => vi.fn(async () => ({ link_id: "t1", kind: "trial", url: TRIAL, expires_at: Date.now() / 1000 + 600 }));
+
+describe("One MCP server address, two ways in (HA-80)", () => {
+  it("names the MCP server address and asks for nothing to be configured first (issue 36)", async () => {
+    const api = mount(status(), { linkCreate: trialCreate() });
+    expect(((await screen.findByLabelText("MCP server address")) as HTMLInputElement).value).toBe(ADDRESS);
+    expect(screen.queryByText(/Set a cloud address/)).toBeNull();
+    expect(screen.getByText(/Signing in is what allows your assistant/)).toBeTruthy();
+    expect((screen.getByText("Sign in to LumiLang") as HTMLAnchorElement).closest("a")!.getAttribute("href")).toBe(SIGN_IN_HREF);
+    // With nothing configured and nobody signed in, a newcomer still has a way through: the trial link.
+    await screen.findByText(/Light \(3\)/);
+    const trial = screen.getByText("Make a trial link").closest("button") as HTMLButtonElement;
+    expect(trial.disabled).toBe(false);
+    fireEvent.click(trial);
+    await waitFor(() => expect(api.linkCreate).toHaveBeenCalled());
   });
 
-  it("says the design and its entity ids are sent, and creates the link on the hash it showed", async () => {
-    const api = mount({ enabled: true, state: "closed", links: [] });
+  it("leads with signing in, and connects on the hash it showed once an account is there", async () => {
+    const api = mount(status({ signed_in: SIGNED_IN, state: "online" }));
+    await screen.findByText(/You are signed in as Ada/);
+    await screen.findByText(/Light \(3\)/);
+    expect((screen.getByText("Connect my assistant").closest("button") as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByText("It stays until I revoke it"));
+    fireEvent.click(screen.getByText("Connect my assistant"));
+    await waitFor(() => expect(api.linkCreate).toHaveBeenCalledWith("d1", PREVIEW.consent, "abc", { kind: "account", lifetime: "until_revoked" }));
+  });
+
+  it("refuses to connect an account assistant with nobody signed in", async () => {
+    mount(status());
+    await screen.findByText(/Light \(3\)/);
+    expect((screen.getByText("Connect my assistant").closest("button") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByText("How long it stays connected")).toBeNull();
+  });
+
+  it("offers the trial link smaller, with no sign-in, and says when it stops working", async () => {
+    const api = mount(status(), { linkCreate: trialCreate() });
+    await screen.findByText(/Light \(3\)/);
+    const trial = screen.getByText("Try it without an account").closest("details")!;
+    expect(trial.open).toBe(false); // subordinate to the main way in, not hidden
+    expect(trial.compareDocumentPosition(document.querySelector("section.link-main")!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    fireEvent.click(screen.getByText("Make a trial link"));
+    expect(((await screen.findByLabelText("Your trial link")) as HTMLInputElement).value).toBe(TRIAL);
+    expect(api.linkCreate).toHaveBeenCalledWith("d1", PREVIEW.consent, "abc", { kind: "trial", lifetime: "expiring" });
+    expect(screen.getByRole("timer").textContent).toMatch(/^This link stops working at /);
+    expect(screen.getByText(/Anyone with this link can propose designs as you until it expires/)).toBeTruthy();
+  });
+
+  it("names the technology and then what it means, in German", async () => {
+    mount(status(), {}, "de");
+    await screen.findByLabelText("MCP-Server-Adresse");
+    expect(screen.getByText(/Diese Adresse erwartet das Konnektor-Feld/)).toBeTruthy();
+    expect(screen.getByText("Bei LumiLang anmelden")).toBeTruthy();
+    expect(screen.getByText("Ohne Konto ausprobieren")).toBeTruthy();
+  });
+
+  it("says what each assistant shares, when it was last used, and revokes it from the one list", async () => {
+    const api = mount(status({
+      state: "online",
+      assistants: [assistant({ others: 1 }), assistant({ id: "t1", kind: "trial", expires_at: null, shares: null })],
+    }));
+    const rows = await screen.findAllByText("Revoke");
+    expect(rows.length).toBe(2);
+    expect(screen.getByText("Signed in with your account")).toBeTruthy();
+    expect(screen.getByText("Trial link")).toBeTruthy();
+    expect(screen.getByText(/sees 3 entities/)).toBeTruthy();
+    expect(screen.getAllByText(/not used yet/).length).toBe(2);
+    expect(screen.getByText(/stays until you revoke it/)).toBeTruthy();
+    expect(screen.getByText(/1 more connections/)).toBeTruthy();
+    fireEvent.click(rows[0]);
+    await waitFor(() => expect(api.linkRevoke).toHaveBeenCalledWith("l1"));
+  });
+
+  it("says in the list which one it found at the cloud and which one was made before the fixed address", async () => {
+    mount(status({ state: "online", assistants: [assistant({ recovered: true }), assistant({ id: "t1", kind: "trial", carried: true })] }));
+    await screen.findByText(/found this one at the LumiLang cloud/);
+    expect(screen.getByText(/Made before the fixed address/)).toBeTruthy();
+  });
+
+  it("says no assistant is connected rather than showing an empty list", async () => {
+    mount(status());
+    expect(await screen.findByText("No assistant is connected.")).toBeTruthy();
+  });
+
+  it("says the design and its entity ids are sent, and starts empty without sending it", async () => {
+    const api = mount(status({ signed_in: SIGNED_IN }));
     await screen.findByText(/each page as a document, which entity each tile shows and what a tap does/);
-    await screen.findByText(/Light \(3\)/);
-    expect(screen.getByText(/lock \(2\)/)).toBeTruthy();
     expect((screen.getByLabelText(/lock \(2\)/) as HTMLInputElement).checked).toBe(false);
-    fireEvent.click(screen.getByText("Create the link"));
-    const url = (await screen.findByDisplayValue("https://cloud.test/mcp/l/s3cret")) as HTMLInputElement;
-    expect(url.readOnly).toBe(true);
-    expect(api.linkCreate).toHaveBeenCalledWith("d1", PREVIEW.consent, "abc");
-    expect(screen.getByText(/not shown again/)).toBeTruthy();
-  });
-
-  it("starts empty without sending the design, and ticking a safety group re-asks with it", async () => {
-    const api = mount({ enabled: true, state: "closed", links: [] });
-    await screen.findByText(/Light \(3\)/);
     fireEvent.click(screen.getByLabelText(/lock \(2\)/));
     await waitFor(() => expect(api.linkPreview).toHaveBeenLastCalledWith("d1", { ...PREVIEW.consent, safety: ["lock"] }));
     fireEvent.click(screen.getByLabelText("Start with an empty page"));
@@ -61,75 +137,49 @@ describe("Connect an assistant (HA-80)", () => {
     expect(screen.queryByText(/is sent to the assistant service/)).toBeNull();
   });
 
-  it("revokes an open link", async () => {
-    const api = mount({ enabled: true, state: "online", links: [{ id: "l1", expires_at: 1900000000, first_seen: 1, others: 1, ops: 3, missed: 0, pad_gone: false }] });
-    fireEvent.click(await screen.findByText("Revoke"));
-    await waitFor(() => expect(api.linkRevoke).toHaveBeenCalledWith("l1"));
-    expect(screen.getByText(/1 more connections/)).toBeTruthy();
-  });
-
   it("offers to catch up on versions a missed push left out", async () => {
-    const api = mount({ enabled: true, state: "online", links: [{ id: "l1", expires_at: 1900000000, first_seen: 1, others: 0, ops: 3, missed: 2, pad_gone: false }] }, { linkCatchUp: vi.fn(async () => 2) });
+    const api = mount(status({ state: "online", assistants: [assistant({ missed: 2 })] }), { linkCatchUp: vi.fn(async () => 2) });
     await screen.findByText(/2 assistant versions were missed while Home Assistant was offline/);
     fireEvent.click(screen.getByText("Catch up"));
     await waitFor(() => expect(api.linkCatchUp).toHaveBeenCalledWith("l1"));
   });
 
   it("shows the refusal, not a silent button", async () => {
-    mount({ enabled: true, state: "closed", links: [] }, { linkCreate: vi.fn(async () => { throw new Error("The cloud service cannot be reached."); }) });
+    mount(status({ signed_in: SIGNED_IN }), { linkCreate: vi.fn(async () => { throw new Error("The cloud service cannot be reached."); }) });
     await screen.findByText(/Light \(3\)/);
-    fireEvent.click(screen.getByText("Create the link"));
+    fireEvent.click(screen.getByText("Connect my assistant"));
     await screen.findByText("The cloud service cannot be reached.");
   });
 
-  async function created(extra: Record<string, unknown> = {}, lang = "en", expires = Date.now() / 1000 + 600) {
-    const api = mount({ enabled: true, state: "closed", links: [] }, { linkCreate: vi.fn(async () => ({ link_id: "l1", url: "https://cloud.test/mcp/l/s3cret", expires_at: expires })), ...extra }, lang);
-    await screen.findByText(/Light \(3\)/);
-    fireEvent.click(screen.getByText(lang === "de" ? "Link erstellen" : "Create the link"));
-    await screen.findByDisplayValue("https://cloud.test/mcp/l/s3cret");
-    return api;
-  }
-
-  it("copies the link and says so, and revokes it from the same place", async () => {
+  it("copies the address and says so", async () => {
     const writeText = vi.fn(async () => {});
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    const api = await created();
-    fireEvent.click(screen.getByText("Copy link"));
+    mount(status());
+    fireEvent.click(await screen.findByText("Copy address"));
     await screen.findByText("Copied");
-    expect(writeText).toHaveBeenCalledWith("https://cloud.test/mcp/l/s3cret");
-    fireEvent.click(screen.getByText("Revoke"));
-    await waitFor(() => expect(api.linkRevoke).toHaveBeenCalledWith("l1"));
+    expect(writeText).toHaveBeenCalledWith(ADDRESS);
   });
 
-  it("selects the link for a manual copy where the browser has no clipboard", async () => {
+  it("selects the address for a manual copy where the browser has no clipboard", async () => {
     Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
-    await created();
-    fireEvent.click(screen.getByText("Copy link"));
+    mount(status());
+    fireEvent.click(await screen.findByText("Copy address"));
     await screen.findByText(/The link is selected/);
     expect(screen.queryByText("Copied")).toBeNull();
   });
 
-  it("counts the time left down and warns about the link, with a step per assistant", async () => {
-    await created();
-    expect(screen.getByRole("timer").textContent).toMatch(/^Expires in (9:5\d|10:00)$/);
-    expect(screen.getByText(/Anyone with this link can propose designs as you until it expires/)).toBeTruthy();
-    expect(screen.getByText(/Claude: Settings, Connectors, Add custom connector/)).toBeTruthy();
-    expect(screen.getByText(/ChatGPT: Developer mode.*Authentication: none/)).toBeTruthy();
-    expect(screen.getByText(/Any other assistant: use the link as its MCP server URL \(Streamable HTTP\)/)).toBeTruthy();
-  });
-
-  it("says an old link has expired", async () => {
-    await created({}, "en", Date.now() / 1000 - 5);
-    expect(screen.getByRole("timer").textContent).toBe("This link has expired.");
+  it("gives a step per assistant, each in that assistant's own words", async () => {
+    mount(status());
+    await screen.findByText(/Claude: open Settings, then Connectors/);
+    expect(screen.getByText(/ChatGPT: turn on developer mode/)).toBeTruthy();
+    expect(screen.getByText(/Any other assistant: use the address as its MCP server URL over Streamable HTTP/)).toBeTruthy();
   });
 
   it("gives the steps in German", async () => {
-    await created({}, "de");
-    expect(screen.getByText("Link kopieren")).toBeTruthy();
-    expect(screen.getByText(/Läuft ab in/)).toBeTruthy();
-    expect(screen.getByText(/Claude: Einstellungen, Konnektoren/)).toBeTruthy();
-    expect(screen.getByText(/ChatGPT: Entwicklermodus/)).toBeTruthy();
-    expect(screen.getByText(/Wer diesen Link hat/)).toBeTruthy();
+    mount(status(), {}, "de");
+    await screen.findByText(/Claude: Öffne Einstellungen, dann Konnektoren/);
+    expect(screen.getByText(/ChatGPT: Schalte den Entwicklermodus ein/)).toBeTruthy();
+    expect(screen.getByText("Adresse kopieren")).toBeTruthy();
   });
 
   it("formats the time left", () => {
@@ -142,10 +192,10 @@ describe("Connect an assistant (HA-80)", () => {
 describe("The assistant identity (#247)", () => {
   const IDENTITY = { kind: "installation" as const, made_at: 1, used: true, renewed: null };
 
-  it("says what Home Assistant signs in as beside Create, and resets only on a second click", async () => {
-    const api = mount({ enabled: true, state: "online", links: [], identity: IDENTITY }, { linkResetIdentity: vi.fn(async () => ({ revoked: 2, unreached: 0, hub: "retired" })) });
+  it("says what Home Assistant signs in as, and resets only on a second click", async () => {
+    const api = mount(status({ state: "online", identity: IDENTITY }), { linkResetIdentity: vi.fn(async () => ({ revoked: 2, unreached: 0, hub: "retired" })) });
     await screen.findByText(/Light \(3\)/);
-    expect(screen.getByText(/signs in to the cloud as this installation: a random id and secret made here, never your MAC address/)).toBeTruthy();
+    expect(screen.getAllByText(/signs in to the cloud as this installation: a random id and secret made here, never your MAC address/).length).toBe(1);
     fireEvent.click(screen.getByText("Reset assistant identity"));
     expect(api.linkResetIdentity).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("End every open link and make a new identity"));
@@ -153,13 +203,13 @@ describe("The assistant identity (#247)", () => {
   });
 
   it("says when a restore made a new identity, and that an http cloud outside the home is refused", async () => {
-    mount({ enabled: true, insecure: true, state: "closed", links: [], identity: { ...IDENTITY, renewed: { at: 1900000000, why: "restored" } } }, { linkResetIdentity: vi.fn() });
+    mount(status({ insecure: true, identity: { ...IDENTITY, renewed: { at: 1900000000, why: "restored" } } }), { linkResetIdentity: vi.fn() });
     await screen.findByText(/restored from a backup or copied, so it made itself a new identity/);
     expect(screen.getByText(/plain http outside your home network/)).toBeTruthy();
   });
 
   it("with an account, says the account is used", async () => {
-    mount({ enabled: true, state: "closed", links: [], identity: { ...IDENTITY, kind: "account" } }, { linkResetIdentity: vi.fn() });
+    mount(status({ signed_in: SIGNED_IN, identity: { ...IDENTITY, kind: "account" } }), { linkResetIdentity: vi.fn() });
     await screen.findByText(/An account is linked/);
     expect(screen.queryByText(/a random id and secret made here/)).toBeNull();
   });

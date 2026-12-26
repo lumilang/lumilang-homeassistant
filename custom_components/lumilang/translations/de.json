@@ -788,10 +788,10 @@
       "message": "{entity} ist keine Wetter-Entität."
     },
     "link_off": {
-      "message": "Lege zuerst unter Optionen die Cloud-Adresse fest."
+      "message": "Die Cloud-Adresse unter Optionen ist keine Web-Adresse. Lösche sie, um den LumiLang-MCP-Server zu nutzen."
     },
     "link_no_account": {
-      "message": "Verknüpfe zuerst dein Konto: Der Assistenten-Link läuft über den Kontodienst."
+      "message": "Melde dich zuerst bei LumiLang an: Die Anmeldung erlaubt deinen Assistenten."
     },
     "link_offline": {
       "message": "Der Cloud-Dienst ist nicht erreichbar."
@@ -803,7 +803,7 @@
       "message": "Was geteilt würde, hat sich seit deinem Blick darauf geändert. Sieh es dir noch einmal an."
     },
     "link_too_many": {
-      "message": "Zwei Assistenten-Links sind offen. Widerrufe zuerst einen."
+      "message": "Es sind vier Assistenten verbunden. Widerrufe zuerst einen."
     },
     "link_no_design": {
       "message": "Dieses Display gibt es nicht."
@@ -812,7 +812,7 @@
       "message": "Dieses Display ist zu groß zum Senden."
     },
     "link_unknown": {
-      "message": "Diesen Assistenten-Link gibt es nicht."
+      "message": "Diesen verbundenen Assistenten gibt es nicht."
     },
     "claim_off": {
       "message": "Lege zuerst in den Optionen eine Cloud-Adresse fest."

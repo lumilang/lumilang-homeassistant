@@ -1,13 +1,17 @@
-/* "Connect an assistant" (display-fleet HA-80): the person sees exactly what a temporary link would share, accepts it,
- * and gets the link once. The assistant only reads that list and asks for checks; it never makes Home Assistant act.
- * Provisional until the account sign-in replaces the link.  @req HA-80 */
+/* "Connect an assistant" (lumilang-ha HA-80, HA-105): one MCP server address, two ways to be allowed in, and one list.
+ * Signing in with a LumiLang account is the way the panel leads with; a trial link needs no account and always expires.
+ * The person sees exactly what either would share and accepts it. The assistant only reads that list and asks for
+ * checks; it never makes Home Assistant act.  @req HA-80 */
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ClaimSource, LinkConsent, LinkPreview, LinkStatus } from "../api/types";
+import type { Assistant, ClaimSource, LinkConsent, LinkPreview, LinkStatus } from "../api/types";
 import { useApp } from "../context";
 import { formatTime, useDomainTitles } from "../hass";
 import { Claim } from "./Claim";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
+
+/** Where Home Assistant's own pages open the LumiLang flow, so signing in is a button and not an errand. */
+export const SIGN_IN_HREF = "/config/integrations/dashboard/add?domain=lumilang";
 
 /** Time left as m:ss, or h:mm:ss from an hour up. */
 export function timeLeft(seconds: number): string {
@@ -18,21 +22,84 @@ export function timeLeft(seconds: number): string {
 
 const toggle = (list: string[], x: string, on: boolean) => (on ? [...new Set([...list, x])] : list.filter((y) => y !== x));
 
+/** The assistant just connected: an account one carries the shared address, a trial one its own secret address. */
+export type MadeLink = { link_id: string; kind: "account" | "trial"; url: string; expires_at: number | null };
+
+/** A readonly address field with its Copy button; `expires` states when it stops working, for a trial link. */
+export function McpAddress({ address, trial = false, expires = null }: { address: string; trial?: boolean; expires?: number | null }) {
+  const id = trial ? "df-trial-url" : "df-mcp-url";
+  const { t, hass } = useApp();
+  const [copied, setCopied] = useState(false);
+  const [manual, setManual] = useState(false);
+  const box = useRef<HTMLInputElement>(null);
+  const copy = async () => {
+    box.current?.select();
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("no clipboard");
+      await navigator.clipboard.writeText(address);
+      setCopied(true);
+      setManual(false);
+      setTimeout(() => setCopied(false), 3000);
+    } catch {
+      setManual(true);
+    }
+  };
+  return (
+    <div class="fld link-address">
+      <label for={id}>{t(trial ? "link.trial.url" : "link.mcp.address")}</label>
+      <input id={id} ref={box} readOnly value={address} onFocus={(e) => (e.target as HTMLInputElement).select()} />
+      <button class="btn" onClick={copy}><Icon name={copied ? "check" : "content-copy"} />{copied ? t("link.copied") : t("link.copy_address")}</button>
+      {manual && <p class="muted" role="status">{t("link.copy_manual")}</p>}
+      {trial && expires !== null && <p role="timer">{t("link.trial.ends", { time: formatTime(hass, expires * 1000) })}</p>}
+      {trial ? <p class="muted">{t("link.trial.once")}</p> : <p class="muted">{t("link.mcp.lead")}</p>}
+    </div>
+  );
+}
+
+/** One row of the list: what it is, what it sees, when it was last used, and Revoke. */
+function AssistantRow({ it, onRevoke, onCatchUp, onClaim }: {
+  it: Assistant;
+  onRevoke: () => void;
+  onCatchUp: () => void;
+  onClaim: (() => void) | null;
+}) {
+  const { t, hass } = useApp();
+  const at = (s: number) => formatTime(hass, s * 1000);
+  return (
+    <li class="link-row">
+      <span class="grow">
+        <span class="chip">{t(it.kind === "account" ? "link.item.account" : "link.item.trial")}</span>
+        {" "}
+        {it.expires_at === null ? t("link.item.forever") : t("link.item.until", { time: at(it.expires_at) })}
+        {it.shares !== null && <> · {t("link.item.shares", { n: it.shares })}</>}
+        {" · "}
+        {it.last_used === null ? t("link.item.unused") : t("link.item.used", { time: at(it.last_used) })}
+        {it.others > 0 && <> · {t("link.others", { n: String(it.others) })}</>}
+        {it.recovered && <p class="muted" role="note">{t("link.item.recovered")}</p>}
+        {it.carried && <p class="muted" role="note">{t("link.item.carried")}</p>}
+        {it.missed > 0 && <> · {t("link.missed", { n: String(it.missed) })} <button class="btn text" onClick={onCatchUp}>{t("link.catch_up")}</button></>}
+        {it.pad_gone && <> · {t("link.pad_gone")}</>}
+      </span>
+      {onClaim && <button class="btn text" onClick={onClaim}>{t("claim.hand_over")}</button>}
+      <button class="btn text" onClick={onRevoke}>{t("link.revoke")}</button>
+    </li>
+  );
+}
+
 /**
- * The link itself: what it shares, Create, the link shown once with Copy and its countdown, and the links open now.
+ * Signing in and connecting, the trial link beneath it, what it shares, and every connected assistant with its Revoke.
  * `designId` null: the assistant starts on an empty page (Connect your own AI's page offers no design to edit).
  */
-export type MadeLink = { link_id: string; url: string; expires_at: number };
-
 export function LinkPanel({ designId, howTo = true, compact = false, onStatus, made: heldMade, onMade }: {
   designId: string | null;
+  /** The MCP server address and the step per assistant; false where the page around it gives them. */
   howTo?: boolean;
-  /** What it shares as one line, the boxes behind "Change what it shares": the page leads with Create, not the list. */
+  /** What it shares as one line, the boxes behind "Change what it shares": the page leads with Connect, not the list. */
   compact?: boolean;
-  /** Each status read, and the link once made: the page says where the connection is. */
+  /** Each status read, and the assistant once connected: the page says where the connection is. */
   onStatus?: (s: LinkStatus) => void;
-  /** The link just made, held by the page (with `onMade`): it stays shown with Copy while the page changes around it
-   * (the first version arriving, the connection card re-rendered) until the person revokes it or leaves the page. */
+  /** The assistant just connected, held by the page (with `onMade`): a trial link's address stays shown with Copy
+   * while the page changes around it (the first version arriving, the connection card re-rendered). */
   made?: MadeLink | null;
   onMade?: (m: MadeLink | null) => void;
 }) {
@@ -44,10 +111,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
   const [ownMade, setOwnMade] = useState<MadeLink | null>(null);
   const made = onMade ? heldMade ?? null : ownMade;
   const setMade = onMade ?? setOwnMade;
-  const [copied, setCopied] = useState(false);
-  const [manual, setManual] = useState(false);
-  const [now, setNow] = useState(() => Date.now() / 1000);
-  const urlBox = useRef<HTMLInputElement>(null);
+  const [lifetime, setLifetime] = useState<"expiring" | "until_revoked">("expiring");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [claiming, setClaiming] = useState<ClaimSource | null>(null);
@@ -55,36 +119,21 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
   const refresh = () => api.linkStatus?.().then((s) => { setStatus(s); onStatus?.(s); }).catch((e) => setError(e.message));
   useEffect(() => void refresh(), []);
   useEffect(() => {
-    if (!status?.enabled) return;
     setShown(null);
     api.linkPreview?.(withDesign ? designId : null, consent).then(setShown).catch((e) => setError(e.message));
-  }, [withDesign, consent, status?.enabled]);
-  useEffect(() => {
-    if (!made) return;
-    const id = setInterval(() => setNow(Date.now() / 1000), 1000);
-    return () => clearInterval(id);
-  }, [made]);
-  const open = status?.links ?? [];
-  const copy = async () => {
-    urlBox.current?.select();
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error("no clipboard");
-      await navigator.clipboard.writeText(made!.url);
-      setCopied(true);
-      setManual(false);
-      setTimeout(() => setCopied(false), 3000);
-    } catch {
-      setManual(true);
-    }
-  };
-  const create = async () => {
+  }, [withDesign, consent]);
+  const open = status?.assistants ?? [];
+  const signedIn = status?.signed_in ?? null;
+  const full = open.length >= (status?.max ?? 4);
+  const create = async (kind: "account" | "trial") => {
     if (!shown) return;
     setBusy(true);
     setError(null);
     try {
       // The assistant draws in HA's look as this person sees it: light or dark.
       const dark = hass?.themes?.darkMode, design = withDesign ? designId : null;
-      setMade(await (dark === undefined ? api.linkCreate!(design, shown.consent, shown.sha) : api.linkCreate!(design, shown.consent, shown.sha, dark ? "dark" : "light")));
+      const how = { kind, lifetime: kind === "trial" ? ("expiring" as const) : lifetime, ...(dark === undefined ? {} : { mode: dark ? ("dark" as const) : ("light" as const) }) };
+      setMade(await api.linkCreate!(design, shown.consent, shown.sha, how));
       refresh();
     } catch (e: any) {
       setError(e.message);
@@ -92,7 +141,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
     setBusy(false);
   };
   const revoke = async (id: string) => {
-    try { await api.linkRevoke!(id); setMade(null); refresh(); toast(t("link.revoked")); } catch (e: any) { setError(e.message); }
+    try { await api.linkRevoke!(id); if (made?.link_id === id) setMade(null); refresh(); toast(t("link.revoked")); } catch (e: any) { setError(e.message); }
   };
   const [confirming, setConfirming] = useState(false);
   const resetIdentity = async () => {
@@ -114,8 +163,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
     try { toast(t("link.caught_up", { n: String(await api.linkCatchUp!(id)) })); refresh(); } catch (e: any) { setError(e.message); }
   };
   const domainTitle = useDomainTitles(hass, shown?.domains.map((d) => d.domain) ?? []);
-  // `identity`: say what Home Assistant signs in as (the compact card says it beside Create already).
-  const boxes = (shown: LinkPreview, identity = true) => (
+  const boxes = (shown: LinkPreview) => (
     <div class="consent">
       <p>{t("link.shares")}</p>
       <ul class="plain">
@@ -136,96 +184,102 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
       <label><input type="checkbox" checked={shown.consent.names} onChange={(e) => setConsent({ ...shown.consent, names: (e.target as HTMLInputElement).checked })} /> {t("link.names")}</label>
       <label><input type="checkbox" checked={shown.consent.areas} onChange={(e) => setConsent({ ...shown.consent, areas: (e.target as HTMLInputElement).checked })} /> {t("link.areas")}</label>
       <p class="muted">{t("link.never")}</p>
-      {identity && status?.identity?.kind === "installation" && <p class="muted">{t("link.identity.consent")}</p>}
       <details>
         <summary>{t("link.exact")}</summary>
         <pre style={{ maxHeight: "16em", overflow: "auto" }}>{JSON.stringify(shown.catalog, null, 1)}</pre>
       </details>
     </div>
   );
-  const at = (s: number) => formatTime(hass, s * 1000);
   return (
     <div class="link-panel">
       {status?.insecure && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("link.insecure")}</span></div>}
+      {status?.unusable && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("link.off")}</span></div>}
+      {status?.account_elsewhere && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("link.account_elsewhere")}</span></div>}
       {status?.identity?.renewed?.why === "restored" && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("link.identity.restored", { time: new Date(status.identity.renewed.at * 1000).toLocaleString() })}</span></div>}
-      {status && !status.enabled && (
-        <>
-          <div class="alert" role="status"><Icon name="information-outline" /><span>{t("link.off")}</span></div>
-          <div class="acts"><button class="btn" disabled><Icon name="link-variant" />{t("link.create")}</button></div>
-        </>
-      )}
-      {made && (
+
+      {designId !== null && (
         <div class="fld">
-          <label for="df-link-url">{t("link.url", { time: at(made.expires_at) })}</label>
-          <input id="df-link-url" ref={urlBox} readOnly value={made.url} onFocus={(e) => (e.target as HTMLInputElement).select()} />
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button class="btn" onClick={copy}><Icon name={copied ? "check" : "content-copy"} />{copied ? t("link.copied") : t("link.copy")}</button>
-            <button class="btn text" onClick={() => revoke(made.link_id)}>{t("link.revoke")}</button>
-          </div>
-          {manual && <p class="muted" role="status">{t("link.copy_manual")}</p>}
-          <p role="timer">{made.expires_at > now ? t("link.expires_in", { time: timeLeft(made.expires_at - now) }) : t("link.expired")}</p>
-          <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("link.warn_url")}</span></div>
-          <p class="muted">{t("link.once")}</p>
-          {howTo && (
-            <>
-              <p>{t("link.how")}</p>
-              <ul class="plain">
-                <li>{t("link.how.claude")}</li>
-                <li>{t("link.how.chatgpt")}</li>
-                <li>{t("link.how.other")}</li>
-              </ul>
-            </>
-          )}
+          <label><input type="radio" name="df-link-pad" checked={withDesign} onChange={() => setWithDesign(true)} /> {t("link.edit_this")}</label>
+          <label><input type="radio" name="df-link-pad" checked={!withDesign} onChange={() => setWithDesign(false)} /> {t("link.empty")}</label>
         </div>
       )}
-      {status?.enabled && !made && (
+      {withDesign && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("link.design_sent")}</span></div>}
+
+      {/* The way the page leads with: sign in, choose how long it lasts, connect. */}
+      <section class="link-main" aria-labelledby="df-link-main">
+        <h3 id="df-link-main">{t("link.main.title")}</h3>
+        {howTo && <McpAddress address={status?.address ?? ""} />}  {/* with the steps; the page gives it in step 2 */}
+        {signedIn ? (
+          <p role="status"><Icon name="account" />{t("link.signed_in", { name: signedIn.name ?? "?" })}</p>
+        ) : (
+          <>
+            <p class="muted">{t("link.sign_in_why")}</p>
+            <a class="btn" href={SIGN_IN_HREF} target="_top"><Icon name="account" />{t("link.sign_in")}</a>
+          </>
+        )}
+        {shown && compact && <p class="link-sum"><Icon name="information-outline" /><span>{t("link.shares_summary", { n: shown.domains.filter((d) => d.ticked).reduce((n, d) => n + d.count, 0), domains: shown.domains.filter((d) => d.ticked).map((d) => domainTitle(d.domain)).join(", ") })}</span></p>}
+        {signedIn && (
+          <fieldset class="fld link-lifetime">
+            <legend>{t("link.lifetime")}</legend>
+            <label><input type="radio" name="df-link-life" checked={lifetime === "expiring"} onChange={() => setLifetime("expiring")} /> {t("link.lifetime.expiring")}</label>
+            <label><input type="radio" name="df-link-life" checked={lifetime === "until_revoked"} onChange={() => setLifetime("until_revoked")} /> {t("link.lifetime.forever")}</label>
+            <p class="muted">{t("link.lifetime.hint")}</p>
+          </fieldset>
+        )}
+        <div class="acts">
+          <button class="btn" disabled={busy || !shown || !signedIn || full} onClick={() => create("account")}><Icon name="link-variant" />{t(open.some((a) => a.kind === "account") ? "link.connect_another" : "link.connect")}</button>
+        </div>
+      </section>
+
+      {/* Smaller, below it, with its own disclaimer: trying without an account. */}
+      <details class="link-trial">
+        <summary>{t("link.trial.title")}</summary>
+        <p class="muted">{t("link.trial.body")}</p>
+        {!signedIn && <p class="muted">{t("link.identity.consent")}</p>}
+        <div class="acts">
+          <button class="btn text" disabled={busy || !shown || full} onClick={() => create("trial")}><Icon name="link-variant" />{t("link.trial.create")}</button>
+        </div>
+      </details>
+      {/* Outside the fold: a trial link is shown once, so collapsing the section must not take it away. */}
+      {made?.kind === "trial" && (
         <>
-          {designId !== null && (
-            <div class="fld">
-              <label><input type="radio" name="df-link-pad" checked={withDesign} onChange={() => setWithDesign(true)} /> {t("link.edit_this")}</label>
-              <label><input type="radio" name="df-link-pad" checked={!withDesign} onChange={() => setWithDesign(false)} /> {t("link.empty")}</label>
-            </div>
-          )}
-          {withDesign && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("link.design_sent")}</span></div>}
-          {compact ? (
-            <>
-              {shown && <p class="link-sum"><Icon name="information-outline" /><span>{t("link.shares_summary", { n: shown.domains.filter((d) => d.ticked).reduce((n, d) => n + d.count, 0), domains: shown.domains.filter((d) => d.ticked).map((d) => domainTitle(d.domain)).join(", ") })}</span></p>}
-              {status.identity?.kind === "installation" && <p class="muted">{t("link.identity.consent")}</p>}
-              {open.length > 0 && <p class="muted" role="note">{t("link.lost")}</p>}
-              <div class="acts">
-                <button class={open.length ? "btn text" : "btn"} disabled={busy || !shown || open.length >= 2} onClick={create}><Icon name="link-variant" />{open.length ? t("link.create_another") : t("link.create")}</button>
-              </div>
-              {shown && (
-                <details class="link-more">
-                  <summary>{t("link.change")}</summary>
-                  {boxes(shown, false)}
-                </details>
-              )}
-            </>
-          ) : (
-            <>
-              {shown && boxes(shown)}
-              <div class="acts">
-                <button class="btn" disabled={busy || !shown || open.length >= 2} onClick={create}><Icon name="link-variant" />{t("link.create")}</button>
-              </div>
-            </>
-          )}
+          <McpAddress address={made.url} trial expires={made.expires_at} />
+          <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("link.warn_url")}</span></div>
         </>
       )}
-      {open.some((l) => l.id !== made?.link_id) && (
-        <ul class="plain">
-          {open.filter((l) => l.id !== made?.link_id).map((l) => (
-            <li>
-              {t("link.open", { time: at(l.expires_at) })}{l.first_seen ? ` · ${t("link.connected")}` : ""}{l.others ? ` · ${t("link.others", { n: String(l.others) })}` : ""}
-              {l.missed > 0 && <> · {t("link.missed", { n: String(l.missed) })} <button class="btn text" onClick={() => catchUp(l.id)}>{t("link.catch_up")}</button></>}
-              {l.pad_gone && <> · {t("link.pad_gone")}</>}
-              {api.claimReview && <button class="btn text" onClick={() => setClaiming({ link_id: l.id })}>{t("claim.hand_over")}</button>}
-              <button class="btn text" onClick={() => revoke(l.id)}>{t("link.revoke")}</button>
-            </li>
-          ))}
-        </ul>
+
+      {shown && (
+        <details class="link-more" open={!compact}>
+          <summary>{t("link.change")}</summary>
+          {boxes(shown)}
+        </details>
       )}
-      {api.claimReview && status?.enabled && (
+
+      {howTo && (
+        <>
+          <p>{t("link.how")}</p>
+          <ul class="plain">
+            <li>{t("link.how.claude")}</li>
+            <li>{t("link.how.chatgpt")}</li>
+            <li>{t("link.how.other")}</li>
+          </ul>
+        </>
+      )}
+
+      {/* One list, both kinds, one Revoke each (HA-105). */}
+      <section class="link-list" aria-labelledby="df-link-list">
+        <h3 id="df-link-list">{t("link.list")}</h3>
+        {open.length === 0 ? <p class="muted">{t("link.list.none")}</p> : (
+          <ul class="plain">
+            {open.map((it) => (
+              <AssistantRow key={it.id} it={it} onRevoke={() => revoke(it.id)} onCatchUp={() => catchUp(it.id)}
+                onClaim={api.claimReview ? () => setClaiming({ link_id: it.id }) : null} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {api.claimReview && (
         <div class="fld">
           <label for="df-claim-url">{t("claim.from_url")}</label>
           <input id="df-claim-url" value={pasted} onInput={(e) => setPasted((e.target as HTMLInputElement).value)} />
@@ -246,7 +300,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
   );
 }
 
-/** The editor's dialog: the link for this design, and the way to what the assistant drew. */
+/** The editor's dialog: connecting an assistant to this design, and the way to what it drew. */
 export function LinkSheet({ designId, onClose, onHistory }: { designId: string; onClose: () => void; onHistory: () => void }) {
   const { t } = useApp();
   return (

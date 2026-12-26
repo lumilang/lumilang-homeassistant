@@ -1895,16 +1895,16 @@
     "date": "2026-10-09"
   },
   "exceptions.link_off.message": {
-    "sha": "de8560bfbfeb",
+    "sha": "bb4f44632b7f",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-09"
+    "by": "claude-opus-5",
+    "date": "2026-12-25"
   },
   "exceptions.link_no_account.message": {
-    "sha": "cea4925e9e37",
+    "sha": "6d2863bfb8b4",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-09"
+    "by": "claude-opus-5",
+    "date": "2026-12-25"
   },
   "exceptions.link_offline.message": {
     "sha": "e39a82405cf4",
@@ -1925,10 +1925,10 @@
     "date": "2026-10-09"
   },
   "exceptions.link_too_many.message": {
-    "sha": "1f52168f8cbd",
+    "sha": "f3c7b7e18718",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-09"
+    "by": "claude-opus-5",
+    "date": "2026-12-25"
   },
   "exceptions.link_no_design.message": {
     "sha": "93164d7c641f",
@@ -1943,10 +1943,10 @@
     "date": "2026-10-09"
   },
   "exceptions.link_unknown.message": {
-    "sha": "e7398d0e45b0",
+    "sha": "7478bf1d1e18",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-09"
+    "by": "claude-opus-5",
+    "date": "2026-12-25"
   },
   "exceptions.claim_off.message": {
     "sha": "f12ced42db15",
