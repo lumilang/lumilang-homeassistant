@@ -381,7 +381,7 @@ async def test_dead_buttons_reach_the_assistant_with_what_would_work(ws, hass, c
     assert "no such entity" in said[2] and "no such entity" in said[4]  # not shared answers as not there
     assert "position.50" in said[3]
     review = await ok(ws, type=f"{C}/review", entry_id=entry["entry_id"])  # and the person, before keeping
-    assert sum(f["id"] == "dead_control" for f in review["pads"][0]["findings"]) == 3  # the lamp and the garage are theirs
+    assert sum(f["id"] == "dead_control" for f in review["pads"][0]["findings"]) == 3  # theirs: lamp and garage
 
 
 async def test_the_designs_own_tiles_are_no_dead_buttons_and_still_act_when_kept(ws, hass, cloud, panel_entry, calls):
