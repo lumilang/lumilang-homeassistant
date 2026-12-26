@@ -1288,6 +1288,9 @@ def main() -> int:
                 Story(run, hub, stack, browser).play()
             finally:
                 browser.close()
+    except SystemExit as err:  # a hub or stack that would not start carries its reason as a note, which it never prints
+        run.log("\n".join([str(err), *getattr(err, "__notes__", [])]))
+        raise
     finally:
         if stack:
             (out / "ha.log").write_text(stack.log())
