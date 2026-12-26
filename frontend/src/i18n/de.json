@@ -1183,7 +1183,7 @@
   "link.list.none": "Es ist kein Assistent verbunden.",
   "link.item.account": "Mit deinem Konto angemeldet",
   "link.item.trial": "Probelink",
-  "link.item.forever": "bleibt, bis du sie widerrufst",
+  "link.item.forever": "bleibt, bis du ihn widerrufst",
   "link.item.until": "endet um {time}",
   "link.item.shares": "{n, plural, one {sieht # Entität} other {sieht # Entitäten}}",
   "link.item.unused": "noch nicht genutzt",
