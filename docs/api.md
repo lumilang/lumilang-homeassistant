@@ -97,7 +97,10 @@ actions:
 `call` is any service; a script's own (`script.<id>`) waits for its run and fails when the script fails.
 `field` is the field the emit's `value` goes to, `data` the other fields' constants, `target` the service's
 target, and `from` the node id (a tap) or state key (a drag) the emit must come from. A call is written out as
-the action sequence it stands for; nothing new reaches the panel. A call naming a service HA does not have or a
+the action sequence it stands for; nothing new reaches the panel. A call that would use a lock, an alarm, a valve, a
+garage door or another way into the home, or a device marked *Ask every time*, waits for a yes to Home Assistant's own
+question on the panel (HA-103): the document `ha.ask`, sent on `dn/lumilang/doc` without the retain flag, so its id is
+reserved. While it is up the panel's other verbs are dropped; without a yes within 20 s the rest of the sequence does not run. A call naming a service HA does not have or a
 field its script lacks, or a document whose panel-set key (a `set`'s, a drag's) is longer than 15 bytes, is refused:
 `lumilang.show` raises, a screen file raises a repair and keeps its last good version (checked once HA has
 started), and a design gets a `binding_missing` or `binding_mismatch` finding.

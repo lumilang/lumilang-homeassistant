@@ -34,7 +34,6 @@ from homeassistant.const import (
     ATTR_FLOOR_ID,
     ATTR_LABEL_ID,
     ENTITY_MATCH_ALL,
-    EVENT_HOMEASSISTANT_STOP,
 )
 from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -473,18 +472,16 @@ class Asks:
     async def _async_put(self, words: Words) -> bool:
         """The question on the glass until it is answered or its time is up, then the panel's own screen again."""
         panel, loop = self._panel, self._real.loop
+        if panel.preview is not None:  # the editor took the glass while the words were looked up
+            return False
         question = self._open = _Question(secrets.token_hex(8), loop.time(), loop.create_future())
-        stops = [
-            async_call_later(self._real, ASK_FOR, callback(lambda _now: self.end())),
-            self._real.bus.async_listen(EVENT_HOMEASSISTANT_STOP, callback(lambda _event: self.end())),
-        ]
+        cancel = async_call_later(self._real, ASK_FOR, callback(lambda _now: self.end()))
         try:
             shown = json.dumps(document(words, panel.display, question.token), separators=(",", ":"))
             await panel.transport.async_publish(panel.topic(DN_DOC), shown, retain=False)
             return await question.answer
-        finally:
-            for stop in stops:
-                stop()
+        finally:  # Home Assistant's stop ends here too: it cancels every script that runs
+            cancel()
             if self._open is question:
                 self._open = None
             with contextlib.suppress(HomeAssistantError):  # the broker is gone: it sends again what is retained

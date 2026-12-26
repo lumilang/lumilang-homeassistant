@@ -378,6 +378,18 @@ async def test_a_script_a_scene_and_a_group_that_move_a_lock_ask_and_one_that_hi
     assert len(events) == 1
 
 
+def test_the_documentation_and_the_page_say_what_acts_without_a_question():
+    """@accept 4: the README and the options page where a device is marked."""
+    root = Path(asking.__file__).parent
+    readme = (root.parent.parent / "README.md").read_text("utf-8")
+    assert (
+        "Where it cannot see that, the tap acts at once" in readme and f"after {asking.ASK_FOR:.0f} seconds" in readme
+    )
+    for language, said in (("en", "the tap acts at once unless you mark it"), ("de", "wirkt das Tippen sofort")):
+        page = json.loads((root / "translations" / f"{language}.json").read_text("utf-8"))["options"]["step"]["ask"]
+        assert said in page["description"]
+
+
 async def test_a_button_on_the_device_of_a_lock_asks(hass):
     """@accept 4"""
     config = MockConfigEntry(domain="demo")
