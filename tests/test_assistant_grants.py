@@ -6,10 +6,10 @@ revoking ends reading, the two lifetimes behave differently, and a trial link ma
 working and says so. Each was watched failing with the fault it guards planted; each docstring names that plant.
 """
 
-from __future__ import annotations
-
 # The fixtures of test_relay are used by name, which shadows the import of each: that is how pytest takes them.
 # ruff: noqa: F811
+
+from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime, timedelta
@@ -17,8 +17,8 @@ import json
 import time
 
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
 import pytest
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.lumilang import link as links, relay_protocol as proto
 from custom_components.lumilang.account import ACCOUNT
