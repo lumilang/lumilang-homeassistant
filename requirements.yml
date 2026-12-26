@@ -720,6 +720,14 @@ requirements:
     depends_on: [HA-24, HA-55, HA-103, WEB-23]
     text: requirements/HA-110.md
 
+  - id: HA-111
+    title: "A picture, a message, a store design or a claimed screen from somebody else is refused before a library with a known memory fault reads or writes it"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-30, HA-82, PLG-97]
+    text: requirements/HA-111.md
+
   - id: HA-112
     title: "A person asks for a card for any integration they installed, and gets one with that integration's data and actions"
     status: next

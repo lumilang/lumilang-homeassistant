@@ -17,6 +17,7 @@ import orjson
 
 from . import messages
 from .const import DOMAIN, TOPIC_ROOT
+from .lumilang import MOST_ENDS, ends_together
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -51,9 +52,12 @@ def _check(topic: str) -> None:
 
 def read_message(payload: str | bytes) -> dict[str, Any] | None:
     """The JSON object a panel sent, or None where Home Assistant could not write it down again (half a character, a
-    number past 64 bits): one such value in an entry or a card would fail whatever is saved or listed with it."""
+    number past 64 bits, too many lists ending together): one such value in an entry or a card would fail whatever is
+    saved or listed with it."""
     try:
         message = json.loads(payload)
+        if ends_together(message) > MOST_ENDS:
+            return None
         orjson.dumps(message)
     except (ValueError, TypeError, RecursionError):  # orjson's own error is a TypeError
         return None
