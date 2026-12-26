@@ -970,7 +970,7 @@
   "store.loading": "Loading the store…",
   "store.none_found": "No design matches.",
   "store.off": "No store address is set. Set one in the integration's options to browse shared designs.",
-  "store.off.route": "Set one under Settings → Devices & services → LumiLang → Configure → Read a store (every panel), in the field Store address.",
+  "store.off.route": "Set one under Settings → Devices & services → LumiLang → Configure → Read a store (every panel), in the field Store address. LumiLang's own store is at https://lumilang.ai.",
   "store.off.account": "A linked LumiLang account reads its own store, with no address to type: Settings → Devices & services → Add integration → LumiLang → Link a LumiLang account, whose form offers LumiLang's address.",
   "store.rating": "★ {avg} ({count})",
   "store.rating.none": "No ratings yet",
