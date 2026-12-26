@@ -100,7 +100,7 @@ class Exchange:
         """The login only a panel showing this code can open; the zero nonce is right, for the key is used once."""
         text = json.dumps(body, separators=(",", ":")).encode()
         sealed = AESGCM(_key(self.secret, b"login")).encrypt(bytes(12), text, None)
-        return f"{hmac.new(_key(self.secret, b'server'), sealed, 'sha256').hexdigest()}.{sealed.hex()}"
+        return f"{hmac.new(_key(self.secret, b'server-tag'), sealed, 'sha256').hexdigest()}.{sealed.hex()}"
 
     def confirmed(self, tag: Any) -> bool:
         """Whether the panel's last answer proves it opened the login."""

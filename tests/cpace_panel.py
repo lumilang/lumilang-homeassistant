@@ -69,7 +69,7 @@ class PanelExchange:
     def open(self, sent: str) -> dict[str, Any] | None:
         """The login, or None when the code typed was not this one."""
         tag, sealed = sent.split(".")
-        if not hmac.compare_digest(tag, mac(label(self.secret, b"server"), bytes.fromhex(sealed))):
+        if not hmac.compare_digest(tag, mac(label(self.secret, b"server-tag"), bytes.fromhex(sealed))):
             return None
         try:
             return json.loads(AESGCM(label(self.secret, b"login")).decrypt(bytes(12), bytes.fromhex(sealed), None))
