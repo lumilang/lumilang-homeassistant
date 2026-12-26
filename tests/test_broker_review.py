@@ -10,6 +10,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import sys
 import time
 from unittest.mock import patch
 
@@ -48,52 +49,66 @@ async def read_all(reader, within=0.5) -> bytes:
     return out
 
 
-#: The CPU one turn of the event loop may hold it for. A finding of the review is work that grows with the packet
-#: (_subscribe was O(n^2) in its filters), and CPU is what that work costs. 20 ms is under half of the 50 ms the
-#: wall-clock gate before it allowed, so for work this is the tighter gate; the tests below print the figure they
-#: reached, so a miss says at once what to set it to.
-HELD_CPU = 0.020
-#: A hold that burns no CPU -- a blocking read, a sleep, a lock on the loop thread -- shows only in wall time, and on a
-#: shared runner wall time is mostly the runner's own descheduling: the gate before this read 50.1, 63 and 217 ms on
-#: three heads that touch no Python. A second is far above that and still catches a true stall, at the price of no
-#: longer catching a no-CPU hold under it, which is the one thing this change loosens.
+#: LoopLag.worst_work for each flooding panel; it takes about 490.
+FLOOD_WORK = 600
+#: The same for each filter of one SUBSCRIBE: reading one takes 7, so any further step per filter is over.
+FILTER_WORK = 8
+#: Seconds. One long call into C, a blocking read and a sleep count as no work: only this sees them.
 STALL = 1.0
+WORK_TOOL = 3  # sys.monitoring's first id without a purpose of its own
+WORK_EVENTS = (sys.monitoring.events.PY_START, sys.monitoring.events.PY_RESUME, sys.monitoring.events.JUMP)
 
 
 class LoopLag:
-    """How long the event loop was held, measured two ways around a 1 ms timer.
+    """What held the event loop: `worst_work`, the most work in one pass of it, and `worst`, in seconds.
 
-    `worst` is the timer's wall-clock lateness, which follows the runner: on a shared runner the operating system
-    descheduling this process stretches it with no broker involved, and the same assertion has read 50.1, 63 and 217 ms
-    on three heads that touch no Python at all (lumilang-homeassistant#23). So what the tests assert is `worst_cpu`,
-    the CPU the loop's own thread burnt between two turns: the work one callback did, which is what the review's
-    findings describe. In this shape, with a loop held by a known amount of integer work, 12 busy workers beside it on
-    a 16-CPU host moved the wall figure from 23-25 ms to 41-92 ms and the CPU figure from 24-26 ms to 28-29 ms, while
-    four times the work moved the CPU figure to 110 ms: it follows the work and not the machine's load. `worst` is
-    kept, logged, and held to STALL, so a hold that burns no CPU is still caught.
+    Work is a count, which a slower or busier machine hardly changes: every Python function entered or resumed and
+    every turn of a Python loop, outside the tests' own files (lumilang-homeassistant#23).
     """
 
     def __init__(self) -> None:
         self.worst = 0.0
-        self.worst_cpu = 0.0
+        self.work = self.worst_work = 0
+
+    def _count(self, code, *_where) -> object:
+        if "/tests/" in code.co_filename:
+            return sys.monitoring.DISABLE
+        self.work += 1
+        self.worst_work = max(self.worst_work, self.work)
+        return None
 
     async def __aenter__(self) -> LoopLag:
         async def tick() -> None:
             while True:
-                start, cpu = time.perf_counter(), time.thread_time()
+                start = time.perf_counter()
                 await asyncio.sleep(0.001)
                 self.worst = max(self.worst, time.perf_counter() - start - 0.001)
-                self.worst_cpu = max(self.worst_cpu, time.thread_time() - cpu)
 
         # Home Assistant 2026.9's test harness runs the loop in debug mode, a real one does not.
         self.loop = asyncio.get_running_loop()
         self.debug = self.loop.get_debug()
         self.loop.set_debug(False)
+        one_pass = self.loop._run_once
+
+        def counted_pass() -> None:
+            self.work = 0
+            one_pass()
+
+        self.loop._run_once = counted_pass
+        sys.monitoring.use_tool_id(WORK_TOOL, "loop work")
+        for event in WORK_EVENTS:
+            sys.monitoring.register_callback(WORK_TOOL, event, self._count)
+        sys.monitoring.set_events(WORK_TOOL, sum(WORK_EVENTS))
         self.task = self.loop.create_task(tick())
         return self
 
     async def __aexit__(self, *_exc) -> None:
         self.task.cancel()
+        sys.monitoring.set_events(WORK_TOOL, 0)
+        for event in WORK_EVENTS:
+            sys.monitoring.register_callback(WORK_TOOL, event, None)
+        sys.monitoring.free_tool_id(WORK_TOOL)
+        del self.loop._run_once
         self.loop.set_debug(self.debug)
 
 
@@ -147,14 +162,14 @@ async def test_3_a_burst_of_small_packets_is_cut_off_and_never_holds_the_loop(ha
         answered = max(len(answer) - len(b"<end>") for answer in answers) // 2  # PINGRESPs, out of 32768 sent
         assert answered <= wslink_broker.PACKET_BURST + wslink_broker.PACKET_RATE * seconds  # the burst and its refill
         logging.getLogger(__name__).warning(
-            "%s flooding panels: loop held at most %.1f ms of CPU (%.1f ms of wall clock), "
+            "%s flooding panels: at most %s calls and loop passes in one pass of the loop (%.1f ms of wall clock), "
             "at most %s PINGREQs answered",
             count,
-            lag.worst_cpu * 1e3,
+            lag.worst_work,
             lag.worst * 1e3,
             answered,
         )
-        assert lag.worst_cpu < HELD_CPU, f"{count} connections held the loop {lag.worst_cpu * 1e3:.0f} ms of CPU"
+        assert 0 < lag.worst_work < FLOOD_WORK * count, f"{count} connections: {lag.worst_work} calls and loop passes"
         assert lag.worst < STALL, f"{count} connections stalled the loop {lag.worst * 1e3:.0f} ms"
         await until(lambda: not broker.link.live)
 
