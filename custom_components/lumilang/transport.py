@@ -93,7 +93,8 @@ class HaMqttTransport:
             payload = msg.payload if isinstance(msg.payload, str) else msg.payload.decode("utf8", "replace")
             cb(msg.topic, payload, msg.retain)
 
-        return await mqtt.async_subscribe(self.hass, topic, on_message, qos=1)
+        # As bytes: Home Assistant drops a message that is no UTF-8, and the panel still obeys such a line (HA-103).
+        return await mqtt.async_subscribe(self.hass, topic, on_message, qos=1, encoding=None)
 
     async def async_publish(self, topic: str, payload: str, retain: bool = False, qos: int = 1) -> None:
         _check(topic)

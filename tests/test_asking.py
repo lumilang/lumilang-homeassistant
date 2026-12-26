@@ -419,6 +419,8 @@ async def test_however_a_call_names_the_lock_it_asks(hass, mqtt_mock, panel_entr
         "branch": [{"choose": [], "default": [{"parallel": [{"repeat": {"count": 1, "sequence": UNLOCK}}]}]}],
         "kept_going": [{"action": "lock.unlock", "target": {"entity_id": "lock.side"}, "continue_on_error": True}],
         "variable": [{"variables": {"e": "lock.side"}}, {"action": "lock.unlock", "data": {"entity_id": "{{ e }}"}}],
+        "shouted": [{"action": "lock.unlock", "data": {"entity_id": "LOCK.Side"}}],
+        "shouted_all": [{"action": "lock.unlock", "data": {"entity_id": "ALL"}}],
         "core": [{"action": "homeassistant.turn_off", "target": {"entity_id": ["switch.fan", "lock.side"]}}],
     }
     panel = await show(panel_entry, ways)
@@ -428,6 +430,34 @@ async def test_however_a_call_names_the_lock_it_asks(hass, mqtt_mock, panel_entr
         press(hass, mqtt_mock, "no")
         await over(panel)  # "all" has two locks: the first no ends the tap, without a second question
         assert not calls and not toggles and not panel.asks.up, verb
+
+
+async def test_a_script_told_which_lock_asks_however_it_is_written(hass):
+    """@accept 4: a field a script passes on, and a scene's list, are read as Home Assistant reads an id."""
+    told = [{"action": "lock.unlock", "target": {"entity_id": "{{ door }}"}}]
+    assert await async_setup_component(hass, "script", {"script": {"enter": {"alias": "Enter", "sequence": told}}})
+    hass.states.async_set("lock.back", "locked")
+    for door in ("lock.front", "Lock.Front", " lock.front ", "switch.fan, lock.front"):
+        assert asking.called(hass, "script.enter", {}, {"door": door}) == {"lock.front": {"lock.front"}}, door
+    assert set(asking.called(hass, "script.enter", {}, {"door": "lock.back,lock.front"})) == {"lock.back", "lock.front"}
+    assert asking.called(hass, "scene.apply", {}, {"entities": {"COVER.garage": "open"}})
+    assert not asking.called(hass, "script.enter", {}, {"door": "the front, please"})
+
+
+async def test_a_call_without_a_context_is_refused_alone(hass, mqtt_mock, panel_entry):
+    """A no to it ends that call, and the next one is asked about again."""
+    panel = await show(panel_entry, UNLOCK)
+    calls = async_mock_service(hass, "lock", "unlock")
+    for answer in ("no", "yes"):
+        call = panel.asks.hass.services.async_call("lock", "unlock", {"entity_id": "lock.front"})
+        running = asyncio.create_task(call)
+        await asked(panel)
+        press(hass, mqtt_mock, answer)
+        await over(panel)
+        assert isinstance((await asyncio.gather(running, return_exceptions=True))[0], asking.Unconfirmed) == (
+            answer == "no"
+        )
+    assert len(calls) == 1
 
 
 async def test_a_mark_adds_a_question_and_nothing_takes_one_away(hass, mqtt_mock, panel_entry):
@@ -569,6 +599,11 @@ async def test_the_question_speaks_german_in_a_german_home(hass, mqtt_mock, pane
         ("dn/ctrl", "#x7 !TAP 120 80"),
         ("dn/ctrl", "!DOWN 120 80"),
         ("dn/ctrl", "SWIPE 1 1 90 90 200"),
+        # What the panel's parser takes as well (the firmware's ctrl_channel.c), quiet, so that it says nothing of it.
+        ("dn/ctrl", "!TAP120 80"),
+        ("dn/ctrl", "#a\tb !TAP 120 80"),
+        ("dn/ctrl", "!UPWARD"),
+        ("dn/ctrl", b"#\xff !TAP 120 80"),
         ("up/ctrl", "@@OK TAP 120 80"),
         ("up/ctrl", "@@TAPEND press=1 release=1"),
         ("up/ctrl", "@@SWIPEEND"),
@@ -604,6 +639,7 @@ async def test_a_press_that_may_stem_from_a_touch_from_afar_opens_nothing(hass, 
     await asked(panel)
     shown = question(mqtt_mock)
     assert set(keys(shown)) == {"no"} and any("operated from afar" in t for t in texts(shown["root"]))
+    assert keys(shown)["no"]["text"] == "OK"  # "Close" under a garage door's name would read as closing it
     press(hass, mqtt_mock, "no")
     await over(panel)
     assert not calls
@@ -616,7 +652,7 @@ async def test_other_control_lines_are_no_touch(hass, mqtt_mock, panel_entry):
     panel = await show(panel_entry, UNLOCK)
     tap(hass)
     await asked(panel)
-    for leaf, line in (("dn/ctrl", "ROTATE 90"), ("dn/ctrl", "UPLOAD x"), ("up/ctrl", "@@OK ROTATE 90")):
+    for leaf, line in (("dn/ctrl", "ROTATE 90"), ("dn/ctrl", "TAPE x"), ("up/ctrl", "@@OK ROTATE 90")):
         fire(hass, leaf, line)
     fire(hass, "dn/ctrl", "TAP 1 1", retain=True)  # an old one the broker kept
     press(hass, mqtt_mock, "yes")

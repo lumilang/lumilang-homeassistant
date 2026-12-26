@@ -163,7 +163,7 @@ def added(hass) -> list:
 
 
 def fire(hass, leaf: str, payload, retain: bool = False, panel: str = "disp-b2") -> None:
-    if not isinstance(payload, str):
+    if not isinstance(payload, (str, bytes)):
         payload = json.dumps(payload)
     async_fire_mqtt_message(hass, f"disp/{panel}/{leaf}", payload, retain=retain)
 

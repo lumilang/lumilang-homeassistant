@@ -185,8 +185,9 @@ def _named(hass: HomeAssistant, value: Any, aims: bool = False) -> list[str]:
     elif aims:
         found = _ENTITY.findall(value.lower()) or [er.async_resolve_entity_id(registry, value.strip()) or ""]
         return [e for e in found if e]
-    else:
-        found = [value] if _ENTITY.fullmatch(value) else [er.async_resolve_entity_id(registry, value) or ""]
+    else:  # as Home Assistant reads an id: in any case, several with commas between them
+        parts = [part.strip().lower() for part in value.split(",")]
+        found = parts if all(map(_ENTITY.fullmatch, parts)) else [er.async_resolve_entity_id(registry, value) or ""]
     return [e for e in found if e and (hass.states.get(e) or registry.async_get(e))]
 
 
@@ -206,7 +207,7 @@ def called(
     target, data = target if isinstance(target, (dict, Template)) else {}, data if isinstance(data, dict) else {}
     ids = [*_named(hass, target, isinstance(target, Template)), *_named(hass, data)]
     aimed = [part for part in (target, data) if isinstance(part, dict)]
-    if any(ENTITY_MATCH_ALL in _texts(part.get(ATTR_ENTITY_ID)) for part in aimed):
+    if any(ENTITY_MATCH_ALL in map(str.lower, _texts(part.get(ATTR_ENTITY_ID))) for part in aimed):
         ids += [e for e in hass.states.async_entity_ids() if _serves(hass, domain, e)]
     places = {key: found for key in _PLACES if (found := [t for part in aimed for t in _texts(part.get(key))])}
     if places:
@@ -382,9 +383,10 @@ class _Hass:
 
 
 # A touch sent from afar, as the panel's control channel carries it (the firmware's panel/CONTROL.md): the line that
-# asks for it, quiet and tagged ones too, and what the panel says of it.
+# asks for it, quiet and tagged ones too, and what the panel says of it. The panel's parser is loose, and this is as
+# loose: a tag ends at the first space whatever is in it, a number needs no space before it, UP is any word it begins.
 _STROKE = re.compile(
-    r"^\s*(?:#\S*\s+)?!?(?:TAP|DOWN|MOVE|UP|SWIPE)\b"
+    r"^\s*(?:#[^ ]*\s+)?!?(?:(?:TAP|DOWN|MOVE|SWIPE)(?![A-Za-z_])|UP)"
     r"|^\s*@@(?:TAPEND|SWIPEEND|SWIPEHOLD|ERR stroke|OK (?:TAP|DOWN|MOVE|UP|SWIPE)\b)",
     re.MULTILINE,
 )
@@ -424,7 +426,8 @@ class Asks:
             raise Unconfirmed("not_confirmed", service=service)
         for entity_id, reached in called(self._real, service, target, data).items():
             if not await self._async_ask(entity_id, service, data, reached, tap):
-                self._refused.add(tap)
+                if tap:  # a call without a context is a tap of its own: its no stops no other
+                    self._refused.add(tap)
                 raise Unconfirmed("not_confirmed", service=service)
 
     @callback
