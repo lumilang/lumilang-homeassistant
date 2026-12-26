@@ -732,7 +732,36 @@ async def test_a_panel_that_stopped_waiting_ends_its_card(hass, broker, guest):
     assert len(broker.secrets._hashes) == 1  # nothing was minted for a panel that is gone
 
 
-async def test_the_card_goes_when_the_window_ends(hass, broker, guest):
+async def test_a_code_that_ran_out_is_said_and_the_next_one_fills_the_same_dialog(hass, broker, guest):
+    with patch.object(discovery_lan, "WINDOW", 2.0):
+        panel, flow_id = await _card(hass, broker, guest)
+        await until(lambda: NEW not in hass.data[discovery_lan.LAN].waiting)
+        result, _body = await _try(hass, flow_id, panel.code, None)
+        assert result["errors"] == {"base": "join_expired"}
+        assert len(broker.secrets._hashes) == 1
+        await panel.close()
+        again = await guest()
+        await again.open()
+        await again.join()
+        await until(lambda: NEW in hass.data[discovery_lan.LAN].waiting)
+        assert [flow["flow_id"] for flow in cards(hass)] == [flow_id]
+        result, _body = await _try(hass, flow_id, again.code, again)
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_a_run_out_card_still_ends_when_its_panels_next_code_finds_no_seat(hass, broker, guest):
+    with patch.object(discovery_lan, "WINDOW", 2.0):
+        panel, _flow = await _card(hass, broker, guest)
+        await until(lambda: NEW not in hass.data[discovery_lan.LAN].waiting)
+        await panel.close()
+        with patch.object(discovery_lan.LanJoin, "_seat", return_value=False):
+            again = await guest()
+            await again.open()
+            await again.join()
+            await until(lambda: not cards(hass))
+
+
+async def test_the_card_goes_a_window_after_its_code_ran_out(hass, broker, guest):
     with patch.object(discovery_lan, "WINDOW", 0.2):
         await _card(hass, broker, guest)
         await until(lambda: not cards(hass))

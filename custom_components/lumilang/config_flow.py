@@ -354,7 +354,11 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
                 return self._create(user_input.get(CONF_AREA), name=user_input.get(CONF_NAME))
             elif answer is discovery_lan.JoinEnd.WRONG:
                 errors[CONF_CODE] = "code_wrong"
-            elif answer in (discovery_lan.JoinEnd.BUSY, discovery_lan.JoinEnd.ADDRESS):  # the card stays usable
+            elif answer in (
+                discovery_lan.JoinEnd.BUSY,
+                discovery_lan.JoinEnd.ADDRESS,
+                discovery_lan.JoinEnd.EXPIRED,
+            ):  # the card stays usable
                 errors["base"] = f"join_{answer.value}"
             else:
                 return self.async_abort(reason=f"join_{answer.value}")

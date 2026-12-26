@@ -100,6 +100,7 @@
       "shop_url_invalid": "Der Shop-Link muss mit https:// beginnen und darf keine Anmeldedaten enthalten. Korrigiere ihn oder lass ihn leer.",
       "cloud_insecure": "Einfaches http geht nur zu diesem Rechner oder deinem Heimnetz (private Adresse, localhost, ein .local-Name oder dein Tailscale-Tailnet). Nutze https für einen Dienst im Internet.",
       "code_wrong": "Der Code stimmte nicht. Sieh auf das Panel und gib den Code ein, den es jetzt zeigt: Nach drei falschen zeigt es einen neuen.",
+      "join_expired": "Der Code ist abgelaufen. Wähle am Panel Neuer Code und gib den neuen hier ein.",
       "join_busy": "Ein anderer Versuch, dieses Panel hinzuzufügen, läuft noch. Warte einen Moment und versuche es dann erneut.",
       "join_address": "Das Panel hat Home Assistant unter einer HTTPS-Adresse erreicht, die sich nicht bestätigen ließ. Trage diese Adresse unter Einstellungen → System → Netzwerk als Adresse im lokalen Netzwerk ein, oder gib am Panel die eigene Adresse von Home Assistant ein."
     },
