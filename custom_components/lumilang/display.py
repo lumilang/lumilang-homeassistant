@@ -23,7 +23,7 @@ class Display:
     touch: bool = True
     color: str = "rgb565"
     caps: frozenset[str] = frozenset()  # up/announce's `caps` (display-fleet DEV-18); none announced is none
-    card: str = ""  # a dashboard card (HA-110), no panel's glass: "one" screen, or "pages" with the dots' band
+    card: str = ""  # a dashboard card (HA-118), no panel's glass: "one" screen, or "pages" with the dots' band
 
     @property
     def paper(self) -> bool:

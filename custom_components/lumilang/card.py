@@ -1,10 +1,10 @@
-"""LumiLang screens as dashboard cards (HA-110): any signed-in user looks at one and presses on it, as themselves.
+"""LumiLang screens as dashboard cards (HA-118): any signed-in user looks at one and presses on it, as themselves.
 
 A card is a session, not a panel: `lumilang/card/open` compiles a screen for the card's own size and sends it as a
 panel's `dn/` messages; `lumilang/card/press` brings a tap back. Everything runs as the person looking: a value they
 may not read is never sent, an action runs in their context, and Home Assistant's own permission checks apply. What
 opens the home (`asks_first`) asks at every use; the question and its answer live here, in memory, once.
-"""  # @req HA-110
+"""  # @req HA-118
 
 from __future__ import annotations
 
@@ -227,7 +227,7 @@ class CardSession(TrySession):
         return {**screen, "bindings": kept, "document": document, "actions": actions, "state": state}
 
     def _drawn(self, screen: dict[str, Any]) -> set[str]:
-        """What a free drawing reads (HA-111): its keys belong to no tile of an entity."""
+        """What a free drawing reads (HA-119): its keys belong to no tile of an entity."""
         found: set[str] = set()
         free = {k: b for k, b in screen["bindings"].items() if k.split(".")[0] not in screen["tiles"]}
         for b in parse_bindings(self.hass, free):
@@ -563,7 +563,7 @@ async def ws_open(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
 async def _async_spec(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> dict[str, Any]:
-    """What the card shows; a draft (HA-111) only for an administrator, who makes them."""
+    """What the card shows; a draft (HA-119) only for an administrator, who makes them."""
     if "screen" in msg and msg["screen"] not in hass.data[DESIGNS] and connection.user.is_admin:
         drafts = hass.data[DRAFTS]
         if (found := await drafts.async_get(msg["screen"])) is not None:

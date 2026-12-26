@@ -387,7 +387,7 @@ async def test_removing_is_for_admins(hass, virtual_entry, ws, hass_read_only_ac
 # --- who may (#247) -------------------------------------------------------------------------------------------------
 
 OPEN_COMMANDS = {WS_CONNECT, WS_PUBLISH, WS_MIRROR, "lumilang/virtual/bundle"}
-# A dashboard card is any signed-in user's: what it shows and does is checked by that user's own rights (HA-110).
+# A dashboard card is any signed-in user's: what it shows and does is checked by that user's own rights (HA-118).
 CARD_COMMANDS = {"lumilang/card/renderer", "lumilang/card/open", "lumilang/card/press"}
 
 

@@ -1,9 +1,9 @@
-"""A screen from a sentence (HA-111): the person's own AI, asked over Home Assistant's AI Task, draws it.
+"""A screen from a sentence (HA-119): the person's own AI, asked over Home Assistant's AI Task, draws it.
 
 Nothing leaves before the person asks, and then only what Assist may see already goes to the AI they chose. The AI is
 given no tools and what it answers is not trusted: it names entities it was sent and actions from the table below, and
 this module writes every binding and every action itself. The answer is a draft; a dashboard saved with it keeps it.
-"""  # @req HA-111
+"""  # @req HA-119
 
 from __future__ import annotations
 

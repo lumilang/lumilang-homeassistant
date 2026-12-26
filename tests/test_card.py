@@ -1,4 +1,4 @@
-"""LumiLang screens as dashboard cards (HA-110): who sees what, who may press, and what asks first."""
+"""LumiLang screens as dashboard cards (HA-118): who sees what, who may press, and what asks first."""
 
 from __future__ import annotations
 

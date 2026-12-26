@@ -184,7 +184,7 @@ A panel's colour tokens: its `up/lumilang/theme` report's `contract: {version, c
 written from the vendored `data.js` by `scripts/lumilang_theme.py`). What it is sent keeps to them: a token it does not
 define is left out, one of its own is sent as the theme gives it. `panels/list` gives each panel's `theme_tokens`.
 
-### Cards (HA-110) and drawn screens (HA-111)
+### Cards (HA-118) and drawn screens (HA-119)
 
 `lumilang/card/*` is open to every signed-in user and works with that user's rights; `lumilang/draft/*` is an administrator's.
 
