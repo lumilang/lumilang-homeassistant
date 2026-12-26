@@ -62,6 +62,7 @@ from .const import (
 )
 from .designs import DESIGNS, board_ref
 from .messages import send_translated
+from .transport import read_announce
 
 _LOGGER = logging.getLogger(__name__)
 INSTALLS: HassKey[Installs] = HassKey(INSTALLS_KEY)
@@ -402,9 +403,9 @@ class Installs:
         One claim per id at a time; the reservation is used up and the ack sent only once adoption succeeded.
         """
         try:
-            announce = json.loads(payload)
-            claim = CLAIM(announce.get("claim")) if isinstance(announce, dict) else None
-        except (ValueError, vol.Invalid):
+            announce = read_announce(payload)
+            claim = CLAIM(announce.get("claim")) if announce is not None else None
+        except vol.Invalid:
             return False
         if claim is None or announce.get("id") != panel_id:
             return False

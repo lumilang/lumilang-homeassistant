@@ -105,7 +105,7 @@ class Exchange:
     def confirmed(self, tag: Any) -> bool:
         """Whether the panel's last answer proves it opened the login."""
         wanted = hmac.new(_key(self.secret, b"panel"), b"ok", "sha256").hexdigest()
-        return isinstance(tag, str) and hmac.compare_digest(tag.encode(), wanted.encode())
+        return isinstance(tag, str) and tag.isascii() and hmac.compare_digest(tag, wanted)
 
     def pairing_key(self) -> str:
         """What this server proves when the panel finds it again; both sides derive it, neither sends it."""

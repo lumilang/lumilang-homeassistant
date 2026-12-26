@@ -12,6 +12,7 @@ PINGREQ, PINGRESP, DISCONNECT = 12, 13, 14
 LEVEL_3_1_1 = 4
 ACCEPTED, UNACCEPTABLE_PROTOCOL, SERVER_UNAVAILABLE, NOT_AUTHORIZED = 0, 1, 3, 5
 SUBACK_FAILURE = 0x80
+MAX_FILTERS = 16  # of one SUBSCRIBE or UNSUBSCRIBE; the rest is not read, for a long list costs the loop its time
 REQUIRED_FLAGS = {PUBACK: 0, SUBSCRIBE: 2, UNSUBSCRIBE: 2, PINGREQ: 0, DISCONNECT: 0}
 
 
@@ -151,6 +152,8 @@ def read(packet: bytes) -> Packet:
         return Packet(PUBACK, packet_id)
     filters = []
     while body.at < len(body.data):
+        if len(filters) == MAX_FILTERS:
+            raise ValueError("too many filters")
         topic = body.text()
         qos = body.take(1)[0] if kind == SUBSCRIBE else 0
         if not topic or qos > 2:

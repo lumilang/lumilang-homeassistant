@@ -21,6 +21,7 @@ from collections import deque
 from collections.abc import Callable
 import contextlib
 from http import HTTPStatus
+import ipaddress
 import logging
 import re
 import time
@@ -37,17 +38,19 @@ from .wslink import PATH, SERVER_HEADER, SUBPROTOCOL, Secrets
 
 _LOGGER = logging.getLogger(__name__)
 MAX_PACKET = 64 * 1024  # bytes of one packet, either way; a longer one from a panel ends its connection
+MAX_GUEST_PACKET = 8 * 1024  # bytes of one from a guest: an announce is the longest it has to say
 MAX_LIVE = 64  # panels connected at once; the next gets "server unavailable"
 MAX_RETAINED = 32  # retained up/ topics one panel may hold; a further one is passed on live only, and logged
 MAX_RETAINED_BYTES = 256 * 1024  # bytes of those
 MAX_QUEUED = 256 * 1024  # bytes waiting to reach one panel; a panel that falls this far behind is disconnected
-MAX_SUBSCRIPTIONS = 16  # filters one connection holds; a SUBSCRIBE past them ends it
+MAX_SUBSCRIPTIONS = codec.MAX_FILTERS  # filters one connection holds; a SUBSCRIBE past them ends it
 WRITE_WITHIN = 10.0  # s one write to a panel may take before its connection is aborted
 CONNECT_MAX = 1024  # bytes of the first packet; a panel's CONNECT with its will is about 200
 CONNECT_WITHIN = 5.0  # s for it to arrive whole
 KEEPALIVE_MAX = 300  # s of silence allowed when a panel asks for none (0) or for more
 PACKET_RATE = 100.0  # packets a second one connection may send on average...
 PACKET_BURST = 400.0  # ...and at once; past that the connection ends
+GUEST_RATE, GUEST_BURST = 5.0, 40.0  # the same for a guest
 MAX_WAITING = 8  # sockets that have not yet sent a whole CONNECT; a ninth pushes out the oldest
 MAX_WAITING_PER_ADDRESS = 2
 BAD_LOGINS = 5  # refused or silent CONNECTs from one address within BAD_WINDOW s shut it for SHUT_FOR s
@@ -68,6 +71,15 @@ MAX_GUESTS = 8  # of each kind, so strangers never take the seats of the panels 
 MAX_GUESTS_PER_ADDRESS = 2
 GUEST_SPEAKS = 15.0  # s a guest has to say what it came for
 GUEST_FOR = 600.0  # s a guest stays signed in, busy or not
+
+
+def whose(address: str) -> str:
+    """What the limits count as one machine: an IPv4 address, or the IPv6 network whose addresses a host picks from."""
+    with contextlib.suppress(ValueError):
+        ip = ipaddress.ip_address(address.partition("%")[0])
+        if ip.version == 6:
+            return str(ip.ipv4_mapped or ipaddress.ip_network((ip, 64), strict=False).network_address)
+    return address
 
 
 class Ended(Exception):
@@ -233,7 +245,8 @@ class Panel:
         self.clean = False  # a DISCONNECT came, or a newer login replaced it: no will
         self.done = asyncio.Event()
         self.next_id = 0
-        self.tokens, self.counted = PACKET_BURST, time.monotonic()
+        self.rate, self.burst = (GUEST_RATE, GUEST_BURST) if guest else (PACKET_RATE, PACKET_BURST)
+        self.tokens, self.counted = self.burst, time.monotonic()
 
     def deliver(self, topic: str, payload: bytes, qos: int, retain: bool) -> None:
         granted = max(
@@ -247,10 +260,10 @@ class Panel:
 
     def _count(self) -> None:
         now = time.monotonic()
-        self.tokens = min(PACKET_BURST, self.tokens + (now - self.counted) * PACKET_RATE) - 1
+        self.tokens = min(self.burst, self.tokens + (now - self.counted) * self.rate) - 1
         self.counted = now
         if self.tokens < 0:
-            raise Ended(f"over {PACKET_RATE:.0f} packets a second")
+            raise (Misuse if self.guest else Ended)(f"over {self.rate:.0f} packets a second")
 
     async def run(self) -> None:
         own = f"{TOPIC_ROOT}/{self.id}/"
@@ -259,7 +272,7 @@ class Panel:
             within = self.keepalive
             if self.ends is not None:  # past it, the read times out at once
                 within = min(within, self.ends - asyncio.get_running_loop().time())
-            data = await self.connection.packet(MAX_PACKET, within)
+            data = await self.connection.packet(MAX_GUEST_PACKET if self.guest else MAX_PACKET, within)
             self._count()
             handled += 1
             if not handled % 8:
@@ -329,6 +342,7 @@ class Link:
         self.guest_listener: Callable[[str, bytes], None] | None = None  # the join alone hears a guest (SEC-36)
         self.retained: dict[str, tuple[bytes, int]] = {}
         self.waiting: deque[Connection] = deque()
+        self.pairing: set[str] = set()  # the ids of guests whose code is being checked (discovery_lan)
         self.bad: dict[str, list[float]] = {}  # address to the times of its recent refused or silent CONNECTs
         self.shut: dict[str, float] = {}  # address to the time it may connect again
         self.over_retained: set[str] = set()  # panels already warned of their retained limit
@@ -537,6 +551,9 @@ class Link:
                     await self._refuse(connection, login if isinstance(login, int) else codec.NOT_AUTHORIZED)
                 return
             panel_id = login.client_id if guest else topic_id(login)
+            if not guest and panel_id in self.pairing:  # its code is being checked: an older login does not end that
+                await self._refuse(connection, codec.SERVER_UNAVAILABLE)
+                return
             while old := self.live.get(panel_id):  # a newer login replaces it, and its will is not sent
                 if guest and not (old.guest and old.connection.address == address):
                     # a guest never pushes out a panel, nor a guest from elsewhere; the panel itself may be the one
@@ -576,14 +593,14 @@ class Link:
             connection.abort()
 
     async def _tcp_client(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
-        address = str((writer.get_extra_info("peername") or ("?",))[0])
+        address = whose(str((writer.get_extra_info("peername") or ("?",))[0]))
         if self._shut(address) or sum(c.address == address for c in self.waiting) >= MAX_WAITING_PER_ADDRESS:
             writer.transport.abort()
             return
         await self._serve(TcpConnection(reader, writer, address))
 
     async def handle(self, request: web.Request) -> web.StreamResponse:
-        address = request.remote or "?"
+        address = whose(request.remote or "?")
         if self._shut(address) or sum(c.address == address for c in self.waiting) >= MAX_WAITING_PER_ADDRESS:
             return web.Response(status=HTTPStatus.TOO_MANY_REQUESTS)
         ws = web.WebSocketResponse(protocols=(SUBPROTOCOL,), max_msg_size=MAX_PACKET + 8)

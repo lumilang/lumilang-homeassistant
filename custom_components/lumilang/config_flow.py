@@ -6,7 +6,6 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Mapping
 import contextlib
-import json
 import logging
 import math
 import re
@@ -97,10 +96,12 @@ from .spec import SpecError
 from .studio import CONF_STUDIO_ALLOWED, CONF_STUDIO_DOMAINS, STUDIO
 from .themes import THEMES
 from .transport import (
+    PANEL_ID,
     BrokerConfig,
     FleetTransport,
     HaMqttTransport,
     Transport,
+    read_announce,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -108,7 +109,6 @@ COLLECT_SECONDS = 2.0
 PROPOSE_SECONDS = 0.5  # the Add dialog's look at Home Assistant's MQTT: retained announces arrive at once
 PROPOSE_WAIT = 5.0  # s; an MQTT client that is not up yet must not hold the dialog
 HTTPS, HTTP = "https", "http"
-PANEL_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # one topic level: Home Assistant publishes under it
 SCREEN_KEYS = (CONF_TEMPLATE, "entities", "entity", "title")
 # HA's namespace for virtual panel ids: the relay lets a browser be no other.
 VIRTUAL_ID = re.compile(r"v\d{8}")
@@ -124,13 +124,8 @@ def parse_announce(topic: str, payload: Any) -> dict[str, Any] | None:
     parts = topic.split("/")
     if len(parts) != 4 or parts[0] != TOPIC_ROOT or parts[2:] != ["up", "announce"]:
         return None
-    if isinstance(payload, bytes):
-        payload = payload.decode("utf8", "replace")
-    try:
-        msg = json.loads(payload) if payload else None
-    except ValueError:
-        return None
-    if not isinstance(msg, dict) or msg.get("v") != 1 or msg.get("id", parts[1]) != parts[1]:
+    msg = read_announce(payload)
+    if msg is None or msg.get("v") != 1 or msg.get("id", parts[1]) != parts[1]:
         return None
     if PANEL_ID.fullmatch(parts[1]) is None:
         return None
@@ -349,7 +344,7 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors[CONF_CODE] = "code_wrong"
             elif isinstance(
                 answer := await discovery_lan.async_join(
-                    self.hass, self._announce["id"], code, user_input.get(CONF_CONNECTION) != HTTP
+                    self.hass, self._announce["id"], code, user_input.get(CONF_CONNECTION)
                 ),
                 str,
             ):

@@ -15,7 +15,8 @@ from typing import Any
 from unittest.mock import AsyncMock, patch
 
 from aiohttp import TCPConnector
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, UnknownFlow
+import orjson
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -419,6 +420,118 @@ async def test_a_code_crosses_the_wire_in_no_form(hass, broker, guest):
         assert (await task)["errors"] == {"code": "code_wrong"}
     assert seen[0].split(".")[1:3] != seen[1].split(".")[1:3]
     assert panel.code not in "".join(seen) + "".join(data.decode() for _t, data in broker.guests)
+
+
+@pytest.mark.parametrize("disk", [0, 0.1])
+async def test_a_panel_that_says_goodbye_at_once_is_added_all_the_same(hass, broker, guest, disk):
+    """The firmware ends its guest session with its last word on the way, while Home Assistant still saves."""
+    panel, flow_id = await _card(hass, broker, guest)
+    saved = wslink.Secrets.async_only
+
+    async def slow(self, *args):
+        await asyncio.sleep(disk)
+        await saved(self, *args)
+
+    with patch.object(wslink.Secrets, "async_only", slow):
+        task = hass.async_create_task(hass.config_entries.flow.async_configure(flow_id, {"code": panel.code}))
+        body = await panel.answer()
+        await panel.send(b"\xe0\x00")
+        assert (await task)["type"] is FlowResultType.CREATE_ENTRY
+    assert broker.secrets.verify(body["login"], body["password"]) and len(added(hass)) == 1
+
+
+async def test_a_dialog_closed_during_the_check_leaves_no_login(hass, broker, guest):
+    panel, flow_id = await _card(hass, broker, guest)
+    with patch.object(discovery_lan, "ENTRY_WITHIN", 0.05):
+        task = hass.async_create_task(hass.config_entries.flow.async_configure(flow_id, {"code": panel.code}))
+        sent = await panel.begun()
+        hass.config_entries.flow.async_abort(flow_id)
+        await panel.say({"ok": panel.exchange.open(sent) and panel.exchange.confirm()})
+        with pytest.raises(UnknownFlow):
+            await task
+        await until(lambda: len(broker.secrets._hashes) == 1)
+    assert not added(hass)
+    await panel.close()
+    await until(lambda: NEW not in broker.link.live)
+    assert await (await guest()).open() == b"\x20\x02\x00\x00"
+
+
+async def test_a_login_whose_entry_was_never_made_ends_at_the_next_start(hass, broker):
+    """Home Assistant stopped between the panel's last word and the entry."""
+    await broker.secrets.async_mint_paired("dfp_ffffffffffffffff", NEW, "00" * 32)
+    await broker.secrets.async_prune()
+    assert not broker.secrets.held(NEW) and len(broker.secrets._hashes) == 1
+
+
+async def test_an_older_login_does_not_end_a_check_at_work(hass, broker, guest):
+    """Over plain HTTP a stranger may have read it; the code gives the panel a new one and ends it."""
+    first = await _joined(hass, broker, guest)
+    panel = await guest()
+    assert await panel.open() == b"\x20\x02\x00\x00"
+    await panel.join()
+    await until(lambda: cards(hass))
+    task = hass.async_create_task(
+        hass.config_entries.flow.async_configure(cards(hass)[0]["flow_id"], {"code": panel.code})
+    )
+    await until(lambda: NEW in broker.link.pairing)
+    thief = Guest(broker, NEW)
+    thief.stream = await dial(broker)
+    await thief.send(connect(NEW, first["login"], first["password"]))
+    assert await thief.stream.readexactly(4) == NO_ROOM
+    await panel.answer()
+    assert (await task)["reason"] == "join_renewed"
+    assert not broker.secrets.verify(first["login"], first["password"])
+
+
+async def test_an_ignored_panel_may_show_its_code_again(hass, broker, guest):
+    panel, _flow = await _card(hass, broker, guest)
+    await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "ignore"}, data={"unique_id": NEW, "title": "x"}
+    )
+    await panel.close()
+    await until(lambda: NEW not in broker.link.live)
+    assert await (await guest()).open() == b"\x20\x02\x00\x00"
+
+
+@pytest.mark.parametrize("value", ["\ud800", 2**70, ["x"], "x" * 101], ids=["half a character", "huge", "list", "long"])
+@pytest.mark.parametrize("key", ["name", "fw"])
+async def test_an_announce_never_breaks_what_lists_or_stores_it(hass, broker, guest, key, value):
+    panel = await guest()
+    await panel.open()
+    said = {**ANNOUNCE, "id": NEW, "pair": 2, "nonce": panel.nonce, key: value}
+    await panel.send(subscribe(f"disp/{NEW}/dn/adopt", 1))
+    await panel.send(publish(f"disp/{NEW}/up/announce", json.dumps(said).encode()))
+    await asyncio.sleep(0.2)
+    for waiting in hass.data[discovery_lan.LAN].waiting.values():
+        assert key not in waiting.announce
+    orjson.dumps([flow["context"] for flow in cards(hass)])
+
+
+async def test_a_confirmation_that_is_no_tag_is_a_wrong_code(hass, broker, guest):
+    panel, flow_id = await _card(hass, broker, guest)
+    task = hass.async_create_task(hass.config_entries.flow.async_configure(flow_id, {"code": panel.code}))
+    await panel.begun()
+    await panel.say({"ok": "\ud800"})
+    assert (await task)["errors"] == {"code": "code_wrong"} and len(broker.secrets._hashes) == 1
+
+
+async def test_a_guest_costs_the_loop_little(hass, broker, guest):
+    """A packet longer than any announce ends it, as does a stream of small ones."""
+    for flood in ([b"\xa2" + b"\xff\x7f" + b"\0\1" + b"\0\1x" * 5461], [b"\xc0\x00"] * 60):
+        panel = await guest()
+        assert await panel.open() == b"\x20\x02\x00\x00"
+        for packet in flood:
+            with contextlib.suppress(ConnectionError):
+                await panel.send(packet)
+        assert await panel.closed()
+    with pytest.raises(ValueError, match="too many filters"):
+        codec.read(b"\xa2" + bytes([2 + 17 * 3]) + b"\0\1" + b"\0\1x" * 17)
+
+
+def test_one_machine_is_one_address_to_the_limits():
+    assert wslink_broker.whose("fd00:1:2:3:aaaa::1") == wslink_broker.whose("fd00:1:2:3::2%eth0") == "fd00:1:2:3::"
+    assert wslink_broker.whose("::ffff:192.0.2.7") == wslink_broker.whose("192.0.2.7") == "192.0.2.7"
+    assert wslink_broker.whose("?") == "?"
 
 
 async def test_a_login_the_panel_does_not_confirm_is_revoked(hass, broker, guest):

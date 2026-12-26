@@ -17,7 +17,7 @@ from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_mqtt_message
 
-from custom_components.lumilang import mqtt_codec as codec, wslink
+from custom_components.lumilang import mqtt_codec as codec, seen, wslink
 from custom_components.lumilang.config_flow import parse_announce
 from custom_components.lumilang.const import (
     CONF_ANNOUNCE,
@@ -130,6 +130,15 @@ async def test_a_topic_a_server_would_hang_up_over_is_never_sent(hass, mqtt_mock
 @pytest.mark.parametrize("panel_id", ["a\x01b", "a\x00", "a b", "+", "é", "x" * 65, ""], ids=ascii)
 def test_an_announce_under_an_id_that_makes_no_topic_is_no_panel(panel_id):
     assert parse_announce(f"disp/{panel_id}/up/announce", json.dumps({**ANNOUNCE, "id": panel_id})) is None
+
+
+async def test_a_panel_under_such_an_id_is_in_no_list(hass, mqtt_mock, broker):
+    """Added from there, Home Assistant would subscribe under it on the person's server."""
+    sightings = hass.data[seen.SEEN]
+    for panel_id in ("a\x01b", "a b", "x" * 65, "+"):
+        said = json.dumps({**ANNOUNCE, "id": panel_id, "remote": True})
+        sightings._on_message(f"disp/{panel_id}/up/announce", said, False, TRANSPORT_HA, None)
+    assert not sightings._seen
 
 
 def test_the_built_in_server_passes_on_no_control_character():

@@ -138,7 +138,7 @@ from .spec import (
 from .store_ports import missing_inputs, unmapped_state
 from .themes import STYLED, SUN, THEMES, styled as styled_colours
 from .tiles import TEXTS, WHILE_CAP, Entity, states_as_while
-from .transport import LEVEL, Transport
+from .transport import LEVEL, Transport, read_announce
 from .waits import WAITED, Waits, asks_change, key as busy_key
 from .write_out import Order, WriteOutError, async_write_out, needs_writing
 
@@ -449,11 +449,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
 
     @callback
     def _on_announce(self, payload: str, _retained: bool) -> None:
-        try:
-            msg = json.loads(payload) if payload else {}
-        except ValueError:
-            return
-        if isinstance(msg, dict) and msg.get("id", self.panel_id) == self.panel_id:
+        msg = read_announce(payload) if payload else {}
+        if msg is not None and msg.get("id", self.panel_id) == self.panel_id:
             before, classes = self.display, self.size_classes
             self._update(announce=msg)
             self._heard_ident(msg.get("ident"))

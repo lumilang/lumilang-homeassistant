@@ -18,9 +18,9 @@ import contextlib
 from dataclasses import dataclass, field
 from datetime import timedelta
 from enum import Enum
+from functools import partial
 import hashlib
 import hmac
-import json
 import logging
 import re
 import secrets
@@ -36,7 +36,8 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 
 from . import endpoints, pairing, wslink
-from .const import DOMAIN, TOPIC_ROOT, UP_ANNOUNCE
+from .const import CONF_LOGIN, DOMAIN, TOPIC_ROOT, UP_ANNOUNCE
+from .transport import read_announce, read_message
 
 _LOGGER = logging.getLogger(__name__)
 SERVICE = "_lumilang._tcp.local."
@@ -50,6 +51,7 @@ DN_VERIFY = "dn/verify"
 ANSWER_WITHIN = 10.0  # s the panel has to answer on up/adopt, each time
 WINDOW = 600.0  # s a card stays after the panel's last announce: the guest's own limit (wslink_broker.GUEST_FOR)
 GONE_FOR = 30.0  # s a panel may be away without a goodbye before its card goes: its Wi-Fi may come back
+ENTRY_WITHIN = 30.0  # s after the panel took its login until its entry must be there
 MAX_TRIES = 9  # codes tried at one panel within its window: three of its own codes, all typed wrong
 REFRESH = timedelta(minutes=5)  # how soon a changed address or certificate is announced
 MAX_PENDING = 8  # panels waiting for their code; a newcomer takes the place of one that left, never of one still here
@@ -84,6 +86,7 @@ class Waiting:
     panel: Any = field(repr=False)  # its connection: the nonce ends with it
     tries: int = 0
     joining: bool = False  # a code is being checked: a second one would end the first's card
+    over: bool = False  # it went or its time was up meanwhile: the card goes once the check has ended
     expire: CALLBACK_TYPE | None = None
     answer: asyncio.Future[dict[str, Any] | None] | None = field(default=None, repr=False)  # None: the panel went
 
@@ -118,6 +121,7 @@ class LanJoin:
             await self._store.async_save({"id": self.server_id})
         self.state.link.server_id = self.server_id
         self.state.link.guest_listener = self._heard
+        await self.state.secrets.async_prune()
         self.hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, self.async_announce)
         async_track_time_interval(self.hass, self.async_announce, REFRESH, cancel_on_shutdown=True)
         # The HTTP server listens only once Home Assistant has started, and a certificate is read from what it serves.
@@ -228,12 +232,11 @@ class LanJoin:
         """A guest's message; the broker let it publish only its own kinds."""
         parts = topic.split("/")
         panel_id, kind = parts[1], "/".join(parts[2:])
-        try:
-            message = json.loads(payload)
-        except ValueError:
-            return
+        message = (read_announce if kind == UP_ANNOUNCE else read_message)(payload)
         panel = self.state.link.live.get(panel_id)
-        if not isinstance(message, dict) or panel is None:
+        if kind == UP_ADOPT and message is None:
+            message = {}  # an answer that is none: a wrong code, not silence
+        if message is None or panel is None:
             return
         if kind == UP_VERIFY and isinstance(nonce := message.get("nonce"), str) and NONCE.fullmatch(nonce):
             self.hass.async_create_task(self._prove(panel_id, nonce, panel.connection), f"{DOMAIN} verify")
@@ -246,7 +249,12 @@ class LanJoin:
             waiting.answer.set_result(message)
         elif kind == UP_ANNOUNCE:
             nonce = message.pop("nonce", None)
-            if message.pop("pair", None) == PAIR and isinstance(nonce, str) and NONCE.fullmatch(nonce):
+            if (
+                message.get("v") == 1
+                and message.pop("pair", None) == PAIR
+                and isinstance(nonce, str)
+                and NONCE.fullmatch(nonce)
+            ):
                 self._announced(panel_id, {**message, "id": panel_id}, nonce)
             else:
                 _LOGGER.debug("%s joins in a way this version does not speak: its firmware needs an update", panel_id)
@@ -306,9 +314,13 @@ class LanJoin:
     @callback
     def drop(self, panel_id: str) -> None:
         """The panel stopped waiting: its card goes."""
-        if (waiting := self.waiting.pop(panel_id, None)) is None:
+        if (waiting := self.waiting.get(panel_id)) is None:
             return
         self._cancel(waiting)
+        if waiting.joining:  # its flow is at work: ended under it, a login could stay with no entry
+            waiting.over = True
+            return
+        del self.waiting[panel_id]
         flows = self.hass.config_entries.flow
         for flow in flows.async_progress_by_handler(DOMAIN, match_context={"unique_id": panel_id}):
             if flow["context"].get("source") == "integration_discovery":
@@ -332,19 +344,19 @@ class LanJoin:
         waiting = self.waiting.get(panel_id)
         return self.beside is not None and waiting is not None and waiting.announce.get("tls") is not True
 
-    async def _address(self, waiting: Waiting, secure: bool) -> endpoints.Endpoint | None:
-        """The address the panel keeps: the one it came through when that is HTTPS, else the one the person picked."""
-        if waiting.announce.get("tls") is not True:
-            return self.beside if secure and self.beside is not None else self.own
+    def _address(self, waiting: Waiting, connection: str | None) -> endpoints.Endpoint | None:
+        """The address the panel keeps, always one Home Assistant knows as its own: what the panel came through may be
+        a stranger's relay, whose address and certificate would stay with the panel. A pick of HTTPS is never answered
+        with HTTP."""
+        if waiting.announce.get("tls") is not True and connection != "https":
+            return self.own if connection == "http" or self.beside is None else self.beside
         host = endpoints.split_address(waiting.panel.connection.host)
         for known in (self.own, self.beside):
             if known is not None and known.tls and host == (known.host, known.port):
                 return known
-        # an address typed on the panel that Home Assistant's settings do not name: shown to be this server, or not kept
-        found = await endpoints.async_reached(self.hass, self.server_id, *host) if host else None
-        return found or (self.own if self.own is not None and self.own.tls else None)
+        return next((known for known in (self.beside, self.own) if known is not None and known.tls), None)
 
-    async def async_join(self, panel_id: str, code: str, secure: bool = True) -> str | JoinEnd:
+    async def async_join(self, panel_id: str, code: str, connection: str | None = None) -> str | JoinEnd:
         """The login for a panel that showed this code, or why there is none."""
         waiting = self.waiting.get(panel_id)
         if waiting is None or not self._here(panel_id, waiting):
@@ -352,15 +364,19 @@ class LanJoin:
         if waiting.joining:
             return JoinEnd.BUSY
         waiting.joining = True
+        self.state.link.pairing.add(panel_id)
         try:
-            where = await self._address(waiting, secure)
+            where = self._address(waiting, connection)
             return JoinEnd.ADDRESS if where is None else await self._join(panel_id, code, waiting, where)
         finally:
             waiting.joining = False
+            self.state.link.pairing.discard(panel_id)
+            if waiting.over and self.waiting.get(panel_id) is waiting:
+                self.hass.loop.call_soon(self.drop, panel_id)  # after the flow has taken this answer
 
     async def _join(self, panel_id: str, code: str, waiting: Waiting, where: endpoints.Endpoint) -> str | JoinEnd:
         if waiting.tries >= MAX_TRIES:
-            self.drop(panel_id)
+            waiting.over = True
             return JoinEnd.TRIES
         waiting.tries += 1
         exchange = pairing.Exchange(code, panel_id, self.server_id, waiting.nonce)
@@ -381,18 +397,26 @@ class LanJoin:
                 await self.state.secrets.async_revoke(account)
         if not confirmed:
             return JoinEnd.GONE if answer is None else JoinEnd.WRONG
-        await self.state.secrets.async_only(account, panel_id)
-        if self.waiting.get(panel_id) is waiting:
+        if self.waiting.get(panel_id) is waiting:  # before anything is awaited: the panel says goodbye now
             del self.waiting[panel_id]
         self._cancel(waiting)
+        self.state.link.pairing.discard(panel_id)  # it signs in with the new login next
         async_dispatcher_send(self.hass, SIGNAL_WAITING)
+        async_call_later(self.hass, ENTRY_WITHIN, partial(self._settle, account, panel_id))
+        await self.state.secrets.async_only(account, panel_id)
         return account
 
+    async def _settle(self, account: str, panel_id: str, _now: Any) -> None:
+        """The dialog was closed while the panel checked the code: no entry came of it, so its login ends too."""
+        if not any(entry.data.get(CONF_LOGIN) == account for entry in self.hass.config_entries.async_entries(DOMAIN)):
+            await self.state.secrets.async_revoke(account)
+            await self.state.link.async_close(panel_id)
 
-async def async_join(hass: HomeAssistant, panel_id: str, code: str, secure: bool = True) -> str | JoinEnd:
+
+async def async_join(hass: HomeAssistant, panel_id: str, code: str, connection: str | None = None) -> str | JoinEnd:
     """LanJoin.async_join; the panel counts as gone when the LAN join is off."""
     join = hass.data.get(LAN)
-    return JoinEnd.GONE if join is None else await join.async_join(panel_id, code, secure)
+    return JoinEnd.GONE if join is None else await join.async_join(panel_id, code, connection)
 
 
 def reached_over_both(hass: HomeAssistant, panel_id: str) -> bool:

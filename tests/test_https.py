@@ -253,27 +253,43 @@ async def test_a_proxy_that_leads_to_another_server_is_not_offered(hass, join, f
     assert join.beside is None and "tls" not in announced(zeroconf_records)
 
 
-async def test_an_address_typed_on_the_panel_is_kept_once_it_is_shown_to_be_this_server(
-    hass, broker, join, front, authority
-):
-    """Home Assistant's settings name no HTTPS address; the panel came through one all the same."""
-    context, _pin = authority.certificate_for("localhost", trusted=True)
-    await front.serve(context)
-    assert join.beside is None
+@pytest.mark.parametrize("own", [False, True], ids=["behind a proxy", "its own port"])
+async def test_a_relay_never_gets_its_own_address_or_certificate_kept(hass, broker, join, front, authority, own):
+    """The review's finding: a stranger's HTTPS port that passes everything on answers with this server's id too."""
+    good, pin = authority.certificate_for("localhost", trusted=False)
+    await front.serve(good)
+    if own:
+        hass.config.api.use_ssl, hass.config.api.port = True, front.port
+        await join.async_announce()
+    else:
+        await _beside(hass, join, front)
+    relay = Front(broker.port)
+    await relay.serve(authority.certificate_for("localhost", trusted=False)[0])
     panel = HttpsGuest(broker, NEW)
-    panel.port = front.port
+    panel.port = relay.port
     body = await _paired(hass, panel)
-    assert body["uri"] == f"wss://localhost:{front.port}{wslink.PATH}" and body["tls"] == "name:localhost"
+    await relay.stop()
+    assert f":{front.port}/" in body["uri"] and body["tls"] == f"pin:{pin}"
+
+
+async def test_https_once_picked_is_never_answered_with_http(hass, broker, join, front, authority, guest):
+    """The proxy went away between the form and its answer."""
+    await front.serve(authority.certificate_for("localhost", trusted=False)[0])
+    await _beside(hass, join, front)
+    panel = await guest()
+    card = await _card_of(hass, panel)
+    await front.stop()
+    await join.async_announce()
+    assert await join.async_join(NEW, panel.code, "https") is JoinEnd.ADDRESS and cards(hass) == [card]
 
 
 async def test_a_panel_on_https_is_never_handed_a_plain_address(hass, broker, join, front, authority):
-    """Nothing shows the address it came through to be this server's, and the port of its own is plain."""
+    """Home Assistant's settings name no HTTPS address, and what the panel came through may be a stranger's."""
     context, _pin = authority.certificate_for("localhost", trusted=True)
     await front.serve(context)
     panel = HttpsGuest(broker, NEW)
     panel.port = front.port
     await _card_of(hass, panel)
-    join.state.link.server_id = "another"
     assert await join.async_join(NEW, panel.code) is JoinEnd.ADDRESS
     assert not [
         login for login in broker.secrets._hashes if login.startswith("dfp_") and login != "dfp_00112233445566aa"

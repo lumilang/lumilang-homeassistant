@@ -20,6 +20,7 @@ import secrets as rng
 from typing import Any
 
 from homeassistant.components import network
+from homeassistant.config_entries import SOURCE_IGNORE, ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
@@ -131,8 +132,13 @@ class Secrets:
             return client_id in self._bound.values()
         if client_id in self._bound.values() or client_id in self._hashes:
             return True
-        entry = self._hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, client_id)
+        entry = self._entry(client_id)
         return entry is not None and entry.data.get(CONF_LOGIN) != account
+
+    def _entry(self, client_id: str) -> ConfigEntry | None:
+        """The entry of an added panel; an ignored one is not added, and may still show its code."""
+        entry = self._hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, client_id)
+        return None if entry is None or entry.source == SOURCE_IGNORE else entry
 
     def bound(self, account: str) -> str | None:
         return self._bound.get(account)
@@ -141,11 +147,11 @@ class Secrets:
         """A topic id some login or configured panel holds: never a guest's (SEC-36)."""
         if client_id in self._hashes or client_id in self._bound.values():
             return True
-        return self._hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, client_id) is not None
+        return self._entry(client_id) is not None
 
     def may_pair_again(self, client_id: str) -> bool:
         """An added board's id, whose code may give its entry a new login; never a browser's or a fleet broker's."""
-        entry = self._hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, client_id)
+        entry = self._entry(client_id)
         kind = entry.data.get(CONF_TRANSPORT, TRANSPORT_HA) if entry is not None else None
         return kind in (TRANSPORT_WS, TRANSPORT_HA) and CONF_PANEL_ID in entry.data
 
@@ -168,6 +174,14 @@ class Secrets:
         for other in [one for one, bound in self._bound.items() if bound == client_id and one != account]:
             self._drop(other)
         await self._async_save()
+
+    async def async_prune(self) -> None:
+        """End the login of a panel that joined with its code but has no entry: Home Assistant stopped in between."""
+        used = {entry.data.get(CONF_LOGIN) for entry in self._hass.config_entries.async_entries(DOMAIN)}
+        if left := [account for account in self._keys if account not in used]:
+            for account in left:
+                self._drop(account)
+            await self._async_save()
 
     async def async_renew(self, account: str) -> str | None:
         """A second secret for a login others may have seen (an install link's); the first one ends when the panel

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
+import json
 import logging
 import re
 import ssl
@@ -12,13 +13,16 @@ from typing import Any, Protocol
 
 from homeassistant.components import mqtt
 from homeassistant.core import HomeAssistant, callback
+import orjson
 
 from . import messages
 from .const import DOMAIN, TOPIC_ROOT
 
 _LOGGER = logging.getLogger(__name__)
 
+PANEL_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # one topic level: Home Assistant subscribes and publishes under it
 LEVEL = re.compile(r"[A-Za-z0-9_.:-]{1,64}")  # one level of a topic Home Assistant publishes to a panel's server
+SHOWN, SHOWN_MAX = ("name", "board", "model", "fw"), 100  # what lists and cards show of an announce, and how long
 TOPIC = re.compile(rf"{TOPIC_ROOT}(?:/{LEVEL.pattern}){{1,8}}")
 
 type MessageCallback = Callable[[str, str, bool], None]
@@ -43,6 +47,26 @@ def _check(topic: str) -> None:
     panel names some of them itself (an output), and the connection is every MQTT device's, not only its own."""
     if TOPIC.fullmatch(topic) is None:
         raise messages.error("topic_refused", topic=topic.encode("unicode_escape").decode()[:120])
+
+
+def read_message(payload: str | bytes) -> dict[str, Any] | None:
+    """The JSON object a panel sent, or None where Home Assistant could not write it down again (half a character, a
+    number past 64 bits): one such value in an entry or a card would fail whatever is saved or listed with it."""
+    try:
+        message = json.loads(payload)
+        orjson.dumps(message)
+    except (ValueError, TypeError, RecursionError):  # orjson's own error is a TypeError
+        return None
+    return message if isinstance(message, dict) else None
+
+
+def read_announce(payload: str | bytes) -> dict[str, Any] | None:
+    """An announce, less what it calls itself where that is no text to show."""
+    if (announce := read_message(payload)) is not None:
+        for key in SHOWN:
+            if key in announce and not (isinstance(announce[key], str) and len(announce[key]) <= SHOWN_MAX):
+                del announce[key]
+    return announce
 
 
 class HaMqttTransport:

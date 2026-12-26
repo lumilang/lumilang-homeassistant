@@ -6,7 +6,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
-import json
 import logging
 from typing import Any
 
@@ -51,7 +50,7 @@ from .const import (
     UP_STATUS,
 )
 from .messages import send_translated
-from .transport import BrokerConfig, Transport
+from .transport import PANEL_ID, BrokerConfig, Transport, read_announce
 
 _LOGGER = logging.getLogger(__name__)
 SEEN: HassKey[Sightings] = HassKey(f"{DOMAIN}_seen")
@@ -140,6 +139,8 @@ class Sightings:
         parts = topic.split("/")
         if len(parts) != 4 or not payload:  # an empty retained payload is a forgotten panel's
             return
+        if PANEL_ID.fullmatch(parts[1]) is None:  # Home Assistant subscribes and publishes under it
+            return
         s = self._seen.get(parts[1])
         if s is not None and not retained and (s.via, s.broker) != (via, broker):  # it speaks on another server now
             s.cancel_grace()
@@ -154,11 +155,8 @@ class Sightings:
                     s.grace_timer = async_call_later(self.hass, ANNOUNCE_GRACE + 1, partial(self._grace_over, s))
         leaf = "/".join(parts[2:])
         if leaf == UP_ANNOUNCE:
-            try:
-                msg = json.loads(payload)
-            except ValueError:
-                msg = None
-            ok = isinstance(msg, dict) and msg.get("id", parts[1]) == parts[1]
+            msg = read_announce(payload)
+            ok = msg is not None and msg.get("id", parts[1]) == parts[1]
             s.unreadable = None if ok and msg.get("v") == 1 else ("version" if ok else "unreadable")
             s.announce = {**msg, "id": parts[1]} if ok else None
             s.cancel_grace()
