@@ -40,7 +40,8 @@ jobs:
         working-directory: ffa
       - run: |
           python -m venv /tmp/ha
-          /tmp/ha/bin/pip install -q homeassistant==2026.9.4 home-assistant-frontend==20260826.7 -r harness/requirements.txt \
+          # numpy: demo's camera imports it, and without it Home Assistant has none of the lights the story maps.
+          /tmp/ha/bin/pip install -q homeassistant==2026.9.4 home-assistant-frontend==20260826.7 numpy -r harness/requirements.txt \
             -c https://raw.githubusercontent.com/home-assistant/core/2026.9.4/homeassistant/package_constraints.txt
           /tmp/ha/bin/playwright install --with-deps --only-shell chromium
       - run: scripts/store-e2e.sh 2026.9.4

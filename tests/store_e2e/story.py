@@ -425,6 +425,9 @@ class Story:
 
     # -- setup ------------------------------------------------------------------------------------------------------
 
+    def _entities(self) -> set[str]:
+        return {s["entity_id"] for s in self.ha.rest("GET", "/api/states")}
+
     def setup_home(self) -> None:
         """Anna's home: three template sensors, a new virtual panel open in its own 480x480 tab, and the store and
         cloud addresses set to the test hub (the only hub this HA may know)."""
@@ -446,10 +449,11 @@ class Story:
         entry = done["result"]["entry_id"]
         for step, key in (("store", "store_url"), ("cloud", "cloud_url")):
             options(self.ha, entry, step, {key: self.hub.url})
-        states = {s["entity_id"].split(".")[0] for s in self.ha.rest("GET", "/api/states")}
-        assert FENCED_DOMAIN not in states and {T_C, T_F, HUM} <= {
-            s["entity_id"] for s in self.ha.rest("GET", "/api/states")
-        }
+        needed = {T_C, T_F, HUM, LAMP, OUTSIDE}
+        entities = until(lambda: (e := self._entities()) >= needed and e, 30) or self._entities()
+        if missing := needed - entities:
+            raise SystemExit(f"Home Assistant lacks {', '.join(sorted(missing))}: did demo load (ha.log)?")
+        assert FENCED_DOMAIN not in {e.split(".")[0] for e in entities}
         self.panel = self.ctx.new_page()
         self.panel.set_viewport_size({"width": 480, "height": 480})
         self.panel.goto(f"{self.stack.url}/lumilang?panel={self.vp}")
