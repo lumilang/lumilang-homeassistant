@@ -1,0 +1,480 @@
+/* A LumiLang screen as a dashboard card (HA-110): the picture, its presses and what is said when there is none.
+ * lumilang.js loads this file when the first such card is on a page. Everything runs as the signed-in person
+ * (card.py); this side draws, asks Home Assistant's own question where told to, and sends a press back. */
+const WS = { renderer: "lumilang/card/renderer", open: "lumilang/card/open", press: "lumilang/card/press" };
+const NEAR = "200px";          // a card this close to the page's edge is drawn already
+const SETTLE_MS = 1500;        // drawing goes on this long after the last change, press or moving frame
+const IDLE_MS = 1000;          // then once a second, for a clock
+const RESIZE_MS = 300;         // the size has to rest this long before the screen is made anew
+const PRESS_MS = 90;           // a finger that scrolls has moved by then: its touch never reaches the screen
+const MOVE_PX = 8;
+const VARS = ["primary-color", "lovelace-background", "primary-background-color", "ha-card-background", "card-background-color",
+    "secondary-background-color", "ha-card-border-color", "divider-color", "primary-text-color", "secondary-text-color", "success-color",
+    "warning-color", "error-color", "state-light-active-color", "state-climate-heat-color", "state-climate-cool-color",
+    "state-fan-active-color", "state-cover-active-color"];
+
+const YES = { open_cover: "yes_open", open_valve: "yes_open", open: "yes_open", close_cover: "yes_close", close_valve: "yes_close", unlock: "yes_unlock", lock: "yes_lock" };
+
+const renderers = new WeakMap();   // connection -> the engine's folder and version
+const modules = new Map();
+
+/* The engine, fetched and compiled once a page however many cards draw with it. */
+async function engine(conn) {
+    if (!renderers.has(conn)) {
+        const asked = conn.sendMessagePromise({ type: WS.renderer });
+        renderers.set(conn, asked);
+        asked.catch(() => renderers.delete(conn));
+    }
+    const { url, fw } = await renderers.get(conn);
+    if (!modules.has(url)) {
+        const wasm = fetch(`${url}render.wasm`).then((r) => { if (!r.ok) throw new Error(`render.wasm ${r.status}`); return r.arrayBuffer(); })
+            .then((b) => WebAssembly.compile(b));
+        modules.set(url, Promise.all([import(`${url}panel.js`), wasm]));
+        modules.get(url).catch(() => modules.delete(url));
+    }
+    const [{ startPanel }, module] = await modules.get(url);
+    return { startPanel, module, fw };
+}
+
+/* A CSS colour as #rrggbb over `under`; null for what is no colour (a gradient, a picture) or lets nearly all through. */
+const pixel = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+function solid(colour, under) {
+    if (!colour) return null;
+    const read = () => { const d = pixel.getImageData(0, 0, 1, 1).data; return d; };
+    pixel.clearRect(0, 0, 1, 1);
+    pixel.fillStyle = "rgba(0,0,0,0)";
+    pixel.fillStyle = colour;
+    pixel.fillRect(0, 0, 1, 1);
+    if (read()[3] < 26) return null;
+    pixel.clearRect(0, 0, 1, 1);
+    if (under) { pixel.fillStyle = under; pixel.fillRect(0, 0, 1, 1); }
+    pixel.fillStyle = colour;
+    pixel.fillRect(0, 0, 1, 1);
+    return `#${[...read().slice(0, 3)].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
+const heightOf = (n) => 64 * n - 8;   // Home Assistant's grid: rows of 56 px, 8 px apart
+
+export class CardView {
+    /* `host`: the card's element; `root`: where this draws; `say(key, vars)`: its texts in the person's language. */
+    constructor(host, root, say) {
+        this.host = host;
+        this.say = say;
+        this.session = crypto.randomUUID?.() ?? `card-${Date.now()}-${Math.random()}`;
+        root.innerHTML = `<style>
+            :host { display: block; height: 100%; }
+            ha-card { display: block; position: relative; height: 100%; min-height: var(--least, 0); overflow: hidden; box-sizing: border-box; }
+            canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; outline: none; }
+            canvas[hidden] { display: none; }
+            canvas:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+            .off canvas { opacity: .4; }
+            .over { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px 16px;
+                box-sizing: border-box; text-align: center; color: var(--secondary-text-color); font-size: 14px; line-height: 1.4; }
+            .over:empty { display: none; }
+            .note { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 12px; font-size: 12px; line-height: 1.35; color: var(--primary-text-color);
+                background: var(--card-background-color); border-top: 1px solid var(--divider-color); }
+            .note:empty { display: none; }
+            ul { list-style: none; margin: 0; padding: 0; width: 100%; overflow: auto; }
+            li button { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; align-items: center; border: 0; background: none; font: inherit;
+                color: var(--primary-text-color); cursor: pointer; text-align: left; }
+            .probe { display: none; }
+        </style><ha-card><canvas tabindex="0" role="group" hidden></canvas><div class="over" role="status"></div><div class="note" role="status"></div><span class="probe"></span></ha-card>`;
+        const $ = (q) => root.querySelector(q);
+        [this.card, this.canvas, this.over, this.note, this.probe] = ["ha-card", "canvas", ".over", ".note", ".probe"].map($);
+        this.config = {};
+        this.panel = null;
+        this.seen = false;
+        this.gen = 0;
+        this.caps = [];
+        this.draws = 0;   // engine calls, for the tests
+        this.sizes = new ResizeObserver(() => this.resized());
+        this.near = new IntersectionObserver((es) => this.visible(es.at(-1).isIntersecting), { rootMargin: NEAR });
+        this.onTab = () => this.wake();
+        this.onLost = () => this.lost(true);
+        this.onReady = () => { this.lost(false); this.open(); };
+        this.pointers();
+    }
+
+    // --- the card's life ------------------------------------------------------------------
+
+    configure(config) {
+        const was = JSON.stringify(this.config);
+        this.config = config;
+        this.card.style.setProperty("--least", this.host.layout === "grid" ? "0" : `${heightOf(this.host.getGridOptions().rows)}px`);
+        if (this.live && was !== JSON.stringify(config)) this.open();
+    }
+
+    hass(hass) {
+        const first = !this.h;
+        this.h = hass;
+        if (this.live && (first || this.themes !== hass.themes || this.dark !== hass.themes?.darkMode)) {
+            this.themes = hass.themes;
+            this.dark = hass.themes?.darkMode;
+            // The theme's variables are on the page once Home Assistant has painted it.
+            requestAnimationFrame(() => (first ? this.open() : this.repaint()));
+        }
+    }
+
+    connect() {
+        this.live = true;
+        this.sizes.observe(this.card);
+        this.near.observe(this.host);
+        document.addEventListener("visibilitychange", this.onTab);
+        this.styled = new MutationObserver(() => this.repaint());
+        this.styled.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
+        if (this.h) this.open();
+    }
+
+    disconnect() {
+        this.live = false;
+        this.gen += 1;
+        this.sizes.disconnect();
+        this.near.disconnect();
+        this.styled?.disconnect();
+        document.removeEventListener("visibilitychange", this.onTab);
+        this.listen(null);
+        this.close();
+        this.panel?.close();
+        this.panel = null;
+        clearTimeout(this.resting);
+        clearTimeout(this.idle);
+        cancelAnimationFrame(this.raf);
+        this.raf = 0;
+    }
+
+    listen(conn) {
+        if (this.conn === conn) return;
+        this.conn?.removeEventListener("disconnected", this.onLost);
+        this.conn?.removeEventListener("ready", this.onReady);
+        this.conn = conn;
+        conn?.addEventListener("disconnected", this.onLost);
+        conn?.addEventListener("ready", this.onReady);
+    }
+
+    lost(lost) {
+        this.away = lost;
+        this.card.classList.toggle("off", lost);
+        if (lost) this.unsub = null;   // the subscription went with the connection
+        this.showNote();
+    }
+
+    // --- the screen -----------------------------------------------------------------------
+
+    get size() {
+        return { w: Math.max(120, Math.min(2400, this.card.clientWidth)), h: Math.max(48, Math.min(2400, this.card.clientHeight)) };
+    }
+
+    resized() {
+        clearTimeout(this.resting);
+        this.resting = setTimeout(() => {
+            const now = this.size;
+            if (this.live && this.card.clientWidth && (now.w !== this.glass?.w || now.h !== this.glass?.h)) this.open();
+        }, this.glass ? RESIZE_MS : 0);
+    }
+
+    theme() {
+        const read = (name) => { this.probe.style.color = ""; this.probe.style.color = `var(--${name}, transparent)`; return getComputedStyle(this.probe).color; };
+        const vars = {};
+        const page = solid(read("primary-background-color")) || "#ffffff";
+        for (const name of VARS) { const c = solid(read(name), page); if (c) vars[name] = c; }
+        // What the card really stands on, a theme's own card background included, however it is written.
+        const card = solid(getComputedStyle(this.card).backgroundColor, page);
+        if (card) vars["ha-card-background"] = card;
+        return { mode: this.h.themes?.darkMode ? "dark" : "light", vars };
+    }
+
+    repaint() {
+        clearTimeout(this.painting);
+        this.painting = setTimeout(() => {
+            if (this.live && this.shownTheme && JSON.stringify(this.theme()) !== this.shownTheme) this.open();
+        }, 100);
+    }
+
+    close() {
+        const u = this.unsub;
+        this.unsub = null;
+        u?.().catch?.(() => {});
+    }
+
+    text(key, vars) { this.over.replaceChildren(document.createTextNode(key ? this.say(key, vars) : "")); }
+
+    async open() {
+        const gen = ++this.gen, c = this.config, h = this.h;
+        if (!this.live || !h) return;
+        this.listen(h.connection);
+        if (!c.screen && !(c.ready && c.entities?.length)) { this.close(); this.canvas.hidden = true; return this.text("card_empty"); }
+        if (this.canvas.hidden) this.text("card_loading");
+        if (!this.card.clientWidth) { this.glass = null; return; }   // not laid out yet: resized() opens it
+        let glass = this.size;
+        let made;
+        try {
+            made = await engine(h.connection);
+        } catch (e) {
+            if (gen === this.gen) this.plain(e);
+            return;
+        }
+        if (gen !== this.gen) return;
+        glass = this.size;   // as it is now: fetching the engine took a while
+        const same = this.panel && this.glass?.w === glass.w && this.glass?.h === glass.h;
+        const old = same ? null : this.panel;
+        this.glass = glass;
+        try {
+            const panel = same ? this.panel : await this.start(made, glass);
+            if (gen !== this.gen) { if (panel !== this.panel) panel.close(); return; }
+            this.panel = panel;
+            old?.close();
+            const theme = this.theme();
+            this.shownTheme = JSON.stringify(theme);
+            this.shownCard = theme.vars["ha-card-background"];
+            this.close();
+            const unsub = await h.connection.subscribeMessage((ev) => { if (gen === this.gen) this.event(ev); }, {
+                type: WS.open, session: this.session, glass, theme, caps: this.caps, own_colours: c.colours === "own",
+                ...(c.screen ? { screen: c.screen } : { ready: c.ready, entities: c.entities }),
+            }, { resubscribe: false });
+            if (gen !== this.gen) return unsub().catch(() => {});
+            this.unsub = unsub;
+        } catch (e) {
+            if (gen === this.gen) this.text("card_failed", { error: e?.message || e?.code || String(e) });
+        }
+    }
+
+    /* One engine for this card. The page's shared engine (WEB-23) takes this place behind the same calls once released. */
+    async start({ startPanel, module, fw }, { w, h }) {
+        let told = null;
+        const transport = {
+            connect: async ({ onConnect }) => { onConnect(); },
+            publish: (leaf, payload) => {
+                if (leaf === "announce") this.caps = JSON.parse(payload).caps;
+                if (leaf === "lumilang/emit" && told === this.panel) this.emit(payload);
+                return true;
+            },
+            close() {},
+        };
+        const panel = await startPanel({ module, transport, id: "card", fw, display: { w, h, dpi: 119, shape: "rect" } });
+        told = panel;
+        return panel;
+    }
+
+    event(ev) {
+        if (ev.leaf) {
+            if (ev.leaf === "dn/lumilang/theme") return;   // its colours are in the document
+            this.panel?.receive(ev.leaf.slice(3), ev.payload);
+            if (ev.leaf === "dn/lumilang/doc") this.names(ev.payload);
+            this.wake();
+        } else if (ev.deleted) {
+            this.canvas.hidden = true;
+            this.text("card_deleted");
+        } else if (ev.gone) {
+            this.gone = ev.gone;
+            this.none = ev.all;
+            if (ev.all) { this.canvas.hidden = true; this.text("card_gone", { name: ev.gone.join(", ") }); }
+            this.showNote();
+        } else if (ev.confirm) {
+            this.ask(ev.confirm);
+        } else if (ev.say) {
+            this.toast(this.say(`say_${ev.say}`, ev.with));
+        } else if (ev.error) {
+            this.canvas.hidden = true;
+            this.text("card_failed", { error: ev.error });
+        }
+    }
+
+    showNote() {
+        this.note.textContent = this.away ? this.say("card_reconnecting") : this.gone?.length && !this.none ? this.say("card_gone", { name: this.gone.join(", ") }) : "";
+    }
+
+    /* A screen reader and the keyboard get the devices' names and states, and Home Assistant's own dialog for them. */
+    names() {
+        const name = (id) => { const s = this.h.states[id]; return s ? `${s.attributes.friendly_name || id}: ${this.h.formatEntityState?.(s) ?? s.state}` : id; };
+        this.canvas.setAttribute("aria-label", (this.config.entities || []).map(name).join(", ") || "LumiLang");
+    }
+
+    toast(message) { this.fire("hass-notification", { message }); }
+    fire(type, detail) { this.host.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true, detail })); }
+
+    /* Home Assistant's own dialog. A yes counts for this question only; card.py keeps the time. */
+    async ask({ id, does, name, seconds }) {
+        const text = this.say(`ask_${does}`, { name });
+        const helpers = await window.loadCardHelpers?.();
+        let yes = false;
+        const until = performance.now() + seconds * 1000;
+        if (helpers?.showConfirmationDialog) yes = await helpers.showConfirmationDialog(this.host, { title: text, confirmText: this.say(YES[does] ?? "ask_yes"), dismissText: this.say("cancel") });
+        else yes = window.confirm(text);
+        if (yes && performance.now() < until) this.send({ confirm: id });
+        else if (yes) this.toast(this.say("say_too_late"));
+    }
+
+    emit(payload) {
+        if (this.muted || this.away) return;
+        this.send({ payload });
+    }
+
+    send(what) {
+        this.conn?.sendMessagePromise({ type: WS.press, session: this.session, ...what }).catch(() => this.toast(this.say("say_press_failed")));
+    }
+
+    /* No engine: the devices by name, each opening Home Assistant's own dialog. */
+    plain(error) {
+        console.warn("LumiLang: no engine", error);
+        this.canvas.hidden = true;
+        this.text("card_no_engine");
+        const list = document.createElement("ul");
+        for (const entityId of this.config.entities || []) {
+            const s = this.h.states[entityId], li = document.createElement("li"), b = document.createElement("button");
+            b.append(s?.attributes.friendly_name || entityId, Object.assign(document.createElement("span"), { textContent: s ? this.h.formatEntityState?.(s) ?? s.state : "" }));
+            b.onclick = () => this.fire("hass-more-info", { entityId });
+            li.append(b);
+            list.append(li);
+        }
+        if (list.children.length) this.over.append(list);
+    }
+
+    // --- drawing: nothing while out of sight, once a second while at rest ----------------------
+
+    visible(seen) {
+        this.seen = seen;
+        this.wake();
+    }
+
+    get shows() { return this.live && this.seen && !document.hidden && this.panel; }
+
+    wake() {
+        this.until = performance.now() + SETTLE_MS;
+        clearTimeout(this.idle);
+        if (this.shows && !this.raf) this.raf = requestAnimationFrame((t) => this.step(t));
+    }
+
+    async step(now) {
+        const panel = this.panel;
+        if (!this.shows) { this.raf = 0; this.last = null; return; }
+        try {
+            this.draws += 1;
+            // A press begins now, however long nothing was drawn: the pause before it is no part of how long it is held.
+            const most = now - (this.touched ?? -1e9) < 500 ? 50 : 1000;
+            const f = await panel.frame(Math.max(1, Math.min(most, now - (this.last ?? now - 16))));
+            this.last = now;
+            if (f && panel === this.panel) {
+                this.paint(f);
+                this.until = Math.max(this.until, performance.now() + 250);
+            }
+        } catch (e) {
+            console.warn("LumiLang: frame", e);
+        }
+        if (performance.now() < this.until) { this.raf = requestAnimationFrame((t) => this.step(t)); return; }
+        this.raf = 0;
+        this.idle = setTimeout(() => { if (this.shows && !this.raf) this.raf = requestAnimationFrame((t) => this.step(t)); }, IDLE_MS);
+    }
+
+    paint({ image, dirty, w, h }) {
+        const c = this.canvas;
+        if (c.width !== w || c.height !== h) [c.width, c.height] = [w, h];
+        const [x, y, dw, dh] = c.hidden ? [0, 0, w, h] : dirty;
+        c.getContext("2d").putImageData(this.clear(image, x, y, dw, dh), x, y);
+        if (c.hidden && !this.none) { c.hidden = false; this.text(""); }
+    }
+
+    /* The drawn part, clear wherever the engine drew nothing but the card's own colour: the card shows through, in the
+     * theme's exact colour (the engine draws in 16 bits) or its picture. A copy: the engine goes on drawing over its own. */
+    clear(image, x, y, dw, dh) {
+        const from = new Uint32Array(image.data.buffer, image.data.byteOffset, image.width * image.height), out = new ImageData(dw, dh);
+        const to = new Uint32Array(out.data.buffer), ground = this.ground(from[0]);
+        for (let r = 0; r < dh; r++) {
+            const at = (y + r) * image.width + x;
+            for (let i = 0; i < dw; i++) { const p = from[at + i]; to[r * dw + i] = p === ground ? 0 : p; }
+        }
+        return out;
+    }
+
+    /* The colour in the picture's corner, where it is the card's (each channel within what 16 bits round off), else none. */
+    ground(corner) {
+        const want = this.config.colours !== "own" && this.shownCard;
+        if (!want) return null;
+        const near = [0, 8, 16].every((s, i) => Math.abs(((corner >>> s) & 255) - parseInt(want.slice(1 + 2 * i, 3 + 2 * i), 16)) <= 8);
+        return near ? corner : null;
+    }
+
+    // --- a finger -----------------------------------------------------------------------------
+
+    pointers() {
+        const c = this.canvas;
+        const at = (e) => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+        const touch = (xy, down) => { if (this.panel) { this.touched = performance.now(); this.panel.touch(...xy, down); this.wake(); } };
+        let held = null;   // {id, from, now, down, timer}
+        const press = () => { if (held && !held.down) { held.down = true; touch(held.from, true); if (held.now !== held.from) touch(held.now, true); } };
+        c.addEventListener("pointerdown", (e) => {
+            if (e.button || held || this.away) return;
+            const xy = at(e);
+            this.muted = false;
+            held = { id: e.pointerId, from: xy, now: xy, x: e.clientX, down: false };
+            c.setPointerCapture(e.pointerId);
+            if (e.pointerType === "mouse") press(); else held.timer = setTimeout(press, PRESS_MS);
+        });
+        c.addEventListener("pointermove", (e) => {
+            if (held?.id !== e.pointerId) return;
+            held.now = at(e);
+            if (Math.abs(e.clientX - held.x) > MOVE_PX) press();
+            if (held.down) touch(held.now, true);
+        });
+        const end = (e) => {
+            if (held?.id !== e.pointerId) return;
+            clearTimeout(held.timer);
+            const was = held;
+            if (e.type === "pointerup") { press(); touch(at(e), false); } else if (was.down) { this.muted = true; touch([-1000, -1000], true); touch([-1000, -1000], false); }
+            held = null;
+        };
+        c.addEventListener("pointerup", end);
+        c.addEventListener("pointercancel", end);
+        c.addEventListener("keydown", (e) => {
+            const first = this.config.entities?.[0];
+            if (first && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); this.fire("hass-more-info", { entityId: first }); }
+        });
+    }
+}
+
+// --- what fits a home ---------------------------------------------------------------------------
+
+const OPENS = ["garage", "gate", "door", "window"];
+const READY_OF = { light: "lights", cover: "blinds", climate: "heating", media_player: "music" };
+export const READY = { lights: ["light", 3], blinds: ["cover", 3], heating: ["climate", 1], music: ["media_player", 1] };
+
+const areaOf = (hass, id) => { const e = hass.entities?.[id]; return e?.area_id || hass.devices?.[e?.device_id]?.area_id || null; };
+const shown = (hass, id) => { const e = hass.entities?.[id]; return !e?.hidden && !e?.entity_category; };
+
+/* Whether a ready screen may offer this device by itself: never what opens the home. */
+export function suits(hass, id) {
+    const s = hass.states[id];
+    return Boolean(s && READY_OF[id.split(".")[0]] && shown(hass, id) && !OPENS.includes(s.attributes.device_class));
+}
+
+/* A room's devices, a few of each kind, in the order a hand reaches for them. */
+export function roomOf(hass, area) {
+    const all = Object.keys(hass.states).filter((id) => suits(hass, id) && areaOf(hass, id) === area);
+    const of = (d, n) => all.filter((id) => id.startsWith(`${d}.`)).slice(0, n);
+    return [...of("light", 2), ...of("cover", 1), ...of("climate", 1), ...of("media_player", 1)];
+}
+
+export function bestRoom(hass) {
+    const areas = Object.keys(hass.areas || {}).map((id) => ({ id, name: hass.areas[id].name, has: roomOf(hass, id) }));
+    return areas.filter((a) => a.has.length >= 3).sort((a, b) => b.has.length - a.has.length || a.name.localeCompare(b.name))[0] || null;
+}
+
+/* The devices a ready screen starts with: `first`, then others of its kind in its room, then at home. */
+export function devicesFor(hass, ready, first = null) {
+    if (ready === "room") return (first ? roomOf(hass, areaOf(hass, first)) : bestRoom(hass)?.has) || [];
+    const [domain, most] = READY[ready];
+    const all = Object.keys(hass.states).filter((id) => id.startsWith(`${domain}.`) && suits(hass, id)).sort();
+    if (first) return [first];
+    const room = bestRoom(hass)?.id, here = all.filter((id) => areaOf(hass, id) === room);
+    return (here.length ? here : all).slice(0, most);
+}
+
+export function suggest(hass, entityId, type, say) {
+    if (!suits(hass, entityId)) return null;
+    const ready = READY_OF[entityId.split(".")[0]], out = [{ label: say(`ready_${ready}`), config: { type, ready, entities: [entityId] } }];
+    const room = roomOf(hass, areaOf(hass, entityId));
+    if (room.length >= 3) {
+        const mine = room.includes(entityId) ? room : [entityId, ...room].slice(0, 6);
+        out.push({ label: hass.areas?.[areaOf(hass, entityId)]?.name || say("ready_room"), config: { type, ready: "room", entities: mine } });
+    }
+    return out;
+}

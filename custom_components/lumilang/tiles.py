@@ -309,6 +309,7 @@ class Build:
     page: bool = False  # alone on a glass wider than a round face (a focus page): a thermostat's page form, HA-46
     script: dict[str, Any] | None = None  # a script's own {service, fields} (calls.script_service), where HA has it
     dpi: int = 160
+    card: bool = False  # on a dashboard card (HA-110): Home Assistant asks what a panel's own sheet would
 
     def __post_init__(self) -> None:
         self.name = icons.face(self.name)
@@ -677,6 +678,27 @@ NAME_TWO_LINES_PX = 52
 LABEL_PX = 14
 GLYPH_EM = 0.62
 _TRANSPORT = _keys(_key("prev", "skip-back", "prev"), _key("pp", "{pp}", "pp"), _key("next", "skip-forward", "next"))
+_STOP_MARK = {"type": "box", "width": "3mm", "height": "3mm"}  # the icon font has no stop sign: a square
+_STOP_MARK |= {"style": {"background-color": "fg", "border-radius": "0.5mm"}}
+_HALT = {"type": "col", "id": "halt", "class": "feature", "justify": "center", "align": "center"}
+_HALT |= {"children": [_STOP_MARK], "on": {"tap": "halt"}, "hidden": "{no_halt > 0}"}  # it cannot be stopped
+
+
+def _across(*parts: dict[str, Any]) -> dict[str, Any]:
+    """A dashboard card's row of controls, sharing its whole width as Home Assistant's tile features do."""
+    return _row(*({**p, "width": "fill"} for p in parts), width="fill")
+
+
+_SHUTTER = _across(_key("raise", "caret-up", "raise"), _HALT, _key("lower", "caret-down", "lower"))
+_PLAYER = _across(_key("prev", "skip-back", "prev"), _key("pp", "{pp}", "pp"), _key("next", "skip-forward", "next"))
+CARD_MODES = 4  # a card's thermostat shows this many modes as keys; the sheet behind its icon has them all
+
+
+def _mode(i: int) -> dict[str, Any]:
+    key = {"type": "button", "id": f"mode{i}", "class": "key", "width": "fill", "text": {"param": f"m{i}"}}
+    return key | {"on": {"tap": f"o{i}"}, "checked": f"{{sel == {i}}}", "hidden": f"{{modes < {i + 1}}}"}
+
+
 # The setpoint, its decimals fixed by `step` so the number keeps its place (SPEC.md UI-7); the state line says °C.
 _SP = {
     "type": "label",
@@ -1389,6 +1411,31 @@ COMPONENTS: dict[str, dict[str, Any]] = {
             **_TAP,
         ),
     },
+    # On a dashboard card (HA-110), Home Assistant's own arrangement: the name, then rows of controls across the card.
+    "card_blind": {"params": {**_NAMED, "no_halt": 0}, "root": _featured(_chip(), _SHUTTER, **_TAP)},
+    "card_blind_rail": {
+        "params": {**_NAMED, **_RANGE, "fill": "fill", "no_halt": 0},
+        "root": _featured(_chip(), _SHUTTER, _rail("lvl", {"param": "fill"}), **_TAP),
+    },
+    "card_climate": {
+        "params": {**_CLIMATE, "modes": 0, **{f"m{i}": "" for i in range(CARD_MODES)}},
+        "root": _featured(_chip(opens=True), _across(_setpoint("-"), _SP, _setpoint("+"))),
+    },
+    "card_climate_modes": {
+        "params": {**_CLIMATE, "modes": 0, **{f"m{i}": "" for i in range(CARD_MODES)}},
+        "root": _featured(
+            _chip(opens=True),
+            _across(_setpoint("-"), _SP, _setpoint("+")),
+            _row(*(_mode(i) for i in range(CARD_MODES)), width="fill"),
+        ),
+    },
+    "card_media": {"params": _NAMED, "root": _featured(_art(), _PLAYER, top=_TITLE)},
+    "card_media_volume": {
+        "params": {**_NAMED, **_RANGE},
+        "root": _featured(
+            _art(), _PLAYER, _row({**_VOLUME, "class": "glyph"}, _rail("vol"), width="fill"), top=_TITLE
+        ),
+    },
     # A 2x1 blind: position and tilt side by side in one feature row, so tilt survives two rows of room.
     "blind_pair": {
         "params": {**_NAMED, **_RANGE, "fill": "fill", "pos_text": None, "tilt_text": None},
@@ -1601,7 +1648,8 @@ BESIDE_MM = {"climate": 34.0, "media": 35.0, "vacuum": 35.0, "timer": 22.0}
 NAME_MIN_MM = 10.0  # beside its keys, a name narrower than this is cut to a letter or two: the tile goes plain
 CHIP_MM = float(CLASSES["chip"]["width"].removesuffix("mm"))
 # Two sliders can't sit beside a name: a blind keeps its feature row below it; nor can a week.
-for _name in ("blind", "blind_pair", "week", "week_side"):
+_CARD = [n for n in ROWS if n.startswith("card_")]  # a dashboard card's features are always across it, never beside
+for _name in ("blind", "blind_pair", "week", "week_side", *_CARD):
     COMPONENTS.pop(f"{_name}_row", None)
     ROWS.pop(_name, None)
 # In a cell taller than its parts a stacked tile keeps them in its middle, as a one-row tile does.
@@ -1958,6 +2006,27 @@ _COVER_RAILS = (  # (attribute, service, field, the supported_features bit that 
 )
 
 
+COVER_KEYS, COVER_STOP = (1, 2), 8  # OPEN and CLOSE, and STOP, of CoverEntityFeature
+
+
+def _shutter(b: Build, t: Tile) -> Tile:
+    """A blind on a card: its keys, each doing what it shows whatever the blind does now, and its position."""
+    e = b.entity
+    slides = b.size == "2x2" and e.attributes.get("current_position") is not None and _supports(e, 4)
+    parts = [_level(b, "lvl", *_COVER_RAILS[0][:3])] if slides else []
+    t = _as(t, "card_blind_rail" if slides else "card_blind", *parts, **({"fill": "fill_shade"} if slides else {}))
+    if _supports(e, COVER_STOP):
+        t.actions[b.key("halt")] = _call(b, "cover.stop_cover")
+    else:
+        t.node["no_halt"] = 1
+    t.actions |= {
+        b.key("raise"): _call(b, "cover.open_cover"),
+        b.key("lower"): _call(b, "cover.close_cover"),
+    }
+    t.rows = 3 if slides else 2
+    return t
+
+
 def cover(b: Build, span: int) -> Tile:
     t = toggle(b, span)
     e = b.entity.entity_id
@@ -1969,6 +2038,8 @@ def cover(b: Build, span: int) -> Tile:
             f"{{% if s != 'closed' and {pos} is not none %}} · " + _pct(b, pos) + "{% endif %}",
         )
     }
+    if b.card and _controls(b) and all(_supports(b.entity, bit) for bit in COVER_KEYS):
+        return _shutter(b, t)
     rails = [r[:3] for r in _COVER_RAILS if b.entity.attributes.get(r[0]) is not None and _supports(b.entity, r[3])]
     if not rails or not _controls(b):
         return t
@@ -1989,7 +2060,7 @@ def cover(b: Build, span: int) -> Tile:
 def lock(b: Build, span: int) -> Tile:
     e = b.entity.entity_id
     t = toggle(b, span)
-    if b.tap != "toggle":
+    if b.tap != "toggle" or b.card:  # a card's lock asks in Home Assistant's own dialog (card.py), not in a sheet
         return t
     t = _as(t, "guard")
     # Locked, the tap only opened the confirm; anything else, it locks.
@@ -2379,9 +2450,16 @@ def climate(b: Build, span: int) -> Tile:
         keys = _sp_keys(b, lo, hi, step)
         t = _add(t, _option_sheet(b, modes, labels, service, mode_field, keys, len(modes) > 1))
         return _climate_page(b, t, modes, labels, step) if b.page else t
+    if b.card:
+        t.node["type"] = "card_climate"
     if len(modes) < 2:
         return t
-    return _add(t, _option_sheet(b, modes, labels, service, mode_field))
+    t = _add(t, _option_sheet(b, modes, labels, service, mode_field))
+    if b.card and b.size == "2x2":
+        t.node |= {"type": "card_climate_modes", "modes": min(len(modes), CARD_MODES)}
+        t.node |= {f"m{i}": labels.get(m, m) for i, m in enumerate(modes[:CARD_MODES])}
+        t.rows = 3
+    return t
 
 
 MODE_KEY_MM = 16.0  # a thermostat page's mode key: room for "Heat/Cool"
@@ -2509,7 +2587,8 @@ def media(b: Build, span: int) -> Tile:
                 "data": {"volume_level": "{{ (value | float(0)) / 100 }}"},
             }
         ]
-    t = Tile(_instance(b, "media_tall" if tall else "media"), bindings, actions, rows=3 if tall else 2)
+    form = ("card_media_volume" if tall else "card_media") if b.card else "media_tall" if tall else "media"
+    t = Tile(_instance(b, form), bindings, actions, rows=3 if tall else 2)
     return _add(t, _tone(b))
 
 

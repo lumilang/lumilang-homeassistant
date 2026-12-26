@@ -1,0 +1,220 @@
+"""LumiLang screens as dashboard cards (HA-110): who sees what, who may press, and what asks first."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from homeassistant.auth.models import Group, User
+from homeassistant.auth.permissions import PolicyPermissions
+from homeassistant.core import HomeAssistant
+from homeassistant.setup import async_setup_component
+import pytest
+from pytest_homeassistant_custom_component.common import async_mock_service
+
+from custom_components.lumilang import card, tiles
+from custom_components.lumilang.const import DOMAIN
+
+GLASS = {"w": 360, "h": 182}  # three of Home Assistant's rows, less the card's frame
+BLIND = {"supported_features": 15, "current_position": 40, "friendly_name": "Front blinds"}
+SESSION = "card-0001"
+
+
+@pytest.fixture
+async def home(hass: HomeAssistant) -> HomeAssistant:
+    assert await async_setup_component(hass, DOMAIN, {})
+    hass.states.async_set("cover.front", "open", BLIND)
+    hass.states.async_set("cover.garage", "closed", {**BLIND, "device_class": "garage", "friendly_name": "Garage door"})
+    hass.states.async_set(
+        "light.sofa", "on", {"supported_color_modes": ["brightness"], "brightness": 128, "friendly_name": "Sofa"}
+    )
+    hass.states.async_set("light.secret", "on", {"supported_color_modes": ["onoff"], "friendly_name": "Hidden lamp"})
+    await hass.async_block_till_done()
+    return hass
+
+
+class Card:
+    """One card over a real WebSocket connection."""
+
+    def __init__(self, client: Any) -> None:
+        self.client = client
+        self.events: list[dict[str, Any]] = []
+        self.early: list[dict[str, Any]] = []
+
+    async def open(self, **what: Any) -> None:
+        await self.client.send_json_auto_id(
+            {"type": "lumilang/card/open", "session": SESSION, "glass": GLASS, "caps": ["mdi", "while"], **what}
+        )
+        assert (await self.client.receive_json())["success"]
+
+    async def until(self, want: Any) -> dict[str, Any]:
+        for _ in range(12):
+            event = self.early.pop(0) if self.early else (await self.client.receive_json(timeout=5))["event"]
+            self.events.append(event)
+            if want(event):
+                return event
+        raise AssertionError(self.events)
+
+    async def leaf(self, leaf: str) -> Any:
+        return json.loads((await self.until(lambda e: e.get("leaf") == leaf))["payload"])
+
+    async def send(self, **what: Any) -> None:
+        await self.client.send_json_auto_id({"type": "lumilang/card/press", "session": SESSION, **what})
+        while "event" in (got := await self.client.receive_json(timeout=5)):
+            self.early.append(got["event"])
+        assert got["success"], got
+
+    async def press(self, verb: str, **more: Any) -> None:
+        await self.send(payload=json.dumps({"doc": "x", "v": verb, **more}))
+
+    async def yes(self, token: str) -> None:
+        await self.send(confirm=token)
+
+
+def limit(user: User, policy: dict[str, Any]) -> None:
+    """The user is no admin and has only `policy`."""
+    user.groups = [Group(name="limited", policy=policy, id="limited")]
+    user.invalidate_cache()
+    user.mock_policy = policy
+    user._permissions = PolicyPermissions(policy, None)
+
+
+async def test_a_blind_is_keys_and_a_slider(home: HomeAssistant, hass_ws_client: Any) -> None:
+    c = Card(await hass_ws_client(home))
+    await c.open(ready="blinds", entities=["cover.front"])
+    doc, state = await c.leaf("dn/lumilang/doc"), await c.leaf("dn/lumilang/state")
+    assert "card_blind_rail" in json.dumps(doc)
+    assert state["t0.lvl"] == 40
+    moved = async_mock_service(home, "cover", "open_cover")
+    await c.press("t0.raise")
+    await home.async_block_till_done()
+    assert [call.data["entity_id"] for call in moved] == [["cover.front"]]
+    assert moved[0].context.user_id  # the person's own, never the integration's
+
+
+async def test_a_change_follows(home: HomeAssistant, hass_ws_client: Any) -> None:
+    c = Card(await hass_ws_client(home))
+    await c.open(ready="blinds", entities=["cover.front"])
+    await c.leaf("dn/lumilang/state")
+    home.states.async_set("cover.front", "open", {**BLIND, "current_position": 70})
+    assert (await c.leaf("dn/lumilang/patch"))["t0.lvl"] == 70
+
+
+async def test_what_opens_the_home_asks_once(home: HomeAssistant, hass_ws_client: Any) -> None:
+    opened = async_mock_service(home, "cover", "open_cover")
+    c = Card(await hass_ws_client(home))
+    await c.open(ready="blinds", entities=["cover.garage"])
+    await c.leaf("dn/lumilang/state")
+    await c.press("t0.raise")
+    asked = (await c.until(lambda e: "confirm" in e))["confirm"]
+    assert (asked["does"], asked["name"]) == ("open_cover", "Garage door")
+    assert not opened
+    await c.yes("not-the-token")
+    assert (await c.until(lambda e: "say" in e))["say"] == "too_late"
+    await c.yes(asked["id"])  # a wrong answer ended the question
+    assert (await c.until(lambda e: "say" in e))["say"] == "too_late"
+    await c.press("t0.raise")
+    asked = (await c.until(lambda e: "confirm" in e))["confirm"]
+    await c.yes(asked["id"])
+    await home.async_block_till_done()
+    assert len(opened) == 1
+    await c.yes(asked["id"])  # once
+    assert (await c.until(lambda e: "say" in e))["say"] == "too_late"
+    assert len(opened) == 1
+
+
+async def test_a_late_yes_does_nothing(home: HomeAssistant, hass_ws_client: Any, monkeypatch: Any) -> None:
+    opened = async_mock_service(home, "cover", "open_cover")
+    monkeypatch.setattr(card, "ASK_S", -1.0)
+    c = Card(await hass_ws_client(home))
+    await c.open(ready="blinds", entities=["cover.garage"])
+    await c.leaf("dn/lumilang/state")
+    await c.press("t0.raise")
+    asked = (await c.until(lambda e: "confirm" in e))["confirm"]
+    await c.yes(asked["id"])
+    assert (await c.until(lambda e: "say" in e))["say"] == "too_late"
+    assert not opened
+
+
+async def test_stopping_never_asks(home: HomeAssistant, hass_ws_client: Any) -> None:
+    halted = async_mock_service(home, "cover", "stop_cover")
+    c = Card(await hass_ws_client(home))
+    await c.open(ready="blinds", entities=["cover.garage"])
+    await c.leaf("dn/lumilang/state")
+    await c.press("t0.halt")
+    await home.async_block_till_done()
+    assert len(halted) == 1
+
+
+async def test_a_value_the_person_may_not_read_is_never_sent(
+    home: HomeAssistant, hass_ws_client: Any, hass_admin_user: User
+) -> None:
+    limit(hass_admin_user, {"entities": {"entity_ids": {"light.sofa": True}}})
+    c = Card(await hass_ws_client(home))
+    await c.open(ready="lights", entities=["light.sofa", "light.secret"])
+    doc = await c.leaf("dn/lumilang/doc")
+    state = await c.leaf("dn/lumilang/state")
+    said = json.dumps(c.events) + json.dumps(doc) + json.dumps(state)
+    assert "t0.on" in state and not any(k.startswith("t1.") for k in state)
+    assert "Hidden lamp" not in said and "secret" not in said
+    home.states.async_set("light.secret", "off", {"friendly_name": "Hidden lamp"})
+    home.states.async_set("light.sofa", "off", {"supported_color_modes": ["brightness"], "friendly_name": "Sofa"})
+    patch = await c.leaf("dn/lumilang/patch")
+    assert patch["t0.on"] == 0 and not any(k.startswith("t1.") for k in patch)
+
+
+async def test_who_may_only_look_is_told(home: HomeAssistant, hass_ws_client: Any, hass_admin_user: User) -> None:
+    turned = async_mock_service(home, "light", "turn_off")
+    limit(hass_admin_user, {"entities": {"entity_ids": {"light.sofa": {"read": True}}}})
+    c = Card(await hass_ws_client(home))
+    await c.open(ready="lights", entities=["light.sofa"])
+    await c.leaf("dn/lumilang/state")
+    await c.press("t0.tap", value=0)
+    said = await c.until(lambda e: "say" in e)
+    assert said == {"say": "not_allowed", "with": {"name": "Sofa"}}
+    assert not turned
+
+
+async def test_a_device_that_is_gone_and_a_screen_that_is_gone(home: HomeAssistant, hass_ws_client: Any) -> None:
+    c = Card(await hass_ws_client(home))
+    await c.open(ready="blinds", entities=["cover.living_room_blinds"])
+    assert (await c.until(lambda e: "gone" in e)) == {"gone": ["Living room blinds"], "all": True}
+    d = Card(await hass_ws_client(home))
+    await d.open(screen="nothing")
+    assert (await d.until(lambda e: "deleted" in e))["deleted"]
+
+
+async def test_one_card_per_session(home: HomeAssistant, hass_ws_client: Any) -> None:
+    c = Card(await hass_ws_client(home))
+    await c.open(ready="blinds", entities=["cover.front"])
+    await c.leaf("dn/lumilang/state")
+    await c.open(ready="lights", entities=["light.sofa"])
+    await c.leaf("dn/lumilang/state")
+    assert len(home.data[card.CARDS]) == 1
+
+
+@pytest.mark.parametrize(
+    ("entity_id", "device_class", "asks"),
+    [
+        ("lock.front", None, True),
+        ("alarm_control_panel.home", None, True),
+        ("valve.water", None, True),
+        ("cover.a", "garage", True),
+        ("cover.a", "gate", True),
+        ("cover.a", "door", True),
+        ("cover.a", "window", True),
+        ("cover.a", "blind", False),
+        ("cover.a", None, False),
+        ("light.a", None, False),
+    ],
+)
+def test_what_asks(entity_id: str, device_class: str | None, asks: bool) -> None:
+    assert card.asks_first(entity_id, device_class) is asks
+
+
+def test_every_ready_screen_is_plain_controls() -> None:
+    for ready, (domain, most) in card.READY.items():
+        spec = card.ready_spec(ready, [f"{domain}.x{i}" for i in range(5)] + ["lock.front"])
+        shown = spec["pages"][0]["tiles"]
+        assert len(shown) == most and all(t["entity"].startswith(f"{domain}.") for t in shown)
+    assert {"card_blind", "card_blind_rail", "card_climate_modes", "card_media_volume"} <= set(tiles.COMPONENTS)

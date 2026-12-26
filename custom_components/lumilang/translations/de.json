@@ -1245,7 +1245,8 @@
       "panel_virtual": "Virtuelles Panel",
       "pick_other": "Etwas anderes hinzufügen, etwa ein virtuelles Panel oder ein Konto.",
       "pick_entry": "{name} (ID endet auf {id})",
-      "pick_entry_sized": "{name}, {n}\" (ID endet auf {id})"
+      "pick_entry_sized": "{name}, {n}\" (ID endet auf {id})",
+      "card_hidden": "Für dich nicht sichtbar"
     }
   }
 }
