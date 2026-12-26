@@ -200,14 +200,17 @@ def _walk(v: Any, visit: Any, skip: str | None = None) -> None:
 
 def state_keys(doc: dict[str, Any]) -> set[str]:
     """Every state key the document binds, with {"$": key} or in a value string, scoped by component instance; a name
-    a `repeat`'s `binding` or `as` gives its children or a component's parameters is that one's own, not a key, and a
-    global (`g.`, UI-89) is the panel's."""
+    a `repeat`'s `binding` or `as` gives its children or a component's parameters is that one's own, not a key; so are
+    `w` and `h`, a drawing group's size, in its `binding` and its shapes' `at` (UI-31); and a global (`g.`, UI-89) is
+    the panel's."""
     keys: set[str] = set()
 
-    def visit(v: Any, prefix: str, own: frozenset[str], local: frozenset[str] = frozenset()) -> None:
+    def visit(
+        v: Any, prefix: str, own: frozenset[str], local: frozenset[str] = frozenset(), drawn: bool = False
+    ) -> None:
         if isinstance(v, list):
             for x in v:
-                visit(x, prefix, own, local)
+                visit(x, prefix, own, local, drawn)
             return
         if isinstance(v, str):
             names = keys_in(v)
@@ -222,8 +225,12 @@ def state_keys(doc: dict[str, Any]) -> set[str]:
         inner = local | set(named) if isinstance(named, dict) else local
         if isinstance(index, str):  # a repeat's own name for its index, and its count's
             inner |= {index, f"{index}_total"}
+        group = v.get("type") == "shapes"
         for k, x in v.items():
-            visit(x, prefix, own, local if k == "binding" else inner)
+            names_known = local if k == "binding" else inner
+            if (group and k == "binding") or (drawn and k == "at"):
+                names_known |= {"w", "h"}
+            visit(x, prefix, own, names_known, drawn or group)
 
     for prefix, tree, params in _instances(doc):
         visit(tree, prefix, params)
@@ -242,6 +249,22 @@ def written_keys(doc: dict[str, Any]) -> set[str]:
 
         _walk(tree, visit)
     return keys
+
+
+def panel_only_keys(doc: dict[str, Any]) -> set[str]:
+    """The written keys no control reports: a view switch, an open drawer. A key an action writes and emits, or a drag
+    writes on a node that emits, stands for something of the home: a blind's position, a setpoint."""  # @req HA-76
+    reported: set[str] = set()
+    for prefix, tree, _ in _instances(doc):
+
+        def visit(node: dict[str, Any], prefix: str = prefix) -> None:
+            if "emit" in node and "set" in node:
+                reported.update(_scoped(prefix, key) for key in written_keys({"set": node["set"]}))
+            if isinstance(node.get("drag"), dict) and emit_verbs({"on": node.get("on")}):
+                reported.update(_scoped(prefix, key) for key in written_keys({"drag": node["drag"]}))
+
+        _walk(tree, visit, skip="set")
+    return written_keys(doc) - reported
 
 
 def emit_verbs(doc: dict[str, Any]) -> set[str]:

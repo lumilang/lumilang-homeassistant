@@ -28,7 +28,7 @@ from .spec import SpecError
 from .store import _UUID, StoreError, _store
 from .store_browse import MAPPING, async_ports, clean, fetch_pinned, forget_updates
 from .store_client import async_use
-from .store_ports import check, port_snapshot, sidecar_bindings
+from .store_ports import check, port_snapshot, sidecar_bindings, unmapped_state
 from .websocket import _loaded, async_panels_changed
 from .write_out import async_readable
 
@@ -90,7 +90,7 @@ async def async_install(
 ) -> dict[str, Any]:
     """Write the version as a screen file, the person's mapping as its bindings, and show it on the panel; what
     happened, or InstallError (`mapping_invalid` while a required port is unmapped or an entity cannot serve its port).
-    Without a mapping every key keeps its sample value, as before."""  # @req HA-76 @req HA-30
+    Without a mapping no input follows an entity, and the panel shows each as missing."""  # @req HA-76 @req HA-30
     if (store := _store(hass)) is None:
         raise InstallError("no_store")
     if not _UUID.match(item):
@@ -108,13 +108,14 @@ async def async_install(
         ports, _source, sample = await async_ports(store, got)
     except StoreError as err:
         raise InstallError(err.code) from err
+    readable = await async_readable(hass, got.document)
     found: list[dict[str, Any]] = []
     bindings: dict[str, Any] = {}
     if mapping is not None:
         found = check(hass, ports, mapping)
         if any(f["level"] == "error" for f in found):
             raise InstallError("mapping_invalid", found)
-        bindings = sidecar_bindings(hass, ports, mapping, numeric_keys(await async_readable(hass, got.document)))
+        bindings = sidecar_bindings(hass, ports, mapping, numeric_keys(readable))
     pin = {"item": item, "version": version, "sha256": got.sha}
     if isinstance(got.label, str) and got.label:
         pin["label"] = got.label[:24]
@@ -124,7 +125,7 @@ async def async_install(
         pin["share"] = got.share
     if ports:
         pin["ports"] = port_snapshot(ports)
-    # A mapped key follows its entity; every other key keeps its sample value (HA-76: the card says so).
+    # The samples stay in the file; a panel gets an input that follows no entity as missing (unmapped_state).
     sidecar: dict[str, Any] = {"store": pin, "state": sample}
     if bindings:
         sidecar["bindings"] = bindings
@@ -151,14 +152,13 @@ async def async_install(
         "folder": "/".join(SCREENS_DIR),
         "panel_id": panel_id,
         "pin": {k: v for k, v in pin.items() if k != "ports"},
-        "sample_values": True,
         "replaced": replaced,
         "shown": problem is None,
         # Sent is not seen: an offline panel shows it once it is back (the page must not say it shows it now).
         "online": panel.data.online is True,
         "problem": problem,
         "findings": found,
-        "unmapped": [p["key"] for p in ports if p["direction"] == "in" and p["key"] not in bindings],
+        "unmapped": list(unmapped_state(sidecar, readable)),
     }
 
 
@@ -203,7 +203,8 @@ async def async_remap(hass: HomeAssistant, file: str, mapping: dict[str, str]) -
     found = check(hass, ports, mapping)
     if any(f["level"] == "error" for f in found):
         raise InstallError("mapping_invalid", found)
-    bindings = sidecar_bindings(hass, ports, mapping, numeric_keys(await async_readable(hass, document)))
+    readable = await async_readable(hass, document)
+    bindings = sidecar_bindings(hass, ports, mapping, numeric_keys(readable))
     sidecar = {k: v for k, v in (screen.sidecar or {}).items() if k != "bindings"}
     if bindings:
         sidecar["bindings"] = bindings
@@ -216,7 +217,7 @@ async def async_remap(hass: HomeAssistant, file: str, mapping: dict[str, str]) -
     return {
         "file": file,
         "findings": found,
-        "unmapped": [p["key"] for p in ports if p["direction"] == "in" and p["key"] not in bindings],
+        "unmapped": list(unmapped_state({**sidecar, "store": {"ports": ports}}, readable)),
     }
 
 
@@ -263,7 +264,7 @@ async def async_remove(hass: HomeAssistant, file: str) -> dict[str, Any]:
 async def ws_store_install(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Show a store design on a panel as a pinned screen file with sample values."""  # @req HA-76
+    """Show a store design on a panel as a pinned screen file."""  # @req HA-76
     try:
         connection.send_result(
             msg["id"],
