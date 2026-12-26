@@ -17,6 +17,6 @@ for (const d of ["stress30"]) for (const twice of [false,true]) { const got=[]; 
   const r=requestAnimationFrame.bind(window),s=setTimeout.bind(window);
   window.requestAnimationFrame=(fn)=>r((t)=>{burn();fn(t)});
   window.setTimeout=(fn,ms,...a)=>s(typeof fn==="function"?(...b)=>{burn();fn(...b)}:fn,ms,...a);});
- const w=await idleWork(p); got.push(`${w.renders}r of ${w.steps}/${w.glass_ms.toFixed(1)}ms/${w.extra}x`); sum+=w.glass_ms; await p.close(); }
+ const w=await idleWork(p); got.push(`${w.renders}r of ${w.steps}/${w.glass_ms.toFixed(1)}ms/${w.extra}x/parked ${w.settle_ms}ms${w.settled?"":"(never)"}`); sum+=w.glass_ms; await p.close(); }
  console.log("IDLE10",d,twice?"with a burn a frame":"as it is",got.join(" "),"mean glass CPU",(sum/3).toFixed(1),"ms"); }
 await b.close(); s.close();
