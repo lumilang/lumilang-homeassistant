@@ -5,9 +5,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ## 0.4.0 — 2026-12-27
 
 ### Action required
-- **A panel you want to add needs current firmware first.** Firmware from before 2026-12-26 cannot be paired by its code with this version: it does not appear in Home Assistant. Install it again from https://lumilang.ai/install/. Panels you already added stay added and need nothing.
-- **If you switched on *add new panels automatically*:** the option is gone. A new panel on your own MQTT server waits until you press *Add*.
-- **If an assistant such as Claude edits your designs through a link:** the link keeps working and is marked in the list; connect the assistant again at `https://lumilang.ai/mcp` when you want one lasting connection.
+- **A panel you want to add needs current firmware first.** Firmware from before 2026-12-26 cannot be paired by its code with this version: it does not appear in Home Assistant. Install it again from https://lumilang.ai/install/. Panels you already added stay added and need nothing now; one that is reset later, or loses its login, needs current firmware to be paired again.
+- **If your panels use your own MQTT server:** 0.3.0 added a new panel there by itself unless you had turned that off. Now each one waits until you press *Add*.
+- **If an assistant such as Claude edits your designs through a link:** the link keeps working until its end date and is marked in the list; connect the assistant again at `https://lumilang.ai/mcp` when you want one lasting connection.
 
 ### Added
 - A sensor's large tile draws its last 24 hours in one of five ways, picked per tile under *Chart*: thin bars (as before), a line, bold columns, LED segments or a stepped area.
@@ -16,11 +16,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - A panel that shows a pairing code is listed under *Displays → Panels*, and its code is entered there.
 
 ### Changed
-- *Install a panel* sends you to https://lumilang.ai/install/, where panels are installed. The installed panel then appears in Home Assistant, and you add it with the code it shows; you choose its design afterwards. The dialog no longer lists boards or makes an install link. Links made earlier keep working.
+- *Install a panel* sends you to https://lumilang.ai/install/, where panels are installed. The installed panel then appears in Home Assistant, and you add it with the code it shows; you choose its design afterwards. The dialog no longer lists boards or makes an install link. An install link made with 0.3.0 and not used yet may no longer work; install that panel from the page instead.
 - Panels reach Home Assistant over the WebSocket on its own address, and nobody is asked about a broker any more. The port LumiLang's own broker used to listen on is gone; an installation updated from a version that listened there keeps it for the panels that were on it and for nothing else, until each has moved, and names them in a repair.
 - A panel is paired with the six digits on its screen in a way that gives nothing away: they never cross the network, a stranger who listens cannot work them out, and a panel or a Home Assistant that does not know them learns no login. Firmware older than this version cannot be paired by code; update it first.
 - Panels can use HTTPS, on Home Assistant's own port or behind a proxy its network settings name. Where HTTP works too, you pick one when you add the panel. A certificate no public authority vouches for is pinned.
-- A panel that lost its login (it was reset, or the certificate changed) shows a new code and pairs again under its entry; its room, name and screen stay.
+- A panel that lost its login (it was reset, or the certificate changed) shows a new code and pairs again under its entry; its room, name and screen stay. This needs current firmware too.
 - Camera pictures refresh as fast as the camera delivers them, instead of every 4 or 15 seconds; a camera that does not answer is asked less often.
 - Home Assistant tells a panel the time when it comes online and once an hour, so a panel without internet shows the clock.
 - No panel is added without you: a panel on your own MQTT server waits for *Add*. The option to add new panels automatically is gone.
