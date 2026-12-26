@@ -1,9 +1,10 @@
 """The store user story (Anna adopts, rates, remixes and shares a design) on a throwaway stack, end to end.
 
 A fresh lumilang-fleet-api (IDP=stub, its own Postgres: harness/hub.py) and a fresh Home Assistant with this checkout
-installed by scripts/install_into_config.sh (harness/stack.py, native). Nothing points at a real hub or a real
-identity provider: the personas Anna, Ben and Olive sign in through the hub's stub form. One headless Chromium drives
-HA's own pages and the hub's web pages; every step is a row of results.md with a screenshot.
+installed by scripts/install_into_config.sh (harness/stack.py; E2E_BACKEND picks containers or native
+processes). Nothing points at a real hub or a real identity provider: the personas Anna, Ben and Olive sign in
+through the hub's stub form. One headless Chromium drives HA's own pages and the hub's web pages; every step is a
+row of results.md with a screenshot.
 
     scripts/store-e2e.sh                 # the whole story; out/store-e2e/<time>/ holds results.md and shots/
 
@@ -1277,7 +1278,7 @@ def main() -> int:
     try:
         hub = Hub(ffa, port=int(os.environ.get("E2E_HUB_PORT", 18080))).up()
         run.log(f"hub {hub.url} from {ffa} (IDP=stub), Postgres {hub.database_url}")
-        stack = Stack(os.environ.get("HA_VERSION", LATEST), "native", install=install)
+        stack = Stack(os.environ.get("HA_VERSION", LATEST), os.environ.get("E2E_BACKEND", "auto"), install=install)
         stack.seed = {".storage/lumilang.assist_history": json.dumps(assistant_version())}
         stack.up()
         run.log(f"HA {stack.version} at {stack.url}, lumilang installed from {install}")
@@ -1293,7 +1294,8 @@ def main() -> int:
         raise
     finally:
         if stack:
-            (out / "ha.log").write_text(stack.log())
+            with contextlib.suppress(OSError):  # a stack that would not start has taken its log down with it
+                (out / "ha.log").write_text(stack.log())
             stack.down()
         if hub:
             hub.down(keep=out)
