@@ -26,7 +26,7 @@ import voluptuous as vol
 from .assist_history import HISTORY
 from .bindings import numeric_keys
 from .const import DOMAIN
-from .lumilang import MOST_ENDS, ends_together
+from .lumilang import MOST_ENDS, ends_together, strip_notes
 from .store import StoreError
 from .store_client import StoreRefused, async_call, linked
 from .store_ports import KEY
@@ -256,7 +256,8 @@ def _entry(hass: HomeAssistant, entry_id: str) -> dict[str, Any]:
 def preview(hass: HomeAssistant, entry: dict[str, Any], asked: list[dict[str, Any]] | None) -> dict[str, Any]:
     ports = merge(propose(hass, entry["document"], entry.get("state") or {}), asked)
     doc, bindings, sample, leaks = parametrize(hass, entry["document"], entry.get("state") or {}, ports)
-    if max(ends_together(doc), ends_together(sample)) > MOST_ENDS:  # no Home Assistant would open it (HA-111)
+    # Counted as whoever opens it does, without its notes: over the limit no Home Assistant would (HA-111).
+    if max(ends_together(strip_notes(doc)), ends_together(sample)) > MOST_ENDS:
         raise StoreError("bad_document")
     return {"ports": ports, "document": doc, "bindings": bindings, "state": sample, "leaks": leaks}
 

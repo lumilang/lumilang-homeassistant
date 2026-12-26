@@ -60,9 +60,16 @@ async def test_the_proposal_is_generic_and_shows_exactly_what_leaves(hass, store
 async def test_a_version_no_home_assistant_would_open_is_not_shared(hass, store_env):
     deep = json.loads("[" * MOST_ENDS + "]" * MOST_ENDS)  # and the object each lies in
     store_env.link()
-    for entry in (await _entry(hass, {**DOC, "x": deep}), await _entry(hass, state={**STATE, "title": deep})):
+    noted = {**DOC, "x": {"deep": deep, "_doc": "a note after it"}, "_doc": "and here"}  # dropped by who opens it
+    for entry in (
+        await _entry(hass, {**DOC, "x": deep}),
+        await _entry(hass, noted),
+        await _entry(hass, state={**STATE, "title": deep}),
+    ):
         assert (await store_env.ws("assist/ports", entry_id=entry["id"]))["error"]["code"] == "bad_document"
         assert (await _publish(store_env, entry))["error"]["code"] == "bad_document"
+    entry = await _entry(hass, {**DOC, "_doc": deep})
+    assert (await store_env.ws("assist/ports", entry_id=entry["id"]))["success"]
 
 
 async def test_nothing_personal_is_in_any_byte_sent(hass, store_env):
