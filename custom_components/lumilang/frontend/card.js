@@ -100,12 +100,16 @@ export class CardView {
     configure(config) {
         const was = JSON.stringify(this.config);
         this.config = config;
-        this.card.style.setProperty("--least", this.host.layout === "grid" ? "0" : `${heightOf(this.host.getGridOptions().rows)}px`);
+        this.least();
         if (this.live && was !== JSON.stringify(config)) this.open();
     }
 
+    /* Outside a grid the card is as tall as its screen; in one, as its place. Home Assistant says which after setConfig. */
+    least() { this.card.style.setProperty("--least", this.host.layout === "grid" ? "0" : `${heightOf(this.host.getGridOptions().rows)}px`); }
+
     hass(hass) {
         const first = !this.h;
+        this.least();
         this.h = hass;
         if (this.live && (first || this.themes !== hass.themes || this.dark !== hass.themes?.darkMode)) {
             this.themes = hass.themes;
@@ -117,6 +121,7 @@ export class CardView {
 
     connect() {
         this.live = true;
+        this.least();
         this.sizes.observe(this.card);
         this.near.observe(this.host);
         document.addEventListener("visibilitychange", this.onTab);
@@ -439,7 +444,16 @@ export function faultsOf(tree, w, h) {
     const leaf = (n) => { const next = tree[tree.indexOf(n) + 1]; return !(next && next.depth > n.depth); };
     const texts = seen.filter((n) => n.text && leaf(n) && !n.emit_change), keys = seen.filter((n) => n.emit || n.emit_change || n.clickable);
     for (const n of texts) {
+        if (n.text.startsWith("{")) out.add(`the text ${n.text.slice(0, 80)} is no expression the panel can read: choices "a ? 'x' : 'y'", single quotes, at most 250 characters`);
         if (n.x < -1 || n.y < -1 || n.x + n.w > w + 1 || n.y + n.h > h + 1) out.add(`the text "${n.text.slice(0, 40)}" runs off the card ${at}`);
+    }
+    // Cut off by a row that is too low or too narrow for it.
+    const around = [];
+    for (const n of tree) {
+        around.length = Math.min(around.length, n.depth);
+        const by = around.find((p) => p && p.depth > 1 && (n.y + n.h > p.y + p.h + 2 || n.x + n.w > p.x + p.w + 2));
+        if (by && !n.hidden && n.text && leaf(n) && !n.emit_change) out.add(`the text "${n.text.slice(0, 40)}" is cut off: what it stands in is ${by.w} by ${by.h} px ${at}`);
+        around[n.depth] = n;
     }
     for (const n of keys) {
         const name = n.name || n.emit || n.emit_change;

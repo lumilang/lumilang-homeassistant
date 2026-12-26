@@ -130,6 +130,8 @@ async def test_a_list_is_read_row_by_row(home):
     from homeassistant.helpers.template import Template
 
     assert Template(built["bindings"]["lines"]["template"], home).async_render() == ["Mill", "Lake"]
+    assert Template(built["bindings"]["lines_count"]["template"], home).async_render() == 2
+    assert built["node"]["children"][0]["children"][0]["hidden"] == "{i >= lines_count}"
 
 
 async def test_a_faulty_answer_is_mended_once(asking):
@@ -197,3 +199,21 @@ async def test_only_an_administrator_draws(home, ws, hass_read_only_access_token
     for msg in ({"type": f"{DOMAIN}/draft/agents"}, {"type": f"{DOMAIN}/draft/make", "wish": "lamp", "width": 400}):
         await client.send_json_auto_id(msg)
         assert (await client.receive_json())["error"]["code"] == "unauthorized"
+
+
+async def test_the_answers_looks_are_made_to_read(home):
+    key = {**KEY, "while": [{"state": "{on=='on'}", "background-color": "accent"}],
+           "children": [{"type": "label", "text": "\u2212 Colder", "color": "fg", "font": "numeral", "lines": 1}]}
+    given = answer({"on": {"entity": "light.sofa"}}, children=[key])
+    label = tile_of(draft.build(home, given, allowed(home)))["node"]["children"][0]["children"][0]
+    assert label == {"type": "label", "text": "\u2013 Colder", "max-lines": 1,
+                     "style": {"color": "{(on=='on') ? 'on-accent' : 'fg'}", "font": "title"}}
+    home.states.async_set("number.volume", "1", {"friendly_name": "Volume"})
+    async_expose_entity(home, "conversation", "number.volume", False)
+    assert draft.unshared(home, "music with volume") == [] and draft.unshared(home, "the Volume") == ["Volume"]
+
+
+async def test_a_symbol_the_engine_lacks_is_left_out(home):
+    kids = [{"type": "image", "src": f"mdi:{n}", "alt": n} for n in ("lightbulb", "no-such-symbol")]
+    node = tile_of(draft.build(home, answer(children=[*kids, LABEL, KEY]), allowed(home)))["node"]
+    assert [k["src"] for k in node["children"] if k["type"] == "image"] == ["mdi:lightbulb"]

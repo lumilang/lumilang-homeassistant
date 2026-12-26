@@ -293,6 +293,26 @@ def _legible(c: dict[str, str]) -> dict[str, str]:
     return out
 
 
+KEY_CONTRAST = 1.35  # a key against its card, at least; many themes leave less between their surfaces
+
+
+def keyed(msg: dict[str, Any]) -> dict[str, Any]:
+    """`msg` with keys that stand out from the card and whose text reads: the theme's own `surface-2` where it does
+    both, else the card's colour moved toward the text's, as little as it takes."""
+    c = msg["colors"]
+    ground, fg, key = c["surface-1"], c["fg"], c["surface-2"]
+    text = min(4.5, _wcag(fg, ground) * 0.75)  # a theme whose text is faint on its card cannot do better on a key
+    if _wcag(key, ground) < KEY_CONTRAST or _wcag(fg, key) < text:
+        steps = (_mix(fg, ground, k / 40) for k in range(1, 20))
+        key = next((v for v in steps if _wcag(v, ground) >= KEY_CONTRAST), key)
+    return {**msg, "colors": {**c, "surface-2": key, "on-accent": on(msg["seed"])}}
+
+
+def on(ground: str) -> str:
+    """The text colour on `ground`: white as Home Assistant's, or dark where white would not read."""
+    return "#ffffff" if _wcag("#ffffff", ground) >= 3 else "#141414"
+
+
 def palette(look: str, msg: dict[str, Any] | None) -> dict[str, Any]:
     """Token (and `_tint`) → what the document names instead: hex for a panel before UI-61."""
     if look not in HA_LOOKS:
@@ -307,7 +327,7 @@ def palette(look: str, msg: dict[str, Any] | None) -> dict[str, Any]:
         return {f"{t}_tint": {"background-color": t, "background-opacity": TINT_OPACITY} for t in TINTED}
     c = msg["colors"]
     surface_3 = _mix(c["fg"], c["surface-2"], 0.06)
-    out = _legible({**c, "accent": msg["seed"], "on-accent": "#ffffff", "surface-3": surface_3})
+    out = _legible({"on-accent": "#ffffff", **c, "accent": msg["seed"], "surface-3": surface_3})
     return {**out, **{f"{t}_tint": _mix(out[t], c["surface-1"], TINT_OPACITY / 100) for t in TINTED}}
 
 

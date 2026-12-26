@@ -712,6 +712,22 @@ requirements:
     depends_on: [HA-62, HA-63, PROV-2]
     text: requirements/HA-109.md
 
+  - id: HA-110
+    title: "A LumiLang screen is a card on any Home Assistant dashboard, looks like its neighbours and acts as the person who presses it"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-103]
+    text: requirements/HA-110.md
+
+  - id: HA-111
+    title: "A person describes a screen in a sentence, and their own AI draws it from their devices, bound and checked, before anything is kept"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-18, HA-80, HA-82, HA-110]
+    text: requirements/HA-111.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next

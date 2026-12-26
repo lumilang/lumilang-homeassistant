@@ -12,6 +12,7 @@ from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant_custom_component.common import async_mock_service
 
+from custom_components.lumilang import theme
 from custom_components.lumilang import card, tiles
 from custom_components.lumilang.const import DOMAIN
 
@@ -218,3 +219,15 @@ def test_every_ready_screen_is_plain_controls() -> None:
         shown = spec["pages"][0]["tiles"]
         assert len(shown) == most and all(t["entity"].startswith(f"{domain}.") for t in shown)
     assert {"card_blind", "card_blind_rail", "card_climate_modes", "card_media_volume"} <= set(tiles.COMPONENTS)
+
+
+@pytest.mark.parametrize(
+    ("card", "key", "text"),
+    [("#ffffff", "#e5e5e5", "#141414"), ("#1c1c1c", "#282828", "#e1e1e1"), ("#434c5e", "#4c566a", "#aab3c5"),
+     ("#323a4a", "#e5e5e5", "#ffffff")],
+)
+def test_a_key_stands_out_from_its_card_and_its_text_reads(card, key, text):
+    colors = theme.keyed({"seed": "#0099cc", "mode": "dark", "colors": {"surface-1": card, "surface-2": key, "fg": text}})
+    now = colors["colors"]["surface-2"]
+    assert theme._wcag(now, card) >= theme.KEY_CONTRAST
+    assert theme._wcag(text, now) >= min(4.5, theme._wcag(text, card) * 0.7)

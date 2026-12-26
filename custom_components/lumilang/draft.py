@@ -29,7 +29,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import assistant_document, pictures
+from . import assistant_document, icons, pictures
 from .const import DOMAIN
 from .designs import DESIGNS, renamed
 from .lumilang import LumiLangError, count_nodes, emit_verbs, state_keys
@@ -51,6 +51,7 @@ SIZES = {"small": 2, "medium": 4, "large": 6}
 UNKNOWN = "–"
 SLIDER_PX, CORNER_PX = 42, 12  # Home Assistant's own feature row
 LOOK = re.compile(r"color|font|opacity|letter-spacing|(background|border|gradient|shadow|fill|stroke|arc)-[a-z-]+")
+GLYPHS = str.maketrans({"\u2212": "\u2013", "\u2026": "...", "\u202f": " ", "\u00a0": " "})  # what the faces lack
 FILLS = ("accent", "light", "heat", "cool", "water", "shade", "ok", "warn", "danger")
 # Percentages an entity reports in another scale.
 PERCENT = {
@@ -378,14 +379,59 @@ def _slider(node: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _unknown_symbol(node: Any) -> bool:
+    """A symbol the engine does not hold: left out, its word says it, and no address is asked for it."""
+    src = node.get("src") if isinstance(node, dict) and node.get("type") == "image" else None
+    if not isinstance(src, str) or not src.startswith("mdi:"):
+        return False
+    return src[4:] not in icons.MDI_SUBSET and src[4:] not in icons.MDI_NEAR
+
+
+def _rows_there_are(node: Any, lists: set[str]) -> None:
+    """A row drawn for an element a list does not have is hidden, not drawn with nothing in it."""
+    if isinstance(node, list):
+        for v in node:
+            _rows_there_are(v, lists)
+    elif isinstance(node, dict):
+        read = [v.get("$") for v in (node.get("binding") or {}).values() if isinstance(v, dict)] if isinstance(
+            node.get("binding"), dict
+        ) else []
+        if node.get("type") == "repeat" and (mine := [n for n in read if n in lists]):
+            index = node["as"] if isinstance(node.get("as"), str) else "i"
+            for kid in node.get("children") or []:
+                if isinstance(kid, dict):
+                    kid.setdefault("hidden", f"{{{index} >= {mine[0]}_count}}")
+        _rows_there_are(node.get("children"), lists)
+
+
+def _readable_when_chosen(node: dict[str, Any], out: dict[str, Any]) -> None:
+    """The label of a key that turns the accent's colour turns the colour that is read on it."""
+    looks = node.get("while") if isinstance(node.get("while"), list) else []
+    chosen = [
+        w["state"][1:-1]
+        for w in looks
+        if isinstance(w, dict) and w.get("background-color") == "accent" and str(w.get("state")).startswith("{")
+    ]
+    if len(chosen) != 1:
+        return
+    for kid in out.get("children") or []:
+        if isinstance(kid, dict) and kid.get("type") == "label" and kid.get("style", {}).get("color", "fg") == "fg":
+            kid["style"] = {**kid.get("style", {}), "color": f"{{({chosen[0]}) ? 'on-accent' : 'fg'}}"}
+
+
 def _drawn(node: Any) -> Any:
     """The answer's nodes with each slider in the house's form, and each look where a document holds it (`style`)."""
     if isinstance(node, list):
         return [_drawn(v) for v in node]
     if not isinstance(node, dict):
         return node
+    if isinstance(node.get("children"), list):
+        node = {**node, "children": [k for k in node["children"] if not _unknown_symbol(k)]}
     if node.get("type") == "slider":
         node = _slider(node)
+    elif node.get("type") == "image" and isinstance(node.get("src"), str) and node["src"].startswith("mdi:"):
+        name = node["src"][4:]
+        node = {**node, "src": f"mdi:{name if name in icons.MDI_SUBSET else icons.MDI_NEAR[name]}"}
     if not isinstance(node.get("type"), str):
         return {k: _drawn(v) for k, v in node.items()}
     given = node.get("style") if isinstance(node.get("style"), dict) else {}
@@ -393,6 +439,13 @@ def _drawn(node: Any) -> Any:
     out = {k: _drawn(v) for k, v in node.items() if k != "style" and not LOOK.fullmatch(k)}
     if "lines" in out:
         out["max-lines"] = out.pop("lines")
+    if node["type"] == "col":
+        out.setdefault("align", "start")  # texts under each other share their left edge
+    elif node["type"] == "label":
+        out["text"] = str(out.get("text", "")).translate(GLYPHS)
+        if style.get("font") in ("numeral", "display"):  # engraved faces, strangers beside Home Assistant's
+            style["font"] = "title"
+    _readable_when_chosen(node, out)
     return out | ({"style": style} if style else {})
 
 
@@ -433,6 +486,10 @@ def build(hass: HomeAssistant, answer: dict[str, Any], allowed: set[str]) -> dic
         root = _drawn({**root, "width": "fill", "height": "fill"})
     except Faults as err:
         raise Faults([*faults, *err.faults]) from err
+    lists = {n for n, b in bindings.items() if n in (answer.get("inputs") or {}) and "| list }}" in b.get("template", "")}
+    _rows_there_are(root, lists)
+    for name in lists:
+        bindings[f"{name}_count"] = {"template": bindings[name]["template"].replace("| list }}", "| list | count }}")}
     document = {"lumilang": 1, "id": "card", "root": root}
     try:
         if count_nodes(root, {}) > NODES:
@@ -572,10 +629,13 @@ def uses(hass: HomeAssistant, answer: dict[str, Any]) -> list[dict[str, Any]]:
 def unshared(hass: HomeAssistant, wish: str) -> list[str]:
     """Devices the wish names that Assist may not see: the person is told, the AI is not."""
     low = wish.lower()
+
+    def named(name: str) -> bool:
+        # One word is a name only as it is written: "volume" is not the device "Volume".
+        return name.lower() in low if " " in name else len(name) > 3 and name in wish
+
     return sorted(
-        s.name
-        for s in hass.states.async_all()
-        if len(s.name) > 3 and s.name.lower() in low and not async_should_expose(hass, ASSISTANT, s.entity_id)
+        s.name for s in hass.states.async_all() if named(s.name) and not async_should_expose(hass, ASSISTANT, s.entity_id)
     )[:5]
 
 
@@ -616,6 +676,7 @@ async def async_make(hass: HomeAssistant, msg: dict[str, Any], context: Any, sai
     """One wish to one draft: ask, check, and once more with what was wrong."""
     drafts = hass.data[DRAFTS]
     guide = await hass.async_add_executor_job(Path(__file__).with_name("draft_guide.md").read_text, "utf-8")
+    guide = guide.replace("SYMBOLS", " ".join(sorted(icons.MDI_SUBSET)))
     known = agents(hass)
     agent = msg.get("agent") or known["preferred"]
     if agent not in [a["id"] for a in known["agents"]]:

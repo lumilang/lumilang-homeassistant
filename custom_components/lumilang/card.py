@@ -176,7 +176,7 @@ class CardSession(TrySession):
         msg = looks.message(self.colours["vars"], self.colours["mode"])
         # The card is the surface: a screen's own ground is the card's, so no second panel shows inside it.
         msg["colors"]["bg"] = msg["colors"]["surface-1"]
-        return msg
+        return looks.keyed(msg)
 
     async def _compiled(self, page: int, design_page: int | None, theme: dict[str, Any] | None) -> dict[str, Any]:
         spec = self.spec
@@ -423,7 +423,27 @@ def _flat(document: dict[str, Any]) -> dict[str, Any]:
         n: {k: v for k, v in c.items() if k not in FRAME} if n in ("tile", "ha_tile") else {**c, **CARD_CLASSES.get(n, {})}
         for n, c in (document.get("classes") or {}).items()
     }
+    if "key" in classes:
+        classes["key"] = _solid(classes["key"])
     return {**document, **({"classes": classes} if classes else {})}
+
+
+def _solid(key: dict[str, Any]) -> dict[str, Any]:
+    """The chosen one of several keys in the whole accent colour, as Home Assistant's: a tint is lost in many themes."""
+
+    def whole(look: dict[str, Any]) -> dict[str, Any]:
+        if "background-opacity" not in look:
+            return look
+        ground = str(look.get("background-color"))
+        colour = looks.on(ground) if HEX.fullmatch(ground) else "on-accent"
+        return {**{k: v for k, v in look.items() if k != "background-opacity"}, "color": colour}
+
+    out = dict(key)
+    if isinstance(out.get("while"), list):
+        out["while"] = [whole(w) for w in out["while"]]
+    if isinstance(out.get("states"), dict):
+        out["states"] = {n: whole(w) for n, w in out["states"].items()}
+    return out
 
 
 HIDDEN_TILE = {"type": "col", "class": "tile", "width": "fill", "justify": "center", "align": "center"}

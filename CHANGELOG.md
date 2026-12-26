@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ## Unreleased
 
 ### Added
+- LumiLang screens as dashboard cards: *Add card* offers a ready screen for a light, a cover, a thermostat or a player and for its room, drawn with your own devices, and *LumiLang screen* under *By card* chooses among ready screens and your own. A card takes your theme's colours, light or dark, acts with the rights of the person who presses it, never shows them a value they may not see, and asks before a lock, a garage door, a gate, a door or a window moves. A card needs no panel and no account.
+- Describe a card in a sentence, and the AI you set up in Home Assistant (AI Task) draws it from the devices you share with voice assistants. You see what it uses before you save, change it with a further sentence and take steps back. The AI gets no tools and can only choose actions from a fixed list.
 - A panel's firmware updates from Home Assistant: a release that ships panel firmware gives each panel it fits an update entity (*Firmware update*), which installs the signed image over the home network with one press and shows the progress, a rollback's reason or the panel's refusal. Such a panel then asks no online store. This version ships no firmware yet, so nothing changes until one does.
 - A panel that shows a pairing code is listed under *Displays → Panels*, and its code is entered there.
 
