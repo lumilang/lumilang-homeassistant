@@ -126,3 +126,6 @@ export function boardOfPanel(p: Panel, boards: Board[]): string {
   if (own && sameGlass(own, d)) return own.id;
   return customId({ w: d.w, h: d.h, dpi: d.dpi ?? 160, shape: d.shape === "round" ? "round" : "rect" });
 }
+
+/** Prices show only when every board has one: a missing price next to others reads as "free". */
+export const allPriced = (boards: Board[]) => boards.every((b) => b.price_usd != null);

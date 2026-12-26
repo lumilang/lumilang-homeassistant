@@ -6,7 +6,7 @@ import { thumbScale } from "../editor/Glass";
 import type { CompilerInfo } from "../compile/index";
 import { RenderedThumb, useDrawInfo } from "../setup/draw";
 import type { HassEntityState } from "../hass";
-import { CUSTOM_DPI, CUSTOM_PX, boardOfPanel as panelBoard, customBoard, customId, glassOf, inches, mm, productBoards, recommended, type Glass } from "../model/boards";
+import { CUSTOM_DPI, CUSTOM_PX, allPriced, boardOfPanel as panelBoard, customBoard, customId, glassOf, inches, mm, productBoards, recommended, type Glass } from "../model/boards";
 import { newTile } from "../model/tiles";
 import { demoStates } from "../setup/demo";
 import { gridFor } from "../model/layout";
@@ -59,6 +59,7 @@ export function BoardPicker({ onClose, onNext, initial, taken = [], panels = [],
   const info = useDrawInfo(api);
   const why = useIssueTitle();
   const list = productBoards(boards);
+  const priced = allPriced(list);
   const rec = recommended(list);
   const was = initial?.board ? glassOf(initial.board) : null;
   // The user's own panels come first: one showing no display yet is chosen, and the new display goes on it at Finish.
@@ -159,7 +160,7 @@ export function BoardPicker({ onClose, onNext, initial, taken = [], panels = [],
             <span class="gl"><Sample board={b} info={info} /></span>
             <h4>{b.name}</h4>
             <span class="spec">{boardFacts(b, t).map((f) => <span>{f}</span>)}</span>
-            {b.price_usd != null && <span class="spec">{t("board.price", { price: b.price_usd.toFixed(2) })}</span>}
+            {priced && <span class="spec">{t("board.price", { price: b.price_usd!.toFixed(2) })}</span>}
             {b.id === rec && !own.length && <span class="chip info" style={{ justifySelf: "start" }}>{t("board.recommended")}</span>}
           </button>
         ))}

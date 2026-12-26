@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import re
 import sys
 import warnings
 
@@ -65,6 +66,26 @@ def test_stale_translations_are_reported(cat, lang):
     assert all(m["review"] in ("machine", "reviewed") for m in meta.values())
     if stale := i18n.stale(cat, lang):
         warnings.warn(f"{cat.name}.{lang} stale: {stale}", stacklevel=1)
+
+
+# After a sentence's end "Sie" and "Ihre" are "they" and "their"; anywhere else they address a stranger.
+FORMAL = re.compile(r"(?<![.:!?])(?<!^)\s(Sie|Ihnen|Ihre?[mnrs]?)\b", re.MULTILINE)
+
+
+@pytest.mark.parametrize("cat", i18n.CATALOGUES.values(), ids=list(i18n.CATALOGUES))
+def test_german_says_du(cat):
+    formal = {key: text for key, text in cat.target("de").items() if FORMAL.search(text)}
+    assert not formal, f"i18n/glossary.json's style is du, never Sie: {formal}"
+
+
+def test_the_formal_address_is_told_from_they():
+    assert FORMAL.search("Senden Sie ab") and not FORMAL.search("Ihre Karten. Sie gehen.\n\nSie kommen")
+
+
+def test_german_names_who_may_use_plain_http():
+    """The one German sentence that said the opposite of the rule: http is for this computer and the home network."""
+    said = i18n.CATALOGUES["backend"].target("de")["options.step.cloud.data_description.cloud_url"]
+    assert "Heimnetz" in said and "nur http oder https" not in said
 
 
 def test_no_new_hardcoded_strings():
