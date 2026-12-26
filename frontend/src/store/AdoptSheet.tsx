@@ -115,11 +115,11 @@ export function AdoptSheet({ item, mode, panels, snaps, board, onClose, onDone }
     try {
       if (remap) {
         const r = await api.storeRemap!({ file: pin!.file, mapping: clean });
-        const unmapped = r.unmapped.length ? ` ${t("adopt.unmapped", { n: r.unmapped.length })}` : "";
+        const unmapped = r.unmapped.length ? ` ${t("adopt.unmapped_empty", { n: r.unmapped.length })}` : "";
         setNote({ bad: false, text: t("adopt.remapped", { file: r.file }) + unmapped });
       } else {
         const r = await api.storeInstall!({ item: item.id, version, panelId: panel, name, mapping: clean });
-        const unmapped = r.unmapped?.length ? ` ${t("adopt.unmapped", { n: r.unmapped.length })}` : "";
+        const unmapped = r.unmapped?.length ? ` ${t("adopt.unmapped_empty", { n: r.unmapped.length })}` : "";
         const where = { panel: target?.name ?? panel, file: r.file };
         // Sent is not shown: an offline panel shows it once it is back.
         const online = r.online ?? (target ? reachable(target) : false);

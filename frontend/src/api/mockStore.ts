@@ -333,7 +333,7 @@ export function mockStoreApi(opts: {
       it.item.installed = { ...pin, file, mapping: { ...mapping }, panel_ids: [panelId] };
       if (it.item.update?.version === version) it.item.update = null;
       it.used = true;
-      return wait({ file, sidecar: file.replace(".json", ".yaml"), folder: "lumilang/screens", panel_id: panelId, pin, sample_values: true, replaced: false, shown: true, online: opts.online !== false, problem: null, findings, unmapped: ports.filter((p) => !mapping[p.key]).map((p) => p.key) });
+      return wait({ file, sidecar: file.replace(".json", ".yaml"), folder: "lumilang/screens", panel_id: panelId, pin, replaced: false, shown: true, online: opts.online !== false, problem: null, findings, unmapped: ports.filter((p) => !mapping[p.key]).map((p) => p.key) });
     },
     assistEntry: async (id) => wait(entry(id)),
     assistCheck: async ({ document }) => {

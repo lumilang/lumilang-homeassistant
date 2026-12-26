@@ -288,7 +288,7 @@ async def test_install_writes_the_pair_pins_it_and_shows_it(hass, fake, ready, p
     result = got["result"]
     assert result["file"] == "clock.lumi.json" and result["sidecar"] == "clock.lumi.yaml"
     assert result["shown"] is True and result["problem"] is None and result["replaced"] is False
-    assert result["sample_values"] is True and result["panel_id"] == PANEL
+    assert result["panel_id"] == PANEL
     assert _names(hass) == ["clock.lumi.json", "clock.lumi.yaml"]
     folder = _screens(hass)
     assert (folder / "clock.lumi.json").read_bytes() == fake.blob
