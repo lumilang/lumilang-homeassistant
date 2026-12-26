@@ -56,6 +56,7 @@ jobs:
       - run: python scripts/release_zip.py "$RUNNER_TEMP/lumilang.zip"
       - run: scripts/e2e.sh ${{ matrix.ha }}
         env:
+          GITHUB_TOKEN: ${{ github.token }}  # the upgrade tests download 0.3.0; GitHub refuses a shared runner without a login
           E2E_INSTALL: ${{ runner.temp }}/lumilang.zip
           E2E_BACKEND: compose
           E2E_ARTIFACTS: e2e-logs
