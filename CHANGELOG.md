@@ -11,6 +11,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - *Link a LumiLang account* starts with `https://lumilang.ai`; another address can still be typed. Nothing is dialled until the form is submitted.
 - The virtual panel in the editor runs the renderer of lumilang-firmware 1421373e (2026-12-24) instead of 5ddaf565 (2026-12-11): it now takes the values a server sends per source (`lumilang/state/<name>`), as a panel does, and draws the same pixels as today's engine. A daily check opens an issue when a copy of another LumiLang repository falls behind.
 
+### Fixed
+- A browser panel no longer asks for a file the integration does not ship (`draw_mode.js`, a 404 in the console at every start).
+- Choosing a panel model shows no price while only one model has one.
+- German: the cloud address field states the rule (https, or http only to this computer or the home network); it said http is fine anywhere.
+
 ## 0.3.0 — 2026-12-24
 
 ### Added
