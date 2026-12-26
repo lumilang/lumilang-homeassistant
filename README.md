@@ -1,36 +1,78 @@
 # LumiLang for Home Assistant
 
-LumiLang puts your Home Assistant devices on small touch screens: a panel on the wall, built on the ESP32 or another 32-bit embedded processor, or a browser tab. You pick which devices a screen shows; the panel draws them, follows their states as they change, and a
-tap on the panel switches the light, opens the blind or sets the thermostat in Home Assistant. Swipe for more pages.
+LumiLang puts your Home Assistant devices on small touch screens: a panel on the wall, built on the ESP32 or another
+32-bit embedded processor, or a browser tab. **This is an early preview.** Installing it and adding a panel is tested on
+every change with a simulated panel, not yet with a real board. The store of ready-made screens is not open yet, and
+letting your own AI design screens needs settings this guide does not cover. If you want something finished, wait for a
+later release.
+
+You pick which devices a screen shows; the panel draws them, follows their states as they change, and a tap on the panel
+switches the light, opens the blind or sets the thermostat in Home Assistant. Swipe for more pages.
+
+(Auf Deutsch: [docs/local-setup.de.md](docs/local-setup.de.md).)
 
 ## What you need
-- Home Assistant 2026.2 or newer. Home Assistant can be the panels' broker itself (*LumiLang's own broker*, see
-  [docs/local-setup.md](docs/local-setup.md)); a broker of your own, such as the Mosquitto add-on, works too.
-- A panel: a touch board with an ESP32 or another 32-bit embedded processor that runs LumiLang, or no hardware at all
-  (a browser can be a panel). On an ESP32 board, install LumiLang's panel firmware from your browser at
-  https://lumilang.ai/install/; later firmware updates come through Home Assistant.
+- Home Assistant 2026.2 or newer, on your home network. No MQTT broker and no add-on: LumiLang brings its own.
+- For a real panel: a supported touch board, a USB data cable, and a computer with Chrome or Edge.
+  [lumilang.ai/install](https://lumilang.ai/install/) lists the boards. To look around first, a browser tab can be the panel.
 - No LumiLang account and no cloud service: everything runs in your home.
 
-## Install in five steps
-1. **Download.** With HACS: *HACS → ⋮ → Custom repositories*, add `https://github.com/lumilang/lumilang-homeassistant` as
-   *Integration*, open *LumiLang* and *Download*. Without HACS: download `lumilang.zip` from the newest
-   [release](https://github.com/lumilang/lumilang-homeassistant/releases) and unpack it into `config/custom_components/lumilang`
-   (or run `scripts/install_into_config.sh lumilang.zip /config`, which keeps the previous copy).
-2. **Restart Home Assistant.** *Displays* appears in the sidebar.
-3. **Power the panel on.** On Home Assistant's own broker it is found with nothing to set up: it appears under
-   *Displays → Panels → Waiting to be added*. No panel yet? *Displays → Use this browser as a panel*.
-4. **Add it.** **Add** asks for a name and a room; the room's devices become its first screen.
-5. **Check it.** Its row says *Online*; **Live view** shows what its glass shows. Tap a tile on the panel: the device
-   follows in Home Assistant, and a change in Home Assistant shows on the panel within a second or two.
+## Install
+### 1. Get LumiLang into Home Assistant
+**Home Assistant 2026.11 or newer** has a Marketplace. It asks once for a GitHub account, which is free.
+1. *Settings → Marketplace*. The first time, tick *I understand the risks and agree*.
+2. *Add from link*, paste `https://github.com/lumilang/lumilang-homeassistant`, then *Add*.
+3. Connect GitHub if it asks: it shows a code to enter at `github.com/login/device`.
+4. Install *LumiLang*, then restart Home Assistant if it asks you to.
+
+**Older versions** do not include a store for integrations like this one. If you already added
+[HACS](https://hacs.xyz) yourself: *HACS → ⋮ → Custom repositories*, add the same address as *Integration*, download
+*LumiLang* and restart. HACS is optional; the next part works without it.
+
+### Without the Marketplace
+This works on every version and needs no account. It takes a terminal inside Home Assistant:
+- Home Assistant OS: *Settings → Apps* (*Add-ons* in older versions), install **Terminal & SSH** from the official
+  store, start it and open it.
+- Home Assistant Container: `docker exec -it homeassistant bash`, with your container's name.
+
+Then paste this, and restart with *Settings → System → ⋮ → Restart Home Assistant*:
+```sh
+cd /config
+wget -O lumilang.zip https://github.com/lumilang/lumilang-homeassistant/releases/latest/download/lumilang.zip
+mkdir -p custom_components/lumilang
+unzip -o lumilang.zip -d custom_components/lumilang
+rm lumilang.zip
+```
+
+### 2. Set it up
+1. *Settings → Devices & services → Add integration*, search for **LumiLang**.
+2. Choose *ESP board*, then *LumiLang's own broker in Home Assistant*, then *Submit*. Panels talk to Home Assistant
+   through it. If you already use an MQTT broker with Home Assistant, choose *Home Assistant's MQTT broker* instead.
+
+**Displays** is now in the sidebar; a restart alone does not put it there. Add a panel next: until the first one is
+added, restarting Home Assistant removes *Displays* again, and you repeat this part.
+
+### 3. Add a panel
+Without a board: *Displays → Use this browser as a panel*. The tab is a panel for as long as it stays open.
+
+With a board:
+1. Open [lumilang.ai/install](https://lumilang.ai/install/) in Chrome or Edge, plug the board in and follow the page. It
+   puts LumiLang on the board and the board on your Wi-Fi.
+2. The panel looks for Home Assistant on your network. Tap your home on its screen; it then shows a six-digit code.
+3. In Home Assistant, *Settings → Devices & services* shows the panel under *Discovered*. Press *Add* and enter the code.
+   After a wrong code you can type it again. If you closed the dialog, press *Add* again and enter the code the panel shows then.
+4. *Displays → Panels* shows it as **Online**, and it draws its first screen. Tap a tile: the device follows in Home
+   Assistant, and a change in Home Assistant shows on the panel within a second or two.
 
 ![Displays → Panels with a panel online](docs/images/panels-online.png)
 
-A separate broker for the panels: *Settings → Devices & services → Add integration → LumiLang → ESP board → A
-LumiLang broker*, with an account that reads `disp/+/up/#` and `disp/+/dn/#` and writes `disp/+/dn/#`.
+A separate broker for the panels: *Add integration → LumiLang → ESP board → A LumiLang broker*, with an account that
+reads `disp/+/up/#` and `disp/+/dn/#` and writes `disp/+/dn/#`. More on brokers, ports and what can go wrong:
+[docs/local-setup.md](docs/local-setup.md).
 
 ## The first screen
 A new panel shows its room's devices, a page per room, as tiles: lights and switches toggle with a tap, a thermostat
-or a blind opens a sheet with its controls. To make your own: *Displays → New design*, drag devices onto the panel,
+or a blind opens a sheet with its controls. To make your own: *Displays → Add a display*, drag devices onto the panel,
 save, then *Change design* on the panel.
 
 ![A panel showing its first screen](docs/images/first-screen.png)
@@ -310,6 +352,11 @@ Errors and repairs follow LumiLang's `lumilang-tools/MESSAGES.md`; `tests/test_m
 regenerate with `node scripts/xml_pairs.mjs <LumiLang engine checkout> | gzip -9n > tests/fixtures/xml_pairs.json.gz`.
 
 ## End-to-end tests
+`scripts/from-zero.sh [pytest args]` is a stranger's first day (HA-106, `tests/from_zero`): the newest Home Assistant with
+nothing in it, everything through its pages in a browser, the built zip installed by this README's own commands, and
+`scripts/panel_emulator.py` as a panel on another address. It prints each fault still open as `KNOWN FAULT`. Without docker,
+`E2E_BACKEND=native HASS_BIN=<venv>/bin/hass` runs it on this machine, on port 8123.
+
 `scripts/e2e.sh [HA version...] [-- pytest args]` starts mosquitto and a pinned HA (every version in
 `harness/stack.py`'s `HA_IMAGES` by default), onboards it headlessly, seeds `harness/config/`, and
 runs `tests/e2e/`: `scripts/panel_emulator.py` announces, HA discovers it, and taps change HA's state.

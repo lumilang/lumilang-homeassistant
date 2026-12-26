@@ -1,0 +1,13 @@
+# A Home Assistant with nothing in it, and panels as other machines on its network (harness/empty_home.py).
+name: lumilang-empty-home
+services:
+  homeassistant:
+    image: ${HA_IMAGE:?}
+    environment: {TZ: UTC}
+    volumes: [/config]  # empty, and kept over a restart: Home Assistant writes its own first configuration into it
+    ports: ["127.0.0.1:${HA_PORT:?}:8123"]
+  panel:  # started by `docker compose run`, once per panel: each has an address of its own
+    image: ${HA_IMAGE:?}
+    profiles: [panel]
+    entrypoint: ["python3", "/panel_emulator.py"]
+    volumes: ["../scripts/panel_emulator.py:/panel_emulator.py:ro"]
