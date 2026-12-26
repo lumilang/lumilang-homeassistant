@@ -165,6 +165,11 @@ class Account:
         self.state = UNREACHABLE  # until the service has confirmed the sign-in; set up is no proof of it
         self._lock = asyncio.Lock()
 
+    @property
+    def id(self) -> str | None:
+        """The service's id of the account."""
+        return self.entry.unique_id
+
     def serves(self, address: str | None) -> bool:
         """Whether `address` is the account service this account linked to: its bearer goes there and nowhere else,
         so a cloud address typed in the options that names another host never receives it."""

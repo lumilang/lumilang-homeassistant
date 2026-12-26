@@ -97,8 +97,9 @@ class FakeAccount:
 
     def __init__(self, base: str, entry_id: str = "account-entry") -> None:
         self.base = base
+        self.id = f"user of {entry_id}"
         self.client = SimpleNamespace(base=base)  # the service it signed in with, which is also the hub by default
-        self.entry = SimpleNamespace(entry_id=entry_id)  # which account: an allowance belongs to one
+        self.entry = SimpleNamespace(entry_id=entry_id, unique_id=f"user of {entry_id}")  # which account: an allowance belongs to one
         self.state = SIGNED_IN
         self.found = None  # what the service says when it is asked: the state `async_update` finds; None: no news
 
@@ -129,7 +130,8 @@ class FakeCloud:
         self.waiting: dict[str, asyncio.Future] = {}
         self.n = 0
         self.held: dict[str, dict] = {}  # what `link.list` says about a link beyond its id
-        self.grants: dict[str, dict] = {}  # an account's grants: {created, claimed, used, client, name}
+        self.grants: dict[str, dict] = {}  # an account's grants: {home, created, claimed, used, client, name, wanted}
+        self.told: list[tuple[int, str, dict]] = []  # events: (which home, name, args); this Home Assistant is home 1
         self.taken = 0.0  # when an assistant last took a grant: one that comes just after is told so
         self.versions: list[dict] = []  # the pad's versions at the cloud: {seq, document}
         self.hellos: list[dict] = []
@@ -149,8 +151,9 @@ class FakeCloud:
         ends = [datetime.fromisoformat(held[k]).timestamp() for k in ("until", "unused_until") if k in held]
         return any(end <= time.time() for end in ends)
 
-    def reply(self, op: str, args: dict, account: bool = True):
-        """What the hub answers: a result, or (code, message) where it refuses. `account`: who holds the socket."""
+    def reply(self, op: str, args: dict, account: bool = True, home: int = 1):
+        """What the hub answers: a result, or (code, message) where it refuses. `account`: who holds the socket;
+        `home`: which Home Assistant of the account asks."""
         self.alive = [i for i in self.alive if not self.lapsed(i)]  # a hub forgets its own ends
         now, wait = time.time(), 600
         self.grants = {i: g for i, g in self.grants.items() if g["claimed"] or now < g["created"] + wait}
@@ -161,6 +164,7 @@ class FakeCloud:
             proto.GRANT_CREATE: {"grant_id"},
             proto.GRANT_LIST: set(),
             proto.GRANT_REVOKE: {"grant_id"},
+            proto.GRANT_MOVE: {"grant_id"},
         }
         if op not in allowed:
             return {}
@@ -189,46 +193,68 @@ class FakeCloud:
                 return "args_invalid", "grant_id"
             if any(not g["claimed"] for g in self.grants.values()):
                 return "grant_waiting", "one waits"
-            if len(self.grants) >= 8:
+            if sum(g["home"] == home for g in self.grants.values()) >= 8:
                 return "grant_limit", "eight"
-            row = {"created": now, "claimed": None, "used": None, "client": None, "name": None}
+            row = dict.fromkeys(("claimed", "used", "client", "name", "wanted")) | {"home": home, "created": now}
             self.grants[args["grant_id"]] = row
             return {"grant_id": args["grant_id"], "claim_until": self.soon(wait)}
         if op == proto.GRANT_REVOKE:
-            self.grants.pop(args.get("grant_id"), None)
+            if self.grants.get(args.get("grant_id"), {}).get("home") == home:
+                del self.grants[args["grant_id"]]
             return {"revoked": True}
+        if op == proto.GRANT_MOVE:
+            g = self.grants.get(args.get("grant_id"), {})
+            if g.get("home") != home or not g["wanted"]:
+                return "grant_not_wanted", "nobody asked"
+            client, name = g["wanted"]
+            for old_id in [i for i, old in self.grants.items() if old["client"] == client]:
+                self.told.append((self.grants.pop(old_id)["home"], proto.EVENT_GRANT_MOVED, {"grant_id": old_id}))
+            g |= {"client": client, "name": name, "claimed": now, "used": now, "wanted": None}
+            return {"grant_id": args["grant_id"], "claimed_at": iso(now), **({"name": name} if name else {})}
         rows = []
         for grant_id, g in self.grants.items():
+            if g["home"] != home:
+                continue
             row = {"grant_id": grant_id, "created_at": iso(g["created"])}
             if g["claimed"]:
                 row |= {"claimed_at": iso(g["claimed"]), "last_used": iso(g["used"])}
                 row |= {"name": g["name"]} if g["name"] else {}
             else:
                 row["claim_until"] = iso(g["created"] + wait)
+                if g["wanted"]:
+                    row["elsewhere"] = {"name": g["wanted"][1]} if g["wanted"][1] else {}
             rows.append(row)
         return {"grants": rows}
 
-    def resolve(self, client: str, name: str | None = None) -> tuple[str, dict | None]:
-        """An assistant of the account comes to the MCP server: its grant, or the refusal's code; and the event."""
+    def resolve(self, client: str, name: str | None = None) -> str:
+        """An assistant of the account comes to the MCP server: its grant, or the refusal's code."""
         self.reply(proto.GRANT_LIST, {})  # ends what waited too long
         now = time.time()
         for grant_id, g in self.grants.items():
             if g["client"] == client:
                 g["used"] = now
-                return grant_id, None
+                for other_id, other in self.grants.items():
+                    if not (other["claimed"] or other["wanted"] or other["home"] == g["home"]):
+                        other["wanted"] = client, g["name"]
+                        said = {"name": g["name"]} if g["name"] else {}
+                        self.told.append((other["home"], proto.EVENT_GRANT_ELSEWHERE, {"grant_id": other_id, **said}))
+                return grant_id
         for grant_id, g in self.grants.items():
             if not g["claimed"]:
-                g |= {"client": client, "name": name, "claimed": now, "used": now}
+                g |= {"client": client, "name": name, "claimed": now, "used": now, "wanted": None}
                 self.taken = now
                 said = {"name": name} if name else {}
-                return grant_id, {"grant_id": grant_id, "claimed_at": iso(now), **said}
-        return ("relay-grant-taken" if now - self.taken < 60 else "relay-grant-none"), None
+                args = {"grant_id": grant_id, "claimed_at": iso(now), **said}
+                self.told.append((g["home"], proto.EVENT_GRANT_CLAIMED, args))
+                return grant_id
+        return "relay-grant-taken" if now - self.taken < 60 else "relay-grant-none"
 
     async def arrive(self, client: str = "https://a.example/client", name: str | None = "Assistant A") -> str:
-        """`resolve`, with the hub's event to Home Assistant."""
-        found, event = self.resolve(client, name)
-        if event:
-            await self.ws.send_str(json.dumps({"t": "evt", "name": proto.EVENT_GRANT_CLAIMED, "args": event}))
+        """`resolve`, with the hub's events to this Home Assistant."""
+        self.told.clear()
+        found = self.resolve(client, name)
+        for name, args in [(name, args) for home, name, args in self.told if home == 1]:
+            await self.ws.send_str(json.dumps({"t": "evt", "name": name, "args": args}))
         return found
 
     async def redeem(self, request: web.Request) -> web.Response:
@@ -317,6 +343,14 @@ class FakeCloud:
         await self.ws.send_str(proto.request(frame_id, op, args))
         async with asyncio.timeout(5):
             return await self.waiting[frame_id]
+
+
+def elsewhere(cloud: FakeCloud, client: str = "https://a.example/client", name: str | None = "Assistant A") -> str:
+    """An assistant that already belongs to another Home Assistant of the account; its grant there."""
+    grant_id, now = "e" * 32, time.time()
+    row = {"home": 2, "created": now, "claimed": now, "used": now, "client": client, "name": name, "wanted": None}
+    cloud.grants[grant_id] = row
+    return grant_id
 
 
 @pytest.fixture

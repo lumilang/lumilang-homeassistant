@@ -996,6 +996,9 @@
     },
     "link_not_connected": {
       "message": "There is no such connected assistant."
+    },
+    "link_not_wanted": {
+      "message": "The assistant no longer waits for this connection. Press Connect again, and ask the assistant again."
     }
   },
   "issues": {

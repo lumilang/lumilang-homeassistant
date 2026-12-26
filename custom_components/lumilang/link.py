@@ -59,6 +59,8 @@ MAX_UNKNOWN = 20  # rows of the hub's list Home Assistant did not make that are 
 GRACE = 5.0  # seconds past the end of a wait before the hub is asked whether an assistant came
 END_RETRY = 60.0  # seconds until the hub is asked again to end what it has not confirmed
 RESTORE_RETRY = (5.0, 60.0)  # seconds between tries to reach the cloud for restored links: first, most
+INSTALLATION = "installation"  # the owner of what was made with no account linked
+STRANGE = "was made with another sign-in than the present one and reads nothing here"
 KINDS = (proto.KIND_ACCOUNT, proto.KIND_TRIAL)
 KEPT = (
     "id",
@@ -74,6 +76,7 @@ KEPT = (
     "mode",
     "carried",
     "name",
+    "owner",
 )  # what storage keeps of a grant
 
 
@@ -109,6 +112,8 @@ class Grant:
     shares: int | None = None  # entities it was given when it was made; None: made before this was recorded
     carried: bool = False  # stored before the fixed address: it keeps working at the address the person pasted
     name: str | None = None  # what the assistant calls itself: its own claim, shown as that
+    owner: str | None = None  # who Home Assistant was at the hub when it was made: only that one can end it there
+    elsewhere: dict[str, Any] | None = None  # {name}: this assistant wants it and still belongs to another home
     others: int = 0  # connections from another address than the first
     ops: int = 0
     missed: list[dict[str, Any]] = field(default_factory=list)  # pad versions the cloud has and the history lacks
@@ -132,6 +137,7 @@ class Grant:
             "last_used": self.last_used,
             "shares": self.shares,
             "name": self.name,
+            "elsewhere": self.elsewhere,
             "carried": self.carried,
             "others": self.others,
             "ops": self.ops,
@@ -169,7 +175,7 @@ class Assistants:
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
         self.grants: dict[str, Grant] = {}
-        self.ending: dict[str, dict[str, Any]] = {}  # id: {kind, name}, revoked here and not yet confirmed by the hub
+        self.ending: dict[str, dict[str, Any]] = {}  # id: {kind, name, owner}, revoked here and not yet confirmed by the hub
         self.unknown: list[dict[str, Any]] = []  # {id, kind, name}: what the hub lists and Home Assistant never made
         self.unknown_count = 0
         self._creating = asyncio.Lock()
@@ -293,7 +299,7 @@ class Assistants:
             "account_elsewhere": account is not None and not account.serves(address),
             "state": self.relay.state,
             "assistants": [grant.view() for grant in self.grants.values()],
-            "ending": [{"id": i, **row} for i, row in self.ending.items()],
+            "ending": [{"id": i, "kind": row["kind"], "name": row["name"]} for i, row in self.ending.items()],
             "unknown": self.unknown,
             "unknown_count": self.unknown_count,
             "max": MAX_ASSISTANTS,
@@ -364,7 +370,8 @@ class Assistants:
                 return False
             for link_id, kind in known.items():
                 if kind in held and link_id not in held[kind]:
-                    self._forget(link_id, "ended")
+                    stranger = self._strange(self.grants[link_id].owner) if link_id in self.grants else False
+                    self._forget(link_id, STRANGE if stranger else "ended")
             for grant_id, row in held.get(proto.KIND_ACCOUNT, {}).items():
                 self._claimed(grant_id, row)
             strange = [
@@ -391,7 +398,11 @@ class Assistants:
     def _claimed(self, grant_id: str, row: dict[str, Any]) -> None:
         """What the hub says about a grant Home Assistant made: who took it, and when it was last used."""
         grant, at = self.grants.get(grant_id), _epoch(row.get("claimed_at"))
-        if grant is None or at is None:
+        if grant is None:
+            return
+        wanted = row.get("elsewhere") if at is None else None
+        grant.elsewhere = {"name": _name(wanted.get("name"))} if isinstance(wanted, dict) else None
+        if at is None:
             return
         news = grant.first_seen is None
         grant.first_seen = grant.first_seen or at
@@ -613,6 +624,7 @@ class Assistants:
                 proto.origin_ref(pad["origin"]) if pad else None,
                 kind=kind,
                 shares=shares,
+                owner=self._speaker(),
                 mode=mode if mode in MODES else None,
             )
             self.grants[link_id] = grant
@@ -642,7 +654,7 @@ class Assistants:
         down as one to end before the hub is asked, so one whose answer never comes is ended, not left behind."""
         grant_id = secrets.token_hex(16)
         self._opening = grant_id
-        self.ending[grant_id] = {"kind": proto.KIND_ACCOUNT, "name": None}
+        self.ending[grant_id] = {"kind": proto.KIND_ACCOUNT, "name": None, "owner": self._speaker()}
         await self._store.async_save(self._kept())
         try:
             result = await self.relay.request(proto.GRANT_CREATE, {"grant_id": grant_id}) or {}
@@ -685,10 +697,10 @@ class Assistants:
         if grant is None and found is None and link_id not in self.ending:
             raise RelayError("unknown_link")
         if grant is not None:
-            self.ending[link_id] = {"kind": grant.kind, "name": grant.name}
+            self.ending[link_id] = {"kind": grant.kind, "name": grant.name, "owner": grant.owner}
             self._forget(link_id, "revoked")
         elif found is not None:
-            self.ending[link_id] = {"kind": found["kind"], "name": found["name"]}
+            self.ending[link_id] = {"kind": found["kind"], "name": found["name"], "owner": self._speaker()}
             self.unknown.remove(found)
             self.unknown_count -= 1
         await self._store.async_save(self._kept())
@@ -701,6 +713,11 @@ class Assistants:
             return False
         if row["kind"] == proto.KIND_ACCOUNT and linked(self.hass) is None:
             return False  # only that account can: asked again once it is signed in
+        if self._strange(row.get("owner")):  # the hub would confirm it to anybody and end nothing
+            self.ending.pop(link_id, None)
+            self._save()
+            self.audit(f"Assistant {link_id[:8]} {STRANGE}; the cloud was not asked to end it")
+            return False
         ask = (
             (proto.GRANT_REVOKE, {"grant_id": link_id})
             if row["kind"] == proto.KIND_ACCOUNT
@@ -720,6 +737,28 @@ class Assistants:
         return True
 
     @callback
+    def _speaker(self) -> str | None:
+        """Who Home Assistant is at the hub now: the linked account's id, or the installation."""
+        account = linked(self.hass)
+        return account.id if account is not None else INSTALLATION
+
+    def _strange(self, owner: str | None) -> bool:
+        """Whether the hub keeps it under another sign-in than the present one; what was stored without one is ours."""
+        return owner is not None and owner != self._speaker()
+
+    async def move(self, link_id: str) -> None:
+        """The person confirmed it: the assistant that wants the waiting connection leaves its other home for this one."""
+        if (grant := self.grants.get(link_id)) is None or grant.kind != proto.KIND_ACCOUNT:
+            raise RelayError("unknown_link")
+        await self._verified()
+        try:
+            taken = await self.relay.request(proto.GRANT_MOVE, {"grant_id": link_id})
+        except RelayError as err:
+            if err.code == "grant_not_wanted":
+                await self._resync()  # it came by itself, or too late: the list says which
+            raise
+        self._claimed(link_id, taken or {})
+
     def _end_later(self) -> None:
         """Ask again in a while; the socket coming up asks sooner."""
         if self._again is not None:
@@ -808,6 +847,12 @@ class Assistants:
         if name == proto.EVENT_GRANT_CLAIMED:
             self._claimed(str(args.get("grant_id")), args)
             return
+        if name == proto.EVENT_GRANT_ELSEWHERE:
+            self._claimed(str(args.get("grant_id")), {"elsewhere": args})
+            return
+        if name == proto.EVENT_GRANT_MOVED:
+            self._forget(str(args.get("grant_id")), "moved to another Home Assistant of the account")
+            return
         link = self.grants.get(args.get("link_id") or "")
         if name != proto.EVENT_LINK_USED or link is None:
             return
@@ -859,6 +904,7 @@ _CODES = {
     "op_unknown": "link_unsupported",
     "grant_waiting": "link_waiting",
     "grant_limit": "link_full",
+    "grant_not_wanted": "link_not_wanted",
     "link_limit": "link_trial_limit",
     "design_by_link": "link_design_by_trial",
     "offline": "link_offline",
@@ -960,6 +1006,19 @@ async def ws_revoke(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     connection.send_result(msg["id"], {"confirmed": confirmed})
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/link/move", vol.Required("link_id"): str})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_move(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Take the assistant that wants the waiting connection from its other Home Assistant: {moved}.  @req HA-105"""
+    try:
+        await hass.data[ASSISTANTS].move(msg["link_id"])
+    except RelayError as err:
+        _fail(connection, msg["id"], err)
+        return
+    connection.send_result(msg["id"], {"moved": True})
+
+
 async def async_setup(hass: HomeAssistant) -> None:
     hass.data[HISTORY] = AssistHistory(hass)
     await hass.data[HISTORY].async_load()
@@ -968,5 +1027,5 @@ async def async_setup(hass: HomeAssistant) -> None:
     links.studio = await studio.async_setup(hass, links)
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, links.async_stop)
     assist.async_setup(hass)
-    for command in (ws_status, ws_preview, ws_create, ws_catch_up, ws_revoke, ws_reset_identity):
+    for command in (ws_status, ws_preview, ws_create, ws_catch_up, ws_revoke, ws_move, ws_reset_identity):
         websocket_api.async_register_command(hass, command)

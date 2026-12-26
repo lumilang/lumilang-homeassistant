@@ -59,8 +59,9 @@ export function McpAddress({ address, trial = false, expires = null }: { address
 const waits = (it: Assistant) => it.kind === "account" && it.first_seen === null;
 
 /** One row of the list: who it says it is, what it sees, when it was last used, and Revoke. */
-function AssistantRow({ it, onRevoke, onCatchUp, onClaim }: {
+function AssistantRow({ it, onRevoke, onMove, onCatchUp, onClaim }: {
   it: Assistant;
+  onMove: (() => void) | null;
   onRevoke: () => void;
   onCatchUp: () => void;
   onClaim: (() => void) | null;
@@ -73,6 +74,9 @@ function AssistantRow({ it, onRevoke, onCatchUp, onClaim }: {
         <span class="grow">
           <b>{t("link.item.waiting")}</b>
           {it.expires_at !== null && <p class="muted">{t("link.item.waiting_until", { time: formatTime(hass, it.expires_at * 1000) })}</p>}
+          {it.elsewhere && onMove && (
+            <p role="status">{it.elsewhere.name ? t("link.item.elsewhere", { name: it.elsewhere.name }) : t("link.item.elsewhere_nameless")} <button class="btn text" onClick={onMove}>{t("link.move")}</button></p>
+          )}
         </span>
         <button class="btn text" onClick={onRevoke}>{t("common.cancel")}</button>
       </li>
@@ -168,6 +172,10 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
   };
   const revoke = async (id: string) => {
     try { await api.linkRevoke!(id); if (made?.link_id === id) setMade(null); refresh(); toast(t("link.item.revoked")); } catch (e: any) { setError(e.message); }
+  };
+  const move = async (id: string) => {
+    try { await api.linkMove!(id); toast(t("link.moved")); } catch (e: any) { setError(e.message); }
+    refresh();
   };
   const [confirming, setConfirming] = useState(false);
   const resetIdentity = async () => {
@@ -304,7 +312,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
         {open.length === 0 && !status?.ending?.length ? <p class="muted">{t("link.list.none")}</p> : (
           <ul class="plain">
             {open.map((it) => (
-              <AssistantRow key={it.id} it={it} onRevoke={() => revoke(it.id)} onCatchUp={() => catchUp(it.id)}
+              <AssistantRow key={it.id} it={it} onRevoke={() => revoke(it.id)} onMove={api.linkMove ? () => move(it.id) : null} onCatchUp={() => catchUp(it.id)}
                 onClaim={api.claimReview ? () => setClaiming({ link_id: it.id }) : null} />
             ))}
             {status?.ending?.map((it) => (

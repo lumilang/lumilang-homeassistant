@@ -2948,5 +2948,11 @@
     "review": "machine",
     "by": "claude-opus-5-6",
     "date": "2026-12-26"
+  },
+  "exceptions.link_not_wanted.message": {
+    "sha": "c69ac9fe2904",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   }
 }

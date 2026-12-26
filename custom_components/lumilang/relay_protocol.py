@@ -18,8 +18,10 @@ CLAIM_PATH = "/v1/relay/claims/redeem"
 VERSION = 1
 LINK_CREATE, LINK_REVOKE, LINK_LIST = "link.create", "link.revoke", "link.list"
 # A signed-in assistant's grant (the hub's docs/relay-protocol.md, 3a); a hub without them answers op_unknown.
-GRANT_CREATE, GRANT_REVOKE, GRANT_LIST = "grant.create", "grant.revoke", "grant.list"
+GRANT_CREATE, GRANT_REVOKE, GRANT_LIST, GRANT_MOVE = "grant.create", "grant.revoke", "grant.list", "grant.move"
 EVENT_GRANT_CLAIMED = "grant.claimed"
+# An assistant that belongs to another Home Assistant of the account asked for the one waiting here; and it left this one.
+EVENT_GRANT_ELSEWHERE, EVENT_GRANT_MOVED = "grant.elsewhere", "grant.moved"
 PAD_VERSIONS, PAD_PULL = "pad.versions", "pad.pull"  # catching up: nothing is snapshotted or deleted
 PAD_SUMMARY, PAD_DONE = "pad.summary", "pad.done"  # the claim
 BINDINGS_LIST, HISTORY_ADD = "bindings.list", "history.add"

@@ -408,6 +408,8 @@ export interface Assistant {
   kind: "account" | "trial";
   /** What it calls itself: its own claim, never checked. */
   name: string | null;
+  /** An assistant that wants this waiting connection and still belongs to another Home Assistant of the account. */
+  elsewhere?: { name: string | null } | null;
   /** When it stops working: a trial link's end, or the end of an account connection's wait for its assistant; null once
    * one has taken it, which lasts until the person revokes it. */
   expires_at: number | null;
@@ -724,6 +726,8 @@ export interface Api {
    * `mode`: HA's light or dark as the person sees it, the look the assistant draws in. */
   linkCreate?(designId: string | null, consent: LinkConsent, accepted: string, how?: { mode?: "light" | "dark"; kind?: "account" | "trial" }): Promise<{ link_id: string; kind: "account" | "trial"; url: string; expires_at: number | null }>;
   linkRevoke?(linkId: string): Promise<void>;
+  /** Takes the assistant that wants a waiting connection from its other Home Assistant. */
+  linkMove?(linkId: string): Promise<void>;
   /** Revoke every open link, tell the hub, and make a new installation identity (lumilang-ha issue 247). */
   linkResetIdentity?(): Promise<IdentityReset>;
   /** Pulls the pad versions a missed push left out; how many were new. */

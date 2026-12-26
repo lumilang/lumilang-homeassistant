@@ -6382,5 +6382,29 @@
     "review": "machine",
     "by": "claude-opus-5-6",
     "date": "2026-12-26"
+  },
+  "link.item.elsewhere": {
+    "sha": "e4de28c4ab60",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.item.elsewhere_nameless": {
+    "sha": "1c21850eee38",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.move": {
+    "sha": "48a30c585d04",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "link.moved": {
+    "sha": "46118a775dd1",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
   }
 }

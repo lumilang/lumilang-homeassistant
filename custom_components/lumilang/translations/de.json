@@ -996,6 +996,9 @@
     },
     "link_not_connected": {
       "message": "Diesen verbundenen Assistenten gibt es nicht."
+    },
+    "link_not_wanted": {
+      "message": "Der Assistent wartet nicht mehr auf diese Verbindung. Tippe erneut auf Verbinden und sprich den Assistenten noch einmal an."
     }
   },
   "issues": {

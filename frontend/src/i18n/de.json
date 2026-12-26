@@ -1231,5 +1231,9 @@
   "link.unknown.more": "{n, plural, one {# weitere wird nicht angezeigt; sie erscheint, sobald du einige von diesen widerrufen hast.} other {# weitere werden nicht angezeigt; sie erscheinen, sobald du einige von diesen widerrufen hast.}}",
   "link.identity.name": "Wie sich Home Assistant ohne Konto anmeldet",
   "link.identity.renew": "Als neue Installation anmelden",
-  "cai.step.connect": "Anmelden und Assistenten verbinden"
+  "cai.step.connect": "Anmelden und Assistenten verbinden",
+  "link.item.elsewhere": "„{name}“ möchte diese Verbindung und gehört noch zu einem anderen Home Assistant von dir. Wenn du ihn hierher holst, liest er diesen, und seine andere Verbindung endet.",
+  "link.item.elsewhere_nameless": "Ein Assistent möchte diese Verbindung und gehört noch zu einem anderen Home Assistant von dir. Wenn du ihn hierher holst, liest er diesen, und seine andere Verbindung endet.",
+  "link.move": "Hierher holen",
+  "link.moved": "Der Assistent liest jetzt diesen Home Assistant."
 }

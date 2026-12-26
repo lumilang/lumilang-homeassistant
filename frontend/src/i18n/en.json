@@ -1231,5 +1231,9 @@
   "link.unknown.more": "{n, plural, one {# more is not shown; it appears once you have revoked some of these.} other {# more are not shown; they appear once you have revoked some of these.}}",
   "link.identity.name": "How Home Assistant signs in without an account",
   "link.identity.renew": "Sign in as a new installation",
-  "cai.step.connect": "Sign in and connect your assistant"
+  "cai.step.connect": "Sign in and connect your assistant",
+  "link.item.elsewhere": "“{name}” wants this connection and still belongs to another Home Assistant of yours. If you move it here, it reads this one, and its other connection ends.",
+  "link.item.elsewhere_nameless": "An assistant wants this connection and still belongs to another Home Assistant of yours. If you move it here, it reads this one, and its other connection ends.",
+  "link.move": "Move it here",
+  "link.moved": "The assistant now reads this Home Assistant."
 }
