@@ -137,7 +137,7 @@ class Stack:
         return subprocess.run(["docker", "image", "inspect", image], capture_output=True).returncode == 0
 
     def _fetch(self, ref: str) -> None:
-        """A build of the pinned image alone, so on our runners the node's BuildKit pulls it once and loads it here;
+        """A build of the pinned image alone, so a shared BuildKit pulls it once and loads it here;
         `docker pull` where buildx is missing or the build leaves no image."""
         built = subprocess.run(
             ["docker", "buildx", "build", "--load", "-q", "-t", local(ref), "-"],

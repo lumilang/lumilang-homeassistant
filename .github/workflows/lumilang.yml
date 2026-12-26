@@ -1,7 +1,8 @@
 # The virtual panel's renderer and the `ha` library, built from deps/lumilang.json's lumilang-firmware commit and the
 # lumilang-engine and lumilang-tools commits it pins, for the jobs that draw: CI reads no hosted copy (#5). The output
-# depends only on the pin and the script, so it is kept by that key and built again only when either moves; the
-# calling jobs restore it by the `key` output (a cache, since artifacts count against the org's storage quota).
+# depends only on the pin, this file and the scripts, so it is kept by that key and built again only when one of them
+# moves; the calling jobs restore it by the `key` output (a cache, since artifacts count against the org's storage
+# quota).
 name: lumilang
 on:
   workflow_call:
@@ -20,8 +21,7 @@ permissions:
   contents: read
 jobs:
   build:
-    # Our runners for trusted code, GitHub's for a fork's pull request (lumilang/.github README, Runner choice).
-    runs-on: ${{ (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (startsWith(github.event_name, 'pull_request') && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","lumilang"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
       key: ${{ steps.pin.outputs.key }}
@@ -30,6 +30,7 @@ jobs:
         with:
           path: ha
           sparse-checkout: |
+            .github/workflows
             deps
             scripts
       - id: pin
@@ -39,7 +40,7 @@ jobs:
           sha=${COMMIT:-$(python3 -c 'import json; print(json.load(open("ha/deps/lumilang.json"))["commit"])')}
           [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "not a commit: $sha"; exit 1; }
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          echo "key=lumilang-$sha-${{ hashFiles('ha/scripts/lumilang_build.sh', 'ha/scripts/write_out_build.mjs') }}" >> "$GITHUB_OUTPUT"
+          echo "key=lumilang-$sha-${{ hashFiles('ha/.github/workflows/lumilang.yml', 'ha/scripts/lumilang_build.sh', 'ha/scripts/write_out_build.mjs') }}" >> "$GITHUB_OUTPUT"
           cp ha/scripts/lumilang_build.sh ha/scripts/write_out_build.mjs "$RUNNER_TEMP/"
       - id: cache
         uses: actions/cache@v4
@@ -60,8 +61,5 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: "24"
-      # The node's wasm ccache, shared with lumilang-firmware's own CI.
-      - if: steps.cache.outputs.cache-hit != 'true'
-        run: bash tools/ci_host_ccache.sh --wasm os-wasm 1G
       - if: steps.cache.outputs.cache-hit != 'true'
         run: bash "$RUNNER_TEMP/lumilang_build.sh" . "$RUNNER_TEMP/lumilang"
