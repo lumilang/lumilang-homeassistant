@@ -92,6 +92,7 @@ class Waiting:
 
     announce: dict[str, Any]
     nonce: str
+    panel: Any = field(repr=False)  # its connection: the nonce ends with it
     joining: bool = False  # a code is being checked: a second one would end the first's card
     expire: CALLBACK_TYPE | None = None
     answer: asyncio.Future[dict[str, Any] | None] | None = field(default=None, repr=False)  # None: the panel went
@@ -203,7 +204,11 @@ class LanJoin:
 
     def showing(self) -> dict[str, Waiting]:
         """The panels that show a code and are connected now."""
-        return {panel_id: waiting for panel_id, waiting in self.waiting.items() if self._guest(panel_id)}
+        return {panel_id: waiting for panel_id, waiting in self.waiting.items() if self._here(panel_id, waiting)}
+
+    def _here(self, panel_id: str, waiting: Waiting) -> bool:
+        """The connection that announced this code is still up: a new one shows its code once it announces."""
+        return self.state.link.live.get(panel_id) is waiting.panel
 
     async def _tell_when_gone(self, panel: Any) -> None:
         await panel.done.wait()
@@ -244,9 +249,12 @@ class LanJoin:
     def _announced(self, panel_id: str, announce: dict[str, Any], nonce: str) -> None:
         _LOGGER.debug("%s waits for its code", panel_id)
         announce.pop("adopt")
+        panel = self.state.link.live[panel_id]
         if old := self.waiting.pop(panel_id, None):
             self._cancel(old)
-        self.waiting[panel_id] = waiting = Waiting(announce, nonce)
+        if old is None or old.panel is not panel:
+            self.hass.async_create_background_task(self._tell_when_gone(panel), f"{DOMAIN} waiting panel")
+        self.waiting[panel_id] = waiting = Waiting(announce, nonce, panel)
 
         @callback
         def expired(_now: Any) -> None:
@@ -256,9 +264,6 @@ class LanJoin:
         while len(self.waiting) > MAX_PENDING:
             self.drop(next(iter(self.waiting)))
         discovery_flow.async_create_flow(self.hass, DOMAIN, {"source": "integration_discovery"}, {"lan": announce})
-        self.hass.async_create_background_task(
-            self._tell_when_gone(self.state.link.live[panel_id]), f"{DOMAIN} waiting panel"
-        )
         async_dispatcher_send(self.hass, SIGNAL_WAITING)
 
     @staticmethod
@@ -307,7 +312,7 @@ class LanJoin:
 
     async def _join(self, panel_id: str, code: str, waiting: Waiting) -> str | JoinEnd:
         uri = await self.broker_uri()
-        if uri is None or not self._guest(panel_id):
+        if uri is None or not self._here(panel_id, waiting):
             return JoinEnd.GONE
         challenge = secrets.token_hex(16)
         answer = await self._ask(panel_id, waiting, f"c.{challenge}")

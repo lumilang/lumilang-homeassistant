@@ -186,3 +186,16 @@ async def test_a_panel_that_cannot_keep_its_login_says_so(hass, broker, guest, h
     await panel.send(publish(f"disp/{NEW}/up/adopt", b'{"ok":false}'))
     assert (await client.receive_json())["error"]["translation_key"] == "pairing_declined"
     assert not broker.secrets.held(NEW) and _row(hass) is None
+
+
+async def test_a_reconnected_panel_is_listed_once_it_announces_its_code(hass, broker, guest):  # noqa: F811
+    panel, _flow = await _card(hass, broker, guest)
+    panel.close()
+    await until(lambda: NEW not in broker.link.live)
+    again = await guest()
+    await again.open()
+    await until(lambda: NEW in broker.link.live)
+    assert _row(hass) is None  # the old code's nonce is not this connection's
+    assert await hass.data[seen.discovery_lan.LAN].async_join(NEW, panel.code) is seen.discovery_lan.JoinEnd.GONE
+    await again.join()
+    await until(lambda: _row(hass))

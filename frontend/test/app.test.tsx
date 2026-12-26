@@ -1220,9 +1220,13 @@ describe("the editor", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Add new-1" }));
     const add = dialog.getByRole("button", { name: "Add" }) as HTMLButtonElement;
     expect(add.disabled).toBe(true);
-    fireEvent.input(dialog.getByLabelText("Code on the panel"), { target: { value: "111 111" } });
-    fireEvent.click(add);
-    expect((await dialog.findByRole("alert")).textContent).toContain("does not match");
+    const code = dialog.getByLabelText("Code on the panel") as HTMLInputElement;
+    fireEvent.input(code, { target: { value: "111 111" } });
+    fireEvent.keyDown(code, { key: "Enter" });
+    fireEvent.keyDown(code, { key: "Enter" });
+    expect((await dialog.findByRole("alert")).textContent).toContain("shows a new one");
+    expect(addPanel).toHaveBeenCalledTimes(1);
+    expect(code.value).toBe("");
     fireEvent.input(dialog.getByLabelText("Code on the panel"), { target: { value: "123 456" } });
     fireEvent.click(add);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

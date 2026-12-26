@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { About, Account, Design, Fleet, FoundPanel, Panel } from "../api/types";
 import { useApp } from "../context";
 import { Dialog } from "../ui/Dialog";
@@ -160,10 +160,12 @@ function AddDialog({ f, onClose }: { f: FoundPanel; onClose: () => void }) {
   const digits = code.replace(/\s/g, "");
   const ready = !f.code || /^[0-9]{6}$/.test(digits);
   const [busy, setBusy] = useState(false);
+  const adding = useRef(false); // at once, where `busy` waits for the next draw: a second Enter sends nothing
   const [err, setErr] = useState<string | null>(null);
   const label = f.name || f.panel_id;
   const add = async () => {
-    if (busy || !ready) return;
+    if (adding.current || !ready) return;
+    adding.current = true;
     setBusy(true);
     setErr(null);
     try {
@@ -171,7 +173,9 @@ function AddDialog({ f, onClose }: { f: FoundPanel; onClose: () => void }) {
       toast(t("panels.added_toast", { name: name.trim() || label }));
       onClose();
     } catch (e: any) {
+      if (e?.key === "pairing_code_renewed") setCode(""); // the panel shows another one now
       setErr(e?.message ?? String(e));
+      adding.current = false;
       setBusy(false);
     }
   };

@@ -267,7 +267,7 @@ export function mockApi(opts: {
     },
     addPanel: async ({ panel_id, name, area_id, code }) => {
       const f = found.find((x) => x.panel_id === panel_id);
-      if (f?.code && code !== "123456") throw new ApiError("not_added", "The code does not match. Check the panel and try again.");
+      if (f?.code && code !== "123456") throw new ApiError("not_added", "The code did not match, so the panel shows a new one.", "pairing_code_renewed");
       if (!f || f.state !== "waiting") throw new ApiError("not_added", `${panel_id} can't be added: ${f?.reason ?? "not seen"}`);
       const room = area_id ? opts.hass?.()?.areas?.[area_id]?.name : null;
       found = found.filter((x) => x !== f);
