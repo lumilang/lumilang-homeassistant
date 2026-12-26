@@ -21,7 +21,7 @@
     ],
     "visibility": "unlisted",
     "share_path": "/v1/s/Q2xhdWRlU2hhcmVUb2tlbjAx",
-    "share_url": "https://lumilang-fleet-api.tail0000.ts.net/v1/s/Q2xhdWRlU2hhcmVUb2tlbjAx",
+    "share_url": "https://lumilang-fleet-api.host88b11b.example.invalid/v1/s/Q2xhdWRlU2hhcmVUb2tlbjAx",
     "moderation": "ok",
     "created_at": "2026-09-01T10:00:00.000Z",
     "updated_at": "2026-10-12T08:00:00.000Z",
@@ -31,7 +31,7 @@
      "id": "4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6caa",
      "version_id": "5c1e8b9d-2f4a-4e6b-8a7c-3d9e0f1a2b33",
      "target": "public",
-     "approve_url": "https://lumilang-fleet-api.tail0000.ts.net/store/submissions/4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6caa",
+     "approve_url": "https://lumilang-fleet-api.host88b11b.example.invalid/store/submissions/4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6caa",
      "expires_at": "2026-10-20T08:00:00.000Z"
     }
    }
