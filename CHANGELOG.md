@@ -18,7 +18,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - No login is made on the Mosquitto add-on any more, since the add-on limits none to a panel's own topics. An install link always names Home Assistant itself.
 - The README's installation starts from a Home Assistant with nothing in it: the Marketplace, or five commands that a test runs on every change, then the set-up step that puts *Displays* in the sidebar. It says first that this is an early preview and what does not work yet.
 - *Link a LumiLang account* starts with `https://lumilang.ai`; another address can still be typed. Nothing is dialled until the form is submitted.
-- The virtual panel in the editor runs the renderer of lumilang-firmware 1421373e (2026-12-24) instead of 5ddaf565 (2026-12-11): it now takes the values a server sends per source (`lumilang/state/<name>`), as a panel does, and draws the same pixels as today's engine. A daily check opens an issue when a copy of another LumiLang repository falls behind.
+- The virtual panel in the editor runs the renderer of lumilang-firmware fd362b4c (2026-12-26) instead of 5ddaf565 (2026-12-11): it now takes the values a server sends per source (`lumilang/state/<name>`), as a panel does, and draws the same pixels as today's engine. A daily check opens an issue when a copy of another LumiLang repository falls behind.
 
 ### Security
 - One message from a panel could end the connection of Home Assistant's whole MQTT integration, through a control character in a name the panel chose. Such names are refused.

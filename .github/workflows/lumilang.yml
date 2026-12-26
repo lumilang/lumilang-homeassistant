@@ -1,4 +1,4 @@
-# The virtual panel's renderer and the `ha` library, built from deps/lumilang.json's lumilang-firmware commit and the
+# The virtual panel's renderer and the `ha` library, built from deps/lumilang.json's `source` (REPOSITORY@COMMIT) and the
 # lumilang-engine and lumilang-tools commits it pins, for the jobs that draw: CI reads no hosted copy (#5). The output
 # depends only on the pin, this file and the scripts, so it is kept by that key and built again only when one of them
 # moves; the calling jobs restore it by the `key` output (a cache, since artifacts count against the org's storage
@@ -8,7 +8,7 @@ on:
   workflow_call:
     inputs:
       commit:
-        description: a lumilang-firmware commit to build instead of deps/lumilang.json's (vendor-fresh.yml builds main)
+        description: a commit of that repository to build instead of deps/lumilang.json's (vendor-fresh.yml builds main)
         type: string
         default: ""
     secrets:
@@ -38,8 +38,11 @@ jobs:
         env:
           COMMIT: ${{ inputs.commit }}
         run: |
-          sha=${COMMIT:-$(python3 -c 'import json; print(json.load(open("ha/deps/lumilang.json"))["commit"])')}
+          source=$(python3 -c 'import json; print(json.load(open("ha/deps/lumilang.json"))["source"])')
+          repository=${source%@*} sha=${COMMIT:-${source#*@}}
+          [[ $repository =~ ^lumilang/[a-z-]+$ ]] || { echo "not a repository of lumilang: $repository"; exit 1; }
           [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "not a commit: $sha"; exit 1; }
+          echo "repository=$repository" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "key=lumilang-$sha-${{ hashFiles('ha/.github/workflows/lumilang.yml', 'ha/scripts/lumilang_build.sh', 'ha/scripts/write_out_build.mjs') }}" >> "$GITHUB_OUTPUT"
           cp ha/scripts/lumilang_build.sh ha/scripts/write_out_build.mjs "$RUNNER_TEMP/"
@@ -52,10 +55,14 @@ jobs:
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          repository: lumilang/lumilang-firmware
+          repository: ${{ steps.pin.outputs.repository }}
           ref: ${{ steps.pin.outputs.sha }}
-          token: ${{ secrets.LUMILANG_READ_TOKEN }}
-          submodules: recursive
+          token: ${{ secrets.LUMILANG_READ_TOKEN || github.token }}
+      # Only the submodules the build reads, which are public: no token.
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git submodule update --init --depth 1 lumilang-tools lumilang-interfaces
+          git submodule update --init --recursive --depth 1 lumilang-engine
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: ./.github/actions/wasi-sdk
       - if: steps.cache.outputs.cache-hit != 'true'

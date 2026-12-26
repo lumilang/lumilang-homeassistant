@@ -2,8 +2,9 @@
 deps/lumilang.json builds.
 
 Offline: the tarball hashes to frontend.py's VIRTUAL_SHA256 and its bundle.json names VIRTUAL_FW. With BUILT
-(scripts/lumilang_build.sh's output): that build's bundle.json names the same version and the same sha256 for every
-file. `--refresh BUILT` copies the build in and prints the two constants to set.
+(scripts/lumilang_build.sh's output): that build's bundle.json names the same sha256 for every file. Its version ends
+in the firmware commit, which may move without changing a file. `--refresh BUILT` copies the build in and prints the
+two constants to set.
 """
 
 from __future__ import annotations
@@ -62,7 +63,7 @@ def main() -> int:
         built = bundle_json((args.built / "virtual-panel.tgz").read_bytes())
         ours = {n: f["sha256"] for n, f in meta["files"].items()}
         theirs = {n: f["sha256"] for n, f in built["files"].items()}
-        if built["fw"] != meta["fw"] or ours != theirs:
+        if ours != theirs:
             differ = sorted(n for n in ours.keys() | theirs.keys() if ours.get(n) != theirs.get(n))
             print(f"deps/lumilang.json builds {built['fw']}, shipped {meta['fw']}; files that differ: {differ}")
             print("run scripts/vp_pin_check.py --refresh BUILT and set the two constants it prints")
