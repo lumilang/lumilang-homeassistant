@@ -44,7 +44,7 @@ from .designs import DESIGNS
 from .files import DOC_SUFFIXES, FILES, SCREENS_DIR, SIDECAR, SIDECAR_SCHEMA, templated
 from .health import HEALTH
 from .link import ASSISTANTS, MAX_PAD
-from .lumilang import LumiLangError, parse_document, state_keys, written_keys
+from .lumilang import MOST_ENDS, LumiLangError, ends_together, parse_document, parse_outside, state_keys, written_keys
 from .relay import RelayError, address_problem
 from .spec import PAGE_KEY
 from .write_out import async_readable
@@ -265,7 +265,7 @@ async def fetch(hub: Hub) -> list[Pad]:
                 value = json.loads(got[path])
             except ValueError:
                 value = None
-            if not isinstance(value, dict):
+            if not isinstance(value, dict) or (path == SIDE and ends_together(value) > MOST_ENDS):
                 pad.problems.append(path)
             elif path == SIDE:
                 try:
@@ -274,7 +274,7 @@ async def fetch(hub: Hub) -> list[Pad]:
                     pad.problems.append(path)
             else:
                 try:
-                    pad.docs.append((_slug_of(path), parse_document(value)))
+                    pad.docs.append((_slug_of(path), parse_outside(value)))
                 except LumiLangError:
                     pad.problems.append(path)
         if not pad.docs and not pad.problems:

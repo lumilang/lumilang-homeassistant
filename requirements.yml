@@ -712,6 +712,14 @@ requirements:
     depends_on: [HA-62, HA-63, PROV-2]
     text: requirements/HA-109.md
 
+  - id: HA-111
+    title: "A picture, a message, a store design or a claimed screen from somebody else is refused before a library with a known memory fault reads or writes it"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-30, HA-82, PLG-97]
+    text: requirements/HA-111.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next
