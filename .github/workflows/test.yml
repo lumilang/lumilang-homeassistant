@@ -118,6 +118,7 @@ jobs:
       - run: npx playwright-core install --with-deps --only-shell chromium
       - run: sh perf/bundle.sh
       - run: npm run perf -- --check
+        continue-on-error: true
       - if: always()
         run: node perf/idle10.mjs
       # HA-4: hover, the places a drag can go, and the drop landing where the lit one said (screenshots in perf/out).

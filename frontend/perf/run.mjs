@@ -50,6 +50,12 @@ function serve() {
 /* In the page before the editor loads: inputs, commits (the frame put with its outlines), a frame sampler. */
 function instrument() {
   const w = window;
+  w.__fired = [];
+  const timer = w.setTimeout.bind(w);
+  w.setTimeout = (f, ms, ...rest) => {
+    const stack = new Error().stack.split("\n").slice(2, 5).map((line) => line.trim().replace(/https?:\/\/[^/]+/, "")).join(" < ");
+    return timer(typeof f === "function" ? (...args) => { w.__fired.push({ at: performance.now(), ms, stack }); f(...args); } : f, ms, ...rest);
+  };
   w.__inputs = [];
   // The edit's own input: the first pointerup, click or keydown after the harness arms it.
   for (const type of ["pointerup", "click", "keydown"]) addEventListener(type, (e) => { if (w.__armed) { w.__armed = false; w.__inputs.push({ t: e.timeStamp, handled: performance.now(), type }); } }, true);

@@ -77,7 +77,9 @@ export async function idleWork(page, seconds = 2) {
   const { settle_ms, settled } = await waitUntilParked(page);
   const before = await page.evaluate(() => [window.__dfPerf.steps, window.__dfPerf.renders]);
   const stop = await traceCpu(page);
+  const from = await page.evaluate(() => performance.now());
   await page.waitForTimeout(seconds * 1000);
+  console.log("DIAG", JSON.stringify(await page.evaluate((t) => (window.__fired ?? []).filter((x) => x.at >= t), from)));
   // Read before the trace is stopped: a callback between the two would otherwise count against the trace's events and
   // hide an added timer, which is the one direction that must not be hidden.
   const [steps, renders] = await page.evaluate((was) => [window.__dfPerf.steps - was[0], window.__dfPerf.renders - was[1]], before);
