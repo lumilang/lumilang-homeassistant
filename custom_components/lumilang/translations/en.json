@@ -7,16 +7,8 @@
         "menu_options": {
           "virtual": "Virtual panel (this or another browser)",
           "esp": "ESP board",
-          "link": "Link a LumiLang account (optional)"
-        }
-      },
-      "esp": {
-        "title": "ESP board",
-        "description": "Where does the board announce itself?",
-        "menu_options": {
-          "ha_mqtt": "Home Assistant's MQTT broker",
-          "fleet": "A LumiLang broker",
-          "local_broker": "LumiLang's own broker in Home Assistant (no add-on)"
+          "link": "Link a LumiLang account (optional)",
+          "fleet": "A panel on a LumiLang broker"
         }
       },
       "confirm": {
@@ -83,18 +75,6 @@
       "reauth_confirm": {
         "title": "Link the account again",
         "description": "The account service no longer accepts this link to {name}. Link it again with a new code; panels keep working meanwhile."
-      },
-      "local_broker": {
-        "title": "LumiLang's own broker",
-        "description": "Home Assistant itself becomes the panels' MQTT broker, on your home network only ({addresses}). Nothing to install, and no internet needed. Each panel gets its own login from its install link.",
-        "data": {
-          "enabled": "Turn on",
-          "port": "Port"
-        },
-        "data_description": {
-          "enabled": "Turn off to stop it; panels on it go offline until they get another broker.",
-          "port": "1883 unless another broker already uses it on this machine."
-        }
       }
     },
     "error": {
@@ -105,10 +85,6 @@
       "photo_too_large": "The photo is larger than 10 MB, so it can't be sent. Pick a smaller one.",
       "shop_url_invalid": "The shop link must start with https:// and hold no login. Correct it, or leave it empty.",
       "cloud_insecure": "Plain http only goes to this machine or your home network (a private address, localhost, a .local name or your Tailscale tailnet). Use https for a service on the internet.",
-      "port_in_use": "Another program on this machine already uses that port, perhaps the Mosquitto add-on. Pick another port, such as 1884, or use Home Assistant's MQTT broker instead.",
-      "no_lan_address": "Home Assistant has no address on a home network. Check Settings → System → Network: at least one adapter on your home network must be enabled.",
-      "cannot_listen": "The broker could not open its port. The log names the reason.",
-      "unavailable": "The broker could not start; Settings → Repairs says why.",
       "code_wrong": "The code does not match. Check the panel and try again.",
       "code_renewed": "The code was wrong three times, so the panel shows a new one. Enter the new code."
     },
@@ -118,7 +94,6 @@
       "moved": "This panel already has an entry. It now answers under its own id, and its entry, device and entities moved with it.",
       "awaiting_claim": "This panel was installed from an install link; it adds itself once it has proved that.",
       "invalid_discovery_info": "The panel's announcement could not be read, so it cannot be added. Restart the panel to announce it again.",
-      "mqtt_not_configured": "Home Assistant's MQTT integration is not set up. Add it, or pick LumiLang's own broker instead.",
       "no_panels": "No unconfigured panel announced itself on this broker. Power the panel on and check that it reaches the broker, or install a new one under Displays → Install a panel.",
       "already_linked": "An account is already linked. Unlink it on the Displays page first.",
       "link_denied": "The link was denied, so no account is linked. Start again for a new code.",
@@ -126,9 +101,8 @@
       "wrong_account": "That is a different account. Approve the code with the account that was linked, or unlink it first.",
       "cannot_connect": "Failed to connect",
       "reauth_successful": "Re-authentication was successful",
-      "local_broker_ready": "The broker runs at {uri}. Next: open Displays → Install a panel; the install link gives the panel this broker and its own login.",
-      "local_broker_off": "The broker is off. Panels that used it go offline until they get another broker.",
-      "join_gone": "The panel stopped waiting. Open its setup screen again."
+      "join_gone": "The panel stopped waiting. Open its setup screen again.",
+      "unavailable": "Home Assistant cannot take panel connections yet. Settings → Repairs says why."
     },
     "create_entry": {
       "virtual": "Open [{link}]({link}) in the browser that should be the panel. It shows its room's screen; pick the room on the device page. The link holds no password."
@@ -700,12 +674,6 @@
     "no_panel_to_replace": {
       "message": "There is no panel {panel_id} to replace."
     },
-    "replace_needs_ha_mqtt": {
-      "message": "Only a panel on Home Assistant's MQTT broker can be replaced from an install link."
-    },
-    "install_needs_mqtt": {
-      "message": "Install links need a broker: turn on LumiLang's own broker (Add integration → LumiLang → ESP board), or set up Home Assistant's MQTT integration."
-    },
     "no_install_link": {
       "message": "There is no install link for {panel_id}."
     },
@@ -948,6 +916,18 @@
     },
     "firmware_refused": {
       "message": "{panel} did not install {version}: {why}. It keeps the firmware it runs."
+    },
+    "replace_on_fleet": {
+      "message": "A panel on a LumiLang broker cannot be replaced from an install link."
+    },
+    "install_needs_address": {
+      "message": "Home Assistant has no address a panel can reach, so an install link cannot be made. Settings → Repairs says why; a linked LumiLang account brings a broker of its own."
+    },
+    "mqtt_not_connected": {
+      "message": "Home Assistant's MQTT broker did not answer."
+    },
+    "relay_waiting_full": {
+      "message": "Home Assistant's MQTT broker has not taken the {count} messages waiting for it."
     }
   },
   "issues": {
@@ -993,13 +973,9 @@
       "title": "{panel} refused its screen",
       "description": "**Why:** {panel} refused its {what} and keeps showing its previous screen; it gave the reason `{why}`.\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This repair closes itself when the panel reports a screen built."
     },
-    "mqtt_missing": {
-      "title": "LumiLang needs Home Assistant's MQTT integration",
-      "description": "**Why:** panels added through Home Assistant's own broker talk over the MQTT integration, and it is not set up.\n\n**Fix:** add it under Settings → Devices & services → Add integration → MQTT. The panels connect on their own afterwards."
-    },
     "ws_unavailable": {
       "title": "The WebSocket link is unavailable",
-      "description": "**Why:** the broker LumiLang serves panels over a WebSocket could not start: {reason}\n\n**Fix:** nothing else is affected, and panels keep using their MQTT broker. Update LumiLang; if this stays after an update, report the line above."
+      "description": "**Why:** the broker LumiLang serves panels over a WebSocket could not start: {reason}\n\n**Fix:** no panel can connect until it does. Update LumiLang and restart Home Assistant; if this stays after an update, report the line above."
     },
     "file_broken": {
       "title": "Screen file {file} does not load",
@@ -1109,17 +1085,25 @@
       "title": "{panel} put its rotation back",
       "description": "**Why:** you asked it for {asked} and nobody confirmed that on its glass in time, so the panel reverted: not confirmed on the panel.\n\n**Fix:** turn it again and touch the four corner targets the panel shows. This repair closes itself when a turn is confirmed."
     },
-    "local_broker_unavailable_port_in_use": {
-      "title": "LumiLang's broker cannot use port {port}",
-      "description": "**Why:** another program on this machine already listens on port {port}, so panels on LumiLang's own broker cannot connect.\n\n**Fix:** stop that program, or pick another port under Add integration → LumiLang → ESP board."
+    "relay_unreachable": {
+      "title": "LumiLang cannot reach Home Assistant's MQTT broker",
+      "description": "**Why:** the panels' messages are passed on to the broker Home Assistant's MQTT integration uses, and it did not take the connection: {reason}\n\n**Fix:** open Settings → Devices & services → MQTT and check that it is connected. Home Assistant serves the panels itself meanwhile, and takes the broker again as soon as it answers."
     },
-    "local_broker_unavailable_no_lan_address": {
-      "title": "LumiLang's broker has no home network to listen on",
-      "description": "**Why:** none of the network adapters Home Assistant uses has an address on a home network, and the broker never listens on a public one.\n\n**Fix:** enable your home network's adapter under Settings → System → Network, then restart Home Assistant."
+    "relay_refused": {
+      "title": "Home Assistant's MQTT broker refused a panel's message",
+      "description": "**Why:** the broker took the connection but not a message: {reason}\n\n**Fix:** check under Settings → Devices & services → MQTT that its login may write the topics under `disp/`. Until it may, a panel shows what it last had."
     },
-    "local_broker_unavailable_cannot_listen": {
-      "title": "LumiLang's broker cannot open port {port}",
-      "description": "**Why:** the system refused the port: {reason}\n\n**Fix:** pick another port under Add integration → LumiLang → ESP board."
+    "local_broker_port_gone": {
+      "title": "Install these panels again: {panels}",
+      "description": "**Why:** LumiLang's broker used to listen on a port of its own and no longer does; panels reach Home Assistant at its own address instead. A panel that found Home Assistant on the network looks for it again by itself, but these were given the old address by an install link and never look: {panels}\n\n**Fix:** open Displays → Install a panel and install each of them again."
+    },
+    "no_panel_address_https": {
+      "title": "Panels cannot reach Home Assistant over HTTPS",
+      "description": "**Why:** Home Assistant answers only over HTTPS, and a panel speaks a plain WebSocket and carries no certificate store, so it cannot sign in. No address is announced on the network, and a new panel finds nothing to join.\n\n**Fix:** let a reverse proxy hold the certificate. Home Assistant then answers over HTTP in your home network, and panels find it again. This repair closes itself once panels have an address again."
+    },
+    "no_panel_address": {
+      "title": "Panels have no address to reach Home Assistant at",
+      "description": "**Why:** Home Assistant has no address on your home network, so nothing is announced and a panel cannot be told where to sign in.\n\n**Fix:** open Settings → System → Network and enable the adapter that carries your home network. This repair closes itself once an address is there."
     }
   },
   "device_automation": {

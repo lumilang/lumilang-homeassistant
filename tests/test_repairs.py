@@ -59,11 +59,11 @@ async def test_a_refused_screen_raises_a_repair_with_the_reason(hass, panel_entr
     assert _issues(hass) == {}
 
 
-async def test_without_mqtt_a_repair_points_to_it(hass, entry):
+async def test_a_panel_is_set_up_with_no_mqtt_integration_at_all(hass, entry):
+    """@req HA-105"""
     entry.add_to_hass(hass)
-    assert not await hass.config_entries.async_setup(entry.entry_id)
-    issue = _issues(hass)["mqtt_missing"]
-    assert issue.learn_more_url.endswith("/integrations/mqtt/")
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    assert _issues(hass) == {}  # the broker inside Home Assistant serves it; nothing is missing
 
 
 async def test_unloading_a_panel_drops_its_repairs(hass, panel_entry):

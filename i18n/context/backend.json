@@ -75,6 +75,7 @@
     "option": "a screen's name",
     "panel": "a panel's name",
     "panel_id": "a panel's id",
+    "panels": "the names of panels, comma separated (not translated)",
     "power": "a power figure with its unit",
     "reason": "a reason in the system's words (may be English)",
     "reports": "the panel's report text",

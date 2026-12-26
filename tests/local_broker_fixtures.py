@@ -1,4 +1,5 @@
-"""The local broker listening over TCP with one panel's login: fixtures shared through conftest.py."""
+"""The broker inside Home Assistant on its real http server, with one panel's login: fixtures shared through
+conftest.py. The endpoint is a WebSocket on that server, which is the only way a panel reaches it (HA-105)."""
 
 from __future__ import annotations
 
@@ -28,16 +29,45 @@ def lan():
         yield
 
 
+@pytest.fixture(name="disable_http_server")
+def serve_for_real():
+    """The plugin's fixture of this name keeps HA's http from binding; a panel needs the real server."""
+    return
+
+
 @pytest.fixture
-async def broker(hass, socket_enabled, lan):
-    """The integration with its local broker listening over TCP, and one panel's login."""
-    assert await async_setup_component(hass, DOMAIN, {})
-    state = hass.data[WSLINK]
-    port = _free_port()
-    assert await wslink.async_enable_tcp(hass, port) == ""
-    state.port = port
-    state.secret = await state.secrets.async_mint(ACCOUNT)
-    state.heard = []
-    state.link.listeners.append(lambda topic, data, retain: state.heard.append((topic, data, retain)))
-    yield state
-    await state.link.async_stop()
+async def serving(hass, socket_enabled, lan, disable_http_server):
+    """Starts the http server and the integration when the test asks, which a test seeding a store first needs."""
+    started: list = []
+
+    async def start():
+        port = _free_port()
+        conf = {"server_host": "127.0.0.1", "server_port": port, "ip_ban_enabled": True}
+        assert await async_setup_component(hass, "http", {"http": conf})
+        await hass.async_block_till_done()
+        if hass.http.runner is None:  # Home Assistant starts it itself once started; this one has not
+            await hass.http.start()
+        assert await async_setup_component(hass, DOMAIN, {})
+        state = hass.data[WSLINK]
+        assert state.on, state.reason
+        state.port = port
+        state.secret = await state.secrets.async_mint(ACCOUNT)
+        state.heard = []
+        state.streams = []  # every connection a test dialled, closed below
+        state.link.listeners.append(lambda topic, data, retain: state.heard.append((topic, data, retain)))
+        started.append(state)
+        return state
+
+    yield start
+    for state in started:
+        for stream in state.streams:
+            await stream.close()
+        await state.link.async_stop()
+    if started:
+        await hass.http.stop()
+
+
+@pytest.fixture
+async def broker(serving):
+    """The integration on a listening http server, and one panel's login."""
+    return await serving()

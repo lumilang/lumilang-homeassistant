@@ -7,16 +7,14 @@ from functools import partial
 import logging
 from typing import Any
 
-from homeassistant.components import mqtt
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry
 from homeassistant.const import ATTR_ENTITY_ID, EVENT_HOMEASSISTANT_STOP, Platform
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import (
     config_validation as cv,
     device_registry as dr,
     entity_registry as er,
-    issue_registry as ir,
     llm,
 )
 from homeassistant.helpers.reload import async_integration_yaml_config
@@ -40,7 +38,6 @@ from . import (
     link,
     messages,
     preview,
-    repairs,
     seen,
     store,
     store_browse,
@@ -66,6 +63,7 @@ from .const import (
     CONF_AREA,
     CONF_BROKER,
     CONF_DESIGN,
+    CONF_KIND,
     CONF_LOGIN,
     CONF_LUMILANG_MCP,
     CONF_PANEL_ID,
@@ -77,6 +75,7 @@ from .const import (
     DN_THEME,
     DN_UPDATE,
     DOMAIN,
+    KIND_HUB,
     SERVICE_CLEAR,
     SERVICE_PAGE,
     SERVICE_PATCH,
@@ -86,7 +85,6 @@ from .const import (
     TRANSPORT_FLEET,
     TRANSPORT_HA,
     TRANSPORT_VIRTUAL,
-    TRANSPORT_WS,
 )
 from .designs import DESIGNS, DesignStore
 from .files import FILES, ScreenFiles
@@ -96,7 +94,7 @@ from .panel import DisplayPanel
 from .spec import AREA_THIS, SPEC_SCHEMA, SpecError
 from .studio import STUDIO
 from .themes import CONFIG_THEMES, THEMES, ThemeStore
-from .transport import BrokerConfig, HaMqttTransport, WsTransport, async_fleet_transport, async_release_fleet
+from .transport import BrokerConfig, WsTransport, async_fleet_transport, async_release_fleet
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [
@@ -240,8 +238,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.data[STUDIO].start()
     hass.async_create_background_task(library.async_start(hass), f"{DOMAIN} ha library")
     await seen.async_setup(hass)
-    if hass.config_entries.async_entries("mqtt"):
-        hass.async_create_background_task(seen.async_watch_ha(hass, HaMqttTransport(hass)), f"{DOMAIN} seen")
 
     async def show(call: ServiceCall) -> ServiceResponse:
         results: dict[str, Any] = {}
@@ -331,11 +327,31 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     llm.async_register_api(hass, ScreenAPI(hass))
     await virtual.async_setup(hass)
     await wslink.async_setup(hass)  # before install, which listens and revokes on it at once when HA already runs
+    if (state := hass.data[wslink.WSLINK]).on:
+        await seen.async_watch_link(hass, WsTransport(state.link))
     await install.async_setup(hass, (config.get(DOMAIN) or {}).get("install_page"))
     await discovery_lan.async_setup(hass)
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, partial(wslink.async_stop, hass))
     await frontend.async_setup(hass)
+    _async_hub(hass)
     return True
+
+
+def is_hub(entry: ConfigEntry) -> bool:
+    """The entry Home Assistant loads the integration from; it holds no panel. @req HA-107"""
+    return entry.data.get(CONF_KIND) == KIND_HUB
+
+
+@callback
+def _async_hub(hass: HomeAssistant) -> None:
+    """Add the hub entry where there is none: without one, a restart before the first panel leaves Home Assistant
+    nothing to load, so Displays and the panels' broker are gone (#54). An installation that already has panels gets
+    it at its next start, and keeps every panel."""
+    if any(is_hub(entry) for entry in hass.config_entries.async_entries(DOMAIN)):
+        return
+    hass.async_create_task(
+        hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_IMPORT}), f"{DOMAIN} hub entry"
+    )
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -363,6 +379,8 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: LumiLangConfigEntry) -> bool:
     """Connect one panel, or keep the linked account's grant alive."""
+    if is_hub(entry):
+        return True  # the page and the panels' broker are this component's own setup, which ran before this
     if account.is_account(entry):
         return await account.async_setup_entry(hass, entry)
     if CONF_LUMILANG_MCP in entry.options:
@@ -372,13 +390,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: LumiLangConfigEntry) -> 
             await hass.data[SETTINGS].async_set(**{CONF_LUMILANG_MCP: url})
         hass.config_entries.async_update_entry(entry, options=options)
     transport: Any
-    if entry.data.get(CONF_TRANSPORT) == TRANSPORT_VIRTUAL:
+    kind = entry.data.get(CONF_TRANSPORT, TRANSPORT_HA)
+    if kind == TRANSPORT_VIRTUAL:
         transport = hass.data[virtual.BUS]
-    elif entry.data.get(CONF_TRANSPORT) == TRANSPORT_WS:
-        if not (state := hass.data[wslink.WSLINK]).on:
-            raise ConfigEntryNotReady(f"The WebSocket link is unavailable: {state.reason}")
-        transport = WsTransport(state.link)
-    elif entry.data.get(CONF_TRANSPORT) == TRANSPORT_FLEET:
+    elif kind == TRANSPORT_FLEET:
         try:
             transport = await async_fleet_transport(hass, BrokerConfig.from_dict(entry.data[CONF_BROKER]))
         except ConnectionError as err:
@@ -386,11 +401,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: LumiLangConfigEntry) -> 
         if transport.watch_unsub is None:
             await async_watch_fleet(hass, transport, entry.data[CONF_BROKER])
     else:
-        if not hass.config_entries.async_entries("mqtt"):
-            repairs.async_mqtt_missing(hass)
-            raise ConfigEntryNotReady("Home Assistant's MQTT integration is not set up")
-        ir.async_delete_issue(hass, DOMAIN, repairs.MQTT_MISSING)
-        transport = HaMqttTransport(hass)
+        # A panel on Home Assistant's own MQTT reads and writes the same topics on the same broker as one on the
+        # WebSocket, because the broker relays to it (wslink_relay.py): one route into the integration, not two.
+        if not (state := hass.data[wslink.WSLINK]).on:
+            raise ConfigEntryNotReady(f"The WebSocket link is unavailable: {state.reason}")
+        transport = WsTransport(state.link)
     panel = DisplayPanel(hass, entry, transport)
     announce = panel.data.announce
     device = dr.async_get(hass).async_get_or_create(
@@ -447,7 +462,7 @@ async def async_remove_config_entry_device(hass: HomeAssistant, entry: ConfigEnt
 
     A panel is its entry's one device, so the entry goes too (after this call returns and HA has let go of the
     device); its removal does the rest (async_remove_entry): the login, the claim, a browser's retained state."""
-    if account.is_account(entry):
+    if is_hub(entry) or account.is_account(entry):
         return False
     if key := seen.removal_refusal(entry):
         _LOGGER.warning(
@@ -461,26 +476,32 @@ async def async_remove_config_entry_device(hass: HomeAssistant, entry: ConfigEnt
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """A removed panel's broker login goes with it, at once, its adoption claim and stored screen are forgotten;
     unlinking revokes."""
+    if is_hub(entry):
+        return
     if account.is_account(entry):
         await account.async_remove_entry(hass, entry)
         return
     await hass.data[INSTALLS].async_revoke(entry.data[CONF_PANEL_ID], entry.data.get(CONF_LOGIN))
+    kind = entry.data.get(CONF_TRANSPORT, TRANSPORT_HA)
+    state = hass.data.get(wslink.WSLINK)
+    if kind not in (TRANSPORT_VIRTUAL, TRANSPORT_FLEET) and state is not None and state.on:
+        # HA's screen off the broker, so the panel shows its own "add me" screen again, not one whose taps go nowhere
+        for leaf in (DN_DOC, DN_STATE, DN_REV, DN_THEME, DN_UPDATE):  # DN_UPDATE: its firmware follows the store again
+            try:
+                await state.link.async_publish(f"{TOPIC_ROOT}/{entry.data[CONF_PANEL_ID]}/{leaf}", b"", True, 1)
+            except HomeAssistantError as err:
+                _LOGGER.warning("%s: %s not cleared: %s", entry.title, leaf, err)
     await wslink.async_revoke(hass, entry.data[CONF_PANEL_ID])
     if (bus := hass.data.get(virtual.BUS)) is not None:
         bus.forget(entry.data[CONF_PANEL_ID])
     for key in (f"{DOMAIN}.{entry.entry_id}", f"{DOMAIN}.{entry.entry_id}.cycle"):  # panel.py's and cycle.py's
         await Store(hass, 1, key).async_remove()
-    if entry.data.get(CONF_TRANSPORT, TRANSPORT_HA) == TRANSPORT_HA and "mqtt" in hass.config.components:
-        # HA's screen off the broker, so the panel shows its own "add me" screen again, not one whose taps go nowhere
-        for leaf in (DN_DOC, DN_STATE, DN_REV, DN_THEME, DN_UPDATE):  # DN_UPDATE: its firmware follows the store again
-            try:
-                await mqtt.async_publish(hass, f"{TOPIC_ROOT}/{entry.data[CONF_PANEL_ID]}/{leaf}", "", retain=True)
-            except HomeAssistantError as err:
-                _LOGGER.warning("%s: %s not cleared: %s", entry.title, leaf, err)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: LumiLangConfigEntry) -> bool:
     """Disconnect one panel; what it shows stays retained on the broker."""
+    if is_hub(entry):
+        return True
     if account.is_account(entry):
         return await account.async_unload_entry(hass, entry)
     ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

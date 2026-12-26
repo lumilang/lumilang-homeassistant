@@ -672,6 +672,22 @@ requirements:
     depends_on: [OTA-24, HA-98]
     text: requirements/HA-104.md
 
+  - id: HA-105
+    title: "Panels reach Home Assistant only over its own WebSocket, and the broker behind it is nobody's choice"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-62, HA-63, PROV-2]
+    text: requirements/HA-105.md
+
+  - id: HA-107
+    title: "Home Assistant loads LumiLang from an entry of its own, so Displays and the panels' broker survive a restart"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-105]
+    text: requirements/HA-107.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next

@@ -1,14 +1,16 @@
-"""The broker panels sign in to inside Home Assistant (HA-62, HA-63): MQTT 3.1.1 over a WebSocket or plain TCP.
+"""The broker panels sign in to inside Home Assistant (HA-62, HA-105): MQTT 3.1.1 over a WebSocket, no port of its own.
 
 A panel reads only `disp/<its id>/dn/#` and writes only `disp/<its id>/up/#`, so nothing is ever routed from one
 panel to another: Home Assistant's publishes go to the one panel they name, and a panel's go to Home Assistant's
 listeners. Every connection is one task that reads, checks and handles one packet at a time, with a bound on
 everything it can make Home Assistant hold (bytes, packets per second, subscriptions, retained topics, queued output).
+Every message it hands on, from a panel or from Home Assistant, leaves through `Link.inbound` alone, so the route
+behind it (this broker, or the relay to the configured one) changes nothing a listener can see.
 
 A panel signs in as `guest`, with no password, for GUEST_FOR s (SEC-36): with an id no login or panel holds, to join
 (publish its live `up/announce` and `up/adopt`, read its `dn/adopt`); with the id of a panel that joined on the LAN and
 is not signed in, to have the server prove its pairing key (publish `up/verify`, read `dn/verify`). Nothing else.
-"""  # @req HA-62 @req SEC-36
+"""  # @req HA-62 @req HA-105 @req SEC-36
 
 from __future__ import annotations
 
@@ -33,7 +35,7 @@ from .wslink import PATH, Secrets
 
 _LOGGER = logging.getLogger(__name__)
 MAX_PACKET = 64 * 1024  # bytes of one packet, either way; a longer one from a panel ends its connection
-MAX_LIVE = 64  # panels connected at once, over both transports; the next gets "server unavailable"
+MAX_LIVE = 64  # panels connected at once; the next gets "server unavailable"
 MAX_RETAINED = 32  # retained up/ topics one panel may hold; a further one is passed on live only, and logged
 MAX_RETAINED_BYTES = 256 * 1024  # bytes of those
 MAX_QUEUED = 256 * 1024  # bytes waiting to reach one panel; a panel that falls this far behind is disconnected
@@ -71,7 +73,7 @@ class Misuse(Ended):
 
 
 class Connection:
-    """One socket, TCP or WebSocket: bytes in, bytes out through a bounded queue, and an abort that never waits."""
+    """One connection: bytes in, bytes out through a bounded queue, and an abort that never waits."""
 
     def __init__(self, address: str, abort: Callable[[], None]) -> None:
         self.address, self._abort = address, abort
@@ -164,23 +166,6 @@ def endpoint(sockname: Any) -> str:
     return f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
 
 
-class TcpConnection(Connection):
-    def __init__(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter, address: str) -> None:
-        super().__init__(address, writer.transport.abort)
-        self.reader, self.writer = reader, writer
-        self.local = endpoint(writer.get_extra_info("sockname"))
-
-    async def receive(self) -> bytes | None:
-        try:
-            return await self.reader.read(4096)
-        except (ConnectionError, OSError):
-            return None
-
-    async def transmit(self, data: bytes) -> None:
-        self.writer.write(data)
-        await self.writer.drain()
-
-
 class WsConnection(Connection):
     def __init__(self, ws: web.WebSocketResponse, transport: Any, address: str) -> None:
         super().__init__(address, transport.abort if transport else lambda: None)
@@ -208,8 +193,8 @@ def topic_id(login: codec.Connect) -> str:
 class Panel:
     """A signed-in panel: its id, its subscriptions and its will."""
 
-    def __init__(self, link: Link, connection: Connection, login: codec.Connect, tcp: bool, guest: str | None) -> None:
-        self.link, self.connection, self.tcp, self.guest = link, connection, tcp, guest
+    def __init__(self, link: Link, connection: Connection, login: codec.Connect, guest: str | None) -> None:
+        self.link, self.connection, self.guest = link, connection, guest
         self.id = login.client_id if guest else topic_id(login)  # a guest's will is dropped: it names no other id
         self.will = None if guest else login.will  # a guest leaves nothing behind
         self.ends = asyncio.get_running_loop().time() + GUEST_FOR if guest else None
@@ -307,6 +292,7 @@ class Link:
         self.secrets = secrets
         self.live: dict[str, Panel] = {}
         self.listeners: list[Callable[[str, bytes, bool], None]] = []
+        self.back: list[Callable[[], None]] = []  # called when the broker behind the link is reachable again
         self.retained: dict[str, tuple[bytes, int]] = {}
         self.waiting: deque[Connection] = deque()
         self.bad: dict[str, list[float]] = {}  # address to the times of its recent refused or silent CONNECTs
@@ -315,32 +301,14 @@ class Link:
         self.refused: set[tuple[str, str]] = set()  # logins already warned of why they were refused
         self.now: Callable[[], float] = time.monotonic
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.wslink_retained", private=True)
-        self._tcp: asyncio.Server | None = None
-        self.tcp_addresses: list[str] = []
-        self.tcp_port = 0
+        self.broker_relay: Any = None  # wslink_relay.Relay: the configured broker, when there is one
 
     async def async_start(self) -> None:
         for topic, text in ((await self._store.async_load()) or {}).get("dn", {}).items():
             if DN_TOPIC.fullmatch(topic):
                 self.retained[topic] = (text.encode(), 1)
 
-    async def async_start_tcp(self, addresses: list[str], port: int) -> None:
-        """Plain MQTT on these addresses only (never all interfaces); OSError when the port is taken."""
-        self._tcp = await asyncio.start_server(self._tcp_client, host=addresses, port=port)
-        self.tcp_addresses, self.tcp_port = list(addresses), port
-        _LOGGER.info("local broker listening on %s port %s", ", ".join(addresses), port)
-
-    async def async_stop_tcp(self) -> None:
-        if self._tcp is not None:
-            server, self._tcp = self._tcp, None
-            server.close()
-            await asyncio.gather(
-                *(self.async_close(panel_id) for panel_id, panel in list(self.live.items()) if panel.tcp)
-            )
-            self.tcp_addresses, self.tcp_port = [], 0
-
     async def async_stop(self) -> None:
-        await self.async_stop_tcp()
         await asyncio.gather(*(self.async_close(panel_id) for panel_id in list(self.live)))
         await self._store.async_save(self._dn())
 
@@ -351,17 +319,58 @@ class Link:
         }
 
     async def async_publish(self, topic: str, payload: bytes, retain: bool, qos: int) -> None:
-        """HA tells a panel something (or its own listeners, as a broker would): live, and kept if retained."""
+        """HA tells a panel something; on the relay it goes out and comes back, so it is handed on exactly once."""
         if retain:
-            if payload:
-                self.retained[topic] = (payload, min(qos, 1))
-            else:
-                self.retained.pop(topic, None)
-            self._store.async_delay_save(self._dn, SAVE_AFTER)
-        self.hear(topic, payload, False)
+            self._remember(topic, payload, qos)
+        if self._relaying():
+            await self.broker_relay.async_publish(topic, payload, retain, qos)
+        else:
+            self.inbound(topic, payload, False, qos)
+
+    def _relaying(self) -> bool:
+        return self.broker_relay is not None and self.broker_relay.on
+
+    def _hand_on(self, topic: str, payload: bytes, retain: bool, qos: int) -> None:
+        """A panel's message, from a callback that cannot wait: out to the configured broker, or straight on."""
+        if self._relaying():
+            self.broker_relay.publish(topic, payload, retain, qos)
+        else:
+            self.inbound(topic, payload, False, qos)
+
+    def listen_back(self, cb: Callable[[], None]) -> Callable[[], None]:
+        """Call `cb` whenever the broker behind this link is reachable again; the result stops it."""
+        self.back.append(cb)
+        return lambda: cb in self.back and self.back.remove(cb)
+
+    def came_back(self) -> None:
+        """The relay's broker answers again: it may have lost what it held, so Home Assistant sends it afresh."""
+        for cb in list(self.back):
+            cb()
+
+    def inbound(self, topic: str, payload: bytes, retain: bool, qos: int = 1) -> None:
+        """Every message this broker hands on, whichever route brought it: HA's listeners and the panel it names.
+
+        `retain` marks a replay to a new subscriber, as a broker does; a live message is never retained, so no
+        listener can tell which route carried it.
+        """
+        if retain:
+            self._remember(topic, payload, qos)  # what the configured broker holds, so a panel reads it here too
+        self.hear(topic, payload, retain)
         parts = topic.split("/")
         if len(parts) > 2 and parts[0] == TOPIC_ROOT and (panel := self.live.get(parts[1])):
-            panel.deliver(topic, payload, min(qos, 1), False)
+            panel.deliver(topic, payload, min(qos, 1), retain)
+
+    def _remember(self, topic: str, payload: bytes, qos: int) -> None:
+        """A retained message, kept where it belongs: a panel's own up/ under its bound, HA's dn/ for the next start."""
+        parts = topic.split("/")
+        if len(parts) > 3 and parts[0] == TOPIC_ROOT and parts[2] == "up":
+            self._retain_up(parts[1], topic, payload, qos)
+            return
+        if payload:
+            self.retained[topic] = (payload, min(qos, 1))
+        else:
+            self.retained.pop(topic, None)
+        self._store.async_delay_save(self._dn, SAVE_AFTER)
 
     def forget(self, panel_id: str) -> None:
         """A removed panel: whatever is retained for it or from it goes."""
@@ -374,7 +383,7 @@ class Link:
     def panel_published(self, panel: Panel, packet: codec.Packet) -> None:
         if packet.retain:
             self._retain_up(panel.id, packet.topic, packet.payload, packet.qos)
-        self.hear(packet.topic, packet.payload, packet.retain)
+        self._hand_on(packet.topic, packet.payload, packet.retain, packet.qos)
 
     def _retain_up(self, panel_id: str, topic: str, payload: bytes, qos: int) -> None:
         if not payload:
@@ -484,8 +493,8 @@ class Link:
             with contextlib.suppress(ValueError):
                 self.waiting.remove(connection)
 
-    async def _serve(self, connection: Connection, tcp: bool) -> None:
-        """One connection over either transport, from its CONNECT to its end."""
+    async def _serve(self, connection: Connection) -> None:
+        """One connection, from its CONNECT to its end."""
         address = connection.address
         connection.start_sending(self.hass)
         try:
@@ -514,7 +523,7 @@ class Link:
                 _LOGGER.warning("local broker: no room for %s (%s connected); refused", panel_id, len(self.live))
                 await self._refuse(connection, codec.SERVER_UNAVAILABLE)
                 return
-            panel = self.live[panel_id] = Panel(self, connection, login, tcp, guest)
+            panel = self.live[panel_id] = Panel(self, connection, login, guest)
             connection.send(codec.connack(codec.ACCEPTED))
             try:
                 await panel.run()
@@ -527,20 +536,13 @@ class Link:
                     topic, message, retain, qos = panel.will
                     if retain:
                         self._retain_up(panel.id, topic, message, qos)
-                    self.hear(topic, message, retain)
+                    self._hand_on(topic, message, retain, qos)
                 panel.done.set()
                 if self.live.get(panel.id) is panel:
                     del self.live[panel.id]
         finally:
             await connection.flush()  # what was answered still leaves, for at most a second
             connection.abort()
-
-    async def _tcp_client(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
-        address = str((writer.get_extra_info("peername") or ("?",))[0])
-        if self._shut(address) or sum(c.address == address for c in self.waiting) >= MAX_WAITING_PER_ADDRESS:
-            writer.transport.abort()
-            return
-        await self._serve(TcpConnection(reader, writer, address), tcp=True)
 
     async def handle(self, request: web.Request) -> web.StreamResponse:
         address = request.remote or "?"
@@ -552,7 +554,7 @@ class Link:
         if ws.ws_protocol != SUBPROTOCOL:
             await ws.close()
             return ws
-        await self._serve(WsConnection(ws, transport, address), tcp=False)
+        await self._serve(WsConnection(ws, transport, address))
         return ws
 
 

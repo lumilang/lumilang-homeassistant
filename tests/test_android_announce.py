@@ -8,7 +8,7 @@ from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.mqtt import MqttServiceInfo
 
-from custom_components.lumilang.const import DOMAIN, TRANSPORT_HA
+from custom_components.lumilang.const import DOMAIN, TRANSPORT_WS
 from custom_components.lumilang.display import Display, resolve
 
 # What mqtt-link publishes (DEV-18, DEV-25) on a 1080x2400 phone held upright; no `board`, since the app is no board.
@@ -51,7 +51,7 @@ async def test_the_app_appears_as_a_panel(hass, mqtt_mock):
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == 'ESP32S3 6.2"'
-    assert result["data"]["panel_id"] == "android-dev" and result["data"]["transport"] == TRANSPORT_HA
+    assert result["data"]["panel_id"] == "android-dev" and result["data"]["transport"] == TRANSPORT_WS
     assert result["data"]["announce"]["display"]["h"] == 2400
 
 

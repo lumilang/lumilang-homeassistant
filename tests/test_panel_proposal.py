@@ -60,12 +60,12 @@ async def test_the_other_ways_to_add_stay_one_choice_away(hass, mqtt_mock):
     announce_soon(hass)
     result = await start_user(hass)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"panel_id": "other"})
-    assert result["type"] is FlowResultType.MENU and result["menu_options"] == ["virtual", "esp", "link"]
+    assert result["type"] is FlowResultType.MENU and result["menu_options"] == ["virtual", "esp", "fleet", "link"]
 
 
 async def test_nothing_waiting_is_the_menu(hass, mqtt_mock):
     result = await start_user(hass)
-    assert result["type"] is FlowResultType.MENU and result["menu_options"] == ["virtual", "esp", "link"]
+    assert result["type"] is FlowResultType.MENU and result["menu_options"] == ["virtual", "esp", "fleet", "link"]
 
 
 async def test_a_panel_already_added_is_not_listed(hass, mqtt_mock):

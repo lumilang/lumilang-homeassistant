@@ -1,14 +1,17 @@
-"""The local broker (HA-62): MQTT that HA serves itself, so a panel needs no broker add-on. An optional feature.
+"""The broker panels reach (HA-62): MQTT over a WebSocket on Home Assistant's own HTTP server, and no port of its own.
 
-Over a WebSocket on HA's own port always, and over plain TCP on the LAN once the owner turns it on (`async_enable_tcp`).
-The broker is our own (wslink_broker.py, mqtt_codec.py). Anything wrong with it, for any cause, is
-`ws=off` with a reason and one repair; the route stays unregistered and the rest of the integration loads as before.
-"""  # @req HA-62
+The route is `PATH` on HA's aiohttp app, so the broker adds no listening socket to the machine. Behind it sit two
+routes, and nobody is asked which: with Home Assistant's MQTT integration set up, panel traffic is relayed to that
+broker (wslink_relay.py); without one, this broker serves the panels itself. Either way the integration reads every
+message in one place, `wslink_broker.Link.inbound`.
+
+Anything wrong with the broker, for any cause, is `ws=off` with a reason and one repair; the route stays
+unregistered and the rest of the integration loads as before.
+"""  # @req HA-62 @req HA-105
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-import errno
 import hashlib
 import hmac
 import importlib
@@ -21,22 +24,19 @@ from homeassistant.components import network
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 
 from . import relay
-from .const import CONF_LOGIN, DOMAIN
+from .const import CONF_LOGIN, CONF_PANEL_ID, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 PATH = "/api/lumilang/mqtt"
 SECRET_BYTES = 24
 WS_UNAVAILABLE = "ws_unavailable"
-TCP_UNAVAILABLE = "local_broker_unavailable"
+PORT_GONE = "local_broker_port_gone"  # the TCP listener an older version offered is gone; who has to be re-installed
 REASON_MAX = 300
-TCP_PORT = 1883
-# TCP started or stopped: the LAN announcement follows (discovery_lan)
-SIGNAL_CHANGED = f"{DOMAIN}_local_broker_changed"
 
 
 async def async_lan_addresses(hass: HomeAssistant) -> list[str]:
@@ -63,6 +63,18 @@ def _home(address: str) -> bool:
     ip = ipaddress.ip_address(address)
     away = ip.is_loopback or ip.is_link_local or any(ip in net for net in relay.TAILNET_NETS)
     return ip.is_private and not away
+
+
+async def async_ws_uri(hass: HomeAssistant) -> str | None:
+    """The endpoint a panel dials, at the address HA routes by; None when no panel on the LAN could reach it.
+
+    A panel speaks MQTT over a plain WebSocket, so an HTTPS-only Home Assistant has no address to give it.
+    """
+    api = hass.config.api
+    if api is None or api.use_ssl:
+        return None
+    addresses = await async_lan_addresses(hass)
+    return f"ws://{addresses[0]}:{api.port}{PATH}" if addresses else None
 
 
 class Secrets:
@@ -175,10 +187,9 @@ class WsLinkState:
     """What setup found: the link and its secrets, or why there is none."""
 
     secrets: Secrets
-    settings: Store[dict[str, Any]]
     link: Any = None  # wslink_broker.Link when on
+    broker_relay: Any = None  # wslink_relay.Relay when on
     reason: str = ""
-    tcp_reason: str = ""  # why TCP is off although it was turned on
 
     @property
     def on(self) -> bool:
@@ -191,8 +202,7 @@ WSLINK: HassKey[WsLinkState] = HassKey(f"{DOMAIN}_wslink")
 async def async_setup(hass: HomeAssistant) -> None:
     secrets = Secrets(hass)
     await secrets.async_load()
-    settings: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.local_broker", private=True)
-    state = hass.data[WSLINK] = WsLinkState(secrets, settings)
+    state = hass.data[WSLINK] = WsLinkState(secrets)
     link = None
     try:
         # The import is blocking and runs the broker module: any failure there is `ws=off`, never an error.
@@ -217,73 +227,50 @@ async def async_setup(hass: HomeAssistant) -> None:
         return
     state.link = link
     ir.async_delete_issue(hass, DOMAIN, WS_UNAVAILABLE)
-    if (wanted := await settings.async_load()) and wanted.get("tcp"):
-        await _async_start_tcp(hass, state, int(wanted.get("port", TCP_PORT)))
+    mod = await hass.async_add_import_executor_job(importlib.import_module, f"{__package__}.wslink_relay")
+    state.broker_relay = mod.Relay(hass, link)
+    link.broker_relay = state.broker_relay
+    await _async_port_gone(hass, secrets)
+    async_at_started(hass, state.broker_relay.async_follow_mqtt)
 
 
-async def _async_start_tcp(hass: HomeAssistant, state: WsLinkState, port: int) -> str:
-    """Listen on the LAN addresses at `port`; "" when listening, else the error key (also raised as one repair)."""
-    addresses = await async_lan_addresses(hass)
-    error = reason = "" if addresses else "no_lan_address"
-    if addresses:
-        try:
-            await state.link.async_start_tcp(addresses, port)
-        except OSError as err:
-            error = "port_in_use" if err.errno == errno.EADDRINUSE else "cannot_listen"
-            reason = f"{type(err).__name__}: {err}"[:REASON_MAX]
-    state.tcp_reason = reason
-    if not error:
-        ir.async_delete_issue(hass, DOMAIN, TCP_UNAVAILABLE)
-        return ""
-    _LOGGER.warning("local broker not listening on port %s: %s", port, state.tcp_reason)
+async def _async_port_gone(hass: HomeAssistant, secrets: Secrets) -> None:
+    """An older version could listen on a LAN port; panels installed from a link while it did must be installed again.
+
+    A panel that found Home Assistant on the LAN carries a pairing key and looks for it again by itself, so it
+    recovers without anyone's help; a panel from an install link was told one address and never looks.
+    """
+    settings: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.local_broker", private=True)
+    stored = await settings.async_load()
+    if stored is None:
+        return
+    await settings.async_remove()  # its only keys were the listener's; the broker has no setting left
+    if not stored.get("tcp"):
+        return
+    told = sorted(
+        entry.title
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        if (login := entry.data.get(CONF_LOGIN))
+        and secrets.bound(login) == entry.data.get(CONF_PANEL_ID)
+        and not secrets.pairing_key(entry.data[CONF_PANEL_ID])
+    )
+    if not told:
+        return
     ir.async_create_issue(
         hass,
         DOMAIN,
-        TCP_UNAVAILABLE,
+        PORT_GONE,
         is_fixable=False,
-        severity=ir.IssueSeverity.ERROR,
-        translation_key=f"{TCP_UNAVAILABLE}_{error}",
-        translation_placeholders={"port": str(port), "reason": state.tcp_reason},
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=PORT_GONE,
+        translation_placeholders={"panels": ", ".join(told)},
     )
-    return error
-
-
-async def async_enable_tcp(hass: HomeAssistant, port: int) -> str:
-    """The owner turns the local broker on: kept for every start; "" when it listens, else the error key."""
-    state = hass.data.get(WSLINK)
-    if state is None or not state.on:
-        return "unavailable"
-    old = state.link.tcp_port
-    if old == port:
-        return ""
-    await state.link.async_stop_tcp()
-    error = await _async_start_tcp(hass, state, port)
-    if error and old:  # the panels on the old port stay connected
-        await _async_start_tcp(hass, state, old)
-    async_dispatcher_send(hass, SIGNAL_CHANGED)
-    if not error:
-        await state.settings.async_save({"tcp": True, "port": port})
-    return error
-
-
-async def async_disable_tcp(hass: HomeAssistant) -> None:
-    if (state := hass.data.get(WSLINK)) and state.on:
-        await state.link.async_stop_tcp()
-        async_dispatcher_send(hass, SIGNAL_CHANGED)
-        await state.settings.async_save({"tcp": False})
-        ir.async_delete_issue(hass, DOMAIN, TCP_UNAVAILABLE)
-
-
-def tcp_uri(hass: HomeAssistant) -> str | None:
-    """The local broker over TCP as a panel dials it, at the address HA routes by; None when it does not listen."""
-    state = hass.data.get(WSLINK)
-    if state is None or not state.on or not state.link.tcp_port:
-        return None
-    return f"mqtt://{state.link.tcp_addresses[0]}:{state.link.tcp_port}"
 
 
 async def async_stop(hass: HomeAssistant, _event: Any = None) -> None:
     if (state := hass.data.get(WSLINK)) and state.link:
+        if state.broker_relay:
+            await state.broker_relay.async_stop()
         await state.link.async_stop()
 
 
@@ -299,13 +286,15 @@ async def async_revoke(hass: HomeAssistant, panel_id: str) -> None:
 
 
 def status(hass: HomeAssistant) -> dict[str, Any]:
-    """The health line: `ws=on` or `ws=off` with its reason; nothing secret."""
+    """The health line: `ws=on` or `ws=off` with its reason, and which route carries the panels; nothing secret."""
     state = hass.data.get(WSLINK)
     if state is None or not state.on:
         return {"ws": "off", "reason": state.reason if state else "not set up"}
-    tcp = (
-        {"tcp": "on", "addresses": state.link.tcp_addresses, "port": state.link.tcp_port}
-        if state.link.tcp_port
-        else {"tcp": "off", "tcp_reason": state.tcp_reason}
-    )
-    return {"ws": "on", "reason": "", "live": sorted(state.link.live), **tcp}
+    relayed = state.broker_relay is not None and state.broker_relay.on
+    return {
+        "ws": "on",
+        "reason": "",
+        "live": sorted(state.link.live),
+        "route": "relay" if relayed else "own",
+        "relay_reason": "" if relayed or state.broker_relay is None else state.broker_relay.reason,
+    }

@@ -96,7 +96,8 @@ from .const import (
     SLEEPER_QUIET,
     SLEEPING,
     TOPIC_ROOT,
-    TRANSPORT_HA,
+    TRANSPORT_FLEET,
+    TRANSPORT_VIRTUAL,
     UP_ANNOUNCE,
     UP_BRIGHTNESS,
     UP_CTRL,
@@ -257,6 +258,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._unsent: dict[str, str] = {}  # retained leaf → payload whose send failed: sent once the broker is back
         self._broker_doc: tuple[Any, str] | None = None  # (id, digest) of the broker's dn/lumilang/doc
         self._sent_doc: str | None = None  # digest of the last document HA got to the broker, kept over a restart
+        self._theme_stale = False  # the theme answer the broker holds is from the firmware before an update
         self._doc_heard = asyncio.Event()  # the broker has answered the dn/lumilang/doc subscription (a doc or a clear)
         self.optimised: dict[str, Any] | None = None  # what lumilangopt made of the last document sent (diagnostics)
         self._optimise = entry.options.get(CONF_OPTIMISE, True)
@@ -334,6 +336,11 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     # --- lifecycle -----------------------------------------------------------
 
     async def async_start(self) -> None:
+        stored = await self._store.async_load() or {}
+        # Read before subscribing: the broker replays what it holds at once, and a theme answer it kept from the
+        # firmware before an update is not this firmware's (#128).
+        if isinstance(stored.get("theme"), dict) and stored.get("theme_fw") != self.data.announce.get("fw"):
+            self._theme_stale = True
         handlers = {
             UP_ANNOUNCE: self._on_announce,
             UP_STATUS: self._on_status,
@@ -371,7 +378,6 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._unsubs.append(custom.async_listen(self._on_custom_themes))
             self._unsubs.append(async_track_state_change_event(self.hass, [SUN], self._on_sun))
         self._unsubs.append(self.hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, self._on_core_config))
-        stored = await self._store.async_load() or {}
         self.before_ai = stored.pop("before_ai", None)
         self.alert_kept = stored.pop("alert", None)
         self._layered = bool(stored.pop("layered", False))
@@ -804,12 +810,13 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     async def _async_send_managed(self) -> None:
         """The retained word that HA manages this panel's firmware, so it asks no store (firmware.py, OTA-24).
 
-        Only on HA's own broker, where removal clears it, and only while the bundle carries an image for the panel's
-        chip signed with the panel's key: its health names the key, so nothing is said before the first one."""
+        Only where Home Assistant's own broker holds it, so removing the panel clears it, and only while the bundle
+        carries an image for the panel's chip signed with the panel's key: its health names the key, so nothing is
+        said before the first one."""
         if self.data.health is None or self.preview is not None:  # a preview holds what is sent: the next health asks
             return
         self._managed_for = firmware.image_of(self.data)
-        if self.config_entry.data.get(CONF_TRANSPORT, TRANSPORT_HA) != TRANSPORT_HA:
+        if self.config_entry.data.get(CONF_TRANSPORT) in (TRANSPORT_FLEET, TRANSPORT_VIRTUAL):
             return
         bundle = await firmware.async_bundle(self.hass)
         word = firmware.MANAGED if bundle.version_for(self.data) else ""
@@ -852,8 +859,12 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._update(brightness=max(0, min(100, int(float(payload)))))
 
     @callback
-    def _on_theme(self, payload: str, _retained: bool) -> None:
+    def _on_theme(self, payload: str, retained: bool) -> None:
         """The panel's answer to the theme: what it walked for contrast (a repair), and what it refused."""
+        if self._theme_stale:
+            self._theme_stale = False
+            if retained:
+                return  # other firmware since it answered: this is the old answer the broker kept
         try:
             answer = json.loads(payload) if payload else {}
         except ValueError:

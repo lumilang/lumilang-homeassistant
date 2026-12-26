@@ -294,7 +294,7 @@ log. The page removes the fragment from the address bar on load and shows, logs 
   "name": "Kitchen panel",
   "board": "dlc35010r",
   "design": "Kitchen",
-  "mqtt": {"uri": "mqtt://192.168.1.10:1883", "id": "dfp_3fa9c1d2e4b5a6f7", "pass": "…", "cn": null},
+  "mqtt": {"uri": "ws://192.168.1.10:8123/api/lumilang/mqtt", "id": "dfp_3fa9c1d2e4b5a6f7", "pass": "…", "cn": null},
   "claim": "Q2xhaW1TZWNyZXQxMjM0NQ"
 }
 ```
@@ -363,17 +363,26 @@ login to the whole broker (not to Home Assistant). Removing the panel removes it
 
 ## 3. The WebSocket link
 
-Status: implemented (HA-62, HA-63). With the local broker turned on (config flow *LumiLang's own broker*) an install
-link names it as `mqtt://<HA's home-network address>:<port>` with `broker: builtin` and a login minted in Home
-Assistant's store; the same broker also listens over plain TCP on that port, on the enabled home-network adapters'
-private IPv4 addresses only (no tailnet or link-local one); the link names the one Home Assistant routes by.
+Status: implemented (HA-62, HA-63, HA-105). The broker opens no port of its own: a panel reaches it only over the
+WebSocket on Home Assistant's own HTTP server, announced on the network (PROV-2) and named by an install link as
+`ws://<HA's home-network address>:<port>/api/lumilang/mqtt` with `broker: builtin` and a login minted in Home
+Assistant's store. The address is taken from the enabled home-network adapters' private IPv4 addresses only (no
+tailnet or link-local one), the one Home Assistant routes by first; an HTTPS-only Home Assistant has none a panel
+could use, announces nothing and says so in a repair.
+
+Behind the WebSocket are two routes, and nobody chooses: with Home Assistant's MQTT integration set up, every panel
+message goes out to that broker and comes back from it on one `disp/#` subscription; without one, the broker serves
+the panels itself. The integration reads a message in one place either way (`Link.inbound`), so nothing it does
+depends on the route, and a message arrives exactly once. Adding or removing the MQTT integration switches the route
+with the panels connected; what the broker could not deliver outward raises a repair, and Home Assistant keeps
+serving its panels meanwhile.
 
 `/api/lumilang/mqtt` on Home Assistant's own port is MQTT 3.1.1 over a WebSocket: subprotocol `mqtt`, binary frames,
 no Home Assistant token. The panel signs in with its CONNECT: the username is its account (the install link's `dfp_`
 id), the password its secret, and the client id its own id, the one it names its topics by (or that id with a
 `-suffix`, as the phone app's `<id>-android`, when its last will is under `disp/<id>/up/`); the first login binds that
 id to the account (refused when another login or a configured panel holds it) and a later login with another id is
-refused. Path and subprotocol are a contract every released panel honours. Everything below holds over TCP too.
+refused. Path and subprotocol are a contract every released panel honours.
 
 The broker is our own (`wslink_broker.py`, `mqtt_codec.py`): a panel never receives what another panel sent, so it
 routes only between Home Assistant and one panel. Each connection is one task that handles one packet at a time.
@@ -395,9 +404,9 @@ routes only between Home Assistant and one panel. Each connection is one task th
 - One connection per panel id: a newer login cuts off the older at once, and the older's will is not sent. Removing
   the panel cuts off its connection, forgets its secret and drops its retained messages.
 - Retained `dn/` messages are kept in `.storage/lumilang.wslink_retained`; Home Assistant keeps a salted SHA-256 of
-  each secret (`.storage/lumilang.wslink`), compared in constant time. Both, the local broker's setting and the install
-  links are written readable by their owner only.
-- *Diagnostics* reports `wslink: {ws: on|off, reason, tcp: on|off, addresses, port, tcp_reason}`. `off` means the
+  each secret (`.storage/lumilang.wslink`), compared in constant time. Both and the install links are written
+  readable by their owner only.
+- *Diagnostics* reports `wslink: {ws: on|off, reason, route: relay|own, relay_reason, addresses}`. `off` means the
   broker module could not load (one repair says why); the route is then not registered.
 
 ## 4. The assistant link (HA-80, provisional until the account sign-in replaces it)

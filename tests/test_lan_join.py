@@ -15,6 +15,7 @@ import secrets
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
+from aiohttp import TCPConnector
 from homeassistant.data_entry_flow import FlowResultType
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -22,9 +23,9 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.lumilang import discovery_lan, mqtt_codec as codec, wslink, wslink_broker
 from custom_components.lumilang.const import CONF_LOGIN, CONF_TRANSPORT, DOMAIN, TRANSPORT_WS
 
-from .conftest import ANNOUNCE
+from .conftest import ANNOUNCE, added
 from .local_broker_fixtures import ACCOUNT
-from .wslink_wire import connect, publish, subscribe, until
+from .wslink_wire import WireStream, connect, dial, publish, subscribe, until
 
 NEW = "fedcba9876543210fedcba9876543210"  # the joining panel's own id
 HELD = "0123456789abcdef0123456789abcdef"  # an id a login already holds
@@ -40,27 +41,26 @@ def mac(key: str, message: str) -> str:
 class Guest:
     """A panel with no server, by hand: it signs in as `guest` and speaks MQTT packet by packet."""
 
-    def __init__(self, port: int, panel_id: str = NEW) -> None:
-        self.port, self.id, self.buffer = port, panel_id, bytearray()
+    def __init__(self, broker: Any, panel_id: str = NEW) -> None:
+        self.broker, self.id, self.buffer = broker, panel_id, bytearray()
         self.code, self.nonce = f"{secrets.randbelow(10**6):06d}", secrets.token_hex(8)
         self.proofs: list[str] = []
-        self.reader: asyncio.StreamReader | None = None
-        self.writer: asyncio.StreamWriter | None = None
+        self.stream: WireStream | None = None
 
     async def open(
         self, password: str | None = None, will: tuple[str, bytes, int] | None = None, source: str = "127.0.0.1"
     ) -> bytes:
-        self.reader, self.writer = await asyncio.open_connection("127.0.0.1", self.port, local_addr=(source, 0))
-        self.writer.write(connect(self.id, "guest", password, will=will))
+        self.stream = await dial(self.broker, connector=TCPConnector(local_addr=(source, 0)))
+        self.stream.write(connect(self.id, "guest", password, will=will))
         try:
             async with asyncio.timeout(3):
-                return await self.reader.readexactly(4)
+                return await self.stream.readexactly(4)
         except (asyncio.IncompleteReadError, ConnectionError):
             return b""
 
     async def send(self, data: bytes) -> None:
-        self.writer.write(data)
-        await self.writer.drain()
+        self.stream.write(data)
+        await self.stream.drain()
 
     async def join(self) -> None:
         """Subscribe to its reply and announce itself with a fresh nonce, as the glass shows a fresh code."""
@@ -80,7 +80,7 @@ class Guest:
                         return packet.topic, packet.payload
                     continue
                 try:
-                    chunk = await self.reader.read(4096)
+                    chunk = await self.stream.read(4096)
                 except ConnectionError:
                     chunk = b""
                 if not chunk:
@@ -113,9 +113,9 @@ class Guest:
             return await self.message(within) is None
         return False
 
-    def close(self) -> None:
-        if self.writer:
-            self.writer.close()
+    async def close(self) -> None:
+        if self.stream:
+            await self.stream.close()
 
 
 @pytest.fixture
@@ -123,12 +123,12 @@ async def guest(hass, broker):
     made: list[Guest] = []
 
     async def make(panel_id: str = NEW) -> Guest:
-        made.append(Guest(broker.port, panel_id))
+        made.append(Guest(broker, panel_id))
         return made[-1]
 
     yield make
     for one in made:
-        one.close()
+        await one.close()
 
 
 def strikes(broker) -> int:
@@ -214,13 +214,13 @@ async def test_a_guest_leaves_after_its_window_however_busy(hass, broker, guest)
 
 
 async def test_a_guest_cannot_push_out_a_signed_in_panel(hass, broker, guest):
-    real = Guest(broker.port, HELD)
-    real.reader, real.writer = await asyncio.open_connection("127.0.0.1", broker.port)
+    real = Guest(broker, HELD)
+    real.stream = await dial(broker)
     await real.send(connect(HELD, ACCOUNT, broker.secret))
     await until(lambda: HELD in broker.link.live)
     assert await (await guest(HELD)).open() == REFUSED
     assert not broker.link.live[HELD].guest
-    real.close()
+    await real.close()
 
 
 async def test_only_the_same_address_takes_over_a_waiting_guest(hass, broker, guest):
@@ -251,24 +251,22 @@ def test_the_mac_matches_the_shared_vectors():
 
 
 def test_the_record_carries_only_public_keys():
-    assert discovery_lan.record("a1b2c3d4e5f60718", "Home", "mqtt") == {
+    assert discovery_lan.record("a1b2c3d4e5f60718", "Home") == {
         "v": "1",
         "id": "a1b2c3d4e5f60718",
         "name": "Home",
-        "tr": "mqtt",
+        "tr": "ws",
+        "path": wslink.PATH,
     }
-    assert discovery_lan.record("a1b2c3d4e5f60718", "Home", "ws")["path"] == wslink.PATH
 
 
-async def test_the_record_follows_what_the_broker_serves(hass, broker, zeroconf_records):
+async def test_the_record_names_the_endpoint_on_home_assistants_own_server(hass, broker, zeroconf_records):
     join = hass.data[discovery_lan.LAN]
-    await until(lambda: zeroconf_records and zeroconf_records[-1][1].properties.get(b"tr") == b"mqtt")
+    await until(lambda: zeroconf_records and zeroconf_records[-1][1].properties.get(b"tr") == b"ws")
     info = zeroconf_records[-1][1]
-    assert info.port == broker.port and info.properties[b"id"] == join.server_id.encode()
+    assert info.port == hass.config.api.port and info.properties[b"id"] == join.server_id.encode()
+    assert info.properties[b"path"] == wslink.PATH.encode()
     assert not any(b"pass" in key or b"login" in key for key in info.properties)
-    await wslink.async_disable_tcp(hass)
-    await until(lambda: zeroconf_records[-1][1].properties.get(b"tr") == b"ws")
-    assert zeroconf_records[-1][0] == "update"  # the same instance, its TXT changed: no gap while it changes
     await join.async_withdraw()
     assert zeroconf_records[-1][0] == "unregister" and join._info is None
 
@@ -299,21 +297,22 @@ async def test_a_new_panel_joins_with_the_code_on_its_glass(hass, broker, guest)
     wrong = f"{(int(panel.code) + 1) % 10**6:06d}"
     result, body = await _try(hass, flow_id, wrong, panel)
     assert result["errors"] == {"code": "code_wrong"} and body is None
-    assert not [entry for entry in hass.config_entries.async_entries(DOMAIN)]
+    assert not [entry for entry in added(hass)]
     assert len(broker.secrets._hashes) == 1  # a wrong code mints nothing
 
     result, body = await _try(hass, flow_id, f"{panel.code[:3]} {panel.code[3:]}", panel)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"][CONF_TRANSPORT] == TRANSPORT_WS and result["data"][CONF_LOGIN] == body["login"]
     assert body["server"] == hass.data[discovery_lan.LAN].server_id
-    assert body["uri"] == f"mqtt://127.0.0.1:{broker.port}" and re.fullmatch(r"[0-9a-f]{64}", body["key"])
+    endpoint = f"ws://127.0.0.1:{hass.config.api.port}{wslink.PATH}"
+    assert body["uri"] == endpoint and re.fullmatch(r"[0-9a-f]{64}", body["key"])
 
-    own = Guest(broker.port, NEW)
-    own.reader, own.writer = await asyncio.open_connection("127.0.0.1", broker.port)
+    own = Guest(broker, NEW)
+    own.stream = await dial(broker)
     await own.send(connect(NEW, body["login"], body["password"]))
-    assert await own.reader.readexactly(4) == b"\x20\x02\x00\x00"
+    assert await own.stream.readexactly(4) == b"\x20\x02\x00\x00"
     await until(lambda: not broker.link.live[NEW].guest)
-    own.close()
+    await own.close()
 
 
 async def test_a_guest_without_the_code_is_never_added_nor_sent_a_login(hass, broker, guest):
@@ -325,7 +324,7 @@ async def test_a_guest_without_the_code_is_never_added_nor_sent_a_login(hass, br
         errors.append(result["errors"]["code"])
         assert body is None
     assert errors == ["code_wrong", "code_wrong", "code_renewed"]  # the person is told to read the glass again
-    assert len(broker.secrets._hashes) == 1 and not hass.config_entries.async_entries(DOMAIN)
+    assert len(broker.secrets._hashes) == 1 and not added(hass)
 
 
 async def test_a_proof_seen_once_does_not_pass_again(hass, broker, guest):
@@ -335,7 +334,7 @@ async def test_a_proof_seen_once_does_not_pass_again(hass, broker, guest):
     assert (await _try(hass, flow_id, wrong, panel))[0]["errors"] == {"code": "code_wrong"}
     result, body = await _try(hass, flow_id, panel.code, panel, panel.proofs[-1])
     assert result["errors"] == {"code": "code_wrong"} and body is None
-    assert len(broker.secrets._hashes) == 1 and not hass.config_entries.async_entries(DOMAIN)
+    assert len(broker.secrets._hashes) == 1 and not added(hass)
 
 
 async def test_a_login_the_panel_does_not_confirm_is_revoked(hass, broker, guest):
@@ -347,7 +346,7 @@ async def test_a_login_the_panel_does_not_confirm_is_revoked(hass, broker, guest
     assert "." in await panel.adopt_message() and len(broker.secrets._hashes) == 2  # the login went out
     await panel.send(publish(f"disp/{NEW}/up/adopt", b'{"ok":false}'))  # and the panel did not take it
     assert (await task)["errors"] == {"code": "code_wrong"}
-    assert len(broker.secrets._hashes) == 1 and not hass.config_entries.async_entries(DOMAIN)
+    assert len(broker.secrets._hashes) == 1 and not added(hass)
 
 
 async def test_three_wrong_codes_say_the_panel_shows_a_new_one(hass, broker, guest):
@@ -361,7 +360,7 @@ async def test_three_wrong_codes_say_the_panel_shows_a_new_one(hass, broker, gue
 
 async def test_a_panel_that_stopped_waiting_ends_its_card(hass, broker, guest):
     panel, flow_id = await _card(hass, broker, guest)
-    panel.close()
+    await panel.close()
     await until(lambda: NEW not in broker.link.live)
     result, _body = await _try(hass, flow_id, panel.code, None)
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "join_gone"
@@ -376,16 +375,17 @@ async def test_the_card_goes_when_the_window_ends(hass, broker, guest):
 
 async def test_only_a_guest_opens_a_card(hass, broker):
     """A signed-in panel's announce with a nonce is an ordinary announce: no card, no login."""
-    reader, writer = await asyncio.open_connection("127.0.0.1", broker.port)
-    writer.write(connect(HELD, ACCOUNT, broker.secret))
-    assert await reader.readexactly(4) == b"\x20\x02\x00\x00"
+    stream = await dial(broker)
+    stream.write(connect(HELD, ACCOUNT, broker.secret))
+    assert await stream.readexactly(4) == b"\x20\x02\x00\x00"
     announce = {**ANNOUNCE, "id": HELD, "adopt": "0011223344556677"}
-    writer.write(publish(f"disp/{HELD}/up/announce", json.dumps(announce).encode()))
+    stream.write(publish(f"disp/{HELD}/up/announce", json.dumps(announce).encode()))
+    await stream.drain()
     await until(lambda: any(topic.endswith("/up/announce") for topic, _p, _r in broker.heard))
     await hass.async_block_till_done()
     assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)
     assert hass.data[discovery_lan.LAN].waiting == {}
-    writer.close()
+    await stream.close()
 
 
 # --- finding the server again -----------------------------------------------------------------------------------
@@ -395,13 +395,13 @@ async def _joined(hass, broker, guest) -> dict[str, Any]:
     """A panel that joined with its code, then went offline: the login it keeps."""
     panel, flow_id = await _card(hass, broker, guest)
     _result, body = await _try(hass, flow_id, panel.code, panel)
-    panel.close()
+    await panel.close()
     await until(lambda: NEW not in broker.link.live)
     return body
 
 
 async def _verify(broker, nonce: str) -> tuple[Guest, bytes]:
-    panel = Guest(broker.port)
+    panel = Guest(broker)
     assert await panel.open() == b"\x20\x02\x00\x00"
     await panel.send(subscribe(f"disp/{NEW}/dn/verify", 1))
     await panel.send(publish(f"disp/{NEW}/up/verify", json.dumps({"nonce": nonce}).encode()))
@@ -422,17 +422,18 @@ async def test_a_joined_panel_finds_its_server_again_only_where_it_dialed(hass, 
     assert answer.decode() != mac(secrets.token_hex(32), f"verify.{nonce}.{server}.127.0.0.1:{broker.port}")
     await panel.send(publish(f"disp/{NEW}/up/announce", b'{"v":1,"adopt":"0011223344556677"}'))
     assert await panel.closed()  # a panel finding its server again cannot open a card under its own id
+    await panel.close()
 
 
 async def test_a_panel_finding_its_server_never_pushes_out_its_own_session(hass, broker, guest):
     body = await _joined(hass, broker, guest)
-    reader, writer = await asyncio.open_connection("127.0.0.1", broker.port)
-    writer.write(connect(NEW, body["login"], body["password"]))
-    assert await reader.readexactly(4) == b"\x20\x02\x00\x00"
+    stream = await dial(broker)
+    stream.write(connect(NEW, body["login"], body["password"]))
+    assert await stream.readexactly(4) == b"\x20\x02\x00\x00"
     for _ in range(wslink_broker.BAD_LOGINS + 1):  # a lingering session: refused, and never shuts the address
         assert await (await guest()).open() == REFUSED
     assert not broker.link.live[NEW].guest and strikes(broker) == 0
-    writer.close()
+    await stream.close()
 
 
 async def test_only_a_lan_joined_panel_may_ask_for_the_proof(hass, broker, guest):

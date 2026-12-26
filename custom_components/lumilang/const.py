@@ -49,6 +49,8 @@ DN_UPDATE: Final = "dn/update"  # a manifest url HA offers the panel, never reta
 UP_UPDATE: Final = "up/update"  # each step of that update as `<percent> <state>`
 
 CONF_PANEL_ID: Final = "panel_id"
+CONF_KIND: Final = "kind"  # what an entry is where it is no panel: a linked account (account.py) or the hub
+KIND_HUB: Final = "hub"  # the entry Home Assistant loads the integration from, so Displays and the broker survive
 CONF_TRANSPORT: Final = "transport"
 CONF_BROKER: Final = "broker"
 CONF_TLS: Final = "tls"

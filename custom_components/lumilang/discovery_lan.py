@@ -1,7 +1,8 @@
 """Panels find this Home Assistant on the home network and join it with the code on their glass (PROV-2, SEC-36).
 
-HA announces `_lumilang._tcp` over its own zeroconf while the local broker serves panels: TXT `v=1`, `id` (a random
-server id kept in the store), `name`, `tr` (`mqtt` when the TCP broker listens, else `ws` with `path`); nothing secret.
+HA announces `_lumilang._tcp` over its own zeroconf while the broker serves panels: TXT `v=1`, `id` (a random
+server id kept in the store), `name`, `tr` (`ws`) and `path`; nothing secret. Every connection is found this way, so
+a Home Assistant that changes address breaks nothing: a panel looks for its server's id again (SEC-36 verify).
 Join (a panel with no server, signed in as a JOIN guest): it announces itself with an `adopt` nonce N, which opens a
 discovery card. For each code C the person types, HA sends `c.<S>` (S: 32 hex, fresh) on `dn/adopt`; the panel answers
 `{"proof": hmac(C_glass, "proof.N.S")}` on `up/adopt`. A wrong proof gets `wrong` (the panel draws a new code after
@@ -33,8 +34,7 @@ from typing import Any
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.helpers import discovery_flow
-from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers import discovery_flow, issue_registry as ir
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
@@ -54,6 +54,8 @@ DN_VERIFY = "dn/verify"
 ANSWER_WITHIN = 10.0  # s the panel has to answer on up/adopt, each time
 WINDOW = 600.0  # s a card stays after the panel's last announce: the guest's own limit (wslink_broker.GUEST_FOR)
 MAX_PENDING = 8  # panels waiting for their code; the oldest card goes first
+NO_ADDRESS = "no_panel_address"  # nothing on the home network a panel could dial
+HTTPS_ONLY = "no_panel_address_https"  # Home Assistant answers only over TLS, which a panel cannot speak
 LAN: HassKey[LanJoin] = HassKey(f"{DOMAIN}_lan")
 
 
@@ -76,12 +78,9 @@ def verify_answer(key: str, nonce: str, server_id: str, dialed: str) -> str:
     return _mac(key, f"verify.{nonce}.{server_id}.{dialed}")
 
 
-def record(server_id: str, name: str, transport: str) -> dict[str, str]:
-    """The TXT keys of the announcement; `transport` is `mqtt` or `ws`."""
-    txt = {"v": "1", "id": server_id, "name": name[:63], "tr": transport}
-    if transport == "ws":
-        txt["path"] = wslink.PATH
-    return txt
+def record(server_id: str, name: str) -> dict[str, str]:
+    """The TXT keys of the announcement: the endpoint a panel dials is the WebSocket on this server."""
+    return {"v": "1", "id": server_id, "name": name[:63], "tr": "ws", "path": wslink.PATH}
 
 
 @dataclass
@@ -115,23 +114,32 @@ class LanJoin:
 
     # --- the announcement ------------------------------------------------------------------------------------------
 
-    async def _where(self) -> tuple[str, list[str], int] | None:
-        """The transport, addresses and port a panel dials; None when the broker serves no one on the LAN."""
-        link = self.state.link
-        if link.tcp_port:
-            return "mqtt", link.tcp_addresses, link.tcp_port
-        api = self.hass.config.api
-        if api is None or api.use_ssl:  # the record names no TLS transport
-            return None
-        addresses = await wslink.async_lan_addresses(self.hass)
-        return ("ws", addresses, api.port) if addresses else None
+    async def _where(self) -> tuple[list[str], int] | None:
+        """The addresses and port a panel dials, or None with a repair naming why no panel could reach it.
 
-    async def broker_uri(self) -> str | None:
-        if (where := await self._where()) is None:
-            return None
-        transport, addresses, port = where
-        host = addresses[0]
-        return f"mqtt://{host}:{port}" if transport == "mqtt" else f"ws://{host}:{port}{wslink.PATH}"
+        A panel speaks a plain WebSocket and carries no certificate store, so a TLS endpoint is no endpoint for it
+        and none is announced: what it checks instead is the pairing proof, which only this server's key makes.
+        """
+        api = self.hass.config.api
+        https_only = api is not None and api.use_ssl
+        addresses = [] if api is None or https_only else await wslink.async_lan_addresses(self.hass)
+        self._tell(HTTPS_ONLY, https_only)
+        self._tell(NO_ADDRESS, not https_only and not addresses)
+        return (addresses, api.port) if addresses and api is not None else None
+
+    def _tell(self, key: str, wrong: bool) -> None:
+        """Raise the repair while it is true, and take it back once it is not."""
+        if wrong:
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                key,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=key,
+            )
+        else:
+            ir.async_delete_issue(self.hass, DOMAIN, key)
 
     async def async_announce(self, *_args: Any) -> None:
         """Announce what the broker serves now, or withdraw the record when it serves no one."""
@@ -143,12 +151,12 @@ class LanJoin:
             name = self.hass.config.location_name or "Home Assistant"
             info = None
             if where is not None:
-                transport, addresses, port = where
+                addresses, port = where
                 info = AsyncServiceInfo(
                     SERVICE,
                     f"{name[:40]} {self.server_id[:4]}.{SERVICE}",
                     port=port,
-                    properties=record(self.server_id, name, transport),
+                    properties=record(self.server_id, name),
                     parsed_addresses=addresses,
                     server=f"lumilang-{self.server_id}.local.",
                 )
@@ -171,7 +179,7 @@ class LanJoin:
                     await aiozc.async_register_service(info, allow_name_change=True)
             self._info = info
             if where is not None:
-                _LOGGER.debug("announced %s on %s port %s", where[0], ", ".join(where[1]), where[2])
+                _LOGGER.debug("announced the endpoint on %s port %s", ", ".join(where[0]), where[1])
 
     async def async_withdraw(self, _event: Any = None) -> None:
         from homeassistant.components import zeroconf
@@ -270,7 +278,7 @@ class LanJoin:
     async def async_join(self, panel_id: str, code: str) -> str | bool | None:
         """The login for a panel that proved the code; False for a wrong code, None when the panel is gone."""
         waiting = self.waiting.get(panel_id)
-        uri = await self.broker_uri()
+        uri = await wslink.async_ws_uri(self.hass)
         if waiting is None or waiting.answer is not None or uri is None or not self._guest(panel_id):
             return None
         challenge = secrets.token_hex(16)
@@ -312,5 +320,4 @@ async def async_setup(hass: HomeAssistant) -> None:
         await join.async_start()
     except Exception as err:  # zeroconf off or failing: panels still join by install link
         _LOGGER.warning("panels cannot find this Home Assistant on the LAN: %s", err)
-    async_dispatcher_connect(hass, wslink.SIGNAL_CHANGED, join.async_announce)
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, join.async_withdraw)

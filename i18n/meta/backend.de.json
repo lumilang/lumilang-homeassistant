@@ -24,26 +24,6 @@
     "review": "machine",
     "by": "legacy"
   },
-  "config.step.esp.title": {
-    "sha": "a43e2338b4f9",
-    "review": "machine",
-    "by": "legacy"
-  },
-  "config.step.esp.description": {
-    "sha": "439f84d31919",
-    "review": "machine",
-    "by": "legacy"
-  },
-  "config.step.esp.menu_options.ha_mqtt": {
-    "sha": "e698f46fd564",
-    "review": "machine",
-    "by": "legacy"
-  },
-  "config.step.esp.menu_options.fleet": {
-    "sha": "93db0da74407",
-    "review": "machine",
-    "by": "legacy"
-  },
   "config.step.confirm.description": {
     "sha": "e1faebcedb09",
     "review": "machine",
@@ -193,11 +173,6 @@
     "sha": "80aefdfb503c",
     "review": "machine",
     "by": "legacy"
-  },
-  "config.abort.mqtt_not_configured": {
-    "sha": "ca83d57518b0",
-    "review": "machine",
-    "by": "claude-opus-5-5"
   },
   "config.abort.no_panels": {
     "sha": "3db1ff3200da",
@@ -1050,17 +1025,6 @@
     "by": "claude-sonnet-5-5",
     "date": "2026-10-06"
   },
-  "exceptions.replace_needs_ha_mqtt.message": {
-    "sha": "6b205d0a46e5",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-10-06"
-  },
-  "exceptions.install_needs_mqtt.message": {
-    "sha": "7ae7e64340bb",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
   "exceptions.no_install_link.message": {
     "sha": "8232560706cb",
     "review": "machine",
@@ -1261,16 +1225,6 @@
     "sha": "9ed5441a202b",
     "review": "machine",
     "by": "claude"
-  },
-  "issues.mqtt_missing.title": {
-    "sha": "45a98fa042be",
-    "review": "machine",
-    "by": "legacy"
-  },
-  "issues.mqtt_missing.description": {
-    "sha": "e3606ca94d83",
-    "review": "machine",
-    "by": "legacy"
   },
   "issues.file_broken.title": {
     "sha": "2d62e4687891",
@@ -2659,101 +2613,6 @@
     "by": "claude-opus-5-5",
     "date": "2026-12-23"
   },
-  "config.step.esp.menu_options.local_broker": {
-    "sha": "87388ad5b9bd",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
-  "config.step.local_broker.title": {
-    "sha": "2ccb99b9f4d7",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
-  "config.step.local_broker.description": {
-    "sha": "fa5a5100e00a",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
-  "config.step.local_broker.data.enabled": {
-    "sha": "5a1f096a0d8d",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
-  "config.step.local_broker.data.port": {
-    "sha": "72e9a59f5a1d",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
-  "config.step.local_broker.data_description.enabled": {
-    "sha": "f03345cb49f2",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
-  "config.step.local_broker.data_description.port": {
-    "sha": "f3de4f9bdb94",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
-  "config.error.port_in_use": {
-    "sha": "5017c87eabd1",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
-  "config.error.no_lan_address": {
-    "sha": "4c2443bb47f9",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
-  "config.error.cannot_listen": {
-    "sha": "54d328c06a8f",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
-  "config.error.unavailable": {
-    "sha": "c2de149897fb",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
-  "config.abort.local_broker_ready": {
-    "sha": "e49eeda9600b",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
-  "config.abort.local_broker_off": {
-    "sha": "fbb93df520a3",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
-  "issues.local_broker_unavailable_port_in_use.title": {
-    "sha": "b8daa022e5be",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
-  "issues.local_broker_unavailable_port_in_use.description": {
-    "sha": "6717e2b520ce",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
-  "issues.local_broker_unavailable_no_lan_address.title": {
-    "sha": "d2a54abd39c3",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
-  "issues.local_broker_unavailable_no_lan_address.description": {
-    "sha": "9f4c2f5f3687",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
-  "issues.local_broker_unavailable_cannot_listen.title": {
-    "sha": "f0d5916037e6",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
-  "issues.local_broker_unavailable_cannot_listen.description": {
-    "sha": "9619e876943d",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
   "issues.bindings_broken.fix_flow.step.gone.title": {
     "sha": "f85c552b6c58",
     "review": "machine",
@@ -2848,5 +2707,96 @@
     "sha": "e0ee5c471cb5",
     "review": "machine",
     "by": "claude"
+  },
+  "config.step.user.menu_options.fleet": {
+    "sha": "220789762a8a",
+    "review": "machine",
+    "by": "agent"
+  },
+  "config.abort.unavailable": {
+    "sha": "185027a73571",
+    "review": "machine",
+    "by": "agent"
+  },
+  "issues.relay_unreachable.title": {
+    "sha": "a6fc10e1cbb8",
+    "review": "machine",
+    "by": "agent"
+  },
+  "issues.relay_unreachable.description": {
+    "sha": "5c5e6d4e8a40",
+    "review": "machine",
+    "by": "agent"
+  },
+  "issues.relay_refused.title": {
+    "sha": "1138423284ce",
+    "review": "machine",
+    "by": "agent"
+  },
+  "issues.relay_refused.description": {
+    "sha": "f170f4f41607",
+    "review": "machine",
+    "by": "agent"
+  },
+  "issues.local_broker_port_gone.title": {
+    "sha": "38331ac3d111",
+    "review": "machine",
+    "by": "agent"
+  },
+  "issues.local_broker_port_gone.description": {
+    "sha": "1de4140a61e6",
+    "review": "machine",
+    "by": "agent"
+  },
+  "issues.no_panel_address_https.title": {
+    "sha": "c201ceaf7a09",
+    "review": "machine",
+    "by": "agent"
+  },
+  "issues.no_panel_address_https.description": {
+    "sha": "c991fe7aa8a2",
+    "review": "machine",
+    "by": "agent"
+  },
+  "issues.no_panel_address.title": {
+    "sha": "57a021b7980e",
+    "review": "machine",
+    "by": "agent"
+  },
+  "issues.no_panel_address.description": {
+    "sha": "29760650567e",
+    "review": "machine",
+    "by": "agent"
+  },
+  "exceptions.replace_on_fleet.message": {
+    "sha": "8c7282acae15",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-10-06"
+  },
+  "exceptions.install_needs_address.message": {
+    "sha": "9ac82f42b719",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "issues.ws_unavailable.title": {
+    "sha": "cb5d0062247b",
+    "review": "machine",
+    "by": "agent"
+  },
+  "issues.ws_unavailable.description": {
+    "sha": "6df02c20dbf3",
+    "review": "machine",
+    "by": "agent"
+  },
+  "exceptions.mqtt_not_connected.message": {
+    "sha": "c73dfa1d2878",
+    "review": "machine",
+    "by": "agent"
+  },
+  "exceptions.relay_waiting_full.message": {
+    "sha": "8db5a8147308",
+    "review": "machine",
+    "by": "agent"
   }
 }

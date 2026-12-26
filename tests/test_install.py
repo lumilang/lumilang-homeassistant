@@ -13,7 +13,6 @@ from homeassistant.components import persistent_notification
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
-from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.service_info.mqtt import MqttServiceInfo
 from homeassistant.setup import async_setup_component
 import pytest
@@ -21,16 +20,9 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 
 from custom_components.lumilang.const import CONF_LOGIN, DOMAIN, INSTALL_PAGE
 from custom_components.lumilang.designs import DESIGNS
-from custom_components.lumilang.install import (
-    ADOPT_S,
-    INSTALLS,
-    MQTT_CONNECTION_STATE,
-    AddonLogins,
-    Installs,
-    claim_hash,
-)
+from custom_components.lumilang.install import ADOPT_S, INSTALLS, AddonLogins, Installs, claim_hash
 
-from .conftest import ANNOUNCE, published
+from .conftest import ANNOUNCE, added, published
 
 LAN = "192.168.1.10"
 
@@ -69,9 +61,15 @@ class FakeAddon:
 
 @pytest.fixture
 def addon():
+    """An installation whose Home Assistant has no address a panel could dial, so links name another broker.
+
+    That is the only case left where a login is made on the add-on or typed by hand: with an address, every link
+    names Home Assistant's own WebSocket and the login is minted here (HA-105, tests/test_local_broker.py).
+    """
     fake = FakeAddon()
     # The test broker's host stands for the add-on's: changing HA's MQTT entry would reload its mocked client.
     with (
+        patch("custom_components.lumilang.install.wslink.async_ws_uri", return_value=None),
         patch("custom_components.lumilang.install.AddonLogins", return_value=fake),
         patch("custom_components.lumilang.install.async_get_source_ip", return_value=LAN),
         patch("custom_components.lumilang.install.ADDON_HOSTS", ("mock-broker",)),
@@ -136,12 +134,12 @@ async def test_a_link_on_another_broker_asks_for_the_password(hass, ws, addon):
     assert made["panel_id"] not in addon.logins
 
 
-async def test_no_link_without_mqtt(hass, hass_ws_client, addon):
+async def test_no_link_without_an_address_or_a_broker(hass, hass_ws_client, addon):
     assert await async_setup_component(hass, DOMAIN, {})
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": f"{DOMAIN}/install/link"})
     reply = await client.receive_json()
-    assert "MQTT" in reply["error"]["message"]  # the claim could never be heard
+    assert "address" in reply["error"]["message"]  # the panel would have nowhere to dial
 
 
 async def test_a_link_without_the_addon_running(hass, ws, addon):
@@ -294,7 +292,7 @@ async def test_a_repeated_claim_is_acknowledged_again_not_adopted_again(hass, ws
     await hass.async_block_till_done()
     announce(hass, t["id"], t["claim"])  # the ack was lost: the panel says it again on reconnect
     await hass.async_block_till_done()
-    assert len(hass.config_entries.async_entries(DOMAIN)) == 1
+    assert len(added(hass)) == 1
     assert acks(mqtt_mock, t["id"]) == [{"adopted": True}] * 2
 
 
@@ -302,7 +300,7 @@ async def test_a_retained_claim_adopts_nothing(hass, ws, mqtt_mock):
     t = token((await link(ws))["url"])
     announce(hass, t["id"], t["claim"], retain=True)
     await hass.async_block_till_done()
-    assert hass.config_entries.async_entries(DOMAIN) == [] and acks(mqtt_mock, t["id"]) == []
+    assert added(hass) == [] and acks(mqtt_mock, t["id"]) == []
 
 
 @pytest.mark.parametrize("claim", ["wrong-claim-value-0000", None, "", "bad claim!"])
@@ -310,7 +308,7 @@ async def test_a_wrong_or_missing_claim_adopts_nothing(hass, ws, mqtt_mock, clai
     t = token((await link(ws))["url"])
     announce(hass, t["id"], claim)
     await hass.async_block_till_done()
-    assert hass.config_entries.async_entries(DOMAIN) == [] and t["id"] in hass.data[INSTALLS].reserved
+    assert added(hass) == [] and t["id"] in hass.data[INSTALLS].reserved
 
 
 async def test_a_claim_is_used_once(hass, ws, mqtt_mock):
@@ -320,7 +318,7 @@ async def test_a_claim_is_used_once(hass, ws, mqtt_mock):
     announce(hass, first["id"], first["claim"])  # the same claim again: acknowledged, not adopted again
     announce(hass, second["id"], first["claim"])  # and it opens no other id
     await hass.async_block_till_done()
-    assert [e.unique_id for e in hass.config_entries.async_entries(DOMAIN)] == [first["id"]]
+    assert [e.unique_id for e in added(hass)] == [first["id"]]
     assert second["id"] in hass.data[INSTALLS].reserved
 
 
@@ -350,7 +348,7 @@ async def test_two_claims_at_once_adopt_once_and_ack_after(hass, ws, mqtt_mock):
         True,
         True,
     ]
-    assert len(hass.config_entries.async_entries(DOMAIN)) == 1
+    assert len(added(hass)) == 1
     assert acks(mqtt_mock, t["id"]) == [{"adopted": True}] * 2
 
 
@@ -376,18 +374,6 @@ async def test_an_untracked_leftover_is_reconciled(hass, ws, addon):
     await installs.async_reconcile()
     assert "dfp_interrupted" not in addon.logins and addon.restarts == 0  # batched: no restart for it
     assert "homeassistant" in addon.logins  # never touches a login HA didn't make
-
-
-async def test_claims_are_heard_once_mqtt_connects(hass, ws, mqtt_mock):
-    t = token((await link(ws))["url"])
-    installs = hass.data[INSTALLS]
-    installs._unsub_claims()
-    installs._unsub_claims = None
-    async_dispatcher_send(hass, MQTT_CONNECTION_STATE, True)
-    await hass.async_block_till_done()
-    announce(hass, t["id"], t["claim"])
-    await hass.async_block_till_done()
-    assert hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, t["id"]) is not None
 
 
 async def test_the_claim_is_stored_only_as_a_hash(hass, ws, hass_storage):
@@ -479,7 +465,7 @@ async def test_a_replacement_takes_over_the_old_panel(hass, ws, mqtt_mock, addon
     assert first["id"] in addon.logins and t["id"] in addon.logins  # the old login stays until the new board is in
     announce(hass, t["id"], t["claim"])
     await hass.async_block_till_done()
-    assert (old.unique_id, len(hass.config_entries.async_entries(DOMAIN))) == (t["id"], 1)
+    assert (old.unique_id, len(added(hass))) == (t["id"], 1)
     after = {e.entity_id for e in er.async_entries_for_config_entry(er.async_get(hass), old.entry_id)}
     assert after == entity_ids  # automations keep their entities
     assert first["id"] not in addon.logins and t["id"] in addon.logins

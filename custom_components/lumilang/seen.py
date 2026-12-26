@@ -41,8 +41,8 @@ from .const import (
     INSTALLS_KEY,
     TOPIC_ROOT,
     TRANSPORT_FLEET,
-    TRANSPORT_HA,
     TRANSPORT_VIRTUAL,
+    TRANSPORT_WS,
     UP_ANNOUNCE,
     UP_FINGERPRINT,
     UP_HEALTH,
@@ -63,7 +63,7 @@ ANNOUNCE_GRACE = 30  # seconds a heard panel's announce may trail its status or 
 @dataclass
 class Sighting:
     panel_id: str
-    via: str  # TRANSPORT_HA or TRANSPORT_FLEET
+    via: str  # TRANSPORT_WS or TRANSPORT_FLEET
     broker: dict[str, Any] | None = None
     announce: dict[str, Any] | None = None
     unreadable: str | None = None  # why its announce can't be used: "unreadable" or "version"
@@ -342,12 +342,12 @@ async def async_setup(hass: HomeAssistant) -> Sightings:
     return sightings
 
 
-async def async_watch_ha(hass: HomeAssistant, transport: Transport) -> None:
-    """HA's own broker, once its MQTT integration is up."""
+async def async_watch_link(hass: HomeAssistant, transport: Transport) -> None:
+    """The broker panels reach, whichever route carries them (wslink.py)."""
     try:
-        await hass.data[SEEN].async_watch(transport, TRANSPORT_HA)
+        await hass.data[SEEN].async_watch(transport, TRANSPORT_WS)
     except HomeAssistantError as err:
-        _LOGGER.debug("not watching HA's broker: %s", err)
+        _LOGGER.debug("not watching the panels' broker: %s", err)
 
 
 async def async_watch_fleet(hass: HomeAssistant, transport: Transport, broker: dict[str, Any]) -> None:

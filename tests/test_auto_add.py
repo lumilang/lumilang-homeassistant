@@ -23,7 +23,10 @@ from custom_components.lumilang.const import (
     DOMAIN,
     INSTALLS_KEY,
     TRANSPORT_HA,
+    TRANSPORT_WS,
 )
+
+from .conftest import added
 
 IDENT = "0123456789abcdef0123456789abcdef"
 TRMNL = {
@@ -72,7 +75,7 @@ async def test_a_new_panel_is_added_named_and_announced(hass, mqtt_mock):
         result = await discover(hass, TRMNL)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == 'ESP32S3 7.5"', "named from its model and size, not its id"
-    assert result["data"]["panel_id"] == IDENT and result["data"]["transport"] == TRANSPORT_HA
+    assert result["data"]["panel_id"] == IDENT and result["data"]["transport"] == TRANSPORT_WS
     message = notify.call_args.args[1]
     assert 'ESP32S3 7.5" was added' in message and "pencil" in message, "says what, and how to rename it"
 
@@ -89,7 +92,7 @@ async def test_it_works_through_home_assistants_own_discovery(hass, mqtt_mock):
     with patch("custom_components.lumilang.async_setup_entry", return_value=True), patch(NOTIFY):
         async_fire_mqtt_message(hass, f"disp/{IDENT}/up/announce", json.dumps(TRMNL), retain=False)
         await hass.async_block_till_done(wait_background_tasks=True)
-    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    (entry,) = added(hass)
     assert entry.unique_id == IDENT and not hass.config_entries.flow.async_progress()
 
 
@@ -97,7 +100,7 @@ async def test_an_announce_replayed_from_the_broker_waits_for_its_card(hass, mqt
     """@req HA-91 A retained announce may be stale or left by anyone."""
     result = await discover(hass, TRMNL, data=info(TRMNL, retain=True))
     assert result["type"] is FlowResultType.FORM and result["step_id"] == "confirm"
-    assert not hass.config_entries.async_entries(DOMAIN)
+    assert not added(hass)
 
 
 async def test_switched_off_the_panel_waits_for_its_card(hass, mqtt_mock):
@@ -106,7 +109,7 @@ async def test_switched_off_the_panel_waits_for_its_card(hass, mqtt_mock):
     with patch(NOTIFY) as notify:
         result = await discover(hass, TRMNL)
     assert result["type"] is FlowResultType.FORM and result["step_id"] == "confirm"
-    assert not hass.config_entries.async_entries(DOMAIN) and not notify.called
+    assert not added(hass) and not notify.called
 
 
 async def test_the_setting_counts_before_the_integration_is_set_up(hass, hass_storage, mqtt_mock):
@@ -130,7 +133,7 @@ async def test_a_panel_already_added_is_not_added_again(hass, mqtt_mock):
     with patch(NOTIFY) as notify:
         result = await discover(hass, TRMNL)
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "already_configured"
-    assert len(hass.config_entries.async_entries(DOMAIN)) == 1 and not notify.called
+    assert len(added(hass)) == 1 and not notify.called
 
 
 async def test_an_ignored_panel_stays_ignored(hass, mqtt_mock):
@@ -146,7 +149,7 @@ async def test_a_malformed_announce_adds_nothing(hass, mqtt_mock):
             assert result["type"] is FlowResultType.ABORT and result["reason"] == "invalid_discovery_info"
         wrong_topic = await discover(hass, TRMNL, data=info(TRMNL, topic=f"disp/{IDENT}/up/health"))
     assert wrong_topic["reason"] == "invalid_discovery_info"
-    assert not hass.config_entries.async_entries(DOMAIN) and not notify.called
+    assert not added(hass) and not notify.called
 
 
 async def test_a_panel_that_cannot_be_driven_waits_for_its_card(hass, mqtt_mock):
@@ -154,7 +157,7 @@ async def test_a_panel_that_cannot_be_driven_waits_for_its_card(hass, mqtt_mock)
         result = await discover(hass, announce)
         assert result["type"] is FlowResultType.FORM and result["step_id"] == "confirm"
         hass.config_entries.flow.async_abort(result["flow_id"])
-    assert not hass.config_entries.async_entries(DOMAIN)
+    assert not added(hass)
 
 
 async def test_a_panel_waiting_for_its_install_link_is_left_to_the_link(hass, mqtt_mock):
@@ -165,7 +168,7 @@ async def test_a_panel_waiting_for_its_install_link_is_left_to_the_link(hass, mq
     hass.data[INSTALLS_KEY] = Installs()
     result = await discover(hass, TRMNL)
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "awaiting_claim"
-    assert not hass.config_entries.async_entries(DOMAIN)
+    assert not added(hass)
 
 
 async def test_a_panel_on_a_fleet_broker_is_never_added_unasked(hass, mqtt_mock):
@@ -177,7 +180,7 @@ async def test_a_panel_on_a_fleet_broker_is_never_added_unasked(hass, mqtt_mock)
         data={CONF_ANNOUNCE: TRMNL, CONF_BROKER: broker},
     )
     assert result["type"] is FlowResultType.FORM and result["step_id"] == "confirm"
-    assert not hass.config_entries.async_entries(DOMAIN)
+    assert not added(hass)
 
 
 async def test_a_flood_of_announces_stops_at_the_hourly_limit(hass, mqtt_mock):
@@ -219,4 +222,4 @@ async def test_a_panel_display_fleet_drives_is_neither_added_nor_offered(hass, m
     with patch(NOTIFY) as notify:
         result = await discover(hass, TRMNL)
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "held_by_predecessor"
-    assert not hass.config_entries.async_entries(DOMAIN) and not notify.called
+    assert not added(hass) and not notify.called

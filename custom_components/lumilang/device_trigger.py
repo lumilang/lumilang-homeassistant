@@ -31,7 +31,8 @@ TRIGGER_SCHEMA = DEVICE_TRIGGER_BASE_SCHEMA.extend(
 def _panel(hass: HomeAssistant, device_id: str) -> Any:
     device = dr.async_get(hass).async_get(device_id)
     loaded = hass.config_entries.async_loaded_entries(DOMAIN)
-    return next((e.runtime_data for e in loaded if device and e.entry_id in device.config_entries), None)
+    found = (getattr(e, "runtime_data", None) for e in loaded if device and e.entry_id in device.config_entries)
+    return next((panel for panel in found if panel is not None), None)
 
 
 async def async_get_triggers(hass: HomeAssistant, device_id: str) -> list[dict[str, Any]]:

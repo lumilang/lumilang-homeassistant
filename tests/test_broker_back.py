@@ -14,7 +14,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.lumilang.const import PATCH_DEBOUNCE
-from custom_components.lumilang.transport import HaMqttTransport
+from custom_components.lumilang.transport import WsTransport
 
 from .conftest import fire, published
 
@@ -23,14 +23,14 @@ from .conftest import fire, published
 def broker(monkeypatch):
     """A broker that can go away: every publish fails while `down` holds."""
     state = {"down": False}
-    real = HaMqttTransport.async_publish
+    real = WsTransport.async_publish
 
     async def publish(self, topic, payload, retain=False, qos=1):
         if state["down"]:
             raise HomeAssistantError("The client is not currently connected.")
         await real(self, topic, payload, retain, qos)
 
-    monkeypatch.setattr(HaMqttTransport, "async_publish", publish)
+    monkeypatch.setattr(WsTransport, "async_publish", publish)
     return state
 
 
