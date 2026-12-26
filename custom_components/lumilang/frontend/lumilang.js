@@ -771,6 +771,10 @@ const rowsOf = ({ ready, entities = [] }) => {
     return Math.max(2, Math.ceil(lights / 2) + 2 * (entities.length - lights));
 };
 class LumiLangCard extends Screen {
+    /* Home Assistant says after setConfig that the card stands in a grid, whose place decides its height. */
+    get layout() { return this._layout; }
+    set layout(v) { this._layout = v; this._view?.least(); }
+
     setConfig(config) {
         this._config = config || {};
         if (!this._shows) { if (this._hass && this.isConnected) this._start(); return; }

@@ -436,6 +436,15 @@ export class CardView {
     }
 }
 
+/* How many of the grid's rows a drawn screen needs: what it draws and 16 px above and below. The page's own nodes lie
+ * above depth 4: its head, its dots, the tile and the drawing's root. */
+export function rowsOf(tree) {
+    const ends = tree.filter((n, i) => !n.hidden && n.depth > 3 && n.w > 0 && n.h > 0 && (n.emit || n.emit_change || n.clickable || !(tree[i + 1]?.depth > n.depth)));
+    if (!ends.length) return 2;
+    const high = Math.max(...ends.map((n) => n.y + n.h)) - Math.min(...ends.map((n) => n.y));
+    return Math.min(10, Math.max(2, Math.ceil((high + 40) / 64)));
+}
+
 /* What a drawn screen (HA-111) does wrong at the size it stands at, said for the AI that drew it: `tree` is the engine's. */
 export function faultsOf(tree, w, h) {
     const out = new Set(), at = `at ${w} by ${h} px`, seen = tree.filter((n) => !n.hidden && n.w > 0 && n.h > 0);

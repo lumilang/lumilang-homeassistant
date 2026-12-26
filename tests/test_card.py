@@ -231,3 +231,12 @@ def test_a_key_stands_out_from_its_card_and_its_text_reads(card, key, text):
     now = colors["colors"]["surface-2"]
     assert theme._wcag(now, card) >= theme.KEY_CONTRAST
     assert theme._wcag(text, now) >= min(4.5, theme._wcag(text, card) * 0.7)
+
+
+def test_a_compared_word_is_no_colour():
+    """`mode == 'heat'` asks for the mode; only what a choice gives is a colour."""
+    colours = {"seed": "#0099cc", "mode": "light", "colors": {t: "#141414" for t in (*theme.TINTED, "fg", "muted", "bg", "surface-1", "surface-2", "outline")}}
+    colours["colors"]["on-accent"] = "#ffffff"
+    said = "{mode=='heat' ? 'on-accent' : 'heat'!=mode ? 'fg' : 'heat'}"
+    got = theme.apply({"root": {"type": "label", "style": {"color": said}}}, "ha", colours)["root"]["style"]["color"]
+    assert "mode=='heat'" in got and "'heat'!=mode" in got and "'on-accent'" not in got and got.endswith("'}")

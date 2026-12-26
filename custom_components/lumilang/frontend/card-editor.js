@@ -10,6 +10,7 @@ export function defineEditor(fit, Card) {
             super();
             this.attachShadow({ mode: "open" });
             this.find = "";
+            this.rows = {};   // how high each drawn screen came out, for a step back
         }
 
         setConfig(config) {
@@ -198,21 +199,27 @@ export function defineEditor(fit, Card) {
             this.drawnOf(made.screen);
         }
 
-        /* Draw it out of sight as wide as a dashboard column and as a phone, and say what does not fit. */
+        /* Draw it out of sight as wide as a dashboard column and as a phone, as high as its content asks for, and say
+         * what does not fit. */
         async look(made) {
-            const found = [];
-            for (const w of [460, 360]) {
-                const card = document.createElement("lumilang-card"), box = this.el("div", { className: "try" }, card), h = 64 * made.rows - 8;
-                Object.assign(box.style, { width: `${w}px`, height: `${h}px` });
-                card.layout = "grid";
-                card.setConfig({ screen: made.screen });
-                card.hass = this.h;
-                this.shadowRoot.append(box);
-                const tree = await card.drawnTree(8000);
-                box.remove();
-                found.push(...fit.faultsOf(tree, w, h));
+            for (let again = true; ; again = false) {
+                const h = 64 * made.rows - 8, trees = [];
+                for (const w of [460, 360]) trees.push([w, await this.treeAt(made.screen, w, h)]);
+                const rows = Math.max(...trees.map(([, tree]) => fit.rowsOf(tree)));
+                if (again && rows !== made.rows) { made.rows = rows; continue; }
+                this.rows[made.screen] = made.rows;
+                return trees.flatMap(([w, tree]) => fit.faultsOf(tree, w, h)).slice(0, 12);
             }
-            return found.slice(0, 12);
+        }
+
+        async treeAt(screen, w, h) {
+            const card = document.createElement("lumilang-card"), box = this.el("div", { className: "try" }, card);
+            Object.assign(box.style, { width: `${w}px`, height: `${h}px` });
+            card.layout = "grid";
+            card.setConfig({ screen });
+            card.hass = this.h;
+            this.shadowRoot.append(box);
+            try { return await card.drawnTree(8000); } finally { box.remove(); }
         }
 
         /* What a drawn screen uses; null for one made otherwise. */
@@ -220,7 +227,7 @@ export function defineEditor(fit, Card) {
             const made = await this.h.callWS({ type: "lumilang/draft/get", draft: screen, back }).catch(() => null);
             this.asked = made?.screen ?? screen;
             this.drawn = made;
-            if (back && made) { this.change({ ...this.config, screen: made.screen, grid_options: { ...this.config.grid_options, rows: made.rows } }); return; }
+            if (back && made) { this.change({ ...this.config, screen: made.screen, grid_options: { ...this.config.grid_options, rows: this.rows[made.screen] ?? made.rows } }); return; }
             this.draw();
         }
 

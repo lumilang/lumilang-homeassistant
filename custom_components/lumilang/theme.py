@@ -117,7 +117,7 @@ MAPPING = {
     "shade": ("state-cover-active-color",),
 }
 TINTED = ("accent", "ok", "warn", "danger", "light", "heat", "cool", "water", "shade")
-_CHOICE = re.compile(r"'([a-z][a-z0-9-]*)'")  # a word a value string chooses
+_CHOICE = re.compile(r"(?<![=!]=)(?<![=!]= )'([a-z][a-z0-9-]*)'(?!\s*[=!]=)")  # a word a string chooses, not compares
 TINT_OPACITY = 20  # HA's icon circle: the mark at 20 % over the card
 _DEPTH = 8
 _VAR = re.compile(r"var\(\s*--([\w-]+)\s*(?:,\s*(.+))?\)", re.S)

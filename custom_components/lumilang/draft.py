@@ -345,16 +345,22 @@ def _pressed(node: Any) -> Iterator[dict[str, Any]]:
             yield from _pressed(v)
 
 
+def _bound(node: dict[str, Any]) -> tuple[str, float, float, float]:
+    """The input a slider or an arc shows, and its range and step."""
+    bind = node.get("bind")
+    if not isinstance(bind, dict) or not isinstance(key := bind.get("$"), str) or not NAME.fullmatch(key):
+        raise Faults([f'the {node["type"]} needs "bind": {{"$": an input, "min": …, "max": …}}'])
+    lo, hi, step = bind.get("min", 0), bind.get("max", 100), bind.get("step", 1)
+    if not all(isinstance(v, (int, float)) for v in (lo, hi, step)) or lo >= hi:
+        raise Faults([f"the {node['type']} of {key}: `min` and `max` are numbers, `min` the smaller"])
+    return key, lo, hi, step
+
+
 def _slider(node: dict[str, Any]) -> dict[str, Any]:
     """A slider as Home Assistant draws one and the ready screens do: a wide track, filled from the left.
 
     The language's own slider wears the engine's accent colour, which is not the page's."""
-    bind = node.get("bind")
-    if not isinstance(bind, dict) or not isinstance(key := bind.get("$"), str) or not NAME.fullmatch(key):
-        raise Faults(['a slider needs "bind": {"$": an input, "min": …, "max": …}'])
-    lo, hi, step = bind.get("min", 0), bind.get("max", 100), bind.get("step", 1)
-    if not all(isinstance(v, (int, float)) for v in (lo, hi, step)) or lo >= hi:
-        raise Faults([f"the slider of {key}: `min` and `max` are numbers, `min` the smaller"])
+    key, lo, hi, step = _bound(node)
     on = node.get("on") if isinstance(node.get("on"), dict) else {}
     track = {k: node[k] for k in ("id", "width", "at", "anchor", "hidden") if k in node}
     return {
@@ -419,6 +425,24 @@ def _readable_when_chosen(node: dict[str, Any], out: dict[str, Any]) -> None:
             kid["style"] = {**kid.get("style", {}), "color": f"{{({chosen[0]}) ? 'on-accent' : 'fg'}}"}
 
 
+def _arc(node: dict[str, Any]) -> dict[str, Any]:
+    """A share of a whole as an open ring, its track in the keys' colour: the engine's own look is another."""
+    key, low, high, _step = _bound(node)
+    fill = node.get("color") if node.get("color") in FILLS else "accent"
+    size = node.get("width")
+    size = size if isinstance(size, int) and 48 <= size <= 200 else 120
+    return {
+        "type": "arc",
+        **{k: node[k] for k in ("id", "at", "anchor", "hidden") if k in node},
+        "width": size,
+        "height": size,
+        "value": {"$": key, "min": low, "max": high},
+        "style": {
+            "arc-width": 10, "arc-color": fill, "track-color": "surface-2", "arc-knob": False, "from": 135, "to": 45
+        },
+    }  # fmt: skip
+
+
 def _drawn(node: Any) -> Any:
     """The answer's nodes with each slider in the house's form, and each look where a document holds it (`style`)."""
     if isinstance(node, list):
@@ -432,6 +456,8 @@ def _drawn(node: Any) -> Any:
     elif node.get("type") == "image" and isinstance(node.get("src"), str) and node["src"].startswith("mdi:"):
         name = node["src"][4:]
         node = {**node, "src": f"mdi:{name if name in icons.MDI_SUBSET else icons.MDI_NEAR[name]}"}
+    elif node.get("type") == "arc":
+        return _arc(node)
     if not isinstance(node.get("type"), str):
         return {k: _drawn(v) for k, v in node.items()}
     given = node.get("style") if isinstance(node.get("style"), dict) else {}
@@ -484,6 +510,11 @@ def build(hass: HomeAssistant, answer: dict[str, Any], allowed: set[str]) -> dic
         raise Faults([*faults, "root: a node of type col, row or box"])
     try:
         root = _drawn({**root, "width": "fill", "height": "fill"})
+        for kid in root.get("children") or [] if root["type"] == "row" else []:
+            if isinstance(kid, dict) and kid.get("type") == "col":
+                kid.setdefault("justify", "center")  # beside a symbol, not above it
+        if root["type"] == "col":
+            root["justify"] = "center"  # the card becomes as high as its content, so nothing is spread over it
     except Faults as err:
         raise Faults([*faults, *err.faults]) from err
     lists = {n for n, b in bindings.items() if n in (answer.get("inputs") or {}) and "| list }}" in b.get("template", "")}
@@ -632,7 +663,7 @@ def unshared(hass: HomeAssistant, wish: str) -> list[str]:
 
     def named(name: str) -> bool:
         # One word is a name only as it is written: "volume" is not the device "Volume".
-        return name.lower() in low if " " in name else len(name) > 3 and name in wish
+        return name.lower() in low if " " in name else len(name) > 3 and name[0].isupper() and name in wish
 
     return sorted(
         s.name for s in hass.states.async_all() if named(s.name) and not async_should_expose(hass, ASSISTANT, s.entity_id)

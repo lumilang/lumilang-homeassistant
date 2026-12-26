@@ -156,7 +156,7 @@ async def test_one_step_back_is_the_screen_as_it_was(home, asking):
 
 
 async def test_a_slider_is_drawn_as_the_ready_screens_draw_it(home):
-    slider = {"type": "slider", "id": "s", "bind": {"$": "level"}, "on": {"change": "go"}, "color": "light"}
+    slider = {"type": "slider", "id": "s", "bind": {"$": "level", "min": 0, "max": 100}, "on": {"change": "go"}, "color": "light"}
     node = tile_of(draft.build(home, answer(children=[slider]), allowed(home)))["node"]["children"][0]
     assert (node["type"], node["height"], node["on"]) == ("box", 42, {"drag-end": "go"})
     assert node["children"][0]["style"]["background-color"] == "light"
@@ -210,6 +210,8 @@ async def test_the_answers_looks_are_made_to_read(home):
                      "style": {"color": "{(on=='on') ? 'on-accent' : 'fg'}", "font": "title"}}
     home.states.async_set("number.volume", "1", {"friendly_name": "Volume"})
     async_expose_entity(home, "conversation", "number.volume", False)
+    home.states.async_set("sensor.volume", "1", {"friendly_name": "volume"})
+    async_expose_entity(home, "conversation", "sensor.volume", False)
     assert draft.unshared(home, "music with volume") == [] and draft.unshared(home, "the Volume") == ["Volume"]
 
 
@@ -217,3 +219,12 @@ async def test_a_symbol_the_engine_lacks_is_left_out(home):
     kids = [{"type": "image", "src": f"mdi:{n}", "alt": n} for n in ("lightbulb", "no-such-symbol")]
     node = tile_of(draft.build(home, answer(children=[*kids, LABEL, KEY]), allowed(home)))["node"]
     assert [k["src"] for k in node["children"] if k["type"] == "image"] == ["mdi:lightbulb"]
+
+
+async def test_an_arc_shows_its_value(home):
+    arc = {"type": "arc", "width": 96, "bind": {"$": "level", "min": 0, "max": 100}, "color": "heat"}
+    node = tile_of(draft.build(home, answer(children=[arc]), allowed(home)))["node"]["children"][0]
+    assert (node["value"], node["height"]) == ({"$": "level", "min": 0, "max": 100}, 96)
+    assert (node["style"]["arc-color"], node["style"]["arc-knob"]) == ("heat", False)
+    with pytest.raises(draft.Faults, match="the arc needs"):  # the engine draws no arc by its angles
+        draft.build(home, answer(children=[{"type": "arc", "from": 135, "to": "{level}"}]), allowed(home))
