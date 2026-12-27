@@ -16,13 +16,17 @@ from __future__ import annotations
 
 from collections.abc import Container, Iterable, Iterator
 from dataclasses import dataclass
+import json
+import re
 from typing import Any, NamedTuple
 
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import Context, HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 
-from .bindings import SHORT, named_entity, short_name
+from .asking import NESTED, named as entities_named
+from .bindings import SHORT, named_entity, short_name, short_names
+from .calls import as_sequences
 from .designs import renamed
 from .lumilang import _instances, _scoped, _walk
 from .spec import PAGE_VERBS
@@ -255,13 +259,13 @@ def _number(text: Any) -> float | None:
     return number if number - number == 0 else None  # neither infinite nor NaN
 
 
-def find(hass: HomeAssistant, name: str) -> Found:
-    """The control `name` means; NoControl says why there is none."""
+def find(hass: HomeAssistant, name: str, short: dict[str, list[str]] | None = None) -> Found:
+    """The control `name` means; NoControl says why there is none. `short`: `short_names`, for many of them."""
     parts = name.split(".", 3)
     if not is_name(name):
         raise NoControl(f"{name}: no control of an entity. {HOW}")
     entity = f"{parts[0]}.{parts[1]}"
-    if (state := named_entity(hass, entity)) is None:
+    if (state := named_entity(hass, entity, short)) is None:
         raise NoControl(f"{entity}: no such entity")
     has, word = offered(state), parts[3] if len(parts) > 3 else None
     if parts[2] not in has:
@@ -454,12 +458,14 @@ def shown_by(hass: HomeAssistant, document: dict[str, Any]) -> dict[str, dict[st
     return out
 
 
-def listed(hass: HomeAssistant, names: dict[str, str]) -> list[dict[str, Any]]:
-    """What a screen can operate, for the person who keeps it: each entity with its name and controls."""
+def listed(hass: HomeAssistant, names: Iterable[str], acts: Iterable[Act] = ()) -> list[dict[str, Any]]:
+    """What a screen can operate, for the person who keeps it: each entity with its name and controls, the calls of
+    its design's own actions (`acts`) among them."""
     out: dict[str, dict[str, Any]] = {}
-    for name in names.values():
+    short = short_names(hass)
+    for name in sorted(set(names)):
         try:
-            found = find(hass, name)
+            found = find(hass, name, short)
         except NoControl:
             continue
         eid = found.state.entity_id
@@ -468,6 +474,12 @@ def listed(hass: HomeAssistant, names: dict[str, str]) -> list[dict[str, Any]]:
         shown = f"{found.control} {word}" if word else found.control
         if shown not in row["controls"]:
             row["controls"].append(shown)
+    for act in acts:
+        for eid in act.entities:
+            state = hass.states.get(eid)
+            row = out.setdefault(eid, {"entity_id": eid, "name": state.name if state else eid, "controls": []})
+            if (shown := act.service.removeprefix(f"{eid.partition('.')[0]}.")) not in row["controls"]:
+                row["controls"].append(shown)
     return [out[k] for k in sorted(out)]
 
 
@@ -480,16 +492,137 @@ def identity(hass: HomeAssistant, entity_id: str) -> dict[str, str]:
 def judged(hass: HomeAssistant, names: Iterable[str]) -> tuple[dict[str, dict[str, str]], list[dict[str, str]]]:
     """({name: the device it operates}, [what is not there]) of the controls a document names, as things are now: the
     first is all a kept screen may do, the second is shown to the person as not allowed."""
-    agreed, absent = {}, []
+    agreed, absent, short = {}, [], short_names(hass)
     for name in sorted(set(names)):
         try:
-            agreed[name] = identity(hass, find(hass, name).state.entity_id)
+            agreed[name] = identity(hass, find(hass, name, short).state.entity_id)
         except NoControl:
             domain, thing, control = name.split(".", 2)
-            state = named_entity(hass, entity := f"{domain}.{thing}")
+            state = named_entity(hass, entity := f"{domain}.{thing}", short)
             problem = "not_offered" if state else "unknown_entity"
             absent.append({"entity_id": state.entity_id if state else entity, "control": control, "problem": problem})
     return agreed, absent
+
+
+def composed(document: dict[str, Any], handled: Iterable[str]) -> list[dict[str, str]]:
+    """The controls whose name is put together from a value (`light.{room}.on`): none runs, so the person is told. One
+    the design's own actions (`handled`) answer is no such control."""
+    found: set[str] = set()
+
+    def visit(node: dict[str, Any]) -> None:
+        for _, action in _actions(node):
+            if isinstance(verb := _verb(action), str) and "{" in verb and not _PARAM.fullmatch(verb):
+                answers = re.compile("(?:.*/)?" + ".+".join(map(re.escape, _PARAM.split(verb))))
+                if "." in verb and not any(map(answers.fullmatch, handled)):
+                    found.add(verb)
+
+    _walk(document, visit, skip="set")
+    parts = [verb.rpartition(".") for verb in sorted(found)]
+    return [{"entity_id": entity, "control": control, "problem": "composed"} for entity, _, control in parts]
+
+
+_PARAM = re.compile(r"\{[^{}]*\}")
+
+
+class Act(NamedTuple):
+    """One call of a design's own action: the service, the entities it names, and its aim where it names none."""
+
+    service: str
+    entities: list[str]
+    aim: str
+
+
+def _steps(value: Any) -> Iterator[tuple[str, Any, Any]]:
+    """(service, target, data) of every step of an action sequence that does something, whichever branch runs."""
+    if isinstance(value, list):
+        for one in value:
+            yield from _steps(one)
+    if not isinstance(value, dict) or value.get("enabled") is False:
+        return
+    if service := value.get("action") or value.get("service") or value.get("service_template"):
+        target = value.get("target") or {}
+        if "entity_id" in value:
+            target = {"entity_id": value["entity_id"], **(target if isinstance(target, dict) else {})}
+        yield str(service), target, {**(value.get("data") or {}), **(value.get("data_template") or {})}
+    elif "scene" in value:
+        yield "scene.turn_on", {"entity_id": value["scene"]}, {}
+    elif "event" in value:
+        yield f"event {value['event']}", {}, value.get("event_data") or {}
+    elif "device_id" in value and "condition" not in value and "trigger" not in value:
+        aim = {k: value[k] for k in ("entity_id", "device_id") if k in value}
+        yield f"{value.get('domain')}.{value.get('type')}", aim, {}
+    for key in NESTED:
+        yield from _steps(value.get(key))
+
+
+def acts(hass: HomeAssistant, sequence: Any) -> list[Act]:
+    """What an action of a design does, for the person who keeps a screen drawn from it."""
+    out = []
+    for service, target, data in _steps(sequence):
+        aimed = [*entities_named(hass, target, isinstance(target, str))]
+        aimed += entities_named(hass, {k: v for k, v in data.items() if k == "entity_id"})
+        found = list(dict.fromkeys([*aimed, *entities_named(hass, data)]))
+        places = {k: v for k, v in target.items() if k != "entity_id" or not found} if isinstance(target, dict) else {}
+        aim = places or ({} if found else target or data)
+        out.append(Act(_either(service), found, json.dumps(aim, ensure_ascii=False, default=str) if aim else ""))
+    return out
+
+
+_TEMPLATED = re.compile(r"((?:\w+\.)?)\{\{(.*)\}\}")
+_FIRST = re.compile(r"'([\w.]+)'(?: if (.*))?")
+
+
+def _either(service: str) -> str:
+    """A service picked from a few written ones, as a switch's or a blind's tile does, by all their names; any other
+    template as it is written."""
+    names: list[str] = []
+    found = _TEMPLATED.fullmatch(service)
+    rest = found[2].strip() if found else ""
+    while found:
+        rest = rest[1:-1] if rest.startswith("(") and rest.endswith(")") else rest
+        if (one := _FIRST.fullmatch(rest)) is None:
+            break
+        names.append(one[1])
+        if one[2] is None:
+            return found[1] + " / ".join(names)
+        depth = 0
+        for at, char in enumerate(one[2]):  # past the condition: to the `else` outside its brackets
+            depth += (char == "(") - (char == ")")
+            if depth == 0 and one[2].startswith(" else ", at):
+                rest = one[2][at + 6 :].strip()
+                break
+        else:
+            break
+    return service
+
+
+def judged_actions(
+    hass: HomeAssistant, actions: dict[str, Any]
+) -> tuple[dict[str, list[dict[str, str]]], list[Act], list[dict[str, str]]]:
+    """`judged` for a design's own actions: ({verb: the devices it names}, [what those do], [what is not there]). An
+    action with a part that is missing is not kept at all."""
+    agreed: dict[str, list[dict[str, str]]] = {}
+    does: list[Act] = []
+    absent: list[dict[str, str]] = []
+    for verb, sequence in as_sequences(actions).items():
+        missing = []
+        for act in (found := acts(hass, sequence)):
+            domain, _, name = act.service.partition(".")
+            gone = [e for e in act.entities if hass.states.get(e) is None]
+            missing += [{"entity_id": e, "control": act.service, "problem": "unknown_entity"} for e in gone]
+            if name and "{" not in act.service and " " not in act.service and not _there(hass, domain, name, act):
+                missing.append({"entity_id": act.service, "control": "", "problem": "not_offered"})
+        if missing:
+            absent += [m for m in missing if m not in absent]
+            continue
+        devices = dict.fromkeys(e for act in found for e in act.entities)
+        agreed[verb] = [identity(hass, e) for e in devices]
+        does += [act for act in found if act not in does]
+    return agreed, does, absent
+
+
+def _there(hass: HomeAssistant, domain: str, name: str, act: Act) -> bool:
+    return hass.services.has_service(domain, name) or "device_id" in act.aim  # a device's action is no service
 
 
 def dead(
@@ -532,9 +665,10 @@ def entities(hass: HomeAssistant, names: dict[str, str]) -> set[str]:
     return out
 
 
-def replaced(hass: HomeAssistant, screen: dict[str, Any], old: str, new: str) -> dict[str, Any]:
+def replaced(hass: HomeAssistant, screen: dict[str, Any], old: str, new: str, picked: bool = False) -> dict[str, Any]:
     """A kept screen with the entity `new` in `old`'s place, under whichever name the document has it, and by the name
-    of `new` its keys and verbs have room for. The bindings aim at the entity itself."""
+    of `new` its keys and verbs have room for. The bindings aim at the entity itself. `picked`: a person chose `new`
+    in the repair, so what it offers now is agreed to; a rename leaves the device agreed to the one it was."""
     state = hass.states.get(new)  # none yet while it is being renamed
     name, short = called(state) if state else short_name(new), short_name(old)
 
@@ -547,9 +681,19 @@ def replaced(hass: HomeAssistant, screen: dict[str, Any], old: str, new: str) ->
 
     out = renamed(screen, old, new)
     out |= {part: names(screen[part]) for part in ("document", "source", "state") if part in screen}
-    # What the person agreed to goes on for the same device under its new id, or for the one picked in the repair.
-    agreed = screen["controls"].items()
-    out["controls"] = {names(k): identity(hass, new) if it["entity_id"] == old else it for k, it in agreed}
+
+    def device(it: dict[str, str]) -> dict[str, str]:
+        if it["entity_id"] != old:
+            return it
+        return identity(hass, new) if picked else {**it, "entity_id": new}
+
+    agreed = {names(k): device(it) for k, it in screen["controls"].items()}
+    if picked:
+        there = judged(hass, [k for k, it in agreed.items() if it["entity_id"] == new])[0]
+        agreed = {k: it for k, it in agreed.items() if it["entity_id"] != new or k in there}
+    out["controls"] = agreed
+    out["runs"] = {names(verb): [device(it) for it in its] for verb, its in (screen.get("runs") or {}).items()}
+    out["actions"] = {names(verb): steps for verb, steps in out["actions"].items()}
     return out | {"bindings": {names(key): bound for key, bound in out["bindings"].items()}}
 
 

@@ -47,6 +47,7 @@ from .link import ASSISTANTS, MAX_PAD
 from .lumilang import (
     MOST_ENDS,
     LumiLangError,
+    declared_verbs,
     emit_verbs,
     ends_together,
     parse_document,
@@ -213,7 +214,9 @@ class Pad:
     sidecar: dict[str, Any]
     skipped: list[str] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
-    agreed: list[dict[str, dict[str, str]]] = field(default_factory=list)  # per document: the controls shown as working
+    # Per document, what was shown as working: its controls, and its design's own actions, each with its devices.
+    agreed: list[dict[str, dict[str, str]]] = field(default_factory=list)
+    runs: list[dict[str, list[dict[str, str]]]] = field(default_factory=list)
 
 
 def _wanted(path: str) -> bool:
@@ -518,10 +521,23 @@ class Claims:
             docs = [await async_readable(self.hass, d) for _, d in pad.docs]
             needs = sorted({k for d in docs for k in state_keys(d) - written_keys(d)} - bound)
             errors = sum(f["severity"] == "error" for f in found)
-            named = [controls.names_in(d, pad.sidecar.get("state")) for d in docs]
             # Judged once, here: what is written on keeping is what the person was shown, not what is there by then.
-            pad.agreed = [controls.judged(self.hass, names.values())[0] for names in named]
-            names = {v: n for one in named for v, n in one.items()}
+            own = pad.sidecar.get("actions") or {}
+            sent = [set(own) if (verbs := declared_verbs(d)) is None else set(own) & verbs for d in docs]
+            runs, does, gone = controls.judged_actions(
+                self.hass, {v: a for v, a in own.items() if v in set().union(*sent)}
+            )
+            pad.runs = [{v: its for v, its in runs.items() if v in verbs} for verbs in sent]
+            # By page: one verb can be another control on each.
+            named = [
+                {name for verb, name in controls.names_in(d, pad.sidecar.get("state")).items() if verb not in own}
+                for d in docs
+            ]
+            names = set().union(*named)
+            agreed, absent = controls.judged(self.hass, names)
+            pad.agreed = [{name: agreed[name] for name in sorted(one) if name in agreed} for one in named]
+            for d in docs:
+                gone += [row for row in controls.composed(d, own) if row not in gone]
             out.append(
                 {
                     "pad_id": pad.pad_id,
@@ -531,8 +547,10 @@ class Claims:
                     "introduced": [
                         {"entity_id": e, "problem": problem.get(e)} for e in sorted(introduced)[: SHOWN * 5]
                     ],
-                    "controls": controls.listed(self.hass, names),  # all: what the person agrees to
-                    "not_allowed": controls.judged(self.hass, names.values())[1],  # all: these stay refused
+                    "controls": controls.listed(self.hass, names, does),  # all: what the person agrees to
+                    # What the design's own actions do that names no device: a room, a message, a page.
+                    "calls": [{"action": a.service, "aim": a.aim} for a in does if a.aim or not a.entities],
+                    "not_allowed": absent + gone,  # all: these stay refused
                     "needs_entity": needs[: SHOWN * 5],
                     "findings": found[: SHOWN * 5],
                     "errors": errors,
@@ -581,17 +599,18 @@ class Claims:
         at = datetime.now(UTC).isoformat(timespec="seconds")
         writes = []
         for pad, group in zip(pending.pads, plan, strict=True):
-            for (_, doc), agreed, stem in zip(pad.docs, pad.agreed, group, strict=True):
+            for (_, doc), agreed, runs, stem in zip(pad.docs, pad.agreed, pad.runs, group, strict=True):
                 side = {
                     "claim": {
                         "source": pending.kind,
                         "at": at,
                         "actions": "design",
                         "controls": agreed,
+                        "runs": runs,
                         **({"origin": pad.origin} if pad.origin else {}),
                     },
                     "bindings": pad.sidecar.get("bindings") or {},
-                    "actions": pad.sidecar.get("actions") or {},
+                    "actions": {v: a for v, a in (pad.sidecar.get("actions") or {}).items() if v in runs},
                     "state": pad.sidecar.get("state") or {},
                 }
                 SIDECAR_SCHEMA(side)

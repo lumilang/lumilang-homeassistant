@@ -311,11 +311,19 @@ def short_name(entity_id: str) -> str:
     return f"e.{base64.b32encode(digest[:5]).decode().lower()[:6]}"
 
 
-def named_entity(hass: HomeAssistant, name: str) -> State | None:
+def short_names(hass: HomeAssistant) -> dict[str, list[str]]:
+    """The home's entities by short name: read once where many names are looked up."""
+    out: dict[str, list[str]] = {}
+    for e in hass.states.async_entity_ids():
+        out.setdefault(short_name(e), []).append(e)
+    return out
+
+
+def named_entity(hass: HomeAssistant, name: str, short: dict[str, list[str]] | None = None) -> State | None:
     """The entity an id or a short name means; none for a short name two entities share."""
     if not SHORT.fullmatch(name):
         return hass.states.get(name)
-    found = [e for e in hass.states.async_entity_ids() if short_name(e) == name]
+    found = (short_names(hass) if short is None else short).get(name, [])
     return hass.states.get(found[0]) if len(found) == 1 else None
 
 

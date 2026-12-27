@@ -42,8 +42,11 @@ function Pad({ pad, t }: { pad: ClaimPad; t: T }) {
       {pad.controls && (
         <>
           <p class="muted">{t("claim.controls")}</p>
-          {pad.controls.length ? (
-            <ul class="plain">{pad.controls.map((c) => <li>{c.name} <code>{c.entity_id}</code>: {c.controls.join(", ")}</li>)}</ul>
+          {pad.controls.length || pad.calls?.length ? (
+            <ul class="plain">
+              {pad.controls.map((c) => <li>{c.name} <code>{c.entity_id}</code>: {c.controls.join(", ")}</li>)}
+              {pad.calls?.map((c) => <li><code>{c.action}</code>{c.aim && <>: <code>{c.aim}</code></>}</li>)}
+            </ul>
           ) : (
             <p>{t("claim.controls_none")}</p>
           )}
@@ -52,7 +55,7 @@ function Pad({ pad, t }: { pad: ClaimPad; t: T }) {
       {!!pad.not_allowed?.length && (
         <>
           <p class="muted">{t("claim.not_allowed")}</p>
-          <ul class="plain">{pad.not_allowed.map((c) => <li><code>{c.entity_id}</code>: {c.control} <span class="chip warn">{t(`claim.problem.${c.problem}`)}</span></li>)}</ul>
+          <ul class="plain">{pad.not_allowed.map((c) => <li><code>{c.entity_id}</code>{c.control && `: ${c.control}`} <span class="chip warn">{t(`claim.problem.${c.problem}`)}</span></li>)}</ul>
         </>
       )}
       {pad.needs_entity.length > 0 && (

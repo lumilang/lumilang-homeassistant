@@ -6270,6 +6270,12 @@
     "by": "claude-opus-5-6",
     "date": "2026-12-27"
   },
+  "claim.problem.composed": {
+    "sha": "dbe511d22b4a",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-27"
+  },
   "claim.problem.not_offered": {
     "sha": "f1985cf2779c",
     "review": "machine",

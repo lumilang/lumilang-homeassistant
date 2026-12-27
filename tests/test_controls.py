@@ -24,9 +24,10 @@ from custom_components.lumilang.bindings import async_values, implied, named_ent
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.controls import NoControl
 from custom_components.lumilang.files import FILES
+from custom_components.lumilang.repairs import EntityMissingFlow
 
 from .conftest import fire, published
-from .test_claim import C, design, link_for
+from .test_claim import C, design, link_for, serve_pad
 from .test_relay import SHOT, T, call, cloud, ok, ws  # noqa: F401 - the fixtures
 
 LONG = "light.the_long_table_in_the_dining_room"
@@ -418,21 +419,206 @@ async def test_a_changed_screen_under_the_same_name_gains_no_control(ws, hass, c
     assert ran(calls) == [("light.toggle", {"entity_id": "light.sofa"})]
 
 
-async def test_another_device_under_the_id_of_one_agreed_to_is_refused(ws, hass, cloud, panel_entry, home, calls):
-    registry = er.async_get(hass)
-    registry.async_get_or_create("switch", "x", "old", suggested_object_id="plug")
+async def kept_plug(ws, hass, cloud, panel_entry):
+    """A panel that shows a kept screen with a button for `switch.plug`, a device of the registry."""
+    er.async_get(hass).async_get_or_create("switch", "x", "old", suggested_object_id="plug")
     hass.states.async_set("switch.plug", "off")
     _, file = await keep(ws, (await entry_of(ws, cloud, screen(press("switch.plug.on"))))["entry_id"])
-    panel = panel_entry.runtime_data
-    await panel.async_show_file(file)
+    await panel_entry.runtime_data.async_show_file(file)
+    return panel_entry.runtime_data
+
+
+async def another_plug(hass) -> None:
+    """The device goes for good and another one gets its id."""
+    registry = er.async_get(hass)
+    registry.async_remove("switch.plug")
+    hass.states.async_remove("switch.plug")  # with it the id is free
+    await hass.async_block_till_done()
+    new = registry.async_get_or_create("switch", "y", "new", suggested_object_id="plug")
+    assert new.entity_id == "switch.plug"
+    hass.states.async_set("switch.plug", "off")
+
+
+async def moved(hass, old: str, new: str) -> None:
+    """A rename in the registry, as an integration follows it: the old state goes, the new one comes."""
+    er.async_get(hass).async_update_entity(old, new_entity_id=new)
+    hass.states.async_remove(old)
+    hass.states.async_set(new, "off")
+    await hass.async_block_till_done()
+
+
+async def test_another_device_under_the_id_of_one_agreed_to_is_refused(ws, hass, cloud, panel_entry, home, calls):
+    await kept_plug(ws, hass, cloud, panel_entry)
     await tap(hass, "switch.plug.on")
     assert len(ran(calls)) == 1
     calls.clear()
-    registry.async_remove("switch.plug")
-    registry.async_get_or_create("switch", "y", "new", suggested_object_id="plug")
-    hass.states.async_set("switch.plug", "off")
+    await another_plug(hass)
     await tap(hass, "switch.plug.on")
     assert not ran(calls)
+
+
+async def test_a_rename_agrees_to_no_other_device(ws, hass, cloud, panel_entry, home, calls):
+    panel = await kept_plug(ws, hass, cloud, panel_entry)
+
+    def verb() -> str:
+        return panel.screen["document"]["root"]["children"][0]["on"]["tap"]
+
+    await moved(hass, "switch.plug", "switch.other")  # the same device: it goes on
+    await tap(hass, verb())
+    assert ran(calls) == [("switch.turn_on", {"entity_id": "switch.other"})]
+    calls.clear()
+    await moved(hass, "switch.other", "switch.plug")
+    await another_plug(hass)
+    await moved(hass, "switch.plug", "switch.other")  # another one: under neither id
+    assert controls.find(hass, verb()).state.entity_id == "switch.other"
+    await tap(hass, verb())
+    assert not ran(calls)
+    await panel.async_replace_entity("switch.other", "light.lamp", picked=True)  # the person's own pick is
+    await tap(hass, verb())
+    assert ran(calls) == [("light.turn_on", {"entity_id": "light.lamp"})]
+
+
+async def test_a_device_picked_in_the_repair_may_do_what_it_offers_then(ws, hass, cloud, panel_entry, home, calls):
+    document = screen(press("light.sofa.brightness_up"), press("light.sofa.on", "c"))
+    _, file = await keep(ws, (await entry_of(ws, cloud, document))["entry_id"])
+    panel = panel_entry.runtime_data
+    await panel.async_show_file(file)
+    await panel.async_replace_entity("light.sofa", "light.lamp", picked=True)
+    hass.states.async_set("light.lamp", "on", {"supported_color_modes": ["brightness"], "brightness": 9})
+    await tap(hass, "light.lamp.brightness_up")  # it could not be dimmed when it was picked
+    assert not ran(calls)
+    await tap(hass, "light.lamp.on")
+    assert len(ran(calls)) == 1
+
+
+async def test_each_page_shows_its_own_controls_where_two_send_one_verb(ws, hass, cloud, panel_entry, home, calls):
+    hass.states.async_set("switch.heater", "off")
+    part = {"part": {"root": press("switch.heater.on")}}
+    first = screen({"type": "part", "id": "light.x"}, components=part)
+    second = screen(press("light.x.switch.heater.on"))
+    files = {"main.lumi.json": first, "state/doc-two.json": second}
+    serve_pad(cloud, {path: json.dumps(d).encode() for path, d in files.items()})
+    shown = await ok(ws, type=f"{T}/preview")
+    link = (await ok(ws, type=f"{T}/create", kind="trial", accepted=shown["sha"]))["link_id"]
+    review = await ok(ws, type=f"{C}/review", link_id=link)
+    pad = review["pads"][0]
+    assert [c["entity_id"] for c in pad["controls"]] == ["switch.heater"]
+    assert [c["entity_id"] for c in pad["not_allowed"]] == ["light.x"]
+    made = await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="new", name="K")
+    pins = [hass.data[FILES].screens[f["file"]].sidecar["claim"]["controls"] for f in made["files"]]
+    assert [list(pin) for pin in pins] == [["switch.heater.on"], []]
+
+
+async def own_actions(ws, hass, cloud, steps: list | None) -> tuple[dict, str]:
+    """(the entry of a screen that sends a design's own verb, that verb); the design's one tile is a light's, with
+    `steps` for its tap where there are any."""
+    from custom_components.lumilang.designs import DESIGNS
+    from custom_components.lumilang.link import ASSISTANTS
+
+    spec = {"pages": [{"tiles": [{"entity": "light.sofa", **({"tap": steps} if steps else {})}]}]}
+    d = await hass.data[DESIGNS].async_create({"name": "Own", "board": "dlc35010r", "spec": spec})
+    link = await link_for(ws, d)
+    own = (await hass.data[ASSISTANTS].own_sidecar({"id": d["id"], "rev": 1}))["actions"]
+    verb = next(v for v, a in own.items() if "switch.heater" in json.dumps(a) or not steps)
+    return await entry_of(ws, cloud, screen({**press(verb), "text": "Next picture"}), link), verb
+
+
+HEATER = {"action": "switch.toggle", "target": {"entity_id": "switch.heater"}}
+
+
+async def test_what_the_designs_own_actions_do_is_listed_and_only_that_runs(ws, hass, cloud, panel_entry, home, calls):
+    registry = er.async_get(hass)
+    registry.async_get_or_create("switch", "x", "old", suggested_object_id="heater")
+    hass.states.async_set("switch.heater", "off", {"friendly_name": "Heater"})
+    area = {"action": "light.turn_off", "target": {"area_id": "hall"}}
+    entry, verb = await own_actions(ws, hass, cloud, [HEATER, {"if": [], "then": [area]}])
+    pad, file = await keep(ws, entry["entry_id"])
+    assert pad["controls"] == [{"entity_id": "switch.heater", "name": "Heater", "controls": ["toggle"]}]
+    assert [c["action"] for c in pad["calls"]] == ["light.turn_off"] and "hall" in pad["calls"][0]["aim"]
+    side = hass.data[FILES].screens[file].sidecar
+    assert set(side["actions"]) == set(side["claim"]["runs"]) == {verb}  # of the design's, only what it can send
+    panel = panel_entry.runtime_data
+    await panel.async_show_file(file)
+    await tap(hass, verb)
+    assert ran(calls)[0] == ("switch.toggle", {"entity_id": ["switch.heater"]})
+    calls.clear()
+    stored = json.loads(json.dumps(panel.screen))
+    await panel._async_show_stored({**stored, "file": "gone.lumi.json", "runs": {}}, None, False, True)
+    await tap(hass, verb)  # one nobody was shown
+    assert not ran(calls) and verb not in panel._actions
+    await panel._async_show_stored({**stored, "file": "gone.lumi.json"}, None, False, True)
+    await tap(hass, verb)
+    assert ran(calls)
+    calls.clear()
+    registry.async_remove("switch.heater")
+    hass.states.async_remove("switch.heater")
+    await hass.async_block_till_done()
+    registry.async_get_or_create("switch", "y", "new", suggested_object_id="heater")
+    hass.states.async_set("switch.heater", "off")
+    await tap(hass, verb)  # another device under its id
+    assert not ran(calls)
+
+
+@pytest.mark.parametrize("gone", ["device", "action"])
+async def test_a_designs_own_action_with_a_part_missing_is_not_allowed(ws, hass, cloud, panel_entry, home, calls, gone):
+    hass.states.async_set("switch.heater", "off")
+    entry, verb = await own_actions(ws, hass, cloud, [HEATER])
+    if gone == "device":
+        hass.states.async_remove("switch.heater")
+        said = {"entity_id": "switch.heater", "control": "switch.toggle", "problem": "unknown_entity"}
+    else:
+        hass.services.async_remove("switch", "toggle")
+        said = {"entity_id": "switch.toggle", "control": "", "problem": "not_offered"}
+    pad, file = await keep(ws, entry["entry_id"])
+    assert pad["controls"] == [] and pad["calls"] == [] and said in pad["not_allowed"]
+    assert hass.data[FILES].screens[file].sidecar["actions"] == {}
+    hass.states.async_set("switch.heater", "off")
+    hass.services.async_register("switch", "toggle", lambda call: None)
+    await panel_entry.runtime_data.async_show_file(file)
+    await tap(hass, verb)
+    assert not ran(calls)
+
+
+async def test_a_switch_tiles_own_action_is_listed_in_words(ws, hass, cloud, home, calls):
+    entry, _ = await own_actions(ws, hass, cloud, None)
+    pad, _ = await keep(ws, entry["entry_id"])
+    assert [(c["entity_id"], c["controls"]) for c in pad["controls"]] == [("light.sofa", ["turn_on / turn_off"])]
+    assert pad["calls"] == pad["not_allowed"] == []
+
+
+async def test_a_name_put_together_from_a_value_is_listed_as_not_allowed(ws, hass, cloud, home):
+    part = {"part": {"params": ["room"], "root": press("light.{room}.on")}}
+    document = screen({"type": "part", "id": "p", "room": "sofa"}, components=part)
+    pad, _ = await keep(ws, (await entry_of(ws, cloud, document))["entry_id"])
+    assert pad["not_allowed"] == [{"entity_id": "light.{room}", "control": "on", "problem": "composed"}]
+    assert controls.composed(document, ["light.kitchen.on"]) == []  # the design's own action answers it
+
+
+def test_every_step_that_does_something_is_listed(hass, home):
+    steps = [
+        {"delay": 1},
+        {"condition": "state", "entity_id": "light.lamp", "state": "on"},
+        {"choose": [{"conditions": [], "sequence": [{"service": "light.turn_on", "entity_id": "light.sofa"}]}]},
+        {"if": [], "then": [{"scene": "scene.evening"}], "else": [{"event": "bell"}]},
+        {"repeat": {"count": 2, "sequence": [{"action": "notify.all", "data": {"message": "song.mp3"}}]}},
+        {"parallel": [{"device_id": "abc", "domain": "switch", "type": "turn_on"}]},
+        {"action": "light.turn_off", "target": {"entity_id": "all"}},
+        {"action": "light.turn_off", "enabled": False},
+        {"action": "light.{{ 'turn_on' if (value | int(0 if x else 1)) else 'turn_off' }}"},
+        {"action": "cover.{{ 'stop_cover' if (a or (b)) else ('open_cover' if (x) else 'close_cover') }}"},
+        {"action": "light.{{ 'turn_on' if x else y if z else 'turn_off' }}"},
+    ]
+    assert [(a.service, a.entities, a.aim) for a in controls.acts(hass, steps)] == [
+        ("light.turn_on", ["light.sofa"], ""),
+        ("scene.turn_on", ["scene.evening"], ""),
+        ("event bell", [], ""),
+        ("notify.all", [], '{"message": "song.mp3"}'),
+        ("switch.turn_on", [], '{"device_id": "abc"}'),
+        ("light.turn_off", [], '{"entity_id": "all"}'),
+        ("light.turn_on / turn_off", [], ""),
+        ("cover.stop_cover / open_cover / close_cover", [], ""),
+        ("light.{{ 'turn_on' if x else y if z else 'turn_off' }}", [], ""),
+    ]
 
 
 async def test_the_panels_stored_copy_allows_what_was_agreed_to_and_no_more(ws, hass, cloud, panel_entry, home, calls):
@@ -559,7 +745,7 @@ async def test_an_entity_that_goes_is_named_and_replaced_in_the_controls(ws, has
     hass.states.async_remove("light.sofa")
     await hass.async_block_till_done()
     assert [i for i in ir.async_get(hass).issues if "light.sofa" in i[1]]
-    await panel.async_replace_entity("light.sofa", "light.lamp")
+    await panel.async_replace_entity("light.sofa", "light.lamp", picked=True)
     await tap(hass, "light.lamp.toggle")
     assert ran(calls) == [("light.toggle", {"entity_id": "light.lamp"})]
 
@@ -683,7 +869,9 @@ async def test_a_renamed_or_replaced_entity_keeps_its_buttons_and_values(
         hass.states.async_remove(LONG)
         await hass.async_block_till_done()
         assert [i for i in ir.async_get(hass).issues if LONG in i[1]]
-        await panel.async_replace_entity(LONG, new)
+        repair = EntityMissingFlow(panel_entry.entry_id, LONG)
+        repair.hass = hass
+        await repair.async_step_replace({"entity_id": new})
     await hass.async_block_till_done()
     sent = json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0])["root"]["children"]
     verb, key = sent[0]["on"]["tap"], sent[1]["text"].strip("{}")

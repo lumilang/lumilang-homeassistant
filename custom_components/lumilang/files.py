@@ -76,6 +76,7 @@ STORE_PIN = vol.Schema(
     }
 )
 
+AGREED = {vol.Required("entity_id"): str, vol.Optional("registry"): str}
 # Where an assistant's work came from when it was claimed (HA-82): a screen file pair only a claim may replace.
 CLAIM_PIN = vol.Schema(
     {
@@ -86,7 +87,9 @@ CLAIM_PIN = vol.Schema(
         vol.Optional("actions"): "design",
         # What the person was shown it operates, and agreed to: each control's name with its device (controls.judged).
         # No other name runs, whatever the document says later.
-        vol.Optional("controls"): {str: {vol.Required("entity_id"): str, vol.Optional("registry"): str}},
+        vol.Optional("controls"): {str: AGREED},
+        # The same for the actions of the design it started from: each verb with the devices its action names.
+        vol.Optional("runs"): {str: [AGREED]},
     }
 )
 

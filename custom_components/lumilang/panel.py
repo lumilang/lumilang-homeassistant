@@ -289,6 +289,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._actions: dict[str, Script] = {}
         self._controls: dict[str, str] = {}  # a kept screen's verbs that name a control the person agreed to
         self._agreed: dict[str, dict[str, str]] = {}  # those controls' devices, by name (controls.judged)
+        # The devices its design's own actions name, by verb (controls.judged_actions); None: no kept screen's.
+        self._runs: dict[str, list[dict[str, str]]] | None = None
         self._operated: set[str] = set()  # the entities they named when it was shown: a short name dies with its entity
         self._verbs: set[str] | None = set()  # what the document on the glass may emit; None: not known before it does
         self._state: dict[str, Any] = {}
@@ -585,15 +587,16 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             ir.async_delete_issue(self.hass, DOMAIN, repairs.missing_id(entry_id, entity_id))
         self._missing = missing
 
-    async def async_replace_entity(self, old: str, new: str) -> None:
-        """Put `new` wherever the screen (and the options' picks) name `old`, and show it again."""
+    async def async_replace_entity(self, old: str, new: str, picked: bool = False) -> None:
+        """Put `new` wherever the screen (and the options' picks) name `old`, and show it again. `picked`: a person
+        chose it for a device that is gone; else it is the same one under a new id."""
         if self.screen is None:
             return
         options = renamed(dict(self.config_entry.options), old, new)
         if options != self.config_entry.options:
             self.hass.config_entries.async_update_entry(self.config_entry, options=options)
         if isinstance(self.screen.get("controls"), dict):
-            screen = controls.replaced(self.hass, self.screen, old, new)
+            screen = controls.replaced(self.hass, self.screen, old, new, picked)
         else:
             screen = renamed(self.screen, old, new)
         if spec := screen.get("spec"):
@@ -611,7 +614,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 screen["bindings"],
                 screen["state"],
                 screen["actions"],
-                extra={k: screen[k] for k in ("assistant", "stopped", "controls") if k in screen},
+                extra={k: screen[k] for k in ("assistant", "stopped", "controls", "runs") if k in screen},
                 file=self.file,
             )
 
@@ -1192,6 +1195,10 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             # Else the panel turned its page itself and did not say to which: nothing HA does may turn it again.
             return
         if script is not None:
+            agreed = self._runs[emit["v"]] if self._runs is not None else []
+            if any(controls.identity(self.hass, it["entity_id"]) != it for it in agreed):
+                _LOGGER.warning("%s: %s: not the device this screen was kept with", self.panel_id, emit["v"])
+                return
             variables = {
                 "verb": emit["v"],
                 "value": emit.get("value"),
@@ -1575,7 +1582,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     ) -> dict[str, Any] | None:
         """Show `document`, a stored screen's own or the written-out one, with what is known of who made it."""
         file, bindings, actions = screen.get("file"), screen.get("bindings") or {}, screen.get("actions") or {}
-        marks = {k: screen[k] for k in ("assistant", "stopped", "store", "controls") if k in screen}
+        marks = {k: screen[k] for k in ("assistant", "stopped", "store", "controls", "runs") if k in screen}
         state = screen.get("state") or {}
         if file and "assistant" not in marks:  # stored before its origin was: an assistant's as likely as the person's
             own = {k: b for k, b in bindings.items() if not templated(b)}
@@ -1661,6 +1668,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 "assistant": "claim" in side,
                 "store": "store" in side,
                 "controls": (side.get("claim") or {}).get("controls"),
+                "runs": (side.get("claim") or {}).get("runs"),
             },
             file=name,
             automatic=automatic,
@@ -1938,8 +1946,11 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._verbs = declared_verbs(glass) if glass is not doc else verbs
         # A verb the document cannot emit gets no script: a panel that sends it anyway is not answered (HA-26).
         runs = acts if verbs is None else {v: a for v, a in acts.items() if v not in unknown}
-        self._actions = action_scripts(self.asks.hass, runs, self.panel_id)  # what opens the home asks first (HA-103)
         agreed = (extra or {}).get("controls")  # no dict: not a screen kept with its controls
+        self._runs = ((extra or {}).get("runs") or {}) if isinstance(agreed, dict) else None
+        if self._runs is not None:  # an action nobody was shown gets none either
+            runs = {v: a for v, a in runs.items() if v in self._runs}
+        self._actions = action_scripts(self.asks.hass, runs, self.panel_id)  # what opens the home asks first (HA-103)
         self._agreed, named = (agreed, controls.names_in(doc, state)) if isinstance(agreed, dict) else ({}, {})
         self._controls = {verb: name for verb, name in named.items() if name in self._agreed}
         if refused := sorted(set(named.values()) - self._agreed.keys()):
@@ -2027,6 +2038,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._rotate_unsub = None
         self._pending = {}
         self._actions, self._controls, self._agreed, self._operated = {}, {}, {}, set()
+        self._runs = None
         self._verbs = set()
         self._waits.stop()
 

@@ -99,6 +99,18 @@ describe("Keep as a screen (HA-82)", () => {
     expect(screen.getByText("Nothing: this screen operates no device.")).toBeTruthy();
   });
 
+  it("lists what the design's own actions do without a device, and a name no one can judge", async () => {
+    mount({ ...REVIEW, pads: [{ ...REVIEW.pads[0], controls: [], calls: [{ action: "light.turn_off", aim: '{"area_id": "hall"}' }, { action: "script.night", aim: "" }], not_allowed: [
+      { entity_id: "light.{room}", control: "on", problem: "composed" },
+      { entity_id: "script.gone", control: "", problem: "not_offered" },
+    ] }] });
+    const does = [...(await screen.findByText("What its buttons do once it is on a panel")).nextElementSibling!.children].map((row) => row.textContent);
+    expect(does).toEqual(['light.turn_off: {"area_id": "hall"}', "script.night"]);
+    expect(screen.queryByText("Nothing: this screen operates no device.")).toBeNull();
+    const not = [...screen.getByText(/^Not allowed:/).nextElementSibling!.children].map((row) => row.textContent);
+    expect(not).toEqual(["light.{room}: on its name is put together from a value", "script.gone not offered now"]);
+  });
+
   it("names what the screen will operate, and after keeping puts it on a panel with one press", async () => {
     const panels = [{ panel_id: "a", name: "Hall", status: "online", file: null }, { panel_id: "b", name: "Bath", status: "online", file: null }];
     const api = mount({ ...REVIEW, pads: [{ ...REVIEW.pads[0], controls: [{ entity_id: "cover.blind", name: "Blind", controls: ["open", "position"] }] }] }, {
