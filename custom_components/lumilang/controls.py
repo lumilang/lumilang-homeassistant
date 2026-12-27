@@ -26,7 +26,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .asking import NESTED, named as entities_named
 from .bindings import SHORT, named_entity, short_name, short_names
-from .calls import as_sequences
+from .calls import TARGETS, as_sequences
 from .designs import renamed
 from .lumilang import _instances, _scoped, _walk
 from .spec import PAGE_VERBS
@@ -530,6 +530,7 @@ class Act(NamedTuple):
     service: str
     entities: list[str]
     aim: str
+    open: bool  # worked out at the tap, from a value the screen sends or a state: what it reaches can't be told now
 
 
 def _steps(value: Any) -> Iterator[tuple[str, Any, Any]]:
@@ -543,14 +544,17 @@ def _steps(value: Any) -> Iterator[tuple[str, Any, Any]]:
         target = value.get("target") or {}
         if "entity_id" in value:
             target = {"entity_id": value["entity_id"], **(target if isinstance(target, dict) else {})}
-        yield str(service), target, {**(value.get("data") or {}), **(value.get("data_template") or {})}
+        data = value.get("data") or {}
+        if more := value.get("data_template"):
+            data = {**data, **more} if isinstance(data, dict) and isinstance(more, dict) else str([data, more])
+        yield str(service), target, data
     elif "scene" in value:
         yield "scene.turn_on", {"entity_id": value["scene"]}, {}
     elif "event" in value:
         yield f"event {value['event']}", {}, value.get("event_data") or {}
     elif "device_id" in value and "condition" not in value and "trigger" not in value:
         aim = {k: value[k] for k in ("entity_id", "device_id") if k in value}
-        yield f"{value.get('domain')}.{value.get('type')}", aim, {}
+        yield f"device {value.get('domain')}.{value.get('type')}", aim, {}
     for key in NESTED:
         yield from _steps(value.get(key))
 
@@ -559,13 +563,21 @@ def acts(hass: HomeAssistant, sequence: Any) -> list[Act]:
     """What an action of a design does, for the person who keeps a screen drawn from it."""
     out = []
     for service, target, data in _steps(sequence):
-        aimed = [*entities_named(hass, target, isinstance(target, str))]
-        aimed += entities_named(hass, {k: v for k, v in data.items() if k == "entity_id"})
-        found = list(dict.fromkeys([*aimed, *entities_named(hass, data)]))
-        places = {k: v for k, v in target.items() if k != "entity_id" or not found} if isinstance(target, dict) else {}
-        aim = places or ({} if found else target or data)
-        out.append(Act(_either(service), found, json.dumps(aim, ensure_ascii=False, default=str) if aim else ""))
+        shown, aims = _either(service), [target, data]
+        if isinstance(data, dict):
+            aims[1] = {k: v for k, v in data.items() if k in TARGETS}
+        if "{" in shown or any(_templated(aim) for aim in aims):
+            out.append(Act(shown, [], json.dumps([a for a in aims if a], ensure_ascii=False, default=str), True))
+            continue
+        found = list(dict.fromkeys(e for part in (*aims, data) for e in entities_named(hass, part)))
+        aim = {k: v for part in aims for k, v in part.items() if k != "entity_id" or not entities_named(hass, {k: v})}
+        aim = aim or ({} if found else data)
+        out.append(Act(shown, found, json.dumps(aim, ensure_ascii=False, default=str) if aim else "", False))
     return out
+
+
+def _templated(value: Any) -> bool:
+    return isinstance(value, str) or any("{{" in text or "{%" in text for text in _strings(value))
 
 
 _TEMPLATED = re.compile(r"((?:\w+\.)?)\{\{(.*)\}\}")
@@ -607,10 +619,12 @@ def judged_actions(
     for verb, sequence in as_sequences(actions).items():
         missing = []
         for act in (found := acts(hass, sequence)):
-            domain, _, name = act.service.partition(".")
+            if act.open:
+                missing.append({"entity_id": act.service, "control": act.aim, "problem": "composed"})
+                continue
             gone = [e for e in act.entities if hass.states.get(e) is None]
             missing += [{"entity_id": e, "control": act.service, "problem": "unknown_entity"} for e in gone]
-            if name and "{" not in act.service and " " not in act.service and not _there(hass, domain, name, act):
+            if not act.service.startswith(("event ", "device ")) and not _there(hass, act.service):
                 missing.append({"entity_id": act.service, "control": "", "problem": "not_offered"})
         if missing:
             absent += [m for m in missing if m not in absent]
@@ -621,8 +635,12 @@ def judged_actions(
     return agreed, does, absent
 
 
-def _there(hass: HomeAssistant, domain: str, name: str, act: Act) -> bool:
-    return hass.services.has_service(domain, name) or "device_id" in act.aim  # a device's action is no service
+def _there(hass: HomeAssistant, service: str) -> bool:
+    """Whether there is such a service: every one of those `_either` names."""
+    first, *more = service.split(" / ")
+    domain = first.partition(".")[0]
+    every = [first, *(name if "." in name else f"{domain}.{name}" for name in more)]
+    return all(hass.services.has_service(*name.partition(".")[::2]) for name in every)
 
 
 def dead(
@@ -637,6 +655,7 @@ def dead(
     something else answers, None where that is not known (then only a control's name is judged); `visible`: the entities
     the asker may learn of, any other is one that does not exist; `names`: whether it may learn the choices of NAMED."""
     out: dict[str, str] = {}
+    short = short_names(hass)
     for e in emits(document):
         if e.verb in out or e.verb in PAGE_VERBS or (handled is not None and e.verb in handled):
             continue
@@ -644,13 +663,14 @@ def dead(
             if handled is not None:
                 out[e.verb] = f"{e.verb}: nothing answers this verb, so its control does nothing. {HOW}"
             continue
-        if why := _why(hass, e.name, visible, e.valued, names):
+        if why := _why(hass, e.name, visible, e.valued, names, short):
             out[e.verb] = why
     if takes_verbs(document) and handled is not None:
         taken = {n for v, n in names_in(document, state).items() if v not in handled}
         if not taken and not handled:
             out["emit"] = f"a control takes its verb from a row or a parameter, and none there is a control. {HOW}"
-        out |= {n: why for n in sorted(taken) if n not in out and (why := _why(hass, n, visible, True, names))}
+        left = [n for n in sorted(taken) if n not in out]
+        out |= {n: why for n in left if (why := _why(hass, n, visible, True, names, short))}
     return list(out.items())
 
 
@@ -700,15 +720,22 @@ def replaced(hass: HomeAssistant, screen: dict[str, Any], old: str, new: str, pi
 HOW = "Write an entity's control: <verb of the entity>.<control of its kind>, as cover.window.open"
 
 
-def _why(hass: HomeAssistant, name: str, visible: Container[str] | None, valued: bool, names: bool) -> str | None:
+def _why(
+    hass: HomeAssistant,
+    name: str,
+    visible: Container[str] | None,
+    valued: bool,
+    names: bool,
+    short: dict[str, list[str]],
+) -> str | None:
     entity = ".".join(name.split(".", 2)[:2])
-    state = named_entity(hass, entity)
+    state = named_entity(hass, entity, short)
     if visible is not None and (state is None or state.entity_id not in visible):
         return f"{name}: no such entity, so this control does nothing"  # as one that is not shared
     if not names and name.split(".", 3)[2] in NAMED:  # the same whatever the word is
         return f"{name}: its choices are not shared, as they hold names. Use another control of {entity}"
     try:
-        found = find(hass, name)
+        found = find(hass, name, short)
     except NoControl as err:
         return f"{name}: this control does nothing. {err}"
     if found.wants_value and not valued:

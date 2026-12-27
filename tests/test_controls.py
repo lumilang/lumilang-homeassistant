@@ -579,6 +579,57 @@ async def test_a_designs_own_action_with_a_part_missing_is_not_allowed(ws, hass,
     assert not ran(calls)
 
 
+@pytest.mark.parametrize(
+    "aim",
+    [
+        {"target": {"entity_id": "{{ value or 'switch.heater' }}"}},
+        {"target": {"entity_id": "{{ states('switch.heater') }}"}},
+        {"target": {"entity_id": "switch.heater", "area_id": ["{{ value }}"]}},
+        {"target": "{{ {'entity_id': 'switch.heater'} }}"},
+        {"data": "{{ {'entity_id': 'switch.heater'} }}"},
+        {"data": {"entity_id": "{% if value %}switch.heater{% endif %}"}},
+    ],
+)
+async def test_an_own_action_whose_device_is_worked_out_at_the_tap_is_not_allowed(
+    ws, hass, cloud, panel_entry, home, calls, aim
+):
+    hass.states.async_set("switch.heater", "off")
+    entry, verb = await own_actions(ws, hass, cloud, [{"action": "switch.turn_on", **aim}])
+    pad, file = await keep(ws, entry["entry_id"])
+    assert pad["controls"] == pad["calls"] == []
+    assert [(row["entity_id"], row["problem"]) for row in pad["not_allowed"]] == [("switch.turn_on", "composed")]
+    await panel_entry.runtime_data.async_show_file(file)
+    await tap(hass, verb, value="switch.heater")
+    assert not ran(calls)
+
+
+async def test_a_room_beside_a_device_is_listed_too(hass, home):
+    for part in ("target", "data"):
+        step = {"action": "light.turn_off", part: {"entity_id": "light.sofa", "area_id": "hall"}}
+        assert controls.acts(hass, [step]) == [("light.turn_off", ["light.sofa"], '{"area_id": "hall"}', False)]
+
+
+async def test_an_action_missing_for_a_device_or_among_two_is_not_allowed(hass, home, calls):
+    for service in ("nothing.here", "light.{{ 'turn_on' if value else 'glow' }}"):
+        step = {"action": service, "target": {"device_id": "abc"}}
+        assert controls.judged_actions(hass, {"v": [step]})[2][0]["problem"] == "not_offered"
+
+
+async def test_a_device_only_an_own_action_names_is_followed(ws, hass, cloud, panel_entry, home, calls):
+    er.async_get(hass).async_get_or_create("switch", "x", "old", suggested_object_id="heater")
+    hass.states.async_set("switch.heater", "off")
+    entry, verb = await own_actions(ws, hass, cloud, [HEATER])
+    _, file = await keep(ws, entry["entry_id"])
+    await panel_entry.runtime_data.async_show_file(file)
+    await moved(hass, "switch.heater", "switch.moved")
+    await tap(hass, verb)
+    assert ran(calls) == [("switch.toggle", {"entity_id": ["switch.moved"]})]
+    er.async_get(hass).async_remove("switch.moved")
+    hass.states.async_remove("switch.moved")
+    await hass.async_block_till_done()
+    assert [i for i in ir.async_get(hass).issues if "switch.moved" in i[1]]
+
+
 async def test_a_switch_tiles_own_action_is_listed_in_words(ws, hass, cloud, home, calls):
     entry, _ = await own_actions(ws, hass, cloud, None)
     pad, _ = await keep(ws, entry["entry_id"])
@@ -613,11 +664,11 @@ def test_every_step_that_does_something_is_listed(hass, home):
         ("scene.turn_on", ["scene.evening"], ""),
         ("event bell", [], ""),
         ("notify.all", [], '{"message": "song.mp3"}'),
-        ("switch.turn_on", [], '{"device_id": "abc"}'),
+        ("device switch.turn_on", [], '{"device_id": "abc"}'),
         ("light.turn_off", [], '{"entity_id": "all"}'),
         ("light.turn_on / turn_off", [], ""),
         ("cover.stop_cover / open_cover / close_cover", [], ""),
-        ("light.{{ 'turn_on' if x else y if z else 'turn_off' }}", [], ""),
+        ("light.{{ 'turn_on' if x else y if z else 'turn_off' }}", [], "[]"),
     ]
 
 

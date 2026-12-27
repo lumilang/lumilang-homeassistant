@@ -875,7 +875,7 @@
   "claim.problem.unknown_entity": "hier nicht vorhanden",
   "claim.problem.safety": "eine Sicherheits-Entität",
   "claim.problem.not_offered": "wird jetzt nicht angeboten",
-  "claim.problem.composed": "sein Name setzt sich aus einem Wert zusammen",
+  "claim.problem.composed": "aus einem Wert zusammengesetzt",
   "claim.none": "Keine.",
   "claim.needs_entity": "Werte ohne Entität",
   "claim.needs_an_entity": "braucht eine Entität",

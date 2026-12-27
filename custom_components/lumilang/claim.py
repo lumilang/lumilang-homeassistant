@@ -38,7 +38,7 @@ from . import assistant_document, catalog, controls, messages, pictures, relay_p
 from .account import AccountError, linked
 from .ai import SETTINGS
 from .assist_history import HISTORY
-from .bindings import SHORT, implied, named_entity, numeric_keys
+from .bindings import SHORT, implied, named_entity, numeric_keys, short_names
 from .const import CONF_CLOUD, DOMAIN
 from .designs import DESIGNS
 from .files import DOC_SUFFIXES, FILES, SCREENS_DIR, SIDECAR, SIDECAR_SCHEMA, templated
@@ -336,7 +336,8 @@ def _ids(hass: Any, *parts: Any) -> set[str]:
     domains = {s.domain for s in hass.states.async_all()}
     found = [m for part in parts for _, text in catalog._walk(part) for m in catalog._ID.finditer(text)]
     short = {m.group(0) for m in found if SHORT.fullmatch(m.group(0))}
-    meant = {name: state.entity_id for name in short if (state := named_entity(hass, name))}
+    table = short_names(hass) if short else {}
+    meant = {name: state.entity_id for name in short if (state := named_entity(hass, name, table))}
     return {meant.get(m.group(0), m.group(0)) for m in found if m.group(1) in domains or m.group(0) in short}
 
 

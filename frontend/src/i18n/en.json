@@ -875,7 +875,7 @@
   "claim.problem.unknown_entity": "no such entity here",
   "claim.problem.safety": "a safety entity",
   "claim.problem.not_offered": "not offered now",
-  "claim.problem.composed": "its name is put together from a value",
+  "claim.problem.composed": "put together from a value",
   "claim.none": "None.",
   "claim.needs_entity": "Values with no entity yet",
   "claim.needs_an_entity": "needs an entity",

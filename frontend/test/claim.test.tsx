@@ -108,7 +108,7 @@ describe("Keep as a screen (HA-82)", () => {
     expect(does).toEqual(['light.turn_off: {"area_id": "hall"}', "script.night"]);
     expect(screen.queryByText("Nothing: this screen operates no device.")).toBeNull();
     const not = [...screen.getByText(/^Not allowed:/).nextElementSibling!.children].map((row) => row.textContent);
-    expect(not).toEqual(["light.{room}: on its name is put together from a value", "script.gone not offered now"]);
+    expect(not).toEqual(["light.{room}: on put together from a value", "script.gone not offered now"]);
   });
 
   it("names what the screen will operate, and after keeping puts it on a panel with one press", async () => {

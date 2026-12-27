@@ -1956,6 +1956,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if refused := sorted(set(named.values()) - self._agreed.keys()):
             _LOGGER.warning("%s: controls nobody agreed to when the screen was kept: %s", self.panel_id, refused)
         self._operated = controls.entities(self.hass, self._controls)
+        self._operated |= {it["entity_id"] for v in runs if self._runs for it in self._runs[v]}
         size = (self.display.w, self.display.h)
         self._bindings = BindingSet(self.hass, parsed, self._bound_changed, size)
         sends = not held_back and (republish or wait or (glass is not doc and not self._layered))

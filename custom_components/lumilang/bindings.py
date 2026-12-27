@@ -323,7 +323,10 @@ def named_entity(hass: HomeAssistant, name: str, short: dict[str, list[str]] | N
     """The entity an id or a short name means; none for a short name two entities share."""
     if not SHORT.fullmatch(name):
         return hass.states.get(name)
-    found = (short_names(hass) if short is None else short).get(name, [])
+    if short is None:
+        found = [e for e in hass.states.async_entity_ids() if short_name(e) == name]
+    else:
+        found = short.get(name, [])
     return hass.states.get(found[0]) if len(found) == 1 else None
 
 
