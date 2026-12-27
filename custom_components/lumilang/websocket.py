@@ -1308,25 +1308,32 @@ async def ws_assign_screen(
     await _show_on(hass, connection, msg, lambda panel: panel.async_show_file(msg["file"], wait=msg["wait"]))
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/designs/unassign", vol.Required("panel_ids"): [str]})
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/designs/unassign",
+        vol.Required("panel_ids"): [str],
+        vol.Optional("wait", default=False): bool,
+    }
+)
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_unassign(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Panels go back to their room screen."""
+    """Panels go back to their room screen; `wait`: with what each reported, as `designs/assign` answers."""
     try:
         targets = _targets(hass, msg["panel_ids"])
     except HomeAssistantError as err:
         send_translated(connection, msg["id"], websocket_api.ERR_NOT_FOUND, err)
         return
     errors: dict[str, str] = {}
+    reports: dict[str, Any] = {}
     for panel in targets:
         try:
-            await panel.async_show_screen("room")
+            reports[panel.panel_id] = await panel.async_show_spec({"area": AREA_THIS}, wait=msg["wait"])
         except (SpecError, LumiLangError, vol.Invalid, HomeAssistantError) as err:
             errors[panel.panel_id] = str(err)
     async_panels_changed(hass)
     hass.data[HEALTH].async_schedule()
-    connection.send_result(msg["id"], {"panels": panels(hass), "errors": errors})
+    connection.send_result(msg["id"], {"panels": panels(hass), "errors": errors, "reports": reports})
 
 
 # --- try it ---------------------------------------------------------------------------------

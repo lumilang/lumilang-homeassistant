@@ -1,4 +1,10 @@
 import type { Box } from "../model/layout";
+import { Icon } from "../ui/Icon";
+
+/** A drawn tile at least this wide or tall (px) carries the remove control in its corner: its middle is then 26 px or more clear of it. */
+export const REMOVE_MIN = 140;
+/** Two 44 px hit areas: the remove control (top right) and the grip (bottom right) never overlap below this height. */
+export const REMOVE_CLEAR_H = 88;
 
 export interface HitTileProps {
   index: number;
@@ -20,6 +26,9 @@ export interface HitTileProps {
   onClick: (e: MouseEvent) => void;
   onKeyDown: (e: KeyboardEvent) => void;
   onHandleDown: (e: PointerEvent) => void;
+  /** Takes the selected tile off the page: a visible control, so removing needs no key (Delete does the same). */
+  onRemove?: () => void;
+  removeLabel?: string;
   /** The pointer or keyboard focus is over the tile (or left it). */
   onHover: (on: boolean, keyboard: boolean) => void;
 }
@@ -48,6 +57,13 @@ export function HitTile(p: HitTileProps) {
     >
       {/* The renderer draws the grip on the corner; this is its 44 px hit area. */}
       {p.selected && !p.clipped && <span class="handle" aria-hidden="true" onPointerDown={p.onHandleDown} />}
+      {/* Only on a tile roomy enough that a tap in its middle stays clear of it: a browser moves a finger's tap onto a
+          button near it, so on a small key (a bedside one) a tap to select would remove. On a short tile it would cover the grip.
+          There, Delete and the inspector's Remove. */}
+      {p.selected && p.onRemove && (box.w * s >= REMOVE_MIN || box.h * s >= REMOVE_MIN) && box.h * s >= REMOVE_CLEAR_H && (
+        <button class="tile-x" type="button" aria-label={p.removeLabel} title={p.removeLabel}
+          onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); p.onRemove!(); }}><Icon name="delete-outline" /></button>
+      )}
     </div>
   );
 }
