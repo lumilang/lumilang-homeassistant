@@ -280,6 +280,21 @@ async def test_brightness_when_announced(hass, mqtt_mock, entry, announce):
     assert published(mqtt_mock, "dn/brightness")[-1] == ("75", False)
 
 
+async def test_brightness_offers_only_levels_the_panel_takes(hass, mqtt_mock, entry, announce):  # @req HA-130
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(entry, data={**entry.data, "announce": {**announce, "brightness": True}})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    attributes = hass.states.get("number.kitchen_panel_brightness").attributes
+    assert (attributes["min"], attributes["max"]) == (1, 100)
+    sent = len(published(mqtt_mock, "dn/brightness"))
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            "number", "set_value", {"entity_id": "number.kitchen_panel_brightness", "value": 0}, blocking=True
+        )
+    assert len(published(mqtt_mock, "dn/brightness")) == sent  # nothing the panel would refuse is sent
+
+
 async def test_unload(hass, panel_entry):
     assert await hass.config_entries.async_unload(panel_entry.entry_id)
     assert panel_entry.state is ConfigEntryState.NOT_LOADED

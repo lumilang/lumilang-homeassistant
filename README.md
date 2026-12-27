@@ -255,7 +255,7 @@ step, kept across restarts).
 | `disp/<id>/up/health` | panel→HA | yes | mqtt-link's health; a live one counts as online while no `up/status` exists |
 | `disp/<id>/up/env` | panel→HA | yes | `{"temp_c":22.41,"rh":41.20}`: what the panel measures now; `custom_components/lumilang/readings.py` lists every key with its entity, and `<key>_2` to `_4` are further sensors of that kind |
 | `disp/<id>/up/power` | panel→HA | yes | how a panel sleeps and what woke it, with its battery in `batt` (`mv`, `pct`, `ma`, `chg`, `ext`, `fault`); a sleeping panel sends the battery only every few wakes, and Home Assistant keeps the last |
-| `disp/<id>/up/brightness` / `dn/brightness` | both | up: yes | `0`..`100` |
+| `disp/<id>/up/brightness` / `dn/brightness` | both | up: yes | `1`..`100` |
 | `disp/<id>/up/lumilang/emit`, `up/lumilang/report` | panel→HA | report: yes | lumilang-remote's, unchanged |
 | `disp/<id>/dn/lumilang/doc`, `state`, `patch` | HA→panel | doc, state: yes | lumilang-remote's, unchanged |
 | `disp/<id>/dn/ctrl` / `up/ctrl` | both | no | one control line and its `@@` replies (LumiLang's `panel/CONTROL.md`); HA sends `#<tag> RESTART <id>` and `#<tag> ROTATE …` (the *Rotation* selects); `MADCTL` is for the glass test, below |
