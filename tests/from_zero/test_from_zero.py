@@ -81,9 +81,8 @@ def test_the_first_page_opens(person):
 def test_the_store_offers_something_or_says_how(person):
     person.open("/lumilang")
     person.presses("Store")
-    person.sees("No store address is set|Search")
-    with known_fault("#36"):
-        assert "No store address is set" not in person.reads(), "the store is one line that names no address"
+    person.sees("Use the LumiLang store|Search")  # #36: one press chooses a store, here; nothing is asked of it before
+    assert "No store address is set" not in person.reads(), "the store is one line that names no address"
 
 
 def test_displays_survives_a_restart_before_the_first_panel(home, person):

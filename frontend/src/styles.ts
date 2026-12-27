@@ -512,19 +512,32 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 ul.plain { list-style: none; margin: 0; padding: 0; }
 .cai { max-width: 1280px; }
 .cai h3 { margin: 0 0 8px; font-size: 16px; font-weight: 500; }
-.cai-lead { margin: 0 0 24px; font-size: 16px; line-height: 1.55; max-width: 58ch; }
+.cai-lead { margin: 0 0 20px; font-size: 16px; line-height: 1.55; max-width: 58ch; }
 .cai-wait, .cai-split { display: grid; gap: 32px; align-items: start; }
 .cai-wait { grid-template-columns: minmax(320px, 1fr) minmax(0, 1.15fr); }
 .cai-split { grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 24px; }
-.cai-ol { list-style: none; counter-reset: cai; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
-.cai-step { counter-increment: cai; position: relative; padding: 0 0 24px 48px; }
-/* The rail joining the steps' numbers. */
-.cai-step:not(:last-child)::after { content: ""; position: absolute; left: 15px; top: 36px; bottom: 4px; width: 2px; border-radius: 1px; background: var(--divider-color); }
-.cai-step::before { content: counter(cai); position: absolute; left: 0; top: -4px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--df-sel); color: var(--primary-color); font-weight: 500; transition: background .25s, color .25s; }
-.cai-step.done::before { content: "✓"; background: var(--success-color); color: var(--text-primary-color); }
-.cai-step.done:not(:last-child)::after { background: color-mix(in srgb, var(--success-color) 55%, var(--divider-color)); }
-.cai-step p { margin: 0 0 10px; line-height: 1.5; }
+/* The store page before a store is chosen: one button, another address behind a fold. */
+.store-off { display: grid; gap: 12px; justify-items: start; max-width: 640px; }
+.store-off p { margin: 0; line-height: 1.5; }
+.store-off summary { cursor: pointer; color: var(--primary-color); font-size: 13px; font-weight: 500; padding: 2px 0; }
+.store-off details { width: 100%; }
+.store-address { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; margin-top: 8px; }
+.store-address label { grid-column: 1 / -1; font-size: 12px; color: var(--secondary-text-color); }
+.store-address input { height: 40px; padding: 0 12px; border: 1px solid var(--divider-color); border-radius: var(--df-radius); background: var(--card-background-color); color: inherit; font: inherit; }
+/* One path (sign in → connect → waiting → connected): the step to take now, done steps as one ticked line. */
+.link-path { display: grid; gap: 16px; }
+.link-now { display: grid; gap: 10px; justify-items: start; }
+.link-now p { margin: 0; line-height: 1.5; }
+.link-done { display: flex; align-items: center; gap: 8px; margin: 0; }
+.link-done .i { fill: var(--success-color); }
+.link-consent summary { cursor: pointer; font-size: 13px; line-height: 1.45; color: var(--secondary-text-color); }
+.link-change { color: var(--primary-color); font-weight: 500; white-space: nowrap; }
+.link-path .link-more > * + * { margin-top: 12px; }
+.link-path h4 { margin: 0 0 4px; font-size: 14px; font-weight: 500; }
+.cai-help summary, .cai-about summary { cursor: pointer; color: var(--primary-color); font-size: 13px; font-weight: 500; padding: 2px 0; }
+.cai-help[open] { width: 100%; }
+.cai-about { margin-top: 24px; }
+.cai-about p { line-height: 1.5; }
 .cai .link-panel .acts { display: flex; gap: 8px; margin: 4px 0 8px; }
 .cai .link-panel .btn:not(.text) { height: 40px; padding: 0 20px; }
 /* The MCP server address leads the page; a trial link's address stays the smaller one. */
