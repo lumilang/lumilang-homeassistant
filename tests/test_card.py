@@ -235,3 +235,54 @@ def test_a_compared_word_is_no_colour():
     said = "{mode=='heat' ? 'on-accent' : 'heat'!=mode ? 'fg' : 'heat'}"
     got = theme.apply({"root": {"type": "label", "style": {"color": said}}}, "ha", colours)["root"]["style"]["color"]
     assert "mode=='heat'" in got and "'heat'!=mode" in got and "'on-accent'" not in got and got.endswith("'}")
+
+
+def _nodes(node: Any) -> list[dict[str, Any]]:
+    if isinstance(node, list):
+        return [n for x in node for n in _nodes(x)]
+    return [node, *(n for x in node.values() for n in _nodes(x))] if isinstance(node, dict) else []
+
+
+async def _opened(home: HomeAssistant, client: Any, ready: str, entity: str) -> tuple[Card, dict[str, Any], Any]:
+    c = Card(await client(home))
+    await c.open(ready=ready, entities=[entity])
+    return c, await c.leaf("dn/lumilang/doc"), await c.leaf("dn/lumilang/state")
+
+
+async def test_a_name_opens_details_and_nothing_else(home: HomeAssistant, hass_ws_client: Any) -> None:
+    """Only a key, a switch or a slider acts; what a panel opens in a sheet is Home Assistant's own dialog here."""
+    looks = {"supported_color_modes": ["hs", "color_temp"], "brightness": 128, "friendly_name": "Colour"}
+    home.states.async_set("light.colour", "on", looks)
+    acted = [async_mock_service(home, *s.split(".")) for s in ("light.turn_on", "light.turn_off", "cover.open_cover")]
+    for ready, entity in (("lights", "light.colour"), ("blinds", "cover.front")):
+        c, doc, _ = await _opened(home, hass_ws_client, ready, entity)
+        assert "layers" not in doc and '"sheet"' not in json.dumps(doc)
+        head = next(n for n in _nodes(doc["components"]) if n.get("id") == "head")
+        assert head["on"] == {"tap": "more"}
+        await c.press("t0.more")
+        assert (await c.until(lambda e: "more" in e))["more"] == entity
+    assert not any(acted)
+
+
+async def test_a_blinds_slider_fills_as_home_assistants(home: HomeAssistant, hass_ws_client: Any) -> None:
+    """Filled as far as the blind is closed, so a drag to the right closes it."""
+    _, doc, state = await _opened(home, hass_ws_client, "blinds", "cover.front")
+    rail = next(n for n in _nodes(doc["components"]) if n.get("id") == "lvl")
+    assert rail["drag"]["x"]["direction"] == "to-left" and "hi - lvl" in rail["children"][0]["width"]
+    assert state["t0.lvl"] == 40
+
+
+async def test_a_thermostat_shows_no_made_up_target(home: HomeAssistant, hass_ws_client: Any) -> None:
+    looks = {"hvac_modes": ["cool", "heat_cool", "heat", "off"], "current_temperature": 21.5, "min_temp": 7}
+    looks |= {"max_temp": 30, "friendly_name": "Hall", "supported_features": 3, "temperature": None}
+    home.states.async_set("climate.hall", "heat_cool", {**looks, "target_temp_low": 19, "target_temp_high": 23.5})
+    c, doc, state = await _opened(home, hass_ws_client, "heating", "climate.hall")
+    assert state["t0.one"] == 0 and state["t0.aim"].startswith("19") and state["t0.aim"].endswith("23.5 °C")
+    keys = [n for n in _nodes(doc["components"]) if n.get("id") in ("down", "up")]
+    assert len(keys) == 2 and all(n["hidden"] == "{one == 0}" for n in keys)
+    # Off is always the first key, and grey when chosen.
+    tile = next(n for n in _nodes(doc["root"]) if n.get("type") == "card_climate_modes")
+    assert (tile["m0"], tile["has_off"]) == ("Off", 1)
+    home.states.async_set("climate.hall", "heat", {**looks, "temperature": 20.5})
+    patch = await c.leaf("dn/lumilang/patch")
+    assert patch["t0.one"] == 1 and patch["t0.sp"] == 20.5
