@@ -184,12 +184,14 @@ export interface PreviewProps {
   pan?: { prev: boolean; next: boolean; turn: (step: 1 | -1) => void } | null;
 }
 
-/** The renderer's node under panel pixel (x, y) that owns a sideways drag: a control marked `"gesture": "exclude"` (a
- * slider, an arc, a knob) or a container that scrolls sideways, the screen itself and a label's text excepted (UI-98's
- * arbitration; the tree dump's `scroll` is LVGL's direction, "xy" on the screen). */
-export function ownsDrag(nodes: { x: number; y: number; w: number; h: number; gesture?: string; scroll?: string; type?: string; depth?: number }[], x: number, y: number): boolean {
+/** The renderer's node under panel pixel (x, y) that owns a sideways drag: a slider, a toggle or an arc that takes a
+ * finger, a node the tree marks `"gesture": "exclude"` (one with a `drag`), or a container that scrolls sideways, the
+ * screen itself and a label's text excepted (UI-98's arbitration; the tree dump's `scroll` is LVGL's direction, "xy" on
+ * the screen). The tree names no gesture for a slider or an arc, so they go by type. */
+export function ownsDrag(nodes: { x: number; y: number; w: number; h: number; gesture?: string; clickable?: boolean; scroll?: string; type?: string; depth?: number }[], x: number, y: number): boolean {
   return nodes.some((n) => x >= n.x && x < n.x + n.w && y >= n.y && y < n.y + n.h
-    && (n.gesture === "exclude" || ((n.depth ?? 1) > 0 && n.type !== "label" && /x/.test(n.scroll ?? ""))));
+    && (n.gesture === "exclude" || (n.clickable === true && /^(slider|arc|toggle)$/.test(n.type ?? ""))
+      || ((n.depth ?? 1) > 0 && n.type !== "label" && /x/.test(n.scroll ?? ""))));
 }
 
 /** Longer than the renderer's pointer read period (LVGL's 33 ms). */

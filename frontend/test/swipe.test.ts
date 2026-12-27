@@ -1,10 +1,14 @@
 // lumilang.js's page swipe: the browser panel turns pages as a panel's system layer does (HA-60).
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import text from "../../custom_components/lumilang/frontend/text.json";
 
 const load = async (): Promise<any> => await import("../../custom_components/lumilang/frontend/lumilang.js" as string);
+// lumilang.js fetches its texts as it loads: answered here, or the run ends with the request cut off.
+beforeAll(() => vi.stubGlobal("fetch", async () => new Response(JSON.stringify(text))));
+
 const TURN = "{floor(page) >= 1 ? 0 : floor(page) + 1}";
 const DOC = { id: "home", on: { swipe: { left: { set: { page: TURN }, emit: "page.show" }, right: { emit: "page.prev" } } } };
-const SLIDER = { x: 0, y: 200, w: 480, h: 60, gesture: "exclude" };
+const SLIDER = { x: 0, y: 200, w: 480, h: 60, type: "slider", clickable: true, gesture: "" };
 
 describe("a sideways drag on the browser panel", () => {
   it("is the page's only past the claim, sideways, off a control that owns its drag, on a screen that swipes", async () => {

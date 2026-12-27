@@ -123,13 +123,15 @@ function heard(session, leaf, text) {
 }
 
 /* A sideways drag turns the page of a screen that claims the swipe, as a panel's own system layer does: the renderer has
- * none. Not from a control that owns its drag (`"gesture": "exclude"`: a slider, a knob) or a sideways scroller. */
+ * none. Not from a control that owns its drag or a sideways scroller, as the editor's `ownsDrag` has it: the renderer's
+ * tree names no gesture for a slider or an arc, so they go by type. */
 const CLAIM_SHARE = 0.04, TURN_SHARE = 0.25, FLING_SHARE = 0.6;   // of the glass's width; the last one a second
 export function swipeStart(session, nodes, w, x, y, at) {
     const act = session?.screen?.doc?.on?.swipe;
     if (!act?.left && !act?.right) return null;
     const owned = nodes.some((n) => x >= n.x && x < n.x + n.w && y >= n.y && y < n.y + n.h
-        && (n.gesture === "exclude" || ((n.depth ?? 1) > 0 && n.type !== "label" && /x/.test(n.scroll ?? ""))));
+        && (n.gesture === "exclude" || (n.clickable === true && /^(slider|arc|toggle)$/.test(n.type ?? ""))
+            || ((n.depth ?? 1) > 0 && n.type !== "label" && /x/.test(n.scroll ?? ""))));
     return owned ? null : { x, y, at, w, claimed: false, dropped: false };
 }
 

@@ -20,6 +20,7 @@ from custom_components.lumilang import connect_hints, controls, screen_connect, 
 from custom_components.lumilang.bindings import BindingSet, Shape, async_values, parse_bindings, shape_of
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.files import SCREENS_DIR
+from custom_components.lumilang.lumilang import LumiLangError, check_document
 from custom_components.lumilang.relay import RelayError
 
 from .conftest import fire, published
@@ -481,6 +482,9 @@ async def test_what_does_nothing_is_dimmed_and_says_so_when_tapped(  # HA-144
     await tap(hass, "entrance.unlock", doc="lounge")
     asked = json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0])
     assert asked["id"] == "ha.ask" and "Connect this button" in json.dumps(asked) and len(ran(calls)) == before
+    await client.send_json_auto_id({"type": f"{DOMAIN}/panels/list"})
+    (row,) = [r for r in (await client.receive_json())["result"]["panels"] if r["panel_id"] == "disp-b2"]
+    assert row["connect"] == {"waiting": 0, "idle": 2}, "Displays counts the buttons shown dimmed"
 
 
 async def test_a_long_label_is_read(hass):  # HA-145
@@ -491,3 +495,42 @@ async def test_a_long_label_is_read(hass):  # HA-145
     root = {"type": "col", "children": [{"type": "label", "text": text}]}
     keys, _ = connect_hints.read({"lumilang": 1, "root": root})
     assert time.monotonic() - started < 4 and keys["t7999"]["unit"] == "°C"
+
+
+def test_only_what_does_nothing_is_dimmed():  # HA-145
+    def button(nid, action):
+        return {"type": "button", "id": nid, "on": {"tap": action}}
+
+    kids = [button("a", {"nav": "settings"}), button("b", {"emit": {"$": ".verb"}}), button("c", {"emit": "no"})]
+    kids += [{"type": "key", "id": "k1"}, {"type": "key", "id": "k2"}, {"type": "key", "id": "k3"}]
+    key = {"root": {"type": "button", "text": "Go", "on": {"tap": {"emit": "go"}}}}
+    document = {"components": {"key": key}, "root": {"type": "col", "children": kids}}
+    out, dead = connect_hints.mark(document, {"k2.go"}, set())
+    drawn = out["root"]["children"]
+    assert ["style" in n for n in drawn[:3]] == [False, False, True]
+    assert dead == {"no", "k1.go", "k3.go"}
+    assert drawn[4]["type"] == "key" and drawn[3]["type"] == drawn[5]["type"] != "key", "alike share a copy"
+    assert out["components"][drawn[3]["type"]]["root"]["style"] == {"opacity": 40}
+    assert document["components"] == {"key": key} and "style" not in key["root"]
+
+
+@pytest.mark.parametrize("held", [1, 12])
+def test_components_nest_only_so_far(held):  # HA-145
+    parts = [{"type": "again", "id": f"c{n}"} for n in range(held)]
+    again = {"root": {"type": "col", "children": parts}}
+    document = {"lumilang": 1, "id": "d", "components": {"again": again}, "root": parts[0]}
+    started = time.monotonic()
+    with pytest.raises(LumiLangError, match="nest deeper"):
+        check_document(document)
+    assert time.monotonic() - started < 1
+
+
+def test_components_are_written_out_only_so_often():  # HA-145
+    comps = {}
+    for n in range(6):
+        parts = [{"type": f"c{n + 1}", "id": f"i{k}"} for k in range(12)]
+        comps[f"c{n}"] = {"root": {"type": "col", "children": parts}}
+    comps["c6"] = {"root": {"type": "box"}}
+    document = {"lumilang": 1, "id": "d", "components": comps, "root": {"type": "c0", "id": "top"}}
+    with pytest.raises(LumiLangError, match="written out"):
+        check_document(document)

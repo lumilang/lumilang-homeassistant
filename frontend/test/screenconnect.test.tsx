@@ -132,6 +132,25 @@ describe("Connect a screen to this home's devices (HA-145)", () => {
     expect(screen.getByRole("option", { name: "Bedroom light · Toggle (light.bedroom)" })).toBeTruthy();
   });
 
+  it("checks again when a device in use changes, so the preview follows it", async () => {
+    const mapping: ConnectMapping = { values: { lamp_level: "light.bedroom" }, controls: {} };
+    const api: any = { connectCheck: vi.fn(async () => answer(mapping)), connectScreen: vi.fn() };
+    const view = (state: string) => {
+      const hass = { states: { "light.bedroom": { entity_id: "light.bedroom", state, attributes: {} } } };
+      const ctx: any = { api, t: translator("en"), toast: vi.fn(), hass, boards: [] };
+      return <App.Provider value={ctx}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[PANEL]} onClose={vi.fn()} /></App.Provider>;
+    };
+    const { rerender } = render(view("on"));
+    await screen.findByRole("button", { name: "Show on Bedroom" });
+    await new Promise((r) => setTimeout(r, 700));
+    const before = api.connectCheck.mock.calls.length;
+    rerender(view("on"));
+    await new Promise((r) => setTimeout(r, 700));
+    expect(api.connectCheck.mock.calls.length).toBe(before);
+    rerender(view("off"));
+    await waitFor(() => expect(api.connectCheck.mock.calls.length).toBeGreaterThan(before), { timeout: 2000 });
+  });
+
   it("says how a device's number is fitted", () => {
     expect(fitText("light.x")).toBe("");
     expect(fitText({ entity_id: "climate.x", attribute: "temperature", unit: "°F" })).toBe("°F");

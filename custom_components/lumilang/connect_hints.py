@@ -4,6 +4,7 @@ which attribute of a picked entity fills it. Pure reading of the document; nothi
 from __future__ import annotations
 
 import copy
+import json
 import re
 from typing import Any
 
@@ -190,38 +191,55 @@ DIMMED = 40  # the opacity of a part that does nothing or reads nothing
 
 
 def _acts(node: dict[str, Any], prefix: str) -> list[tuple[str | None, bool]]:
-    """(the verb, whether it also changes the screen itself) of each thing a node does."""
+    """(the verb it says by name, whether it may do something without one: sets, navigates, a verb from state)."""
     on, out = node.get("on"), []
     for trigger, action in on.items() if isinstance(on, dict) else []:
         for it in action.values() if trigger == "swipe" and isinstance(action, dict) else [action]:
             verb = it if isinstance(it, str) else it.get("emit") if isinstance(it, dict) else None
-            local = isinstance(it, dict) and "set" in it
-            out.append((_scoped(prefix, verb) if isinstance(verb, str) else None, local))
+            named = isinstance(verb, str) and "{" not in verb
+            only = isinstance(it, str) or (isinstance(it, dict) and set(it) <= {"emit", "value"})
+            out.append((_scoped(prefix, verb) if named else None, not (named and only)))
     return out
 
 
-def _reads(node: dict[str, Any]) -> set[str]:
+def _reads(node: dict[str, Any], prefix: str) -> set[str]:
     value = node.get("value")
     found = set(keys_in(node["text"])) if isinstance(node.get("text"), str) else set()
     if isinstance(value, dict) and isinstance(value.get("$"), str):
         found.add(value["$"])
     elif isinstance(value, str):
         found |= set(keys_in(value))
-    return found
+    return {_scoped(prefix, key) for key in found}
 
 
 def mark(document: dict[str, Any], live: set[str], unbound: set[str]) -> tuple[dict[str, Any], set[str]]:
     """The document as the panel gets it: a control whose every verb is outside `live`, and a part that reads only
-    `unbound` keys, dimmed; and the verbs of the dimmed controls. The root and definitions stay as they are."""
+    `unbound` keys, dimmed; and the verbs of the dimmed controls. An instance takes no style of its own, so one with a
+    part to dim is pointed at a copy of its component. The document's and each layer's root stay as they are."""
     # @req HA-145 @req HA-144
     out = copy.deepcopy(document)
+    comps = {k: c for k, c in (out.get("components") or {}).items() if isinstance(c, dict)}
+    copies: dict[str, str] = {}  # a dimmed component, by what it holds: instances alike share one
     dead: set[str] = set()
 
-    def visit(node: Any, root: bool) -> None:
+    def visit(node: Any, prefix: str, root: bool) -> None:
         if not isinstance(node, dict):
             return
-        acts, reads = _acts(node, ""), _reads(node)
-        idle = bool(acts) and all(verb not in live and not local for verb, local in acts)
+        kind, nid = node.get("type"), node.get("id")
+        if isinstance(kind, str) and kind in comps and isinstance(nid, str):
+            inner = copy.deepcopy(comps[kind].get("root"))
+            visit(inner, f"{prefix}{nid}.", False)
+            if inner != comps[kind].get("root"):
+                held = json.dumps([kind, inner], sort_keys=True)
+                if held not in copies:
+                    n = len(copies) + 1
+                    while f"{kind}-off{n}" in out["components"]:
+                        n += 1
+                    copies[held] = f"{kind}-off{n}"
+                    out["components"][copies[held]] = {**comps[kind], "root": inner}
+                node["type"] = copies[held]
+        acts, reads = _acts(node, prefix), _reads(node, prefix)
+        idle = bool(acts) and all(verb not in live and not other for verb, other in acts)
         if idle:
             dead.update(verb for verb, _ in acts if verb)
         unfed = not acts and bool(reads) and reads <= unbound
@@ -230,7 +248,9 @@ def mark(document: dict[str, Any], live: set[str], unbound: set[str]) -> tuple[d
             style = node.get("style")
             node["style"] = {**(style if isinstance(style, dict) else {}), "opacity": DIMMED}
         for child in children if isinstance(children, list) else []:
-            visit(child, False)
+            visit(child, prefix, False)
 
-    visit(out.get("root"), True)
+    for part in [out, *(out.get("layers") or [])]:
+        if isinstance(part, dict):
+            visit(part.get("root"), "", True)
     return out, dead

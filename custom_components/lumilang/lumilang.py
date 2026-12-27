@@ -123,6 +123,39 @@ def _parsed(value: Any) -> dict[str, Any]:
     return doc
 
 
+# A document's components written out: how deep one may hold another, and how many instances in all.
+NESTED_COMPONENTS, INSTANCES = 8, 2000
+
+
+def _bound_components(doc: dict[str, Any]) -> None:
+    """Refuse components that nest too deep, one inside itself among them, or write out too often."""
+    comps = {k: c for k, c in (doc.get("components") or {}).items() if isinstance(c, dict)}
+    sizes: dict[str, tuple[int, int]] = {}  # a component: (the instances it writes out, how deep they nest)
+
+    def size(value: Any, depth: int) -> tuple[int, int]:
+        count = height = 0
+        waiting = [value]
+        while waiting:
+            x = waiting.pop()
+            if isinstance(x, dict):
+                name = x.get("type")
+                if isinstance(name, str) and name in comps and isinstance(x.get("id"), str):
+                    if name not in sizes and depth < NESTED_COMPONENTS:
+                        sizes[name] = size(comps[name].get("root"), depth + 1)
+                    inner, deep = sizes.get(name, (0, NESTED_COMPONENTS))
+                    count, height = count + 1 + inner, max(height, 1 + deep)
+                    if height > NESTED_COMPONENTS:
+                        raise LumiLangError(f"components: they nest deeper than {NESTED_COMPONENTS}")
+                    if count > INSTANCES:
+                        raise LumiLangError(f"components: written out more than {INSTANCES} times")
+                waiting.extend(x.values())
+            elif isinstance(x, list):
+                waiting.extend(x)
+        return count, height
+
+    size({k: v for k, v in doc.items() if k != "components"}, 0)
+
+
 def check_document(doc: Any) -> None:
     """Refuse a document whose structure no panel accepts."""
     if not isinstance(doc, dict):
@@ -149,6 +182,7 @@ def check_document(doc: Any) -> None:
     comps = {k: c for k, c in (doc.get("components") or {}).items() if isinstance(c, dict)}
     roots += [(f"layers/{n}/root", x.get("root")) for n, x in enumerate(layers)]
     roots += [(f"components/{k}/root", c.get("root")) for k, c in comps.items()]
+    _bound_components(doc)
     for path, node in roots:
         # A component's ids are scoped by each instance's, so they are unique within its body only.
         in_component = path.startswith("components/")
