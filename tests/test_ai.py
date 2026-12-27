@@ -112,6 +112,9 @@ async def test_list_entities_only_exposed(hass, ai):
     (light,) = (await call(hass, "list_entities", domain="light"))["entities"]
     assert light["attributes"] == ["brightness"]  # what a document may bind, not what only names it
     assert "Expose" in (await call(hass, "list_entities"))["hint"]
+    hass.states.async_set("light.kitchen", "on", {"percentage": 50, "percentage_step": 25.0})
+    (stepped,) = (await call(hass, "list_entities", domain="light"))["entities"]
+    assert stepped["percentage_step"] == 25.0  # HA-116: a button per speed needs to know the speeds
 
 
 async def test_get_screen(hass, ai):

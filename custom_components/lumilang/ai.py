@@ -77,6 +77,8 @@ GUIDE_TOPICS = (
     "common-mistakes",
     "ex-card",
 )
+# Told with its value: without the step an assistant drew three speeds for a fan that has four.
+TOLD = ("device_class", "unit_of_measurement", "percentage_step")
 # Attributes that name or decorate an entity; every other one is something a document may bind.
 PLAIN_ATTRIBUTES = frozenset(
     {"friendly_name", "icon", "entity_picture", "supported_features", "attribution", "device_class"}
@@ -280,7 +282,7 @@ class ListEntities(_Tool):
             area_id = (entry and entry.area_id) or (device and device.area_id)
             area = areas.async_get_area(area_id) if area_id else None
             item = {"entity_id": st.entity_id, "name": st.name, "state": st.state, "room": area and area.name}
-            item |= {k: st.attributes[k] for k in ("device_class", "unit_of_measurement") if k in st.attributes}
+            item |= {k: st.attributes[k] for k in TOLD if k in st.attributes}
             if "domain" in args:
                 item["attributes"] = sorted(k for k in st.attributes if k not in PLAIN_ATTRIBUTES)
             out.append(pictures.without(item, st.domain))
