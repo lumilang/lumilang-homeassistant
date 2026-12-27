@@ -20,7 +20,7 @@ import json
 import re
 from typing import Any, NamedTuple
 
-from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.const import ATTR_ENTITY_ID, STATE_UNAVAILABLE
 from homeassistant.core import Context, HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 
@@ -513,11 +513,11 @@ def composed(document: dict[str, Any], handled: Iterable[str]) -> list[dict[str,
         for _, action in _actions(node):
             if isinstance(verb := _verb(action), str) and "{" in verb and not _PARAM.fullmatch(verb):
                 answers = re.compile("(?:.*/)?" + ".+".join(map(re.escape, _PARAM.split(verb))))
-                if "." in verb and not any(map(answers.fullmatch, handled)):
+                if not any(map(answers.fullmatch, handled)):
                     found.add(verb)
 
     _walk(document, visit, skip="set")
-    parts = [verb.rpartition(".") for verb in sorted(found)]
+    parts = [verb.rpartition(".") if "." in verb else (verb, "", "") for verb in sorted(found)]
     return [{"entity_id": entity, "control": control, "problem": "composed"} for entity, _, control in parts]
 
 
@@ -525,11 +525,11 @@ _PARAM = re.compile(r"\{[^{}]*\}")
 
 
 class Act(NamedTuple):
-    """One call of a design's own action: the service, the entities it names, and its aim where it names none."""
+    """One call of a design's own action: the service, the entities it names, and the rest."""
 
     service: str
     entities: list[str]
-    aim: str
+    aim: str  # the rest of the call, as it is written
     open: bool  # worked out at the tap, from a value the screen sends or a state: what it reaches can't be told now
 
 
@@ -559,28 +559,58 @@ def _steps(value: Any) -> Iterator[tuple[str, Any, Any]]:
         yield from _steps(value.get(key))
 
 
+_DEVICES = re.compile(r"entit|device|area|floor|label|member|player")  # in the name of a field that takes some
+_SECRET = frozenset({"code", "password", "pin", "usercode"})
+
+
 def acts(hass: HomeAssistant, sequence: Any) -> list[Act]:
-    """What an action of a design does, for the person who keeps a screen drawn from it."""
+    """What an action of a design does, for the person who keeps a screen drawn from it: the devices it names, and
+    beside them all the rest of the call as it is written."""
     out = []
     for service, target, data in _steps(sequence):
-        shown, aims = _either(service), [target, data]
-        if isinstance(data, dict):
-            aims[1] = {k: v for k, v in data.items() if k in TARGETS}
-        if "{" in shown or any(_templated(aim) for aim in aims):
-            out.append(Act(shown, [], json.dumps([a for a in aims if a], ensure_ascii=False, default=str), True))
-            continue
-        found = list(dict.fromkeys(e for part in (*aims, data) for e in entities_named(hass, part)))
-        aim = {k: v for part in aims for k, v in part.items() if k != "entity_id" or not entities_named(hass, {k: v})}
-        aim = aim or ({} if found else data)
-        out.append(Act(shown, found, json.dumps(aim, ensure_ascii=False, default=str) if aim else "", False))
+        shown, whole = _either(service), isinstance(target, dict) and isinstance(data, dict)
+        call = {**data, **target} if whole else {}  # as Home Assistant joins them: the target wins
+        ids = {key: _devices(hass, key, value) for key, value in call.items()}
+        unknown = not whole or "{" in shown or any(_worked_out(key, value) for key, value in call.items())
+        rest = {k: v for k, v in call.items() if unknown or k != ATTR_ENTITY_ID or not ids[k]}
+        text = _masked(rest if whole else [part for part in (target, data) if part])
+        written = json.dumps(text, ensure_ascii=False, default=str) if text else ""
+        found = [] if unknown else list(dict.fromkeys(e for of_key in ids.values() for e in of_key))
+        out.append(Act(shown, found, written, unknown))
     return out
 
 
+def _devices(hass: HomeAssistant, key: str, value: Any) -> list[str]:
+    """The entities one field of a call names: in one that takes devices also those that are not there."""
+    if key in TARGETS and key != ATTR_ENTITY_ID:
+        return []
+    if _DEVICES.search(str(key)):
+        return entities_named(hass, {ATTR_ENTITY_ID: list(value) if isinstance(value, dict) else value})
+    return entities_named(hass, {key: value})
+
+
+def _worked_out(key: str, value: Any) -> bool:
+    """Whether a field may bring in a device only at the tap: a template anywhere but as a plain field's one value."""
+    if _DEVICES.search(str(key)) is None and isinstance(value, str):
+        return _templated(key)
+    return _templated({key: value})
+
+
 def _templated(value: Any) -> bool:
-    return isinstance(value, str) or any("{{" in text or "{%" in text for text in _strings(value))
+    if isinstance(value, dict):
+        return any(_templated(part) for pair in value.items() for part in pair)
+    if isinstance(value, list):
+        return any(map(_templated, value))
+    return isinstance(value, str) and ("{{" in value or "{%" in value or "{#" in value)
 
 
-_TEMPLATED = re.compile(r"((?:\w+\.)?)\{\{(.*)\}\}")
+def _masked(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {k: "•••" if str(k).lower() in _SECRET else _masked(v) for k, v in value.items()}
+    return [_masked(v) for v in value] if isinstance(value, list) else value
+
+
+_CHOSEN = re.compile(r"((?:\w+\.)?)\{\{(.*)\}\}")
 _FIRST = re.compile(r"'([\w.]+)'(?: if (.*))?")
 
 
@@ -588,7 +618,7 @@ def _either(service: str) -> str:
     """A service picked from a few written ones, as a switch's or a blind's tile does, by all their names; any other
     template as it is written."""
     names: list[str] = []
-    found = _TEMPLATED.fullmatch(service)
+    found = _CHOSEN.fullmatch(service)
     rest = found[2].strip() if found else ""
     while found:
         rest = rest[1:-1] if rest.startswith("(") and rest.endswith(")") else rest

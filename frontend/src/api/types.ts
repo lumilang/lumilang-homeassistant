@@ -386,7 +386,7 @@ export interface ClaimPad {
   controls?: { entity_id: string; name: string; controls: string[] }[];
   /** Controls it names that mean nothing now: refused on the panel, also once they would, until it is kept again. */
   not_allowed?: { entity_id: string; control: string; problem: "unknown_entity" | "not_offered" | "composed" }[];
-  /** What its design's own actions do that names no device: a room, a message. */
+  /** The rest of what its design's own actions do, as written: a room, a value, a message. */
   calls?: { action: string; aim: string }[];
   /** State keys bound to nothing: saved with sample or empty state. */
   needs_entity: string[];

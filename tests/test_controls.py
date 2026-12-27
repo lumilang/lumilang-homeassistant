@@ -597,10 +597,45 @@ async def test_an_own_action_whose_device_is_worked_out_at_the_tap_is_not_allowe
     entry, verb = await own_actions(ws, hass, cloud, [{"action": "switch.turn_on", **aim}])
     pad, file = await keep(ws, entry["entry_id"])
     assert pad["controls"] == pad["calls"] == []
-    assert [(row["entity_id"], row["problem"]) for row in pad["not_allowed"]] == [("switch.turn_on", "composed")]
+    (row,) = pad["not_allowed"]
+    assert (row["entity_id"], row["problem"]) == ("switch.turn_on", "composed")
+    assert "{" in row["control"] and "switch.heater" in row["control"]  # as it is written
     await panel_entry.runtime_data.async_show_file(file)
     await tap(hass, verb, value="switch.heater")
     assert not ran(calls)
+
+
+@pytest.mark.parametrize(
+    ("action", "given"),
+    [
+        ("scene.apply", {"entities": {"light.sofa": "on", "{{ value }}": "on"}}),
+        ("media_player.join", {"entity_id": "light.sofa", "group_members": ["{{ value }}"]}),
+        ("media_player.join", {"entity_id": "light.sofa", "group_members": "{{ value }}"}),
+        ("group.set", {"object_id": "x", "add_entities": "{{ value }}"}),
+        ("script.any", {"list": [{"who": "{{ value }}"}]}),
+        ("script.any", {"{{ value }}": 1}),
+    ],
+)
+async def test_a_template_that_can_name_a_device_in_any_field_is_not_allowed(hass, home, action, given):
+    hass.services.async_register(*action.split("."), lambda call: None)
+    agreed, does, absent = controls.judged_actions(hass, {"v": [{"action": action, "data": given}]})
+    assert (agreed, does) == ({}, []) and [row["problem"] for row in absent] == ["composed"]
+
+
+@pytest.mark.parametrize("given", [{"entities": {"light.gone": "on"}}, {"group_members": ["light.gone"]}])
+async def test_a_missing_device_in_any_field_that_takes_some_is_not_allowed(hass, home, given):
+    hass.services.async_register("a", "b", lambda call: None)
+    agreed, _, absent = controls.judged_actions(hass, {"v": [{"action": "a.b", "data": given}]})
+    assert agreed == {} and [(r["entity_id"], r["problem"]) for r in absent] == [("light.gone", "unknown_entity")]
+
+
+async def test_the_rest_of_a_call_is_listed_as_home_assistant_joins_it(hass, home):
+    data = {"area_id": "attic", "brightness": "{{ value }}", "code": "1234", "more": {"pin": 5}}
+    step = {"action": "light.turn_on", "target": {"entity_id": "light.sofa", "area_id": "hall"}, "data": data}
+    (act,) = controls.acts(hass, [step])
+    assert act.entities == ["light.sofa"] and not act.open
+    rest = {"area_id": "hall", "brightness": "{{ value }}", "code": "•••", "more": {"pin": "•••"}}
+    assert json.loads(act.aim) == rest
 
 
 async def test_a_room_beside_a_device_is_listed_too(hass, home):
@@ -642,6 +677,8 @@ async def test_a_name_put_together_from_a_value_is_listed_as_not_allowed(ws, has
     document = screen({"type": "part", "id": "p", "room": "sofa"}, components=part)
     pad, _ = await keep(ws, (await entry_of(ws, cloud, document))["entry_id"])
     assert pad["not_allowed"] == [{"entity_id": "light.{room}", "control": "on", "problem": "composed"}]
+    odd = controls.composed(screen(press("{pre}on")), [])
+    assert odd == [{"entity_id": "{pre}on", "control": "", "problem": "composed"}]
     assert controls.composed(document, ["light.kitchen.on"]) == []  # the design's own action answers it
 
 
@@ -668,7 +705,7 @@ def test_every_step_that_does_something_is_listed(hass, home):
         ("light.turn_off", [], '{"entity_id": "all"}'),
         ("light.turn_on / turn_off", [], ""),
         ("cover.stop_cover / open_cover / close_cover", [], ""),
-        ("light.{{ 'turn_on' if x else y if z else 'turn_off' }}", [], "[]"),
+        ("light.{{ 'turn_on' if x else y if z else 'turn_off' }}", [], ""),
     ]
 
 

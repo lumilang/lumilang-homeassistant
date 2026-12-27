@@ -549,7 +549,7 @@ class Claims:
                         {"entity_id": e, "problem": problem.get(e)} for e in sorted(introduced)[: SHOWN * 5]
                     ],
                     "controls": controls.listed(self.hass, names, does),  # all: what the person agrees to
-                    # What the design's own actions do that names no device: a room, a message, a page.
+                    # The rest of what the design's own actions do: a room, a value, a message.
                     "calls": [{"action": a.service, "aim": a.aim} for a in does if a.aim or not a.entities],
                     "not_allowed": absent + gone,  # all: these stay refused
                     "needs_entity": needs[: SHOWN * 5],
