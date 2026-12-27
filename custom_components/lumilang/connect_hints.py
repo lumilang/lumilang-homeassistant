@@ -1,0 +1,171 @@
+"""What a screen without `_needs` still says about each value and button: the words beside it, its unit and range, and
+which attribute of a picked entity fills it. Pure reading of the document; nothing here allows anything. @req HA-145"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from homeassistant.core import State
+
+from .lumilang import _instances, _scoped, _walk
+
+UNITS = ("°C", "°F", "%")
+TEMPERATURE = ("°C", "°F")
+# A slider over one of these is a share of the device's whole range; any other is only the slider's own window.
+FULL = ((0, 1), (0, 100), (0, 255))
+_HOLDER = re.compile(r"\{[^{}]*\}")
+_QUOTED = re.compile(r"'([^'{}]+)'")
+_SPACED = re.compile(r"\s+")
+# Keys that name themselves: the label beside one is a title, not what it shows.
+OWN_NAME = ("clock", "time", "date")
+
+
+def _number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _words(text: Any) -> str:
+    """A label's fixed words, without its placeholders and units; the quoted choices of a `{a ? 'On' : 'Off'}`."""
+    if not isinstance(text, str):
+        return ""
+    fixed = _HOLDER.sub(" ", text)
+    for unit in UNITS:
+        fixed = fixed.replace(unit, " ")
+    fixed = _SPACED.sub(" ", fixed).strip(" :·-–")
+    if len(fixed) > 1:
+        return fixed[:40]
+    return " / ".join(_QUOTED.findall(text))[:40]
+
+
+def _sign(text: Any) -> str:
+    """A button that shows a sign only (`+`, `-`)."""
+    return text.strip()[:8] if isinstance(text, str) and "{" not in text else ""
+
+
+def _beside(siblings: list[Any], node: dict[str, Any]) -> str:
+    """The fixed words of the nearest label before a node in its row, else of the first one in it."""
+    labels = [s for s in siblings if isinstance(s, dict) and s.get("type") == "label" and s is not node]
+    at = next((i for i, s in enumerate(siblings) if s is node), 0)
+    before = [s for s in siblings[:at] if s in labels]
+    return next((w for s in [*reversed(before), *labels] if (w := _words(s.get("text")))), "")
+
+
+def _range(*sources: Any) -> list[float] | None:
+    for it in sources:
+        if isinstance(it, dict) and _number(lo := it.get("min")) and _number(hi := it.get("max")) and (lo, hi) in FULL:
+            return [float(lo), float(hi)]
+    return None
+
+
+def read(document: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+    """({state key: {near, unit, range}}, {verb: {type, text, near, range}}), from the nodes that show or send them."""
+    keys: dict[str, dict[str, Any]] = {}
+    verbs: dict[str, dict[str, Any]] = {}
+
+    def key_hint(key: str, **found: Any) -> None:
+        kept = keys.setdefault(key, {})
+        for field, value in found.items():
+            if value and not kept.get(field):
+                kept[field] = value
+
+    for prefix, tree, _ in _instances(document):
+
+        def visit(parent: dict[str, Any], prefix: str = prefix) -> None:
+            children = parent.get("children")
+            for node in children if isinstance(children, list) else []:
+                if isinstance(node, dict):
+                    one(node, children, prefix)
+
+        def one(node: dict[str, Any], siblings: list[Any], prefix: str) -> None:
+            text, near = node.get("text"), _beside(siblings, node)
+            if isinstance(text, str):
+                for holder in _HOLDER.findall(text):
+                    if m := re.match(r"\{\s*([A-Za-z_][\w.]*)", holder):
+                        after = text.split(holder, 1)[1].lstrip()
+                        unit = next((u for u in UNITS if after.startswith(u)), None)
+                        beside = "" if m[1] in OWN_NAME else _words(text) or near
+                        key_hint(_scoped(prefix, m[1]), near=beside, unit=unit)
+            value = node.get("value")
+            bound = value if isinstance(value, dict) else {}
+            span = _range(bound, node)
+            if isinstance(key := bound.get("$"), str):
+                key_hint(_scoped(prefix, key), near=near, range=span)
+            on = node.get("on")
+            for action in on.values() if isinstance(on, dict) else []:
+                verb = action if isinstance(action, str) else action.get("emit") if isinstance(action, dict) else None
+                if isinstance(verb, str):
+                    verbs.setdefault(
+                        _scoped(prefix, verb),
+                        {
+                            "type": str(node.get("type") or ""),
+                            "text": _words(text) or _sign(text),
+                            "near": near,
+                            "range": span,
+                        },
+                    )
+
+        _walk(tree, visit, skip="set")
+    for hint in keys.values():
+        if hint.get("unit") == "%" and not hint.get("range"):
+            hint["range"] = [0.0, 100.0]
+    return keys, verbs
+
+
+def attribute_for(port: dict[str, Any], st: State, numeric: bool) -> str | None:
+    """The attribute of `st` a value most likely means; None for its state (the person can choose otherwise)."""
+    if port.get("attribute"):
+        return port["attribute"]
+    unit, span = port.get("unit"), port.get("range")
+    if not (numeric or span or unit):
+        return None
+    words = set(re.split(r"[^a-z]+", port["key"].lower()))
+    share = bool(span) or unit == "%"
+    attrs = st.attributes
+    if st.domain == "light":
+        level = words & {"level", "brightness", "bright", "dim", "pct", "percent"}
+        modes = attrs.get("supported_color_modes") or []
+        dims = "brightness" in attrs or any(m != "onoff" for m in modes)
+        return "brightness" if (share or level) and dims else None
+    if st.domain in ("climate", "water_heater", "weather"):
+        current = st.domain == "weather" or words & {"current", "room", "actual", "inside", "indoor", "measured", "now"}
+        aim = "current_temperature" if current and st.domain != "weather" else "temperature"
+        return aim if aim in attrs else None
+    want = {"cover": "current_position", "fan": "percentage", "humidifier": "humidity", "media_player": "volume_level"}
+    name = want.get(st.domain)
+    meant = share or words & {"position", "pos", "level", "speed", "volume", "humidity"}
+    return name if name and meant and (name in attrs or st.domain == "media_player") else None
+
+
+# What a verb's last word asks of a control, and what a word of it or of its labels says about the device.
+_CONTROL = {"up": "_up", "plus": "_up", "down": "_down", "minus": "_down", "dim": "brightness", "bright": "brightness"}
+_KINDS = {
+    "lamp": ("light", "switch"),
+    "light": ("light", "switch"),
+    "shade": ("cover",),
+    "blind": ("cover",),
+    "shutter": ("cover",),
+    "heat": ("climate",),
+    "heating": ("climate",),
+    "temp": ("climate",),
+    "door": ("lock", "cover"),
+    "fan": ("fan",),
+    "music": ("media_player",),
+    "volume": ("media_player",),
+    "coffee": ("switch",),
+    "scene": ("scene",),
+    "vacuum": ("vacuum",),
+}
+
+
+def button_score(verb: str, hint: dict[str, Any], entity_id: str, name: str, controls: list[str]) -> int:
+    """How well an entity fits a button, for the order of the list only; 0 for no sign of a match."""
+    words = set(re.split(r"[^a-z]+", f"{verb} {hint.get('text', '')} {hint.get('near', '')}".lower())) - {""}
+    domain = entity_id.partition(".")[0]
+    mine = set(re.split(r"[^a-z]+", f"{entity_id.partition('.')[2]} {name}".lower()))
+    score = 4 * len({w for w in words & mine if len(w) > 2})
+    score += 2 * any(domain in _KINDS.get(w, ()) for w in words)
+    last = verb.rsplit(".", 1)[-1].rsplit("_", 1)[-1]
+    want = _CONTROL.get(last, last)
+    fits = any(c.rsplit(".", 1)[-1] == want or (want.startswith("_") and c.endswith(want)) for c in controls)
+    return score + 3 * fits if score or fits else 0

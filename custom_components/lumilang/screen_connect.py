@@ -15,14 +15,14 @@ from pathlib import Path
 from typing import Any
 
 from homeassistant.components import websocket_api
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import dump
 import voluptuous as vol
 
-from . import controls
+from . import connect_hints, controls
 from .bindings import ON_OFF, TWO_STATE, async_values, numeric_keys, parse_bindings, shape_of, unit_converted, unit_of
 from .const import DOMAIN
 from .files import FILE_BROKEN, FILES, SIDECAR, SIDECAR_SCHEMA
@@ -69,16 +69,27 @@ def read(text: str, state: dict[str, Any] | None = None) -> tuple[dict[str, Any]
         except PortsError as err:
             raise ConnectError("bad_needs", f"/{NEEDS}{err.path}" if err.path else err.code) from err
     ports = legacy_ports(document, state or {})
+    keys, verb_hints = connect_hints.read(document)
+    for port in ports:
+        hint = keys.get(port["key"], {})
+        port |= {k: hint[k] for k in ("unit", "range") if k in hint}
     taken = {p["key"] for p in ports}
     verbs = sorted(v for v in emit_verbs(document) if v not in taken and not controls.is_name(v))
-    ports += [{"key": v, "direction": "out", "domain": "*", "required": False} for v in verbs]
+    for v in verbs:
+        span = verb_hints.get(v, {}).get("range")
+        ports.append(
+            {"key": v, "direction": "out", "domain": "*", "required": False, **({"range": span} if span else {})}
+        )
     return document, ports, "document"
 
 
-def _button_candidates(hass: HomeAssistant, port: dict[str, Any], picked: set[str]) -> tuple[list[dict], str | None]:
-    """The controls a button could run: `<entity>.<control>` of entities that offer the wanted control now (any of
-    their controls when the need names none), and the one picked by itself: a single non-safety entity, or the one
-    a value of the screen already reads."""
+def _button_candidates(
+    hass: HomeAssistant, port: dict[str, Any], picked: set[str], hint: dict[str, Any], sends: set[bool]
+) -> tuple[list[dict], str | None]:
+    """The controls a button could run, `<entity>.<control>`: every entity that offers the wanted control now (any of
+    its controls when the need names none), best fit first and none left out, for the person searches the whole list.
+    A button that sends no value (`sends` {False}) is offered no control that needs one. Picked by itself: a single
+    non-safety entity, or the one a value of the screen already reads."""
     domain, wanted = port["domain"], port.get("control")
     states = hass.states.async_all(domain) if domain != "*" else hass.states.async_all()
     out = []
@@ -87,23 +98,54 @@ def _button_candidates(hass: HomeAssistant, port: dict[str, Any], picked: set[st
         if not has or (wanted and wanted not in has):
             continue
         safety = controls.safety_of(st.entity_id, st.attributes.get("device_class")) is not None
-        names = [wanted] if wanted else has
+        names = _runnable(st, [wanted] if wanted else has, sends)
+        if not names:
+            continue
+        run = [f"{st.entity_id}.{c}" for c in names]
         out.append(
             {
                 "entity_id": st.entity_id,
                 "name": st.name,
                 "state": st.state[:64],
                 "safety": safety,
-                "controls": [f"{st.entity_id}.{c}" for c in names],
+                "controls": run,
+                "score": connect_hints.button_score(port["key"], hint, st.entity_id, st.name, run),
             }
         )
-    out.sort(key=lambda c: (c["entity_id"] not in picked, c["entity_id"]))
+    out.sort(key=lambda c: (c["entity_id"] not in picked, -c["score"], c["name"].lower(), c["entity_id"]))
     safe = [c for c in out if not c["safety"]]
-    out = out[:24]
     near = [c for c in safe if c["entity_id"] in picked]
     one = near if len(near) == 1 else safe if len(safe) == 1 and domain != "*" else []
     auto = one[0]["controls"][0] if one and wanted else None
     return out, auto
+
+
+def _runnable(st: State, names: list[str], sends: set[bool]) -> list[str]:
+    """`names` as a button can run them: a choice with each of its words, and no ranged control for a button that only
+    presses; a slider's ranged ones first."""
+    ranged, choices = controls._ranges(st.domain), controls._choices(st.domain)
+    out: list[str] = []
+    for name in names:
+        if (row := choices.get(name)) is not None:
+            out += [f"{name}.{word}" for word in list(controls._words(st, row))[::-1][: controls.WORDS]]
+        elif name not in ranged or sends != {False}:
+            out.append(name)
+    return sorted(out, key=lambda n: n not in ranged) if sends == {True} else out
+
+
+def _temperatures(
+    hass: HomeAssistant, port: dict[str, Any], found: list[dict], area: str | None, places: Places
+) -> list:
+    """Suggestions for a value the screen shows in degrees: only what reports a temperature."""
+    keep = []
+    for c in found:
+        st = hass.states.get(c["entity_id"])
+        if st and (st.attributes.get("unit_of_measurement") in connect_hints.TEMPERATURE or st.domain == "climate"):
+            keep.append(c)
+    if keep:
+        return keep
+    sensors = {**port, "domain": "sensor", "device_class": "temperature"}
+    return candidates(hass, sensors, area, places)[0]
 
 
 def _span(hass: HomeAssistant, entity_id: str, attribute: str | None) -> list[float] | None:
@@ -147,9 +189,25 @@ def _control_shape(hass: HomeAssistant, port: dict[str, Any], name: str) -> dict
     return name
 
 
-def _bare(spec: Any) -> bool:
-    """An entity id as the sheet sends a pick: no attribute, no shape yet."""
-    return isinstance(spec, str) and spec.count(".") == 1
+def _unshaped(spec: Any) -> bool:
+    """A pick the sheet sent that has no unit or scale yet: an entity id, or one with the attribute the person chose.
+    `{"entity_id"}` alone is the person's choice of the state itself."""
+    if isinstance(spec, str):
+        return spec.count(".") in (1, 2)
+    return isinstance(spec, dict) and set(spec) == {"entity_id", "attribute"}
+
+
+def _fitted(hass: HomeAssistant, port: dict[str, Any], spec: Any, numeric: bool) -> dict[str, Any] | str:
+    """A pick as the screen reads it: the attribute meant (a light's brightness for a level), its unit and scale."""
+    if isinstance(spec, dict):
+        entity_id, attribute = spec["entity_id"], spec["attribute"]
+    else:
+        domain, _, rest = spec.partition(".")
+        entity, _, attribute = rest.partition(".")
+        entity_id = f"{domain}.{entity}"
+    if not attribute and (st := hass.states.get(entity_id)) is not None:
+        attribute = connect_hints.attribute_for(port, st, numeric) or ""
+    return proposed(hass, {**port, "attribute": attribute} if attribute else port, entity_id)
 
 
 def _entity_of(spec: Any) -> str | None:
@@ -173,23 +231,36 @@ def check(
     changed the sheet (`propose` false), so a need or button they left out stays out. A device the person picked gets
     the unit or scale the screen asks for."""
     area, places = panel_area(hass, panel_id), Places(hass)
+    key_hints, verb_hints = connect_hints.read(document)
+    numeric = numeric_keys(document)
+    sends: dict[str, set[bool]] = {}
+    for e in controls.emits(document):
+        sends.setdefault(e.verb, set()).add(e.valued)
     values, buttons = dict(mapping.get("values") or {}), dict(mapping.get("controls") or {})
     needs, found_buttons = [], []
     for port in (p for p in ports if p["direction"] == "in"):
         found, auto = candidates(hass, port, area, places)
-        if port["key"] not in values and auto and propose:
-            values[port["key"]] = proposed(hass, port, auto)
-        elif _bare(values.get(port["key"])):
-            values[port["key"]] = proposed(hass, port, values[port["key"]])
-        needs.append({**port, "safety": is_safety_port(port), "candidates": found, "picked": port["key"] in values})
+        if port.get("unit") in connect_hints.TEMPERATURE:
+            found = _temperatures(hass, port, found, area, places)
+        key = port["key"]
+        if key not in values and auto and propose:
+            values[key] = _fitted(hass, port, auto, key in numeric)
+        elif _unshaped(values.get(key)):
+            values[key] = _fitted(hass, port, values[key], key in numeric)
+        near = key_hints.get(key, {}).get("near", "")
+        needs.append(
+            {**port, "safety": is_safety_port(port), "candidates": found, "picked": key in values, "near": near}
+        )
     picked = {e for e in map(_entity_of, values.values()) if e}
     for port in (p for p in ports if p["direction"] == "out"):
-        found, auto = _button_candidates(hass, port, picked)
+        hint = verb_hints.get(port["key"], {})
+        found, auto = _button_candidates(hass, port, picked, hint, sends.get(port["key"], set()))
         if port["key"] not in buttons and auto and propose_buttons and propose:
             buttons[port["key"]] = _control_shape(hass, port, auto)
         elif isinstance(buttons.get(port["key"]), str):
             buttons[port["key"]] = _control_shape(hass, port, buttons[port["key"]])
-        found_buttons.append({**port, "candidates": found})
+        words = {k: hint[k] for k in ("type", "text", "near") if hint.get(k)}
+        found_buttons.append({**port, "candidates": found, **words})
     listed = {p["key"] for p in ports if p["direction"] == "out"}
     findings = [
         {"code": "not_a_button", "level": "warning", "detail": f"{verb}: not a button of this screen, left out"}
@@ -245,7 +316,9 @@ def _bindings(
         st = hass.states.get(spec["entity_id"])
         if st is None:
             raise ConnectError("bad_mapping", f"{key}: {spec['entity_id']} is not in this home")
-        if spec.get("attribute") and spec["attribute"] not in st.attributes:
+        # a light that is off may report no brightness at all: what a control of its kind shows is its own all the same
+        shows = {r.key for r in controls._ranges(st.domain).values()}
+        if spec.get("attribute") and spec["attribute"] not in st.attributes and spec["attribute"] not in shows:
             raise ConnectError("bad_mapping", f"{key}: {spec['entity_id']} has no {spec['attribute']}")
         plain = not spec.get("attribute") and len(spec) == 1
         if plain and st.domain in TWO_STATE and key in numeric:  # 1 or 0 where the screen reads it as a number
@@ -442,6 +515,7 @@ async def ws_connect_check(
         document, ports, source = read(text, msg.get("state", side.get("state")))
         mapping = msg.get("mapping") or kept
         answer = check(hass, document, ports, mapping, msg.get("panel_id"), "connect" not in side, msg["propose"])
+        answer["kept"] = "connect" in side
         connection.send_result(
             msg["id"],
             answer | {"document": document, "source": source, "state": side.get("state") or {}, "text": text},

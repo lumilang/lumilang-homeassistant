@@ -588,9 +588,10 @@ class BindingSet:
         st = self.hass.states.get(b.entity_id)
         if st is None:
             return b.default
-        return convert(
-            b, st.attributes.get(b.attribute) if b.attribute else st.state, unit_of(self.hass, st, b.attribute)
-        )
+        raw = st.attributes.get(b.attribute) if b.attribute else st.state
+        if raw is None and b.attribute == "brightness" and b.shape and st.state == "off":
+            raw = 0  # a lamp that is off reports no brightness: a level on a screen's scale is 0 then (HA-145)
+        return convert(b, raw, unit_of(self.hass, st, b.attribute))
 
     @callback
     def async_start(self) -> dict[str, Any]:

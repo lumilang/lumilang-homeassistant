@@ -1,7 +1,8 @@
 /* Connect a screen made anywhere to this home's devices (R77, HA-145): what the panel shows now, a screen file, or a
  * pasted one. One row per need with the device that fills it (HA picks only one clear match, never a lock or alarm),
  * the range or unit HA fits, each button listed with the control it runs, a preview with the live values. Nothing runs
- * until "Allow these N and show": exactly the listed buttons are allowed; which device fills what stays in Home Assistant. */
+ * until "Allow and show", beside the count of buttons it allows: exactly the listed ones; which device fills what stays in
+ * Home Assistant. */
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ConnectButton, ConnectCheck, ConnectControl, ConnectMapping, ConnectSource, ConnectValue, Panel, StorePort } from "../api/types";
 import { useApp } from "../context";
@@ -13,6 +14,7 @@ import { snapshotsFor } from "../setup/Snapshots";
 import { CHECK_MS, defaultPanel } from "../store/AdoptSheet";
 import { PortRow } from "../store/PortRow";
 import { Dialog } from "../ui/Dialog";
+import { ButtonPicker, ReadPicker, words } from "./ConnectPickers";
 import { MAX_FILE } from "./DesignFiles";
 
 /** The entity a value or control names: `light.x` of `light.x.brightness` or `{entity_id}`/`{control}`. */
@@ -30,7 +32,7 @@ export function fitText(spec: ConnectValue | ConnectControl | undefined): string
 }
 
 export function ConnectSheet({ source, panels, onClose, onDone }: { source: ConnectSource | null; panels: Panel[]; onClose: () => void; onDone?: () => void }) {
-  const { t, api, boards } = useApp();
+  const { t, api, boards, toast } = useApp();
   const [text, setText] = useState("");
   const pasted = source === null;
   const from: ConnectSource | null = pasted ? (text.trim() ? { document: text } : null) : source;
@@ -73,7 +75,7 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
     paste(await file.text());
   };
   const change = (f: (m: ConnectMapping) => ConnectMapping) => { setTouched(true); setMapping((m) => f(m ?? { values: {}, controls: {} })); };
-  const pickValue = (key: string, entity: string) => change((m) => {
+  const pickValue = (key: string, entity: ConnectValue) => change((m) => {
     const values = { ...m.values };
     if (entity) values[key] = entity; else delete values[key];
     return { ...m, values };
@@ -102,9 +104,10 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
     try {
       const r = await api.connectScreen!({ ...from, panel_id: panel, name: name.trim() || docId || "screen", mapping, allow: allowed });
       const where = { panel: target?.name ?? panel, file: r.file };
-      setNote(!r.shown ? { bad: true, text: t("store.saved", { file: r.file, problem: r.problem ?? "" }) }
-        : !r.online ? { bad: true, text: t("adopt.done_offline", where) } : { bad: false, text: t("adopt.done", where) });
       onDone?.();
+      // Shown: said where it stays readable, and the sheet goes. Anything else keeps the sheet and says why.
+      if (r.shown && r.online) { toast(t("adopt.done", where)); onClose(); return; }
+      setNote(!r.shown ? { bad: true, text: t("store.saved", { file: r.file, problem: r.problem ?? "" }) } : { bad: true, text: t("adopt.done_offline", where) });
     } catch (e: any) {
       setNote({ bad: true, text: t("common.error", { reason: e?.message ?? String(e) }) });
     } finally { setBusy(false); }
@@ -115,24 +118,32 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
     const fit = fitText(spec);
     const port: StorePort = { ...n, auto: null, direction: "in" };
     const shows = check?.values[n.key];
+    const title = n.name_hint || n.near || words(n.key);
     return (
-      <PortRow key={n.key} port={port} value={entityOf(spec)} onChange={(eid) => pickValue(n.key, eid)}>
+      <PortRow key={n.key} port={port} title={title} value={entityOf(spec)} onChange={(eid) => pickValue(n.key, eid)}>
+        {spec && <ReadPicker entity={entityOf(spec)} spec={spec} label={title} onChange={(v) => pickValue(n.key, v)} />}
         {spec && (fit || shows !== undefined) && <p class="muted" data-fit={n.key} style={{ margin: 0 }}>
           {[fit && t("connect.fit", { what: fit }), shows !== undefined && shows !== null && t("connect.shows", { what: String(shows) })].filter(Boolean).join(" · ")}</p>}
       </PortRow>
     );
   };
+  /** A button by what a person sees on the screen: its own words, else what stands beside it, else its name. */
+  const buttonTitle = (b: ConnectButton): string => {
+    if (b.name_hint) return b.name_hint;
+    const kind = b.type === "slider" || b.type === "arc" ? "connect.slider_named" : "connect.button_named";
+    const own = b.text || (kind === "connect.slider_named" ? b.near : "");
+    if (!own) return b.near ? `${b.near}: ${words(b.key)}` : words(b.key);
+    const named = t(kind, { name: own });
+    return b.near && b.near !== own ? `${named} · ${b.near}` : named;
+  };
   const buttonRow = (b: ConnectButton) => {
     const now = controlOf(mapping?.controls[b.key]);
     const pick = b.candidates.find((c) => now.startsWith(`${c.entity_id}.`));
+    const title = buttonTitle(b);
     return (
       <div class="port-row" key={b.key} data-button={b.key}>
-        <div class="row wrap"><b>{b.name_hint || b.key}</b><code class="muted">{b.key}</code>{pick?.safety && <span class="chip warn">{t("connect.asks")}</span>}</div>
-        <select class="inp grow" aria-label={b.name_hint || b.key} value={now} onChange={(e) => pickButton(b.key, (e.currentTarget as HTMLSelectElement).value)}>
-          <option value="">{t("connect.not_allowed")}</option>
-          {now && !pick && <option value={now}>{now}</option>}
-          {b.candidates.flatMap((c) => c.controls.map((ctl) => <option value={ctl}>{c.name} · {ctl.slice(c.entity_id.length + 1)}</option>))}
-        </select>
+        <div class="row wrap"><b>{title}</b><code class="muted">{b.key}</code>{pick?.safety && <span class="chip warn">{t("connect.asks")}</span>}</div>
+        <ButtonPicker button={b} value={now} label={title} onChange={(c) => pickButton(b.key, c)} />
         {fitText(mapping?.controls[b.key]) && <p class="muted" style={{ margin: 0 }}>{t("connect.fit", { what: fitText(mapping?.controls[b.key]) })}</p>}
       </div>
     );
@@ -141,9 +152,10 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
   return (
     <Dialog wide title={t("connect.title")} onClose={onClose}
       footer={<>
+        {!!allowed.length && <span class="muted" role="status" style={{ marginRight: "auto" }}>{[t("connect.allow_count", { n: allowed.length }), target?.name].filter(Boolean).join(" · ")}</span>}
         <button class="btn text" onClick={onClose}>{t("common.close")}</button>
         <button class="btn" disabled={blocked} aria-busy={busy} onClick={run}>
-          {allowed.length ? t("connect.allow", { n: allowed.length, panel: target?.name ?? "" }) : t("connect.show", { panel: target?.name ?? "" })}
+          {allowed.length ? t("connect.allow") : target ? t("connect.show", { panel: target.name }) : t("connect.show_pick")}
         </button>
       </>}>
       <div class="adopt">
@@ -163,7 +175,7 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
             <div class="row wrap">
               {(pasted || !source?.panel_id) && <label class="fld grow"><span class="lbl">{t("adopt.panel")}</span>
                 <select value={panel} onChange={(e) => setPanel((e.currentTarget as HTMLSelectElement).value)}>
-                  {!panel && <option value="">{t("adopt.panel.choose")}</option>}
+                  {!panel && <option value="">{t("connect.panel_choose")}</option>}
                   {panels.map((p) => <option value={p.panel_id}>{reachable(p) ? p.name : t("adopt.panel.offline", { name: p.name })}</option>)}
                 </select>
               </label>}
@@ -181,9 +193,9 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
             <h3 class="sect">{t("connect.needs")}</h3>
             {!!check.needs.length && (() => {
               const n = check.needs.filter((p) => !!mapping?.values[p.key]).length;
-              return <p class="muted" role="status">{t(touched ? "connect.filled" : "connect.filled_by_ha", { n, total: check.needs.length })}</p>;
+              return <p class="muted" role="status">{t(touched || check.kept ? "connect.filled" : "connect.filled_by_ha", { n, total: check.needs.length })}</p>;
             })()}
-            {check.source === "document" && <p class="muted">{t("adopt.legacy")}</p>}
+            {check.source === "document" && !!check.needs.length && <p class="muted">{t("connect.legacy")}</p>}
             {!check.needs.length && <p class="muted">{t("adopt.no_ports")}</p>}
             {check.needs.map(needRow)}
             {!!check.findings.length && (
