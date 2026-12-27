@@ -477,3 +477,22 @@ async def test_a_press_is_its_own_pages(home: HomeAssistant, hass_ws_client: Any
     assert not (await b.receive_json())["success"]
     await home.async_block_till_done()
     assert not turned
+
+
+async def test_a_yes_from_another_page_opens_nothing(
+    home: HomeAssistant,  # noqa: F811
+    hass_ws_client: Any,
+    monkeypatch: Any,
+) -> None:
+    """Only the page that pressed can say yes: the question's own token, sent over another connection, is refused."""
+    monkeypatch.setattr(asking, "ASK_FOR", 0.5)
+    assert await async_setup_component(home, "cover", {})
+    toggled = async_mock_service(home, "cover", "toggle")
+    c, go = await shown(home, await hass_ws_client(home), [{"action": "cover.toggle", "target": GARAGE}])
+    other = await hass_ws_client(home)
+    await c.press(go)
+    token = (await c.until(lambda e: "confirm" in e))["confirm"]["id"]
+    await other.send_json_auto_id({"type": "lumilang/card/press", "session": SESSION, "confirm": token})
+    assert not (await other.receive_json())["success"]
+    await home.async_block_till_done()  # the question runs out with no yes
+    assert not toggled
