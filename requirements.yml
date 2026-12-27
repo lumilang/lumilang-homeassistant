@@ -783,6 +783,13 @@ requirements:
     projects: [ha]
     text: requirements/HA-118.md
 
+  - id: HA-130
+    title: "The brightness slider offers only levels the panel shows"
+    status: next
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-130.md
+
   - id: HA-132
     title: "A widget tile in the editor offers only what that widget can do"
     status: next
