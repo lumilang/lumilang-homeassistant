@@ -37,7 +37,7 @@ Two rules hold throughout:
 
 ## 1. Opening Displays
 
-The sidebar entry "Displays" (icon `mdi:tablet-dashboard`) opens the
+The sidebar entry "Displays" (the LumiLang mark, `lumilang:logo`) opens the
 Displays home. It has two sections:
 
 - **Designs.** Cards, one per design: a thumbnail of page 1 on its target board,
