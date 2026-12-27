@@ -37,7 +37,10 @@ export function sizeGlass(named: string): GlassSize | null {
 export function boardOf(entry: Pick<AssistEntry, "board"> | null, boards: Board[], fallback: Board): Board {
   const named = entry?.board;
   if (!named) return fallback;
-  const found = boards.find((b) => b.id === named) ?? boards.find((b) => `${b.w}x${b.h}` === named);
+  // Home Assistant names the glass it was drawn on, density included ("1280x720@294"): a catalogue board with that glass
+  // keeps its name, any other is drawn as a glass of its own at exactly that size and density (R73).
+  const found = boards.find((b) => b.id === named) ?? boards.find((b) => `${b.w}x${b.h}` === named)
+    ?? boards.find((b) => b.touch !== false && (b.color ?? "rgb565") === "rgb565" && `${b.w}x${b.h}@${b.dpi}${b.shape === "round" ? "-round" : ""}` === named);
   if (found) return found;
   const g = sizeGlass(named);
   return g ? customBoard(customId(g), g) : fallback;
@@ -283,6 +286,14 @@ export function ConnectAi() {
                 <button class="btn text" onClick={() => remove(entry)}><Icon name="delete-outline" />{t("assist.delete")}</button>
               </div>
               <div class={`cai-glass${entry.id === fresh ? " fresh" : ""}`} key={entry.id}>{glass({ entry: entry.id }, board)}</div>
+              {api.assistPreview && (() => {
+                // A panel draws the screen on its own glass: where that differs from the one the assistant drew for, say so (R73).
+                const target = onPanel.real.find((p) => p.panel_id === (onPanel.panel || onPanel.real[0]?.panel_id));
+                const d = target?.display;
+                if (!d?.w || !d.h || (d.w === board.w && d.h === board.h && (d.dpi ?? board.dpi) === board.dpi && (d.shape === "round") === (board.shape === "round"))) return null;
+                const args = { panel: target!.name, panel_size: `${d.w} × ${d.h}`, drawn: `${board.w} × ${board.h}`, drawn_dpi: String(board.dpi) };
+                return <p class="muted cai-hint" role="note">{d.dpi ? t("cai.panel_glass", { ...args, dpi: String(d.dpi) }) : t("cai.panel_glass_nodpi", args)}</p>;
+              })()}
               <p class="muted cai-hint">{t("assist.try_note")}</p>
             </>
           )}

@@ -94,6 +94,7 @@ class DocumentPreview(_Document, PreviewSession):
 
 
 # A size the cloud drew that is no catalogue board (lumilang-mcp's custom board): "WxH", "WxH@dpi", "-round", "-i1".
+# A bare size the MCP server offers is first read as the glass it drew it on (display.drawn_name).
 _SIZE = re.compile(r"^([1-9]\d{0,4})x([1-9]\d{0,4})(?:@([1-9]\d{0,3}))?(-round)?(?:-(rgb565|i1|l8))?$")
 SIZE_DPI = 160  # the cloud's density for a size given without one
 
@@ -111,17 +112,23 @@ def size_ref(named: str) -> dict[str, Any] | None:
         return None
 
 
+def _glass_of(key: str) -> tuple[int, int, int, str, bool, str]:
+    d = displays.BOARDS[key]
+    return (d.w, d.h, d.dpi, d.shape, d.touch, d.color)
+
+
 def _ref_of(entry: dict[str, Any], board: str | None) -> Any:
     """The board to draw on: the one asked for, else the entry's own (the cloud names a catalogue board by its id, and
     any other size it drew by that size), else the catalogue's board of the entry's size, else the first."""
-    for named in (board, entry.get("board")):
+    for named in (board, displays.drawn_name(entry.get("board"))):
         if named:
             try:
                 return board_ref(named)
             except vol.Invalid:
                 pass
             if isinstance(named, str) and named not in displays.CATALOGUE and (glass := size_ref(named)):
-                return glass
+                same = (glass["w"], glass["h"], glass["dpi"], glass["shape"], glass["touch"], glass["color"])
+                return next((key for key in displays.CATALOGUE if _glass_of(key) == same), glass)
     for key, glass in displays.BOARDS.items():
         if key in displays.CATALOGUE and f"{glass.w}x{glass.h}" == entry.get("board"):
             return key

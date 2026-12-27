@@ -28,7 +28,7 @@ blueprint:
       name: Asleep brightness
       default: 5
       selector:
-        number: {min: 0, max: 100, unit_of_measurement: "%"}
+        number: {min: 1, max: 100, unit_of_measurement: "%"}
     still:
       name: Dim after no motion for
       default: {minutes: 2}
@@ -50,7 +50,7 @@ actions:
     target:
       entity_id: !input brightness
     data:
-      value: "{{ awake if trigger.id == 'motion' else asleep }}"
+      value: "{{ awake if trigger.id == 'motion' else [asleep | int, 1] | max }}"
 variables:
   awake: !input awake
   asleep: !input asleep
