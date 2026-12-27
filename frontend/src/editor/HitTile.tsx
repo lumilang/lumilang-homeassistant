@@ -1,6 +1,9 @@
 import type { Box } from "../model/layout";
 import { Icon } from "../ui/Icon";
 
+/** A drawn tile at least this wide or tall (px) carries the remove control in its corner: its middle is then 26 px or more clear of it. */
+export const REMOVE_MIN = 140;
+
 export interface HitTileProps {
   index: number;
   /** Where the panel's renderer drew the tile (mm). */
@@ -52,7 +55,9 @@ export function HitTile(p: HitTileProps) {
     >
       {/* The renderer draws the grip on the corner; this is its 44 px hit area. */}
       {p.selected && !p.clipped && <span class="handle" aria-hidden="true" onPointerDown={p.onHandleDown} />}
-      {p.selected && p.onRemove && (
+      {/* Only on a tile roomy enough that a tap in its middle stays clear of it: a browser moves a finger's tap onto a
+          button near it, so on a small key (a bedside one) a tap to select would remove. There, Delete and the inspector's Remove. */}
+      {p.selected && p.onRemove && (box.w * s >= REMOVE_MIN || box.h * s >= REMOVE_MIN) && (
         <button class="tile-x" type="button" aria-label={p.removeLabel} title={p.removeLabel}
           onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); p.onRemove!(); }}><Icon name="delete-outline" /></button>
       )}

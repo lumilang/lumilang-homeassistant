@@ -483,15 +483,30 @@ describe("the editor", () => {
   });
 
   it("a selected tile has a remove control on its corner, undone like the Delete key (HA-122)", async () => {
+    const { HitTile, REMOVE_MIN } = await import("../src/editor/HitTile");
+    const noop = () => {};
+    const tile = (w: number, onRemove: () => void, h = w) => (
+      <HitTile index={0} box={{ x: 0, y: 0, w, h }} s={1} radius={0} label="Hall" selected tabbable clipped={false}
+        onPointerDown={noop} onClick={noop} onKeyDown={noop} onHandleDown={noop} onHover={noop} onRemove={onRemove} removeLabel="Remove Hall" />
+    ) as any;
+    // A small key (a bedside one) has none: a finger's tap in its middle would be moved onto the control.
+    const small = render(tile(REMOVE_MIN - 1, noop));
+    expect(small.container.querySelector(".tile-x")).toBeNull();
+    small.unmount();
+    const removed = vi.fn();
+    const big = render(tile(REMOVE_MIN, removed, 100)); // a wide, low grid tile keeps it
+    const x = big.container.querySelector(".tile-x") as HTMLButtonElement;
+    expect(x.getAttribute("aria-label")).toBe("Remove Hall");
+    fireEvent.click(x);
+    expect(removed).toHaveBeenCalledTimes(1);
+    big.unmount();
+    // In the editor, removing goes through the same path as Delete: one tile gone, Ctrl+Z brings it back.
     const api = nativeApi({ designs: [kitchen] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
     await drawn(2);
-    expect(document.querySelector(".tile-x")).toBeNull();
     fireEvent.click(tiles()[0]);
     await waitFor(() => expect(tiles()[0].classList.contains("sel")).toBe(true));
-    const x = tiles()[0].querySelector(".tile-x") as HTMLButtonElement;
-    expect(x.getAttribute("aria-label")).toMatch(/^Remove /);
-    fireEvent.click(x);
+    fireEvent.keyDown(tiles()[0], { key: "Delete" });
     await drawn(1);
     fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
     await drawn(2);
