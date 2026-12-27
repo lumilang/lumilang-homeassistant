@@ -89,7 +89,8 @@ def _button_candidates(
     """The controls a button could run, `<entity>.<control>`: every entity that offers the wanted control now (any of
     its controls when the need names none), best fit first and none left out, for the person searches the whole list.
     A button that sends no value (`sends` {False}) is offered no control that needs one. Picked by itself: a single
-    non-safety entity, or the one a value of the screen already reads."""
+    non-safety entity, or the one a value of the screen already reads; never one of an entity's words (a mode, a
+    source, an option), which the person chooses."""
     domain, wanted = port["domain"], port.get("control")
     states = hass.states.async_all(domain) if domain != "*" else hass.states.async_all()
     out = []
@@ -116,7 +117,8 @@ def _button_candidates(
     safe = [c for c in out if not c["safety"]]
     near = [c for c in safe if c["entity_id"] in picked]
     one = near if len(near) == 1 else safe if len(safe) == 1 and domain != "*" else []
-    auto = one[0]["controls"][0] if one and wanted else None
+    chooses = bool(one) and wanted in controls._choices(one[0]["entity_id"].partition(".")[0])
+    auto = one[0]["controls"][0] if one and wanted and not chooses else None
     return out, auto
 
 
@@ -136,14 +138,16 @@ def _runnable(st: State, names: list[str], sends: set[bool]) -> list[str]:
 def _temperatures(
     hass: HomeAssistant, port: dict[str, Any], found: list[dict], area: str | None, places: Places
 ) -> list:
-    """Suggestions for a value the screen shows in degrees: only what reports a temperature."""
+    """Suggestions for a value the screen shows in degrees: only what reports a temperature. A need for some other
+    domain with none keeps what it had."""
     keep = []
     for c in found:
         st = hass.states.get(c["entity_id"])
-        if st and (st.attributes.get("unit_of_measurement") in connect_hints.TEMPERATURE or st.domain == "climate"):
+        states = st and st.domain in ("climate", "water_heater", "weather")  # their unit is Home Assistant's
+        if st and (states or st.attributes.get("unit_of_measurement") in connect_hints.TEMPERATURE):
             keep.append(c)
-    if keep:
-        return keep
+    if keep or port["domain"] not in ("*", "sensor"):
+        return keep or found
     sensors = {**port, "domain": "sensor", "device_class": "temperature"}
     return candidates(hass, sensors, area, places)[0]
 

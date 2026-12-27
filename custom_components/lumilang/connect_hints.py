@@ -43,12 +43,20 @@ def _sign(text: Any) -> str:
     return text.strip()[:8] if isinstance(text, str) and "{" not in text else ""
 
 
-def _beside(siblings: list[Any], node: dict[str, Any]) -> str:
-    """The fixed words of the nearest label before a node in its row, else of the first one in it."""
-    labels = [s for s in siblings if isinstance(s, dict) and s.get("type") == "label" and s is not node]
-    at = next((i for i, s in enumerate(siblings) if s is node), 0)
-    before = [s for s in siblings[:at] if s in labels]
-    return next((w for s in [*reversed(before), *labels] if (w := _words(s.get("text")))), "")
+def _beside(siblings: list[Any]) -> list[str]:
+    """For each node of a row, the fixed words of the nearest label before it that has some, else of the first label
+    after it. One pass each way: a file from elsewhere may hold thousands in one row."""
+    words = [_words(s.get("text")) if isinstance(s, dict) and s.get("type") == "label" else "" for s in siblings]
+    out, last = [], ""
+    for own in words:
+        out.append(last)
+        last = own or last
+    later = ""
+    for i in range(len(words) - 1, -1, -1):
+        if not out[i]:  # nothing before it: the nearest after it is the row's first
+            out[i] = later
+        later = words[i] or later
+    return out
 
 
 def _range(*sources: Any) -> list[float] | None:
@@ -73,12 +81,13 @@ def read(document: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str,
 
         def visit(parent: dict[str, Any], prefix: str = prefix) -> None:
             children = parent.get("children")
-            for node in children if isinstance(children, list) else []:
+            row = children if isinstance(children, list) else []
+            for node, near in zip(row, _beside(row), strict=True):
                 if isinstance(node, dict):
-                    one(node, children, prefix)
+                    one(node, near, prefix)
 
-        def one(node: dict[str, Any], siblings: list[Any], prefix: str) -> None:
-            text, near = node.get("text"), _beside(siblings, node)
+        def one(node: dict[str, Any], near: str, prefix: str) -> None:
+            text = node.get("text")
             if isinstance(text, str):
                 for holder in _HOLDER.findall(text):
                     if m := re.match(r"\{\s*([A-Za-z_][\w.]*)", holder):
@@ -128,8 +137,13 @@ def attribute_for(port: dict[str, Any], st: State, numeric: bool) -> str | None:
         dims = "brightness" in attrs or any(m != "onoff" for m in modes)
         return "brightness" if (share or level) and dims else None
     if st.domain in ("climate", "water_heater", "weather"):
-        current = st.domain == "weather" or words & {"current", "room", "actual", "inside", "indoor", "measured", "now"}
-        aim = "current_temperature" if current and st.domain != "weather" else "temperature"
+        current = words & {"current", "room", "actual", "inside", "indoor", "outside", "measured", "now"}
+        if words & {"humidity", "humid", "hum"}:
+            aim = "humidity" if st.domain == "weather" or not current else "current_humidity"
+        elif unit in TEMPERATURE or words & {"temp", "temperature", "target", "setpoint"}:
+            aim = "current_temperature" if current and st.domain != "weather" else "temperature"
+        else:
+            return None
         return aim if aim in attrs else None
     want = {"cover": "current_position", "fan": "percentage", "humidifier": "humidity", "media_player": "volume_level"}
     name = want.get(st.domain)

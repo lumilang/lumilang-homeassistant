@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/pr
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ConnectCheck, ConnectMapping, Panel } from "../src/api/types";
 import { App } from "../src/context";
+import { controlLabel } from "../src/home/ConnectPickers";
 import { ConnectSheet, fitText } from "../src/home/ConnectSheet";
 import { ChangeDesign } from "../src/home/PanelRow";
 import { translator } from "../src/i18n";
@@ -116,6 +117,12 @@ describe("Connect a screen to this home's devices (HA-145)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Connect night" }));
     expect(onConnect).toHaveBeenCalledWith("night.lumi.json");
     expect(screen.queryByRole("button", { name: "Connect shop" })).toBeNull();
+  });
+
+  it("names every control, a choice's too, and one the catalogue lacks by its own words", () => {
+    const t = translator("en");
+    expect(controlLabel(t, "option.eco_mode")).toBe("Option: eco mode");
+    expect(controlLabel(t, "new_thing")).toBe("new thing");
   });
 
   it("says how a device's number is fitted", () => {

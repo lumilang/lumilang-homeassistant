@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import time
 
+from homeassistant.core import State
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.setup import async_setup_component
 from homeassistant.util.yaml import parse_yaml
@@ -14,8 +16,8 @@ import pytest
 from pytest_homeassistant_custom_component.common import async_capture_events
 import voluptuous as vol
 
-from custom_components.lumilang import controls, screen_connect, studio
-from custom_components.lumilang.bindings import Shape, async_values, parse_bindings, shape_of
+from custom_components.lumilang import connect_hints, controls, screen_connect, studio
+from custom_components.lumilang.bindings import BindingSet, Shape, async_values, parse_bindings, shape_of
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.files import SCREENS_DIR
 from custom_components.lumilang.relay import RelayError
@@ -219,6 +221,7 @@ async def test_allowed_buttons_run_shaped_and_nothing_else_runs(hass, house, cli
         allow=["lamp_set"],
         state={"door": "open", "lamp_level": 99},  # the author's samples
     )
+    assert got["success"], got
     result = got["result"]
     assert result["file"] == "night.lumi.json" and result["buttons"] == ["lamp_set"] and result["unmapped"] == ["door"]
     folder = Path(hass.config.path(*SCREENS_DIR))
@@ -414,3 +417,43 @@ async def test_a_lamps_level_and_a_target_temperature_are_read_and_half_sends_ha
     fire(hass, "up/lumilang/emit", {"doc": "lounge", "v": "lamp.dim", "value": 50})
     await hass.async_block_till_done()
     assert ran(calls)[-1] == ("light.turn_on", {"brightness": 127.5, "entity_id": "light.kitchen"})  # HA rounds it
+
+
+async def test_a_choice_is_never_picked_by_itself(hass, house, client):  # HA-145
+    hass.states.async_set("climate.office", "heat", {"hvac_modes": ["off", "heat"], "preset_modes": ["eco"]})
+    need = {"key": "mode", "direction": "out", "domain": "climate", "control": "hvac_mode"}
+    root = {"type": "button", "id": "mode", "text": "Mode", "on": {"tap": {"emit": "mode"}}}
+    document = {"lumilang": 1, "id": "office", "root": root}
+    document["_needs"] = {"format": 1, "ports": [need]}
+    got = await ws(client, "connect_check", document=json.dumps(document), panel_id="disp-b2")
+    assert got["success"], got
+    result = got["result"]
+    assert result["buttons"][0]["candidates"][0]["controls"], "the person can choose"
+    assert result["mapping"]["controls"] == {}, "and Home Assistant does not"
+
+
+async def test_only_a_value_in_degrees_reads_a_temperature(hass):  # HA-145
+    attrs = {"temperature": 20, "current_temperature": 19, "humidity": 50, "current_humidity": 45}
+    climate, weather = State("climate.a", "heat", attrs), State("weather.a", "sunny", attrs)
+
+    def of(st, key, **more):
+        return connect_hints.attribute_for({"key": key, **more}, st, True)
+
+    assert of(climate, "set_temp") == "temperature" and of(climate, "room_temp") == "current_temperature"
+    assert of(climate, "room_humidity", unit="%") == "current_humidity"
+    assert of(weather, "outside_humidity", unit="%") == "humidity"
+    assert of(climate, "heating") is None and of(weather, "rain") is None
+
+
+async def test_a_long_row_of_labels_is_read_at_once(hass):  # HA-145
+    labels = [{"type": "label", "text": f"Room {n} {{t{n}}}"} for n in range(8000)]
+    started = time.monotonic()
+    keys, _ = connect_hints.read({"lumilang": 1, "root": {"type": "col", "children": labels}})
+    assert time.monotonic() - started < 2 and keys["t1"]["near"] == "Room 1"
+
+
+async def test_a_lamp_that_is_off_reads_zero_without_a_scale(hass):  # HA-145
+    hass.states.async_set("light.a", "off", {"supported_color_modes": ["brightness"]})
+    bound = BindingSet(hass, parse_bindings(hass, {"level": "light.a.brightness"}), lambda _c: None, (480, 480))
+    assert bound.async_start()["level"] == 0
+    bound.async_stop()

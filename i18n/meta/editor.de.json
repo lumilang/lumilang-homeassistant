@@ -6876,5 +6876,45 @@
     "sha": "0e570ca6fabe",
     "review": "machine",
     "by": "claude-sonnet-5-6"
+  },
+  "connect.ctl.option": {
+    "sha": "45aaacba7ea1",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "connect.ctl.operation_mode": {
+    "sha": "5e23ec6a300d",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "connect.ctl.position_up": {
+    "sha": "2a0c740062c2",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "connect.ctl.position_down": {
+    "sha": "b825201c5853",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "connect.ctl.tilt_position_up": {
+    "sha": "b75c4ef7f7ee",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "connect.ctl.tilt_position_down": {
+    "sha": "dd809816f15f",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "connect.ctl.volume_level_up": {
+    "sha": "631a353356c3",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "connect.ctl.volume_level_down": {
+    "sha": "87c4e2d8573b",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
   }
 }
