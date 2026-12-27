@@ -776,6 +776,13 @@ requirements:
     depends_on: [HA-17, HA-18, HA-33, HA-110]
     text: requirements/HA-117.md
 
+  - id: HA-118
+    title: "Home Assistant shows the LumiLang mark for the integration and for its Displays sidebar entry"
+    status: done
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-118.md
+
   - id: HA-131
     title: "When the time stays at the top of a screen after its clock tiles are removed, the editor says it is the header and where it is turned off"
     status: next
