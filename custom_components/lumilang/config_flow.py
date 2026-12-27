@@ -422,6 +422,8 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Which room, and a name: the room's devices are the panel's first screen. A panel that shows a code by now
         has left the server it was found on: its code adds it, and this step would add one that never answers."""
+        if self.cur_step is not None:  # a person has opened it: Home Assistant marks that itself from 2026.3 on
+            self.context["dismiss_protected"] = True
         if (announce := self._showing().get(self._announce["id"])) is not None:
             await self._async_announced(announce, TRANSPORT_WS, None)
             return await self.async_step_join()
