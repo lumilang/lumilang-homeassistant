@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
+from unittest.mock import patch
 
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
@@ -17,7 +19,7 @@ from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_mqtt_message
 
-from custom_components.lumilang import mqtt_codec as codec, seen, wslink
+from custom_components.lumilang import config_flow, discovery_lan, mqtt_codec as codec, seen, wslink
 from custom_components.lumilang.config_flow import parse_announce
 from custom_components.lumilang.const import (
     CONF_ANNOUNCE,
@@ -31,6 +33,7 @@ from custom_components.lumilang.const import (
 from custom_components.lumilang.transport import HaMqttTransport, WsTransport
 
 from .conftest import ANNOUNCE, added, fire
+from .test_lan_join import NEW, _try, cards, guest  # noqa: F401  (guest: the fixture)
 from .wslink_wire import PID, login, publish, until
 
 BROKER_FILES = {"wslink.py", "wslink_broker.py"}
@@ -98,6 +101,160 @@ async def test_a_panel_on_home_assistants_own_server_waits_for_the_persons_add(h
     assert flow["step_id"] == "confirm" and flow["context"]["source"] == config_entries.SOURCE_MQTT
     result = await hass.config_entries.flow.async_configure(flow["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY and result["data"][CONF_TRANSPORT] == TRANSPORT_HA
+
+
+# --- a panel that leaves the person's own server for the code on its glass (PROV-5, SEC-36) ---------------------------
+
+
+async def _on_the_persons_server(hass) -> str:
+    """Its card from Home Assistant's own MQTT."""
+    async_fire_mqtt_message(hass, f"disp/{NEW}/up/announce", json.dumps({**ANNOUNCE, "id": NEW, "remote": True}))
+    await hass.async_block_till_done()
+    (flow,) = cards(hass)
+    assert (flow["step_id"], flow["context"]["source"]) == ("confirm", config_entries.SOURCE_MQTT)
+    return flow["flow_id"]
+
+
+async def _shows_a_code(hass, guest) -> Any:  # noqa: F811
+    panel = await guest()
+    await panel.open()
+    await panel.join()
+    await until(lambda: hass.data[discovery_lan.LAN].showing())
+    await hass.async_block_till_done()
+    return panel
+
+
+async def test_its_code_card_takes_the_place_of_the_servers(hass, mqtt_mock, broker, guest):  # noqa: F811
+    await _on_the_persons_server(hass)
+    panel = await _shows_a_code(hass, guest)
+    (flow,) = cards(hass)
+    assert flow["step_id"] == "join"
+    result, _body = await _try(hass, flow["flow_id"], panel.code, panel)
+    assert result["type"] is FlowResultType.CREATE_ENTRY and result["data"][CONF_TRANSPORT] == TRANSPORT_WS
+    assert result["data"][CONF_LOGIN] and not cards(hass)
+
+
+async def test_back_on_its_server_it_is_offered_again(hass, mqtt_mock, broker, guest):  # noqa: F811
+    """Home Assistant's MQTT opens no second card for an announce it has read before."""
+    await _on_the_persons_server(hass)
+    panel = await _shows_a_code(hass, guest)
+    await panel.close()
+    async_fire_mqtt_message(hass, f"disp/{NEW}/up/status", "offline")  # its will: it left that server
+    hass.data[discovery_lan.LAN].drop(NEW)
+    await hass.async_block_till_done()
+    assert not cards(hass)
+    async_fire_mqtt_message(hass, f"disp/{NEW}/up/announce", json.dumps({**ANNOUNCE, "id": NEW, "remote": True}))
+    await hass.async_block_till_done()
+    assert [flow["step_id"] for flow in cards(hass)] == ["confirm"]
+
+
+@pytest.mark.parametrize("ends", ["drop", "_lapse"])
+async def test_back_on_its_server_before_its_code_is_over_it_is_offered_again(hass, mqtt_mock, broker, guest, ends):  # noqa: F811
+    """A power cut: it is announced there while its code's card still stands, and that card ends later."""
+    await _on_the_persons_server(hass)
+    panel = await _shows_a_code(hass, guest)
+    await panel.close()
+    async_fire_mqtt_message(hass, f"disp/{NEW}/up/announce", json.dumps({**ANNOUNCE, "id": NEW, "remote": True}))
+    await hass.async_block_till_done()
+    assert [flow["step_id"] for flow in cards(hass)] == ["join"]
+    lan = hass.data[discovery_lan.LAN]
+    if ends == "_lapse":  # its code ran out: the card outlives it by a window
+        lan._lapse(NEW)
+        lan._forget_lapsed(NEW)
+    else:
+        lan.drop(NEW)
+    await hass.async_block_till_done()
+    assert [flow["step_id"] for flow in cards(hass)] == ["confirm"]
+
+
+async def test_a_guest_under_its_id_does_not_take_its_card_away(hass, mqtt_mock, broker, guest):  # noqa: F811
+    """The panel never left its server and sends nothing more; it is offered again unless that server says it is off."""
+    await _on_the_persons_server(hass)
+    for status, left in (("online", ["confirm"]), ("offline", [])):
+        async_fire_mqtt_message(hass, f"disp/{NEW}/up/status", status)
+        stranger = await _shows_a_code(hass, guest)
+        assert [flow["step_id"] for flow in cards(hass)] == ["join"]
+        await stranger.close()
+        hass.data[discovery_lan.LAN].drop(NEW)
+        await hass.async_block_till_done()
+        assert [flow["step_id"] for flow in cards(hass)] == left
+
+
+async def test_a_card_a_person_has_opened_is_not_closed(hass, mqtt_mock, broker, guest):  # noqa: F811
+    flow_id = await _on_the_persons_server(hass)
+    await hass.config_entries.flow.async_configure(flow_id)  # what opening it does
+    panel = await _shows_a_code(hass, guest)
+    result = await hass.config_entries.flow.async_configure(flow_id, {"name": "Hall"})
+    assert result["step_id"] == "join" and not added(hass)
+    result, _body = await _try(hass, flow_id, panel.code, panel)
+    assert result["type"] is FlowResultType.CREATE_ENTRY and result["data"][CONF_TRANSPORT] == TRANSPORT_WS
+
+
+async def test_its_card_outlasts_a_dialog_beside_it(hass, mqtt_mock, broker, guest):  # noqa: F811
+    """The open dialog keeps the code's card out, so the older card must still be there once it is cancelled."""
+    flow_id = await _on_the_persons_server(hass)
+    announce = {**ANNOUNCE, "id": NEW, "remote": True}
+    with patch.object(config_flow.LumiLangConfigFlow, "_async_on_mqtt", return_value={NEW: announce}):
+        dialog = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    await hass.config_entries.flow.async_configure(dialog["flow_id"], {CONF_PANEL_ID: NEW})
+    await _shows_a_code(hass, guest)
+    hass.config_entries.flow.async_abort(dialog["flow_id"])
+    assert [flow["flow_id"] for flow in cards(hass)] == [flow_id]
+    assert (await hass.config_entries.flow.async_configure(flow_id))["step_id"] == "join"
+
+
+async def test_a_watch_that_failed_is_tried_again(hass, mqtt_mock, broker):
+    sightings = hass.data[seen.SEEN]
+    sightings._transports.pop(TRANSPORT_HA, None)
+    with patch.object(HaMqttTransport, "async_subscribe", side_effect=HomeAssistantError("down")):
+        await seen.async_watch_ha(hass, HaMqttTransport(hass))
+    assert TRANSPORT_HA not in sightings._transports
+    await seen.async_watch_ha(hass, HaMqttTransport(hass))
+    async_fire_mqtt_message(hass, f"disp/{NEW}/up/status", "online")
+    await hass.async_block_till_done()
+    assert NEW in sightings._seen
+
+
+async def test_a_servers_late_announce_asks_for_the_code_too(hass, mqtt_mock, broker, guest):  # noqa: F811
+    """A retained announce read after the code is up: whichever card is first, it has the code's field, and it goes with
+    the code."""
+    panel = await _shows_a_code(hass, guest)
+    hass.config_entries.flow.async_abort(cards(hass)[0]["flow_id"])
+    async_fire_mqtt_message(hass, f"disp/{NEW}/up/announce", json.dumps({**ANNOUNCE, "id": NEW, "remote": True}))
+    await hass.async_block_till_done()
+    (flow,) = cards(hass)
+    assert (flow["step_id"], flow["context"]["source"]) == ("join", config_entries.SOURCE_MQTT)
+    await panel.close()
+    async_fire_mqtt_message(hass, f"disp/{NEW}/up/status", "offline")  # its will: it left that server
+    hass.data[discovery_lan.LAN].drop(NEW)
+    await hass.async_block_till_done()
+    assert not cards(hass)
+
+
+async def test_a_dialog_opened_before_the_code_asks_for_it(hass, mqtt_mock, broker, guest):  # noqa: F811
+    """The person's own dialog is not closed under them; its Submit asks for the code and adds nothing without it."""
+    announce = {**ANNOUNCE, "id": NEW, "remote": True}
+    with patch.object(config_flow.LumiLangConfigFlow, "_async_on_mqtt", return_value={NEW: announce}):
+        result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_PANEL_ID: NEW})
+    assert result["step_id"] == "confirm"
+    panel = await _shows_a_code(hass, guest)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "join" and not added(hass)
+    result, _body = await _try(hass, result["flow_id"], panel.code, panel)
+    assert result["type"] is FlowResultType.CREATE_ENTRY and result["data"][CONF_TRANSPORT] == TRANSPORT_WS
+
+
+async def test_one_added_after_it_left_its_server_pairs_under_its_entry(hass, mqtt_mock, broker, guest):  # noqa: F811
+    result = await hass.config_entries.flow.async_configure(await _on_the_persons_server(hass), {"name": "Hall"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY and result["data"][CONF_TRANSPORT] == TRANSPORT_HA
+    panel = await _shows_a_code(hass, guest)
+    (flow,) = cards(hass)
+    assert flow["step_id"] == "join_again"
+    result, _body = await _try(hass, flow["flow_id"], panel.code, panel)
+    assert result["reason"] == "join_renewed"
+    (entry,) = added(hass)
+    assert (entry.title, entry.data[CONF_TRANSPORT]) == ("Hall", TRANSPORT_WS) and entry.data[CONF_LOGIN]
 
 
 def test_home_assistants_mqtt_finds_these_panels():
