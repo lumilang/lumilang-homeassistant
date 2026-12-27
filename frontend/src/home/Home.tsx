@@ -174,7 +174,8 @@ export function Home() {
       {copyInto && <CopyLayoutDialog design={copyInto} designs={designs} onClose={() => setCopyInto(null)} />}
       {showOn && <ShowOnPanels design={showOn} panels={panels} onClose={() => setShowOn(null)} />}
       {change && <ChangeDesign panel={change} designs={designs} onClose={() => setChange(null)}
-        onPick={() => { setChange(null); setPicker({ panel_id: change.panel_id, area_id: change.area_id ?? null }); }} />}
+        onPick={() => { setChange(null); setPicker({ panel_id: change.panel_id, area_id: change.area_id ?? null }); }}
+        onConnect={api.connectCheck ? (file) => { setChange(null); setConnecting({ file, panel_id: change.panel_id }); } : undefined} />}
       {del && (
         <Dialog title={t("design.delete_title", { name: del.name })} onClose={() => setDel(null)} footer={<>
           <button class="btn text" onClick={() => setDel(null)}>{t("common.cancel")}</button>

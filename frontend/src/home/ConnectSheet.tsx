@@ -62,6 +62,16 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
     return () => { gone = true; clearTimeout(id); };
   }, [JSON.stringify(from), panel, JSON.stringify(mapping), touched]);
 
+  /** A new document: what was mapped for the last one is dropped, and Home Assistant proposes again. */
+  const paste = (value: string) => { setText(value); setMapping(null); setTouched(false); };
+  /** A `.lumi.json` or `.lumi.xml` file goes where pasted text would; one over the size a paste takes says so. */
+  const readFile = async (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    if (file.size > MAX_FILE) { setError(t("connect.file_big", { name: file.name })); return; }
+    paste(await file.text());
+  };
   const change = (f: (m: ConnectMapping) => ConnectMapping) => { setTouched(true); setMapping((m) => f(m ?? { values: {}, controls: {} })); };
   const pickValue = (key: string, entity: string) => change((m) => {
     const values = { ...m.values };
@@ -76,7 +86,7 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
 
   const allowed = Object.keys(mapping?.controls ?? {});
   const docId = typeof (check?.document as any)?.id === "string" ? (check!.document as any).id as string : "";
-  const newFile = pasted || !panels.find((p) => p.panel_id === source?.panel_id)?.file;
+  const newFile = pasted || (!source?.file && !panels.find((p) => p.panel_id === source?.panel_id)?.file);
   const errors = (check?.findings ?? []).filter((f) => f.level === "error");
   const target = panels.find((p) => p.panel_id === panel);
   const glass = target?.board ? boardById(boards, target.board) : boards[0];
@@ -141,7 +151,12 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
           <p class="muted" style={{ marginTop: 0 }}>{t("connect.body")}</p>
           {pasted && (
             <label class="fld"><span class="lbl">{t("connect.paste")}</span>
-              <textarea class="inp" rows={4} maxLength={MAX_FILE} value={text} onInput={(e) => { setText((e.currentTarget as HTMLTextAreaElement).value); setMapping(null); setTouched(false); }} />
+              <textarea class="inp" rows={4} maxLength={MAX_FILE} value={text} onInput={(e) => paste((e.currentTarget as HTMLTextAreaElement).value)} />
+            </label>
+          )}
+          {pasted && (
+            <label class="fld"><span class="lbl">{t("connect.file")}</span>
+              <input type="file" accept=".json,.xml,application/json,text/xml,application/xml" onChange={(e) => void readFile(e.currentTarget as HTMLInputElement)} />
             </label>
           )}
           {(pasted || !source?.panel_id || newFile) && (
@@ -164,6 +179,10 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
               <p class="muted" role="note">{t("connect.only_these")}</p>
             </>}
             <h3 class="sect">{t("connect.needs")}</h3>
+            {!!check.needs.length && (() => {
+              const n = check.needs.filter((p) => !!mapping?.values[p.key]).length;
+              return <p class="muted" role="status">{t(touched ? "connect.filled" : "connect.filled_by_ha", { n, total: check.needs.length })}</p>;
+            })()}
             {check.source === "document" && <p class="muted">{t("adopt.legacy")}</p>}
             {!check.needs.length && <p class="muted">{t("adopt.no_ports")}</p>}
             {check.needs.map(needRow)}
