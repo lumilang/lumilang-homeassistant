@@ -237,7 +237,9 @@ async def test_allowed_buttons_run_shaped_and_nothing_else_runs(hass, house, cli
     assert sent["lamp_level"] == 50
     assert side["connect"]["inputs"] == ["door", "lamp_level", "temp"]
     assert "door" in sent and sent["door"] is None, "a need left unconnected is missing, never its sample"
-    await tap(hass, "lamp")  # shown, not allowed
+    await tap(hass, "lamp")  # shown, not allowed: the panel says so
+    hass.config_entries.async_entries(DOMAIN)[0].runtime_data.asks.end()
+    await hass.async_block_till_done()
     await tap(hass, "other")
     await tap(hass, "lamp_set", value=40)
     assert ran(calls) == [("light.turn_on", {"entity_id": "light.bedroom", "brightness": 102})]
@@ -255,6 +257,8 @@ async def test_a_changed_device_stops_its_button_and_raises_a_repair(hass, house
     await panel_entry.runtime_data.async_show_file("night.lumi.json")
     await tap(hass, "lamp")
     assert not ran(calls)
+    panel_entry.runtime_data.asks.end()
+    await hass.async_block_till_done()
     issue = ir.async_get(hass).async_get_issue(DOMAIN, f"buttons_stopped.{panel_entry.entry_id}")
     assert issue is not None and issue.translation_placeholders["buttons"] == "lamp"
     again = (await ws(client, "connect_check", file="night.lumi.json", panel_id="disp-b2"))["result"]
@@ -414,3 +418,23 @@ async def test_a_lamps_level_and_a_target_temperature_are_read_and_half_sends_ha
     fire(hass, "up/lumilang/emit", {"doc": "lounge", "v": "lamp.dim", "value": 50})
     await hass.async_block_till_done()
     assert ran(calls)[-1] == ("light.turn_on", {"brightness": 127.5, "entity_id": "light.kitchen"})  # HA rounds it
+
+
+async def test_what_does_nothing_is_dimmed_and_says_so_when_tapped(  # HA-144
+    hass, full_home, client, calls, mqtt_mock
+):
+    mapping = {"values": {"lamp_level": "light.kitchen"}, "controls": {"lamp.dim": "light.kitchen.brightness"}}
+    sent = await ws(
+        client, "connect", document=LOUNGE_TEXT, panel_id="disp-b2", name="Lounge", mapping=mapping, allow=["lamp.dim"]
+    )
+    assert sent["success"], sent
+    doc = json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0])
+    nodes = {n.get("id") or n.get("text"): n for row in doc["root"]["children"] for n in row["children"]}
+    faded = {"opacity": 40}
+    assert nodes["door"]["style"] == faded and nodes["more"]["style"] == faded, "a button nobody allowed"
+    assert nodes["Heating {set_temp} °C"]["style"] == faded, "a value nothing feeds"
+    assert "style" not in nodes["dim"] and "style" not in nodes["{lamp_level} %"], "what is connected is as designed"
+    before = len(ran(calls))
+    await tap(hass, "entrance.unlock", doc="lounge")
+    asked = json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0])
+    assert asked["id"] == "ha.ask" and "Connect this button" in json.dumps(asked) and len(ran(calls)) == before

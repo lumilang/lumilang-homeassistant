@@ -3,12 +3,13 @@ which attribute of a picked entity fills it. Pure reading of the document; nothi
 
 from __future__ import annotations
 
+import copy
 import re
 from typing import Any
 
 from homeassistant.core import State
 
-from .lumilang import _instances, _scoped, _walk
+from .lumilang import _instances, _scoped, _walk, keys_in
 
 UNITS = ("°C", "°F", "%")
 TEMPERATURE = ("°C", "°F")
@@ -169,3 +170,53 @@ def button_score(verb: str, hint: dict[str, Any], entity_id: str, name: str, con
     want = _CONTROL.get(last, last)
     fits = any(c.rsplit(".", 1)[-1] == want or (want.startswith("_") and c.endswith(want)) for c in controls)
     return score + 3 * fits if score or fits else 0
+
+
+DIMMED = 40  # the opacity of a part that does nothing or reads nothing
+
+
+def _acts(node: dict[str, Any], prefix: str) -> list[tuple[str | None, bool]]:
+    """(the verb, whether it also changes the screen itself) of each thing a node does."""
+    on, out = node.get("on"), []
+    for trigger, action in on.items() if isinstance(on, dict) else []:
+        for it in action.values() if trigger == "swipe" and isinstance(action, dict) else [action]:
+            verb = it if isinstance(it, str) else it.get("emit") if isinstance(it, dict) else None
+            local = isinstance(it, dict) and "set" in it
+            out.append((_scoped(prefix, verb) if isinstance(verb, str) else None, local))
+    return out
+
+
+def _reads(node: dict[str, Any]) -> set[str]:
+    value = node.get("value")
+    found = set(keys_in(node["text"])) if isinstance(node.get("text"), str) else set()
+    if isinstance(value, dict) and isinstance(value.get("$"), str):
+        found.add(value["$"])
+    elif isinstance(value, str):
+        found |= set(keys_in(value))
+    return found
+
+
+def mark(document: dict[str, Any], live: set[str], unbound: set[str]) -> tuple[dict[str, Any], set[str]]:
+    """The document as the panel gets it: a control whose every verb is outside `live`, and a part that reads only
+    `unbound` keys, dimmed; and the verbs of the dimmed controls. The root and component definitions stay as they are."""
+    # @req HA-145 @req HA-144
+    out = copy.deepcopy(document)
+    dead: set[str] = set()
+
+    def visit(node: Any, root: bool) -> None:
+        if not isinstance(node, dict):
+            return
+        acts, reads = _acts(node, ""), _reads(node)
+        idle = bool(acts) and all(verb not in live and not local for verb, local in acts)
+        if idle:
+            dead.update(verb for verb, _ in acts if verb)
+        unfed = not acts and bool(reads) and reads <= unbound
+        children = node.get("children")
+        if (idle or unfed) and not root and not children:
+            style = node.get("style")
+            node["style"] = {**(style if isinstance(style, dict) else {}), "opacity": DIMMED}
+        for child in children if isinstance(children, list) else []:
+            visit(child, False)
+
+    visit(out.get("root"), True)
+    return out, dead

@@ -318,7 +318,7 @@ def _connect_state(panel: Any) -> dict[str, int] | None:
     sent), and how many buttons the studio proposed that wait for the person's allowance (R77); None otherwise."""
     screen = panel.screen or {}
     if screen.get("file"):
-        return {"waiting": 0}
+        return {"waiting": 0, **({"idle": len(panel.idle)} if panel.idle else {})}
     studio = screen.get("studio_mapping")
     if isinstance(studio, dict):
         return {"waiting": len(studio.get("controls") or {})}

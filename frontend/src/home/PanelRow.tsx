@@ -74,6 +74,7 @@ export function PanelRow({ p, designs, onChange, onRemove, onConnect, device }: 
           <span>{design ? t("panel.shows", { design }) : t("panel.shows_room")}</span>
         </span>
         {!!p.connect?.waiting && <span class="row warn" role="status">{t("connect.waiting", { n: p.connect.waiting })}</span>}
+        {!!p.connect?.idle && <span class="row warn" role="status">{t("connect.idle", { n: p.connect.idle })}</span>}
       </span>
       <span class="pacts">
         {p.status === "attention" && <a class="btn text" href="/config/repairs" target="_top">{t("panel.repairs")}</a>}

@@ -42,6 +42,7 @@ import voluptuous as vol
 from . import (
     asking,
     assistant_document,
+    connect_hints,
     control,
     controls,
     display as displays,
@@ -290,6 +291,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._controls: dict[str, str] = {}  # a kept screen's verbs that name a control the person agreed to
         self._agreed: dict[str, dict[str, str]] = {}  # those controls' devices, by name (controls.judged)
         self._shapes: dict[str, Any] = {}  # a connected button's scale and unit, by verb (R77)
+        self.idle: set[str] = set()  # the verbs of the controls shown dimmed: a tap on one says why (HA-144)
         # The devices its design's own actions name, by verb (controls.judged_actions); None: no kept screen's.
         self._runs: dict[str, list[dict[str, str]]] | None = None
         self._operated: set[str] = set()  # the entities they named when it was shown: a short name dies with its entity
@@ -1153,6 +1155,10 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if emit.get("doc") == asking.DOC_ID:  # one that is over, or that a restart forgot: it runs nothing and goes
             self.hass.async_create_task(self._logged(self.async_restore_glass()), eager_start=True)
             return
+        if emit["v"] in self.idle and self.screen and emit.get("doc") == self.screen["document"].get("id"):
+            self.config_entry.async_create_background_task(
+                self.hass, self._logged(self.asks.async_notice("not_connected")), "lumilang notice"
+            )
         if emit["v"].startswith(SYSTEM_PREFIX):
             self.system_verbs_dropped += 1
             _LOGGER.warning(
@@ -1658,6 +1664,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 screen.spec, wait=wait, previous=previous, file=name, automatic=automatic, refresh=refresh
             )
         side = screen.sidecar or {}
+        inputs = (side.get("connect") or {}).get("inputs") or []
         return await self.async_show(
             screen.document,
             side.get("bindings"),
@@ -1671,11 +1678,25 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 "controls": (side.get("claim") or {}).get("controls"),
                 "runs": (side.get("claim") or {}).get("runs"),
                 "connect": (side.get("connect") or {}).get("controls"),
+                "unbound": sorted(set(inputs) - set(side.get("bindings") or {})),
             },
             file=name,
             automatic=automatic,
             refresh=refresh,
         )
+
+    def _marked(self, doc: dict[str, Any], extra: dict[str, Any], acting: set[str]) -> tuple[dict[str, Any], set[str]]:
+        """A connected screen, or a studio's whose buttons still wait, with what does nothing dimmed, so that it shows
+        (HA-144, HA-145); and the verbs of those controls. Any other screen as it is."""
+        allowed = extra.get("connect")
+        if not isinstance(allowed, dict) and "studio_mapping" not in extra:
+            return doc, set()
+        live = {*PAGE_VERBS, *acting}
+        for verb, it in (allowed or {}).items():
+            entity = ".".join(it["control"].split(".", 2)[:2])
+            if self.hass.states.get(entity) is not None and controls.identity(self.hass, entity) == it["device"]:
+                live.add(verb)
+        return connect_hints.mark(doc, live, set(extra.get("unbound") or ()))
 
     def _connect(self, allowed: Any, file: str | None) -> dict[str, Any]:
         """A connected screen's buttons the person allowed (R77): each verb runs its control, on the device it was
@@ -1935,6 +1956,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 f"the document holds old value forms at {left[0]}{more}: "
                 "write them as value strings (LumiLang's valuemigrate tool does)"
             )
+        if not (refresh or automatic):
+            self.asks.end_notice()
         shown, stands = self.screen, self._order.start(refresh or automatic)
         doc = await async_write_out(self.hass, source)
         if doc is not source:
@@ -1949,6 +1972,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             raise assistant_document.Refused(why)
         if WHILE_CAP in self.display.caps:
             doc = states_as_while(doc)
+        doc, idle = self._marked(doc, extra or {}, set(actions or {}))
         republish = republish and (previous != doc or self.screen is not shown)
         if spec := (extra or {}).get("spec"):  # its look goes with it, once it is known to go
             await self._async_send_theme(self._look_of(spec), self._style_of(spec))
@@ -1976,6 +2000,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if refused := sorted(set(named.values()) - self._agreed.keys()):
             _LOGGER.warning("%s: controls nobody agreed to when the screen was kept: %s", self.panel_id, refused)
         self._shapes = self._connect((extra or {}).get("connect"), file)
+        self.idle = idle - set(self._controls) - set(self._actions)
         self._operated = controls.entities(self.hass, self._controls)
         self._operated |= {it["entity_id"] for v in runs if self._runs for it in self._runs[v]}
         size = (self.display.w, self.display.h)
