@@ -38,7 +38,8 @@ import { byMode, idOf, lookOf, paired } from "../theme/custom";
 type SaveState = { s: "idle" } | { s: "saving" } | { s: "saved" } | { s: "error"; reason: string };
 /** A drag: what is dragged, the pointer, where it would land, and the tile drawn whole under the pointer (HA-61): a
  * picture of it cut from the glass (a palette row's: its size, with its name), `ox`/`oy` where the pointer holds it. */
-type Ghost = { url?: string; w: number; h: number; ox: number; oy: number };
+/** `k`: how much the picture was scaled down (fitGhost); aiming uses the tile's glass size, `w/k` × `h/k`. */
+type Ghost = { url?: string; w: number; h: number; ox: number; oy: number; k?: number };
 type Drag = { entity?: string; from?: number; x: number; y: number; target: DropTarget | null; ghost?: Ghost | null; landing?: Landing | null };
 /** A cell: [column, row] on a grid page, where a tile is placed (HA-50). */
 type Cell = [number, number];
@@ -91,6 +92,9 @@ const FINDING: Record<string, Key> = {
   binding_mismatch: "finding.binding_mismatch", binding_missing: "finding.binding_missing",
   binding_unavailable: "finding.binding_unavailable", binding_override: "finding.binding_override",
 };
+
+/** The largest drag picture, CSS px: a tile on a big glass still leaves the screen and its note in view. */
+const GHOST_MAX: [number, number] = [280, 160];
 
 export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => void }) {
   const app = useApp();
@@ -704,6 +708,11 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     const before = shownLaid.current, c = r && before ? ownCompile(r.design, 0) : null;
     return r && before && c ? landingOf(before, c.layout, r.index, from) : null;
   };
+  /** A ghost no bigger than GHOST_MAX: where one tile fills a page (bedside, one at a time) it would cover the screen. */
+  const fitGhost = (g: Ghost): Ghost => {
+    const k = Math.min(1, GHOST_MAX[0] / g.w, GHOST_MAX[1] / g.h);
+    return k === 1 ? g : { ...g, w: g.w * k, h: g.h * k, ox: g.ox * k, oy: g.oy * k, k };
+  };
   /** The dragged tile whole (HA-61): cut from the glass where the renderer drew it, or a palette row's at its size. */
   const ghostOf = (e: PointerEvent, what: { entity?: string; from?: number }): Ghost | null => {
     const sr = root.current?.getRootNode() as ShadowRoot | Document | undefined;
@@ -723,14 +732,14 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             url = out.toDataURL();
           }
         } catch { /* no picture: its name */ }
-        return { url, w: hr.width, h: hr.height, ox: e.clientX - hr.left, oy: e.clientY - hr.top };
+        return fitGhost({ url, w: hr.width, h: hr.height, ox: e.clientX - hr.left, oy: e.clientY - hr.top });
       }
     }
     if (!cell) return null;
     const size = what.entity ? newTile(what.entity, hass.states[what.entity]).size ?? "1x1" : "1x1";
     const [cols, rows] = sizeSpan(size);
     const w = cols * cell.w + (cols - 1) * cell.gap, h = rows * cell.h + (rows - 1) * cell.gap;
-    return { w, h, ox: Math.min(w / 2, cell.w / 2), oy: Math.min(h / 2, cell.h / 2) };
+    return fitGhost({ w, h, ox: Math.min(w / 2, cell.w / 2), oy: Math.min(h / 2, cell.h / 2) });
   };
 
   // Drags: from the palette (entity) or a tile (from); onto the glass (a place, a cell, or a tile to replace).
@@ -760,7 +769,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     const aim = (x: number, y: number): [number, number] => {
       const c = canvasApi.current?.cellPx();
       // The middle of its first cell, or of itself where it is smaller than a cell (a bedside key).
-      return ghost && c ? [x - ghost.ox + Math.min(ghost.w, c.w) / 2, y - ghost.oy + Math.min(ghost.h, c.h) / 2] : [x, y];
+      const k = ghost?.k ?? 1;
+      return ghost && c ? [x - ghost.ox / k + Math.min(ghost.w / k, c.w) / 2, y - ghost.oy / k + Math.min(ghost.h / k, c.h) / 2] : [x, y];
     };
     const steady = new Steady<DropTarget>((t) => JSON.stringify(t && [t.page, t.i, t.cell, t.over]));
     const held = (x: number, y: number) => {
@@ -1073,6 +1083,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             onSelect={(i) => { select(i); setKeyMove(null); }}
             onTileDown={(i, e) => startDrag(e, { from: i })}
             onHandleDown={startResize}
+            onRemove={removeAt}
             onTileKey={onTileKey}
             onCell={(at, anchor, cell) => setPick({ anchor, at: { page, i: at, cell: free ? cell : undefined } })}
             onMore={(anchor) => setPick({ anchor, at: { page, i: design.pages[page]?.tiles.length ?? 0 } })}

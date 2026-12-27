@@ -3330,16 +3330,6 @@
     "review": "machine",
     "by": "claude-opus-5-5"
   },
-  "home.unshown": {
-    "sha": "9063f97afa86",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
-  "home.all_shown": {
-    "sha": "1dd1fbdcb2f9",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
   "home.manage_panels": {
     "sha": "d010ff390617",
     "review": "machine",
@@ -6456,5 +6446,70 @@
     "sha": "7823e9e4ff68",
     "review": "machine",
     "by": "agent"
+  },
+  "panel.pick_room_named": {
+    "sha": "2d5309078159",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "panel.pick_room_hint": {
+    "sha": "53b9e5d6d514",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "panel.pick_room_none": {
+    "sha": "7697681d8abf",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "panel.pick_room_show": {
+    "sha": "0df6f1cad36c",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "panel.pick_empty": {
+    "sha": "a0e63acc7c4b",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "panel.pick_holds": {
+    "sha": "4ab67421a695",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "panel.pick_holds_pages": {
+    "sha": "b4c8c7aa00a7",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "panel.pick_more": {
+    "sha": "356f11efed35",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "panel.pick_failed": {
+    "sha": "68130a737616",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "panel.pick_no_report": {
+    "sha": "2a650eebc3b7",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "layout.bedside_hint": {
+    "sha": "bb15ccf3b16c",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "editor.remove_tile": {
+    "sha": "e6a3c4a1250a",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "inspector.widget": {
+    "sha": "905d798d843a",
+    "review": "machine",
+    "by": "claude-opus-5-5"
   }
 }

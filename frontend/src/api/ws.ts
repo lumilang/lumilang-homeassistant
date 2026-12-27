@@ -4,7 +4,7 @@ import { translator } from "../i18n";
 import { boardsIn, boardsOut } from "../model/boards";
 import { TRY_NOTES, type TryNote } from "./types";
 import type { Offer, Wiring } from "../model/wiring";
-import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenFile, type PreviewBundle, type SaveResult, type SignIn, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type DocCheck, type PublishPreview, type PublishResult } from "./types";
+import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenFile, type PreviewBundle, type SaveResult, type SignIn, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type DocCheck, type PublishPreview, type PublishResult, type Report, settled } from "./types";
 
 const T = "lumilang/";
 
@@ -112,15 +112,21 @@ export function wsApi(hass: () => Hass): Api {
     duplicateTheme: (id) => call<CustomTheme>("themes/duplicate", { theme_id: id }),
     deleteTheme: async (id) => void (await call("themes/delete", { theme_id: id })),
     compile: (design, board, opts = {}) => call<Compiled>("designs/compile", { design, ...(board ? { board } : {}), ...opts }),
-    assign: async (design_id, panel_ids) => (await call<{ panels: Panel[] }>("designs/assign", { design_id, panel_ids })).panels,
-    listScreens: async () => (await call<{ screens: ScreenFile[] }>("screens/list")).screens,
-    assignScreen: async (file, panel_ids) => {
-      const { panels, reports } = await call<{ panels: Panel[]; reports: Record<string, { t?: string; why?: string } | null> }>("screens/assign", { file, panel_ids });
-      const failed = Object.values(reports).find((r) => r?.t === "error");
-      if (failed) throw new Error(failed.why);
-      return panels;
+    assign: async (design_id, panel_ids, wait) => {
+      const { panels, reports } = await call<{ panels: Panel[]; reports: Record<string, Report | null> }>("designs/assign", { design_id, panel_ids, ...(wait ? { wait } : {}) });
+      return settled(panels, reports);
     },
-    unassign: async (panel_ids) => (await call<{ panels: Panel[] }>("designs/unassign", { panel_ids })).panels,
+    listScreens: async () => (await call<{ screens: ScreenFile[] }>("screens/list")).screens,
+    assignScreen: async (file, panel_ids, wait) => {
+      const { panels, reports } = await call<{ panels: Panel[]; reports: Record<string, Report | null> }>("screens/assign", { file, panel_ids, ...(wait ? { wait } : {}) });
+      return settled(panels, reports);
+    },
+    unassign: async (panel_ids, wait) => {
+      const { panels, errors, reports } = await call<{ panels: Panel[]; errors?: Record<string, string>; reports?: Record<string, Report | null> }>("designs/unassign", { panel_ids, ...(wait ? { wait } : {}) });
+      const why = Object.values(errors ?? {})[0];
+      if (why) throw new Error(why);
+      return settled(panels, reports ?? {});
+    },
     listPanels: async () => (await call<{ panels: Panel[] }>("panels/list")).panels,
     subscribePanels: (cb) => subscribe<{ panels: Panel[] }>("panels/subscribe", (e) => cb(e.panels)),
     subscribeFleet: (cb) => subscribe<Fleet>("panels/subscribe", (e) => cb({ ...e, found: e.found ?? [] })),

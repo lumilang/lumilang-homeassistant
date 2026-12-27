@@ -1,9 +1,13 @@
 import { useEffect, useState } from "preact/hooks";
-import type { Design, Panel, ScreenFile } from "../api/types";
+import { NoReport, type Design, type Panel, type ScreenFile, type Tile } from "../api/types";
 import { useApp } from "../context";
-import type { T } from "../i18n";
+import type { Key, T } from "../i18n";
+import { PROPOSED } from "../setup/model";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
+import { thumbScale } from "../editor/Glass";
+import { boardById } from "../model/boards";
+import { RenderedThumb, useDrawInfo } from "../setup/draw";
 
 /** "just now", "12 min ago", "at 14:02", or a date: when something was last heard. */
 export function ago(iso: string, t: T, lang?: string, now = Date.now()): string {
@@ -89,33 +93,96 @@ const FROM = { assistant: "panel.pick_kept", store: "panel.pick_store", file: "p
 /** A panel may be removed while it isn't online; a browser's (virtual) panel always may (seen.py `removal_refusal`). */
 export const removable = (p: Panel) => Boolean(p.virtual) || p.status !== "online";
 
-/** Which design a panel shows: one of them, a screen file (one kept from an assistant), its room's devices, or (`onPick`) devices the user picks for it in a new one. */
+/** What a design holds, in words: its first few tiles by name (an entity's own name, a widget's kind). */
+export function contents(d: Design, t: T, hass: { states: Record<string, { attributes?: { friendly_name?: string } }> }): string {
+  const tiles = d.pages.flatMap((p) => p.tiles);
+  if (!tiles.length) return t("panel.pick_empty");
+  const widget = (k?: string) => k && (PROPOSED as readonly string[]).includes(k);
+  const name = (x: Tile) => x.name || (x.entity ? hass.states[x.entity]?.attributes?.friendly_name ?? x.entity : widget(x.tile) ? t(`setup.tile.${x.tile}` as Key) : x.tile ?? "?");
+  const shown = tiles.slice(0, 3).map(name).join(", ");
+  const more = tiles.length - 3;
+  return t(d.pages.length > 1 ? "panel.pick_holds_pages" : "panel.pick_holds", { list: more > 0 ? t("panel.pick_more", { list: shown, n: more }) : shown, pages: d.pages.length });
+}
+
+/**
+ * Which design a panel shows: its room's devices, one of the designs (each with its picture on this panel's glass and
+ * what it holds), a screen file (one kept from an assistant), or (`onPick`) devices the user picks for it in a new one.
+ * The dialog waits for the panel's own report and stays open with the reason where the panel did not take it.
+ */
 export function ChangeDesign({ panel, designs, onClose, onPick }: { panel: Panel; designs: Design[]; onClose: () => void; onPick?: () => void }) {
-  const { t, api, toast } = useApp();
+  const { t, api, toast, hass, boards } = useApp();
+  const info = useDrawInfo(api);
   const title = t("panel.pick_title", { panel: panel.name });
   const [files, setFiles] = useState<ScreenFile[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [room, setRoom] = useState(panel.area_id ?? "");
   useEffect(() => { api.listScreens?.().then(setFiles).catch(() => {}); }, []);
-  const show = async (put: () => Promise<unknown>) => {
+  const areas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
+  const roomName = panel.area_id ? hass.areas?.[panel.area_id]?.name : undefined;
+  const board = boardById(boards, panel.board);
+  // Only a panel that is on can answer: one that is off gets the screen when it is back, without a wait that ends in "not confirmed".
+  const wait = panel.status === "online";
+  const show = async (id: string, put: () => Promise<unknown>) => {
+    if (busy !== null) return;
+    setBusy(id);
+    setErr(null);
     try {
       await put();
       onClose();
     } catch (e: any) {
-      toast(t("common.error", { reason: e?.message ?? String(e) }));
+      if (e instanceof NoReport) {
+        toast(t("panel.pick_no_report", { panel: panel.name }));
+        onClose();
+      } else {
+        setErr(e?.message ?? String(e));
+        setBusy(null);
+      }
     }
   };
+  /** The room's devices; a panel without a room gets the one picked here first, on its device in Home Assistant. */
+  const showRoom = () => show("", async () => {
+    if (!panel.area_id && room && panel.device_id) await hass.callWS({ type: "config/device_registry/update", device_id: panel.device_id, area_id: room });
+    return api.unassign([panel.panel_id], wait);
+  });
   const design = panel.file ? null : panel.design_id ?? "";
+  const mark = (on: boolean, id: string) => <Icon name={busy === id ? "clock-outline" : on ? "check-circle" : "tablet-dashboard"} />;
   return (
     <Dialog title={title} onClose={onClose}>
-      <div class="findings" role="listbox" aria-label={title}>
-        {[{ id: "", name: t("panel.pick_room") }, ...designs].map((d) => (
-          <button class="finding" role="option" aria-selected={design === d.id} onClick={() => show(() => (d.id ? api.assign(d.id, [panel.panel_id]) : api.unassign([panel.panel_id])))}>
-            <Icon name={design === d.id ? "check-circle" : "tablet-dashboard"} />
-            <span>{d.name}</span>
+      {err && <div class="alert err" role="alert" style={{ marginBottom: 12 }}><Icon name="alert-circle-outline" /><span class="grow">{t("panel.pick_failed", { panel: panel.name, reason: err })}</span></div>}
+      <div class="findings" role="listbox" aria-label={title} aria-busy={busy !== null}>
+        {roomName || !panel.device_id ? (
+          <button class="finding" role="option" aria-selected={design === ""} onClick={showRoom}>
+            {mark(design === "", "")}
+            <span><span>{roomName ? t("panel.pick_room_named", { room: roomName }) : t("panel.pick_room")}</span>
+              <small class="fine" style={{ display: "block" }}>{t("panel.pick_room_hint")}</small></span>
+          </button>
+        ) : (
+          <div class="finding" role="option" aria-selected={design === ""}>
+            {mark(design === "", "")}
+            <span class="grow">
+              <span>{t("panel.pick_room")}</span>
+              <small class="fine" style={{ display: "block" }}>{t("panel.pick_room_none", { panel: panel.name })}</small>
+              <span class="row" style={{ gap: 8, marginTop: 6 }}>
+                <select aria-label={t("panels.room")} value={room} onChange={(e) => setRoom((e.target as HTMLSelectElement).value)}>
+                  <option value="">{t("board.room_none")}</option>
+                  {areas.map((a) => <option value={a.area_id}>{a.name}</option>)}
+                </select>
+                <button class="btn" disabled={!room || busy !== null} onClick={showRoom}>{t("panel.pick_room_show")}</button>
+              </span>
+            </span>
+          </div>
+        )}
+        {designs.map((d) => (
+          <button class="finding" role="option" aria-selected={design === d.id} onClick={() => show(d.id, () => api.assign(d.id, [panel.panel_id], wait))}>
+            {mark(design === d.id, d.id)}
+            <span class="grow"><span>{d.name}</span><small class="fine" style={{ display: "block" }}>{contents(d, t, hass)}</small></span>
+            {board && <span class="pthumb" aria-hidden="true"><RenderedThumb api={api} board={board} design={d} hass={hass} info={info} px={thumbScale(board, 96)} /></span>}
           </button>
         ))}
         {files.map(({ file, origin }) => (
-          <button class="finding" role="option" aria-selected={panel.file === file} onClick={() => show(() => api.assignScreen!(file, [panel.panel_id]))}>
-            <Icon name={panel.file === file ? "check-circle" : "tablet-dashboard"} />
+          <button class="finding" role="option" aria-selected={panel.file === file} onClick={() => show(`file:${file}`, () => api.assignScreen!(file, [panel.panel_id], wait))}>
+            {mark(panel.file === file, `file:${file}`)}
             <span><span>{screenName(file)}</span><small class="fine" style={{ display: "block" }}>{t(FROM[origin])}</small></span>
           </button>
         ))}
