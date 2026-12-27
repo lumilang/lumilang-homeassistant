@@ -1,5 +1,6 @@
 // The write-out of a LumiLang document for a panel, built from lumilang-tools' `@lumilang/check` into one script that a
-// bare JavaScript engine runs, for write_out.py: `ticks`, `needle`, `scale` and every `use` become plain nodes.
+// bare JavaScript engine runs, for write_out.py: `ticks`, `needle`, `scale` and every `use` become plain nodes, and a
+// node's own colours and fonts go into its `style`.
 //   node scripts/write_out_build.mjs FIRMWARE_DIR ESBUILD_DIR OUT   (scripts/lumilang_build.sh runs it)
 // FIRMWARE_DIR is a lumilang-firmware checkout with its npm packages, ESBUILD_DIR a folder esbuild is installed in.
 // OUT/write-out.js defines `writeOut(document, libraries)`: JSON texts in, `{document}` or `{problems}` as JSON out.
@@ -21,10 +22,14 @@ globalThis.structuredClone ??= (value) => Array.isArray(value) ? value.map(struc
 `;
 const ENTRY = `
 import { inlineLibraries } from "@lumilang/check/lumilanglib";
+import { liftPaint } from "@lumilang/check/paintonnode";
 globalThis.writeOut = (document, libraries) => {
   const { doc, problems } = inlineLibraries(JSON.parse(document), JSON.parse(libraries));
   const errors = problems.filter((problem) => problem.severity === "error");
-  return JSON.stringify(errors.length ? { problems: errors } : { document: doc });
+  if (errors.length) return JSON.stringify({ problems: errors });
+  const lifted = liftPaint(doc);  // colours and fonts written on a node: the panel reads them in its \`style\` alone
+  const twice = lifted.problems.map(({ path, what, why, fix }) => ({ path, message: \`\${what}: \${why}. \${fix}\` }));
+  return JSON.stringify(twice.length ? { problems: twice } : { document: lifted.doc });
 };
 `;
 

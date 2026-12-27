@@ -59,11 +59,12 @@ def test_an_agent_designs_checks_and_applies_a_screen(ha, panel, agent):
     _expose(ha, "switch.coffee", True)
     _expose(ha, "lock.door", False)
 
-    panels, entities, checked, rendered = _ask(
+    panels, entities, checked, dead, rendered = _ask(
         ha,
         agent,
         ("list_panels", {}),
         ("list_entities", {}),
+        ("render_document", {"panel": PANEL, "document": DOC, "actions": BREW}),
         ("render_document", {"panel": PANEL, "document": DOC}),
         ("render_document", {"panel": PANEL, "spec": {"tiles": ["switch.coffee"]}}),
     )
@@ -72,6 +73,7 @@ def test_an_agent_designs_checks_and_applies_a_screen(ha, panel, agent):
     listed = {e["entity_id"] for e in entities["entities"]}
     assert "switch.coffee" in listed and "lock.door" not in listed
     assert checked["ok"] and checked["checked_by"] == "LumiLang" and checked["diagnostics"] == []
+    assert dead["ok"] and [d["message"].split(":")[0] for d in dead["diagnostics"]] == ["brew"]
     assert rendered["ok"] and rendered["renders"] == []
 
     (refused,) = _ask(ha, agent, ("apply_screen", {"panel": PANEL, "spec": {"tiles": ["lock.door"]}}))

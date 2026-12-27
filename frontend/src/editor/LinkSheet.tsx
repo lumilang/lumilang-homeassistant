@@ -142,9 +142,10 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
   const [withDesign, setWithDesign] = useState(designId !== null);
   const [ownChoice, setOwnChoice] = useState<Choice>(undefined);
   const consent = onChoice ? heldChoice : ownChoice, setConsent = onChoice ?? setOwnChoice;
-  const [answered, setAnswered] = useState<{ withDesign: boolean; consent: typeof consent; list: LinkPreview } | null>(null);
-  // Only the list that answers the choice made last is shown and shared: decided as the page is drawn, never a frame later.
-  const shown = answered && answered.withDesign === withDesign && answered.consent === consent ? answered.list : null;
+  const [shown, setShown] = useState<LinkPreview | null>(null);
+  const [answered, setAnswered] = useState<{ withDesign: boolean; consent: typeof consent } | null>(null);
+  // Whether the list shown answers the choice made last: decided as the page is drawn, never a frame later.
+  const current = answered !== null && answered.withDesign === withDesign && answered.consent === consent;
   const [ownMade, setOwnMade] = useState<MadeLink | null>(null);
   const made = onMade ? heldMade ?? null : ownMade;
   const setMade = onMade ?? setOwnMade;
@@ -163,14 +164,14 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
     return () => clearInterval(id);
   }, [unsettled]);
   useEffect(() => {
-    let last = true; // an answer to an earlier choice may come after the last one's
-    api.linkPreview?.(withDesign ? designId : null, consent).then((list) => last && setAnswered({ withDesign, consent, list })).catch((e) => last && setError(e.message));
+    let last = true; // the old list stays while the new one is read, and connecting waits for it: an answer to an earlier choice is not the list to connect with
+    api.linkPreview?.(withDesign ? designId : null, consent).then((s) => { if (last) { setShown(s); setAnswered({ withDesign, consent }); } }).catch((e) => last && setError(e.message));
     return () => { last = false; };
   }, [withDesign, consent]);
   const signedIn = status?.signed_in ?? null, account = status?.account_state ?? null;
   const full = open.length >= (status?.max ?? 4);
   const create = async (kind: "account" | "trial") => {
-    if (!shown) return;
+    if (!shown || !current) return;
     setBusy(true);
     setError(null);
     try {
@@ -211,12 +212,12 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
     try { toast(t("link.caught_up", { n: String(await api.linkCatchUp!(id)) })); refresh(); } catch (e: any) { setError(e.message); }
   };
   const domainTitle = useDomainTitles(hass, shown?.domains.map((d) => d.domain) ?? []);
-  const boxes = (shown: LinkPreview) => (
+  const boxes = (shown: LinkPreview, wanted: LinkConsent) => (
     <div class="consent">
       <p>{t("link.shares")}{!compact && ` ${t("link.shares_later")}`}</p>
       <ul class="plain">
         {shown.domains.map((d) => (
-          <li><label><input type="checkbox" checked={d.ticked} onChange={(e) => setConsent({ ...shown.consent, domains: toggle(shown.consent.domains, d.domain, (e.target as HTMLInputElement).checked) })} /> {domainTitle(d.domain)} ({d.count})</label></li>
+          <li><label><input type="checkbox" checked={wanted.domains.includes(d.domain)} onChange={(e) => setConsent({ ...wanted, domains: toggle(wanted.domains, d.domain, (e.target as HTMLInputElement).checked) })} /> {domainTitle(d.domain)} ({d.count})</label></li>
         ))}
       </ul>
       {shown.safety.length > 0 && (
@@ -224,13 +225,13 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
           <p>{t("link.safety")}</p>
           <ul class="plain">
             {shown.safety.map((d) => (
-              <li><label><input type="checkbox" checked={d.ticked} onChange={(e) => setConsent({ ...shown.consent, safety: toggle(shown.consent.safety, d.group, (e.target as HTMLInputElement).checked) })} /> {d.group} ({d.count})</label></li>
+              <li><label><input type="checkbox" checked={wanted.safety.includes(d.group)} onChange={(e) => setConsent({ ...wanted, safety: toggle(wanted.safety, d.group, (e.target as HTMLInputElement).checked) })} /> {d.group} ({d.count})</label></li>
             ))}
           </ul>
         </>
       )}
-      <label><input type="checkbox" checked={shown.consent.names} onChange={(e) => setConsent({ ...shown.consent, names: (e.target as HTMLInputElement).checked })} /> {t("link.names")}</label>
-      <label><input type="checkbox" checked={shown.consent.areas} onChange={(e) => setConsent({ ...shown.consent, areas: (e.target as HTMLInputElement).checked })} /> {t("link.areas")}</label>
+      <label><input type="checkbox" checked={wanted.names} onChange={(e) => setConsent({ ...wanted, names: (e.target as HTMLInputElement).checked })} /> {t("link.names")}</label>
+      <label><input type="checkbox" checked={wanted.areas} onChange={(e) => setConsent({ ...wanted, areas: (e.target as HTMLInputElement).checked })} /> {t("link.areas")}</label>
       <p class="muted">{t("link.never")}</p>
       <details>
         <summary>{t("link.exact")}</summary>
@@ -276,7 +277,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
         {signedIn && (withDesign ? <p class="muted">{t("link.design_by_trial")}</p> : (
           <>
             <div class="acts">
-              <button class="btn" disabled={busy || !shown || full || !!waiting} onClick={() => create("account")}><Icon name="link-variant" />{t(open.some((a) => a.kind === "account" && !waits(a)) ? "link.connect_another" : "link.connect")}</button>
+              <button class="btn" disabled={busy || !current || full || !!waiting} onClick={() => create("account")}><Icon name="link-variant" />{t(open.some((a) => a.kind === "account" && !waits(a)) ? "link.connect_another" : "link.connect")}</button>
             </div>
             {waiting?.expires_at ? <div class="alert" role="status"><Icon name="information-outline" /><span>{t("link.connect.waiting", { time: formatTime(hass, waiting.expires_at * 1000) })}</span></div>
               : <p class="muted">{t("link.connect.hint")}</p>}
@@ -291,7 +292,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
         <p class="muted">{t("link.trial.body")}</p>
         {!signedIn && <p class="muted">{t("link.identity.consent")}</p>}
         <div class="acts">
-          <button class="btn text" disabled={busy || !shown || full} onClick={() => create("trial")}><Icon name="link-variant" />{t("link.trial.create")}</button>
+          <button class="btn text" disabled={busy || !current || full} onClick={() => create("trial")}><Icon name="link-variant" />{t("link.trial.create")}</button>
         </div>
       </details>
       {/* Outside the fold: a trial link is shown once, so collapsing the section must not take it away. */}
@@ -305,7 +306,8 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
       {shown && (
         <details class="link-more" open={!compact}>
           <summary>{t("link.change")}</summary>
-          {boxes(shown)}
+          {open.some((a) => !waits(a)) && <p role="note">{t("link.change.connected")}</p>}
+          {boxes(shown, { ...shown.consent, ...consent })}
         </details>
       )}
 

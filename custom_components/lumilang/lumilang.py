@@ -269,13 +269,15 @@ def state_keys(doc: dict[str, Any]) -> set[str]:
 
 
 def written_keys(doc: dict[str, Any]) -> set[str]:
-    """Every state key the panel writes itself (a `set` action's, a drag part's), scoped by component instance."""
+    """Every state key the panel writes itself (a `set` action's, a drag part's, the one a drag holds while a finger is
+    down), scoped by component instance."""
     keys: set[str] = set()
     for prefix, tree, _ in _instances(doc):
 
         def visit(v: dict[str, Any], prefix: str = prefix) -> None:
             written = v.get("set")
-            names = written if isinstance(written, dict) else [written] if isinstance(written, str) else []
+            names = list(written) if isinstance(written, dict) else [written]
+            names.append(drag.get("pressed") if isinstance(drag := v.get("drag"), dict) else None)
             keys.update(_scoped(prefix, k) for k in names if isinstance(k, str))
 
         _walk(tree, visit)
@@ -292,7 +294,8 @@ def panel_only_keys(doc: dict[str, Any]) -> set[str]:
             if "emit" in node and "set" in node:
                 reported.update(_scoped(prefix, key) for key in written_keys({"set": node["set"]}))
             if isinstance(node.get("drag"), dict) and emit_verbs({"on": node.get("on")}):
-                reported.update(_scoped(prefix, key) for key in written_keys({"drag": node["drag"]}))
+                ways = {part: way for part, way in node["drag"].items() if part != "pressed"}
+                reported.update(_scoped(prefix, key) for key in written_keys({"drag": ways}))
 
         _walk(tree, visit, skip="set")
     return written_keys(doc) - reported

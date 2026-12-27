@@ -14,6 +14,7 @@ from custom_components.lumilang.lumilang import (
     dead_parts,
     emit_verbs,
     ends_together,
+    panel_only_keys,
     parse_document,
     parse_outside,
     state_keys,
@@ -252,3 +253,12 @@ def test_keys_are_read_inside_value_strings_and_in_the_write_back_forms():
     assert dead_parts(KEYS_DOC, {"go"}, {"temp", "mode"}) == [
         {"part": "display", "name": k} for k in sorted(keys - {"temp", "mode", "count"})
     ]
+
+
+def test_the_key_a_drag_holds_while_a_finger_is_down_is_the_panels_own():
+    """HA-116: it needs no entity, whether or not the drag tells Home Assistant where it ended."""
+    drag = {"pressed": "held", "y": {"set": "pos", "min": 0, "max": 100}}
+    node = {"type": "shape", "drag": drag, "hidden": "{!held}"}
+    for on, own in (({}, {"held", "pos"}), ({"release": {"emit": "cover.a.position", "value": "{pos}"}}, {"held"})):
+        document = {"root": {**node, "on": on}}
+        assert written_keys(document) == {"held", "pos"} and panel_only_keys(document) == own

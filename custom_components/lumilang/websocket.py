@@ -71,6 +71,7 @@ from .designs import (
     spec_of,
     view,
 )
+from .files import FILES
 from .frontend import BUNDLES, VIRTUAL_FW, BundleError
 from .health import HEALTH
 from .library import LIBRARY
@@ -304,6 +305,7 @@ def _panel_info(hass: HomeAssistant, panel: Any) -> dict[str, Any]:
         "last_seen": panel.data.last_seen.isoformat() if panel.data.last_seen else None,
         "design_id": panel.design,
         "screen": panel.current_screen,
+        "file": panel.file,
         "board": announce.get("board") or announce.get("model"),
         "fw": announce.get("fw"),
         "virtual": panel.config_entry.data.get(CONF_TRANSPORT) == TRANSPORT_VIRTUAL,
@@ -1241,6 +1243,16 @@ async def ws_assign(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     if msg["design_id"] not in hass.data[DESIGNS]:
         messages.send_error(connection, msg["id"], websocket_api.ERR_NOT_FOUND, "no_design", design_id=msg["design_id"])
         return
+    await _show_on(hass, connection, msg, lambda panel: panel.async_show_design(msg["design_id"], wait=msg["wait"]))
+
+
+async def _show_on(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    screen: Callable[[Any], Awaitable[Any]],
+) -> None:
+    """Show `screen(panel)` on each panel asked for, and answer with the panels and what each reported."""
     try:
         targets = _targets(hass, msg["panel_ids"])
     except HomeAssistantError as err:
@@ -1249,7 +1261,7 @@ async def ws_assign(hass: HomeAssistant, connection: websocket_api.ActiveConnect
 
     async def show(panel: Any) -> Any:
         try:
-            return await panel.async_show_design(msg["design_id"], wait=msg["wait"])
+            return await screen(panel)
         except (SpecError, LumiLangError, vol.Invalid, HomeAssistantError) as err:
             return {"t": "error", "why": str(err)}
 
@@ -1258,6 +1270,40 @@ async def ws_assign(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     async_panels_changed(hass)
     hass.data[HEALTH].async_schedule()  # a design on a panel now: its broken bindings are a repair
     connection.send_result(msg["id"], {"panels": panels(hass), "reports": reports})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/screens/list"})
+@websocket_api.require_admin
+@callback
+def ws_screens(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The screen files a panel can show: kept from an assistant, installed from the store or written by hand."""
+    found = hass.data[FILES].screens
+    rows = [{"file": name, "origin": _origin(found[name].sidecar or {})} for name in sorted(found)]
+    connection.send_result(msg["id"], {"screens": rows})
+
+
+def _origin(sidecar: dict[str, Any]) -> str:
+    return next((made for pin, made in (("claim", "assistant"), ("store", "store")) if pin in sidecar), "file")
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/screens/assign",
+        vol.Required("file"): str,
+        vol.Required("panel_ids"): [str],
+        vol.Optional("wait", default=False): bool,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_assign_screen(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:  # @req HA-82
+    """Show a screen file on panels; each then follows the file's saves."""
+    if msg["file"] not in hass.data[FILES].screens:
+        messages.send_error(connection, msg["id"], websocket_api.ERR_NOT_FOUND, "no_screen", file=msg["file"])
+        return
+    await _show_on(hass, connection, msg, lambda panel: panel.async_show_file(msg["file"], wait=msg["wait"]))
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/designs/unassign", vol.Required("panel_ids"): [str]})
@@ -1702,6 +1748,8 @@ COMMANDS = (
     ws_panels_subscribe,
     ws_assign,
     ws_unassign,
+    ws_screens,
+    ws_assign_screen,
     ws_preview_bundle,
     ws_compiler,
     ws_try,

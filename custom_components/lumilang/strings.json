@@ -692,6 +692,9 @@
     "no_design": {
       "message": "There is no design {design_id}."
     },
+    "no_screen": {
+      "message": "There is no screen file {file}, or it could not be loaded; Settings → Repairs says why."
+    },
     "no_panel_to_replace": {
       "message": "There is no panel {panel_id} to replace."
     },

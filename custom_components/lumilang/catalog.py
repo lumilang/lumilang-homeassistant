@@ -1,41 +1,34 @@
 """What an assistant link may learn of this Home Assistant (HA-80): the entities it may bind, with their values now.
 
 An entity carries its id, domain, device class, unit, options, state and attribute values, read at the call and kept
-nowhere; a service its field names and types. Never a template or a secret; friendly names and areas only when ticked;
-safety domains (lock, alarm, siren, valve, a garage/door/gate cover) only as counts until ticked.
+nowhere, and what a kept screen may operate on it (controls.py); a panel its glass. Never a service, a template or a
+secret; friendly names, a panel's among them, and areas only when ticked; safety domains (lock, alarm, siren, valve, a
+garage/door/gate cover) only as counts until ticked.
 """
 
 from __future__ import annotations
 
+from collections.abc import Container
 import hashlib
 import json
 import re
 from typing import Any
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import area_registry as ar, entity_registry as er
-from homeassistant.helpers.service import async_get_all_descriptions
+from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 
-from . import assistant_document, pictures
-from .calls import async_problems
+from . import assistant_document, controls, pictures
+from .bindings import SHORT, named_entity
+from .calls import async_problems, named_actions
+from .const import DOMAIN
+from .controls import SAFETY, safety_of
 from .lumilang import LumiLangError, parse_document
 
-SAFETY = ("lock", "alarm_control_panel", "siren", "valve")
-SAFETY_COVERS = ("garage", "door", "gate")
-COVER = "cover"
 SENSITIVE = ("person", "device_tracker", "camera")  # listed, but not ticked until the person does
 HIDDEN_ATTRS = ("friendly_name", "entity_picture", "access_token", "token", "password")
 MAX_VALUE = 200  # characters of a text value; longer ones and nested ones are left out
 MAX_EXCLUDED = 500
 _ID = re.compile(r"(?<![\w.])([a-z_]+)\.([a-z0-9_]+)(?!\w)")
-
-
-def safety_of(entity_id: str, device_class: Any) -> str | None:
-    """The safety group an entity belongs to (a domain, or `cover.garage`), else None."""
-    domain = entity_id.partition(".")[0]
-    if domain in SAFETY:
-        return domain
-    return f"{COVER}.{device_class}" if domain == COVER and device_class in SAFETY_COVERS else None
 
 
 def normalise(raw: dict[str, Any] | None, domains: dict[str, int]) -> dict[str, Any]:
@@ -49,17 +42,6 @@ def normalise(raw: dict[str, Any] | None, domains: dict[str, int]) -> dict[str, 
         "safety": sorted({s for s in raw.get("safety", []) if isinstance(s, str)}),
         "exclude": sorted({e for e in raw.get("exclude", []) if isinstance(e, str)})[:MAX_EXCLUDED],
     }
-
-
-def _field_types(fields: dict[str, Any]) -> dict[str, str]:
-    out: dict[str, str] = {}
-    for key, field in fields.items():
-        if isinstance(field, dict) and isinstance(field.get("fields"), dict):  # a section
-            out |= _field_types(field["fields"])
-        else:
-            selector = field.get("selector") if isinstance(field, dict) else None
-            out[key] = next(iter(selector), "any") if isinstance(selector, dict) and selector else "any"
-    return out
 
 
 def _entities(hass: HomeAssistant) -> list[tuple[str, str, Any]]:
@@ -94,11 +76,31 @@ def _value(v: Any) -> bool:
     return isinstance(v, (int, float, bool)) or (isinstance(v, str) and len(v) <= MAX_VALUE)
 
 
+def panels(hass: HomeAssistant, consent: dict[str, Any]) -> list[dict[str, Any]]:
+    """The panels a screen may be drawn for: each one's glass, its name and room as far as the consent goes, no id."""
+    devices, areas = dr.async_get(hass), ar.async_get(hass)
+    out = []
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        if (panel := getattr(entry, "runtime_data", None)) is None:  # an account's entry has none
+            continue
+        glass = panel.display
+        item: dict[str, Any] = {"board": f"{glass.w}x{glass.h}", "dpi": glass.dpi, "shape": glass.shape}
+        if glass.paper:
+            item["paper"] = True
+        device = devices.async_get(panel.device_id) if panel.device_id else None
+        if consent["names"] and device and (name := device.name_by_user or device.name):
+            item["name"] = name
+        if consent["areas"] and device and device.area_id and (area := areas.async_get_area(device.area_id)):
+            item["area"] = area.name
+        out.append(item)
+    return sorted(out, key=lambda p: (p.get("name", ""), p["board"], p["dpi"]))
+
+
 async def build(hass: HomeAssistant, consent: dict[str, Any], values: bool = True) -> dict[str, Any]:
     """The `bindings` answer for a consent; `values` False is its shape alone, which a consent's hash covers."""
     names = consent["names"]
     reg = er.async_get(hass)
-    areas = ar.async_get(hass)
+    areas, devices = ar.async_get(hass), dr.async_get(hass)
     out_entities = []
     for entity_id, (domain, device_class) in sorted(shared(hass, consent).items()):
         state = hass.states.get(entity_id)
@@ -119,22 +121,18 @@ async def build(hass: HomeAssistant, consent: dict[str, Any], values: bool = Tru
         if names and (name := attrs.get("friendly_name")):
             item["name"] = name
         entry = reg.async_get(entity_id) if consent["areas"] else None
-        if entry and entry.area_id and (area := areas.async_get_area(entry.area_id)):
+        device = devices.async_get(entry.device_id) if entry and entry.device_id else None
+        area_id = (entry and entry.area_id) or (device and device.area_id)
+        if area_id and (area := areas.async_get_area(area_id)):
             item["area"] = area.name
+        item |= controls.described(state, names)
         out_entities.append(pictures.without(item, domain))
-    allowed = {d for d, _ in shared(hass, consent).values()}
-    # A safety domain's services are offered only when it is ticked; a ticked cover group offers the cover domain.
-    descriptions = await async_get_all_descriptions(hass)
-    services = [
-        {"service": f"{domain}.{name}", "fields": _field_types((desc or {}).get("fields") or {})}
-        for domain, by_name in sorted(descriptions.items())
-        if domain in allowed
-        for name, desc in sorted(by_name.items())
-    ]
+    operated = {item["domain"] for item in out_entities if "verb" in item}
     _, safety = counts(hass)
     return {
         "entities": out_entities,
-        "services": services,
+        "controls": {domain: controls.table(domain) for domain in sorted(operated)},
+        "panels": panels(hass, consent),
         "safety": {g: n for g, n in sorted(safety.items()) if g not in consent["safety"]},
     }
 
@@ -161,10 +159,12 @@ async def findings(
     actions: dict[str, Any] | None = None,
     state: dict[str, Any] | None = None,
     bindings: dict[str, Any] | None = None,
+    handled: Container[str] | None = None,
 ) -> list[dict[str, str]]:
     """What is wrong with a document as Home Assistant sees it: findings only, never a list of what HA has.
 
-    An id not shared answers as an unknown one, so a check is no way to probe the house.
+    An id not shared answers as an unknown one, so a check is no way to probe the house. `handled`: the verbs a kept
+    screen's own actions answer, None where that is not known; any other control needs a name Home Assistant knows.
     """
     out: list[dict[str, str]] = []
     try:
@@ -178,21 +178,49 @@ async def findings(
     for path, text in _walk(document):
         for m in _ID.finditer(text):
             entity_id = m.group(0)
-            if m.group(1) not in domains:
+            if SHORT.fullmatch(entity_id):
+                meant = named_entity(hass, entity_id)
+                entity_id = meant.entity_id if meant and meant.entity_id in visible else entity_id
+            elif m.group(1) not in domains:
                 continue  # an ordinary dotted word
             if entity_id not in visible:
-                out.append(
-                    {
-                        "id": "unknown_entity",
-                        "path": path,
-                        "severity": "warning",
-                        "message": f"{entity_id}: no such entity",
-                    }
-                )
+                out.append(_finding("unknown_entity", path, f"{entity_id}: no such entity"))
             elif safety_of(entity_id, visible[entity_id][1]):
-                out.append(
-                    {"id": "safety", "path": path, "severity": "warning", "message": f"{entity_id}: a safety entity"}
-                )
-    for message in await async_problems(hass, actions or {}, document):
-        out.append({"id": "action", "path": "/actions", "severity": "warning", "message": message})
+                out.append(_finding("safety", path, f"{entity_id}: a safety entity"))
+    dead = controls.dead(hass, document, handled, state, visible, consent["names"])
+    lacking = _lacking(hass, actions or {}, visible, handled if isinstance(handled, dict) else {})
+    known = {verb: steps for verb, steps in (actions or {}).items() if verb not in lacking}
+    for message in [*await async_problems(hass, known, document), *(m for found in lacking.values() for m in found)]:
+        out.append(_finding("action", "/actions", message))
+    out += [_finding("dead_control", _path_of(document, verb), why) for verb, why in dead]
     return out
+
+
+def _lacking(
+    hass: HomeAssistant, actions: dict[str, Any], visible: Container[str], own: dict[str, Any]
+) -> dict[str, list[str]]:
+    """{verb: what to say of each service it names that is not here}. One of a domain, or a script, that is not shared
+    answers as one that is not here; `own`, the design's actions, were told already."""
+    told = {name for _, name in named_actions(own)}
+    domains = {"homeassistant", *(entity_id.partition(".")[0] for entity_id in visible)}
+    out: dict[str, list[str]] = {}
+    for verb, name in named_actions(actions):
+        domain, _, service = name.lower().partition(".")
+        may = domain in domains
+        if domain == "script" and service not in ("turn_on", "turn_off", "toggle", "reload"):  # a script's own service
+            script = er.async_get(hass).async_get_entity_id("script", "script", service) or f"script.{service}"
+            may = script in visible
+        if not (may or name in told) or not hass.services.has_service(domain, service):
+            out.setdefault(verb, []).append(f"{verb}: there is no action {name}")
+    return out
+
+
+def _finding(kind: str, path: str, message: str) -> dict[str, str]:
+    return {"id": kind, "path": path, "severity": "warning", "message": message}
+
+
+def _path_of(document: dict[str, Any], verb: str) -> str:
+    """Where a verb is written: its first mention, a component's own by its last part."""
+    texts = [(path, text.removeprefix("/")) for path, text in _walk(document)]
+    whole = next((path for path, text in texts if text == verb), None)
+    return whole or next((path for path, text in texts if text and verb.endswith(f".{text}")), "")

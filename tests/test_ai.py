@@ -83,6 +83,8 @@ async def test_every_tool_has_a_schema_the_providers_take(hass, ai):
         assert names[tool]["required"] == ["panel"]
         assert {"document", "spec", "bindings", "actions", "state"} <= set(names[tool]["properties"])
     assert "apply_screen" in api.api_prompt and "![screen](image_url)" in api.api_prompt
+    # HA-116: it drew one toggle for "open, stop and close" and said the three were there
+    assert "Asked for such buttons, write a document, and name only controls the screen has." in api.api_prompt
 
 
 async def test_list_panels(hass, ai):
@@ -112,6 +114,9 @@ async def test_list_entities_only_exposed(hass, ai):
     (light,) = (await call(hass, "list_entities", domain="light"))["entities"]
     assert light["attributes"] == ["brightness"]  # what a document may bind, not what only names it
     assert "Expose" in (await call(hass, "list_entities"))["hint"]
+    hass.states.async_set("light.kitchen", "on", {"percentage": 50, "percentage_step": 25.0})
+    (stepped,) = (await call(hass, "list_entities", domain="light"))["entities"]
+    assert stepped["percentage_step"] == 25.0  # HA-116: a button per speed needs to know the speeds
 
 
 async def test_get_screen(hass, ai):
@@ -456,3 +461,34 @@ async def test_the_energy_tiles_sensors_must_be_exposed_too(hass, ai):
     async_expose_entity(hass, "conversation", "sensor.pv_power", True)
     with patch("custom_components.lumilang.energy.async_get_manager", return_value=manager):
         assert (await call(hass, "render_document", panel="disp-b2", spec={"tiles": [{"tile": "energy"}]}))["ok"]
+
+
+async def test_a_dead_button_is_named_to_the_ai_that_drew_it(hass, ai, mqtt_mock):
+    """HA-12: a verb without its action does nothing; the AI hears which when it checks and when it applies."""
+    hass.services.async_register("light", "toggle", lambda call: None)
+    two = {
+        **LAMP,
+        "root": {"type": "col", "children": [LAMP["root"], {**LAMP["root"], "id": "b2", "on": {"tap": "blinds.up"}}]},
+    }
+    for args, dead in (({"document": two, "actions": TOGGLE}, ["blinds.up"]), ({"document": LAMP}, ["lamp"])):
+        out = await call(hass, "render_document", panel="disp-b2", **args)
+        assert out["ok"] and [d["message"].partition(":")[0] for d in out["diagnostics"]] == dead
+        applied = await call(hass, "apply_screen", panel="disp-b2", **args)
+        assert [d.partition(":")[0] for d in applied["dead_controls"]] == dead and "tell the person" in applied["hint"]
+    whole = {"panel": "disp-b2", "document": LAMP, "actions": TOGGLE}
+    assert "dead_controls" not in await call(hass, "apply_screen", **whole)
+
+
+@pytest.mark.parametrize("tile", [False, True])
+async def test_an_action_home_assistant_lacks_is_refused_with_the_ones_it_has(hass, ai, mqtt_mock, tile):
+    hass.services.async_register("light", "toggle", lambda call: None)
+    steps = [{"action": "light.dance", "target": {"entity_id": "light.kitchen"}}]
+    screen = (
+        {"spec": {"tiles": [{"entity": "light.kitchen", "tap": steps}]}}
+        if tile
+        else {"document": LAMP, "actions": {"lamp": steps}}
+    )
+    said = (await call(hass, "render_document", panel="disp-b2", **screen))["diagnostics"][0]
+    assert said["severity"] == "error" and "no action light.dance; light has: " in said["message"]
+    with pytest.raises(HomeAssistantError, match=r"no action light\.dance"):
+        await call(hass, "apply_screen", panel="disp-b2", **screen)

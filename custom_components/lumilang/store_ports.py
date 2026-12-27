@@ -16,7 +16,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 
 from .bindings import ON_OFF, TWO_STATE
-from .catalog import SAFETY, SAFETY_COVERS, safety_of
+from .controls import SAFETY, SAFETY_COVERS, safety_of
 from .lumilang import panel_only_keys, state_keys
 from .spec import PAGE_KEY
 

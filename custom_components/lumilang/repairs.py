@@ -178,7 +178,7 @@ class EntityMissingFlow(RepairsFlow):
         if entry is None or entry.state is not ConfigEntryState.LOADED:
             return self.async_abort(reason="panel_not_loaded")
         if user_input is not None:
-            await entry.runtime_data.async_replace_entity(self.entity_id, user_input["entity_id"])
+            await entry.runtime_data.async_replace_entity(self.entity_id, user_input["entity_id"], True)
             return self.async_create_entry(data={})
         domain = self.entity_id.split(".", 1)[0]
         others = set(self.hass.states.async_entity_ids(domain)) - {self.entity_id}  # none: any entity

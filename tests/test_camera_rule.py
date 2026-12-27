@@ -189,6 +189,8 @@ async def test_a_design_handed_to_an_assistant_leaves_its_picture_addresses_out(
     assert CAMERA in json.dumps(pad["sidecar"])  # the camera by its name
     assert_nothing_told(pad)
 
+    hass.states.async_set("media_player.radio", "idle")
+    hass.services.async_register("media_player", "play_media", lambda call: None)
     # It comes back as it went out: the button the design has is kept, with what was left out of it.
     files = {"main.lumi.json": page({"type": "button", "id": "b", "text": "x", "on": {"tap": "ding"}})}
     files["state/sidecar.json"] = {k: pad["sidecar"][k] for k in ("bindings", "actions")}
