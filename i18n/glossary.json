@@ -27,7 +27,7 @@
   "keepPattern": "\\b[a-z]+(?:_[a-z]+)+\\b",
   "terms": {
     "panel": {"de": "Panel", "note": "The wall device that shows screens; not a dashboard."},
-    "display": {"de": "Display", "note": "A panel as a managed device, and the sidebar page \"Displays\"; not the verb."},
+    "display": {"de": "Display", "note": "A panel as a managed device; not the verb. The sidebar page is called \"LumiLang\"."},
     "screen": {"de": "Bildschirm", "note": "What a panel shows: one or more pages of tiles."},
     "widget": {"de": "Widget"},
     "tile": {"de": "Kachel", "note": "One device's square or oblong cell on a screen."},

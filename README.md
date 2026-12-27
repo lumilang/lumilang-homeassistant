@@ -69,14 +69,14 @@ rm lumilang.zip
 2. A dialog offers ways to add a panel.
    - Version 0.3.0: choose *ESP board*, then *LumiLang's own broker in Home Assistant*, then *Submit*. Panels talk to
      Home Assistant through it. If you already use an MQTT broker with Home Assistant, choose *Home Assistant's MQTT
-     broker* instead. Until the first panel is added, restarting Home Assistant removes *Displays* again; then repeat
+     broker* instead. Until the first panel is added, restarting Home Assistant removes *LumiLang* again; then repeat
      this part.
    - Later versions: there is no broker to choose; close the dialog.
 
-**Displays** is now in the sidebar. *Displays → Panels* names the version you have at the bottom.
+**LumiLang** is now in the sidebar. *LumiLang → Panels* names the version you have at the bottom.
 
 ### 3. Add a panel
-Without a board: *Displays → Use this browser as a panel*. The tab is a panel for as long as it stays open.
+Without a board: *LumiLang → Use this browser as a panel*. The tab is a panel for as long as it stays open.
 
 With a board:
 1. Open [lumilang.ai/install](https://lumilang.ai/install/) in Chrome or Edge on a computer, plug the board in by USB
@@ -84,11 +84,11 @@ With a board:
 2. The panel looks for Home Assistant on your network and shows a six-digit code. If it lists your home first, tap it.
 3. In Home Assistant, *Settings → Devices & services* shows the new panel as a card. Press *Add*, enter the code and pick
    the panel's room. If the code was wrong or you closed the dialog, enter the one the panel shows now. Versions after
-   0.3.0 also list the panel under *Displays → Panels*, *Waiting to be added*.
-4. *Displays → Panels* shows it as **Online**, and it draws its first screen. Tap a tile: the device follows in Home
+   0.3.0 also list the panel under *LumiLang → Panels*, *Waiting to be added*.
+4. *LumiLang → Panels* shows it as **Online**, and it draws its first screen. Tap a tile: the device follows in Home
    Assistant, and a change in Home Assistant shows on the panel within a second or two.
 
-![Displays → Panels with a panel online](docs/images/panels-online.png)
+![LumiLang → Panels with a panel online](docs/images/panels-online.png)
 
 A separate broker for the panels: *Add integration → LumiLang → A panel on a LumiLang broker* (in 0.3.0: *ESP board → A
 LumiLang broker*), with an account that reads `disp/+/up/#` and `disp/+/dn/#` and writes `disp/+/dn/#`. More on brokers,
@@ -96,7 +96,7 @@ ports and what can go wrong: [docs/local-setup.md](docs/local-setup.md).
 
 ## The first screen
 A new panel shows its room's devices, a page per room, as tiles: lights and switches toggle with a tap, a thermostat
-or a blind opens a sheet with its controls. To make your own: *Displays → Add a display*, drag devices onto the panel,
+or a blind opens a sheet with its controls. To make your own: *LumiLang → Add a display*, drag devices onto the panel,
 save, then *Change design* on the panel.
 
 [![A panel showing its first screen](docs/images/first-screen.png)](https://lumilang.ai/home-assistant/)
@@ -264,7 +264,7 @@ step, kept across restarts).
 | `disp/<id>/dn/config/time` | HA→panel | yes | `{"tz":"Europe/Berlin","posix":"CET-1CEST,M3.5.0,M10.5.0/3"}`: HA's time zone, sent when a panel starts and when the zone changes; the panel's own clock ticks, HA never sends a time (HA-40) |
 
 ### A panel that moved from `admin` to its ident id
-A panel is one device under the `id` it announces. On a broker that grants it, that is its ident id (DEV-35), not the account name. The old entry stays under `admin` with a panel that no longer answers there; nothing is renamed, because panels that shared the account cannot be told apart from the entry. Per panel: add the panel under its ident id (Displays, Panels), then delete the `admin` entry once its last panel has moved.
+A panel is one device under the `id` it announces. On a broker that grants it, that is its ident id (DEV-35), not the account name. The old entry stays under `admin` with a panel that no longer answers there; nothing is renamed, because panels that shared the account cannot be told apart from the entry. Per panel: add the panel under its ident id (LumiLang, Panels), then delete the `admin` entry once its last panel has moved.
 
 ## Virtual panels
 A browser is a panel through HA's websocket API, authenticated by its HA session; no broker is involved. An admin may be
@@ -277,9 +277,9 @@ any other id is `unauthorized`. Removing the panel frees it.
 | `lumilang/virtual/publish` | `panel_id`, `leaf` (an `up/` leaf above), `payload`, `retain` | only for an id this connection holds; `up/announce` must carry `"virtual": true` |
 | `lumilang/virtual/mirror` | `panel_id` | subscription (an admin; any other user only their own virtual panel): any configured panel's `dn/` events, read-only, and `{"status": {online, since, screen, source, app}}` at once and on each change; a broker that serves no `dn/` within 3 s (an ACL without read) gets `source: "integration"` and HA's own last `dn/` messages instead. Errors `not_added`, `not_loaded` |
 
-The sidebar's **Displays** page, `/lumilang?panel=<id>` (the link *Add a panel → Virtual panel* gives), makes
+The sidebar's **LumiLang** page, `/lumilang?panel=<id>` (the link *Add a panel → Virtual panel* gives), makes
 the browser that panel at its window's size, and `?mirror=<id>` shows a live view of any panel. Without either it is
-the Displays home and screen editor (below). The dashboard card `custom:lumilang-card` is this browser as a panel
+the LumiLang home and screen editor (below). The dashboard card `custom:lumilang-card` is this browser as a panel
 (`panel_id:`, else the remembered id) or a live view of any panel (`mirror: <panel id>`). Both run LumiLang's
 own renderer, which the integration ships in `custom_components/lumilang/vendor/virtual-panel.tgz`: HA checks its
 sha256 and each file against its `bundle.json`, unpacks it into `.storage/lumilang_virtual_panel/` and serves it
@@ -289,13 +289,13 @@ itself, so a browser panel needs no internet.
 Home Assistant works fully without an account. *Add integration → LumiLang → Link a LumiLang account* asks
 for the account service's address (`https://lumilang.ai` unless you type another), shows a code
 and a link, and finishes once the code is approved in a browser (OAuth device grant, client
-`df-ha`, no secret). The tokens live in that config entry, the refresh token rotates on use, and the Displays → Panels
+`df-ha`, no secret). The tokens live in that config entry, the refresh token rotates on use, and the LumiLang → Panels
 page says *Signed in as NAME* with *Unlink*, which revokes the grant. A refused refresh asks to link again under
 Settings → Devices & services; an unreachable service changes nothing else. Endpoints come from the service's discovery document
 but are always dialled at the address given, so a Home Assistant inside a cluster may use the service's in-cluster plain HTTP address.
 
-## Displays: designs and the screen editor
-The sidebar's **Displays** page (admins) lists designs and panels. A design is a screen made for a board, before any
+## LumiLang: designs and the screen editor
+The sidebar's **LumiLang** page (admins) lists designs and panels. A design is a screen made for a board, before any
 panel exists: drag devices, scripts and scenes onto the panel, click a tile to set its size, what it shows, what a tap
 or hold does and how it looks, and *Try it* to use it as on a panel (what a tap would run on Home Assistant is named, not run). *Compare boards* shows it on every board; saving updates
 the panels that show it. The page's design is `docs/ux/`.
@@ -309,7 +309,7 @@ light, dark, the panel's own, or a custom theme: *Themes* in the editor builds o
 variant that follow the sun, as HA's own mode does), or from **Random**; each colour can be changed, and the editor
 says which the panel would move for contrast and to what. The editor computes every message with lumilang-tools'
 `lumilang-theme` (vendored, pinned by `scripts/lumilang_theme.py`; a theme derived with an older pin is derived again when
-the Displays page loads), and the integration checks it against the panel's contract and sends it. A panel whose
+the LumiLang page loads), and the integration checks it against the panel's contract and sends it. A panel whose
 system names its own colour tokens (`contract.colors` in its `up/lumilang/theme` report, or `theme_contract.colors` in
 its announce) is sent exactly those; one that names none gets lumilang-theme's. Only colour panels show a theme's colours.
 
@@ -336,7 +336,7 @@ lumilang:
       light: {seed: "#c9743a", colors: {bg: "#fafafa"}}
 # or: lumilang: {themes: !include_dir_merge_named lumilang_themes}
 ```
-Until the editor has derived one (the first Displays page load after a change), a panel is sent its seed, mode and
+Until the editor has derived one (the first LumiLang page load after a change), a panel is sent its seed, mode and
 colours over the panel's own direction.
 
 ### Board names and the install page

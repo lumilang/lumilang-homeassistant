@@ -410,7 +410,7 @@ look plus timing.
   an integration without the design API); HA ended the Try it session. The
   editor has no drawing of the tiles of its own, so there are no hit targets
   until the renderer is back (the design list and the inspector keep working).
-- The renderer is preloaded: when the Displays page opens, it asks HA for the
+- The renderer is preloaded: when the LumiLang page opens, it asks HA for the
   bundle and fetches and compiles panel.js, render.wasm and then
   render-2x.wasm, so an editor opened a few seconds later draws at once. A
   preload that fails is only logged; the glass asks again and says why.
@@ -490,7 +490,7 @@ All strings go through the integration's translations (`strings.json` /
 
 | Key | English | German |
 |---|---|---|
-| sidebar | Displays | Displays |
+| sidebar | LumiLang | LumiLang |
 | home.designs | Designs | Designs |
 | home.panels | Panels | Panels |
 | home.empty.title | Design a screen for your wall | Gestalte einen Bildschirm für deine Wand |

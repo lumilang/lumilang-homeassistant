@@ -2,7 +2,7 @@
 
 Status: §1 and §2 are implemented in Home Assistant; the install page's side of §2 is LumiLang's (WEB-16).
 
-Two contracts other code builds against: the **Displays** frontend (docs/ux/editor.md) calls the websocket
+Two contracts other code builds against: the **LumiLang** frontend (docs/ux/editor.md) calls the websocket
 API, and the LumiLang install page and firmware consume the install link (docs/ux/journey.md §5-7).
 Changing either is a breaking change for that side; add fields, don't rename them.
 
@@ -111,7 +111,7 @@ started), and a design gets a `binding_missing` or `binding_mismatch` finding.
 |---|---|---|
 | `designs/list` | | `{designs: [design]}` |
 | `designs/get` | `design_id` | the design |
-| `designs/seed` | | the Displays page's first open (HA-55): the first display, *Virtual display* in HA's language on the recommended board with a clock, made once on a store that never had a design; else null |
+| `designs/seed` | | the LumiLang page's first open (HA-55): the first display, *Virtual display* in HA's language on the recommended board with a clock, made once on a store that never had a design; else null |
 | `designs/create` | `name`; `board`, `area_id`, `title`, `theme`, `layout`, `pages`? (default one empty page) | the design. A name another design, a screen file or a built-in screen holds is stored numbered ("Kitchen 2"), never refused (HA-56); the design carries the stored name |
 | `designs/update` | `design_id`, `design` (the design as held, or just the fields that change: the rest keeps its stored value), `base_rev`? | the design plus `updates`: per panel showing it, `{panel_id, updated: true}` or `{panel_id, updated: false, why}` (a panel that cannot show the new version keeps its last screen), and `renamed: true` when the name asked was taken and a numbered one stored; `conflict` if `base_rev` is stale |
 | `designs/delete` | `design_id` | null; panels showing it keep its last screen, unlinked |
@@ -296,7 +296,7 @@ log. The page removes the fragment from the address bar on load and shows, logs 
 | field | meaning |
 |---|---|
 | `v` | 1. A page that doesn't know the version says the link is from a newer Home Assistant and falls back to the typed flow |
-| `exp` | Unix seconds, 30 min after the link was made. After it the page refuses the link ("This install link has expired. Make a new one in Home Assistant: Displays → Install a panel.") and offers the typed flow |
+| `exp` | Unix seconds, 30 min after the link was made. After it the page refuses the link ("This install link has expired. Make a new one in Home Assistant: LumiLang → Install a panel.") and offers the typed flow |
 | `id` | The panel id HA picked: `dfp_` and 16 random hex digits, never taken from anything a board announced, never an existing login's name. It is the panel's topic id and its broker username (mqtt-link uses one for both) |
 | `name`, `board`, `design` | For the page to show ("Expecting: …", the design's name); `board` and `design` may be null |
 | `detect` | Present and true when the link names no board: the page shows its own board chooser and offers detection. Only a websocket caller sends it |

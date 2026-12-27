@@ -117,7 +117,7 @@ async def test_an_empty_room_and_no_room_say_so(hass):
         full = expand(hass, spec, None)
         screen = compile_spec(full, displays.DEFAULT, await async_context(hass, full))
         assert text in _texts(screen["document"])
-        assert "under Displays" in _texts(screen["document"])  # the next step, not a dead end (display-fleet #1237)
+        assert "under LumiLang" in _texts(screen["document"])  # the next step, not a dead end (display-fleet #1237)
         assert screen["bindings"] == {}
 
 

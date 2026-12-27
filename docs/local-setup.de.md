@@ -47,7 +47,7 @@ eigenen KI sind Einstellungen nötig, die diese Anleitung nicht beschreibt.
 - Ältere Versionen mit HACS, das in Home Assistant nicht enthalten ist: HACS → drei Punkte → *Benutzerdefinierte
   Repositories* → dieses Repository als *Integration* hinzufügen → *Herunterladen*.
 
-Starte Home Assistant danach neu (Einstellungen → System → drei Punkte → *Neu starten*). *Displays* erscheint erst nach dem
+Starte Home Assistant danach neu (Einstellungen → System → drei Punkte → *Neu starten*). *LumiLang* erscheint erst nach dem
 nächsten Schritt, nicht schon nach dem Neustart.
 
 ## 2. Für den Broker ist nichts einzurichten
@@ -59,12 +59,12 @@ vorausgewählt.
 
 ## 3. Ein Panel installieren
 
-1. Öffne **Displays** in der Seitenleiste → **Panel installieren** → **lumilang.ai öffnen**, auf einem Computer mit
+1. Öffne **LumiLang** in der Seitenleiste → **Panel installieren** → **lumilang.ai öffnen**, auf einem Computer mit
    Chrome oder Edge.
 2. Schließe das Panel mit einem USB-Datenkabel an. Die Seite installiert es und bringt es in dein WLAN.
 3. In deinem WLAN sucht das Panel jedes Home Assistant und zeigt sechs Ziffern.
 4. Öffne in dem Home Assistant, dem es gehören soll, die Karte des Panels unter Einstellungen → Geräte & Dienste (oder
-   seine Zeile unter *Displays → Panels*, *Warten aufs Hinzufügen*) und gib die Ziffern ein. Beide Seiten prüfen sie.
+   seine Zeile unter *LumiLang → Panels*, *Warten aufs Hinzufügen*) und gib die Ziffern ein. Beide Seiten prüfen sie.
    Das Panel bekommt eine eigene Anmeldung, und deine anderen Home Assistants zeigen es nicht mehr. Danach steht es
    dort als **Online**; dort wählst du sein Design.
 
@@ -78,23 +78,23 @@ das kann.
 
 ## 4. Prüfen, ob es läuft
 
-- *Displays → Panels* zeigt das Panel **Online**, und die *Live-Ansicht* zeigt seinen Bildschirm.
+- *LumiLang → Panels* zeigt das Panel **Online**, und die *Live-Ansicht* zeigt seinen Bildschirm.
 - Tippe auf dem Panel auf eine Kachel: Das Licht (oder der Schalter) ändert sich in Home Assistant. Ändere es in Home
   Assistant: Das Panel folgt innerhalb einer Sekunde.
-- *Displays → Panels → Diagnose* nennt `wslink: ws on` und die Kennung des Panels unter `live`.
+- *LumiLang → Panels → Diagnose* nennt `wslink: ws on` und die Kennung des Panels unter `live`.
 
 ## Wenn etwas nicht klappt
 
 | Was du siehst | Was es bedeutet | Was zu tun ist |
 |---|---|---|
 | *Home Assistant hat keine Adresse in einem Heimnetz* | Der Netzwerkadapter von Home Assistant ist aus oder hat nur eine öffentliche Adresse | Einstellungen → System → Netzwerk: Aktiviere den Adapter deines Heimnetzes |
-| Der Status des Panels (auf seinem Bildschirm oder der USB-Konsole) sagt *wrong username or password* | Die Anmeldung des Panels ist nicht die, die Home Assistant erzeugt hat, oder das Panel wurde entfernt | Entferne das Panel unter *Displays → Panels* und installiere es erneut |
+| Der Status des Panels (auf seinem Bildschirm oder der USB-Konsole) sagt *wrong username or password* | Die Anmeldung des Panels ist nicht die, die Home Assistant erzeugt hat, oder das Panel wurde entfernt | Entferne das Panel unter *LumiLang → Panels* und installiere es erneut |
 | Das Panel zeigt *mqtt waiting for the identity* | Der erste Start des Panels hat kein Internet, um die Uhr zu stellen | Warte: nach etwa 30 Sekunden geht es weiter. Firmware vor dem 23.12.2026 braucht einmal das Internet und läuft danach offline |
 | Das Panel bleibt offline, ohne Fehler auf dem Bildschirm | Das Panel erreicht die Adresse von Home Assistant nicht: anderes Netz, Gast-WLAN, VLAN oder eine Firewall | Bring das Panel in das Netz von Home Assistant und lass es dessen eigenen Port erreichen |
-| Ein erneut installiertes Panel bleibt offline und meldet *wrong username or password* | Es ist noch unter seinem alten Eintrag hinzugefügt, der seinen Platz am Broker hält | Entferne es unter *Displays → Panels* und installiere es dann erneut |
+| Ein erneut installiertes Panel bleibt offline und meldet *wrong username or password* | Es ist noch unter seinem alten Eintrag hinzugefügt, der seinen Platz am Broker hält | Entferne es unter *LumiLang → Panels* und installiere es dann erneut |
 | Das Panel meldet, dass sich das Zertifikat des Servers geändert hat | Home Assistant oder der Proxy hat ein neues Zertifikat, für das keine öffentliche Stelle bürgt, oder jemand sitzt dazwischen | Hast du das Zertifikat geändert, wähle am Panel *Server vergessen* und gib den Code, den es zeigt, auf seiner Karte ein; Raum und Bildschirm bleiben |
 | Fünf falsche Anmeldungen in einer Minute | Der Broker sperrt diese Adresse für zehn Minuten | Korrigiere die Anmeldung; nach zehn Minuten kommt die Adresse wieder herein |
-| Das Panel verlor nach einem Neustart von Home Assistant seinen Bildschirm | Es verbindet sich in Sekunden selbst wieder; Home Assistant behält, was es zuletzt gesendet hat | Warte kurz; bleibt es so, sieh in *Displays → Panels → Diagnose* nach |
+| Das Panel verlor nach einem Neustart von Home Assistant seinen Bildschirm | Es verbindet sich in Sekunden selbst wieder; Home Assistant behält, was es zuletzt gesendet hat | Warte kurz; bleibt es so, sieh in *LumiLang → Panels → Diagnose* nach |
 
 ## Später in die Cloud, oder nie
 
