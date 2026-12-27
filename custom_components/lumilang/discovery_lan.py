@@ -72,6 +72,7 @@ MAX_PENDING_PER_ADDRESS = 2
 NO_ADDRESS = "no_panel_address"  # nothing on the home network a panel could dial
 LAN: HassKey[LanJoin] = HassKey(f"{DOMAIN}_lan")
 SIGNAL_WAITING = f"{DOMAIN}_lan_waiting"  # a panel began or stopped waiting for its code
+SIGNAL_CARD_ENDED = f"{DOMAIN}_lan_card_ended"  # with the id of a panel whose code is over: another server may offer it
 
 
 def verify_answer(key: str, nonce: str, server_id: str, dialed: str, tls: str = "") -> str:
@@ -363,8 +364,9 @@ class LanJoin:
     def _end_card(self, panel_id: str) -> None:
         flows = self.hass.config_entries.flow
         for flow in flows.async_progress_by_handler(DOMAIN, match_context={"unique_id": panel_id}):
-            if flow["context"].get("source") == "integration_discovery":
+            if flow["step_id"] in ("join", "join_again") and flow["context"].get("source") != "user":
                 flows.async_abort(flow["flow_id"])
+        async_dispatcher_send(self.hass, SIGNAL_CARD_ENDED, panel_id)
 
     async def _ask(self, panel_id: str, waiting: Waiting, payload: str) -> dict[str, Any] | None:
         """Send on dn/adopt and wait for the panel's next up/adopt; None when it went or stayed silent."""

@@ -15,6 +15,7 @@ from typing import Any
 from homeassistant.config_entries import (
     SOURCE_IGNORE,
     SOURCE_REAUTH,
+    SOURCE_USER,
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
@@ -295,6 +296,10 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
         announce = parse_announce(discovery_info.topic, discovery_info.payload)
         if announce is None:
             return self.async_abort(reason="invalid_discovery_info")
+        if seen.SEEN in self.hass.data:  # Home Assistant's MQTT may be set up long after this integration
+            self.hass.async_create_background_task(
+                seen.async_watch_ha(self.hass, HaMqttTransport(self.hass)), f"{DOMAIN} seen"
+            )
         return await self._discovered(announce, TRANSPORT_HA, None)
 
     async def async_step_integration_discovery(self, discovery_info: dict[str, Any]) -> ConfigFlowResult:
@@ -319,7 +324,15 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def _lan_found(self, announce: dict[str, Any]) -> ConfigFlowResult:
         """A panel with no server signed in as a guest; a person confirms it with its code. One that is added already
-        lost its login (a reset, a changed certificate): the code gives its entry a new one."""
+        lost its login (a reset, a changed certificate): the code gives its entry a new one. Its card from another
+        server has no field for the code and would keep this one out. One a person opened stays, and so does any beside
+        it: it keeps this one out too, and asks for the code itself."""
+        flows = self.hass.config_entries.flow
+        cards = flows.async_progress_by_handler(DOMAIN, match_context={"unique_id": announce["id"]})
+        if not any(c["context"]["source"] == SOURCE_USER or c["context"].get("dismiss_protected") for c in cards):
+            for card in cards:
+                if card["step_id"] == "confirm":
+                    flows.async_abort(card["flow_id"])
         self._again = await self.async_set_unique_id(announce["id"])
         if self._again is not None and self._again.source == SOURCE_IGNORE:
             self._again = None
@@ -407,7 +420,13 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
         self._label = await _async_label(self.hass, announce)
 
     async def async_step_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Which room, and a name: the room's devices are the panel's first screen."""
+        """Which room, and a name: the room's devices are the panel's first screen. A panel that shows a code by now
+        has left the server it was found on: its code adds it, and this step would add one that never answers."""
+        if self.cur_step is not None:  # a person has opened it: Home Assistant marks that itself from 2026.3 on
+            self.context["dismiss_protected"] = True
+        if (announce := self._showing().get(self._announce["id"])) is not None:
+            await self._async_announced(announce, TRANSPORT_WS, None)
+            return await self.async_step_join()
         if user_input is not None:
             return self._create(user_input.get(CONF_AREA), name=user_input.get(CONF_NAME))
         guess = _guess_area(self.hass, self._label)
