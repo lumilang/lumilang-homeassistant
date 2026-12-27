@@ -20,8 +20,14 @@ export function controlLabel(t: T, control: string): string {
 }
 
 export function ButtonPicker({ button, value, label, onChange }: { button: ConnectButton; value: string; label: string; onChange: (control: string) => void }) {
-  const { t } = useApp();
+  const { t, hass } = useApp();
   const [filter, setFilter] = useState("");
+  // A kept control its device does not offer just now (unavailable, gone): said in words all the same.
+  const kept = (control: string) => {
+    const [domain, entity, ...rest] = control.split("."), id = `${domain}.${entity}`;
+    const name = hass?.states[id]?.attributes.friendly_name ?? id;
+    return rest.length ? `${name} · ${controlLabel(t, rest.join("."))} (${id})` : control;
+  };
   const all = button.candidates.flatMap((c) => c.controls.map((control) => {
     const what = controlLabel(t, control.slice(c.entity_id.length + 1));
     return { control, likely: !!c.score, text: `${c.name} · ${what} (${c.entity_id})` };
@@ -36,7 +42,7 @@ export function ButtonPicker({ button, value, label, onChange }: { button: Conne
         value={filter} onInput={(e) => setFilter((e.currentTarget as HTMLInputElement).value)} />}
       <select class="inp grow" aria-label={label} value={value} onChange={(e) => onChange((e.currentTarget as HTMLSelectElement).value)}>
         <option value="">{t("connect.not_allowed")}</option>
-        {value && !found.some((o) => o.control === value) && <option value={value}>{all.find((o) => o.control === value)?.text ?? value}</option>}
+        {value && !found.some((o) => o.control === value) && <option value={value}>{all.find((o) => o.control === value)?.text ?? kept(value)}</option>}
         {likely.length ? <>
           <optgroup label={t("adopt.suggested")}>{likely.map(option)}</optgroup>
           <optgroup label={t("connect.all_devices")}>{found.filter((o) => !likely.includes(o)).map(option)}</optgroup>
