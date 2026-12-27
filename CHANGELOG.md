@@ -18,6 +18,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - An assistant is told which buttons would do nothing, so that it can repair them, and which panel sizes you have. A panel's name and room are shared only where you share names and rooms.
 
 ### Fixed
+- *Connect a screen*: every button lists all the devices that can run it, searchable, instead of the first 24; a value can read a light's brightness or a thermostat's target temperature; the search box no longer disappears while you type, which opened Home Assistant's command window; values and buttons are named by the words beside them on the screen; the button reads *Allow and show*, and once shown the sheet closes and says where.
 - *Sign in to LumiLang* signs in with one press: LumiLang's sign-in opens in a new tab and the page shows you signed in once you approve. It no longer goes through Home Assistant's integrations page, its confirmation, the *Add panel* menu and an address form. *Sign in again* works the same way.
 - The store page offers *Use the LumiLang store*, and another address right there, instead of a description of menus; no panel is needed first, and nothing is asked of a store before you choose it.
 - *Connect your own AI* shows one step at a time: sign in, connect, wait for your assistant, connected. What it sees is one line with the details on demand; the trial link, the claim link and the list of assistants are under *More options*. The steps for Claude follow its current menus (Settings → Plugins → Add custom connector).

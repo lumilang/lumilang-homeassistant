@@ -47,7 +47,9 @@
     "installed.": "The Store page's list of store designs installed in this home (from the store or a share link), with the panels showing each and actions to map its entities again or remove it.",
     "signin.": "The sign-in to a LumiLang account started by one button on the Displays page: LumiLang's page opens in a new browser tab, this page waits, then says why a sign-in failed.",
     "path.": "Connect your own AI: one step at a time (sign in, connect, waiting for the assistant, connected); every other option is under More options.",
-    "connect.": "Connecting a screen made elsewhere (lumilang.ai, an AI, a file) to the person's own Home Assistant devices: each need of the screen gets a device, each button the control it runs; buttons run only once the person allowed them."
+    "connect.": "Connecting a screen made elsewhere (lumilang.ai, an AI, a file) to the person's own Home Assistant devices: each need of the screen gets a device, each button the control it runs; buttons run only once the person allowed them.",
+    "connect.ctl.": "In the list of what a button may do, after the device's name: one action, short.",
+    "connect.attr.": "Which number of a device a value on the screen reads: a short noun."
   },
   "keys": {
     "board.glass": "A screen size; {cm} centimetres and {inch} inches. Keep the inch sign.",
@@ -255,6 +257,7 @@
     "devices": "a comma-separated list of device names",
     "device": "a device's name in Home Assistant",
     "action": "Home Assistant's technical action name, such as lock.unlock, shown as it is",
-    "cause": "a reason in English, one sentence, shown as it is"
+    "cause": "a reason in English, one sentence, shown as it is",
+    "button": "a button's name"
   }
 }

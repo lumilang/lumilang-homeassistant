@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/pr
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ConnectCheck, ConnectMapping, Panel } from "../src/api/types";
 import { App } from "../src/context";
+import { controlLabel } from "../src/home/ConnectPickers";
 import { ConnectSheet, fitText } from "../src/home/ConnectSheet";
 import { ChangeDesign } from "../src/home/PanelRow";
 import { translator } from "../src/i18n";
@@ -26,21 +27,24 @@ function answer(mapping: ConnectMapping): ConnectCheck {
   };
 }
 
+const toast = vi.fn(), closed = vi.fn();
+
 function mount() {
   const first: ConnectMapping = { values: { lamp_level: { entity_id: "light.bedroom", attribute: "brightness", scale: [0, 255, 0, 100], step: 1 } }, controls: { lamp: "light.bedroom.toggle" } };
   const api: any = {
     connectCheck: vi.fn(async (input: any) => answer(input.mapping ?? first)),
     connectScreen: vi.fn(async () => ({ file: "screen.lumi.json", shown: true, online: true, problem: null, buttons: [], unmapped: [] })),
   };
-  const ctx: any = { api, t: translator("en"), toast: vi.fn(), hass: HASS, boards: [] };
-  render(<App.Provider value={ctx}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[PANEL]} onClose={() => {}} /></App.Provider>);
+  const ctx: any = { api, t: translator("en"), toast, hass: HASS, boards: [] };
+  render(<App.Provider value={ctx}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[PANEL]} onClose={closed} /></App.Provider>);
   return api;
 }
 
 describe("Connect a screen to this home's devices (HA-145)", () => {
   it("lists each button and allows exactly the listed ones with the press that shows the screen", async () => {
     const api = mount();
-    const go = await screen.findByRole("button", { name: "Allow this button and show on Bedroom" });
+    const go = await screen.findByRole("button", { name: "Allow and show" });
+    expect(screen.getByText("1 button will control your devices · Bedroom")).toBeTruthy();
     expect(api.connectCheck.mock.calls[0][0]).toMatchObject({ panel_id: "disp-b2", propose: true });
     expect(screen.getByText("Fitted to the screen: 0–255 → 0–100 · The screen shows 50")).toBeTruthy();
     expect(screen.getByText(/never chosen for you/)).toBeTruthy(); // the lock is the person's own pick
@@ -49,13 +53,14 @@ describe("Connect a screen to this home's devices (HA-145)", () => {
     const sent = api.connectScreen.mock.calls[0][0];
     expect(sent.allow).toEqual(["lamp"]);
     expect(Object.keys(sent.mapping.controls)).toEqual(["lamp"]);
-    expect(await screen.findByText("Shown on Bedroom as screen.lumi.json.")).toBeTruthy();
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Shown on Bedroom as screen.lumi.json."));
+    expect(closed).toHaveBeenCalled();
   });
 
   it("a button set to Not allowed is neither allowed nor proposed again", async () => {
     const api = mount();
-    await screen.findByRole("button", { name: "Allow this button and show on Bedroom" });
-    fireEvent.change(screen.getByRole("combobox", { name: "lamp" }), { target: { value: "" } });
+    await screen.findByRole("button", { name: "Allow and show" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Lamp" }), { target: { value: "" } });
     const go = await screen.findByRole("button", { name: "Show on Bedroom" });
     await waitFor(() => expect(api.connectCheck.mock.calls.at(-1)[0].propose).toBe(false));
     fireEvent.click(go);
@@ -82,6 +87,28 @@ describe("Connect a screen to this home's devices (HA-145)", () => {
     expect(await screen.findByText(/huge.lumi.json is too large/)).toBeTruthy();
   });
 
+  it("the filter box stays while it is typed in, the button list searches every device, and a level is read", async () => {
+    const lights = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`light.l${i}`, { entity_id: `light.l${i}`, state: "on", attributes: { friendly_name: `Lamp ${i}`, supported_color_modes: ["brightness"] } }]));
+    const hass = { states: { ...lights, "switch.coffee": { entity_id: "switch.coffee", state: "off", attributes: { friendly_name: "Coffee" } } } };
+    const many = (mapping: ConnectMapping): ConnectCheck => ({
+      ...answer(mapping),
+      needs: [{ key: "lamp_level", direction: "in", domain: "*", required: false, safety: false, picked: true, candidates: [], near: "Dim" }],
+      buttons: [{ key: "coffee.toggle", direction: "out", domain: "*", type: "button", text: "Coffee", candidates: [...Object.keys(lights), "switch.coffee"].map((e) => ({ entity_id: e, name: (hass.states as any)[e].attributes.friendly_name, state: "off", safety: false, controls: [`${e}.toggle`] })) }],
+    });
+    const api: any = { connectCheck: vi.fn(async (input: any) => many(input.mapping ?? { values: { lamp_level: "light.l3" }, controls: {} })), connectScreen: vi.fn() };
+    const ctx: any = { api, t: translator("en"), toast: vi.fn(), hass, boards: [] };
+    render(<App.Provider value={ctx}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[PANEL]} onClose={() => {}} /></App.Provider>);
+    const value = await screen.findByRole("searchbox", { name: "Filter entities" });
+    fireEvent.input(value, { target: { value: "coffee" } });
+    expect(screen.getByRole("searchbox", { name: "Filter entities" })).toBe(value);
+    const button = screen.getByRole("combobox", { name: "“Coffee” button" }) as HTMLSelectElement;
+    expect(button.options.length).toBe(32);
+    fireEvent.input(screen.getByRole("searchbox", { name: "Filter the devices for “Coffee” button" }), { target: { value: "coffee tog" } });
+    expect([...button.options].map((o) => o.textContent)).toEqual(["Not allowed", "Coffee · Toggle (switch.coffee)"]);
+    fireEvent.change(screen.getByRole("combobox", { name: "What “Dim” reads" }), { target: { value: "brightness" } });
+    await waitFor(() => expect(api.connectCheck.mock.calls.at(-1)[0].mapping.values.lamp_level).toEqual({ entity_id: "light.l3", attribute: "brightness" }));
+  });
+
   it("a screen file no panel shows can be connected again from Change design; a store design cannot (HA-145)", async () => {
     const onConnect = vi.fn();
     const api: any = { listScreens: vi.fn(async () => [{ file: "night.lumi.json", origin: "file" }, { file: "shop.lumi.json", origin: "store" }]), subscribeThemes: vi.fn(async () => () => {}) };
@@ -90,6 +117,12 @@ describe("Connect a screen to this home's devices (HA-145)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Connect night" }));
     expect(onConnect).toHaveBeenCalledWith("night.lumi.json");
     expect(screen.queryByRole("button", { name: "Connect shop" })).toBeNull();
+  });
+
+  it("names every control, a choice's too, and one the catalogue lacks by its own words", () => {
+    const t = translator("en");
+    expect(controlLabel(t, "option.eco_mode")).toBe("Option: eco mode");
+    expect(controlLabel(t, "new_thing")).toBe("new thing");
   });
 
   it("says how a device's number is fitted", () => {
