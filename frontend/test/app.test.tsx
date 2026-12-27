@@ -500,9 +500,16 @@ describe("the editor", () => {
     expect(screen.queryByText(/Advanced/)).toBeNull();
     fireEvent.keyDown(clock(), { key: "Delete" });
     await drawn(1);
-    const hide = await screen.findByRole("button", { name: "Hide the time" });
+    await screen.findByRole("button", { name: "Hide the time" });
     expect(screen.getByText(/The time at the top is the screen's header/)).toBeTruthy();
-    fireEvent.click(hide);
+    fireEvent.click(screen.getAllByRole("button", { name: "Undo" })[0]);
+    await drawn(2);
+    expect(screen.queryByRole("button", { name: "Hide the time" })).toBeNull(); // the clock is back: no note
+    fireEvent.click(clock());
+    await waitFor(() => expect(document.querySelector("#df-tap")).toBeTruthy());
+    fireEvent.keyDown(clock(), { key: "Delete" });
+    await drawn(1);
+    fireEvent.click(await screen.findByRole("button", { name: "Hide the time" }));
     await waitFor(() => expect((document.querySelector("#df-d-header") as HTMLSelectElement).value).toBe("none"));
   });
 
@@ -849,7 +856,7 @@ describe("the editor", () => {
     await waitFor(() => expect(pageAt()).toBe("Page 2 of 2: Page 2"));
     turnGlass(1);
     expect(pageAt()).toBe("New page");
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Undo" })[0]);
     await waitFor(() => expect((document.querySelector("section.center") as HTMLElement).dataset.page).toBe("1")); // one page left
     expect(pageAt()).toBe("New page");
   });

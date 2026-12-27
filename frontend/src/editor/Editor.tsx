@@ -1160,7 +1160,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             wired={sel != null ? (compiled.wiring ?? []).filter((w) => w.index === sel) : []}
             onRemove={() => sel != null && removeAt(sel)}
             onDesign={(patch) => edit((d) => ops.patchDesign(d, patch))}
-            clockGone={clockGone && sel == null}
+            clockGone={clockGone && sel == null && !flat.some((x) => x.tile === "clock")}
             onBoard={(id) => { edit((d) => ops.patchDesign(d, { board: id })); setSub(0); }}
             page={page}
             onPageLayout={(layout) => { edit((d) => ops.setPageLayout(d, page, layout)); setSub(0); }}
@@ -1255,6 +1255,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           } : undefined}
           onPick={(entityId) => {
             if (pick.replace != null) {
+              if (tileKind(entityId)) return; // a widget never replaces a device tile's entity
               const at = fromFlat(cur.current!, pick.replace)!;
               edit((d) => ops.replaceEntity(d, at, entityId), t("editor.added", { name: friendlyName(hass, entityId) }));
             } else if (pick.at) addAt(entityId, pick.at);

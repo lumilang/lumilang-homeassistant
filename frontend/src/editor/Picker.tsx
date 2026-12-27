@@ -39,6 +39,7 @@ export function Picker({ anchor, onPick, onClose, domainFirst, fits, move, widge
     window.addEventListener("pointerdown", away, true);
     return () => window.removeEventListener("pointerdown", away, true);
   }, []);
+  const shown = widgets ? PROPOSED.filter((k) => !q.trim() || t(`setup.tile.${k}` as Key).toLowerCase().includes(q.trim().toLowerCase())) : [];
   const key = (e: KeyboardEvent) => {
     if (e.key === "Escape") { e.stopPropagation(); onClose(); }
     if (e.key === "ArrowDown") { e.preventDefault(); setAt(Math.min(list.length - 1, at + 1)); }
@@ -56,13 +57,13 @@ export function Picker({ anchor, onPick, onClose, domainFirst, fits, move, widge
           aria-activedescendant={list[at] ? `df-pick-${at}` : undefined} onInput={(e) => { setQ((e.target as HTMLInputElement).value); setAt(0); }} />
       </label>
       <div id="df-pick-list" role="listbox">
-        {widgets && PROPOSED.filter((k) => !q.trim() || t(`setup.tile.${k}` as Key).toLowerCase().includes(q.trim().toLowerCase())).map((k) => (
+        {shown.map((k) => (
           <div role="option" aria-selected={false} class="prow" onPointerDown={(e) => e.preventDefault()} onClick={() => onPick(`${TILE}${k}`)}>
             <span class="ei"><Icon name={k === "clock" ? "clock-outline" : "flash"} /></span>
             <span class="t"><div>{t(`setup.tile.${k}` as Key)}</div><small>{t("editor.widget")} · {t(`setup.tile.${k}.sub` as Key)}</small></span>
           </div>
         ))}
-        {!list.length && <p class="muted" style={{ padding: "4px 8px" }}>{t("editor.no_match", { q })}</p>}
+        {!list.length && !shown.length && <p class="muted" style={{ padding: "4px 8px" }}>{t("editor.no_match", { q })}</p>}
         {list.map((i, k) => {
           const st = hass.states[i.entityId];
           const tn = tone(st);
