@@ -12,7 +12,11 @@
     "device_automation.": "A trigger's name in Home Assistant's automation editor.",
     "config_panel.panel.": "Drawn on the panel's small screen (often 320x240 px): keep each as short as the English or shorter.",
     "config_panel.text.": "Text Home Assistant composes itself: a notification, or a line added to a dialog.",
-    "config_panel.text.fp_": "What deleting the setup data an earlier release sent did, in a dialog."
+    "config_panel.text.fp_": "What deleting the setup data an earlier release sent did, in a dialog.",
+    "config_panel.text.ask_": {
+      "note": "The confirmation Home Assistant shows on a panel before a lock, a garage door or another way into the home moves. A key's word is one short word; a round glass has room for about 14 characters.",
+      "max": 120
+    }
   },
   "keys": {
     "config.flow_title": "The discovered panel's name only; keep as is.",
@@ -118,6 +122,8 @@
     "port": "a network port number",
     "tile": "the tile's name on the panel, or its entity id",
     "editor": "a web address inside Home Assistant: keep the link",
-    "topic": "an MQTT topic (not translated)"
+    "topic": "an MQTT topic (not translated)",
+    "names": "a list of device names",
+    "service": "a Home Assistant action such as lock.unlock (not translated)"
   }
 }

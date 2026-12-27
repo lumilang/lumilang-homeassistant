@@ -67,6 +67,7 @@ template:
             target: {entity_id: input_boolean.ceiling}
     cover:
       - name: Blind
+        device_class: blind
         state: "{{ 'open' if is_state('input_boolean.blind_open', 'on') else 'closed' }}"
         open_cover:
           - action: input_boolean.turn_on

@@ -41,6 +41,7 @@ import voluptuous as vol
 
 from . import (
     account,
+    asking,
     catalog,
     discovery_lan,
     display as displays,
@@ -62,6 +63,7 @@ from .const import (
     BOARD_CUSTOM,
     CONF_ANNOUNCE,
     CONF_AREA,
+    CONF_ASK,
     CONF_BOARD,
     CONF_BROKER,
     CONF_CLOUD,
@@ -744,7 +746,7 @@ class PanelOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return self.async_show_menu(
             step_id="init",
-            menu_options=["screen", "display", "ai", "store", "cloud", "studio", "identity", "setup_data"],
+            menu_options=["screen", "display", "ask", "ai", "store", "cloud", "studio", "identity", "setup_data"],
         )
 
     def _save(self, **changes: Any) -> ConfigFlowResult:
@@ -942,6 +944,21 @@ class PanelOptionsFlow(OptionsFlow):
             description_placeholders={
                 "result": await messages.async_text(self.hass, key, deleted=done["deleted"], failed=done["failed"])
             },
+        )
+
+    async def async_step_ask(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:  # @req HA-103
+        """The devices a person marks "ask every time", for every panel: a mark only adds a question."""
+        if user_input is not None:
+            await self.hass.data[SETTINGS].async_set(
+                **{CONF_ASK: asking.marks(self.hass, user_input.get(CONF_ASK, []))}
+            )
+            return self._save()
+        pick = selector.EntitySelector(selector.EntitySelectorConfig(multiple=True))
+        return self.async_show_form(
+            step_id="ask",
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema({vol.Optional(CONF_ASK): pick}), {CONF_ASK: asking.marked(self.hass)}
+            ),
         )
 
     async def async_step_ai(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

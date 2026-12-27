@@ -16,6 +16,8 @@ from custom_components.lumilang.tiles import WHILE_CAP
 
 from .conftest import ANNOUNCE, fire, published
 
+pytestmark = pytest.mark.usefixtures("confirmed")  # what asks first is test_asking.py's
+
 
 @pytest.fixture
 def announce() -> dict:

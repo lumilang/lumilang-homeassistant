@@ -195,7 +195,7 @@ A tile reads its entity as Home Assistant's own card does: in HA's words for the
 | humidifier | a tap toggles; a target-humidity bar within its range |
 | climate, water_heater | target − and +, the mode (HVAC or operation) in a sheet |
 | media_player | play/pause, previous, next; volume on a 2x2 tile |
-| lock | a tap locks; unlocking asks first; *Open* where the lock opens its latch |
+| lock | a tap locks; unlocking has its own sheet; *Open* where the lock opens its latch; each use is then [confirmed](#what-asks-before-it-acts) |
 | alarm_control_panel | arm and disarm keys, a keypad when it needs a code |
 | select, input_select | the option in HA's words, a sheet to pick one |
 | number, input_number | a bar within its range; the value at its step's decimals |
@@ -204,6 +204,15 @@ A tile reads its entity as Home Assistant's own card does: in HA's words for the
 | sensor, binary_sensor, person, camera and the rest | the reading; a huge or tiny number keeps its unit (*123.5 TWh*) |
 
 Not yet on the tile: volume on a 2x1 media tile, and a light's own colour on its icon.
+
+### What asks before it acts
+
+A tap on a panel acts at once: there is no list of allowed devices. What opens the home is different. Before a tap uses a lock, an alarm system, a valve, a garage door, window, door or gate, or a cover whose kind Home Assistant does not know, Home Assistant shows its own question on that panel, naming the device and the action, with *Cancel* and one key that lets it. This holds for every screen, whoever made it, and at every use; closing and locking ask too.
+
+- The question ends after 20 seconds, when Home Assistant or the panel restarts, or when an alert comes. Nothing has run then, and the next tap asks again. One yes counts for that one panel, device and action, and nothing of it is stored.
+- Only a press on the panel's own glass counts. For 40 seconds after a touch sent to the panel from afar no press opens anything, and a panel that reaches Home Assistant from outside the home network, or through Home Assistant Cloud, opens nothing. If your panels use an MQTT server, its address has to be in the home network.
+- A blind, shutter, shade, curtain, awning or damper does not ask. A cover without a kind does, until you set *Show as* in its settings in Home Assistant.
+- A script, an automation, a scene, a group or a button asks when Home Assistant can see that it uses such a device. **Where it cannot see that, the tap acts at once**: a script that sends an event or a command, a sentence handed to Assist, or a plain switch wired to a gate. Mark such a device under *Configure → Ask every time*; the mark adds a question and never removes one. The same goes for an automation of your own that listens to a panel's `lumilang_emit` event or triggers: it is yours, and it is not asked about.
 
 ## Screen files
 

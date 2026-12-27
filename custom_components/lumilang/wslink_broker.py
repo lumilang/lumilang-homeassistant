@@ -30,6 +30,7 @@ from typing import Any
 from aiohttp import WSMsgType, web
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.network import is_cloud_connection
 from homeassistant.helpers.storage import Store
 
 from . import mqtt_codec as codec
@@ -106,6 +107,7 @@ class Connection:
         self.sender: asyncio.Task[None] | None = None
         self.local = ""  # host:port the panel dialed (endpoint), which a pairing proof names
         self.host = ""  # the Host header: it picks one of the server's own addresses, and is never taken as a new one
+        self.cloud = False  # it came through Home Assistant Cloud, whatever address it shows
         self.tcp = False  # the old LAN port, kept for the panels that have not moved to the WebSocket
 
     async def receive(self) -> bytes | None:
@@ -614,7 +616,9 @@ class Link:
         if ws.ws_protocol != SUBPROTOCOL:
             await ws.close()
             return ws
-        await self._serve(WsConnection(ws, transport, address, request.host))
+        connection = WsConnection(ws, transport, address, request.host)
+        connection.cloud = is_cloud_connection(self.hass)
+        await self._serve(connection)
         return ws
 
 

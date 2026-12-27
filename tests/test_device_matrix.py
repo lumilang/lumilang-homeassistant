@@ -15,6 +15,8 @@ from custom_components.lumilang.const import DN_DOC
 
 from .conftest import fire
 
+pytestmark = pytest.mark.usefixtures("confirmed")  # what asks first is test_asking.py's
+
 # entity, state, attributes, what the tile says (a number text arrives as the number), the control (its verb, value,
 # service, data) or None, a later state
 ROWS = [
