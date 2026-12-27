@@ -17,6 +17,7 @@ from collections.abc import Container, Iterator
 from dataclasses import dataclass
 from typing import Any, NamedTuple
 
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import Context, HomeAssistant, State
 
 from .bindings import SHORT, named_entity, short_name
@@ -284,6 +285,8 @@ def step(hass: HomeAssistant, name: str, value: Any = None) -> dict[str, Any]:
     """The one action a tap of `name` runs, with every value literal; NoControl when it runs nothing."""
     found = find(hass, name)
     state, control = found.state, found.control
+    if state.state == STATE_UNAVAILABLE:  # Home Assistant would skip it without a word, after a question on the panel
+        raise NoControl(f"{state.entity_id} is unavailable now")
     if (plain := PLAIN.get(state.domain, {}).get(control)) is not None:
         service, data = f"{state.domain}.{plain.service}", {}
         if control == "mute":

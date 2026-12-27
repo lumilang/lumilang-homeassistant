@@ -412,6 +412,17 @@ async def test_an_entity_that_goes_is_named_and_replaced_in_the_controls(ws, has
     assert ran(calls) == [("light.toggle", {"entity_id": "light.lamp"})]
 
 
+async def test_a_device_that_is_unavailable_is_no_dead_control_and_calls_nothing(hass, home):
+    """It is a state that passes, so the assistant hears of no fault; meanwhile a press neither asks nor calls."""
+    for entity_id, attributes in {"cover.window_blind": {"device_class": "blind"}, "lock.front_1": {}}.items():
+        hass.states.async_set(entity_id, "unavailable", {**attributes, "supported_features": 15})
+    names = ["cover.window_blind.open", "lock.front_1.unlock"]
+    assert not controls.dead(hass, screen(*(press(n, f"b{i}") for i, n in enumerate(names))), {})
+    for name in names:
+        with pytest.raises(NoControl, match="unavailable now"):
+            controls.step(hass, name)
+
+
 async def test_the_names_of_a_players_sources_go_only_with_names(hass, home):
     """A source is called what somebody called it ("Somebody's console"): no list and no answer to a guess tells it."""
     state = {"supported_features": 2048 | 1, "source_list": ["Tuner", "Somebodys console"], "source": None}
