@@ -301,6 +301,7 @@ def _panel_info(hass: HomeAssistant, panel: Any) -> dict[str, Any]:
         "design_id": panel.design,
         "screen": panel.current_screen,
         "file": panel.file,
+        "connect": _connect_state(panel),
         "board": announce.get("board") or announce.get("model"),
         "fw": announce.get("fw"),
         "virtual": panel.config_entry.data.get(CONF_TRANSPORT) == TRANSPORT_VIRTUAL,
@@ -310,6 +311,18 @@ def _panel_info(hass: HomeAssistant, panel: Any) -> dict[str, Any]:
         "display": panel.display.as_dict(),
         "theme_tokens": list(panel.theme_tokens),  # its own contract's colour tokens, else lumilang-theme's
     }
+
+
+def _connect_state(panel: Any) -> dict[str, int] | None:
+    """Whether Connect can bind what the panel shows to this home's devices (a screen file, or a screen the studio
+    sent), and how many buttons the studio proposed that wait for the person's allowance (R77); None otherwise."""
+    screen = panel.screen or {}
+    if screen.get("file"):
+        return {"waiting": 0}
+    studio = screen.get("studio_mapping")
+    if isinstance(studio, dict):
+        return {"waiting": len(studio.get("controls") or {})}
+    return None
 
 
 def found(hass: HomeAssistant) -> dict[str, Any]:

@@ -895,6 +895,14 @@ requirements:
     depends_on: [HA-81]
     text: requirements/HA-144.md
 
+  - id: HA-145
+    title: "A screen made anywhere is connected to this home's devices in Home Assistant, and only the buttons the person allowed run"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-103]
+    text: requirements/HA-145.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next

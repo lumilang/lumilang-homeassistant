@@ -4,7 +4,7 @@ import { translator } from "../i18n";
 import { boardsIn, boardsOut } from "../model/boards";
 import { TRY_NOTES, type TryNote } from "./types";
 import type { Offer, Wiring } from "../model/wiring";
-import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenFile, type PreviewBundle, type SaveResult, type SignIn, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type DocCheck, type PublishPreview, type PublishResult, type Report, settled } from "./types";
+import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenFile, type PreviewBundle, type SaveResult, type SignIn, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type ConnectCheck, type ConnectResult, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type DocCheck, type PublishPreview, type PublishResult, type Report, settled } from "./types";
 
 const T = "lumilang/";
 
@@ -84,6 +84,8 @@ export function wsApi(hass: () => Hass): Api {
     storeUpdates: async () => (await call<{ updates: StoreUpdate[] }>("store/updates")).updates,
     storeInstalled: async () => (await call<{ installed: StorePin[] }>("store/installed")).installed,
     storeRemap: (input) => call<StoreRemap>("store/remap", input),
+    connectCheck: (input) => call<ConnectCheck>("screens/connect_check", { ...input }),
+    connectScreen: (input) => call<ConnectResult>("screens/connect", { ...input }),
     storeRemove: (file) => call<StoreRemoved>("store/remove", { file }),
     storeShares: () => call<{ items: StoreShare[]; more: boolean }>("store/shares"),
     storeUnlist: async (item_id) => void (await call("store/unlist", { item_id })),

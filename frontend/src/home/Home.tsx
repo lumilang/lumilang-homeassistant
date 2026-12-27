@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { REMEMBERED } from "../route";
 import { useSubscription } from "../util";
-import type { Design, FoundPanel, Panel } from "../api/types";
+import type { ConnectSource, Design, FoundPanel, Panel } from "../api/types";
 import { useApp } from "../context";
 import { thumbBox, thumbScale } from "../editor/Glass";
 import { isPaper } from "../editor/paper";
@@ -21,6 +21,7 @@ import { InstallDialog } from "./InstallDialog";
 import { ChangeDesign, PanelRow, ShowOnPanels } from "./PanelRow";
 import { AddDialog, PendingRow, pending } from "./Panels";
 import { CopyLayoutDialog, ImportDialog, exportDesign } from "./DesignFiles";
+import { ConnectSheet } from "./ConnectSheet";
 import { HomeUpdates } from "../store/HomeUpdates";
 
 /** What a design's layout depends on: its tiles, board, and the states of its entities (not the whole house). */
@@ -64,6 +65,7 @@ export function Home() {
   const [change, setChange] = useState<Panel | null>(null);
   const [del, setDel] = useState<Design | null>(null);
   const [importing, setImporting] = useState(false);
+  const [connecting, setConnecting] = useState<ConnectSource | null | undefined>(undefined);
   const [copyInto, setCopyInto] = useState<Design | null>(null);
   const [showOn, setShowOn] = useState<Design | null>(null);
 
@@ -138,6 +140,7 @@ export function Home() {
             {api.linkStatus && <button class="btn text" onClick={() => navigate("/ai")} title={t("cai.card")}><Icon name="robot-outline" />{t("cai.page")}</button>}
             {api.storeList && <button class="btn text" onClick={() => navigate("/store")} title={t("home.store.title")}><Icon name="cart-outline" />{t("home.store")}{updates > 0 && <span class="chip info">{updates}</span>}</button>}
             {api.importDesign && <button class="btn text" onClick={() => setImporting(true)}><Icon name="upload" />{t("design.import")}</button>}
+            {api.connectCheck && <button class="btn text" onClick={() => setConnecting(null)}><Icon name="link-variant" />{t("connect.paste_open")}</button>}
             <button class="btn" onClick={() => setPicker({})}><Icon name="plus" />{t("home.new")}</button>
           </div>
           <HomeUpdates panels={panels} onCount={setUpdates} />
@@ -158,7 +161,7 @@ export function Home() {
           <div class="card plist">
             {panels.length + waiting.length === 0 && <div class="empty-p">{t("home.no_panels")}</div>}
             {waiting.map((f) => <PendingRow f={f} onAdd={() => setAdding(f)} />)}
-            {panels.map((p) => <PanelRow p={p} designs={designs} onChange={() => setChange(p)} />)}
+            {panels.map((p) => <PanelRow p={p} designs={designs} onChange={() => setChange(p)} onConnect={api.connectCheck ? () => setConnecting({ panel_id: p.panel_id }) : undefined} />)}
           </div>
         </>
       )}
@@ -167,6 +170,7 @@ export function Home() {
       {install && <InstallDialog onClose={() => setInstall(false)} />}
       {adding && <AddDialog f={adding} onClose={() => setAdding(null)} />}
       {importing && <ImportDialog onClose={() => setImporting(false)} onDone={(d) => { setImporting(false); toast(t("design.imported", { name: d.name }), { label: t("design.open"), run: () => navigate(`/design/${d.id}`) }); }} />}
+      {connecting !== undefined && <ConnectSheet source={connecting} panels={panels} onClose={() => setConnecting(undefined)} onDone={load} />}
       {copyInto && <CopyLayoutDialog design={copyInto} designs={designs} onClose={() => setCopyInto(null)} />}
       {showOn && <ShowOnPanels design={showOn} panels={panels} onClose={() => setShowOn(null)} />}
       {change && <ChangeDesign panel={change} designs={designs} onClose={() => setChange(null)}

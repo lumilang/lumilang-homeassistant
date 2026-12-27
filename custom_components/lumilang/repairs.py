@@ -25,6 +25,7 @@ MQTT_MISSING = "mqtt_missing"
 MQTT_DOCS = "https://www.home-assistant.io/integrations/mqtt/"
 PANEL_AWAY = "panel_away"
 COPY_STOPPED = "copy_stopped"
+BUTTONS_STOPPED = "buttons_stopped"
 
 
 def missing_id(entry_id: str, entity_id: str) -> str:
@@ -96,6 +97,23 @@ def async_copy_stopped(hass: HomeAssistant, entry_id: str, panel: str, file: str
         severity=ir.IssueSeverity.WARNING,
         translation_key=COPY_STOPPED,
         translation_placeholders={"panel": panel, "file": file},
+    )
+
+
+def async_buttons_stopped(hass: HomeAssistant, entry_id: str, panel: str, file: str | None, verbs: list[str]) -> None:
+    """A connected screen's buttons whose device changed or went away since the person allowed them (R77): they run
+    nothing until the screen is connected again."""
+    if not verbs:
+        ir.async_delete_issue(hass, DOMAIN, f"{BUTTONS_STOPPED}.{entry_id}")
+        return
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        f"{BUTTONS_STOPPED}.{entry_id}",
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=BUTTONS_STOPPED,
+        translation_placeholders={"panel": panel, "file": file or "", "buttons": ", ".join(sorted(verbs))},
     )
 
 
