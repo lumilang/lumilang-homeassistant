@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Iterator
+import contextlib
 from datetime import timedelta
 import json
 import logging
@@ -86,12 +87,13 @@ A node {"type":"device","entity":"light.x","size":"main"} is a device as the per
 half as wide with the name and a switch, two beside each other (lights, switches, sensors); "main" has the ordinary \
 controls; "full" adds a blind's position, a thermostat's modes, a player's volume. For light, cover, climate, \
 media_player, switch, input_boolean, sensor and binary_sensor.
-Keep every device node the wish does not speak of exactly as it is, in its place; add, leave out, move or resize whole \
-nodes for the rest ("with the bedroom lamp" is one more device node). A device node stands directly in the root's \
-`children`, the root is a "col". What the wish adds beside them (a key that turns all off, a line of text) is drawn with \
-the ordinary nodes, directly in the root too, before, between or after them. Draw one of these devices yourself only if \
-the wish asks for a control or a look its node does not have, and then only that one. Leave out `size` of the card. If \
-the wish asks for a card about something else altogether, draw that one without device nodes."""
+Keep every device node the wish does not speak of exactly as it is, in its place; add, leave out, move or resize \
+whole nodes for the rest ("with the bedroom lamp" is one more device node). A device node stands directly in the \
+root's `children`, the root is a "col". What the wish adds beside them (a key that turns all off, a line of \
+text) is drawn with the ordinary nodes, directly in the root too, before, between or after them. Draw one of \
+these devices yourself only if the wish asks for a control or a look its node does not have, and then only that \
+one. Leave out `size` of the card. If the wish asks for a card about something else altogether, draw that one \
+without device nodes."""
 SWITCHED = ("light", "switch", "fan", "input_boolean", "media_player", "humidifier")
 
 
@@ -510,8 +512,8 @@ POSITIONS = ("current_position", "position")
 class Reads(NamedTuple):
     """What the nodes of a drawing have to know of its sliders' inputs."""
 
-    shut: frozenset[str] = frozenset()  # a blind's position: filled as it closes
-    steps: dict[str, float] = {}  # an input a slider moves, and by what: a finger leaves it between two steps
+    shut: frozenset[str]  # a blind's position: filled as it closes
+    steps: dict[str, float]  # an input a slider moves, and by what: a finger leaves it between two steps
 
 
 def _steps(node: Any) -> dict[str, float]:
@@ -524,8 +526,8 @@ def _steps(node: Any) -> dict[str, float]:
 
 
 def _whole_steps(text: str, steps: dict[str, float]) -> str:
-    """A text that shows a slider's value shows it in the slider's steps, also while a finger moves it. A value not known
-    stays a dash, which is no number to round; a text near the engine's limit of choices is left as it is."""
+    """A text that shows a slider's value shows it in the slider's steps, also while a finger moves it. A value not
+    known stays a dash, which is no number to round; a text near the engine's limit of choices is left as it is."""
     for key, step in steps.items():
         if text.count("?") > 3 or len(re.findall(r"[=!<>]=|[<>]", text)) > 6:
             return text
@@ -641,7 +643,7 @@ def _arc(node: dict[str, Any]) -> dict[str, Any]:
     }  # fmt: skip
 
 
-def _drawn(node: Any, reads: Reads = Reads()) -> Any:
+def _drawn(node: Any, reads: Reads) -> Any:
     """The answer's nodes with each slider in the house's form, and each look where a document holds it (`style`)."""
     if isinstance(node, list):
         return [_drawn(v, reads) for v in node]
@@ -1345,10 +1347,8 @@ async def ws_get(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         connection.send_result(msg["id"], None)
         return
     step, rows = draft["steps"][-1], None
-    try:
+    with contextlib.suppress(Faults):  # a device is gone: the card itself says which
         rows = await async_rows(hass, drafts.spec(draft))
-    except Faults:  # a device is gone: the card itself says which
-        pass
     shown = made(hass, draft_id, step["answer"], step["wish"], rows) | {"back": len(draft["steps"]) > 1}
     connection.send_result(msg["id"], shown)
 
