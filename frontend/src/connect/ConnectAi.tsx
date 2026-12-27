@@ -13,7 +13,7 @@ import { PublishSheet } from "../store/PublishSheet";
 import { DocEditor } from "./DocEditor";
 import { countsText, Picture, useShowOnPanel } from "../editor/AssistHistory";
 import { Glass } from "../editor/Glass";
-import { LinkPanel, McpAddress, type MadeLink } from "../editor/LinkSheet";
+import { LinkPanel, McpAddress, type Choice, type MadeLink } from "../editor/LinkSheet";
 import { PanelPreview, type LocalSession } from "../editor/PanelPreview";
 import { isPaper, mmScale, naturalScale, paperLook } from "../editor/paper";
 import { boardById, customBoard, customId, productBoards, recommended, type Glass as GlassSize } from "../model/boards";
@@ -171,6 +171,7 @@ export function ConnectAi() {
   // The assistant just connected lives here, not in the card: the page turns from the steps to the versions when the
   // first picture lands, and a trial link's address with its Copy stays in view through that.
   const [made, setMade] = useState<MadeLink | null>(null);
+  const [choice, setChoice] = useState<Choice>(undefined);
   // The Connection card opens where nothing is connected, and then is the person's to open and close: connecting
   // never folds it away (it used to follow the phase, so Connect hid the address it showed).
   const [connOpen, setConnOpen] = useState<boolean | null>(null);
@@ -205,7 +206,7 @@ export function ConnectAi() {
             <ol class="cai-ol">
               <li class={`cai-step${done(["connect", "connected"])}`}>
                 <h3>{t("cai.step.connect")}</h3>
-                <LinkPanel designId={null} howTo={false} compact onStatus={setStatus} made={made} onMade={setMade} />
+                <LinkPanel designId={null} howTo={false} compact onStatus={setStatus} made={made} onMade={setMade} choice={choice} onChoice={setChoice} />
               </li>
               <li class={`cai-step${done(["connected"])}`}>
                 <h3>{t("cai.step.add")}</h3>
@@ -310,7 +311,7 @@ export function ConnectAi() {
                 <Icon name="link-variant" /><span class="grow">{t("cai.connection")}</span>
                 <span class={`chip ${phase === "connected" ? "ok" : ""}`}>{phase === "connected" ? t("cai.live") : phase === "connect" ? t("cai.status.connect") : t("cai.none_connected")}</span>
               </summary>
-              <LinkPanel designId={null} compact onStatus={setStatus} made={made} onMade={setMade} />
+              <LinkPanel designId={null} compact onStatus={setStatus} made={made} onMade={setMade} choice={choice} onChoice={setChoice} />
             </details>
           </div>
         </section>
