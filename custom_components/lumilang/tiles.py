@@ -758,7 +758,7 @@ _SWITCH = {
 
 def _pressed_chip() -> dict[str, Any]:
     """The icon that switches, as on Home Assistant's own tile: its circle in a place a finger hits."""
-    place = {"type": "col", "id": "power", "width": "9mm", "height": "9mm", "justify": "center", "align": "center"}
+    place = {"type": "col", "id": "power", "width": "9mm", "height": "9mm", "justify": "center", "align": "start"}
     return {**place, **_TAP, "children": [_chip()]}
 
 
@@ -799,7 +799,7 @@ _SP = {
 _CAPTION = {"type": "label", "class": "state", "width": "12mm"}
 # A card's thermostat: the target between its keys, by name and with its unit. One that keeps a range, or is off and
 # has no target, shows that and no keys (`one` 0): a number to step from would be made up.
-_CARD_CLIMATE = {**_CLIMATE, "digits": 1, "unit": "", "label": "", "modes": 0, "has_off": 0}
+_CARD_CLIMATE = {**_CLIMATE, "digits": 1, "label": "", "modes": 0, "has_off": 0}
 _CARD_CLIMATE |= {f"m{i}": "" for i in range(CARD_MODES)}
 _TARGET_TEXT = {"type": "label", "width": "fill", "text-align": "center"}
 _TARGET = _across(
@@ -1528,14 +1528,14 @@ COMPONENTS: dict[str, dict[str, Any]] = {
         "root": _tile(_pressed_chip(), {**_texts(), "id": "head", **_MORE}, _SWITCH),
     },
     "card_dimmer": {
-        "params": {**_NAMED, **_RANGE, "fill": "fill", "narrow": 0, "live": 0, "pct": ""},
+        "params": {**_NAMED, **_RANGE, "fill": "fill", "narrow": 0, "live": 0},
         "root": _featured(
             _pressed_chip(), _card_rail("lvl", {"param": "fill"}), bottom=_LEVEL, end=(_SWITCH,), **_MORE
         ),
     },
     "card_blind": {"params": {**_NAMED, "no_halt": 0}, "root": _featured(_chip(), _SHUTTER, **_MORE)},
     "card_blind_rail": {
-        "params": {**_NAMED, **_RANGE, "no_halt": 0, "pct": ""},
+        "params": {**_NAMED, **_RANGE, "no_halt": 0},
         "root": _featured(_chip(), _SHUTTER, _card_rail("lvl", "fill_shade", closes=True), bottom=_POSITION, **_MORE),
     },
     "card_climate": {"params": _CARD_CLIMATE, "root": _featured(_chip(), _TARGET, **_MORE)},
@@ -2139,7 +2139,8 @@ def _shutter(b: Build, t: Tile) -> Tile:
     e = b.entity
     slides = b.size == "2x2" and e.attributes.get("current_position") is not None and _supports(e, 4)
     if slides:
-        t = _as(t, "card_blind_rail", _level(b, "lvl", *_COVER_RAILS[0][:3]), pct=_pct_sign(b))
+        t = _as(t, "card_blind_rail", _level(b, "lvl", *_COVER_RAILS[0][:3]))
+        t.state[b.key("pct")] = _pct_sign(b)
         t.bindings[b.key("word")] = _state_text(b)
     else:
         t = _as(t, "card_blind")
@@ -2167,7 +2168,8 @@ def on_card(b: Build, t: Tile) -> Tile:
         return t
     t.node |= {"type": "card_tile" if kind == "tile" else "card_dimmer", "narrow": int(b.width_mm < CARD_SWITCH_MM)}
     if kind != "tile" and b.entity.domain == "light":
-        t.node |= {"live": 1, "pct": _pct_sign(b)}
+        t.node["live"] = 1
+        t.state[b.key("pct")] = _pct_sign(b)
     return t
 
 
@@ -2615,7 +2617,8 @@ def _on_card_target(b: Build, t: Tile, step: float) -> None:
     """The target as the thermostat has it now: one temperature, the two it keeps between, or none."""
     e, k = b.entity.entity_id, b.key
     one, low, high = (f"state_attr('{e}', '{a}')" for a in ("temperature", "target_temp_low", "target_temp_high"))
-    t.node |= {"type": "card_climate", "unit": f" {b.temp_unit}", "label": b.texts["target"]}
+    t.node |= {"type": "card_climate", "label": b.texts["target"]}
+    t.state[k("unit")] = f" {b.temp_unit}"  # text beyond ASCII in an expression is a value it reads
     t.node["digits"] = 0 if float(step).is_integer() else 1
     t.bindings[k("one")] = {"template": f"{{{{ 0 if {one} is none else 1 }}}}", "as": "number", "default": 0}
     t.bindings[k("aim")] = {
