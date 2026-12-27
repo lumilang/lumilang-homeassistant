@@ -342,8 +342,11 @@ def whole(answer: dict[str, Any]) -> dict[str, Any]:
                         f', "do": …}}; `do` is one of {", ".join(DO)}' if what == "controls" else "}"
                     )
                     faults.append(f"{what}.{str(name)[:40]}: {form}")
-    faults += [f'a device: write {{"type": "device", "entity": …, "size": one of {", ".join(DEVICE_SIZES)}}}'
-               for d in devices(answer) if not isinstance(d.get("entity"), str) or d.get("size") not in DEVICE_SIZES][:1]
+    faults += [
+        f'a device: write {{"type": "device", "entity": …, "size": one of {", ".join(DEVICE_SIZES)}}}'
+        for d in devices(answer)
+        if not isinstance(d.get("entity"), str) or d.get("size") not in DEVICE_SIZES
+    ][:1]
     if not isinstance(answer.get("size", ""), str):
         faults.append("size: small, medium or large")
     if faults:
@@ -461,7 +464,10 @@ def _control(hass: HomeAssistant, verb: str, spec: Any, allowed: set[str]) -> di
     )
     value = f"[[({value}), {least}] | max, {most}] | min"
     data = {d.field: f"{{{{ ({value}){f' / {d.scale}' if d.scale != 1 else ''} }}}}"}
-    data |= {name: f"{{{{ ({way.format(e=e)}) | float({float(hi if way == _HIGH else lo)}) }}}}" for name, way in d.beside.items()}
+    data |= {
+        name: f"{{{{ ({way.format(e=e)}) | float({float(hi if way == _HIGH else lo)}) }}}}"
+        for name, way in d.beside.items()
+    }
     step = {**step, "data": data}
     if not d.beside and (by is None or not d.now or "state_attr" not in d.now or "or 0" in d.now):
         return step
@@ -518,9 +524,13 @@ def _steps(node: Any) -> dict[str, float]:
 
 
 def _whole_steps(text: str, steps: dict[str, float]) -> str:
-    """A text that shows a slider's value shows it in the slider's steps, also while a finger moves it."""
+    """A text that shows a slider's value shows it in the slider's steps, also while a finger moves it. A value not known
+    stays a dash, which is no number to round; a text near the engine's limit of choices is left as it is."""
     for key, step in steps.items():
-        said = f"round({key})" if float(step).is_integer() else f"fixed({key}, 1)"
+        if text.count("?") > 3 or len(re.findall(r"[=!<>]=|[<>]", text)) > 6:
+            return text
+        near = f"round({key})" if float(step).is_integer() else f"fixed({key}, 1)"
+        said = f"({key}=='{UNKNOWN}'?'{UNKNOWN}':{near})"
         text = re.sub(rf"(?<=[{{?:])(\s*){key}(?=\s*[}}:])", lambda m, said=said: m[1] + said, text)
     return text
 
@@ -1379,8 +1389,12 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     answer["by_hand"] = [*mine, new]
     draft_id = await drafts.async_put(msg["draft"], step["wish"], answer)
     # Words that do not name the device are not found: the person is asked to read them.
-    drawn = any(old in _listed(p.get("entity")) for v in (step["answer"].get(k) or {} for k in ("inputs", "controls"))
-                for x in v.values() for p in _listed(x))
+    drawn = any(
+        old in _listed(p.get("entity"))
+        for v in (step["answer"].get(k) or {} for k in ("inputs", "controls"))
+        for x in v.values()
+        for p in _listed(x)
+    )
     unnamed = was if drawn and answer["root"] == before["root"] and was != name else None
     shown = made(hass, draft_id, answer, step["wish"], rows) | {"back": True, "words_for": unnamed}
     connection.send_result(msg["id"], shown)

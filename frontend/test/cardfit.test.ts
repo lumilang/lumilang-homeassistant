@@ -19,6 +19,8 @@ test("a whole device's own controls are no fault of the AI's, what it drew besid
   const node = (name: string, depth: number, w: number, h = 42) => ({ name, emit: name, x: 16, y: 16, w, h, depth, hidden: false });
   const device = [node("t1.head", 3, 400), node("t1.power", 4, 42), node("t1.lvl", 3, 400, 20)];
   expect(faultsOf([label("Sofa"), ...device], 460, 184)).toEqual([]);
+  expect(faultsOf(device, 460, 184)).toEqual([]); // devices alone are a card, too
+  expect(faultsOf([], 460, 184)).toHaveLength(1);
   const said = (faultsOf([...device, node("all_off", 3, 30)], 460, 184) as { say: string }[]).map((f) => f.say);
   expect(said).toHaveLength(1);
   expect(said[0]).toContain("at least 42 by 42");

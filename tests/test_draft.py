@@ -654,5 +654,6 @@ async def test_a_sliders_value_is_said_in_its_steps(home):
     kids = [{**LABEL, "text": text}, slider]
     given = answer(inputs, {"go": {"entity": "light.sofa", "do": "set_brightness"}}, children=kids)
     label, rail = tile_of(draft.build(home, given, allowed(home)))["node"]["children"]
-    assert label["text"] == "{on=='on'?'On':'Off'} · {round(level)} % {on=='on'?round(level):0}"
+    known = "(level=='–'?'–':round(level))"  # a value not known stays a dash, never "0 %"
+    assert label["text"] == f"{{on=='on'?'On':'Off'}} · {{{known}}} % {{on=='on'?{known}:0}}"
     assert rail["style"]["background-color"] == "accent_tint"  # not a key's grey

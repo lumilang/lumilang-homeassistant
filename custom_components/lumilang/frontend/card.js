@@ -545,7 +545,7 @@ export function faultsOf(all, w, h) {
     }
     keys.forEach((a, i) => keys.slice(i + 1).forEach((b) => { const [x, y] = over(a, b); if (x > 2 && y > 2) add(`the controls [0] and [1] overlap ${at}`, name(a), name(b)); }));
     texts.forEach((a, i) => texts.slice(i + 1).forEach((b) => { const [x, y] = over(a, b); if (x > 4 && y > 5) add(`the texts [0] and [1] lie on each other ${at}`, a.text, b.text); }));
-    if (!texts.length && !keys.length) add(`nothing readable is drawn ${at}`);
+    if (!texts.length && !keys.length && tree.length === all.length) add(`nothing readable is drawn ${at}`);
     return [...out.values()].slice(0, 6);
 }
 
