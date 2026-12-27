@@ -199,29 +199,23 @@ export function ConnectAi() {
     </Glass>
   );
 
+  // The page's words for the path's states: where the address goes in each assistant, and what to ask once connected.
+  const where = <details class="cai-help"><summary>{t("path.where")}</summary><Clients /></details>;
+  const ask = <><p class="muted">{t("cai.step.ask_body")}</p><Prompt text={t("cai.prompt", { board: waitBoard.name })} /></>;
+  const path = (
+    <LinkPanel designId={null} howTo={false} path onStatus={setStatus} made={made} onMade={setMade} choice={choice} onChoice={setChoice}
+      waitingHelp={where} connectedHelp={waiting ? ask : null} />
+  );
+
   if (waiting) {
-    const done = (after: Phase[]) => (after.includes(phase) ? " done" : "");
     return (
       <div class="pad cai">
         {status && <div class="card cai-address"><McpAddress address={status.address} /></div>}
         <div class="cai-wait">
           <section class="cai-steps">
-            <p class="cai-lead">{t("cai.lead")}</p>
-            <ol class="cai-ol">
-              <li class={`cai-step${done(["connect", "connected"])}`}>
-                <h3>{t("cai.step.connect")}</h3>
-                <LinkPanel designId={null} howTo={false} compact onStatus={setStatus} made={made} onMade={setMade} choice={choice} onChoice={setChoice} />
-              </li>
-              <li class={`cai-step${done(["connected"])}`}>
-                <h3>{t("cai.step.add")}</h3>
-                <Clients />
-              </li>
-              <li class="cai-step">
-                <h3>{t("cai.step.ask")}</h3>
-                <p class="muted">{t("cai.step.ask_body")}</p>
-                <Prompt text={t("cai.prompt", { board: waitBoard.name })} />
-              </li>
-            </ol>
+            <p class="cai-lead">{t("cai.lead_short")}</p>
+            {path}
+            <details class="cai-about"><summary>{t("cai.about")}</summary><p class="muted">{t("cai.lead")}</p></details>
           </section>
           <section class="cai-emu" ref={emu} aria-label={t("cai.emulator")}>
             {glass(game, waitBoard)}
@@ -328,7 +322,8 @@ export function ConnectAi() {
                 <Icon name="link-variant" /><span class="grow">{t("cai.connection")}</span>
                 <span class={`chip ${phase === "connected" ? "ok" : ""}`}>{phase === "connected" ? t("cai.live") : phase === "connect" ? t("cai.status.connect") : t("cai.none_connected")}</span>
               </summary>
-              <LinkPanel designId={null} compact onStatus={setStatus} made={made} onMade={setMade} choice={choice} onChoice={setChoice} />
+              {status && <McpAddress address={status.address} />}
+              {path}
             </details>
           </div>
         </section>
