@@ -503,7 +503,7 @@ export function faultsOf(tree, w, h) {
     const name = (n) => n.name || n.emit || n.emit_change || "";
     const texts = seen.filter((n) => n.text && leaf(n) && !n.emit_change), keys = seen.filter((n) => n.emit || n.emit_change || n.clickable);
     for (const n of texts) {
-        if (n.text.startsWith("{")) add("the text [0] is no expression the panel can read: choices \"a ? 'x' : 'y'\", single quotes, at most 250 characters", n.text);
+        if (n.text.startsWith("{") || /\{[^{}]*(==|!=|\?|\|\||&&|\()/.test(n.text)) add("the text [0] shows its own expression: the panel cannot read it. Choices are \"a ? 'x' : 'y'\" with single quotes, at most 5 in a row and at most 8 comparisons", n.text);
         if (n.x < -1 || n.y < -1 || n.x + n.w > w + 1 || n.y + n.h > h + 1) add(`the text [0] runs off the card ${at}`, n.text);
     }
     // Cut off by a row that is too low or too narrow for it.
