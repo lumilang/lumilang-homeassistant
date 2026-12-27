@@ -190,7 +190,7 @@ class Studio:
             raise RelayError("bad_answer") from err
         extra = {SHOWN: screen_id, FOLLOW: follow_after, "studio_version": got.get("version")}
         if mapping or (isinstance(document, dict) and "_needs" in document):  # kept only here; buttons run nothing until allowed in Home Assistant
-            values_sent = (mapping or {}).get("values") or {}
+            values_sent = {**values, **((mapping or {}).get("values") or {})}  # the studio's own bindings too
             needs = document.get("_needs") if isinstance(document, dict) else None
             extra[MAPPING] = {"values": values_sent, "controls": proposed or {}, "needs": needs}
         # wait: the panel's render report, within REPORT_TIMEOUT (10 s), inside the hub's 20 s answer time

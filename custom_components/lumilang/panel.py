@@ -1680,7 +1680,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     def _connect(self, allowed: Any, file: str | None) -> dict[str, Any]:
         """A connected screen's buttons the person allowed (R77): each verb runs its control, on the device it was
         allowed with; one whose device changed or went away runs nothing and is raised as a repair. Their shapes."""
-        if not isinstance(allowed, dict):
+        if not isinstance(allowed, dict):  # a screen never connected: an earlier one's stopped buttons are gone
+            repairs.async_buttons_stopped(self.hass, self.config_entry.entry_id, self.config_entry.title, file, [])
             return {}
         shapes, stopped = {}, []
         for verb, it in allowed.items():

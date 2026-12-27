@@ -35,7 +35,7 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
   const pasted = source === null;
   const from: ConnectSource | null = pasted ? (text.trim() ? { document: text } : null) : source;
   const [panel, setPanel] = useState(() => source?.panel_id ?? defaultPanel(panels));
-  const [name, setName] = useState("screen");
+  const [name, setName] = useState("");
   const [mapping, setMapping] = useState<ConnectMapping | null>(null);
   const [touched, setTouched] = useState(false);
   const [check, setCheck] = useState<ConnectCheck | null>(null);
@@ -75,6 +75,8 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
   });
 
   const allowed = Object.keys(mapping?.controls ?? {});
+  const docId = typeof (check?.document as any)?.id === "string" ? (check!.document as any).id as string : "";
+  const newFile = pasted || !panels.find((p) => p.panel_id === source?.panel_id)?.file;
   const errors = (check?.findings ?? []).filter((f) => f.level === "error");
   const target = panels.find((p) => p.panel_id === panel);
   const glass = target?.board ? boardById(boards, target.board) : boards[0];
@@ -88,7 +90,7 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
     setBusy(true);
     setNote(null);
     try {
-      const r = await api.connectScreen!({ ...from, panel_id: panel, name: name.trim() || "screen", mapping, allow: allowed });
+      const r = await api.connectScreen!({ ...from, panel_id: panel, name: name.trim() || docId || "screen", mapping, allow: allowed });
       const where = { panel: target?.name ?? panel, file: r.file };
       setNote(!r.shown ? { bad: true, text: t("store.saved", { file: r.file, problem: r.problem ?? "" }) }
         : !r.online ? { bad: true, text: t("adopt.done_offline", where) } : { bad: false, text: t("adopt.done", where) });
@@ -142,16 +144,16 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
               <textarea class="inp" rows={4} maxLength={MAX_FILE} value={text} onInput={(e) => { setText((e.currentTarget as HTMLTextAreaElement).value); setMapping(null); setTouched(false); }} />
             </label>
           )}
-          {(pasted || !source?.panel_id) && (
+          {(pasted || !source?.panel_id || newFile) && (
             <div class="row wrap">
-              <label class="fld grow"><span class="lbl">{t("adopt.panel")}</span>
+              {(pasted || !source?.panel_id) && <label class="fld grow"><span class="lbl">{t("adopt.panel")}</span>
                 <select value={panel} onChange={(e) => setPanel((e.currentTarget as HTMLSelectElement).value)}>
                   {!panel && <option value="">{t("adopt.panel.choose")}</option>}
                   {panels.map((p) => <option value={p.panel_id}>{reachable(p) ? p.name : t("adopt.panel.offline", { name: p.name })}</option>)}
                 </select>
-              </label>
-              {pasted && <label class="fld grow"><span class="lbl">{t("adopt.name")}</span>
-                <input value={name} maxLength={80} onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)} /></label>}
+              </label>}
+              {newFile && <label class="fld grow"><span class="lbl">{t("adopt.name")}</span>
+                <input value={name} placeholder={docId || "screen"} maxLength={80} onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)} /></label>}
             </div>
           )}
           {error && <div class="alert err" role="alert">{t("common.error", { reason: error })}</div>}

@@ -486,8 +486,8 @@ def shape_of(spec: dict[str, Any]) -> Shape | None:
     scale, step, unit = spec.get("scale"), spec.get("step"), spec.get("unit")
     if scale is None and step is None and not unit:
         return None
-    if scale is not None and (len(scale) != 4 or scale[0] == scale[1]):
-        raise vol.Invalid("scale is [entity low, entity high, screen low, screen high], the entity's two apart")
+    if scale is not None and (len(scale) != 4 or scale[0] == scale[1] or scale[2] == scale[3]):
+        raise vol.Invalid("scale is [entity low, entity high, screen low, screen high], each pair apart")
     return Shape(tuple(float(x) for x in scale) if scale else None, float(step) if step else None, unit or None)
 
 

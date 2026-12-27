@@ -23,7 +23,7 @@ from homeassistant.util.yaml import dump
 import voluptuous as vol
 
 from . import controls
-from .bindings import TWO_STATE, ON_OFF, async_values, numeric_keys, parse_bindings, unit_converted, unit_of
+from .bindings import TWO_STATE, ON_OFF, async_values, numeric_keys, parse_bindings, shape_of, unit_converted, unit_of
 from .const import DOMAIN
 from .files import FILE_BROKEN, FILES, SIDECAR, SIDECAR_SCHEMA
 from .lumilang import LumiLangError, emit_verbs, parse_document, state_keys
@@ -98,8 +98,8 @@ def _button_candidates(hass: HomeAssistant, port: dict[str, Any], picked: set[st
             }
         )
     out.sort(key=lambda c: (c["entity_id"] not in picked, c["entity_id"]))
-    out = out[:24]
     safe = [c for c in out if not c["safety"]]
+    out = out[:24]
     near = [c for c in safe if c["entity_id"] in picked]
     one = near if len(near) == 1 else safe if len(safe) == 1 and domain != "*" else []
     auto = one[0]["controls"][0] if one and wanted else None
@@ -130,7 +130,8 @@ def proposed(hass: HomeAssistant, port: dict[str, Any], entity_id: str) -> dict[
         return spec | {"unit": want}
     span = _span(hass, entity_id, attribute)
     if port.get("range") and span and span[:2] != port["range"]:
-        return spec | {"scale": [span[0], span[1], *port["range"]], "step": 1}
+        lo, hi = port["range"]
+        return spec | {"scale": [span[0], span[1], lo, hi], **({"step": 1} if abs(hi - lo) >= 10 else {})}
     return entity_id if not attribute else f"{entity_id}.{attribute}"
 
 
@@ -189,8 +190,13 @@ def check(
         elif isinstance(buttons.get(port["key"]), str):
             buttons[port["key"]] = _control_shape(hass, port, buttons[port["key"]])
         found_buttons.append({**port, "candidates": found})
-    out_mapping = {"values": values, "controls": buttons}
-    findings = _findings(hass, document, ports, out_mapping)
+    listed = {p["key"] for p in ports if p["direction"] == "out"}
+    findings = [
+        {"code": "not_a_button", "level": "warning", "detail": f"{verb}: not a button of this screen, left out"}
+        for verb in sorted(set(buttons) - listed)
+    ]
+    out_mapping = {"values": values, "controls": {k: v for k, v in buttons.items() if k in listed}}
+    findings += _findings(hass, document, ports, out_mapping)
     try:
         bindings = parse_bindings(hass, _bindings(hass, document, ports, values))
         shown = async_values(hass, bindings)
@@ -254,7 +260,10 @@ def _control(hass: HomeAssistant, document: dict[str, Any], verb: str, spec: Any
         raise ConnectError("bad_mapping", f"{verb}: a control name, or one with scale, step, unit")
     try:
         found = controls.find(hass, spec["control"])
+        shape_of(spec)
     except controls.NoControl as err:
+        raise ConnectError("bad_mapping", f"{verb}: {err}") from err
+    except vol.Invalid as err:
         raise ConnectError("bad_mapping", f"{verb}: {err}") from err
     return {**spec, "device": controls.identity(hass, found.state.entity_id)}
 
@@ -348,6 +357,8 @@ async def async_connect(
     controls_asked = dict(mapping.get("controls") or {})
     if set(allow) != set(controls_asked):  # the person is shown each button, and allows exactly those
         raise ConnectError("bad_mapping", "allow lists exactly the buttons of the mapping")
+    if unlisted := sorted(set(controls_asked) - {p["key"] for p in ports if p["direction"] == "out"}):
+        raise ConnectError("bad_mapping", f"{', '.join(unlisted)}: not a button the sheet lists")
     bindings = _bindings(hass, document, ports, dict(mapping.get("values") or {}))
     allowed = {verb: _control(hass, document, verb, spec) for verb, spec in controls_asked.items()}
     missing = [p["key"] for p in ports if p["direction"] == "in" and p["required"] and p["key"] not in bindings]

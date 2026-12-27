@@ -163,6 +163,19 @@ async def test_what_the_person_left_out_stays_out_and_a_pick_gets_its_fit(hass, 
     assert again["result"]["mapping"] == got["mapping"], "the sheet's answer is stable"
 
 
+async def test_a_button_the_sheet_does_not_list_is_never_allowed(hass, house, client):
+    sneaky = {"values": VALUES, "controls": {"lamp": "light.bedroom.toggle", "other": "light.bedroom.turn_on"}}
+    got = (await ws(client, "connect_check", document=TEXT, panel_id="disp-b2", mapping=sneaky, propose=False))["result"]
+    assert set(got["mapping"]["controls"]) == {"lamp"}, "a verb no need lists as a button is left out of the sheet"
+    assert any(f["code"] == "not_a_button" for f in got["findings"])
+    refused = await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Sneaky", mapping=sneaky, allow=["lamp", "other"])
+    assert refused["error"]["code"] == "bad_mapping"
+    bad_scale = {"values": VALUES, "controls": {"lamp_set": {"control": "light.bedroom.brightness", "scale": [5, 5, 0, 100]}}}
+    refused = await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Scale", mapping=bad_scale, allow=["lamp_set"])
+    assert refused["error"]["code"] == "bad_mapping", "a scale that cannot run is refused before anything is written"
+    assert not (Path(hass.config.path(*SCREENS_DIR)) / "scale.lumi.json").exists()
+
+
 async def test_allowed_buttons_run_shaped_and_nothing_else_runs(hass, house, client, calls, mqtt_mock):
     first = (await ws(client, "connect_check", document=TEXT, panel_id="disp-b2"))["result"]["mapping"]
     wrong = await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping=first, allow=["lamp"])
