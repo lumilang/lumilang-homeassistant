@@ -864,6 +864,14 @@ requirements:
     projects: [ha]
     text: requirements/HA-143.md
 
+  - id: HA-144
+    title: "Wherever Home Assistant shows a screen whose controls do not act, it says so, with the reason and what to do"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-81]
+    text: requirements/HA-144.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next
