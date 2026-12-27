@@ -15,6 +15,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ### Fixed
 - Colours and fonts written directly on an element of a document are drawn; a panel ignored them.
+- A screen an assistant drew says *unavailable* for a device Home Assistant cannot reach; it could show such a blind as open.
+- *Change what it shares* stays open while you tick, and says that an assistant already connected keeps what it had until you connect it again.
+- The AI inside Home Assistant is told how many speeds a fan has, and that a finished tile has no separate buttons for open, stop and close.
 
 ## 0.4.0 — 2026-12-27
 
