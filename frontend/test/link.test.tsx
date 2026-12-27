@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Assistant, LinkPreview, LinkStatus } from "../src/api/types";
 import { App } from "../src/context";
 import { AiSheet } from "../src/editor/AiSheet";
 import { formatTime } from "../src/hass";
-import { LinkPanel, LinkSheet, SIGN_IN_AGAIN_HREF, SIGN_IN_HREF } from "../src/editor/LinkSheet";
+import { LinkPanel, LinkSheet } from "../src/editor/LinkSheet";
+import { SIGN_IN_POLL_MS } from "../src/editor/SignIn";
 import { translator } from "../src/i18n";
 
 afterEach(cleanup);
@@ -52,7 +53,7 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     expect(((await screen.findByLabelText("MCP server address")) as HTMLInputElement).value).toBe(ADDRESS);
     expect(screen.queryByText(/Set a cloud address/)).toBeNull();
     expect(screen.getByText(/then press “Connect my assistant” here. From then on your assistant has 10 minutes/)).toBeTruthy();
-    expect((screen.getByText("Sign in to LumiLang") as HTMLAnchorElement).closest("a")!.getAttribute("href")).toBe(SIGN_IN_HREF);
+    expect(screen.getByText("Sign in to LumiLang").closest("button")).toBeTruthy();
     // With nothing configured and nobody signed in, a newcomer still has a way through: the trial link.
     await screen.findByText(/Light \(3\)/);
     const trial = screen.getByText("Make a trial link").closest("button") as HTMLButtonElement;
@@ -85,7 +86,7 @@ describe("One MCP server address, two ways in (HA-80)", () => {
   it("offers no Connect for a sign-in that ended or is not confirmed, and says which", async () => {
     mount(status({ account_state: "signed_out" }), {}, "en", true);
     await screen.findByText(/Your sign-in to LumiLang has ended/);
-    expect(screen.getByText("Sign in again").closest("a")!.getAttribute("href")).toBe(SIGN_IN_AGAIN_HREF);
+    expect(screen.getByText("Sign in again").closest("button")).toBeTruthy();
     expect(screen.queryByText("Connect my assistant")).toBeNull();
     cleanup();
     const api = mount(status({ account_state: "unreachable" }), {}, "en", true);
@@ -349,14 +350,14 @@ describe("One MCP server address, two ways in (HA-80)", () => {
 
   it("gives a step per assistant, each in that assistant's own words", async () => {
     mount(status());
-    await screen.findByText(/Claude: open Settings, then Connectors/);
+    await screen.findByText(/Claude: Settings → Plugins → at the bottom/);
     expect(screen.getByText(/ChatGPT: turn on developer mode/)).toBeTruthy();
     expect(screen.getByText(/Any other assistant: use the address as its MCP server URL over Streamable HTTP/)).toBeTruthy();
   });
 
   it("gives the steps in German", async () => {
     mount(status(), {}, "de");
-    await screen.findByText(/Claude: Öffne Einstellungen, dann Konnektoren/);
+    await screen.findByText(/Claude: Einstellungen → Plugins → unten „Weitere Plugins suchen und hinzufügen“ → „Hinzufügen“ → „Benutzerdefinierten Konnektor hinzufügen“/);
     expect(screen.getByText(/ChatGPT: Schalte den Entwicklermodus ein/)).toBeTruthy();
     expect(screen.getByText("Adresse kopieren")).toBeTruthy();
   });
@@ -412,5 +413,68 @@ describe("Create it with AI without an agent (HA-58)", () => {
     ask([]);
     await screen.findByText(/No assistant of your own is set up/);
     expect(screen.queryByText("Connect an external assistant")).toBeNull();
+  });
+});
+
+describe("One press signs in (HA-42)", () => {
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+  const WAITING = { state: "waiting" as const, flow_id: "f1", url: "https://lumilang.test/device?user_code=1234-5678", code: "1234-5678" };
+
+  it("opens LumiLang's sign-in in a new tab from the press itself, waits, and shows the person signed in", { timeout: 15000 }, async () => {
+    const tab: any = { opener: {}, location: { href: "" }, close: vi.fn() };
+    const open = vi.fn(() => tab);
+    vi.stubGlobal("open", open);
+    let n = 0;
+    const accountSignIn = vi.fn(async (flowId?: string) => (!flowId ? WAITING : ++n < 2 ? WAITING : { state: "done" as const }));
+    let signedIn = false;
+    const linkStatus = vi.fn(async () => status(signedIn ? { signed_in: SIGNED_IN, account_state: "signed_in" } : {}));
+    mount(status(), { accountSignIn, linkStatus }, "en", true);
+    fireEvent.click(await screen.findByText("Sign in to LumiLang"));
+    expect(open).toHaveBeenCalledWith("", "_blank");  // within the press: no pop-up blocker stops it
+    await screen.findByText(/opened in a new tab \(code 1234-5678\)/);
+    expect(tab.location.href).toBe(WAITING.url);
+    expect(tab.opener).toBeNull();
+    expect(accountSignIn).toHaveBeenCalledWith();
+    signedIn = true;
+    await waitFor(() => expect(accountSignIn).toHaveBeenCalledWith("f1"), { timeout: SIGN_IN_POLL_MS * 3 });
+    await screen.findByText(/You are signed in as Ada/, undefined, { timeout: SIGN_IN_POLL_MS * 4 });
+  });
+
+  it("offers the sign-in page as a link when the browser blocked the tab, and says why a sign-in failed", { timeout: 15000 }, async () => {
+    vi.stubGlobal("open", vi.fn(() => null));
+    const accountSignIn = vi.fn(async (flowId?: string) => (!flowId ? WAITING : { state: "failed" as const, reason: "link_denied" }));
+    mount(status(), { accountSignIn }, "en", true);
+    fireEvent.click(await screen.findByText("Sign in to LumiLang"));
+    const link = (await screen.findByText("Open the sign-in page")).closest("a")!;
+    expect(link.getAttribute("href")).toBe(WAITING.url);
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(await screen.findByText("The sign-in was declined.", undefined, { timeout: SIGN_IN_POLL_MS * 3 })).toBeTruthy();
+    expect(screen.getByText("Sign in to LumiLang")).toBeTruthy();  // pressed again, it starts anew
+  });
+
+  it("puts nothing but a web address into the tab, and ends that sign-in", async () => {
+    const tab: any = { opener: {}, location: { href: "" }, close: vi.fn() };
+    vi.stubGlobal("open", vi.fn(() => tab));
+    const accountSignIn = vi.fn(async (flowId?: string) =>
+      !flowId ? { ...WAITING, url: "javascript:alert(1)" } : { state: "failed" as const, reason: "cancelled" });
+    mount(status(), { accountSignIn }, "en", true);
+    fireEvent.click(await screen.findByText("Sign in to LumiLang"));
+    await waitFor(() => expect(tab.close).toHaveBeenCalled());
+    expect(tab.location.href).toBe("");
+    expect(accountSignIn).toHaveBeenCalledWith("f1", true);
+    expect(screen.queryByText("Open the sign-in page")).toBeNull();
+  });
+
+  it("Cancel ends the sign-in in Home Assistant too", async () => {
+    vi.stubGlobal("open", vi.fn(() => null));
+    const accountSignIn = vi.fn(async (flowId?: string, cancel?: boolean) =>
+      !flowId ? WAITING : cancel ? { state: "failed" as const, reason: "cancelled" } : WAITING);
+    mount(status(), { accountSignIn }, "en", true);
+    fireEvent.click(await screen.findByText("Sign in to LumiLang"));
+    await screen.findByText("Open the sign-in page");
+    const box = screen.getByText("Open the sign-in page").closest(".sign-in") as HTMLElement;
+    fireEvent.click(within(box).getByText("Cancel"));
+    expect(accountSignIn).toHaveBeenCalledWith("f1", true);
+    expect(await screen.findByText("Sign in to LumiLang")).toBeTruthy();
   });
 });

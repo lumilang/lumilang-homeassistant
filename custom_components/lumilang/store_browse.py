@@ -16,10 +16,12 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 import voluptuous as vol
 
-from .const import DOMAIN
+from . import messages
+from .ai import SETTINGS
+from .const import CONF_STORE, DEFAULT_CLOUD_URL, DOMAIN
 from .files import FILES, pinned
 from .lumilang import panel_only_keys
-from .store import _UUID, SHARE_TOKEN, Fetched, Store, StoreError, _store
+from .store import _UUID, SHARE_TOKEN, Fetched, Store, StoreError, _store, base_of
 from .store_client import async_call, linked
 from .store_ports import (
     Places,
@@ -419,6 +421,25 @@ def ws_installed(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     connection.send_result(msg["id"], {"installed": [installed(hass, p) for p in pins]})
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/store/use",
+        vol.Optional("url", default=DEFAULT_CLOUD_URL): vol.All(str, vol.Length(max=300)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_use(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The store page's own button: read this store (LumiLang's unless another address is given), as the options'
+    store address does; nothing is asked of the store until the page lists it."""  # @req HA-30
+    if base_of(msg["url"]) is None:
+        messages.send_error(connection, msg["id"], "store_address_invalid", "store_address_invalid")
+        return
+    await hass.data[SETTINGS].async_set(**{CONF_STORE: msg["url"].strip()})
+    connection.send_result(msg["id"])
+
+
 def async_setup(hass: HomeAssistant) -> None:
-    for command in (ws_list, ws_item, ws_ratings, ws_rate, ws_unrate, ws_ports, ws_check, ws_updates, ws_installed):
+    commands = (ws_list, ws_item, ws_ratings, ws_rate, ws_unrate, ws_ports, ws_check, ws_updates, ws_installed, ws_use)
+    for command in commands:
         websocket_api.async_register_command(hass, command)

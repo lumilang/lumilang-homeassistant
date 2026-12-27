@@ -4170,18 +4170,6 @@
     "by": "claude-opus-5-5",
     "date": "2026-10-10"
   },
-  "cai.step.add": {
-    "sha": "62bb2d3e425c",
-    "review": "machine",
-    "by": "claude-opus-5-5",
-    "date": "2026-10-10"
-  },
-  "cai.step.ask": {
-    "sha": "ce1bba08d7f2",
-    "review": "machine",
-    "by": "claude-opus-5-5",
-    "date": "2026-10-10"
-  },
   "cai.step.ask_body": {
     "sha": "22251d7e5e08",
     "review": "machine",
@@ -4882,19 +4870,9 @@
     "by": "agent"
   },
   "store.off": {
-    "sha": "27d426612181",
+    "sha": "751d4ae3fe1e",
     "review": "machine",
-    "by": "claude-opus-5-6"
-  },
-  "store.off.route": {
-    "sha": "2df029fd3cbc",
-    "review": "machine",
-    "by": "claude-opus-5-6"
-  },
-  "store.off.account": {
-    "sha": "1de698e580ef",
-    "review": "machine",
-    "by": "claude-opus-5"
+    "by": "agent"
   },
   "store.rating": {
     "sha": "91aceda06381",
@@ -5885,10 +5863,9 @@
     "date": "2026-12-26"
   },
   "link.add.claude": {
-    "sha": "711859f48c64",
+    "sha": "1978e340b9a3",
     "review": "machine",
-    "by": "claude-opus-5-6",
-    "date": "2026-12-26"
+    "by": "agent"
   },
   "link.add.chatgpt": {
     "sha": "2e4fc5247f47",
@@ -6208,12 +6185,6 @@
     "by": "claude-opus-5-6",
     "date": "2026-12-26"
   },
-  "cai.step.connect": {
-    "sha": "0a7f6db2e372",
-    "review": "machine",
-    "by": "claude-opus-5-6",
-    "date": "2026-12-26"
-  },
   "link.item.elsewhere": {
     "sha": "e4de28c4ab60",
     "review": "machine",
@@ -6281,5 +6252,125 @@
     "review": "machine",
     "by": "claude-opus-5-6",
     "date": "2026-12-27"
+  },
+  "store.off.lapsed": {
+    "sha": "d39427b28d39",
+    "review": "machine",
+    "by": "agent"
+  },
+  "store.use_lumilang": {
+    "sha": "ef786d4964f3",
+    "review": "machine",
+    "by": "agent"
+  },
+  "store.use_other": {
+    "sha": "939c7bc93751",
+    "review": "machine",
+    "by": "agent"
+  },
+  "store.address": {
+    "sha": "5767d8782ffa",
+    "review": "machine",
+    "by": "agent"
+  },
+  "store.use": {
+    "sha": "c36d819e7bc6",
+    "review": "machine",
+    "by": "agent"
+  },
+  "signin.waiting": {
+    "sha": "26020bac1120",
+    "review": "machine",
+    "by": "agent"
+  },
+  "signin.open": {
+    "sha": "3119ab1181d8",
+    "review": "machine",
+    "by": "agent"
+  },
+  "signin.failed.cannot_connect": {
+    "sha": "42e9c7ddfbb5",
+    "review": "machine",
+    "by": "agent"
+  },
+  "signin.failed.link_denied": {
+    "sha": "3166cad64b1d",
+    "review": "machine",
+    "by": "agent"
+  },
+  "signin.failed.link_expired": {
+    "sha": "422dacfcbc72",
+    "review": "machine",
+    "by": "agent"
+  },
+  "signin.failed.wrong_account": {
+    "sha": "6d1eb897129e",
+    "review": "machine",
+    "by": "agent"
+  },
+  "signin.failed.cloud_insecure": {
+    "sha": "24d82b361667",
+    "review": "machine",
+    "by": "agent"
+  },
+  "signin.failed.already_linked": {
+    "sha": "16e32ad70d11",
+    "review": "machine",
+    "by": "agent"
+  },
+  "signin.failed.other": {
+    "sha": "8054687072d2",
+    "review": "machine",
+    "by": "agent"
+  },
+  "cai.lead_short": {
+    "sha": "b5a5046b7448",
+    "review": "machine",
+    "by": "agent"
+  },
+  "cai.about": {
+    "sha": "6cae34c8db7e",
+    "review": "machine",
+    "by": "agent"
+  },
+  "path.sign_in": {
+    "sha": "91a05e3eafa6",
+    "review": "machine",
+    "by": "agent"
+  },
+  "path.sees": {
+    "sha": "3f28668c6480",
+    "review": "machine",
+    "by": "agent"
+  },
+  "path.waiting": {
+    "sha": "86cfb17463d0",
+    "review": "machine",
+    "by": "agent"
+  },
+  "path.waiting_open": {
+    "sha": "1aa453376213",
+    "review": "machine",
+    "by": "agent"
+  },
+  "path.connected": {
+    "sha": "0ca531c34698",
+    "review": "machine",
+    "by": "agent"
+  },
+  "path.more": {
+    "sha": "bc79cdffbaa8",
+    "review": "machine",
+    "by": "agent"
+  },
+  "path.where": {
+    "sha": "eee3471cecb8",
+    "review": "machine",
+    "by": "agent"
+  },
+  "path.connected_nameless": {
+    "sha": "7823e9e4ff68",
+    "review": "machine",
+    "by": "agent"
   }
 }
