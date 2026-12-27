@@ -29,11 +29,15 @@ def _png(path: Path) -> tuple[int, int, int, bytes]:
     return width, height, colour, zlib.decompress(data)
 
 
-def _corner_alpha(path: Path) -> int:
-    """Alpha of the top-left pixel of an RGBA PNG: every filter leaves the first pixel of the first row as it is."""
-    _, _, colour, rows = _png(path)
+def _top_row_alpha(path: Path) -> list[int]:
+    """Alpha of each pixel in the top row of an RGBA PNG, unfiltered (the row above the first is zeros)."""
+    width, _, colour, rows = _png(path)
     assert colour == 6, f"{path.name} has no alpha channel"
-    return rows[4]
+    kind, line, out = rows[0], rows[1 : 1 + 4 * width], bytearray()
+    for i, byte in enumerate(line):
+        left = out[i - 4] if i >= 4 else 0
+        out.append((byte + {0: 0, 1: left, 2: 0, 3: left // 2, 4: left}[kind]) & 0xFF)
+    return list(out[3::4])
 
 
 def test_brand_images_have_home_assistants_names_and_sizes() -> None:
@@ -48,9 +52,11 @@ def test_brand_images_have_home_assistants_names_and_sizes() -> None:
     )
 
 
-def test_brand_images_stand_on_a_transparent_ground() -> None:
+def test_brand_images_stand_on_a_transparent_ground_cut_to_the_mark() -> None:
     for path in sorted(BRAND.glob("*.png")):
-        assert _corner_alpha(path) == 0, f"{path.name} has a ground; Home Assistant's background shows through"
+        top = _top_row_alpha(path)
+        assert 0 in top, f"{path.name} has a ground; Home Assistant's background must show through"
+        assert 255 in top, f"{path.name} has empty space above the mark"
 
 
 def test_the_sidebar_entry_wears_the_mark_the_card_module_registers() -> None:
