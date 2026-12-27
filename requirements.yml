@@ -776,6 +776,13 @@ requirements:
     depends_on: [HA-17, HA-18, HA-33, HA-110]
     text: requirements/HA-117.md
 
+  - id: HA-130
+    title: "The brightness slider offers only levels the panel shows"
+    status: next
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-130.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next
@@ -791,10 +798,3 @@ requirements:
     projects: [ha, plugins]
     depends_on: [PLG-95]
     text: requirements/PLG-99.md
-
-  - id: HA-130
-    title: "The brightness slider offers only levels the panel shows"
-    status: next
-    kind: capability
-    projects: [ha]
-    text: requirements/HA-130.md
