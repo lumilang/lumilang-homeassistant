@@ -605,18 +605,18 @@ async def test_the_guide_says_how_a_range_is_drawn():
 # --- what holds Home Assistant up ---------------------------------------------------------------
 
 
-@pytest.mark.parametrize("values", [9, 11, 40])
+@pytest.mark.parametrize("values", [6, 9, 40])
 async def test_naming_a_fault_takes_no_time(home, asking, values):
-    """The AI's own text is compared with the drawn one on the event loop: nine values in it once took 4 s."""
-    long = "".join(f"{{level}} {'a' * (i % 3)} " for i in range(values))
-    given = answer(children=[{**LABEL, "text": long + "z"}, KEY])
+    """The AI's own text is compared with the drawn one on the event loop: six values in it took 3 s."""
+    drawn = "strong wind from the west " * 16  # the spaces fit between any two values, the end does not
+    given = answer(children=[{**LABEL, "text": "{level} " * values + "°C"}, KEY])
     began = time.perf_counter()
-    said = draft.told([{"say": "the text [0] runs off", "texts": ["a " * 199 + "y"]}], given)
+    said = draft.told([{"say": "the text [0] runs off", "texts": [drawn]}], given)
     assert time.perf_counter() - began < 0.2
     assert said == [f"the text {draft.QUOTED} runs off"]
     first = (await asking(Ai(given)))[-1]["made"]["screen"]
     began = time.perf_counter()
-    await asking(Ai(answer()), "bigger", draft=first, faults=[{"say": "[0] runs off", "texts": ["a " * 199 + "y"]}])
+    await asking(Ai(answer()), "bigger", draft=first, faults=[{"say": "[0] runs off", "texts": [drawn]}])
     assert time.perf_counter() - began < 1
 
 
