@@ -1003,6 +1003,9 @@
     },
     "not_confirmed": {
       "message": "{service} was not confirmed on the panel, so nothing was run."
+    },
+    "store_address_invalid": {
+      "message": "This is not a web address. A store address starts with https:// (or http:// for one on your own network)."
     }
   },
   "issues": {

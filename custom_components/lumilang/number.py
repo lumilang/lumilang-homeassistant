@@ -22,9 +22,10 @@ async def async_setup_entry(
 
 
 class Brightness(PanelEntity, NumberEntity):
-    """up/brightness is the level, dn/brightness sets it."""
+    """up/brightness is the level, dn/brightness sets it: 1 to 100, the range the firmware takes (its DEV-47 refuses 0
+    and writes that only to its own log). @req HA-130"""
 
-    _attr_native_min_value = 0
+    _attr_native_min_value = 1
     _attr_native_max_value = 100
     _attr_native_step = 1
     _attr_native_unit_of_measurement = PERCENTAGE

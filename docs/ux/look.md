@@ -42,7 +42,7 @@ Build from HA's own frontend, not a lookalike:
   into instant moves.
 - **Focus.** HA's focus ring on every control; a selected tile's outline is
   2 px `--primary-color` with a 2 px gap so it reads on any tile colour.
-- **Icons.** HA's MDI via `ha-icon`: `mdi:tablet-dashboard` (Displays),
+- **Icons.** HA's MDI via `ha-icon`: `lumilang:logo` (Displays, the LumiLang mark),
   `mdi:view-grid-plus` (new design), `mdi:compare` (compare boards),
   `mdi:gesture-tap` (Try it), `mdi:undo` / `mdi:redo`.
 

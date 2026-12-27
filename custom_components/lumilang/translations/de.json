@@ -1003,6 +1003,9 @@
     },
     "not_confirmed": {
       "message": "{service} wurde auf dem Panel nicht bestätigt, es wurde nichts ausgeführt."
+    },
+    "store_address_invalid": {
+      "message": "Das ist keine Webadresse. Eine Store-Adresse beginnt mit https:// (oder http:// für einen in deinem eigenen Netz)."
     }
   },
   "issues": {

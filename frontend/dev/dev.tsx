@@ -99,21 +99,37 @@ if (q.has("ai")) {
   const subs = new Set<(e: AssistEntry[]) => void>();
   const listed = () => entries.map(({ document: _d, state: _s, png: _p, ...e }) => e);
   const changed = () => subs.forEach((cb) => cb(listed()));
-  // The link made here is "connected" 3 s later, as an assistant's first call would make it.
-  let made: { at: number; expires_at: number } | null = null;
-  api.linkStatus = async () => ({ address: `${location.origin}/mcp`, signed_in: null, state: "online",
-    assistants: made ? [{ id: "l1", kind: "trial", expires_at: made.expires_at,
-      first_seen: Date.now() - made.at > 3000 ? made.at / 1000 + 3 : null, last_used: null, shares: 21,
-      name: null, carried: false, others: 0, ops: 0, missed: 0, pad_gone: false }] : [],
-    identity: { kind: "installation", made_at: Date.now() / 1000, used: true, renewed: null } });
+  // The link made here is "connected" 3 s later, as an assistant's first call would make it. ?account: signing in is a
+  // LumiLang account's (?account=in: already signed in), the account's connection waits ?wait seconds (8) for "Claude".
+  let made: { at: number; expires_at: number; kind: "trial" | "account" } | null = null;
+  let signedIn = q.get("account") === "in", signAt = 0;
+  const waitMs = Number(q.get("wait") ?? 8) * 1000;
+  api.linkStatus = async () => ({ address: "https://lumilang.ai/mcp", state: "online",
+    signed_in: signedIn ? { entry_id: "acc", name: "Alex", state: "signed_in" as const } : null,
+    ...(q.has("account") ? { account_state: signedIn ? ("signed_in" as const) : null } : {}),
+    assistants: made ? [{ id: "l1", kind: made.kind, expires_at: made.expires_at,
+      first_seen: Date.now() - made.at > (made.kind === "account" ? waitMs : 3000) ? made.at / 1000 + 3 : null, last_used: null, shares: 21,
+      name: made.kind === "account" && Date.now() - made.at > waitMs ? "Claude" : null, carried: false, others: 0, ops: 0, missed: 0, pad_gone: false }] : [],
+    identity: { kind: "installation", made_at: Date.now() / 1000, used: true, renewed: null } } as any);
+  if (q.has("account")) {
+    const pending = { state: "waiting" as const, flow_id: "f1", url: `${location.origin}/?device`, code: "WDJB-MJHT" };
+    api.accountSignIn = async (flowId) => {
+      if (!flowId) { signAt = Date.now(); return pending; }
+      if (Date.now() - signAt < 3000) return pending;
+      signedIn = true;
+      return { state: "done" };
+    };
+  }
   api.linkPreview = async () => ({
     consent: { domains: ["light", "sensor", "climate"], names: true, areas: true, safety: [], exclude: [] },
     domains: [{ domain: "light", count: 6, ticked: true }, { domain: "sensor", count: 14, ticked: true }, { domain: "climate", count: 1, ticked: true }],
     safety: [{ group: "lock", count: 1, ticked: false }], catalog: {}, pad: null, sha: "dev",
   });
-  api.linkCreate = async () => {
-    made = { at: Date.now(), expires_at: Date.now() / 1000 + 3600 };
-    return { link_id: "l1", kind: "trial" as const, url: `${location.origin}/mcp/l/dev-${Math.random().toString(36).slice(2, 14)}`, expires_at: made.expires_at };
+  api.linkCreate = async (_d, _c, _s, how) => {
+    const kind = how?.kind === "account" ? "account" : "trial";
+    made = { at: Date.now(), expires_at: Date.now() / 1000 + (kind === "account" ? 600 : 3600), kind };
+    if (kind === "account") return { link_id: "l1", kind, url: "https://lumilang.ai/mcp", expires_at: made.expires_at };
+    return { link_id: "l1", kind, url: `${location.origin}/mcp/l/dev-${Math.random().toString(36).slice(2, 14)}`, expires_at: made.expires_at };
   };
   api.linkRevoke = async () => { made = null; };
   api.linkResetIdentity = async () => { const n = made ? 1 : 0; made = null; return { revoked: n, unreached: 0, hub: "unsupported" }; };
