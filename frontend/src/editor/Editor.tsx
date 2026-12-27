@@ -38,7 +38,8 @@ import { byMode, idOf, lookOf, paired } from "../theme/custom";
 type SaveState = { s: "idle" } | { s: "saving" } | { s: "saved" } | { s: "error"; reason: string };
 /** A drag: what is dragged, the pointer, where it would land, and the tile drawn whole under the pointer (HA-61): a
  * picture of it cut from the glass (a palette row's: its size, with its name), `ox`/`oy` where the pointer holds it. */
-type Ghost = { url?: string; w: number; h: number; ox: number; oy: number };
+/** `k`: how much the picture was scaled down (fitGhost); aiming uses the tile's glass size, `w/k` × `h/k`. */
+type Ghost = { url?: string; w: number; h: number; ox: number; oy: number; k?: number };
 type Drag = { entity?: string; from?: number; x: number; y: number; target: DropTarget | null; ghost?: Ghost | null; landing?: Landing | null };
 /** A cell: [column, row] on a grid page, where a tile is placed (HA-50). */
 type Cell = [number, number];
@@ -710,7 +711,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   /** A ghost no bigger than GHOST_MAX: where one tile fills a page (bedside, one at a time) it would cover the screen. */
   const fitGhost = (g: Ghost): Ghost => {
     const k = Math.min(1, GHOST_MAX[0] / g.w, GHOST_MAX[1] / g.h);
-    return { ...g, w: g.w * k, h: g.h * k, ox: g.ox * k, oy: g.oy * k };
+    return k === 1 ? g : { ...g, w: g.w * k, h: g.h * k, ox: g.ox * k, oy: g.oy * k, k };
   };
   /** The dragged tile whole (HA-61): cut from the glass where the renderer drew it, or a palette row's at its size. */
   const ghostOf = (e: PointerEvent, what: { entity?: string; from?: number }): Ghost | null => {
@@ -768,7 +769,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     const aim = (x: number, y: number): [number, number] => {
       const c = canvasApi.current?.cellPx();
       // The middle of its first cell, or of itself where it is smaller than a cell (a bedside key).
-      return ghost && c ? [x - ghost.ox + Math.min(ghost.w, c.w) / 2, y - ghost.oy + Math.min(ghost.h, c.h) / 2] : [x, y];
+      const k = ghost?.k ?? 1;
+      return ghost && c ? [x - ghost.ox / k + Math.min(ghost.w / k, c.w) / 2, y - ghost.oy / k + Math.min(ghost.h / k, c.h) / 2] : [x, y];
     };
     const steady = new Steady<DropTarget>((t) => JSON.stringify(t && [t.page, t.i, t.cell, t.over]));
     const held = (x: number, y: number) => {

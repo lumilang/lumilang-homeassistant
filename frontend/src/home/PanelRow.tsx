@@ -121,8 +121,10 @@ export function ChangeDesign({ panel, designs, onClose, onPick }: { panel: Panel
   const areas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
   const roomName = panel.area_id ? hass.areas?.[panel.area_id]?.name : undefined;
   const board = boardById(boards, panel.board);
+  // Only a panel that is on can answer: one that is off gets the screen when it is back, without a wait that ends in "not confirmed".
+  const wait = panel.status === "online";
   const show = async (id: string, put: () => Promise<unknown>) => {
-    if (busy) return;
+    if (busy !== null) return;
     setBusy(id);
     setErr(null);
     try {
@@ -141,7 +143,7 @@ export function ChangeDesign({ panel, designs, onClose, onPick }: { panel: Panel
   /** The room's devices; a panel without a room gets the one picked here first, on its device in Home Assistant. */
   const showRoom = () => show("", async () => {
     if (!panel.area_id && room && panel.device_id) await hass.callWS({ type: "config/device_registry/update", device_id: panel.device_id, area_id: room });
-    return api.unassign([panel.panel_id], true);
+    return api.unassign([panel.panel_id], wait);
   });
   const design = panel.file ? null : panel.design_id ?? "";
   const mark = (on: boolean, id: string) => <Icon name={busy === id ? "clock-outline" : on ? "check-circle" : "tablet-dashboard"} />;
@@ -172,14 +174,14 @@ export function ChangeDesign({ panel, designs, onClose, onPick }: { panel: Panel
           </div>
         )}
         {designs.map((d) => (
-          <button class="finding" role="option" aria-selected={design === d.id} onClick={() => show(d.id, () => api.assign(d.id, [panel.panel_id], true))}>
+          <button class="finding" role="option" aria-selected={design === d.id} onClick={() => show(d.id, () => api.assign(d.id, [panel.panel_id], wait))}>
             {mark(design === d.id, d.id)}
             <span class="grow"><span>{d.name}</span><small class="fine" style={{ display: "block" }}>{contents(d, t, hass)}</small></span>
             {board && <span class="pthumb" aria-hidden="true"><RenderedThumb api={api} board={board} design={d} hass={hass} info={info} px={thumbScale(board, 96)} /></span>}
           </button>
         ))}
         {files.map(({ file, origin }) => (
-          <button class="finding" role="option" aria-selected={panel.file === file} onClick={() => show(`file:${file}`, () => api.assignScreen!(file, [panel.panel_id], true))}>
+          <button class="finding" role="option" aria-selected={panel.file === file} onClick={() => show(`file:${file}`, () => api.assignScreen!(file, [panel.panel_id], wait))}>
             {mark(panel.file === file, `file:${file}`)}
             <span><span>{screenName(file)}</span><small class="fine" style={{ display: "block" }}>{t(FROM[origin])}</small></span>
           </button>

@@ -111,7 +111,7 @@
     "link.identity.confirm": "A button's second, confirming label: what Reset does.",
     "design.copy_layout": "A menu item that opens a dialog to take another display's pages and tiles; the ellipsis says a dialog follows.",
     "editor.draft": "A banner when the editor opens and this browser kept unsaved edits; {time} is a local date and time.",
-    "home.panels": "A heading over every real panel: added ones, whatever they show, and ones waiting to be added.",
+    "home.panels": "Panels: the Panels page's title and its link label, and the heading over every real panel on the Displays page (added ones and ones waiting to be added).",
     "panel.pick_room_named": "The entry that shows the devices of the panel's room on it; {room} is that room.",
     "panel.pick_room_hint": "Under the room entry: what it shows, and that it follows the room.",
     "panel.pick_room_none": "Under the room entry when the panel has no room: a room must be picked first; the room can be changed on its device page.",
@@ -121,7 +121,7 @@
     "panel.pick_holds_pages": "Under a design with several pages: how many, then a list of tile names.",
     "panel.pick_more": "The first tile names, then how many more there are.",
     "panel.pick_failed": "An error in the choose-a-design dialog: the panel did not take the screen, with the reason.",
-    "panel.pick_no_report": "A notice after sending a screen: the panel did not confirm within 10 seconds, so the person should look at it.",
+    "panel.pick_no_report": "A notice after sending a screen: the panel did not confirm it within the wait, so the person should look at it.",
     "layout.bedside_hint": "Under the Layout field with the bedside layout: the big clock is part of the layout; {layout} is the grid layout's name.",
     "editor.remove_tile": "The label of the remove button on a selected tile.",
     "inspector.widget": "Under a widget tile's name (clock, energy) in the side panel: it has no device, the panel draws it."

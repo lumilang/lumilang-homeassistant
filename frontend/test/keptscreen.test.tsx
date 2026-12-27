@@ -77,3 +77,31 @@ describe("Change design says what each choice is (HA-121)", () => {
     expect(ctx.toast).toHaveBeenCalledWith(expect.stringContaining("has not confirmed"));
   });
 });
+
+describe("what a choice says, and what an answer means (HA-121)", () => {
+  it("counts tiles past three and pages, and calls an empty design empty", async () => {
+    const { contents } = await import("../src/home/PanelRow");
+    const t = translator("en"), hass = { states: {} };
+    const tiles = (n: number) => Array.from({ length: n }, (_, i) => ({ entity: `light.l${i}` }));
+    expect(contents({ pages: [{ tiles: tiles(5) }] } as any, t, hass)).toBe("Shows: light.l0, light.l1, light.l2 and 2 more");
+    expect(contents({ pages: [{ tiles: tiles(1) }, { tiles: [{ tile: "energy" }] }] } as any, t, hass)).toBe("2 pages: light.l0, Energy flow");
+    expect(contents({ pages: [{ tiles: [] }] } as any, t, hass)).toBe("Empty: no tiles yet");
+  });
+
+  it("an error or refusal throws its reason, a timeout is NoReport, no wait and a sleeper pass", async () => {
+    const { settled, NoReport } = await import("../src/api/types");
+    const panels: any[] = [PANEL];
+    expect(settled(panels, { p1: null })).toBe(panels);
+    expect(settled(panels, { p1: { t: "built" } })).toBe(panels);
+    expect(settled(panels, { p1: { delivery: "pending" } })).toBe(panels);
+    expect(() => settled(panels, { p1: { t: "refused", why: "too large" } })).toThrow("too large");
+    expect(() => settled(panels, { p1: { t: "error", why: "no room" } })).toThrow("no room");
+    expect(() => settled(panels, { p1: { t: "timeout", why: "no render report" } })).toThrow(NoReport);
+  });
+
+  it("waits for an answer only from a panel that is on", async () => {
+    const { api } = mount({ ...PANEL, file: null, status: "offline" });
+    fireEvent.click(await option(/Kitchen/));
+    await waitFor(() => expect(api.assign).toHaveBeenCalledWith("d1", ["p1"], false));
+  });
+});

@@ -50,7 +50,7 @@
   "panel.pick_holds_pages": "{pages} pages: {list}",
   "panel.pick_more": "{list} and {n} more",
   "panel.pick_failed": "{panel} did not take it: {reason}",
-  "panel.pick_no_report": "Sent. {panel} has not confirmed it within 10 seconds: look at the panel.",
+  "panel.pick_no_report": "Sent. {panel} has not confirmed it in time: look at the panel.",
   "board.title": "Which panel will show it?",
   "board.body": "Each shows a sample on that panel. You can change it later.",
   "board.recommended": "Recommended to start",

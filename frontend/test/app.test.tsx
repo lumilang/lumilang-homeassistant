@@ -74,7 +74,7 @@ describe("Displays home", () => {
     render(<Harness api={api} hass={fakeHass()} />);
     expect(await screen.findByRole("button", { name: "Open Virtual display" })).toBeTruthy();
     expect(screen.queryByText("A screen for your wall")).toBeNull();
-    // One list: no Designs/Panels tabs; a panel showing no display is listed apart, the panels page one link away.
+    // One list of displays: no Designs/Panels tabs; every panel is listed under Panels, the panels page one link away.
     expect(screen.queryByRole("navigation")).toBeNull();
     expect(screen.getByRole("heading", { name: "Panels" })).toBeTruthy();
     expect(screen.getByText("Hall panel")).toBeTruthy();

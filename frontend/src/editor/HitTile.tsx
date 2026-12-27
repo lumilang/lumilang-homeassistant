@@ -54,7 +54,7 @@ export function HitTile(p: HitTileProps) {
       {p.selected && !p.clipped && <span class="handle" aria-hidden="true" onPointerDown={p.onHandleDown} />}
       {p.selected && p.onRemove && (
         <button class="tile-x" type="button" aria-label={p.removeLabel} title={p.removeLabel}
-          onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); p.onRemove!(); }}><Icon name="delete-outline" /></button>
+          onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); p.onRemove!(); }}><Icon name="delete-outline" /></button>
       )}
     </div>
   );
