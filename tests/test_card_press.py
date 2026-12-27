@@ -194,6 +194,54 @@ async def test_a_second_press_is_dropped_while_the_question_is_put_together(
     assert len(toggled) == 1 and not session.asks.up
 
 
+async def test_a_question_has_its_whole_time_after_a_slow_name(
+    home: HomeAssistant,  # noqa: F811
+    hass_ws_client: Any,
+    monkeypatch: Any,
+) -> None:
+    """The time to answer starts when the page shows the question, not while the service's name is looked up."""
+    assert await async_setup_component(home, "cover", {})
+    toggled = async_mock_service(home, "cover", "toggle")
+
+    async def slowly(_hass: HomeAssistant, _service: str) -> str:
+        await asyncio.sleep(0.3)
+        return "Toggle"
+
+    monkeypatch.setattr(asking, "async_service_name", slowly)
+    monkeypatch.setattr(asking, "ASK_FOR", 0.5)
+    c, go = await shown(home, await hass_ws_client(home), [{"action": "cover.toggle", "target": GARAGE}])
+    await c.press(go)
+    asked = (await c.until(lambda e: "confirm" in e))["confirm"]
+    await asyncio.sleep(0.35)  # past the half second counted from the press, inside the one counted from the question
+    await c.yes(asked["id"])
+    await home.async_block_till_done()
+    assert len(toggled) == 1
+
+
+async def test_a_name_that_does_not_come_still_asks(
+    home: HomeAssistant,  # noqa: F811
+    hass_ws_client: Any,
+    monkeypatch: Any,
+) -> None:
+    """A lookup that hangs names the service itself after a while; the press is asked, not dropped without a word."""
+    assert await async_setup_component(home, "cover", {})
+    toggled, never = async_mock_service(home, "cover", "toggle"), asyncio.Event()
+
+    async def hangs(_hass: HomeAssistant, _service: str) -> str:
+        await never.wait()
+        return "Toggle"
+
+    monkeypatch.setattr(asking, "async_service_name", hangs)
+    monkeypatch.setattr(card, "NAME_FOR", 0.05)
+    c, go = await shown(home, await hass_ws_client(home), [{"action": "cover.toggle", "target": GARAGE}])
+    await c.press(go)
+    asked = (await c.until(lambda e: "confirm" in e))["confirm"]
+    assert asked["what"] == "cover.toggle"
+    await c.yes(asked["id"])
+    await home.async_block_till_done()
+    assert len(toggled) == 1
+
+
 async def test_a_touch_taken_away_puts_the_values_back(home: HomeAssistant, hass_ws_client: Any) -> None:  # noqa: F811
     c = Card(await hass_ws_client(home))
     await c.open(ready="blinds", entities=["cover.front"])

@@ -128,6 +128,9 @@ class _Bus:
         self._bus.async_fire_internal(event_type, *args, **kwargs)
 
 
+NAME_FOR = 5.0  # seconds a service's name may take to look up before the question names the service itself
+
+
 class CardAsks(asking.Asks):  # @req HA-103
     """A panel's rules for a card: each call a press makes is checked as it is made, against the person's rights and
     for what opens the home. The question is Home Assistant's own dialog on the page that pressed."""
@@ -137,6 +140,11 @@ class CardAsks(asking.Asks):  # @req HA-103
         self._card = card
         self.hass.bus = _Bus(hass.bus, self._administrators)
         self._said_yes: dict[str, set[str]] = {}  # tap -> the devices it was allowed to move
+        self._naming = False  # a question is being put together: a press now is dropped as while one stands
+
+    @property
+    def up(self) -> bool:
+        return self._open is not None or self._naming
 
     def _administrators(self, what: str) -> None:
         if not self._card.user.is_admin:
@@ -184,15 +192,24 @@ class CardAsks(asking.Asks):  # @req HA-103
         async with self._turn:
             if tap in self._refused or card.closed or card.stopped:  # nobody is there to be asked
                 return False
-            question = self._open = asking.Question(secrets.token_urlsafe(12), loop.time(), loop.create_future())
-            cancel = async_call_later(self._real, asking.ASK_FOR, callback(lambda _now: self.end()))
             word, position = asking.word_of(service), data.get("position")
             if word is None and isinstance(position, int | float):
                 word = "position"
+            what = None
+            if not word:  # looked up before the question's time starts, and never long: the presses behind it wait
+                self._naming = True
+                try:
+                    async with asyncio.timeout(NAME_FOR):
+                        what = await asking.async_service_name(self._real, service)
+                except TimeoutError:
+                    what = service
+                finally:
+                    self._naming = False
+            if tap in self._refused or card.closed or card.stopped:  # it ended while the name was looked up
+                return False
+            question = self._open = asking.Question(secrets.token_urlsafe(12), loop.time(), loop.create_future())
+            cancel = async_call_later(self._real, asking.ASK_FOR, callback(lambda _now: self.end()))
             try:
-                what = None if word else await asking.async_service_name(self._real, service)
-                if question.answer.done():  # it ended while the name was looked up: nothing is asked any more
-                    return question.answer.result()
                 card.ask(
                     {
                         "id": question.token,
