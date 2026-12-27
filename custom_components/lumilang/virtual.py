@@ -31,6 +31,7 @@ from paho.mqtt.client import topic_matches_sub
 import voluptuous as vol
 
 from . import messages, stamps
+from .at_home import request_in_home
 from .config_flow import BOARDS, VIRTUAL_ID, parse_announce
 from .const import (
     CONF_TRANSPORT,
@@ -65,6 +66,7 @@ UP_LEAF = vol.In((UP_ANNOUNCE, UP_STATUS, UP_HEALTH, UP_BRIGHTNESS, UP_EMIT, UP_
 class _Holder:
     connection: websocket_api.ActiveConnection
     msg_id: int
+    in_home: bool = False  # the browser reached Home Assistant from the home (HA-103)
 
 
 class VirtualBus:
@@ -157,6 +159,9 @@ class VirtualBus:
     async def async_publish(self, topic: str, payload: str, retain: bool = False, qos: int = 1) -> None:
         self.publish(topic, payload, retain)
 
+    async def async_in_home(self, panel_id: str) -> bool:
+        return (holder := self.holders.get(panel_id)) is not None and holder.in_home
+
 
 def _refusal(hass: HomeAssistant, panel_id: str) -> str | None:
     """Why a browser may not be `panel_id`: not a virtual id HA issued (a virtual entry holds it), or a board's."""
@@ -213,7 +218,7 @@ def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
         messages.send_error(connection, msg["id"], websocket_api.ERR_UNAUTHORIZED, key, panel_id=panel_id)
         return
     bus.claim(connection, panel_id)
-    holder = _Holder(connection, msg["id"])
+    holder = _Holder(connection, msg["id"], request_in_home(hass))
     old, bus.holders[panel_id] = bus.holders.get(panel_id), holder
     if old is not None and (release_old := old.connection.subscriptions.pop(old.msg_id, None)):
         release_old()

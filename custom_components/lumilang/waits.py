@@ -101,6 +101,16 @@ class Waits:
         self._apply({**self._real(tid), key(tid): FAILED})
         self._failed[tid] = async_call_later(self._hass, FAILED_FOR, partial(self._reset, tid))
 
+    def pause(self, context_id: str) -> Callable[[], None]:
+        """The tap under this context waits for a person first (asking.py): its look goes, and calling the result starts
+        its wait again."""
+        for tid, wait in self._waits.items():
+            if wait.context_id == context_id:
+                if self._drop(tid):
+                    self._apply({key(tid): 0})
+                return partial(self.start, tid, wait.entity_id, Context(id=context_id), wait.value)
+        return lambda: None
+
     def stop(self) -> None:
         for tid in list(self._waits):
             self._drop(tid)

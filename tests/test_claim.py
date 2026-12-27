@@ -387,6 +387,7 @@ async def test_an_action_or_a_template_the_cloud_wrote_is_not_kept_the_designs_o
     assert hass.data[FILES].screens[await keep("Later", link, own)].sidecar["actions"] == {}
 
 
+@pytest.mark.usefixtures("confirmed")
 async def test_a_screen_kept_before_the_check_stops_acting_and_says_so_one_made_by_hand_does_not(hass, panel_entry):
     unlock = async_mock_service(hass, "lock", "unlock")
     button = {"type": "button", "id": "b", "text": "x", "on": {"tap": "go"}}

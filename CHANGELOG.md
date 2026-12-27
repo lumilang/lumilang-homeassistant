@@ -4,9 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+**Action required:** a cover without a kind now asks on the panel before it moves, because Home Assistant cannot tell a blind from a garage door. For a blind or a shutter, set *Show as* in the entity's settings.
+
 ### Added
 - LumiLang screens as dashboard cards: *Add card* offers a ready screen for a light, a cover, a thermostat or a player and for its room, drawn with your own devices, and *LumiLang screen* under *By card* chooses among ready screens and your own. A card takes your theme's colours, light or dark, acts with the rights of the person who presses it, never shows them a value they may not see, and asks before a lock, a garage door, a gate, a door or a window moves. A card needs no panel and no account.
 - Describe a card in a sentence, and the AI you set up in Home Assistant (AI Task) draws it from the devices you share with voice assistants. You see what it uses before you save, change it with a further sentence and take steps back. The AI gets no tools and can only choose actions from a fixed list.
+- Locks, alarm systems, valves, garage doors, windows, doors and gates ask on the panel at every use, before anything moves. The question is Home Assistant's own, names the device and the action, ends after 20 seconds and is stored nowhere; no screen can answer it, whoever made it. A touch sent from afar and a panel outside the home network open nothing. A script, a scene or a button asks when Home Assistant can see that it uses such a device; where it cannot see that, the tap acts at once, unless you mark the device under *Configure → Ask every time*.
 - A panel's firmware updates from Home Assistant: a release that ships panel firmware gives each panel it fits an update entity (*Firmware update*), which installs the signed image over the home network with one press and shows the progress, a rollback's reason or the panel's refusal. Such a panel then asks no online store. This version ships no firmware yet, so nothing changes until one does.
 - A panel that shows a pairing code is listed under *Displays → Panels*, and its code is entered there.
 
