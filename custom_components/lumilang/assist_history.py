@@ -20,6 +20,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
 from .const import DOMAIN
+from .display import drawn_name
 
 HISTORY: HassKey[AssistHistory] = HassKey(f"{DOMAIN}_assist_history")
 MAX_ENTRIES = 200  # a version without a picture is a few KB; the pictures are what MAX_BYTES bounds
@@ -30,7 +31,9 @@ MAX_GONE = 2000  # hashes of dropped and deleted versions remembered, so a catch
 def listed(entry: dict[str, Any]) -> dict[str, Any]:
     """An entry without its bulk (document, state, pictures): what the sidebar lists."""
     bulk = ("document", "state", "renderings")
-    return {k: v for k, v in entry.items() if k not in bulk} | {"pictures": len(entry["renderings"])}
+    # The glass it was drawn on, density included, so the page draws it the same (an older render named the size alone).
+    board = {"board": drawn_name(entry["board"])} if "board" in entry else {}
+    return {k: v for k, v in entry.items() if k not in bulk} | {"pictures": len(entry["renderings"])} | board
 
 
 def digest(document: Any) -> str:
@@ -98,7 +101,9 @@ class AssistHistory:
         entry if it had none, else it stands (a picture for another board is an entry of its own).
         `when`: the time the version was made (a caught-up one is placed among the others by it); default now."""
         same = self._newest(link, digest(document)) or self._pad(link, pad_version)
-        if same is not None and (not renderings or not same["renderings"] or same["board"] == board):
+        if same is not None and (
+            not renderings or not same["renderings"] or drawn_name(same["board"]) == drawn_name(board)
+        ):
             if renderings and not same["renderings"]:
                 same.update(renderings=renderings, board=board, state=state, touch_errors=touch_errors, theme=theme)
                 same["pad_version"] = same.get("pad_version") or pad_version
