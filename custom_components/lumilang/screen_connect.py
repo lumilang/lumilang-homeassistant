@@ -146,6 +146,11 @@ def _control_shape(hass: HomeAssistant, port: dict[str, Any], name: str) -> dict
     return name
 
 
+def _bare(spec: Any) -> bool:
+    """An entity id as the sheet sends a pick: no attribute, no shape yet."""
+    return isinstance(spec, str) and spec.count(".") == 1
+
+
 def _entity_of(spec: Any) -> str | None:
     if isinstance(spec, dict):
         spec = spec.get("entity_id") or spec.get("control")
@@ -158,22 +163,31 @@ def check(
     ports: list[dict[str, Any]],
     mapping: dict[str, Any],
     panel_id: str | None,
+    propose_buttons: bool = True,
+    propose: bool = True,
 ) -> dict[str, Any]:
     """The sheet: each need with what could fill it and what is filled now, each button with its controls, what the
-    screen shows with the mapping as it is (live values, shaped), and what is wrong."""
+    screen shows with the mapping as it is (live values, shaped), and what is wrong. A screen connected before gets no
+    button proposed that the person left out then (`propose_buttons`); nothing is proposed once the person has
+    changed the sheet (`propose` false), so a need or button they left out stays out. A device the person picked gets
+    the unit or scale the screen asks for."""
     area, places = panel_area(hass, panel_id), Places(hass)
     values, buttons = dict(mapping.get("values") or {}), dict(mapping.get("controls") or {})
     needs, found_buttons = [], []
     for port in (p for p in ports if p["direction"] == "in"):
         found, auto = candidates(hass, port, area, places)
-        if port["key"] not in values and auto:
+        if port["key"] not in values and auto and propose:
             values[port["key"]] = proposed(hass, port, auto)
+        elif _bare(values.get(port["key"])):
+            values[port["key"]] = proposed(hass, port, values[port["key"]])
         needs.append({**port, "safety": is_safety_port(port), "candidates": found, "picked": port["key"] in values})
     picked = {e for e in map(_entity_of, values.values()) if e}
     for port in (p for p in ports if p["direction"] == "out"):
         found, auto = _button_candidates(hass, port, picked)
-        if port["key"] not in buttons and auto:
+        if port["key"] not in buttons and auto and propose_buttons and propose:
             buttons[port["key"]] = _control_shape(hass, port, auto)
+        elif isinstance(buttons.get(port["key"]), str):
+            buttons[port["key"]] = _control_shape(hass, port, buttons[port["key"]])
         found_buttons.append({**port, "candidates": found})
     out_mapping = {"values": values, "controls": buttons}
     findings = _findings(hass, document, ports, out_mapping)
@@ -283,7 +297,7 @@ async def async_source(
             raise ConnectError("bad_document", f"{file}: no valid screen file")
         text = await hass.async_add_executor_job((_folder(hass) / file).read_text, "utf-8")
         side = screen.sidecar or {}
-        values = dict(side.get("bindings") or {})
+        values = {k: _value_of(b) for k, b in (side.get("bindings") or {}).items() if _value_of(b) is not None}
         allowed = (side.get("connect") or {}).get("controls") or {}
         buttons = {v: {k: c[k] for k in CONTROL_FIELDS if k in c} for v, c in allowed.items()}
         return text, side, {"values": values, "controls": {v: b if len(b) > 1 else b["control"] for v, b in buttons.items()}}
@@ -297,6 +311,15 @@ async def async_source(
     studio = screen.get("studio_mapping") or {}
     text = json.dumps({**doc, **({NEEDS: studio["needs"]} if studio.get("needs") else {})})
     return text, {"state": screen.get("state") or {}}, {k: studio.get(k) or {} for k in ("values", "controls")}
+
+
+def _value_of(binding: Any) -> Any:
+    """A kept binding as the sheet's value: an entity, its attribute, its shape; None for a template or a source."""
+    if isinstance(binding, str):
+        return None if "{" in binding else binding
+    if not isinstance(binding, dict) or not isinstance(binding.get("entity_id"), str):
+        return None
+    return {k: binding[k] for k in VALUE_FIELDS if k in binding}
 
 
 def _panel(hass: HomeAssistant, panel_id: str | None) -> Any:
@@ -332,6 +355,8 @@ async def async_connect(
         raise ConnectError("bad_mapping", f"{', '.join(missing)}: needed")
     sidecar = {k: v for k, v in side.items() if k not in ("bindings", "connect", "store")}
     sidecar["state"] = state if state is not None else side.get("state") or {}
+    ported = {p["key"] for p in ports}  # a binding the sheet does not show (a template, a forecast) stays
+    bindings = {**{k: b for k, b in (side.get("bindings") or {}).items() if k not in ported}, **bindings}
     if bindings:
         sidecar["bindings"] = bindings
     sidecar["connect"] = {"at": dt_util.utcnow().isoformat(), "controls": allowed}
@@ -380,7 +405,12 @@ def _send(connection: websocket_api.ActiveConnection, msg_id: int, err: ConnectE
 
 
 @websocket_api.websocket_command(
-    {vol.Required("type"): f"{DOMAIN}/screens/connect_check", **_SOURCE, vol.Optional("mapping"): _MAPPING}
+    {
+        vol.Required("type"): f"{DOMAIN}/screens/connect_check",
+        **_SOURCE,
+        vol.Optional("mapping"): _MAPPING,
+        vol.Optional("propose", default=True): bool,
+    }
 )
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -392,7 +422,7 @@ async def ws_connect_check(
         text, side, kept = await async_source(hass, msg.get("document"), msg.get("file"), msg.get("panel_id"))
         document, ports, source = read(text, msg.get("state", side.get("state")))
         mapping = msg.get("mapping") or kept
-        answer = check(hass, document, ports, mapping, msg.get("panel_id"))
+        answer = check(hass, document, ports, mapping, msg.get("panel_id"), "connect" not in side, msg["propose"])
         connection.send_result(
             msg["id"],
             answer | {"document": document, "source": source, "state": side.get("state") or {}, "text": text},

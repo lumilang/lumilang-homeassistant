@@ -1,0 +1,183 @@
+/* Connect a screen made anywhere to this home's devices (R77, HA-145): what the panel shows now, a screen file, or a
+ * pasted one. One row per need with the device that fills it (HA picks only one clear match, never a lock or alarm),
+ * the range or unit HA fits, each button listed with the control it runs, a preview with the live values. Nothing runs
+ * until "Allow these N and show": exactly the listed buttons are allowed; which device fills what stays in Home Assistant. */
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { ConnectButton, ConnectCheck, ConnectControl, ConnectMapping, ConnectSource, ConnectValue, Panel, StorePort } from "../api/types";
+import { useApp } from "../context";
+import { thumbScale } from "../editor/Glass";
+import { boardById } from "../model/boards";
+import { reachable } from "../model/panels";
+import { GlassShot, useShot } from "../setup/draw";
+import { snapshotsFor } from "../setup/Snapshots";
+import { CHECK_MS, defaultPanel } from "../store/AdoptSheet";
+import { PortRow } from "../store/PortRow";
+import { Dialog } from "../ui/Dialog";
+import { MAX_FILE } from "./DesignFiles";
+
+/** The entity a value or control names: `light.x` of `light.x.brightness` or `{entity_id}`/`{control}`. */
+export const entityOf = (spec: ConnectValue | ConnectControl | undefined): string =>
+  !spec ? "" : (typeof spec === "string" ? spec : "entity_id" in spec ? spec.entity_id : spec.control).split(".").slice(0, 2).join(".");
+/** A control's name, `light.x.toggle`. */
+export const controlOf = (spec: ConnectControl | undefined): string => (!spec ? "" : typeof spec === "string" ? spec : spec.control);
+
+/** How the device's number becomes the screen's: "0–255 → 0–100", "°F", "" when it is used as it is. */
+export function fitText(spec: ConnectValue | ConnectControl | undefined): string {
+  if (!spec || typeof spec === "string") return "";
+  if (spec.unit) return spec.unit;
+  const s = spec.scale;
+  return s && s.length === 4 ? `${s[0]}–${s[1]} → ${s[2]}–${s[3]}` : "";
+}
+
+export function ConnectSheet({ source, panels, onClose, onDone }: { source: ConnectSource | null; panels: Panel[]; onClose: () => void; onDone?: () => void }) {
+  const { t, api, boards } = useApp();
+  const [text, setText] = useState("");
+  const pasted = source === null;
+  const from: ConnectSource | null = pasted ? (text.trim() ? { document: text } : null) : source;
+  const [panel, setPanel] = useState(() => source?.panel_id ?? defaultPanel(panels));
+  const [name, setName] = useState("screen");
+  const [mapping, setMapping] = useState<ConnectMapping | null>(null);
+  const [touched, setTouched] = useState(false);
+  const [check, setCheck] = useState<ConnectCheck | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ bad: boolean; text: string } | null>(null);
+  const asked = useRef("");
+
+  useEffect(() => {
+    if (!from || !api.connectCheck) return;
+    let gone = false;
+    const input = { ...from, ...(panel && !from.panel_id ? { panel_id: panel } : {}), ...(mapping ? { mapping } : {}), propose: !touched };
+    const key = JSON.stringify(input);
+    const id = setTimeout(() => {
+      asked.current = key;
+      api.connectCheck!(input).then((c) => {
+        if (gone || asked.current !== key) return;
+        setError(null);
+        setCheck(c);
+        // HA's answer is the mapping: its picks, and the unit or scale it fits to a device the person chose.
+        if (JSON.stringify(c.mapping) !== JSON.stringify(mapping)) setMapping(c.mapping);
+      }).catch((e) => !gone && (setCheck(null), setError(e?.message ?? String(e))));
+    }, CHECK_MS);
+    return () => { gone = true; clearTimeout(id); };
+  }, [JSON.stringify(from), panel, JSON.stringify(mapping), touched]);
+
+  const change = (f: (m: ConnectMapping) => ConnectMapping) => { setTouched(true); setMapping((m) => f(m ?? { values: {}, controls: {} })); };
+  const pickValue = (key: string, entity: string) => change((m) => {
+    const values = { ...m.values };
+    if (entity) values[key] = entity; else delete values[key];
+    return { ...m, values };
+  });
+  const pickButton = (key: string, control: string) => change((m) => {
+    const controls = { ...m.controls };
+    if (control) controls[key] = control; else delete controls[key];
+    return { ...m, controls };
+  });
+
+  const allowed = Object.keys(mapping?.controls ?? {});
+  const errors = (check?.findings ?? []).filter((f) => f.level === "error");
+  const target = panels.find((p) => p.panel_id === panel);
+  const glass = target?.board ? boardById(boards, target.board) : boards[0];
+  const snaps = useMemo(() => (glass ? snapshotsFor(api, glass) : null), [glass?.id]);
+  const state = { ...(check?.state ?? {}), ...(check?.values ?? {}) };
+  const drawn = useShot(snaps, JSON.stringify([check?.text ?? "", state]), async () => ({ screen: check ? { document: check.document as any, state, page: 0 } : null, crop: "glass" }), !!check);
+  const blocked = !check || !panel || errors.length > 0 || busy || !api.connectScreen;
+
+  const run = async () => {
+    if (!from || !mapping) return;
+    setBusy(true);
+    setNote(null);
+    try {
+      const r = await api.connectScreen!({ ...from, panel_id: panel, name: name.trim() || "screen", mapping, allow: allowed });
+      const where = { panel: target?.name ?? panel, file: r.file };
+      setNote(!r.shown ? { bad: true, text: t("store.saved", { file: r.file, problem: r.problem ?? "" }) }
+        : !r.online ? { bad: true, text: t("adopt.done_offline", where) } : { bad: false, text: t("adopt.done", where) });
+      onDone?.();
+    } catch (e: any) {
+      setNote({ bad: true, text: t("common.error", { reason: e?.message ?? String(e) }) });
+    } finally { setBusy(false); }
+  };
+
+  const needRow = (n: ConnectCheck["needs"][number]) => {
+    const spec = mapping?.values[n.key];
+    const fit = fitText(spec);
+    const port: StorePort = { ...n, auto: null, direction: "in" };
+    return (
+      <div key={n.key}>
+        <PortRow port={port} value={entityOf(spec)} onChange={(eid) => pickValue(n.key, eid)} />
+        {fit && <p class="muted" data-fit={n.key}>{t("connect.fit", { what: fit })}</p>}
+      </div>
+    );
+  };
+  const buttonRow = (b: ConnectButton) => {
+    const now = controlOf(mapping?.controls[b.key]);
+    const pick = b.candidates.find((c) => now.startsWith(`${c.entity_id}.`));
+    return (
+      <div class="port-row" key={b.key} data-button={b.key}>
+        <div class="row wrap"><b>{b.name_hint || b.key}</b><code class="muted">{b.key}</code>{pick?.safety && <span class="chip warn">{t("connect.asks")}</span>}</div>
+        <select class="inp grow" aria-label={b.name_hint || b.key} value={now} onChange={(e) => pickButton(b.key, (e.currentTarget as HTMLSelectElement).value)}>
+          <option value="">{t("connect.not_allowed")}</option>
+          {now && !pick && <option value={now}>{now}</option>}
+          {b.candidates.flatMap((c) => c.controls.map((ctl) => <option value={ctl}>{c.name} · {ctl.slice(c.entity_id.length + 1)}</option>))}
+        </select>
+        {fitText(mapping?.controls[b.key]) && <p class="muted">{t("connect.fit", { what: fitText(mapping?.controls[b.key]) })}</p>}
+      </div>
+    );
+  };
+
+  return (
+    <Dialog wide title={t("connect.title")} onClose={onClose}
+      footer={<>
+        <button class="btn text" onClick={onClose}>{t("common.close")}</button>
+        <button class="btn" disabled={blocked} aria-busy={busy} onClick={run}>
+          {allowed.length ? t("connect.allow", { n: allowed.length, panel: target?.name ?? "" }) : t("connect.show", { panel: target?.name ?? "" })}
+        </button>
+      </>}>
+      <div class="adopt">
+        <div class="adopt-form">
+          <p class="muted" style={{ marginTop: 0 }}>{t("connect.body")}</p>
+          {pasted && (
+            <label class="fld"><span class="lbl">{t("connect.paste")}</span>
+              <textarea class="inp" rows={4} maxLength={MAX_FILE} value={text} onInput={(e) => { setText((e.currentTarget as HTMLTextAreaElement).value); setMapping(null); setTouched(false); }} />
+            </label>
+          )}
+          {(pasted || !source?.panel_id) && (
+            <div class="row wrap">
+              <label class="fld grow"><span class="lbl">{t("adopt.panel")}</span>
+                <select value={panel} onChange={(e) => setPanel((e.currentTarget as HTMLSelectElement).value)}>
+                  {!panel && <option value="">{t("adopt.panel.choose")}</option>}
+                  {panels.map((p) => <option value={p.panel_id}>{reachable(p) ? p.name : t("adopt.panel.offline", { name: p.name })}</option>)}
+                </select>
+              </label>
+              {pasted && <label class="fld grow"><span class="lbl">{t("adopt.name")}</span>
+                <input value={name} maxLength={80} onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)} /></label>}
+            </div>
+          )}
+          {error && <div class="alert err" role="alert">{t("common.error", { reason: error })}</div>}
+          {check && <>
+            <h3 class="sect">{t("connect.needs")}</h3>
+            {check.source === "document" && <p class="muted">{t("adopt.legacy")}</p>}
+            {!check.needs.length && <p class="muted">{t("adopt.no_ports")}</p>}
+            {check.needs.map(needRow)}
+            <h3 class="sect">{t("connect.buttons")}</h3>
+            {!check.buttons.length ? <p class="muted">{t("connect.no_buttons")}</p> : <>
+              {check.buttons.map(buttonRow)}
+              <p class="muted" role="note">{t("connect.only_these")}</p>
+            </>}
+            {!!check.findings.length && (
+              <ul class="plain adopt-findings" aria-live="polite">
+                {check.findings.map((f) => <li><span class={`chip ${f.level === "error" ? "err" : "warn"}`}>!</span> {f.detail || f.code}</li>)}
+              </ul>
+            )}
+          </>}
+          {note && (note.bad ? <div class="alert warn" role="status">{note.text}</div> : <p class="muted" role="status">{note.text}</p>)}
+        </div>
+        <section class="adopt-preview" aria-label={t("adopt.preview")}>
+          <h3 class="sect">{t("adopt.preview")}</h3>
+          {check && glass && <div class="gl"><GlassShot board={glass} px={Math.min(1, 300 / glass.w) || thumbScale(glass)} drawn={drawn} label={t("adopt.preview")} /></div>}
+          <p class="muted">{t("connect.preview_note")}</p>
+        </section>
+      </div>
+    </Dialog>
+  );
+}

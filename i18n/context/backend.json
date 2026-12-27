@@ -124,6 +124,7 @@
     "editor": "a web address inside Home Assistant: keep the link",
     "topic": "an MQTT topic (not translated)",
     "names": "a list of device names",
-    "service": "a Home Assistant action such as lock.unlock (not translated)"
+    "service": "a Home Assistant action such as lock.unlock (not translated)",
+    "buttons": "the names of buttons on a screen, comma separated (not translated)"
   }
 }

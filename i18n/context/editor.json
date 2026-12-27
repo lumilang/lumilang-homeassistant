@@ -46,7 +46,8 @@
     "share.": "Opening a share link someone sent: a dialog with one field for the link, which then opens the design to use it on a display.",
     "installed.": "The Store page's list of store designs installed in this home (from the store or a share link), with the panels showing each and actions to map its entities again or remove it.",
     "signin.": "The sign-in to a LumiLang account started by one button on the Displays page: LumiLang's page opens in a new browser tab, this page waits, then says why a sign-in failed.",
-    "path.": "Connect your own AI: one step at a time (sign in, connect, waiting for the assistant, connected); every other option is under More options."
+    "path.": "Connect your own AI: one step at a time (sign in, connect, waiting for the assistant, connected); every other option is under More options.",
+    "connect.": "Connecting a screen made elsewhere (lumilang.ai, an AI, a file) to the person's own Home Assistant devices: each need of the screen gets a device, each button the control it runs; buttons run only once the person allowed them."
   },
   "keys": {
     "board.glass": "A screen size; {cm} centimetres and {inch} inches. Keep the inch sign.",

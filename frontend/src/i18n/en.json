@@ -1245,5 +1245,21 @@
   "adopt.port.panel_only": "Optional: without an entity this control works only on the panel.",
   "adopt.unmapped_empty": "{n, plural, one {# input has no entity and stays empty.} other {# inputs have no entity and stay empty.}}",
   "store.values_empty": "None of your entities is connected yet, so the panel leaves the values empty; you choose the entities later.",
-  "link.shares_later": "If you share a kind here, the assistant also sees devices of that kind that you add later."
+  "link.shares_later": "If you share a kind here, the assistant also sees devices of that kind that you add later.",
+  "connect.title": "Connect a screen to your devices",
+  "connect.body": "Choose which of your devices fills each thing the screen needs. Home Assistant keeps this choice; the screen file never names your devices.",
+  "connect.paste": "Paste the screen (LumiLang JSON or XML)",
+  "connect.paste_open": "Connect a screen",
+  "connect.open": "Connect",
+  "connect.waiting": "{n, plural, one {# button waits for your OK: tap Connect.} other {# buttons wait for your OK: tap Connect.}}",
+  "connect.needs": "What the screen needs",
+  "connect.buttons": "Buttons this screen may use",
+  "connect.no_buttons": "This screen has no buttons.",
+  "connect.only_these": "Only these buttons run. A button left on “Not allowed” does nothing. If a device changes later, its button stops and a repair says so.",
+  "connect.not_allowed": "Not allowed",
+  "connect.asks": "asks on the panel at every use",
+  "connect.fit": "Fitted to the screen: {what}",
+  "connect.allow": "{n, plural, one {Allow this button and show on {panel}} other {Allow these # buttons and show on {panel}}}",
+  "connect.show": "Show on {panel}",
+  "connect.preview_note": "Live values; taps do nothing in the preview."
 }

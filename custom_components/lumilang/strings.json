@@ -1065,7 +1065,7 @@
     },
     "buttons_stopped": {
       "title": "Some buttons on {panel} no longer do anything",
-      "description": "**Why:** the device behind {buttons} on the screen {file} changed or is gone since you allowed these buttons, so they run nothing.\n\n**Fix:** open Displays, choose the screen and use Connect to pick the device again and allow the buttons. This repair closes itself then."
+      "description": "**Why:** the device behind {buttons} on the screen {file} changed or is gone since you allowed these buttons, so they run nothing.\n\n**Fix:** open the screen in Displays, press Connect and allow the buttons again. This repair closes itself then."
     },
     "copy_stopped": {
       "title": "Buttons on {panel} no longer do anything",

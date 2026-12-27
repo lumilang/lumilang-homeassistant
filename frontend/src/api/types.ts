@@ -271,6 +271,8 @@ export interface Panel {
   screen?: string | null;
   /** The screen file it shows, where a file put its screen there. */
   file?: string | null;
+  /** What it shows can be connected to this home's devices; `waiting`: buttons the studio proposed, not yet allowed (R77). */
+  connect?: { waiting: number } | null;
   board: string | null;
   fw?: string | null;
   virtual?: boolean;
@@ -598,6 +600,20 @@ export type PortMapping = Record<string, string>;
 export interface AdoptFinding { port?: string; code: string; level: "error" | "warning"; detail?: { have?: string; want?: string } }
 export interface StoreCheck { ok: boolean; findings: AdoptFinding[] }
 export interface StoreUpdate { file: string; panel_ids: string[]; pin: StorePin; title?: string; mapping?: PortMapping; latest: { id: string; seq: number; label?: string; changelog?: string | null }; new_ports: string[] }
+/** A screen made anywhere, connected to this home's devices (R77, HA-145): a need's value is an entity id, entity.attribute,
+ * or one with the scale, step or unit that fits the device's number to the screen's. */
+export type ConnectValue = string | { entity_id: string; attribute?: string; scale?: number[]; step?: number; unit?: string };
+/** A button's control: `<entity>.<control>` (controls.py names), or one with the scale that runs the screen's range onto it. */
+export type ConnectControl = string | { control: string; scale?: number[]; step?: number; unit?: string };
+export interface ConnectMapping { values: Record<string, ConnectValue>; controls: Record<string, ConnectControl> }
+export interface ConnectNeed extends Omit<StorePort, "auto" | "direction"> { direction: "in"; range?: number[] | null; picked: boolean }
+export interface ButtonCandidate { entity_id: string; name: string; state: string; safety: boolean; controls: string[] }
+export interface ConnectButton { key: string; direction: "out"; domain: string; control?: string | null; name_hint?: string | null; range?: number[] | null; candidates: ButtonCandidate[] }
+export interface ConnectCheck { needs: ConnectNeed[]; buttons: ConnectButton[]; mapping: ConnectMapping; values: Record<string, unknown>;
+  findings: { code: string; level: "error" | "warning"; detail?: string }[]; document: unknown; source: "needs" | "document"; state: Record<string, unknown>; text: string }
+/** Where the screen comes from: pasted text, a screen file, or what a panel shows now. */
+export interface ConnectSource { document?: string; file?: string; panel_id?: string }
+export interface ConnectResult { file: string; shown: boolean; online: boolean; problem: string | null; buttons: string[]; unmapped: string[] }
 export interface StoreRemap { file: string; findings: AdoptFinding[]; unmapped: string[] }
 export interface StoreRemoved { removed: string[]; panels: string[]; kept: string[] }
 /** One of the account's own store items (My shares). */
@@ -645,6 +661,10 @@ export interface Api {
   storeInstalled?(): Promise<StorePin[]>;
   /** Map an installed design's ports again (same version); rejects `mapping_invalid`, `not_store`. */
   storeRemap?(input: { file: string; mapping: PortMapping }): Promise<StoreRemap>;
+  /** The Connect sheet's rows for a screen; `propose` false once the person changed it (nothing left out comes back). */
+  connectCheck?(input: ConnectSource & { mapping?: ConnectMapping; propose?: boolean }): Promise<ConnectCheck>;
+  /** Save the screen with these devices, allow exactly `allow` (the mapping's buttons) and show it on `panel_id`. */
+  connectScreen?(input: ConnectSource & { panel_id: string; name?: string; mapping: ConnectMapping; allow: string[] }): Promise<ConnectResult>;
   /** Delete an installed design's files; its panels go back to their room screen. */
   storeRemove?(file: string): Promise<StoreRemoved>;
   /** My shares: rejects `no_account`. */

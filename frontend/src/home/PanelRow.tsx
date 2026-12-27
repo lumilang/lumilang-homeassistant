@@ -53,7 +53,7 @@ export function useIssueTitle(): (a: NonNullable<Panel["attention"]>[number]) =>
 }
 
 /** One added panel: status, what it shows, and its actions (Home and the Panels page). */
-export function PanelRow({ p, designs, onChange, onRemove, device }: { p: Panel; designs: Design[]; onChange: () => void; onRemove?: () => void; device?: boolean }) {
+export function PanelRow({ p, designs, onChange, onRemove, onConnect, device }: { p: Panel; designs: Design[]; onChange: () => void; onRemove?: () => void; onConnect?: () => void; device?: boolean }) {
   const { t, hass } = useApp();
   const lang = hass.locale?.language ?? hass.language;
   const design = p.file ? screenName(p.file) : designs.find((d) => d.id === p.design_id)?.name;
@@ -69,9 +69,11 @@ export function PanelRow({ p, designs, onChange, onRemove, device }: { p: Panel;
           <span aria-hidden="true">·</span>
           <span>{design ? t("panel.shows", { design }) : t("panel.shows_room")}</span>
         </span>
+        {!!p.connect?.waiting && <span class="row warn" role="status">{t("connect.waiting", { n: p.connect.waiting })}</span>}
       </span>
       <span class="pacts">
         {p.status === "attention" && <a class="btn text" href="/config/repairs" target="_top">{t("panel.repairs")}</a>}
+        {onConnect && p.connect && <button class={`btn ${p.connect.waiting ? "" : "text"}`} onClick={onConnect}>{t("connect.open")}</button>}
         <button class="btn text" onClick={onChange}>{t("panel.change")}</button>
         <a class="btn text" href={`?mirror=${encodeURIComponent(p.panel_id)}`}>{t("panel.mirror")}</a>
         {device && p.device_id && <a class="btn text" href={`/config/devices/device/${p.device_id}`} target="_top">{t("panels.device")}</a>}

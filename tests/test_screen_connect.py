@@ -49,6 +49,7 @@ DOC = {
     },
 }
 TEXT = json.dumps(DOC)
+VALUES = {"lamp_level": "light.bedroom.brightness", "temp": "climate.bedroom.temperature"}
 
 
 @pytest.fixture
@@ -151,6 +152,17 @@ async def test_the_sheet_fills_what_it_can_but_never_a_lock(hass, house, client)
     assert got["values"] == {"lamp_level": 50, "temp": 68}, "the preview's live values, as the screen shows them"
 
 
+async def test_what_the_person_left_out_stays_out_and_a_pick_gets_its_fit(hass, house, client):
+    picked = {"values": {"lamp_level": "light.bedroom"}, "controls": {"lamp_set": "light.bedroom.brightness"}}
+    got = (await ws(client, "connect_check", document=TEXT, panel_id="disp-b2", mapping=picked, propose=False))["result"]
+    assert got["mapping"] == {
+        "values": {"lamp_level": {"entity_id": "light.bedroom", "attribute": "brightness", "scale": [0, 255, 0.0, 100.0], "step": 1}},
+        "controls": {"lamp_set": {"control": "light.bedroom.brightness", "scale": [0, 255, 0.0, 100.0]}},
+    }, "nothing proposed for temp or lamp; the picked light reads its brightness on the screen's 0..100"
+    again = (await ws(client, "connect_check", document=TEXT, panel_id="disp-b2", mapping=got["mapping"], propose=False))
+    assert again["result"]["mapping"] == got["mapping"], "the sheet's answer is stable"
+
+
 async def test_allowed_buttons_run_shaped_and_nothing_else_runs(hass, house, client, calls, mqtt_mock):
     first = (await ws(client, "connect_check", document=TEXT, panel_id="disp-b2"))["result"]["mapping"]
     wrong = await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping=first, allow=["lamp"])
@@ -179,7 +191,7 @@ async def test_allowed_buttons_run_shaped_and_nothing_else_runs(hass, house, cli
 
 
 async def test_a_changed_device_stops_its_button_and_raises_a_repair(hass, house, client, calls, panel_entry):
-    mapping = {"values": {}, "controls": {"lamp": "light.bedroom.toggle"}}
+    mapping = {"values": VALUES, "controls": {"lamp": "light.bedroom.toggle"}}
     await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping=mapping, allow=["lamp"])
     await tap(hass, "lamp")
     assert ran(calls) == [("light.toggle", {"entity_id": "light.bedroom"})]
@@ -194,7 +206,8 @@ async def test_a_changed_device_stops_its_button_and_raises_a_repair(hass, house
     assert issue is not None and issue.translation_placeholders["buttons"] == "lamp"
     again = (await ws(client, "connect_check", file="night.lumi.json", panel_id="disp-b2"))["result"]
     assert again["mapping"]["controls"] == {"lamp": "light.bedroom.toggle"}, "connect again: kept choices come back"
-    await ws(client, "connect", file="night.lumi.json", panel_id="disp-b2", mapping=again["mapping"], allow=["lamp"])
+    done = await ws(client, "connect", file="night.lumi.json", panel_id="disp-b2", mapping=again["mapping"], allow=["lamp"])
+    assert done.get("result", {}).get("shown") is True, done
     assert ir.async_get(hass).async_get_issue(DOMAIN, f"buttons_stopped.{panel_entry.entry_id}") is None
     await tap(hass, "lamp")
     assert ran(calls) == [("light.toggle", {"entity_id": "light.bedroom"})]
@@ -204,7 +217,8 @@ async def test_a_name_another_screen_holds_is_refused(hass, house, client):
     folder = Path(hass.config.path(*SCREENS_DIR))
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "night.yaml").write_text("pages: []\n")
-    got = await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping={}, allow=[])
+    mapping = {"values": VALUES}
+    got = await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping=mapping, allow=[])
     assert got["error"]["code"] == "name_taken"
 
 

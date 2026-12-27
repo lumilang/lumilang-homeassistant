@@ -1065,7 +1065,7 @@
     },
     "buttons_stopped": {
       "title": "Einige Knöpfe auf {panel} tun nichts mehr",
-      "description": "**Warum:** das Gerät hinter {buttons} auf dem Bildschirm {file} hat sich geändert oder ist weg, seit du diese Knöpfe erlaubt hast. Deshalb tun sie nichts.\n\n**Lösung:** öffne Displays, wähle den Bildschirm und verbinde ihn neu: wähle das Gerät und erlaube die Knöpfe. Diese Reparatur schließt sich dann von selbst."
+      "description": "**Warum:** das Gerät hinter {buttons} auf dem Bildschirm {file} hat sich geändert oder ist weg, seit du diese Knöpfe erlaubt hast. Deshalb tun sie nichts.\n\n**Lösung:** öffne den Bildschirm in Displays, tippe auf Verbinden und erlaube die Knöpfe erneut. Diese Reparatur schließt sich dann von selbst."
     },
     "copy_stopped": {
       "title": "Die Knöpfe auf {panel} tun nichts mehr",
