@@ -4572,6 +4572,12 @@
     "by": "claude-opus-5-5",
     "date": "2026-10-10"
   },
+  "link.change.connected": {
+    "sha": "811d935cb9ab",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-27"
+  },
   "design.export": {
     "sha": "2025bd88aa6b",
     "review": "machine",

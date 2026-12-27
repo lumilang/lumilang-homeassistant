@@ -135,6 +135,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
   const [withDesign, setWithDesign] = useState(designId !== null);
   const [consent, setConsent] = useState<Partial<LinkConsent> | undefined>(undefined);
   const [shown, setShown] = useState<LinkPreview | null>(null);
+  const [current, setCurrent] = useState(false);
   const [ownMade, setOwnMade] = useState<MadeLink | null>(null);
   const made = onMade ? heldMade ?? null : ownMade;
   const setMade = onMade ?? setOwnMade;
@@ -153,13 +154,13 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
     return () => clearInterval(id);
   }, [unsettled]);
   useEffect(() => {
-    setShown(null);
-    api.linkPreview?.(withDesign ? designId : null, consent).then(setShown).catch((e) => setError(e.message));
+    setCurrent(false); // the list stays while the new one is read; connecting waits for it
+    api.linkPreview?.(withDesign ? designId : null, consent).then((s) => { setShown(s); setCurrent(true); }).catch((e) => setError(e.message));
   }, [withDesign, consent]);
   const signedIn = status?.signed_in ?? null, account = status?.account_state ?? null;
   const full = open.length >= (status?.max ?? 4);
   const create = async (kind: "account" | "trial") => {
-    if (!shown) return;
+    if (!shown || !current) return;
     setBusy(true);
     setError(null);
     try {
@@ -265,7 +266,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
         {signedIn && (withDesign ? <p class="muted">{t("link.design_by_trial")}</p> : (
           <>
             <div class="acts">
-              <button class="btn" disabled={busy || !shown || full || !!waiting} onClick={() => create("account")}><Icon name="link-variant" />{t(open.some((a) => a.kind === "account" && !waits(a)) ? "link.connect_another" : "link.connect")}</button>
+              <button class="btn" disabled={busy || !current || full || !!waiting} onClick={() => create("account")}><Icon name="link-variant" />{t(open.some((a) => a.kind === "account" && !waits(a)) ? "link.connect_another" : "link.connect")}</button>
             </div>
             {waiting?.expires_at ? <div class="alert" role="status"><Icon name="information-outline" /><span>{t("link.connect.waiting", { time: formatTime(hass, waiting.expires_at * 1000) })}</span></div>
               : <p class="muted">{t("link.connect.hint")}</p>}
@@ -280,7 +281,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
         <p class="muted">{t("link.trial.body")}</p>
         {!signedIn && <p class="muted">{t("link.identity.consent")}</p>}
         <div class="acts">
-          <button class="btn text" disabled={busy || !shown || full} onClick={() => create("trial")}><Icon name="link-variant" />{t("link.trial.create")}</button>
+          <button class="btn text" disabled={busy || !current || full} onClick={() => create("trial")}><Icon name="link-variant" />{t("link.trial.create")}</button>
         </div>
       </details>
       {/* Outside the fold: a trial link is shown once, so collapsing the section must not take it away. */}
@@ -294,6 +295,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
       {shown && (
         <details class="link-more" open={!compact}>
           <summary>{t("link.change")}</summary>
+          {open.some((a) => !waits(a)) && <p role="note">{t("link.change.connected")}</p>}
           {boxes(shown)}
         </details>
       )}

@@ -237,6 +237,21 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     expect(screen.queryByText(/is sent to the assistant service/)).toBeNull();
   });
 
+  it("keeps the list open while a choice is read, holds Connect until then, and says a connected assistant keeps its own", async () => {
+    let answer: (p: any) => void = () => {};
+    const linkPreview = vi.fn().mockResolvedValueOnce(PREVIEW).mockImplementation(() => new Promise((r) => (answer = r)));
+    mount(status({ signed_in: SIGNED_IN, assistants: [assistant({})] }), { linkPreview }, "en", true);
+    const more = (await screen.findByText("Change what it shares")).closest("details")!;
+    more.open = true;
+    expect(await screen.findByText(/revoke it below and connect it again/)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(/lock \(2\)/));
+    await waitFor(() => expect(linkPreview).toHaveBeenCalledTimes(2));
+    const connect = () => screen.getByText("Connect another assistant").closest("button") as HTMLButtonElement;
+    expect(more.isConnected && more.open && connect().disabled).toBe(true);
+    answer({ ...PREVIEW, sha: "def" });
+    await waitFor(() => expect(connect().disabled).toBe(false));
+  });
+
   it("offers to catch up on versions a missed push left out", async () => {
     const api = mount(status({ state: "online", assistants: [assistant({ missed: 2 })] }), { linkCatchUp: vi.fn(async () => 2) });
     await screen.findByText(/2 assistant versions were missed while Home Assistant was offline/);

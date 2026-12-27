@@ -901,6 +901,7 @@
   "link.pad_gone": "die Seite des Assistenten ist weg; was du hast, bleibt hier",
   "link.shares_summary": "Er sieht {n, plural, one {# Entität} other {# Entitäten}}: {domains}. Nie Vorlagen oder Geheimnisse.",
   "link.change": "Ändern, was er sieht",
+  "link.change.connected": "Was du hier änderst, gilt für den nächsten Assistenten, den du verbindest. Einen schon verbundenen widerrufst du unten und verbindest ihn neu.",
   "design.export": "In Datei exportieren",
   "design.exported": "„{name}“ als {file} exportiert.",
   "design.import": "Aus Datei importieren",

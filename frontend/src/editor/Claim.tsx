@@ -55,7 +55,7 @@ function Pad({ pad, t }: { pad: ClaimPad; t: T }) {
           <ul class="plain">{pad.needs_entity.map((k) => <li><code>{k}</code> <span class="chip warn">{t("claim.needs_an_entity")}</span></li>)}</ul>
         </>
       )}
-      {pad.findings.length > 0 && <ul class="plain">{pad.findings.map((f) => <li class="muted">{f.message}</li>)}</ul>}
+      {pad.findings.length > 0 && <ul class="plain">{[...new Set(pad.findings.map((f) => f.message))].map((message) => <li class="muted">{message}</li>)}</ul>}
       {pad.skipped.length > 0 && <p class="muted">{t("claim.skipped", { n: pad.skipped.length })}</p>}
       {pad.problems.length > 0 && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("claim.damaged", { files: pad.problems.join(", ") })}</span></div>}
     </section>
@@ -126,7 +126,7 @@ export function Claim({ source, onClose, onDone }: { source: ClaimSource; onClos
           <div class="alert warn" role="status"><Icon name="information-outline" /><span>{t("claim.final")}</span></div>
           {review.pads.map((p) => <Pad pad={p} t={t} />)}
           <div class="fld">
-            <label><input type="radio" name="df-claim-mode" disabled={!review.existing.length} checked={mode === "replace"} onChange={() => setMode("replace")} /> {t("claim.replace", { files: review.existing.join(", ") })}</label>
+            {review.existing.length > 0 && <label><input type="radio" name="df-claim-mode" checked={mode === "replace"} onChange={() => setMode("replace")} /> {t("claim.replace", { files: review.existing.join(", ") })}</label>}
             <label><input type="radio" name="df-claim-mode" checked={mode === "new"} onChange={() => setMode("new")} /> {t("claim.new")}</label>
           </div>
           {mode === "new" && (

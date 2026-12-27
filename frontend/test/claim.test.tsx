@@ -53,10 +53,16 @@ describe("Keep as a screen (HA-82)", () => {
     expect(screen.getByText(/1 other file was not copied. Generator code is never copied/)).toBeTruthy();
   });
 
+  it("says one thing found once, however many places it was found in", async () => {
+    const twice = { id: "safety", message: "cover.gate: a safety entity" };
+    mount({ ...REVIEW, pads: [{ ...REVIEW.pads[0], findings: [{ ...twice, path: "/a" }, { ...twice, path: "/b" }] as any }] });
+    expect((await screen.findAllByText("cover.gate: a safety entity")).length).toBe(1);
+  });
+
   it("saves as new under the typed name, and offers replace only when an earlier claim exists", async () => {
     const api = mount(REVIEW);
     await screen.findByText(/can no longer be edited/);
-    expect((screen.getByLabelText(/Replace/) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.queryByLabelText(/Replace/)).toBeNull();
     fireEvent.input(screen.getByLabelText("Name of the screen file"), { target: { value: "hall" } });
     fireEvent.click(screen.getAllByText("Keep as a screen").find((e) => e.tagName === "BUTTON")!);
     await screen.findByText(/1 screen file saved in lumilang\/screens/);

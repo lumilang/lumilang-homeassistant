@@ -901,6 +901,7 @@
   "link.pad_gone": "the assistant's page is gone; what you have stays here",
   "link.shares_summary": "It will see {n, plural, one {# entity} other {# entities}}: {domains}. Never templates or secrets.",
   "link.change": "Change what it shares",
+  "link.change.connected": "What you change here is for the next assistant you connect. For one that is connected already, revoke it below and connect it again.",
   "design.export": "Export to file",
   "design.exported": "“{name}” exported as {file}.",
   "design.import": "Import from file",
