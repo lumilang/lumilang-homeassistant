@@ -44,7 +44,9 @@
     "publish.": "Sharing a version the person's assistant drew through the store: the entities it reads become generic ports, the person sees exactly what leaves Home Assistant, and it is saved as a private draft unless they ask for a link or a public listing, which they approve on the store website.",
     "shares.": "My shares on the Store page: each design the person shared, who can see it (private, an unlisted link, public), its share link to copy, an approval waiting on the store website, and making one private again.",
     "share.": "Opening a share link someone sent: a dialog with one field for the link, which then opens the design to use it on a display.",
-    "installed.": "The Store page's list of store designs installed in this home (from the store or a share link), with the panels showing each and actions to map its entities again or remove it."
+    "installed.": "The Store page's list of store designs installed in this home (from the store or a share link), with the panels showing each and actions to map its entities again or remove it.",
+    "signin.": "The sign-in to a LumiLang account started by one button on the Displays page: LumiLang's page opens in a new browser tab, this page waits, then says why a sign-in failed.",
+    "path.": "Connect your own AI: one step at a time (sign in, connect, waiting for the assistant, connected); every other option is under More options."
   },
   "keys": {
     "board.glass": "A screen size; {cm} centimetres and {inch} inches. Keep the inch sign.",

@@ -7,6 +7,7 @@ import type { Board, Panel, StoreItem, StorePage as Page, StoreSort } from "../a
 import { useApp } from "../context";
 import { boardById, recommended, productBoards } from "../model/boards";
 import { holdRenderer, snapshotsFor } from "../setup/Snapshots";
+import { SignInButton } from "../editor/SignIn";
 import { Icon } from "../ui/Icon";
 import { AdoptSheet, type AdoptMode } from "./AdoptSheet";
 import { ItemSheet } from "./ItemSheet";
@@ -34,6 +35,7 @@ export function StorePage() {
   const [opening, setOpening] = useState(false);
   const [again, setAgain] = useState(0);
   const [lapsed, setLapsed] = useState(false);
+  const [address, setAddress] = useState("");
   const tags = useRef<Set<string>>(new Set());
 
   useEffect(() => { api.listPanels().then(setPanels).catch(() => {}); }, [api]);
@@ -76,14 +78,29 @@ export function StorePage() {
     return [...ids];
   }, [panelBoards, page]);
 
-  // No address and no linked account: the page names both routes to a store, or it is a button to nowhere.
+  // No address and no linked account: one button reads LumiLang's store, or another address typed right here. The
+  // store is asked nothing before that press.
   if (off) {
+    const use = async (url?: string) => {
+      setError(null);
+      try { await api.storeUse!(url); setPage(null); setAgain((n) => n + 1); } catch (e: any) { setError(e?.message ?? String(e)); }
+    };
     return (
-      <div class="pad">
-        <div class="alert" role="status">
-          <Icon name="information-outline" />
-          <span>{t("store.off")} {t("store.off.route")} {t(lapsed ? "panels.signed_out" : "store.off.account")}</span>
-        </div>
+      <div class="pad store-off">
+        <p>{t("store.off")}</p>
+        {api.storeUse && <button class="btn" onClick={() => use()}><Icon name="cart-outline" />{t("store.use_lumilang")}</button>}
+        {api.storeUse && (
+          <details>
+            <summary>{t("store.use_other")}</summary>
+            <form class="store-address" onSubmit={(e) => { e.preventDefault(); if (address.trim()) use(address.trim()); }}>
+              <label for="df-store-address">{t("store.address")}</label>
+              <input id="df-store-address" type="url" value={address} onInput={(e) => setAddress((e.currentTarget as HTMLInputElement).value)} />
+              <button class="btn text" type="submit" disabled={!address.trim()}>{t("store.use")}</button>
+            </form>
+          </details>
+        )}
+        {lapsed && <><p class="muted">{t("store.off.lapsed")}</p><SignInButton label={t("link.sign_in_again")} onDone={() => setAgain((n) => n + 1)} /></>}
+        {error && <div class="alert err" role="alert"><Icon name="alert-circle-outline" /><span>{error}</span></div>}
       </div>
     );
   }

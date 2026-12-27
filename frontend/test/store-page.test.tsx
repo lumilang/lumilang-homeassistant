@@ -105,13 +105,31 @@ describe("the store page", () => {
     expect(await screen.findByText(/Your store did not answer/)).toBeTruthy();
   });
 
-  it("names both routes to a store when no address is set, instead of one grey line", async () => {
-    const off = { state: "off" as const, items: [], next: null };
-    mountWith(<StorePage />, { api: { storeList: async () => off } });
-    const said = (await screen.findByRole("status")).textContent ?? "";
-    expect(said).toContain("Settings → Devices & services → LumiLang → Configure → Read a store (every panel)");
-    expect(said).toContain("Store address");
-    expect(said).toContain("Link a LumiLang account");
+  it("offers LumiLang's store as one button, or another address right there, and asks no store before the press", async () => {
+    let chosen: string | undefined | null = null;
+    const storeList = vi.fn(async () => (chosen === null ? { state: "off" as const, items: [], next: null } : { state: "ok" as const, items: [], next: null }));
+    const storeUse = vi.fn(async (url?: string) => { chosen = url; });
+    mountWith(<StorePage />, { api: { storeList, storeUse } });
+    expect(await screen.findByText(/No store chosen yet/)).toBeTruthy();
+    expect(screen.queryByText(/Settings →/)).toBeNull();  // no menu path to follow
+    fireEvent.click(screen.getByText("Use the LumiLang store"));
+    await waitFor(() => expect(storeUse).toHaveBeenCalledWith(undefined));
+    expect(await screen.findByText("No design matches.")).toBeTruthy();
+    cleanup();
+    chosen = null;
+    mountWith(<StorePage />, { api: { storeList, storeUse } });
+    fireEvent.click(await screen.findByText("Use another store"));
+    fireEvent.input(screen.getByLabelText("Store address"), { target: { value: " https://store.example.test " } });
+    fireEvent.click(screen.getByText("Use"));
+    await waitFor(() => expect(storeUse).toHaveBeenLastCalledWith("https://store.example.test"));
+  });
+
+  it("shows why an address was refused and stays on the choice", async () => {
+    const storeUse = vi.fn(async () => { throw new ApiError("store_address_invalid", "This is not a web address."); });
+    mountWith(<StorePage />, { api: { storeList: async () => ({ state: "off" as const, items: [], next: null }), storeUse } });
+    fireEvent.click(await screen.findByText("Use the LumiLang store"));
+    expect(await screen.findByText(/This is not a web address/)).toBeTruthy();
+    expect(screen.getByText("Use the LumiLang store")).toBeTruthy();
   });
 
   it("says the connection to Home Assistant was lost, on the page and on a card, when the websocket library drops the call", async () => {
@@ -125,10 +143,11 @@ describe("the store page", () => {
     expect((await screen.findAllByText(/^This design cannot be shown: the connection to Home Assistant was lost/)).length).toBe(titles().length);
   });
 
-  it("asks for a lapsed account to be linked again, since a second one would be refused", async () => {
-    mountWith(<StorePage />, { api: { storeList: async () => ({ state: "off" as const, items: [], next: null }), account: async () => ({ entry_id: "a", name: "T", state: "signed_out" as const }) } });
-    expect(await screen.findByText(/The account link has lapsed/)).toBeTruthy();
-    expect(screen.queryByText(/Link a LumiLang account/)).toBeNull();
+  it("offers a lapsed account its sign-in again beside the store choice, since a second account would be refused", async () => {
+    mountWith(<StorePage />, { api: { storeList: async () => ({ state: "off" as const, items: [], next: null }), storeUse: async () => {}, accountSignIn: async () => ({ state: "done" as const }), account: async () => ({ entry_id: "a", name: "T", state: "signed_out" as const }) } });
+    expect(await screen.findByText(/Your LumiLang sign-in has ended/)).toBeTruthy();
+    expect(screen.getByText("Sign in again").closest("button")).toBeTruthy();
+    expect(screen.getByText("Use the LumiLang store")).toBeTruthy();
   });
 
   it("keeps a refusal that comes late off the preview that replaced it", async () => {
