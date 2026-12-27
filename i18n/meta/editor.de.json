@@ -4254,6 +4254,12 @@
     "by": "claude-opus-5-5",
     "date": "2026-10-10"
   },
+  "cai.panel_glass": {
+    "sha": "7390f9336da3",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-27"
+  },
   "cai.connection": {
     "sha": "639a40e82b9a",
     "review": "machine",

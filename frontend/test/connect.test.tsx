@@ -156,6 +156,18 @@ describe("Connect your own AI", () => {
     expect((await screen.findByRole("note")).textContent).toBe("3 older versions are no longer listed: Home Assistant keeps the newest 200 versions, at most 8 MB");
   });
 
+  it("says when the panel a screen would be shown on draws it on another glass than the assistant drew for (R73)", async () => {
+    const panel = (dpi: number) => ({ panel_id: "p1", name: "Tab5", status: "online", display: { w: 1280, h: 720, dpi } });
+    for (const [dpi, shown] of [[294, false], [160, true]] as const) {
+      const { push } = mount(status(), FALLBACK_BOARDS, { assistPreview: vi.fn(), subscribePanels: vi.fn(async (cb: (p: unknown[]) => void) => { cb([panel(dpi)]); return () => {}; }) });
+      push([entry({ board: "1280x720@294" })]);
+      await screen.findAllByText("Version 1");
+      await waitFor(() => expect(document.querySelector(".cai-bar")).toBeTruthy());
+      expect(!!screen.queryByText(/Tab5 draws this screen on its own glass, 1280 × 720 at 160 dpi\. The assistant drew it for 1280 × 720 at 294 dpi/)).toBe(shown);
+      cleanup();
+    }
+  });
+
   it("knows the phase, the board and the scale", () => {
     expect(phaseOf(null)).toBe("start");
     expect(phaseOf(status({ assistants: [link({ expires_at: 1 })] }))).toBe("start");
@@ -169,6 +181,9 @@ describe("Connect your own AI", () => {
     expect([own.w, own.h, own.dpi, own.shape, own.id.startsWith("custom:")]).toEqual([1024, 600, 170, "rect", true]);
     expect(boardOf(entry({ board: "720x720-round" }), FALLBACK_BOARDS, fallback)).toMatchObject({ w: 720, h: 720, dpi: 160, shape: "round" });
     expect(boardOf(entry({ board: "gc9a01" }), FALLBACK_BOARDS, fallback).id).toBe("gc9a01"); // the cloud's board id
+    // R73: the glass the MCP server drew on, density included: a catalogue board of that glass by name, else exactly it.
+    expect(boardOf(entry({ board: "480x320@165" }), FALLBACK_BOARDS, fallback).id).toBe("dlc35010r");
+    expect(boardOf(entry({ board: "1280x720@294" }), FALLBACK_BOARDS, fallback)).toMatchObject({ w: 1280, h: 720, dpi: 294, shape: "rect" });
     const small = FALLBACK_BOARDS[2]; // 320 x 240
     expect(fitScale(small, 0, Infinity, 1)).toBe(1);
     // Room to spare: whole device pixels per panel pixel, as many as the width and the height allow.

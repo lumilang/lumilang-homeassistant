@@ -843,6 +843,7 @@
   "cai.version": "Version {n}",
   "cai.newest": "Neueste",
   "cai.to_newest": "Zur neuesten",
+  "cai.panel_glass": "{panel} zeichnet diesen Bildschirm auf sein eigenes Display, {glass} mit {dpi} dpi. Der Assistent hat ihn für {drawn} mit {drawn_dpi} dpi gezeichnet, deshalb sind die Größen auf diesem Display anders als in diesem Bild.",
   "cai.connection": "Verbindung",
   "cai.status.start": "Erstelle einen Link, um zu beginnen",
   "cai.status.connect": "Warte, bis sich dein Assistent verbindet",

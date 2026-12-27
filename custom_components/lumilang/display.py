@@ -83,6 +83,28 @@ CATALOGUE: dict[str, BoardInfo] = {
 }
 
 
+# The glass each size the MCP server offers is drawn on (lumilang-mcp vendor/lumilang/boards.json and its 1280x720, the
+# Tab5's): its renders before it named the density sent the size alone, and a size drawn at another density changes
+# every length in mm (R73: a 1280x720 screen came out at 160 dpi, its dial at 54 % of what the assistant saw).
+MCP_GLASS: dict[str, tuple[int, str]] = {
+    "320x240": (167, "rect"),
+    "480x320": (165, "rect"),
+    "800x480": (133, "rect"),
+    "480x480": (170, "rect"),
+    "240x240": (188, "round"),
+    "466x466": (326, "round"),
+    "1280x720": (294, "rect"),
+}
+
+
+def drawn_name(named: Any) -> Any:
+    """A size the MCP server named alone ("1280x720") as the glass it drew it on ("1280x720@294"); anything else as
+    it is. @req HA-81"""
+    if not isinstance(named, str) or (glass := MCP_GLASS.get(named)) is None:
+        return named
+    return f"{named}@{glass[0]}{'-round' if glass[1] == 'round' else ''}"
+
+
 RECOMMENDED = "dlc35010r"  # the board a new design starts on: mid-sized, touch, cheap
 
 

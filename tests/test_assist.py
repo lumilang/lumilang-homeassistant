@@ -10,7 +10,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.lumilang.assist import _ref_of
-from custom_components.lumilang.assist_history import HISTORY
+from custom_components.lumilang.assist_history import HISTORY, listed
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.designs import DESIGNS
 from custom_components.lumilang.display import CATALOGUE
@@ -244,6 +244,14 @@ async def test_try_it_wears_the_look_the_cloud_drew_in_on_the_size_it_drew(
     assert _ref_of(entry, None) == {"w": 1024, "h": 600, "dpi": 170, "shape": "rect", "touch": True, "color": "rgb565"}
     assert _ref_of({"board": "720x720-round"}, None)["shape"] == "round"
     assert _ref_of({"board": "720x720"}, None)["dpi"] == 160
+    # R73: a size the MCP server offers, named alone by an older render, is the glass it drew it on, not 160 dpi.
+    assert _ref_of({"board": "1280x720"}, None) == {"w": 1280, "h": 720, "dpi": 294, "shape": "rect", "touch": True, "color": "rgb565"}
+    assert _ref_of({"board": "480x480"}, None)["dpi"] == 170
+    assert _ref_of({"board": "1280x720@294"}, None)["dpi"] == 294
+    assert _ref_of({"board": "480x320@165"}, None) == "dlc35010r"  # a catalogue board's glass keeps its id
+    assert _ref_of({"board": "240x240@188-round"}, None) == "gc9a01"
+    assert listed({**entry, "board": "1280x720"})["board"] == "1280x720@294"
+    assert listed(entry)["board"] == "1024x600@170"
     assert _ref_of({"board": "nope"}, None) == next(iter(CATALOGUE))
     client = await hass_ws_client(hass)
     assert (await call(client, type=f"{T}/try", entry_id=entry["id"]))["success"]
