@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ## Unreleased
 
 ### Action required
+- A panel's *Brightness* now runs from 1 to 100, the levels the panel takes. An automation of your own that sets it to 0 stops at that step; use 1 for the darkest level. The *Motion wakes a panel* blueprint raises a saved 0 to 1 by itself.
 - A cover without a kind now asks on the panel before it moves, because Home Assistant cannot tell a blind from a garage door. For a blind or a shutter, set *Show as* in the entity's settings.
 
 ### Added
