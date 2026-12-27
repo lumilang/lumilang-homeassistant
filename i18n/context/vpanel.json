@@ -174,6 +174,8 @@
     "reason": "an error's text",
     "said": "a sentence by the AI",
     "what": "a list of words",
-    "name": "a device's or an AI's name"
+    "name": "a device's or an AI's name",
+    "n": "a number",
+    "names": "a list of devices' names"
   }
 }

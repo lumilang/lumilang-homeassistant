@@ -461,7 +461,7 @@ class CardSession(TrySession):
             _LOGGER.debug("card: %s", err)
         except Unauthorized:
             self.say("not_allowed_here")
-        except Exception as err:  # noqa: BLE001 - a script's own failure, whatever it is, is the press's
+        except Exception as err:  # a script's own failure, whatever it is, is the press's
             _LOGGER.debug("card: a press failed: %s", err)
             self.say("press_failed")
         finally:
@@ -616,9 +616,9 @@ async def ws_open(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
         return
     cards = hass.data[CARDS]
     key = (id(connection), msg["session"])
-    if (old := cards.pop(key, None)) is not None:  # the card asks again at another size: the old picture ends here
-        if (over := connection.subscriptions.pop(old.msg_id, None)) is not None:
-            over()
+    old = cards.pop(key, None)  # the card asks again at another size: the old picture ends here
+    if old is not None and (over := connection.subscriptions.pop(old.msg_id, None)) is not None:
+        over()
     session = CardSession(hass, connection, msg, spec)
     cards[key] = session
     unsubs = []

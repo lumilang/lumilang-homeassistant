@@ -607,7 +607,13 @@ def _featured(
 ) -> dict[str, Any]:
     """HA's tile with features: the name row (taking `head`'s tap), each feature full width below it; or,
     `beside`, the features after the name in one row, a slider kept to 45 % so the name keeps the rest."""
-    row = _row(chip, _texts(top=top, bottom=bottom), *end, width="fill", **({"id": "head", "class": "head", **head} if head else {}))
+    row = _row(
+        chip,
+        _texts(top=top, bottom=bottom),
+        *end,
+        width="fill",
+        **({"id": "head", "class": "head", **head} if head else {}),
+    )
     if not beside:
         return _tile(row, *features, tall=True)
     return _tile(row, *(_narrow(f) for f in features))
@@ -1530,9 +1536,7 @@ COMPONENTS: dict[str, dict[str, Any]] = {
     "card_blind": {"params": {**_NAMED, "no_halt": 0}, "root": _featured(_chip(), _SHUTTER, **_MORE)},
     "card_blind_rail": {
         "params": {**_NAMED, **_RANGE, "no_halt": 0, "pct": ""},
-        "root": _featured(
-            _chip(), _SHUTTER, _card_rail("lvl", "fill_shade", closes=True), bottom=_POSITION, **_MORE
-        ),
+        "root": _featured(_chip(), _SHUTTER, _card_rail("lvl", "fill_shade", closes=True), bottom=_POSITION, **_MORE),
     },
     "card_climate": {"params": _CARD_CLIMATE, "root": _featured(_chip(), _TARGET, **_MORE)},
     "card_climate_modes": {

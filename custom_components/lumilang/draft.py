@@ -282,7 +282,9 @@ def whole(answer: dict[str, Any]) -> dict[str, Any]:
             for name, value in (given or {}).items():
                 parts = _listed(value) if what == "controls" else [value]
                 if not parts or not all(isinstance(p, dict) and _names_entities(p.get("entity")) for p in parts):
-                    form = 'write {"entity": …' + (f', "do": …}}; `do` is one of {", ".join(DO)}' if what == "controls" else "}")
+                    form = 'write {"entity": …' + (
+                        f', "do": …}}; `do` is one of {", ".join(DO)}' if what == "controls" else "}"
+                    )
                     faults.append(f"{what}.{str(name)[:40]}: {form}")
     if not isinstance(answer.get("size", ""), str):
         faults.append("size: small, medium or large")
@@ -1045,9 +1047,7 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     draft_id = await drafts.async_put(msg["draft"], step["wish"], answer)
     # Words that do not name the device are not found: the person is asked to read them.
     unnamed = was if answer["root"] == before["root"] and was != name else None
-    connection.send_result(
-        msg["id"], made(hass, draft_id, answer, step["wish"]) | {"back": True, "words_for": unnamed}
-    )
+    connection.send_result(msg["id"], made(hass, draft_id, answer, step["wish"]) | {"back": True, "words_for": unnamed})
 
 
 @callback
