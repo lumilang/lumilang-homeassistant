@@ -5,7 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ## Unreleased
 
 ### Fixed
-- *Connect my assistant* and *Make a trial link* wait for the list that shows your last choice. Pressed in the instant after you had unticked something, they could still share it.
+- *Connect my assistant* and *Make a trial link* wait for the list that shows your last choice. Pressed in the instant after you had unticked something, they could still share it. And what you unticked stays unticked when an assistant's first version arrives and the page changes.
 
 ## 0.4.0 — 2026-12-27
 

@@ -246,9 +246,10 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     const buttons = () => ["Connect my assistant", "Make a trial link"].map((name) => screen.getByText(name).closest("button") as HTMLButtonElement);
     const lock = (await screen.findByLabelText(/lock \(2\)/)) as HTMLInputElement;
     await waitFor(() => expect(buttons().map((b) => b.disabled)).toEqual([false, false]));
-    // Native clicks: fireEvent runs effects at once, a browser only after it has drawn the next frame.
+    // Native clicks: fireEvent runs effects at once, a browser only after it has drawn the next frame. The page is drawn
+    // again within the promises already due, and no effect runs before a timer does: so this moment needs no luck.
     lock.click();
-    await new Promise((r) => setTimeout(r));
+    for (let n = 0; n < 10; n++) await null;
     expect(linkPreview).toHaveBeenCalledTimes(1); // the effect that asks for the new list has not run: the moment meant
     expect(buttons().map((b) => b.disabled)).toEqual([true, true]);
     buttons().forEach((b) => b.click());
@@ -261,7 +262,7 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     expect(linkCreate.mock.calls[0].slice(1, 3)).toEqual([PREVIEW.consent, "narrow"]);
   });
 
-  it("does not take the answer to an earlier choice for the last one (HA-80)", async () => {
+  it.each([[0, 1], [1, 0]])("takes only the answer to the last choice, whichever comes first (%i, then %i) (HA-80)", async (...order) => {
     const answers: ((p: LinkPreview) => void)[] = [];
     const linkPreview = vi.fn(() => new Promise<LinkPreview>((r) => answers.push(r)));
     mount(status({ signed_in: SIGNED_IN }), { linkPreview });
@@ -269,11 +270,11 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     await waitFor(() => expect(answers.length).toBe(1));
     fireEvent.click(screen.getByLabelText("Start with an empty page"));
     await waitFor(() => expect(answers.length).toBe(2));
-    answers[0](PREVIEW);
-    await new Promise((r) => setTimeout(r, 60));
-    expect(trial().disabled).toBe(true);
-    answers[1](PREVIEW);
-    await waitFor(() => expect(trial().disabled).toBe(false));
+    for (const n of order) {
+      answers[n](PREVIEW);
+      await new Promise((r) => setTimeout(r, 60));
+      expect(trial().disabled).toBe(n === 0 && order[0] === 0);
+    }
   });
 
   it("offers to catch up on versions a missed push left out", async () => {
