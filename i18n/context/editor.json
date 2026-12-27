@@ -126,7 +126,9 @@
     "panel.pick_no_report": "A notice after sending a screen: the panel did not confirm it within the wait, so the person should look at it.",
     "layout.bedside_hint": "Under the Layout field with the bedside layout: the big clock is part of the layout; {layout} is the grid layout's name.",
     "editor.remove_tile": "The label of the remove button on a selected tile.",
-    "inspector.widget": "Under a widget tile's name (clock, energy) in the side panel: it has no device, the panel draws it."
+    "inspector.widget": "Under a widget tile's name (clock, energy) in the side panel: it has no device, the panel draws it.",
+    "cai.panel_glass": "A note under the screen on the versions page, shown when the panel picked for a preview (else the first panel) has another size, density or shape than the display the assistant drew for: sizes on that panel then differ from the picture. A second variant leaves the density out when the panel does not report it.",
+    "cai.panel_glass_nodpi": "The same note as cai.panel_glass, for a panel that does not report its density."
   },
   "placeholders": {
     "attribute": "an entity attribute's name, as Home Assistant names it (pressure)",
@@ -231,6 +233,10 @@
     "screen": "a number: which screen of a page",
     "filter": "the name of the palette's filter the person chose, e.g. Controllable",
     "glass": "a screen's size in pixels, with the word for round after a comma when it is round, e.g. 466 × 466 px, round",
-    "model": "a hardware model name"
+    "model": "a hardware model name",
+    "dpi": "A display's density in dots per inch, a whole number (294).",
+    "drawn": "The size in pixels of the display a screen was drawn for, width × height (1280 × 720).",
+    "drawn_dpi": "The density in dots per inch of the display a screen was drawn for (294).",
+    "panel_size": "A panel display's size in pixels, width × height (1280 × 720)."
   }
 }
