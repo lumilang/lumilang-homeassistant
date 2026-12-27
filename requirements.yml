@@ -783,13 +783,6 @@ requirements:
     projects: [ha]
     text: requirements/HA-118.md
 
-  - id: HA-143
-    title: "When the time stays at the top of a screen after its clock tiles are removed, the editor says it is the header and where it is turned off"
-    status: next
-    kind: capability
-    projects: [ha]
-    text: requirements/HA-143.md
-
   - id: HA-132
     title: "A widget tile in the editor offers only what that widget can do"
     status: next
@@ -863,6 +856,13 @@ requirements:
     projects: [ha]
     depends_on: [SEC-36]
     text: requirements/HA-142.md
+
+  - id: HA-143
+    title: "When the time stays at the top of a screen after its clock tiles are removed, the editor says it is the header and where it is turned off"
+    status: next
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-143.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
