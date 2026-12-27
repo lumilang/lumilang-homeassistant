@@ -525,8 +525,10 @@ async def test_unassign_goes_back_to_the_room(hass, mqtt_mock, panel_entry, hass
     panel = panel_entry.runtime_data
     made = await ok(client, type=f"{T}/create", name="Hall", pages=[{"tiles": ["switch.fan"]}])
     await ok(client, type=f"{T}/assign", design_id=made["id"], panel_ids=[panel.panel_id])
-    await ok(client, type=f"{T}/unassign", panel_ids=[panel.panel_id])
+    back = await ok(client, type=f"{T}/unassign", panel_ids=[panel.panel_id])
     assert panel.current_screen == "room"
+    # HA-121: what each panel answered, as designs/assign gives it (none waited for here), and nothing failed.
+    assert (back["errors"], back["reports"]) == ({}, {panel.panel_id: None})
     missing = await call(client, type=f"{T}/assign", design_id=made["id"], panel_ids=["nope"])
     assert missing["error"]["code"] == "not_found"
 

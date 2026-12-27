@@ -699,13 +699,14 @@ export interface Api {
    */
   compile(design: Design, board?: string, opts?: { page?: number; preview?: boolean; glass?: "light" | "dark"; caps?: string[] }): Promise<Compiled>;
   /** Each panel shows the design (compiled for its own glass) and follows its saves. */
-  assign(designId: string, panelIds: string[]): Promise<Panel[]>;
+  /** `wait`: until each panel reports; rejects with the panel's reason where it refused, NoReport where it said nothing. */
+  assign(designId: string, panelIds: string[], wait?: boolean): Promise<Panel[]>;
   /** The screen files a panel can show; absent: the integration predates it. */
   listScreens?(): Promise<ScreenFile[]>;
   /** Each panel shows the screen file and follows its saves; rejects with the reason where a panel can't. */
-  assignScreen?(file: string, panelIds: string[]): Promise<Panel[]>;
-  /** Each panel goes back to its room screen. */
-  unassign(panelIds: string[]): Promise<Panel[]>;
+  assignScreen?(file: string, panelIds: string[], wait?: boolean): Promise<Panel[]>;
+  /** Each panel goes back to its room screen; rejects with the reason where one can't (`wait` as for assign). */
+  unassign(panelIds: string[], wait?: boolean): Promise<Panel[]>;
   listPanels(): Promise<Panel[]>;
   subscribePanels(cb: (panels: Panel[]) => void): Promise<() => void>;
   /** The added panels and the ones a broker shows that are not. */
@@ -770,6 +771,22 @@ export interface Api {
   livePreview(input: { design: Design; panel_id: string; page: number; force?: boolean; mine?: boolean; handoff_from?: string; glass?: Glass }, onEvent: (e: PreviewEvent) => void): Promise<LivePreview>;
   /** onMessage gets the panel's dn/ leaves, `error`, and `would_run` (a JSON list): what a tap would have run on HA. */
   tryIt(input: { design: Design; board: string; page: number; caps?: string[] }, onMessage: (leaf: string, payload: string) => void): Promise<TrySession>;
+}
+
+/** A panel's answer to a screen it was sent (panel.py `async_show`): built, refused, or none in time. */
+export interface Report { t?: string; why?: string; delivery?: string }
+
+/** The screen went out, but the panel did not say within the wait that it took it. */
+export class NoReport extends Error {}
+
+/** The panels, unless one reported an error or refused the screen (thrown with its reason) or did not answer. */
+export function settled(panels: Panel[], reports: Record<string, Report | null>): Panel[] {
+  const all = Object.values(reports);
+  const bad = all.find((r) => r?.t === "error" || r?.t === "refused");
+  if (bad) throw new Error(bad.why ?? bad.t);
+  const late = all.find((r) => r?.t === "timeout");
+  if (late) throw new NoReport(late.why ?? "timeout");
+  return panels;
 }
 
 export class ApiError extends Error {

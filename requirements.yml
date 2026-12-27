@@ -783,6 +783,22 @@ requirements:
     projects: [ha]
     text: requirements/HA-118.md
 
+  - id: HA-121
+    title: "Choosing what a panel shows says what each choice is, shows it on that panel's glass, and reports when the panel did not take it"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-55, HA-82]
+    text: requirements/HA-121.md
+
+  - id: HA-122
+    title: "In the editor a selected tile has a visible remove control, the layout is never folded away, and a widget is named as one"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-61]
+    text: requirements/HA-122.md
+
   - id: HA-130
     title: "The brightness slider offers only levels the panel shows"
     status: next

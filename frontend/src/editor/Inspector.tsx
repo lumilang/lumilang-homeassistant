@@ -1,6 +1,7 @@
 import { isCustom, productBoards } from "../model/boards";
 import { useState } from "preact/hooks";
 import { LookSegment } from "../setup/LookSegment";
+import { PROPOSED } from "../setup/model";
 import type { ActionSeq, Board, Compiled, CustomTheme, Design, Finding, Header, Hold, Layout, Panel, Size, Tap, Tile, WhileEntry } from "../api/types";
 import { SIZES } from "../api/types";
 import { D } from "../compile/data";
@@ -211,6 +212,9 @@ export interface InspectorProps {
   onBoard?: (id: string) => void;
 }
 
+/** The widgets a tile can be without an entity (setup/model.ts PROPOSED), named by `setup.tile.<kind>`. */
+const WIDGET_NAMES: readonly string[] = PROPOSED;
+
 export function Inspector(p: InspectorProps) {
   const { t, hass, boards } = useApp();
   const issueTitle = useIssueTitle(); // "Needs attention" says which repair, as the Displays page does
@@ -235,6 +239,12 @@ export function Inspector(p: InspectorProps) {
               <Icon name="palette" />{t("inspector.theme.edit")}
             </button>
           )}
+        </div>
+        {/* The layout decides what a page holds (a bedside clock is the layout's, not a tile): never folded away. */}
+        <div class="fld">
+          <label for="df-d-layout">{t("layout.title")}</label>
+          <LayoutSelect id="df-d-layout" board={p.board} value={p.design.layout} onChange={(layout) => p.onDesign({ layout })} />
+          {p.design.layout === "bedside" && <span class="fine">{t("layout.bedside_hint", { layout: t("layout.grid") })}</span>}
         </div>
         {p.page < p.design.pages.length && p.onPageTitle && (
           <div class="fld">
@@ -276,10 +286,6 @@ export function Inspector(p: InspectorProps) {
           <div class="fld">
             <label for="df-d-look">{t("look.title")}</label>
             <LookSegment id="df-d-look" value={p.design.look} onPick={(look) => p.onDesign({ look: look === "standard" ? undefined : look })} />
-          </div>
-          <div class="fld">
-            <label for="df-d-layout">{t("layout.title")}</label>
-            <LayoutSelect id="df-d-layout" board={p.board} value={p.design.layout} onChange={(layout) => p.onDesign({ layout })} />
           </div>
           {p.page < p.design.pages.length && (
             <section class="pg-sect" aria-labelledby="df-p-head">
@@ -326,7 +332,9 @@ export function Inspector(p: InspectorProps) {
   const feats = features(st);
   const on = tile.features ?? feats.map((f) => f.key);
   const tn = tone(st);
-  const name = tile.entity ? friendlyName(hass, tile.entity) : tile.tile ?? "";
+  // A widget (clock, energy) has no entity: its kind's name, never "missing".
+  const widget = !tile.entity && tile.tile && WIDGET_NAMES.includes(tile.tile) ? tile.tile : null;
+  const name = tile.entity ? friendlyName(hass, tile.entity) : widget ? t(`setup.tile.${widget}` as Key) : tile.tile ?? "";
   const pageTitles = p.design.pages.map((pg) => pg.title ?? "");
   const bigger = (need: Size) => sizeSpan(need)[0] > sizeSpan(size)[0] || sizeSpan(need)[1] > sizeSpan(size)[1];
   // A feature the tile is too small for is unticked: it doesn't show. Ticking it grows the tile to what it needs.
@@ -347,7 +355,7 @@ export function Inspector(p: InspectorProps) {
         <span class={`ei${tn ? " on" : ""}`} style={{ ["--df-t" as any]: toneVar(tn) }}><EntityIcon hass={hass} entityId={tile.entity} icon={tile.icon} /></span>
         <span class="t">
           <div>{name}</div>
-          <small>{st ? tile.entity : t("editor.missing_entity", { entity: tile.entity ?? "" })}</small>
+          <small>{st ? tile.entity : widget ? t("inspector.widget") : t("editor.missing_entity", { entity: tile.entity ?? "" })}</small>
         </span>
         <button class="btn text" onClick={(e) => p.onChangeEntity((e.currentTarget as HTMLElement).getBoundingClientRect())}>{t("inspector.change")}</button>
       </div>
