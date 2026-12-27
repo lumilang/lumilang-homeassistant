@@ -98,6 +98,8 @@ hero, split, list, sections, scroll, carousel, bedside (a big clock over a few k
 default), title or none. "look": standard, material or glass. A lone tile wants "layout": "focus". A render shows a
 spec's first page and says how many `pages` it fills: if what was asked for one screen spills over, change sizes or
 layout (bigger buttons: 2x1 tiles, or "layout": "list").
+A cover's or a fan's tile switches at a tap and has a slider; no tile has buttons for open, stop and close, a set
+position or each speed. Asked for such buttons, write a document, and name only controls the screen has.
 2. A LumiLang `document` for a free design (dials, scenes, a layout no tile has): call `guide` once first.
 {"lumilang": 1, "id": "kitchen", "root": {...}}. "{key}" reads state key `key`; `bindings` map keys to an
 entity ("sensor.t") or attribute ("climate.x.temperature"), so the panel shows live values; a node with an id and

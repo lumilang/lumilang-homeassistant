@@ -83,6 +83,8 @@ async def test_every_tool_has_a_schema_the_providers_take(hass, ai):
         assert names[tool]["required"] == ["panel"]
         assert {"document", "spec", "bindings", "actions", "state"} <= set(names[tool]["properties"])
     assert "apply_screen" in api.api_prompt and "![screen](image_url)" in api.api_prompt
+    # HA-116: it drew one toggle for "open, stop and close" and said the three were there
+    assert "Asked for such buttons, write a document, and name only controls the screen has." in api.api_prompt
 
 
 async def test_list_panels(hass, ai):
