@@ -4255,7 +4255,13 @@
     "date": "2026-10-10"
   },
   "cai.panel_glass": {
-    "sha": "7390f9336da3",
+    "sha": "ea5b7efe6eaa",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-27"
+  },
+  "cai.panel_glass_nodpi": {
+    "sha": "efc1054c88b0",
     "review": "machine",
     "by": "claude-opus-5-5",
     "date": "2026-12-27"

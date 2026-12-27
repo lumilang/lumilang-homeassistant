@@ -85,7 +85,8 @@ CATALOGUE: dict[str, BoardInfo] = {
 
 # The glass each size the MCP server offers is drawn on (lumilang-mcp vendor/lumilang/boards.json and its 1280x720, the
 # Tab5's): its renders before it named the density sent the size alone, and a size drawn at another density changes
-# every length in mm (R73: a 1280x720 screen came out at 160 dpi, its dial at 54 % of what the assistant saw).
+# every length in mm (R73: a 1280x720 screen came out at 160 dpi, its dial at 54 % of what the assistant saw). Frozen:
+# only entries filed before the server named the density need it; a new board's renders carry theirs in the name.
 MCP_GLASS: dict[str, tuple[int, str]] = {
     "320x240": (167, "rect"),
     "480x320": (165, "rect"),
