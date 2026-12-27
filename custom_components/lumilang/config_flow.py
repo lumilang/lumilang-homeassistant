@@ -40,7 +40,6 @@ from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
 from . import (
-    wake,
     account,
     asking,
     catalog,
@@ -54,6 +53,7 @@ from . import (
     templates,
     theme as looks,
     themes,
+    wake,
     wslink,
 )
 from .ai import SETTINGS, agents_with_api
@@ -65,8 +65,6 @@ from .const import (
     CONF_ANNOUNCE,
     CONF_AREA,
     CONF_ASK,
-    CONF_WAKE_DELAY,
-    CONF_WAKE_SENSORS,
     CONF_BOARD,
     CONF_BROKER,
     CONF_CLOUD,
@@ -86,6 +84,8 @@ from .const import (
     CONF_THEME,
     CONF_TLS,
     CONF_TRANSPORT,
+    CONF_WAKE_DELAY,
+    CONF_WAKE_SENSORS,
     DEFAULT_CLOUD_URL,
     DOMAIN,
     INSTALLS_KEY,

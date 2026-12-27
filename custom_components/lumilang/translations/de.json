@@ -443,7 +443,7 @@
         "name": "Batteriestrom{source}"
       },
       "display": {
-        "name": "Bildschirm",
+        "name": "Anzeige",
         "state": {
           "on": "An",
           "dimmed": "Gedimmt",
@@ -533,7 +533,7 @@
         "name": "Wecken durch {n}"
       },
       "screen": {
-        "name": "Bildschirm"
+        "name": "Anzeige"
       },
       "wake_on_presence": {
         "name": "Aufwecken bei Anwesenheit"

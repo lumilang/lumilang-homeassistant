@@ -10,8 +10,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from . import LumiLangConfigEntry
-from . import wake
+from . import LumiLangConfigEntry, wake
 from .entity import PanelEntity
 from .outputs import OutputEntity, add_outputs
 from .panel import DisplayPanel

@@ -18,14 +18,14 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from . import LumiLangConfigEntry
+from . import LumiLangConfigEntry, wake
 from .entity import PanelEntity
 from .panel import DisplayPanel, PanelData
 from .readings import ReadingEntity, add_when_sent
-from . import wake
 
 PARALLEL_UPDATES = 0
 RENDER_STATES = ["built", "refused"]
+DISPLAY_STATES = ["on", "dimmed", "off"]
 # A boot time that moved less than this is the same boot seen through message latency.
 BOOT_JITTER = timedelta(seconds=60)
 
@@ -203,7 +203,7 @@ class DisplaySensor(PanelEntity, SensorEntity):
     """Whether the panel's screen is on, dimmed or off (up/health `present`). @req HA-131"""
 
     _attr_device_class = SensorDeviceClass.ENUM
-    _attr_options = ["on", "dimmed", "off"]
+    _attr_options = DISPLAY_STATES
 
     @property
     def native_value(self) -> str | None:

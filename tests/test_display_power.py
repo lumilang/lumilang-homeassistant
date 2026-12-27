@@ -5,10 +5,9 @@ from __future__ import annotations
 import asyncio
 from datetime import timedelta
 
+from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
-
-from homeassistant.util import dt as dt_util
 
 from custom_components.lumilang import control, wake
 from custom_components.lumilang.const import CONF_WAKE_DELAY, CONF_WAKE_SENSORS
@@ -18,7 +17,7 @@ from .conftest import fire, published
 DISPLAY = "sensor.kitchen_panel_display"
 DIM = "number.kitchen_panel_dim_after"
 OFF = "number.kitchen_panel_off_after"
-SCREEN = "switch.kitchen_panel_screen"
+SCREEN = "switch.kitchen_panel_display"
 PRESENCE = "switch.kitchen_panel_wake_on_presence"
 OLD_HEALTH = {"version": "0.1.2", "up_ms": 5000, "present": "dim", "present_s": 4}  # released firmware: no DISPLAY
 NEW_HEALTH = {**OLD_HEALTH, "present": "active", "timeouts": [60, 180], "held_s": 0}
@@ -67,11 +66,17 @@ async def test_a_panel_that_takes_display_gets_timers_and_a_switch(hass, mqtt_mo
     assert hass.states.get(DISPLAY).state == "on"
     assert hass.states.get(DIM).state == "1.0" and hass.states.get(OFF).state == "3.0"
     assert hass.states.get(SCREEN).state == "on" and hass.states.get(PRESENCE).state == "on"
-    await _answered(hass, mqtt_mock, hass.services.async_call("number", "set_value", {"entity_id": OFF, "value": 10}, blocking=True))
+    await _answered(
+        hass, mqtt_mock, hass.services.async_call("number", "set_value", {"entity_id": OFF, "value": 10}, blocking=True)
+    )
     assert _lines(mqtt_mock)[-1] == "DISPLAY TIMEOUT 60 600"  # the other timer kept
-    await _answered(hass, mqtt_mock, hass.services.async_call("switch", "turn_off", {"entity_id": SCREEN}, blocking=True))
+    await _answered(
+        hass, mqtt_mock, hass.services.async_call("switch", "turn_off", {"entity_id": SCREEN}, blocking=True)
+    )
     assert _lines(mqtt_mock)[-1] == "DISPLAY OFF"
-    await _answered(hass, mqtt_mock, hass.services.async_call("switch", "turn_on", {"entity_id": SCREEN}, blocking=True))
+    await _answered(
+        hass, mqtt_mock, hass.services.async_call("switch", "turn_on", {"entity_id": SCREEN}, blocking=True)
+    )
     assert _lines(mqtt_mock)[-1] == "DISPLAY ON 0"
     assert all(retain is False for line, retain in published(mqtt_mock, "dn/ctrl"))
 
@@ -128,5 +133,7 @@ async def test_the_options_offer_motion_occupancy_and_presence_sensors(hass, mqt
     done = await hass.config_entries.options.async_configure(
         form["flow_id"], {CONF_WAKE_SENSORS: ["binary_sensor.hall"], CONF_WAKE_DELAY: 1.5}
     )
-    assert panel_entry.options[CONF_WAKE_SENSORS] == ["binary_sensor.hall"] and panel_entry.options[CONF_WAKE_DELAY] == 1.5
+    assert (
+        panel_entry.options[CONF_WAKE_SENSORS] == ["binary_sensor.hall"] and panel_entry.options[CONF_WAKE_DELAY] == 1.5
+    )
     assert done["type"] == "create_entry"

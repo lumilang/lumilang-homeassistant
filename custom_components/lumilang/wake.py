@@ -45,7 +45,11 @@ def supported(panel: DisplayPanel) -> bool:
 def timeouts(panel: DisplayPanel) -> tuple[int, int] | None:
     """The dim and off timers in seconds as the panel last reported them (0: never), or None."""
     value = (panel.data.health or {}).get("timeouts")
-    if isinstance(value, list) and len(value) == 2 and all(isinstance(v, int) and not isinstance(v, bool) for v in value):
+    if (
+        isinstance(value, list)
+        and len(value) == 2
+        and all(isinstance(v, int) and not isinstance(v, bool) for v in value)
+    ):
         return value[0], value[1]
     return None
 
@@ -107,7 +111,10 @@ class PresenceWake:
             self._begin()
 
     def _sensed(self) -> bool:
-        return any((state := self.hass.states.get(entity_id)) is not None and state.state == STATE_ON for entity_id in self.sensors)
+        return any(
+            (state := self.hass.states.get(entity_id)) is not None and state.state == STATE_ON
+            for entity_id in self.sensors
+        )
 
     @callback
     def _changed(self, _event: Event[EventStateChangedData]) -> None:
@@ -126,7 +133,11 @@ class PresenceWake:
             return
         self._send(HOLD)
         if self._renew is None:
-            self._renew = async_track_time_interval(self.hass, lambda _now: self._send(HOLD), RENEW)
+            self._renew = async_track_time_interval(self.hass, self._renewal, RENEW)
+
+    @callback
+    def _renewal(self, _now: Any) -> None:
+        self._send(HOLD)
 
     def _stop_renewing(self) -> None:
         if self._renew is not None:

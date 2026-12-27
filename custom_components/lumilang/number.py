@@ -7,8 +7,7 @@ from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import LumiLangConfigEntry
-from . import wake
+from . import LumiLangConfigEntry, wake
 from .entity import PanelEntity
 
 PARALLEL_UPDATES = 1

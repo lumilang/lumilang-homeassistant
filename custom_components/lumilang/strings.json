@@ -443,7 +443,7 @@
         "name": "Battery current{source}"
       },
       "display": {
-        "name": "Screen",
+        "name": "Display",
         "state": {
           "on": "On",
           "dimmed": "Dimmed",
@@ -533,7 +533,7 @@
         "name": "Wake by {n}"
       },
       "screen": {
-        "name": "Screen"
+        "name": "Display"
       },
       "wake_on_presence": {
         "name": "Wake on presence"

@@ -24,7 +24,6 @@ from homeassistant.helpers.typing import ConfigType
 import voluptuous as vol
 
 from . import (
-    wake,
     account,
     alerts,
     calls,
@@ -48,6 +47,7 @@ from . import (
     store_publish,
     store_shares,
     virtual,
+    wake,
     websocket,
     wslink,
 )
