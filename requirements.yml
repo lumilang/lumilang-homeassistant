@@ -317,7 +317,7 @@ requirements:
     text: requirements/HA-52.md
 
   - id: HA-55
-    title: "The Displays home lists displays, one virtual display is there on the first open, and every design a person had is a display"
+    title: "The Displays home lists displays, one display is there on the first open, and every design a person had is a display"
     status: next
     kind: capability
     projects: [ha]
@@ -790,14 +790,6 @@ requirements:
     projects: [ha]
     text: requirements/HA-132.md
 
-  - id: HA-133
-    title: "The first display a person gets is named for what it shows, and the word virtual names only a panel that runs in a browser"
-    status: next
-    kind: capability
-    projects: [ha]
-    depends_on: [HA-55]
-    text: requirements/HA-133.md
-
   - id: HA-134
     title: "The Panels page shows the added panels first, and a waiting notice only while a new panel waits"
     status: next
@@ -821,7 +813,7 @@ requirements:
     text: requirements/HA-136.md
 
   - id: HA-137
-    title: "A size choice the layout does not allow is disabled, with the reason given once beside the choices"
+    title: "A size choice the layout does not allow is disabled, with the reason given once above the choices"
     status: next
     kind: capability
     projects: [ha]
@@ -859,9 +851,10 @@ requirements:
 
   - id: HA-142
     title: "Two waiting panels of one model can be told apart by their cards, and each is added at the first try"
-    status: next
+    status: open
     kind: capability
     projects: [ha]
+    depends_on: [SEC-36]
     text: requirements/HA-142.md
 
   - id: PLG-97
