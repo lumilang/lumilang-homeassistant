@@ -41,21 +41,13 @@ installs exactly the 0.3.0 release.
 
 ## 2. Connect a broker
 
-Panels speak MQTT. Three setups (step by step, with every error: [local-setup.md](local-setup.md)):
+Nothing to choose: panels reach Home Assistant over a WebSocket on its own address. Two other setups, both in
+[local-setup.md](local-setup.md):
 
-- **Home Assistant's MQTT broker** (the Mosquitto add-on or any broker HA's
-  MQTT integration uses). Nothing to do here: panels on it are found as soon
-  as they announce. Without HA's MQTT integration, a repair says so and links
-  to it.
-- **LumiLang's own broker in Home Assistant** (no add-on; Container and Core too): Settings → Devices & services →
-  Add integration → LumiLang → ESP board → *LumiLang's own broker* → *Submit*. Home Assistant listens for panels on its
-  home-network addresses, and install links give each panel its own login on it.
-- **A separate LumiLang broker**: Settings → Devices & services → Add
-  integration → LumiLang → ESP board → *A LumiLang broker*: host,
-  port, an account that reads `disp/+/up/#` and `disp/+/dn/#` and writes
-  `disp/+/dn/#` (without read on `dn/` the live view shows only what HA sent), TLS.
-  A wrong address or password is refused in the form, with HA's
-  "Failed to connect". Every panel on that broker is then found too.
+- **Your own MQTT server**, the one Home Assistant's MQTT integration uses: make a login for the panel there, enter it on
+  the panel and press **Add** on its card.
+- **A separate LumiLang broker**: Settings → Devices & services → Add integration → LumiLang → *A panel on a LumiLang
+  broker*: host, port, an account that reads `disp/+/up/#` and `disp/+/dn/#` and writes `disp/+/dn/#`, TLS.
 
 ## 3. Get a panel in
 
