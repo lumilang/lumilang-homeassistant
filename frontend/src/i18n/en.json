@@ -1261,5 +1261,6 @@
   "connect.fit": "Fitted to the screen: {what}",
   "connect.allow": "{n, plural, one {Allow this button and show on {panel}} other {Allow these # buttons and show on {panel}}}",
   "connect.show": "Show on {panel}",
-  "connect.preview_note": "Live values; taps do nothing in the preview."
+  "connect.preview_note": "Live values; taps do nothing in the preview.",
+  "connect.shows": "The screen shows {what}"
 }

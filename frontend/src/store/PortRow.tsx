@@ -1,6 +1,7 @@
 /* One port of a store design and the entity of this home that feeds it: a picker of the port's domain (searchable),
  * the suggestions HA ranked with why, the live value; an optional port left empty says what the panel then shows (HA-76). A
  * safety port (lock, alarm, cover, garage/gate/door) is never picked for the person (HA-30). */
+import type { ComponentChildren } from "preact";
 import { useMemo, useState } from "preact/hooks";
 import type { StorePort } from "../api/types";
 import { useApp } from "../context";
@@ -16,7 +17,7 @@ export function liveValue(hass: { states: Record<string, { state: string; attrib
 
 const shown = (v: unknown) => (v === undefined || v === null ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v));
 
-export function PortRow({ port, value, onChange, isNew }: { port: StorePort; value: string; onChange: (entityId: string) => void; isNew?: boolean }) {
+export function PortRow({ port, value, onChange, isNew, children }: { port: StorePort; value: string; onChange: (entityId: string) => void; isNew?: boolean; children?: ComponentChildren }) {
   const { t, hass } = useApp();
   const [filter, setFilter] = useState("");
   const options = useMemo(() => {
@@ -60,6 +61,7 @@ export function PortRow({ port, value, onChange, isNew }: { port: StorePort; val
         {value && <span class="muted">{t("adopt.port.now", { value: `${shown(now)}${unit ? ` ${unit}` : ""}` })}</span>}
       </div>
       {!value && !port.required && <p class="muted">{empty}</p>}
+      {children}
     </div>
   );
 }

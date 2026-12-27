@@ -102,11 +102,12 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
     const spec = mapping?.values[n.key];
     const fit = fitText(spec);
     const port: StorePort = { ...n, auto: null, direction: "in" };
+    const shows = check?.values[n.key];
     return (
-      <div key={n.key}>
-        <PortRow port={port} value={entityOf(spec)} onChange={(eid) => pickValue(n.key, eid)} />
-        {fit && <p class="muted" data-fit={n.key}>{t("connect.fit", { what: fit })}</p>}
-      </div>
+      <PortRow key={n.key} port={port} value={entityOf(spec)} onChange={(eid) => pickValue(n.key, eid)}>
+        {spec && (fit || shows !== undefined) && <p class="muted" data-fit={n.key} style={{ margin: 0 }}>
+          {[fit && t("connect.fit", { what: fit }), shows !== undefined && shows !== null && t("connect.shows", { what: String(shows) })].filter(Boolean).join(" · ")}</p>}
+      </PortRow>
     );
   };
   const buttonRow = (b: ConnectButton) => {
@@ -120,7 +121,7 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
           {now && !pick && <option value={now}>{now}</option>}
           {b.candidates.flatMap((c) => c.controls.map((ctl) => <option value={ctl}>{c.name} · {ctl.slice(c.entity_id.length + 1)}</option>))}
         </select>
-        {fitText(mapping?.controls[b.key]) && <p class="muted">{t("connect.fit", { what: fitText(mapping?.controls[b.key]) })}</p>}
+        {fitText(mapping?.controls[b.key]) && <p class="muted" style={{ margin: 0 }}>{t("connect.fit", { what: fitText(mapping?.controls[b.key]) })}</p>}
       </div>
     );
   };
@@ -155,15 +156,15 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
           )}
           {error && <div class="alert err" role="alert">{t("common.error", { reason: error })}</div>}
           {check && <>
-            <h3 class="sect">{t("connect.needs")}</h3>
-            {check.source === "document" && <p class="muted">{t("adopt.legacy")}</p>}
-            {!check.needs.length && <p class="muted">{t("adopt.no_ports")}</p>}
-            {check.needs.map(needRow)}
             <h3 class="sect">{t("connect.buttons")}</h3>
             {!check.buttons.length ? <p class="muted">{t("connect.no_buttons")}</p> : <>
               {check.buttons.map(buttonRow)}
               <p class="muted" role="note">{t("connect.only_these")}</p>
             </>}
+            <h3 class="sect">{t("connect.needs")}</h3>
+            {check.source === "document" && <p class="muted">{t("adopt.legacy")}</p>}
+            {!check.needs.length && <p class="muted">{t("adopt.no_ports")}</p>}
+            {check.needs.map(needRow)}
             {!!check.findings.length && (
               <ul class="plain adopt-findings" aria-live="polite">
                 {check.findings.map((f) => <li><span class={`chip ${f.level === "error" ? "err" : "warn"}`}>!</span> {f.detail || f.code}</li>)}

@@ -41,7 +41,7 @@ describe("Connect a screen to this home's devices (HA-145)", () => {
     const api = mount();
     const go = await screen.findByRole("button", { name: "Allow this button and show on Bedroom" });
     expect(api.connectCheck.mock.calls[0][0]).toMatchObject({ panel_id: "disp-b2", propose: true });
-    expect(screen.getByText("Fitted to the screen: 0–255 → 0–100")).toBeTruthy();
+    expect(screen.getByText("Fitted to the screen: 0–255 → 0–100 · The screen shows 50")).toBeTruthy();
     expect(screen.getByText(/never chosen for you/)).toBeTruthy(); // the lock is the person's own pick
     fireEvent.click(go);
     await waitFor(() => expect(api.connectScreen).toHaveBeenCalled());

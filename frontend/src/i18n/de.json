@@ -1261,5 +1261,6 @@
   "connect.fit": "An den Bildschirm angepasst: {what}",
   "connect.allow": "{n, plural, one {Diesen Knopf erlauben und auf {panel} zeigen} other {Diese # Knöpfe erlauben und auf {panel} zeigen}}",
   "connect.show": "Auf {panel} zeigen",
-  "connect.preview_note": "Live-Werte; Tippen tut in der Vorschau nichts."
+  "connect.preview_note": "Live-Werte; Tippen tut in der Vorschau nichts.",
+  "connect.shows": "Der Bildschirm zeigt {what}"
 }
