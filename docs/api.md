@@ -194,12 +194,12 @@ define is left out, one of its own is sent as the theme gives it. `panels/list` 
 | command | takes | answers |
 |---|---|---|
 | `card/renderer` | | `{url, fw}`: the folder of the engine cards are drawn with |
-| `card/open` | `session`, `glass: {w, h}` in CSS px, `screen` (a design's id, or for an administrator a draft's) or `ready` with `entities`, `theme: {mode, vars}`, `own_colours`, `caps` | a subscription: `{leaf, payload}` as a panel's `dn/` messages; `{gone, all}`, `{deleted}`, `{confirm: {id, does, name, seconds}}`, `{say, with}`, `{error}` |
-| `card/press` | `session`, and `payload` (the engine's emit) or `confirm` (the question's id) | |
+| `card/open` | `session`, `glass: {w, h}` in CSS px, `screen` (a design's id, or for an administrator a draft's) or `ready` with `entities`, `theme: {mode, vars}`, `own_colours`, `caps` | a subscription: `{leaf, payload}` as a panel's `dn/` messages; `{gone, all}`, `{deleted}`, `{confirm: {id, does, name, also, n, seconds}}`, `{more: entity}`, `{true: state}`, `{say, with}`, `{error}` |
+| `card/press` | `session`, and `payload` (the engine's emit) or `confirm` or `decline` (the question's id) | |
 | `draft/agents` | | `{agents: [{id, name}], preferred}`: the AI Task entities that generate data |
-| `draft/make` | `wish`, `width`, `language`, `agent`, `draft` to change one, `faults` for the one correction | a subscription: `{step}`, then `{made: {screen, title, note, rows, uses, unshared, seconds, mended}}` or `{failed, with}`; unsubscribing stops it |
+| `draft/make` | `wish`, `width`, `language`, `agent`, `draft` to change one or `ready` with `entities` to start from a ready card, `faults: [{say, texts}]` for the one correction | a subscription: `{step}`, then `{made: {screen, title, note, rows, uses, unshared, seconds, mended}}` or `{failed, with}`; unsubscribing stops it |
 | `draft/get` | `draft`, `back` | what `made` holds and `back`: whether there is an earlier step; `null` for a screen made otherwise |
-| `draft/connect` | `draft`, `old`, `new`: entities of one domain | as `draft/get`, or `{unfit: true}` |
+| `draft/connect` | `draft`, `old`, `new`: entities of one domain | as `draft/get` with `words_for` (the old device's name where the words do not hold it), or `{unfit: true}` |
 
 The card's configuration: `type: custom:lumilang-card` with `screen: <id>`, or `ready: lights | blinds | heating | music | room` and `entities: [...]`; `colours: own` keeps the screen's colours.
 

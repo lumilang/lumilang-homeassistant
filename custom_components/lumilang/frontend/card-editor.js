@@ -181,22 +181,24 @@ export function defineEditor(fit, Card) {
             const off = this.h.connection.subscribeMessage(async (ev) => {
                 if (run !== this.run || !this.busy) return;
                 if (ev.step) { this.busy = ev.step; this.told.textContent = this.say(`ed_step_${ev.step}`); return; }
-                // A mending that fails leaves the drawing it was to mend, which is whole, if not perfect.
-                if (ev.failed) return faults ? this.take(faults) : end(ev.failed, ev.with);
-                const bad = ev.made.mended || faults ? [] : await this.look(ev.made).catch(() => []);
+                // A mending that fails leaves the drawing it was to mend, shown as a try that did not succeed.
+                if (ev.failed) return faults ? this.take(faults, true) : end(ev.failed, ev.with);
+                const bad = await this.look(ev.made).catch(() => []);
                 if (run !== this.run || !this.busy) return;
                 this.unmake?.();
-                if (bad.length) return this.make({ ...ev.made, wish, faults: bad });
-                this.take(ev.made);
+                if (bad.length && !ev.made.mended && !faults) return this.make({ ...ev.made, wish, faults: bad });
+                this.take(ev.made, bad.length > 0);
             }, { type: "lumilang/draft/make", wish, width: 460, language: this.h.locale?.language || "en", agent: this.agent || this.ai.preferred,
                 ...(chosen ? { draft: chosen } : this.config.ready ? { ready: this.config.ready, entities: this.config.entities ?? [] } : {}), ...(faults ? { faults: faults.faults } : {}) }, { resubscribe: false });
             this.unmake = () => off.then((f) => f()).catch(() => {});
             off.catch((e) => end("ai_failed", { reason: e?.message || String(e) }));
         }
 
-        take(made) {
+        /* `flawed`: something of it is still cut off or too small, which is said over the sentence (HA-117). */
+        take(made, flawed = false) {
             this.unmake?.();
-            this.unmake = this.busy = this.failed = null;
+            this.unmake = this.busy = null;
+            this.failed = flawed ? this.say("ed_flawed") : null;
             this.wish = "";
             this.drawn = made;
             this.before = null;

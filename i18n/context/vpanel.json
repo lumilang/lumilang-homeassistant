@@ -161,7 +161,8 @@
     "ed_keep": "In the dashboard card's editor.",
     "ed_preview": "Over the live picture of the card, on a phone.",
     "ed_words": "After another device was connected, when its old name is not on the card.",
-    "ai_edited": "A failure."
+    "ai_edited": "A failure.",
+    "ed_flawed": "Over the sentence, when a drawn card still has a fault after the AI corrected it once."
   },
   "placeholders": {
     "app": "another app's name",

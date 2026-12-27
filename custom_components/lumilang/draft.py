@@ -418,12 +418,20 @@ def _bound(node: dict[str, Any]) -> tuple[str, float, float, float]:
     return key, lo, hi, step
 
 
-def _slider(node: dict[str, Any]) -> dict[str, Any]:
-    """A slider as Home Assistant draws one and the ready screens do: a wide track, filled from the left.
+POSITIONS = ("current_position", "position")
+GRIP = {"type": "box", "width": 5, "height": 22, "border-radius": 2, "background-color": "surface-1"}
+
+
+def _slider(node: dict[str, Any], shut: frozenset[str]) -> dict[str, Any]:
+    """A slider as Home Assistant draws one and the ready cards do: a wide track, filled from the left up to its grip.
+    A blind's position (`shut`) is filled as far as the blind covers the window.
 
     The language's own slider wears the engine's accent colour, which is not the page's."""
     key, lo, hi, step = _bound(node)
     on = node.get("on") if isinstance(node.get("on"), dict) else {}
+    closes = key in shut
+    share = f"({hi} - {key})" if closes else f"({key} - ({lo}))"
+    least = f"{{{key} >= {hi}}}" if closes else f"{{{key} <= {lo}}}"
     track = {k: node[k] for k in ("id", "width", "at", "anchor", "hidden") if k in node}
     return {
         "type": "box",
@@ -433,15 +441,23 @@ def _slider(node: dict[str, Any]) -> dict[str, Any]:
         "height": SLIDER_PX,
         "border-radius": CORNER_PX,
         "background-color": "surface-2",
-        "drag": {"x": {"set": key, "min": lo, "max": hi, "step": step}},
+        "drag": {"x": {"set": key, "min": lo, "max": hi, "step": step, **({"direction": "to-left"} if closes else {})}},
         **({"on": {"drag-end": on["change"]}} if isinstance(on.get("change"), str) else {}),
         "children": [
             {
-                "type": "box",
+                "type": "row",
                 "height": "fill",
-                "width": f"{{clamp(({key} - ({lo})) * 100 / {hi - lo}, 0, 100) * 1%}}",
+                "width": f"{{(clamp({share} * 100 / {hi - lo}, 0, 100) * 0.92 + 8) * 1%}}",
+                "justify": "end",
+                "align": "center",
+                "gap": 7,
                 "border-radius": CORNER_PX,
                 "background-color": node["color"] if node.get("color") in FILLS else "accent",
+                "while": [{"state": least, "background-opacity": 0}],
+                "children": [
+                    {**GRIP, "while": [{"state": least, "background-color": "muted"}]},
+                    {"type": "box"},
+                ],
             }
         ],
     }
@@ -507,26 +523,26 @@ def _arc(node: dict[str, Any]) -> dict[str, Any]:
     }  # fmt: skip
 
 
-def _drawn(node: Any) -> Any:
+def _drawn(node: Any, shut: frozenset[str] = frozenset()) -> Any:
     """The answer's nodes with each slider in the house's form, and each look where a document holds it (`style`)."""
     if isinstance(node, list):
-        return [_drawn(v) for v in node]
+        return [_drawn(v, shut) for v in node]
     if not isinstance(node, dict):
         return node
     if isinstance(node.get("children"), list):
         node = {**node, "children": [k for k in node["children"] if not _unknown_symbol(k)]}
     if node.get("type") == "slider":
-        node = _slider(node)
+        node = _slider(node, shut)
     elif node.get("type") == "image" and isinstance(node.get("src"), str) and node["src"].startswith("mdi:"):
         name = node["src"][4:]
         node = {**node, "src": f"mdi:{name if name in icons.MDI_SUBSET else icons.MDI_NEAR[name]}"}
     elif node.get("type") == "arc":
         return _arc(node)
     if not isinstance(node.get("type"), str):
-        return {k: _drawn(v) for k, v in node.items()}
+        return {k: _drawn(v, shut) for k, v in node.items()}
     given = node.get("style") if isinstance(node.get("style"), dict) else {}
     style = {**given, **{k: v for k, v in node.items() if LOOK.fullmatch(k)}}
-    out = {k: _drawn(v) for k, v in node.items() if k != "style" and not LOOK.fullmatch(k)}
+    out = {k: _drawn(v, shut) for k, v in node.items() if k != "style" and not LOOK.fullmatch(k)}
     if "lines" in out:
         out["max-lines"] = out.pop("lines")
     if node["type"] == "col":
@@ -574,7 +590,9 @@ def build(hass: HomeAssistant, answer: dict[str, Any], allowed: set[str]) -> dic
     if not isinstance(root, dict) or not isinstance(root.get("type"), str):
         raise Faults([*faults, "root: a node of type col, row or box"])
     try:
-        root = _drawn({**root, "width": "fill", "height": "fill"})
+        inputs = (answer.get("inputs") or {}).items()
+        shut = frozenset(n for n, i in inputs if i["entity"].startswith("cover.") and i.get("attribute") in POSITIONS)
+        root = _drawn({**root, "width": "fill", "height": "fill"}, shut)
         for kid in root.get("children") or [] if root["type"] == "row" else []:
             if isinstance(kid, dict) and kid.get("type") == "col":
                 kid.setdefault("justify", "center")  # beside a symbol, not above it

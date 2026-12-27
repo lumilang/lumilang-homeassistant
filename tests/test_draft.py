@@ -200,7 +200,18 @@ async def test_a_slider_is_drawn_as_the_ready_screens_draw_it(home):
     }
     node = tile_of(draft.build(home, answer(children=[slider]), allowed(home)))["node"]["children"][0]
     assert (node["type"], node["height"], node["on"]) == ("box", 42, {"drag-end": "go"})
-    assert node["children"][0]["style"]["background-color"] == "light"
+    assert node["children"][0]["style"]["background-color"] == "light" and "direction" not in node["drag"]["x"]
+    # A blind's is filled as it closes, as Home Assistant's is.
+    looks = {"friendly_name": "Blind", "device_class": "blind", "current_position": 70, "supported_features": 15}
+    home.states.async_set("cover.blind", "open", looks)
+    async_expose_entity(home, "conversation", "cover.blind", True)
+    given = answer(
+        {"level": {"entity": "cover.blind", "attribute": "current_position"}},
+        {"go": {"entity": "cover.blind", "do": "set_position"}},
+        children=[slider],
+    )
+    node = tile_of(draft.build(home, given, allowed(home)))["node"]["children"][0]
+    assert node["drag"]["x"]["direction"] == "to-left" and "(100 - level)" in node["children"][0]["width"]
 
 
 async def test_a_device_connected_by_hand_stays_unknown_to_the_ai(home, asking, ws):
