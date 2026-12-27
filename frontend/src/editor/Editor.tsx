@@ -6,6 +6,7 @@ import { leave, useApp } from "../context";
 import { friendlyName } from "../hass";
 import { InstallDialog } from "../home/InstallDialog";
 import type { Key } from "../i18n";
+import { tileKind } from "../setup/model";
 import { boardById, boardOfPanel, glassWords, panelsOffGlass, shownOn } from "../model/boards";
 import * as ops from "../model/design";
 import { freeName, isTaken } from "../model/names";
@@ -144,6 +145,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   // A resize drag: `size` the tile would take (the last the glass accepts), `want` the size under the pointer (maybe refused).
   const [sizing, setSizing] = useState<{ index: number; size: Size; want: Size } | null>(null);
   const [pick, setPick] = useState<Pick | null>(null);
+  const [clockGone, setClockGone] = useState(false);
   const [showFindings, setShowFindings] = useState(false);
   const [save, setSave] = useState<SaveState>({ s: "idle" });
   const [conflict, setConflict] = useState<Design | null>(null);
@@ -618,11 +620,13 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   /** `d` with the trailing new page (HA-3) made real when `pg` is it: a drop or a pick there starts a page. */
   const withPage = (d: Design, pg: number) => (pg >= d.pages.length ? ops.addPage(d, t("editor.page_n", { n: d.pages.length + 1 })) : d);
   const addAt = (entityId: string, at: { page: number; i: number; cell?: Cell }) => {
-    const tile = { ...newTile(entityId, hass.states[entityId]), ...(at.cell ? { at: at.cell } : {}) };
+    const kind = tileKind(entityId); // a widget (`tile:clock`) has no entity
+    const tile = { ...(kind ? { tile: kind } : newTile(entityId, hass.states[entityId])), ...(at.cell ? { at: at.cell } : {}) };
+    const label = kind ? t(`setup.tile.${kind}` as Key) : friendlyName(hass, entityId);
     const d = cur.current!;
     const i = Math.min(at.i, d.pages[at.page]?.tiles.length ?? 0);
     // On the page shown the view stays (HA-2); dropped on another page's tab or the trailing new page, it follows the tile.
-    edit((x) => ops.addTile(withPage(x, at.page), at.page, i, tile), t("editor.added", { name: friendlyName(hass, entityId) }),
+    edit((x) => ops.addTile(withPage(x, at.page), at.page, i, tile), t("editor.added", { name: label }),
       at.page !== pageRef.current ? (next) => flatIndex(next, at.page, 0) + i : undefined);
     select(flatIndex(d, at.page, 0) + i);
     if (narrow) setMtab("screen");
@@ -634,6 +638,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     const tile = flat[index];
     const name = nameOf(tile);
     edit((d) => ops.removeTile(d, at), t("editor.removed", { name }));
+    // The last clock gone while the header shows the time: the inspector says where that time comes from (HA-143).
+    setClockGone(tile.tile === "clock" && !flat.some((x, k) => k !== index && x.tile === "clock"));
     setSel(null);
     setKeyMove(null);
     // Undo this removal, whatever came after: put the tile back where it was (or at the end of what's left).
@@ -1154,6 +1160,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             wired={sel != null ? (compiled.wiring ?? []).filter((w) => w.index === sel) : []}
             onRemove={() => sel != null && removeAt(sel)}
             onDesign={(patch) => edit((d) => ops.patchDesign(d, patch))}
+            clockGone={clockGone && sel == null && !flat.some((x) => x.tile === "clock")}
             onBoard={(id) => { edit((d) => ops.patchDesign(d, { board: id })); setSub(0); }}
             page={page}
             onPageLayout={(layout) => { edit((d) => ops.setPageLayout(d, page, layout)); setSub(0); }}
@@ -1241,12 +1248,14 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           domainFirst={pick.domainFirst}
           fits={pick.replace != null && flat[pick.replace] ? (e) => mayReplace(wiring, flat[pick.replace!], e) : undefined}
           onClose={() => setPick(null)}
+          widgets={pick.replace == null}
           move={pick.at?.cell && sel != null && fromFlat(design, sel)?.page === pick.at.page ? {
             label: t("editor.move_here", { name: nameOf(flat[sel]) }),
             run: () => { moveTo(sel, { page: pick.at!.page, i: pick.at!.i, cell: pick.at!.cell }); setPick(null); },
           } : undefined}
           onPick={(entityId) => {
             if (pick.replace != null) {
+              if (tileKind(entityId)) return; // a widget never replaces a device tile's entity
               const at = fromFlat(cur.current!, pick.replace)!;
               edit((d) => ops.replaceEntity(d, at, entityId), t("editor.added", { name: friendlyName(hass, entityId) }));
             } else if (pick.at) addAt(entityId, pick.at);

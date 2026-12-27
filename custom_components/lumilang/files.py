@@ -100,6 +100,8 @@ CLAIM_PIN = vol.Schema(
 CONNECT_PIN = vol.Schema(
     {
         vol.Required("at"): str,
+        # The values the screen needs: one that follows no device goes to a panel as missing, never as its sample.
+        vol.Optional("inputs", default=[]): [str],
         vol.Optional("controls", default={}): {
             str: {
                 vol.Required("control"): str,

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ConnectCheck, ConnectMapping, Panel } from "../src/api/types";
 import { App } from "../src/context";
 import { ConnectSheet, fitText } from "../src/home/ConnectSheet";
+import { ChangeDesign } from "../src/home/PanelRow";
 import { translator } from "../src/i18n";
 
 afterEach(cleanup);
@@ -60,6 +61,35 @@ describe("Connect a screen to this home's devices (HA-145)", () => {
     fireEvent.click(go);
     await waitFor(() => expect(api.connectScreen).toHaveBeenCalled());
     expect(api.connectScreen.mock.calls[0][0]).toMatchObject({ allow: [], mapping: { controls: {} } });
+  });
+
+  it("takes a screen file like pasted text, and says how many needs Home Assistant connected by itself (HA-145)", async () => {
+    const first: ConnectMapping = { values: { lamp_level: "light.bedroom" }, controls: {} };
+    const api: any = { connectCheck: vi.fn(async (input: any) => answer(input.mapping ?? first)), connectScreen: vi.fn() };
+    const ctx: any = { api, t: translator("en"), toast: vi.fn(), hass: HASS, boards: [] };
+    render(<App.Provider value={ctx}><ConnectSheet source={null} panels={[PANEL]} onClose={() => {}} /></App.Provider>);
+    const doc = '{"root": {"text": "{state.lamp_level}"}}';
+    const input = screen.getByLabelText(/Or choose a screen file/) as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File([doc], "lamp.lumi.json", { type: "application/json" })] } });
+    await waitFor(() => expect(api.connectCheck).toHaveBeenCalled());
+    expect(api.connectCheck.mock.calls[0][0]).toMatchObject({ document: doc, propose: true });
+    expect(await screen.findByText("1 of 2 connected by themselves")).toBeTruthy();
+    // A file over the size a paste takes is refused with its name; nothing is asked of Home Assistant.
+    api.connectCheck.mockClear();
+    const big = new File(["x"], "huge.lumi.json");
+    Object.defineProperty(big, "size", { value: 10 * 1024 * 1024 });
+    fireEvent.change(input, { target: { files: [big] } });
+    expect(await screen.findByText(/huge.lumi.json is too large/)).toBeTruthy();
+  });
+
+  it("a screen file no panel shows can be connected again from Change design; a store design cannot (HA-145)", async () => {
+    const onConnect = vi.fn();
+    const api: any = { listScreens: vi.fn(async () => [{ file: "night.lumi.json", origin: "file" }, { file: "shop.lumi.json", origin: "store" }]), subscribeThemes: vi.fn(async () => () => {}) };
+    const ctx: any = { api, t: translator("en"), toast: vi.fn(), hass: { ...HASS, areas: {} }, boards: [] };
+    render(<App.Provider value={ctx}><ChangeDesign panel={{ ...PANEL, file: null } as any} designs={[]} onClose={() => {}} onConnect={onConnect} /></App.Provider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Connect night" }));
+    expect(onConnect).toHaveBeenCalledWith("night.lumi.json");
+    expect(screen.queryByRole("button", { name: "Connect shop" })).toBeNull();
   });
 
   it("says how a device's number is fitted", () => {

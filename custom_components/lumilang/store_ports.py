@@ -312,12 +312,14 @@ def sidecar_bindings(
 
 
 def unmapped_state(sidecar: dict[str, Any], document: dict[str, Any]) -> dict[str, None]:
-    """What a panel is sent for the inputs of an installed store design that follow no entity: null, not the sample
-    its sidecar holds, and not nothing, for a panel keeps what it was last sent for a key left out."""  # @req HA-76
+    """What a panel is sent for the inputs of an installed store design or a connected screen that follow no entity:
+    null, not the sample its sidecar holds, and not nothing, for a panel keeps what it was last sent for a key left
+    out."""  # @req HA-76 @req HA-145
     ports = (sidecar.get("store") or {}).get("ports") or []
     keys = {port["key"] for port in ports if port["direction"] == "in"}
     if len(ports) == MAX_PORTS:  # a pin lists no more: the design may read others
         keys |= state_keys(document)
+    keys |= set((sidecar.get("connect") or {}).get("inputs") or [])
     return missing_inputs(document, keys, sidecar.get("bindings") or {})
 
 
