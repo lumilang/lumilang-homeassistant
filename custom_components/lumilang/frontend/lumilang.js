@@ -123,16 +123,31 @@ function heard(session, leaf, text) {
 }
 
 /* A sideways drag turns the page of a screen that claims the swipe, as a panel's own system layer does: the renderer has
- * none. Not from a control that owns its drag or a sideways scroller, as the editor's `ownsDrag` has it: the renderer's
- * tree names no gesture for a slider or an arc, so they go by type. */
+ * none. Not from a control that takes the press, nor from a sideways scroller. A control answers a finger beyond its own
+ * box, so which it is comes from the renderer: the node its tree marks "pressed" once it has read the press. */
 const CLAIM_SHARE = 0.04, TURN_SHARE = 0.25, FLING_SHARE = 0.6;   // of the glass's width; the last one a second
+const READ_MS = 40;   // longer than the renderer's pointer read period (LVGL's 33 ms)
+
 export function swipeStart(session, nodes, w, x, y, at) {
     const act = session?.screen?.doc?.on?.swipe;
     if (!act?.left && !act?.right) return null;
-    const owned = nodes.some((n) => x >= n.x && x < n.x + n.w && y >= n.y && y < n.y + n.h
-        && (n.gesture === "exclude" || (n.clickable === true && /^(slider|arc|toggle)$/.test(n.type ?? ""))
-            || ((n.depth ?? 1) > 0 && n.type !== "label" && /x/.test(n.scroll ?? ""))));
-    return owned ? null : { x, y, at, w, claimed: false, dropped: false };
+    const open = [];   // the boxes around the node: what is outside one is not there (a closed sheet's children)
+    const scrolls = nodes.some((n) => {
+        const d = n.depth ?? 1, up = open[d - 1] ?? [-Infinity, -Infinity, Infinity, Infinity];
+        const b = open[d] = [Math.max(up[0], n.x), Math.max(up[1], n.y), Math.min(up[2], n.x + n.w), Math.min(up[3], n.y + n.h)];
+        return d > 0 && n.type !== "label" && /x/.test(n.scroll ?? "") && x >= b[0] && x < b[2] && y >= b[1] && y < b[3];
+    });
+    return scrolls ? null : { x, y, at, w, claimed: false, dropped: false, control: undefined, read: 0 };
+}
+
+/* After each frame until it is known whether a control took the press: `ms` is that frame's. True once it is. */
+export function swipeRead(s, nodes, ms) {
+    if (!s || s.control !== undefined) return false;
+    const held = nodes.some((n) => n.state?.includes("pressed")
+        && (n.gesture === "exclude" || /^(slider|arc|toggle)$/.test(n.type ?? "")));
+    s.read += ms;
+    if (held || s.read >= READ_MS) s.control = held;
+    return s.control !== undefined;
 }
 
 /* True from the moment the drag is the page's: the document's press is over then. */
@@ -301,18 +316,17 @@ class Screen extends HTMLElement {
             const r = this._canvas.getBoundingClientRect();
             const at = [(e.clientX - r.left) * this._canvas.width / r.width, (e.clientY - r.top) * this._canvas.height / r.height];
             if (e.type === "pointerdown") {
+                if (this._drag?.up) this._release();   // a release still waiting goes first
                 this._drag = swipeStart(this._session, this._panel.tree?.() ?? [], this._canvas.width, ...at, e.timeStamp);
-            } else if (this._drag?.claimed || swipeMove(this._drag, ...at)) {
-                if (this._held) {   // the press is taken from the document: off the glass, never a click
-                    this._held = null;
-                    this._panel.touch(-1000, -1000, true);
-                    this._panel.touch(-1000, -1000, false);
+            } else if (this._drag) {
+                swipeMove(this._drag, ...at);
+                if (!down) {
+                    this._drag.up = { at, time: e.timeStamp, cancelled: e.type !== "pointerup" };
+                    // Not read yet: the release waits for the frame that says whose the press is.
+                    if (!this._drag.claimed || this._drag.control !== undefined) this._release();
+                    return;
                 }
-                if (down) return;
-                const dir = e.type === "pointerup" && swipeEnd(this._drag, at[0], e.timeStamp);
-                this._drag = null;
-                if (dir) swipeTurn(this._session, this._panel, dir, (payload) => this._say_up("lumilang/emit", payload));
-                return;
+                if (this._drag.claimed && this._drag.control === false) return this._take();
             }
             this._held = down ? at : null;
             this._panel.touch(...at, down);
@@ -586,6 +600,35 @@ class Screen extends HTMLElement {
     }
 
     /* A hidden tab is a closed socket and the relay then says offline, as a board's will does; a card that goes parks its panel (PARK_MS). */
+    /* The press is taken from the document: off the glass, never a click. */
+    _take() {
+        if (!this._held) return;
+        this._held = null;
+        this._panel.touch(-1000, -1000, true);
+        this._panel.touch(-1000, -1000, false);
+    }
+
+    _release() {
+        const d = this._drag, up = d.up;
+        this._drag = null;
+        if (d.claimed && d.control === false) {
+            this._take();
+            const dir = !up.cancelled && swipeEnd(d, up.at[0], up.time);
+            if (dir) swipeTurn(this._session, this._panel, dir, (payload) => this._say_up("lumilang/emit", payload));
+            return;
+        }
+        this._held = null;
+        this._panel.touch(...up.at, false);
+    }
+
+    /* A frame of the panel is drawn: a drag still asking whose its press is, asks its tree. */
+    _framed(ms) {
+        const d = this._drag;
+        if (!d || !swipeRead(d, d.control === undefined ? this._panel.tree?.() ?? [] : [], ms)) return;
+        if (d.up) this._release();
+        else if (d.claimed && !d.control) this._take();
+    }
+
     async _start() {
         this._stop();
         const gen = this._gen, hass = this._hass, id = this.panelId;
@@ -697,11 +740,14 @@ class Screen extends HTMLElement {
             this._reveal(w, h);
             ctx.drawImage(still, 0, 0);
         }
+        this._drag = null;
         const step = async (now) => {
             if (this._panel !== panel) return;
             try {
-                const f = await panel.frame(now - last);
+                const ms = now - last;
+                const f = await panel.frame(ms);
                 last = now;
+                if (this._panel === panel) this._framed(ms);
                 if (f && this._panel === panel) {
                     if (this._canvas.hidden) this._reveal(w, h);
                     if (f.list && panel.paint) {

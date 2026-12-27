@@ -24,7 +24,7 @@ from homeassistant.util.hass_dict import HassKey
 
 from .const import DOMAIN
 from .library import LIB_HA_VERSION
-from .lumilang import LumiLangError
+from .lumilang import LumiLangError, bound_components
 
 _LOGGER = logging.getLogger(__name__)
 REQUIREMENT = "quickjs-ng==0.18.0.2"
@@ -135,7 +135,14 @@ async def _async_written(hass: HomeAssistant, document: dict[str, Any]) -> dict[
         async with hass.data.setdefault(WRITING, asyncio.Lock()):  # one engine's memory at a time
             await async_process_requirements(hass, DOMAIN, [REQUIREMENT])
             text = json.dumps(document, separators=(",", ":"))
-            return Written(json.loads(await hass.async_add_executor_job(written_text, text)))
+            written = Written(json.loads(await hass.async_add_executor_job(written_text, text)))
+        try:
+            # A library part becomes an instance, and one inside a component stands as often as the component: ten times
+            # what a file may hold.
+            bound_components(written, times=10)
+        except LumiLangError as err:
+            raise WriteOutError(str(err)) from err
+        return written
     except (RequirementsNotFound, ImportError) as err:
         raise WriteOutError(
             f"{FAILED}: Home Assistant could not install {REQUIREMENT}. Check its internet connection and restart it"

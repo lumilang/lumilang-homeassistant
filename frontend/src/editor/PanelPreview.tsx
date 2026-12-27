@@ -197,6 +197,29 @@ export function ownsDrag(nodes: { x: number; y: number; w: number; h: number; ge
 /** Longer than the renderer's pointer read period (LVGL's 33 ms). */
 const READ_MS = 40;
 
+/** A press in Try it, until it is known whether a control of the document's took it. */
+export interface Press { control?: boolean; read: number; then?: () => void }
+
+/** After each frame until `press.control` is known: `ms` is that frame's. A control answers a finger beyond its own box, so
+ * which one took it is the renderer's to say: the node its tree marks "pressed". True when this frame told. */
+export function readPress(press: Press, nodes: { type?: string; gesture?: string; state?: string[] }[], ms: number): boolean {
+  if (press.control !== undefined) return false;
+  const held = nodes.some((n) => n.state?.includes("pressed") && (n.gesture === "exclude" || /^(slider|arc|toggle)$/.test(n.type ?? "")));
+  press.read += ms;
+  if (held || press.read >= READ_MS) press.control = held;
+  return press.control !== undefined;
+}
+
+/** A sideways scroller under (x, y), inside every box around it: a closed sheet's children are nowhere. */
+export function scrollsSideways(nodes: { x: number; y: number; w: number; h: number; scroll?: string; type?: string; depth?: number }[], x: number, y: number): boolean {
+  const open: number[][] = [];
+  return nodes.some((n) => {
+    const d = n.depth ?? 1, up = open[d - 1] ?? [-Infinity, -Infinity, Infinity, Infinity];
+    const b = (open[d] = [Math.max(up[0]!, n.x), Math.max(up[1]!, n.y), Math.min(up[2]!, n.x + n.w), Math.min(up[3]!, n.y + n.h)]);
+    return d > 0 && n.type !== "label" && /x/.test(n.scroll ?? "") && x >= b[0]! && x < b[2]! && y >= b[1]! && y < b[3]!;
+  });
+}
+
 /** What perf/run.mjs hangs on the page to count what a glass does; absent everywhere else. */
 const dfPerf = () => (globalThis as { __dfPerf?: { tick?(): void; render?(): void; park?(on: boolean): void; drawn?(s: Screen, b: Boxes): void } }).__dfPerf;
 
@@ -251,7 +274,8 @@ export function PanelPreview(p: PreviewProps) {
   // The document on the glass (its `on.swipe`), the glass's geometry, and the stroke the system layer is watching.
   const onGlass = useRef<Record<string, any> | null>(null);
   const geometry = useRef({ w: p.board.w, h: p.board.h, dpi: p.board.dpi, round: p.board.shape === "round" });
-  const stroke = useRef<{ id: number; rec: EdgeStroke; pan: PagePan | null; x0: number; y0: number; t0: number; cx: number; cy: number; claimed: boolean; panned: boolean; fwd: boolean; onTarget: boolean; mouse: boolean } | null>(null);
+  const press = useRef<Press | null>(null); // Try it: the press being read
+  const stroke = useRef<(Press & { id: number; rec: EdgeStroke; pan: PagePan | null; x0: number; y0: number; t0: number; cx: number; cy: number; claimed: boolean; panned: boolean; fwd: boolean; onTarget: boolean; mouse: boolean }) | null>(null);
   const sessionRef = useRef<TrySession | null>(null);
   const pageNow = useRef(0); // Try it: the page key the panel holds, as HA's state and the glass's own swipes left it
   const key = !p.session ? p.board.id : "start" in p.session ? `${p.session.name}${p.board.id}` : "entry" in p.session ? `${p.session.entry}${p.board.id}` : JSON.stringify([p.session.design.pages, p.session.design.theme, p.session.design.look, p.session.page, p.board.id]);
@@ -419,6 +443,8 @@ export function PanelPreview(p: PreviewProps) {
               if (g) { panel = next; next = null; size(2); f = g; }
             }
             last = now;
+            const touching = press.current;
+            if (touching && touching.control === undefined && readPress(touching, meter.tree?.() ?? [], dt)) touching.then?.();
             if (f) awake = now; // it drew: something is moving, so keep asking every frame
             crashes = 0;
             again = refused.current && level.current < LEVELS ? shown.current : null; // too big with its marks: fewer
@@ -655,10 +681,14 @@ export function PanelPreview(p: PreviewProps) {
       // grip's, and a control or a sideways scroller under the finger keeps its drag.
       const nav = pageable();
       const meter = (c as any)._meter ?? (c as any)._panel;
-      const owned = !!(e.target as Element | null)?.closest?.(".handle") || (e.pointerType === "mouse" && onTarget) || ownsDrag(meter?.tree?.() ?? [], x, y);
+      // Try it asks the renderer whether a control took the press; Edit layout sends it none, so goes by the boxes.
+      const nodes = meter?.tree?.() ?? [];
+      const owned = !!(e.target as Element | null)?.closest?.(".handle") || (e.pointerType === "mouse" && onTarget) || (p.session ? scrollsSideways : ownsDrag)(nodes, x, y);
+      press.current?.then?.(); // a release still waiting goes first
       const pan = nav.prev || nav.next ? new PagePan(geometry.current) : null;
       pan?.feed(x, y, true, e.timeStamp, owned);
-      stroke.current = { id: e.pointerId, rec, pan, x0: x, y0: y, t0: e.timeStamp, cx: e.clientX, cy: e.clientY, claimed: false, panned: false, fwd: false, onTarget, mouse: e.pointerType === "mouse" };
+      stroke.current = { id: e.pointerId, rec, pan, x0: x, y0: y, t0: e.timeStamp, cx: e.clientX, cy: e.clientY, claimed: false, panned: false, fwd: false, onTarget, mouse: e.pointerType === "mouse", control: p.session ? undefined : false, read: 0 };
+      press.current = p.session ? stroke.current : null;
       window.addEventListener("pointermove", move, true);
       window.addEventListener("pointerup", up, true);
       window.addEventListener("pointercancel", up, true);
@@ -667,7 +697,8 @@ export function PanelPreview(p: PreviewProps) {
       const s = stroke.current;
       if (!s || e.pointerId !== s.id) return;
       const [x, y] = at(e);
-      if (s.pan && !s.claimed && s.pan.feed(x, y, true, e.timeStamp) === "drag") {
+      if (s.pan && !s.claimed && s.control !== true && s.pan.feed(x, y, true, e.timeStamp) === "drag") {
+        if (s.control === undefined) return; // not read yet whose press it is: nothing is taken
         if (!s.panned) {
           // Taken from the document, as an edge swipe is: the press is lost, never a click.
           s.panned = true;
@@ -701,12 +732,28 @@ export function PanelPreview(p: PreviewProps) {
       window.removeEventListener("pointerup", up, true);
       window.removeEventListener("pointercancel", up, true);
       const [x, y] = at(e);
-      if (s.panned && s.pan) {
-        s.pan.feed(x, y, false, e.timeStamp);
-        const step = e.type === "pointerup" ? s.pan.step : 0;
+      /** A page drag's release: the page turns, or the screen springs back. */
+      const turn = (pan: PagePan) => {
+        pan.feed(x, y, false, e.timeStamp);
+        const step = e.type === "pointerup" ? pan.step : 0;
         const nav = pageable();
         land(step && (step > 0 ? nav.next : nav.prev) ? step : 0);
         swallowClick();
+      };
+      if (s.panned && s.pan) return turn(s.pan);
+      if (s.pan && s.pan.phase === "drag" && s.control !== true) {
+        // A page drag whose press is not read yet, or was read since the last move: the release is held from the glass.
+        e.stopPropagation();
+        const pan = s.pan;
+        const release = () => {
+          s.then = undefined;
+          if (s.control !== false) return finger(x, y, false);
+          finger(-1000, -1000, true);
+          finger(-1000, -1000, false);
+          turn(pan);
+        };
+        if (s.control === undefined) s.then = release;
+        else release();
         return;
       }
       const phase = s.rec.feed(x, y, false, e.timeStamp);

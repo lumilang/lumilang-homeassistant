@@ -21,7 +21,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - The browser panel turns pages with a sideways drag, with a mouse or a finger.
 - A button that is not connected, and a value nothing fills, are dimmed on the panel; a tap on such a button says that it is not connected, and the panel's row in *Displays* counts them.
 - In the editor's *Try it*, a sideways drag on a slider or an arc stays the control's; on a screen with pages it turned the page and could set the control to 0.
-- A document's components may nest 8 deep and be written out 2000 times; a deeper or larger one is refused.
+- A document's components may nest 8 deep, be written out 2000 times and hold 200,000 values written out; a deeper or larger one is refused.
 - *Import from file* takes a screen (`.lumi.json`, `.lumi.xml`) and opens *Connect a screen* with it, instead of refusing it. The preview there follows the devices.
 - *Connect a screen*: every button lists all the devices that can run it, searchable, instead of the first 24; a value can read a light's brightness or a thermostat's target temperature; the search box no longer disappears while you type, which opened Home Assistant's command window; values and buttons are named by the words beside them on the screen; the button reads *Allow and show*, and once shown the sheet closes and says where.
 - *Sign in to LumiLang* signs in with one press: LumiLang's sign-in opens in a new tab and the page shows you signed in once you approve. It no longer goes through Home Assistant's integrations page, its confirmation, the *Add panel* menu and an address form. *Sign in again* works the same way.

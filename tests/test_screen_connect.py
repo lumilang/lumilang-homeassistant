@@ -534,3 +534,27 @@ def test_components_are_written_out_only_so_often():  # HA-145
     document = {"lumilang": 1, "id": "d", "components": comps, "root": {"type": "c0", "id": "top"}}
     with pytest.raises(LumiLangError, match="written out"):
         check_document(document)
+
+
+@pytest.mark.parametrize(
+    ("body", "instances", "ids", "why"),
+    [(1, 2001, False, "more than 2000 times"), (200, 2000, True, "too large"), (1, 2001, True, "more than 2000 times")],
+)
+def test_what_components_write_out_is_bounded(body, instances, ids, why):  # HA-145
+    part = {"root": {"type": "col", "children": [{"type": "label", "text": "x"}] * body}}
+    parts = [{"type": "part", **({"id": f"i{n}"} if ids else {})} for n in range(instances)]
+    document = {"lumilang": 1, "id": "d", "components": {"part": part}, "root": {"type": "col", "children": parts}}
+    with pytest.raises(LumiLangError, match=why):
+        check_document(document)
+
+
+def test_copies_of_a_dimmed_component_add_only_so_much():  # HA-145
+    buttons = [{"type": "button", "id": f"k{n}", "on": {"tap": {"emit": f"v{n}"}}} for n in range(20)]
+    comps = {"keys": {"root": {"type": "col", "children": buttons}}}
+    parts = [{"type": "keys", "id": f"b{n}"} for n in range(200)]
+    document = {"lumilang": 1, "id": "d", "components": comps, "root": {"type": "col", "children": parts}}
+    live = {f"b{i}.v{j}" for i in range(200) for j in range(20) if (i >> j) & 1}  # every instance differs
+    out, dead = connect_hints.mark(document, live, set())
+    assert len(json.dumps(out)) < len(json.dumps(document)) + 2 * connect_hints.COPIES
+    assert all(n["type"] == "keys" or n["type"] in out["components"] for n in out["root"]["children"])
+    assert "b199.v19" in dead

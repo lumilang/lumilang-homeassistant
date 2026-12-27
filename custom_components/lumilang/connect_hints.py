@@ -188,6 +188,7 @@ def button_score(verb: str, hint: dict[str, Any], entity_id: str, name: str, con
 
 
 DIMMED = 40  # the opacity of a part that does nothing or reads nothing
+COPIES = 65_536  # characters of dimmed component copies a document may gain; past them an instance stays as it is
 
 
 def _acts(node: dict[str, Any], prefix: str) -> list[tuple[str | None, bool]]:
@@ -221,8 +222,10 @@ def mark(document: dict[str, Any], live: set[str], unbound: set[str]) -> tuple[d
     comps = {k: c for k, c in (out.get("components") or {}).items() if isinstance(c, dict)}
     copies: dict[str, str] = {}  # a dimmed component, by what it holds: instances alike share one
     dead: set[str] = set()
+    spare = COPIES
 
     def visit(node: Any, prefix: str, root: bool) -> None:
+        nonlocal spare
         if not isinstance(node, dict):
             return
         kind, nid = node.get("type"), node.get("id")
@@ -231,13 +234,14 @@ def mark(document: dict[str, Any], live: set[str], unbound: set[str]) -> tuple[d
             visit(inner, f"{prefix}{nid}.", False)
             if inner != comps[kind].get("root"):
                 held = json.dumps([kind, inner], sort_keys=True)
-                if held not in copies:
+                if held not in copies and len(held) <= spare:
+                    spare -= len(held)
                     n = len(copies) + 1
                     while f"{kind}-off{n}" in out["components"]:
                         n += 1
                     copies[held] = f"{kind}-off{n}"
                     out["components"][copies[held]] = {**comps[kind], "root": inner}
-                node["type"] = copies[held]
+                node["type"] = copies.get(held, kind)
         acts, reads = _acts(node, prefix), _reads(node, prefix)
         idle = bool(acts) and all(verb not in live and not other for verb, other in acts)
         if idle:

@@ -8,15 +8,15 @@ beforeAll(() => vi.stubGlobal("fetch", async () => new Response(JSON.stringify(t
 
 const TURN = "{floor(page) >= 1 ? 0 : floor(page) + 1}";
 const DOC = { id: "home", on: { swipe: { left: { set: { page: TURN }, emit: "page.show" }, right: { emit: "page.prev" } } } };
-const SLIDER = { x: 0, y: 200, w: 480, h: 60, type: "slider", clickable: true, gesture: "" };
+const SCROLLER = { x: 0, y: 200, w: 480, h: 60, type: "obj", scroll: "x", depth: 1 };
 
 describe("a sideways drag on the browser panel", () => {
-  it("is the page's only past the claim, sideways, off a control that owns its drag, on a screen that swipes", async () => {
-    const { swipeStart, swipeMove, swipeEnd } = await load();
+  it("is the page's only past the claim, sideways, off a sideways scroller, on a screen that swipes", async () => {
+    const { swipeStart, swipeMove, swipeEnd, swipeRead } = await load();
     const session = { screen: { doc: DOC, page: 0 } };
     expect(swipeStart({ screen: { doc: {}, page: 0 } }, [], 480, 400, 100, 0)).toBeNull();
-    expect(swipeStart(session, [SLIDER], 480, 400, 220, 0)).toBeNull();
-    const tap = swipeStart(session, [SLIDER], 480, 400, 100, 0);
+    expect(swipeStart(session, [SCROLLER], 480, 400, 220, 0)).toBeNull();
+    const tap = swipeStart(session, [SCROLLER], 480, 400, 100, 0);
     expect(swipeMove(tap, 395, 101)).toBe(false);
     const scroll = swipeStart(session, [], 480, 400, 100, 0);
     expect(swipeMove(scroll, 396, 160)).toBe(false);
@@ -27,6 +27,14 @@ describe("a sideways drag on the browser panel", () => {
     expect(swipeEnd(drag, 200, 900)).toBe("left");
     expect(swipeEnd(drag, 340, 50)).toBe("left"); // short, but flung
     expect(swipeEnd({ ...drag, x: 200 }, 400, 900)).toBe("right");
+    // Whose the press is: the node marked pressed once the renderer has read it, else nobody's after its read period.
+    const pressed = [{ type: "slider", state: ["pressed"] }];
+    expect(swipeRead(drag, pressed, 16)).toBe(true);
+    expect(drag.control).toBe(true);
+    const bare = swipeStart(session, [], 480, 400, 100, 0);
+    expect(swipeRead(bare, [{ type: "button", state: ["pressed"] }], 16)).toBe(false);
+    expect(swipeRead(bare, [], 30)).toBe(true);
+    expect(bare.control).toBe(false);
   });
 
   it("writes the page the document sets and says its verb; else the verb alone", async () => {
