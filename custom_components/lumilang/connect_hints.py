@@ -3,12 +3,14 @@ which attribute of a picked entity fills it. Pure reading of the document; nothi
 
 from __future__ import annotations
 
+import copy
+import json
 import re
 from typing import Any
 
 from homeassistant.core import State
 
-from .lumilang import _instances, _scoped, _walk
+from .lumilang import _instances, _scoped, _walk, keys_in
 
 UNITS = ("°C", "°F", "%")
 TEMPERATURE = ("°C", "°F")
@@ -88,13 +90,13 @@ def read(document: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str,
 
         def one(node: dict[str, Any], near: str, prefix: str) -> None:
             text = node.get("text")
+            own = _words(text)
             if isinstance(text, str):
-                for holder in _HOLDER.findall(text):
-                    if m := re.match(r"\{\s*([A-Za-z_][\w.]*)", holder):
-                        after = text.split(holder, 1)[1].lstrip()
+                for holder in _HOLDER.finditer(text):
+                    if m := re.match(r"\{\s*([A-Za-z_][\w.]*)", holder[0]):
+                        after = text[holder.end() : holder.end() + 8].lstrip()
                         unit = next((u for u in UNITS if after.startswith(u)), None)
-                        beside = "" if m[1] in OWN_NAME else _words(text) or near
-                        key_hint(_scoped(prefix, m[1]), near=beside, unit=unit)
+                        key_hint(_scoped(prefix, m[1]), near="" if m[1] in OWN_NAME else own or near, unit=unit)
             value = node.get("value")
             bound = value if isinstance(value, dict) else {}
             span = _range(bound, node)
@@ -108,7 +110,7 @@ def read(document: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str,
                         _scoped(prefix, verb),
                         {
                             "type": str(node.get("type") or ""),
-                            "text": _words(text) or _sign(text),
+                            "text": own or _sign(text),
                             "near": near,
                             "range": span,
                         },
@@ -183,3 +185,76 @@ def button_score(verb: str, hint: dict[str, Any], entity_id: str, name: str, con
     want = _CONTROL.get(last, last)
     fits = any(c.rsplit(".", 1)[-1] == want or (want.startswith("_") and c.endswith(want)) for c in controls)
     return score + 3 * fits if score or fits else 0
+
+
+DIMMED = 40  # the opacity of a part that does nothing or reads nothing
+COPIES = 65_536  # characters of dimmed component copies a document may gain; past them an instance stays as it is
+
+
+def _acts(node: dict[str, Any], prefix: str) -> list[tuple[str | None, bool]]:
+    """(the verb it says by name, whether it may do something without one: sets, navigates, a verb from state)."""
+    on, out = node.get("on"), []
+    for trigger, action in on.items() if isinstance(on, dict) else []:
+        for it in action.values() if trigger == "swipe" and isinstance(action, dict) else [action]:
+            verb = it if isinstance(it, str) else it.get("emit") if isinstance(it, dict) else None
+            named = isinstance(verb, str) and "{" not in verb
+            only = isinstance(it, str) or (isinstance(it, dict) and set(it) <= {"emit", "value"})
+            out.append((_scoped(prefix, verb) if named else None, not (named and only)))
+    return out
+
+
+def _reads(node: dict[str, Any], prefix: str) -> set[str]:
+    value = node.get("value")
+    found = set(keys_in(node["text"])) if isinstance(node.get("text"), str) else set()
+    if isinstance(value, dict) and isinstance(value.get("$"), str):
+        found.add(value["$"])
+    elif isinstance(value, str):
+        found |= set(keys_in(value))
+    return {_scoped(prefix, key) for key in found}
+
+
+def mark(document: dict[str, Any], live: set[str], unbound: set[str]) -> tuple[dict[str, Any], set[str]]:
+    """The document as the panel gets it: a control whose every verb is outside `live`, and a part that reads only
+    `unbound` keys, dimmed; and the verbs of the dimmed controls. An instance takes no style of its own, so one with a
+    part to dim is pointed at a copy of its component. The document's and each layer's root stay as they are."""
+    # @req HA-145 @req HA-144
+    out = copy.deepcopy(document)
+    comps = {k: c for k, c in (out.get("components") or {}).items() if isinstance(c, dict)}
+    copies: dict[str, str] = {}  # a dimmed component, by what it holds: instances alike share one
+    dead: set[str] = set()
+    spare = COPIES
+
+    def visit(node: Any, prefix: str, root: bool) -> None:
+        nonlocal spare
+        if not isinstance(node, dict):
+            return
+        kind, nid = node.get("type"), node.get("id")
+        if isinstance(kind, str) and kind in comps and isinstance(nid, str):
+            inner = copy.deepcopy(comps[kind].get("root"))
+            visit(inner, f"{prefix}{nid}.", False)
+            if inner != comps[kind].get("root"):
+                held = json.dumps([kind, inner], sort_keys=True)
+                if held not in copies and len(held) <= spare:
+                    spare -= len(held)
+                    n = len(copies) + 1
+                    while f"{kind}-off{n}" in out["components"]:
+                        n += 1
+                    copies[held] = f"{kind}-off{n}"
+                    out["components"][copies[held]] = {**comps[kind], "root": inner}
+                node["type"] = copies.get(held, kind)
+        acts, reads = _acts(node, prefix), _reads(node, prefix)
+        idle = bool(acts) and all(verb not in live and not other for verb, other in acts)
+        if idle:
+            dead.update(verb for verb, _ in acts if verb)
+        unfed = not acts and bool(reads) and reads <= unbound
+        children = node.get("children")
+        if (idle or unfed) and not root and not children:
+            style = node.get("style")
+            node["style"] = {**(style if isinstance(style, dict) else {}), "opacity": DIMMED}
+        for child in children if isinstance(children, list) else []:
+            visit(child, prefix, False)
+
+    for part in [out, *(out.get("layers") or [])]:
+        if isinstance(part, dict):
+            visit(part.get("root"), "", True)
+    return out, dead

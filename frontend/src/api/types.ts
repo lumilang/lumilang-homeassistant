@@ -272,7 +272,7 @@ export interface Panel {
   /** The screen file it shows, where a file put its screen there. */
   file?: string | null;
   /** What it shows can be connected to this home's devices; `waiting`: buttons the studio proposed, not yet allowed (R77). */
-  connect?: { waiting: number } | null;
+  connect?: { waiting: number; idle?: number } | null;
   board: string | null;
   fw?: string | null;
   virtual?: boolean;

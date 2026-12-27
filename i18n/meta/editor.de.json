@@ -6916,5 +6916,10 @@
     "sha": "87c4e2d8573b",
     "review": "machine",
     "by": "claude-sonnet-5-6"
+  },
+  "connect.idle": {
+    "sha": "f7d87c66da75",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
   }
 }

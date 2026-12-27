@@ -169,7 +169,7 @@ export function Home() {
       {setup && <Setup start={setup} onClose={() => setSetup(null)} onBack={(s) => { setSetup(null); setPicker(s); }} onDone={finish} />}
       {install && <InstallDialog onClose={() => setInstall(false)} />}
       {adding && <AddDialog f={adding} onClose={() => setAdding(null)} />}
-      {importing && <ImportDialog onClose={() => setImporting(false)} onDone={(d) => { setImporting(false); toast(t("design.imported", { name: d.name }), { label: t("design.open"), run: () => navigate(`/design/${d.id}`) }); }} />}
+      {importing && <ImportDialog onClose={() => setImporting(false)} onScreen={(document) => { setImporting(false); setConnecting({ document }); }} onDone={(d) => { setImporting(false); toast(t("design.imported", { name: d.name }), { label: t("design.open"), run: () => navigate(`/design/${d.id}`) }); }} />}
       {connecting !== undefined && <ConnectSheet source={connecting} panels={panels} onClose={() => setConnecting(undefined)} onDone={load} />}
       {copyInto && <CopyLayoutDialog design={copyInto} designs={designs} onClose={() => setCopyInto(null)} />}
       {showOn && <ShowOnPanels design={showOn} panels={panels} onClose={() => setShowOn(null)} />}

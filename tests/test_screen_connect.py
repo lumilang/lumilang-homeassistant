@@ -20,6 +20,7 @@ from custom_components.lumilang import connect_hints, controls, screen_connect, 
 from custom_components.lumilang.bindings import BindingSet, Shape, async_values, parse_bindings, shape_of
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.files import SCREENS_DIR
+from custom_components.lumilang.lumilang import LumiLangError, check_document
 from custom_components.lumilang.relay import RelayError
 
 from .conftest import fire, published
@@ -240,7 +241,9 @@ async def test_allowed_buttons_run_shaped_and_nothing_else_runs(hass, house, cli
     assert sent["lamp_level"] == 50
     assert side["connect"]["inputs"] == ["door", "lamp_level", "temp"]
     assert "door" in sent and sent["door"] is None, "a need left unconnected is missing, never its sample"
-    await tap(hass, "lamp")  # shown, not allowed
+    await tap(hass, "lamp")  # shown, not allowed: the panel says so
+    hass.config_entries.async_entries(DOMAIN)[0].runtime_data.asks.end()
+    await hass.async_block_till_done()
     await tap(hass, "other")
     await tap(hass, "lamp_set", value=40)
     assert ran(calls) == [("light.turn_on", {"entity_id": "light.bedroom", "brightness": 102})]
@@ -258,6 +261,8 @@ async def test_a_changed_device_stops_its_button_and_raises_a_repair(hass, house
     await panel_entry.runtime_data.async_show_file("night.lumi.json")
     await tap(hass, "lamp")
     assert not ran(calls)
+    panel_entry.runtime_data.asks.end()
+    await hass.async_block_till_done()
     issue = ir.async_get(hass).async_get_issue(DOMAIN, f"buttons_stopped.{panel_entry.entry_id}")
     assert issue is not None and issue.translation_placeholders["buttons"] == "lamp"
     again = (await ws(client, "connect_check", file="night.lumi.json", panel_id="disp-b2"))["result"]
@@ -457,3 +462,99 @@ async def test_a_lamp_that_is_off_reads_zero_without_a_scale(hass):  # HA-145
     bound = BindingSet(hass, parse_bindings(hass, {"level": "light.a.brightness"}), lambda _c: None, (480, 480))
     assert bound.async_start()["level"] == 0
     bound.async_stop()
+
+
+async def test_what_does_nothing_is_dimmed_and_says_so_when_tapped(  # HA-144
+    hass, full_home, client, calls, mqtt_mock
+):
+    mapping = {"values": {"lamp_level": "light.kitchen"}, "controls": {"lamp.dim": "light.kitchen.brightness"}}
+    sent = await ws(
+        client, "connect", document=LOUNGE_TEXT, panel_id="disp-b2", name="Lounge", mapping=mapping, allow=["lamp.dim"]
+    )
+    assert sent["success"], sent
+    doc = json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0])
+    nodes = {n.get("id") or n.get("text"): n for row in doc["root"]["children"] for n in row["children"]}
+    faded = {"opacity": 40}
+    assert nodes["door"]["style"] == faded and nodes["more"]["style"] == faded, "a button nobody allowed"
+    assert nodes["Heating {set_temp} °C"]["style"] == faded, "a value nothing feeds"
+    assert "style" not in nodes["dim"] and "style" not in nodes["{lamp_level} %"], "what is connected is as designed"
+    before = len(ran(calls))
+    await tap(hass, "entrance.unlock", doc="lounge")
+    asked = json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0])
+    assert asked["id"] == "ha.ask" and "Connect this button" in json.dumps(asked) and len(ran(calls)) == before
+    await client.send_json_auto_id({"type": f"{DOMAIN}/panels/list"})
+    (row,) = [r for r in (await client.receive_json())["result"]["panels"] if r["panel_id"] == "disp-b2"]
+    assert row["connect"] == {"waiting": 0, "idle": 2}, "Displays counts the buttons shown dimmed"
+
+
+async def test_a_long_label_is_read(hass):  # HA-145
+    text = "Rooms " + " ".join(f"{{t{n}}} °C" for n in range(8000))
+    started = time.monotonic()
+    keys, _ = connect_hints.read({"lumilang": 1, "root": {"type": "label", "id": "all", "text": text}})
+    assert time.monotonic() - started < 2
+    root = {"type": "col", "children": [{"type": "label", "text": text}]}
+    keys, _ = connect_hints.read({"lumilang": 1, "root": root})
+    assert time.monotonic() - started < 4 and keys["t7999"]["unit"] == "°C"
+
+
+def test_only_what_does_nothing_is_dimmed():  # HA-145
+    def button(nid, action):
+        return {"type": "button", "id": nid, "on": {"tap": action}}
+
+    kids = [button("a", {"nav": "settings"}), button("b", {"emit": {"$": ".verb"}}), button("c", {"emit": "no"})]
+    kids += [{"type": "key", "id": "k1"}, {"type": "key", "id": "k2"}, {"type": "key", "id": "k3"}]
+    key = {"root": {"type": "button", "text": "Go", "on": {"tap": {"emit": "go"}}}}
+    document = {"components": {"key": key}, "root": {"type": "col", "children": kids}}
+    out, dead = connect_hints.mark(document, {"k2.go"}, set())
+    drawn = out["root"]["children"]
+    assert ["style" in n for n in drawn[:3]] == [False, False, True]
+    assert dead == {"no", "k1.go", "k3.go"}
+    assert drawn[4]["type"] == "key" and drawn[3]["type"] == drawn[5]["type"] != "key", "alike share a copy"
+    assert out["components"][drawn[3]["type"]]["root"]["style"] == {"opacity": 40}
+    assert document["components"] == {"key": key} and "style" not in key["root"]
+
+
+@pytest.mark.parametrize("held", [1, 12])
+def test_components_nest_only_so_far(held):  # HA-145
+    parts = [{"type": "again", "id": f"c{n}"} for n in range(held)]
+    again = {"root": {"type": "col", "children": parts}}
+    document = {"lumilang": 1, "id": "d", "components": {"again": again}, "root": parts[0]}
+    started = time.monotonic()
+    with pytest.raises(LumiLangError, match="nest deeper"):
+        check_document(document)
+    assert time.monotonic() - started < 1
+
+
+def test_components_are_written_out_only_so_often():  # HA-145
+    comps = {}
+    for n in range(6):
+        parts = [{"type": f"c{n + 1}", "id": f"i{k}"} for k in range(12)]
+        comps[f"c{n}"] = {"root": {"type": "col", "children": parts}}
+    comps["c6"] = {"root": {"type": "box"}}
+    document = {"lumilang": 1, "id": "d", "components": comps, "root": {"type": "c0", "id": "top"}}
+    with pytest.raises(LumiLangError, match="written out"):
+        check_document(document)
+
+
+@pytest.mark.parametrize(
+    ("body", "instances", "ids", "why"),
+    [(1, 2001, False, "more than 2000 times"), (200, 2000, True, "too large"), (1, 2001, True, "more than 2000 times")],
+)
+def test_what_components_write_out_is_bounded(body, instances, ids, why):  # HA-145
+    part = {"root": {"type": "col", "children": [{"type": "label", "text": "x"}] * body}}
+    parts = [{"type": "part", **({"id": f"i{n}"} if ids else {})} for n in range(instances)]
+    document = {"lumilang": 1, "id": "d", "components": {"part": part}, "root": {"type": "col", "children": parts}}
+    with pytest.raises(LumiLangError, match=why):
+        check_document(document)
+
+
+def test_copies_of_a_dimmed_component_add_only_so_much():  # HA-145
+    buttons = [{"type": "button", "id": f"k{n}", "on": {"tap": {"emit": f"v{n}"}}} for n in range(20)]
+    comps = {"keys": {"root": {"type": "col", "children": buttons}}}
+    parts = [{"type": "keys", "id": f"b{n}"} for n in range(200)]
+    document = {"lumilang": 1, "id": "d", "components": comps, "root": {"type": "col", "children": parts}}
+    live = {f"b{i}.v{j}" for i in range(200) for j in range(20) if (i >> j) & 1}  # every instance differs
+    out, dead = connect_hints.mark(document, live, set())
+    assert len(json.dumps(out)) < len(json.dumps(document)) + 2 * connect_hints.COPIES
+    assert all(n["type"] == "keys" or n["type"] in out["components"] for n in out["root"]["children"])
+    assert "b199.v19" in dead

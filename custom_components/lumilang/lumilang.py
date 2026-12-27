@@ -123,6 +123,46 @@ def _parsed(value: Any) -> dict[str, Any]:
     return doc
 
 
+# A document's components written out: how deep one may hold another, and how many instances in all.
+# What components write out: how deep they nest, how often one stands, and how many values their copies hold together
+# (a long text counting as one per 64 characters). Every walk over a written-out document costs as much.
+NESTED_COMPONENTS, INSTANCES, WRITTEN = 8, 2000, 200_000
+
+
+def bound_components(doc: dict[str, Any], times: int = 1) -> None:
+    """Refuse components that nest too deep, one inside itself among them, or write out too much: `times` the limits."""
+    comps = {k: c for k, c in (doc.get("components") or {}).items() if isinstance(c, dict)}
+    # A component: (the instances it writes out, the values they and it hold, how deep they nest)
+    sizes: dict[str, tuple[int, int, int]] = {}
+
+    def size(value: Any, depth: int) -> tuple[int, int, int, int]:
+        count = written = own = height = 0
+        waiting = [value]
+        while waiting:
+            x = waiting.pop()
+            own += 1 + (len(x) // 64 if isinstance(x, str) else 0)
+            if isinstance(x, dict):
+                name = x.get("type")
+                if isinstance(name, str) and name in comps:
+                    if name not in sizes and depth < NESTED_COMPONENTS:
+                        n, held, more, deep = size(comps[name].get("root"), depth + 1)
+                        sizes[name] = (n, held + more, deep)
+                    inner, held, deep = sizes.get(name, (0, 0, NESTED_COMPONENTS))
+                    count, written, height = count + 1 + inner, written + held, max(height, 1 + deep)
+                    if height > NESTED_COMPONENTS:
+                        raise LumiLangError(f"components: they nest deeper than {NESTED_COMPONENTS}")
+                    if count > times * INSTANCES:
+                        raise LumiLangError(f"components: written out more than {times * INSTANCES} times")
+                    if written > times * WRITTEN:
+                        raise LumiLangError("components: written out, they are too large")
+                waiting.extend(x.values())
+            elif isinstance(x, list):
+                waiting.extend(x)
+        return count, own, written, height
+
+    size({k: v for k, v in doc.items() if k != "components"}, 0)
+
+
 def check_document(doc: Any) -> None:
     """Refuse a document whose structure no panel accepts."""
     if not isinstance(doc, dict):
@@ -149,6 +189,7 @@ def check_document(doc: Any) -> None:
     comps = {k: c for k, c in (doc.get("components") or {}).items() if isinstance(c, dict)}
     roots += [(f"layers/{n}/root", x.get("root")) for n, x in enumerate(layers)]
     roots += [(f"components/{k}/root", c.get("root")) for k, c in comps.items()]
+    bound_components(doc)
     for path, node in roots:
         # A component's ids are scoped by each instance's, so they are unique within its body only.
         in_component = path.startswith("components/")

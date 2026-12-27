@@ -1080,6 +1080,35 @@ describe("the editor", () => {
     expect(touches).toContainEqual([120, 80, true]);
   });
 
+  it.each([["a control's", ["pressed"], false], ["the page's", [], true]])("Try it takes a sideways drag as %s by what the renderer marks pressed", async (_whose, state, turns) => {
+    const bundle = `file://${__dirname}/fake-bundle/`;
+    const { touches } = await import(/* @vite-ignore */ `${bundle}panel.js`);
+    let say: ((leaf: string, payload: string) => void) | null = null;
+    const emit = vi.fn(async (_leaf: string, _payload: string) => {});
+    const api = { ...nativeApi({ designs: [kitchen] }), tryIt: async (_i: unknown, onMessage: (l: string, p: string) => void) => { say = onMessage; return { stop() {}, emit }; } };
+    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
+    await drawn(2);
+    fireEvent.click(screen.getByRole("button", { name: /Try it/ }));
+    await waitFor(() => expect(say).toBeTruthy());
+    const canvas = document.querySelector("canvas.render") as HTMLCanvasElement;
+    await waitFor(() => expect((canvas as any)._panel).toBeTruthy());
+    // The slider's box is elsewhere: only what the renderer marks says whose the press is.
+    const boxes = [{ type: "slider", state, x: 0, y: 200, w: 480, h: 40 }];
+    act(() => say!("dn/lumilang/doc", JSON.stringify({ lumilang: 1, id: "d", on: { swipe: { left: { emit: "page.next" } } }, boxes })));
+    const rect = { left: 0, top: 0, right: 480, bottom: 320, width: 480, height: 320, x: 0, y: 0, toJSON() {} } as DOMRect;
+    for (const el of [canvas, canvas.parentElement!, canvas.parentElement!.parentElement!]) vi.spyOn(el, "getBoundingClientRect").mockReturnValue(rect);
+    canvas.setPointerCapture = () => {};
+    touches.length = 0;
+    const at = { pointerId: 1, isPrimary: true, button: 0, buttons: 1, pointerType: "touch", clientY: 100 };
+    fireEvent.pointerDown(canvas, { ...at, clientX: 400 });
+    fireEvent.pointerMove(canvas, { ...at, clientX: 100 });
+    fireEvent.pointerUp(canvas, { ...at, clientX: 100, buttons: 0 }); // over before any frame has read the press
+    await new Promise((r) => setTimeout(r, 300));
+    expect(touches.some(([x]: number[]) => x === -1000)).toBe(turns);
+    expect(touches.at(-1)![2]).toBe(false);
+    expect(emit.mock.calls.some(([, payload]) => payload.includes("page.next"))).toBe(turns);
+  });
+
   it("Try it names what a tap would run instead of running it", async () => {
     const hass = fakeHass();
     const callService = vi.fn();

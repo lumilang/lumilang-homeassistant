@@ -32,7 +32,7 @@ export function fitText(spec: ConnectValue | ConnectControl | undefined): string
 }
 
 export function ConnectSheet({ source, panels, onClose, onDone }: { source: ConnectSource | null; panels: Panel[]; onClose: () => void; onDone?: () => void }) {
-  const { t, api, boards, toast } = useApp();
+  const { t, api, boards, toast, hass } = useApp();
   const [text, setText] = useState("");
   const pasted = source === null;
   const from: ConnectSource | null = pasted ? (text.trim() ? { document: text } : null) : source;
@@ -45,6 +45,9 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ bad: boolean; text: string } | null>(null);
   const asked = useRef("");
+
+  // What the devices in use say now: the preview and each "Now" follow them while the sheet is open.
+  const now = Object.values(mapping?.values ?? {}).map((v) => hass?.states[entityOf(v)]).map((s) => s && [s.state, s.attributes]);
 
   useEffect(() => {
     if (!from || !api.connectCheck) return;
@@ -62,7 +65,7 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
       }).catch((e) => !gone && (setCheck(null), setError(e?.message ?? String(e))));
     }, CHECK_MS);
     return () => { gone = true; clearTimeout(id); };
-  }, [JSON.stringify(from), panel, JSON.stringify(mapping), touched]);
+  }, [JSON.stringify(from), panel, JSON.stringify(mapping), touched, JSON.stringify(now)]);
 
   /** A new document: what was mapped for the last one is dropped, and Home Assistant proposes again. */
   const paste = (value: string) => { setText(value); setMapping(null); setTouched(false); };
