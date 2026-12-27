@@ -783,12 +783,12 @@ requirements:
     projects: [ha]
     text: requirements/HA-118.md
 
-  - id: HA-131
+  - id: HA-143
     title: "When the time stays at the top of a screen after its clock tiles are removed, the editor says it is the header and where it is turned off"
     status: next
     kind: capability
     projects: [ha]
-    text: requirements/HA-131.md
+    text: requirements/HA-143.md
 
   - id: HA-132
     title: "A widget tile in the editor offers only what that widget can do"
