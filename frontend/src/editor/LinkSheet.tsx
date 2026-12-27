@@ -155,7 +155,9 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
   }, [unsettled]);
   useEffect(() => {
     setCurrent(false); // the list stays while the new one is read; connecting waits for it
-    api.linkPreview?.(withDesign ? designId : null, consent).then((s) => { setShown(s); setCurrent(true); }).catch((e) => setError(e.message));
+    let last = true; // an answer to an earlier choice is not the list to connect with
+    api.linkPreview?.(withDesign ? designId : null, consent).then((s) => { if (last) { setShown(s); setCurrent(true); } }).catch((e) => last && setError(e.message));
+    return () => { last = false; };
   }, [withDesign, consent]);
   const signedIn = status?.signed_in ?? null, account = status?.account_state ?? null;
   const full = open.length >= (status?.max ?? 4);
@@ -201,12 +203,12 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
     try { toast(t("link.caught_up", { n: String(await api.linkCatchUp!(id)) })); refresh(); } catch (e: any) { setError(e.message); }
   };
   const domainTitle = useDomainTitles(hass, shown?.domains.map((d) => d.domain) ?? []);
-  const boxes = (shown: LinkPreview) => (
+  const boxes = (shown: LinkPreview, wanted: LinkConsent) => (
     <div class="consent">
       <p>{t("link.shares")}{!compact && ` ${t("link.shares_later")}`}</p>
       <ul class="plain">
         {shown.domains.map((d) => (
-          <li><label><input type="checkbox" checked={d.ticked} onChange={(e) => setConsent({ ...shown.consent, domains: toggle(shown.consent.domains, d.domain, (e.target as HTMLInputElement).checked) })} /> {domainTitle(d.domain)} ({d.count})</label></li>
+          <li><label><input type="checkbox" checked={wanted.domains.includes(d.domain)} onChange={(e) => setConsent({ ...wanted, domains: toggle(wanted.domains, d.domain, (e.target as HTMLInputElement).checked) })} /> {domainTitle(d.domain)} ({d.count})</label></li>
         ))}
       </ul>
       {shown.safety.length > 0 && (
@@ -214,13 +216,13 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
           <p>{t("link.safety")}</p>
           <ul class="plain">
             {shown.safety.map((d) => (
-              <li><label><input type="checkbox" checked={d.ticked} onChange={(e) => setConsent({ ...shown.consent, safety: toggle(shown.consent.safety, d.group, (e.target as HTMLInputElement).checked) })} /> {d.group} ({d.count})</label></li>
+              <li><label><input type="checkbox" checked={wanted.safety.includes(d.group)} onChange={(e) => setConsent({ ...wanted, safety: toggle(wanted.safety, d.group, (e.target as HTMLInputElement).checked) })} /> {d.group} ({d.count})</label></li>
             ))}
           </ul>
         </>
       )}
-      <label><input type="checkbox" checked={shown.consent.names} onChange={(e) => setConsent({ ...shown.consent, names: (e.target as HTMLInputElement).checked })} /> {t("link.names")}</label>
-      <label><input type="checkbox" checked={shown.consent.areas} onChange={(e) => setConsent({ ...shown.consent, areas: (e.target as HTMLInputElement).checked })} /> {t("link.areas")}</label>
+      <label><input type="checkbox" checked={wanted.names} onChange={(e) => setConsent({ ...wanted, names: (e.target as HTMLInputElement).checked })} /> {t("link.names")}</label>
+      <label><input type="checkbox" checked={wanted.areas} onChange={(e) => setConsent({ ...wanted, areas: (e.target as HTMLInputElement).checked })} /> {t("link.areas")}</label>
       <p class="muted">{t("link.never")}</p>
       <details>
         <summary>{t("link.exact")}</summary>
@@ -296,7 +298,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
         <details class="link-more" open={!compact}>
           <summary>{t("link.change")}</summary>
           {open.some((a) => !waits(a)) && <p role="note">{t("link.change.connected")}</p>}
-          {boxes(shown)}
+          {boxes(shown, { ...shown.consent, ...consent })}
         </details>
       )}
 

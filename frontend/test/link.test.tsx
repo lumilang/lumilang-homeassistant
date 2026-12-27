@@ -252,6 +252,30 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     await waitFor(() => expect(connect().disabled).toBe(false));
   });
 
+  it("keeps two quick choices, and connects with the list of the last one only (HA-80)", async () => {
+    const answers: ((p: any) => void)[] = [];
+    const linkPreview = vi.fn().mockResolvedValueOnce(PREVIEW).mockImplementation(() => new Promise((r) => answers.push(r)));
+    const linkCreate = vi.fn().mockRejectedValue(new Error("enough"));
+    mount(status({ signed_in: SIGNED_IN }), { linkPreview, linkCreate }, "en", true);
+    const box = async (name: RegExp) => (await screen.findByLabelText(name)) as HTMLInputElement;
+    fireEvent.click(await box(/lock \(2\)/));
+    await waitFor(() => expect(linkPreview).toHaveBeenCalledTimes(2));
+    expect((await box(/lock \(2\)/)).checked).toBe(true);
+    const names = !PREVIEW.consent.names;
+    fireEvent.click(await box(/names/i));
+    await waitFor(() => expect(linkPreview).toHaveBeenCalledTimes(3));
+    expect(linkPreview.mock.calls[2][1]).toMatchObject({ names, safety: ["lock"] });
+    answers[0]({ ...PREVIEW, sha: "first" });
+    await new Promise((r) => setTimeout(r));
+    const connect = () => screen.getByText("Connect my assistant").closest("button") as HTMLButtonElement;
+    expect(connect().disabled).toBe(true);
+    answers[1]({ ...PREVIEW, consent: linkPreview.mock.calls[2][1], sha: "last" });
+    await waitFor(() => expect(connect().disabled).toBe(false));
+    fireEvent.click(connect());
+    await waitFor(() => expect(linkCreate).toHaveBeenCalledTimes(1));
+    expect(linkCreate.mock.calls[0].slice(1, 3)).toEqual([linkPreview.mock.calls[2][1], "last"]);
+  });
+
   it("offers to catch up on versions a missed push left out", async () => {
     const api = mount(status({ state: "online", assistants: [assistant({ missed: 2 })] }), { linkCatchUp: vi.fn(async () => 2) });
     await screen.findByText(/2 assistant versions were missed while Home Assistant was offline/);
