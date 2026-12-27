@@ -43,11 +43,12 @@ def supported(panel: DisplayPanel) -> bool:
 
 
 def timeouts(panel: DisplayPanel) -> tuple[int, int] | None:
-    """The dim and off timers in seconds as the panel last reported them (0: never), or None."""
+    """The dim and off timers in seconds as the panel last reported them (0: never), or None. Health carries
+    `timeouts` as [dim, off, held seconds]."""
     value = (panel.data.health or {}).get("timeouts")
     if (
         isinstance(value, list)
-        and len(value) == 2
+        and len(value) >= 2
         and all(isinstance(v, int) and not isinstance(v, bool) for v in value)
     ):
         return value[0], value[1]

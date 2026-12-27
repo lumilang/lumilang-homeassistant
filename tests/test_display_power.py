@@ -20,7 +20,7 @@ OFF = "number.kitchen_panel_off_after"
 SCREEN = "switch.kitchen_panel_display"
 PRESENCE = "switch.kitchen_panel_wake_on_presence"
 OLD_HEALTH = {"version": "0.1.2", "up_ms": 5000, "present": "dim", "present_s": 4}  # released firmware: no DISPLAY
-NEW_HEALTH = {**OLD_HEALTH, "present": "active", "timeouts": [60, 180], "held_s": 0}
+NEW_HEALTH = {**OLD_HEALTH, "present": "active", "timeouts": [60, 180, 0]}
 
 
 @pytest.fixture(autouse=True)
