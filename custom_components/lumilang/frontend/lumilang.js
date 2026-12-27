@@ -1,5 +1,14 @@
 /* LumiLang's browser panel: the sidebar page (/lumilang?panel=<id>) and the dashboard card.
  * panel.js, wasi.js and render.wasm come from HA at the firmware version it names (lumilang/virtual/bundle). */
+/* The LumiLang mark as an icon set, `lumilang:logo`, for the Displays sidebar entry (HA-118): every page loads this
+ * module, so the set is there before the sidebar asks. The small mark (L and firefly) of lumilang/private-brand 0015. */
+const MARK = "M12 8H44V43C33.51 43 25 51.51 25 62C25 72.49 33.51 81 44 81C54.49 81 63 72.49 63 62H90V92H12Z"
+    + "M55 62C55 68.08 50.08 73 44 73C37.92 73 33 68.08 33 62C33 55.92 37.92 51 44 51C50.08 51 55 55.92 55 62Z";
+window.customIcons = window.customIcons || {};
+window.customIcons.lumilang = {
+    getIcon: async (name) => (name === "logo" ? { path: MARK, viewBox: "1 0 100 100" } : undefined),
+    getIconList: async () => [{ name: "logo", keywords: ["lumilang", "displays"] }],
+};
 const KEY = "lumilang_panel_id";
 const WS = { connect: "lumilang/virtual/connect", publish: "lumilang/virtual/publish",
     mirror: "lumilang/virtual/mirror", bundle: "lumilang/virtual/bundle", resend: "lumilang/panels/resend" };
