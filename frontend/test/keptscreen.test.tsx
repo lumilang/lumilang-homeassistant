@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Panel } from "../src/api/types";
 import { App } from "../src/context";
 import { ChangeDesign, PanelRow } from "../src/home/PanelRow";
+import { DisplaysApp } from "../src/App";
+import { fakeHass, nativeApi } from "./fixtures";
 import { translator } from "../src/i18n";
 
 afterEach(cleanup);
@@ -103,5 +105,15 @@ describe("what a choice says, and what an answer means (HA-121)", () => {
     const { api } = mount({ ...PANEL, file: null, status: "offline" });
     fireEvent.click(await option(/Kitchen/));
     await waitFor(() => expect(api.assign).toHaveBeenCalledWith("d1", ["p1"], false));
+  });
+});
+
+describe("a kept screen is listed under Displays (HA-82)", () => {
+  it("has a card with its name, where it came from and the panel showing it", async () => {
+    const api = Object.assign(nativeApi({ panels: [{ ...PANEL }] }), { listScreens: vi.fn(async () => [{ file: "blinds.lumi.json", origin: "assistant" as const }]) });
+    render(<DisplaysApp hass={fakeHass()} api={api} narrow={false} path="" navigate={() => {}} />);
+    const card = await screen.findByRole("button", { name: "Open blinds" });
+    expect(card.textContent).toContain("Kept from your assistant");
+    expect(card.textContent).toContain("Hall");
   });
 });

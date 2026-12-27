@@ -49,7 +49,8 @@
     "path.": "Connect your own AI: one step at a time (sign in, connect, waiting for the assistant, connected); every other option is under More options.",
     "connect.": "Connecting a screen made elsewhere (lumilang.ai, an AI, a file) to the person's own Home Assistant devices: each need of the screen gets a device, each button the control it runs; buttons run only once the person allowed them.",
     "connect.ctl.": "In the list of what a button may do, after the device's name: one action, short.",
-    "connect.attr.": "Which number of a device a value on the screen reads: a short noun."
+    "connect.attr.": "Which number of a device a value on the screen reads: a short noun.",
+    "size.": "The dialog that changes a display's screen size and type."
   },
   "keys": {
     "board.glass": "A screen size; {cm} centimetres and {inch} inches. Keep the inch sign.",
@@ -66,7 +67,7 @@
     "home.back": "The back button from the panels page to the list of displays.",
     "design.card.none": "On a display's card: it is drawn in the browser only.",
     "names.will_be": "Shown under a name field as the person types a name another display already has.",
-    "board.name_default": "The name a new display gets when none is typed and it has no room.",
+    "board.name_default": "The name a new display gets when none is typed and it has no room: its screen's diagonal in inches.",
     "board.custom": "A card for a display of the person's own size: width, height and dpi typed in.",
     "setup.start": "A heading over the promoted store designs and the AI card, before the plain layouts.",
     "featured.house3d": "A promoted store design: the home drawn as a small 3D house with its rooms lit.",
@@ -143,7 +144,17 @@
     "assist.ask_body": "Body of that dialog; {action} is Home Assistant's technical action name.",
     "assist.ask_ok": "The dialog's button that runs the action.",
     "assist.preview_note": "Under the screen while it is previewed on a real panel: taps on the panel do nothing during a preview.",
-    "assist.panel_offline": "Under the screen: the picked panel is offline and cannot show a preview."
+    "assist.panel_offline": "Under the screen: the picked panel is offline and cannot show a preview.",
+    "names.of_two": "A default display name made of two kinds of device on it.",
+    "names.of_more": "A default display name: the first two kinds of device on it, and more.",
+    "names.kind.lights": "Kinds of device (names.kind.*), used to build a default display name.",
+    "names.of_one": "A default display name made of one kind of device.",
+    "size.button": "The editor bar's button: its accessible name, with the screen's pixels.",
+    "size.copy": "Copy the display for another screen size.",
+    "size.on_panel": "Shown when a panel shows the display, whose own screen size is used.",
+    "claim.listed": "After keeping a screen: where to find it.",
+    "claim.show_list": "Button to the Displays page.",
+    "panel.pick_body": "Lead line of the dialog that picks a design for a panel."
   },
   "placeholders": {
     "attribute": "an entity attribute's name, as Home Assistant names it (pressure)",

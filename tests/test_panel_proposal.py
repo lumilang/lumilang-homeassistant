@@ -141,7 +141,7 @@ async def test_a_panel_is_called_by_what_it_announces(hass):
     assert await label(board="dlc35010r") == 'CrowPanel ESP32 Terminal 3.5"'
     assert await label() == 'ESP32S3 7.5"', "a board outside the catalogue: model and size, 800x480 at 124 dpi"
     assert await label(board=None, display=None) == "ESP32S3"
-    assert await label(board=None, model=None, display=None) == "Display panel"
+    assert await label(board=None, model=None, display=None) == "LumiLang panel"
 
 
 async def test_an_ignored_panel_picked_by_hand_is_added(hass, mqtt_mock):

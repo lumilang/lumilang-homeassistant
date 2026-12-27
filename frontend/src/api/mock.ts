@@ -127,7 +127,7 @@ export function mockApi(opts: {
     seed: async (theme) => {
       if (seeded || designs.length) { seeded = true; return wait(null); }
       seeded = true;
-      const d: Design = { id: newId(), name: unique("Virtual display"), board: DEFAULT_BOARD, area_id: null, rev: 1, pages: [{ tiles: [{ tile: "clock" }] }], panels: [], ...(theme === "ha_light" || theme === "ha_dark" ? { theme } : {}) };
+      const d: Design = { id: newId(), name: unique("Clock (sample)"), board: DEFAULT_BOARD, area_id: null, rev: 1, pages: [{ tiles: [{ tile: "clock" }] }], panels: [], ...(theme === "ha_light" || theme === "ha_dark" ? { theme } : {}) };
       designs.push(d);
       changed();
       return wait(d);

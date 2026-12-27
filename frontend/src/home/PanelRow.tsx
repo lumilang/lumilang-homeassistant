@@ -1,3 +1,4 @@
+import { FileThumb } from "./ScreenCards";
 import { useEffect, useState } from "preact/hooks";
 import { NoReport, type Design, type Panel, type ScreenFile, type Tile } from "../api/types";
 import { useApp } from "../context";
@@ -153,6 +154,7 @@ export function ChangeDesign({ panel, designs, onClose, onPick, onConnect }: { p
   const mark = (on: boolean, id: string) => <Icon name={busy === id ? "clock-outline" : on ? "check-circle" : "tablet-dashboard"} />;
   return (
     <Dialog title={title} onClose={onClose}>
+      <p class="muted" style={{ marginTop: 0 }}>{t("panel.pick_body", { panel: panel.name })}</p>
       {err && <div class="alert err" role="alert" style={{ marginBottom: 12 }}><Icon name="alert-circle-outline" /><span class="grow">{t("panel.pick_failed", { panel: panel.name, reason: err })}</span></div>}
       <div class="findings" role="listbox" aria-label={title} aria-busy={busy !== null}>
         {roomName || !panel.device_id ? (
@@ -188,7 +190,8 @@ export function ChangeDesign({ panel, designs, onClose, onPick, onConnect }: { p
           const row = (
             <button class="finding" role="option" aria-selected={panel.file === file} onClick={() => show(`file:${file}`, () => api.assignScreen!(file, [panel.panel_id], wait))}>
               {mark(panel.file === file, `file:${file}`)}
-              <span><span>{screenName(file)}</span><small class="fine" style={{ display: "block" }}>{t(FROM[origin])}</small></span>
+              <span class="grow"><span>{screenName(file)}</span><small class="fine" style={{ display: "block" }}>{t(FROM[origin])}</small></span>
+              {board && <span class="pthumb" aria-hidden="true"><FileThumb file={file} board={board} size={96} /></span>}
             </button>
           );
           // A store design is mapped again on its own sheet (Re-map devices); any other file can be connected here.
@@ -204,6 +207,33 @@ export function ChangeDesign({ panel, designs, onClose, onPick, onConnect }: { p
             <span><span>{t("panel.pick_devices")}</span><small class="fine" style={{ display: "block" }}>{t("panel.pick_devices_hint")}</small></span>
           </button>
         )}
+      </div>
+    </Dialog>
+  );
+}
+
+/** Which panels show a screen file, from its card on Home. */
+export function ShowFileOnPanels({ file, panels, onPanels, onClose }: { file: string; panels: Panel[]; onPanels: (p: Panel[]) => void; onClose: () => void }) {
+  const { t, api, toast, hass } = useApp();
+  const lang = hass.locale?.language ?? hass.language;
+  const title = t("design.show_on_title", { name: screenName(file) });
+  return (
+    <Dialog title={title} onClose={onClose} footer={<button class="btn" onClick={onClose}>{t("common.close")}</button>}>
+      <div class="findings" role="listbox" aria-label={title} aria-multiselectable="true">
+        {panels.map((p) => (
+          <button class="finding" role="option" aria-selected={p.file === file} onClick={async () => {
+            try {
+              if (p.file === file) await api.unassign([p.panel_id]);
+              else onPanels(await api.assignScreen!(file, [p.panel_id]));
+              onPanels(await api.listPanels());
+            } catch (e: any) {
+              toast(t("common.error", { reason: e?.message ?? String(e) }));
+            }
+          }}>
+            <Icon name={p.file === file ? "check-circle" : "tablet-dashboard"} />
+            <span><span>{p.name}</span><small class="fine" style={{ display: "block" }}>{statusLine(p, t, lang)}</small></span>
+          </button>
+        ))}
       </div>
     </Dialog>
   );

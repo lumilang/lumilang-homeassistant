@@ -1,4 +1,3 @@
-import { isCustom, productBoards } from "../model/boards";
 import { useState } from "preact/hooks";
 import { LookSegment } from "../setup/LookSegment";
 import { PROPOSED } from "../setup/model";
@@ -211,15 +210,15 @@ export interface InspectorProps {
   /** The person's own themes, offered beside the built-in looks; `onThemes` opens Themes. */
   themes?: CustomTheme[];
   onThemes?: () => void;
-  /** Another board for the design (the editor turns the glass back to its first screen). */
-  onBoard?: (id: string) => void;
+  /** Opens the size and type of the glass (SizeDialog). */
+  onSize?: () => void;
 }
 
 /** The widgets a tile can be without an entity (setup/model.ts PROPOSED), named by `setup.tile.<kind>`. */
 const WIDGET_NAMES: readonly string[] = PROPOSED;
 
 export function Inspector(p: InspectorProps) {
-  const { t, hass, boards } = useApp();
+  const { t, hass } = useApp();
   const issueTitle = useIssueTitle(); // "Needs attention" says which repair, as the Displays page does
   const g = p.grid ?? gridFor(p.board, p.design.header);
   if (!p.selected) {
@@ -227,6 +226,15 @@ export function Inspector(p: InspectorProps) {
     return (
       <div>
         <h3>{t("inspector.design")}</h3>
+        {p.onSize && (
+          <div class="fld">
+            <span class="lbl">{t("size.title")}</span>
+            <div class="row wrap">
+              <span class="grow">{p.board.name} · {p.board.w} × {p.board.h}</span>
+              <button class="btn out" id="df-d-board" onClick={p.onSize}>{t("size.change")}</button>
+            </div>
+          </div>
+        )}
         <div class="fld">
           <label for="df-d-theme">{t("inspector.theme")}</label>
           <select id="df-d-theme" value={p.design.theme ?? "ha"} onChange={(e) => p.onDesign({ theme: (e.target as HTMLSelectElement).value })}>
@@ -291,15 +299,6 @@ export function Inspector(p: InspectorProps) {
         ))}
         <details class="more">
           <summary>{t("inspector.more")}</summary>
-          {p.onBoard && (
-            <div class="fld">
-              <label for="df-d-board">{t("editor.board")}</label>
-              <select id="df-d-board" value={p.design.board} onChange={(e) => p.onBoard!((e.target as HTMLSelectElement).value)}>
-                {productBoards(boards).map((b) => <option value={b.id}>{b.name}</option>)}
-                {isCustom(p.design.board) && <option value={p.design.board}>{t("board.custom")}: {p.board.name}</option>}
-              </select>
-            </div>
-          )}
           <div class="fld">
             <label for="df-d-look">{t("look.title")}</label>
             <LookSegment id="df-d-look" value={p.design.look} onPick={(look) => p.onDesign({ look: look === "standard" ? undefined : look })} />

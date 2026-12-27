@@ -23,6 +23,7 @@ import { AssistHistory } from "./AssistHistory";
 import { LinkSheet } from "./LinkSheet";
 import { Canvas, type CanvasApi, type DropTarget } from "./Canvas";
 import { CompareSheet } from "./CompareSheet";
+import { SizeDialog } from "./SizeDialog";
 import { beginDrag } from "./drag";
 import { Inspector } from "./Inspector";
 import { Palette } from "./Palette";
@@ -155,6 +156,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const [history, setHistory] = useState(false);
   const [panels, setPanels] = useState<Panel[]>([]);
   const [compare, setCompare] = useState(false);
+  const [sizing_, setSizeOpen] = useState(false);
   const [install, setInstall] = useState(false);
   // The person's own themes (themes/subscribe), and Themes open over the editor.
   const [themes, setThemes, themesRef] = useLive<CustomTheme[]>([]);
@@ -1020,6 +1022,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); else if (e.key === "Escape") { setTyped(null); (e.target as HTMLInputElement).blur(); } }} />
           {typed?.trim() && isTaken(typed, others) && <span id="df-rename-hint" class="nm-hint" role="status">{t("names.will_be", { name: freeName(typed, others) })}</span>}
         </span>
+        {/* The glass's size and type, in words and one press from changing them. */}
+        <button class="btn text tb size-btn" title={t("size.title")} aria-label={t("size.button", { w: board.w, h: board.h })} onClick={() => setSizeOpen(true)}>
+          <Icon name="tablet-dashboard" /><span>{board.w} × {board.h}</span>
+        </button>
         <span class="grow" />
         {/* Undo, Redo and AI stay in view at every width; the rest is one ⋮ away, so the bar never runs off the screen.
             The board and the layout are the Screen inspector's (with the theme), not the bar's. */}
@@ -1161,7 +1167,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             onRemove={() => sel != null && removeAt(sel)}
             onDesign={(patch) => edit((d) => ops.patchDesign(d, patch))}
             clockGone={clockGone && sel == null && !flat.some((x) => x.tile === "clock")}
-            onBoard={(id) => { edit((d) => ops.patchDesign(d, { board: id })); setSub(0); }}
+            onSize={() => setSizeOpen(true)}
             page={page}
             onPageLayout={(layout) => { edit((d) => ops.setPageLayout(d, page, layout)); setSub(0); }}
             onPageTitle={(title) => { if (title !== (design.pages[page]?.title ?? "")) edit((d) => ops.renamePage(d, page, title)); }}
@@ -1263,6 +1269,17 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           }}
         />
       )}
+      {sizing_ && <SizeDialog value={design.board} drawn={board} shownOn={panels.filter((p) => p.design_id === design.id).map((p) => p.name)}
+        onClose={() => setSizeOpen(false)}
+        onUse={(b) => { edit((d) => ops.patchDesign(d, { board: b })); setSub(0); setSizeOpen(false); }}
+        onCopy={async (b) => {
+          setSizeOpen(false);
+          try {
+            const made = await api.createDesign({ name: freeName(design.name, [design.name, ...others]), board: b, area_id: design.area_id });
+            await api.updateDesign(made.id, made.rev, { ...design, id: made.id, rev: made.rev, name: made.name, board: b, panels: [] });
+            navigate(`/design/${made.id}`);
+          } catch (e: any) { toast(t("common.error", { reason: e?.message ?? String(e) })); }
+        }} />}
       {compare && <CompareSheet design={design} page={page} onClose={() => setCompare(false)} onUse={(b) => { edit((d) => ops.patchDesign(d, { board: b })); setSub(0); setCompare(false); }} />}
       {studio && (
         <ThemeStudio design={design} board={board} page={want} themes={themes} panels={panels} openId={idOf(design.theme)} onClose={() => setStudio(false)}

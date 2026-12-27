@@ -196,9 +196,9 @@
     "by": "legacy"
   },
   "panel.pick_title": {
-    "sha": "1295c5d716fc",
+    "sha": "d23687fddd8c",
     "review": "machine",
-    "by": "legacy"
+    "by": "claude-sonnet-5-6"
   },
   "panel.pick_room": {
     "sha": "75fc0a402b09",
@@ -3351,9 +3351,9 @@
     "by": "claude-opus-5-5"
   },
   "board.name_default": {
-    "sha": "34e108c0896d",
+    "sha": "24d2906d6830",
     "review": "machine",
-    "by": "claude-opus-5-5"
+    "by": "claude-sonnet-5-6"
   },
   "board.custom": {
     "sha": "494ca78f7374",
@@ -6919,6 +6919,116 @@
   },
   "connect.idle": {
     "sha": "f7d87c66da75",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "names.kind.lights": {
+    "sha": "18786940ec53",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "names.kind.switches": {
+    "sha": "3b1e802e312d",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "names.kind.climate": {
+    "sha": "b56901697f36",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "names.kind.covers": {
+    "sha": "043aba8af9cb",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "names.kind.security": {
+    "sha": "8f6fb4eb7f42",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "names.kind.media": {
+    "sha": "d357175cfe89",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "names.kind.scenes": {
+    "sha": "160c0535e5c3",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "names.kind.sensors": {
+    "sha": "76140e34f635",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "names.kind.clock": {
+    "sha": "93ff9273de4b",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "names.kind.energy": {
+    "sha": "f2fcd3f7dcca",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "names.of_one": {
+    "sha": "460c3a932116",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "names.of_two": {
+    "sha": "6712dae9f34d",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "names.of_more": {
+    "sha": "221f46b18d79",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "panel.pick_body": {
+    "sha": "345593851b0f",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "claim.listed": {
+    "sha": "4b650c2fec8c",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "claim.show_list": {
+    "sha": "d935e504a091",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "size.title": {
+    "sha": "993bbf4d6fc1",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "size.change": {
+    "sha": "c0bf75bd78bf",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "size.use": {
+    "sha": "850521fcfc15",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "size.copy": {
+    "sha": "b9694ebd0654",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "size.on_panel": {
+    "sha": "0adea429928a",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "size.button": {
+    "sha": "091ef370d84c",
     "review": "machine",
     "by": "claude-sonnet-5-6"
   }
