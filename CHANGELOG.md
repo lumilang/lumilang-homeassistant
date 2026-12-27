@@ -41,6 +41,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - A panel on LumiLang's own broker no longer brings a warning that Home Assistant's MQTT integration is missing.
 - The store says why a design cannot be shown, and what to do when no store is set. It showed blank panels or one grey line.
 - Checking and drawing an AI-made screen keeps working with an MCP server that asks for a sign-in: the integration then uses the address without an account.
+- A panel you had connected to your own MQTT server and that now shows a pairing code gets a card that asks for the code. Its old card stayed, had no field for the code and kept the new one out. Back on your server, the panel is offered again there.
 - A store design shows an input you connected to nothing as missing, no longer with the design's sample value as if it were a reading of your home (HA-76). What only the design's own controls write, such as a view switch, still starts as the design says. Designs installed with 0.3.0 follow after the update; until then they keep showing the samples.
 - A browser panel no longer asks for a file the integration does not ship (`draw_mode.js`, a 404 in the console at every start).
 - Choosing a panel model shows no price while only one model has one.

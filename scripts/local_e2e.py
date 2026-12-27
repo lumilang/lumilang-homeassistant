@@ -14,6 +14,7 @@ time; the first failure stops it with a non-zero exit. scripts/lan_e2e.py proves
 from __future__ import annotations
 
 import argparse
+import contextlib
 import itertools
 import json
 import os
@@ -370,7 +371,15 @@ class LivePanel(TreePanel):
         return self.log[mark:]
 
     def _tree(self) -> list[dict[str, Any]]:
-        return [json.loads(line[4:]) for line in self.ask("tree") if line.startswith("@@W ")]
+        """The nodes on the glass. The panel's log shares its stdout and can cut a line in two: then asked again."""
+
+        def read() -> list[dict[str, Any]]:
+            return [json.loads(line.partition("@@W ")[2]) for line in self.ask("tree") if "@@W " in line]
+
+        for _ in range(4):
+            with contextlib.suppress(json.JSONDecodeError):
+                return read()
+        return read()
 
     def says(self, words: str) -> bool:
         return any(words in (node["text"] or "") for node in self._tree() if not node["hidden"])
