@@ -591,7 +591,9 @@ def build(hass: HomeAssistant, answer: dict[str, Any], allowed: set[str]) -> dic
         raise Faults([*faults, "root: a node of type col, row or box"])
     try:
         inputs = (answer.get("inputs") or {}).items()
-        shut = frozenset(n for n, i in inputs if i["entity"].startswith("cover.") and i.get("attribute") in POSITIONS)
+        shut = frozenset(
+            n for n, i in inputs if str(i["entity"]).startswith("cover.") and i.get("attribute") in POSITIONS
+        )
         root = _drawn({**root, "width": "fill", "height": "fill"}, shut)
         for kid in root.get("children") or [] if root["type"] == "row" else []:
             if isinstance(kid, dict) and kid.get("type") == "col":

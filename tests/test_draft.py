@@ -432,6 +432,7 @@ ODD = {
     "a control that is a number": {"controls": {"go": 5}},
     "controls in a list": {"controls": ["go"]},
     "an attribute in a list": {"inputs": {"level": {"entity": "light.sofa", "attribute": ["x"]}}},
+    "devices in a list": {"inputs": {"level": {"entity": ["light.sofa"], "attribute": "brightness_pct"}}},
     "a size in a list": {"size": ["x"]},
     "a title that is an object": {"title": {"a": 1}},
     "children that are a text": {"root": {"type": "col", "children": "x"}},
