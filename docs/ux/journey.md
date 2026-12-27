@@ -26,8 +26,8 @@ Two rules hold throughout:
 
 | # | Stage | Where it happens | Built today | This design changes |
 |---|---|---|---|---|
-| 1 | Open "LumiLang" | HA sidebar | Sidebar page `/lumilang` is a virtual panel (V3, #43) | The page becomes the LumiLang home: designs + panels, the virtual panel moves into the editor preview |
-| 2 | Design a screen | HA → LumiLang → editor | Options flow only: starter screens, entity picker, YAML files | New: the editor (`editor.md`) |
+| 1 | Open "Displays" | HA sidebar | Sidebar page `/lumilang` is a virtual panel (V3, #43) | The page becomes the Displays home: designs + panels, the virtual panel moves into the editor preview |
+| 2 | Design a screen | HA → Displays → editor | Options flow only: starter screens, entity picker, YAML files | New: the editor (`editor.md`) |
 | 3 | Choose a board | Editor → board picker / compare | `BOARDS` in `display.py`; board pages on the bring-up site | New: design-driven board comparison with a "fits / tight / split" verdict |
 | 4 | Get the board | Link out to the board page | Board pages, `price_usd` in `boards/*.yml` | Links only; no shop |
 | 5 | Install | Install page in the browser, over USB | Bring-up page (WEB-1); owner page `install.html` in PR #1006 (WEB-16), unmerged | Opened from HA with a one-time install link; nothing to type but Wi-Fi |
@@ -35,10 +35,10 @@ Two rules hold throughout:
 | 7 | First screen | Panel + HA | HA pushes the room screen on adoption | HA pushes the design the link was made for; the room screen stays the fallback |
 | 8 | Live with it | Panel, HA editor | Options flow, services | Edit in the editor; changes reach the panel as you save |
 
-## 1. Opening LumiLang
+## 1. Opening Displays
 
-The sidebar entry "LumiLang" (the LumiLang mark, `lumilang:logo`) opens the
-LumiLang home. It has two sections:
+The sidebar entry "Displays" (the LumiLang mark, `lumilang:logo`) opens the
+Displays home. It has two sections:
 
 - **Designs.** Cards, one per design: a thumbnail of page 1 on its target board,
   the design name, the board name, and which panels show it ("On Kitchen
@@ -95,7 +95,7 @@ the last), before the editor opens
 Where Home Assistant has fewer than three devices to draw, the layout and style cards are drawn with a demo home
 (said in a line; nothing of it is added). The devices step proposes widgets that are no device first (the clock, the
 energy flow); widgets from the store follow once Home Assistant can reach it (HA-30: the store's read API is not served
-yet). The renderer is started for the recommended board as the LumiLang page opens, so the cards draw at once, and it
+yet). The renderer is started for the recommended board as the Displays page opens, so the cards draw at once, and it
 draws at 2x wherever the bundle has a 2x renderer, as the editor's glass does.
 
 What a card shows is drawn by the panel's own renderer, from one renderer for the whole setup (one at a time: another
@@ -231,7 +231,7 @@ The panel's own screen during install mirrors the page: "Installing…",
 Acceptance:
 - With a link, the only field a person types is the Wi-Fi password.
 - An expired or used link opens the page with: "This install link has expired.
-  Make a new one in Home Assistant: LumiLang → Install a panel." and still
+  Make a new one in Home Assistant: Displays → Install a panel." and still
   allows the typed flow.
 - Nothing from the token is shown, logged, or stored by the page, and it isn't
   put in any URL other than the one it arrived in. The page removes the
@@ -250,7 +250,7 @@ without asking:
   set on the device page once the panel is on). An unreserved announce
   still gets the discovery card, unchanged.
 - HA shows a notification: "Kitchen panel is on your wall. It's showing
-  'Kitchen'." with [Open LumiLang].
+  'Kitchen'." with [Open Displays].
 
 ## 7. The first screen
 
@@ -276,7 +276,7 @@ pages. The design card then shows "Adapted for 2.4": 3 pages".
 | No Wi-Fi saved on the panel | On glass: the network picker (`ui_wifi.c`), "Not now" goes to the lock screen | Panel | Yes |
 | Wi-Fi password wrong | Install page step 4: "wrong password" from the panel, retry in place | Page | Partly (#1006 names waits, not the reason) |
 | Wi-Fi gone later | On glass: "No Wi-Fi · 'Hollowell 5G' is out of reach. Retrying… [Choose network]" | Panel | No: today it shows the lock screen |
-| Broker refuses the panel | On glass: "Home Assistant refused this panel: not authorized. Reinstall it from Home Assistant: LumiLang → the panel → Reinstall." HA raises a repair on the panel | Panel + HA | No: only "mqtt down" in settings; WEB-16 requires the reason on glass |
+| Broker refuses the panel | On glass: "Home Assistant refused this panel: not authorized. Reinstall it from Home Assistant: Displays → the panel → Reinstall." HA raises a repair on the panel | Panel + HA | No: only "mqtt down" in settings; WEB-16 requires the reason on glass |
 | Panel offline in HA | Panel row: grey dot, "Offline since 14:02"; after 1 h a repair "Kitchen panel is offline" with checks (power, Wi-Fi, [Show last report]) | HA | Status entity yes; repair no |
 | Panel lost or replaced | Panel row → [Replace panel]: makes an install link that reuses the old panel's id, design and entities, so automations keep working | HA | No |
 | Reflash (same board) | The install page, same link flow; settings kept unless "Erase device" is ticked (WEB-4 keeps Wi-Fi) | Page | Yes (WEB-4) |

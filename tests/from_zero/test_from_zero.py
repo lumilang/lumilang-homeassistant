@@ -51,7 +51,7 @@ def panels(home):
 @pytest.fixture
 def running(person) -> None:
     """LumiLang set up, whatever the test before did to it."""
-    if not person.in_sidebar("LumiLang"):
+    if not person.in_sidebar("Displays"):
         person.adds_lumilang()
 
 
@@ -69,7 +69,7 @@ def test_the_guides_commands_install_it(home, person, tmp_path):
     home.terminal(commands[1], built)
     home.restart_ha()
     person.adds_lumilang()
-    assert person.in_sidebar("LumiLang")
+    assert person.in_sidebar("Displays")
 
 
 def test_the_first_page_opens(person):
@@ -87,8 +87,8 @@ def test_the_store_offers_something_or_says_how(person):
 
 def test_displays_survives_a_restart_before_the_first_panel(home, person):
     home.restart_ha()
-    there = person.in_sidebar("LumiLang")
-    assert there, "The LumiLang page is gone, and the panels' broker with it"
+    there = person.in_sidebar("Displays")
+    assert there, "Displays is gone, and the panels' broker with it"
 
 
 # --- a panel that shows a code --------------------------------------------------------------------------------------

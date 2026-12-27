@@ -76,7 +76,7 @@ describe("the live view", () => {
   it("names a panel that isn't added and links to Panels", async () => {
     const m = mirror(async () => { throw { code: "not_added", message: "disp-b2 is not added" }; });
     await vi.waitFor(() => expect(m.say()).toContain("not added to Home Assistant"));
-    expect([...m.root.querySelectorAll(".say button")].map((b) => b.textContent)).toEqual(["Open LumiLang → Panels", "Retry"]);
+    expect([...m.root.querySelectorAll(".say button")].map((b) => b.textContent)).toEqual(["Open Displays → Panels", "Retry"]);
   });
 
   it("over the glass, says the broker didn't serve dn/ and the renderer isn't the board's own", async () => {

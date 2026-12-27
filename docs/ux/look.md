@@ -1,6 +1,6 @@
 # Look and feel
 
-Two surfaces with two visual languages: the **editor and LumiLang pages look
+Two surfaces with two visual languages: the **editor and Displays pages look
 like Home Assistant**, and **the panel looks like a Home Assistant tile on
 glass** (`../design/ha-look.md`, which stays the reference for tiles; this
 file adds the editor and the polish items). The prototype shows both at
@@ -42,7 +42,7 @@ Build from HA's own frontend, not a lookalike:
   into instant moves.
 - **Focus.** HA's focus ring on every control; a selected tile's outline is
   2 px `--primary-color` with a 2 px gap so it reads on any tile colour.
-- **Icons.** HA's MDI via `ha-icon`: `lumilang:logo` (the LumiLang sidebar entry and mark),
+- **Icons.** HA's MDI via `ha-icon`: `lumilang:logo` (Displays, the LumiLang mark),
   `mdi:view-grid-plus` (new design), `mdi:compare` (compare boards),
   `mdi:gesture-tap` (Try it), `mdi:undo` / `mdi:redo`.
 
@@ -91,7 +91,7 @@ concretely:
    on the left, the time on the right in `muted`. Nothing else in the header.
 7. **Empty screen.** "No devices here yet" (`spec.py` `empty`) becomes a
    centred icon (`mdi:view-grid-plus`, `muted`) above two lines: "Nothing on
-   this screen yet" and, smaller, "Add devices in Home Assistant: LumiLang."
+   this screen yet" and, smaller, "Add devices in Home Assistant: Displays."
 8. **Alerts.** Keep `alert.json`'s centred sheet; give it the danger or warn
    tone in the icon circle only, never a full red card (legibility at night).
 9. **Setup screens on glass** (firmware, not HA): the "Waiting for the

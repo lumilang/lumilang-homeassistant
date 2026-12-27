@@ -317,7 +317,7 @@ requirements:
     text: requirements/HA-52.md
 
   - id: HA-55
-    title: "The LumiLang home lists displays, one display is there on the first open, and every design a person had is a display"
+    title: "The Displays home lists displays, one display is there on the first open, and every design a person had is a display"
     status: next
     kind: capability
     projects: [ha]
@@ -689,7 +689,7 @@ requirements:
     text: requirements/HA-106.md
 
   - id: HA-107
-    title: "Home Assistant loads LumiLang from an entry of its own, so the LumiLang page and the panels' broker survive a restart"
+    title: "Home Assistant loads LumiLang from an entry of its own, so Displays and the panels' broker survive a restart"
     status: next
     kind: capability
     projects: [ha]
@@ -777,7 +777,7 @@ requirements:
     text: requirements/HA-117.md
 
   - id: HA-118
-    title: "Home Assistant shows the LumiLang mark for the integration and for its LumiLang sidebar entry"
+    title: "Home Assistant shows the LumiLang mark for the integration and for its Displays sidebar entry"
     status: done
     kind: capability
     projects: [ha]

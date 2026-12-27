@@ -960,13 +960,13 @@ describe("the editor", () => {
   it("asks before leaving with unsaved changes, and not when nothing changed", async () => {
     const api = nativeApi({ designs: [kitchen] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
-    fireEvent.click(await screen.findByRole("button", { name: "LumiLang" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Displays" }));
     expect(await screen.findByRole("button", { name: "Open Kitchen" })).toBeTruthy();
     expect(screen.queryByText("Leave without saving?")).toBeNull();
     cleanup();
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
     fireEvent.click(await screen.findByRole("listitem", { name: /Counter strip/ }));
-    fireEvent.click(screen.getByRole("button", { name: "LumiLang" }));
+    fireEvent.click(screen.getByRole("button", { name: "Displays" }));
     expect(await screen.findByText("Leave without saving?")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
     await waitFor(() => expect(screen.queryByText("Leave without saving?")).toBeNull());
@@ -981,7 +981,7 @@ describe("the editor", () => {
     // One press, no render between: the field commits on blur, then the click lands (raw events, outside act).
     title.value = "Not saved";
     title.dispatchEvent(new Event("change", { bubbles: true }));
-    screen.getByRole("button", { name: "LumiLang" }).click();
+    screen.getByRole("button", { name: "Displays" }).click();
     expect(await screen.findByText("Leave without saving?")).toBeTruthy();
   });
 
@@ -997,7 +997,7 @@ describe("the editor", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Save/ }));
     await waitFor(() => expect(resolve).toBeTypeOf("function"));
     fireEvent.change(title(), { target: { value: "Not saved" } }); // an edit while the save is on its way
-    fireEvent.click(screen.getByRole("button", { name: "LumiLang" }));
+    fireEvent.click(screen.getByRole("button", { name: "Displays" }));
     fireEvent.click(await screen.findByRole("button", { name: "Leave" }));
     await waitFor(() => expect(document.getElementById("df-p-title")).toBeNull());
     await act(async () => { resolve(); await new Promise((r) => setTimeout(r, 50)); });

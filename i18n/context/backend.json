@@ -7,7 +7,7 @@
     "selector.board.options.": "A board's product name and glass size. Keep product names and numbers exactly; translate only words like round or bench.",
     "entity.": "An entity's name or state in Home Assistant's device page, after the panel's name. One to three words, sentence case.",
     "services.": "An action (service) of the integration in Home Assistant's automation editor: its name is short, its description one or two sentences. Field keys in backticks or quotes are code: keep them.",
-    "exceptions.": "An error Home Assistant shows when an action fails, or the LumiLang editor shows as a toast. What happened and why in at most 25 words; the fix if there is one.",
+    "exceptions.": "An error Home Assistant shows when an action fails, or the Displays editor shows as a toast. What happened and why in at most 25 words; the fix if there is one.",
     "issues.": "A repair in Home Assistant's Settings > Repairs. The title is one line; the description keeps its **Why:** and **Fix:** labels translated and its Markdown.",
     "device_automation.": "A trigger's name in Home Assistant's automation editor.",
     "config_panel.panel.": "Drawn on the panel's small screen (often 320x240 px): keep each as short as the English or shorter.",
@@ -20,7 +20,7 @@
   },
   "keys": {
     "config.flow_title": "The discovered panel's name only; keep as is.",
-    "text.first_display": "The name of the display made on the first open of the LumiLang page: a virtual (browser-drawn) panel. Two or three words.",
+    "text.first_display": "The name of the display made on the first open of the Displays page: a virtual (browser-drawn) panel. Two or three words.",
     "config_panel.panel.date_format": "A strftime date format for the panel's clock (%a weekday, %b month, %-d day): reorder for the language, keep the % codes.",
     "config_panel.panel.decimal": {
       "note": "The decimal separator character only.",

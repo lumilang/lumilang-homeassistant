@@ -111,7 +111,7 @@ describe("this browser as a panel", () => {
     expect(m.el.getAttribute("view")).toBe("panel");
     m.q(".kebab").click();
     const items = [...m.root.querySelectorAll(".menu button")].map((b) => b.textContent);
-    expect(items).toEqual(["Open device page", "Open LumiLang", "Exit panel mode"]);
+    expect(items).toEqual(["Open device page", "Open Displays", "Exit panel mode"]);
     (m.root.querySelectorAll(".menu button")[2] as HTMLElement).click();
     expect(localStorage.getItem("lumilang_panel_id")).toBeNull();
     expect(location.pathname).toBe("/lumilang");

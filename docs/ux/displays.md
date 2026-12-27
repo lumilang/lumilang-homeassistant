@@ -8,7 +8,7 @@ they disagree, this note holds.
 
 ## What a person sees
 
-1. **LumiLang.** The home lists displays. A display is what the person designs and looks at: a name, a glass (a board
+1. **Displays.** The home lists displays. A display is what the person designs and looks at: a name, a glass (a board
    of the catalogue, or a custom size and dpi), and its pages of widgets. It is virtual (drawn in the browser by the
    panel's own renderer) until a real panel shows it; the panels that show it are named on its card. On the first open
    there is one, *Virtual display*, ready to edit. It can be deleted, and more added, as designs could.
@@ -47,7 +47,7 @@ turns to after the last.
 
 ### HA-55 accepts
 
-- on a Home Assistant whose designs store has never been seeded, opening LumiLang shows exactly one display, *Virtual
+- on a Home Assistant whose designs store has never been seeded, opening Displays shows exactly one display, *Virtual
   display* (in HA's language), on the recommended board, with a clock on its first page; it is stored, so a reload
   shows the same one;
 - deleting it leaves none, and none is made again (the store remembers it seeded); a store that already has designs is
