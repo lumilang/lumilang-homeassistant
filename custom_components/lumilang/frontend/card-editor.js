@@ -12,6 +12,14 @@ export function defineEditor(fit, Card) {
             this.find = "";
         }
 
+        connectedCallback() { if (this.config) this.draw(); }
+
+        /* The dialog closed: an AI that still draws for it stops. */
+        disconnectedCallback() {
+            this.unmake?.();
+            this.unmake = this.busy = this.run = null;
+        }
+
         setConfig(config) {
             const own = JSON.stringify(config) === JSON.stringify(this.config);
             if (!this.config) {
@@ -188,11 +196,13 @@ export function defineEditor(fit, Card) {
                 if (ev.step) { this.busy = ev.step; this.told.textContent = this.say(`ed_step_${ev.step}`); return; }
                 // A mending that fails leaves the drawing it was to mend, shown as a try that did not succeed.
                 if (ev.failed) return faults ? this.take(faults, true) : end(ev.failed, ev.with);
-                const bad = await this.look(ev.made).catch(() => []);
+                // Nothing is drawn in a tab nobody sees; what cannot be drawn at all is no finished card either.
+                if (document.hidden) await new Promise((r) => document.addEventListener("visibilitychange", r, { once: true }));
+                const bad = await this.look(ev.made).catch(() => null);
                 if (run !== this.run || !this.busy) return;
                 this.unmake?.();
-                if (bad.length && !ev.made.mended && !faults) return this.make({ ...ev.made, wish, faults: bad });
-                this.take(ev.made, bad.length > 0);
+                if (bad?.length && !ev.made.mended && !faults) return this.make({ ...ev.made, wish, faults: bad });
+                this.take(ev.made, !bad || bad.length > 0);
             }, { type: "lumilang/draft/make", wish, width: 460, language: this.h.locale?.language || "en", agent: this.agent || this.ai.preferred,
                 ...(chosen ? { draft: chosen } : from ? { ready: this.config.ready, entities: this.config.entities ?? [], ...(this.place ? { grid_options: this.place } : {}) } : {}), ...(faults ? { faults: faults.faults } : {}) }, { resubscribe: false });
             this.unmake = () => off.then((f) => f()).catch(() => {});

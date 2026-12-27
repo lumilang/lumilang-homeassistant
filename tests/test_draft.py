@@ -1,5 +1,6 @@
 """A screen from a sentence (HA-117): what the AI is sent, what of its answer is taken, and when a draft is kept."""
 
+import contextlib
 import json
 import re
 import time
@@ -250,6 +251,41 @@ async def test_a_saved_dashboard_keeps_its_draft_and_no_other(home, asking):
     home.data[draft.DRAFTS]._drafts[other]["at"] = "2020-01-01"
     await home.data[draft.DRAFTS].async_keep()
     assert set(home.data[draft.DRAFTS]._drafts) == {kept, changed}
+
+
+async def test_an_idle_device_does_not_end_its_card(home, asking, ws):
+    """What a player shows was there when the screen was made; stopped, the card stays and is still kept."""
+    looks = {"friendly_name": "Radio", "supported_features": 16385}
+    home.states.async_set("media_player.radio", "playing", {**looks, "media_title": "Song"})
+    async_expose_entity(home, "conversation", "media_player.radio", True)
+    plays = answer({"level": {"entity": "media_player.radio", "attribute": "media_title"}}, {}, children=[LABEL])
+    screen = (await asking(Ai(plays)))[-1]["made"]["screen"]
+    home.states.async_set("media_player.radio", "idle", looks)
+    drafts = home.data[draft.DRAFTS]
+    assert drafts.spec(await drafts.async_get(screen))
+    dashboard(home, screen)
+    await drafts.async_keep()
+    assert home.data[DESIGNS].get(screen)
+    async_expose_entity(home, "conversation", "media_player.radio", False)
+    with pytest.raises(draft.Faults):
+        drafts.spec(await drafts.async_get(screen))
+
+
+async def test_a_draft_a_dashboard_names_is_never_cleared_away(home, asking):
+    """Its device is not there, or a dashboard could not be read: a week later it is still there."""
+    drafts, screen = home.data[draft.DRAFTS], (await asking(Ai(answer())))[-1]["made"]["screen"]
+    drafts._drafts[screen]["at"] = "2020-01-01"
+    async_expose_entity(home, "conversation", "light.sofa", False)
+    dashboard(home, screen)
+    await drafts.async_keep()
+    assert screen in drafts._drafts and screen not in home.data[DESIGNS]
+
+    async def unread(_force):
+        raise draft.HomeAssistantError("unread")
+
+    home.data["lovelace"] = SimpleNamespace(dashboards={None: SimpleNamespace(async_load=unread)})
+    await drafts.async_keep()
+    assert screen in drafts._drafts
 
 
 async def test_only_an_administrator_draws(home, ws, hass_read_only_access_token):
@@ -644,6 +680,24 @@ async def test_an_answer_out_of_all_measure_is_a_fault(home, asking):
 
 
 # --- how it looks -----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("wrong", ["9" * 40, -3, 1e300, True, [1], None])
+@pytest.mark.parametrize("key", ["count", "height", "gap", "padding"])
+async def test_a_size_that_is_no_size_is_never_a_crash(home, asking, key, wrong):
+    """The AI's JSON may hold anything where a number belongs."""
+    line = {"type": "repeat", "count": 3, "children": [LABEL, KEY]}
+    root = {"type": "col", "children": [{**line, key: wrong}, {"type": "col", key: wrong, "children": [LABEL]}, KEY]}
+    given = answer(root=root) | {"root": root}
+    with contextlib.suppress(draft.Failed):  # mended or refused in words, never another error
+        await asking(Ai(given, answer()))
+
+
+async def test_every_run_of_drawn_parts_has_what_it_reads(home):
+    lamp = {"type": "device", "entity": "light.sofa", "size": "main"}
+    spec = draft.build(home, answer(children=[LABEL, lamp, KEY, LABEL]), allowed(home))
+    runs = [t for p in spec["pages"] for t in p["tiles"] if t.get("tile") == "lumilang"]
+    assert len(runs) == 2 and all("level" in t["bindings"] and "go" in t["actions"] for t in runs)
 
 
 async def test_a_sliders_value_is_said_in_its_steps(home):

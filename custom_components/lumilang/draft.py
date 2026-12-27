@@ -719,20 +719,25 @@ def _nodes(node: Any) -> Iterator[dict[str, Any]]:
 LINE = {"caption": 18, "label": 20, "body": 24, "title": 32}  # px one line takes
 
 
+def _px(node: dict[str, Any], key: str, default: float = 0, most: float = 2400) -> float:
+    """A number the answer gives, where it is one and within reason; it may be any JSON."""
+    v = node.get(key)
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= most else default
+
+
 def _high(node: Any) -> float:
     """About how high a drawn node is, in px: what Home Assistant's rows are counted from; the page measures it."""
     if not isinstance(node, dict):
         return 0
-    if isinstance(own := node.get("height"), (int, float)):
+    if own := _px(node, "height"):
         return own
     kids = [k for k in node.get("children") or [] if isinstance(k, dict)]
-    gap = node.get("gap") if isinstance(node.get("gap"), (int, float)) else 0
-    pad = node.get("padding") if isinstance(node.get("padding"), (int, float)) else 0
-    if node["type"] == "label":
+    gap, pad, column = _px(node, "gap"), _px(node, "padding"), node.get("type") == "col"
+    if node.get("type") == "label":
         style = node.get("style") if isinstance(node.get("style"), dict) else {}
         return LINE.get(str(style.get("font")), 20)
-    highs = [_high(k) * (k.get("count", 1) if k["type"] == "repeat" and node["type"] == "col" else 1) for k in kids]
-    if node["type"] == "col":
+    highs = [_high(k) * (_px(k, "count", 1, NODES) if column and k.get("type") == "repeat" else 1) for k in kids]
+    if column:
         return sum(highs) + gap * max(0, len(highs) - 1) + 2 * pad
     return max(highs, default=0) + 2 * pad
 
@@ -743,10 +748,11 @@ def _between(
     """The devices' tiles with what is drawn between them, each run of it one tile across the card."""
     out: list[dict[str, Any]] = []
     rest, run = iter(drawn), []
-    reads = {"bindings": tile["bindings"], "actions": tile["actions"]}  # the document's: held once, read by every run
+    # The document's, with every run: a later one may stand on a page of its own.
+    reads = {"bindings": tile["bindings"], "actions": tile["actions"]}
 
     def close() -> None:
-        nonlocal run, reads
+        nonlocal run
         if run:
             node = {"type": "col", "width": "fill", "height": "fill", "justify": "center", "align": "start"}
             node |= {"gap": gap, "children": run}
@@ -754,7 +760,7 @@ def _between(
             side = {"type": "box", "width": SIDE_PX, "height": 1}
             node = {"type": "row", "width": "fill", "height": "fill", "gap": 0, "children": [side, node, side]}
             out.append({"tile": "lumilang", "size": "2x1", "rows": max(1, min(ROWS_MOST, rows)), "node": node, **reads})
-            run, reads = [], {}
+            run = []
 
     for one in tiles:
         if one is None:
@@ -900,13 +906,14 @@ class Drafts:
         answer: dict[str, Any],
         again: bool = False,
         ready: dict[str, Any] | None = None,
+        spec: dict[str, Any] | None = None,
     ) -> str:
         """The answer as the draft's newest state; `again`: it mends the last one instead of following it. `ready`: the
-        card's configuration it started from, which is its first step."""
+        card's configuration it started from, which is its first step. `spec`: what the answer built, judged then."""
         await self._load()
         old = self._drafts.get(draft_id or "", {}).get("steps", []) or ([{"wish": "", "ready": ready}] if ready else [])
-        steps = [*(old[:-1] if again and len(old) > 1 else old), {"wish": wish, "answer": answer}][-STEPS_BACK - 1 :]
-        return self._save(steps, draft_id)
+        before = old[:-1] if again and len(old) > 1 else old
+        return self._save([*before, {"wish": wish, "answer": answer, "spec": spec}][-STEPS_BACK - 1 :], draft_id)
 
     def _new(self) -> str:
         """An id for a draft's next step: a dashboard names the step it was saved with, so Cancel leaves that one shown
@@ -933,9 +940,15 @@ class Drafts:
         return draft_id
 
     def spec(self, draft: dict[str, Any]) -> dict[str, Any]:
-        """Drawn anew from the answer: what is no longer shared or cannot do it any more is a fault now."""
-        answer = draft["steps"][-1]["answer"]
-        return build(self.hass, answer, {s.entity_id for s in shared(self.hass)} | set(answer.get("by_hand", [])))
+        """What the newest step draws, as it was judged when it was made: a player that has stopped shows no title now
+        and will again. What is gone or no longer shared is a fault."""
+        answer, spec = (draft["steps"][-1].get(k) for k in ("answer", "spec"))
+        allowed = {s.entity_id for s in shared(self.hass)} | set(answer.get("by_hand", []))
+        if spec is None:
+            return build(self.hass, answer, allowed)
+        if lost := sorted(e for e in _entities(answer) if e not in allowed or self.hass.states.get(e) is None):
+            raise Faults([f"there is no entity {e} in the data" for e in lost])
+        return spec
 
     def as_it_is(self, draft_id: str) -> dict[str, Any]:
         """The draft's answer with what the person drew differently in the editor since they kept it."""
@@ -981,7 +994,11 @@ class Drafts:
             await designs.async_create({"name": title_of(answer), "spec": spec}, draft_id)
             self._drafts[draft_id]["kept"] = True
         old = (dt_util.utcnow() - timedelta(days=KEPT_DAYS)).isoformat()
-        self._drafts = {d: v for d, v in self._drafts.items() if d in designs or (v["at"] > old and not v.get("kept"))}
+        self._drafts = {
+            d: v
+            for d, v in self._drafts.items()
+            if d in designs or (not v.get("kept") and (not whole or d in named or v["at"] > old))
+        }
         self._store.async_delay_save(lambda: self._drafts, 1)
 
     async def _replace(self, was: str | None, named: set[str]) -> None:
@@ -1232,7 +1249,8 @@ async def async_make(hass: HomeAssistant, msg: dict[str, Any], context: Any, sai
             answer = shown({k: v for k, v in whole(answer).items() if k != "by_hand"})
             answer |= {"by_hand": mine} if mine else {}
             said({"step": "checking"})
-            rows = await async_rows(hass, build(hass, answer, allowed | set(mine)))
+            spec = build(hass, answer, allowed | set(mine))
+            rows = await async_rows(hass, spec)
             break
         except Faults as err:
             _LOGGER.debug("a drawn screen has faults: %s", err)
@@ -1240,7 +1258,7 @@ async def async_make(hass: HomeAssistant, msg: dict[str, Any], context: Any, sai
                 raise Failed("ai_poor") from err
             # An answer that is no whole object is not sent back: only what is wrong with it.
             faults, card = _untold(err.faults, answer, secret), answer if _whole(answer) else card
-    draft_id = await drafts.async_put(msg.get("draft"), wish, answer, again, ready)
+    draft_id = await drafts.async_put(msg.get("draft"), wish, answer, again, ready, spec)
     shown_as = made(hass, draft_id, answer, wish, rows)
     said({"made": shown_as | {"seconds": round(time.monotonic() - began), "mended": bool(faults)}})
 
@@ -1382,12 +1400,13 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     answer = reworded(before, was, name, others)
     mine = [e for e in answer.get("by_hand", []) if e != old]
     try:
-        rows = await async_rows(hass, build(hass, answer, {s.entity_id for s in shared(hass)} | {*mine, new}))
+        spec = build(hass, answer, {s.entity_id for s in shared(hass)} | {*mine, new})
+        rows = await async_rows(hass, spec)
     except Faults:
         connection.send_result(msg["id"], {"unfit": True})
         return
     answer["by_hand"] = [*mine, new]
-    draft_id = await drafts.async_put(msg["draft"], step["wish"], answer)
+    draft_id = await drafts.async_put(msg["draft"], step["wish"], answer, spec=spec)
     # Words that do not name the device are not found: the person is asked to read them.
     drawn = any(
         old in _listed(p.get("entity"))

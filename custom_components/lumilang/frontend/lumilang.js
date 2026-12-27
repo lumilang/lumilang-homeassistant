@@ -777,6 +777,11 @@ class LumiLangCard extends Screen {
     set layout(v) { this._layout = v; this._view?.least(); }
 
     setConfig(config) {
+        const shows = Boolean(config?.screen || config?.ready);
+        if (this._config && shows !== this._shows) {   // a panel and a screen are two elements: Home Assistant makes this one anew
+            queueMicrotask(() => this.dispatchEvent(new CustomEvent("ll-rebuild", { bubbles: true, composed: true })));
+            return;
+        }
         this._config = config || {};
         if (!this._shows) { if (this._hass && this.isConnected) this._start(); return; }
         this._mount();

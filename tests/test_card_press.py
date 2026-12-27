@@ -14,7 +14,7 @@ from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
-from custom_components.lumilang import card
+from custom_components.lumilang import asking, card
 from custom_components.lumilang.designs import DESIGNS
 
 from .test_card import BLIND, GLASS, SESSION, Card, home, limit  # noqa: F401
@@ -115,6 +115,64 @@ async def test_a_step_that_names_a_device_asks(home: HomeAssistant, hass_ws_clie
     await c.press(go)
     asked = (await c.until(lambda e: "confirm" in e))["confirm"]
     assert asked["name"] == "Side door" and not opened
+
+
+async def test_a_no_ends_the_rest_of_the_press(home: HomeAssistant, hass_ws_client: Any) -> None:  # noqa: F811
+    """What follows a refused call in the same press does not run, `continue_on_error` or not."""
+    opened, lit = async_mock_service(home, "cover", "open_cover"), async_mock_service(home, "light", "turn_on")
+    steps = [{**WAYS["plain"], "continue_on_error": True}, {"action": "light.turn_on", "target": SOFA}]
+    c, go = await shown(home, await hass_ws_client(home), steps)
+    for _ in range(2):  # the next press asks again
+        await c.press(go)
+        await c.send(decline=(await c.until(lambda e: "confirm" in e))["confirm"]["id"])
+        await home.async_block_till_done()
+    assert not opened and not lit
+
+
+async def test_a_call_without_a_context_is_refused_alone(home: HomeAssistant, hass_ws_client: Any) -> None:  # noqa: F811
+    opened = async_mock_service(home, "cover", "open_cover")
+    c, _go = await shown(home, await hass_ws_client(home), [WAYS["plain"]])
+    asks = next(iter(home.data[card.CARDS].values())).asks
+    for answer in ("decline", "confirm"):
+        running = asyncio.create_task(asks.async_check("cover.open_cover", dict(GARAGE), None, None))
+        asked = (await c.until(lambda e: "confirm" in e))["confirm"]
+        await c.send(**{answer: asked["id"]})
+        [said] = await asyncio.gather(running, return_exceptions=True)
+        assert isinstance(said, asking.Unconfirmed) == (answer == "decline")
+    assert not opened
+
+
+async def test_a_question_says_what_would_happen(home: HomeAssistant, hass_ws_client: Any) -> None:  # noqa: F811
+    """An action without a sentence of its own is named as Home Assistant names it."""
+    assert await async_setup_component(home, "cover", {})
+    c, go = await shown(home, await hass_ws_client(home), [{"action": "cover.toggle", "target": GARAGE}])
+    await c.press(go)
+    asked = (await c.until(lambda e: "confirm" in e))["confirm"]
+    assert (asked["does"], asked["name"]) == ("other", "Garage door")
+    assert asked["what"] and asked["what"] != "cover.toggle"
+
+
+async def test_a_touch_taken_away_puts_the_values_back(home: HomeAssistant, hass_ws_client: Any) -> None:  # noqa: F811
+    c = Card(await hass_ws_client(home))
+    await c.open(ready="blinds", entities=["cover.front"])
+    await c.leaf("dn/lumilang/state")
+    await c.send(again=True)
+    assert json.loads((await c.until(lambda e: "true" in e))["true"])["t0.lvl"] == 40
+
+
+async def test_a_deleted_screen_does_nothing_until_it_is_back(home: HomeAssistant, hass_ws_client: Any) -> None:  # noqa: F811
+    design_id = await screen(home, [WAYS["plain"]])
+    c = Card(await hass_ws_client(home))
+    await c.open(screen=design_id)
+    await c.leaf("dn/lumilang/state")
+    designs, [session] = home.data[DESIGNS], home.data[card.CARDS].values()
+    was = {k: designs.get(design_id)[k] for k in ("name", "spec")}
+    await designs.async_delete(design_id)
+    await c.until(lambda e: e.get("deleted"))
+    assert not session._actions and session._bindings is None and not session._watch
+    await designs.async_create(was, design_id)
+    await c.leaf("dn/lumilang/doc")
+    assert session._actions
 
 
 async def test_one_yes_is_for_what_it_names(home: HomeAssistant, hass_ws_client: Any) -> None:  # noqa: F811

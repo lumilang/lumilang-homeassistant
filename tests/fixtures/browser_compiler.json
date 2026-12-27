@@ -3077,6 +3077,52 @@
      ]
     }
    ]
+  },
+  "choice_colours": {
+   "name": "Choice colours",
+   "title": "Choice",
+   "board": "dlc35010r",
+   "theme": "ha",
+   "pages": [
+    {
+     "title": "Choice",
+     "tiles": [
+      {
+       "tile": "lumilang",
+       "size": "2x2",
+       "node": {
+        "type": "col",
+        "width": "fill",
+        "height": "fill",
+        "background-color": "{on == 1 ? 'accent' : 'surface-2'}",
+        "children": [
+         {
+          "type": "label",
+          "text": "{mode}",
+          "color": "{mode=='heat' ? 'heat' : 'cool'!=mode ? 'fg' : 'cool'}"
+         },
+         {
+          "type": "label",
+          "text": "On",
+          "color": "{on == 1 ? 'on-accent' : 'fg'}"
+         }
+        ]
+       },
+       "bindings": {
+        "on": {
+         "entity_id": "light.desk",
+         "as": "bool",
+         "default": 0
+        },
+        "mode": {
+         "entity_id": "climate.living",
+         "default": "off"
+        }
+       }
+      }
+     ]
+    }
+   ]
   }
  },
  "glasses": {

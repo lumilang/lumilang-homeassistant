@@ -2696,11 +2696,15 @@ def _on_card_target(b: Build, t: Tile, step: float) -> None:
     texts = b.texts
     t.node |= {"type": "card_climate", "label": texts["target"]}
     t.node |= {"l_low": texts["heats_to"], "l_high": texts["cools_to"], "narrow": int(b.width_mm < CARD_ENDS_MM)}
-    ends = f"{low} is not none and {high} is not none" if _supports(b.entity, TARGET_RANGE) else "false"
+    # A water heater has both attributes too, and no service that sets them.
+    ranged = b.entity.domain == "climate" and _supports(b.entity, TARGET_RANGE)
+    ends = f"{low} is not none and {high} is not none" if ranged else "false"
     t.bindings[k("two")] = {"template": f"{{{{ 1 if {ends} else 0 }}}}", "as": "number", "default": 0}
     lo, hi = t.node["lo"], t.node["hi"]
     for key, attribute, end in (("low", "target_temp_low", lo), ("high", "target_temp_high", hi)):
         t.bindings[k(key)] = {"entity_id": e, "attribute": attribute, "as": "number", "default": end}
+        if not ranged:
+            continue
         # Home Assistant takes both ends in one call; the other stays what it is.
         both = ("target_temp_low", "target_temp_high")
         sent = {a: f"{{{{ state_attr('{e}', '{a}') | float({end}) }}}}" for a in both}
@@ -2710,7 +2714,7 @@ def _on_card_target(b: Build, t: Tile, step: float) -> None:
     t.node["digits"] = 0 if float(step).is_integer() else 1
     t.bindings[k("one")] = {"template": f"{{{{ 0 if {one} is none else 1 }}}}", "as": "number", "default": 0}
     t.bindings[k("aim")] = {
-        "template": f"{{% if {low} is not none and {high} is not none %}}{{{{ {_num(b, low)} }}}}–"
+        "template": f"{{% if {ends} %}}{{{{ {_num(b, low)} }}}}–"
         f"{{{{ {_num(b, high)} }}}} {b.temp_unit}{{% else %}}–{{% endif %}}",
     }
 

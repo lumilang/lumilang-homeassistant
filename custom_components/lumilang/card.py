@@ -147,11 +147,12 @@ class CardAsks(asking.Asks):  # @req HA-103
         self, service: str, data: dict[str, Any], target: dict[str, Any], context: Context | None
     ) -> None:
         card, tap, service = self._card, context.id if context else "", service.lower()
+        if tap in self._refused:
+            raise asking.Unconfirmed("not_confirmed", service=service)
         ids = asking.aimed(self._real, service, target, data)
         if denied := next((e for e in ids if not card.may_control(e)), None):
             card.say("not_allowed", name=card.name_of(denied))
-            self._refused.add(tap)
-            raise asking.Unconfirmed("not_confirmed", service=service)
+            raise self._no(tap, service)
         domain, _, name = service.partition(".")
         own = asking.aimed(self._real, service, target, {k: v for k, v in data.items() if k in AIMS})
         if not any(asking.serves(self._real, domain, e) for e in own):  # it names no device of its own to be judged by
@@ -165,14 +166,18 @@ class CardAsks(asking.Asks):  # @req HA-103
             if tap in self._refused or not (
                 reached <= named or await self._async_ask(entity_id, service, data, reached, tap)
             ):
-                self._refused.add(tap)
-                raise asking.Unconfirmed("not_confirmed", service=service)
+                raise self._no(tap, service)
             named |= reached
         if asking.called(self._real, service, target, data) != before:  # the yes was to something else
             card.say("changed_meanwhile", name=card.name_of(next(iter(before), "")))
-            self._refused.add(tap)
-            raise asking.Unconfirmed("not_confirmed", service=service)
+            raise self._no(tap, service)
         self._said_yes.setdefault(tap, set()).update(moved)
+
+    def _no(self, tap: str, service: str) -> asking.Unconfirmed:
+        """The press ends here, its other calls with it; a call without a context is a press of its own."""
+        if tap:
+            self._refused.add(tap)
+        return asking.Unconfirmed("not_confirmed", service=service)
 
     async def _async_ask(self, entity_id: str, service: str, data: dict[str, Any], reached: set[str], tap: str) -> bool:
         card, loop = self._card, self._real.loop
@@ -184,11 +189,13 @@ class CardAsks(asking.Asks):  # @req HA-103
             word, position = asking.word_of(service), data.get("position")
             if word is None and isinstance(position, int | float):
                 word = "position"
+            what = None if word else await asking.async_service_name(self._real, service)
             try:
                 card.ask(
                     {
                         "id": question.token,
                         "does": word or "other",
+                        "what": what,
                         "name": card.name_of(entity_id),
                         "also": sorted(card.name_of(e) for e in reached - {entity_id}),
                         "n": round(position) if word == "position" else None,
@@ -415,6 +422,13 @@ class CardSession(TrySession):
         if self._again is not None:
             self._again()
             self._again = None
+
+    @callback
+    def stop(self) -> None:
+        """Nothing of the screen is sent, asked or pressed until it is shown again."""
+        self._unfollow()
+        self.asks.end()
+        self._stop_screen()
 
     @callback
     def async_close(self) -> None:
@@ -659,6 +673,7 @@ async def ws_open(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
             session.spec = _spec(hass, msg)
         except vol.Invalid:
             session._event({"deleted": True})
+            session.stop()  # an undo brings the screen back: the card stays open for it
             return
         session.show_again()
 
@@ -711,11 +726,13 @@ def _spec(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
         vol.Exclusive("payload", "what"): vol.All(str, vol.Length(max=4096)),
         vol.Exclusive("confirm", "what"): vol.All(str, vol.Length(max=64)),
         vol.Exclusive("decline", "what"): vol.All(str, vol.Length(max=64)),
+        vol.Exclusive("again", "what"): True,
     }
 )
 @websocket_api.async_response
 async def ws_press(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """A tap on this connection's card, or the yes or no to its question."""
+    """A tap on this connection's card, or the yes or no to its question; `again`: what the devices say, for a touch the
+    browser took away from the card."""
     session = hass.data[CARDS].get((id(connection), msg["session"]))
     if session is None:
         messages.send_error(
@@ -728,6 +745,8 @@ async def ws_press(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
         session.asks.answered(msg["decline"], False)
     elif "payload" in msg:
         await session.async_emit(msg["payload"])
+    elif "again" in msg:
+        session._true_again(None)
     connection.send_result(msg["id"])
 
 

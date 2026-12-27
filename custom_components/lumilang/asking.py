@@ -315,19 +315,25 @@ def word_of(service: str) -> str | None:
     return WORDS.get(service) or TURNS.get(name) or ("run" if domain == "script" else None)
 
 
+async def async_service_name(hass: HomeAssistant, service: str) -> str:
+    """What Home Assistant calls a service that has no word of its own here."""
+    domain, _, name = service.partition(".")
+    texts = await async_get_translations(hass, hass.config.language, "services", {domain})
+    return texts.get(f"component.{domain}.services.{name}.name", service)
+
+
 async def async_words(
     hass: HomeAssistant, entity_id: str, service: str, data: dict[str, Any], reached: set[str]
 ) -> Words:
     """What to ask before `service` runs on `entity_id`, which reaches the entities that ask in `reached`."""
     service = service.lower()
-    domain, _, name = service.partition(".")
+    name = service.partition(".")[2]
     word = word_of(service)
     said, position = [], data.get("position")
     if word is None and name in ("set_cover_position", "set_valve_position") and isinstance(position, int | float):
         said.append(await messages.async_text(hass, "ask_position", n=round(position)))
     elif word is None:
-        key = f"component.{domain}.services.{name}.name"
-        said.append((await async_get_translations(hass, hass.config.language, "services", {domain})).get(key, service))
+        said.append(await async_service_name(hass, service))
     if others := sorted(_name(hass, e) for e in reached - {entity_id}):
         said.append(await messages.async_text(hass, "ask_reaches", names=", ".join(others)))
     return Words(

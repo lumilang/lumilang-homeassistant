@@ -15,6 +15,7 @@ from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.lumilang import asking, card, theme, tiles
 from custom_components.lumilang.const import DOMAIN
+from custom_components.lumilang.designs import DESIGNS
 
 GLASS = {"w": 360, "h": 182}  # three of Home Assistant's rows, less the card's frame
 BLIND = {"device_class": "blind", "supported_features": 15, "current_position": 40, "friendly_name": "Front blinds"}
@@ -307,6 +308,20 @@ async def test_a_thermostat_with_two_targets_has_keys_for_both(home: HomeAssista
     assert got == [(20.5, 24), (20, 23)]
     home.states.async_set("climate.hall", "off", {**looks, "target_temp_low": None, "target_temp_high": None})
     assert (await c.leaf("dn/lumilang/patch"))["t0.two"] == 0
+
+
+async def test_a_water_heater_with_both_ends_has_one_target(home: HomeAssistant, hass_ws_client: Any) -> None:
+    """Its feature 2 is the operation mode, and no service of it sets a range."""
+    looks = {"supported_features": 3, "min_temp": 40, "max_temp": 65, "temperature": 50, "friendly_name": "Boiler"}
+    looks |= {"target_temp_low": 45, "target_temp_high": 55, "operation_list": ["eco", "off"]}
+    home.states.async_set("water_heater.boiler", "eco", looks)
+    tile = {"entity": "water_heater.boiler", "size": "2x2"}
+    spec = {"header": "none", "theme": "ha", "pages": [{"layout": "grid", "tiles": [tile]}]}
+    made = await home.data[DESIGNS].async_create({"name": "T", "spec": spec})
+    c = Card(await hass_ws_client(home))
+    await c.open(screen=made.get("id") or made["design_id"])
+    state = await c.leaf("dn/lumilang/state")
+    assert (state["t0.two"], state["t0.sp"]) == (0, 50)
 
 
 async def test_a_narrow_card_cuts_no_number_of_a_range(home: HomeAssistant, hass_ws_client: Any) -> None:

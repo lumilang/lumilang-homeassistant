@@ -213,7 +213,7 @@ export class CardView {
         const gen = ++this.gen, c = this.config, h = this.h;
         if (!this.live || !h) return;
         this.listen(h.connection);
-        if (!c.screen && !(c.ready && c.entities?.length)) { this.close(); this.canvas.hidden = true; return this.text("card_empty"); }
+        if (!c.screen && !(c.ready && c.entities?.length)) { this.close(); this.canvas.hidden = true; this.ended = true; return this.text("card_empty"); }
         if (this.canvas.hidden) this.text("card_loading");
         if (!this.card.clientWidth) { this.glass = null; return; }   // not laid out yet: resized() opens it
         let glass = this.size;
@@ -228,11 +228,11 @@ export class CardView {
         glass = this.size;   // as it is now: fetching the engine took a while
         const same = this.panel && this.glass?.w === glass.w && this.glass?.h === glass.h;
         const old = same ? null : this.panel;
-        this.glass = glass;
         try {
             const panel = same ? this.panel : await this.start(made, glass);
             if (gen !== this.gen) { if (panel !== this.panel) panel.close(); return; }
             this.panel = panel;
+            this.glass = glass;   // the size this engine draws at
             old?.close();
             const theme = this.theme();
             this.shownTheme = JSON.stringify(theme);
@@ -276,10 +276,11 @@ export class CardView {
     event(ev) {
         if (ev.leaf) {
             if (ev.leaf === "dn/lumilang/theme") return;   // its colours are in the document
+            if (ev.leaf === "dn/lumilang/doc") this.ended = false;
             this.panel?.receive(ev.leaf.slice(3), ev.payload);
             this.wake();
         } else if (ev.deleted) {
-            this.canvas.hidden = true;
+            this.canvas.hidden = this.ended = true;   // until another document comes
             this.text("card_deleted");
         } else if (ev.gone) {
             this.gone = ev.gone;
@@ -297,7 +298,7 @@ export class CardView {
         } else if (ev.say) {
             this.toast(this.say(`say_${ev.say}`, ev.with));
         } else if (ev.error) {
-            this.canvas.hidden = true;
+            this.canvas.hidden = this.ended = true;
             this.text("card_failed", { error: ev.error });
         }
     }
@@ -328,8 +329,8 @@ export class CardView {
     }
 
     /* Home Assistant's own dialog. A yes counts for this question only; card.py keeps the time. */
-    async ask({ id, does, name, also, n, seconds }) {
-        const title = this.say(`ask_${does}`, { name, n }), text = also.length ? this.say("ask_also", { names: also.join(", ") }) : undefined;
+    async ask({ id, does, what, name, also, n, seconds }) {
+        const title = this.say(`ask_${does}`, { name, n }), text = [what, also.length && this.say("ask_also", { names: also.join(", ") })].filter(Boolean).join(" · ") || undefined;
         const helpers = await window.loadCardHelpers?.();
         let yes = false;
         const until = performance.now() + seconds * 1000;
@@ -428,7 +429,7 @@ export class CardView {
         if (c.width !== w || c.height !== h) [c.width, c.height] = [w, h];
         const [x, y, dw, dh] = c.hidden ? [0, 0, w, h] : dirty;
         c.getContext("2d").putImageData(this.clear(image, x, y, dw, dh), x, y);
-        if (c.hidden && !this.none && !this.refused) { c.hidden = false; this.text(""); }
+        if (c.hidden && !this.none && !this.refused && !this.ended) { c.hidden = false; this.text(""); }
     }
 
     /* The drawn part, clear wherever the engine drew nothing but the card's own colour: the card shows through, in the
@@ -487,7 +488,12 @@ export class CardView {
             if (held?.id !== e.pointerId) return;
             clearTimeout(held.timer);
             const was = held;
-            if (e.type === "pointerup") { press(); touch(at(e), false); } else if (was.down) { this.muted = true; touch([-1000, -1000], true); touch([-1000, -1000], false); }
+            if (e.type === "pointerup") { press(); touch(at(e), false); } else if (was.down) {   // the browser scrolls: nothing was pressed, and a slider goes back to its device
+                this.muted = true;
+                touch([-1000, -1000], true);
+                touch([-1000, -1000], false);
+                setTimeout(() => this.send({ again: true }), RESIZE_MS);
+            }
             held = this.held = null;
         };
         c.addEventListener("pointerup", end);
