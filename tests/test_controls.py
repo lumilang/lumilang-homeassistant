@@ -285,7 +285,7 @@ async def test_a_kept_screen_runs_its_controls_on_a_panel_and_nothing_before(
     }
     document = screen(press("cover.window_blind.open"), press("scene.evening.activate", "c"), slider)
     entry = await entry_of(ws, cloud, document, state={"pos": 1})
-    assert entry["findings"] == []
+    assert [f["id"] for f in entry["findings"]] == ["unbound"]  # the slider's own key holds only its sample (R73)
     viewer = await hass_ws_client(hass)
     await ok(viewer, type=f"{DOMAIN}/assist/preview", entry_id=entry["entry_id"], panel_id="disp-b2")
     await tap(hass, "cover.window_blind.open")
@@ -796,7 +796,7 @@ async def test_a_row_and_a_component_take_their_verb_from_the_document(ws, hass,
         components={"own": own, "fixed": fixed},
     )
     entry = await entry_of(ws, cloud, document, state={"rows": ["scene.evening.activate"]})
-    assert entry["findings"] == []
+    assert [f["id"] for f in entry["findings"]] == ["unbound"]  # the rows are fixed data the cloud sent (R73)
     _, file = await keep(ws, entry["entry_id"])
     await panel_entry.runtime_data.async_show_file(file)
     for verb in ("light.sofa.toggle", "f.light.sofa.off", "scene.evening.activate", "light.sofa.on"):

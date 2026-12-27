@@ -46,13 +46,14 @@ export function useTryNotes(): [{ entry: string; status: TryStatus } | null, (id
 }
 
 /** Beside the glass, always (R74): that the values are live and a tap acts, and every reason a part does not. */
+/** @req HA-144 */
 export function TryNotes({ status }: { status: TryStatus | null }) {
   const { t } = useApp();
   const dead = status?.controls.filter((c) => c.why) ?? [];
   const asks = status?.controls.filter((c) => c.asks && !c.why) ?? [];
   const samples = status?.unbound.some((u) => u.sample);
   return (
-    <div class="cai-notes" role="note">
+    <div class="cai-notes" aria-live="polite">
       <p class="muted cai-hint">{t(status && !status.controls.length ? "assist.live_note_show" : "assist.live_note")}</p>
       {!!status?.unbound.length && (
         <p class="cai-hint warn">{t(samples ? "assist.unbound_sample" : "assist.unbound", { keys: status.unbound.map((u) => u.key).join(", ") })}</p>

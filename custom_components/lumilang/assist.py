@@ -80,7 +80,7 @@ def _emits_of(document: dict[str, Any]) -> list[controls.Emit]:
 
 
 class DocumentTry(_Document, TrySession):
-    """Try it on an entry: live values, and a control that names a device acts as the person tapping it."""
+    """Try it on an entry: live values, and a control that names a device acts as the person tapping it.  @req HA-81 HA-144"""
 
     def __init__(
         self,
@@ -115,6 +115,12 @@ class DocumentTry(_Document, TrySession):
             if verb in PAGE_VERBS:
                 continue
             row: dict[str, Any] = {"verb": verb}
+            if not verb.strip():
+                row["why"] = (
+                    "A tap here names no action, so it does nothing. Ask the assistant to give it a device's control."
+                )
+                out.append(row)
+                continue
             try:
                 call = controls.step(self.hass, e.name, 0 if e.valued else None)
             except controls.NoControl as err:
@@ -169,7 +175,8 @@ class DocumentTry(_Document, TrySession):
             self._asked = {token: call}  # only the newest question stands
             self._later({"ask": {"token": token, "verb": verb, "device": st.name, "action": call["action"]}})
             return
-        self.hass.async_create_task(self._run(verb, call))
+        # After try_emit's answer, as a panel's tap does not wait for its action.
+        self.hass.loop.call_soon(lambda: self.hass.async_create_task(self._run(verb, call)))
 
     async def async_confirm(self, token: str) -> bool:
         """The person said yes to the question `token`: its call runs, once."""
@@ -394,7 +401,9 @@ async def ws_try_confirm(hass: HomeAssistant, connection: websocket_api.ActiveCo
     """The person answered yes to what a tap on Try it asked (a lock, a garage door): it runs, once."""
     session = hass.data[TRIES].get((id(connection), msg["session"]))
     if not isinstance(session, DocumentTry) or not await session.async_confirm(msg["token"]):
-        messages.send_error(connection, msg["id"], websocket_api.ERR_NOT_FOUND, "no_try_session", session=msg["session"])
+        messages.send_error(
+            connection, msg["id"], websocket_api.ERR_NOT_FOUND, "no_try_session", session=msg["session"]
+        )
         return
     connection.send_result(msg["id"])
 

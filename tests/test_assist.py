@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 import json
 
@@ -204,16 +205,19 @@ async def leaves_of(client, n: int) -> dict[str, str]:
 
 async def leaves_and_status(client) -> tuple[dict[str, str], dict]:
     """A Try it's leaves up to its `status` event (R74), and that status."""
-    leaves = {}
-    while "status" not in (event := (await client.receive_json())["event"]):
-        if "leaf" in event:
-            leaves[event["leaf"]] = event["payload"]
+    leaves, seen = {}, []
+    async with asyncio.timeout(10):
+        while "status" not in (event := (await client.receive_json())["event"]):
+            seen.append(event)
+            if "leaf" in event:
+                leaves[event["leaf"]] = event["payload"]
     return leaves, event["status"]
 
 
 async def next_note(client, kind: str) -> dict:
-    while kind not in (event := (await client.receive_json())["event"]):
-        pass
+    async with asyncio.timeout(10):
+        while kind not in (event := (await client.receive_json())["event"]):
+            pass
     return event[kind]
 
 
@@ -227,6 +231,7 @@ CONTROLS = {
             {"type": "button", "id": "b", "text": "{lock.front}", "on": {"tap": "lock.front.unlock"}},
             {"type": "button", "id": "c", "text": "x", "on": {"tap": "light.ghost.toggle"}},
             {"type": "button", "id": "d", "text": "y", "on": {"tap": "made_up"}},
+            {"type": "button", "id": "e", "text": "z", "on": {"tap": ""}},
             {"type": "label", "text": "{kitchen_state}"},
         ],
     },
@@ -256,16 +261,19 @@ async def test_try_it_operates_the_home_as_the_person_and_says_why_a_control_doe
     assert by_verb["light.porch.toggle"] == {"verb": "light.porch.toggle", "device": "porch"}
     assert by_verb["lock.front.unlock"]["asks"] is True
     assert "no such entity" in by_verb["light.ghost.toggle"]["why"] and "made_up" in by_verb["made_up"]["why"]
+    assert by_verb[""]["why"].startswith("A tap here names no action")
     assert status["unbound"] == [{"key": "kitchen_state", "sample": False}]
 
     async def tap(verb: str) -> None:
         payload = json.dumps({"v": verb})
-        reply = await call(client, type=f"{DOMAIN}/designs/try_emit", session="s1", leaf="up/lumilang/emit", payload=payload)
+        reply = await call(
+            client, type=f"{DOMAIN}/designs/try_emit", session="s1", leaf="up/lumilang/emit", payload=payload
+        )
         assert reply["success"]
 
     await tap("light.porch.toggle")
     assert (await next_note(client, "ran"))["action"] == "light.toggle"
-    user = (await hass.auth.async_get_users())
+    user = await hass.auth.async_get_users()
     assert calls == [("light", "toggle", {"entity_id": "light.porch"}, calls[0][3])] and calls[0][3] is not None
     assert calls[0][3] in {u.id for u in user}
     await tap("lock.front.unlock")
@@ -274,7 +282,9 @@ async def test_try_it_operates_the_home_as_the_person_and_says_why_a_control_doe
     assert (await call(client, type=f"{T}/try_confirm", session="s1", token="wrong"))["error"]["code"] == "not_found"
     assert (await call(client, type=f"{T}/try_confirm", session="s1", token=asked["token"]))["success"]
     assert calls[-1][:3] == ("lock", "unlock", {"entity_id": "lock.front"})
-    assert (await call(client, type=f"{T}/try_confirm", session="s1", token=asked["token"]))["error"]["code"] == "not_found"
+    assert (await call(client, type=f"{T}/try_confirm", session="s1", token=asked["token"]))["error"][
+        "code"
+    ] == "not_found"
     await tap("light.ghost.toggle")
     assert "no such entity" in (await next_note(client, "dead"))["why"]
     await tap("made_up")
@@ -327,7 +337,14 @@ async def test_try_it_wears_the_look_the_cloud_drew_in_on_the_size_it_drew(
     assert _ref_of({"board": "720x720-round"}, None)["shape"] == "round"
     assert _ref_of({"board": "720x720"}, None)["dpi"] == 160
     # R73: a size the MCP server offers, named alone by an older render, is the glass it drew it on, not 160 dpi.
-    assert _ref_of({"board": "1280x720"}, None) == {"w": 1280, "h": 720, "dpi": 294, "shape": "rect", "touch": True, "color": "rgb565"}
+    assert _ref_of({"board": "1280x720"}, None) == {
+        "w": 1280,
+        "h": 720,
+        "dpi": 294,
+        "shape": "rect",
+        "touch": True,
+        "color": "rgb565",
+    }
     assert _ref_of({"board": "480x480"}, None)["dpi"] == 170
     assert _ref_of({"board": "1280x720@294"}, None)["dpi"] == 294
     assert _ref_of({"board": "480x320@165"}, None) == "dlc35010r"  # a catalogue board's glass keeps its id
