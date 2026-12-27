@@ -239,6 +239,6 @@ async def async_setup(hass: HomeAssistant) -> None:
         webcomponent_name="lumilang-displays",
         module_url=f"{STATIC}/frontend/displays.js?v={_sha(page)[:12]}",
         sidebar_title="Displays",
-        sidebar_icon="mdi:tablet-dashboard",
+        sidebar_icon="lumilang:logo",  # lumilang.js registers the set; brand/ holds the integration's icon @req HA-118
         require_admin=False,  # a kiosk's non-admin user opens its virtual panel here; designing needs an admin
     )
