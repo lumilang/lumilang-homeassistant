@@ -327,7 +327,7 @@ export interface About {
 /** lumilang/account (account.py, HA-42): the linked account, if any. */
 /** A sign-in started by the page: where to sign in while it waits, then done or failed with the flow's reason. */
 export type SignIn =
-  | { state: "waiting"; flow_id: string; url: string; code: string }
+  | { state: "waiting"; flow_id: string; url: string | null; code: string }
   | { state: "done" }
   | { state: "failed"; reason: string | null };
 
@@ -719,7 +719,7 @@ export interface Api {
   unlinkAccount?(): Promise<void>;
   /** One press signs in (HA-42): without `flowId` it starts the device grant and answers where to sign in; with it, it
    * moves that sign-in on. Absent: the integration predates it. */
-  accountSignIn?(flowId?: string): Promise<SignIn>;
+  accountSignIn?(flowId?: string, cancel?: boolean): Promise<SignIn>;
   /** Connect an assistant (HA-80); absent: the integration predates it. */
   linkStatus?(): Promise<LinkStatus>;
   linkPreview?(designId: string | null, consent?: Partial<LinkConsent>): Promise<LinkPreview>;

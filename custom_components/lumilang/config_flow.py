@@ -279,6 +279,7 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
         self._device: dict[str, Any] = {}
         self._poll: asyncio.Task[dict[str, Any]] | None = None
         self._linked: dict[str, Any] = {}
+        self._kept = False  # the grant went into an entry, or was revoked where it did not
 
     @staticmethod
     @callback
@@ -594,8 +595,24 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
         except account.AccountError:
             await self._async_revoke(tokens[account.REFRESH])
             raise
+        except asyncio.CancelledError:  # the flow went away just after the person approved
+            self.hass.async_create_task(self._async_revoke(tokens[account.REFRESH]), f"{DOMAIN} revoke")
+            raise
         data = {account.CONF_KIND: account.KIND_ACCOUNT, account.CONF_URL: self._client.base}
         return {"id": me["id"], "data": data | {account.CONF_NAME: me.get("name")} | account.token_data(tokens)}
+
+    @callback
+    def async_remove(self) -> None:
+        """A sign-in cancelled after the person approved: the grant it fetched and will never store is revoked."""
+        poll = self._poll
+        if poll is None or self._kept:
+            return
+        if not poll.done():
+            poll.cancel()
+        elif not poll.cancelled() and poll.exception() is None:
+            self._kept = True
+            refresh = poll.result()["data"][account.REFRESH]
+            self.hass.async_create_task(self._async_revoke(refresh), f"{DOMAIN} revoke")
 
     async def _async_revoke(self, refresh_token: str) -> None:
         """A grant this flow made and will not keep."""
@@ -607,6 +624,7 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
         if "failed" in self._linked:
             return self.async_abort(reason=self._linked["failed"] or "cannot_connect")
         data = self._linked["data"]
+        self._kept = True
         await self.async_set_unique_id(self._linked["id"], raise_on_progress=False)
         try:
             if self.source == SOURCE_REAUTH:

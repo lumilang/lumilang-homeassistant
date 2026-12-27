@@ -36,6 +36,7 @@ class FakeAS:
         self.down = False
         self.endpoints = ISSUER  # where discovery says the endpoints are
         self.user, self.name = USER, "Alex"
+        self.complete = f"{ISSUER}/device?user_code=WDJB-MJHT"  # the sign-in address with the code in it
 
     def _tokens(self) -> dict:
         self.n += 1
@@ -65,7 +66,7 @@ class FakeAS:
             device_code="dc1",
             user_code="WDJB-MJHT",
             verification_uri=f"{ISSUER}/device",
-            verification_uri_complete=f"{ISSUER}/device?user_code=WDJB-MJHT",
+            verification_uri_complete=self.complete,
             expires_in=600,
             interval=5,
         )
@@ -344,6 +345,50 @@ async def test_one_press_signs_a_lapsed_account_in_again(hass, fake, waits, hass
     assert (await _press(client, flow_id=pressed["flow_id"]))["result"] == {"state": "done"}
     await hass.async_block_till_done()
     assert entry.data[account.REFRESH] == fake.live and hass.data[account.ACCOUNT].state == account.SIGNED_IN
+    reauths = hass.config_entries.flow.async_progress_by_handler(DOMAIN, match_context={"source": "reauth"})
+    assert not reauths  # Home Assistant's own re-authenticate card went with the sign-in
+
+
+async def test_one_press_that_fails_leaves_a_lapsed_account_its_reauth_card(hass, fake, waits, hass_ws_client):
+    """A declined sign-in again: the account is still signed out, and Home Assistant still offers to re-authenticate."""
+    entry = _entry(hass, fake)
+    fake.spent.add("r1")
+    fake.live = "r9"
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+    fake.polls = ["expired_token"]
+    pressed = (await _press(client))["result"]
+    await hass.async_block_till_done()
+    assert (await _press(client, flow_id=pressed["flow_id"]))["result"] == {"state": "failed", "reason": "link_expired"}
+    await hass.async_block_till_done()
+    assert hass.data[account.ACCOUNT].state == account.SIGNED_OUT
+    reauths = hass.config_entries.flow.async_progress_by_handler(DOMAIN, match_context={"source": "reauth"})
+    assert [f["context"]["entry_id"] for f in reauths] == [entry.entry_id]  # @req HA-42
+
+
+async def test_one_press_cancelled_after_approval_revokes_the_grant(hass, fake, waits, hass_ws_client):  # @req HA-42
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.data[ai.SETTINGS].async_set(cloud_url=BASE)
+    client = await hass_ws_client(hass)
+    pressed = (await _press(client))["result"]
+    await hass.async_block_till_done()  # the person approved: the flow holds the tokens
+    cancelled = await _press(client, flow_id=pressed["flow_id"], cancel=True)
+    assert cancelled["result"] == {"state": "failed", "reason": "cancelled"}
+    await hass.async_block_till_done()
+    assert fake.revoked == ["r1"] and fake.live is None
+    assert not [e for e in hass.config_entries.async_entries(DOMAIN) if account.is_account(e)]
+    assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+
+
+async def test_one_press_hands_the_page_only_a_web_address(hass, fake, waits, hass_ws_client):  # @req HA-42
+    """A service that answers a `javascript:` sign-in address gets it put nowhere: the page would run it as HA."""
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.data[ai.SETTINGS].async_set(cloud_url=BASE)
+    fake.complete = "javascript:alert(document.cookie)"
+    client = await hass_ws_client(hass)
+    pressed = (await _press(client))["result"]
+    assert pressed["state"] == "waiting" and pressed["url"] is None
 
 
 async def test_one_press_reports_a_denial_and_moves_no_other_flow(hass, fake, waits, hass_ws_client):  # @req HA-42

@@ -102,6 +102,20 @@ describe("Connect your own AI", () => {
     expect(screen.getByRole("tabpanel").textContent).toMatch(/^Claude: Settings → Plugins → at the bottom/);
   });
 
+  it("calls a trial link connected only once an assistant has used it", async () => {
+    const shown = status({ assistants: [link()] });
+    const { api } = mount(shown);
+    await screen.findByText(/It sees 4 entities/);
+    fireEvent.click(screen.getByText("Make a trial link"));
+    await screen.findByLabelText("Your trial link");
+    expect(screen.queryByText(/is connected|Connected with/)).toBeNull();
+    expect(screen.getByText("Where does the address go?")).toBeTruthy();
+    api.linkStatus.mockResolvedValue(status({ assistants: [link({ first_seen: Date.now() / 1000, name: "Claude" })] }));
+    cleanup();
+    mount(status({ assistants: [link({ first_seen: Date.now() / 1000, name: "Claude" })] }));
+    expect(await screen.findByText(/Connected with Claude/)).toBeTruthy();
+  });
+
   it("keeps the trial link it made in view, with Copy, when the first version lands and when versions are there already", async () => {
     // The audit: making the link folded the Connection card (it followed the phase) and the link went out of sight.
     const { push } = mount();

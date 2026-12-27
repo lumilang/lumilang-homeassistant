@@ -285,13 +285,16 @@ async def ws_unlink(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     connection.send_result(msg["id"])
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/account/sign_in", vol.Optional("flow_id"): str})
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/account/sign_in", vol.Optional("flow_id"): str, vol.Optional("cancel"): bool}
+)
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_sign_in(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """One press signs in: without `flow_id`, start LumiLang's own config flow at its device grant (a lapsed account's
     reauth, else a new link) and answer {state: "waiting", flow_id, url, code}; with it, move that flow on and answer
-    "waiting", "done" or "failed" with its reason. Admin only, as Home Assistant's own flow pages are."""  # @req HA-42
+    "waiting", "done" or "failed" with its reason; with `cancel` too, end that flow (a grant it already fetched is
+    revoked). Admin only, as Home Assistant's own flow pages are."""  # @req HA-42
     flows = hass.config_entries.flow
     if (flow_id := msg.get("flow_id")) is None:
         for old in flows.async_progress_by_handler(DOMAIN):  # a press before this one that was never finished
@@ -307,22 +310,50 @@ async def ws_sign_in(hass: HomeAssistant, connection: websocket_api.ActiveConnec
         result = await flows.async_init(DOMAIN, context=context, data=dict(held.data) if held else None)
     else:
         try:
-            if not flows.async_get(flow_id)["context"].get(SIGN_IN):  # only a flow this command started
+            context = flows.async_get(flow_id)["context"]
+            if not context.get(SIGN_IN):  # only a flow this command started
                 raise UnknownFlow
+            if msg.get("cancel"):
+                flows.async_abort(flow_id)
+                connection.send_result(msg["id"], {"state": "failed", "reason": "cancelled"})
+                return
             result = await flows.async_configure(flow_id)
-            if result["type"] == FlowResultType.SHOW_PROGRESS_DONE:
-                result = await flows.async_configure(flow_id)
         except UnknownFlow:
             connection.send_result(msg["id"], {"state": "failed", "reason": "gone"})
             return
-    connection.send_result(msg["id"], _sign_in_state(result))
+    state = _sign_in_state(result)
+    if context.get("source") == SOURCE_REAUTH and state["state"] != "waiting":
+        _settle_reauth(hass, context["entry_id"], state["state"] == "done")
+    connection.send_result(msg["id"], state)
+
+
+def _settle_reauth(hass: HomeAssistant, entry_id: str, signed_in: bool) -> None:
+    """The button's reauth has ended: Home Assistant's own reauth for the entry goes once signed in, and a failed
+    sign-in leaves a lapsed account with Home Assistant's re-authenticate card, as before the press."""
+    flows = hass.config_entries.flow
+    others = [
+        f
+        for f in flows.async_progress_by_handler(DOMAIN, match_context={"source": SOURCE_REAUTH})
+        if f["context"].get("entry_id") == entry_id
+    ]
+    if signed_in:
+        for flow in others:
+            flows.async_abort(flow["flow_id"])
+    elif not others and (entry := hass.config_entries.async_get_entry(entry_id)) is not None:
+        account = hass.data.get(ACCOUNT)
+        if account is not None and account.state == SIGNED_OUT:
+            entry.async_start_reauth(hass)
 
 
 def _sign_in_state(result: Mapping[str, Any]) -> dict[str, Any]:
     kind = result["type"]
     if kind == FlowResultType.SHOW_PROGRESS:
         place = result.get("description_placeholders") or {}
-        return {"state": "waiting", "flow_id": result["flow_id"], "url": place.get("link"), "code": place.get("code")}
+        url = place.get("link")
+        parts = urlsplit(url) if isinstance(url, str) else None
+        if parts is None or parts.scheme not in ("http", "https") or not parts.hostname:
+            url = None  # the page opens only a web address; the code is still shown
+        return {"state": "waiting", "flow_id": result["flow_id"], "url": url, "code": place.get("code")}
     if kind == FlowResultType.CREATE_ENTRY:
         return {"state": "done"}
     if kind == FlowResultType.ABORT:

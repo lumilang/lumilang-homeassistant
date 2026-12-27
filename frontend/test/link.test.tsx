@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Assistant, LinkPreview, LinkStatus } from "../src/api/types";
 import { App } from "../src/context";
@@ -450,5 +450,31 @@ describe("One press signs in (HA-42)", () => {
     expect(link.getAttribute("target")).toBe("_blank");
     expect(await screen.findByText("The sign-in was declined.", undefined, { timeout: SIGN_IN_POLL_MS * 3 })).toBeTruthy();
     expect(screen.getByText("Sign in to LumiLang")).toBeTruthy();  // pressed again, it starts anew
+  });
+
+  it("puts nothing but a web address into the tab, and ends that sign-in", async () => {
+    const tab: any = { opener: {}, location: { href: "" }, close: vi.fn() };
+    vi.stubGlobal("open", vi.fn(() => tab));
+    const accountSignIn = vi.fn(async (flowId?: string) =>
+      !flowId ? { ...WAITING, url: "javascript:alert(1)" } : { state: "failed" as const, reason: "cancelled" });
+    mount(status(), { accountSignIn }, "en", true);
+    fireEvent.click(await screen.findByText("Sign in to LumiLang"));
+    await waitFor(() => expect(tab.close).toHaveBeenCalled());
+    expect(tab.location.href).toBe("");
+    expect(accountSignIn).toHaveBeenCalledWith("f1", true);
+    expect(screen.queryByText("Open the sign-in page")).toBeNull();
+  });
+
+  it("Cancel ends the sign-in in Home Assistant too", async () => {
+    vi.stubGlobal("open", vi.fn(() => null));
+    const accountSignIn = vi.fn(async (flowId?: string, cancel?: boolean) =>
+      !flowId ? WAITING : cancel ? { state: "failed" as const, reason: "cancelled" } : WAITING);
+    mount(status(), { accountSignIn }, "en", true);
+    fireEvent.click(await screen.findByText("Sign in to LumiLang"));
+    await screen.findByText("Open the sign-in page");
+    const box = screen.getByText("Open the sign-in page").closest(".sign-in") as HTMLElement;
+    fireEvent.click(within(box).getByText("Cancel"));
+    expect(accountSignIn).toHaveBeenCalledWith("f1", true);
+    expect(await screen.findByText("Sign in to LumiLang")).toBeTruthy();
   });
 });

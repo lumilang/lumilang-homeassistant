@@ -297,7 +297,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
 
   if (path) {
     // One step is the one to take now; a step that is done is one line with a tick; the rest waits under More options.
-    const connected = open.filter((a) => !waits(a));
+    const connected = open.filter((a) => a.first_seen !== null); // a trial link nobody has used yet is no assistant
     const toConnect = !!signedIn && !waiting && !connected.some((a) => a.kind === "account");
     const sees = shown?.domains.filter((d) => d.ticked).reduce((n, d) => n + d.count, 0) ?? 0;
     const consentLine = shown && (
