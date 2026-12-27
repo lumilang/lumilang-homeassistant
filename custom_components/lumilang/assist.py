@@ -239,9 +239,9 @@ def size_ref(named: str) -> dict[str, Any] | None:
         return None
 
 
-def _glass_of(key: str) -> tuple[int, int, int, str]:
+def _glass_of(key: str) -> tuple[int, int, int, str, bool, str]:
     d = displays.BOARDS[key]
-    return (d.w, d.h, d.dpi, d.shape)
+    return (d.w, d.h, d.dpi, d.shape, d.touch, d.color)
 
 
 def _ref_of(entry: dict[str, Any], board: str | None) -> Any:
@@ -254,7 +254,7 @@ def _ref_of(entry: dict[str, Any], board: str | None) -> Any:
             except vol.Invalid:
                 pass
             if isinstance(named, str) and named not in displays.CATALOGUE and (glass := size_ref(named)):
-                same = (glass["w"], glass["h"], glass["dpi"], glass["shape"])
+                same = (glass["w"], glass["h"], glass["dpi"], glass["shape"], glass["touch"], glass["color"])
                 return next((key for key in displays.CATALOGUE if _glass_of(key) == same), glass)
     for key, glass in displays.BOARDS.items():
         if key in displays.CATALOGUE and f"{glass.w}x{glass.h}" == entry.get("board"):

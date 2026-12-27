@@ -159,6 +159,7 @@ describe("Connect your own AI", () => {
   it("says when the panel a screen would be shown on draws it on another glass than the assistant drew for (R73)", async () => {
     const panel = (dpi: number) => ({ panel_id: "p1", name: "Tab5", status: "online", display: { w: 1280, h: 720, dpi } });
     for (const [dpi, shown] of [[294, false], [160, true]] as const) {
+      // (a panel that reports no density gets the same note without it: below)
       const { push } = mount(status(), FALLBACK_BOARDS, { assistPreview: vi.fn(), subscribePanels: vi.fn(async (cb: (p: unknown[]) => void) => { cb([panel(dpi)]); return () => {}; }) });
       push([entry({ board: "1280x720@294" })]);
       await screen.findAllByText("Version 1");
@@ -166,6 +167,9 @@ describe("Connect your own AI", () => {
       expect(!!screen.queryByText(/Tab5 draws this screen on its own glass, 1280 × 720 at 160 dpi\. The assistant drew it for 1280 × 720 at 294 dpi/)).toBe(shown);
       cleanup();
     }
+    const { push } = mount(status(), FALLBACK_BOARDS, { assistPreview: vi.fn(), subscribePanels: vi.fn(async (cb: (p: unknown[]) => void) => { cb([{ panel_id: "p1", name: "Tab5", status: "online", display: { w: 800, h: 480 } }]); return () => {}; }) });
+    push([entry({ board: "1280x720@294" })]);
+    expect(await screen.findByText("Tab5 draws this screen on its own glass, 800 × 480. The assistant drew it for 1280 × 720 at 294 dpi, so sizes on that panel differ from this picture.")).toBeTruthy();
   });
 
   it("knows the phase, the board and the scale", () => {

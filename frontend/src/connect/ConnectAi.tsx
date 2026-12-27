@@ -40,7 +40,7 @@ export function boardOf(entry: Pick<AssistEntry, "board"> | null, boards: Board[
   // Home Assistant names the glass it was drawn on, density included ("1280x720@294"): a catalogue board with that glass
   // keeps its name, any other is drawn as a glass of its own at exactly that size and density (R73).
   const found = boards.find((b) => b.id === named) ?? boards.find((b) => `${b.w}x${b.h}` === named)
-    ?? boards.find((b) => `${b.w}x${b.h}@${b.dpi}${b.shape === "round" ? "-round" : ""}` === named);
+    ?? boards.find((b) => b.touch !== false && (b.color ?? "rgb565") === "rgb565" && `${b.w}x${b.h}@${b.dpi}${b.shape === "round" ? "-round" : ""}` === named);
   if (found) return found;
   const g = sizeGlass(named);
   return g ? customBoard(customId(g), g) : fallback;
@@ -297,8 +297,9 @@ export function ConnectAi() {
                 // A panel draws the screen on its own glass: where that differs from the one the assistant drew for, say so (R73).
                 const target = onPanel.real.find((p) => p.panel_id === (onPanel.panel || onPanel.real[0]?.panel_id));
                 const d = target?.display;
-                if (!d?.w || !d.h || (d.w === board.w && d.h === board.h && (d.dpi ?? board.dpi) === board.dpi)) return null;
-                return <p class="muted cai-hint" role="note">{t("cai.panel_glass", { panel: target!.name, glass: `${d.w} × ${d.h}`, dpi: String(d.dpi ?? "?"), drawn: `${board.w} × ${board.h}`, drawn_dpi: String(board.dpi) })}</p>;
+                if (!d?.w || !d.h || (d.w === board.w && d.h === board.h && (d.dpi ?? board.dpi) === board.dpi && (d.shape === "round") === (board.shape === "round"))) return null;
+                const args = { panel: target!.name, panel_size: `${d.w} × ${d.h}`, drawn: `${board.w} × ${board.h}`, drawn_dpi: String(board.dpi) };
+                return <p class="muted cai-hint" role="note">{d.dpi ? t("cai.panel_glass", { ...args, dpi: String(d.dpi) }) : t("cai.panel_glass_nodpi", args)}</p>;
               })()}
               <TryNotes status={tryStatus?.entry === entry.id ? tryStatus.status : null} />
               {onPanel.showing?.entry === entry.id && <p class="muted cai-hint" role="note">{t("assist.preview_note")}</p>}

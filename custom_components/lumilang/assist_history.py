@@ -101,7 +101,7 @@ class AssistHistory:
         entry if it had none, else it stands (a picture for another board is an entry of its own).
         `when`: the time the version was made (a caught-up one is placed among the others by it); default now."""
         same = self._newest(link, digest(document)) or self._pad(link, pad_version)
-        if same is not None and (not renderings or not same["renderings"] or same["board"] == board):
+        if same is not None and (not renderings or not same["renderings"] or drawn_name(same["board"]) == drawn_name(board)):
             if renderings and not same["renderings"]:
                 same.update(renderings=renderings, board=board, state=state, touch_errors=touch_errors, theme=theme)
                 same["pad_version"] = same.get("pad_version") or pad_version

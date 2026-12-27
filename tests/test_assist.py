@@ -332,6 +332,7 @@ async def test_try_it_wears_the_look_the_cloud_drew_in_on_the_size_it_drew(
     assert _ref_of({"board": "1280x720@294"}, None)["dpi"] == 294
     assert _ref_of({"board": "480x320@165"}, None) == "dlc35010r"  # a catalogue board's glass keeps its id
     assert _ref_of({"board": "240x240@188-round"}, None) == "gc9a01"
+    assert isinstance(_ref_of({"board": "400x300@119"}, None), dict)  # an LCD of the e-paper board's glass is not it
     assert listed({**entry, "board": "1280x720"})["board"] == "1280x720@294"
     assert listed(entry)["board"] == "1024x600@170"
     assert _ref_of({"board": "nope"}, None) == next(iter(CATALOGUE))
