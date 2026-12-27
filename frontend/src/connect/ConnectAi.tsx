@@ -165,7 +165,11 @@ export function ConnectAi() {
     if (seen.current && top && !seen.current.has(top)) {
       setFresh(top);
       toast(t(seen.current.size ? "cai.arrived" : "cai.first"));
-      if (follow) setSel(top);
+      if (follow) {
+        setSel(top);
+        // A panel that shows a version follows to the newer one.
+        if (onPanel.showing && !entries[0].errors) void onPanel.show(entries[0]); // one with errors is not sent unasked
+      }
     }
     seen.current = new Set(entries.map((e) => e.id));
     if (!sel || !entries.some((e) => e.id === sel)) setSel(top);

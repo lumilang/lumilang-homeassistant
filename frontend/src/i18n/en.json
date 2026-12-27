@@ -863,6 +863,8 @@
   "cai.play": "Meanwhile, tap the screen to play.",
   "cai.first": "Your assistant's first picture is here",
   "cai.arrived": "A new version from your assistant",
+  "cai.arrived_elsewhere": "Your assistant drew a new version.",
+  "cai.watch": "Watch",
   "cai.versions": "Versions",
   "cai.version": "Version {n}",
   "cai.newest": "Newest",

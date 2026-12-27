@@ -4280,6 +4280,18 @@
     "by": "claude-opus-5-5",
     "date": "2026-10-10"
   },
+  "cai.arrived_elsewhere": {
+    "sha": "c4bf8f6c0509",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-27"
+  },
+  "cai.watch": {
+    "sha": "a71e75732446",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-27"
+  },
   "cai.versions": {
     "sha": "f89ea27036ac",
     "review": "machine",
