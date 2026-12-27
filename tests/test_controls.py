@@ -301,6 +301,23 @@ async def test_a_kept_screen_runs_its_controls_on_a_panel_and_nothing_before(
     assert not ran(calls)
 
 
+@pytest.mark.parametrize("who", ["shown by an action", "written by hand", "kept before there were controls"])
+async def test_only_a_screen_kept_with_its_controls_runs_them(ws, hass, cloud, panel_entry, home, calls, who):
+    document, panel = screen(press("light.sofa.toggle")), panel_entry.runtime_data
+    if who == "shown by an action":
+        await panel.async_show(document)
+    else:
+        _, file = await keep(ws, (await entry_of(ws, cloud, document))["entry_id"])
+        side = hass.data[FILES].screens[file].sidecar
+        if who == "written by hand":
+            del side["claim"]
+        else:
+            del side["claim"]["controls"]
+        await panel.async_show_file(file)
+    await tap(hass, "light.sofa.toggle")
+    assert not ran(calls)
+
+
 async def test_what_the_entity_can_do_is_read_at_the_tap(ws, hass, cloud, panel_entry, home, calls):
     _, file = await keep(ws, (await entry_of(ws, cloud, screen(press("cover.window_blind.open"))))["entry_id"])
     await panel_entry.runtime_data.async_show_file(file)
@@ -552,11 +569,11 @@ async def test_a_button_alone_names_its_entity_once_that_is_gone(ws, hass, cloud
 async def test_a_short_name_does_not_leave_with_a_shared_screen(hass, home):
     """It is made from the entity's id, so a published screen would let somebody check a guess."""
     short = short_name(LONG)
-    document = screen(press(f"{short}.toggle"), {"type": "label", "id": "l", "text": {"$": f"{short}.brightness"}})
+    document = screen(press(f"{short}.toggle"), {"type": "slider", "id": "s", "value": {"$": f"{short}.brightness"}})
     ports = store_publish.propose(hass, document, {})
     assert [(p["from"], p["key"], p["domain"]) for p in ports] == [(f"{short}.brightness", "brightness", "light")]
     shared, _, _, leaks = store_publish.parametrize(hass, document, {}, ports)
-    assert shared["root"]["children"][1]["text"] == {"$": "brightness"}
+    assert shared["root"]["children"][1]["value"] == {"$": "brightness"}
     assert leaks == [{"path": "main.lumi.json#/root/children/0/on/tap", "why": "entity_id"}]
 
 
