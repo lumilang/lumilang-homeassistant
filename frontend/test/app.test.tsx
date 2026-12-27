@@ -483,7 +483,7 @@ describe("the editor", () => {
   });
 
   it("a selected tile has a remove control on its corner, undone like the Delete key (HA-122)", async () => {
-    const { HitTile, REMOVE_MIN } = await import("../src/editor/HitTile");
+    const { HitTile, REMOVE_MIN, REMOVE_CLEAR_H } = await import("../src/editor/HitTile");
     const noop = () => {};
     const tile = (w: number, onRemove: () => void, h = w) => (
       <HitTile index={0} box={{ x: 0, y: 0, w, h }} s={1} radius={0} label="Hall" selected tabbable clipped={false}
@@ -493,6 +493,11 @@ describe("the editor", () => {
     const small = render(tile(REMOVE_MIN - 1, noop));
     expect(small.container.querySelector(".tile-x")).toBeNull();
     small.unmount();
+    // A wide tile too low for both 44 px areas has none either: it would cover the resize grip on the bottom right.
+    const low = render(tile(REMOVE_MIN, noop, REMOVE_CLEAR_H - 1));
+    expect(low.container.querySelector(".tile-x")).toBeNull();
+    expect(low.container.querySelector(".handle")).toBeTruthy();
+    low.unmount();
     const removed = vi.fn();
     const big = render(tile(REMOVE_MIN, removed, 100)); // a wide, low grid tile keeps it
     const x = big.container.querySelector(".tile-x") as HTMLButtonElement;
