@@ -791,3 +791,10 @@ requirements:
     projects: [ha, plugins]
     depends_on: [PLG-95]
     text: requirements/PLG-99.md
+
+  - id: HA-130
+    title: "The brightness slider offers only levels the panel shows"
+    status: next
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-130.md
