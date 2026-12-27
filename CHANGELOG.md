@@ -32,6 +32,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - A panel's message, a store design with its sample values, and a claimed screen are refused when more than 24 lists or objects end at one place in them: a library Home Assistant writes them with could write past its memory. The most in any of LumiLang's own examples is 22.
 
 ### Fixed
+- A panel you had connected to your own MQTT server and that now shows a pairing code gets a card that asks for the code. Its old card stayed, had no field for the code and kept the new one out. Back on your server, the panel is offered again there.
 - A store design shows an input you connected to nothing as missing, no longer with the design's sample value as if it were a reading of your home (HA-76). What only the design's own controls write, such as a view switch, still starts as the design says. Designs installed with 0.3.0 follow after the update; until then they keep showing the samples.
 - A browser panel no longer asks for a file the integration does not ship (`draw_mode.js`, a 404 in the console at every start).
 - Choosing a panel model shows no price while only one model has one.

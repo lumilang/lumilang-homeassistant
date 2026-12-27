@@ -36,6 +36,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 from typing import Any
 
 import paho.mqtt.client as paho
@@ -347,6 +348,39 @@ def mosquitto(work: Path, args: argparse.Namespace) -> None:
         )
         home.remove(home.panels()[ident])
         check("removed, the panel is offered again", lambda: ident in home.cards(), 60)
+        reset(panel)
+        check("reset, it shows a code", panel.code, 60)
+        check("and its card asks for that code", lambda: "code" in home.fields(home.cards()[ident]), 10)
+        home.answer(home.cards()[ident], code=panel.code() or "")
+        check("which adds it", lambda: ident in home.panels(), 5)
+        check("and it connects to Home Assistant itself", lambda: panel.connects() and panel.kept("!pass"), 40)
+        home.remove(home.panels()[ident])
+        panel.ask(f"server mqtt://kitchen:kitchen-pw@{lan_address()}:{port}")
+        panel.restart()
+        check("back on the person's own server", lambda: home.card("confirm"), 60)
+        reset(panel)
+        check("reset there, it shows a code again", panel.code, 60)
+        check("on a card that asks for it", lambda: home.card("join"), 10)
+        panel.ask(f"server mqtt://kitchen:kitchen-pw@{lan_address()}:{port}")
+        panel.restart()  # back before Home Assistant has given its code up
+        check("back without pairing, it is offered there once more", lambda: home.card("confirm"), 60)
+        card = home.card("confirm")
+        reset(panel, start=False)
+        home.answer(card, name="Kitchen")
+        check("added once it has left that server", lambda: ident in home.panels(), 5)
+        panel.restart()
+        check("it still shows a code", panel.code, 60)
+        check("and pairs under its entry", lambda: home.cards()[ident]["step_id"] == "join_again", 10)
+        home.answer(home.cards()[ident], code=panel.code() or "")
+        check("and connects", lambda: panel.connects() and panel.kept("!pass"), 60)
+
+
+def reset(panel: LivePanel, start: bool = True) -> None:
+    """A factory reset: the panel keeps nothing of its server."""
+    panel.stop()
+    shutil.rmtree(panel.keep)
+    if start:
+        panel.restart()
 
 
 def storm(port: int, victim: str) -> None:
@@ -599,7 +633,11 @@ def main() -> None:
         shutil.rmtree(work, ignore_errors=True)
         work.mkdir(parents=True)
         say("---", name)
-        STORIES[name](work, args)
+        try:
+            STORIES[name](work, args)
+        except Exception:  # what a failed check left out breaks the next step: the other stories still run
+            traceback.print_exc()
+            FAILED.append(f"{name} ended early")
     if FAILED:
         sys.exit(f"{len(FAILED)} failed: " + "; ".join(FAILED))
     say("proof: passed")
