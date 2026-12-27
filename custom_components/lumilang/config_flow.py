@@ -40,6 +40,7 @@ from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
 from . import (
+    wake,
     account,
     asking,
     catalog,
@@ -64,6 +65,8 @@ from .const import (
     CONF_ANNOUNCE,
     CONF_AREA,
     CONF_ASK,
+    CONF_WAKE_DELAY,
+    CONF_WAKE_SENSORS,
     CONF_BOARD,
     CONF_BROKER,
     CONF_CLOUD,
@@ -744,10 +747,11 @@ class PanelOptionsFlow(OptionsFlow):
         self._deleted: dict[str, int] = {}
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_show_menu(
-            step_id="init",
-            menu_options=["screen", "display", "ask", "ai", "store", "cloud", "studio", "identity", "setup_data"],
-        )
+        menu = ["screen", "display", "ask", "ai", "store", "cloud", "studio", "identity", "setup_data"]
+        panel = getattr(self.config_entry, "runtime_data", None)
+        if panel is not None and wake.supported(panel):  # @req HA-131
+            menu.insert(2, "wake")
+        return self.async_show_menu(step_id="init", menu_options=menu)
 
     def _save(self, **changes: Any) -> ConfigFlowResult:
         return self.async_create_entry(data={**self.config_entry.options, **changes})
@@ -944,6 +948,40 @@ class PanelOptionsFlow(OptionsFlow):
             description_placeholders={
                 "result": await messages.async_text(self.hass, key, deleted=done["deleted"], failed=done["failed"])
             },
+        )
+
+    async def async_step_wake(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:  # @req HA-131
+        """Presence or motion sensors that keep this panel's screen lit, and how long it stays lit after them."""
+        if user_input is not None:
+            return self._save(
+                **{
+                    CONF_WAKE_SENSORS: user_input.get(CONF_WAKE_SENSORS, []),
+                    CONF_WAKE_DELAY: user_input.get(CONF_WAKE_DELAY, wake.DELAY_DEFAULT),
+                }
+            )
+        opts = self.config_entry.options
+        return self.async_show_form(
+            step_id="wake",
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema(
+                    {
+                        vol.Optional(CONF_WAKE_SENSORS): selector.EntitySelector(
+                            selector.EntitySelectorConfig(
+                                domain="binary_sensor", device_class=["motion", "occupancy", "presence"], multiple=True
+                            )
+                        ),
+                        vol.Optional(CONF_WAKE_DELAY): selector.NumberSelector(
+                            selector.NumberSelectorConfig(
+                                min=0, max=60, step=0.5, unit_of_measurement="min", mode=selector.NumberSelectorMode.BOX
+                            )
+                        ),
+                    }
+                ),
+                {
+                    CONF_WAKE_SENSORS: opts.get(CONF_WAKE_SENSORS, []),
+                    CONF_WAKE_DELAY: opts.get(CONF_WAKE_DELAY, wake.DELAY_DEFAULT),
+                },
+            ),
         )
 
     async def async_step_ask(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:  # @req HA-103

@@ -8,8 +8,10 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.restore_state import RestoreEntity
 
 from . import LumiLangConfigEntry
+from . import wake
 from .entity import PanelEntity
 from .outputs import OutputEntity, add_outputs
 from .panel import DisplayPanel
@@ -33,6 +35,15 @@ async def async_setup_entry(
 
     entry.async_on_unload(panel.async_add_listener(add_wake_sources))
     add_wake_sources()
+
+    @callback
+    def add_screen() -> None:  # @req HA-131: offered once the panel's health says it takes DISPLAY
+        if "screen" not in added and wake.supported(panel):
+            added.add("screen")
+            async_add_entities([ScreenSwitch(panel, "screen"), PresenceSwitch(panel, "wake_on_presence")])
+
+    entry.async_on_unload(panel.async_add_listener(add_screen))
+    add_screen()
 
 
 class Relay(OutputEntity, SwitchEntity):
@@ -64,3 +75,50 @@ class WakeSource(PanelEntity, SwitchEntity):
 
     async def async_turn_off(self, **_kwargs: Any) -> None:
         await self.coordinator.async_set_wake(self.source, False)
+
+
+class ScreenSwitch(PanelEntity, SwitchEntity):
+    """The screen: on lights it (the panel's timers then run as usual), off darkens it until a touch, a key or the
+    panel's own sensor wakes it. A presence hold lights it again at its next renewal. @req HA-131"""
+
+    @property
+    def available(self) -> bool:
+        return super().available and wake.present(self.coordinator) is not None
+
+    @property
+    def is_on(self) -> bool | None:
+        state = wake.present(self.coordinator)
+        return None if state is None else state != "off"
+
+    async def async_turn_on(self, **_kwargs: Any) -> None:
+        await wake.async_display(self.coordinator, "ON 0")
+
+    async def async_turn_off(self, **_kwargs: Any) -> None:
+        await wake.async_display(self.coordinator, "OFF")
+
+
+class PresenceSwitch(PanelEntity, SwitchEntity, RestoreEntity):
+    """Whether the sensors picked under Configure keep the screen lit; off lets an automation pause them. @req HA-131"""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if (last := await self.async_get_last_state()) is not None and last.state == "off":
+            self.coordinator.presence.async_set_enabled(False)
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.presence.enabled
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return self.coordinator.presence.attributes
+
+    async def async_turn_on(self, **_kwargs: Any) -> None:
+        self.coordinator.presence.async_set_enabled(True)
+        self.async_write_ha_state()
+
+    async def async_turn_off(self, **_kwargs: Any) -> None:
+        self.coordinator.presence.async_set_enabled(False)
+        self.async_write_ha_state()

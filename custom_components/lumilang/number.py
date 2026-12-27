@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from homeassistant.components.number import NumberEntity, NumberMode
-from homeassistant.const import PERCENTAGE, EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.components.number import NumberDeviceClass, NumberEntity, NumberMode
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfTime
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import LumiLangConfigEntry
+from . import wake
 from .entity import PanelEntity
 
 PARALLEL_UPDATES = 1
@@ -19,6 +20,16 @@ async def async_setup_entry(
     panel = entry.runtime_data
     if panel.data.announce.get("brightness") or panel.data.brightness is not None:
         async_add_entities([Brightness(panel, "brightness")])
+    added: list[bool] = []
+
+    @callback
+    def add_timers() -> None:  # @req HA-131: offered once the panel's health says it takes DISPLAY
+        if not added and wake.supported(panel):
+            added.append(True)
+            async_add_entities([ScreenTimer(panel, "dim_after", 0), ScreenTimer(panel, "off_after", 1)])
+
+    entry.async_on_unload(panel.async_add_listener(add_timers))
+    add_timers()
 
 
 class Brightness(PanelEntity, NumberEntity):
@@ -37,3 +48,34 @@ class Brightness(PanelEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         await self.coordinator.async_set_brightness(int(value))
+
+
+class ScreenTimer(PanelEntity, NumberEntity):
+    """When the screen dims (which=0) or turns off (which=1) after the last touch, in minutes; 0 never. @req HA-131"""
+
+    _attr_native_min_value = 0
+    _attr_native_max_value = 1440  # a day, the firmware's limit
+    _attr_native_step = 0.5
+    _attr_native_unit_of_measurement = UnitOfTime.MINUTES
+    _attr_device_class = NumberDeviceClass.DURATION
+    _attr_mode = NumberMode.BOX
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, panel, key: str, which: int) -> None:
+        super().__init__(panel, key)
+        self.which = which
+
+    @property
+    def available(self) -> bool:
+        return super().available and wake.supported(self.coordinator)
+
+    @property
+    def native_value(self) -> float | None:
+        now = wake.timeouts(self.coordinator)
+        return None if now is None else now[self.which] / 60
+
+    async def async_set_native_value(self, value: float) -> None:
+        dim, off = wake.timeouts(self.coordinator) or (0, 0)
+        seconds = round(value * 60)
+        dim, off = (seconds, off) if self.which == 0 else (dim, seconds)
+        await wake.async_display(self.coordinator, f"TIMEOUT {dim} {off}")

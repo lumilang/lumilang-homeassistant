@@ -22,6 +22,7 @@ from . import LumiLangConfigEntry
 from .entity import PanelEntity
 from .panel import DisplayPanel, PanelData
 from .readings import ReadingEntity, add_when_sent
+from . import wake
 
 PARALLEL_UPDATES = 0
 RENDER_STATES = ["built", "refused"]
@@ -77,6 +78,15 @@ async def async_setup_entry(
 
     add_when_sent(entry, async_add_entities, False, ReadingSensor)
     added: set[str] = set()
+
+    @callback
+    def add_display() -> None:  # @req HA-131: every panel since 2026-10-15 reports it in its health
+        if "display" not in added and wake.present(panel) is not None:
+            added.add("display")
+            async_add_entities([DisplaySensor(panel, "display")])
+
+    entry.async_on_unload(panel.async_add_listener(add_display))
+    add_display()
 
     @callback
     def add_woke_by() -> None:
@@ -187,3 +197,14 @@ class LastSeenSensor(PanelEntity, SensorEntity):
     def native_value(self) -> datetime | None:
         seen = self.coordinator.data.last_seen
         return seen.replace(second=0, microsecond=0) if seen else None
+
+
+class DisplaySensor(PanelEntity, SensorEntity):
+    """Whether the panel's screen is on, dimmed or off (up/health `present`). @req HA-131"""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["on", "dimmed", "off"]
+
+    @property
+    def native_value(self) -> str | None:
+        return {"active": "on", "dim": "dimmed", "off": "off"}.get(wake.present(self.coordinator) or "")

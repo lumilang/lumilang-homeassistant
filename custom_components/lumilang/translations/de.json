@@ -142,7 +142,8 @@
           "cloud": "Eigene KI verbinden (alle Panels)",
           "studio": "LumiLang-Studio (alle Panels)",
           "identity": "Assistenten-Identität (alle Panels)",
-          "ask": "Jedes Mal fragen (alle Panels)"
+          "ask": "Jedes Mal fragen (alle Panels)",
+          "wake": "Bildschirm: Energiesparen und Aufwecken"
         }
       },
       "screen": {
@@ -272,6 +273,18 @@
         },
         "data_description": {
           "ask_every_time": "Jedes Tippen auf einem Panel, das eines davon verwendet, fragt zuerst auf diesem Panel nach. Nichts hier nimmt eine Nachfrage weg."
+        }
+      },
+      "wake": {
+        "title": "Bildschirm: Energiesparen und Aufwecken",
+        "description": "Wähle Anwesenheits- oder Bewegungsmelder, die den Bildschirm dieses Panels eingeschaltet halten, solange sie jemanden erkennen. Wenn der letzte nichts mehr meldet, bleibt der Bildschirm für die Ausschaltverzögerung an und wird danach nach den Zeiten des Panels gedimmt und ausgeschaltet (Dimmen nach und Aus nach auf der Geräteseite). Ein nicht verfügbarer Melder zählt als niemand da, ein defekter Melder hält den Bildschirm also nie an. Der Schalter Aufwecken bei Anwesenheit pausiert das, zum Beispiel nachts.",
+        "data": {
+          "wake_sensors": "Melder",
+          "wake_off_delay": "Ausschaltverzögerung"
+        },
+        "data_description": {
+          "wake_sensors": "Binärsensoren der Art Bewegung, Belegung oder Anwesenheit.",
+          "wake_off_delay": "Minuten, die der Bildschirm nach dem letzten Melder an bleibt."
         }
       }
     },
@@ -428,6 +441,14 @@
       },
       "battery_current": {
         "name": "Batteriestrom{source}"
+      },
+      "display": {
+        "name": "Bildschirm",
+        "state": {
+          "on": "An",
+          "dimmed": "Gedimmt",
+          "off": "Aus"
+        }
       }
     },
     "event": {
@@ -450,6 +471,12 @@
     "number": {
       "brightness": {
         "name": "Helligkeit"
+      },
+      "dim_after": {
+        "name": "Dimmen nach"
+      },
+      "off_after": {
+        "name": "Aus nach"
       }
     },
     "select": {
@@ -504,6 +531,12 @@
       },
       "wake_source": {
         "name": "Wecken durch {n}"
+      },
+      "screen": {
+        "name": "Bildschirm"
+      },
+      "wake_on_presence": {
+        "name": "Aufwecken bei Anwesenheit"
       }
     },
     "update": {

@@ -142,7 +142,8 @@
           "cloud": "Connect your own AI (every panel)",
           "studio": "LumiLang studio (every panel)",
           "identity": "Assistant identity (every panel)",
-          "ask": "Ask every time (every panel)"
+          "ask": "Ask every time (every panel)",
+          "wake": "Screen energy saving and wake"
         }
       },
       "screen": {
@@ -272,6 +273,18 @@
         },
         "data_description": {
           "ask_every_time": "Each tap on a panel that uses one of these asks for a confirmation on that panel first. Nothing here removes a question."
+        }
+      },
+      "wake": {
+        "title": "Screen energy saving and wake",
+        "description": "Pick presence or motion sensors that keep this panel's screen lit while they see someone. When the last one stops, the screen stays lit for the off delay, then dims and turns off on the panel's own timers (the Dim after and Off after settings on the device page). A sensor that is unavailable counts as nobody there, so a broken sensor never keeps the screen on. The Wake on presence switch pauses this, for example at night.",
+        "data": {
+          "wake_sensors": "Sensors",
+          "wake_off_delay": "Off delay"
+        },
+        "data_description": {
+          "wake_sensors": "Binary sensors of the kind motion, occupancy or presence.",
+          "wake_off_delay": "Minutes the screen stays lit after the last sensor stops."
         }
       }
     },
@@ -428,6 +441,14 @@
       },
       "battery_current": {
         "name": "Battery current{source}"
+      },
+      "display": {
+        "name": "Screen",
+        "state": {
+          "on": "On",
+          "dimmed": "Dimmed",
+          "off": "Off"
+        }
       }
     },
     "event": {
@@ -450,6 +471,12 @@
     "number": {
       "brightness": {
         "name": "Brightness"
+      },
+      "dim_after": {
+        "name": "Dim after"
+      },
+      "off_after": {
+        "name": "Off after"
       }
     },
     "select": {
@@ -504,6 +531,12 @@
       },
       "wake_source": {
         "name": "Wake by {n}"
+      },
+      "screen": {
+        "name": "Screen"
+      },
+      "wake_on_presence": {
+        "name": "Wake on presence"
       }
     },
     "update": {

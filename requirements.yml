@@ -791,3 +791,10 @@ requirements:
     projects: [ha, plugins]
     depends_on: [PLG-95]
     text: requirements/PLG-99.md
+
+  - id: HA-131
+    title: "A person sets when a panel's screen dims and goes dark, switches it off, and lets presence keep it lit"
+    status: next
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-131.md
