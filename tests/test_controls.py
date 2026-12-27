@@ -20,7 +20,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import async_capture_events
 
 from custom_components.lumilang import asking, catalog, controls, relay_protocol as proto, store_publish
-from custom_components.lumilang.bindings import implied, named_entity, short_name
+from custom_components.lumilang.bindings import async_values, implied, named_entity, parse_bindings, short_name
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.controls import NoControl
 from custom_components.lumilang.files import FILES
@@ -224,6 +224,20 @@ async def test_a_short_name_stands_for_a_long_id_in_keys_and_verbs(hass, home):
         f"{short}.brightness": {"entity_id": LONG, "attribute": "brightness"}
     }
     assert named_entity(hass, "e.aaaaaa") is None
+
+
+async def test_a_blind_out_of_reach_says_so_on_the_panel(hass, home):
+    """HA-116: a screen that knows no word for it would draw `open` over a blind nobody can move."""
+    names = ["cover.window_blind", "light.sofa", "cover.window_blind.current_position"]
+    bindings = parse_bindings(hass, implied(hass, names))
+    for word in ("unavailable", "unknown"):
+        hass.states.async_set("cover.window_blind", word)
+        hass.states.async_set("light.sofa", word)
+        shown = async_values(hass, bindings)
+        assert (shown["cover.window_blind"], shown["light.sofa"]) == (word, word)
+        assert not shown["cover.window_blind.current_position"]
+        counted = async_values(hass, parse_bindings(hass, implied(hass, names, set(names))))
+        assert word not in counted.values(), "a key read as a number gets no word"
 
 
 async def test_what_an_entity_lacks_and_offers_is_told(hass, home):

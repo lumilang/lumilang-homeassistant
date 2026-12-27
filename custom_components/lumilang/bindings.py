@@ -4,8 +4,9 @@ A binding is one of
     "light.kitchen"                       the entity's state
     "light.kitchen.brightness"            one of its attributes
     "{{ states('sensor.t') | round(1) }}" a template
-    {"entity_id": ..., "attribute": ..., "as": "bool|number|string|auto",
+    {"entity_id": ..., "attribute": ..., "as": "bool|number|string|state|auto",
      "map": {"on": "On"}, "default": ...}  or {"template": ..., ...}
+                                          `state` is `auto` that also says `unavailable` and `unknown`
     {"camera": "camera.door", "width": 240, "height": 135, "fit": "contain|cover", "pace": 15}
                                           a link to the camera's frame, or a media player's artwork
                                           (camera_feed.py); the glass by default; `pace` (s) only slows it.
@@ -88,7 +89,7 @@ from .values import numeric_keys_in
 _LOGGER = logging.getLogger(__name__)
 
 PICTURED = ("camera", "media_player")  # what camera_feed.py has a picture of
-AS_TYPES = ("auto", "bool", "number", "string")
+AS_TYPES = ("auto", "bool", "number", "string", "state")
 FORECAST_EVERY = timedelta(minutes=30)  # a forecast changes slowly; this also turns "Today" over within the half hour
 FORECASTS = ("daily", "hourly")  # a forecast binding's `type`
 SOURCES: dict[str, Source] = {
@@ -325,8 +326,9 @@ def implied(
     its state) or one of its attributes (`light.kitchen.brightness`): an assistant's document binds entity ids and
     carries no bindings, so without these a panel (and Try it) would get no value for them. A two-state entity reads
     1 or 0 where the document reads the key as a number (`numeric`, numeric_keys), else HA's word for it (`on`); a
-    number reads as a number; an entity's short name stands for its id. A key that names nothing here is left out (its
-    sample value, if any, stays)."""
+    number reads as a number; an entity's short name stands for its id. An entity that is unavailable or unknown says so
+    where the document reads its state as text, else a screen would show an unreachable blind as open. A key that names
+    nothing here is left out (its sample value, if any, stays)."""
     out: dict[str, dict[str, Any]] = {}
     for key in keys:
         parts = key.split(".")
@@ -336,8 +338,8 @@ def implied(
             if parts[2] in st.attributes:
                 out[key] = {"entity_id": st.entity_id, "attribute": parts[2]}
         else:
-            two = st.domain in TWO_STATE and key in numeric
-            out[key] = {"entity_id": st.entity_id, **({"map": dict(ON_OFF)} if two else {})}
+            two = {"map": dict(ON_OFF)} if st.domain in TWO_STATE else {}
+            out[key] = {"entity_id": st.entity_id, **(two if key in numeric else {"as": "state"})}
     return out
 
 
@@ -366,7 +368,7 @@ def convert(b: Binding, raw: Any) -> Any:
     if b.mapping is not None and (isinstance(raw, (list, dict)) or ADDRESS.match(str(raw))):
         # A map gives words: never an address an entity reports, nor a list that may hold one (HA-82).
         return b.default
-    if raw is None or raw in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+    if raw is None or (raw in (STATE_UNAVAILABLE, STATE_UNKNOWN) and b.as_type != "state"):
         return b.default
     if b.as_type == "bool":
         return raw if isinstance(raw, bool) else (str(raw).lower() in TRUTHY or _num(raw) not in (None, 0))
