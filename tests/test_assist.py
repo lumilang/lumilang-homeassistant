@@ -245,7 +245,14 @@ async def test_try_it_wears_the_look_the_cloud_drew_in_on_the_size_it_drew(
     assert _ref_of({"board": "720x720-round"}, None)["shape"] == "round"
     assert _ref_of({"board": "720x720"}, None)["dpi"] == 160
     # R73: a size the MCP server offers, named alone by an older render, is the glass it drew it on, not 160 dpi.
-    assert _ref_of({"board": "1280x720"}, None) == {"w": 1280, "h": 720, "dpi": 294, "shape": "rect", "touch": True, "color": "rgb565"}
+    assert _ref_of({"board": "1280x720"}, None) == {
+        "w": 1280,
+        "h": 720,
+        "dpi": 294,
+        "shape": "rect",
+        "touch": True,
+        "color": "rgb565",
+    }
     assert _ref_of({"board": "480x480"}, None)["dpi"] == 170
     assert _ref_of({"board": "1280x720@294"}, None)["dpi"] == 294
     assert _ref_of({"board": "480x320@165"}, None) == "dlc35010r"  # a catalogue board's glass keeps its id
