@@ -28,11 +28,21 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - uses: hacs/action@d556e736723344f83838d08488c983a15381059a # 22.5.0
-        env:
+      # The check downloads hacs.json and a licence list from GitHub once; a 503 there reads as an invalid file and drops a pull request from the
+      # merge queue. So a failed check runs once more, a minute later, and that run decides.
+      - id: first
+        continue-on-error: true
+        uses: hacs/action@d556e736723344f83838d08488c983a15381059a # 22.5.0
+        env: &hacs-env
           # Without it the action reads main in the merge queue; on other events this is the ref it chose itself.
           REPOSITORY_REF: ${{ github.event.merge_group.head_ref || github.head_ref || github.ref_name }}
-        with:
+        with: &hacs-with
           category: integration
           comment: "false"
           ignore: "brands topics"
+      - if: steps.first.outcome == 'failure'
+        run: sleep 60
+      - if: steps.first.outcome == 'failure'
+        uses: hacs/action@d556e736723344f83838d08488c983a15381059a # 22.5.0
+        env: *hacs-env
+        with: *hacs-with
