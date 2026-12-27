@@ -2,6 +2,11 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release lists **Action required** first.
 
+## Unreleased
+
+### Fixed
+- *Connect my assistant* and *Make a trial link* wait for the list that shows your last choice. Pressed in the instant after you had unticked something, they could still share it.
+
 ## 0.4.0 — 2026-12-27
 
 ### Action required

@@ -134,7 +134,9 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
   const [status, setStatus] = useState<LinkStatus | null>(null);
   const [withDesign, setWithDesign] = useState(designId !== null);
   const [consent, setConsent] = useState<Partial<LinkConsent> | undefined>(undefined);
-  const [shown, setShown] = useState<LinkPreview | null>(null);
+  const [answered, setAnswered] = useState<{ withDesign: boolean; consent: typeof consent; list: LinkPreview } | null>(null);
+  // Only the list that answers the choice made last is shown and shared: decided as the page is drawn, never a frame later.
+  const shown = answered && answered.withDesign === withDesign && answered.consent === consent ? answered.list : null;
   const [ownMade, setOwnMade] = useState<MadeLink | null>(null);
   const made = onMade ? heldMade ?? null : ownMade;
   const setMade = onMade ?? setOwnMade;
@@ -153,8 +155,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
     return () => clearInterval(id);
   }, [unsettled]);
   useEffect(() => {
-    setShown(null);
-    api.linkPreview?.(withDesign ? designId : null, consent).then(setShown).catch((e) => setError(e.message));
+    api.linkPreview?.(withDesign ? designId : null, consent).then((list) => setAnswered({ withDesign, consent, list })).catch((e) => setError(e.message));
   }, [withDesign, consent]);
   const signedIn = status?.signed_in ?? null, account = status?.account_state ?? null;
   const full = open.length >= (status?.max ?? 4);
