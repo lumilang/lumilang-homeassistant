@@ -8,7 +8,8 @@ import { fakeHass, nativeApi } from "./fixtures";
 import { FALLBACK_BOARDS, glassOf as glassOfId } from "../src/model/boards";
 import { gridFor, localCompile } from "../src/model/layout";
 import { glassOf } from "../src/editor/PanelPreview";
-import { leave } from "../src/context";
+import { App, leave } from "../src/context";
+import { translator } from "../src/i18n";
 
 function Harness({ api, hass, start = "" }: { api: Api; hass: any; start?: string }) {
   const [path, setPath] = useState(start);
@@ -482,6 +483,38 @@ describe("the editor", () => {
     expect(await screen.findByText(`Needs attention: ${title}`)).toBeTruthy();
   });
 
+  it("a widget tile offers no device actions, and removing the last clock says the time at the top is the header (HA-132, HA-143)", async () => {
+    const clocked: Design = { ...kitchen, pages: [{ title: "Kitchen", tiles: [{ tile: "clock" }, { entity: "light.kitchen_ceiling" }] }] };
+    const api = nativeApi({ designs: [clocked] });
+    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
+    await drawn(2);
+    // The header setting stands beside the layout, not under More.
+    expect((document.querySelector("#df-d-header") as HTMLSelectElement).closest("details")).toBeNull();
+    const clock = () => tiles().find((x) => x.dataset.index === "0")!;
+    fireEvent.click(clock());
+    await waitFor(() => expect(document.querySelector("#df-tap")).toBeTruthy());
+    const opts = (id: string) => [...document.querySelectorAll(`${id} option`)].map((o) => (o as HTMLOptionElement).value);
+    expect(opts("#df-tap")).toEqual(["none", "page"]);
+    expect(opts("#df-hold")).toEqual(["none", "page"]);
+    expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
+    expect(screen.queryByText(/Advanced/)).toBeNull();
+    fireEvent.keyDown(clock(), { key: "Delete" });
+    await drawn(1);
+    const hide = await screen.findByRole("button", { name: "Hide the time" });
+    expect(screen.getByText(/The time at the top is the screen's header/)).toBeTruthy();
+    fireEvent.click(hide);
+    await waitFor(() => expect((document.querySelector("#df-d-header") as HTMLSelectElement).value).toBe("none"));
+  });
+
+  it("the + picker offers the widgets above the devices (HA-132)", async () => {
+    const { Picker } = await import("../src/editor/Picker");
+    const onPick = vi.fn();
+    const ctx: any = { t: translator("en"), hass: fakeHass() };
+    render(<App.Provider value={ctx}><Picker anchor={new DOMRect(0, 0, 10, 10)} widgets onPick={onPick} onClose={() => {}} /></App.Provider>);
+    fireEvent.click(screen.getByText("Clock"));
+    expect(onPick).toHaveBeenCalledWith("tile:clock");
+  });
+
   it("a selected tile has a remove control on its corner, undone like the Delete key (HA-122)", async () => {
     const { HitTile, REMOVE_MIN, REMOVE_CLEAR_H } = await import("../src/editor/HitTile");
     const noop = () => {};
@@ -864,15 +897,15 @@ describe("the editor", () => {
     expect(screen.getByText("“Hallway” was deleted.")).toBeTruthy();
   });
 
-  it("puts what most people set first, the layout among it, and folds the rest under More (HA-122)", async () => {
+  it("puts what most people set first, the layout and header among it, and folds the rest under More (HA-122, HA-143)", async () => {
     render(<Harness api={nativeApi({ designs: [kitchen], panels: [panel] })} hass={fakeHass()} start="/design/k1" />);
     await drawn(2);
     const more = document.querySelector("details.more") as HTMLDetailsElement;
     expect(more.open).toBe(false);
     const labels = (root: Element) => [...root.querySelectorAll(".fld > label")].map((l) => l.textContent);
     const all = labels(document.querySelector("details.more")!.parentElement!);
-    expect(all.slice(0, 4)).toEqual(["Theme", "Layout", "Page title", "Room"]);
-    expect(labels(more)).toEqual(["Panel model", "Tile style", "This page", "Header"]);
+    expect(all.slice(0, 5)).toEqual(["Theme", "Layout", "Header", "Page title", "Room"]); // the header shows the time (HA-143)
+    expect(labels(more)).toEqual(["Panel model", "Tile style", "This page"]);
   });
 
   it("shows no trailing page while the last screen has room", async () => {

@@ -193,7 +193,7 @@ export function ChangeDesign({ panel, designs, onClose, onPick, onConnect }: { p
           // A store design is mapped again on its own sheet (Re-map devices); any other file can be connected here.
           return onConnect && origin !== "store" ? (
             <div class="row" style={{ gap: 8 }}>{row}
-              <button class="btn text" aria-label={`${t("connect.open")}: ${screenName(file)}`} disabled={busy !== null} onClick={() => onConnect(file)}>{t("connect.open")}</button>
+              <button class="btn text" aria-label={t("connect.open_file", { name: screenName(file) })} disabled={busy !== null} onClick={() => onConnect(file)}>{t("connect.open")}</button>
             </div>
           ) : row;
         })}

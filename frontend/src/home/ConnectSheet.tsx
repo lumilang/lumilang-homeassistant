@@ -181,7 +181,7 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
             <h3 class="sect">{t("connect.needs")}</h3>
             {!!check.needs.length && (() => {
               const n = check.needs.filter((p) => !!mapping?.values[p.key]).length;
-              return <p class="muted" role="status">{t(touched ? "connect.filled" : "connect.filled_by_ha", { n, m: check.needs.length })}</p>;
+              return <p class="muted" role="status">{t(touched ? "connect.filled" : "connect.filled_by_ha", { n, total: check.needs.length })}</p>;
             })()}
             {check.source === "document" && <p class="muted">{t("adopt.legacy")}</p>}
             {!check.needs.length && <p class="muted">{t("adopt.no_ports")}</p>}

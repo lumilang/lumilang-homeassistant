@@ -5,12 +5,14 @@ import { domainOf, tone } from "../model/tiles";
 import { EntityIcon, Icon } from "../ui/Icon";
 import { toneVar } from "./Glass";
 import { matches, paletteItems } from "./Palette";
+import { PROPOSED, TILE } from "../setup/model";
+import type { Key } from "../i18n";
 
 /**
  * The palette's search in a popover at a spot: an empty cell ("+"), or [Change] in the inspector.
  * `domainFirst` puts the tile's own domain first; `fits` narrows to what the cell can take.
  */
-export function Picker({ anchor, onPick, onClose, domainFirst, fits, move }: {
+export function Picker({ anchor, onPick, onClose, domainFirst, fits, move, widgets }: {
   anchor: DOMRect;
   onPick: (entityId: string) => void;
   onClose: () => void;
@@ -18,6 +20,8 @@ export function Picker({ anchor, onPick, onClose, domainFirst, fits, move }: {
   fits?: (entityId: string) => boolean;
   /** A free cell of a grid page with a tile selected: tap to place that tile here, before the search (HA-50). */
   move?: { label: string; run: () => void };
+  /** Offer the widgets (clock, energy) above the devices; a pick is `tile:<kind>`. */
+  widgets?: boolean;
 }) {
   const { hass, t } = useApp();
   const [q, setQ] = useState("");
@@ -52,6 +56,12 @@ export function Picker({ anchor, onPick, onClose, domainFirst, fits, move }: {
           aria-activedescendant={list[at] ? `df-pick-${at}` : undefined} onInput={(e) => { setQ((e.target as HTMLInputElement).value); setAt(0); }} />
       </label>
       <div id="df-pick-list" role="listbox">
+        {widgets && PROPOSED.filter((k) => !q.trim() || t(`setup.tile.${k}` as Key).toLowerCase().includes(q.trim().toLowerCase())).map((k) => (
+          <div role="option" aria-selected={false} class="prow" onPointerDown={(e) => e.preventDefault()} onClick={() => onPick(`${TILE}${k}`)}>
+            <span class="ei"><Icon name={k === "clock" ? "clock-outline" : "lightning-bolt"} /></span>
+            <span class="t"><div>{t(`setup.tile.${k}` as Key)}</div><small>{t("editor.widget")} · {t(`setup.tile.${k}.sub` as Key)}</small></span>
+          </div>
+        ))}
         {!list.length && <p class="muted" style={{ padding: "4px 8px" }}>{t("editor.no_match", { q })}</p>}
         {list.map((i, k) => {
           const st = hass.states[i.entityId];
