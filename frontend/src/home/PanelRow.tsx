@@ -111,7 +111,8 @@ export function contents(d: Design, t: T, hass: { states: Record<string, { attri
  * what it holds), a screen file (one kept from an assistant), or (`onPick`) devices the user picks for it in a new one.
  * The dialog waits for the panel's own report and stays open with the reason where the panel did not take it.
  */
-export function ChangeDesign({ panel, designs, onClose, onPick }: { panel: Panel; designs: Design[]; onClose: () => void; onPick?: () => void }) {
+/** `onConnect`: open a screen file's Connect sheet (HA-145), also for one that no panel shows now. */
+export function ChangeDesign({ panel, designs, onClose, onPick, onConnect }: { panel: Panel; designs: Design[]; onClose: () => void; onPick?: () => void; onConnect?: (file: string) => void }) {
   const { t, api, toast, hass, boards } = useApp();
   const info = useDrawInfo(api);
   const title = t("panel.pick_title", { panel: panel.name });
@@ -182,12 +183,20 @@ export function ChangeDesign({ panel, designs, onClose, onPick }: { panel: Panel
             {board && <span class="pthumb" aria-hidden="true"><RenderedThumb api={api} board={board} design={d} hass={hass} info={info} px={thumbScale(board, 96)} /></span>}
           </button>
         ))}
-        {files.map(({ file, origin }) => (
-          <button class="finding" role="option" aria-selected={panel.file === file} onClick={() => show(`file:${file}`, () => api.assignScreen!(file, [panel.panel_id], wait))}>
-            {mark(panel.file === file, `file:${file}`)}
-            <span><span>{screenName(file)}</span><small class="fine" style={{ display: "block" }}>{t(FROM[origin])}</small></span>
-          </button>
-        ))}
+        {files.map(({ file, origin }) => {
+          const row = (
+            <button class="finding" role="option" aria-selected={panel.file === file} onClick={() => show(`file:${file}`, () => api.assignScreen!(file, [panel.panel_id], wait))}>
+              {mark(panel.file === file, `file:${file}`)}
+              <span><span>{screenName(file)}</span><small class="fine" style={{ display: "block" }}>{t(FROM[origin])}</small></span>
+            </button>
+          );
+          // A store design is mapped again on its own sheet (Re-map devices); any other file can be connected here.
+          return onConnect && origin !== "store" ? (
+            <div class="row" style={{ gap: 8 }}>{row}
+              <button class="btn text" aria-label={`${t("connect.open")}: ${screenName(file)}`} disabled={busy !== null} onClick={() => onConnect(file)}>{t("connect.open")}</button>
+            </div>
+          ) : row;
+        })}
         {onPick && (
           <button class="finding" role="option" aria-selected={false} onClick={onPick}>
             <Icon name="plus" />

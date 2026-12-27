@@ -210,7 +210,14 @@ async def test_allowed_buttons_run_shaped_and_nothing_else_runs(hass, house, cli
     assert wrong["error"]["code"] == "bad_mapping", "each listed button is allowed, or none"
     asked = {"values": first["values"], "controls": {"lamp_set": first["controls"]["lamp_set"]}}
     got = await ws(
-        client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping=asked, allow=["lamp_set"]
+        client,
+        "connect",
+        document=TEXT,
+        panel_id="disp-b2",
+        name="Night",
+        mapping=asked,
+        allow=["lamp_set"],
+        state={"door": "open", "lamp_level": 99},  # the author's samples
     )
     result = got["result"]
     assert result["file"] == "night.lumi.json" and result["buttons"] == ["lamp_set"] and result["unmapped"] == ["door"]
@@ -226,7 +233,10 @@ async def test_allowed_buttons_run_shaped_and_nothing_else_runs(hass, house, cli
             "device": {"entity_id": "light.bedroom", "registry": registry},
         }
     }
-    assert json.loads(published(mqtt_mock, "dn/lumilang/state")[-1][0])["lamp_level"] == 50
+    sent = json.loads(published(mqtt_mock, "dn/lumilang/state")[-1][0])
+    assert sent["lamp_level"] == 50
+    assert side["connect"]["inputs"] == ["door", "lamp_level", "temp"]
+    assert "door" in sent and sent["door"] is None, "a need left unconnected is missing, never its sample"
     await tap(hass, "lamp")  # shown, not allowed
     await tap(hass, "other")
     await tap(hass, "lamp_set", value=40)

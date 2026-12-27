@@ -377,7 +377,8 @@ async def async_connect(
     bindings = {**{k: b for k, b in (side.get("bindings") or {}).items() if k not in ported}, **bindings}
     if bindings:
         sidecar["bindings"] = bindings
-    sidecar["connect"] = {"at": dt_util.utcnow().isoformat(), "controls": allowed}
+    inputs = sorted(p["key"] for p in ports if p["direction"] == "in")
+    sidecar["connect"] = {"at": dt_util.utcnow().isoformat(), "inputs": inputs, "controls": allowed}
     try:
         SIDECAR_SCHEMA(sidecar)
         parse_bindings(hass, bindings)

@@ -86,7 +86,7 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
 
   const allowed = Object.keys(mapping?.controls ?? {});
   const docId = typeof (check?.document as any)?.id === "string" ? (check!.document as any).id as string : "";
-  const newFile = pasted || !panels.find((p) => p.panel_id === source?.panel_id)?.file;
+  const newFile = pasted || (!source?.file && !panels.find((p) => p.panel_id === source?.panel_id)?.file);
   const errors = (check?.findings ?? []).filter((f) => f.level === "error");
   const target = panels.find((p) => p.panel_id === panel);
   const glass = target?.board ? boardById(boards, target.board) : boards[0];
