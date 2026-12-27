@@ -194,9 +194,14 @@ def _loaded(hass: HomeAssistant) -> list[Any]:
 
 
 def _view(hass: HomeAssistant, design: dict[str, Any]) -> dict[str, Any]:
-    out = view(design, [p.panel_id for p in _loaded(hass) if p.design == design["id"]])
+    out = view(design, showing(hass, design["id"]))
     health = hass.data.get(HEALTH)
     return out | {"broken": health.count(design["id"])} if health else out  # @req HA-11
+
+
+def showing(hass: HomeAssistant, design_id: str) -> list[str]:
+    """The panels that show a design now."""
+    return [p.panel_id for p in _loaded(hass) if p.design == design_id]
 
 
 def _changes(edited: dict[str, Any], current: dict[str, Any] | None = None) -> dict[str, Any]:

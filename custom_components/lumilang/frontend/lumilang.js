@@ -846,7 +846,9 @@ class LumiLangCard extends Screen {
     /* A new card: the room this home has most to use in, else its lights. */
     static async getStubConfig(hass) {
         const { devicesFor } = await CARD, room = devicesFor(hass, "room");
-        return room.length ? { ready: "room", entities: room } : { ready: "lights", entities: devicesFor(hass, "lights") };
+        const stub = room.length ? { ready: "room", entities: room } : { ready: "lights", entities: devicesFor(hass, "lights") };
+        LumiLangCard.offered = JSON.stringify(stub);   // nobody chose it: the editor starts with the choice
+        return stub;
     }
 
     static texts() { return TEXT; }

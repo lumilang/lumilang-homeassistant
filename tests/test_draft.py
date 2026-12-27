@@ -2,6 +2,7 @@
 
 import json
 import re
+import time
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -116,6 +117,7 @@ async def test_the_answer_names_an_action_and_this_module_writes_it(home):
     go = [{"entity": "climate.bath", "do": "set_temperature", "by": 0.5}, {"entity": "light.sofa", "do": "turn_off"}]
     built = tile_of(draft.build(home, answer(controls={"go": go}), allowed(home)))
     first, second = built["actions"]["go"]
+    first = first["then"][0]  # only while there is a target to step from
     assert (first["action"], first["target"]) == ("climate.set_temperature", {"entity_id": ["climate.bath"]})
     assert second == {"action": "light.turn_off", "target": {"entity_id": ["light.sofa"]}}
     from homeassistant.helpers.template import Template
@@ -451,8 +453,206 @@ async def test_an_odd_answer_is_mended_and_never_a_crash(home, asking, odd):
     assert said[-1]["made"]["screen"]
 
 
-async def test_a_ready_screen_can_be_what_a_wish_starts_from(home, asking):
-    ai = Ai(answer())
-    said = await asking(ai, "with a clock", ready="lights", entities=["light.sofa", "lock.front"])
-    ready = re.search(r"<ready>(.*?)</ready>", ai.asked[0], re.S)[1]
-    assert "light.sofa" in ready and "lock.front" not in ai.asked[0] and said[-1]["made"]["screen"]
+# --- a change of a ready card -----------------------------------------------------------------
+
+
+def device(entity, size="main"):
+    return {"type": "device", "entity": entity, "size": size}
+
+
+def with_devices(*kids, **more):
+    return answer({}, {"go": {"entity": "light.sofa", "do": "turn_off"}}, children=list(kids), **more)
+
+
+def tiles_of(hass, screen):
+    drafts = hass.data[draft.DRAFTS]
+    return drafts.spec(drafts._drafts[screen])["pages"][0]["tiles"]
+
+
+ALL_OFF = {**KEY, "children": [{"type": "label", "text": "All off", "font": "label", "color": "fg"}]}
+
+
+async def test_a_wish_changes_the_ready_card_it_is_said_on(home, asking):
+    """The first sentence starts from the card on the screen: its devices are kept whole, what is new stands beside."""
+    ai = Ai(with_devices(ALL_OFF, device("light.sofa")))
+    said = await asking(ai, "one key that turns it off", ready="lights", entities=["light.sofa"])
+    sent = json.loads(ai.asked[0].rsplit("<card>", 1)[1].split("</card>")[0])
+    assert sent["root"]["children"] == [device("light.sofa")] and "Whole devices in this card" in ai.asked[0]
+    made = said[-1]["made"]
+    key, lamp = tiles_of(home, made["screen"])
+    assert lamp == {"entity": "light.sofa", "size": "2x1"} and (key["tile"], key["rows"]) == ("lumilang", 1)
+    assert key["actions"]["go"][0]["action"] == "light.turn_off"
+    assert made["measured"] and made["rows"] == 3  # the key's row, and the lamp's two
+    # What a press can do with it is what the ready card's controls do.
+    assert made["uses"][0]["entity"] == "light.sofa" and "set_brightness" in made["uses"][0]["does"]
+
+
+async def test_the_step_back_leads_to_the_ready_card(home, asking, ws):
+    grid = {"columns": 12, "rows": 5}
+    given = {"ready": "lights", "entities": ["light.sofa"], "grid_options": grid}
+    first = (await asking(Ai(answer()), "with a clock", **given))[-1]["made"]["screen"]
+    second = (await asking(Ai(answer(title="Bigger")), "bigger", draft=first))[-1]["made"]["screen"]
+    client = await ws()
+
+    async def get(screen, back):
+        await client.send_json_auto_id({"type": f"{DOMAIN}/draft/get", "draft": screen, "back": back})
+        return (await client.receive_json())["result"]
+
+    assert (await get(first, False))["back"] is True  # the button is there after the first sentence
+    one = await get(second, True)
+    assert (one["title"], one["back"]) == ("Sofa", True)
+    assert await get(one["screen"], True) == {"ready": given}
+
+
+async def test_a_ready_cards_hidden_device_stays_unknown_and_stays(home, asking):
+    lock = {"friendly_name": "Behind the safe", "supported_color_modes": ["brightness"], "brightness": 9}
+    home.states.async_set("light.safe", "on", lock)
+    async_expose_entity(home, "conversation", "light.safe", False)
+    ai = Ai(with_devices(ALL_OFF, device("light.sofa"), device("light.own_device_1")))
+    said = await asking(ai, "with a clock", ready="lights", entities=["light.sofa", "light.safe"])
+    assert "light.safe" not in ai.asked[0] and "Behind the safe" not in ai.asked[0]
+    shown = tiles_of(home, said[-1]["made"]["screen"])
+    assert [t.get("entity") for t in shown[1:]] == ["light.sofa", "light.safe"]
+
+
+@pytest.mark.parametrize(
+    ("kids", "said"),
+    [
+        ([{"type": "row", "children": [device("light.sofa")]}, KEY], "directly in the root"),
+        ([device("lock.front"), KEY], "no entity lock.front"),
+        ([device("light.sofa", "huge"), KEY], "a device: write"),
+        ([{"type": "device", "entity": ["light.sofa"], "size": "main"}, KEY], "a device: write"),
+        ([*[device("climate.bath", "full")] * 6, KEY], "at most 12"),
+    ],
+)
+async def test_what_a_device_node_may_not_be_is_a_fault(home, kids, said):
+    with pytest.raises(draft.Faults, match=said):
+        given = draft.whole(with_devices(*kids))
+        await draft.async_rows(home, draft.build(home, given, allowed(home)))
+
+
+async def test_another_device_takes_a_whole_devices_place(home, asking, ws):
+    ai = Ai(with_devices(ALL_OFF, device("light.sofa")))
+    screen = (await asking(ai, "a key", ready="lights", entities=["light.sofa"]))[-1]["made"]["screen"]
+    unshared_lamp(home)
+    one = await connect(await ws(), screen, "light.sofa", "light.safe")
+    assert tiles_of(home, one["screen"])[1]["entity"] == "light.safe" and one["rows"] == 3
+
+
+async def test_a_screen_a_change_replaced_leaves_the_list(home, asking):
+    """Each saved change left another screen of the same name; the one before goes, unless something shows it."""
+    shows = []
+
+    async def config(_force):
+        return {"cards": [{"type": "custom:lumilang-card", "screen": s} for s in shows]}
+
+    async def save(*screens):
+        shows[:] = screens
+        home.bus.async_fire("lovelace_updated", {"url_path": None})
+        await home.async_block_till_done()
+
+    home.data["lovelace"] = SimpleNamespace(dashboards={None: SimpleNamespace(async_load=config)})
+    designs = home.data[DESIGNS]
+    one = (await asking(Ai(answer())))[-1]["made"]["screen"]
+    await save(one)
+    two = (await asking(Ai(answer()), "bigger", draft=one))[-1]["made"]["screen"]
+    await save(two)
+    assert one not in designs and designs.get(two)["name"] == "Sofa"
+    await save(one)  # the dashboard's change is undone
+    assert designs.get(one)["name"] == "Sofa" and two not in designs
+    three = (await asking(Ai(answer()), "bigger", draft=one))[-1]["made"]["screen"]
+    await save(one, three)  # still shown elsewhere
+    assert one in designs and three in designs
+    four = (await asking(Ai(answer()), "bigger", draft=three))[-1]["made"]["screen"]
+    await designs.async_update(three, {"name": "Mine"}, designs.get(three)["rev"])
+    await save(one, four)  # changed by hand in the editor
+    assert designs.get(three)["name"] == "Mine"
+
+
+# --- a thermostat that keeps a range ------------------------------------------------------------
+
+RANGE = {"friendly_name": "Hall", "supported_features": 2, "hvac_modes": ["heat_cool", "off"], "min_temp": 7}
+RANGE |= {"max_temp": 35, "target_temp_low": 20, "target_temp_high": 24, "temperature": None}
+
+
+async def test_both_ends_of_a_range_can_be_set(home):
+    from homeassistant.helpers.template import Template
+
+    home.states.async_set("climate.hall", "heat_cool", RANGE)
+    async_expose_entity(home, "conversation", "climate.hall", True)
+    for do, by, low, high in (
+        ("set_temperature_low", 0.5, 20.5, 24),
+        ("set_temperature_low", 9, 24, 24),  # never past the other end
+        ("set_temperature_high", -9, 20, 20),
+        ("set_temperature_high", 99, 20, 35),
+    ):
+        given = answer(controls={"go": {"entity": "climate.hall", "do": do, "by": by}})
+        step = tile_of(draft.build(home, given, allowed(home)))["actions"]["go"][0]
+        sent = {k: Template(v, home).async_render({"value": None}) for k, v in step["then"][0]["data"].items()}
+        assert sent == {"target_temp_low": low, "target_temp_high": high}, do
+    known = Template(step["if"][0]["value_template"], home)
+    assert known.async_render() is True
+    home.states.async_set("climate.hall", "off", {**RANGE, "target_temp_low": None, "target_temp_high": None})
+    assert known.async_render() is False  # nothing to step from: nothing is sent
+
+
+async def test_the_guide_says_how_a_range_is_drawn():
+    guide = (draft.Path(draft.__file__).parent / "draft_guide.md").read_text("utf-8")
+    assert "set_temperature_low, set_temperature_high" in guide
+    assert "never that the device itself cannot do it" in guide
+
+
+# --- what holds Home Assistant up ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize("values", [9, 11, 40])
+async def test_naming_a_fault_takes_no_time(home, asking, values):
+    """The AI's own text is compared with the drawn one on the event loop: nine values in it once took 4 s."""
+    long = "".join(f"{{level}} {'a' * (i % 3)} " for i in range(values))
+    given = answer(children=[{**LABEL, "text": long + "z"}, KEY])
+    began = time.perf_counter()
+    said = draft.told([{"say": "the text [0] runs off", "texts": ["a " * 199 + "y"]}], given)
+    assert time.perf_counter() - began < 0.2
+    assert said == [f"the text {draft.QUOTED} runs off"]
+    first = (await asking(Ai(given)))[-1]["made"]["screen"]
+    began = time.perf_counter()
+    await asking(Ai(answer()), "bigger", draft=first, faults=[{"say": "[0] runs off", "texts": ["a " * 199 + "y"]}])
+    assert time.perf_counter() - began < 1
+
+
+@pytest.mark.parametrize(
+    ("text", "drawn", "fits"),
+    [
+        ("{level} %", "42 %", True),
+        ("Sofa {a} of {b} %", "Sofa 1 of 3 %", True),
+        ("ab{x}ba", "aba", False),  # the two ends may not share a letter
+        ("{a}x{b}x{c}", "x", False),
+        ("Sofa", "Sofa", True),
+        ("Sofa", "Sofa!", False),
+    ],
+)
+def test_a_drawn_text_is_known_by_its_fixed_parts(text, drawn, fits):
+    assert draft._made_of(drawn, re.split(r"\{[^{}]*\}", text)) is fits
+
+
+async def test_an_answer_out_of_all_measure_is_a_fault(home, asking):
+    with pytest.raises(draft.Faults, match="longer"):
+        draft.answer_of("x" * (draft.ANSWER_MOST + 1))
+    ai = Ai(answer(children=[{**LABEL, "text": "{" * (draft.TEXT_MOST + 1)}, KEY]), answer())
+    began = time.perf_counter()
+    assert (await asking(ai))[-1]["made"]["screen"] and time.perf_counter() - began < 1
+
+
+# --- how it looks -----------------------------------------------------------------------------
+
+
+async def test_a_sliders_value_is_said_in_its_steps(home):
+    """A finger leaves the input at 37.7841 until it lets go: the text beside the slider says 38."""
+    slider = {"type": "slider", "id": "s", "bind": {"$": "level", "min": 0, "max": 100}, "on": {"change": "go"}}
+    text = "{on=='on'?'On':'Off'} · {level} % {on=='on'?level:0}"
+    inputs = {"level": {"entity": "light.sofa", "attribute": "brightness_pct"}, "on": {"entity": "light.sofa"}}
+    kids = [{**LABEL, "text": text}, slider]
+    given = answer(inputs, {"go": {"entity": "light.sofa", "do": "set_brightness"}}, children=kids)
+    label, rail = tile_of(draft.build(home, given, allowed(home)))["node"]["children"]
+    assert label["text"] == "{on=='on'?'On':'Off'} · {round(level)} % {on=='on'?round(level):0}"
+    assert rail["style"]["background-color"] == "accent_tint"  # not a key's grey

@@ -323,6 +323,7 @@ TILE_SCHEMA = vol.Any(
                 vol.Optional("override"): bool,
                 vol.Optional("uid"): cv.string,  # the entity's registry unique id; `entity` caches its id  @req HA-5
                 vol.Optional("node"): dict,
+                vol.Optional("rows"): vol.All(int, vol.Range(min=1, max=12)),  # a drawn tile's, beside others
                 vol.Optional("bindings"): dict,
                 vol.Optional("actions"): dict,
                 vol.Optional("field"): cv.string,  # the script field its control drives  @req HA-25
@@ -694,7 +695,9 @@ def _tile(
         if grid.focus:  # the page is its cell: a node that does not fill it sits in the middle, inside a round face
             fills = {"width": "fill", "height": "fill"} if node.get("height") == "fill" else {}
             node = {"type": "col", "align": "center", "justify": "center", **fills, "children": [node]}
-        return Tile(node, dict(tile.get("bindings") or {}), dict(tile.get("actions") or {}))
+        elif tile.get("size", "1x1") != "1x1":
+            node["span"] = min(2, grid.columns)
+        return Tile(node, dict(tile.get("bindings") or {}), dict(tile.get("actions") or {}), rows=tile.get("rows", 1))
     if kind in NO_ENTITY:
         n = tile.get("page", 0)
         name = titles[n - 1] if 0 < n <= len(titles) else None

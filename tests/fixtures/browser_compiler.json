@@ -3021,6 +3021,62 @@
      ]
     }
    ]
+  },
+  "card_devices": {
+   "name": "Drawn between devices",
+   "title": "",
+   "board": "dlc35010r",
+   "header": "none",
+   "pages": [
+    {
+     "fill": true,
+     "tiles": [
+      {
+       "tile": "lumilang",
+       "size": "2x1",
+       "rows": 2,
+       "node": {
+        "type": "col",
+        "width": "fill",
+        "height": "fill",
+        "children": [
+         {
+          "type": "label",
+          "id": "n",
+          "text": "{n}"
+         }
+        ]
+       },
+       "bindings": {
+        "n": {
+         "entity_id": "light.hall"
+        }
+       },
+       "actions": {}
+      },
+      {
+       "entity": "light.kitchen_ceiling",
+       "size": "2x1"
+      },
+      {
+       "entity": "light.hall",
+       "size": "1x1"
+      },
+      {
+       "tile": "lumilang",
+       "rows": 1,
+       "node": {
+        "type": "label",
+        "text": "x"
+       }
+      },
+      {
+       "entity": "climate.living",
+       "size": "2x2"
+      }
+     ]
+    }
+   ]
   }
  },
  "glasses": {

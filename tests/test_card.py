@@ -183,7 +183,7 @@ async def test_who_may_only_look_is_told(home: HomeAssistant, hass_ws_client: An
 async def test_a_device_that_is_gone_and_a_screen_that_is_gone(home: HomeAssistant, hass_ws_client: Any) -> None:
     c = Card(await hass_ws_client(home))
     await c.open(ready="blinds", entities=["cover.living_room_blinds"])
-    assert (await c.until(lambda e: "gone" in e)) == {"gone": ["Living room blinds"], "all": True}
+    assert (await c.until(lambda e: "gone" in e)) == {"gone": ["Living room blinds"], "all": True, "shows": []}
     d = Card(await hass_ws_client(home))
     await d.open(screen="nothing")
     assert (await d.until(lambda e: "deleted" in e))["deleted"]
@@ -287,3 +287,90 @@ async def test_a_thermostat_shows_no_made_up_target(home: HomeAssistant, hass_ws
     home.states.async_set("climate.hall", "heat", {**looks, "temperature": 20.5})
     patch = await c.leaf("dn/lumilang/patch")
     assert patch["t0.one"] == 1 and patch["t0.sp"] == 20.5
+
+
+async def test_a_thermostat_with_two_targets_has_keys_for_both(home: HomeAssistant, hass_ws_client: Any) -> None:
+    """One that keeps a range is as easy to change as one with a single target."""
+    looks = {"hvac_modes": ["heat_cool", "off"], "min_temp": 7, "max_temp": 35, "supported_features": 442}
+    looks |= {"friendly_name": "Hall", "temperature": None, "target_temp_low": 20, "target_temp_high": 24}
+    home.states.async_set("climate.hall", "heat_cool", looks)
+    c, doc, state = await _opened(home, hass_ws_client, "heating", "climate.hall")
+    assert (state["t0.two"], state["t0.low"], state["t0.high"]) == (1, 20, 24)
+    keys = {n["id"]: n for n in _nodes(doc["components"]) if str(n.get("id")).startswith(("low_", "high_"))}
+    assert set(keys) == {"low_down", "low_up", "high_down", "high_up"}
+    sent = async_mock_service(home, "climate", "set_temperature")
+    await c.press("t0.low", value=20.5)
+    await home.async_block_till_done()
+    await c.press("t0.high", value=23)
+    await home.async_block_till_done()
+    got = [(s.data["target_temp_low"], s.data["target_temp_high"]) for s in sent]
+    assert got == [(20.5, 24), (20, 23)]
+    home.states.async_set("climate.hall", "off", {**looks, "target_temp_low": None, "target_temp_high": None})
+    assert (await c.leaf("dn/lumilang/patch"))["t0.two"] == 0
+
+
+async def test_more_modes_than_keys_leads_to_all(home: HomeAssistant, hass_ws_client: Any) -> None:
+    modes = ["off", "heat", "cool", "heat_cool", "dry", "fan_only"]
+    looks = {"hvac_modes": modes, "min_temp": 7, "max_temp": 35, "supported_features": 1, "temperature": 20}
+    home.states.async_set("climate.hall", "heat", looks)
+    c, doc, _ = await _opened(home, hass_ws_client, "heating", "climate.hall")
+    tile = next(n for n in _nodes(doc["root"]) if n.get("type") == "card_climate_modes")
+    assert (tile["modes"], tile["more"]) == (3, 1)
+    assert next(n for n in _nodes(doc["components"]) if n.get("id") == "modes")["on"] == {"tap": "more"}
+    await c.press("t0.more")
+    assert (await c.until(lambda e: "more" in e))["more"] == "climate.hall"
+
+
+async def test_the_card_is_told_which_devices_it_shows(
+    home: HomeAssistant, hass_ws_client: Any, hass_admin_user: User
+) -> None:
+    """What a screen reader hears follows them, so none may be missing and none the person may not read is named."""
+    limit(hass_admin_user, {"entities": {"entity_ids": {"light.sofa": True}}})
+    c = Card(await hass_ws_client(home))
+    await c.open(ready="lights", entities=["light.sofa", "light.secret"])
+    assert (await c.until(lambda e: "shows" in e))["shows"] == ["light.sofa"]
+
+
+async def test_todays_energy_is_read_by_who_may_read_its_meters(
+    home: HomeAssistant, hass_ws_client: Any, hass_admin_user: User
+) -> None:
+    from homeassistant.components.energy.data import async_get_manager
+
+    from .test_card_press import NODE, screen
+
+    manager = await async_get_manager(home)
+    source = {"type": "solar", "stat_energy_from": "sensor.sun", "config_entry_solar_forecast": None}
+    await manager.async_update({"energy_sources": [source]})
+    home.states.async_set("sensor.sun", "4", {"device_class": "energy", "unit_of_measurement": "kWh"})
+    node = {**NODE, "children": [{"type": "label", "text": "{sun}"}]}
+    design = await screen(home, [], {"sun": {"energy": "zone.home", "part": "solar"}}, node)
+
+    async def hidden() -> bool:
+        c = Card(await hass_ws_client(home))
+        await c.open(screen=design)
+        await c.leaf("dn/lumilang/state")
+        session = next(iter(home.data[card.CARDS].values()))
+        return bool(session.hidden) if hasattr(session, "hidden") else "sun" not in str(c.events[-1])
+
+    limit(hass_admin_user, {"entities": {"entity_ids": {"zone.home": True}}})
+    assert await hidden()
+    limit(hass_admin_user, {"entities": {"entity_ids": {"zone.home": True, "sensor.sun": True}}})
+    assert not await hidden()
+
+
+def test_a_lamps_colour_is_the_themes_own_in_light_mode() -> None:
+    """Home Assistant's amber on white, not a brown made of it; words keep the contrast words need."""
+    look = theme.keyed(
+        {
+            "seed": "#0099cc",
+            "mode": "light",
+            "colors": {
+                **{t: "#ffc107" for t in theme.TINTED},
+                **{t: "#ffffff" for t in ("bg", "surface-1", "on-accent")},
+                **{"fg": "#141414", "muted": "#5e5e5e", "surface-2": "#e5e5e5", "outline": "#e0e0e0"},
+            },
+        }
+    )
+    node = {"type": "label", "style": {"color": "light", "background-color": "light"}}
+    style = theme.apply({"root": node}, "ha", look)["root"]["style"]
+    assert style["background-color"] == "#ffc107" and theme._wcag(style["color"], "#ffffff") >= 3

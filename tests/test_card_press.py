@@ -147,6 +147,24 @@ async def test_a_yes_does_not_carry_over_to_what_joined_meanwhile(home: HomeAssi
     assert not opened
 
 
+async def test_a_device_named_in_a_payload_is_no_device_of_the_action(
+    home: HomeAssistant,  # noqa: F811
+    hass_ws_client: Any,
+    hass_admin_user: User,
+) -> None:
+    """A message to the broker is about whatever it says, and that is an administrator's to send."""
+    sent = async_mock_service(home, "mqtt", "publish")
+    er.async_get(home).async_get_or_create("light", "mqtt", "one", suggested_object_id="one")
+    c, go = await shown(
+        home, await hass_ws_client(home), [{"action": "mqtt.publish", "data": {"topic": "x", "payload": "light.one"}}]
+    )
+    limit(hass_admin_user, {"entities": {"all": True}})
+    await c.press(go)
+    assert (await c.until(lambda e: "say" in e))["say"] == "not_allowed_here"
+    await home.async_block_till_done()
+    assert not sent
+
+
 @pytest.mark.parametrize("step", [{"action": "shell_command.wipe"}, {"event": "wipe"}])
 async def test_an_action_without_a_device_is_an_administrators(
     home: HomeAssistant,  # noqa: F811

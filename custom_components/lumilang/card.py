@@ -25,7 +25,7 @@ from homeassistant.helpers.template import Template
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import asking, messages, theme as looks
+from . import asking, energy_day, messages, theme as looks
 from .bindings import parse_bindings
 from .const import DOMAIN
 from .designs import DESIGNS
@@ -41,6 +41,7 @@ _LOGGER = logging.getLogger(__name__)
 # A card's scale is Home Assistant's: at 119 to the inch a grid row (12 mm) is its 56 px row, a key (9 mm) its 42 px
 # feature and an icon (7.5 mm) its 36 px one. A CSS pixel is 1/160 inch on a phone, so that key is 6.7 mm to a finger.
 DPI = 119
+FULL_CAPS = frozenset({"mdi", "while"})  # what every card's engine can do that changes a layout
 TRUE_AGAIN_S = 3.0  # after a press the card shows what its devices say, whatever a finger left on it
 SETTLE_S = 0.5  # an entity that came back is drawn anew once its attributes have settled
 HEX = re.compile(r"^#[0-9a-f]{6}$")
@@ -55,6 +56,7 @@ READY: dict[str, tuple[str, int]] = {
 ROOM = "room"
 ROOM_DOMAINS = ("light", "cover", "climate", "media_player")
 ROOM_MOST = 6
+AIMS = ("entity_id", "device_id", "area_id", "floor_id", "label_id")  # where a call names what it acts on; the rest is what it says
 HALTS = frozenset({"stop_cover", "stop_cover_tilt", "stop_valve"})
 # A change in one of these is a screen to compile anew: the compiler reads them (tiles.py).
 SHAPE = (
@@ -145,7 +147,8 @@ class CardAsks(asking.Asks):  # @req HA-103
             self._refused.add(tap)
             raise asking.Unconfirmed("not_confirmed", service=service)
         domain, _, name = service.partition(".")
-        if not any(asking.serves(self._real, domain, e) for e in ids):  # it names no device of its own to be judged by
+        own = asking.aimed(self._real, service, target, {k: v for k, v in data.items() if k in AIMS})
+        if not any(asking.serves(self._real, domain, e) for e in own):  # it names no device of its own to be judged by
             self._administrators(service)
         before = asking.called(self._real, service, target, data)
         moved = set().union(*before.values())
@@ -217,6 +220,7 @@ class CardSession(TrySession):
         spec: dict[str, Any],
     ) -> None:
         self.connection, self.msg_id = connection, msg["id"]
+        self._energy: Any = None  # Home Assistant's Energy preferences, once a screen shows today's energy
         self.user = connection.user
         ref = {**msg["glass"], "dpi": DPI}
         super().__init__(
@@ -286,6 +290,10 @@ class CardSession(TrySession):
             screen["document"] = _flat(screen["document"])
         screen["document"] = _dialogs(screen["document"])
         self._tiles = screen["tiles"]
+        if not self._reads_all and any("energy" in b for b in screen["bindings"].values() if isinstance(b, dict)):
+            from homeassistant.components.energy.data import async_get_manager
+
+            self._energy = await async_get_manager(self.hass)
         return self._visible(screen, "" if self._reads_all else await messages.async_text(self.hass, "card_hidden"))
 
     def _visible(self, screen: dict[str, Any], hidden_text: str) -> dict[str, Any]:
@@ -328,6 +336,9 @@ class CardSession(TrySession):
         return found
 
     def _readable(self, binding: Any) -> bool:
+        if binding.source == "energy":  # the zone only names the house: the sums are those of its meters
+            meters = energy_day.meters(self._energy.data) if self._energy else {}
+            return all(self.may_read(m) for ids in meters.values() for m in ids)
         if binding.entity:
             others = [v for k, v in binding.args.items() if k.endswith("_entity") and isinstance(v, str)]
             return all(self.may_read(e) for e in (binding.entity, *others))
@@ -359,9 +370,10 @@ class CardSession(TrySession):
         ids = sorted(set(screen["tiles"].values()) | self._drawn(screen))
         shapes = {e: _shape(self.hass.states.get(e)) for e in ids}
         gone = [e for e in ids if shapes[e] is None]
-        self._event(
-            {"gone": [_named(e) for e in gone if self.may_read(e)], "all": bool(gone) and len(gone) == len(ids)}
-        )
+        names = [_named(e) for e in gone if self.may_read(e)]
+        order = [*dict.fromkeys(screen["tiles"].values()), *ids]
+        shows = [e for e in dict.fromkeys(order) if shapes[e] is not None and self.may_read(e)]
+        self._event({"gone": names, "all": bool(gone) and len(gone) == len(ids), "shows": shows})
         if not ids:
             return
 
@@ -512,7 +524,7 @@ CORNER = "2.5mm"  # Home Assistant's 12 px
 CARD_CLASSES = {
     "feature": {"border-radius": CORNER},
     **{name: {"border-radius": CORNER, "height": "9mm"} for name in ("key", "key_off")},
-    **{name: {"border-radius": CORNER} for name in ("rail", "fill", "fill_light", "fill_shade")},
+    **{name: {"border-radius": CORNER} for name in ("rail", "rail_light", "rail_shade", "fill", "fill_light", "fill_shade")},
 }
 
 

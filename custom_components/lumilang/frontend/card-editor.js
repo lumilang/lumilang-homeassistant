@@ -10,11 +10,15 @@ export function defineEditor(fit, Card) {
             super();
             this.attachShadow({ mode: "open" });
             this.find = "";
-            this.rows = {};   // how high each drawn screen came out, for a step back
         }
 
         setConfig(config) {
             const own = JSON.stringify(config) === JSON.stringify(this.config);
+            if (!this.config) {
+                const { ready, entities } = config;
+                this.fresh = JSON.stringify({ ready, entities }) === Card.offered;
+                Card.offered = null;
+            }
             this.config = config;
             if (!own) this.draw();
         }
@@ -81,12 +85,12 @@ export function defineEditor(fit, Card) {
                 .link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; margin-left: -12px; border: 0; border-radius: 22px; background: none; color: var(--primary-color);
                     font: inherit; font-weight: 500; cursor: pointer; text-decoration: none; }
                 .link:hover, .icon:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
-                .head { display: flex; align-items: center; justify-content: space-between; } .lead { color: var(--secondary-text-color); margin: 0 0 8px; }
+                .head { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; } .head h3 { margin: 0; } .lead { color: var(--secondary-text-color); margin: 0 0 8px; }
                 label.own { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; } label.own input { width: 20px; height: 20px; margin: 0; accent-color: var(--primary-color); }
             </style><div class="body"></div>`;
             const body = this.shadowRoot.querySelector(".body");
             if (this.busy) return this.drawBusy(body);
-            if (chosen) this.drawChosen(body, c); else this.drawChoice(body, c);
+            if (chosen && !this.fresh) this.drawChosen(body, c); else this.drawChoice(body, c);
         }
 
         el(tag, props = {}, ...kids) {
@@ -97,6 +101,7 @@ export function defineEditor(fit, Card) {
 
         drawChoice(body, c) {
             const { el } = this;
+            if (this.fresh) this.drawPreview(body, c);
             if (c.panel_id || c.mirror) body.append(el("p", { className: "lead", textContent: this.say("ed_panel") }));
             if (this.before) {
                 const back = el("button", { type: "button", className: "link", textContent: this.say("ed_keep") });
@@ -172,7 +177,7 @@ export function defineEditor(fit, Card) {
 
         /* One ask. `faults`: what the browser found in the drawing, for the one time it is mended. */
         async make(faults) {
-            const chosen = faults?.screen ?? (this.drawn ? this.config.screen : null);
+            const chosen = faults?.screen ?? (this.drawn ? this.config.screen : null), from = this.config.ready && !this.fresh;
             this.failed = null;
             this.busy = faults ? "correcting" : "drawing";
             this.draw();
@@ -189,9 +194,15 @@ export function defineEditor(fit, Card) {
                 if (bad.length && !ev.made.mended && !faults) return this.make({ ...ev.made, wish, faults: bad });
                 this.take(ev.made, bad.length > 0);
             }, { type: "lumilang/draft/make", wish, width: 460, language: this.h.locale?.language || "en", agent: this.agent || this.ai.preferred,
-                ...(chosen ? { draft: chosen } : this.config.ready ? { ready: this.config.ready, entities: this.config.entities ?? [] } : {}), ...(faults ? { faults: faults.faults } : {}) }, { resubscribe: false });
+                ...(chosen ? { draft: chosen } : from ? { ready: this.config.ready, entities: this.config.entities ?? [], ...(this.place ? { grid_options: this.place } : {}) } : {}), ...(faults ? { faults: faults.faults } : {}) }, { resubscribe: false });
             this.unmake = () => off.then((f) => f()).catch(() => {});
             off.catch((e) => end("ai_failed", { reason: e?.message || String(e) }));
+        }
+
+        /* Where the person put the ready card, as far as a way back has to know it. */
+        get place() {
+            const { columns, rows } = this.config.grid_options ?? {}, given = Object.entries({ columns, rows }).filter(([, v]) => v !== undefined);
+            return given.length ? Object.fromEntries(given) : null;
         }
 
         /* `flawed`: something of it is still cut off or too small, which is said over the sentence (HA-117). */
@@ -202,6 +213,7 @@ export function defineEditor(fit, Card) {
             this.wish = "";
             this.drawn = made;
             this.before = null;
+            this.fresh = false;
             this.hint = made.unshared?.length ? this.say("ed_unshared", { name: made.unshared.join(", ") }) : null;
             const { colours: _c, ...rest } = this.kept();
             this.change({ ...rest, screen: made.screen, grid_options: { ...rest.grid_options, columns: 12, rows: made.rows } });
@@ -212,11 +224,10 @@ export function defineEditor(fit, Card) {
          * what does not fit. */
         async look(made) {
             for (let again = true; ; again = false) {
-                const h = 64 * made.rows - 8, trees = [];
+                const h = 64 * made.rows - 8, trees = [];   // a card of whole devices: the server knows its rows
                 for (const w of [460, 360]) trees.push([w, await this.treeAt(made.screen, w, h)]);
-                const rows = Math.max(...trees.map(([, tree]) => fit.rowsOf(tree)));
+                const rows = made.measured ? made.rows : Math.max(...trees.map(([, tree]) => fit.rowsOf(tree)));
                 if (again && rows !== made.rows) { made.rows = rows; continue; }
-                this.rows[made.screen] = made.rows;
                 return trees.flatMap(([w, tree]) => fit.faultsOf(tree, w, h)).slice(0, 12);
             }
         }
@@ -234,9 +245,17 @@ export function defineEditor(fit, Card) {
         /* What a drawn screen uses; null for one made otherwise. */
         async drawnOf(screen, back = false) {
             const made = await this.h.callWS({ type: "lumilang/draft/get", draft: screen, back }).catch(() => null);
+            if (back) this.failed = this.hint = null;
+            if (back && made?.ready) {   // the ready card this one was made from, as it was
+                const { ready, entities, grid_options } = made.ready, { grid_options: _g, colours: _c, ...rest } = this.kept();
+                this.drawn = this.asked = null;
+                this.change({ ...rest, ready, entities, ...(grid_options ? { grid_options } : {}) });
+                return;
+            }
             this.asked = made?.screen ?? screen;
+            if (back && made) await this.look(made).catch(() => []);   // as high as this step's content, not the last one's
             this.drawn = made;
-            if (back && made) { this.change({ ...this.config, screen: made.screen, grid_options: { ...this.config.grid_options, rows: this.rows[made.screen] ?? made.rows } }); return; }
+            if (back && made) { this.change({ ...this.config, screen: made.screen, grid_options: { ...this.config.grid_options, rows: made.rows } }); return; }
             this.draw();
         }
 
@@ -289,7 +308,7 @@ export function defineEditor(fit, Card) {
                 shot.append(whole);
             }
             const pick = el("button", { type: "button", className: "pick", disabled: !config }, shot, el("div", { className: "name", textContent: name }));
-            pick.onclick = () => this.change({ ...this.kept(), ...config });
+            pick.onclick = () => { this.fresh = false; this.wish = ""; this.failed = null; this.change({ ...this.kept(), ...config }); };
             return pick;
         }
 

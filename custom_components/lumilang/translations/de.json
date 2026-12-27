@@ -1195,6 +1195,8 @@
       "open_lock": "Öffnen",
       "cancel": "Abbrechen",
       "target": "Ziel",
+      "heats_to": "Heizt bis",
+      "cools_to": "Kühlt bis",
       "disarm": "Aus",
       "arm_home": "Zuhause",
       "arm_away": "Abwesend",

@@ -34,7 +34,7 @@
     "ed_change": "The heading over the field that changes a drawn screen.",
     "ed_back": "A button that undoes the last change.",
     "ed_uses": "A heading over the devices a drawn screen reads or controls.",
-    "ed_does": "Under a device: what a press on the screen can do with it.",
+    "ed_does": "Under a device: what a press on the card does with it; {what} is a list of the does_ texts, joined with commas.",
     "ed_shows": "Under a device the screen only shows.",
     "ed_unfit": "After choosing another device.",
     "ed_unshared": "After drawing, when the wish names a device the AI may not see.",
@@ -162,7 +162,9 @@
     "ed_preview": "Over the live picture of the card, on a phone.",
     "ed_words": "After another device was connected, when its old name is not on the card.",
     "ai_edited": "A failure.",
-    "ed_flawed": "Over the sentence, when a drawn card still has a fault after the AI corrected it once."
+    "ed_flawed": "Over the sentence, when a drawn card still has a fault after the AI corrected it once.",
+    "does_set_temperature_low": "One thing a press can do with a device, in the list after ed_does.",
+    "does_set_temperature_high": "One thing a press can do with a device, in the list after ed_does."
   },
   "placeholders": {
     "app": "another app's name",

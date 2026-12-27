@@ -86,6 +86,8 @@ export class CardView {
         this.seen = false;
         this.gen = 0;
         this.caps = [];
+        this.devices = [];   // the devices on the card, as the server says
+        this.said = null;  // their states as they were last said
         this.draws = 0;   // engine calls, for the tests
         this.sizes = new ResizeObserver(() => this.resized());
         this.near = new IntersectionObserver((es) => this.visible(es.at(-1).isIntersecting), { rootMargin: NEAR });
@@ -117,6 +119,8 @@ export class CardView {
             // The theme's variables are on the page once Home Assistant has painted it.
             requestAnimationFrame(() => (first ? this.open() : this.repaint()));
         }
+        // What is said beside the picture says what the devices do now, too.
+        if (this.said && this.shown.some((id) => this.said[id] !== hass.states[id])) this.tell();
     }
 
     connect() {
@@ -204,6 +208,8 @@ export class CardView {
     text(key, vars) { this.over.replaceChildren(document.createTextNode(key ? this.say(key, vars) : "")); }
 
     async open() {
+        // A question stands: another size or colour can wait for its answer, which would count for nothing after it.
+        if (this.asking && this.unsub) { this.late = true; return; }
         const gen = ++this.gen, c = this.config, h = this.h;
         if (!this.live || !h) return;
         this.listen(h.connection);
@@ -271,13 +277,14 @@ export class CardView {
         if (ev.leaf) {
             if (ev.leaf === "dn/lumilang/theme") return;   // its colours are in the document
             this.panel?.receive(ev.leaf.slice(3), ev.payload);
-            if (ev.leaf === "dn/lumilang/doc") this.names(ev.payload);
             this.wake();
         } else if (ev.deleted) {
             this.canvas.hidden = true;
             this.text("card_deleted");
         } else if (ev.gone) {
             this.gone = ev.gone;
+            this.devices = ev.shows;
+            this.tell();
             this.none = ev.all;
             if (ev.all) { this.canvas.hidden = true; this.text("card_gone", { name: ev.gone.join(", ") }); }
             this.showNote();
@@ -300,10 +307,15 @@ export class CardView {
     }
 
     /* A screen reader and the keyboard get the devices' names and states, and Home Assistant's own dialog for them. */
-    names() {
-        const name = (id) => { const s = this.h.states[id]; return s ? `${s.attributes.friendly_name || id}: ${this.h.formatEntityState?.(s) ?? s.state}` : id; };
-        this.canvas.setAttribute("aria-label", (this.config.entities || []).map(name).join(", ") || "LumiLang");
+    tell() {
+        const each = this.shown.map((id) => [id, this.h.states[id]]), name = (id, s) => s?.attributes.friendly_name || id;
+        const does = (s) => (s ? this.h.formatEntityState?.(s) ?? s.state : "");
+        this.said = Object.fromEntries(each);
+        this.canvas.setAttribute("aria-label", each.map(([id, s]) => (s ? `${name(id, s)}: ${does(s)}` : id)).join(", ") || "LumiLang");
+        for (const b of this.over.querySelectorAll("button")) b.lastChild.textContent = does(this.h.states[b.dataset.id]);
     }
+
+    get shown() { return this.devices.length ? this.devices : this.config.entities || []; }
 
     toast(message) { this.fire("hass-notification", { message }); }
     fire(type, detail) { this.host.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true, detail })); }
@@ -321,11 +333,16 @@ export class CardView {
         const helpers = await window.loadCardHelpers?.();
         let yes = false;
         const until = performance.now() + seconds * 1000;
+        this.asking = id;
         if (helpers?.showConfirmationDialog) yes = await helpers.showConfirmationDialog(this.host, { title, text, confirmText: this.say(`yes_${does}`), dismissText: this.say("cancel") });
         else yes = window.confirm([title, text].filter(Boolean).join("\n"));
         if (!yes) this.send({ decline: id });
         else if (performance.now() < until) this.send({ confirm: id });
         else this.toast(this.say("say_too_late"));
+        if (this.asking !== id) return;   // the press asked for another device meanwhile
+        this.asking = null;
+        // Not at once: a press may have a second question, and opening anew ends it.
+        if (this.late) setTimeout(() => { if (this.late && !this.asking) { this.late = false; this.open(); } }, RESIZE_MS);
     }
 
     emit(payload) {
@@ -343,14 +360,16 @@ export class CardView {
         this.canvas.hidden = true;
         this.text(why);
         const list = document.createElement("ul");
-        for (const entityId of this.config.entities || []) {
+        for (const entityId of this.shown) {
             const s = this.h.states[entityId], li = document.createElement("li"), b = document.createElement("button");
-            b.append(s?.attributes.friendly_name || entityId, Object.assign(document.createElement("span"), { textContent: s ? this.h.formatEntityState?.(s) ?? s.state : "" }));
+            b.dataset.id = entityId;
+            b.append(s?.attributes.friendly_name || entityId, document.createElement("span"));
             b.onclick = () => this.fire("hass-more-info", { entityId });
             li.append(b);
             list.append(li);
         }
         if (list.children.length) this.over.append(list);
+        this.tell();
     }
 
     // --- drawing: nothing while out of sight, once a second while at rest ----------------------
@@ -474,7 +493,7 @@ export class CardView {
         c.addEventListener("pointerup", end);
         c.addEventListener("pointercancel", end);
         c.addEventListener("keydown", (e) => {
-            const first = this.config.entities?.[0];
+            const first = this.shown[0];
             if (first && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); this.fire("hass-more-info", { entityId: first }); }
         });
     }

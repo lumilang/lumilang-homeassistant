@@ -1195,6 +1195,8 @@
       "open_lock": "Open",
       "cancel": "Cancel",
       "target": "Target",
+      "heats_to": "Heats to",
+      "cools_to": "Cools to",
       "disarm": "Disarm",
       "arm_home": "Home",
       "arm_away": "Away",
