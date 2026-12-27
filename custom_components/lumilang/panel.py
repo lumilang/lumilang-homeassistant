@@ -58,7 +58,7 @@ from . import (
     timezone,
     weather_screen,
 )
-from .bindings import BindingSet, parse_bindings
+from .bindings import BindingSet, parse_bindings, shape_of
 from .calls import as_sequences
 from .const import (
     ALERT_LAYER,
@@ -289,6 +289,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._actions: dict[str, Script] = {}
         self._controls: dict[str, str] = {}  # a kept screen's verbs that name a control the person agreed to
         self._agreed: dict[str, dict[str, str]] = {}  # those controls' devices, by name (controls.judged)
+        self._shapes: dict[str, Any] = {}  # a connected button's scale and unit, by verb (R77)
         # The devices its design's own actions name, by verb (controls.judged_actions); None: no kept screen's.
         self._runs: dict[str, list[dict[str, str]]] | None = None
         self._operated: set[str] = set()  # the entities they named when it was shown: a short name dies with its entity
@@ -1230,7 +1231,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 self._lead_until = self.hass.loop.time() + LEAD_FOR
             self.hass.async_create_task(self._run(script, variables, context, tid if waits else None), eager_start=True)
         elif name := self._controls.get(emit["v"]):
-            control = controls.Control(self.asks.hass, name, self._agreed[name])
+            control = controls.Control(self.asks.hass, name, self._agreed[name], self._shapes.get(emit["v"]))
             variables = {"verb": emit["v"], "value": emit.get("value")}
             self.hass.async_create_task(self._run(control, variables, Context(), None), eager_start=True)
 
@@ -1669,11 +1670,29 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 "store": "store" in side,
                 "controls": (side.get("claim") or {}).get("controls"),
                 "runs": (side.get("claim") or {}).get("runs"),
+                "connect": (side.get("connect") or {}).get("controls"),
             },
             file=name,
             automatic=automatic,
             refresh=refresh,
         )
+
+    def _connect(self, allowed: Any, file: str | None) -> dict[str, Any]:
+        """A connected screen's buttons the person allowed (R77): each verb runs its control, on the device it was
+        allowed with; one whose device changed or went away runs nothing and is raised as a repair. Their shapes."""
+        if not isinstance(allowed, dict):
+            return {}
+        shapes, stopped = {}, []
+        for verb, it in allowed.items():
+            name, device = it["control"], it["device"]
+            entity = ".".join(name.split(".", 2)[:2])
+            if self.hass.states.get(entity) is None or controls.identity(self.hass, entity) != device:
+                stopped.append(verb)
+                continue
+            self._controls[verb], self._agreed = name, {**self._agreed, name: device}
+            shapes[verb] = shape_of(it)
+        repairs.async_buttons_stopped(self.hass, self.config_entry.entry_id, self.config_entry.title, file, stopped)
+        return shapes
 
     async def async_show_weather(self, entity_id: str) -> None:
         """Show the e-paper weather screen (HA-67) bound to a weather entity."""
@@ -1955,6 +1974,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._controls = {verb: name for verb, name in named.items() if name in self._agreed}
         if refused := sorted(set(named.values()) - self._agreed.keys()):
             _LOGGER.warning("%s: controls nobody agreed to when the screen was kept: %s", self.panel_id, refused)
+        self._shapes = self._connect((extra or {}).get("connect"), file)
         self._operated = controls.entities(self.hass, self._controls)
         self._operated |= {it["entity_id"] for v in runs if self._runs for it in self._runs[v]}
         size = (self.display.w, self.display.h)
@@ -2039,6 +2059,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._rotate_unsub = None
         self._pending = {}
         self._actions, self._controls, self._agreed, self._operated = {}, {}, {}, set()
+        self._shapes = {}
         self._runs = None
         self._verbs = set()
         self._waits.stop()

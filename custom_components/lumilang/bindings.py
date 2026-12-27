@@ -7,6 +7,9 @@ A binding is one of
     {"entity_id": ..., "attribute": ..., "as": "bool|number|string|state|auto",
      "map": {"on": "On"}, "default": ...}  or {"template": ..., ...}
                                           `state` is `auto` that also says `unavailable` and `unknown`
+    {"entity_id": ..., "scale": [0, 255, 0, 100], "step": 1, "unit": "°F"}
+                                          a number in the screen's unit (HA's converters), on its range (clamped),
+                                          to its step (R77)
     {"camera": "camera.door", "width": 240, "height": 135, "fit": "contain|cover", "pace": 15}
                                           a link to the camera's frame, or a media player's artwork
                                           (camera_feed.py); the glass by default; `pace` (s) only slows it.
@@ -69,6 +72,16 @@ from homeassistant.helpers.event import (
 from homeassistant.helpers.template import Template
 from homeassistant.helpers.translation import async_get_cached_translations
 from homeassistant.util import dt as dt_util
+from homeassistant.util.unit_conversion import (
+    DistanceConverter,
+    EnergyConverter,
+    MassConverter,
+    PowerConverter,
+    PressureConverter,
+    SpeedConverter,
+    TemperatureConverter,
+    VolumeConverter,
+)
 import voluptuous as vol
 
 from . import (
@@ -151,6 +164,8 @@ BINDING_SCHEMA = vol.Any(
             vol.Optional("map"): {cv.string: object},
             vol.Optional("translate"): bool,
             vol.Optional("default"): object,
+            vol.Optional("scale"): vol.All([vol.Coerce(float)], vol.Length(min=4, max=4)),
+            vol.Optional("step"): vol.All(vol.Coerce(float), vol.Range(min=0, min_included=False)),
         }
     ),
 )
@@ -185,6 +200,7 @@ class Binding:
     source: str | None = None  # a key of SOURCES: `subject` is read for `part` (sources.py), with these `args`
     subject: str | None = None
     args: dict[str, Any] = field(default_factory=dict)
+    shape: Shape | None = None  # an entity's number fitted to the screen's unit and range (R77)
 
     @property
     def entity(self) -> str | None:
@@ -219,6 +235,8 @@ def parse_bindings(hass: HomeAssistant, raw: dict[str, Any]) -> list[Binding]:
             b.camera, b.entity_id, b.attribute = b.entity_id, None, None
         if spec.get("translate") and b.entity_id:
             b.mapping = state_words(hass, b.entity_id.split(".")[0]) | (b.mapping or {})
+        if b.entity_id and (shape := shape_of(spec)) is not None:
+            b.shape = shape
         if "template" in spec:
             b.template = Template(spec["template"], hass)
         elif "camera" in spec:
@@ -372,8 +390,16 @@ def _entity_spec(s: str) -> dict[str, Any]:
     return {"entity_id": cv.entity_id(s)}
 
 
-def convert(b: Binding, raw: Any) -> Any:
-    """A raw state or attribute as the LumiLang value the binding asks for."""
+def convert(b: Binding, raw: Any, unit: str | None = None) -> Any:
+    """A raw state or attribute as the LumiLang value the binding asks for; `unit`, the one the entity reports it in."""
+    value = _converted(b, raw)
+    missing = raw is None or raw in (STATE_UNAVAILABLE, STATE_UNKNOWN)  # its default, never shaped
+    if b.shape is None or missing or isinstance(value, bool) or not isinstance(value, (int, float)):
+        return value
+    return b.shape.forward(value, unit)
+
+
+def _converted(b: Binding, raw: Any) -> Any:
     if b.mapping is not None and raw is not None and str(raw) in b.mapping:  # a map may name unavailable and unknown
         return b.mapping[str(raw)]
     if b.mapping is not None and (isinstance(raw, (list, dict)) or ADDRESS.match(str(raw))):
@@ -392,6 +418,89 @@ def convert(b: Binding, raw: Any) -> Any:
         n = _num(raw)
         return raw if n is None else n
     return raw
+
+
+_CONVERTERS = (
+    TemperatureConverter,
+    SpeedConverter,
+    PressureConverter,
+    DistanceConverter,
+    VolumeConverter,
+    EnergyConverter,
+    PowerConverter,
+    MassConverter,
+)
+# Attributes whose number is in the home's temperature unit, which the entity does not state beside them.
+_TEMPERATURES = frozenset(
+    {"temperature", "current_temperature", "target_temp_high", "target_temp_low", "min_temp", "max_temp"}
+)
+
+
+def unit_of(hass: HomeAssistant, st: State, attribute: str | None) -> str | None:
+    """The unit an entity reports a value in: its state's own, or the home's temperature unit for such an attribute."""
+    if attribute is None:
+        unit = st.attributes.get("unit_of_measurement")
+        return unit if isinstance(unit, str) else None
+    return hass.config.units.temperature_unit if attribute in _TEMPERATURES else None
+
+
+def unit_converted(value: float, have: str | None, want: str | None) -> float | None:
+    """`value` from unit `have` in unit `want` by Home Assistant's own converters; None when no converter joins them."""
+    if not want or have == want:
+        return value
+    for converter in _CONVERTERS:
+        if have in converter.VALID_UNITS and want in converter.VALID_UNITS:
+            return converter.convert(value, have, want)
+    return None
+
+
+@dataclass(frozen=True)
+class Shape:
+    """How an entity's number meets a screen's (R77): `unit`, the screen's unit; `scale` (entity lo, hi, screen lo,
+    hi), a straight line clamped to the screen's end; `step`, what the result is rounded to. A button runs it back."""
+
+    scale: tuple[float, float, float, float] | None = None
+    step: float | None = None
+    unit: str | None = None
+
+    def forward(self, value: float, unit: str | None) -> int | float:
+        """An entity's value as the screen shows it: in the screen's unit, on its scale, to its step."""
+        if (converted := unit_converted(value, unit, self.unit)) is not None:
+            value = converted
+        if self.scale:
+            value = _line(value, *self.scale)
+        return _stepped(value, self.step, self.scale[2] if self.scale else 0.0)
+
+    def back(self, value: float, unit: str | None) -> int | float:
+        """A screen's value as the entity takes it: off the screen's scale, in the entity's unit, to the step."""
+        if self.scale:
+            lo, hi, screen_lo, screen_hi = self.scale
+            value = _line(value, screen_lo, screen_hi, lo, hi)
+        if (converted := unit_converted(value, self.unit, unit)) is not None:
+            value = converted
+        return _stepped(value, self.step, self.scale[0] if self.scale else 0.0)
+
+
+def shape_of(spec: dict[str, Any]) -> Shape | None:
+    """The Shape a binding's or a control's `scale`, `step` and `unit` ask for; None when it asks for none."""
+    scale, step, unit = spec.get("scale"), spec.get("step"), spec.get("unit")
+    if scale is None and step is None and not unit:
+        return None
+    if scale is not None and (len(scale) != 4 or scale[0] == scale[1]):
+        raise vol.Invalid("scale is [entity low, entity high, screen low, screen high], the entity's two apart")
+    return Shape(tuple(float(x) for x in scale) if scale else None, float(step) if step else None, unit or None)
+
+
+def _line(value: float, lo: float, hi: float, to_lo: float, to_hi: float) -> float:
+    out = to_lo + (value - lo) * (to_hi - to_lo) / (hi - lo)
+    return min(max(out, min(to_lo, to_hi)), max(to_lo, to_hi))
+
+
+def _stepped(value: float, step: float | None, origin: float) -> int | float:
+    if step:
+        value = origin + round((value - origin) / step) * step
+    value = round(value, 6)
+    return int(value) if value == int(value) else value
 
 
 def _num(v: Any) -> int | float | None:
@@ -479,7 +588,7 @@ class BindingSet:
         st = self.hass.states.get(b.entity_id)
         if st is None:
             return b.default
-        return convert(b, st.attributes.get(b.attribute) if b.attribute else st.state)
+        return convert(b, st.attributes.get(b.attribute) if b.attribute else st.state, unit_of(self.hass, st, b.attribute))
 
     @callback
     def async_start(self) -> dict[str, Any]:

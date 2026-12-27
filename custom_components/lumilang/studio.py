@@ -32,6 +32,8 @@ _LOGGER = logging.getLogger(__name__)
 STUDIO: HassKey[Studio] = HassKey(f"{DOMAIN}_studio")
 CONF_STUDIO_ALLOWED, CONF_STUDIO_DOMAINS = "studio_allowed", "studio_domains"  # the options step's fields
 SHOWN, FOLLOW = "studio", "studio_follow"  # with the panel's screen: the studio screen it shows, and if it follows
+MAPPING = "studio_mapping"  # with it: the devices the studio bound it to, and the buttons it proposes (R77)
+VALUE_FIELDS = frozenset({"entity_id", "attribute", "scale", "step", "unit"})
 
 
 class Studio:
@@ -117,11 +119,18 @@ class Studio:
             raise RelayError("consent_missing")
         if op == proto.PANELS_LIST:
             return {"panels": [self._view(p) for p in self._panels()]}
+        if op == proto.DEVICES_LIST:  # the same consented list an assistant link gets (R77)
+            return await catalog.build(self.hass, self.data["consent"])
         if op == proto.PANEL_SHOW:
             if not isinstance(args.get("screen"), str):
                 raise RelayError("bad_args")
+            mapping = args.get("mapping")
+            if mapping is not None and not isinstance(mapping, dict):
+                raise RelayError("bad_args")
             panel, follow = self._panel(args.get("panel")), args.get("follow") is True  # only when the person asks
-            return await self._show(panel, args["screen"], wait=True, version=args.get("version"), follow_after=follow)
+            return await self._show(
+                panel, args["screen"], wait=True, version=args.get("version"), follow_after=follow, mapping=mapping
+            )
         if op == proto.PANEL_CLEAR:
             panel = self._panel(args.get("panel"))
             if _forget(panel):
@@ -141,7 +150,14 @@ class Studio:
         }
 
     async def _show(
-        self, panel: Any, screen_id: str, wait: bool, version: Any, follow: bool = False, follow_after: bool = True
+        self,
+        panel: Any,
+        screen_id: str,
+        wait: bool,
+        version: Any,
+        follow: bool = False,
+        follow_after: bool = True,
+        mapping: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Show one version; `follow` marks a follow's own fetch, `follow_after` whether later saves reach the panel."""
         # Exactly the version the studio named; a follow is refused by the hub unless the person made it (no AI step)
@@ -155,24 +171,42 @@ class Studio:
             raise RelayError("bad_answer")
         if not self._allowed():  # withdrawn while the screen was on its way
             raise RelayError("consent_missing")
-        values = got.get("values") or {}
+        if mapping is None and follow:  # a followed screen keeps the devices it was shown with
+            mapping = (panel.screen or {}).get(MAPPING)
         shared = catalog.shared(self.hass, self.data["consent"])
-        if not isinstance(values, dict) or any(not isinstance(e, str) or e not in shared for e in values.values()):
-            raise RelayError("value_not_shared")  # never a template: only an entity the consent shares
+        values = got.get("values") or {}
+        if not isinstance(values, dict):
+            raise RelayError("value_not_shared")
+        bindings = {**values, **((mapping or {}).get("values") or {})}  # the mapping HA was sent wins
+        bindings = {key: shared_value(spec, shared) for key, spec in bindings.items()}
+        proposed = (mapping or {}).get("controls")
+        if proposed is not None and not (
+            isinstance(proposed, dict) and all(isinstance(c, (str, dict)) for c in proposed.values())
+        ):
+            raise RelayError("bad_args")
         try:
             document = json.loads(got["document"])
         except ValueError as err:
             raise RelayError("bad_answer") from err
         extra = {SHOWN: screen_id, FOLLOW: follow_after, "studio_version": got.get("version")}
+        if mapping or (isinstance(document, dict) and "_needs" in document):  # kept only here; buttons run nothing until allowed in Home Assistant
+            values_sent = (mapping or {}).get("values") or {}
+            needs = document.get("_needs") if isinstance(document, dict) else None
+            extra[MAPPING] = {"values": values_sent, "controls": proposed or {}, "needs": needs}
         # wait: the panel's render report, within REPORT_TIMEOUT (10 s), inside the hub's 20 s answer time
         try:
-            report = await panel.async_show(document, values, got.get("state") or {}, wait=wait, extra=extra)
+            report = await panel.async_show(document, bindings, got.get("state") or {}, wait=wait, extra=extra)
         except (LumiLangError, vol.Invalid) as err:
             raise RelayError("bad_document") from err
         if not self._allowed() and _forget(panel):  # withdrawn meanwhile
             await panel._async_save()
         self.assistants.audit(f"Studio showed a screen on {panel.config_entry.title}")
-        return {"shown_at": dt_util.utcnow().isoformat(), "version": got.get("version"), "report": _report(report)}
+        return {
+            "shown_at": dt_util.utcnow().isoformat(),
+            "version": got.get("version"),
+            "report": _report(report),
+            "buttons_waiting": len(proposed or {}),  # for the person to allow in Home Assistant
+        }
 
     @callback
     def on_saved(self, args: dict[str, Any]) -> None:
@@ -199,6 +233,19 @@ class Studio:
             "account": account,
             "state": self.assistants.relay.state,
         }
+
+
+def shared_value(spec: Any, shared: dict[str, Any]) -> dict[str, Any]:
+    """A value the studio binds, as a binding: an entity the consent shares, its state or one attribute, with a scale,
+    step or unit at most (R77). Never a template or a map; RelayError(value_not_shared) for anything else."""
+    if isinstance(spec, str):
+        entity, _, attribute = spec.partition(".")[2].partition(".")
+        spec = {"entity_id": f"{spec.partition('.')[0]}.{entity}", **({"attribute": attribute} if attribute else {})}
+    if not isinstance(spec, dict) or set(spec) - VALUE_FIELDS or spec.get("entity_id") not in shared:
+        raise RelayError("value_not_shared")
+    if not isinstance(spec.get("attribute", ""), str) or spec.get("attribute") in catalog.HIDDEN_ATTRS:
+        raise RelayError("value_not_shared")
+    return spec
 
 
 def _report(report: dict[str, Any] | None) -> dict[str, Any] | None:
