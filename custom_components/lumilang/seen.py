@@ -21,7 +21,7 @@ from homeassistant.const import CONF_CODE, CONF_NAME, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import discovery_flow, issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
@@ -160,11 +160,25 @@ class Sightings:
             s.unreadable = None if ok and msg.get("v") == 1 else ("version" if ok else "unreadable")
             s.announce = {**msg, "id": parts[1]} if ok else None
             s.cancel_grace()
+            if s.announce and not s.unreadable and not retained and via == TRANSPORT_HA:
+                self._offer_again(s)
         elif leaf == UP_STATUS:
             s.status = payload.strip().lower()
         elif leaf == UP_FINGERPRINT:
             return  # in LEAVES to be cleared on forget; nothing a row shows
         self._changed()
+
+    @callback
+    def _offer_again(self, s: Sighting) -> None:
+        """Its card, where it has none: Home Assistant's MQTT opens none for an announce it has read before, and the
+        panel may have shown a code elsewhere or been removed since then."""
+        flows, entries = self.hass.config_entries.flow, self.hass.config_entries
+        context = {"unique_id": s.panel_id}
+        if entries.async_entry_for_domain_unique_id(DOMAIN, s.panel_id) is None and not (
+            flows.async_progress_by_handler(DOMAIN, include_uninitialized=True, match_context=context)
+        ):
+            data = {CONF_ANNOUNCE: s.announce, CONF_BROKER: s.broker, CONF_VIA: s.via}
+            discovery_flow.async_create_flow(self.hass, DOMAIN, {"source": SOURCE_INTEGRATION_DISCOVERY}, data)
 
     @callback
     def _grace_over(self, s: Sighting, _now: datetime) -> None:

@@ -363,7 +363,7 @@ class LanJoin:
     def _end_card(self, panel_id: str) -> None:
         flows = self.hass.config_entries.flow
         for flow in flows.async_progress_by_handler(DOMAIN, match_context={"unique_id": panel_id}):
-            if flow["context"].get("source") == "integration_discovery":
+            if flow["step_id"] in ("join", "join_again") and flow["context"].get("source") != "user":
                 flows.async_abort(flow["flow_id"])
 
     async def _ask(self, panel_id: str, waiting: Waiting, payload: str) -> dict[str, Any] | None:
