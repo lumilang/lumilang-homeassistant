@@ -80,7 +80,7 @@ def _emits_of(document: dict[str, Any]) -> list[controls.Emit]:
 
 
 class DocumentTry(_Document, TrySession):
-    """Try it on an entry: live values, and a control that names a device acts as the person tapping it.  @req HA-81 HA-144"""
+    """Try it on an entry: live values; a control that names a device acts as the person.  @req HA-81 HA-144"""
 
     def __init__(
         self,
