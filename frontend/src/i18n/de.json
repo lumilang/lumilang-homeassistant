@@ -1368,5 +1368,13 @@
   "connect.ctl.value": "Wert setzen",
   "connect.ctl.value_up": "Höher",
   "connect.ctl.value_down": "Niedriger",
-  "connect.ctl.source": "Quelle"
+  "connect.ctl.source": "Quelle",
+  "connect.ctl.option": "Auswahl",
+  "connect.ctl.operation_mode": "Betriebsart",
+  "connect.ctl.position_up": "Weiter öffnen",
+  "connect.ctl.position_down": "Weiter schließen",
+  "connect.ctl.tilt_position_up": "Lamellen weiter öffnen",
+  "connect.ctl.tilt_position_down": "Lamellen weiter schließen",
+  "connect.ctl.volume_level_up": "Lauter",
+  "connect.ctl.volume_level_down": "Leiser"
 }

@@ -16,7 +16,7 @@ export function controlLabel(t: T, control: string): string {
   const [name, ...word] = control.split(".");
   const key = `connect.ctl.${name}` as Key;
   const said = t(key);
-  return [said === key ? name.replace(/_/g, " ") : said, ...word.map((w) => w.replace(/_/g, " "))].join(": ");
+  return [said || name.replace(/_/g, " "), ...word.map((w) => w.replace(/_/g, " "))].join(": ");
 }
 
 export function ButtonPicker({ button, value, label, onChange }: { button: ConnectButton; value: string; label: string; onChange: (control: string) => void }) {
@@ -69,7 +69,7 @@ export function ReadPicker({ entity, spec, label, onChange }: { entity: string; 
       <select class="inp" style={{ width: "auto" }} aria-label={t("connect.read_of", { value: label })} value={now}
         onChange={(e) => { const attribute = (e.currentTarget as HTMLSelectElement).value; onChange(attribute ? { entity_id: entity, attribute } : { entity_id: entity }); }}>
         <option value="">{t("connect.read.state")}</option>
-        {list.map((a) => { const key = `connect.attr.${a}` as Key, said = t(key); return <option value={a}>{said === key ? a.replace(/_/g, " ") : said}</option>; })}
+        {list.map((a) => { const key = `connect.attr.${a}` as Key, said = t(key); return <option value={a}>{said || a.replace(/_/g, " ")}</option>; })}
       </select>
     </label>
   );
