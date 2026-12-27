@@ -513,7 +513,13 @@ export function rowsOf(tree) {
 
 /* What a drawn screen (HA-117) does wrong at the size it stands at, said for the AI that drew it: `tree` is the engine's.
  * A drawn text stands apart from its sentence ([0], [1]), since it may show what the AI is not told (draft.py `told`). */
-export function faultsOf(tree, w, h) {
+export function faultsOf(all, w, h) {
+    // A whole device's own controls ("t1.power" and what is in it) are ours, not the AI's to mend.
+    let inside = Infinity;
+    const tree = all.filter((n) => {
+        if (n.depth <= inside) inside = /^t\d+\./.test(n.name || n.emit || "") ? n.depth : Infinity;
+        return inside === Infinity;
+    });
     const out = new Map(), at = `at ${w} by ${h} px`, seen = tree.filter((n) => !n.hidden && n.w > 0 && n.h > 0);
     const add = (say, ...texts) => out.set(JSON.stringify([say, texts]), { say, texts: texts.map((t) => String(t).slice(0, 400)) });
     const over = (a, b) => [Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)];

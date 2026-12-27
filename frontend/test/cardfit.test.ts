@@ -13,3 +13,13 @@ test("a text that shows its own expression is a fault, wherever in the text it s
 test("what a device says is none, also with a brace in it", () => {
   for (const text of ["Running", "21.5 °C", "Song {live}", "On · 71 %"]) expect(said(text)).toBe("");
 });
+
+test("a whole device's own controls are no fault of the AI's, what it drew beside them is", () => {
+  // The device's row carries the tap that opens its details, with its icon's and its switch's own places on it.
+  const node = (name: string, depth: number, w: number, h = 42) => ({ name, emit: name, x: 16, y: 16, w, h, depth, hidden: false });
+  const device = [node("t1.head", 3, 400), node("t1.power", 4, 42), node("t1.lvl", 3, 400, 20)];
+  expect(faultsOf([label("Sofa"), ...device], 460, 184)).toEqual([]);
+  const said = (faultsOf([...device, node("all_off", 3, 30)], 460, 184) as { say: string }[]).map((f) => f.say);
+  expect(said).toHaveLength(1);
+  expect(said[0]).toContain("at least 42 by 42");
+});
