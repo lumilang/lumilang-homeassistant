@@ -181,17 +181,18 @@ class CardAsks(asking.Asks):  # @req HA-103
 
     async def _async_ask(self, entity_id: str, service: str, data: dict[str, Any], reached: set[str], tap: str) -> bool:
         card, loop = self._card, self._real.loop
-        word = asking.word_of(service)
-        what = None if word else await asking.async_service_name(self._real, service)
         async with self._turn:
             if tap in self._refused or card.closed or card.stopped:  # nobody is there to be asked
                 return False
             question = self._open = asking.Question(secrets.token_urlsafe(12), loop.time(), loop.create_future())
             cancel = async_call_later(self._real, asking.ASK_FOR, callback(lambda _now: self.end()))
-            position = data.get("position")
+            word, position = asking.word_of(service), data.get("position")
             if word is None and isinstance(position, int | float):
-                word, what = "position", None
+                word = "position"
             try:
+                what = None if word else await asking.async_service_name(self._real, service)
+                if question.answer.done():  # it ended while the name was looked up: nothing is asked any more
+                    return question.answer.result()
                 card.ask(
                     {
                         "id": question.token,
