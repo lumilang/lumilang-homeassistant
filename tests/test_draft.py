@@ -1,6 +1,7 @@
 """A screen from a sentence (HA-117): what the AI is sent, what of its answer is taken, and when a draft is kept."""
 
 import json
+import re
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -279,3 +280,167 @@ async def test_an_arc_shows_its_value(home):
     assert (node["style"]["arc-color"], node["style"]["arc-knob"]) == ("heat", False)
     with pytest.raises(draft.Faults, match="the arc needs"):  # the engine draws no arc by its angles
         draft.build(home, answer(children=[{"type": "arc", "from": 135, "to": "{level}"}, KEY]), allowed(home))
+
+
+# --- what a second look found ----------------------------------------------------------------
+
+
+def unshared_lamp(hass, entity_id="light.safe", name="Behind the safe", **more):
+    looks = {"friendly_name": name, "supported_color_modes": ["brightness"], **more}
+    hass.states.async_set(entity_id, "on", looks)
+    async_expose_entity(hass, "conversation", entity_id, False)
+
+
+async def connect(client, screen, old, new):
+    msg = {"type": f"{DOMAIN}/draft/connect", "draft": screen, "old": old, "new": new}
+    await client.send_json_auto_id(msg)
+    return (await client.receive_json())["result"]
+
+
+def named(entity_id):
+    """The answer, as an AI that was told of this device by its id for the AI writes it."""
+    return json.loads(json.dumps(answer()).replace("light.sofa", entity_id))
+
+
+async def test_a_mend_sends_no_value_of_a_device_not_shared(home, asking, ws):
+    screen = (await asking(Ai(answer())))[-1]["made"]["screen"]
+    unshared_lamp(home, brightness=107)
+    one = await connect(await ws(), screen, "light.sofa", "light.safe")
+    ai = Ai(named("light.own_device_1"))
+    found = [
+        {"say": "the text [0] runs off the card at 360 by 248 px", "texts": ["42 %"]},
+        {"say": "the texts [0] and [1] lie on each other", "texts": ["42 %", "Behind the safe: on"]},
+    ]
+    await asking(ai, "bigger", draft=one["screen"], faults=found)
+    asked = ai.asked[0].replace('\\"', '"')
+    assert "42 %" not in asked and "Behind the safe" not in asked and "light.safe" not in asked
+    assert 'the text "{level} %" runs off the card at 360 by 248 px' in asked
+    assert f'the texts "{{level}} %" and {draft.QUOTED} lie on each other' in asked
+
+
+async def test_a_fault_names_no_option_of_a_device_not_shared(home, asking, ws):
+    """What this module says about a part that names one stays as silent."""
+    screen = (await asking(Ai(answer())))[-1]["made"]["screen"]
+    unshared_lamp(home)
+    one = await connect(await ws(), screen, "light.sofa", "light.safe")
+    wrong = named("light.own_device_1")
+    wrong["controls"]["go"] = {"entity": "light.own_device_1", "do": "stop"}
+    ai = Ai(wrong, named("light.own_device_1"))
+    await asking(ai, "bigger", draft=one["screen"])
+    assert "controls.go: this does not fit its device" in ai.asked[1]
+    assert "light.safe" not in ai.asked[1] and "turn_on" not in ai.asked[1].rsplit("<faults>", 1)[1]
+
+
+async def test_two_devices_connected_by_hand(home, asking, ws):
+    kids = [{"type": "label", "text": "{level} {bath}"}, KEY]
+    inputs = {"level": {"entity": "light.sofa"}, "bath": {"entity": "climate.bath"}}
+    screen = (await asking(Ai(answer(inputs, children=kids))))[-1]["made"]["screen"]
+    unshared_lamp(home)
+    home.states.async_set("climate.cellar", "heat", {"friendly_name": "Cellar", "supported_features": 1})
+    async_expose_entity(home, "conversation", "climate.cellar", False)
+    client = await ws()
+    one = await connect(client, screen, "light.sofa", "light.safe")
+    two = await connect(client, one["screen"], "climate.bath", "climate.cellar")
+    assert {u["entity"] for u in two["uses"]} == {"light.safe", "climate.cellar"}
+    ai = Ai(answer(inputs, children=kids), answer(inputs, children=kids))
+    await asking(ai, "bigger", draft=two["screen"])
+    assert not re.search("Cellar|cellar|safe", ai.asked[0]) and "own_device_2" in ai.asked[0]
+
+
+async def test_the_name_follows_the_device(home, asking, ws):
+    kids = [{"type": "label", "text": "Sofa lamp {level}"}, {"type": "label", "text": "Sofa lampshade"}, KEY]
+    screen = (await asking(Ai(answer(children=kids))))[-1]["made"]["screen"]
+    home.states.async_set("light.desk", "on", {"friendly_name": "Desk {lamp}", "supported_color_modes": ["onoff"]})
+    async_expose_entity(home, "conversation", "light.desk", True)
+    client = await ws()
+    one = await connect(client, screen, "light.sofa", "light.desk")
+    drafts = home.data[draft.DRAFTS]
+    texts = [k.get("text") for k in tile_of(drafts.spec(drafts._drafts[one["screen"]]))["node"]["children"]]
+    assert texts[:2] == ["Desk lamp {level}", "Sofa lampshade"] and one["words_for"] is None
+    # A screen that calls the device something else is said to do so.
+    other = (await asking(Ai(answer(children=[{"type": "label", "text": "By the couch {level}"}, KEY]))))[-1]
+    assert (await connect(client, other["made"]["screen"], "light.sofa", "light.desk"))["words_for"] == "Sofa lamp"
+
+
+def dashboard(hass, *screens):
+    async def config(_force):
+        return {"views": [{"cards": [{"type": "custom:lumilang-card", "screen": s} for s in screens]}]}
+
+    hass.data["lovelace"] = SimpleNamespace(dashboards={None: SimpleNamespace(async_load=config)})
+
+
+async def test_a_deleted_screen_stays_deleted(home, asking):
+    kept = (await asking(Ai(answer())))[-1]["made"]["screen"]
+    dashboard(home, kept)
+    drafts, designs = home.data[draft.DRAFTS], home.data[DESIGNS]
+    await drafts.async_keep()
+    assert kept in designs
+    await designs.async_delete(kept)
+    assert await drafts.async_get(kept) is None
+    await drafts.async_keep()
+    await drafts.async_keep()
+    assert kept not in designs and kept not in drafts._drafts
+
+
+async def test_a_change_starts_from_the_screen_as_edited(home, asking):
+    kept = (await asking(Ai(answer())))[-1]["made"]["screen"]
+    dashboard(home, kept)
+    await home.data[draft.DRAFTS].async_keep()
+    designs = home.data[DESIGNS]
+    spec = json.loads(json.dumps(designs.get(kept)["spec"]))
+    tile_of(spec)["node"]["children"][0]["text"] = "EDITED {level}"
+    await designs.async_update(kept, {"spec": spec})
+    ai = Ai(answer())
+    await asking(ai, "bigger", draft=kept)
+    assert "EDITED" in ai.asked[0]
+    # A screen with an action of the person's own is not the AI's to write any more, and it says so.
+    tile_of(spec)["actions"]["go"] = [{"action": "light.turn_on", "target": {"entity_id": "light.sofa"}}]
+    await designs.async_update(kept, {"spec": spec})
+    with pytest.raises(draft.Failed) as err:
+        await asking(Ai(answer()), "bigger", draft=kept)
+    assert err.value.key == "ai_edited"
+
+
+async def test_an_option_that_is_a_template_is_not_run(home):
+    trap = "{{ states('lock.front') }}"
+    home.states.async_set("select.mode", "a", {"friendly_name": "Mode", "options": ["a", trap]})
+    async_expose_entity(home, "conversation", "select.mode", True)
+    go = {"entity": "select.mode", "do": "select", "to": trap}
+    with pytest.raises(draft.Faults, match="cannot be chosen"):
+        draft.build(home, answer(controls={"go": go}), allowed(home))
+
+
+def deep(n):
+    node = {"type": "label", "text": "x"}
+    for _ in range(n):
+        node = {"type": "col", "children": [node]}
+    return node
+
+
+ODD = {
+    "a control that is a number": {"controls": {"go": 5}},
+    "controls in a list": {"controls": ["go"]},
+    "an attribute in a list": {"inputs": {"level": {"entity": "light.sofa", "attribute": ["x"]}}},
+    "a size in a list": {"size": ["x"]},
+    "a title that is an object": {"title": {"a": 1}},
+    "children that are a text": {"root": {"type": "col", "children": "x"}},
+    "no number": {"controls": {"go": {"entity": "climate.bath", "do": "set_temperature", "to": float("nan")}}},
+    "an endless slider": {"children": [{"type": "slider", "bind": {"$": "level", "max": float("inf")}}, KEY]},
+    "a mode in a list": {"controls": {"go": {"entity": "climate.bath", "do": "set_mode", "to": ["x"]}}},
+    "3,000 deep": {"children": [deep(3000), KEY]},
+}
+
+
+@pytest.mark.parametrize("odd", ODD)
+async def test_an_odd_answer_is_mended_and_never_a_crash(home, asking, odd):
+    given = dict(ODD[odd])
+    children = given.pop("children", None)
+    said = await asking(Ai({**answer(children=children), **given}, answer()))
+    assert said[-1]["made"]["screen"]
+
+
+async def test_a_ready_screen_can_be_what_a_wish_starts_from(home, asking):
+    ai = Ai(answer())
+    said = await asking(ai, "with a clock", ready="lights", entities=["light.sofa", "lock.front"])
+    ready = re.search(r"<ready>(.*?)</ready>", ai.asked[0], re.S)[1]
+    assert "light.sofa" in ready and "lock.front" not in ai.asked[0] and said[-1]["made"]["screen"]

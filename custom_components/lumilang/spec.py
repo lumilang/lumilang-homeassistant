@@ -60,6 +60,7 @@ from .tiles import (
     ALIASES,
     BESIDE_MM,
     BUILDERS,
+    CARD_WEAR,
     CHART_CLASSES,
     CHART_COMPONENTS,
     CHIP_MM,
@@ -87,6 +88,7 @@ from .tiles import (
     default_kind,
     default_size,
     library_tile,
+    on_card,
     wait_keys,
     waited,
 )
@@ -766,6 +768,8 @@ def _tile(
         b.size = "2x1" if b.size == "2x2" else "1x1"  # still taller than a page: a size down
         built, short = make(b, span), True
     built.short, built.fitted = short, b.size
+    if card:
+        built = on_card(b, built)
     if span > 1:
         built.node["span"] = span
     built.node["height"] = "fill" if grid.focus else _mm(fill or grid.tall(built.rows))
@@ -1723,6 +1727,7 @@ def _shell(
             "status": {**HEADER_CLASS["status"], "font": grid.head},
             **(PAGE_DOTS if dotted else {}),
             **(CHART_CLASSES if used.intersection(CHART_COMPONENTS) else {}),
+            **(CARD_WEAR[looks_while] if any(str(u).startswith("card_") for u in used) else {}),
         },
         "root": {"type": "col", "width": "fill", "height": "fill"}
         | inset

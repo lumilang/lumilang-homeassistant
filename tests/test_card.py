@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from typing import Any
 
@@ -12,11 +13,11 @@ from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant_custom_component.common import async_mock_service
 
-from custom_components.lumilang import card, theme, tiles
+from custom_components.lumilang import asking, card, theme, tiles
 from custom_components.lumilang.const import DOMAIN
 
 GLASS = {"w": 360, "h": 182}  # three of Home Assistant's rows, less the card's frame
-BLIND = {"supported_features": 15, "current_position": 40, "friendly_name": "Front blinds"}
+BLIND = {"device_class": "blind", "supported_features": 15, "current_position": 40, "friendly_name": "Front blinds"}
 SESSION = "card-0001"
 
 
@@ -107,12 +108,13 @@ async def test_what_opens_the_home_asks_once(home: HomeAssistant, hass_ws_client
     await c.leaf("dn/lumilang/state")
     await c.press("t0.raise")
     asked = (await c.until(lambda e: "confirm" in e))["confirm"]
-    assert (asked["does"], asked["name"]) == ("open_cover", "Garage door")
+    assert (asked["does"], asked["name"], asked["also"]) == ("open", "Garage door", [])
     assert not opened
     await c.yes("not-the-token")
     assert (await c.until(lambda e: "say" in e))["say"] == "too_late"
     await c.yes(asked["id"])  # a wrong answer ended the question
     assert (await c.until(lambda e: "say" in e))["say"] == "too_late"
+    await home.async_block_till_done()
     await c.press("t0.raise")
     asked = (await c.until(lambda e: "confirm" in e))["confirm"]
     await c.yes(asked["id"])
@@ -125,25 +127,28 @@ async def test_what_opens_the_home_asks_once(home: HomeAssistant, hass_ws_client
 
 async def test_a_late_yes_does_nothing(home: HomeAssistant, hass_ws_client: Any, monkeypatch: Any) -> None:
     opened = async_mock_service(home, "cover", "open_cover")
-    monkeypatch.setattr(card, "ASK_S", -1.0)
+    monkeypatch.setattr(asking, "ASK_FOR", 0.05)
     c = Card(await hass_ws_client(home))
     await c.open(ready="blinds", entities=["cover.garage"])
     await c.leaf("dn/lumilang/state")
     await c.press("t0.raise")
     asked = (await c.until(lambda e: "confirm" in e))["confirm"]
+    await asyncio.sleep(0.2)
     await c.yes(asked["id"])
     assert (await c.until(lambda e: "say" in e))["say"] == "too_late"
     assert not opened
 
 
-async def test_stopping_never_asks(home: HomeAssistant, hass_ws_client: Any) -> None:
-    halted = async_mock_service(home, "cover", "stop_cover")
+async def test_a_press_with_nobody_there_does_nothing(home: HomeAssistant, hass_ws_client: Any) -> None:
+    opened = async_mock_service(home, "cover", "open_cover")
     c = Card(await hass_ws_client(home))
     await c.open(ready="blinds", entities=["cover.garage"])
     await c.leaf("dn/lumilang/state")
-    await c.press("t0.halt")
+    await c.press("t0.raise")
+    await c.until(lambda e: "confirm" in e)
+    await c.client.close()
     await home.async_block_till_done()
-    assert len(halted) == 1
+    assert not opened and not home.data[card.CARDS]
 
 
 async def test_a_value_the_person_may_not_read_is_never_sent(
@@ -191,25 +196,6 @@ async def test_one_card_per_session(home: HomeAssistant, hass_ws_client: Any) ->
     await c.open(ready="lights", entities=["light.sofa"])
     await c.leaf("dn/lumilang/state")
     assert len(home.data[card.CARDS]) == 1
-
-
-@pytest.mark.parametrize(
-    ("entity_id", "device_class", "asks"),
-    [
-        ("lock.front", None, True),
-        ("alarm_control_panel.home", None, True),
-        ("valve.water", None, True),
-        ("cover.a", "garage", True),
-        ("cover.a", "gate", True),
-        ("cover.a", "door", True),
-        ("cover.a", "window", True),
-        ("cover.a", "blind", False),
-        ("cover.a", None, False),
-        ("light.a", None, False),
-    ],
-)
-def test_what_asks(entity_id: str, device_class: str | None, asks: bool) -> None:
-    assert card.asks_first(entity_id, device_class) is asks
 
 
 def test_every_ready_screen_is_plain_controls() -> None:

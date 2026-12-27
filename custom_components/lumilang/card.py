@@ -3,38 +3,37 @@
 A card is a session, not a panel: `lumilang/card/open` compiles a screen for the card's own size and sends it as a
 panel's `dn/` messages; `lumilang/card/press` brings a tap back. Everything runs as the person looking: a value they
 may not read is never sent, an action runs in their context, and Home Assistant's own permission checks apply. What
-opens the home (`asks_first`) asks at every use; the question and its answer live here, in memory, once.
+opens the home asks at every use by the rules a panel's tap follows (asking.py), in Home Assistant's own dialog.
 """  # @req HA-110
 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterator
+from collections import Counter
+import json
 import logging
 import re
 import secrets
-import time
 from typing import Any
 
 from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
 from homeassistant.components import websocket_api
-from homeassistant.core import Event, EventStateChangedData, HomeAssistant, State, callback, split_entity_id
-from homeassistant.exceptions import HomeAssistantError, TemplateError, Unauthorized
+from homeassistant.core import Context, Event, EventStateChangedData, HomeAssistant, State, callback, split_entity_id
+from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event
-from homeassistant.helpers.target import TargetSelection, async_extract_referenced_entity_ids
 from homeassistant.helpers.template import Template
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import messages, theme as looks
+from . import asking, messages, theme as looks
 from .bindings import parse_bindings
-from .catalog import safety_of
 from .const import DOMAIN
 from .designs import DESIGNS
 from .draft import DRAFTS, Faults
 from .frontend import BUNDLES, VIRTUAL_FW, BundleError
 from .lumilang import LumiLangError
 from .spec import AREA_THIS, SPEC_SCHEMA, SpecError
+from .transport import read_message
 from .websocket import TrySession, async_compile
 
 _LOGGER = logging.getLogger(__name__)
@@ -42,7 +41,7 @@ _LOGGER = logging.getLogger(__name__)
 # A card's scale is Home Assistant's: at 119 to the inch a grid row (12 mm) is its 56 px row, a key (9 mm) its 42 px
 # feature and an icon (7.5 mm) its 36 px one. A CSS pixel is 1/160 inch on a phone, so that key is 6.7 mm to a finger.
 DPI = 119
-ASK_S = 15.0  # a question not answered by then is gone
+TRUE_AGAIN_S = 3.0  # after a press the card shows what its devices say, whatever a finger left on it
 SETTLE_S = 0.5  # an entity that came back is drawn anew once its attributes have settled
 HEX = re.compile(r"^#[0-9a-f]{6}$")
 VARS = frozenset({"primary-color", *(v for names in looks.MAPPING.values() for v in names)})
@@ -56,9 +55,7 @@ READY: dict[str, tuple[str, int]] = {
 ROOM = "room"
 ROOM_DOMAINS = ("light", "cover", "climate", "media_player")
 ROOM_MOST = 6
-OPENS = frozenset({"door", "garage", "gate", "window"})
-HALTS = frozenset({"stop", "stop_cover", "stop_cover_tilt", "stop_valve"})  # stopping never asks
-QUESTIONS = frozenset({"open_cover", "close_cover", "open_valve", "close_valve", "unlock", "lock", "open"})
+HALTS = frozenset({"stop_cover", "stop_cover_tilt", "stop_valve"})
 # A change in one of these is a screen to compile anew: the compiler reads them (tiles.py).
 SHAPE = (
     "supported_features",
@@ -85,13 +82,6 @@ SESSION = vol.All(str, vol.Length(min=8, max=64))
 CARDS: HassKey[dict[tuple[int, str], CardSession]] = HassKey(f"{DOMAIN}_cards")
 
 
-def asks_first(entity_id: str, device_class: Any) -> bool:  # @req HA-103
-    """Whether acting on this entity opens the home, and so is asked at every use."""
-    return safety_of(entity_id, device_class) is not None or (
-        split_entity_id(entity_id)[0] == "cover" and device_class in OPENS
-    )
-
-
 def ready_spec(ready: str, entities: list[str]) -> dict[str, Any]:
     """The ready screen `ready` for these entities: plain controls, one tile each."""
     if ready == ROOM:
@@ -112,16 +102,108 @@ def _named(entity_id: str) -> str:
     return split_entity_id(entity_id)[1].replace("_", " ").capitalize()
 
 
-def _steps(node: Any) -> Iterator[dict[str, Any]]:
-    """Every action step in a script, those inside its conditions and loops included."""
-    if isinstance(node, dict):
-        if "action" in node or "service" in node:
-            yield node
-        for v in node.values():
-            yield from _steps(v)
-    elif isinstance(node, (list, tuple)):
-        for v in node:
-            yield from _steps(v)
+class _Bus:
+    """Home Assistant's events to a press: only an administrator's may fire one, as over its own connection."""
+
+    def __init__(self, bus: Any, allowed: Any) -> None:
+        self._bus, self._allowed = bus, allowed
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._bus, name)
+
+    def async_fire(self, event_type: Any, *args: Any, **kwargs: Any) -> None:
+        self._allowed(f"event {event_type}")
+        self._bus.async_fire(event_type, *args, **kwargs)
+
+    def async_fire_internal(self, event_type: Any, *args: Any, **kwargs: Any) -> None:
+        self._allowed(f"event {event_type}")
+        self._bus.async_fire_internal(event_type, *args, **kwargs)
+
+
+class CardAsks(asking.Asks):  # @req HA-103
+    """A panel's rules for a card: each call a press makes is checked as it is made, against the person's rights and
+    for what opens the home. The question is Home Assistant's own dialog on the page that pressed."""
+
+    def __init__(self, hass: HomeAssistant, card: CardSession) -> None:
+        super().__init__(hass, card)  # type: ignore[arg-type]
+        self._card = card
+        self.hass.bus = _Bus(hass.bus, self._administrators)
+        self._said_yes: dict[str, set[str]] = {}  # tap -> the devices it was allowed to move
+
+    def _administrators(self, what: str) -> None:
+        if not self._card.user.is_admin:
+            self._card.say("not_allowed_here")
+            raise asking.Unconfirmed("not_confirmed", service=what)
+
+    async def async_check(
+        self, service: str, data: dict[str, Any], target: dict[str, Any], context: Context | None
+    ) -> None:
+        card, tap, service = self._card, context.id if context else "", service.lower()
+        ids = asking.aimed(self._real, service, target, data)
+        if denied := next((e for e in ids if not card.may_control(e)), None):
+            card.say("not_allowed", name=card.name_of(denied))
+            self._refused.add(tap)
+            raise asking.Unconfirmed("not_confirmed", service=service)
+        domain, _, name = service.partition(".")
+        if not any(asking.serves(self._real, domain, e) for e in ids):  # it names no device of its own to be judged by
+            self._administrators(service)
+        before = asking.called(self._real, service, target, data)
+        moved = set().union(*before.values())
+        if name in HALTS and moved and moved <= self._said_yes.get(tap, set()):
+            return  # the end of the movement this very press was allowed: it stops, whether or not the page is there
+        named: set[str] = set()  # what this call's questions named: a group and its members are one question
+        for entity_id, reached in before.items():
+            if tap in self._refused or not (
+                reached <= named or await self._async_ask(entity_id, service, data, reached, tap)
+            ):
+                self._refused.add(tap)
+                raise asking.Unconfirmed("not_confirmed", service=service)
+            named |= reached
+        if asking.called(self._real, service, target, data) != before:  # the yes was to something else
+            card.say("changed_meanwhile", name=card.name_of(next(iter(before), "")))
+            self._refused.add(tap)
+            raise asking.Unconfirmed("not_confirmed", service=service)
+        self._said_yes.setdefault(tap, set()).update(moved)
+
+    async def _async_ask(self, entity_id: str, service: str, data: dict[str, Any], reached: set[str], tap: str) -> bool:
+        card, loop = self._card, self._real.loop
+        async with self._turn:
+            if tap in self._refused or card.closed:  # nobody is there to be asked
+                return False
+            question = self._open = asking.Question(secrets.token_urlsafe(12), loop.time(), loop.create_future())
+            cancel = async_call_later(self._real, asking.ASK_FOR, callback(lambda _now: self.end()))
+            word, position = asking.word_of(service), data.get("position")
+            if word is None and isinstance(position, int | float):
+                word = "position"
+            try:
+                card.ask(
+                    {
+                        "id": question.token,
+                        "does": word or "other",
+                        "name": card.name_of(entity_id),
+                        "also": sorted(card.name_of(e) for e in reached - {entity_id}),
+                        "n": round(position) if word == "position" else None,
+                        "seconds": int(asking.ASK_FOR),
+                    }
+                )
+                return await question.answer
+            finally:
+                cancel()
+                if self._open is question:
+                    self._open = None
+
+    @callback
+    def answered(self, token: str, yes: bool = True) -> bool:
+        """An answer from the page: to the question that stands, once. A yes to any other ends it."""
+        right = self._open is not None and secrets.compare_digest(self._open.token.encode(), token.encode())
+        if right or yes:
+            self.end(right and yes)
+        return right
+
+    @callback
+    def forget(self, context: Context) -> None:
+        super().forget(context)
+        self._said_yes.pop(context.id, None)
 
 
 class CardSession(TrySession):
@@ -143,10 +225,12 @@ class CardSession(TrySession):
         self.caps = frozenset(msg["caps"])
         self.colours = msg.get("theme")
         self.own_colours = bool(msg.get("own_colours"))
-        self._asked: tuple[str, float, str, Any, dict[str, Any], list[Any]] | None = None
+        self.asks = CardAsks(hass, self)
+        self._tiles: dict[str, str] = {}
         self._watch: list[Any] = []
         self._again: Any = None
         self._running: set[asyncio.Task[None]] = set()
+        self._runs: Counter[Any] = Counter()  # script -> its presses not over yet
 
     # --- out ---------------------------------------------------------------------------
 
@@ -160,9 +244,13 @@ class CardSession(TrySession):
         self._event({"leaf": leaf, "payload": payload})
 
     @callback
-    def _say(self, key: str, **placeholders: Any) -> None:
+    def say(self, key: str, **placeholders: Any) -> None:
         """A sentence for the person, in their own language: the card holds the texts."""
         self._event({"say": key, "with": placeholders})
+
+    @callback
+    def ask(self, question: dict[str, Any]) -> None:
+        self._event({"confirm": question})
 
     # --- what this person may see ------------------------------------------------------
 
@@ -196,6 +284,8 @@ class CardSession(TrySession):
                 break
         if not self.own_colours:
             screen["document"] = _flat(screen["document"])
+        screen["document"] = _dialogs(screen["document"])
+        self._tiles = screen["tiles"]
         return self._visible(screen, "" if self._reads_all else await messages.async_text(self.hass, "card_hidden"))
 
     def _visible(self, screen: dict[str, Any], hidden_text: str) -> dict[str, Any]:
@@ -264,6 +354,8 @@ class CardSession(TrySession):
     def _follow(self, screen: dict[str, Any]) -> None:
         """Say which devices are gone, and compile anew when one comes back or can do something else."""
         self._unfollow()
+        if self.closed:  # the page went while this compiled: nothing would ever end the listener
+            return
         ids = sorted(set(screen["tiles"].values()) | self._drawn(screen))
         shapes = {e: _shape(self.hass.states.get(e)) for e in ids}
         gone = [e for e in ids if shapes[e] is None]
@@ -309,107 +401,89 @@ class CardSession(TrySession):
     @callback
     def async_close(self) -> None:
         self._unfollow()
-        self._asked = None
+        self.asks.end()
         super().async_close()
+
+    @callback
+    def _stop_screen(self) -> None:
+        """What a press started goes on to its end, though the page goes or draws anew: "open, wait, stop" stops."""
+        done, self._actions = self._actions, {}
+        for script in done.values():
+            self._let_go(script)
+        super()._stop_screen()
+
+    @callback
+    def _let_go(self, script: Any) -> None:
+        """Home Assistant keeps every script until it is unloaded, and this card with it."""
+        unload = getattr(script, "async_unload", None)  # Home Assistant of an earlier version has none
+        if unload and script not in self._actions.values() and not self._runs[script]:
+            self.hass.async_create_task(unload())
+
+    @property
+    def _acts_on(self) -> HomeAssistant:
+        return self.asks.hass  # type: ignore[no-any-return]
 
     # --- a press -------------------------------------------------------------------------
 
+    async def _async_emit(self, payload: str) -> None:
+        emit = read_message(payload) or {}
+        tile, _, verb = str(emit.get("v", "")).rpartition(".")
+        if verb == "more" and tile in self._tiles:
+            if self.may_read(self._tiles[tile]):
+                self._event({"more": self._tiles[tile]})
+            return
+        await super()._async_emit(payload)
+
     def _act(self, verb: str, script: Any, variables: dict[str, Any]) -> None:
-        variables |= {"panel_id": "card"}
-        try:
-            aims = self._aims(script.sequence, variables)
-        except (TemplateError, vol.Invalid) as err:
-            _LOGGER.debug("card: %s cannot be read: %s", verb, err)
-            self._say("press_failed")
+        if self.asks.up:  # a question stands: the press before this one is not over
             return
-        for _service, entities in aims:
-            for e in entities:
-                if not self.may_control(e):
-                    self._say("not_allowed", name=self._name(e))
-                    return
-        if ask := next(((s, e) for s, es in aims for e in es if self._must_ask(s, e)), None):
-            service, entity_id = ask
-            token = secrets.token_urlsafe(12)
-            self._asked = (token, time.monotonic() + ASK_S, verb, script, variables, aims)
-            does = service.partition(".")[2]
-            self._event(
-                {
-                    "confirm": {
-                        "id": token,
-                        "does": does if does in QUESTIONS else "other",
-                        "name": self._name(entity_id),
-                        "seconds": int(ASK_S),
-                    }
-                }
-            )
-            return
-        self._start(script, variables)
+        task = self.hass.async_create_task(self._run(script, variables | {"panel_id": "card"}))
+        self._running.add(task)
+        task.add_done_callback(self._running.discard)
 
-    def _must_ask(self, service: str, entity_id: str) -> bool:
+    def name_of(self, entity_id: str) -> str:
         st = self.hass.states.get(entity_id)
-        return service.partition(".")[2] not in HALTS and asks_first(
-            entity_id, st.attributes.get("device_class") if st else None
-        )
-
-    def _name(self, entity_id: str) -> str:
-        st = self.hass.states.get(entity_id)
-        return st.name if st and self.may_read(entity_id) else _named(entity_id)
-
-    def _aims(self, steps: Any, variables: dict[str, Any]) -> list[tuple[str, list[str]]]:
-        """Each action a press would run, and the entities it would act on, as they are now."""
-        out = []
-        for step in _steps(steps):
-            service = str(self._text(step.get("action") or step.get("service"), variables))
-            target = {k: self._text(v, variables) for k, v in (step.get("target") or {}).items()}
-            if not target:
-                data = step.get("data") or {}
-                target = {"entity_id": self._text(data["entity_id"], variables)} if "entity_id" in data else {}
-            if target.get("entity_id") == "all":
-                domain = service.partition(".")[0]
-                out.append((service, [s.entity_id for s in self.hass.states.async_all(domain)]))
-                continue
-            found = async_extract_referenced_entity_ids(self.hass, TargetSelection(target))
-            out.append((service, sorted(found.referenced | found.indirectly_referenced)))
-        return out
-
-    def _text(self, value: Any, variables: dict[str, Any]) -> Any:
-        if isinstance(value, (list, tuple)):
-            return [self._text(v, variables) for v in value]
-        if isinstance(value, str) and ("{{" in value or "{%" in value):
-            value = Template(value, self.hass)
-        return value.async_render(variables) if isinstance(value, Template) else value
+        return st.name if st and self.may_read(entity_id) else _named(entity_id) if entity_id else ""
 
     @callback
     def confirm(self, token: str) -> None:
         """The person said yes: once, in time, and only to what was asked."""
-        asked, self._asked = self._asked, None
-        if asked is None or not secrets.compare_digest(asked[0], token) or time.monotonic() > asked[1]:
-            self._say("too_late")
-            return
-        _token, _until, _verb, script, variables, aims = asked
-        try:
-            same = self._aims(script.sequence, variables) == aims
-        except (TemplateError, vol.Invalid):
-            same = False
-        if not same:  # it moved or was closed meanwhile: the yes was to something else
-            self._say("changed_meanwhile", name=self._name(next(e for _s, es in aims for e in es)))
-            return
-        self._start(script, variables)
-
-    @callback
-    def _start(self, script: Any, variables: dict[str, Any]) -> None:
-        task = self.hass.async_create_task(self._run(script, variables))
-        self._running.add(task)
-        task.add_done_callback(self._running.discard)
+        if not self.asks.answered(token):
+            self.say("too_late")
 
     async def _run(self, script: Any, variables: dict[str, Any]) -> None:
+        context, after = Context(user_id=self.user.id), 0.0
+        self._runs[script] += 1
         try:
-            await script.async_run(variables, self.context)
+            await script.async_run(variables, context)
+            after = TRUE_AGAIN_S
+        except asking.Unconfirmed as err:  # said already, or the person said no
+            _LOGGER.debug("card: %s", err)
         except Unauthorized:
-            self._say("not_allowed_here")
-        except (HomeAssistantError, vol.Invalid) as err:
+            self.say("not_allowed_here")
+        except Exception as err:  # noqa: BLE001 - a script's own failure, whatever it is, is the press's
             _LOGGER.debug("card: a press failed: %s", err)
-            self._say("press_failed")
+            self.say("press_failed")
+        finally:
+            self.asks.forget(context)
+            self._runs[script] -= 1
+            self._let_go(script)
+        async_call_later(self.hass, after, self._true_again)
+
+    @callback
+    def _true_again(self, _now: Any) -> None:
+        """What the devices say, over what a finger left on the card: a refused press must not look done."""
+        if self.closed or self._bindings is None:
+            return
+        read = {b.key for b in self._bindings.bindings if b.entity or (b.template and _reads(b.template))}
+        if values := {k: v for k, v in self.state.items() if k in read}:
+            self._event({"true": json.dumps(values)})
+
+
+def _reads(template: Template) -> bool:
+    """Whether a template looks at the home; one that does not is the card's own memory, such as an open tab."""
+    info = template.async_render_to_info()
+    return bool(info.entities or info.domains or info.all_states)
 
 
 def _shape(state: State | None) -> Any:
@@ -430,7 +504,7 @@ CORNER = "2.5mm"  # Home Assistant's 12 px
 # How a card differs from a panel's glass: the card has the frame, and its controls have Home Assistant's corners.
 CARD_CLASSES = {
     "feature": {"border-radius": CORNER},
-    "key": {"border-radius": CORNER, "height": "9mm"},
+    **{name: {"border-radius": CORNER, "height": "9mm"} for name in ("key", "key_off")},
     **{name: {"border-radius": CORNER} for name in ("rail", "fill", "fill_light", "fill_shade")},
 }
 
@@ -464,6 +538,18 @@ def _solid(key: dict[str, Any]) -> dict[str, Any]:
     if isinstance(out.get("states"), dict):
         out["states"] = {n: whole(w) for n, w in out["states"].items()}
     return out
+
+
+def _dialogs(node: Any) -> Any:
+    """Where a panel opens a sheet of its own, a card opens Home Assistant's dialog for the device."""
+    if isinstance(node, list):
+        return [_dialogs(v) for v in node]
+    if not isinstance(node, dict):
+        return node
+    sets = node.get("set")
+    if isinstance(sets, dict) and len(sets) == 1 and (key := next(iter(sets))).rpartition(".")[2] == "sheet":
+        return {"emit": key.removesuffix("sheet") + "more"}
+    return {k: _dialogs(v) for k, v in node.items()}
 
 
 HIDDEN_TILE = {"type": "col", "class": "tile", "width": "fill", "justify": "center", "align": "center"}
@@ -518,17 +604,21 @@ async def ws_renderer(hass: HomeAssistant, connection: websocket_api.ActiveConne
 async def ws_open(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Show a screen on a card: events `{leaf, payload}` as a panel's `dn/` messages, until unsubscribed."""
     design_id = msg.get("screen")
+    gone: list[bool] = []
+    connection.subscriptions[msg["id"]] = lambda: gone.append(True)  # the page may go while a draft is read
     try:
         spec = await _async_spec(hass, connection, msg)
     except vol.Invalid:
         connection.send_result(msg["id"])
         connection.send_message(websocket_api.event_message(msg["id"], {"deleted": True}))
         return
+    if gone:
+        return
     cards = hass.data[CARDS]
     key = (id(connection), msg["session"])
     if (old := cards.pop(key, None)) is not None:  # the card asks again at another size: the old picture ends here
-        connection.subscriptions.pop(old.msg_id, None)
-        old.async_close()
+        if (over := connection.subscriptions.pop(old.msg_id, None)) is not None:
+            over()
     session = CardSession(hass, connection, msg, spec)
     cards[key] = session
     unsubs = []
@@ -592,11 +682,12 @@ def _spec(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
         vol.Required("session"): SESSION,
         vol.Exclusive("payload", "what"): vol.All(str, vol.Length(max=4096)),
         vol.Exclusive("confirm", "what"): vol.All(str, vol.Length(max=64)),
+        vol.Exclusive("decline", "what"): vol.All(str, vol.Length(max=64)),
     }
 )
 @websocket_api.async_response
 async def ws_press(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """A tap on this connection's card, or the yes to its question."""
+    """A tap on this connection's card, or the yes or no to its question."""
     session = hass.data[CARDS].get((id(connection), msg["session"]))
     if session is None:
         messages.send_error(
@@ -605,6 +696,8 @@ async def ws_press(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
         return
     if "confirm" in msg:
         session.confirm(msg["confirm"])
+    elif "decline" in msg:
+        session.asks.answered(msg["decline"], False)
     elif "payload" in msg:
         await session.async_emit(msg["payload"])
     connection.send_result(msg["id"])

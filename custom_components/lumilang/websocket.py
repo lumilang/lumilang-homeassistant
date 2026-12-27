@@ -1419,11 +1419,16 @@ class TrySession:
         self._stop_screen()
         self.page, self.pages = screen["page"], screen["pages"]
         self.local, self.starts = bool(screen.get("local")), screen["starts"]
-        self._actions = action_scripts(self.hass, ACTIONS_SCHEMA(screen["actions"]), "try")
+        self._actions = action_scripts(self._acts_on, ACTIONS_SCHEMA(screen["actions"]), "try")
         parsed = parse_bindings(self.hass, screen["bindings"])
         self._bindings = BindingSet(self.hass, parsed, self._bound_changed, (display.w, display.h))
         self.state = {**screen["state"], **self._bindings.async_start()}
         self._put(theme, document)
+
+    @property
+    def _acts_on(self) -> HomeAssistant:
+        """Home Assistant to a tap's scripts: a card's checks each call first (card.py)."""
+        return self.hass
 
     def _look(self) -> dict[str, Any] | None:
         """The theme message the screen is drawn in."""

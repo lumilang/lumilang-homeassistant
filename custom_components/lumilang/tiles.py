@@ -597,11 +597,17 @@ def _tile(*children: dict[str, Any], tall: bool = False, **props: Any) -> dict[s
 
 
 def _featured(
-    chip: dict[str, Any], *features: dict[str, Any], top: Any = None, beside: bool = False, **head: Any
+    chip: dict[str, Any],
+    *features: dict[str, Any],
+    top: Any = None,
+    bottom: Any = None,
+    end: tuple[dict[str, Any], ...] = (),
+    beside: bool = False,
+    **head: Any,
 ) -> dict[str, Any]:
     """HA's tile with features: the name row (taking `head`'s tap), each feature full width below it; or,
     `beside`, the features after the name in one row, a slider kept to 45 % so the name keeps the rest."""
-    row = _row(chip, _texts(top=top), width="fill", **({"id": "head", "class": "head", **head} if head else {}))
+    row = _row(chip, _texts(top=top, bottom=bottom), *end, width="fill", **({"id": "head", "class": "head", **head} if head else {}))
     if not beside:
         return _tile(row, *features, tall=True)
     return _tile(row, *(_narrow(f) for f in features))
@@ -678,6 +684,7 @@ NAME_TWO_LINES_PX = 52
 LABEL_PX = 14
 GLYPH_EM = 0.62
 _TRANSPORT = _keys(_key("prev", "skip-back", "prev"), _key("pp", "{pp}", "pp"), _key("next", "skip-forward", "next"))
+_TAP = {"checked": _LIT, "on": {"tap": "tap"}}
 _STOP_MARK = {"type": "box", "width": "3mm", "height": "3mm"}  # the icon font has no stop sign: a square
 _STOP_MARK |= {"style": {"background-color": "fg", "border-radius": "0.5mm"}}
 _HALT = {"type": "col", "id": "halt", "class": "feature", "justify": "center", "align": "center"}
@@ -691,12 +698,88 @@ def _across(*parts: dict[str, Any]) -> dict[str, Any]:
 
 _SHUTTER = _across(_key("raise", "caret-up", "raise"), _HALT, _key("lower", "caret-down", "lower"))
 _PLAYER = _across(_key("prev", "skip-back", "prev"), _key("pp", "{pp}", "pp"), _key("next", "skip-forward", "next"))
-CARD_MODES = 4  # a card's thermostat shows this many modes as keys; the sheet behind its icon has them all
+CARD_MODES = 4  # a card's thermostat shows this many modes as keys; Home Assistant's dialog behind its name has all
+MODE_ORDER = ("off", "heat", "cool", "heat_cool", "auto", "dry", "fan_only")  # the same places on every card
 
 
-def _mode(i: int) -> dict[str, Any]:
+def _mode(i: int, off: bool = False) -> dict[str, Any]:
+    """The key of mode `i`; the first one twice, since "off" is chosen in grey and not in the accent's colour."""
     key = {"type": "button", "id": f"mode{i}", "class": "key", "width": "fill", "text": {"param": f"m{i}"}}
-    return key | {"on": {"tap": f"o{i}"}, "checked": f"{{sel == {i}}}", "hidden": f"{{modes < {i + 1}}}"}
+    key |= {"on": {"tap": f"o{i}"}, "checked": f"{{sel == {i}}}", "hidden": f"{{modes < {i + 1}}}"}
+    if off:
+        return key | {"id": "mode_off", "class": "key_off", "hidden": "{has_off == 0}"}
+    return key if i else key | {"hidden": "{has_off > 0 || modes < 1}"}
+
+
+# What only a dashboard card's tiles wear (HA-110).
+CARD_LOOKS: dict[str, dict[str, Any]] = {
+    "track": {"background-color": "muted", "border-radius": "3mm", "width": "10.5mm", "height": "5.4mm"},
+    "track_on": {"background-color": "accent"},
+    "knob": {"background-color": "surface-1", "border-radius": "2.1mm", "width": "4.2mm", "height": "4.2mm"},
+    "grip": {"background-color": "surface-1", "border-radius": "0.5mm", "width": "1mm", "height": "4.6mm"},
+    "grip_low": {"background-color": "muted"},
+    "low": {"background-opacity": 0},
+    "key_off": {
+        **CLASSES["key"],
+        "states": {**CLASSES["key"]["states"], "checked": {"background-color": "muted", "color": "surface-1"}},
+    },
+}
+# ... by whether the page's engine reads `while`.
+CARD_WEAR = {
+    False: CARD_LOOKS,
+    True: {n: _body_as_while(c, _entries(c["states"], n)) if "states" in c else c for n, c in CARD_LOOKS.items()},
+}
+_MORE = {"on": {"tap": "more"}}  # Home Assistant's own dialog for the device (card.py)
+# A light's switch as everybody knows it, where the card is wide enough for one beside the name.
+_SWITCH = {
+    "type": "col",
+    "id": "switch",
+    "width": "12mm",
+    "height": "9mm",
+    "justify": "center",
+    "align": "center",
+    "hidden": "{narrow > 0}",
+    **_TAP,
+    "children": [
+        _row(
+            {"type": "box", "width": calc("0.6mm + on * 5.1mm"), "height": "1mm"},
+            {"type": "box", "class": "knob"},
+            **{"class": ["track", pick(cmp("on", "==", 1), "track_on")], "gap": 0},
+        )
+    ],
+}
+
+
+def _pressed_chip() -> dict[str, Any]:
+    """The icon that switches, as on Home Assistant's own tile: its circle in a place a finger hits."""
+    place = {"type": "col", "id": "power", "width": "9mm", "height": "9mm", "justify": "center", "align": "center"}
+    return {**place, **_TAP, "children": [_chip()]}
+
+
+def _card_rail(key: str, fill: Any, closes: bool = False) -> dict[str, Any]:
+    """Home Assistant's slider: filled up to its grip, which stays in sight at the low end. `closes`: a blind's,
+    filled as far as the blind covers the window."""
+    share = f"(hi - {key}) * 100 / (hi - lo)" if closes else f"({key} - lo) * 100 / (hi - lo)"
+    least = cmp(key, "==", "hi" if closes else "lo")
+    part = {"set": key, "min": {"param": "lo"}, "max": {"param": "hi"}, "step": {"param": "step"}}
+    grip = {"type": "box", "class": ["grip", pick(least, "grip_low")]}
+    filled = {"type": "row", "class": [fill, pick(least, "low")], "height": "fill", "justify": "end", "align": "center"}
+    filled |= {"width": calc(f"(({share}) * 0.92 + 8) * 1%"), "gap": "1.4mm", "children": [grip, {"type": "box"}]}
+    return {
+        "type": "box",
+        "id": key,
+        "class": "rail",
+        "width": "fill",
+        "height": "9mm",
+        "drag": {"x": {**part, **({"direction": "to-left"} if closes else {})}},
+        "on": {"drag-end": key},
+        "children": [filled],
+    }
+
+
+# A level in words follows the finger: `lvl` is what the slider shows, `pct` the percent sign as the language sets it.
+_LEVEL = "{live > 0 && lvl > 0 ? lvl : ''}{live > 0 && lvl > 0 ? pct : txt}"
+_POSITION = "{lvl > 0 ? word : txt}{lvl > 0 ? ' · ' : ''}{lvl > 0 ? lvl : ''}{lvl > 0 ? pct : ''}"
 
 
 # The setpoint, its decimals fixed by `step` so the number keeps its place (SPEC.md UI-7); the state line says °C.
@@ -708,7 +791,27 @@ _SP = {
     "text": "{sp}",
 }
 _CAPTION = {"type": "label", "class": "state", "width": "12mm"}
-_TAP = {"checked": _LIT, "on": {"tap": "tap"}}
+# A card's thermostat: the target between its keys, by name and with its unit. One that keeps a range, or is off and
+# has no target, shows that and no keys (`one` 0): a number to step from would be made up.
+_CARD_CLIMATE = {**_CLIMATE, "digits": 1, "unit": "", "label": "", "modes": 0, "has_off": 0}
+_CARD_CLIMATE |= {f"m{i}": "" for i in range(CARD_MODES)}
+_TARGET_TEXT = {"type": "label", "width": "fill", "text-align": "center"}
+_TARGET = _across(
+    {**_setpoint("-"), "hidden": "{one == 0}"},
+    {
+        "type": "col",
+        "gap": 0,
+        "children": [
+            {**_TARGET_TEXT, "style": {"font": "caption", "color": "muted"}, "text": {"param": "label"}},
+            {
+                **_TARGET_TEXT,
+                "style": {"font": "body", "color": "fg"},
+                "text": "{one > 0 ? fixed(sp, digits) : aim}{one > 0 ? unit : ''}",
+            },
+        ],
+    },
+    {**_setpoint("+"), "hidden": "{one == 0}"},
+)
 _TITLE = "{title}"
 _TXT = "{txt}"
 
@@ -1412,27 +1515,45 @@ COMPONENTS: dict[str, dict[str, Any]] = {
         ),
     },
     # On a dashboard card (HA-110), Home Assistant's own arrangement: the name, then rows of controls across the card.
-    "card_blind": {"params": {**_NAMED, "no_halt": 0}, "root": _featured(_chip(), _SHUTTER, **_TAP)},
-    "card_blind_rail": {
-        "params": {**_NAMED, **_RANGE, "fill": "fill", "no_halt": 0},
-        "root": _featured(_chip(), _SHUTTER, _rail("lvl", {"param": "fill"}), **_TAP),
+    # The name and the icon open Home Assistant's dialog; what moves something is a key, a switch or a slider, and only
+    # a light's or a switch's icon acts, as it does there.
+    "card_tile": {
+        "params": {**_NAMED, "narrow": 0},
+        "root": _tile(_pressed_chip(), {**_texts(), "id": "head", **_MORE}, _SWITCH),
     },
-    "card_climate": {
-        "params": {**_CLIMATE, "modes": 0, **{f"m{i}": "" for i in range(CARD_MODES)}},
-        "root": _featured(_chip(opens=True), _across(_setpoint("-"), _SP, _setpoint("+"))),
-    },
-    "card_climate_modes": {
-        "params": {**_CLIMATE, "modes": 0, **{f"m{i}": "" for i in range(CARD_MODES)}},
+    "card_dimmer": {
+        "params": {**_NAMED, **_RANGE, "fill": "fill", "narrow": 0, "live": 0, "pct": ""},
         "root": _featured(
-            _chip(opens=True),
-            _across(_setpoint("-"), _SP, _setpoint("+")),
-            _row(*(_mode(i) for i in range(CARD_MODES)), width="fill"),
+            _pressed_chip(), _card_rail("lvl", {"param": "fill"}), bottom=_LEVEL, end=(_SWITCH,), **_MORE
         ),
     },
-    "card_media": {"params": _NAMED, "root": _featured(_art(), _PLAYER, top=_TITLE)},
+    "card_blind": {"params": {**_NAMED, "no_halt": 0}, "root": _featured(_chip(), _SHUTTER, **_MORE)},
+    "card_blind_rail": {
+        "params": {**_NAMED, **_RANGE, "no_halt": 0, "pct": ""},
+        "root": _featured(
+            _chip(), _SHUTTER, _card_rail("lvl", "fill_shade", closes=True), bottom=_POSITION, **_MORE
+        ),
+    },
+    "card_climate": {"params": _CARD_CLIMATE, "root": _featured(_chip(), _TARGET, **_MORE)},
+    "card_climate_modes": {
+        "params": _CARD_CLIMATE,
+        "root": _featured(
+            _chip(),
+            _TARGET,
+            _row(_mode(0, off=True), *(_mode(i) for i in range(CARD_MODES)), width="fill"),
+            **_MORE,
+        ),
+    },
+    "card_media": {"params": _NAMED, "root": _featured(_art(), _PLAYER, top=_TITLE, **_MORE)},
     "card_media_volume": {
         "params": {**_NAMED, **_RANGE},
-        "root": _featured(_art(), _PLAYER, _row({**_VOLUME, "class": "glyph"}, _rail("vol"), width="fill"), top=_TITLE),
+        "root": _featured(
+            _art(),
+            _PLAYER,
+            _row({**_VOLUME, "class": "glyph"}, _card_rail("vol", "fill"), width="fill"),
+            top=_TITLE,
+            **_MORE,
+        ),
     },
     # A 2x1 blind: position and tilt side by side in one feature row, so tilt survives two rows of room.
     "blind_pair": {
@@ -1719,6 +1840,8 @@ def _sheet(b: Build, title: Any, *body: dict[str, Any], anchor: str = "bottom") 
     `title` is a text, or a node to head the sheet with.
     """
     k = b.key("sheet")
+    if b.card:  # Home Assistant's own dialog takes its place: a card is too low for one
+        return Tile({}, state={k: 0})
     close = _key(f"{b.tid}s_x", "x", {"set": {k: 0}})
     if isinstance(title, str):
         title = {"type": "label", "class": "name", "width": "fill", "text": title}
@@ -2011,8 +2134,11 @@ def _shutter(b: Build, t: Tile) -> Tile:
     """A blind on a card: its keys, each doing what it shows whatever the blind does now, and its position."""
     e = b.entity
     slides = b.size == "2x2" and e.attributes.get("current_position") is not None and _supports(e, 4)
-    parts = [_level(b, "lvl", *_COVER_RAILS[0][:3])] if slides else []
-    t = _as(t, "card_blind_rail" if slides else "card_blind", *parts, **({"fill": "fill_shade"} if slides else {}))
+    if slides:
+        t = _as(t, "card_blind_rail", _level(b, "lvl", *_COVER_RAILS[0][:3]), pct=_pct_sign(b))
+        t.bindings[b.key("word")] = _state_text(b)
+    else:
+        t = _as(t, "card_blind")
     if _supports(e, COVER_STOP):
         t.actions[b.key("halt")] = _call(b, "cover.stop_cover")
     else:
@@ -2023,6 +2149,25 @@ def _shutter(b: Build, t: Tile) -> Tile:
     }
     t.rows = 3 if slides else 2
     return t
+
+
+def _pct_sign(b: Build) -> str:
+    """What follows a number that is a share, as Home Assistant's language writes it."""
+    return b.texts["percent"].partition("{n}")[2]
+
+
+def on_card(b: Build, t: Tile) -> Tile:
+    """A tile that is all one switch, as a dashboard card has it: a switch of its own, and a name that opens details."""
+    kind = t.node.get("type")
+    if b.tap != "toggle" or kind not in ("tile", "dimmer", "dimmer_more"):
+        return t
+    t.node |= {"type": "card_tile" if kind == "tile" else "card_dimmer", "narrow": int(b.width_mm < CARD_SWITCH_MM)}
+    if kind != "tile" and b.entity.domain == "light":
+        t.node |= {"live": 1, "pct": _pct_sign(b)}
+    return t
+
+
+CARD_SWITCH_MM = 45.0  # narrower than this, a switch beside the name would leave no name: the icon alone switches
 
 
 def cover(b: Build, span: int) -> Tile:
@@ -2449,15 +2594,30 @@ def climate(b: Build, span: int) -> Tile:
         t = _add(t, _option_sheet(b, modes, labels, service, mode_field, keys, len(modes) > 1))
         return _climate_page(b, t, modes, labels, step) if b.page else t
     if b.card:
-        t.node["type"] = "card_climate"
+        _on_card_target(b, t, step)
+        modes = sorted(modes, key=lambda m: MODE_ORDER.index(m) if m in MODE_ORDER else len(MODE_ORDER))
     if len(modes) < 2:
         return t
     t = _add(t, _option_sheet(b, modes, labels, service, mode_field))
     if b.card and b.size == "2x2":
         t.node |= {"type": "card_climate_modes", "modes": min(len(modes), CARD_MODES)}
+        t.node["has_off"] = int(modes[0] == "off")
         t.node |= {f"m{i}": labels.get(m, m) for i, m in enumerate(modes[:CARD_MODES])}
         t.rows = 3
     return t
+
+
+def _on_card_target(b: Build, t: Tile, step: float) -> None:
+    """The target as the thermostat has it now: one temperature, the two it keeps between, or none."""
+    e, k = b.entity.entity_id, b.key
+    one, low, high = (f"state_attr('{e}', '{a}')" for a in ("temperature", "target_temp_low", "target_temp_high"))
+    t.node |= {"type": "card_climate", "unit": f" {b.temp_unit}", "label": b.texts["target"]}
+    t.node["digits"] = 0 if float(step).is_integer() else 1
+    t.bindings[k("one")] = {"template": f"{{{{ 0 if {one} is none else 1 }}}}", "as": "number", "default": 0}
+    t.bindings[k("aim")] = {
+        "template": f"{{% if {low} is not none and {high} is not none %}}{{{{ {_num(b, low)} }}}}–"
+        f"{{{{ {_num(b, high)} }}}} {b.temp_unit}{{% else %}}–{{% endif %}}",
+    }
 
 
 MODE_KEY_MM = 16.0  # a thermostat page's mode key: room for "Heat/Cool"
