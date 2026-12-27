@@ -14,7 +14,7 @@ const entry = (over: Partial<AssistEntry>): AssistEntry => ({ id: "e1", time: "2
 const link = (over: Partial<Assistant> = {}): Assistant => ({ id: "l1", kind: "trial", expires_at: Date.now() / 1000 + 600, first_seen: null, last_used: null, shares: 4, name: null, carried: false, others: 0, ops: 0, missed: 0, pad_gone: false, ...over });
 const status = (over: Partial<LinkStatus> = {}): LinkStatus => ({ address: "https://mcp.example/mcp", signed_in: null, state: "online", assistants: [], ...over });
 
-function mount(shown: LinkStatus = status(), boards = FALLBACK_BOARDS) {
+function mount(shown: LinkStatus = status(), boards = FALLBACK_BOARDS, extra: Record<string, unknown> = {}) {
   let push: (e: AssistEntry[], dropped?: number) => void = () => {};
   const api: any = {
     subscribeAssist: vi.fn(async (cb: (e: AssistEntry[], dropped?: number) => void) => { push = cb; cb([], 0); return () => {}; }),
@@ -26,6 +26,7 @@ function mount(shown: LinkStatus = status(), boards = FALLBACK_BOARDS) {
     subscribePanels: vi.fn(async () => () => {}),
     previewBundle: vi.fn(() => new Promise(() => {})),
     tryEntry: vi.fn(() => new Promise(() => {})),
+    ...extra,
   };
   const toast = vi.fn();
   const ctx: any = { api, t, toast, confirm: vi.fn(async () => true), boards, navigate: vi.fn() };
@@ -81,6 +82,29 @@ describe("Connect your own AI", () => {
     expect(url.value).toBe(TRIAL);
     expect(url.closest("details")!.open).toBe(true);
     expect(screen.getAllByRole("button", { name: "Copy address" }).length).toBeGreaterThan(0);
+  });
+
+  it("keeps what the person chose to share when the first version changes the page around it (HA-80)", async () => {
+    const usual = { domains: ["light"], names: true, areas: true, safety: ["lock"], exclude: [] as string[] };
+    const linkPreview = vi.fn(async (_design: string | null, choice?: Partial<typeof usual>) => {
+      const consent = { ...usual, ...choice };
+      return { consent, domains: [{ domain: "light", count: 4, ticked: true }], safety: [{ group: "lock", count: 2, ticked: consent.safety.includes("lock") }], catalog: {}, pad: null, sha: `locks: ${consent.safety.length}` };
+    });
+    const { api, push } = mount(status({ signed_in: { entry_id: "e", name: "Ada", state: "signed_in" } }), FALLBACK_BOARDS, { linkPreview });
+    const lock = () => screen.getByLabelText(/lock \(2\)/) as HTMLInputElement;
+    const connect = () => screen.getByText(/Connect (my|another) assistant/).closest("button") as HTMLButtonElement;
+    await screen.findByLabelText(/lock \(2\)/);
+    const before = connect();
+    fireEvent.click(lock());
+    await waitFor(() => expect(connect().disabled).toBe(false));
+    await push([entry({})]);
+    await screen.findByLabelText(/lock \(2\)/);
+    expect(connect()).not.toBe(before); // the panel was made anew
+    await waitFor(() => expect(connect().disabled).toBe(false));
+    expect(lock().checked).toBe(false);
+    fireEvent.click(connect());
+    await waitFor(() => expect(api.linkCreate).toHaveBeenCalled());
+    expect(api.linkCreate.mock.calls[0].slice(1, 3)).toEqual([{ ...usual, safety: [] }, "locks: 0"]);
   });
 
   it("opens the Connection card with versions there and no assistant, and keeps it open after a trial link", async () => {

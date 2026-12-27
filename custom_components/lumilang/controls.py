@@ -7,18 +7,20 @@
 The assistant writes the name and nothing else. Which service it calls, with which data, is this module's table (the
 ranges and choices are wiring.OFFERS', which the tiles use too), read at every tap against what the entity can do then;
 a name that is not in it runs nothing, and `NoControl` says what to write instead. A screen has these only once a person
-kept it (claim.py writes `claim: {controls: home}`), and only for the names its document holds; a lock, a garage door
-and the like ask on the panel at every use, as from any screen of the home (HA-103). @req HA-82
+kept it, and only those the person was shown then (`judged`; claim.py writes them beside the document): one that meant
+nothing at that moment stays refused until the screen is kept again. A lock, a garage door and the like ask on the panel
+at every use, as from any screen of the home (HA-103). @req HA-82
 """
 
 from __future__ import annotations
 
-from collections.abc import Container, Iterator
+from collections.abc import Container, Iterable, Iterator
 from dataclasses import dataclass
 from typing import Any, NamedTuple
 
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import Context, HomeAssistant, State
+from homeassistant.helpers import entity_registry as er
 
 from .bindings import SHORT, named_entity, short_name
 from .designs import renamed
@@ -327,9 +329,12 @@ class Control:
 
     hass: HomeAssistant
     name: str
+    agreed: dict[str, str]  # the device the person was shown for it (`identity`)
 
     async def async_run(self, variables: dict[str, Any], context: Context) -> None:
         call = step(self.hass, self.name, variables.get("value"))
+        if identity(self.hass, call["target"]["entity_id"]) != self.agreed:
+            raise NoControl(f"{self.name}: not the device this screen was kept with; keep the screen again")
         domain, service = call["action"].split(".", 1)
         data = {**call["target"], **call.get("data", {})}  # every value literal: none is read as a template
         await self.hass.services.async_call(domain, service, data, blocking=True, context=context)
@@ -466,6 +471,27 @@ def listed(hass: HomeAssistant, names: dict[str, str]) -> list[dict[str, Any]]:
     return [out[k] for k in sorted(out)]
 
 
+def identity(hass: HomeAssistant, entity_id: str) -> dict[str, str]:
+    """One entity, told from another that gets its id later: by its registry entry too, where it has one."""
+    entry = er.async_get(hass).async_get(entity_id)
+    return {"entity_id": entity_id, **({"registry": entry.id} if entry else {})}
+
+
+def judged(hass: HomeAssistant, names: Iterable[str]) -> tuple[dict[str, dict[str, str]], list[dict[str, str]]]:
+    """({name: the device it operates}, [what is not there]) of the controls a document names, as things are now: the
+    first is all a kept screen may do, the second is shown to the person as not allowed."""
+    agreed, absent = {}, []
+    for name in sorted(set(names)):
+        try:
+            agreed[name] = identity(hass, find(hass, name).state.entity_id)
+        except NoControl:
+            domain, thing, control = name.split(".", 2)
+            state = named_entity(hass, entity := f"{domain}.{thing}")
+            problem = "not_offered" if state else "unknown_entity"
+            absent.append({"entity_id": state.entity_id if state else entity, "control": control, "problem": problem})
+    return agreed, absent
+
+
 def dead(
     hass: HomeAssistant,
     document: dict[str, Any],
@@ -521,6 +547,9 @@ def replaced(hass: HomeAssistant, screen: dict[str, Any], old: str, new: str) ->
 
     out = renamed(screen, old, new)
     out |= {part: names(screen[part]) for part in ("document", "source", "state") if part in screen}
+    # What the person agreed to goes on for the same device under its new id, or for the one picked in the repair.
+    agreed = screen["controls"].items()
+    out["controls"] = {names(k): identity(hass, new) if it["entity_id"] == old else it for k, it in agreed}
     return out | {"bindings": {names(key): bound for key, bound in out["bindings"].items()}}
 
 

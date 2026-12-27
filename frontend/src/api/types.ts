@@ -384,6 +384,8 @@ export interface ClaimPad {
   introduced: { entity_id: string; problem: "unknown_entity" | "safety" | null }[];
   /** What the kept screen operates: each entity with the controls its document names (controls.py). */
   controls?: { entity_id: string; name: string; controls: string[] }[];
+  /** Controls it names that mean nothing now: refused on the panel, also once they would, until it is kept again. */
+  not_allowed?: { entity_id: string; control: string; problem: "unknown_entity" | "not_offered" }[];
   /** State keys bound to nothing: saved with sample or empty state. */
   needs_entity: string[];
   findings: { id: string; path: string; severity: string; message: string; page?: string }[];

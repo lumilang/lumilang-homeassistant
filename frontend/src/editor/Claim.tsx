@@ -49,6 +49,12 @@ function Pad({ pad, t }: { pad: ClaimPad; t: T }) {
           )}
         </>
       )}
+      {!!pad.not_allowed?.length && (
+        <>
+          <p class="muted">{t("claim.not_allowed")}</p>
+          <ul class="plain">{pad.not_allowed.map((c) => <li><code>{c.entity_id}</code>: {c.control} <span class="chip warn">{t(`claim.problem.${c.problem}`)}</span></li>)}</ul>
+        </>
+      )}
       {pad.needs_entity.length > 0 && (
         <>
           <p class="muted">{t("claim.needs_entity")}</p>

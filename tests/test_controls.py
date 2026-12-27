@@ -299,7 +299,13 @@ async def test_a_kept_screen_runs_its_controls_on_a_panel_and_nothing_before(
         {"entity_id": "scene.evening", "name": "evening", "controls": ["activate"]},
     ]
     kept = hass.data[FILES].screens[file].sidecar
-    assert kept["actions"] == {} and kept["claim"]["controls"] == "home"  # names, never a call the cloud wrote
+    assert kept["actions"] == {}  # names, never a call the cloud wrote
+    blind = {"entity_id": "cover.window_blind"}
+    assert kept["claim"]["controls"] == {
+        "cover.window_blind.open": blind,
+        "cover.window_blind.position": blind,
+        "scene.evening.activate": {"entity_id": "scene.evening"},
+    }
     await panel_entry.runtime_data.async_show_file(file)
     assert json.loads(published(mqtt_mock, "dn/lumilang/state")[-1][0])["pos"] == 40  # the slider follows the blind
     await tap(hass, "cover.window_blind.open")
@@ -330,6 +336,121 @@ async def test_only_a_screen_kept_with_its_controls_runs_them(ws, hass, cloud, p
         await panel.async_show_file(file)
     await tap(hass, "light.sofa.toggle")
     assert not ran(calls)
+
+
+async def keep_again(ws, entry: dict, file: str) -> None:
+    review = await ok(ws, type=f"{C}/review", entry_id=entry["entry_id"])
+    assert not review["pads"][0]["not_allowed"]
+    name = file.removesuffix(".lumi.json")
+    await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="replace", name=name)
+
+
+@pytest.mark.parametrize("when", ["once it is on the panel", "between the review and keeping"])
+async def test_a_device_that_appears_later_is_refused_until_the_screen_is_kept_again(
+    ws, hass, cloud, panel_entry, home, calls, when
+):
+    entry = await entry_of(ws, cloud, screen(press("switch.heater.on"), press("light.sofa.on", "c")))
+    review = await ok(ws, type=f"{C}/review", entry_id=entry["entry_id"])
+    pad = review["pads"][0]
+    assert [c["entity_id"] for c in pad["controls"]] == ["light.sofa"]
+    assert pad["not_allowed"] == [{"entity_id": "switch.heater", "control": "on", "problem": "unknown_entity"}]
+    if when == "between the review and keeping":
+        hass.states.async_set("switch.heater", "off")
+    made = await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="new", name="Kept")
+    file, panel = made["files"][0]["file"], panel_entry.runtime_data
+    await panel.async_show_file(file)
+    hass.states.async_set("switch.heater", "off")
+    await tap(hass, "switch.heater.on")
+    assert not ran(calls)
+    await panel.async_show_file(file)  # shown anew, as after a restart: what was agreed to is the same
+    await tap(hass, "switch.heater.on")
+    assert not ran(calls)
+    await tap(hass, "light.sofa.on")
+    assert ran(calls) == [("light.turn_on", {"entity_id": "light.sofa"})]
+    calls.clear()
+    await keep_again(ws, entry, file)
+    await panel.async_show_file(file)
+    await tap(hass, "switch.heater.on")
+    assert ran(calls) == [("switch.turn_on", {"entity_id": "switch.heater"})]
+
+
+@pytest.mark.parametrize(
+    ("name", "attributes"),
+    [
+        ("cover.plain.position.50", {"supported_features": 15, "current_position": 5, "device_class": "blind"}),
+        ("cover.plain.tilt_open", {"supported_features": 3 | 16, "device_class": "blind"}),
+        ("climate.hall.hvac_mode.cool", {**HOME["climate.hall"][1], "hvac_modes": ["off", "heat", "cool"]}),
+        ("climate.hall.temperature.25", {**HOME["climate.hall"][1], "max_temp": 30}),
+    ],
+)
+async def test_what_a_device_offers_only_later_is_refused(ws, hass, cloud, panel_entry, home, calls, name, attributes):
+    entry = await entry_of(ws, cloud, screen(press(name)))
+    pad, file = await keep(ws, entry["entry_id"])
+    entity_id, control = ".".join(name.split(".")[:2]), name.split(".", 2)[2]
+    assert pad["controls"] == []
+    assert pad["not_allowed"] == [{"entity_id": entity_id, "control": control, "problem": "not_offered"}]
+    hass.states.async_set(entity_id, hass.states.get(entity_id).state, attributes)
+    assert controls.step(hass, name)  # it would work now
+    await panel_entry.runtime_data.async_show_file(file)
+    await tap(hass, name)
+    assert not ran(calls)
+    await keep_again(ws, entry, file)
+    await panel_entry.runtime_data.async_show_file(file)
+    await tap(hass, name)
+    assert len(ran(calls)) == 1
+
+
+async def test_a_changed_screen_under_the_same_name_gains_no_control(ws, hass, cloud, panel_entry, home, calls):
+    _, file = await keep(ws, (await entry_of(ws, cloud, screen(press("light.sofa.toggle"))))["entry_id"])
+    panel, path = panel_entry.runtime_data, hass.data[FILES].folder / file
+    await panel.async_show_file(file)
+    more = screen(press("light.sofa.toggle"), press("light.sofa.off", "c"), press("cover.window_blind.open", "d"))
+    path.write_text(json.dumps(more))
+    await hass.data[FILES].async_poll()
+    await hass.data[FILES].async_checked()
+    await hass.async_block_till_done()
+    assert hass.data[FILES].screens[file].document == more
+    await panel.async_show_file(file)
+    for verb in ("light.sofa.off", "cover.window_blind.open"):
+        await tap(hass, verb)
+    assert not ran(calls)
+    await tap(hass, "light.sofa.toggle")  # what was agreed to still runs
+    assert ran(calls) == [("light.toggle", {"entity_id": "light.sofa"})]
+
+
+async def test_another_device_under_the_id_of_one_agreed_to_is_refused(ws, hass, cloud, panel_entry, home, calls):
+    registry = er.async_get(hass)
+    registry.async_get_or_create("switch", "x", "old", suggested_object_id="plug")
+    hass.states.async_set("switch.plug", "off")
+    _, file = await keep(ws, (await entry_of(ws, cloud, screen(press("switch.plug.on"))))["entry_id"])
+    panel = panel_entry.runtime_data
+    await panel.async_show_file(file)
+    await tap(hass, "switch.plug.on")
+    assert len(ran(calls)) == 1
+    calls.clear()
+    registry.async_remove("switch.plug")
+    registry.async_get_or_create("switch", "y", "new", suggested_object_id="plug")
+    hass.states.async_set("switch.plug", "off")
+    await tap(hass, "switch.plug.on")
+    assert not ran(calls)
+
+
+async def test_the_panels_stored_copy_allows_what_was_agreed_to_and_no_more(ws, hass, cloud, panel_entry, home, calls):
+    document = screen(press("light.sofa.toggle"), press("switch.heater.on", "c"))
+    _, file = await keep(ws, (await entry_of(ws, cloud, document))["entry_id"])
+    panel = panel_entry.runtime_data
+    await panel.async_show_file(file)
+    stored = json.loads(json.dumps({k: panel.screen[k] for k in panel.screen}))
+    del hass.data[FILES].screens[file]  # gone, or it no longer loads
+    hass.states.async_set("switch.heater", "off")
+    await panel._async_show_stored(stored, None, False, True)
+    await tap(hass, "switch.heater.on")
+    assert not ran(calls)
+    await tap(hass, "light.sofa.toggle")
+    assert len(ran(calls)) == 1
+    await panel._async_show_stored({**stored, "controls": True}, None, False, True)  # says not which
+    await tap(hass, "light.sofa.toggle")
+    assert len(ran(calls)) == 1
 
 
 async def test_what_the_entity_can_do_is_read_at_the_tap(ws, hass, cloud, panel_entry, home, calls):

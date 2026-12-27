@@ -276,6 +276,31 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     expect(linkCreate.mock.calls[0].slice(1, 3)).toEqual([linkPreview.mock.calls[2][1], "last"]);
   });
 
+  it("shares nothing between a choice and the list that answers it, however soon Connect is pressed (HA-80)", async () => {
+    const wide = { ...PREVIEW, consent: { ...PREVIEW.consent, safety: ["lock"] }, safety: [{ group: "lock", count: 2, ticked: true }], sha: "wide" };
+    const answers: ((p: LinkPreview) => void)[] = [];
+    const linkPreview = vi.fn().mockResolvedValueOnce(wide).mockImplementation(() => new Promise((r) => answers.push(r)));
+    const linkCreate = vi.fn().mockRejectedValue(new Error("enough"));
+    mount(status({ signed_in: SIGNED_IN }), { linkPreview, linkCreate }, "en", true);
+    const buttons = () => ["Connect my assistant", "Make a trial link"].map((name) => screen.getByText(name).closest("button") as HTMLButtonElement);
+    const lock = (await screen.findByLabelText(/lock \(2\)/)) as HTMLInputElement;
+    await waitFor(() => expect(buttons().map((b) => b.disabled)).toEqual([false, false]));
+    // Native clicks: fireEvent runs effects at once, a browser only after it has drawn the next frame. The page is drawn
+    // again within the promises already due, and no effect runs before a timer does: so this moment needs no luck.
+    lock.click();
+    for (let n = 0; n < 10; n++) await null;
+    expect(linkPreview).toHaveBeenCalledTimes(1); // the effect that asks for the new list has not run: the moment meant
+    expect(buttons().map((b) => b.disabled)).toEqual([true, true]);
+    buttons().forEach((b) => b.click());
+    await waitFor(() => expect(linkPreview).toHaveBeenCalledTimes(2));
+    expect(linkCreate).not.toHaveBeenCalled();
+    answers[0]({ ...PREVIEW, sha: "narrow" });
+    await waitFor(() => expect(buttons()[0].disabled).toBe(false));
+    fireEvent.click(buttons()[0]);
+    await waitFor(() => expect(linkCreate).toHaveBeenCalledTimes(1));
+    expect(linkCreate.mock.calls[0].slice(1, 3)).toEqual([PREVIEW.consent, "narrow"]);
+  });
+
   it("offers to catch up on versions a missed push left out", async () => {
     const api = mount(status({ state: "online", assistants: [assistant({ missed: 2 })] }), { linkCatchUp: vi.fn(async () => 2) });
     await screen.findByText(/2 assistant versions were missed while Home Assistant was offline/);

@@ -6263,5 +6263,17 @@
     "sha": "061ccab27edd",
     "review": "machine",
     "by": "claude"
+  },
+  "claim.not_allowed": {
+    "sha": "b4d582af52b9",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-27"
+  },
+  "claim.problem.not_offered": {
+    "sha": "f1985cf2779c",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-27"
   }
 }

@@ -287,7 +287,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._layered = False  # the document last sent carries an alert's layer (shown or hidden)
         self._bindings: BindingSet | None = None
         self._actions: dict[str, Script] = {}
-        self._controls: dict[str, str] = {}  # a kept screen's verbs that name an entity's control (controls.py)
+        self._controls: dict[str, str] = {}  # a kept screen's verbs that name a control the person agreed to
+        self._agreed: dict[str, dict[str, str]] = {}  # those controls' devices, by name (controls.judged)
         self._operated: set[str] = set()  # the entities they named when it was shown: a short name dies with its entity
         self._verbs: set[str] | None = set()  # what the document on the glass may emit; None: not known before it does
         self._state: dict[str, Any] = {}
@@ -591,7 +592,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         options = renamed(dict(self.config_entry.options), old, new)
         if options != self.config_entry.options:
             self.hass.config_entries.async_update_entry(self.config_entry, options=options)
-        if self.screen.get("controls"):
+        if isinstance(self.screen.get("controls"), dict):
             screen = controls.replaced(self.hass, self.screen, old, new)
         else:
             screen = renamed(self.screen, old, new)
@@ -1222,7 +1223,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 self._lead_until = self.hass.loop.time() + LEAD_FOR
             self.hass.async_create_task(self._run(script, variables, context, tid if waits else None), eager_start=True)
         elif name := self._controls.get(emit["v"]):
-            control, variables = controls.Control(self.asks.hass, name), {"verb": emit["v"], "value": emit.get("value")}
+            control = controls.Control(self.asks.hass, name, self._agreed[name])
+            variables = {"verb": emit["v"], "value": emit.get("value")}
             self.hass.async_create_task(self._run(control, variables, Context(), None), eager_start=True)
 
     async def _run(
@@ -1658,7 +1660,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             extra={
                 "assistant": "claim" in side,
                 "store": "store" in side,
-                "controls": "controls" in (side.get("claim") or {}),
+                "controls": (side.get("claim") or {}).get("controls"),
             },
             file=name,
             automatic=automatic,
@@ -1937,7 +1939,11 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         # A verb the document cannot emit gets no script: a panel that sends it anyway is not answered (HA-26).
         runs = acts if verbs is None else {v: a for v, a in acts.items() if v not in unknown}
         self._actions = action_scripts(self.asks.hass, runs, self.panel_id)  # what opens the home asks first (HA-103)
-        self._controls = controls.names_in(doc, state) if (extra or {}).get("controls") else {}
+        agreed = (extra or {}).get("controls")  # no dict: not a screen kept with its controls
+        self._agreed, named = (agreed, controls.names_in(doc, state)) if isinstance(agreed, dict) else ({}, {})
+        self._controls = {verb: name for verb, name in named.items() if name in self._agreed}
+        if refused := sorted(set(named.values()) - self._agreed.keys()):
+            _LOGGER.warning("%s: controls nobody agreed to when the screen was kept: %s", self.panel_id, refused)
         self._operated = controls.entities(self.hass, self._controls)
         size = (self.display.w, self.display.h)
         self._bindings = BindingSet(self.hass, parsed, self._bound_changed, size)
@@ -2020,7 +2026,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._rotate_unsub()
             self._rotate_unsub = None
         self._pending = {}
-        self._actions, self._controls, self._operated = {}, {}, set()
+        self._actions, self._controls, self._agreed, self._operated = {}, {}, {}, set()
         self._verbs = set()
         self._waits.stop()
 

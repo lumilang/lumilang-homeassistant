@@ -213,6 +213,7 @@ class Pad:
     sidecar: dict[str, Any]
     skipped: list[str] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
+    agreed: list[dict[str, dict[str, str]]] = field(default_factory=list)  # per document: the controls shown as working
 
 
 def _wanted(path: str) -> bool:
@@ -517,7 +518,10 @@ class Claims:
             docs = [await async_readable(self.hass, d) for _, d in pad.docs]
             needs = sorted({k for d in docs for k in state_keys(d) - written_keys(d)} - bound)
             errors = sum(f["severity"] == "error" for f in found)
-            names = {v: n for d in docs for v, n in controls.names_in(d, pad.sidecar.get("state")).items()}
+            named = [controls.names_in(d, pad.sidecar.get("state")) for d in docs]
+            # Judged once, here: what is written on keeping is what the person was shown, not what is there by then.
+            pad.agreed = [controls.judged(self.hass, names.values())[0] for names in named]
+            names = {v: n for one in named for v, n in one.items()}
             out.append(
                 {
                     "pad_id": pad.pad_id,
@@ -528,6 +532,7 @@ class Claims:
                         {"entity_id": e, "problem": problem.get(e)} for e in sorted(introduced)[: SHOWN * 5]
                     ],
                     "controls": controls.listed(self.hass, names),  # all: what the person agrees to
+                    "not_allowed": controls.judged(self.hass, names.values())[1],  # all: these stay refused
                     "needs_entity": needs[: SHOWN * 5],
                     "findings": found[: SHOWN * 5],
                     "errors": errors,
@@ -576,13 +581,13 @@ class Claims:
         at = datetime.now(UTC).isoformat(timespec="seconds")
         writes = []
         for pad, group in zip(pending.pads, plan, strict=True):
-            for (_, doc), stem in zip(pad.docs, group, strict=True):
+            for (_, doc), agreed, stem in zip(pad.docs, pad.agreed, group, strict=True):
                 side = {
                     "claim": {
                         "source": pending.kind,
                         "at": at,
                         "actions": "design",
-                        "controls": "home",
+                        "controls": agreed,
                         **({"origin": pad.origin} if pad.origin else {}),
                     },
                     "bindings": pad.sidecar.get("bindings") or {},

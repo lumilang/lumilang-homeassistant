@@ -88,6 +88,17 @@ describe("Keep as a screen (HA-82)", () => {
     await screen.findByText(/unknown, expired, or already used/);
   });
 
+  it("lists what is missing now as not allowed, apart from what the screen will operate", async () => {
+    mount({ ...REVIEW, pads: [{ ...REVIEW.pads[0], controls: [], not_allowed: [
+      { entity_id: "switch.heater", control: "on", problem: "unknown_entity" },
+      { entity_id: "cover.blind", control: "position.50", problem: "not_offered" },
+    ] }] });
+    const said = await screen.findByText(/Not allowed: these are missing now, and stay refused if they appear later/);
+    const rows = [...said.nextElementSibling!.children].map((row) => row.textContent);
+    expect(rows).toEqual(["switch.heater: on no such entity here", "cover.blind: position.50 not offered now"]);
+    expect(screen.getByText("Nothing: this screen operates no device.")).toBeTruthy();
+  });
+
   it("names what the screen will operate, and after keeping puts it on a panel with one press", async () => {
     const panels = [{ panel_id: "a", name: "Hall", status: "online", file: null }, { panel_id: "b", name: "Bath", status: "online", file: null }];
     const api = mount({ ...REVIEW, pads: [{ ...REVIEW.pads[0], controls: [{ entity_id: "cover.blind", name: "Blind", controls: ["open", "position"] }] }] }, {

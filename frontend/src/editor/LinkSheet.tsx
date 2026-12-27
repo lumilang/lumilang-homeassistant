@@ -113,11 +113,14 @@ function Named({ it }: { it: DeadLink }) {
   return <b>{it.name ? t("link.item.name", { name: it.name }) : t(it.kind === "trial" ? "link.item.trial" : "link.item.nameless")}</b>;
 }
 
+/** What a person chose to share; undefined until they change something: Home Assistant's defaults. */
+export type Choice = Partial<LinkConsent> | undefined;
+
 /**
  * Signing in and connecting, the trial link beneath it, what it shares, and every connected assistant with its Revoke.
  * `designId` null: the assistant starts on an empty page (Connect your own AI's page offers no design to edit).
  */
-export function LinkPanel({ designId, howTo = true, compact = false, onStatus, made: heldMade, onMade }: {
+export function LinkPanel({ designId, howTo = true, compact = false, onStatus, made: heldMade, onMade, choice: heldChoice, onChoice }: {
   designId: string | null;
   /** The MCP server address and the step per assistant; false where the page around it gives them. */
   howTo?: boolean;
@@ -129,13 +132,20 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
    * while the page changes around it (the first version arriving, the connection card re-rendered). */
   made?: MadeLink | null;
   onMade?: (m: MadeLink | null) => void;
+  /** What the person chose to share, held by the page (with `onChoice`), or it would be back at the defaults once the
+   * page changes around the panel. */
+  choice?: Choice;
+  onChoice?: (c: Choice) => void;
 }) {
   const { api, t, toast, hass } = useApp();
   const [status, setStatus] = useState<LinkStatus | null>(null);
   const [withDesign, setWithDesign] = useState(designId !== null);
-  const [consent, setConsent] = useState<Partial<LinkConsent> | undefined>(undefined);
+  const [ownChoice, setOwnChoice] = useState<Choice>(undefined);
+  const consent = onChoice ? heldChoice : ownChoice, setConsent = onChoice ?? setOwnChoice;
   const [shown, setShown] = useState<LinkPreview | null>(null);
-  const [current, setCurrent] = useState(false);
+  const [answered, setAnswered] = useState<{ withDesign: boolean; consent: typeof consent } | null>(null);
+  // Whether the list shown answers the choice made last: decided as the page is drawn, never a frame later.
+  const current = answered !== null && answered.withDesign === withDesign && answered.consent === consent;
   const [ownMade, setOwnMade] = useState<MadeLink | null>(null);
   const made = onMade ? heldMade ?? null : ownMade;
   const setMade = onMade ?? setOwnMade;
@@ -154,9 +164,8 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
     return () => clearInterval(id);
   }, [unsettled]);
   useEffect(() => {
-    setCurrent(false); // the list stays while the new one is read; connecting waits for it
-    let last = true; // an answer to an earlier choice is not the list to connect with
-    api.linkPreview?.(withDesign ? designId : null, consent).then((s) => { if (last) { setShown(s); setCurrent(true); } }).catch((e) => last && setError(e.message));
+    let last = true; // the old list stays while the new one is read, and connecting waits for it: an answer to an earlier choice is not the list to connect with
+    api.linkPreview?.(withDesign ? designId : null, consent).then((s) => { if (last) { setShown(s); setAnswered({ withDesign, consent }); } }).catch((e) => last && setError(e.message));
     return () => { last = false; };
   }, [withDesign, consent]);
   const signedIn = status?.signed_in ?? null, account = status?.account_state ?? null;
