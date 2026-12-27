@@ -12,6 +12,6 @@ concurrency:
 jobs:
   register:
     # A fork's and Dependabot's pull requests get no secret: their run holds the public part of the rule and says so.
-    uses: lumilang/.github/.github/workflows/register.yml@29ea7bf887d513d5eec905ca6bac30e71cf9fc60 # lumilang/.github#12
+    uses: lumilang/.github/.github/workflows/register.yml@29b9fabfc2d0ecf53d6bf0efb921206a327911dc # lumilang/.github#12
     with: {runs-on: '["ubuntu-latest"]', environment: ci}
     secrets: inherit  # an environment's secret reaches a called workflow only this way
