@@ -325,11 +325,14 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _lan_found(self, announce: dict[str, Any]) -> ConfigFlowResult:
         """A panel with no server signed in as a guest; a person confirms it with its code. One that is added already
         lost its login (a reset, a changed certificate): the code gives its entry a new one. Its card from another
-        server has no field for the code and would keep this one out; a dialog a person opened asks for it itself."""
+        server has no field for the code and would keep this one out. One a person opened stays, and so does any beside
+        it: it keeps this one out too, and asks for the code itself."""
         flows = self.hass.config_entries.flow
-        for flow in flows.async_progress_by_handler(DOMAIN, match_context={"unique_id": announce["id"]}):
-            if flow["step_id"] == "confirm" and flow["context"]["source"] != SOURCE_USER:
-                flows.async_abort(flow["flow_id"])
+        cards = flows.async_progress_by_handler(DOMAIN, match_context={"unique_id": announce["id"]})
+        if not any(c["context"]["source"] == SOURCE_USER or c["context"].get("dismiss_protected") for c in cards):
+            for card in cards:
+                if card["step_id"] == "confirm":
+                    flows.async_abort(card["flow_id"])
         self._again = await self.async_set_unique_id(announce["id"])
         if self._again is not None and self._again.source == SOURCE_IGNORE:
             self._again = None

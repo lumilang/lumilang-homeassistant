@@ -124,10 +124,19 @@ class Sightings:
         if key in self._transports:
             return
         self._transports[key] = transport
-        for leaf in LEAVES:
-            await transport.async_subscribe(
-                f"{TOPIC_ROOT}/+/{leaf}", lambda t, p, r: self._on_message(t, p, r, via, broker)
-            )
+        heard: list[Callable[[], None]] = []
+        try:
+            for leaf in LEAVES:
+                heard.append(
+                    await transport.async_subscribe(
+                        f"{TOPIC_ROOT}/+/{leaf}", lambda t, p, r: self._on_message(t, p, r, via, broker)
+                    )
+                )
+        except HomeAssistantError:  # not watched: the next call tries again
+            del self._transports[key]
+            for unsubscribe in heard:
+                unsubscribe()
+            raise
 
     @callback
     def async_listen(self, listener: Callable[[], None]) -> Callable[[], None]:
@@ -160,7 +169,7 @@ class Sightings:
             s.unreadable = None if ok and msg.get("v") == 1 else ("version" if ok else "unreadable")
             s.announce = {**msg, "id": parts[1]} if ok else None
             s.cancel_grace()
-            if s.announce and not s.unreadable and not retained and via == TRANSPORT_HA:
+            if not retained:
                 self._offer_again(s)
         elif leaf == UP_STATUS:
             s.status = payload.strip().lower()
@@ -169,9 +178,18 @@ class Sightings:
         self._changed()
 
     @callback
+    def _code_over(self, panel_id: str) -> None:
+        """The card for its code is gone. It took the place of the one from Home Assistant's MQTT, where the panel may
+        be back already, or may have been all along."""
+        if (s := self._seen.get(panel_id)) is not None and s.status != "offline":
+            self._offer_again(s)
+
+    @callback
     def _offer_again(self, s: Sighting) -> None:
-        """Its card, where it has none: Home Assistant's MQTT opens none for an announce it has read before, and the
-        panel may have shown a code elsewhere or been removed since then."""
+        """Its card from Home Assistant's MQTT, where it has none: that opens none for an announce it has read before,
+        and the panel may have shown a code elsewhere or been removed since then."""
+        if s.via != TRANSPORT_HA or s.announce is None or s.unreadable:
+            return
         flows, entries = self.hass.config_entries.flow, self.hass.config_entries
         context = {"unique_id": s.panel_id}
         if entries.async_entry_for_domain_unique_id(DOMAIN, s.panel_id) is None and not (
@@ -410,6 +428,7 @@ async def async_setup(hass: HomeAssistant) -> Sightings:
     hass.data[SEEN] = sightings = Sightings(hass)
     async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, callback(lambda *_: sightings._changed()))
     async_dispatcher_connect(hass, discovery_lan.SIGNAL_WAITING, sightings._changed)
+    async_dispatcher_connect(hass, discovery_lan.SIGNAL_CARD_ENDED, sightings._code_over)
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, sightings.async_stop)
     return sightings
 

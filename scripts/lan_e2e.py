@@ -358,6 +358,12 @@ def mosquitto(work: Path, args: argparse.Namespace) -> None:
         panel.ask(f"server mqtt://kitchen:kitchen-pw@{lan_address()}:{port}")
         panel.restart()
         check("back on the person's own server", lambda: home.card("confirm"), 60)
+        reset(panel)
+        check("reset there, it shows a code again", panel.code, 60)
+        check("on a card that asks for it", lambda: home.card("join"), 10)
+        panel.ask(f"server mqtt://kitchen:kitchen-pw@{lan_address()}:{port}")
+        panel.restart()  # back before Home Assistant has given its code up
+        check("back without pairing, it is offered there once more", lambda: home.card("confirm"), 60)
         card = home.card("confirm")
         reset(panel, start=False)
         home.answer(card, name="Kitchen")
