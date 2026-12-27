@@ -177,7 +177,8 @@ export class CardView {
         clearTimeout(this.resting);
         this.resting = setTimeout(() => {
             const now = this.size;
-            if (this.live && this.card.clientWidth && (now.w !== this.glass?.w || now.h !== this.glass?.h)) this.open();
+            const glass = this.opening ?? this.glass;
+            if (this.live && this.card.clientWidth && (now.w !== glass?.w || now.h !== glass?.h)) this.open();
         }, this.glass ? RESIZE_MS : 0);
     }
 
@@ -215,17 +216,17 @@ export class CardView {
         this.listen(h.connection);
         if (!c.screen && !(c.ready && c.entities?.length)) { this.close(); this.canvas.hidden = true; this.ended = true; return this.text("card_empty"); }
         if (this.canvas.hidden) this.text("card_loading");
-        if (!this.card.clientWidth) { this.glass = null; return; }   // not laid out yet: resized() opens it
-        let glass = this.size;
+        if (!this.card.clientWidth) { this.glass = this.opening = null; return; }   // not laid out yet: resized() opens it
+        let glass = this.opening = this.size;   // what is being opened, until `glass` holds it
         let made;
         try {
             made = await engine(h.connection);
         } catch (e) {
-            if (gen === this.gen) this.plain(e);
+            if (gen === this.gen) { this.opening = null; this.plain(e); }
             return;
         }
         if (gen !== this.gen) return;
-        glass = this.size;   // as it is now: fetching the engine took a while
+        glass = this.opening = this.size;   // as it is now: fetching the engine took a while
         const same = this.panel && this.glass?.w === glass.w && this.glass?.h === glass.h;
         const old = same ? null : this.panel;
         try {
@@ -246,6 +247,8 @@ export class CardView {
             this.unsub = unsub;
         } catch (e) {
             if (gen === this.gen) this.text("card_failed", { error: e?.message || e?.code || String(e) });
+        } finally {
+            if (gen === this.gen) this.opening = null;
         }
     }
 

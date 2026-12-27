@@ -160,6 +160,7 @@
     "ed_words": "The words on the card may still mean {name}. Read them, and say above what they should be.",
     "ai_edited": "You gave this screen actions or devices of your own in the LumiLang editor. Change it there, so that none is lost.",
     "ed_flawed": "This try is not good yet: something is cut off, too small or on top of something else. Say what should be different, or go one step back.",
+    "ed_unchecked": "The drawing could not be checked here. Look at it before you save it.",
     "does_set_temperature_low": "set the temperature it heats to",
     "does_set_temperature_high": "set the temperature it cools to"
   },
@@ -324,6 +325,7 @@
     "ed_words": "Die Wörter auf der Karte meinen vielleicht noch {name}. Lies sie, und sag oben, wie sie heißen sollen.",
     "ai_edited": "Du hast diesem Bildschirm im LumiLang-Editor eigene Aktionen oder Geräte gegeben. Ändere ihn dort, damit nichts verloren geht.",
     "ed_flawed": "Dieser Versuch ist noch nicht gut: Etwas ist abgeschnitten, zu klein oder liegt übereinander. Sag, was anders sein soll, oder geh einen Schritt zurück.",
+    "ed_unchecked": "Die Zeichnung ließ sich hier nicht prüfen. Sieh sie dir an, bevor du speicherst.",
     "does_set_temperature_low": "einstellen, bis wohin geheizt wird",
     "does_set_temperature_high": "einstellen, bis wohin gekühlt wird"
   }

@@ -195,14 +195,12 @@ export function defineEditor(fit, Card) {
                 if (run !== this.run || !this.busy) return;
                 if (ev.step) { this.busy = ev.step; this.told.textContent = this.say(`ed_step_${ev.step}`); return; }
                 // A mending that fails leaves the drawing it was to mend, shown as a try that did not succeed.
-                if (ev.failed) return faults ? this.take(faults, true) : end(ev.failed, ev.with);
-                // Nothing is drawn in a tab nobody sees; what cannot be drawn at all is no finished card either.
-                if (document.hidden) await new Promise((r) => document.addEventListener("visibilitychange", r, { once: true }));
-                const bad = await this.look(ev.made).catch(() => null);
+                if (ev.failed) return faults ? this.take(faults, "ed_flawed") : end(ev.failed, ev.with);
+                const bad = await this.checked(ev.made);
                 if (run !== this.run || !this.busy) return;
                 this.unmake?.();
                 if (bad?.length && !ev.made.mended && !faults) return this.make({ ...ev.made, wish, faults: bad });
-                this.take(ev.made, !bad || bad.length > 0);
+                this.take(ev.made, bad ? bad.length > 0 && "ed_flawed" : "ed_unchecked");
             }, { type: "lumilang/draft/make", wish, width: 460, language: this.h.locale?.language || "en", agent: this.agent || this.ai.preferred,
                 ...(chosen ? { draft: chosen } : from ? { ready: this.config.ready, entities: this.config.entities ?? [], ...(this.place ? { grid_options: this.place } : {}) } : {}), ...(faults ? { faults: faults.faults } : {}) }, { resubscribe: false });
             this.unmake = () => off.then((f) => f()).catch(() => {});
@@ -215,11 +213,11 @@ export function defineEditor(fit, Card) {
             return given.length ? Object.fromEntries(given) : null;
         }
 
-        /* `flawed`: something of it is still cut off or too small, which is said over the sentence (HA-117). */
-        take(made, flawed = false) {
+        /* `but`: what is said over the sentence, such as that something is still cut off or too small (HA-117). */
+        take(made, but = null) {
             this.unmake?.();
             this.unmake = this.busy = null;
-            this.failed = flawed ? this.say("ed_flawed") : null;
+            this.failed = but ? this.say(but) : null;
             this.wish = "";
             this.drawn = made;
             this.earlier = null;
@@ -228,6 +226,17 @@ export function defineEditor(fit, Card) {
             const { colours: _c, ...rest } = this.kept();
             this.change({ ...rest, screen: made.screen, grid_options: { ...rest.grid_options, columns: 12, rows: made.rows } });
             this.drawnOf(made.screen);
+        }
+
+        /* What `look` finds; null where the page cannot draw it. A tab nobody sees draws nothing: it is looked at later. */
+        async checked(made) {
+            for (;;) {
+                if (document.hidden) await new Promise((r) => document.addEventListener("visibilitychange", r, { once: true }));
+                let away = false;
+                const left = () => { away = true; };
+                document.addEventListener("visibilitychange", left);
+                try { return await this.look(made); } catch { if (!away) return null; } finally { document.removeEventListener("visibilitychange", left); }
+            }
         }
 
         /* Draw it out of sight as wide as a dashboard column and as a phone, as high as its content asks for, and say

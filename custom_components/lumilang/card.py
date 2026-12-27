@@ -147,8 +147,6 @@ class CardAsks(asking.Asks):  # @req HA-103
         self, service: str, data: dict[str, Any], target: dict[str, Any], context: Context | None
     ) -> None:
         card, tap, service = self._card, context.id if context else "", service.lower()
-        if tap in self._refused:
-            raise asking.Unconfirmed("not_confirmed", service=service)
         ids = asking.aimed(self._real, service, target, data)
         if denied := next((e for e in ids if not card.may_control(e)), None):
             card.say("not_allowed", name=card.name_of(denied))
@@ -161,6 +159,8 @@ class CardAsks(asking.Asks):  # @req HA-103
         moved = set().union(*before.values())
         if name in HALTS and moved and moved <= self._said_yes.get(tap, set()):
             return  # the end of the movement this very press was allowed: it stops, whether or not the page is there
+        if tap in self._refused:
+            raise self._no(tap, service)
         named: set[str] = set()  # what this call's questions named: a group and its members are one question
         for entity_id, reached in before.items():
             if tap in self._refused or not (
@@ -181,15 +181,16 @@ class CardAsks(asking.Asks):  # @req HA-103
 
     async def _async_ask(self, entity_id: str, service: str, data: dict[str, Any], reached: set[str], tap: str) -> bool:
         card, loop = self._card, self._real.loop
+        word = asking.word_of(service)
+        what = None if word else await asking.async_service_name(self._real, service)
         async with self._turn:
-            if tap in self._refused or card.closed:  # nobody is there to be asked
+            if tap in self._refused or card.closed or card.stopped:  # nobody is there to be asked
                 return False
             question = self._open = asking.Question(secrets.token_urlsafe(12), loop.time(), loop.create_future())
             cancel = async_call_later(self._real, asking.ASK_FOR, callback(lambda _now: self.end()))
-            word, position = asking.word_of(service), data.get("position")
+            position = data.get("position")
             if word is None and isinstance(position, int | float):
-                word = "position"
-            what = None if word else await asking.async_service_name(self._real, service)
+                word, what = "position", None
             try:
                 card.ask(
                     {
@@ -378,7 +379,7 @@ class CardSession(TrySession):
     def _follow(self, screen: dict[str, Any]) -> None:
         """Say which devices are gone, and compile anew when one comes back or can do something else."""
         self._unfollow()
-        if self.closed:  # the page went while this compiled: nothing would ever end the listener
+        if self.closed or self.stopped:  # the page or the screen went meanwhile: nothing would ever end the listener
             return
         ids = sorted(set(screen["tiles"].values()) | self._drawn(screen))
         shapes = {e: _shape(self.hass.states.get(e)) for e in ids}
@@ -425,7 +426,8 @@ class CardSession(TrySession):
 
     @callback
     def stop(self) -> None:
-        """Nothing of the screen is sent, asked or pressed until it is shown again."""
+        """Nothing of the screen is sent, asked or pressed until it is shown again, nor of one still being compiled."""
+        self.stopped = True
         self._unfollow()
         self.asks.end()
         self._stop_screen()
@@ -672,9 +674,12 @@ async def ws_open(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
         try:
             session.spec = _spec(hass, msg)
         except vol.Invalid:
+            if hass.data[DRAFTS].replaced(design_id):  # this page's dashboard still names it: it goes on as it is
+                return
             session._event({"deleted": True})
             session.stop()  # an undo brings the screen back: the card stays open for it
             return
+        session.stopped = False
         session.show_again()
 
     if design_id is not None:
@@ -696,10 +701,11 @@ async def ws_open(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
 async def _async_spec(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> dict[str, Any]:
-    """What the card shows; a draft (HA-117) only for an administrator, who makes them."""
-    if "screen" in msg and msg["screen"] not in hass.data[DESIGNS] and connection.user.is_admin:
+    """What the card shows; a draft (HA-117) only for an administrator, who makes them, or where it was a screen."""
+    if "screen" in msg and msg["screen"] not in hass.data[DESIGNS]:
         drafts = hass.data[DRAFTS]
-        if (found := await drafts.async_get(msg["screen"])) is not None:
+        found = await drafts.async_get(msg["screen"])
+        if found is not None and (connection.user.is_admin or drafts.replaced(msg["screen"])):
             try:
                 return drafts.spec(found)
             except Faults as err:

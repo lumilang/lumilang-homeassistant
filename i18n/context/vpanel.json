@@ -163,6 +163,7 @@
     "ed_words": "After another device was connected, when its old name is not on the card.",
     "ai_edited": "A failure.",
     "ed_flawed": "Over the sentence, when a drawn card still has a fault after the AI corrected it once.",
+    "ed_unchecked": "Over the sentence, when the page could not draw the AI's card to look for faults; nothing is known to be wrong with it.",
     "does_set_temperature_low": "One thing a press can do with a device, in the list after ed_does.",
     "does_set_temperature_high": "One thing a press can do with a device, in the list after ed_does."
   },

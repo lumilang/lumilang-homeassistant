@@ -16,6 +16,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 
 from custom_components.lumilang import asking, card
 from custom_components.lumilang.designs import DESIGNS
+from custom_components.lumilang.draft import DRAFTS
 
 from .test_card import BLIND, GLASS, SESSION, Card, home, limit  # noqa: F401
 
@@ -129,6 +130,22 @@ async def test_a_no_ends_the_rest_of_the_press(home: HomeAssistant, hass_ws_clie
     assert not opened and not lit
 
 
+async def test_a_no_does_not_keep_a_door_from_stopping(home: HomeAssistant, hass_ws_client: Any) -> None:  # noqa: F811
+    """One press opens the garage for a moment and unlocks: the yes to the garage holds for its stop."""
+    assert await async_setup_component(home, "cover", {})
+    home.states.async_set("lock.front", "locked", {"friendly_name": "Front lock"})
+    opened, unlocked = async_mock_service(home, "cover", "open_cover"), async_mock_service(home, "lock", "unlock")
+    stopped = async_mock_service(home, "cover", "stop_cover")
+    unlock = {"action": "lock.unlock", "target": {"entity_id": "lock.front"}, "continue_on_error": True}
+    steps = [WAYS["plain"], unlock, {"action": "cover.stop_cover", "target": GARAGE}]
+    c, go = await shown(home, await hass_ws_client(home), steps)
+    await c.press(go)
+    await c.yes((await c.until(lambda e: "confirm" in e))["confirm"]["id"])
+    await c.send(decline=(await c.until(lambda e: "confirm" in e))["confirm"]["id"])
+    await home.async_block_till_done()
+    assert (len(opened), len(unlocked), len(stopped)) == (1, 0, 1)
+
+
 async def test_a_call_without_a_context_is_refused_alone(home: HomeAssistant, hass_ws_client: Any) -> None:  # noqa: F811
     opened = async_mock_service(home, "cover", "open_cover")
     c, _go = await shown(home, await hass_ws_client(home), [WAYS["plain"]])
@@ -173,6 +190,41 @@ async def test_a_deleted_screen_does_nothing_until_it_is_back(home: HomeAssistan
     await designs.async_create(was, design_id)
     await c.leaf("dn/lumilang/doc")
     assert session._actions
+
+
+async def test_a_screen_deleted_while_it_compiles_does_not_come_back(home: HomeAssistant, hass_ws_client: Any) -> None:  # noqa: F811
+    design_id = await screen(home, [WAYS["plain"]])
+    c = Card(await hass_ws_client(home))
+    await c.open(screen=design_id)
+    await c.leaf("dn/lumilang/state")
+    [session] = home.data[card.CARDS].values()
+    ready, compiled = asyncio.Event(), session._compiled
+
+    async def slowly(*args: Any) -> Any:
+        await ready.wait()
+        return await compiled(*args)
+
+    session._compiled = slowly
+    session.show_again()
+    await home.data[DESIGNS].async_delete(design_id)
+    ready.set()
+    await home.async_block_till_done()
+    assert session.stopped and not session._actions and session._bindings is None and not session._watch
+    await c.send(again=True)
+    assert (await c.until(lambda e: "leaf" in e or e.get("deleted"))).get("deleted")
+
+
+async def test_a_screen_a_change_replaced_goes_on_where_it_is_open(home: HomeAssistant, hass_ws_client: Any) -> None:  # noqa: F811
+    """The dashboard on the wall names it until the page is loaded anew."""
+    design_id = await screen(home, [WAYS["plain"]])
+    c = Card(await hass_ws_client(home))
+    await c.open(screen=design_id)
+    await c.leaf("dn/lumilang/state")
+    [session] = home.data[card.CARDS].values()
+    home.data[DRAFTS]._drafts[design_id] = {"steps": [], "at": "2026-01-01", "kept": False}
+    await home.data[DESIGNS].async_delete(design_id)
+    await home.async_block_till_done()
+    assert session._actions and not session.stopped
 
 
 async def test_one_yes_is_for_what_it_names(home: HomeAssistant, hass_ws_client: Any) -> None:  # noqa: F811

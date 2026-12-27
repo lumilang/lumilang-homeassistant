@@ -1390,6 +1390,7 @@ class TrySession:
         self.hass, self.spec, self.ref, self.area_id, self._send = hass, spec, ref, area_id, send
         self.context = context  # taps act as the editor's user, as its own actions would
         self.closed = False
+        self.stopped = False  # card.py: its screen was deleted, and may come back
         self.glass: str | None = None  # light or dark: the editor's pick, which a look worn in a mode follows
         self.caps: frozenset[str] = frozenset()  # the features the design's panel announces: drawn as it draws
         self.page = 0
@@ -1417,7 +1418,7 @@ class TrySession:
         screen = await self._compiled(page, design_page, theme)
         async with self._writing:
             document = await async_write_out(self.hass, screen["document"])
-        if self.closed:  # the editor left while this compiled
+        if self.closed or self.stopped:  # the editor left while this compiled
             return
         display = board_display(board_ref(self.ref))
         self.stamped = stamps.STATE_STAMP_CAP in display.caps | self.caps  # drawn with the panel's caps, as compiled

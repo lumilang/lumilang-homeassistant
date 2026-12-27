@@ -174,13 +174,13 @@ export function apply(doc: Obj, look: string, msg: Obj | null = null): Obj {
 }
 
 /** theme.py `_CHOICE`: a word that a string chooses ("{on == 1 ? 'accent' : 'fg'}"), not one it compares with. */
-const CHOICE = /(?<![=!]=)(?<![=!]= )'([a-z][a-z0-9-]*)'(?!\s*[=!]=)/g;
+const CHOICE = /'([a-z][a-z0-9-]*)'(?!\s*[=!]=)/g, COMPARED = /[=!]= ?$/;   // no lookbehind: Safari before 16.4 has none
 
 /** theme.py `named`: a token's colour; in a choice, each token it names, a tint left alone. */
 function named(x: string, colours: Obj): Json {
   if (!x.startsWith("{")) return get(colours, x, x);
-  return x.replace(CHOICE, (whole, token: string) => {
-    const colour = get(colours, token, null);
+  return x.replace(CHOICE, (whole, token: string, at: number) => {
+    const colour = COMPARED.test(x.slice(Math.max(0, at - 3), at)) ? null : get(colours, token, null);
     return typeof colour === "string" ? `'${colour}'` : whole;
   });
 }

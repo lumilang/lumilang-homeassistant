@@ -939,6 +939,10 @@ class Drafts:
         self._store.async_delay_save(lambda: self._drafts, 1)
         return draft_id
 
+    def replaced(self, draft_id: str) -> bool:
+        """Whether it was a screen until a change took its place: a dashboard still open on another device names it."""
+        return self._drafts.get(draft_id, {}).get("kept") is False
+
     def spec(self, draft: dict[str, Any]) -> dict[str, Any]:
         """What the newest step draws, as it was judged when it was made: a player that has stopped shows no title now
         and will again. What is gone or no longer shared is a fault."""
