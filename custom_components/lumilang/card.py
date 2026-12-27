@@ -56,7 +56,13 @@ READY: dict[str, tuple[str, int]] = {
 ROOM = "room"
 ROOM_DOMAINS = ("light", "cover", "climate", "media_player")
 ROOM_MOST = 6
-AIMS = ("entity_id", "device_id", "area_id", "floor_id", "label_id")  # where a call names what it acts on; the rest is what it says
+AIMS = (
+    "entity_id",
+    "device_id",
+    "area_id",
+    "floor_id",
+    "label_id",
+)  # where a call names what it acts on; the rest is what it says
 HALTS = frozenset({"stop_cover", "stop_cover_tilt", "stop_valve"})
 # A change in one of these is a screen to compile anew: the compiler reads them (tiles.py).
 SHAPE = (
@@ -524,7 +530,10 @@ CORNER = "2.5mm"  # Home Assistant's 12 px
 CARD_CLASSES = {
     "feature": {"border-radius": CORNER},
     **{name: {"border-radius": CORNER, "height": "9mm"} for name in ("key", "key_off")},
-    **{name: {"border-radius": CORNER} for name in ("rail", "rail_light", "rail_shade", "fill", "fill_light", "fill_shade")},
+    **{
+        name: {"border-radius": CORNER}
+        for name in ("rail", "rail_light", "rail_shade", "fill", "fill_light", "fill_shade")
+    },
 }
 
 
