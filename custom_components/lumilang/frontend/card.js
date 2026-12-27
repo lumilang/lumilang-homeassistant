@@ -63,7 +63,8 @@ export class CardView {
         this.session = crypto.randomUUID?.() ?? `card-${Date.now()}-${Math.random()}`;
         root.innerHTML = `<style>
             :host { display: block; height: 100%; }
-            ha-card { display: block; position: relative; height: 100%; min-height: var(--least, 0); overflow: hidden; box-sizing: border-box; }
+            /* No easing: the engine draws in the colour the card has now, not in one on the way to it. */
+            ha-card { transition: none; display: block; position: relative; height: 100%; min-height: var(--least, 0); overflow: hidden; box-sizing: border-box; }
             canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; outline: none; }
             canvas[hidden] { display: none; }
             canvas:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
