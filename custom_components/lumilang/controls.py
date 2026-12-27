@@ -533,6 +533,12 @@ class Act(NamedTuple):
     open: bool  # worked out at the tap, from a value the screen sends or a state: what it reaches can't be told now
 
 
+def _joined(step: dict[str, Any], key: str) -> Any:
+    """A step's data with its `_template` twin, which wins; no mapping where either is one template."""
+    data, more = step.get(key) or {}, step.get(f"{key}_template") or {}
+    return {**data, **more} if isinstance(data, dict) and isinstance(more, dict) else [data, more]
+
+
 def _steps(value: Any) -> Iterator[tuple[str, Any, Any]]:
     """(service, target, data) of every step of an action sequence that does something, whichever branch runs."""
     if isinstance(value, list):
@@ -542,19 +548,17 @@ def _steps(value: Any) -> Iterator[tuple[str, Any, Any]]:
         return
     if service := value.get("action") or value.get("service") or value.get("service_template"):
         target = value.get("target") or {}
-        if "entity_id" in value:
-            target = {"entity_id": value["entity_id"], **(target if isinstance(target, dict) else {})}
-        data = value.get("data") or {}
-        if more := value.get("data_template"):
-            data = {**data, **more} if isinstance(data, dict) and isinstance(more, dict) else str([data, more])
-        yield str(service), target, data
+        if ATTR_ENTITY_ID in value:  # as Home Assistant joins them: the step's own wins over its target's
+            own = {ATTR_ENTITY_ID: value[ATTR_ENTITY_ID]}
+            target = {**target, **own} if isinstance(target, dict) else [own, target]
+        yield str(service), target, _joined(value, "data")
     elif "scene" in value:
-        yield "scene.turn_on", {"entity_id": value["scene"]}, {}
+        yield "scene.turn_on", {ATTR_ENTITY_ID: value["scene"]}, {}
     elif "event" in value:
-        yield f"event {value['event']}", {}, value.get("event_data") or {}
+        yield f"event {value['event']}", {}, _joined(value, "event_data")
     elif "device_id" in value and "condition" not in value and "trigger" not in value:
-        aim = {k: value[k] for k in ("entity_id", "device_id") if k in value}
-        yield f"device {value.get('domain')}.{value.get('type')}", aim, {}
+        rest = {k: v for k, v in value.items() if k not in ("domain", "type", "alias", "enabled", "metadata")}
+        yield f"device {value.get('domain')}.{value.get('type')}", rest, {}
     for key in NESTED:
         yield from _steps(value.get(key))
 
@@ -606,7 +610,7 @@ def _templated(value: Any) -> bool:
 
 def _masked(value: Any) -> Any:
     if isinstance(value, dict):
-        return {k: "•••" if str(k).lower() in _SECRET else _masked(v) for k, v in value.items()}
+        return {k: "•••" if str(k).lower() in _SECRET and not _templated(v) else _masked(v) for k, v in value.items()}
     return [_masked(v) for v in value] if isinstance(value, list) else value
 
 

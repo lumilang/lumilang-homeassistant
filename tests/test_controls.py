@@ -629,13 +629,36 @@ async def test_a_missing_device_in_any_field_that_takes_some_is_not_allowed(hass
     assert agreed == {} and [(r["entity_id"], r["problem"]) for r in absent] == [("light.gone", "unknown_entity")]
 
 
+async def test_a_steps_own_device_wins_over_its_targets(ws, hass, cloud, panel_entry, home, calls):
+    hass.states.async_set("switch.heater", "off")
+    twice = {"action": "switch.turn_on", "entity_id": "switch.heater", "target": {"entity_id": "light.sofa"}}
+    entry, verb = await own_actions(ws, hass, cloud, [twice])
+    pad, file = await keep(ws, entry["entry_id"])
+    assert [c["entity_id"] for c in pad["controls"]] == ["switch.heater"]
+    await panel_entry.runtime_data.async_show_file(file)
+    await tap(hass, verb)
+    assert ran(calls) == [("switch.turn_on", {"entity_id": ["switch.heater"]})]
+
+
+async def test_every_part_of_a_step_home_assistant_joins_is_read(hass, home):
+    step = {"action": "a.b", "entity_id": "light.sofa", "target": "{{ {'area_id': value} }}"}
+    (act,) = controls.acts(hass, [step])
+    assert act.open and "area_id" in act.aim and "light.sofa" in act.aim
+    step = {"action": "a.b", "data": {"x": 1, "y": 1}, "data_template": {"y": 2}}
+    assert json.loads(controls.acts(hass, [step])[0].aim) == {"x": 1, "y": 2}
+    assert controls.acts(hass, [{**step, "data_template": "{{ value }}"}])[0].open
+    event = {"event": "bell", "event_data": {"x": 1}, "event_data_template": {"who": "{{ value }}"}}
+    assert json.loads(controls.acts(hass, [event])[0].aim) == {"x": 1, "who": "{{ value }}"}
+    device = {"device_id": "abc", "domain": "light", "type": "turn_on", "brightness_pct": 5}
+    assert json.loads(controls.acts(hass, [device])[0].aim) == {"device_id": "abc", "brightness_pct": 5}
+
+
 async def test_the_rest_of_a_call_is_listed_as_home_assistant_joins_it(hass, home):
-    data = {"area_id": "attic", "brightness": "{{ value }}", "code": "1234", "more": {"pin": 5}}
+    data = {"area_id": "attic", "brightness": "{{ value }}", "code": "1234", "pin": "{{ value }}", "more": {"pin": 5}}
     step = {"action": "light.turn_on", "target": {"entity_id": "light.sofa", "area_id": "hall"}, "data": data}
     (act,) = controls.acts(hass, [step])
     assert act.entities == ["light.sofa"] and not act.open
-    rest = {"area_id": "hall", "brightness": "{{ value }}", "code": "•••", "more": {"pin": "•••"}}
-    assert json.loads(act.aim) == rest
+    assert json.loads(act.aim) == {**data, "area_id": "hall", "code": "•••", "more": {"pin": "•••"}}
 
 
 async def test_a_room_beside_a_device_is_listed_too(hass, home):
