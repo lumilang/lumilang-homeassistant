@@ -169,6 +169,31 @@ async def test_a_question_says_what_would_happen(home: HomeAssistant, hass_ws_cl
     assert asked["what"] and asked["what"] != "cover.toggle"
 
 
+async def test_a_second_press_is_dropped_while_the_question_is_put_together(
+    home: HomeAssistant,  # noqa: F811
+    hass_ws_client: Any,
+    monkeypatch: Any,
+) -> None:
+    assert await async_setup_component(home, "cover", {})
+    toggled, named = async_mock_service(home, "cover", "toggle"), asyncio.Event()
+
+    async def slowly(_hass: HomeAssistant, _service: str) -> str:
+        await named.wait()
+        return "Toggle"
+
+    monkeypatch.setattr(asking, "async_service_name", slowly)
+    c, go = await shown(home, await hass_ws_client(home), [{"action": "cover.toggle", "target": GARAGE}])
+    await c.press(go)
+    await asyncio.sleep(0.05)
+    await c.press(go)
+    [session] = home.data[card.CARDS].values()
+    assert len(session._running) == 1
+    named.set()
+    await c.yes((await c.until(lambda e: "confirm" in e))["confirm"]["id"])
+    await home.async_block_till_done()
+    assert len(toggled) == 1 and not session.asks.up
+
+
 async def test_a_touch_taken_away_puts_the_values_back(home: HomeAssistant, hass_ws_client: Any) -> None:  # noqa: F811
     c = Card(await hass_ws_client(home))
     await c.open(ready="blinds", entities=["cover.front"])
