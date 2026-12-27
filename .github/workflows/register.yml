@@ -3,15 +3,22 @@ name: register
 on:
   push: {branches: [main]}
   pull_request:
+  merge_group:  # the whole rule on a fork's change too; it stops the merge once register / register is a required check
   workflow_dispatch:
 permissions: {contents: read, pull-requests: read}
 concurrency:
   group: register-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  # One of the two runs, and both report as `register / register`, so that a required check never waits for a fork.
   register:
-    # A fork's and Dependabot's pull requests get no secret and cannot read the private shared register: it skips.
     if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
-    uses: lumilang/.github/.github/workflows/register.yml@b255d9260d85d1af1fe207400bd811e76e019f3f # v1.2.0
+    uses: lumilang/.github/.github/workflows/register.yml@686563513cb90f062bdae970522ef23daf9f2ada # v1.3.0
     with: {runs-on: '["ubuntu-latest"]', environment: ci}
     secrets: inherit  # an environment's secret reaches a called workflow only this way
+  # A fork's and Dependabot's pull requests get no token: the public part of the rule, and a notice that says so.
+  register-without-token:
+    name: register
+    if: github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name != github.repository || github.actor == 'dependabot[bot]')
+    uses: lumilang/.github/.github/workflows/register.yml@686563513cb90f062bdae970522ef23daf9f2ada # v1.3.0
+    with: {runs-on: '["ubuntu-latest"]', private-register: ""}

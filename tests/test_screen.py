@@ -22,6 +22,8 @@ from custom_components.lumilang.spec import Grid
 
 from .conftest import ANNOUNCE, fire, published
 
+pytestmark = pytest.mark.usefixtures("confirmed")  # what asks first is test_asking.py's
+
 SPEC = {
     "tiles": [
         "light.kitchen",

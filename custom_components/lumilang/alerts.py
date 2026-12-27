@@ -303,6 +303,7 @@ class Alert:
             self.state[PICTURE] = link or ""
         if self.panel.preview is not None:  # an alert is urgent: the editor's preview gives the glass back
             self.panel.preview.async_end("alert")
+        self.panel.asks.end()  # as a question does: what it asked for is not run
         self.panel.overlay = self
         timeout = data["timeout"]
         self.until = until if until is not None else (_now() + timeout if timeout else None)

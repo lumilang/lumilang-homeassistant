@@ -196,6 +196,7 @@ async def ws_preview(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     if snap is not None:
         session.adopt(snap, msg["page"])
     hass.data[PREVIEWS][panel.panel_id] = session
+    panel.asks.end()
     panel.preview = session
     connection.subscriptions[msg["id"]] = lambda: session.async_end("closed")
     connection.send_result(msg["id"])
