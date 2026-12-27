@@ -1,7 +1,7 @@
 /* What the assistant drew (display-fleet HA-81): each render Home Assistant checked, with its error and warning counts,
- * opened in Try it (nothing runs) or shown on a panel (not kept). An entry with errors asks first.  @req HA-81 */
+ * opened in Try it (live values; a tap on a linked control acts as the person, R73) or shown on a panel (not kept). An entry with errors asks first.  @req HA-81 */
 import { useEffect, useState } from "preact/hooks";
-import type { AssistEntry, Board, Panel } from "../api/types";
+import type { AssistEntry, Board, Panel, TryNote, TrySession, TryStatus } from "../api/types";
 import { useApp } from "../context";
 import { formatTime } from "../hass";
 import type { T } from "../i18n";
@@ -29,14 +29,54 @@ export function Picture({ entry }: { entry: Pick<AssistEntry, "id" | "pictures">
   return png ? <img class="assist-pic" alt="" src={`data:image/png;base64,${png}`} /> : <span class="assist-pic" />;
 }
 
+/** What an entry's Try it says (assist.py DocumentTry, R73/R74): its status for TryNotes, and a tap's outcome as a toast;
+ * a tap on what opens the home asks here first and runs only on yes. */
+export function useTryNotes(): [{ entry: string; status: TryStatus } | null, (id: string, note: TryNote, value: any, s: TrySession | null) => void] {
+  const { t, toast, confirm } = useApp();
+  const [status, setStatus] = useState<{ entry: string; status: TryStatus } | null>(null);
+  const onNote = async (id: string, note: TryNote, value: any, s: TrySession | null) => {
+    if (note === "status") return setStatus({ entry: id, status: value as TryStatus });
+    if (note === "ran") return toast(t("assist.ran", { device: value.device, action: value.action }));
+    if (note === "dead") return toast(t("assist.dead", { cause: value.why }));
+    if (note === "ask" && s?.confirm && (await confirm({ title: t("assist.ask_title", { device: value.device }), body: t("assist.ask_body", { device: value.device, action: value.action }), ok: t("assist.ask_ok"), cancel: t("common.cancel"), danger: true }))) {
+      s.confirm(value.token).catch((e: Error) => toast(t("common.error", { reason: e.message })));
+    }
+  };
+  return [status, onNote];
+}
+
+/** Beside the glass, always (R74): that the values are live and a tap acts, and every reason a part does not. */
+export function TryNotes({ status }: { status: TryStatus | null }) {
+  const { t } = useApp();
+  const dead = status?.controls.filter((c) => c.why) ?? [];
+  const asks = status?.controls.filter((c) => c.asks && !c.why) ?? [];
+  const samples = status?.unbound.some((u) => u.sample);
+  return (
+    <div class="cai-notes" role="note">
+      <p class="muted cai-hint">{t(status && !status.controls.length ? "assist.live_note_show" : "assist.live_note")}</p>
+      {!!status?.unbound.length && (
+        <p class="cai-hint warn">{t(samples ? "assist.unbound_sample" : "assist.unbound", { keys: status.unbound.map((u) => u.key).join(", ") })}</p>
+      )}
+      {!!asks.length && <p class="muted cai-hint">{t("assist.asks", { devices: asks.map((c) => c.device ?? c.verb).join(", ") })}</p>}
+      {!!dead.length && (
+        <div class="cai-hint warn">
+          <p>{t("assist.dead_list")}</p>
+          <ul class="plain">{dead.map((c) => <li>{c.why}</li>)}</ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function TryEntry({ entry, board, onClose }: { entry: AssistEntry; board: Board; onClose: () => void }) {
   const { t } = useApp();
   const px = naturalScale();
+  const [status, onNote] = useTryNotes();
   return (
     <Dialog title={t("assist.try_title")} onClose={onClose} wide footer={<button class="btn text" onClick={onClose}>{t("link.close")}</button>}>
-      <p class="muted" style={{ marginTop: 0 }}>{t("assist.try_note")}</p>
+      <TryNotes status={status?.entry === entry.id ? status.status : null} />
       <Glass board={board} s={mmScale(board, px)} px={px} mode="try" light={isPaper(board) || entry.theme?.mode === "light"}>
-        <PanelPreview key={entry.id} session={{ entry: entry.id }} board={board} />
+        <PanelPreview key={entry.id} session={{ entry: entry.id }} board={board} onNote={(note, value, s) => onNote(entry.id, note, value, s)} />
         {isPaper(board) && paperLook() && <><div class="paper" aria-hidden="true" /><div class="ink" aria-hidden="true" /></>}
       </Glass>
     </Dialog>

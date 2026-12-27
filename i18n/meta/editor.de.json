@@ -4080,11 +4080,83 @@
     "by": "claude-sonnet-5-5",
     "date": "2026-10-09"
   },
-  "assist.try_note": {
-    "sha": "0229188f3289",
+  "assist.live_note": {
+    "sha": "a714a3002aad",
     "review": "machine",
     "by": "claude-opus-5-5",
-    "date": "2026-10-11"
+    "date": "2026-12-27"
+  },
+  "assist.live_note_show": {
+    "sha": "414f6e26c801",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-27"
+  },
+  "assist.unbound": {
+    "sha": "57666635cac6",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-27"
+  },
+  "assist.unbound_sample": {
+    "sha": "fdfbe46cd42b",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-27"
+  },
+  "assist.asks": {
+    "sha": "876c9fbf93ce",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-27"
+  },
+  "assist.dead_list": {
+    "sha": "cbb8eb76f467",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-27"
+  },
+  "assist.ran": {
+    "sha": "db217fbe34fb",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-27"
+  },
+  "assist.dead": {
+    "sha": "5fc1f95711ab",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-27"
+  },
+  "assist.ask_title": {
+    "sha": "565a3acc42e8",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-27"
+  },
+  "assist.ask_body": {
+    "sha": "37b74ead9095",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-27"
+  },
+  "assist.ask_ok": {
+    "sha": "958ca26c6a61",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-27"
+  },
+  "assist.preview_note": {
+    "sha": "8d9ea11a61a2",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-27"
+  },
+  "assist.panel_offline": {
+    "sha": "a1a1b06631f2",
+    "review": "machine",
+    "by": "claude-opus-5-5",
+    "date": "2026-12-27"
   },
   "assist.show": {
     "sha": "29288678f56f",

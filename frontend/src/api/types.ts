@@ -517,7 +517,19 @@ export interface LivePreview {
 
 export interface TrySession {
   emit: (leaf: string, payload: string) => Promise<void>;
+  /** An entry's Try it (assist/try): yes to what a tap asked (`ask`), which then runs once. */
+  confirm?: (token: string) => Promise<void>;
   stop: () => void;
+}
+
+/** What an entry's Try it tells the page beside the glass (assist.py DocumentTry, R73/R74). */
+export const TRY_NOTES = ["status", "ran", "dead", "ask"] as const;
+export type TryNote = (typeof TRY_NOTES)[number];
+/** The keys shown live, those linked to no device, and each control: acts, asks first, or why it does nothing. */
+export interface TryStatus {
+  live: string[];
+  unbound: { key: string; sample: boolean }[];
+  controls: { verb: string; device?: string; asks?: boolean; why?: string }[];
 }
 
 /** The screen file a store install wrote and pinned (HA-76): which item and version, and the hash of the bytes. */

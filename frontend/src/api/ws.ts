@@ -2,6 +2,7 @@ import type { CompilerInfo } from "../compile/index";
 import type { Hass, HassConnection } from "../hass";
 import { translator } from "../i18n";
 import { boardsIn, boardsOut } from "../model/boards";
+import { TRY_NOTES, type TryNote } from "./types";
 import type { Offer, Wiring } from "../model/wiring";
 import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenFile, type PreviewBundle, type SaveResult, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type DocCheck, type PublishPreview, type PublishResult } from "./types";
 
@@ -146,10 +147,12 @@ export function wsApi(hass: () => Hass): Api {
     },
     tryEntry: async (input, onMessage) => {
       const session = `en-${Date.now().toString(36)}-${(sessions++).toString(36)}`;
-      const unsub = await listen<{ leaf?: string; payload?: string; error?: string; would_run?: string[] }>(
+      const unsub = await listen<{ leaf?: string; payload?: string; error?: string; would_run?: string[] } & Partial<Record<TryNote, unknown>>>(
         (m) => {
+          const note = TRY_NOTES.find((k) => m[k] !== undefined);
           if (m.error) onMessage("error", m.error);
           else if (m.would_run) onMessage("would_run", JSON.stringify(m.would_run));
+          else if (note) onMessage(note, JSON.stringify(m[note]));
           else if (m.leaf != null && m.payload != null) onMessage(m.leaf, m.payload);
         },
         { type: T + "assist/try", session, ...input },
@@ -157,6 +160,7 @@ export function wsApi(hass: () => Hass): Api {
       );
       return {
         emit: (leaf, payload) => call<void>("designs/try_emit", { session, leaf, payload }),
+        confirm: (token: string) => call<void>("assist/try_confirm", { session, token }),
         stop: () => void unsub().catch(() => {}),
       };
     },

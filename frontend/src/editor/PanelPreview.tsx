@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Board, Design, LaidPage, PreviewBundle, Screen, TrySession } from "../api/types";
+import { TRY_NOTES, type Board, type Design, type LaidPage, type PreviewBundle, type Screen, type TryNote, type TrySession } from "../api/types";
 import { useApp } from "../context";
 import { Icon } from "../ui/Icon";
 import { boxesOf, type Boxes } from "./boxes";
@@ -164,6 +164,8 @@ export interface PreviewProps {
   /** Try it: a live session of the design on page `page`; `onWouldRun` names what a tap would have run on HA. */
   session?: { design: Design; page: number } | { entry: string } | LocalSession;
   onWouldRun?: (steps: string[]) => void;
+  /** An entry's Try it: what it says beside the glass (`status`) and of a tap (`ran`, `dead`, `ask`), with the session. */
+  onNote?: (note: TryNote, value: any, session: TrySession | null) => void;
   /** Edit layout: the compiled screen to show (and its page's layout), and `onDrawn` with where its tiles are, in the
    * task that puts the frame showing it: the outlines and the glass change on one frame. */
   screen?: Screen;
@@ -248,7 +250,7 @@ export function PanelPreview(p: PreviewProps) {
   const onGlass = useRef<Record<string, any> | null>(null);
   const geometry = useRef({ w: p.board.w, h: p.board.h, dpi: p.board.dpi, round: p.board.shape === "round" });
   const stroke = useRef<{ id: number; rec: EdgeStroke; pan: PagePan | null; x0: number; y0: number; t0: number; cx: number; cy: number; claimed: boolean; panned: boolean; fwd: boolean; onTarget: boolean; mouse: boolean } | null>(null);
-  const sessionRef = useRef<{ emit: (l: string, p: string) => Promise<void> } | null>(null);
+  const sessionRef = useRef<TrySession | null>(null);
   const pageNow = useRef(0); // Try it: the page key the panel holds, as HA's state and the glass's own swipes left it
   const key = !p.session ? p.board.id : "start" in p.session ? `${p.session.name}${p.board.id}` : "entry" in p.session ? `${p.session.entry}${p.board.id}` : JSON.stringify([p.session.design.pages, p.session.design.theme, p.session.design.look, p.session.page, p.board.id]);
   const [phase, setPhase] = useState<Phase>({ s: "loading", step: "bundle" });
@@ -324,6 +326,7 @@ export function PanelPreview(p: PreviewProps) {
         const onTry = (leaf: string, payload: string) => {
           if (leaf === "error") return fail("session", payload);
           if (leaf === "would_run") return latest.current.onWouldRun?.(JSON.parse(payload));
+          if ((TRY_NOTES as readonly string[]).includes(leaf)) return latest.current.onNote?.(leaf as TryNote, JSON.parse(payload), sessionRef.current);
           if (leaf === "dn/lumilang/doc") try { onGlass.current = payload ? JSON.parse(payload) : null; } catch { /* the renderer reports it */ }
           inbox(leaf.startsWith("dn/") ? leaf.slice(3) : leaf, payload);
         };

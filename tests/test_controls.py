@@ -1031,3 +1031,22 @@ async def test_a_kept_screen_is_listed_and_put_on_a_panel_in_one_step(
     guest = await hass_ws_client(hass, hass_read_only_access_token)
     for op, ask in (("list", {}), ("assign", {"file": file, "panel_ids": []})):
         assert (await call(guest, type=f"{DOMAIN}/screens/{op}", **ask))["error"]["code"] == "unauthorized"
+
+
+async def test_a_value_linked_to_no_device_is_a_finding_the_assistant_hears(hass, home):
+    """R73: the assistant is told which values on its screen name no device of this home (it would show only a
+    sample); an entity id, a key the panel writes itself and the page key are not."""
+    hass.states.async_set("light.lamp", "on")
+    document = {
+        "lumilang": 1,
+        "id": "u",
+        "root": {
+            "type": "col",
+            "children": [
+                {"type": "label", "text": "{kitchen_state} {light.lamp} {page}"},
+                {"type": "button", "id": "v", "text": "{view}", "on": {"tap": {"set": {"view": 1}}}},
+            ],
+        },
+    }
+    found = await catalog.findings(hass, catalog.normalise({}, {"light": 1}), document, handled={})
+    assert [(f["id"], f["message"].split(":")[0]) for f in found] == [("unbound", "kitchen_state")]

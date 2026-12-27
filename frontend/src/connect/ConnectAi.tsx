@@ -11,7 +11,7 @@ import { formatTime } from "../hass";
 import { Claim } from "../editor/Claim";
 import { PublishSheet } from "../store/PublishSheet";
 import { DocEditor } from "./DocEditor";
-import { countsText, Picture, useShowOnPanel } from "../editor/AssistHistory";
+import { countsText, Picture, TryNotes, useShowOnPanel, useTryNotes } from "../editor/AssistHistory";
 import { Glass } from "../editor/Glass";
 import { LinkPanel, McpAddress, type Choice, type MadeLink } from "../editor/LinkSheet";
 import { PanelPreview, type LocalSession } from "../editor/PanelPreview";
@@ -154,6 +154,7 @@ export function ConnectAi() {
   // Following the newest: a new picture is shown as it lands, until the person picks an older one.
   const [follow, setFollow] = useState(true);
   const [fresh, setFresh] = useState<string | null>(null);
+  const [tryStatus, onNote] = useTryNotes();
   const seen = useRef<Set<string> | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const waitBoard = boardById(boards, recommended(productBoards(boards)));
@@ -193,7 +194,7 @@ export function ConnectAi() {
   // other in the renderer's own colours.
   const glass = (session: LocalSession | { entry: string }, b: Board, px = fitScale(b, room.w, room.h)) => (
     <Glass board={b} s={mmScale(b, px)} px={px} mode="try" light={isPaper(b) || entry?.theme?.mode === "light"}>
-      <PanelPreview key={"start" in session ? session.name : session.entry} session={session} board={b} />
+      <PanelPreview key={"start" in session ? session.name : session.entry} session={session} board={b} onNote={"entry" in session ? (note, value, s) => onNote(session.entry, note, value, s) : undefined} />
       {isPaper(b) && paperLook() && <><div class="paper" aria-hidden="true" /><div class="ink" aria-hidden="true" /></>}
     </Glass>
   );
@@ -299,7 +300,12 @@ export function ConnectAi() {
                 if (!d?.w || !d.h || (d.w === board.w && d.h === board.h && (d.dpi ?? board.dpi) === board.dpi)) return null;
                 return <p class="muted cai-hint" role="note">{t("cai.panel_glass", { panel: target!.name, glass: `${d.w} × ${d.h}`, dpi: String(d.dpi ?? "?"), drawn: `${board.w} × ${board.h}`, drawn_dpi: String(board.dpi) })}</p>;
               })()}
-              <p class="muted cai-hint">{t("assist.try_note")}</p>
+              <TryNotes status={tryStatus?.entry === entry.id ? tryStatus.status : null} />
+              {onPanel.showing?.entry === entry.id && <p class="muted cai-hint" role="note">{t("assist.preview_note")}</p>}
+              {api.assistPreview && (() => {
+                const target = onPanel.real.find((p) => p.panel_id === (onPanel.panel || onPanel.real[0]?.panel_id));
+                return target && target.status === "offline" ? <p class="muted cai-hint" role="note">{t("assist.panel_offline", { panel: target.name })}</p> : null;
+              })()}
             </>
           )}
           <div class="cai-below">
