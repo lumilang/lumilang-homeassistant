@@ -1,4 +1,4 @@
-"""HA-118: the LumiLang mark is the integration's icon (brand/, Home Assistant 2026.3+) and the Displays sidebar entry's."""
+"""HA-118: the LumiLang mark is the integration's icon (brand/, HA 2026.3+) and the Displays sidebar entry's."""
 
 from __future__ import annotations
 
