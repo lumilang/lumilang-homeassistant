@@ -13,8 +13,8 @@ const VARS = ["primary-color", "lovelace-background", "primary-background-color"
     "warning-color", "error-color", "state-light-active-color", "state-climate-heat-color", "state-climate-cool-color",
     "state-fan-active-color", "state-cover-active-color"];
 
-const YES = { open_cover: "yes_open", open_valve: "yes_open", open: "yes_open", close_cover: "yes_close", close_valve: "yes_close", unlock: "yes_unlock", lock: "yes_lock" };
-
+const LOOK_MS = 250;           // where a mouse's pointer changes is asked of the engine this often at most
+const TRIPS = 3;               // an engine that fails this often in a row is started again, once
 const renderers = new WeakMap();   // connection -> the engine's folder and version
 const modules = new Map();
 
@@ -251,6 +251,7 @@ export class CardView {
             publish: (leaf, payload) => {
                 if (leaf === "announce") this.caps = JSON.parse(payload).caps;
                 if (leaf === "lumilang/emit" && told === this.panel) this.emit(payload);
+                if (leaf === "lumilang/report") this.reported(JSON.parse(payload));
                 return true;
             },
             close() {},
@@ -258,6 +259,12 @@ export class CardView {
         const panel = await startPanel({ module, transport, id: "card", fw, display: { w, h, dpi: 119, shape: "rect" } });
         told = panel;
         return panel;
+    }
+
+    /* What the engine says of a document it was given: one it will not draw is said, not left as the picture before it. */
+    reported(said) {
+        if (said.t === "refused" && said.what === "doc") { this.refused = true; this.canvas.hidden = true; this.text("card_failed", { error: said.why }); }
+        if (said.t === "built") { this.refused = false; }
     }
 
     event(ev) {
@@ -276,6 +283,10 @@ export class CardView {
             this.showNote();
         } else if (ev.confirm) {
             this.ask(ev.confirm);
+        } else if (ev.more) {
+            this.fire("hass-more-info", { entityId: ev.more });
+        } else if (ev.true) {
+            this.again(ev.true);
         } else if (ev.say) {
             this.toast(this.say(`say_${ev.say}`, ev.with));
         } else if (ev.error) {
@@ -297,16 +308,24 @@ export class CardView {
     toast(message) { this.fire("hass-notification", { message }); }
     fire(type, detail) { this.host.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true, detail })); }
 
+    /* The devices as they are, over what a finger left on the glass; not while one is on it. */
+    again(state) {
+        clearTimeout(this.settling);
+        if (this.held) this.settling = setTimeout(() => this.again(state), RESIZE_MS);
+        else { this.panel?.receive("lumilang/patch", state); this.wake(); }
+    }
+
     /* Home Assistant's own dialog. A yes counts for this question only; card.py keeps the time. */
-    async ask({ id, does, name, seconds }) {
-        const text = this.say(`ask_${does}`, { name });
+    async ask({ id, does, name, also, n, seconds }) {
+        const title = this.say(`ask_${does}`, { name, n }), text = also.length ? this.say("ask_also", { names: also.join(", ") }) : undefined;
         const helpers = await window.loadCardHelpers?.();
         let yes = false;
         const until = performance.now() + seconds * 1000;
-        if (helpers?.showConfirmationDialog) yes = await helpers.showConfirmationDialog(this.host, { title: text, confirmText: this.say(YES[does] ?? "ask_yes"), dismissText: this.say("cancel") });
-        else yes = window.confirm(text);
-        if (yes && performance.now() < until) this.send({ confirm: id });
-        else if (yes) this.toast(this.say("say_too_late"));
+        if (helpers?.showConfirmationDialog) yes = await helpers.showConfirmationDialog(this.host, { title, text, confirmText: this.say(`yes_${does}`), dismissText: this.say("cancel") });
+        else yes = window.confirm([title, text].filter(Boolean).join("\n"));
+        if (!yes) this.send({ decline: id });
+        else if (performance.now() < until) this.send({ confirm: id });
+        else this.toast(this.say("say_too_late"));
     }
 
     emit(payload) {
@@ -319,10 +338,10 @@ export class CardView {
     }
 
     /* No engine: the devices by name, each opening Home Assistant's own dialog. */
-    plain(error) {
+    plain(error, why = "card_no_engine") {
         console.warn("LumiLang: no engine", error);
         this.canvas.hidden = true;
-        this.text("card_no_engine");
+        this.text(why);
         const list = document.createElement("ul");
         for (const entityId of this.config.entities || []) {
             const s = this.h.states[entityId], li = document.createElement("li"), b = document.createElement("button");
@@ -358,16 +377,31 @@ export class CardView {
             const most = now - (this.touched ?? -1e9) < 500 ? 50 : 1000;
             const f = await panel.frame(Math.max(1, Math.min(most, now - (this.last ?? now - 16))));
             this.last = now;
+            this.trips = 0;
             if (f && panel === this.panel) {
                 this.paint(f);
                 this.until = Math.max(this.until, performance.now() + 250);
             }
         } catch (e) {
             console.warn("LumiLang: frame", e);
+            this.trips = (this.trips ?? 0) + 1;
+            if (panel === this.panel && (this.trips >= TRIPS || e instanceof WebAssembly.RuntimeError)) { this.raf = 0; this.broke(e); return; }
         }
         if (performance.now() < this.until) { this.raf = requestAnimationFrame((t) => this.step(t)); return; }
         this.raf = 0;
         this.idle = setTimeout(() => { if (this.shows && !this.raf) this.raf = requestAnimationFrame((t) => this.step(t)); }, IDLE_MS);
+    }
+
+    /* The engine is gone: a new one takes the card once; after that the devices by name do. */
+    broke(error) {
+        const panel = this.panel;
+        this.panel = this.glass = null;
+        this.trips = 0;
+        try { panel?.close(); } catch { /* it is gone already */ }
+        this.close();
+        if (this.restarted) return this.plain(error, "card_stopped");
+        this.restarted = true;
+        this.open();
     }
 
     paint({ image, dirty, w, h }) {
@@ -375,7 +409,7 @@ export class CardView {
         if (c.width !== w || c.height !== h) [c.width, c.height] = [w, h];
         const [x, y, dw, dh] = c.hidden ? [0, 0, w, h] : dirty;
         c.getContext("2d").putImageData(this.clear(image, x, y, dw, dh), x, y);
-        if (c.hidden && !this.none) { c.hidden = false; this.text(""); }
+        if (c.hidden && !this.none && !this.refused) { c.hidden = false; this.text(""); }
     }
 
     /* The drawn part, clear wherever the engine drew nothing but the card's own colour: the card shows through, in the
@@ -405,16 +439,26 @@ export class CardView {
         const at = (e) => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
         const touch = (xy, down) => { if (this.panel) { this.touched = performance.now(); this.panel.touch(...xy, down); this.wake(); } };
         let held = null;   // {id, from, now, down, timer}
+        this.held = null;
+        const over = (e) => {
+            const now = performance.now(), [x, y] = at(e);
+            if (this.panel && (!this.spots || now - this.spotted > LOOK_MS)) {
+                this.spotted = now;
+                try { this.spots = pressable(this.panel.tree()); } catch { this.spots = []; }
+            }
+            c.style.cursor = (this.spots || []).some((n) => x >= n.x && x < n.x + n.w && y >= n.y && y < n.y + n.h) ? "pointer" : "";
+        };
         const press = () => { if (held && !held.down) { held.down = true; touch(held.from, true); if (held.now !== held.from) touch(held.now, true); } };
         c.addEventListener("pointerdown", (e) => {
             if (e.button || held || this.away) return;
             const xy = at(e);
             this.muted = false;
-            held = { id: e.pointerId, from: xy, now: xy, x: e.clientX, down: false };
+            held = this.held = { id: e.pointerId, from: xy, now: xy, x: e.clientX, down: false };
             c.setPointerCapture(e.pointerId);
             if (e.pointerType === "mouse") press(); else held.timer = setTimeout(press, PRESS_MS);
         });
         c.addEventListener("pointermove", (e) => {
+            if (!held && e.pointerType === "mouse") over(e);
             if (held?.id !== e.pointerId) return;
             held.now = at(e);
             if (Math.abs(e.clientX - held.x) > MOVE_PX) press();
@@ -425,7 +469,7 @@ export class CardView {
             clearTimeout(held.timer);
             const was = held;
             if (e.type === "pointerup") { press(); touch(at(e), false); } else if (was.down) { this.muted = true; touch([-1000, -1000], true); touch([-1000, -1000], false); }
-            held = null;
+            held = this.held = null;
         };
         c.addEventListener("pointerup", end);
         c.addEventListener("pointercancel", end);
@@ -436,6 +480,9 @@ export class CardView {
     }
 }
 
+/* What a finger acts on, of the engine's tree: a mouse's pointer is a hand over it. */
+export const pressable = (tree) => tree.filter((n) => !n.hidden && n.w > 0 && n.h > 0 && (n.emit || n.emit_change || n.clickable));
+
 /* How many of the grid's rows a drawn screen needs: what it draws and 16 px above and below. The page's own nodes lie
  * above depth 4: its head, its dots, the tile and the drawing's root. */
 export function rowsOf(tree) {
@@ -445,34 +492,36 @@ export function rowsOf(tree) {
     return Math.min(10, Math.max(2, Math.ceil((high + 40) / 64)));
 }
 
-/* What a drawn screen (HA-117) does wrong at the size it stands at, said for the AI that drew it: `tree` is the engine's. */
+/* What a drawn screen (HA-117) does wrong at the size it stands at, said for the AI that drew it: `tree` is the engine's.
+ * A drawn text stands apart from its sentence ([0], [1]), since it may show what the AI is not told (draft.py `told`). */
 export function faultsOf(tree, w, h) {
-    const out = new Set(), at = `at ${w} by ${h} px`, seen = tree.filter((n) => !n.hidden && n.w > 0 && n.h > 0);
+    const out = new Map(), at = `at ${w} by ${h} px`, seen = tree.filter((n) => !n.hidden && n.w > 0 && n.h > 0);
+    const add = (say, ...texts) => out.set(JSON.stringify([say, texts]), { say, texts: texts.map((t) => String(t).slice(0, 400)) });
     const over = (a, b) => [Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)];
     // A key and a row carry their label's text too: only what holds nothing further is a text on the glass.
     const leaf = (n) => { const next = tree[tree.indexOf(n) + 1]; return !(next && next.depth > n.depth); };
+    const name = (n) => n.name || n.emit || n.emit_change || "";
     const texts = seen.filter((n) => n.text && leaf(n) && !n.emit_change), keys = seen.filter((n) => n.emit || n.emit_change || n.clickable);
     for (const n of texts) {
-        if (n.text.startsWith("{")) out.add(`the text ${n.text.slice(0, 80)} is no expression the panel can read: choices "a ? 'x' : 'y'", single quotes, at most 250 characters`);
-        if (n.x < -1 || n.y < -1 || n.x + n.w > w + 1 || n.y + n.h > h + 1) out.add(`the text "${n.text.slice(0, 40)}" runs off the card ${at}`);
+        if (n.text.startsWith("{")) add("the text [0] is no expression the panel can read: choices \"a ? 'x' : 'y'\", single quotes, at most 250 characters", n.text);
+        if (n.x < -1 || n.y < -1 || n.x + n.w > w + 1 || n.y + n.h > h + 1) add(`the text [0] runs off the card ${at}`, n.text);
     }
     // Cut off by a row that is too low or too narrow for it.
     const around = [];
     for (const n of tree) {
         around.length = Math.min(around.length, n.depth);
         const by = around.find((p) => p && p.depth > 1 && (n.y + n.h > p.y + p.h + 2 || n.x + n.w > p.x + p.w + 2));
-        if (by && !n.hidden && n.text && leaf(n) && !n.emit_change) out.add(`the text "${n.text.slice(0, 40)}" is cut off: what it stands in is ${by.w} by ${by.h} px ${at}`);
+        if (by && !n.hidden && n.text && leaf(n) && !n.emit_change) add(`the text [0] is cut off: what it stands in is ${by.w} by ${by.h} px ${at}`, n.text);
         around[n.depth] = n;
     }
     for (const n of keys) {
-        const name = n.name || n.emit || n.emit_change;
-        if (n.x < -1 || n.y < -1 || n.x + n.w > w + 1 || n.y + n.h > h + 1) out.add(`the control "${name}" runs off the card ${at}`);
-        if (n.w < 40 || n.h < 40) out.add(`the control "${name}" is ${n.w} by ${n.h} px ${at}; at least 42 by 42`);
+        if (n.x < -1 || n.y < -1 || n.x + n.w > w + 1 || n.y + n.h > h + 1) add(`the control [0] runs off the card ${at}`, name(n));
+        if (n.w < 40 || n.h < 40) add(`the control [0] is ${n.w} by ${n.h} px ${at}; at least 42 by 42`, name(n));
     }
-    keys.forEach((a, i) => keys.slice(i + 1).forEach((b) => { const [x, y] = over(a, b); if (x > 2 && y > 2) out.add(`the controls "${a.name}" and "${b.name}" overlap ${at}`); }));
-    texts.forEach((a, i) => texts.slice(i + 1).forEach((b) => { const [x, y] = over(a, b); if (x > 4 && y > 5) out.add(`the texts "${a.text.slice(0, 30)}" and "${b.text.slice(0, 30)}" lie on each other ${at}`); }));
-    if (!texts.length && !keys.length) out.add(`nothing readable is drawn ${at}`);
-    return [...out].slice(0, 6);
+    keys.forEach((a, i) => keys.slice(i + 1).forEach((b) => { const [x, y] = over(a, b); if (x > 2 && y > 2) add(`the controls [0] and [1] overlap ${at}`, name(a), name(b)); }));
+    texts.forEach((a, i) => texts.slice(i + 1).forEach((b) => { const [x, y] = over(a, b); if (x > 4 && y > 5) add(`the texts [0] and [1] lie on each other ${at}`, a.text, b.text); }));
+    if (!texts.length && !keys.length) add(`nothing readable is drawn ${at}`);
+    return [...out.values()].slice(0, 6);
 }
 
 // --- what fits a home ---------------------------------------------------------------------------

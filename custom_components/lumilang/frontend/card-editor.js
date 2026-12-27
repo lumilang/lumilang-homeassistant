@@ -65,6 +65,7 @@ export function defineEditor(fit, Card) {
                 .eg button:hover { border-color: var(--primary-color); } .said { padding: 12px; border-radius: 8px; background: var(--secondary-background-color); margin: 8px 0; }
                 select { min-height: 40px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--outline-color, var(--divider-color)); background: var(--card-background-color); color: inherit; font: inherit; }
                 .try { position: absolute; left: 0; top: 0; transform: scale(.01); transform-origin: 0 0; opacity: 0; pointer-events: none; }
+                .now { margin: 8px 0 16px; }
                 .use { margin-bottom: 12px; } .use small { display: block; margin: 4px 0 0 12px; color: var(--secondary-text-color); }
                 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
                 .pick { position: relative; display: flex; flex-direction: column; padding: 0; border-radius: 12px; border: 1px solid var(--outline-color, var(--divider-color)); overflow: hidden;
@@ -97,6 +98,11 @@ export function defineEditor(fit, Card) {
         drawChoice(body, c) {
             const { el } = this;
             if (c.panel_id || c.mirror) body.append(el("p", { className: "lead", textContent: this.say("ed_panel") }));
+            if (this.before) {
+                const back = el("button", { type: "button", className: "link", textContent: this.say("ed_keep") });
+                back.onclick = () => { const { config, drawn } = this.before; this.before = this.failed = null; this.drawn = drawn; this.asked = config.screen; this.change(config); };
+                body.append(back);
+            }
             this.drawWish(body, "ed_wish", this.examples());
             body.append(el("h3", { textContent: this.say(this.ai ? "ed_choose" : "ed_choose_first") }));
             const find = el("input", { className: "find", type: "search", placeholder: this.say("ed_find"), value: this.find });
@@ -183,7 +189,7 @@ export function defineEditor(fit, Card) {
                 if (bad.length) return this.make({ ...ev.made, wish, faults: bad });
                 this.take(ev.made);
             }, { type: "lumilang/draft/make", wish, width: 460, language: this.h.locale?.language || "en", agent: this.agent || this.ai.preferred,
-                ...(chosen ? { draft: chosen } : {}), ...(faults ? { faults: faults.faults } : {}) }, { resubscribe: false });
+                ...(chosen ? { draft: chosen } : this.config.ready ? { ready: this.config.ready, entities: this.config.entities ?? [] } : {}), ...(faults ? { faults: faults.faults } : {}) }, { resubscribe: false });
             this.unmake = () => off.then((f) => f()).catch(() => {});
             off.catch((e) => end("ai_failed", { reason: e?.message || String(e) }));
         }
@@ -193,6 +199,7 @@ export function defineEditor(fit, Card) {
             this.unmake = this.busy = this.failed = null;
             this.wish = "";
             this.drawn = made;
+            this.before = null;
             this.hint = made.unshared?.length ? this.say("ed_unshared", { name: made.unshared.join(", ") }) : null;
             const { colours: _c, ...rest } = this.kept();
             this.change({ ...rest, screen: made.screen, grid_options: { ...rest.grid_options, columns: 12, rows: made.rows } });
@@ -247,7 +254,7 @@ export function defineEditor(fit, Card) {
                 pick.addEventListener("value-changed", async (e) => {
                     e.stopPropagation();
                     const now = e.detail.value && await this.h.callWS({ type: "lumilang/draft/connect", draft: this.config.screen, old: entity, new: e.detail.value }).catch(() => null);
-                    this.hint = now && !now.unfit ? null : this.say("ed_unfit");
+                    this.hint = now && !now.unfit ? now.words_for && this.say("ed_words", { name: now.words_for }) : this.say("ed_unfit");
                     if (now && !now.unfit) { this.drawn = now; this.asked = now.screen; this.change({ ...this.config, screen: now.screen }); } else this.draw();
                 });
                 const can = does.map((d) => this.say(`does_${d}`)).join(", ");
@@ -289,14 +296,27 @@ export function defineEditor(fit, Card) {
             if (c.screen && this.asked !== c.screen) { this.asked = c.screen; this.drawn = null; this.drawnOf(c.screen); }
             const name = c.ready ? this.say(`ready_${c.ready}`) : this.drawn?.title || (this.mine || []).find((d) => (d.design_id ?? d.id) === c.screen)?.name || "";
             const again = el("button", { type: "button", className: "link", textContent: this.say("ed_another") });
-            again.onclick = () => { this.find = ""; this.failed = this.hint = this.drawn = this.asked = null; const { colours: _c, grid_options: _o, ...rest } = this.kept(); this.config = rest; this.draw(); };
+            again.onclick = () => { this.before = { config: this.config, drawn: this.drawn }; this.find = this.wish = ""; this.failed = this.hint = this.drawn = this.asked = null; const { colours: _c, grid_options: _o, ...rest } = this.kept(); this.config = rest; this.draw(); };
             body.append(el("div", { className: "head" }, el("h3", { textContent: name }), again));
-            if (c.ready) this.drawDevices(body, c);
+            this.drawPreview(body, c);
+            if (c.ready) { this.drawWish(body, "ed_change"); this.drawDevices(body, c); }
             if (this.drawn && c.screen) this.drawDrawn(body);
             const own = el("input", { type: "checkbox", checked: c.colours === "own" });
             own.onchange = () => { const { colours: _c, ...rest } = this.config; this.change(own.checked ? { ...rest, colours: "own" } : rest); };
             if (c.screen) body.append(el("label", { className: "own" }, own, this.say("ed_colours")),
                 el("a", { className: "link", href: `/lumilang/design/${c.screen}`, target: "_blank", rel: "noopener", textContent: this.say("ed_open") }));
+        }
+
+        /* Home Assistant's own picture of the card stands under all of this on a narrow page: there it is here too. */
+        drawPreview(body, c) {
+            if (!matchMedia("(max-width: 1000px)").matches) return;
+            const { el } = this, card = document.createElement("lumilang-card");
+            card.layout = "grid";
+            card.setConfig(c);
+            card.hass = this.h;
+            const rows = c.grid_options?.rows ?? card.getGridOptions().rows, box = el("div", { className: "now" }, card);
+            box.style.height = `${64 * rows - 8}px`;
+            body.append(box);
         }
 
         drawDevices(body, c) {
