@@ -32,7 +32,7 @@ from .const import DOMAIN
 from .designs import board_display, board_ref
 from .lumilang import LumiLangError, parse_document, state_keys, written_keys
 from .preview import PREVIEWS, PreviewSession, _panel, in_use
-from .spec import PAGE_VERBS
+from .spec import PAGE_KEY, PAGE_VERBS
 from .transport import read_message
 from .websocket import BOARD, SESSION, SYSTEM_PREFIX, TRIES, TrySession
 from .write_out import async_write_out
@@ -99,6 +99,7 @@ class DocumentTry(_Document, TrySession):
 
     async def async_show(self, page: int = 0, design_page: int | None = None) -> None:
         await super().async_show(page, design_page)
+        self._asked = {}  # a question asked on another page no longer stands
         if not self.closed:
             self._tell({"status": await self._status()})
 
@@ -106,7 +107,7 @@ class DocumentTry(_Document, TrySession):
         """What the page says beside the glass (R74): the keys shown live, those linked to nothing (with or without a
         sample), and each control with whether a tap acts, asks first, or why it does nothing."""
         try:
-            keys = state_keys(self.written) - written_keys(self.written)
+            keys = state_keys(self.written) - written_keys(self.written) - {PAGE_KEY}
         except (AttributeError, TypeError):
             keys = set()
         unbound = sorted(k for k in keys if k not in self.live_keys)

@@ -814,7 +814,7 @@
   "assist.caught_up": "caught up: drawn here, so it may differ slightly",
   "assist.try": "Try it",
   "assist.try_title": "Try it",
-  "assist.live_note": "Live values of your home. A tap on a control linked to a device switches it for real, as you; locks, garage doors and alarms ask first. The assistant itself changes nothing.",
+  "assist.live_note": "Live values of your home. A tap on a control linked to a device switches it for real, as you; risky devices such as locks, garage doors and alarms ask first. The assistant itself changes nothing.",
   "assist.live_note_show": "Live values of your home. This screen has no controls: it only shows.",
   "assist.unbound": "Not linked to a device, so they show no value: {keys}. Ask the assistant to link them to your devices.",
   "assist.unbound_sample": "Not linked to a device, so they show the assistant's sample value, not your home's: {keys}. Ask the assistant to link them to your devices.",

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from datetime import timedelta
 import json
+from unittest.mock import MagicMock, PropertyMock, patch
 
 from homeassistant.util import dt as dt_util
 import pytest
@@ -232,7 +233,7 @@ CONTROLS = {
             {"type": "button", "id": "c", "text": "x", "on": {"tap": "light.ghost.toggle"}},
             {"type": "button", "id": "d", "text": "y", "on": {"tap": "made_up"}},
             {"type": "button", "id": "e", "text": "z", "on": {"tap": ""}},
-            {"type": "label", "text": "{kitchen_state}"},
+            {"type": "label", "text": "{kitchen_state} {page}"},
         ],
     },
 }
@@ -290,6 +291,11 @@ async def test_try_it_operates_the_home_as_the_person_and_says_why_a_control_doe
     await tap("made_up")
     assert "made_up" in (await next_note(client, "dead"))["why"]
     assert len(calls) == 2
+    refuse = MagicMock(check_entity=lambda entity_id, policy: entity_id != "light.porch")
+    with patch.object(type(user[0]), "permissions", new_callable=PropertyMock, return_value=refuse):
+        await tap("light.porch.toggle")
+        assert "may not control" in (await next_note(client, "dead"))["why"]
+    assert len(calls) == 2  # a person without the right runs nothing
 
 
 async def test_try_it_fills_the_keys_that_name_entities_and_follows_them(hass, mqtt_mock, panel_entry, hass_ws_client):

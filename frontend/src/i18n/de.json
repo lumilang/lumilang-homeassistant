@@ -814,7 +814,7 @@
   "assist.caught_up": "nachgeholt: hier gezeichnet, kann daher leicht abweichen",
   "assist.try": "Ausprobieren",
   "assist.try_title": "Ausprobieren",
-  "assist.live_note": "Aktuelle Werte deines Zuhauses. Ein Tippen auf ein Bedienelement, das mit einem Gerät verknüpft ist, schaltet es wirklich, in deinem Namen; Schlösser, Garagentore und Alarmanlagen fragen vorher. Der Assistent selbst ändert nichts.",
+  "assist.live_note": "Aktuelle Werte deines Zuhauses. Ein Tippen auf ein Bedienelement, das mit einem Gerät verknüpft ist, schaltet es wirklich, in deinem Namen; riskante Geräte wie Schlösser, Garagentore und Alarmanlagen fragen vorher. Der Assistent selbst ändert nichts.",
   "assist.live_note_show": "Aktuelle Werte deines Zuhauses. Dieser Bildschirm hat keine Bedienelemente: Er zeigt nur an.",
   "assist.unbound": "Mit keinem Gerät verknüpft, deshalb ohne Wert: {keys}. Bitte den Assistenten, sie mit deinen Geräten zu verknüpfen.",
   "assist.unbound_sample": "Mit keinem Gerät verknüpft, deshalb mit dem Beispielwert des Assistenten statt dem deines Zuhauses: {keys}. Bitte den Assistenten, sie mit deinen Geräten zu verknüpfen.",
