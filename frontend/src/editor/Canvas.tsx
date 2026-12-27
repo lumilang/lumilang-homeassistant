@@ -99,6 +99,7 @@ export interface CanvasProps {
   onSelect: (index: number | null) => void;
   onTileDown: (index: number, e: PointerEvent) => void;
   onHandleDown: (index: number, e: PointerEvent, s: number) => void;
+  onRemove?: (index: number) => void;
   onTileKey: (index: number, e: KeyboardEvent) => void;
   /** A "+" cell: the position in the page's order a new tile takes, and the cell itself ([column, row]). */
   onCell: (at: number, anchor: DOMRect, cell: [number, number]) => void;
@@ -367,6 +368,8 @@ export function Canvas(p: CanvasProps) {
               onClick={(e) => { e.stopPropagation(); if (!consumeClickSuppression()) p.onSelect(lt.index); }}
               onKeyDown={(e) => p.onTileKey(lt.index, e)}
               onHandleDown={(e) => { e.stopPropagation(); p.onHandleDown(lt.index, e, s); }}
+              onRemove={p.onRemove && (() => p.onRemove!(lt.index))}
+              removeLabel={t("editor.remove_tile", { name })}
               onHover={(on, keyboard) => setHover((h) => (on ? { ...h, tile: lt.index } : h.tile === lt.index || keyboard ? { ...h, tile: undefined } : h))}
             />
           );

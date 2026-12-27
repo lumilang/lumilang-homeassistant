@@ -1,4 +1,5 @@
 import type { Box } from "../model/layout";
+import { Icon } from "../ui/Icon";
 
 export interface HitTileProps {
   index: number;
@@ -20,6 +21,9 @@ export interface HitTileProps {
   onClick: (e: MouseEvent) => void;
   onKeyDown: (e: KeyboardEvent) => void;
   onHandleDown: (e: PointerEvent) => void;
+  /** Takes the selected tile off the page: a visible control, so removing needs no key (Delete does the same). */
+  onRemove?: () => void;
+  removeLabel?: string;
   /** The pointer or keyboard focus is over the tile (or left it). */
   onHover: (on: boolean, keyboard: boolean) => void;
 }
@@ -48,6 +52,10 @@ export function HitTile(p: HitTileProps) {
     >
       {/* The renderer draws the grip on the corner; this is its 44 px hit area. */}
       {p.selected && !p.clipped && <span class="handle" aria-hidden="true" onPointerDown={p.onHandleDown} />}
+      {p.selected && p.onRemove && (
+        <button class="tile-x" type="button" aria-label={p.removeLabel} title={p.removeLabel}
+          onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); p.onRemove!(); }}><Icon name="delete-outline" /></button>
+      )}
     </div>
   );
 }

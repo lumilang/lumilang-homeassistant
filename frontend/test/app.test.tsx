@@ -76,7 +76,7 @@ describe("Displays home", () => {
     expect(screen.queryByText("A screen for your wall")).toBeNull();
     // One list: no Designs/Panels tabs; a panel showing no display is listed apart, the panels page one link away.
     expect(screen.queryByRole("navigation")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Panels without a display" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Panels" })).toBeTruthy();
     expect(screen.getByText("Hall panel")).toBeTruthy();
     cleanup();
     render(<Harness api={api} hass={fakeHass()} />);
@@ -482,6 +482,26 @@ describe("the editor", () => {
     expect(await screen.findByText(`Needs attention: ${title}`)).toBeTruthy();
   });
 
+  it("a selected tile has a remove control on its corner, undone like the Delete key (HA-122)", async () => {
+    const api = nativeApi({ designs: [kitchen] });
+    render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
+    await drawn(2);
+    expect(document.querySelector(".tile-x")).toBeNull();
+    fireEvent.click(tiles()[0]);
+    await waitFor(() => expect(tiles()[0].classList.contains("sel")).toBe(true));
+    const x = tiles()[0].querySelector(".tile-x") as HTMLButtonElement;
+    expect(x.getAttribute("aria-label")).toMatch(/^Remove /);
+    fireEvent.click(x);
+    await drawn(1);
+    fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+    await drawn(2);
+  });
+
+  it("with the bedside layout, says the big clock is the layout's and names the way out (HA-122)", async () => {
+    render(<Harness api={nativeApi({ designs: [{ ...kitchen, layout: "bedside" }] })} hass={fakeHass()} start="/design/k1" />);
+    expect(await screen.findByText(/The big clock belongs to this layout/)).toBeTruthy();
+  });
+
   it("Ctrl+Z and Ctrl+Shift+Z work with nothing focused, as after a click on a bare part of the page", async () => {
     const api = nativeApi({ designs: [kitchen] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
@@ -824,15 +844,15 @@ describe("the editor", () => {
     expect(screen.getByText("“Hallway” was deleted.")).toBeTruthy();
   });
 
-  it("puts what most people set first, and folds the rest under More", async () => {
+  it("puts what most people set first, the layout among it, and folds the rest under More (HA-122)", async () => {
     render(<Harness api={nativeApi({ designs: [kitchen], panels: [panel] })} hass={fakeHass()} start="/design/k1" />);
     await drawn(2);
     const more = document.querySelector("details.more") as HTMLDetailsElement;
     expect(more.open).toBe(false);
     const labels = (root: Element) => [...root.querySelectorAll(".fld > label")].map((l) => l.textContent);
     const all = labels(document.querySelector("details.more")!.parentElement!);
-    expect(all.slice(0, 3)).toEqual(["Theme", "Page title", "Room"]);
-    expect(labels(more)).toEqual(["Panel model", "Tile style", "Layout", "This page", "Header"]);
+    expect(all.slice(0, 4)).toEqual(["Theme", "Layout", "Page title", "Room"]);
+    expect(labels(more)).toEqual(["Panel model", "Tile style", "This page", "Header"]);
   });
 
   it("shows no trailing page while the last screen has room", async () => {
@@ -1199,8 +1219,11 @@ describe("the editor", () => {
     const hass = fakeHass();
     const api = mockApi({ designs: [kitchen], found, hass: () => hass });
     render(<Harness api={api} hass={hass} />);
-    expect(await screen.findByText("A panel is waiting to be added.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    // Home lists the same pending panels as the Panels page, each with its Add (HA-55).
+    expect(await screen.findByRole("button", { name: "Add disp-a1" })).toBeTruthy();
+    expect(screen.getByText("Connecting…")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add lab-x" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Panels" }));
     await screen.findByRole("heading", { name: "Waiting to be added" });
     expect(screen.getByText(/no lumilang-remote/)).toBeTruthy();
     expect(screen.getByText("Ignored")).toBeTruthy();

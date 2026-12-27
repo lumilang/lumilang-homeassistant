@@ -776,6 +776,22 @@ requirements:
     depends_on: [HA-17, HA-18, HA-33, HA-110]
     text: requirements/HA-117.md
 
+  - id: HA-121
+    title: "Choosing what a panel shows says what each choice is, shows it on that panel's glass, and reports when the panel did not take it"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-55, HA-82]
+    text: requirements/HA-121.md
+
+  - id: HA-122
+    title: "In the editor a selected tile has a visible remove control, the layout is never folded away, and a widget is named as one"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-61]
+    text: requirements/HA-122.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next
