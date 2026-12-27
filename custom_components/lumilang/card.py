@@ -415,9 +415,16 @@ class CardSession(TrySession):
     @callback
     def _let_go(self, script: Any) -> None:
         """Home Assistant keeps every script until it is unloaded, and this card with it."""
-        unload = getattr(script, "async_unload", None)  # Home Assistant of an earlier version has none
-        if unload and script not in self._actions.values() and not self._runs[script]:
+        if script in self._actions.values() or self._runs[script]:
+            return
+        if unload := getattr(script, "async_unload", None):
             self.hass.async_create_task(unload())
+            return
+        # Home Assistant 2026.2 keeps a list and no way out of it. Its last one stays: each time it finds the list
+        # empty it adds one more listener for its own end.
+        kept = self.hass.data.get("helpers.script")
+        if isinstance(kept, list) and len(kept) > 1:
+            kept[:] = [one for one in kept if one["instance"] is not script]
 
     @property
     def _acts_on(self) -> HomeAssistant:
