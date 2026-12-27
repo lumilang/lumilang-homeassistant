@@ -103,9 +103,9 @@ export function defineEditor(fit, Card) {
             const { el } = this;
             if (this.fresh) this.drawPreview(body, c);
             if (c.panel_id || c.mirror) body.append(el("p", { className: "lead", textContent: this.say("ed_panel") }));
-            if (this.before) {
+            if (this.earlier) {
                 const back = el("button", { type: "button", className: "link", textContent: this.say("ed_keep") });
-                back.onclick = () => { const { config, drawn } = this.before; this.before = this.failed = null; this.drawn = drawn; this.asked = config.screen; this.change(config); };
+                back.onclick = () => { const { config, drawn } = this.earlier; this.earlier = this.failed = null; this.drawn = drawn; this.asked = config.screen; this.change(config); };
                 body.append(back);
             }
             this.drawWish(body, "ed_wish", this.examples());
@@ -212,7 +212,7 @@ export function defineEditor(fit, Card) {
             this.failed = flawed ? this.say("ed_flawed") : null;
             this.wish = "";
             this.drawn = made;
-            this.before = null;
+            this.earlier = null;
             this.fresh = false;
             this.hint = made.unshared?.length ? this.say("ed_unshared", { name: made.unshared.join(", ") }) : null;
             const { colours: _c, ...rest } = this.kept();
@@ -317,7 +317,7 @@ export function defineEditor(fit, Card) {
             if (c.screen && this.asked !== c.screen) { this.asked = c.screen; this.drawn = null; this.drawnOf(c.screen); }
             const name = c.ready ? this.say(`ready_${c.ready}`) : this.drawn?.title || (this.mine || []).find((d) => (d.design_id ?? d.id) === c.screen)?.name || "";
             const again = el("button", { type: "button", className: "link", textContent: this.say("ed_another") });
-            again.onclick = () => { this.before = { config: this.config, drawn: this.drawn }; this.find = this.wish = ""; this.failed = this.hint = this.drawn = this.asked = null; const { colours: _c, grid_options: _o, ...rest } = this.kept(); this.config = rest; this.draw(); };
+            again.onclick = () => { this.earlier = { config: this.config, drawn: this.drawn }; this.find = this.wish = ""; this.failed = this.hint = this.drawn = this.asked = null; const { colours: _c, grid_options: _o, ...rest } = this.kept(); this.config = rest; this.draw(); };
             body.append(el("div", { className: "head" }, el("h3", { textContent: name }), again));
             this.drawPreview(body, c);
             if (c.ready) { this.drawWish(body, "ed_change"); this.drawDevices(body, c); }

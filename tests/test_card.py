@@ -309,6 +309,20 @@ async def test_a_thermostat_with_two_targets_has_keys_for_both(home: HomeAssista
     assert (await c.leaf("dn/lumilang/patch"))["t0.two"] == 0
 
 
+async def test_a_narrow_card_cuts_no_number_of_a_range(home: HomeAssistant, hass_ws_client: Any) -> None:
+    looks = {"hvac_modes": ["off", "heat", "cool", "heat_cool"], "min_temp": 7, "max_temp": 35, "supported_features": 2}
+    looks |= {"friendly_name": "Hall", "temperature": None, "target_temp_low": 20, "target_temp_high": 24}
+    home.states.async_set("climate.hall", "heat_cool", looks)
+    for w, narrow, modes in ((360, 0, 4), (264, 1, 2)):
+        c = Card(await hass_ws_client(home))
+        await c.open(ready="heating", entities=["climate.hall"], glass={"w": w, "h": 182})
+        doc = await c.leaf("dn/lumilang/doc")
+        tile = next(n for n in _nodes(doc["root"]) if n.get("type") == "card_climate_modes")
+        assert (tile["narrow"], tile["modes"]) == (narrow, modes), w
+    key = next(n for n in _nodes(doc["components"]) if n.get("id") == "ends")
+    assert key["on"] == {"tap": "more"} and (await c.leaf("dn/lumilang/state"))["t0.aim"] == "20–24 °C"
+
+
 async def test_more_modes_than_keys_leads_to_all(home: HomeAssistant, hass_ws_client: Any) -> None:
     modes = ["off", "heat", "cool", "heat_cool", "dry", "fan_only"]
     looks = {"hvac_modes": modes, "min_temp": 7, "max_temp": 35, "supported_features": 1, "temperature": 20}
