@@ -14,6 +14,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - An assistant is told which buttons would do nothing, so that it can repair them, and which panel sizes you have. A panel's name and room are shared only where you share names and rooms.
 
 ### Fixed
+- *Sign in to LumiLang* signs in with one press: LumiLang's sign-in opens in a new tab and the page shows you signed in once you approve. It no longer goes through Home Assistant's integrations page, its confirmation, the *Add panel* menu and an address form. *Sign in again* works the same way.
+- The store page offers *Use the LumiLang store*, and another address right there, instead of a description of menus; no panel is needed first, and nothing is asked of a store before you choose it.
+- *Connect your own AI* shows one step at a time: sign in, connect, wait for your assistant, connected. What it sees is one line with the details on demand; the trial link, the claim link and the list of assistants are under *More options*. The steps for Claude follow its current menus (Settings → Plugins → Add custom connector).
 - Colours and fonts written directly on an element of a document are drawn; a panel ignored them.
 - A screen an assistant drew says *unavailable* for a device Home Assistant cannot reach; it could show such a blind as open.
 - *Connect my assistant* and *Make a trial link* wait for the list that shows your last choice. Pressed in the instant after you had unticked something, they could still share it. And what you unticked stays unticked when an assistant's first version arrives and the page changes.
