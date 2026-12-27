@@ -9,9 +9,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ### Added
 - Locks, alarm systems, valves, garage doors, windows, doors and gates ask on the panel at every use, before anything moves. The question is Home Assistant's own, names the device and the action, ends after 20 seconds and is stored nowhere; no screen can answer it, whoever made it. A touch sent from afar and a panel outside the home network open nothing. A script, a scene or a button asks when Home Assistant can see that it uses such a device; where it cannot see that, the tap acts at once, unless you mark the device under *Configure → Ask every time*.
+- Screens your own assistant drew now work: once you keep one and put it on a panel, its buttons and sliders operate your blinds, lights, fans, heating, players, scenes and more, and sliders follow the device. The assistant only names what a button does; Home Assistant decides what that is, and shows you the list before you keep the screen, with what your own design's buttons on it do. The screen may do what is on that list and nothing else: what is missing at that moment is listed as not allowed and stays so until you keep the screen again. A lock or a garage door on such a screen asks on the panel at every use, like on any other; an assistant can only show an alarm system. A screen you kept before this version has to be kept again for its buttons to work.
+- After *Keep as a screen*, one press shows the screen on a panel. *Change design* lists kept screens and installed ones too.
+- An assistant is told which buttons would do nothing, so that it can repair them, and which panel sizes you have. A panel's name and room are shared only where you share names and rooms.
 
 ### Fixed
+- Colours and fonts written directly on an element of a document are drawn; a panel ignored them.
+- A screen an assistant drew says *unavailable* for a device Home Assistant cannot reach; it could show such a blind as open.
 - *Connect my assistant* and *Make a trial link* wait for the list that shows your last choice. Pressed in the instant after you had unticked something, they could still share it. And what you unticked stays unticked when an assistant's first version arrives and the page changes.
+- *Change what it shares* stays open while you tick, and says that an assistant already connected keeps what it had until you connect it again.
+- The AI inside Home Assistant is told how many speeds a fan has, and that a finished tile has no separate buttons for open, stop and close.
 
 ## 0.4.0 — 2026-12-27
 

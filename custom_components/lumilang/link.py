@@ -449,7 +449,8 @@ class Assistants:
             if history.has(digest(document)):
                 await history.async_known(v["sha"])  # held already: not pulled again on the next reconnect
                 continue
-            found = await catalog.findings(self.hass, link.consent, document)
+            own = (await self.own_sidecar(link.origin))["actions"]
+            found = await catalog.findings(self.hass, link.consent, document, handled=own)
             await history.async_add(
                 link_id,
                 document,
@@ -548,6 +549,17 @@ class Assistants:
             raise RelayError("pad_too_big")
         return pad
 
+    async def own_sidecar(self, ref: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
+        """The bindings and actions Home Assistant compiles for the design (its id and rev) a pad started from, none
+        once it changed: tiles are named by position, so after an edit `t0` may be another device."""
+        try:
+            design = self.hass.data[DESIGNS].get(ref["id"]) if ref else None
+            pad = await self.pad(ref["id"]) if ref and design and design["rev"] == ref["rev"] else None
+        except RelayError:  # the design is gone, or has outgrown a pad
+            pad = None
+        own = (pad or {}).get("sidecar") or {}
+        return {k: own.get(k) or {} for k in ("bindings", "actions")}
+
     async def preview(self, design_id: str | None, raw: dict[str, Any] | None) -> dict[str, Any]:
         """Exactly what an assistant connected now would share, and the hash a create must quote."""
         domains, safety = catalog.counts(self.hass)
@@ -637,7 +649,8 @@ class Assistants:
             await self._known_at_start(grant)
         if pad:  # the uploaded start is the history's first entry
             start = pad["documents"][0]["document"]
-            found = await catalog.findings(self.hass, grant.consent, start)
+            own = (pad.get("sidecar") or {}).get("actions") or {}
+            found = await catalog.findings(self.hass, grant.consent, start, handled=own)
             await self.hass.data[HISTORY].async_add(link_id, start, [], found, None, theme=self.look(grant))
         self.audit(f"Assistant {link_id[:8]} may connect ({kind}); shares {shares} entities")
         return {"link_id": link_id, "kind": kind, "expires_at": grant.expires_at(), "url": url}
@@ -813,6 +826,7 @@ class Assistants:
             document,
             actions if isinstance(actions, dict) else None,
             args["state"] if isinstance(args.get("state"), dict) else None,
+            handled=(await self.own_sidecar(link.origin))["actions"],
         )
         board, state, touch = args.get("board"), args.get("state"), args.get("touch_errors")
         drawn = looks.check_message(args.get("theme")) if isinstance(args.get("theme"), dict) else None

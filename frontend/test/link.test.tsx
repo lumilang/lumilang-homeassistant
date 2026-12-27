@@ -237,6 +237,45 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     expect(screen.queryByText(/is sent to the assistant service/)).toBeNull();
   });
 
+  it("keeps the list open while a choice is read, holds Connect until then, and says a connected assistant keeps its own", async () => {
+    let answer: (p: any) => void = () => {};
+    const linkPreview = vi.fn().mockResolvedValueOnce(PREVIEW).mockImplementation(() => new Promise((r) => (answer = r)));
+    mount(status({ signed_in: SIGNED_IN, assistants: [assistant({})] }), { linkPreview }, "en", true);
+    const more = (await screen.findByText("Change what it shares")).closest("details")!;
+    more.open = true;
+    expect(await screen.findByText(/revoke it below and connect it again/)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(/lock \(2\)/));
+    await waitFor(() => expect(linkPreview).toHaveBeenCalledTimes(2));
+    const connect = () => screen.getByText("Connect another assistant").closest("button") as HTMLButtonElement;
+    expect(more.isConnected && more.open && connect().disabled).toBe(true);
+    answer({ ...PREVIEW, sha: "def" });
+    await waitFor(() => expect(connect().disabled).toBe(false));
+  });
+
+  it("keeps two quick choices, and connects with the list of the last one only (HA-80)", async () => {
+    const answers: ((p: any) => void)[] = [];
+    const linkPreview = vi.fn().mockResolvedValueOnce(PREVIEW).mockImplementation(() => new Promise((r) => answers.push(r)));
+    const linkCreate = vi.fn().mockRejectedValue(new Error("enough"));
+    mount(status({ signed_in: SIGNED_IN }), { linkPreview, linkCreate }, "en", true);
+    const box = async (name: RegExp) => (await screen.findByLabelText(name)) as HTMLInputElement;
+    fireEvent.click(await box(/lock \(2\)/));
+    await waitFor(() => expect(linkPreview).toHaveBeenCalledTimes(2));
+    expect((await box(/lock \(2\)/)).checked).toBe(true);
+    const names = !PREVIEW.consent.names;
+    fireEvent.click(await box(/names/i));
+    await waitFor(() => expect(linkPreview).toHaveBeenCalledTimes(3));
+    expect(linkPreview.mock.calls[2][1]).toMatchObject({ names, safety: ["lock"] });
+    answers[0]({ ...PREVIEW, sha: "first" });
+    await new Promise((r) => setTimeout(r));
+    const connect = () => screen.getByText("Connect my assistant").closest("button") as HTMLButtonElement;
+    expect(connect().disabled).toBe(true);
+    answers[1]({ ...PREVIEW, consent: linkPreview.mock.calls[2][1], sha: "last" });
+    await waitFor(() => expect(connect().disabled).toBe(false));
+    fireEvent.click(connect());
+    await waitFor(() => expect(linkCreate).toHaveBeenCalledTimes(1));
+    expect(linkCreate.mock.calls[0].slice(1, 3)).toEqual([linkPreview.mock.calls[2][1], "last"]);
+  });
+
   it("shares nothing between a choice and the list that answers it, however soon Connect is pressed (HA-80)", async () => {
     const wide = { ...PREVIEW, consent: { ...PREVIEW.consent, safety: ["lock"] }, safety: [{ group: "lock", count: 2, ticked: true }], sha: "wide" };
     const answers: ((p: LinkPreview) => void)[] = [];

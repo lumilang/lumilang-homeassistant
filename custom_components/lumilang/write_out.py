@@ -1,6 +1,7 @@
-"""A document as a panel can draw it: `ticks`, `needle`, `scale` and every `use` written out before it is sent.
+"""A document as a panel can draw it: `ticks`, `needle`, `scale` and every `use` written out before it is sent, and the
+colours and fonts written on a node in its `style`.
 
-The panel's engine reads none of the four; the sender writes them as plain nodes. That step is lumilang-tools' own
+The panel's engine reads none of the four, and paint in `style` alone. That step is lumilang-tools' own
 (vendor/write-out.js, built from deps/lumilang.json by scripts/write_out_build.mjs, CI's library-pin job checks it), run
 in QuickJS. The package for that is installed the first time a document needs it, so a system it cannot be installed on
 loses these documents, with the reason, and nothing else. @req HA-101
@@ -12,7 +13,9 @@ import asyncio
 from collections.abc import Callable
 from functools import lru_cache
 import json
+import logging
 from pathlib import Path
+import re
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -23,6 +26,7 @@ from .const import DOMAIN
 from .library import LIB_HA_VERSION
 from .lumilang import LumiLangError
 
+_LOGGER = logging.getLogger(__name__)
 REQUIREMENT = "quickjs-ng==0.18.0.2"
 VENDOR = Path(__file__).parent / "vendor"
 SCRIPT = VENDOR / "write-out.js"
@@ -31,6 +35,20 @@ MEMORY = 128 << 20
 STACK = 512 << 10  # an executor thread has 1 MiB on Alpine: past it the process dies, below it the document is refused
 SECONDS = 20
 FAILED = "it holds `scale`, `ticks`, `needle` or library parts, which could not be written out for the panel"
+# What lumilang-tools' `liftPaint` moves into a node's `style`, and the nodes that have one (its schema's; held to it by
+# tests/test_paint_on_node.py).
+PAINT = frozenset(  # words, as the schema names them
+    """arc-color arc-knob arc-mode arc-width background-color background-opacity border-color border-radius border-width
+    clip color fill-alpha fill-angle fill-blur fill-color fill-count fill-dither fill-glow fill-glow-at fill-grain
+    fill-jitter fill-level fill-pattern fill-pitch fill-seed font gradient-direction gradient-shape gradient-to
+    gradient-via gradient-via-at opacity route-gap scale-color scale-tick-length scale-width shadow-blur shadow-color
+    shadow-opacity shadow-spread shadow-x shadow-y stroke-color stroke-width track-color""".split()  # noqa: SIM905
+)
+STYLED = frozenset(
+    """arc bar box button col face image input label line path polygon polyline row scale shapes slider solid spacer
+    toggle""".split()  # noqa: SIM905
+)
+_CAPITAL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 WRITING: HassKey[asyncio.Lock] = HassKey(f"{DOMAIN}_writing")
 
 
@@ -52,6 +70,26 @@ def needs_writing(value: Any) -> bool:
     if kind == "scale" or (kind == "line" and ("ticks" in value or "needle" in value)):
         return True
     return ("lumilang" in value and "use" in value) or any(needs_writing(item) for item in value.values())
+
+
+@lru_cache(maxsize=2048)
+def _paint(key: str, kind: str) -> bool:
+    key = _CAPITAL.sub("-", key).replace("_", "-").lower()
+    return key in PAINT or (kind == "arc" and key in ("from", "to"))
+
+
+def painted(value: Any) -> bool:
+    """Whether a node has colours or fonts beside its `style`, where the panel does not look for them."""
+    if isinstance(value, list):
+        return any(painted(item) for item in value)
+    if not isinstance(value, dict):
+        return False
+    if isinstance(kind := value.get("type"), str) and kind in STYLED:
+        sizes = value.get("when")
+        patches = [p for p in sizes.values() if isinstance(p, dict)] if isinstance(sizes, dict) else []
+        if any(_paint(key, kind) for keys in (value, *patches) for key in keys):
+            return True
+    return any(painted(item) for item in value.values())
 
 
 @lru_cache(maxsize=8)
@@ -77,10 +115,22 @@ def written_text(text: str) -> str:
     return json.dumps(answer["document"], separators=(",", ":"))
 
 
-async def async_write_out(hass: HomeAssistant, document: dict[str, Any]) -> dict[str, Any]:
-    """`document` for a panel: itself when it holds nothing to write out; a WriteOutError says why it can't be."""
-    if not needs_writing(document):
+async def async_write_out(hass: HomeAssistant, document: dict[str, Any], strict: bool = False) -> dict[str, Any]:
+    """`document` for a panel: itself when it holds nothing to write out; a WriteOutError says why it can't be. One that
+    only has paint on its nodes goes as it is where that can't be moved (it draws without it), unless `strict`."""
+    needed = needs_writing(document)
+    if not needed and not painted(document):
         return document
+    try:
+        return await _async_written(hass, document)
+    except WriteOutError as err:
+        if needed or strict:
+            raise
+        _LOGGER.warning("%s: colours or fonts written on its elements are not drawn: %s", document.get("id"), err)
+        return document
+
+
+async def _async_written(hass: HomeAssistant, document: dict[str, Any]) -> dict[str, Any]:
     try:
         async with hass.data.setdefault(WRITING, asyncio.Lock()):  # one engine's memory at a time
             await async_process_requirements(hass, DOMAIN, [REQUIREMENT])

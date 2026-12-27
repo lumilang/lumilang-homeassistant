@@ -99,6 +99,7 @@
     "assist.try_note": "Under the panel preview of an assistant's version: the values drawn are the samples the assistant sent, else the current values of the person's home entities.",
     "link.shares_summary": "One line above the Create button on the Connect your own AI page; {domains} is a comma-separated list of Home Assistant domain ids (light, sensor) and stays as is.",
     "link.change": "Opens the boxes that choose what the assistant link shares.",
+    "link.change.connected": "Under the opened boxes, only while an assistant is connected: the choice does not reach a connection that exists.",
     "cai.client.claude": "A tab naming the assistant product; a product name, keep it.",
     "cai.client.chatgpt": "A tab naming the assistant product; a product name, keep it.",
     "cai.client.other": "A tab for any other MCP-capable assistant. One word.",

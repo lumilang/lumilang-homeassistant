@@ -132,7 +132,7 @@ def _sequence(hass: HomeAssistant, domain: str, entity_id: str) -> Any:
     return getattr(script, "sequence", None) or []
 
 
-_NESTED = ("sequence", "then", "else", "default", "choose", "repeat", "parallel")
+NESTED = ("sequence", "then", "else", "default", "choose", "repeat", "parallel")
 
 
 def _reached(hass: HomeAssistant, step: Any, seen: frozenset[str]) -> set[str]:
@@ -158,7 +158,7 @@ def _reached(hass: HomeAssistant, step: Any, seen: frozenset[str]) -> set[str]:
         else:
             on_device = er.async_entries_for_device(registry, str(step[ATTR_DEVICE_ID]))
             found |= {e.entity_id for e in on_device if asks(hass, e.entity_id)}
-    for key in _NESTED:
+    for key in NESTED:
         found |= _reached(hass, step.get(key), seen)
     return found
 
@@ -167,16 +167,16 @@ _ENTITY = re.compile(r"(?<![\w.])[a-z_][a-z0-9_]*\.[a-z0-9_]+(?![\w.(])")
 _PLACES = (ATTR_DEVICE_ID, ATTR_AREA_ID, ATTR_FLOOR_ID, ATTR_LABEL_ID)
 
 
-def _named(hass: HomeAssistant, value: Any, aims: bool = False) -> list[str]:
+def named(hass: HomeAssistant, value: Any, aims: bool = False) -> list[str]:
     """The entities a call's data names: under `entity_id` (`aims`) anywhere in the text, a template's included; under
     any other key where the value, or a key, is one entity's id and nothing else (a script's field, a scene's list)."""
     if isinstance(value, dict):
         out = []
         for key, inner in value.items():
-            out += _named(hass, key) + _named(hass, inner, aims or key == ATTR_ENTITY_ID)
+            out += named(hass, key) + named(hass, inner, aims or key == ATTR_ENTITY_ID)
         return out
     if isinstance(value, (list, tuple, set)):
-        return [e for inner in value for e in _named(hass, inner, aims)]
+        return [e for inner in value for e in named(hass, inner, aims)]
     if not isinstance(value, (str, Template)):
         return []
     registry = er.async_get(hass)
@@ -205,7 +205,7 @@ def called(
     if domain == DOMAIN:
         return {}  # its own services act on panels; the entities in one are what a screen shows
     target, data = target if isinstance(target, (dict, Template)) else {}, data if isinstance(data, dict) else {}
-    ids = [*_named(hass, target, isinstance(target, Template)), *_named(hass, data)]
+    ids = [*named(hass, target, isinstance(target, Template)), *named(hass, data)]
     aimed = [part for part in (target, data) if isinstance(part, dict)]
     if any(ENTITY_MATCH_ALL in map(str.lower, _texts(part.get(ATTR_ENTITY_ID))) for part in aimed):
         ids += [e for e in hass.states.async_entity_ids() if _serves(hass, domain, e)]

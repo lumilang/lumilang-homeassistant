@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import type { Design, Panel } from "../api/types";
+import type { Design, Panel, ScreenFile } from "../api/types";
 import { useApp } from "../context";
 import type { T } from "../i18n";
 import { Dialog } from "../ui/Dialog";
@@ -56,7 +56,7 @@ export function useIssueTitle(): (a: NonNullable<Panel["attention"]>[number]) =>
 export function PanelRow({ p, designs, onChange, onRemove, device }: { p: Panel; designs: Design[]; onChange: () => void; onRemove?: () => void; device?: boolean }) {
   const { t, hass } = useApp();
   const lang = hass.locale?.language ?? hass.language;
-  const design = designs.find((d) => d.id === p.design_id)?.name;
+  const design = p.file ? screenName(p.file) : designs.find((d) => d.id === p.design_id)?.name;
   const why = useIssueTitle();
   return (
     <div class="prow2">
@@ -81,28 +81,42 @@ export function PanelRow({ p, designs, onChange, onRemove, device }: { p: Panel;
   );
 }
 
+/** A screen file's name as a person reads it: without its folder's endings. */
+export const screenName = (file: string) => file.replace(/\.(lumi\.json|lumi\.xml|yaml)$/, "");
+
+const FROM = { assistant: "panel.pick_kept", store: "panel.pick_store", file: "panel.pick_file" } as const;
+
 /** A panel may be removed while it isn't online; a browser's (virtual) panel always may (seen.py `removal_refusal`). */
 export const removable = (p: Panel) => Boolean(p.virtual) || p.status !== "online";
 
-/** Which design a panel shows: one of them, its room's devices, or (`onPick`) devices the user picks for it in a new one. */
+/** Which design a panel shows: one of them, a screen file (one kept from an assistant), its room's devices, or (`onPick`) devices the user picks for it in a new one. */
 export function ChangeDesign({ panel, designs, onClose, onPick }: { panel: Panel; designs: Design[]; onClose: () => void; onPick?: () => void }) {
   const { t, api, toast } = useApp();
   const title = t("panel.pick_title", { panel: panel.name });
+  const [files, setFiles] = useState<ScreenFile[]>([]);
+  useEffect(() => { api.listScreens?.().then(setFiles).catch(() => {}); }, []);
+  const show = async (put: () => Promise<unknown>) => {
+    try {
+      await put();
+      onClose();
+    } catch (e: any) {
+      toast(t("common.error", { reason: e?.message ?? String(e) }));
+    }
+  };
+  const design = panel.file ? null : panel.design_id ?? "";
   return (
     <Dialog title={title} onClose={onClose}>
       <div class="findings" role="listbox" aria-label={title}>
         {[{ id: "", name: t("panel.pick_room") }, ...designs].map((d) => (
-          <button class="finding" role="option" aria-selected={(panel.design_id ?? "") === d.id} onClick={async () => {
-            try {
-              if (d.id) await api.assign(d.id, [panel.panel_id]);
-              else await api.unassign([panel.panel_id]);
-              onClose();
-            } catch (e: any) {
-              toast(t("common.error", { reason: e?.message ?? String(e) }));
-            }
-          }}>
-            <Icon name={(panel.design_id ?? "") === d.id ? "check-circle" : "tablet-dashboard"} />
+          <button class="finding" role="option" aria-selected={design === d.id} onClick={() => show(() => (d.id ? api.assign(d.id, [panel.panel_id]) : api.unassign([panel.panel_id])))}>
+            <Icon name={design === d.id ? "check-circle" : "tablet-dashboard"} />
             <span>{d.name}</span>
+          </button>
+        ))}
+        {files.map(({ file, origin }) => (
+          <button class="finding" role="option" aria-selected={panel.file === file} onClick={() => show(() => api.assignScreen!(file, [panel.panel_id]))}>
+            <Icon name={panel.file === file ? "check-circle" : "tablet-dashboard"} />
+            <span><span>{screenName(file)}</span><small class="fine" style={{ display: "block" }}>{t(FROM[origin])}</small></span>
           </button>
         ))}
         {onPick && (

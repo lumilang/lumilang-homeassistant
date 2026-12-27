@@ -18,7 +18,7 @@ from homeassistant.components import websocket_api
 from homeassistant.core import Context, HomeAssistant, callback
 import voluptuous as vol
 
-from . import assistant_document, catalog, display as displays, messages, stamps, theme as looks
+from . import assistant_document, catalog, controls, display as displays, messages, stamps, theme as looks
 from .assist_history import HISTORY, listed
 from .bindings import BindingSet, implied, numeric_keys, parse_bindings
 from .const import DOMAIN
@@ -53,7 +53,8 @@ class _Document:
         except (AttributeError, TypeError):  # a document the cloud drew but this Home Assistant cannot read
             keys = set()
         # A camera's picture wins too: the cloud, which never has it, could only draw a stand-in.
-        implied_here = parse_bindings(self.hass, implied(self.hass, keys, numeric_keys(document)))
+        follows = {**controls.shown_by(self.hass, document), **implied(self.hass, keys, numeric_keys(document))}
+        implied_here = parse_bindings(self.hass, follows)
         live = [b for b in implied_here if b.camera or b.key not in self.entry_state]
         self._bindings = BindingSet(self.hass, live, self._bound_changed, (display.w, display.h))
         self.state = {**self.entry_state, **self._bindings.async_start()}
