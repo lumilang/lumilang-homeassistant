@@ -58,7 +58,7 @@ export function Picker({ anchor, onPick, onClose, domainFirst, fits, move, widge
       <div id="df-pick-list" role="listbox">
         {widgets && PROPOSED.filter((k) => !q.trim() || t(`setup.tile.${k}` as Key).toLowerCase().includes(q.trim().toLowerCase())).map((k) => (
           <div role="option" aria-selected={false} class="prow" onPointerDown={(e) => e.preventDefault()} onClick={() => onPick(`${TILE}${k}`)}>
-            <span class="ei"><Icon name={k === "clock" ? "clock-outline" : "lightning-bolt"} /></span>
+            <span class="ei"><Icon name={k === "clock" ? "clock-outline" : "flash"} /></span>
             <span class="t"><div>{t(`setup.tile.${k}` as Key)}</div><small>{t("editor.widget")} · {t(`setup.tile.${k}.sub` as Key)}</small></span>
           </div>
         ))}
