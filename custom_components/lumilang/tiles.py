@@ -766,7 +766,7 @@ def _card_rail(key: str, fill: Any, closes: bool = False) -> dict[str, Any]:
     """Home Assistant's slider: filled up to its grip, which stays in sight at the low end. `closes`: a blind's,
     filled as far as the blind covers the window."""
     share = f"(hi - {key}) * 100 / (hi - lo)" if closes else f"({key} - lo) * 100 / (hi - lo)"
-    least = cmp(key, "==", "hi" if closes else "lo")
+    least = cmp(key, ">=", "hi") if closes else cmp(key, "<=", "lo")
     part = {"set": key, "min": {"param": "lo"}, "max": {"param": "hi"}, "step": {"param": "step"}}
     grip = {"type": "box", "class": ["grip", pick(least, "grip_low")]}
     filled = {"type": "row", "class": [fill, pick(least, "low")], "height": "fill", "justify": "end", "align": "center"}
@@ -784,8 +784,8 @@ def _card_rail(key: str, fill: Any, closes: bool = False) -> dict[str, Any]:
 
 
 # A level in words follows the finger: `lvl` is what the slider shows, `pct` the percent sign as the language sets it.
-_LEVEL = "{live > 0 && lvl > 0 ? lvl : ''}{live > 0 && lvl > 0 ? pct : txt}"
-_POSITION = "{lvl > 0 ? word : txt}{lvl > 0 ? ' · ' : ''}{lvl > 0 ? lvl : ''}{lvl > 0 ? pct : ''}"
+_LEVEL = "{live > 0 && lvl > 0 ? fixed(lvl, 0) : ''}{live > 0 && lvl > 0 ? pct : txt}"
+_POSITION = "{lvl > 0 ? word : txt}{lvl > 0 ? ' · ' : ''}{lvl > 0 ? fixed(lvl, 0) : ''}{lvl > 0 ? pct : ''}"
 
 
 # The setpoint, its decimals fixed by `step` so the number keeps its place (SPEC.md UI-7); the state line says °C.
