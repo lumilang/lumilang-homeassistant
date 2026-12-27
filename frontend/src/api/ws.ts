@@ -3,7 +3,7 @@ import type { Hass, HassConnection } from "../hass";
 import { translator } from "../i18n";
 import { boardsIn, boardsOut } from "../model/boards";
 import type { Offer, Wiring } from "../model/wiring";
-import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenFile, type PreviewBundle, type SaveResult, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type DocCheck, type PublishPreview, type PublishResult } from "./types";
+import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenFile, type PreviewBundle, type SaveResult, type SignIn, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type DocCheck, type PublishPreview, type PublishResult } from "./types";
 
 const T = "lumilang/";
 
@@ -73,6 +73,7 @@ export function wsApi(hass: () => Hass): Api {
     store: () => call<StoreList>("designs/store"),
     storeDocument: async (version) => (await call<{ document: unknown }>("designs/store_document", { version })).document,
     storeInstall: ({ item, version, panelId, name, mapping }) => call<StoreInstall>("designs/store_install", { item, version, panel_id: panelId, name, ...(mapping ? { mapping } : {}) }),
+    storeUse: async (url) => void (await call("store/use", url ? { url } : {})),
     storeList: (query) => call<StorePage>("store/list", Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined && v !== "" && v !== false))),
     storeItem: (item, share) => call<StoreItemDetail>("store/item", { item, ...(share ? { share } : {}) }),
     storeRate: ({ item, stars, comment }) => call<MyRating>("store/rate", { item, stars, ...(comment ? { comment } : {}) }),
@@ -126,6 +127,7 @@ export function wsApi(hass: () => Hass): Api {
     about: () => call<About>("about"),
     account: () => call<Account | null>("account"),
     unlinkAccount: async () => void (await call("account/unlink")),
+    accountSignIn: (flow_id) => call<SignIn>("account/sign_in", flow_id ? { flow_id } : {}),
     linkStatus: () => call<LinkStatus>("link/status"),
     linkPreview: (design_id, consent) => call<LinkPreview>("link/preview", { design_id, ...(consent ? { consent } : {}) }),
     linkCreate: (design_id, consent, accepted, how) => call("link/create", { design_id, consent, accepted, ...(how ?? {}) }),

@@ -3100,5 +3100,10 @@
     "sha": "1e16171c3be5",
     "review": "machine",
     "by": "claude"
+  },
+  "exceptions.store_address_invalid.message": {
+    "sha": "12d370574c34",
+    "review": "machine",
+    "by": "agent"
   }
 }

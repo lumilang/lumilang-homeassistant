@@ -3,6 +3,7 @@
  * lasts until it is revoked. A trial link needs no account and always expires.
  * The person sees exactly what either would share and accepts it. The assistant only reads that list and asks for
  * checks; it never makes Home Assistant act.  @req HA-80 */
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Assistant, ClaimSource, DeadLink, LinkConsent, LinkPreview, LinkStatus } from "../api/types";
 import { useApp } from "../context";
@@ -10,11 +11,7 @@ import { formatTime, useDomainTitles } from "../hass";
 import { Claim } from "./Claim";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
-
-/** Where Home Assistant's own pages open the LumiLang flow, so signing in is a button and not an errand. */
-export const SIGN_IN_HREF = "/config/integrations/dashboard/add?domain=lumilang";
-/** Where Home Assistant asks for a sign-in that has ended: adding the account again is refused while it is there. */
-export const SIGN_IN_AGAIN_HREF = "/config/integrations/integration/lumilang";
+import { SignInButton } from "./SignIn";
 
 /** How often the list is read again while a connection waits for its assistant or for its end. */
 const WATCH_MS = 4000;
@@ -120,8 +117,13 @@ export type Choice = Partial<LinkConsent> | undefined;
  * Signing in and connecting, the trial link beneath it, what it shares, and every connected assistant with its Revoke.
  * `designId` null: the assistant starts on an empty page (Connect your own AI's page offers no design to edit).
  */
-export function LinkPanel({ designId, howTo = true, compact = false, onStatus, made: heldMade, onMade, choice: heldChoice, onChoice }: {
+export function LinkPanel({ designId, howTo = true, compact = false, path = false, waitingHelp, connectedHelp, onStatus, made: heldMade, onMade, choice: heldChoice, onChoice }: {
   designId: string | null;
+  /** One path, one action at a time (sign in → connect → waiting → connected), every other option behind "More
+   * options": the Connect your own AI page. `waitingHelp` and `connectedHelp` are the page's words for those states. */
+  path?: boolean;
+  waitingHelp?: ComponentChildren;
+  connectedHelp?: ComponentChildren;
   /** The MCP server address and the step per assistant; false where the page around it gives them. */
   howTo?: boolean;
   /** What it shares as one line, the boxes behind "Change what it shares": the page leads with Connect, not the list. */
@@ -239,12 +241,137 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
       </details>
     </div>
   );
-  return (
-    <div class="link-panel">
+  const warnings = (
+    <>
       {status?.insecure && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("link.address_insecure")}</span></div>}
       {status?.unusable && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("link.address_missing")}</span></div>}
       {status?.account_elsewhere && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("link.account_elsewhere")}</span></div>}
       {status?.identity?.renewed?.why === "restored" && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("link.identity.restored", { time: new Date(status.identity.renewed.at * 1000).toLocaleString() })}</span></div>}
+    </>
+  );
+  const trialAddress = made?.kind === "trial" && (
+    <>
+      <McpAddress address={made.url} trial expires={made.expires_at} />
+      <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("link.warn_url")}</span></div>
+    </>
+  );
+  const list = (rows: Assistant[]) => (
+    <>
+      {rows.map((it) => (
+        <AssistantRow key={it.id} it={it} onRevoke={() => revoke(it.id)} onMove={api.linkMove ? () => move(it.id) : null} onCatchUp={() => catchUp(it.id)}
+          onClaim={api.claimReview ? () => setClaiming({ link_id: it.id }) : null} />
+      ))}
+      {status?.ending?.map((it) => (
+        <li key={it.id} class="link-row">
+          <span class="grow"><Named it={it} /> <span class="chip warn">{t("link.ending")}</span><p class="muted">{t("link.ending.why")}</p></span>
+        </li>
+      ))}
+    </>
+  );
+  const unknown = !!status?.unknown?.length && (
+    <div role="note">
+      <p>{t("link.unknown", { n: status.unknown_count ?? status.unknown.length })}</p>
+      <ul class="plain">
+        {status.unknown.map((it) => (
+          <li key={it.id} class="link-row"><span class="grow"><Named it={it} /></span><button class="btn text" onClick={() => revoke(it.id)}>{t("link.revoke")}</button></li>
+        ))}
+      </ul>
+      {(status.unknown_count ?? 0) > status.unknown.length && <p class="muted">{t("link.unknown.more", { n: status.unknown_count! - status.unknown.length })}</p>}
+    </div>
+  );
+  const claimField = api.claimReview && (
+    <div class="fld">
+      <label for="df-claim-url">{t("claim.from_url")}</label>
+      <input id="df-claim-url" value={pasted} onInput={(e) => setPasted((e.target as HTMLInputElement).value)} />
+      <button class="btn text" disabled={!pasted.trim()} onClick={() => setClaiming({ url: pasted.trim() })}>{t("claim.review")}</button>
+    </div>
+  );
+  const identity = status?.identity?.kind === "installation" && api.linkResetIdentity && (
+    <details class="link-identity">
+      <summary>{t("link.identity.name")}</summary>
+      <p>{t("link.identity.what")}</p>
+      {status.identity.renewed?.why === "reset" && <p class="muted">{t("link.identity.was_reset", { time: new Date(status.identity.renewed.at * 1000).toLocaleString() })}</p>}
+      <button class={`btn ${confirming ? "" : "text"}`} disabled={busy} onClick={resetIdentity}><Icon name="account" />{t(confirming ? "link.identity.confirm" : "link.identity.renew")}</button>
+    </details>
+  );
+
+  if (path) {
+    // One step is the one to take now; a step that is done is one line with a tick; the rest waits under More options.
+    const connected = open.filter((a) => !waits(a));
+    const toConnect = !!signedIn && !waiting && !connected.some((a) => a.kind === "account");
+    const sees = shown?.domains.filter((d) => d.ticked).reduce((n, d) => n + d.count, 0) ?? 0;
+    const consentLine = shown && (
+      <details class="link-consent">
+        <summary>{t("path.sees", { n: sees })} <span class="link-change">{t("link.change")}</span></summary>
+        {boxes(shown, { ...shown.consent, ...consent })}
+      </details>
+    );
+    return (
+      <div class="link-panel link-path">
+        {warnings}
+        {signedIn ? (
+          <p class="link-done" role="status"><Icon name="check" />{t("link.signed_in", { name: signedIn.name ?? "?" })}</p>
+        ) : (
+          <div class="link-now">
+            {account === "signed_out" ? <p role="status">{t("link.sign_in_ended")}</p>
+              : account ? <p role="status">{t("link.sign_in_unsure")} <button class="btn text" onClick={refresh}>{t("link.sign_in_check")}</button></p>
+              : <p>{t("path.sign_in")}</p>}
+            {account !== "unreachable" && <SignInButton label={t(account === "signed_out" ? "link.sign_in_again" : "link.sign_in")} onDone={refresh} />}
+          </div>
+        )}
+        {toConnect && (
+          <div class="link-now">
+            {consentLine}
+            <button class="btn" disabled={busy || !current || full} onClick={() => create("account")}><Icon name="link-variant" />{t("link.connect")}</button>
+          </div>
+        )}
+        {waiting && (
+          <div class="link-now">
+            <p role="status">{waiting.expires_at ? t("path.waiting", { time: formatTime(hass, waiting.expires_at * 1000) }) : t("path.waiting_open")}</p>
+            {waitingHelp}
+            <button class="btn text" onClick={() => revoke(waiting.id)}>{t("common.cancel")}</button>
+          </div>
+        )}
+        {connected.length > 0 && (
+          <div class="link-now">
+            <p class="link-done" role="status"><Icon name="check" />{connected[0].name ? t("path.connected", { name: connected[0].name }) : t("path.connected_nameless")}</p>
+            {connectedHelp}
+          </div>
+        )}
+        {trialAddress}
+        {made?.kind === "trial" && !waiting && !connected.some((a) => a.kind === "trial") && waitingHelp}
+        {unknown /* connections nobody here made: shown whenever there are any, to be revoked */}
+        <details class="link-more">
+          <summary>{t("path.more")}</summary>
+          {!toConnect && consentLine}
+          {signedIn && !toConnect && !waiting && !full && (
+            <button class="btn text" disabled={busy || !current} onClick={() => create("account")}><Icon name="link-variant" />{t("link.connect_another")}</button>
+          )}
+          <section class="link-trial">
+            <h4>{t("link.trial.title")}</h4>
+            <p class="muted">{t("link.trial.body")}</p>
+            {!signedIn && <p class="muted">{t("link.identity.consent")}</p>}
+            <button class="btn text" disabled={busy || !current || full} onClick={() => create("trial")}><Icon name="link-variant" />{t("link.trial.create")}</button>
+          </section>
+          {(connected.length > 0 || !!status?.ending?.length) && (
+            <section class="link-list" aria-labelledby="df-link-list">
+              <h4 id="df-link-list">{t("link.list")}</h4>
+              <ul class="plain">{list(connected) /* the waiting one is the step above, with its Cancel */}</ul>
+            </section>
+          )}
+          {full && <p class="muted" role="status">{t("link.full", { n: status?.max ?? 4 })}</p>}
+          {claimField}
+          {identity}
+        </details>
+        {claiming && <Claim source={claiming} onClose={() => setClaiming(null)} onDone={() => { setPasted(""); refresh(); }} />}
+        {error && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{error}</span></div>}
+      </div>
+    );
+  }
+
+  return (
+    <div class="link-panel">
+      {warnings}
 
       {designId !== null && (
         <div class="fld">
@@ -263,14 +390,14 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
         ) : account === "signed_out" ? (
           <>
             <p role="status">{t("link.sign_in_ended")}</p>
-            <a class="btn" href={SIGN_IN_AGAIN_HREF} target="_top"><Icon name="account" />{t("link.sign_in_again")}</a>
+            <SignInButton label={t("link.sign_in_again")} onDone={refresh} />
           </>
         ) : account ? (
           <p role="status">{t("link.sign_in_unsure")} <button class="btn text" onClick={refresh}>{t("link.sign_in_check")}</button></p>
         ) : (
           <>
             <p class="muted">{t("link.sign_in_why")}</p>
-            <a class="btn" href={SIGN_IN_HREF} target="_top"><Icon name="account" />{t("link.sign_in")}</a>
+            <SignInButton label={t("link.sign_in")} onDone={refresh} />
           </>
         )}
         {shown && compact && <p class="link-sum"><Icon name="information-outline" /><span>{t("link.shares_summary", { n: shown.domains.filter((d) => d.ticked).reduce((n, d) => n + d.count, 0), domains: shown.domains.filter((d) => d.ticked).map((d) => domainTitle(d.domain)).join(", ") })} {t("link.shares_later")}</span></p>}
@@ -296,12 +423,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
         </div>
       </details>
       {/* Outside the fold: a trial link is shown once, so collapsing the section must not take it away. */}
-      {made?.kind === "trial" && (
-        <>
-          <McpAddress address={made.url} trial expires={made.expires_at} />
-          <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("link.warn_url")}</span></div>
-        </>
-      )}
+      {trialAddress}
 
       {shown && (
         <details class="link-more" open={!compact}>
@@ -326,46 +448,13 @@ export function LinkPanel({ designId, howTo = true, compact = false, onStatus, m
       <section class="link-list" aria-labelledby="df-link-list">
         <h3 id="df-link-list">{t("link.list")}</h3>
         {open.length === 0 && !status?.ending?.length ? <p class="muted">{t("link.list.none")}</p> : (
-          <ul class="plain">
-            {open.map((it) => (
-              <AssistantRow key={it.id} it={it} onRevoke={() => revoke(it.id)} onMove={api.linkMove ? () => move(it.id) : null} onCatchUp={() => catchUp(it.id)}
-                onClaim={api.claimReview ? () => setClaiming({ link_id: it.id }) : null} />
-            ))}
-            {status?.ending?.map((it) => (
-              <li key={it.id} class="link-row">
-                <span class="grow"><Named it={it} /> <span class="chip warn">{t("link.ending")}</span><p class="muted">{t("link.ending.why")}</p></span>
-              </li>
-            ))}
-          </ul>
+          <ul class="plain">{list(open)}</ul>
         )}
-        {!!status?.unknown?.length && (
-          <div role="note">
-            <p>{t("link.unknown", { n: status.unknown_count ?? status.unknown.length })}</p>
-            <ul class="plain">
-              {status.unknown.map((it) => (
-                <li key={it.id} class="link-row"><span class="grow"><Named it={it} /></span><button class="btn text" onClick={() => revoke(it.id)}>{t("link.revoke")}</button></li>
-              ))}
-            </ul>
-            {(status.unknown_count ?? 0) > status.unknown.length && <p class="muted">{t("link.unknown.more", { n: status.unknown_count! - status.unknown.length })}</p>}
-          </div>
-        )}
+        {unknown}
       </section>
 
-      {api.claimReview && (
-        <div class="fld">
-          <label for="df-claim-url">{t("claim.from_url")}</label>
-          <input id="df-claim-url" value={pasted} onInput={(e) => setPasted((e.target as HTMLInputElement).value)} />
-          <button class="btn text" disabled={!pasted.trim()} onClick={() => setClaiming({ url: pasted.trim() })}>{t("claim.review")}</button>
-        </div>
-      )}
-      {status?.identity?.kind === "installation" && api.linkResetIdentity && (
-        <details class="link-identity">
-          <summary>{t("link.identity.name")}</summary>
-          <p>{t("link.identity.what")}</p>
-          {status.identity.renewed?.why === "reset" && <p class="muted">{t("link.identity.was_reset", { time: new Date(status.identity.renewed.at * 1000).toLocaleString() })}</p>}
-          <button class={`btn ${confirming ? "" : "text"}`} disabled={busy} onClick={resetIdentity}><Icon name="account" />{t(confirming ? "link.identity.confirm" : "link.identity.renew")}</button>
-        </details>
-      )}
+      {claimField}
+      {identity}
       {claiming && <Claim source={claiming} onClose={() => setClaiming(null)} onDone={() => { setPasted(""); refresh(); }} />}
       {error && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{error}</span></div>}
     </div>

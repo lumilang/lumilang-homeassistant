@@ -481,7 +481,12 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
     # --- by hand -------------------------------------------------------------
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Panels waiting to be added first, picked with one click; the menu when there are none."""
+        """Panels waiting to be added first, picked with one click; the menu when there are none. The Displays page's
+        sign-in button starts here too, and goes straight to the account's device grant at the hub's address."""
+        if self.context.get(account.SIGN_IN):
+            from .link import hub_address  # here: at load, link's imports reach this module
+
+            return await self.async_step_link({account.CONF_URL: hub_address(self.hass)})
         await self._async_waiting()
         if self._choices():
             self._other = True
@@ -619,7 +624,7 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
-        if user_input is not None:
+        if user_input is not None or self.context.get(account.SIGN_IN):  # the button was the confirmation
             if await self._async_start(self._get_reauth_entry().data[account.CONF_URL]):
                 return await self.async_step_link_wait()
             errors["base"] = "cannot_connect"
