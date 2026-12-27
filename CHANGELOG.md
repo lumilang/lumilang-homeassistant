@@ -2,7 +2,7 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release lists **Action required** first.
 
-## Unreleased
+## 0.4.1 — 2026-12-27
 
 ### Action required
 - A panel's *Brightness* now runs from 1 to 100, the levels the panel takes. An automation of your own that sets it to 0 stops at that step; use 1 for the darkest level. The *Motion wakes a panel* blueprint raises a saved 0 to 1 by itself.
