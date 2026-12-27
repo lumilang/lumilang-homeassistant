@@ -269,6 +269,7 @@ async def test_a_blinds_slider_fills_as_home_assistants(home: HomeAssistant, has
     _, doc, state = await _opened(home, hass_ws_client, "blinds", "cover.front")
     rail = next(n for n in _nodes(doc["components"]) if n.get("id") == "lvl")
     assert rail["drag"]["x"]["direction"] == "to-left" and "hi - lvl" in rail["children"][0]["width"]
+    assert "{lvl >= hi ? 'low' : ''}" in rail["children"][0]["class"]  # a value beside a name, not the word "hi"
     assert state["t0.lvl"] == 40
 
 

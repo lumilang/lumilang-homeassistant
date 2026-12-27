@@ -766,7 +766,7 @@ def _card_rail(key: str, fill: Any, closes: bool = False) -> dict[str, Any]:
     """Home Assistant's slider: filled up to its grip, which stays in sight at the low end. `closes`: a blind's,
     filled as far as the blind covers the window."""
     share = f"(hi - {key}) * 100 / (hi - lo)" if closes else f"({key} - lo) * 100 / (hi - lo)"
-    least = cmp(key, ">=", "hi") if closes else cmp(key, "<=", "lo")
+    least = Expr(f"{key} >= hi" if closes else f"{key} <= lo")
     part = {"set": key, "min": {"param": "lo"}, "max": {"param": "hi"}, "step": {"param": "step"}}
     grip = {"type": "box", "class": ["grip", pick(least, "grip_low")]}
     filled = {"type": "row", "class": [fill, pick(least, "low")], "height": "fill", "justify": "end", "align": "center"}
