@@ -483,7 +483,7 @@ async def test_what_does_nothing_is_dimmed_and_says_so_when_tapped(  # HA-144
     assert asked["id"] == "ha.ask" and "Connect this button" in json.dumps(asked) and len(ran(calls)) == before
 
 
-async def test_a_label_of_many_placeholders_is_read_at_once(hass):  # HA-145
+async def test_a_long_label_is_read(hass):  # HA-145
     text = "Rooms " + " ".join(f"{{t{n}}} °C" for n in range(8000))
     started = time.monotonic()
     keys, _ = connect_hints.read({"lumilang": 1, "root": {"type": "label", "id": "all", "text": text}})

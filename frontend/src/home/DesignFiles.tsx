@@ -88,7 +88,7 @@ export function ImportDialog({ onClose, onDone, onScreen }: { onClose: () => voi
         <input id="df-imp-file" type="file" accept=".yaml,.yml,.json,.xml,application/yaml,text/yaml,application/json,text/xml"
           onChange={(e) => pick((e.target as HTMLInputElement).files?.[0] ?? null)} />
       </div>
-      {file && (
+      {file && !/\.lumi\.(json|xml)$/i.test(file.name) && (
         <div class="fld">
           <label for="df-imp-name">{t("design.import_name")}</label>
           <input id="df-imp-name" value={name} maxLength={60} onInput={(e) => setName((e.target as HTMLInputElement).value)} />

@@ -89,7 +89,7 @@ def read(document: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str,
 
         def one(node: dict[str, Any], near: str, prefix: str) -> None:
             text = node.get("text")
-            own = _words(text)  # once a node: a label may hold thousands of placeholders
+            own = _words(text)
             if isinstance(text, str):
                 for holder in _HOLDER.finditer(text):
                     if m := re.match(r"\{\s*([A-Za-z_][\w.]*)", holder[0]):

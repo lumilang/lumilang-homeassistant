@@ -92,6 +92,7 @@ function relay(conn, id, type, session) {
                     session.status = ev.status;   // a live view's state (virtual.py mirror_status)
                     session.hold.status?.(ev.status);
                 } else {
+                    heard(session, ev.leaf.slice(3), ev.payload);
                     onMessage(ev.leaf.slice(3), ev.payload);
                 }
             }, { type, panel_id: id }, { resubscribe: false });
@@ -109,6 +110,60 @@ function relay(conn, id, type, session) {
             if (u) u().catch(() => {});
         },
     };
+}
+
+/* The document on the glass and the page it shows: what a swipe needs to know. */
+function heard(session, leaf, text) {
+    if (leaf !== "lumilang/doc" && leaf !== "lumilang/state" && leaf !== "lumilang/patch") return;
+    let v = null;
+    try { v = text ? JSON.parse(text) : null; } catch { return; }
+    const screen = session.screen ??= { doc: null, page: 0 };
+    if (leaf === "lumilang/doc") screen.doc = v;
+    else if (typeof v?.page === "number") screen.page = v.page;
+}
+
+/* A sideways drag turns the page of a screen that claims the swipe, as a panel's own system layer does: the renderer has
+ * none. Not from a control that owns its drag (`"gesture": "exclude"`: a slider, a knob) or a sideways scroller. */
+const CLAIM_SHARE = 0.04, TURN_SHARE = 0.25, FLING_SHARE = 0.6;   // of the glass's width; the last one a second
+export function swipeStart(session, nodes, w, x, y, at) {
+    const act = session?.screen?.doc?.on?.swipe;
+    if (!act?.left && !act?.right) return null;
+    const owned = nodes.some((n) => x >= n.x && x < n.x + n.w && y >= n.y && y < n.y + n.h
+        && (n.gesture === "exclude" || ((n.depth ?? 1) > 0 && n.type !== "label" && /x/.test(n.scroll ?? ""))));
+    return owned ? null : { x, y, at, w, claimed: false, dropped: false };
+}
+
+/* True from the moment the drag is the page's: the document's press is over then. */
+export function swipeMove(s, x, y) {
+    if (!s || s.dropped) return false;
+    const dx = Math.abs(x - s.x), dy = Math.abs(y - s.y), claim = s.w * CLAIM_SHARE;
+    if (!s.claimed && dy >= claim && dy > dx) s.dropped = true;
+    else if (dx >= claim && dx > dy) s.claimed = true;
+    return s.claimed;
+}
+
+/* "left" or "right" where the released drag turns the page, else null. */
+export function swipeEnd(s, x, at) {
+    if (!s?.claimed) return null;
+    const dx = x - s.x, speed = (Math.abs(dx) / Math.max(at - s.at, 1)) * 1000;
+    if (Math.abs(dx) < s.w * TURN_SHARE && !(speed >= s.w * FLING_SHARE && Math.abs(dx) >= s.w * 2 * CLAIM_SHARE)) return null;
+    return dx < 0 ? "left" : "right";
+}
+
+/* The document's own swipe: the page it sets itself, shown at once, and its verb said, as a panel does both. */
+export function swipeTurn(session, panel, dir, emit) {
+    const screen = session.screen, act = screen.doc.on.swipe[dir];
+    const verb = typeof act === "string" ? act : act?.emit;
+    const m = /^\{floor\(page\) (>=|<=) (\d+) \? (\d+) : floor\(page\) [+-] 1\}$/.exec(act?.set?.page ?? "");
+    let said = {};
+    if (m) {
+        const k = Math.floor(screen.page);
+        const to = m[1] === ">=" ? (k >= +m[2] ? +m[3] : k + 1) : (k <= +m[2] ? +m[3] : k - 1);
+        screen.page = to;
+        panel.receive("lumilang/patch", JSON.stringify({ page: to }));
+        said = { from: "page", value: to };
+    }
+    if (typeof verb === "string") emit(JSON.stringify({ doc: screen.doc.id ?? "", v: verb, ...said }));
 }
 
 /* The zoom that shows a w x h screen in aw x ah px: a whole number where that wastes little room (crisp pixels), else
@@ -243,6 +298,20 @@ class Screen extends HTMLElement {
             if (e.type === "pointerdown") this._canvas.setPointerCapture(e.pointerId);   // the release comes here too
             const r = this._canvas.getBoundingClientRect();
             const at = [(e.clientX - r.left) * this._canvas.width / r.width, (e.clientY - r.top) * this._canvas.height / r.height];
+            if (e.type === "pointerdown") {
+                this._drag = swipeStart(this._session, this._panel.tree?.() ?? [], this._canvas.width, ...at, e.timeStamp);
+            } else if (this._drag?.claimed || swipeMove(this._drag, ...at)) {
+                if (this._held) {   // the press is taken from the document: off the glass, never a click
+                    this._held = null;
+                    this._panel.touch(-1000, -1000, true);
+                    this._panel.touch(-1000, -1000, false);
+                }
+                if (down) return;
+                const dir = e.type === "pointerup" && swipeEnd(this._drag, at[0], e.timeStamp);
+                this._drag = null;
+                if (dir) swipeTurn(this._session, this._panel, dir, (payload) => this._say_up("lumilang/emit", payload));
+                return;
+            }
             this._held = down ? at : null;
             this._panel.touch(...at, down);
         };
@@ -259,6 +328,11 @@ class Screen extends HTMLElement {
                 if (now && (now.w !== this._shown.w || now.h !== this._shown.h)) this._start();
             }, 500);
         });
+    }
+
+    _say_up(leaf, payload) {
+        const s = this._session;
+        s.conn.sendMessagePromise({ type: WS.publish, panel_id: s.id, leaf: `up/${leaf}`, payload, retain: false }).catch(() => {});
     }
 
     /* "live" (a live view as a page), "intro" (this browser is no panel yet), "panel" (it is one), or null (a dashboard card). */

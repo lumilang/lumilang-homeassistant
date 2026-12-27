@@ -18,6 +18,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - An assistant is told which buttons would do nothing, so that it can repair them, and which panel sizes you have. A panel's name and room are shared only where you share names and rooms.
 
 ### Fixed
+- The browser panel turns pages with a sideways drag, with a mouse or a finger.
+- A button that is not connected, and a value nothing fills, are dimmed on the panel; a tap on such a button says that it is not connected, and the panel's row in *Displays* counts them.
+- *Import from file* takes a screen (`.lumi.json`, `.lumi.xml`) and opens *Connect a screen* with it, instead of refusing it. The preview there follows the devices.
 - *Connect a screen*: every button lists all the devices that can run it, searchable, instead of the first 24; a value can read a light's brightness or a thermostat's target temperature; the search box no longer disappears while you type, which opened Home Assistant's command window; values and buttons are named by the words beside them on the screen; the button reads *Allow and show*, and once shown the sheet closes and says where.
 - *Sign in to LumiLang* signs in with one press: LumiLang's sign-in opens in a new tab and the page shows you signed in once you approve. It no longer goes through Home Assistant's integrations page, its confirmation, the *Add panel* menu and an address form. *Sign in again* works the same way.
 - The store page offers *Use the LumiLang store*, and another address right there, instead of a description of menus; no panel is needed first, and nothing is asked of a store before you choose it.
