@@ -125,7 +125,12 @@ async def test_needs_come_from_the_file_else_from_its_keys_and_verbs(hass):
     _, legacy, source = screen_connect.read(json.dumps({k: v for k, v in DOC.items() if k != "_needs"}))
     assert source == "document"
     assert {(p["key"], p["direction"]) for p in legacy} == {
-        ("door", "in"), ("lamp_level", "in"), ("temp", "in"), ("lamp", "out"), ("lamp_set", "out"), ("other", "out"),
+        ("door", "in"),
+        ("lamp_level", "in"),
+        ("temp", "in"),
+        ("lamp", "out"),
+        ("lamp_set", "out"),
+        ("other", "out"),
     }
     with pytest.raises(screen_connect.ConnectError) as err:
         screen_connect.read('{"lumilang": 1, "id": "x"}')
@@ -139,7 +144,12 @@ async def test_the_sheet_fills_what_it_can_but_never_a_lock(hass, house, client)
     got = (await ws(client, "connect_check", document=TEXT, panel_id="disp-b2"))["result"]
     mapping = got["mapping"]
     assert mapping["values"] == {
-        "lamp_level": {"entity_id": "light.bedroom", "attribute": "brightness", "scale": [0, 255, 0.0, 100.0], "step": 1},
+        "lamp_level": {
+            "entity_id": "light.bedroom",
+            "attribute": "brightness",
+            "scale": [0, 255, 0.0, 100.0],
+            "step": 1,
+        },
         "temp": {"entity_id": "climate.bedroom", "attribute": "temperature", "unit": "°F"},
     }
     assert "door" not in mapping["values"], "a lock is chosen by hand only"
@@ -154,24 +164,42 @@ async def test_the_sheet_fills_what_it_can_but_never_a_lock(hass, house, client)
 
 async def test_what_the_person_left_out_stays_out_and_a_pick_gets_its_fit(hass, house, client):
     picked = {"values": {"lamp_level": "light.bedroom"}, "controls": {"lamp_set": "light.bedroom.brightness"}}
-    got = (await ws(client, "connect_check", document=TEXT, panel_id="disp-b2", mapping=picked, propose=False))["result"]
+    got = (await ws(client, "connect_check", document=TEXT, panel_id="disp-b2", mapping=picked, propose=False))[
+        "result"
+    ]
     assert got["mapping"] == {
-        "values": {"lamp_level": {"entity_id": "light.bedroom", "attribute": "brightness", "scale": [0, 255, 0.0, 100.0], "step": 1}},
+        "values": {
+            "lamp_level": {
+                "entity_id": "light.bedroom",
+                "attribute": "brightness",
+                "scale": [0, 255, 0.0, 100.0],
+                "step": 1,
+            }
+        },
         "controls": {"lamp_set": {"control": "light.bedroom.brightness", "scale": [0, 255, 0.0, 100.0]}},
     }, "nothing proposed for temp or lamp; the picked light reads its brightness on the screen's 0..100"
-    again = (await ws(client, "connect_check", document=TEXT, panel_id="disp-b2", mapping=got["mapping"], propose=False))
+    again = await ws(client, "connect_check", document=TEXT, panel_id="disp-b2", mapping=got["mapping"], propose=False)
     assert again["result"]["mapping"] == got["mapping"], "the sheet's answer is stable"
 
 
 async def test_a_button_the_sheet_does_not_list_is_never_allowed(hass, house, client):
     sneaky = {"values": VALUES, "controls": {"lamp": "light.bedroom.toggle", "other": "light.bedroom.turn_on"}}
-    got = (await ws(client, "connect_check", document=TEXT, panel_id="disp-b2", mapping=sneaky, propose=False))["result"]
+    got = (await ws(client, "connect_check", document=TEXT, panel_id="disp-b2", mapping=sneaky, propose=False))[
+        "result"
+    ]
     assert set(got["mapping"]["controls"]) == {"lamp"}, "a verb no need lists as a button is left out of the sheet"
     assert any(f["code"] == "not_a_button" for f in got["findings"])
-    refused = await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Sneaky", mapping=sneaky, allow=["lamp", "other"])
+    refused = await ws(
+        client, "connect", document=TEXT, panel_id="disp-b2", name="Sneaky", mapping=sneaky, allow=["lamp", "other"]
+    )
     assert refused["error"]["code"] == "bad_mapping"
-    bad_scale = {"values": VALUES, "controls": {"lamp_set": {"control": "light.bedroom.brightness", "scale": [5, 5, 0, 100]}}}
-    refused = await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Scale", mapping=bad_scale, allow=["lamp_set"])
+    bad_scale = {
+        "values": VALUES,
+        "controls": {"lamp_set": {"control": "light.bedroom.brightness", "scale": [5, 5, 0, 100]}},
+    }
+    refused = await ws(
+        client, "connect", document=TEXT, panel_id="disp-b2", name="Scale", mapping=bad_scale, allow=["lamp_set"]
+    )
     assert refused["error"]["code"] == "bad_mapping", "a scale that cannot run is refused before anything is written"
     assert not (Path(hass.config.path(*SCREENS_DIR)) / "scale.lumi.json").exists()
 
@@ -181,7 +209,9 @@ async def test_allowed_buttons_run_shaped_and_nothing_else_runs(hass, house, cli
     wrong = await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping=first, allow=["lamp"])
     assert wrong["error"]["code"] == "bad_mapping", "each listed button is allowed, or none"
     asked = {"values": first["values"], "controls": {"lamp_set": first["controls"]["lamp_set"]}}
-    got = await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping=asked, allow=["lamp_set"])
+    got = await ws(
+        client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping=asked, allow=["lamp_set"]
+    )
     result = got["result"]
     assert result["file"] == "night.lumi.json" and result["buttons"] == ["lamp_set"] and result["unmapped"] == ["door"]
     folder = Path(hass.config.path(*SCREENS_DIR))
@@ -219,7 +249,9 @@ async def test_a_changed_device_stops_its_button_and_raises_a_repair(hass, house
     assert issue is not None and issue.translation_placeholders["buttons"] == "lamp"
     again = (await ws(client, "connect_check", file="night.lumi.json", panel_id="disp-b2"))["result"]
     assert again["mapping"]["controls"] == {"lamp": "light.bedroom.toggle"}, "connect again: kept choices come back"
-    done = await ws(client, "connect", file="night.lumi.json", panel_id="disp-b2", mapping=again["mapping"], allow=["lamp"])
+    done = await ws(
+        client, "connect", file="night.lumi.json", panel_id="disp-b2", mapping=again["mapping"], allow=["lamp"]
+    )
     assert done.get("result", {}).get("shown") is True, done
     assert ir.async_get(hass).async_get_issue(DOMAIN, f"buttons_stopped.{panel_entry.entry_id}") is None
     await tap(hass, "lamp")
@@ -228,8 +260,12 @@ async def test_a_changed_device_stops_its_button_and_raises_a_repair(hass, house
 
 async def test_a_name_another_screen_holds_is_refused(hass, house, client):
     folder = Path(hass.config.path(*SCREENS_DIR))
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / "night.yaml").write_text("pages: []\n")
+
+    def held() -> None:
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "night.yaml").write_text("pages: []\n")
+
+    await hass.async_add_executor_job(held)
     mapping = {"values": VALUES}
     got = await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping=mapping, allow=[])
     assert got["error"]["code"] == "name_taken"

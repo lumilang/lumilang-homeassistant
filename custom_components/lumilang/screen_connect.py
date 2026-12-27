@@ -23,7 +23,7 @@ from homeassistant.util.yaml import dump
 import voluptuous as vol
 
 from . import controls
-from .bindings import TWO_STATE, ON_OFF, async_values, numeric_keys, parse_bindings, shape_of, unit_converted, unit_of
+from .bindings import ON_OFF, TWO_STATE, async_values, numeric_keys, parse_bindings, shape_of, unit_converted, unit_of
 from .const import DOMAIN
 from .files import FILE_BROKEN, FILES, SIDECAR, SIDECAR_SCHEMA
 from .lumilang import LumiLangError, emit_verbs, parse_document, state_keys
@@ -236,7 +236,10 @@ def _bindings(
             raise ConnectError("bad_mapping", f"{key}: the screen has no such need")
         if isinstance(spec, str):
             entity, _, attribute = spec.partition(".")[2].partition(".")
-            spec = {"entity_id": f"{spec.partition('.')[0]}.{entity}", **({"attribute": attribute} if attribute else {})}
+            spec = {
+                "entity_id": f"{spec.partition('.')[0]}.{entity}",
+                **({"attribute": attribute} if attribute else {}),
+            }
         if not isinstance(spec, dict) or set(spec) - VALUE_FIELDS or not isinstance(spec.get("entity_id"), str):
             raise ConnectError("bad_mapping", f"{key}: an entity id, entity.attribute, or one with scale, step, unit")
         st = hass.states.get(spec["entity_id"])
@@ -309,7 +312,11 @@ async def async_source(
         values = {k: _value_of(b) for k, b in (side.get("bindings") or {}).items() if _value_of(b) is not None}
         allowed = (side.get("connect") or {}).get("controls") or {}
         buttons = {v: {k: c[k] for k in CONTROL_FIELDS if k in c} for v, c in allowed.items()}
-        return text, side, {"values": values, "controls": {v: b if len(b) > 1 else b["control"] for v, b in buttons.items()}}
+        return (
+            text,
+            side,
+            {"values": values, "controls": {v: b if len(b) > 1 else b["control"] for v, b in buttons.items()}},
+        )
     panel = _panel(hass, panel_id)
     screen = panel.screen or {}
     if screen.get("file"):

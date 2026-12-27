@@ -328,7 +328,17 @@ def missing_inputs(document: dict[str, Any], keys: set[str], bindings: dict[str,
 
 
 PORT_FIELDS = (
-    "key", "direction", "domain", "required", "device_class", "unit", "attribute", "as", "service", "range", "control"
+    "key",
+    "direction",
+    "domain",
+    "required",
+    "device_class",
+    "unit",
+    "attribute",
+    "as",
+    "service",
+    "range",
+    "control",
 )
 
 

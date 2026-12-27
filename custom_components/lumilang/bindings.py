@@ -588,7 +588,9 @@ class BindingSet:
         st = self.hass.states.get(b.entity_id)
         if st is None:
             return b.default
-        return convert(b, st.attributes.get(b.attribute) if b.attribute else st.state, unit_of(self.hass, st, b.attribute))
+        return convert(
+            b, st.attributes.get(b.attribute) if b.attribute else st.state, unit_of(self.hass, st, b.attribute)
+        )
 
     @callback
     def async_start(self) -> dict[str, Any]:
