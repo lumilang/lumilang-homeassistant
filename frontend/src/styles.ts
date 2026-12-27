@@ -581,6 +581,9 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .cai-status.connected .cai-dot { background: var(--success-color); animation: cai-pulse 1.6s ease-in-out infinite; }
 @keyframes cai-pulse { 0%, 100% { opacity: .3; transform: scale(.75); } 50% { opacity: 1; transform: scale(1); } }
 .cai-hint { margin: 0; font-size: 13px; text-align: center; }
+.cai-notes { display: grid; gap: 4px; }
+.cai-hint.warn { color: color-mix(in srgb, var(--warning-color) 70%, var(--primary-text-color)); }
+.cai-hint.warn p { margin: 0; }
 .cai-versions { padding: 16px 10px 12px; max-height: calc(100vh - 120px); overflow: auto; position: sticky; top: 16px; }
 .cai-vhead { display: flex; align-items: center; gap: 8px; padding: 0 6px 8px; }
 .cai-vhead .sect { margin: 0; }
