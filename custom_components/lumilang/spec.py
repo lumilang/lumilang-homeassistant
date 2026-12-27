@@ -152,7 +152,7 @@ SCROLL_LANE = 2.5  # mm: a horizontal scroller's bar and its clearance (display-
 TILE_PAD = 1.5  # mm: the `tile` class's padding
 EDGE_ZONE = 4.0  # mm: a touch glass's edge swipe-in zone (TOUCH.md, UI-57); no slider starts inside it
 TILE_MIN_W = 32.0  # mm: a 7.5 mm icon, 2 mm, a name worth reading, 3 mm of padding
-CARD_PAD = 1.0  # mm: a dashboard card's edge is no glass edge, so nothing swipes in from it  @req HA-118
+CARD_PAD = 1.0  # mm: a dashboard card's edge is no glass edge, so nothing swipes in from it  @req HA-110
 CARD_COLUMNS = 2  # a card's tile is as wide as the card, or half of it
 CARD_ROW, CARD_GAP = 56, 8  # px: Home Assistant's own grid rows, which a card's height is counted in
 CARD_FRAME = 8  # px: a theme's frame around the card takes up to this much of that height
@@ -684,7 +684,7 @@ def _tile(
     big: int = 0,  # a hero's or a split page's first tile: drawn 2x2 across this many columns
     room: float = 0.0,  # mm between the bands: what a focus page's energy tile fills
     plain: bool = False,  # its one-row form, whose tap does what it does: a bedside page's round key
-    card: bool = False,  # on a dashboard card (HA-118)
+    card: bool = False,  # on a dashboard card (HA-110)
 ) -> Tile:
     kind, fill = tile.get("tile"), 0.0
     if kind == "lumilang":

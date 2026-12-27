@@ -1,4 +1,4 @@
-/* The dashboard card's editor (HA-118): choose a screen by its picture, then say which devices it shows. Loaded when
+/* The dashboard card's editor (HA-110): choose a screen by its picture, then say which devices it shows. Loaded when
  * the card's dialog opens. The pictures are the cards themselves, drawn with this home's devices. */
 const PICTURED = ["lights", "blinds", "heating", "music", "room"];
 
@@ -109,7 +109,7 @@ export function defineEditor(fit, Card) {
                 el("a", { className: "link", href: "/lumilang", target: "_blank", rel: "noopener", textContent: this.say("ed_open") }));
         }
 
-        // --- a screen from a sentence (HA-119) -------------------------------------------------
+        // --- a screen from a sentence (HA-117) -------------------------------------------------
 
         /* Three wishes this very home could have. */
         examples() {

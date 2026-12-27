@@ -350,7 +350,7 @@ async def async_compile(
     display = board_display(board_ref(ref))
     if caps:
         display = replace(display, caps=display.caps | caps)
-    if card:  # a dashboard card's glass, which a browser draws: no board's widget budget holds it  @req HA-118
+    if card:  # a dashboard card's glass, which a browser draws: no board's widget budget holds it  @req HA-110
         display = replace(display, card=card, nodes=CARD_NODES)
     spec = SPEC_SCHEMA(spec)
     if spec.get("area") == AREA_THIS and area_id:

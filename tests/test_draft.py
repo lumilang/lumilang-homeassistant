@@ -1,4 +1,4 @@
-"""A screen from a sentence (HA-119): what the AI is sent, what of its answer is taken, and when a draft is kept."""
+"""A screen from a sentence (HA-117): what the AI is sent, what of its answer is taken, and when a draft is kept."""
 
 import json
 from types import SimpleNamespace

@@ -309,7 +309,7 @@ class Build:
     page: bool = False  # alone on a glass wider than a round face (a focus page): a thermostat's page form, HA-46
     script: dict[str, Any] | None = None  # a script's own {service, fields} (calls.script_service), where HA has it
     dpi: int = 160
-    card: bool = False  # on a dashboard card (HA-118): Home Assistant asks what a panel's own sheet would
+    card: bool = False  # on a dashboard card (HA-110): Home Assistant asks what a panel's own sheet would
 
     def __post_init__(self) -> None:
         self.name = icons.face(self.name)
@@ -1411,7 +1411,7 @@ COMPONENTS: dict[str, dict[str, Any]] = {
             **_TAP,
         ),
     },
-    # On a dashboard card (HA-118), Home Assistant's own arrangement: the name, then rows of controls across the card.
+    # On a dashboard card (HA-110), Home Assistant's own arrangement: the name, then rows of controls across the card.
     "card_blind": {"params": {**_NAMED, "no_halt": 0}, "root": _featured(_chip(), _SHUTTER, **_TAP)},
     "card_blind_rail": {
         "params": {**_NAMED, **_RANGE, "fill": "fill", "no_halt": 0},

@@ -1,4 +1,4 @@
-/* A LumiLang screen as a dashboard card (HA-118): the picture, its presses and what is said when there is none.
+/* A LumiLang screen as a dashboard card (HA-110): the picture, its presses and what is said when there is none.
  * lumilang.js loads this file when the first such card is on a page. Everything runs as the signed-in person
  * (card.py); this side draws, asks Home Assistant's own question where told to, and sends a press back. */
 const WS = { renderer: "lumilang/card/renderer", open: "lumilang/card/open", press: "lumilang/card/press" };
@@ -445,7 +445,7 @@ export function rowsOf(tree) {
     return Math.min(10, Math.max(2, Math.ceil((high + 40) / 64)));
 }
 
-/* What a drawn screen (HA-119) does wrong at the size it stands at, said for the AI that drew it: `tree` is the engine's. */
+/* What a drawn screen (HA-117) does wrong at the size it stands at, said for the AI that drew it: `tree` is the engine's. */
 export function faultsOf(tree, w, h) {
     const out = new Set(), at = `at ${w} by ${h} px`, seen = tree.filter((n) => !n.hidden && n.w > 0 && n.h > 0);
     const over = (a, b) => [Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)];

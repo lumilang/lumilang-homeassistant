@@ -7,7 +7,7 @@ const FIRST_FRAME_MS = 10000;   // a live view with a screen to show and no fram
 const PARK_MS = 5 * 60 * 1000;   // a panel whose card is gone stays running this long, for the card that comes back
 const TEXT = fetch(Object.assign(new URL("text.json", import.meta.url), { search: new URL(import.meta.url).search })).then((r) => r.json());   // the module's ?v=: HA serves this folder cached for a month
 const beside = (name) => Object.assign(new URL(name, import.meta.url), { search: new URL(import.meta.url).search }).href;
-let fit = null;   // card.js once loaded: a LumiLang screen as a card, and what suits a home (HA-118)
+let fit = null;   // card.js once loaded: a LumiLang screen as a card, and what suits a home (HA-110)
 const CARD = import(beside("card.js")).then((m) => (fit = m));
 CARD.catch(() => {});   // each user of it says so itself; without this the page logs it as lost
 const bundles = new Map();
