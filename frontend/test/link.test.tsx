@@ -301,6 +301,21 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     expect(linkCreate.mock.calls[0].slice(1, 3)).toEqual([PREVIEW.consent, "narrow"]);
   });
 
+  it.each([[0, 1], [1, 0]])("takes only the answer to the last choice, whichever comes first (%i, then %i) (HA-80)", async (...order) => {
+    const answers: ((p: LinkPreview) => void)[] = [];
+    const linkPreview = vi.fn(() => new Promise<LinkPreview>((r) => answers.push(r)));
+    mount(status({ signed_in: SIGNED_IN }), { linkPreview });
+    const trial = () => screen.getByText("Make a trial link").closest("button") as HTMLButtonElement;
+    await waitFor(() => expect(answers.length).toBe(1));
+    fireEvent.click(screen.getByLabelText("Start with an empty page"));
+    await waitFor(() => expect(answers.length).toBe(2));
+    for (const n of order) {
+      answers[n](PREVIEW);
+      await new Promise((r) => setTimeout(r, 60));
+      expect(trial().disabled).toBe(n === 0 && order[0] === 0);
+    }
+  });
+
   it("offers to catch up on versions a missed push left out", async () => {
     const api = mount(status({ state: "online", assistants: [assistant({ missed: 2 })] }), { linkCatchUp: vi.fn(async () => 2) });
     await screen.findByText(/2 assistant versions were missed while Home Assistant was offline/);
