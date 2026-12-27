@@ -712,6 +712,14 @@ requirements:
     depends_on: [HA-62, HA-63, PROV-2]
     text: requirements/HA-109.md
 
+  - id: HA-110
+    title: "A LumiLang screen is one thing that a wall panel and a dashboard card both show, and a press on a card acts with the signed-in user's rights"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-24, HA-55, HA-103, WEB-23]
+    text: requirements/HA-110.md
+
   - id: HA-111
     title: "A picture, a message, a store design or a claimed screen from somebody else is refused before a library with a known memory fault reads or writes it"
     status: next
@@ -719,6 +727,54 @@ requirements:
     projects: [ha]
     depends_on: [HA-30, HA-82, PLG-97]
     text: requirements/HA-111.md
+
+  - id: HA-112
+    title: "A person asks for a card for any integration they installed, and gets one with that integration's data and actions"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-32, HA-51, HA-117]
+    text: requirements/HA-112.md
+
+  - id: HA-113
+    title: "A screen started from Home Assistant and made in the LumiLang editor, by hand or by the person's own AI app, comes back to the card or panel it was started for"
+    status: next
+    kind: capability
+    projects: [ha, server]
+    depends_on: [HA-42, HA-77, HA-100, HA-110]
+    text: requirements/HA-113.md
+
+  - id: HA-114
+    title: "A screen wears Home Assistant's theme where it is shown: a card the one of its browser, a panel the home's, light by day and dark by night where chosen"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-20, UI-61, HA-110]
+    text: requirements/HA-114.md
+
+  - id: HA-115
+    title: "Controls on a dashboard card are as large as Home Assistant's own beside them, and stay sharp and usable at every browser zoom"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-110]
+    text: requirements/HA-115.md
+
+  - id: HA-116
+    title: "A person asks their AI for controls, puts the screen on a panel, and every control moves the device it names"
+    status: next
+    kind: capability
+    projects: [ha, server]
+    depends_on: [HA-32, HA-33, HA-80, HA-82, HA-103]
+    text: requirements/HA-116.md
+
+  - id: HA-117
+    title: "A person describes a screen in a sentence, and the AI they already have in Home Assistant makes it from their own devices, for a card or a panel"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-17, HA-18, HA-33, HA-110]
+    text: requirements/HA-117.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"

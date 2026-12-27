@@ -92,8 +92,8 @@ class House(Home):
         flows = self.ha.ws(type="config_entries/flow/progress")
         return {f["context"].get("unique_id"): f for f in flows if f["handler"] == "lumilang"}
 
-    def card(self) -> dict[str, Any] | None:
-        return next(iter(self.cards().values()), None)
+    def card(self, step: str = "") -> dict[str, Any] | None:
+        return next((card for card in self.cards().values() if step in ("", card["step_id"])), None)
 
     def answer(self, card: dict[str, Any], **values: str) -> dict[str, Any]:
         return self.ha.rest("POST", f"/api/config/config_entries/flow/{card['flow_id']}", values)
@@ -328,7 +328,8 @@ def mosquitto(work: Path, args: argparse.Namespace) -> None:
         panel.ask(f"server mqtt://kitchen:kitchen-pw@{lan_address()}:{port}")
         panel.restart()
         check("the panel is on the person's own server", panel.connects, 60)
-        card = check("Home Assistant shows it by itself", home.card)
+        # Another panel on this network that waits for its code has a card here too.
+        card = check("Home Assistant shows it by itself", lambda: home.card("confirm"))
         check("and adds it only when a person says so", lambda: not home.panels(), 0)
         home.answer(card, name="Kitchen")
         ident = next(iter(check("Add adds it", home.panels, 10) or {}), "")
