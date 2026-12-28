@@ -935,6 +935,41 @@ requirements:
     depends_on: [HA-82, HA-147]
     text: requirements/HA-149.md
 
+  - id: HA-150
+    title: "A person changes a screen they imported: adds a device to it, or takes its clock away"
+    status: open
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-150.md
+
+  - id: HA-151
+    title: "A screen is imported and connected on a phone, by touch, with the on-screen keyboard open"
+    status: next
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-151.md
+
+  - id: HA-152
+    title: "The editor's room and a panel's room cannot be taken for each other"
+    status: next
+    kind: constraint
+    projects: [ha]
+    text: requirements/HA-152.md
+
+  - id: HA-153
+    title: "A panel's settings and what it shows are found from one place"
+    status: open
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-153.md
+
+  - id: HA-154
+    title: "A new display can be set up for a browser panel the person already has"
+    status: open
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-154.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next
