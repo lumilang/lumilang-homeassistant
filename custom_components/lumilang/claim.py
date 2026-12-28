@@ -533,7 +533,10 @@ class Claims:
             for slug, doc in pad.docs:
                 side = {key: pad.sidecar.get(key) for key in ("state", "bindings")}
                 side["handled"] = pad.sidecar.get("actions") or {}
-                found += [{**f, "page": slug} for f in await catalog.findings(self.hass, everything, doc, **side)]
+                held = {*(side["bindings"] or {}), *(side["state"] or {})}
+                found += [
+                    {**f, "page": slug} for f in await catalog.findings(self.hass, everything, doc, **side, bound=held)
+                ]
             diff = difference(self.hass, current, pad) if current is not None else None
             introduced = set(diff["entities_added"]) if diff else _ids(self.hass, [d for _, d in pad.docs])
             problem = {}

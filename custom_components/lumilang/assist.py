@@ -71,6 +71,7 @@ class _Document:
         self._bindings = BindingSet(self.hass, live, self._bound_changed, (display.w, display.h))
         self.state = {**source["state"], **self.entry_state, **self._bindings.async_start()}
         self.written, self.live_keys = document, {b.key for b in live}
+        self.own_state: set[str] = set(source["state"])  # the edited screen's own fixed values: linked, not missing
         self._emits = {e.verb: e for e in _emits_of(document)}
         drawn = getattr(self, "entry_theme", None)
         self._put(looks.message(None, "light") if display.paper else drawn, document)
@@ -114,7 +115,7 @@ class DocumentTry(_Document, TrySession):
             keys = state_keys(self.written) - written_keys(self.written) - {PAGE_KEY}
         except (AttributeError, TypeError):
             keys = set()
-        unbound = sorted(k for k in keys if k not in self.live_keys)
+        unbound = sorted(k for k in keys if k not in self.live_keys and k not in self.own_state)
         out = []
         for verb, e in sorted(self._emits.items()):
             if verb in PAGE_VERBS:

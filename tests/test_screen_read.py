@@ -118,6 +118,7 @@ async def test_an_edit_shows_the_homes_values_and_waits_for_the_persons_yes(
     review = await ok(ws, type=f"{C}/review", entry_id=entry["id"])
     # the design's own lock button: named, and left out unless the person ticks it (HA-147)
     assert review["name"] == "living-room" and [c["entity_id"] for c in review["critical"]] == ["lock.front_1"]
+    assert "linked to no device" not in json.dumps(review["pads"])  # the design's own values are linked
     made = await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="new", name=review["name"])
     side = hass.data[FILES].screens[made["files"][0]["file"]].sidecar
     assert side["bindings"] and "save_request" not in entry and "lock.unlock" not in json.dumps(side["actions"])
