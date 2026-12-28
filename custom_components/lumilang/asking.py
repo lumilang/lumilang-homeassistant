@@ -106,11 +106,9 @@ def touched(hass: HomeAssistant, entity_id: str, seen: frozenset[str] = frozense
     scene's members, what a script's or an automation's actions name, and for a button its own device's."""
     if entity_id in seen:
         return set()
-    if asks(hass, entity_id):
-        return {entity_id}
     seen |= {entity_id}
     domain, state = entity_id.partition(".")[0], hass.states.get(entity_id)
-    found: set[str] = set()
+    found = {entity_id} if asks(hass, entity_id) else set()  # and what it reaches: a question names all of it
     members = state.attributes.get(ATTR_ENTITY_ID) if state else None
     for member in members if isinstance(members, (list, tuple, set)) else ():
         found |= touched(hass, str(member), seen)
@@ -191,32 +189,37 @@ def named(hass: HomeAssistant, value: Any, aims: bool = False) -> list[str]:
     return [e for e in found if e and (hass.states.get(e) or registry.async_get(e))]
 
 
-def _serves(hass: HomeAssistant, domain: str, entity_id: str) -> bool:
+def serves(hass: HomeAssistant, domain: str, entity_id: str) -> bool:
     """Whether a `domain` service aimed at a room or a device acts on this entity in it."""
     entry = er.async_get(hass).async_get(entity_id)
     return domain in ("homeassistant", entity_id.partition(".")[0], entry.platform if entry else None)
+
+
+def aimed(hass: HomeAssistant, service: str, target: Any, data: Any) -> list[str]:
+    """Every entity a call of `service` names or aims at, whatever form it is written in."""
+    domain, _, name = service.lower().partition(".")
+    target, data = target if isinstance(target, (dict, Template)) else {}, data if isinstance(data, dict) else {}
+    ids = [*named(hass, target, isinstance(target, Template)), *named(hass, data)]
+    parts = [part for part in (target, data) if isinstance(part, dict)]
+    if any(ENTITY_MATCH_ALL in map(str.lower, _texts(part.get(ATTR_ENTITY_ID))) for part in parts):
+        ids += [e for e in hass.states.async_entity_ids() if serves(hass, domain, e)]
+    places = {key: found for key in _PLACES if (found := [t for part in parts for t in _texts(part.get(key))])}
+    if places:
+        selected = targets.async_extract_referenced_entity_ids(hass, targets.TargetSelection(places))
+        inside = selected.referenced | selected.indirectly_referenced
+        ids += [e for e in sorted(inside) if serves(hass, domain, e)]
+    if domain == "script" and name not in ("turn_on", "turn_off", "toggle", "reload"):  # a script's own service
+        ids.insert(0, er.async_get(hass).async_get_entity_id("script", "script", name) or f"script.{name}")
+    return list(dict.fromkeys(ids))
 
 
 def called(
     hass: HomeAssistant, service: str, target: Any, data: Any, seen: frozenset[str] = frozenset()
 ) -> dict[str, set[str]]:
     """What calling `service` touches: each entity it names or aims at, with the ones that ask it reaches ({}: none)."""
-    domain, _, name = service.lower().partition(".")
-    if domain == DOMAIN:
+    if service.lower().partition(".")[0] == DOMAIN:
         return {}  # its own services act on panels; the entities in one are what a screen shows
-    target, data = target if isinstance(target, (dict, Template)) else {}, data if isinstance(data, dict) else {}
-    ids = [*named(hass, target, isinstance(target, Template)), *named(hass, data)]
-    aimed = [part for part in (target, data) if isinstance(part, dict)]
-    if any(ENTITY_MATCH_ALL in map(str.lower, _texts(part.get(ATTR_ENTITY_ID))) for part in aimed):
-        ids += [e for e in hass.states.async_entity_ids() if _serves(hass, domain, e)]
-    places = {key: found for key in _PLACES if (found := [t for part in aimed for t in _texts(part.get(key))])}
-    if places:
-        selected = targets.async_extract_referenced_entity_ids(hass, targets.TargetSelection(places))
-        inside = selected.referenced | selected.indirectly_referenced
-        ids += [e for e in sorted(inside) if _serves(hass, domain, e)]
-    if domain == "script" and name not in ("turn_on", "turn_off", "toggle", "reload"):  # a script's own service
-        ids.insert(0, er.async_get(hass).async_get_entity_id("script", "script", name) or f"script.{name}")
-    return {e: reached for e in dict.fromkeys(ids) if (reached := touched(hass, e, seen))}
+    return {e: reached for e in aimed(hass, service, target, data) if (reached := touched(hass, e, seen))}
 
 
 def _texts(value: Any) -> list[str]:
@@ -303,23 +306,34 @@ def document(words: Words, glass: Display, token: str) -> dict[str, Any]:
     return {"lumilang": 1, "id": DOC_ID, "root": root}
 
 
+def word_of(service: str) -> str | None:
+    """The word (`ask_<word>`) for what `service` does; None where it has none of its own."""
+    service = service.lower()
+    domain, _, name = service.partition(".")
+    if domain == "script" and name == "turn_off":
+        return "stop"
+    return WORDS.get(service) or TURNS.get(name) or ("run" if domain == "script" else None)
+
+
+async def async_service_name(hass: HomeAssistant, service: str) -> str:
+    """What Home Assistant calls a service that has no word of its own here."""
+    domain, _, name = service.partition(".")
+    texts = await async_get_translations(hass, hass.config.language, "services", {domain})
+    return texts.get(f"component.{domain}.services.{name}.name", service)
+
+
 async def async_words(
     hass: HomeAssistant, entity_id: str, service: str, data: dict[str, Any], reached: set[str]
 ) -> Words:
     """What to ask before `service` runs on `entity_id`, which reaches the entities that ask in `reached`."""
     service = service.lower()
-    domain, _, name = service.partition(".")
-    word = WORDS.get(service) or TURNS.get(name)
-    if domain == "script" and word is None:
-        word = "run"  # a script's own service
-    elif domain == "script" and name == "turn_off":
-        word = "stop"
+    name = service.partition(".")[2]
+    word = word_of(service)
     said, position = [], data.get("position")
     if word is None and name in ("set_cover_position", "set_valve_position") and isinstance(position, int | float):
         said.append(await messages.async_text(hass, "ask_position", n=round(position)))
     elif word is None:
-        key = f"component.{domain}.services.{name}.name"
-        said.append((await async_get_translations(hass, hass.config.language, "services", {domain})).get(key, service))
+        said.append(await async_service_name(hass, service))
     if others := sorted(_name(hass, e) for e in reached - {entity_id}):
         said.append(await messages.async_text(hass, "ask_reaches", names=", ".join(others)))
     return Words(
@@ -396,7 +410,7 @@ _WHY = {"ask_remote": "it was operated from afar", "ask_outside": "it is not kno
 
 
 @dataclass
-class _Question:
+class Question:
     token: str
     since: float
     answer: asyncio.Future[bool]
@@ -410,7 +424,7 @@ class Asks:
         self._real, self._panel = hass, panel
         self.hass: Any = _Hass(hass, self.async_check)  # what a tap's scripts run with
         self._turn = asyncio.Lock()
-        self._open: _Question | None = None
+        self._open: Question | None = None
         self._refused: set[str] = set()  # the taps (their contexts) a question of which got no yes, until they end
         self._remote_at: float | None = None  # loop time of the last touch sent from afar
 
@@ -487,7 +501,7 @@ class Asks:
         panel, loop = self._panel, self._real.loop
         if panel.preview is not None:  # the editor took the glass while the words were looked up
             return False
-        question = self._open = _Question(secrets.token_hex(8), loop.time(), loop.create_future(), not words.yes)
+        question = self._open = Question(secrets.token_hex(8), loop.time(), loop.create_future(), not words.yes)
         cancel = async_call_later(self._real, ASK_FOR, callback(lambda _now: self.end()))
         try:
             shown = json.dumps(document(words, panel.display, question.token), separators=(",", ":"))

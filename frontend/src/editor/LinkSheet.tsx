@@ -173,19 +173,29 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
   const signedIn = status?.signed_in ?? null, account = status?.account_state ?? null;
   const full = open.length >= (status?.max ?? 4);
   const create = async (kind: "account" | "trial") => {
-    if (!shown || !current) return;
+    if (kind === "trial" && (!shown || !current)) return;
     setBusy(true);
     setError(null);
     try {
       // The assistant draws in HA's look as this person sees it: light or dark.
       const dark = hass?.themes?.darkMode, design = withDesign ? designId : null;
       const how = { kind, ...(dark === undefined ? {} : { mode: dark ? ("dark" as const) : ("light" as const) }) };
-      setMade(await api.linkCreate!(design, shown.consent, shown.sha, how));
+      // Through the account nothing is picked: the assistant reads the home and its screens, and controls nothing.
+      const what = kind === "account" ? await api.linkPreview!(null, { all: true }) : shown!;
+      setMade(await api.linkCreate!(kind === "account" ? null : design, what.consent, what.sha, how));
       refresh();
     } catch (e: any) {
       setError(e.message);
     }
     setBusy(false);
+  };
+  // Signing in from the one path is the person's yes to connecting too, unless an assistant is connected or awaited.
+  const signedInHere = async () => {
+    const now = await api.linkStatus?.().catch(() => undefined);
+    if (!now) return refresh();
+    setStatus(now);
+    onStatus?.(now);
+    if (now.signed_in && !(now.assistants ?? []).some((a) => a.kind === "account")) await create("account");
   };
   const revoke = async (id: string) => {
     try { await api.linkRevoke!(id); if (made?.link_id === id) setMade(null); refresh(); toast(t("link.item.revoked")); } catch (e: any) { setError(e.message); }
@@ -316,13 +326,13 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
             {account === "signed_out" ? <p role="status">{t("link.sign_in_ended")}</p>
               : account ? <p role="status">{t("link.sign_in_unsure")} <button class="btn text" onClick={refresh}>{t("link.sign_in_check")}</button></p>
               : <p>{t("path.sign_in")}</p>}
-            {account !== "unreachable" && <SignInButton label={t(account === "signed_out" ? "link.sign_in_again" : "link.sign_in")} onDone={refresh} />}
+            {account !== "unreachable" && <><p class="muted">{t("path.reads")}</p><SignInButton label={t(account === "signed_out" ? "link.sign_in_again" : "link.main.title")} onDone={signedInHere} /></>}
           </div>
         )}
         {toConnect && (
           <div class="link-now">
-            {consentLine}
-            <button class="btn" disabled={busy || !current || full} onClick={() => create("account")}><Icon name="link-variant" />{t("link.connect")}</button>
+            <p class="muted">{t("path.reads")}</p>
+            <button class="btn" disabled={busy || full} onClick={() => create("account")}><Icon name="link-variant" />{t("link.connect")}</button>
           </div>
         )}
         {waiting && (
@@ -343,14 +353,14 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
         {unknown /* connections nobody here made: shown whenever there are any, to be revoked */}
         <details class="link-more">
           <summary>{t("path.more")}</summary>
-          {!toConnect && consentLine}
           {signedIn && !toConnect && !waiting && !full && (
-            <button class="btn text" disabled={busy || !current} onClick={() => create("account")}><Icon name="link-variant" />{t("link.connect_another")}</button>
+            <button class="btn text" disabled={busy} onClick={() => create("account")}><Icon name="link-variant" />{t("link.connect_another")}</button>
           )}
           <section class="link-trial">
             <h4>{t("link.trial.title")}</h4>
             <p class="muted">{t("link.trial.body")}</p>
             {!signedIn && <p class="muted">{t("link.identity.consent")}</p>}
+            {consentLine}
             <button class="btn text" disabled={busy || !current || full} onClick={() => create("trial")}><Icon name="link-variant" />{t("link.trial.create")}</button>
           </section>
           {(connected.length > 0 || !!status?.ending?.length) && (
@@ -400,11 +410,11 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
             <SignInButton label={t("link.sign_in")} onDone={refresh} />
           </>
         )}
-        {shown && compact && <p class="link-sum"><Icon name="information-outline" /><span>{t("link.shares_summary", { n: shown.domains.filter((d) => d.ticked).reduce((n, d) => n + d.count, 0), domains: shown.domains.filter((d) => d.ticked).map((d) => domainTitle(d.domain)).join(", ") })} {t("link.shares_later")}</span></p>}
+        <p class="link-sum"><Icon name="information-outline" /><span>{t("path.reads")}</span></p>
         {signedIn && (withDesign ? <p class="muted">{t("link.design_by_trial")}</p> : (
           <>
             <div class="acts">
-              <button class="btn" disabled={busy || !current || full || !!waiting} onClick={() => create("account")}><Icon name="link-variant" />{t(open.some((a) => a.kind === "account" && !waits(a)) ? "link.connect_another" : "link.connect")}</button>
+              <button class="btn" disabled={busy || full || !!waiting} onClick={() => create("account")}><Icon name="link-variant" />{t(open.some((a) => a.kind === "account" && !waits(a)) ? "link.connect_another" : "link.connect")}</button>
             </div>
             {waiting?.expires_at ? <div class="alert" role="status"><Icon name="information-outline" /><span>{t("link.connect.waiting", { time: formatTime(hass, waiting.expires_at * 1000) })}</span></div>
               : <p class="muted">{t("link.connect.hint")}</p>}
@@ -426,7 +436,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
       {trialAddress}
 
       {shown && (
-        <details class="link-more" open={!compact}>
+        <details class="link-more">
           <summary>{t("link.change")}</summary>
           {open.some((a) => !waits(a)) && <p role="note">{t("link.change.connected")}</p>}
           {boxes(shown, { ...shown.consent, ...consent })}

@@ -903,6 +903,38 @@ requirements:
     depends_on: [HA-103]
     text: requirements/HA-145.md
 
+  - id: HA-146
+    title: "A person connects their assistant without picking devices: it reads the whole home and every screen, and controls nothing"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-80]
+    text: requirements/HA-146.md
+
+  - id: HA-147
+    title: "A screen an assistant or the website drew is the person's own once they confirm it; until then its taps reach none of their automations"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-103, HA-146]
+    text: requirements/HA-147.md
+
+  - id: HA-148
+    title: "An assistant reads a screen of this home by its current name and its edit shows live with the screen's own values"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-145, HA-146]
+    text: requirements/HA-148.md
+
+  - id: HA-149
+    title: "An assistant can only ask for a save; a person confirms it in Home Assistant"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-82, HA-147]
+    text: requirements/HA-149.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next

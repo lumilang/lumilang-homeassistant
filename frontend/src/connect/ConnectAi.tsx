@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AssistEntry, Board, LinkStatus, Panel } from "../api/types";
 import { useApp } from "../context";
+import { screenName } from "../home/PanelRow";
 import { formatTime } from "../hass";
 import { Claim } from "../editor/Claim";
 import { PublishSheet } from "../store/PublishSheet";
@@ -174,6 +175,17 @@ export function ConnectAi() {
     seen.current = new Set(entries.map((e) => e.id));
     if (!sel || !entries.some((e) => e.id === sel)) setSel(top);
   }, [entries]);
+  // The prompt names a screen this home has, so that it can be pasted as it is.
+  const [mine, setMine] = useState<string | null>(null);
+  useEffect(() => {
+    let on = true;
+    Promise.all([api.listDesigns?.().catch(() => []), api.listScreens?.().catch(() => [])]).then(([designs, files]) => {
+      const name = designs?.[0]?.name ?? (files?.[0] && screenName(files[0].file));
+      if (on && name) setMine(name);
+    });
+    return () => { on = false; };
+  }, [api]);
+  const asked = entries?.find((e) => e.save_request) ?? null;
   const game = useMemo<LocalSession>(() => ({ name: "flappy", start: flappySession(waitBoard, { tap: t("cai.game.tap"), score: (n) => t("cai.game.score", { n }) }) }), [waitBoard.id, t]);
   const [emu, room] = useRoom();
   // The assistant just connected lives here, not in the card: the page turns from the steps to the versions when the
@@ -205,7 +217,7 @@ export function ConnectAi() {
 
   // The page's words for the path's states: where the address goes in each assistant, and what to ask once connected.
   const where = <details class="cai-help"><summary>{t("path.where")}</summary><Clients /></details>;
-  const ask = <><p class="muted">{t("cai.step.ask_body")}</p><Prompt text={t("cai.prompt", { board: waitBoard.name })} /></>;
+  const ask = <><p class="muted">{t("cai.step.ask_body")}</p><Prompt text={mine ? t("cai.prompt_edit", { name: mine }) : t("cai.prompt", { board: waitBoard.name })} /></>;
   const path = (
     <LinkPanel designId={null} howTo={false} path onStatus={setStatus} made={made} onMade={setMade} choice={choice} onChoice={setChoice}
       waitingHelp={where} connectedHelp={waiting ? ask : null} />
@@ -246,6 +258,14 @@ export function ConnectAi() {
   };
   return (
     <div class="pad cai">
+      {asked && (
+        <div class="alert cai-asked" role="alert">
+          <Icon name="content-save-outline" />
+          <span class="grow">{t("cai.asked", { n: n - entries.indexOf(asked), name: asked.save_request!.name ?? "?" })}</span>
+          <button class="btn" onClick={() => { pick(asked.id); setKeeping(asked.id); }}>{t("cai.asked_review")}</button>
+          {api.assistSaveDismiss && <button class="btn text" onClick={() => api.assistSaveDismiss!(asked.id).catch((e) => toast(e.message))}>{t("cai.asked_no")}</button>}
+        </div>
+      )}
       <div class="cai-split">
         <aside class="card cai-versions" aria-label={t("cai.versions")}>
           <div class="cai-vhead"><h2 class="sect">{t("cai.versions")}</h2><span class="chip">{n}</span></div>

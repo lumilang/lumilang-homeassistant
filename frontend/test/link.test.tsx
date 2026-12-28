@@ -68,9 +68,28 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     await screen.findByText(/Light \(3\)/);
     expect((screen.getByText("Connect my assistant").closest("button") as HTMLButtonElement).disabled).toBe(false);
     // Before it is pressed the page says what happens: ten minutes, the same account, the first one.
-    expect(screen.getByText(/If you share a kind here, the assistant also sees devices of that kind that you add later/)).toBeTruthy();
+    expect(screen.getByText(/It reads your home and your screens\. It never controls anything/)).toBeTruthy();
     expect(screen.getByText(/your assistant has 10 minutes to sign in with the same account/)).toBeTruthy();
     fireEvent.click(screen.getByText("Connect my assistant"));
+    // Nothing is picked for a connection through the account: it reads everything and controls nothing (HA-146).
+    await waitFor(() => expect(api.linkPreview).toHaveBeenLastCalledWith(null, { all: true }));
+    await waitFor(() => expect(api.linkCreate).toHaveBeenCalledWith(null, PREVIEW.consent, "abc", { kind: "account" }));
+  });
+
+  it("connects as soon as the person has signed in from the one path, with nothing to pick (HA-146)", async () => {
+    let signed = false;
+    const api: any = {
+      linkStatus: vi.fn(async () => status(signed ? { signed_in: SIGNED_IN, state: "online" } : {})),
+      linkPreview: vi.fn(async () => PREVIEW),
+      linkCreate: vi.fn(async () => ({ link_id: "l1", kind: "account", url: ADDRESS, expires_at: 1900000000 })),
+      accountSignIn: vi.fn(async () => { signed = true; return { state: "done" }; }),
+    };
+    render(<App.Provider value={{ api, t: translator("en"), toast: vi.fn() } as any}><LinkPanel designId={null} howTo={false} path /></App.Provider>);
+    expect(await screen.findByText("Sign in and connect")).toBeTruthy();
+    expect(screen.getByText(/It never controls anything/)).toBeTruthy();
+    expect(api.linkCreate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Sign in and connect"));
+    await waitFor(() => expect(api.linkPreview).toHaveBeenCalledWith(null, { all: true }));
     await waitFor(() => expect(api.linkCreate).toHaveBeenCalledWith(null, PREVIEW.consent, "abc", { kind: "account" }));
   });
 
@@ -247,7 +266,7 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     expect(await screen.findByText(/revoke it below and connect it again/)).toBeTruthy();
     fireEvent.click(screen.getByLabelText(/lock \(2\)/));
     await waitFor(() => expect(linkPreview).toHaveBeenCalledTimes(2));
-    const connect = () => screen.getByText("Connect another assistant").closest("button") as HTMLButtonElement;
+    const connect = () => screen.getByText("Make a trial link").closest("button") as HTMLButtonElement;
     expect(more.isConnected && more.open && connect().disabled).toBe(true);
     answer({ ...PREVIEW, sha: "def" });
     await waitFor(() => expect(connect().disabled).toBe(false));
@@ -268,7 +287,7 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     expect(linkPreview.mock.calls[2][1]).toMatchObject({ names, safety: ["lock"] });
     answers[0]({ ...PREVIEW, sha: "first" });
     await new Promise((r) => setTimeout(r));
-    const connect = () => screen.getByText("Connect my assistant").closest("button") as HTMLButtonElement;
+    const connect = () => screen.getByText("Make a trial link").closest("button") as HTMLButtonElement;
     expect(connect().disabled).toBe(true);
     answers[1]({ ...PREVIEW, consent: linkPreview.mock.calls[2][1], sha: "last" });
     await waitFor(() => expect(connect().disabled).toBe(false));
@@ -283,15 +302,15 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     const linkPreview = vi.fn().mockResolvedValueOnce(wide).mockImplementation(() => new Promise((r) => answers.push(r)));
     const linkCreate = vi.fn().mockRejectedValue(new Error("enough"));
     mount(status({ signed_in: SIGNED_IN }), { linkPreview, linkCreate }, "en", true);
-    const buttons = () => ["Connect my assistant", "Make a trial link"].map((name) => screen.getByText(name).closest("button") as HTMLButtonElement);
+    const buttons = () => ["Make a trial link"].map((name) => screen.getByText(name).closest("button") as HTMLButtonElement);
     const lock = (await screen.findByLabelText(/lock \(2\)/)) as HTMLInputElement;
-    await waitFor(() => expect(buttons().map((b) => b.disabled)).toEqual([false, false]));
+    await waitFor(() => expect(buttons().map((b) => b.disabled)).toEqual([false]));
     // Native clicks: fireEvent runs effects at once, a browser only after it has drawn the next frame. The page is drawn
     // again within the promises already due, and no effect runs before a timer does: so this moment needs no luck.
     lock.click();
     for (let n = 0; n < 10; n++) await null;
     expect(linkPreview).toHaveBeenCalledTimes(1); // the effect that asks for the new list has not run: the moment meant
-    expect(buttons().map((b) => b.disabled)).toEqual([true, true]);
+    expect(buttons().map((b) => b.disabled)).toEqual([true]);
     buttons().forEach((b) => b.click());
     await waitFor(() => expect(linkPreview).toHaveBeenCalledTimes(2));
     expect(linkCreate).not.toHaveBeenCalled();
