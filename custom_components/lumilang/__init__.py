@@ -433,6 +433,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: LumiLangConfigEntry) -> 
         model=announce.get("model"),
         name=entry.title,  # the Add step's name, else the announce's
         sw_version=announce.get("fw"),
+        # The device page's "Visit" leads to this panel in Displays (HA-153).
+        configuration_url=f"homeassistant://lumilang/panels/{entry.data[CONF_PANEL_ID]}",
     )
     panel.device_id = device.id
     try:

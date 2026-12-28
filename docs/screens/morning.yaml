@@ -1,0 +1,7 @@
+# The hallway in the morning: the weather, the day's appointments, the shopping list and the way to work.
+tiles:
+  - {entity: weather.home, size: 2x2}
+  - {entity: calendar.family, size: 2x2, name: Today}
+  - {entity: todo.shopping, size: 2x2, name: Shopping}
+  - {entity: sensor.next_tram, size: 2x1, name: Next tram}
+  - {entity: sensor.travel_time, size: 2x1, name: To work}

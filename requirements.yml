@@ -977,6 +977,13 @@ requirements:
     projects: [ha]
     text: requirements/HA-155.md
 
+  - id: HA-156
+    title: "A person has ready screens for the common places of a home to start from"
+    status: open
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-156.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next

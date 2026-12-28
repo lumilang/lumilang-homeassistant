@@ -769,8 +769,14 @@ class PanelOptionsFlow(OptionsFlow):
         self._deleted: dict[str, int] = {}
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_show_menu(
+        panel_id = self.config_entry.data[CONF_PANEL_ID]
+        devices = dr.async_entries_for_config_entry(dr.async_get(self.hass), self.config_entry.entry_id)
+        return self.async_show_menu(  # @req HA-153
             step_id="init",
+            description_placeholders={
+                "device": f"/config/devices/device/{devices[0].id}" if devices else "/config/devices/dashboard",
+                "displays": f"{SIDEBAR}/panels/{panel_id}",
+            },
             menu_options=["screen", "display", "ask", "ai", "store", "cloud", "studio", "identity", "setup_data"],
         )
 

@@ -96,7 +96,7 @@ export function DisplaysApp(p: AppProps) {
               {(panelsPage || aiPage || storePage) && <button class="icb" aria-label={diagPage ? t("home.panels") : t("home.back")} title={diagPage ? t("home.panels") : t("home.back")} onClick={() => ctx.navigate(diagPage ? "/panels" : "")}><Icon name="arrow-left" /></button>}
               <h1 class={aiPage ? "wrap" : undefined}>{storePage ? t("store.page.title") : aiPage ? t("cai.page") : diagPage ? t("diag.title") : panelsPage ? t("home.panels") : t("sidebar")}</h1>
             </div>
-            <div class="content">{storePage ? <StorePage /> : aiPage ? <ConnectAi /> : diagPage ? <Diagnostics /> : panelsPage ? <Panels /> : <Home />}</div>
+            <div class="content">{storePage ? <StorePage /> : aiPage ? <ConnectAi /> : diagPage ? <Diagnostics /> : panelsPage ? <Panels focus={/^\/panels\/([^/]+)/.exec(p.path)?.[1]} /> : <Home />}</div>
           </>
         )}
       </div>

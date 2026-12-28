@@ -99,7 +99,8 @@ save, then *Change design* on the panel.
 
 [![A panel showing its first screen](docs/images/first-screen.png)](https://lumilang.ai/home-assistant/)
 
-What each kind of device can do on a tile: [docs/tiles.md](docs/tiles.md).
+What each kind of device can do on a tile: [docs/tiles.md](docs/tiles.md). Five screens to start from, for the
+living room, the front door, the morning, energy and the climate: [docs/screens](docs/screens/README.md).
 
 ## What asks before it acts
 
