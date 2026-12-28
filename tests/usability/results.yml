@@ -32,3 +32,11 @@ runs:
     ha: "2026.9.4, from empty 2026.12.3"
     note: "scripts/usability.py, tests at 1be8a40."
     results: {S0: pass, S0b: pass, S0d: pass, S1: pass, S2: pass, S3: pass, S4: pass, S5: pass, S6: pass, S7: pass, S8: pass, S9: pass, S10: pass, S11: pass, S12: pass, S13: pass, S15: pass, S16: fail, S17: pass, S18: pass, S20: fail, E1: fail, E2: fail, E3: fail, E4: fail, E8: pass, E9: pass}
+
+  - id: R7
+    date: 2026-12-28
+    kind: browser
+    target: "source 7000bdd with main (#125) merged in"
+    ha: "2026.9.4"
+    note: "tests/e2e/test_usability.py against the source tree."
+    results: {S0b: pass, S1: pass, S2: pass, S3: pass, S4: pass, S5: pass, S6: pass, S7: pass, S8: pass, S8i: pass, S9: pass, S9i: pass, S11: pass, S12: pass, S13: pass, S15: pass, S16: fail, S17: pass, S18: pass, S20: fail, E1: fail, E2: fail, E3: fail, E4: fail, E5: pass, E8: pass, E9: pass}

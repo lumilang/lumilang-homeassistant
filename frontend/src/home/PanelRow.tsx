@@ -74,6 +74,7 @@ export function PanelRow({ p, designs, onChange, onRemove, onConnect, onEdit, de
   };
   const design = p.file ? screenName(p.file) : designs.find((d) => d.id === p.design_id)?.name;
   const why = useIssueTitle();
+  const room = p.area_id ? hass.areas?.[p.area_id]?.name : undefined;
   return (
     <div class="prow2">
       <span class="pico"><Icon name="tablet-dashboard" /></span>
@@ -83,7 +84,7 @@ export function PanelRow({ p, designs, onChange, onRemove, onConnect, onEdit, de
           <span class={`dot ${p.status}`} aria-hidden="true" />
           <span>{statusLine(p, t, lang, why)}</span>
           <span aria-hidden="true">·</span>
-          <span>{design ? t("panel.shows", { design }) : t("panel.shows_room")}</span>
+          <span>{design ? t("panel.shows", { design }) : room ? t("panel.shows_room_named", { room }) : t("panel.shows_room")}</span>
         </span>
         {p.unconfirmed && <span class="row warn" role="status">{t("panel.unconfirmed")}</span>}
         {!!p.connect?.waiting && <span class="row warn" role="status">{t("connect.waiting", { n: p.connect.waiting })}</span>}
@@ -228,7 +229,7 @@ export function ChangeDesign({ panel, designs, onClose, onPick, onConnect }: { p
         {onPick && (
           <button class="finding" role="option" aria-selected={false} onClick={onPick}>
             <Icon name="plus" />
-            <span><span>{t("panel.pick_devices")}</span><small class="fine" style={{ display: "block" }}>{t("panel.pick_devices_hint")}</small></span>
+            <span><span>{t("panel.pick_devices")}</span><small class="fine" style={{ display: "block" }}>{roomName ? t("panel.pick_devices_hint_named", { room: roomName }) : t("panel.pick_devices_hint")}</small></span>
           </button>
         )}
       </div>

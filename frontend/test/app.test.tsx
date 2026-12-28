@@ -911,7 +911,7 @@ describe("the editor", () => {
     expect(more.open).toBe(false);
     const labels = (root: Element) => [...root.querySelectorAll(".fld > label")].map((l) => l.textContent);
     const all = labels(document.querySelector("details.more")!.parentElement!);
-    expect(all.slice(0, 5)).toEqual(["Theme", "Layout", "Header", "Page title", "Room"]); // the header shows the time (HA-143)
+    expect(all.slice(0, 5)).toEqual(["Theme", "Layout", "Header", "Page title", "Room for new devices"]); // the header shows the time (HA-143)
     expect(labels(more)).toEqual(["Tile style", "This page"]);
   });
 
@@ -1327,6 +1327,7 @@ describe("the editor", () => {
     const dialog = await screen.findByRole("dialog", { name: "Add disp-a1" });
     fireEvent.change(within(dialog).getByLabelText("Room"), { target: { value: "kitchen" } });
     expect(within(dialog).getByLabelText("Name").getAttribute("placeholder")).toBe("Kitchen panel");
+    expect(dialog.textContent).toContain("The devices of Kitchen become its first screen."); // the panel's room by name (HA-152)
     fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
     await screen.findByRole("heading", { name: "Added" });
     expect(screen.getByText("Kitchen panel")).toBeTruthy();

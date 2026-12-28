@@ -7,6 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ### Added
 - Screens you imported from a file or kept from your assistant can be edited: *Edit* on the display or the panel removes parts (the clock too), renames them, adds a device and opens the screen's code, with preview, undo and earlier versions. Only what you change is changed. Store designs are not edited this way.
 
+### Changed
+- The editor's *Room* field reads *Room for new devices*, and where a choice means a panel's own room it names that room.
+
 ### Fixed
 - Pressing *Allow and show* right after choosing a device in *Connect a screen* saved the value unfitted, so a lamp at half read 1 %. A screen connected this way in 0.4.2 or earlier is put right by connecting it again.
 - A connected screen names a device that is unavailable, unknown or gone ("Kitchen: Unavailable") and dims the bar that reads it.

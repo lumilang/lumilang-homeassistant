@@ -173,7 +173,11 @@
     "size.on_panel": "Shown when a panel shows the display, whose own screen size is used.",
     "claim.listed": "After keeping a screen: where to find it.",
     "claim.show_list": "Button to the Displays page.",
-    "panel.pick_body": "Lead line of the dialog that picks a design for a panel."
+    "panel.pick_body": "Lead line of the dialog that picks a design for a panel.",
+    "inspector.room": "The editor's choice of the display's own room: new devices for the display are taken from it. It is not the panel's room.",
+    "panel.shows_room_named": "A panel's status line when it shows its own room's devices; {room} is the panel's room.",
+    "panel.pick_devices_hint_named": "Under the entry that makes a new display for a panel; {room} is the panel's room.",
+    "panels.add_fine_named": "Under the fields that add a panel, once a room is picked; {room} is the panel's room."
   },
   "placeholders": {
     "field": "a property name of the screen's format (text, id, alt), untranslated",

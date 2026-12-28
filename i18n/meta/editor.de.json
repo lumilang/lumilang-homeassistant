@@ -179,6 +179,11 @@
     "review": "machine",
     "by": "legacy"
   },
+  "panel.shows_room_named": {
+    "sha": "f271d79e6656",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
   "panel.change": {
     "sha": "071c8300a92e",
     "review": "machine",
@@ -1622,9 +1627,9 @@
     "by": "legacy"
   },
   "inspector.room": {
-    "sha": "911ea89c43d9",
+    "sha": "86eab4ec50d7",
     "review": "machine",
-    "by": "legacy"
+    "by": "claude-sonnet-5-6"
   },
   "inspector.header": {
     "sha": "ba5caa4285a8",
@@ -3002,6 +3007,11 @@
     "sha": "cdc369b4e404",
     "review": "machine",
     "by": "legacy"
+  },
+  "panels.add_fine_named": {
+    "sha": "32a640775912",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
   },
   "panels.add_failed": {
     "sha": "294f9c231dea",
@@ -5960,6 +5970,11 @@
     "sha": "4cdca3fe22ba",
     "review": "machine",
     "by": "claude-opus-5-5"
+  },
+  "panel.pick_devices_hint_named": {
+    "sha": "1cc0298b3afd",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
   },
   "inspector.shows_other": {
     "sha": "91a19fc6826d",
