@@ -17,7 +17,7 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_CORE_CONFIG_UPDATE, EVENT_THEMES_UPDATED, STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import Context, Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.core import Context, CoreState, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import (
     config_validation as cv,
@@ -1757,10 +1757,13 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         """A screen connected to this home's devices, or a studio's whose buttons still wait."""
         return isinstance(screen.get("connect"), dict) or "studio_mapping" in screen
 
+    def _starting(self) -> bool:
+        return self.hass.state in (CoreState.not_running, CoreState.starting)
+
     def _gone(self, extra: dict[str, Any], bindings: list[Binding], texts: dict[str, str]) -> dict[str, str]:
         """For each key of a connected screen whose device has nothing to show: the line that names it (HA-11)."""
-        if not self._connected(extra):
-            return {}
+        if not self._connected(extra) or self._starting():
+            return {}  # while HA starts, other integrations have not brought their entities yet
         out = {}
         for b in bindings:
             if not b.entity_id or b.as_type == "state":
@@ -1899,6 +1902,9 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 automatic=True,
             )
             self.hass.async_create_task(self._logged(job), eager_start=True)
+
+    async def _async_after_start(self, _hass: HomeAssistant) -> None:
+        await self._recompiler.async_call()
 
     async def _recompile_now(self) -> None:
         if self.screen and self.screen.get("spec"):
@@ -2142,6 +2148,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._check_missing()
         if gone != self._gone(self.screen, parsed, texts):  # changed before the devices were listened to
             self.hass.async_create_task(self._recompiler.async_call(), eager_start=True)
+        if self._starting() and self._connected(self.screen):  # what is gone is told once HA has started
+            async_at_started(self.hass, self._async_after_start)
         fut: asyncio.Future[dict[str, Any]] | None = None
         if wait and not self.sleeping:  # a sleeper answers when it wakes, not now
             fut = self.hass.loop.create_future()

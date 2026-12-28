@@ -9,7 +9,8 @@ import json
 from pathlib import Path
 import time
 
-from homeassistant.core import State
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState, State
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
@@ -224,6 +225,25 @@ async def test_a_device_that_is_gone_is_named_on_the_panel_until_it_is_back(hass
     assert nodes["s"]["style"] == {"opacity": 40}, "the bar that reads it has no words: dimmed"
     assert nodes["t"]["text"] == "{temp}", "what reads another device is as it was"
     assert (await texts("on"))["s"].get("style") is None
+
+
+async def test_nothing_is_called_gone_until_home_assistant_has_started(hass, house, client, mqtt_mock):  # HA-11
+    hass.states.async_set("light.bedroom", "unavailable", {**hass.states.get("light.bedroom").attributes})
+    hass.set_state(CoreState.starting)
+    mapping = {"values": VALUES, "controls": {"lamp_set": "light.bedroom.brightness"}}
+    await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping=mapping, allow=["lamp_set"])
+
+    async def bar() -> dict:
+        await hass.async_block_till_done()
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))  # past the recompiler's cooldown
+        await hass.async_block_till_done()
+        doc = json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0])
+        return next(n for n in doc["root"]["children"] if n["id"] == "s")
+
+    assert (await bar()).get("style") is None
+    hass.set_state(CoreState.running)
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    assert (await bar())["style"] == {"opacity": 40}
 
 
 def test_a_text_that_reads_a_gone_device_names_it():  # HA-11
