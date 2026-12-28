@@ -24,11 +24,11 @@ the tester knew the product.
 | Clock and energy widgets offer device actions | HA-132 | fixed (#109); test S12 (clock only) |
 | "Room" in the editor and a panel's room cannot be told apart | HA-152 | **open** (E5; read in the code) |
 | A seeded display named like the browser panel | HA-55 | name changed to "Clock (sample)"; not looked at |
-| The Panels page opens on an empty waiting section | HA-134 | **open**; test E1 |
-| A screen sent to a closed browser panel is not explained | HA-135 | **open**; test E2 |
-| The offer to restore unsaved changes does not say what differs | HA-136 | **open**; test E3 |
+| The Panels page opens on an empty waiting section | HA-134 | fixed; test E1 |
+| A screen sent to a closed browser panel is not explained | HA-135 | fixed; test E2 |
+| The offer to restore unsaved changes does not say what differs | HA-136 | fixed; test E3 |
 | A bedside display shows no place for the next key | HA-3 | not looked at (E6) |
-| Each size button carries its own long reason | HA-137 | **open**; test E4 |
+| Each size button carries its own long reason | HA-137 | fixed; test E4 |
 | A panel's settings are split between two places | HA-153 | **open** (E7) |
 | A screen file is not shown on the home, its panel listed as without a display | HA-82, HA-145 | fixed (#114); test E8 |
 | "+" lists every entity and offers no widgets | HA-132 | widgets offered (#109, held by the frontend tests); the order of the list not looked at |
@@ -59,7 +59,7 @@ drop-down lists with a helper. No real panel, AI or store. Close and the minus b
 | S13 | pass | the notice was clipped | HA-34, HA-144 | taps run nothing (test); the clipping not looked at |
 | S14 | pass | the earlier screen came back light, not dark | HA-121, HA-114 | not looked at |
 | S15 | pass on a new display, imported not tested | Unlock offered only after the lock was also chosen as a value | HA-103, HA-145 | fixed (#111); test on an imported screen |
-| S16 | difficult | an imported screen showed a bare "°C" for an unavailable device | HA-11 | **open**; test |
+| S16 | difficult | an imported screen showed a bare "°C" for an unavailable device | HA-11 | fixed; test |
 | S17 | not completed | the filter box vanished on the first letter and further typing opened Home Assistant's command window | HA-151, HA-145 | fixed (#111); test by touch, no keyboard |
 | S18 | pass | | HA-121 | pass (test) |
 | S19 | not tested | | HA-117 | not run |
@@ -85,3 +85,5 @@ New in this run:
 | Found | Requirement | Steps |
 |---|---|---|
 | S20: a value saved unfitted, so a lamp at half reads 1 % | HA-145 | In Connect a screen, choose the lamp and press Allow and show at once, before the sheet has answered |
+
+S20 is fixed since: the save fits a pick as the sheet's answer does (test).

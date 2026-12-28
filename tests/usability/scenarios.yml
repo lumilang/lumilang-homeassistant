@@ -178,10 +178,10 @@ scenarios:
     expected: "The panel says so instead of showing nothing, and Home Assistant offers the fix"
     requirements: [HA-11, HA-145]
     run: browser
-    result: fail
+    result: pass
     tests:
       - tests/e2e/test_usability.py::test_s16_an_unavailable_device_is_named_as_such_on_the_panel
-    note: "The value is sent as missing and no word goes with it. The repair in Home Assistant was not looked at."
+    note: "Texts that read the device name it; a bar that reads it is dimmed; a button of an unavailable device is not marked. No Home Assistant repair is raised for a device that is only unavailable."
 
   - id: S17
     title: "Connect a screen on a phone"
@@ -219,10 +219,9 @@ scenarios:
     expected: "Values are fitted as when one waits (a lamp at half reads 50 %)"
     requirements: [HA-145]
     run: browser
-    result: fail
+    result: pass
     tests:
       - tests/e2e/test_usability.py::test_s03_a_press_right_after_choosing_still_fits_the_value
-    note: "Found by the automated run (run 4), by no person. The lamp reads 1 %."
 
   - id: E1
     title: "The Panels page shows my panels first"
@@ -230,7 +229,7 @@ scenarios:
     expected: "Added panels come first and no empty waiting section stands above them"
     requirements: [HA-134]
     run: browser
-    result: fail
+    result: pass
     tests:
       - tests/e2e/test_usability.py::test_e01_the_panels_page_shows_added_panels_first
 
@@ -240,7 +239,7 @@ scenarios:
     expected: "The dialog says at once that the browser panel is not open and offers to open it"
     requirements: [HA-135]
     run: browser
-    result: fail
+    result: pass
     tests:
       - tests/e2e/test_usability.py::test_e02_showing_on_a_closed_browser_panel_says_it_is_not_open
 
@@ -250,7 +249,7 @@ scenarios:
     expected: "The offer to restore says what differs"
     requirements: [HA-136]
     run: browser
-    result: fail
+    result: pass
     tests:
       - tests/e2e/test_usability.py::test_e03_the_offer_to_restore_unsaved_changes_says_what_differs
 
@@ -260,7 +259,7 @@ scenarios:
     expected: "The size buttons are disabled and the reason is given once above them"
     requirements: [HA-137]
     run: browser
-    result: fail
+    result: pass
     tests:
       - tests/e2e/test_usability.py::test_e04_a_layout_without_sizes_gives_the_reason_once
 

@@ -68,11 +68,15 @@ export function Panels() {
           <button class="btn text" onClick={() => setInstall(true)}><Icon name="usb" />{t("home.install")}</button>
         </div>
       )}
-      <h2 class="sect">{t("panels.waiting")}</h2>
-      <div class="card plist" style={{ marginBottom: 32 }}>
-        {waiting.length === 0 && <div class="empty-p">{t("panels.waiting_none")}</div>}
-        {waiting.map((f) => <PendingRow f={f} onAdd={() => setAdding(f)} />)}
-      </div>
+      {(waiting.length > 0 || fleet.panels.length === 0) && (
+        <>
+          <h2 class="sect">{t("panels.waiting")}</h2>
+          <div class="card plist" style={{ marginBottom: 32 }}>
+            {waiting.length === 0 && <div class="empty-p">{t("panels.waiting_none")}</div>}
+            {waiting.map((f) => <PendingRow f={f} onAdd={() => setAdding(f)} />)}
+          </div>
+        </>
+      )}
       {fleet.panels.length > 0 && (
         <>
           <h2 class="sect">{t("panels.added")}</h2>
@@ -118,7 +122,7 @@ export function Panels() {
         </p>
       )}
       {adding && <AddDialog f={adding} onClose={() => setAdding(null)} />}
-      {change && <ChangeDesign panel={change} designs={designs} onClose={() => setChange(null)} />}
+      {change && <ChangeDesign panel={fleet.panels.find((p) => p.panel_id === change.panel_id) ?? change} designs={designs} onClose={() => setChange(null)} />}
       {install && <InstallDialog onClose={() => setInstall(false)} />}
     </div>
   );

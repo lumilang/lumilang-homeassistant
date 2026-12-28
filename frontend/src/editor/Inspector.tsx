@@ -336,9 +336,12 @@ export function Inspector(p: InspectorProps) {
     const f = fit(s);
     if (f.ok) return undefined;
     // "wide" is a layout or glass of one column: the tile is drawn there, one column wide (or one at a time), never cut.
-    if (f.why === "wide") return sizes.focus ? t("inspector.one_size") : t("inspector.too_wide");
+    if (f.why === "wide") return oneColumn!;
     return t("inspector.too_tall", { rows: String(f.rows), fit: String(f.fit) });
   };
+  // The layout's own reason holds for every size it rules out: said once above them, not in each.
+  const wide = (s: Size) => { const f = fit(s); return !f.ok && f.why === "wide"; };
+  const oneColumn = SIZES.some(wide) ? (sizes.focus ? t("inspector.one_size") : t("inspector.too_wide")) : null;
   const feats = features(st);
   const on = tile.features ?? feats.map((f) => f.key);
   const tn = tone(st);
@@ -376,14 +379,15 @@ export function Inspector(p: InspectorProps) {
         </div>
       )}
       <h3>{t("inspector.size")}</h3>
+      {oneColumn && <p class="fine" id="df-why-wide">{oneColumn}</p>}
       <div class="sizes" role="group" aria-label={t("inspector.size")}>
         {SIZES.map((s) => (
           <button aria-pressed={size === s} disabled={!fits(s) && size !== s} class={fits(s) ? undefined : "off"} title={why(s)}
-            aria-describedby={fits(s) ? undefined : `df-why-${s}`} onClick={() => fits(s) && p.onTile({ size: s })}>
+            aria-describedby={fits(s) ? undefined : wide(s) ? "df-why-wide" : `df-why-${s}`} onClick={() => fits(s) && p.onTile({ size: s })}>
             <SizePicto size={s} />
             {s.replace("x", "×")}
             {s === rec && fits(s) && <span class="rec">{t("inspector.recommended")}</span>}
-            {!fits(s) && <span class="why" id={`df-why-${s}`}>{why(s)}</span>}
+            {!fits(s) && !wide(s) && <span class="why" id={`df-why-${s}`}>{why(s)}</span>}
           </button>
         ))}
       </div>
