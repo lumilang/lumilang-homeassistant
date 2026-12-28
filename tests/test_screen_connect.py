@@ -205,7 +205,9 @@ async def test_a_press_before_the_sheet_answered_saves_the_fitted_value(hass, ho
 
 
 async def test_a_device_that_is_gone_is_named_on_the_panel_until_it_is_back(hass, house, client, mqtt_mock):  # HA-11
-    hass.states.async_set("light.bedroom", "on", {**hass.states.get("light.bedroom").attributes, "friendly_name": "Bed"})
+    hass.states.async_set(
+        "light.bedroom", "on", {**hass.states.get("light.bedroom").attributes, "friendly_name": "Bed"}
+    )
     mapping = {"values": VALUES, "controls": {"lamp_set": "light.bedroom.brightness"}}
     await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping=mapping, allow=["lamp_set"])
 

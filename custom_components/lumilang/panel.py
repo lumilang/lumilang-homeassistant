@@ -1903,10 +1903,14 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     async def _recompile_now(self) -> None:
         if self.screen and self.screen.get("spec"):
             await self.async_try_show_spec(self.screen["spec"], self.screen["page"])
-        elif self.screen and self._connected(self.screen) and self._bindings:
-            # A connected screen names a device that is gone in its document: sent again when that changes.
-            if self._gone(self.screen, self._bindings.bindings, await async_texts(self.hass)) != self._gone_drawn:
-                self._reshow_document()
+        # A connected screen names a device that is gone in its document: sent again when that changes.
+        elif (
+            self.screen
+            and self._connected(self.screen)
+            and self._bindings
+            and self._gone(self.screen, self._bindings.bindings, await async_texts(self.hass)) != self._gone_drawn
+        ):
+            self._reshow_document()
 
     async def async_try_show_spec(self, spec: dict[str, Any], page: int) -> None:
         """Show `spec` again (a new page, glass or state of HA), keeping its file link; failures are logged. HA's own

@@ -218,8 +218,9 @@ def mark(
 ) -> tuple[dict[str, Any], set[str]]:
     """The document as the panel gets it: a control whose every verb is outside `live`, and a part that reads only
     `unbound` keys or keys of a device that is gone, dimmed; a text that reads a `gone` key says its line for it,
-    after its own words where it reads other keys too (HA-11); and the verbs of the dimmed controls. An instance takes no style of its own, so one with a
-    part to dim is pointed at a copy of its component. The document's and each layer's root stay as they are."""
+    after its own words where it reads other keys too (HA-11); and the verbs of the dimmed controls. An instance takes
+    no style of its own, so one with a part to dim is pointed at a copy of its component. The document's and each
+    layer's root stay as they are."""
     # @req HA-145 @req HA-144
     out = copy.deepcopy(document)
     comps = {k: c for k, c in (out.get("components") or {}).items() if isinstance(c, dict)}
