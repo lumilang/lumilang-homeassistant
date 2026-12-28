@@ -106,10 +106,17 @@ Friction met following the method from a clean clone: a Debian `mosquitto` could
 `/tmp` until a copy of the binary stood earlier on `PATH`; a run whose setup failed looked like six expected failures,
 which is why `run` now records nothing from such a run.
 
-## Run 6: the room labels (2026-12-28, automated, source tree; `R6` in `results.yml`)
+## Run 6: editing an imported screen (2026-12-28, the branch adding HA-150's editor, informed, automated)
+
+`scripts/usability.py`, Home Assistant 2026.9.4. S8i and S9i pass as browser tests: from the panel's row, Edit, one
+device added (it shows and switches it), the clock removed and put back. The maker looked at the pictures; **not fresh
+eyes**, so whether a person finds Edit, and reads the parts list right, is not tested. Seen: the preview draws the time
+of a screen's own clock as ":" (the Connect sheet's preview did too: the test screen did not declare the time in `globals`, which it now does).
+
+## Run 7: the room labels (2026-12-28, automated, source tree; `R7` in `results.yml`)
 
 `tests/e2e/test_usability.py` on the source with the change for HA-152, Home Assistant 2026.9.4, a throwaway Linux lab
-without Docker: 18 tests passed, 6 expected failures. E5 passed for the first time: the editor's field reads *Room for
+without Docker: 20 tests passed, 6 expected failures. E5 passed for the first time: the editor's field reads *Room for
 new devices*, and the panel's status line and *Change design* name the panel's own room.
 
 Not run: the fresh-eyes scenarios, `test_add_display.py`, the from-empty install and the release zip. A test reads the

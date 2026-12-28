@@ -1,5 +1,6 @@
 {
   "prefixes": {
+    "screen.": "The editor of an imported screen file (Edit on its card or on a panel's row): its parts, adding a device, its code and earlier versions.",
     "sidebar": "The integration's entry in Home Assistant's sidebar. One word.",
     "home.": "The Displays page's start: the list of designs and the first-run invitation.",
     "design.": "A design's card on the Displays page and its menu.",

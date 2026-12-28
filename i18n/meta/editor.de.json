@@ -7154,5 +7154,125 @@
     "sha": "091ef370d84c",
     "review": "machine",
     "by": "claude-sonnet-5-6"
+  },
+  "screen.edit": {
+    "sha": "464c4ffd019e",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.edit_title": {
+    "sha": "2313fe21ea84",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.parts": {
+    "sha": "efbcd674b4f4",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.code": {
+    "sha": "340f463033e0",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.clock": {
+    "sha": "93ff9273de4b",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.remove": {
+    "sha": "e6a3c4a1250a",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.text_of": {
+    "sha": "30b5a39196ba",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.add": {
+    "sha": "5469d968624a",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.add_search": {
+    "sha": "1a1acfd5d0d8",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.more": {
+    "sha": "4030d373a422",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.cannot_add": {
+    "sha": "a6c5bb46c3da",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.devices": {
+    "sha": "13be63bbe340",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.save_first": {
+    "sha": "11e2f24534f7",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.save": {
+    "sha": "1509f561f241",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.save_allow": {
+    "sha": "05169ac32083",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.saved": {
+    "sha": "c62da13cab2a",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.versions": {
+    "sha": "401dc1a55cb9",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.restore": {
+    "sha": "a76e13b98392",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.restored": {
+    "sha": "b7ceb1cfba29",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.problem": {
+    "sha": "ca30887e2b8b",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.changed": {
+    "sha": "be7ee2e6d2cb",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.discard_title": {
+    "sha": "3b13192b9d88",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.discard_body": {
+    "sha": "a352f88207e9",
+    "review": "machine",
+    "by": "claude"
+  },
+  "screen.discard": {
+    "sha": "eb1a70e39274",
+    "review": "machine",
+    "by": "claude"
   }
 }

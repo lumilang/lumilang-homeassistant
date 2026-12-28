@@ -25,20 +25,21 @@ export function FileThumb({ file, board, size }: { file: string; board: Board; s
   return check ? <GlassShot board={board} px={thumbScale(board, size)} drawn={drawn} label={screenName(file)} /> : <Icon name="tablet-dashboard" size={40} />;
 }
 
-export function ScreenCard({ screen, panels, onShowOn, onConnect }: {
-  screen: ScreenFile; panels: Panel[]; info: CompilerInfo | null | undefined; onShowOn?: () => void; onConnect?: () => void;
+export function ScreenCard({ screen, panels, onShowOn, onConnect, onEdit }: {
+  screen: ScreenFile; panels: Panel[]; info: CompilerInfo | null | undefined; onShowOn?: () => void; onConnect?: () => void; onEdit?: () => void;
 }) {
   const { t, boards } = useApp();
   const mine = panels.filter((p) => p.file === screen.file);
   const board = boardById(boards, mine[0]?.board);
   const name = screenName(screen.file);
   const items = [
+    ...(onEdit ? [{ label: t("screen.edit"), icon: "pencil", run: onEdit }] : []),
     ...(onShowOn ? [{ label: t("design.show_on"), icon: "tablet-dashboard", run: onShowOn }] : []),
     ...(onConnect ? [{ label: t("connect.open"), icon: "link-variant", run: onConnect }] : []),
   ];
   return (
     <div class="card dcard" data-screen-file={screen.file}>
-      <button class="open" disabled={!onShowOn && !onConnect} onClick={onShowOn ?? onConnect} aria-label={t("design.open_name", { name })}>
+      <button class="open" disabled={!onEdit && !onShowOn && !onConnect} onClick={onEdit ?? onShowOn ?? onConnect} aria-label={t("design.open_name", { name })}>
         <div class="dthumb"><FileThumb file={screen.file} board={board} size={240} /></div>
         <div class="dmeta">
           <b>{name}</b>
