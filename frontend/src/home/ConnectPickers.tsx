@@ -3,6 +3,7 @@
 import { useState } from "preact/hooks";
 import type { ConnectButton, ConnectValue } from "../api/types";
 import { useApp } from "../context";
+import { roomOf } from "../hass";
 import type { Key, T } from "../i18n";
 
 /** A key or verb as words: `entrance.unlock` → "Entrance unlock". */
@@ -30,7 +31,8 @@ export function ButtonPicker({ button, value, label, onChange }: { button: Conne
   };
   const all = button.candidates.flatMap((c) => c.controls.map((control) => {
     const what = controlLabel(t, control.slice(c.entity_id.length + 1));
-    return { control, likely: !!c.score, text: `${c.name} · ${what} (${c.entity_id})` };
+    const room = hass ? roomOf(hass, c.entity_id) : "";
+    return { control, likely: !!c.score, text: `${c.name}${room && !c.name.includes(room) ? ` · ${room}` : ""} · ${what} (${c.entity_id})` };
   }));
   const terms = filter.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const found = all.filter((o) => terms.every((w) => `${o.text} ${o.control}`.toLowerCase().includes(w)));

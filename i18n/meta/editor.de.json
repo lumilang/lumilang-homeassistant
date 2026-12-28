@@ -5225,8 +5225,26 @@
     "review": "machine",
     "by": "agent"
   },
+  "adopt.port.no_room": {
+    "sha": "369ba41e5aa3",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-28"
+  },
+  "connect.unlinked": {
+    "sha": "a277c6744b0e",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-28"
+  },
+  "connect.use_suggested": {
+    "sha": "bf9f686d2e53",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-28"
+  },
   "adopt.port.filter": {
-    "sha": "25f7c9810f4a",
+    "sha": "4e47e396d671",
     "review": "machine",
     "by": "agent"
   },

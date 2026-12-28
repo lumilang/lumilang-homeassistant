@@ -683,7 +683,8 @@ textarea.inp.code { font-size: 12.5px; }
 @media (max-width: 760px) { .adopt { grid-template-columns: 1fr; } }
 .port-row { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--divider-color); }
 .port-row select.inp { min-width: 0; }
-.port-row .port-filter { max-width: 160px; }
+.port-row .port-filter { max-width: 220px; }
+.connect-open { color: var(--warning-color); }
 .adopt-findings li, .doc-check li { padding: 3px 0; font-size: 13px; }
 .publish-target { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
 .publish-target .chk { align-items: center; }

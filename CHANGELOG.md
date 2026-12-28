@@ -5,7 +5,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ## Unreleased
 
 ### Changed
+- *Connect a screen*: the values come before the buttons, devices are grouped by room and found by name or room, what is still unconnected is named, and one press takes the suggestions whose unit or class fits.
 - *Share this version* shows the screen and one list of the texts and sample values in it, each of which you can change before sharing. Names of your devices, rooms and people are no longer detected: you check them yourself. Entity IDs, addresses, email addresses and long keys or tokens still have to be changed, also in the title, summary, tags and change note.
+
 ### Action required
 - An assistant connected before this version keeps what you picked and cannot read your screens: revoke it and connect it again.
 - A tap on a screen the website or Assist puts on a panel fires `lumilang_assistant_emit` instead of `lumilang_emit` until you press *Keep* on its display or keep it as a screen. Screens already on a panel or saved before this version are not affected.

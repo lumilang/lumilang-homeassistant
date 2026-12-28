@@ -79,6 +79,12 @@ export function areaOf(hass: Hass, entityId: string): string | null {
   return d?.area_id ?? null;
 }
 
+/** The room an entity is in, by the name the person gave it. */
+export function roomOf(hass: Hass, entityId: string): string {
+  const id = areaOf(hass, entityId);
+  return (id && hass.areas?.[id]?.name) || "";
+}
+
 /** A time (and with `date`, the day) as Home Assistant shows it to this person: in their language, 24 h or 12 h as
  * their profile says (German is 24 h), never in the browser's own locale. */
 export function formatTime(hass: Pick<Hass, "locale" | "language"> | undefined, at: Date | number | string, opts: { date?: boolean; seconds?: boolean } = {}): string {

@@ -116,12 +116,13 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
     } finally { setBusy(false); }
   };
 
+  const needTitle = (n: ConnectCheck["needs"][number]): string => n.name_hint || n.near || words(n.key);
   const needRow = (n: ConnectCheck["needs"][number]) => {
     const spec = mapping?.values[n.key];
     const fit = fitText(spec);
     const port: StorePort = { ...n, auto: null, direction: "in" };
     const shows = check?.values[n.key];
-    const title = n.name_hint || n.near || words(n.key);
+    const title = needTitle(n);
     return (
       <PortRow key={n.key} port={port} title={title} value={entityOf(spec)} onChange={(eid) => pickValue(n.key, eid)}>
         {spec && <ReadPicker entity={entityOf(spec)} spec={spec} label={title} onChange={(v) => pickValue(n.key, v)} />}
@@ -188,19 +189,29 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
           )}
           {error && <div class="alert err" role="alert">{t("common.error", { reason: error })}</div>}
           {check && <>
+            <h3 class="sect">{t("connect.needs")}</h3>
+            {!!check.needs.length && (() => {
+              const n = check.needs.filter((p) => !!mapping?.values[p.key]).length;
+              const open = check.needs.filter((p) => !mapping?.values[p.key]);
+              // HA's first suggestion of the same unit or class for each: a name alone is no ground, safety ones are the person's.
+              const offer = open.flatMap((p) => {
+                const c = !p.safety && p.candidates.find((c) => c.why.some((w) => w === "unit" || w === "device_class"));
+                return c ? [[p.key, c.entity_id] as const] : [];
+              });
+              return <>
+                <p class="muted" role="status">{t(touched || check.kept ? "connect.filled" : "connect.filled_by_ha", { n, total: check.needs.length })}</p>
+                {!!open.length && <p class="connect-open">{t("connect.unlinked", { what: open.map(needTitle).join(", ") })}</p>}
+                {!!offer.length && <button type="button" class="btn out" onClick={() => change((m) => ({ ...m, values: { ...m.values, ...Object.fromEntries(offer) } }))}>{t("connect.use_suggested", { n: offer.length })}</button>}
+              </>;
+            })()}
+            {check.source === "document" && !!check.needs.length && <p class="muted">{t("connect.legacy")}</p>}
+            {!check.needs.length && <p class="muted">{t("adopt.no_ports")}</p>}
+            {check.needs.map(needRow)}
             <h3 class="sect">{t("connect.buttons")}</h3>
             {!check.buttons.length ? <p class="muted">{t("connect.no_buttons")}</p> : <>
               {check.buttons.map(buttonRow)}
               <p class="muted" role="note">{t("connect.only_these")}</p>
             </>}
-            <h3 class="sect">{t("connect.needs")}</h3>
-            {!!check.needs.length && (() => {
-              const n = check.needs.filter((p) => !!mapping?.values[p.key]).length;
-              return <p class="muted" role="status">{t(touched || check.kept ? "connect.filled" : "connect.filled_by_ha", { n, total: check.needs.length })}</p>;
-            })()}
-            {check.source === "document" && !!check.needs.length && <p class="muted">{t("connect.legacy")}</p>}
-            {!check.needs.length && <p class="muted">{t("adopt.no_ports")}</p>}
-            {check.needs.map(needRow)}
             {!!check.findings.length && (
               <ul class="plain adopt-findings" aria-live="polite">
                 {check.findings.map((f) => <li><span class={`chip ${f.level === "error" ? "err" : "warn"}`}>!</span> {f.detail || f.code}</li>)}

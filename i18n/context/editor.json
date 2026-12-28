@@ -53,6 +53,9 @@
     "size.": "The dialog that changes a display's screen size and type."
   },
   "keys": {
+    "adopt.port.no_room": "Group heading in a device list for devices that are in no room.",
+    "connect.unlinked": "In the Connect a screen dialog: the values that no device fills yet; {what} is their names, comma separated.",
+    "connect.use_suggested": "Button that connects every open value to the device suggested first; {n} is how many.",
     "publish.texts": "Heading in the share dialog above the list of everything written in the screen.",
     "publish.texts.help": "Below that heading: what the list is for.",
     "publish.texts.none": "Shown when the screen has no text and no sample value.",
