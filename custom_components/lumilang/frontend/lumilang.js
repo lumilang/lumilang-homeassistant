@@ -493,7 +493,7 @@ class Screen extends HTMLElement {
         const c = this._canvas, live = this.view === "live", kept = !this.mirrorOf && Boolean(this._info?.size);
         this.toggleAttribute("kept", kept);
         if (c.hidden || !c.width) return;
-        if (!live && !kept && !this._config?.fit) {   // fit: the panel's page in Displays (HA-158)
+        if (this.view === "panel" && !kept && !this._config?.fit) {   // fit: the panel's page in Displays (HA-158)
             c.style.width = c.style.height = "";
             this._shrunk(1);
             return;

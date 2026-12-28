@@ -16,7 +16,7 @@ from custom_components.lumilang import alarm_panel, display as displays
 from custom_components.lumilang.bindings import BindingSet, parse_bindings
 from custom_components.lumilang.panel import ACTIONS_SCHEMA, action_scripts
 from custom_components.lumilang.spec import SPEC_SCHEMA, compile_spec
-from custom_components.lumilang.tiles import TEXTS, Entity
+from custom_components.lumilang.tiles import COMPONENTS, TEXTS, Entity
 
 from .test_spec import CTX, _ok
 
@@ -183,3 +183,10 @@ def test_a_2x2_alarm_keeps_its_keypad_tile_until_the_state_card_is_asked_for(): 
     ctx = type(CTX)(CTX.entities | _alarm(code_format="number"), CTX.translations, CTX.temp_unit)
     screen = compile_spec({"tiles": [{"entity": EID, "size": "2x2"}]}, GLASSES[0], ctx)
     assert "alarm_card" not in json.dumps(screen["document"]) and "t0.state" not in screen["bindings"]
+
+
+def test_the_who_changed_it_line_is_gone_when_nobody_is_named():
+    """ "Changed by -" (a dash) says nothing: the line is hidden while `by` is the dash, shown once a name is there."""
+    by_row = COMPONENTS["alarm_card"]["root"]["children"][1]
+    assert by_row["children"][1]["text"] == "{by}"
+    assert by_row["hidden"] == "{lean > 0 || by == '–'}"

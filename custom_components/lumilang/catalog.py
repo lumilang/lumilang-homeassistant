@@ -24,6 +24,7 @@ from .const import DOMAIN
 from .controls import SAFETY, safety_of
 from .lumilang import LumiLangError, parse_document, state_keys, written_keys
 from .spec import PAGE_KEY
+from .tiles import wait_keys
 
 SENSITIVE = ("person", "device_tracker", "camera")  # listed, but not ticked until the person does
 HIDDEN_ATTRS = ("friendly_name", "entity_picture", "access_token", "token", "password")
@@ -223,15 +224,21 @@ async def findings(
     return out
 
 
+def device_keys(document: dict[str, Any]) -> set[str]:
+    """The state keys that stand for a value of the home: not one the panel writes itself, the page, or a tile's
+    wait (waits.py: a tile with no wait leaves its `busy` unsent)."""
+    try:
+        return state_keys(document) - written_keys(document) - {PAGE_KEY} - set(wait_keys(document))
+    except (AttributeError, TypeError):
+        return set()
+
+
 def _unbound(
     hass: HomeAssistant, document: dict[str, Any], domains: Container[str], held: Container[str] = ()
 ) -> list[str]:
     """What to say of each value the screen shows that names no device of this house (R73): it would show only a
     sample, never the home's value. A key the panel writes itself, the page, and an entity id (judged above) are not."""
-    try:
-        keys = state_keys(document) - written_keys(document) - {PAGE_KEY}
-    except (AttributeError, TypeError):
-        return []
+    keys = device_keys(document)
     bound = implied(hass, keys)
     out = []
     for key in sorted(k for k in keys - set(bound) if k not in held):

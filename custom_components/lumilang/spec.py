@@ -1299,6 +1299,8 @@ def compile_spec(
                 )
             if not display.touch:
                 tile = _read_only(tile)
+            if t.get("tile") == "lumilang" and kind not in SCROLLING:  # nothing scrolls: at most the glass's rows
+                tile.rows = min(tile.rows, own.rows)  # @req HA-160
             if kind == "bedside":
                 lay.captions[id(tile)] = caption
             if lead:
