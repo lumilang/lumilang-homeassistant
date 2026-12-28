@@ -24,6 +24,7 @@ STANDARD = "standard"
 STYLES = (STANDARD, "material", "glass")
 DIRECTIONS = {"material": "enamel", "glass": "lumen"}
 GLASS = "glass"
+SOFT_CAP = "fill_ramp"  # what a panel announces to draw a soft light (LumiLang `fill-glow`)
 # The backdrop's widgets: the box under the page, the wall, its three glows (spec.py keeps them out of the budget).
 BACKDROP_NODES = 5
 RADIUS = "4mm"  # a card's corners in Material and Glass: a tile's, and every sheet's (#194)
@@ -202,6 +203,8 @@ GLOW_COMPONENT = "df_glow"
 WALL_CLASSES = {
     "wall": {"background-color": "accent-container", "gradient-to": "bg", "gradient-direction": "to-bottom"},
 }
+# With soft glows the ramp under them is dithered too: its steps were the other half of the rings.
+SOFT_WALL_CLASSES = {"wall": {**WALL_CLASSES["wall"], "fill-dither": True}}
 # Where the three glows sit and how big, in % of the glass, and their tints: the round-2 backdrop.
 _GLOWS = (("accent", 12, 15, "90%"), ("shade", 88, 30, "80%"), ("water", 40, 100, "100%"))
 
@@ -211,12 +214,19 @@ _GLOWS = (("accent", 12, 15, "90%"), ("shade", 88, 30, "80%"), ("water", 40, 100
 LIGHT_GLOWS = ("accent", "shade", "accent-container")
 
 
-def backdrop(mode: str = "dark") -> dict[str, Any]:
+def backdrop(mode: str = "dark", soft: bool = False) -> dict[str, Any]:
     """The wall under a Glass page, drawn once into a cached copy (display-fleet UI-94): scrolling and a toggle blit it
-    rather than repaint three scaled images under every dirty area (display-fleet #1703)."""
+    rather than repaint three scaled images under every dirty area (display-fleet #1703). `soft`: the panel draws
+    fills (`SOFT_CAP`), so each glow is the engine's dithered soft light (`fill-glow`), which leaves no rings; else a
+    scaled image, whose 8-bit steps show as rings.  @req HA-159"""
     tints = LIGHT_GLOWS if mode == "light" else tuple(g[0] for g in _GLOWS)
     glows = [
-        {"type": GLOW_COMPONENT, "id": f"glow{k}", "tint": tint, "width": d, "height": d, "at": [x, y]}
+        (
+            {"type": "box", "style": {"background-color": tint, "fill-glow": 100}}
+            if soft
+            else {"type": GLOW_COMPONENT, "tint": tint}
+        )
+        | {"id": f"glow{k}", "width": d, "height": d, "at": [x, y]}
         for k, (tint, (_dark, x, y, d)) in enumerate(zip(tints, _GLOWS, strict=True))
     ]
     return {
@@ -340,10 +350,12 @@ def own(style: str, mode: str, as_while: bool) -> dict[str, dict[str, Any]]:
     return out
 
 
-def apply(doc: dict[str, Any], style: str | None, mode: str, as_while: bool, flat: bool = False) -> dict[str, Any]:
+def apply(
+    doc: dict[str, Any], style: str | None, mode: str, as_while: bool, flat: bool = False, soft: bool = False
+) -> dict[str, Any]:
     """`doc` in `style` (`mode` the theme's: dark, light or night); `as_while`: the panel takes `while`, so the
     compiler's classes are in that form. `flat` (e-paper): no backdrop and no gradient, the page its theme's flat
-    colour. Standard returns `doc` itself."""
+    colour. `soft`: Glass's glows as soft lights (`backdrop`). Standard returns `doc` itself."""
     style = style or STANDARD
     if style == STANDARD:
         return doc
@@ -373,10 +385,11 @@ def apply(doc: dict[str, Any], style: str | None, mode: str, as_while: bool, fla
             "width": "fill",
             "height": "fill",
             "padding": 0,
-            "children": [backdrop(mode), root],
+            "children": [backdrop(mode, soft), root],
         }
-        classes |= WALL_CLASSES
-        doc["components"] = {**(doc.get("components") or {}), GLOW_COMPONENT: GLOW_DEF}
+        classes |= SOFT_WALL_CLASSES if soft else WALL_CLASSES
+        if not soft:
+            doc["components"] = {**(doc.get("components") or {}), GLOW_COMPONENT: GLOW_DEF}
     return doc
 
 
@@ -391,6 +404,7 @@ def tables() -> dict[str, Any]:
                 "own": {"states": own(style, mode, False), "while": own(style, mode, True)},
                 "inline": [list(r) for r in _inline(style, mode)],
                 "backdrop": backdrop(mode),
+                "soft_backdrop": backdrop(mode, True),
             }
     return {
         "STANDARD": STANDARD,
@@ -400,7 +414,9 @@ def tables() -> dict[str, Any]:
         "BACKDROP_NODES": BACKDROP_NODES,
         "LOOKS": looks,
         "WALL_CLASSES": WALL_CLASSES,
+        "SOFT_WALL_CLASSES": SOFT_WALL_CLASSES,
         "GLOW_COMPONENT": GLOW_COMPONENT,
         "GLOW_DEF": GLOW_DEF,
+        "SOFT_CAP": SOFT_CAP,
         "WEIGHT": _WEIGHT,
     }

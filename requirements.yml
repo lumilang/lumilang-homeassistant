@@ -998,6 +998,13 @@ requirements:
     projects: [ha]
     text: requirements/HA-158.md
 
+  - id: HA-159
+    title: "Glass's glows show no rings on a panel that draws soft lights"
+    status: open
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-159.md
+
   - id: HA-160
     title: "Nothing Home Assistant puts on a panel is pushed off its glass"
     status: done

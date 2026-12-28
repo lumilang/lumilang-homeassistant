@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+### Added
+- Glass shows far fainter rings around its glows: a panel that draws fills gets soft, dithered light instead of small images scaled up (HA-159).
+
 ### Fixed
 - A dashboard card mirroring a panel wider than the card cut off both sides; it now shows the whole picture, scaled down.
 - A camera alert with a long title or text pushed its buttons off a small panel.
