@@ -14,6 +14,7 @@ export function Dialog(props: { title: string; onClose: () => void; wide?: boole
     return () => back?.focus?.();
   }, []);
   const key = (e: KeyboardEvent) => {
+    if (e.defaultPrevented) return; // the code editor closed its completion list, or indented
     if (e.key === "Escape") {
       e.stopPropagation();
       props.onClose();

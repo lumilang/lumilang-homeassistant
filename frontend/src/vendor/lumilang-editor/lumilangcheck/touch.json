@@ -1,0 +1,8 @@
+{
+  "_": "TOUCH.md rules 1 and 3, the only place the numbers are written: a touch area (the hit area: the box grown by the engine's or the stated pad, or the hit shape) is at least min_target_mm on its short side and min_gap_mm from the next. A millimetre length becomes device pixels rounded up, less a twentieth of a pixel of tolerance: px = ceil(mm * dpi / 25.4 - round_slack_px).",
+  "version": 1,
+  "min_target_mm": 6.5,
+  "min_gap_mm": 0.2,
+  "round_slack_px": 0.05,
+  "max_findings": 10
+}

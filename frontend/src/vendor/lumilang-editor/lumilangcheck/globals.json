@@ -1,0 +1,68 @@
+{
+  "_doc": "The globals a panel's firmware or the Android app provides: the published contract between firmware and documents (display-fleet SPEC.md 'Global state', UI-89, HA-40). Its shape is contract.schema.json. Bump `version` and add a `changelog` entry for any change; a key is never repurposed or removed within lumilang 1.",
+  "version": 5,
+  "changelog": [
+    { "version": 1, "date": "2026-10-02", "change": "first contract: g.time.* (hour, minute, second, weekday, day, month, year, valid)" },
+    { "version": 2, "date": "2026-10-06", "change": "g.uptime, the panel's uptime in ms, read in an expression without declaring it; `tick` is its deprecated alias" },
+    { "version": 3, "date": "2026-10-22", "change": "g.batt.* (present, level, state, alert, est), the panel's battery, experimental and fed by no panel yet; every key states its hysteresis" },
+    { "version": 4, "date": "2026-11-15", "change": "g.sys.* (heap, heap_min, psram, block, temp, cpu), the panel's own memory, chip temperature and load, experimental, sampled only while declared; the battery keys' owner is panel_globals.c, which feeds them" },
+    { "version": 5, "date": "2026-12-08", "change": "g.screen.* (locked, pages, scroll, page, way), the phone's lock screen and its launcher's pages, experimental, fed by the Android app only: a panel board shows the declared default" }
+  ],
+  "contracts": {
+    "time": {
+      "owner": "panel/main/panel_globals.c (feeds), panel/main/panel_time.c (clock, zone)",
+      "source": "the panel's own SNTP clock in the zone Home Assistant gave it; Home Assistant never publishes ticks",
+      "zone_topic": "disp/<id>/dn/config/time",
+      "zone_payload": { "tz": "Europe/Berlin", "posix": "CET-1CEST,M3.5.0,M10.5.0/3" },
+      "zone_rules": "retained; display-fleet-ha publishes it on connect and when hass.config.time_zone changes, `posix` from the zone's TZif footer; the panel applies `posix`, keeps it in flash, and uses CET-1CEST,M3.5.0,M10.5.0/3 until first told; DST follows the POSIX rule, so the hour steps at the transition",
+      "health": "up/health carries \"time\":1 once the clock is synced, else 0",
+      "offline": "the clock keeps running from its last sync; before the first sync g.time.valid is 0 and every other g.time key is cleared, so a document shows its declared defaults"
+    },
+    "uptime": {
+      "owner": "lumilang/engine/lumilang_build.inc (reads lv_tick_get() as it evaluates)",
+      "source": "the panel's own millisecond tick since boot; no state store, no feed"
+    },
+    "battery": {
+      "owner": "panel/main/panel_globals.c (feeds), panel/main/power_sleep.c (reads the cell)",
+      "source": "the board's own measurement of its cell (voltage divider, power monitor or gauge); Home Assistant never publishes it",
+      "no_battery": "a board that measures no cell feeds g.batt.present 0 and nothing else"
+    },
+    "system": {
+      "owner": "panel/main/panel_globals.c (feeds)",
+      "source": "the panel's own heap counters, its chip's temperature sensor and its idle tasks' run time; never sent to Home Assistant",
+      "sampling": "nothing is read while the document on the glass declares no g.sys key; while it declares one, the declared keys are read once a second in the clock's tick, one patch pass for both"
+    },
+    "screen": {
+      "owner": "android/native/android_os.c (feeds), android/app Panel.java (asks the keyguard, reads the launcher's offsets)",
+      "source": "the phone's keyguard and its launcher's wallpaper offsets; only the Android app feeds them, no panel firmware does",
+      "pages": "the launcher's four keys are sent at most every 16 ms and only when one moved; no offsets, the lock screen, a hidden wallpaper and the app's own screen read 1, 0, 0 and 0 (display-fleet android/README.md, APP-27)"
+    }
+  },
+  "keys": {
+    "g.time.year":    { "contract": "time", "type": "integer", "unit": "year", "min": 2020, "max": 2099, "cadence": "minute", "hysteresis": "none", "wanted_when": "declared", "since": 1, "stability": "stable", "invalid": "cleared", "notes": "local year" },
+    "g.time.month":   { "contract": "time", "type": "integer", "unit": "month", "min": 1, "max": 12, "cadence": "minute", "hysteresis": "none", "wanted_when": "declared", "since": 1, "stability": "stable", "invalid": "cleared", "notes": "1 is January" },
+    "g.time.day":     { "contract": "time", "type": "integer", "unit": "day of month", "min": 1, "max": 31, "cadence": "minute", "hysteresis": "none", "wanted_when": "declared", "since": 1, "stability": "stable", "invalid": "cleared", "notes": "local day of the month" },
+    "g.time.weekday": { "contract": "time", "type": "integer", "unit": "day of week", "min": 0, "max": 6, "cadence": "minute", "hysteresis": "none", "wanted_when": "declared", "since": 1, "stability": "stable", "invalid": "cleared", "notes": "0 Sunday .. 6 Saturday, as struct tm tm_wday and JavaScript getDay()" },
+    "g.time.hour":    { "contract": "time", "type": "integer", "unit": "hour", "min": 0, "max": 23, "cadence": "minute", "hysteresis": "none", "wanted_when": "declared", "since": 1, "stability": "stable", "invalid": "cleared", "notes": "local, 24-hour; steps at a DST transition" },
+    "g.time.minute":  { "contract": "time", "type": "integer", "unit": "minute", "min": 0, "max": 59, "cadence": "minute", "hysteresis": "none", "wanted_when": "declared", "since": 1, "stability": "stable", "invalid": "cleared", "notes": "fed at each minute boundary" },
+    "g.time.second":  { "contract": "time", "type": "integer", "unit": "second", "min": 0, "max": 59, "cadence": "second", "hysteresis": "none", "wanted_when": "declared; a 1 s timer only then", "since": 1, "stability": "experimental", "invalid": "cleared", "notes": "costs a 1 s timer and a patch pass a second, only while a document on the glass declares it" },
+    "g.time.valid":   { "contract": "time", "type": "integer", "unit": "flag", "min": 0, "max": 1, "cadence": "minute", "hysteresis": "none", "wanted_when": "declared", "since": 1, "stability": "stable", "invalid": 0, "notes": "1 once the clock is synced; 0 before, so a document hides its clock rather than show a wrong one" },
+    "g.uptime":       { "contract": "uptime", "type": "integer", "unit": "ms", "min": 0, "max": 4294967295, "cadence": "frame", "hysteresis": "none", "wanted_when": "never declared; read in an expression, which then updates every frame", "declare": "never", "since": 2, "stability": "stable", "invalid": "never", "notes": "uptime since boot, a uint32 that wraps to 0 after 2^32 ms (about 49.7 days): reduce it with % before periodic maths; `tick` is its deprecated alias" },
+    "g.batt.present": { "contract": "battery", "type": "integer", "unit": "flag", "min": 0, "max": 1, "cadence": "on change", "hysteresis": "0 after two failed reads in a row", "wanted_when": "declared", "since": 3, "stability": "experimental", "invalid": 0, "notes": "1 while the board measures a cell; 0 on a board with no sense line, so a document hides its indicator" },
+    "g.batt.level":   { "contract": "battery", "type": "integer", "unit": "%", "min": 0, "max": 100, "cadence": "on change, at most once a minute on an LCD; once per wake, before the first frame, on e-paper", "hysteresis": "a step moves once the reading passes its boundary by 2 points, 3 on e-paper", "wanted_when": "declared", "since": 3, "stability": "experimental", "invalid": "cleared", "notes": "in steps of 1 while g.batt.est is 0, of 5 otherwise, of 10 on e-paper" },
+    "g.batt.state":   { "contract": "battery", "type": "integer", "unit": "enum", "min": 0, "max": 4, "cadence": "on change", "hysteresis": "fed once the readings agree for 10 s", "wanted_when": "declared", "since": 3, "stability": "experimental", "invalid": 0, "notes": "0 unknown, 1 on battery, 2 charging, 3 full on external power, 4 external power with charge unknown; a board that cannot read charging feeds only 0 or 1" },
+    "g.batt.alert":   { "contract": "battery", "type": "integer", "unit": "enum", "min": 0, "max": 2, "cadence": "on change", "hysteresis": "leaving low or critical takes 3 points above its threshold", "wanted_when": "declared", "since": 3, "stability": "experimental", "invalid": 0, "notes": "0 none, 1 low (at or below the panel's saver threshold, 20 % preset), 2 critical (8 %); the warning is the document's to show" },
+    "g.batt.est":     { "contract": "battery", "type": "integer", "unit": "enum", "min": 0, "max": 2, "cadence": "on change", "hysteresis": "none", "wanted_when": "declared", "since": 3, "stability": "experimental", "invalid": 1, "notes": "how g.batt.level is known: 0 measured (gauge or calibrated counter), 1 estimated from the voltage, 2 learning (counter not calibrated yet; the level is the voltage estimate)" },
+    "g.sys.heap":      { "contract": "system", "type": "integer", "unit": "B", "min": 0, "max": 2147483647, "cadence": "second", "hysteresis": "none", "wanted_when": "declared; read once a second only then", "since": 4, "stability": "experimental", "invalid": "cleared", "notes": "internal RAM free now, the heap DMA and the stacks draw on" },
+    "g.sys.heap_min":  { "contract": "system", "type": "integer", "unit": "B", "min": 0, "max": 2147483647, "cadence": "second", "hysteresis": "none", "wanted_when": "declared; read once a second only then", "since": 4, "stability": "experimental", "invalid": "cleared", "notes": "the lowest internal RAM free since boot: how close the panel came to running out" },
+    "g.sys.psram":     { "contract": "system", "type": "integer", "unit": "B", "min": 0, "max": 2147483647, "cadence": "second", "hysteresis": "none", "wanted_when": "declared; read once a second only then", "since": 4, "stability": "experimental", "invalid": "cleared", "notes": "PSRAM free now; cleared on a board without PSRAM, so a document hides its bar" },
+    "g.sys.block":     { "contract": "system", "type": "integer", "unit": "B", "min": 0, "max": 2147483647, "cadence": "second", "hysteresis": "none", "wanted_when": "declared; read once a second only then", "since": 4, "stability": "experimental", "invalid": "cleared", "notes": "the largest free block of internal RAM: the biggest single allocation that can succeed now; reading it walks the heap with interrupts masked" },
+    "g.sys.temp":      { "contract": "system", "type": "integer", "unit": "°C", "min": -40, "max": 125, "cadence": "second", "hysteresis": "none", "wanted_when": "declared; read once a second only then", "since": 4, "stability": "experimental", "invalid": "cleared", "notes": "the chip's own die temperature in whole degrees, not the room's: label it chip; fed only by an image built with its chip sensor (esp32c3, esp32s3, esp32p4), which no shipped image is: cleared otherwise; the sensor runs only while declared" },
+    "g.sys.cpu":       { "contract": "system", "type": "integer", "unit": "%", "min": 0, "max": 100, "cadence": "second", "hysteresis": "none", "wanted_when": "declared; read once a second only then", "since": 4, "stability": "experimental", "invalid": "cleared", "notes": "the cores' load over the last second, from their idle tasks' run time, averaged over the cores; fed by an image built with run-time statistics, as every shipped image is: cleared otherwise" },
+    "g.screen.locked": { "contract": "screen", "type": "integer", "unit": "flag", "min": 0, "max": 1, "cadence": "on change", "hysteresis": "none", "wanted_when": "declared", "since": 5, "stability": "experimental", "invalid": "cleared", "notes": "1 while the phone's lock screen shows the panel, so a document keeps clear of the system's clock; fed by the Android app only: a panel board shows the declared default, so declare 0" },
+    "g.screen.pages": { "contract": "screen", "type": "integer", "unit": "pages", "min": 1, "max": 16, "cadence": "on change", "hysteresis": "none", "wanted_when": "declared", "since": 5, "stability": "experimental", "invalid": "cleared", "notes": "the launcher's page count, round(1 / xOffsetStep) + 1 from the offset step it reports; fed by the Android wallpaper only, so declare 1" },
+    "g.screen.scroll": { "contract": "screen", "type": "number", "unit": "fraction", "min": 0, "max": 1, "cadence": "frame, at most every 16 ms while the launcher moves", "hysteresis": "none", "wanted_when": "declared", "since": 5, "stability": "experimental", "invalid": "cleared", "notes": "the launcher's xOffset as sent, for a parallax that follows the finger; fed by the Android wallpaper only, so declare 0" },
+    "g.screen.page":  { "contract": "screen", "type": "integer", "unit": "page", "min": 0, "max": 15, "cadence": "on change", "hysteresis": "moves 0.15 of a page past halfway, once nearest for 250 ms", "wanted_when": "declared", "since": 5, "stability": "experimental", "invalid": "cleared", "notes": "the nearest page, 0 to pages - 1; fed by the Android wallpaper only, so declare 0" },
+    "g.screen.way":   { "contract": "screen", "type": "integer", "unit": "sign", "min": -1, "max": 1, "cadence": "on change", "hysteresis": "none", "wanted_when": "declared", "since": 5, "stability": "experimental", "invalid": "cleared", "notes": "the sign of the last page change, kept at rest; fed by the Android wallpaper only, so declare 0" }
+  }
+}

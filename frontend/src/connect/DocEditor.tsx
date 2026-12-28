@@ -1,7 +1,8 @@
 /* "Edit (advanced)" of a version an assistant drew: its LumiLang document and sample values as JSON, checked by Home
  * Assistant when a field is left (parse errors and findings with their paths), saved as a new version beside the old
  * one (versions are immutable). Text not yet saved survives a reload in this browser, keyed by the version. */
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
+import { CodeField } from "../codeeditor/CodeField";
 import type { DocCheck } from "../api/types";
 import { docKeys } from "../compile/value";
 import { useApp } from "../context";
@@ -27,13 +28,14 @@ function writeDraft(id: string, d: { document: string; state: string } | null) {
 export const entityKeys = (doc: unknown): string[] => docKeys(doc).filter((k) => /^[a-z_]+\.[a-z0-9_]+/.test(k)).sort();
 
 export function DocEditor({ entryId, onClose, onSaved }: { entryId: string; onClose: () => void; onSaved: (id: string) => void }) {
-  const { t, api } = useApp();
+  const { t, api, hass } = useApp();
   const [tab, setTab] = useState<Tab>("document");
   const [doc, setDoc] = useState<string | null>(null);
   const [state, setState] = useState("{}");
   const [restored, setRestored] = useState(false);
   const [orig, setOrig] = useState<{ document: string; state: string } | null>(null);
   const [check, setCheck] = useState<DocCheck | null>(null);
+  const [marked, setMarked] = useState(0);
   const [bad, setBad] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +74,19 @@ export function DocEditor({ entryId, onClose, onSaved }: { entryId: string; onCl
     setCheck(c);
     return { p, c };
   };
+  // Checked a moment after the last key, so that Home Assistant's findings are marked where the person types.
+  useEffect(() => {
+    if (doc === null) return;
+    const id = setTimeout(() => runCheck().catch(() => {}), 800);
+    return () => clearTimeout(id);
+  }, [doc, state]);
+  const found = useMemo(() => [...(check?.errors ?? []).map((e) => ({ ...e, severity: "error" })), ...(check?.findings ?? [])], [check]);
+  /** What the editor completes names from: the home's entities, then the sample values. */
+  const values = () => {
+    let own = {};
+    try { own = JSON.parse(state || "{}"); } catch { /* said as the parse error */ }
+    return { ...Object.fromEntries(Object.entries(hass?.states ?? {}).map(([k, s]) => [k, s.state])), ...own };
+  };
   const save = async () => {
     setBusy(true);
     try {
@@ -104,8 +119,8 @@ export function DocEditor({ entryId, onClose, onSaved }: { entryId: string; onCl
             ))}
           </div>
           <div role="tabpanel">
-            {tab === "document" && <textarea class="inp code" spellcheck={false} aria-label={t("cai.edit.document")} rows={22} value={doc} onInput={(e) => setDoc((e.currentTarget as HTMLTextAreaElement).value)} onBlur={() => runCheck().catch(() => {})} />}
-            {tab === "state" && <textarea class="inp code" spellcheck={false} aria-label={t("cai.edit.state")} rows={22} value={state} onInput={(e) => setState((e.currentTarget as HTMLTextAreaElement).value)} onBlur={() => runCheck().catch(() => {})} />}
+            {tab === "document" && <CodeField key="document" kind="document" label={t("cai.edit.document")} value={doc} findings={found} onMarks={setMarked} state={values} onInput={setDoc} onBlur={() => runCheck().catch(() => {})} />}
+            {tab === "state" && <CodeField key="state" kind="state" label={t("cai.edit.state")} value={state} state={values} onInput={setState} onBlur={() => runCheck().catch(() => {})} />}
             {tab === "ports" && (
               <>
                 <p class="muted">{t("cai.edit.ports_help")}</p>
@@ -116,7 +131,7 @@ export function DocEditor({ entryId, onClose, onSaved }: { entryId: string; onCl
           {bad && <div class="alert err" role="alert">{bad}</div>}
           {check && (
             <ul class="plain doc-check" aria-live="polite">
-              {!check.errors.length && !check.findings.length && <li class="muted">{t("cai.edit.ok")}</li>}
+              {!check.errors.length && !check.findings.length && !marked && <li class="muted">{t("cai.edit.ok")}</li>}
               {check.errors.map((e) => <li><span class="chip err">!</span> <code>{e.path}</code> {e.message}</li>)}
               {check.findings.map((f) => <li><span class={`chip ${f.severity === "error" ? "err" : "warn"}`}>{f.severity}</span> <code>{f.path}</code> {f.message}</li>)}
             </ul>
