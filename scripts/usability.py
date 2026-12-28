@@ -201,6 +201,11 @@ def outcomes(report: Path) -> dict[str, str]:
     return found
 
 
+def broken(report: Path) -> bool:
+    """No report, or a test that never got to run: its expected failures say nothing about the product."""
+    return not report.is_file() or any(case.find("error") is not None for case in ElementTree.parse(report).iter("testcase"))
+
+
 def results_of(scenarios: list[dict], found: dict[str, str]) -> dict[str, str]:
     """A scenario fails when a test of it fails, and passes only when every test of it ran and passed."""
     out = {}
@@ -235,6 +240,9 @@ def run(tag: str | None, ha: str, record: bool) -> int:
         zero["HASS_BIN"] = newest
     # One story from an empty Home Assistant, each step on the last one's: the whole file runs.
     codes.append(pytest(work / "zero.xml", "tests/from_zero", ["tests/from_zero"], zero))
+    if bad := [name for name in ("e2e", "zero") if broken(work / f"{name}.xml")]:
+        print(f"\nnothing recorded: the setup of the {' and the '.join(bad)} run failed; reports in {work}")
+        return 2
     found = outcomes(work / "e2e.xml") | outcomes(work / "zero.xml")
     results = results_of(chain["scenarios"], found)
     missing = sorted(s["id"] for s in chain["scenarios"] if s.get("tests") and s["id"] not in results)

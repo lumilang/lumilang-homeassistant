@@ -173,7 +173,9 @@ class Stack:
         for path, text in self.seed.items():
             self.put(path, text)
         conf = self.workdir / "mosquitto.conf"
-        conf.write_text(f"listener {self.mqtt_port} 127.0.0.1\nallow_anonymous true\npersistence false\n")
+        # Started as root, mosquitto would drop to another user, which cannot read this private folder.
+        user = "user root\n" if os.geteuid() == 0 else ""
+        conf.write_text(f"{user}listener {self.mqtt_port} 127.0.0.1\nallow_anonymous true\npersistence false\n")
         self.logfile = (self.workdir / "stack.log").open("w")
         env = {**os.environ, "TZ": "UTC", "HA_HOST": "127.0.0.1", "HA_PORT": str(self.ha_port)}
         env.pop("PYTHONPATH", None)  # a host's PYTHONPATH (a lab's) shadows the venv's compiled packages

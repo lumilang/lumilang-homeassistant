@@ -86,3 +86,14 @@ def test_an_expected_failure_is_a_failed_scenario_and_a_skip_is_no_result(tmp_pa
     assert found == {"t/a.py::test_x": "fail", "t/a.py::test_y": "not run"}
     scenarios = [{"id": "S1", "tests": ["t/a.py::test_x"]}, {"id": "S2", "tests": ["t/a.py::test_y"]}]
     assert usability.results_of(scenarios, found) == {"S1": "fail"}
+
+
+def test_a_run_whose_setup_failed_counts_for_nothing(tmp_path) -> None:
+    report = tmp_path / "r.xml"
+    assert usability.broken(report)
+    report.write_text('<testsuites><testsuite><testcase classname="t.a" name="test_x"/></testsuite></testsuites>')
+    assert not usability.broken(report)
+    report.write_text(
+        '<testsuites><testsuite><testcase classname="t.a" name="test_x"><error/></testcase></testsuite></testsuites>'
+    )
+    assert usability.broken(report)
