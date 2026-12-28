@@ -4,9 +4,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
-### Changed
-- *Connect a screen*: the values come before the buttons, devices are grouped by room and found by name or room, what is still unconnected is named, and one press takes the suggestions whose unit or class fits.
-- *Share this version* shows the screen and one list of the texts and sample values in it, each of which you can change before sharing. Names of your devices, rooms and people are no longer detected: you check them yourself. Entity IDs, addresses, email addresses and long keys or tokens still have to be changed, also in the title, summary, tags and change note.
+## 0.4.2 — 2026-12-28
 
 ### Action required
 - An assistant connected before this version keeps what you picked and cannot read your screens: revoke it and connect it again.
@@ -20,6 +18,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - Editing an assistant's screen as text has a code editor: highlighting, completion and explanations of property names and values, and the checker's findings marked where they are. It works without internet and loads when first opened.
 
 ### Changed
+- *Connect a screen*: the values come before the buttons, devices are grouped by room and found by name or room, what is still unconnected is named, and one press takes the suggestions whose unit or class fits.
+- *Share this version* shows the screen and one list of the texts and sample values in it, each of which you can change before sharing. Names of your devices, rooms and people are no longer detected: you check them yourself. Entity IDs, addresses, email addresses and long keys or tokens still have to be changed, also in the title, summary, tags and change note.
 - What your assistant draws is shown as it lands: from the list of displays its page opens by itself, elsewhere in *Displays* a note offers it, and a panel showing a version follows to the newer one.
 - A display's screen size and type can be changed: the editor's top bar shows the size; pick another panel or your own pixels, density and round. While a panel shows the display, you get a copy in the new size.
 - Screens kept from your assistant, installed ones and screen files are listed under *Displays* with their picture, and *Keep as a screen* links there.
