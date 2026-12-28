@@ -1,0 +1,87 @@
+# Usability runs and what they found
+
+"Now" is the state on main at `76dbb18` (2026-12-28). "Test" means a browser test of `tests/e2e/test_usability.py` saw
+it in run 4; "not looked at" means no run has checked it since it was found.
+
+## Run 0: hand test with a real panel (2026-12-27, released 0.4.0, informed)
+
+A user with a real panel. Recorded in pull requests #99 and #109; the steps were reproduced in a test Home Assistant.
+
+| Found | Requirement | Now |
+|---|---|---|
+| The home did not list every panel | HA-55 | fixed (#99); test S1 sees an added panel, pending ones not looked at |
+| Choosing a screen did not say what each choice was, and closed without effect for a panel with no room | HA-121 | fixed (#99); test E9 sees the contents; the room picker not looked at |
+| The clock of a bedside display could not be selected or removed | HA-122, HA-143 | fixed (#99, #109); test S9 on a grid layout, bedside not looked at |
+
+## Run 1: walk through the app and the editor (2026-12-27, 0.4.0 and the branch of #99, informed)
+
+Test Home Assistant 2026.9.4, German, headless Chrome, demo devices, plus a second walk at `f14e5e6`. Not fresh eyes:
+the tester knew the product.
+
+| Found | Requirement | Now |
+|---|---|---|
+| Removing the clock leaves the time at the top | HA-143 | fixed (#109); test S9 |
+| Clock and energy widgets offer device actions | HA-132 | fixed (#109); test S12 (clock only) |
+| "Room" in the editor and a panel's room cannot be told apart | HA-152 | **open** (E5; read in the code) |
+| A seeded display named like the browser panel | HA-55 | name changed to "Clock (sample)"; not looked at |
+| The Panels page opens on an empty waiting section | HA-134 | **open**; test E1 |
+| A screen sent to a closed browser panel is not explained | HA-135 | **open**; test E2 |
+| The offer to restore unsaved changes does not say what differs | HA-136 | **open**; test E3 |
+| A bedside display shows no place for the next key | HA-3 | not looked at (E6) |
+| Each size button carries its own long reason | HA-137 | **open**; test E4 |
+| A panel's settings are split between two places | HA-153 | **open** (E7) |
+| A screen file is not shown on the home, its panel listed as without a display | HA-82, HA-145 | fixed (#114); test E8 |
+| "+" lists every entity and offers no widgets | HA-132 | widgets offered (#109, held by the frontend tests); the order of the list not looked at |
+| A closed browser panel's live view reads "Offline since ?" | HA-144 | not looked at (E10) |
+
+One further finding, a console line a restart alone removes from a panel's screen, belongs to the firmware.
+
+## Run 2: fresh eyes (2026-12-27, `ca2307c`, #109)
+
+An AI agent that acted only on screenshots, in a test Home Assistant 2026.9.4 with demo devices and a browser panel.
+It was not wholly uninformed: the scenario list it wrote first quotes requirements, which name some buttons, and it read
+drop-down lists with a helper. No real panel, AI or store. Close and the minus button were not pressed.
+
+| Scenario | Run 2 | Fault | Requirement | Now |
+|---|---|---|---|---|
+| S1 | pass | | HA-55 | pass (test) |
+| S2 | difficult | Import from file refused a screen file | HA-145 | fixed (#112); test |
+| S3 | fail | a lamp's level read 1 %, a target temperature "heat" | HA-145 | fixed (#111); test. A new fault nearby: S20 |
+| S4 | difficult | button lists left out lights, switches and locks; a slider sent 50 of 255 from half-way | HA-145 | fixed (#111); test for the lists and a tap, the slider by the integration's tests |
+| S5 | fail | unconnected parts looked normal | HA-145, HA-144 | fixed (#112); test. A value nothing fills still reads as a bare unit, dimmed |
+| S6 | pass | | HA-145, HA-116 | pass (test) |
+| S7 | difficult | few devices offered when changing a button | HA-145 | fixed (#111); test |
+| S8 | own display pass, imported not possible | no way to add a device to an imported screen | HA-3, HA-150 | own: pass (test). Imported: **open** (S8i) |
+| S9 | own display pass, imported not possible | no way to remove its clock | HA-143, HA-150 | own: pass (test). Imported: **open** (S9i) |
+| S10 | difficult | the new-display steps offered board models, not the run's browser panel | HA-57, HA-154 | a panel that is no browser tab is offered first (`tests/e2e/test_add_display.py`); a browser panel still is not (**open**, E12, read in the code) |
+| S11 | fail | a swipe did not turn the browser panel's page | HA-60 | fixed (#112); test |
+| S12 | pass | | HA-132 | pass (test) |
+| S13 | pass | the notice was clipped | HA-34, HA-144 | taps run nothing (test); the clipping not looked at |
+| S14 | pass | the earlier screen came back light, not dark | HA-121, HA-114 | not looked at |
+| S15 | pass on a new display, imported not tested | Unlock offered only after the lock was also chosen as a value | HA-103, HA-145 | fixed (#111); test on an imported screen |
+| S16 | difficult | an imported screen showed a bare "°C" for an unavailable device | HA-11 | **open**; test |
+| S17 | not completed | the filter box vanished on the first letter and further typing opened Home Assistant's command window | HA-151, HA-145 | fixed (#111); test by touch, no keyboard |
+| S18 | pass | | HA-121 | pass (test) |
+| S19 | not tested | | HA-117 | not run |
+
+Other faults of this run: "Show" gave no confirmation and the preview did not follow the devices (HA-145: fixed, #111 and
+#112, held by the frontend tests); raw verb names, a camera suggested for a temperature and "connected by themselves"
+after choosing by hand (HA-145: fixed, #111; the verb still stands in small type beside each button's name).
+
+## Run 3: replay after the fixes (2026-12-27, the heads of #111 and #112, informed)
+
+The agent that made the fixes repeated the failed scenarios by screen. **Not fresh eyes.** S2, S3, S4, S5, S11 and S15
+passed; S17 in part (no full phone walk, no keyboard); S16 still failed; S8 and S9 on imported screens were not worked
+on; S7, S10, S13 and S19 were not repeated. It also saw the heating value's suggestions lead with outdoor sensors
+(HA-145; not looked at since).
+
+## Run 4: the browser tests (2026-12-28, `76dbb18`, automated)
+
+`scripts/usability.sh`, Home Assistant 2026.9.4 with the made-up devices of `harness/config/`. No person looked at the
+screens. Passed: S1 to S9, S11 to S13, S15, S17, S18, E8, E9; S10 by `test_add_display.py`. Failed: S16, S20, E1 to E4.
+
+New in this run:
+
+| Found | Requirement | Steps |
+|---|---|---|
+| S20: a value saved unfitted, so a lamp at half reads 1 % | HA-145 | In Connect a screen, choose the lamp and press Allow and show at once, before the sheet has answered |

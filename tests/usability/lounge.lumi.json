@@ -1,0 +1,65 @@
+{
+ "lumilang": 1,
+ "id": "lounge",
+ "root": {
+  "type": "col",
+  "width": "fill",
+  "height": "fill",
+  "padding": "2mm",
+  "gap": "2mm",
+  "children": [
+   {
+    "type": "label",
+    "text": "Lamp level {lamp_level} %"
+   },
+   {
+    "type": "label",
+    "text": "Heating set to {set_temp} °C"
+   },
+   {
+    "type": "button",
+    "id": "coffee",
+    "text": "Coffee",
+    "height": "9mm",
+    "width": "fill",
+    "on": {
+     "tap": "coffee.toggle"
+    }
+   },
+   {
+    "type": "slider",
+    "id": "dim",
+    "width": "fill",
+    "height": "9mm",
+    "value": {
+     "$": "lamp_level",
+     "min": 0,
+     "max": 100
+    },
+    "on": {
+     "change": "lamp.dim"
+    }
+   },
+   {
+    "type": "button",
+    "id": "unlock",
+    "text": "Unlock",
+    "height": "9mm",
+    "width": "fill",
+    "on": {
+     "tap": "entrance.unlock"
+    }
+   },
+   {
+    "type": "button",
+    "id": "spare",
+    "text": "Fan boost",
+    "height": "9mm",
+    "width": "fill",
+    "on": {
+     "tap": "fan.boost"
+    }
+   }
+  ]
+ }
+}
