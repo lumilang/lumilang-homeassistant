@@ -149,11 +149,9 @@ async def test_a_panel_wears_the_ha_theme_and_follows_its_changes(hass, mqtt_moc
 
 
 @pytest.mark.parametrize(("look", "want"), [("panel", None), ("seed", {"seed": "#00ff00"})])
-async def test_the_options_look_is_sent(hass, mqtt_mock, panel_entry, look, want):
-    result = await hass.config_entries.options.async_init(panel_entry.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "display"})
-    answer = {"board": "auto", "theme": look, "seed": [0, 255, 0]}
-    await hass.config_entries.options.async_configure(result["flow_id"], answer)
+async def test_the_look_of_the_panel_page_is_sent(hass, mqtt_mock, panel_entry, panel_ws, look, want):
+    answer = {"panel_id": "disp-b2", "model": "auto", "look": "standard", "optimise": True}
+    assert (await panel_ws("panels/set_look", **answer, theme=look, seed="#00ff00"))["success"]
     await hass.async_block_till_done()
     assert _sent(mqtt_mock)[-1] == (want, True)
 

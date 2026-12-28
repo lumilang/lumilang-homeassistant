@@ -51,7 +51,9 @@
     "connect.": "Connecting a screen made elsewhere (lumilang.ai, an AI, a file) to the person's own Home Assistant devices: each need of the screen gets a device, each button the control it runs; buttons run only once the person allowed them.",
     "connect.ctl.": "In the list of what a button may do, after the device's name: one action, short.",
     "connect.attr.": "Which number of a device a value on the screen reads: a short noun.",
-    "size.": "The dialog that changes a display's screen size and type."
+    "size.": "The dialog that changes a display's screen size and type.",
+    "settings.": "The Displays page's Settings: what every panel of the home shares.",
+    "page.": "A panel's own page in Displays: live view and its settings."
   },
   "keys": {
     "adopt.port.no_room": "Group heading in a device list for devices that are in no room.",
@@ -295,6 +297,10 @@
     "device": "a device's name in Home Assistant",
     "action": "Home Assistant's technical action name, such as lock.unlock, shown as it is",
     "cause": "a reason in English, one sentence, shown as it is",
-    "button": "a button's name"
+    "button": "a button's name",
+    "sent": "How many records were sent.",
+    "undeleted": "How many wait to be deleted.",
+    "example": "An example web address.",
+    "agents": "Names of conversation agents."
   }
 }

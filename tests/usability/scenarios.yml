@@ -340,7 +340,7 @@ scenarios:
     expected: "They are in one place, or each place points to the other"
     requirements: [HA-153]
     run: fresh-eyes
-    note: "Still split; since E13 the device page and Displays link to each other. Not run fresh-eyes since."
+    note: "Since E16 a panel's page holds them all and Configure links to it. Not run fresh-eyes since."
 
   - id: E8
     story: US-03
@@ -392,9 +392,9 @@ scenarios:
 
   - id: E13
     story: US-12
-    title: "From the panel's device page to the panel in Displays, and back"
-    steps: ["On the panel's device page press Visit", "On the panel's row press Device settings"]
-    expected: "Visit opens Displays with that panel marked, and the row leads back to the device page"
+    title: "From the panel's device page to its page in Displays, and back"
+    steps: ["On the panel's device page press Visit", "On the panel's page press Device settings"]
+    expected: "Visit opens that panel's page, and the page leads back to the device page"
     requirements: [HA-153]
     run: browser
     tests:
@@ -409,3 +409,23 @@ scenarios:
     run: browser
     tests:
       - tests/e2e/test_usability.py::test_e14_a_browser_panel_keeps_its_size_in_a_smaller_window
+
+  - id: E15
+    story: US-12
+    title: "Set what every panel shares"
+    steps: ["In Displays press Settings", "Give a store address and save", "Open Displays again"]
+    expected: "The address is there; no panel had to be picked"
+    requirements: [HA-157]
+    run: browser
+    tests:
+      - tests/e2e/test_usability.py::test_e15_what_every_panel_shares_is_set_in_displays
+
+  - id: E16
+    story: US-12
+    title: "Everything about one panel on its page"
+    steps: ["In Displays press the panel's name", "Look for its picture, controls, model and look", "Change its room"]
+    expected: "They are there; the device page shows the new room"
+    requirements: [HA-158]
+    run: browser
+    tests:
+      - tests/e2e/test_usability.py::test_e16_a_panels_page_holds_its_settings

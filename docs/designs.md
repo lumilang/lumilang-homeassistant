@@ -10,7 +10,7 @@ the panels that show it. The page's design is `docs/ux/`.
 A design is a name, the board it is laid out for (or none yet), its room, and pages of tiles; a tile may also carry
 `hold`, `features` (what a light shows) and `while` (looks, UI-66). Designs live in
 `.storage/lumilang.designs` and need no panel. A panel showing a design gets each save, and its *Active screen*
-select lists designs by name. A design's theme (and a panel's, under *Configure → Display*) is HA's (followed live),
+select lists designs by name. A design's theme (and a panel's, on its page in Displays) is HA's (followed live),
 light, dark, the panel's own, or a custom theme: *Themes* in the editor builds one from a single colour, a style
 (Hearth, Instrument, Lumen, Enamel, Signal, Lantern) and a brightness (dark, light, night, or a light and a dark
 variant that follow the sun, as HA's own mode does), or from **Random**; each colour can be changed, and the editor

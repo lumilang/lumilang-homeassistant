@@ -9,6 +9,8 @@ import type { Hass } from "./hass";
 import { Diagnostics } from "./home/Diagnostics";
 import { Home } from "./home/Home";
 import { Panels } from "./home/Panels";
+import { PanelPage } from "./home/PanelPage";
+import { Settings } from "./settings/Settings";
 import { translator } from "./i18n";
 import { DEFAULT_BOARD, FALLBACK_BOARDS, boardById, productBoards, recommended } from "./model/boards";
 import { preload } from "./setup/Snapshots";
@@ -84,6 +86,8 @@ export function DisplaysApp(p: AppProps) {
   // The store: browse, rate, adopt (HA-30); an older integration without store/list has no such page.
   const storePage = p.path.startsWith("/store") && !!p.api.storeList;
   const diagPage = p.path.startsWith("/diagnostics");
+  const panelId = /^\/panels\/([^/]+)/.exec(p.path)?.[1];
+  const settingsPage = p.path.startsWith("/settings") && !!p.api.settings;
   return (
     <Ctx.Provider value={ctx}>
       <div class="app" ref={root}>
@@ -93,10 +97,11 @@ export function DisplaysApp(p: AppProps) {
           <>
             <div class="top">
               <MenuButton onMenu={p.onMenu} />
-              {(panelsPage || aiPage || storePage) && <button class="icb" aria-label={diagPage ? t("home.panels") : t("home.back")} title={diagPage ? t("home.panels") : t("home.back")} onClick={() => ctx.navigate(diagPage ? "/panels" : "")}><Icon name="arrow-left" /></button>}
-              <h1 class={aiPage ? "wrap" : undefined}>{storePage ? t("store.page.title") : aiPage ? t("cai.page") : diagPage ? t("diag.title") : panelsPage ? t("home.panels") : t("sidebar")}</h1>
+              {(panelsPage || aiPage || storePage || settingsPage) && <button class="icb" aria-label={diagPage ? t("home.panels") : t("home.back")} title={diagPage ? t("home.panels") : t("home.back")} onClick={() => ctx.navigate(diagPage ? "/panels" : "")}><Icon name="arrow-left" /></button>}
+              <h1 class={aiPage ? "wrap" : undefined}>{storePage ? t("store.page.title") : aiPage ? t("cai.page") : diagPage ? t("diag.title") : settingsPage ? t("settings.title") : panelId ? t("page.title") : panelsPage ? t("home.panels") : t("sidebar")}</h1>
+              {!panelsPage && !aiPage && !storePage && !settingsPage && !panelId && p.api.settings && <button class="btn text toend" onClick={() => ctx.navigate("/settings")}>{t("settings.title")}</button>}
             </div>
-            <div class="content">{storePage ? <StorePage /> : aiPage ? <ConnectAi /> : diagPage ? <Diagnostics /> : panelsPage ? <Panels focus={/^\/panels\/([^/]+)/.exec(p.path)?.[1]} /> : <Home />}</div>
+            <div class="content">{storePage ? <StorePage /> : aiPage ? <ConnectAi /> : diagPage ? <Diagnostics /> : settingsPage ? <Settings /> : panelId ? <PanelPage key={panelId} panelId={decodeURIComponent(panelId)} /> : panelsPage ? <Panels /> : <Home />}</div>
           </>
         )}
       </div>

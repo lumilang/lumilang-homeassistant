@@ -258,6 +258,30 @@ export interface DesignHistory { versions: DesignVersion[]; kept: number; saves:
 /** unknown: not heard for 3 minutes after saying online (the broker kept its "online"), or not heard at all yet. */
 export type PanelStatus = "online" | "offline" | "attention" | "unknown";
 
+export interface HomeSettings {
+  ask: string[];
+  ai_url: string;
+  /** Conversation agents that have LumiLang turned on. */
+  agents: string[];
+  store_url: string;
+  cloud_url: string;
+  studio: { allowed: boolean; domains: string[]; choices: string[] };
+  assistant_links: number;
+  records: { sent: number; undeleted: number };
+}
+export type SettingsChanges = Partial<Pick<HomeSettings, "ask" | "ai_url" | "store_url" | "cloud_url">> & { studio?: { allowed: boolean; domains: string[] } };
+
+export interface PanelGlass { w: number; h: number; dpi: number; nodes: number; shape: string }
+export interface PanelLookInput { model: string; theme: string; look: string; seed: string | null; optimise: boolean; glass?: PanelGlass }
+export interface PanelLook extends Omit<PanelLookInput, "glass"> {
+  models: string[];
+  shapes: string[];
+  looks: string[];
+  /** `label` null: a built-in look, named by the integration's translations. */
+  themes: { value: string; label: string | null }[];
+  glass: PanelGlass;
+}
+
 export interface Panel {
   panel_id: string;
   device_id?: string;
@@ -831,6 +855,14 @@ export interface Api {
   /** Removes an added panel with its device and entities (what the device page's Delete does); refused while a
    * physical panel is online. */
   removePanel(panelId: string): Promise<void>;
+  /** What every panel shares (Displays → Settings, HA-157). */
+  settings?(): Promise<HomeSettings>;
+  setSettings?(changes: SettingsChanges): Promise<HomeSettings>;
+  resetIdentity?(): Promise<{ ended: number }>;
+  deleteRecords?(): Promise<{ deleted: number; failed: number }>;
+  /** The model and look a panel's screens are compiled for (its page, HA-158). */
+  panelLook?(panelId: string): Promise<PanelLook>;
+  setPanelLook?(panelId: string, look: PanelLookInput): Promise<void>;
   previewBundle(board: string): Promise<PreviewBundle>;
   /** What the editor's own compiler reads besides hass.states (designs/compiler); absent: every edit is compiled by the
    * integration. */

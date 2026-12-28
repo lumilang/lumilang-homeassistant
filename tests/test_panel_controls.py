@@ -210,5 +210,6 @@ async def test_the_device_page_and_configure_point_into_displays(hass, mqtt_mock
     menu = await hass.config_entries.options.async_init(panel_entry.entry_id)
     assert menu["description_placeholders"] == {
         "device": f"/config/devices/device/{device.id}",
-        "displays": "/lumilang/panels/disp-b2",
+        "panel": "/lumilang/panels/disp-b2",
+        "settings": "/lumilang/settings",
     }

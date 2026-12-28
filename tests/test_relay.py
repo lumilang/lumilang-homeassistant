@@ -1082,28 +1082,20 @@ async def test_a_cleartext_cloud_on_the_internet_is_refused_with_a_reason(ws, ha
     assert err.value.code == "insecure"
 
 
-async def test_the_options_refuse_a_cleartext_cloud_and_reset_the_identity(ws, hass, cloud, mqtt_mock, panel_entry):
-    async def step(name: str):
-        result = await hass.config_entries.options.async_init(panel_entry.entry_id)
-        return await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": name})
-
-    result = await step("cloud")
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {CONF_CLOUD: "http://cloud.example.com"}
-    )
-    assert result["type"] == "form" and result["errors"] == {CONF_CLOUD: "cloud_insecure"}
+async def test_the_settings_refuse_a_cleartext_cloud_and_reset_the_identity(
+    ws, panel_ws, hass, cloud, mqtt_mock, panel_entry
+):
+    refused = await panel_ws("settings/set", cloud_url="http://cloud.example.com")
+    assert refused["error"]["code"] == "cloud_insecure"
     assert hass.data[SETTINGS].data[CONF_CLOUD] == cloud.url  # unchanged
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {CONF_CLOUD: "https://c.example"})
-    assert result["type"] == "create_entry" and hass.data[SETTINGS].data[CONF_CLOUD] == "https://c.example"
+    assert (await panel_ws("settings/set", cloud_url="https://c.example"))["success"]
+    assert hass.data[SETTINGS].data[CONF_CLOUD] == "https://c.example"
     await hass.data[SETTINGS].async_set(**{CONF_CLOUD: cloud.url})
 
     del hass.data[ACCOUNT]
     await make(ws)
-    result = await step("identity")
-    assert result["type"] == "form" and result["description_placeholders"] == {"count": "1"}
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
-    assert result["type"] == "abort" and result["reason"] == "identity_reset"
-    assert result["description_placeholders"] == {"count": "1"}
+    assert (await panel_ws("settings/get"))["result"]["assistant_links"] == 1
+    assert (await panel_ws("settings/reset_identity"))["result"] == {"ended": 1}
     assert hass.data[links.ASSISTANTS].grants == {} and cloud.seen[-1]["op"] == proto.INSTALLATION_RETIRE
 
 

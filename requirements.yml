@@ -958,7 +958,7 @@ requirements:
 
   - id: HA-153
     title: "A panel's settings and what it shows are found from one place"
-    status: open
+    status: done
     kind: capability
     projects: [ha]
     text: requirements/HA-153.md
@@ -983,6 +983,20 @@ requirements:
     kind: capability
     projects: [ha]
     text: requirements/HA-156.md
+
+  - id: HA-157
+    title: "What every panel of a home shares is set in one place"
+    status: done
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-157.md
+
+  - id: HA-158
+    title: "A panel has one page with what it shows and every setting of it"
+    status: done
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-158.md
 
   - id: HA-159
     title: "Glass's glows show no rings on a panel that draws soft lights"

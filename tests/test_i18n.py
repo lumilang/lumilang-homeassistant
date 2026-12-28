@@ -84,8 +84,8 @@ def test_the_formal_address_is_told_from_they():
 
 def test_german_names_who_may_use_plain_http():
     """The one German sentence that said the opposite of the rule: http is for this computer and the home network."""
-    said = i18n.CATALOGUES["backend"].target("de")["options.step.cloud.data_description.cloud_url"]
-    assert "Heimnetz" in said and "nur http oder https" not in said
+    said = i18n.CATALOGUES["backend"].target("de")["exceptions.cloud_insecure.message"]
+    assert "Heimnetz" in said and "http" in said
 
 
 def test_no_new_hardcoded_strings():

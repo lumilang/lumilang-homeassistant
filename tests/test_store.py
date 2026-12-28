@@ -237,13 +237,10 @@ async def test_the_picker_asks_through_the_websocket(hass, fake, hass_ws_client)
     assert (await client.receive_json())["result"]["state"] == "offline"
 
 
-async def test_the_store_address_is_one_setting_for_every_panel(hass, mqtt_mock, panel_entry, hass_storage):
-    assert await async_setup_component(hass, DOMAIN, {})
-    for answer, want in (({CONF_STORE: "https://store.example"}, "https://store.example"), ({}, None)):
-        result = await hass.config_entries.options.async_init(panel_entry.entry_id)
-        result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "store"})
-        result = await hass.config_entries.options.async_configure(result["flow_id"], answer)
-        assert result["type"] == "create_entry" and CONF_STORE not in panel_entry.options
+async def test_the_store_address_is_one_setting_for_every_panel(hass, mqtt_mock, panel_entry, hass_storage, panel_ws):
+    for answer, want in (("https://store.example", "https://store.example"), ("", None)):
+        assert (await panel_ws("settings/set", store_url=answer))["success"]
+        assert CONF_STORE not in panel_entry.options
         assert hass_storage[f"{DOMAIN}.settings"]["data"].get(CONF_STORE) == want
 
 
