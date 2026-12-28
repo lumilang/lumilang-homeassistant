@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+### Added
+- Glass shows far fainter rings around its glows: a panel that draws fills gets soft, dithered light instead of small images scaled up (HA-159).
+
 ### Fixed
 - A board whose first install failed can be installed again from a new install link; a board refused at the broker shows as a repair.
 

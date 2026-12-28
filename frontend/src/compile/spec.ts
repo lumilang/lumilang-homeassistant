@@ -938,7 +938,7 @@ export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string |
   }
   if ((why === null && pages.length > 1 ? laid : [laid[page]]).some(([, , k]) => k === "bedside")) document = bedded(document, bed);
   else if (shown.some((t) => t.node.type === "clock")) document = { ...document, globals: { ...S.CLOCK_GLOBALS } }; // its time is the panel's
-  document = styles.apply(document, drawn, mode || colours?.mode || "dark", looksWhile, isPaper(d));
+  document = styles.apply(document, drawn, mode || colours?.mode || "dark", looksWhile, isPaper(d), d.caps.has(styles.SOFT_CAP));
   if (mdi) document = asMdi(document);
   // A look's colours are a whole derived theme (styles.py): worn as a custom theme is, never as HA's own.
   document = looks.apply(document, drawn !== styles.STANDARD ? "panel" : spec.theme || theme || looks.DEFAULT_THEME, colours);

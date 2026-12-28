@@ -1407,7 +1407,14 @@ def compile_spec(
         document = _bedded(document, bed)
     elif any(t.node.get("type") == "clock" for t in shown):  # a clock tile reads the panel's time
         document = {**document, "globals": dict(CLOCK_GLOBALS)}
-    document = styles.apply(document, drawn, mode or (colours or {}).get("mode") or "dark", looks_while, display.paper)
+    document = styles.apply(
+        document,
+        drawn,
+        mode or (colours or {}).get("mode") or "dark",
+        looks_while,
+        display.paper,
+        styles.SOFT_CAP in display.caps,
+    )
     if mdi:
         document = as_mdi(document)
     # A look's colours are a whole derived theme (styles.py): worn as a custom theme is, never as HA's own.

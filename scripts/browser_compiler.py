@@ -250,7 +250,7 @@ def cases() -> dict[str, list[dict[str, Any]]]:
         for board in boards:
             display = displays.BOARDS[board.split("+")[0]]
             if board.endswith("+caps"):
-                display = replace(display, caps=frozenset(library.CAPS | {"mdi"}))
+                display = replace(display, caps=frozenset(library.CAPS | {"mdi", styles.SOFT_CAP}))
             ctx = _context(fx, lib)
             full = specs.SPEC_SCHEMA(spec_of(design))
             for glass in fx["glasses"].get(name, [None]):

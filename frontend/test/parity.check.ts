@@ -1,6 +1,7 @@
 /* The editor's compiler (src/compile) against designs/compile: every fixture design on every board, page by page, for
  * each glass. The document must be the same text the editor would send (JSON.stringify of the parsed answer); the
  * layout, findings, state, bindings and entity values equal. Goldens: scripts/browser_compiler.py --parity <dir>. */
+import { SOFT_CAP } from "../src/compile/styles";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -24,7 +25,7 @@ const GLASSES: Record<string, any> = { dark: looks.message(null, "dark"), light:
 function display(board: string): Display {
   const [id, caps] = board.split("+");
   const b = D.boards[id];
-  return { w: b.w, h: b.h, dpi: b.dpi, shape: b.shape, touch: b.touch, color: b.color, nodes: b.nodes, caps: new Set(caps ? [...D.library.CAPS, "mdi"] : b.caps) };
+  return { w: b.w, h: b.h, dpi: b.dpi, shape: b.shape, touch: b.touch, color: b.color, nodes: b.nodes, caps: new Set(caps ? [...D.library.CAPS, "mdi", SOFT_CAP] : b.caps) };
 }
 
 const canon = (v: unknown) => JSON.stringify(v);
