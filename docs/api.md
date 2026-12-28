@@ -123,6 +123,7 @@ started), and a design gets a `binding_missing` or `binding_mismatch` finding.
 | `designs/subscribe` | | result null, then events `{designs: [design]}` at once and after every save or delete |
 | `designs/compile` | `design_id` or `design`; `board`? (the design's, else the recommended one); `page`? (0); `area_id`?; `verify`? (false); `preview`? (false); `glass`? (`light`, `dark`) | see below |
 | `designs/assign` | `design_id`, `panel_ids`, `wait`? (false) | `{panels: [panel], reports: {panel_id: render report or null}}`; each panel shows the design compiled for its own glass and follows its saves |
+| `panels/keep_screen` | `panel_id`, `screen` | `{panels}`; the person confirms the screen an assistant or the website put up (HA-147). `screen` is the panel's `unconfirmed` from `panels`; error `not_found` once another screen is up |
 | `designs/unassign` | `panel_ids`, `wait`? (false) | `{panels, errors: {panel_id: why}, reports}`; each goes back to its room screen (one that fails doesn't stop the others); `wait`: each report as `designs/assign` gives it |
 | `screens/list` | | `{screens: [{file, origin}]}`: the screen files a panel can show; `origin` is `assistant` (kept, HA-82), `store` or `file` (written by hand) |
 | `screens/assign` | `file`, `panel_ids`, `wait`? (false) | as `designs/assign`, for a screen file; `not_found` (`no_screen`) for one that is gone or did not load |
@@ -175,6 +176,7 @@ started), and a design gets a `binding_missing` or `binding_mismatch` finding.
 | `assist/list` | | the history, newest first, without document, state or pictures: `{entries: [{id, time, link, board, errors, warnings, touch_errors, findings, pictures, caught_up, version, pad_version}]}` (HA-81) |
 | `assist/get` | `entry_id` | one entry whole, with `document`, `state` and `renderings`; error `not_found` |
 | `assist/delete` | `entry_id` | removes it; error `not_found` |
+| `assist/save_dismiss` | `entry_id` | the person says no to the assistant's save request (HA-149); nothing is written |
 | `assist/try` | `entry_id`, `board?`, `session?` | Try it on an entry: events as `designs/try`'s (`designs/try_emit` reaches the same session). The entry's document goes out as it is with its state; a tap pages or is named, nothing runs |
 | `assist/preview` | `entry_id`, `panel_id`, `force?`, `mine?`, `confirm_errors?` | the entry on a panel, not retained, events as `designs/preview`'s; an entry with errors is refused (`has_errors`) without `confirm_errors` |
 | `assist/check` | `document`, `state?` (objects or JSON text) | `{errors, findings}` for an edited version |
@@ -188,6 +190,22 @@ A panel's colour tokens: its `up/lumilang/theme` report's `contract: {version, c
 `theme_contract: {version, colors}`, else lumilang-theme's contract (`custom_components/lumilang/lumilang_theme.json`,
 written from the vendored `data.js` by `scripts/lumilang_theme.py`). What it is sent keeps to them: a token it does not
 define is left out, one of its own is sent as the theme gives it. `panels/list` gives each panel's `theme_tokens`.
+
+### Cards (HA-110) and drawn screens (HA-117)
+
+`lumilang/card/*` is open to every signed-in user and works with that user's rights; `lumilang/draft/*` is an administrator's.
+
+| command | takes | answers |
+|---|---|---|
+| `card/renderer` | | `{url, fw}`: the folder of the engine cards are drawn with |
+| `card/open` | `session`, `glass: {w, h}` in CSS px, `screen` (a design's id, or for an administrator a draft's) or `ready` with `entities`, `theme: {mode, vars}`, `own_colours`, `caps` | a subscription: `{leaf, payload}` as a panel's `dn/` messages; `{gone, all, shows}` (devices that are gone, by name, and the ids of those it shows and the person may read), `{deleted}`, `{confirm: {id, does, name, also, n, seconds}}`, `{more: entity}`, `{true: state}`, `{say, with}`, `{error}` |
+| `card/press` | `session`, and `payload` (the engine's emit) or `confirm` or `decline` (the question's id) | |
+| `draft/agents` | | `{agents: [{id, name}], preferred}`: the AI Task entities that generate data |
+| `draft/make` | `wish`, `width`, `language`, `agent`, `draft` to change one or `ready` with `entities` and `grid_options` to start from a ready card, `faults: [{say, texts}]` for the one correction | a subscription: `{step}`, then `{made: {screen, title, note, rows, measured, uses, unshared, seconds, mended}}` or `{failed, with}`; unsubscribing stops it |
+| `draft/get` | `draft`, `back` | what `made` holds and `back`: whether there is an earlier step; going back to the ready card it was made from: `{ready: {ready, entities, grid_options}}`; `null` for a screen made otherwise |
+| `draft/connect` | `draft`, `old`, `new`: entities of one domain | as `draft/get` with `words_for` (the old device's name where the words do not hold it), or `{unfit: true}` |
+
+The card's configuration: `type: custom:lumilang-card` with `screen: <id>`, or `ready: lights | blinds | heating | music | room` and `entities: [...]`; `colours: own` keeps the screen's colours.
 
 ### `designs/compile`
 
@@ -414,6 +432,17 @@ An assistant writes no service call. A button's verb is the name of a control, `
 - `panels`: `[{board: "480x320", dpi, shape, paper?, name?, area?}]`, `name` and `area` only where the consent shares names and areas; never a panel's id.
 
 A lock, a valve, a garage door and any other way into the home asks on the panel at every use (HA-103), as from every screen of the home; it is told only where the person shares its safety group. An alarm system and a siren have no `verb`. A slider's or a drag's own key is bound to the attribute its control sets when the screen is kept, so it follows the entity.
+
+### Reading a screen and asking to save it (HA-146, HA-148, HA-149)
+
+A connection made through the account has consent `{all: true}`: every entity and every screen is read, nothing is
+controlled. The relay's `screens.read` `{link_id, name?}` answers the screen names, or for one name its document, what
+each value shows and the current values, never actions or templates. A connection with a picked list answers
+`reconnect_needed`. `history.add` with `screen` (the name read) and `save: {name}` marks the version with a save request
+and notifies; no relay call writes a screen.
+
+A screen the website or Assist drew and put on a panel is unconfirmed (HA-147): its taps fire
+`lumilang_assistant_emit` until the person presses *Keep* on its display (`panels/keep_screen`) or keeps it as a screen.
 
 ### Claiming what an assistant made (HA-82)
 

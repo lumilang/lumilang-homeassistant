@@ -123,6 +123,7 @@ export function wsApi(hass: () => Hass): Api {
       const { panels, reports } = await call<{ panels: Panel[]; reports: Record<string, Report | null> }>("screens/assign", { file, panel_ids, ...(wait ? { wait } : {}) });
       return settled(panels, reports);
     },
+    keepScreen: async (panel_id, screen) => void (await call("panels/keep_screen", { panel_id, screen })),
     unassign: async (panel_ids, wait) => {
       const { panels, errors, reports } = await call<{ panels: Panel[]; errors?: Record<string, string>; reports?: Record<string, Report | null> }>("designs/unassign", { panel_ids, ...(wait ? { wait } : {}) });
       const why = Object.values(errors ?? {})[0];
@@ -146,6 +147,7 @@ export function wsApi(hass: () => Hass): Api {
     linkCatchUp: async (link_id) => (await call<{ added: number }>("link/catch_up", { link_id })).added,
     claimReview: (source) => call("claim/review", source),
     claimApply: (input) => call("claim/apply", input),
+    assistSaveDismiss: async (entry_id) => void (await call("assist/save_dismiss", { entry_id })),
     claimUndo: async (stem) => void (await call("claim/undo", { stem })),
     assistList: async () => (await call<{ entries: AssistEntry[] }>("assist/list")).entries,
     subscribeAssist: (cb) => subscribe<{ entries: AssistEntry[]; dropped?: number }>("assist/subscribe", (e) => cb(e.entries, e.dropped ?? 0)),

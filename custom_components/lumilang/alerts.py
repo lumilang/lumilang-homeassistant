@@ -266,6 +266,12 @@ class Alert:
     def up(self) -> bool:
         return self.data is not None
 
+    def verbs(self) -> set[str]:
+        """What the buttons of the alert that is up emit; none while none is."""
+        if self.data is None:
+            return set()
+        return {VERB + b["action"] for b in self.data["buttons"]} or {DISMISSED}
+
     def glass(self, doc: dict[str, Any] | None) -> dict[str, Any]:
         """`doc` (None: the bare one) with the alert's layer, in the panel's look; SpecError when it has no room."""
         assert self.data is not None

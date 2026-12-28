@@ -710,6 +710,9 @@
     "no_ai_change": {
       "message": "This panel has no AI change to revert."
     },
+    "screen_changed": {
+      "message": "The panel shows another screen now. Look at it and keep it again."
+    },
     "no_panel_ids": {
       "message": "No panel is set up as {ids}."
     },
@@ -1205,6 +1208,8 @@
       "open_lock": "Open",
       "cancel": "Cancel",
       "target": "Target",
+      "heats_to": "Heats to",
+      "cools_to": "Cools to",
       "disarm": "Disarm",
       "arm_home": "Home",
       "arm_away": "Away",
@@ -1271,6 +1276,7 @@
       "pick_other": "Add something else, such as a virtual panel or an account.",
       "pick_entry": "{name} (id ending {id})",
       "pick_entry_sized": "{name}, {n}\" (id ending {id})",
+      "card_hidden": "Not visible to you",
       "not_connected_head": "Not connected",
       "not_connected": "Connect this button in Home Assistant: Displays, then Connect.",
       "ask_head": "Please confirm",
@@ -1290,7 +1296,9 @@
       "ask_position": "Set to {n}%",
       "ask_reaches": "Includes: {names}",
       "ask_remote": "Not now: this panel was operated from afar. Try again in a minute.",
-      "ask_outside": "This works only while the panel is in the home network."
+      "ask_outside": "This works only while the panel is in the home network.",
+      "save_asked_title": "Your assistant asks to save a screen",
+      "save_asked": "Your assistant asks to save its version as “{name}”. Nothing is saved until you confirm: [open LumiLang](/lumilang/ai)."
     }
   }
 }

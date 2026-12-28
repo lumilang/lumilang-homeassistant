@@ -7,8 +7,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ### Changed
 - *Connect a screen*: the values come before the buttons, devices are grouped by room and found by name or room, what is still unconnected is named, and one press takes the suggestions whose unit or class fits.
 - *Share this version* shows the screen and one list of the texts and sample values in it, each of which you can change before sharing. Names of your devices, rooms and people are no longer detected: you check them yourself. Entity IDs, addresses, email addresses and passwords or tokens still have to be changed.
+- *Share this version* shows the screen and one list of the texts and sample values in it, each of which you can change before sharing. Names of your devices, rooms and people are no longer detected: you check them yourself. Entity IDs, addresses, email addresses and long keys or tokens still have to be changed, also in the title, summary, tags and change note.
+
+### Action required
+- An assistant connected before this version keeps what you picked and cannot read your screens: revoke it and connect it again.
+- A tap on a screen the website or Assist puts on a panel fires `lumilang_assistant_emit` instead of `lumilang_emit` until you press *Keep* on its display or keep it as a screen. Screens already on a panel or saved before this version are not affected.
 
 ### Added
+- Your assistant can open one of your screens by its name ("please edit screen abc") and each change shows as it lands, with your own values. It can ask to save; you confirm in Home Assistant.
+- Connecting an assistant through your account needs no picking: it reads your home and screens and controls nothing.
+- LumiLang screens as dashboard cards: *Add card* offers a ready card for a light, a cover, a thermostat or a player and for its room, drawn with your own devices, and *LumiLang card* under *By card* takes a sentence, a ready card or a screen of your own. A card takes your theme's colours, light or dark, and its controls work as Home Assistant's: a switch switches, a name opens the details, a blind's slider fills as the blind closes, a thermostat that keeps a range has keys for both ends. It acts with the rights of the person who presses it, never shows them a value they may not see, and asks by the same rules as a panel before a lock, a garage door, a gate, a door or a window moves. An action that names no device runs only for an administrator. A card needs no panel and no account.
+- Describe a card in a sentence, and the AI you set up in Home Assistant (AI Task) draws it. The AI gets the names, rooms, states and details of the devices you share with voice assistants, no tools, and can only choose actions from a fixed list. You see what the card uses before you save, change it with a further sentence and take steps back. A ready card changed by a sentence keeps its devices and their controls, and the first step back leads to it.
 - Editing an assistant's screen as text has a code editor: highlighting, completion and explanations of property names and values, and the checker's findings marked where they are. It works without internet and loads when first opened.
 
 ### Changed

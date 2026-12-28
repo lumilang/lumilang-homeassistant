@@ -117,3 +117,17 @@ describe("a kept screen is listed under Displays (HA-82)", () => {
     expect(card.textContent).toContain("Hall");
   });
 });
+
+describe("Keep confirms an assistant's screen (HA-147)", () => {
+  it("is offered only while the screen is unconfirmed, and names the screen the person was shown", async () => {
+    const keepScreen = vi.fn(async () => {});
+    mount({ ...PANEL, file: null }, { keepScreen });
+    expect(screen.queryByRole("button", { name: "Keep" })).toBeNull();
+    cleanup();
+    mount({ ...PANEL, file: null, unconfirmed: "abc" }, { keepScreen });
+    expect(screen.getByText(/don't start your automations until you keep it/)).toBeTruthy();
+    expect(keepScreen).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+    await waitFor(() => expect(keepScreen).toHaveBeenCalledWith("p1", "abc"));
+  });
+});
