@@ -1285,6 +1285,8 @@
   "connect.filled_by_ha": "{n} of {total} connected by themselves",
   "connect.paste_open": "Connect a screen",
   "connect.open_file": "Connect {name}",
+  "panel.keep_screen": "Keep",
+  "panel.unconfirmed": "Put up by an assistant or the website: its buttons don't start your automations until you keep it.",
   "connect.open": "Connect",
   "connect.waiting": "{n, plural, one {# button waits for your OK: tap Connect.} other {# buttons wait for your OK: tap Connect.}}",
   "connect.idle": "{n, plural, one {# button is not connected: it is dimmed on the panel.} other {# buttons are not connected: they are dimmed on the panel.}}",

@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ### Action required
 - An assistant connected before this version keeps what you picked and cannot read your screens: revoke it and connect it again.
-- A tap on a screen the website or Assist puts on a panel fires `lumilang_assistant_emit` instead of `lumilang_emit` until you keep it as a screen. Screens already on a panel or saved before this version are not affected.
+- A tap on a screen the website or Assist puts on a panel fires `lumilang_assistant_emit` instead of `lumilang_emit` until you press *Keep* on its display or keep it as a screen. Screens already on a panel or saved before this version are not affected.
 
 ### Added
 - Your assistant can open one of your screens by its name ("please edit screen abc") and each change shows as it lands, with your own values. It can ask to save; you confirm in Home Assistant.

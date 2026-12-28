@@ -710,6 +710,9 @@
     "no_ai_change": {
       "message": "Dieses Panel hat keine KI-Änderung, die rückgängig gemacht werden könnte."
     },
+    "screen_changed": {
+      "message": "Das Panel zeigt inzwischen einen anderen Bildschirm. Sieh ihn dir an und behalte ihn erneut."
+    },
     "no_panel_ids": {
       "message": "Es ist kein Panel als {ids} eingerichtet."
     },

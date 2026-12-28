@@ -7,6 +7,8 @@ from __future__ import annotations
 import json
 
 from homeassistant.components import persistent_notification
+from homeassistant.core import Context
+from homeassistant.helpers import llm
 import pytest
 from pytest_homeassistant_custom_component.common import async_capture_events
 
@@ -233,3 +235,79 @@ async def test_the_same_tiles_shown_by_the_person_are_theirs(hass, ai, mqtt_mock
     await assist_applies(hass, panel)
     await panel.async_show_spec(panel.screen["spec"])
     assert await tapped(hass, heard, panel.screen["document"]["id"]) == (1, 0)
+
+
+async def keep_screen(client, panel, screen: str | None = None) -> dict:
+    await client.send_json_auto_id(
+        {"type": "lumilang/panels/keep_screen", "panel_id": panel.panel_id, "screen": screen or panel.unconfirmed}
+    )
+    return await client.receive_json()
+
+
+@pytest.mark.parametrize("spec", [True, False], ids=["tiles", "document"])
+async def test_keeping_what_assist_applied_makes_it_the_persons(
+    hass, ai, mqtt_mock, panel_entry, hass_ws_client, heard, spec
+):
+    panel = panel_entry.runtime_data
+    hass.states.async_set("sensor.outside", "1")
+    await _applied(hass, **({"spec": PAGES} if spec else {"document": DRAWN}))
+    client = await hass_ws_client(hass)
+    listed = await ok(client, type="lumilang/panels/list")
+    assert next(p for p in listed["panels"] if p["panel_id"] == panel.panel_id)["unconfirmed"] == panel.unconfirmed
+    assert (await keep_screen(client, panel))["success"]
+    assert panel.unconfirmed is None
+    assert await tapped(hass, heard, panel.screen["document"]["id"]) == (1, 0)
+    reloaded = await reload(hass, panel_entry, panel)
+    assert reloaded.unconfirmed is None
+    assert await tapped(hass, heard, reloaded.screen["document"]["id"]) == (1, 0)
+
+
+async def test_keeping_a_studio_screen_holds_until_its_next_version(
+    ws, hass, cloud, mqtt_mock, panel_entry, hass_ws_client, heard
+):
+    await studio_up(ws, hass, cloud, mqtt_mock)
+    panel = panel_entry.runtime_data
+    client = await hass_ws_client(hass)
+    assert (await keep_screen(client, panel))["success"]
+    assert await tapped(hass, heard) == (1, 0)
+    assert (await show(cloud, hass, mqtt_mock))["ok"]
+    assert await tapped(hass, heard) == (0, 1)
+
+
+async def test_a_keep_meant_for_another_screen_does_nothing(hass, ai, mqtt_mock, panel_entry, hass_ws_client, heard):
+    panel = panel_entry.runtime_data
+    await _applied(hass, document=DRAWN)
+    seen = panel.unconfirmed
+    other = {**DRAWN, "id": "other"}
+    await _applied(hass, document=other)
+    client = await hass_ws_client(hass)
+    assert not (await keep_screen(client, panel, seen))["success"]
+    assert await tapped(hass, heard, "other") == (0, 1)
+
+
+async def test_only_an_administrators_command_keeps_a_screen(
+    ws, hass, ai, cloud, mqtt_mock, panel_entry, home, hass_ws_client, hass_read_only_access_token, heard
+):
+    panel = panel_entry.runtime_data
+    await _applied(hass, document=DRAWN)
+    seen = panel.unconfirmed
+    reader = await hass_ws_client(hass, hass_read_only_access_token)
+    assert (await keep_screen(reader, panel))["error"]["code"] == "unauthorized"
+    # what an automation or Assist can reach: services and the panel's buttons
+    assert not [name for name in hass.services.async_services()["lumilang"] if "keep" in name or "confirm" in name]
+    for button in hass.states.async_entity_ids("button"):
+        if "restart" in button or "revert" in button:  # no panel to restart; a revert takes the screen off
+            continue
+        await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+    await hass.async_block_till_done()
+    context = llm.LLMContext(
+        platform="test", context=Context(), language="en", assistant="conversation", device_id=None
+    )
+    tools = (await llm.async_get_api(hass, "lumilang", context)).tools
+    assert tools
+    assert not [t.name for t in tools if "keep" in t.name or "confirm" in t.name]
+    # an assistant's relay connection
+    link = await connect_all(ws)
+    for op in ("panels/keep_screen", "panels.keep_screen", "screens.keep", "screens.confirm"):
+        assert not (await cloud.ask(op, link_id=link, panel_id=panel.panel_id, screen=seen))["ok"]
+    assert panel.unconfirmed == seen

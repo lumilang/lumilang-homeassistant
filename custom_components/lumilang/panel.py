@@ -1709,6 +1709,24 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         )
 
     @property
+    def unconfirmed(self) -> str | None:
+        """What a person confirms (HA-147): a digest of the unconfirmed screen that is up, so that a Keep meant for
+        another one does nothing; None: nothing to confirm."""
+        if not (screen := self.screen) or not screen.get("unconfirmed"):
+            return None
+        what = screen.get("spec") or [screen.get("source") or screen["document"], screen.get("actions")]
+        return digest(json.dumps(what, sort_keys=True))
+
+    async def async_confirm(self, seen: str) -> None:
+        """The person keeps the screen they saw as their own. Only the admin's websocket command comes here: no
+        service, entity, assistant tool or relay call does."""
+        if seen != self.unconfirmed:
+            raise messages.error("screen_changed")
+        self.screen.pop("unconfirmed")
+        await self._async_save()
+        self.async_update_listeners()
+
+    @property
     def _unconfirmed(self) -> bool:
         return bool(self.screen and self.screen.get("unconfirmed"))
 

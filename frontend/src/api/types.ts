@@ -273,6 +273,8 @@ export interface Panel {
   file?: string | null;
   /** What it shows can be connected to this home's devices; `waiting`: buttons the studio proposed, not yet allowed (R77). */
   connect?: { waiting: number; idle?: number } | null;
+  /** An assistant or the website put this screen up and nobody kept it yet; what `keepScreen` is given (HA-147). */
+  unconfirmed?: string | null;
   board: string | null;
   fw?: string | null;
   virtual?: boolean;
@@ -744,6 +746,8 @@ export interface Api {
   assignScreen?(file: string, panelIds: string[], wait?: boolean): Promise<Panel[]>;
   /** Each panel goes back to its room screen; rejects with the reason where one can't (`wait` as for assign). */
   unassign(panelIds: string[], wait?: boolean): Promise<Panel[]>;
+  /** The person keeps the unconfirmed screen they were shown as their own (HA-147). */
+  keepScreen?(panelId: string, screen: string): Promise<void>;
   listPanels(): Promise<Panel[]>;
   subscribePanels(cb: (panels: Panel[]) => void): Promise<() => void>;
   /** The added panels and the ones a broker shows that are not. */

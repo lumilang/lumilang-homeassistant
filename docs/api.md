@@ -123,6 +123,7 @@ started), and a design gets a `binding_missing` or `binding_mismatch` finding.
 | `designs/subscribe` | | result null, then events `{designs: [design]}` at once and after every save or delete |
 | `designs/compile` | `design_id` or `design`; `board`? (the design's, else the recommended one); `page`? (0); `area_id`?; `verify`? (false); `preview`? (false); `glass`? (`light`, `dark`) | see below |
 | `designs/assign` | `design_id`, `panel_ids`, `wait`? (false) | `{panels: [panel], reports: {panel_id: render report or null}}`; each panel shows the design compiled for its own glass and follows its saves |
+| `panels/keep_screen` | `panel_id`, `screen` | `{panels}`; the person confirms the screen an assistant or the website put up (HA-147). `screen` is the panel's `unconfirmed` from `panels`; error `not_found` once another screen is up |
 | `designs/unassign` | `panel_ids`, `wait`? (false) | `{panels, errors: {panel_id: why}, reports}`; each goes back to its room screen (one that fails doesn't stop the others); `wait`: each report as `designs/assign` gives it |
 | `screens/list` | | `{screens: [{file, origin}]}`: the screen files a panel can show; `origin` is `assistant` (kept, HA-82), `store` or `file` (written by hand) |
 | `screens/assign` | `file`, `panel_ids`, `wait`? (false) | as `designs/assign`, for a screen file; `not_found` (`no_screen`) for one that is gone or did not load |
@@ -425,7 +426,7 @@ each value shows and the current values, never actions or templates. A connectio
 and notifies; no relay call writes a screen.
 
 A screen the website or Assist drew and put on a panel is unconfirmed (HA-147): its taps fire
-`lumilang_assistant_emit` until the person keeps it as a screen.
+`lumilang_assistant_emit` until the person presses *Keep* on its display (`panels/keep_screen`) or keeps it as a screen.
 
 ### Claiming what an assistant made (HA-82)
 

@@ -302,6 +302,7 @@ def _panel_info(hass: HomeAssistant, panel: Any) -> dict[str, Any]:
         "screen": panel.current_screen,
         "file": panel.file,
         "connect": _connect_state(panel),
+        "unconfirmed": panel.unconfirmed,  # what Keep confirms; None: the screen is the person's (HA-147)
         "board": announce.get("board") or announce.get("model"),
         "fw": announce.get("fw"),
         "virtual": panel.config_entry.data.get(CONF_TRANSPORT) == TRANSPORT_VIRTUAL,
@@ -1336,6 +1337,24 @@ async def ws_unassign(hass: HomeAssistant, connection: websocket_api.ActiveConne
     connection.send_result(msg["id"], {"panels": panels(hass), "errors": errors, "reports": reports})
 
 
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/panels/keep_screen", vol.Required("panel_id"): str, vol.Required("screen"): str}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_keep_screen(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The person confirms what an assistant or the website put on a panel; `screen`: the `unconfirmed` they were shown.
+    Answers the panels."""
+    try:
+        (panel,) = _targets(hass, [msg["panel_id"]])
+        await panel.async_confirm(msg["screen"])
+    except HomeAssistantError as err:
+        send_translated(connection, msg["id"], websocket_api.ERR_NOT_FOUND, err)
+        return
+    async_panels_changed(hass)
+    connection.send_result(msg["id"], {"panels": panels(hass)})
+
+
 # --- try it ---------------------------------------------------------------------------------
 
 
@@ -1740,6 +1759,7 @@ COMMANDS = (
     ws_panels_subscribe,
     ws_assign,
     ws_unassign,
+    ws_keep_screen,
     ws_screens,
     ws_assign_screen,
     ws_preview_bundle,

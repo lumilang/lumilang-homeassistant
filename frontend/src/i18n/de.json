@@ -1285,6 +1285,8 @@
   "connect.filled_by_ha": "{n} von {total} von selbst verbunden",
   "connect.paste_open": "Bildschirm verbinden",
   "connect.open_file": "{name} verbinden",
+  "panel.keep_screen": "Behalten",
+  "panel.unconfirmed": "Von einem Assistenten oder der Website angezeigt: Seine Knöpfe starten deine Automationen erst, wenn du ihn behältst.",
   "connect.open": "Verbinden",
   "connect.waiting": "{n, plural, one {# Knopf wartet auf dein OK: tippe auf Verbinden.} other {# Knöpfe warten auf dein OK: tippe auf Verbinden.}}",
   "connect.idle": "{n, plural, one {# Knopf ist nicht verbunden: er ist auf dem Panel abgeblendet.} other {# Knöpfe sind nicht verbunden: sie sind auf dem Panel abgeblendet.}}",

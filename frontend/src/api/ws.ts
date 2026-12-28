@@ -123,6 +123,7 @@ export function wsApi(hass: () => Hass): Api {
       const { panels, reports } = await call<{ panels: Panel[]; reports: Record<string, Report | null> }>("screens/assign", { file, panel_ids, ...(wait ? { wait } : {}) });
       return settled(panels, reports);
     },
+    keepScreen: async (panel_id, screen) => void (await call("panels/keep_screen", { panel_id, screen })),
     unassign: async (panel_ids, wait) => {
       const { panels, errors, reports } = await call<{ panels: Panel[]; errors?: Record<string, string>; reports?: Record<string, Report | null> }>("designs/unassign", { panel_ids, ...(wait ? { wait } : {}) });
       const why = Object.values(errors ?? {})[0];
