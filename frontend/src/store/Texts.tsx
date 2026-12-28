@@ -28,7 +28,7 @@ export function Texts({ texts, leaks, onReplace }: { texts: PublishText[]; leaks
           <li key={x.path}>
             <label>
               <span><b>{where(x)}</b> {x.why && <span class="chip err">{why(x.why)}</span>}</span>
-              <input class="inp" value={x.value} maxLength={200} aria-invalid={x.why ? "true" : undefined}
+              <input class="inp" value={x.value} maxLength={20000} aria-invalid={x.why ? "true" : undefined}
                 onChange={(e) => onReplace({ [x.path]: (e.currentTarget as HTMLInputElement).value })} />
             </label>
           </li>

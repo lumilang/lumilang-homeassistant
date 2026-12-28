@@ -299,7 +299,7 @@ def texts(document: dict[str, Any], sample: dict[str, Any], leaks: list[dict[str
             if listed or (isinstance(v, str) and _written(key, v)):
                 value = v if isinstance(v, str) else json.dumps(v)
                 why = {"why": flagged[path]} if path in flagged else {}
-                out.append({"path": path, **_where(tree, path), "value": value[:200], **why})
+                out.append({"path": path, **_where(tree, path), "value": value, **why})
 
     for tree, name, every in ((document, "main.lumi.json", False), (sample, "state/sample.json", True)):
         walk(tree, f"{name}#", "", every)
@@ -406,7 +406,7 @@ PORT_IN = vol.Schema(
     extra=vol.ALLOW_EXTRA,
 )
 
-REPLACEMENTS = vol.All({str: vol.All(str, vol.Length(max=200))}, vol.Length(max=MOST_TEXTS))
+REPLACEMENTS = vol.All({str: vol.All(str, vol.Length(max=20000))}, vol.Length(max=MOST_TEXTS))
 
 
 @websocket_api.websocket_command(
