@@ -7,7 +7,7 @@ runs:
     target: "source ca2307c"
     ha: "2026.9.4"
     note: "S17 was not completed and S19 not tried, so neither is listed."
-    results: {S1: pass, S2: difficult, S3: fail, S4: difficult, S5: fail, S6: pass, S7: difficult, S8: pass, S8i: not possible, S9: pass, S9i: not possible, S10: difficult, S11: fail, S12: pass, S13: pass, S14: pass, S15: pass, S16: difficult, S18: pass}
+    results: {S1: pass, S2: difficult, S3: fail, S4: difficult, S5: fail, S6: pass, S7: difficult, S8: pass, S8i: not possible, S9: pass, S9i: not possible, S10: difficult, S11: fail, S12: pass, S13: pass, S14: pass, S16: difficult, S18: pass}
 
   - id: R3
     date: 2026-12-27
@@ -29,6 +29,6 @@ runs:
     date: 2026-12-28
     kind: browser
     target: "release v0.4.2 (lumilang.zip sha256 c5f9ded14cb5)"
-    ha: "2026.9.4"
+    ha: "2026.9.4, from empty 2026.12.3"
     note: "scripts/usability.py, tests at 1be8a40."
     results: {S0: pass, S0b: pass, S0d: pass, S1: pass, S2: pass, S3: pass, S4: pass, S5: pass, S6: pass, S7: pass, S8: pass, S9: pass, S10: pass, S11: pass, S12: pass, S13: pass, S15: pass, S16: fail, S17: pass, S18: pass, S20: fail, E1: fail, E2: fail, E3: fail, E4: fail, E8: pass, E9: pass}

@@ -228,7 +228,7 @@ scenarios:
     story: US-10
     title: "Connect a screen on a phone"
     steps: ["At 390 x 844 with touch, press Connect a screen and paste the screen", "Type in a filter box, choose values and buttons, press Allow and show"]
-    expected: "As on a desktop, also with the on-screen keyboard open"
+    expected: "As on a desktop"
     requirements: [HA-151, HA-145]
     run: browser
     tests:

@@ -229,6 +229,10 @@ def pytest(report: Path, confcutdir: str, tests: list[str], env: dict[str, str])
     return subprocess.run(command, cwd=ROOT, env={**os.environ, **env}).returncode
 
 
+def newest_ha() -> str:
+    return re.search(r'^NEWEST = "([^"]+)"', (ROOT / "harness" / "stack.py").read_text(), re.M)[1]
+
+
 def run(tag: str | None, ha: str, record: bool) -> int:
     chain = load()
     work = Path(tempfile.mkdtemp(prefix="lumilang-usability-"))
@@ -243,6 +247,8 @@ def run(tag: str | None, ha: str, record: bool) -> int:
     codes = [pytest(work / "e2e.xml", "tests/e2e", [BROWSER, *others], env)]
     if newest := os.environ.get("HASS_BIN_NEWEST"):
         zero["HASS_BIN"] = newest
+    elif os.environ.get("E2E_BACKEND") == "native":
+        sys.exit("set HASS_BIN_NEWEST: the from-zero run is recorded as the newest Home Assistant")
     # One story from an empty Home Assistant, each step on the last one's: the whole file runs.
     codes.append(pytest(work / "zero.xml", "tests/from_zero", ["tests/from_zero"], zero))
     if bad := [name for name in ("e2e", "zero") if broken(work / f"{name}.xml")]:
@@ -262,7 +268,7 @@ def run(tag: str | None, ha: str, record: bool) -> int:
         with (FOLDER / "results.yml").open("a") as out:
             out.write(
                 f"\n  - id: R{number}\n    date: {date.today()}\n    kind: browser\n    target: {json.dumps(target)}\n"
-                f"    ha: {json.dumps(ha)}\n    note: {json.dumps(note)}\n"
+                f"    ha: {json.dumps(f'{ha}, from empty {newest_ha()}')}\n    note: {json.dumps(note)}\n"
                 f"    results: {{{', '.join(f'{k}: {v}' for k, v in results.items())}}}\n"
             )
         print(f"recorded as R{number} in tests/usability/results.yml")
