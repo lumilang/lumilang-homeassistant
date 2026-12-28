@@ -37,7 +37,7 @@ SHARES: HassKey[Shares] = HassKey(f"{DOMAIN}_store_shares")
 LICENSES = ("CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0", "MIT")
 TARGETS = ("private", "unlisted", "public")
 _ENTITY_KEY = re.compile(r"^([a-z_]+)\.([a-z0-9_]+)(?:\.([a-z0-9_]+))?$")
-MOST_TEXTS = 200
+MOST_TEXTS = 2000
 # Case-blind: "Light.Kitchen_Ceiling" typed into a label is still this house's entity id.
 _ID_IN_TEXT = re.compile(r"(?i)(?<![\w.])([a-z_]+)\.([a-z0-9_]+)(?!\w)")
 _HOST = re.compile(
@@ -180,15 +180,17 @@ def bindings_file(ports: list[dict[str, Any]]) -> dict[str, Any]:
     return {"format": 1, "ports": out}
 
 
-def _replaced(v: Any, path: str, said: dict[str, str], ids: dict[str, str]) -> Any:
+def _replaced(v: Any, path: str, said: dict[str, str], ids: dict[str, str], key: str = "") -> Any:
     """`v` with the person's replacements: a text by its path, a node's id wherever the document names it."""
     if isinstance(v, dict):
-        return {k: _replaced(x, f"{path}/{k}", said, ids) for k, x in v.items()}
+        return {k: _replaced(x, f"{path}/{k}", said, ids, k) for k, x in v.items()}
     if isinstance(v, list):
-        return [_replaced(x, f"{path}/{i}", said, ids) for i, x in enumerate(v)]
+        return [_replaced(x, f"{path}/{i}", said, ids, key) for i, x in enumerate(v)]
     if not isinstance(v, str):
         return v
-    return said[path] if path in said else ids.get(v, v)
+    if path in said:
+        return said[path]
+    return v if key in _FORMAT_KEYS else ids.get(v, v)
 
 
 def _sample_said(v: Any, path: str, said: dict[str, str]) -> Any:
@@ -269,7 +271,8 @@ _TEXT_KEYS = frozenset(
     }
 )
 _FORMAT_KEYS = frozenset({"type", "d", "points", "transform", "$"})
-_ONLY_PLACEHOLDER = re.compile(r"\{[^{}]*\}")
+# A key in braces only: an expression with a quoted text in it is a text the person has to see.
+_ONLY_PLACEHOLDER = re.compile(r"\{[^{}'\"]*\}")
 
 
 def _written(key: str, text: str) -> bool:
@@ -300,16 +303,10 @@ def texts(document: dict[str, Any], sample: dict[str, Any], leaks: list[dict[str
 
     for tree, name, every in ((document, "main.lumi.json", False), (sample, "state/sample.json", True)):
         walk(tree, f"{name}#", "", every)
-    # In the document's order, so that a row stays where it is once fixed; past the most, the flagged ones are kept.
-    room = MOST_TEXTS - sum("why" in t for t in out)
-    kept = []
-    for t in out:
-        if "why" not in t:
-            room -= 1
-            if room < 0:
-                continue
-        kept.append(t)
-    return kept[:MOST_TEXTS]
+    # What the person cannot be shown is not shared.
+    if len(out) > MOST_TEXTS:
+        raise StoreError("bad_document")
+    return out
 
 
 def parametrize(
@@ -478,6 +475,11 @@ async def async_publish(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, A
     got = preview(hass, entry, msg["ports"], msg.get("replacements"))
     if got["leaks"]:
         raise StoreRefused("leak", 422, {"path": got["leaks"][0]["path"], "why": got["leaks"][0]["why"]})
+    listing: list[dict[str, str]] = []
+    said_of_it = {k: msg.get(k) or "" for k in ("title", "summary", "tags", "changelog")}
+    _scan(said_of_it, "listing#", {s.domain for s in hass.states.async_all()}, listing)
+    if listing:
+        raise StoreRefused("leak", 422, listing[0])
     files = [
         {"path": "main.lumi.json", "content": json.dumps(got["document"], ensure_ascii=False)},
         {"path": "bindings.json", "content": json.dumps(got["bindings"], ensure_ascii=False)},

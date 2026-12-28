@@ -243,3 +243,14 @@ async def test_every_text_is_listed_and_replaced(hass, store_env):
     said["main.lumi.json#/root/children/1/text"] = "mail anna@example.org"
     got = (await store_env.ws("assist/ports", entry_id=entry["id"], replacements=said))["result"]
     assert [x["why"] for x in got["leaks"]] == ["email"]
+
+
+async def test_an_expressions_text_is_listed_and_the_listing_words_are_searched(hass, store_env):
+    said = "{mode == 'heat' ? 'Anna bedroom' : 'Off'}"
+    doc = {**DOC, "root": {**DOC["root"], "children": [{"type": "label", "id": "x", "text": said}]}}
+    entry = await _entry(hass, doc)
+    store_env.link()
+    got = (await store_env.ws("assist/ports", entry_id=entry["id"]))["result"]
+    assert said in [t["value"] for t in got["texts"]]
+    for words in ({"summary": "from light.kitchen"}, {"tags": ["anna@example.org"]}, {"changelog": "http://nas"}):
+        assert (await _publish(store_env, entry, **words))["error"]["code"] == "leak"

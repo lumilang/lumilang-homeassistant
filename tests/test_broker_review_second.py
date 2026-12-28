@@ -133,9 +133,9 @@ async def test_new_4_concurrent_upgrades_from_one_address_keep_the_two_waiting_c
     accepted = [s for s in socks if not isinstance(s, BaseException)]
     for sock in accepted:
         await sock.close()
-    assert len(accepted) <= wslink_broker.MAX_WAITING_PER_ADDRESS, (
-        f"{len(accepted)} of 12 upgrades from one address accepted, waiting reached {max(seen)}"
-    )
+    assert (
+        len(accepted) <= wslink_broker.MAX_WAITING_PER_ADDRESS
+    ), f"{len(accepted)} of 12 upgrades from one address accepted, waiting reached {max(seen)}"
 
 
 async def test_new_5_a_socket_pushed_out_of_the_waiting_line_is_not_struck(hass, broker):
@@ -156,9 +156,9 @@ async def test_new_5_a_socket_pushed_out_of_the_waiting_line_is_not_struck(hass,
     stream = await dial(broker, connector=TCPConnector(local_addr=(victim, 0)))
     stream.write(connect(IDENT, ACCOUNT, broker.secret))
     answer = await read_all(stream, 1.0)
-    assert answer.startswith(CONNACK_OK), (
-        f"the victim's right secret got {answer!r}; shut: {victim in broker.link.shut}"
-    )
+    assert answer.startswith(
+        CONNACK_OK
+    ), f"the victim's right secret got {answer!r}; shut: {victim in broker.link.shut}"
 
 
 async def test_new_6_a_will_topic_with_a_wildcard_is_refused(hass, broker):

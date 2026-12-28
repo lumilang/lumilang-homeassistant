@@ -5,7 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ## Unreleased
 
 ### Changed
-- *Share this version* shows the screen and one list of the texts and sample values in it, each of which you can change before sharing. Names of your devices, rooms and people are no longer detected: you check them yourself. Entity IDs, addresses, email addresses and passwords or tokens still have to be changed.
+- *Share this version* shows the screen and one list of the texts and sample values in it, each of which you can change before sharing. Names of your devices, rooms and people are no longer detected: you check them yourself. Entity IDs, addresses, email addresses and long keys or tokens still have to be changed, also in the title, summary, tags and change note.
 
 ### Added
 - Editing an assistant's screen as text has a code editor: highlighting, completion and explanations of property names and values, and the checker's findings marked where they are. It works without internet and loads when first opened.
