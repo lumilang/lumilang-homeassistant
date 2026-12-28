@@ -1714,7 +1714,12 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         another one does nothing; None: nothing to confirm."""
         if not (screen := self.screen) or not screen.get("unconfirmed"):
             return None
-        what = screen.get("spec") or [screen.get("source") or screen["document"], screen.get("actions")]
+        what = screen.get("spec") or [
+            screen.get("source") or screen["document"],
+            screen.get("actions"),
+            screen.get("state"),
+            screen.get("bindings"),
+        ]
         return digest(json.dumps(what, sort_keys=True))
 
     async def async_confirm(self, seen: str) -> None:
