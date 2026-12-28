@@ -29,7 +29,7 @@ export function Settings() {
     <Card title={t(head)} help={t(help, { example })}>
       {extra}
       <form class="row" onSubmit={(e) => { e.preventDefault(); save({ [field]: (new FormData(e.currentTarget as HTMLFormElement).get(field) as string).trim() }); }}>
-        <input class="inp grow" type="url" name={field} aria-label={t(head)} value={s[field]} placeholder={example} />
+        <input class="inp grow" type="url" name={field} aria-label={t(head)} key={s[field]} defaultValue={s[field]} placeholder={example} />
         <button class="btn" type="submit">{t("settings.save")}</button>
       </form>
     </Card>

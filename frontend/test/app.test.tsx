@@ -139,10 +139,11 @@ describe("Displays home", () => {
 
   it("Settings keeps what every panel shares, each card on its own (HA-157)", async () => {
     const api = mockApi();
-    render(<Harness api={api} hass={fakeHass()} />);
+    const hass = fakeHass(), shown = render(<Harness api={api} hass={hass} />);
     fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
     const store = await screen.findByRole("region", { name: "Read a store" });
     fireEvent.input(within(store).getByLabelText("Read a store"), { target: { value: "https://store.example" } });
+    shown.rerender(<Harness api={api} hass={{ ...hass, states: { ...hass.states } }} />);   // HA sends a new hass at any change: what is typed stays
     fireEvent.click(within(store).getByRole("button", { name: "Save" }));
     await waitFor(async () => expect((await api.settings!()).store_url).toBe("https://store.example"));
     fireEvent.change(screen.getByLabelText("Also ask for…"), { target: { value: "switch.coffee" } });

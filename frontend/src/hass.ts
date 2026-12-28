@@ -38,6 +38,8 @@ export interface Hass {
   connection: HassConnection;
   callWS<T>(msg: Record<string, unknown>): Promise<T>;
   callService?(domain: string, service: string, data?: Record<string, unknown>): Promise<unknown>;
+  /** The state as HA words it in the person's language (a select's option, translated). */
+  formatEntityState?(state: HassEntityState, value?: string): string;
   /** HA's: loads a category of an integration's translations, resolving to `localize` that includes them. */
   loadBackendTranslation?(category: string, integration?: string): Promise<(key: string, vars?: Record<string, unknown>) => string>;
 }

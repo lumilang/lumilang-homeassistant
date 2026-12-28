@@ -118,7 +118,7 @@ function Control({ id, call }: { id: string; call: (domain: string, service: str
   );
   if (domain === "select") return (
     <label class="row"><span class="grow">{label}</span><select class="inp" aria-label={label} disabled={off} value={state.state} onChange={(e) => call("select", "select_option", { ...data, option: (e.currentTarget as HTMLSelectElement).value })}>
-      {(a.options ?? []).map((o: string) => <option value={o} selected={o === state.state}>{o}</option>)}
+      {(a.options ?? []).map((o: string) => <option value={o} selected={o === state.state}>{hass.formatEntityState?.(state, o) ?? o}</option>)}
     </select></label>
   );
   if (domain === "button") return <div class="row"><span class="grow">{label}</span><button class="btn out" disabled={off} onClick={() => call("button", "press", data)} aria-label={label}>{t("page.press")}</button></div>;
@@ -198,7 +198,7 @@ function Place({ panel }: { panel: Panel }) {
   return (
     <Card title={t("page.place")}>
       <form onSubmit={save}>
-        <div class="fld"><label>{t("page.name")}<input name="name" aria-label={t("page.name")} value={device?.name_by_user ?? device?.name ?? panel.name} /></label></div>
+        <div class="fld"><label>{t("page.name")}<input name="name" aria-label={t("page.name")} key={device?.name_by_user ?? device?.name} defaultValue={device?.name_by_user ?? device?.name ?? panel.name} /></label></div>
         <div class="fld"><label>{t("page.room")}<select name="room" aria-label={t("page.room")}>
           <option value="">{t("page.no_room")}</option>
           {areas.map((a) => <option value={a.area_id} selected={a.area_id === (device?.area_id ?? panel.area_id)}>{a.name}</option>)}
