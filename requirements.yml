@@ -1013,3 +1013,10 @@ requirements:
     projects: [ha, plugins]
     depends_on: [PLG-95]
     text: requirements/PLG-99.md
+
+  - id: HA-160
+    title: "Nothing Home Assistant puts on a panel is pushed off its glass"
+    status: done
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-160.md

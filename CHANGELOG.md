@@ -10,6 +10,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - A browser panel keeps one screen size (HA-155). A new one asks on first open and proposes the full screen of the device; a window of another size shows the screen scaled to fit instead of laying it out again. Browser panels you already have follow their window as before; choose *Screen size…* in the panel's ⋮ menu to fix a size.
 - *Add a display* offers your browser panels too.
 
+### Fixed
+- A dashboard card mirroring a panel wider than the card cut off both sides; it now shows the whole picture, scaled down.
+- A camera alert with a long title or text pushed its buttons off a small panel.
+- A drawn tile (`tile: lumilang`) with more rows than the panel shows was cut off.
+- An alarm tile no longer shows "Changed by –" when Home Assistant names nobody.
+- An assistant was told a reading tile was not linked although it was (`t1.busy`).
+
 ### Added
 - A panel's device page and *Displays* point to each other: *Visit* on the device page opens the panel in *Displays*, each panel there has a *Device settings* link, and *Configure* says which settings are where.
 

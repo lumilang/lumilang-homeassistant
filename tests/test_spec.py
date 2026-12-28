@@ -968,3 +968,13 @@ def test_keys_sit_beside_a_name_only_where_the_name_keeps_its_room(board, beside
 def test_a_screen_title_is_numbered_from_the_second_screen_on():
     assert [spec_mod._part("Page 1", k) for k in (1, 2, 3)] == ["Page 1", "Page 1 (2)", "Page 1 (3)"]
     assert [spec_mod._part(None, k) for k in (1, 2)] == ["1", "2"]
+
+
+@pytest.mark.parametrize("size", ["480x320", "800x480"])
+def test_a_drawn_tile_asks_for_no_more_rows_than_the_glass_has(size):  # @req HA-160
+    """A `tile: lumilang` of more rows than the glass shows would be cut at its bottom: it gets the glass's rows."""
+    raw = {"tile": "lumilang", "rows": 12, "node": {"type": "label", "text": "porch"}}
+    glass = SIZES[size]
+    screen = compile_spec({"tiles": [raw, "switch.coffee"]}, glass, CTX)
+    (node,) = [n for n in _walk(screen["document"]) if n.get("text") == "porch"]
+    assert float(node["height"].removesuffix("mm")) <= Grid.for_display(glass).room_mm

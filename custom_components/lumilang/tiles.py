@@ -1451,7 +1451,8 @@ def _alarm_node(variant: str) -> dict[str, Any]:
         {"type": "label", "class": "state", "text": {"param": "l_by"}},
         {"type": "label", "class": "name", "text": "{by}", "width": "fill", "max-lines": 1},
         width="fill",
-        hidden="{lean > 0}",  # two rows of room: the keys or the note take the one below the head
+        # Gone where nobody is named; on two rows of room the keys or the note take its place below the head.
+        hidden=f"{{lean > 0 || by == '{forecasts.DASH}'}}",
     )
     keys = [
         {
