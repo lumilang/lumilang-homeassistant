@@ -4,16 +4,19 @@ and stops a button whose device changed."""
 
 from __future__ import annotations
 
+from datetime import timedelta
 import json
 from pathlib import Path
 import time
 
-from homeassistant.core import State
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState, State
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import parse_yaml
 import pytest
-from pytest_homeassistant_custom_component.common import async_capture_events
+from pytest_homeassistant_custom_component.common import async_capture_events, async_fire_time_changed
 import voluptuous as vol
 
 from custom_components.lumilang import connect_hints, controls, screen_connect, studio
@@ -183,6 +186,73 @@ async def test_what_the_person_left_out_stays_out_and_a_pick_gets_its_fit(hass, 
     }, "nothing proposed for temp or lamp; the picked light reads its brightness on the screen's 0..100"
     again = await ws(client, "connect_check", document=TEXT, panel_id="disp-b2", mapping=got["mapping"], propose=False)
     assert again["result"]["mapping"] == got["mapping"], "the sheet's answer is stable"
+
+
+async def test_a_press_before_the_sheet_answered_saves_the_fitted_value(hass, house, client, mqtt_mock):  # HA-145
+    picked = {
+        "values": {"lamp_level": "light.bedroom", "temp": "climate.bedroom"},
+        "controls": {"lamp_set": "light.bedroom.brightness"},
+    }  # as the sheet holds a choice until connect_check has answered
+    got = await ws(
+        client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping=picked, allow=["lamp_set"]
+    )
+    assert got["success"], got
+    side = parse_yaml((Path(hass.config.path(*SCREENS_DIR)) / "night.lumi.yaml").read_text())
+    assert side["bindings"]["lamp_level"]["scale"] == [0, 255, 0, 100]
+    assert side["bindings"]["temp"]["unit"] == "°F"
+    assert side["connect"]["controls"]["lamp_set"]["scale"] == [0, 255, 0, 100]
+    sent = json.loads(published(mqtt_mock, "dn/lumilang/state")[-1][0])
+    assert (sent["lamp_level"], sent["temp"]) == (50, 68)
+
+
+async def test_a_device_that_is_gone_is_named_on_the_panel_until_it_is_back(hass, house, client, mqtt_mock):  # HA-11
+    hass.states.async_set(
+        "light.bedroom", "on", {**hass.states.get("light.bedroom").attributes, "friendly_name": "Bed"}
+    )
+    mapping = {"values": VALUES, "controls": {"lamp_set": "light.bedroom.brightness"}}
+    await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping=mapping, allow=["lamp_set"])
+
+    async def texts(state: str) -> dict:
+        hass.states.async_set("light.bedroom", state, {**hass.states.get("light.bedroom").attributes})
+        await hass.async_block_till_done()
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))  # past the recompiler's cooldown
+        await hass.async_block_till_done()
+        doc = json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0])
+        return {n["id"]: n for n in doc["root"]["children"]}
+
+    assert (await texts("on"))["s"].get("style") is None
+    nodes = await texts("unavailable")
+    assert nodes["s"]["style"] == {"opacity": 40}, "the bar that reads it has no words: dimmed"
+    assert nodes["t"]["text"] == "{temp}", "what reads another device is as it was"
+    assert (await texts("on"))["s"].get("style") is None
+
+
+async def test_nothing_is_called_gone_until_home_assistant_has_started(hass, house, client, mqtt_mock):  # HA-11
+    hass.states.async_set("light.bedroom", "unavailable", {**hass.states.get("light.bedroom").attributes})
+    hass.set_state(CoreState.starting)
+    mapping = {"values": VALUES, "controls": {"lamp_set": "light.bedroom.brightness"}}
+    await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping=mapping, allow=["lamp_set"])
+
+    async def bar() -> dict:
+        await hass.async_block_till_done()
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))  # past the recompiler's cooldown
+        await hass.async_block_till_done()
+        doc = json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0])
+        return next(n for n in doc["root"]["children"] if n["id"] == "s")
+
+    assert (await bar()).get("style") is None
+    hass.set_state(CoreState.running)
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    assert (await bar())["style"] == {"opacity": 40}
+
+
+def test_a_text_that_reads_a_gone_device_names_it():  # HA-11
+    label = {"type": "label", "id": "a", "text": "Level {lvl} %"}
+    both = {"type": "label", "id": "b", "text": "{lvl} and {temp}"}
+    document = {"root": {"type": "col", "children": [label, both]}}
+    out, _ = connect_hints.mark(document, set(), set(), {"lvl": "Bed: Unavailable"})
+    assert [n["text"] for n in out["root"]["children"]] == ["Bed: Unavailable", "{lvl} and {temp} · Bed: Unavailable"]
+    assert label["text"] == "Level {lvl} %"
 
 
 async def test_a_button_the_sheet_does_not_list_is_never_allowed(hass, house, client):

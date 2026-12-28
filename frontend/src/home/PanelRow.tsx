@@ -8,6 +8,7 @@ import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { thumbScale } from "../editor/Glass";
 import { boardById } from "../model/boards";
+import { reachable } from "../model/panels";
 import { RenderedThumb, useDrawInfo } from "../setup/draw";
 
 /** "just now", "12 min ago", "at 14:02", or a date: when something was last heard. */
@@ -76,6 +77,7 @@ export function PanelRow({ p, designs, onChange, onRemove, onConnect, onEdit, fo
   // The panel a device page's "Visit" or a Configure dialog led here (HA-153): marked and brought into view.
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => { if (focus) row.current?.scrollIntoView?.({ block: "center" }); }, [focus]);
+  const room = p.area_id ? hass.areas?.[p.area_id]?.name : undefined;
   return (
     <div class={focus ? "prow2 focus" : "prow2"} ref={row} aria-current={focus ? "true" : undefined}>
       <span class="pico"><Icon name="tablet-dashboard" /></span>
@@ -85,7 +87,7 @@ export function PanelRow({ p, designs, onChange, onRemove, onConnect, onEdit, fo
           <span class={`dot ${p.status}`} aria-hidden="true" />
           <span>{statusLine(p, t, lang, why)}</span>
           <span aria-hidden="true">·</span>
-          <span>{design ? t("panel.shows", { design }) : t("panel.shows_room")}</span>
+          <span>{design ? t("panel.shows", { design }) : room ? t("panel.shows_room_named", { room }) : t("panel.shows_room")}</span>
         </span>
         {p.unconfirmed && <span class="row warn" role="status">{t("panel.unconfirmed")}</span>}
         {!!p.connect?.waiting && <span class="row warn" role="status">{t("connect.waiting", { n: p.connect.waiting })}</span>}
@@ -144,13 +146,16 @@ export function ChangeDesign({ panel, designs, onClose, onPick, onConnect }: { p
   const board = boardById(boards, panel.board);
   // Only a panel that is on can answer: one that is off gets the screen when it is back, without a wait that ends in "not confirmed".
   const wait = panel.status === "online";
+  // A browser panel that is open nowhere has nobody to look at it: the dialog says so, offers to open it and stays.
+  const closed = !!panel.virtual && !reachable(panel);
   const show = async (id: string, put: () => Promise<unknown>) => {
     if (busy !== null) return;
     setBusy(id);
     setErr(null);
     try {
       await put();
-      onClose();
+      if (closed) setBusy(null);
+      else onClose();
     } catch (e: any) {
       if (e instanceof NoReport) {
         toast(t("panel.pick_no_report", { panel: panel.name }));
@@ -171,6 +176,13 @@ export function ChangeDesign({ panel, designs, onClose, onPick, onConnect }: { p
   return (
     <Dialog title={title} onClose={onClose}>
       <p class="muted" style={{ marginTop: 0 }}>{t("panel.pick_body", { panel: panel.name })}</p>
+      {closed && (
+        <div class="alert warn" role="status" style={{ marginBottom: 12, alignItems: "center" }}>
+          <Icon name="alert-circle-outline" />
+          <span class="grow">{t("panel.pick_closed", { panel: panel.name })}</span>
+          <a class="btn text" href={`?panel=${encodeURIComponent(panel.panel_id)}`} target="_blank" rel="noreferrer">{t("panel.open")}</a>
+        </div>
+      )}
       {err && <div class="alert err" role="alert" style={{ marginBottom: 12 }}><Icon name="alert-circle-outline" /><span class="grow">{t("panel.pick_failed", { panel: panel.name, reason: err })}</span></div>}
       <div class="findings" role="listbox" aria-label={title} aria-busy={busy !== null}>
         {roomName || !panel.device_id ? (
@@ -220,7 +232,7 @@ export function ChangeDesign({ panel, designs, onClose, onPick, onConnect }: { p
         {onPick && (
           <button class="finding" role="option" aria-selected={false} onClick={onPick}>
             <Icon name="plus" />
-            <span><span>{t("panel.pick_devices")}</span><small class="fine" style={{ display: "block" }}>{t("panel.pick_devices_hint")}</small></span>
+            <span><span>{t("panel.pick_devices")}</span><small class="fine" style={{ display: "block" }}>{roomName ? t("panel.pick_devices_hint_named", { room: roomName }) : t("panel.pick_devices_hint")}</small></span>
           </button>
         )}
       </div>

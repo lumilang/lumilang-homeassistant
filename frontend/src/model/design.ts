@@ -29,6 +29,27 @@ export function withContent(d: Design, c: Content): Design {
   return next as unknown as Design;
 }
 
+/** What a kept draft changes of the saved design: tiles added, removed and changed (one of each for a tile of the same
+ * device or widget that reads differently), whether the tiles only moved, and whether anything besides tiles differs. */
+export function draftDiff(saved: Content, draft: Content): { added: number; removed: number; changed: number; moved: boolean; settings: boolean } {
+  const tiles = (c: Content) => (c.pages ?? []).flatMap((p) => p.tiles);
+  const left = tiles(saved);
+  const fresh = tiles(draft).filter((t) => {
+    const i = left.findIndex((o) => JSON.stringify(o) === JSON.stringify(t));
+    if (i >= 0) left.splice(i, 1);
+    return i < 0;
+  });
+  let changed = 0;
+  const added = fresh.filter((t) => {
+    const i = left.findIndex((o) => o.entity === t.entity && o.tile === t.tile);
+    if (i >= 0) { left.splice(i, 1); changed++; }
+    return i < 0;
+  }).length;
+  const rest = (c: Content) => JSON.stringify({ ...c, pages: (c.pages ?? []).map((p) => ({ ...p, tiles: [] })) });
+  const moved = !added && !left.length && !changed && JSON.stringify((saved.pages ?? []).map((p) => p.tiles)) !== JSON.stringify((draft.pages ?? []).map((p) => p.tiles));
+  return { added, removed: left.length, changed, moved, settings: rest(saved) !== rest(draft) };
+}
+
 /** The byte form a step is compared by: the user's fields, key order as stored. */
 export const serialize = (d: Design | Content): string => JSON.stringify("id" in d ? content(d as Design) : d);
 

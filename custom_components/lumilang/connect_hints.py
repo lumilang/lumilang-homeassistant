@@ -213,10 +213,14 @@ def _reads(node: dict[str, Any], prefix: str) -> set[str]:
     return {_scoped(prefix, key) for key in found}
 
 
-def mark(document: dict[str, Any], live: set[str], unbound: set[str]) -> tuple[dict[str, Any], set[str]]:
+def mark(
+    document: dict[str, Any], live: set[str], unbound: set[str], gone: dict[str, str] | None = None
+) -> tuple[dict[str, Any], set[str]]:
     """The document as the panel gets it: a control whose every verb is outside `live`, and a part that reads only
-    `unbound` keys, dimmed; and the verbs of the dimmed controls. An instance takes no style of its own, so one with a
-    part to dim is pointed at a copy of its component. The document's and each layer's root stay as they are."""
+    `unbound` keys or keys of a device that is gone, dimmed; a text that reads a `gone` key says its line for it,
+    after its own words where it reads other keys too (HA-11); and the verbs of the dimmed controls. An instance takes
+    no style of its own, so one with a part to dim is pointed at a copy of its component. The document's and each
+    layer's root stay as they are."""
     # @req HA-145 @req HA-144
     out = copy.deepcopy(document)
     comps = {k: c for k, c in (out.get("components") or {}).items() if isinstance(c, dict)}
@@ -248,6 +252,13 @@ def mark(document: dict[str, Any], live: set[str], unbound: set[str]) -> tuple[d
             dead.update(verb for verb, _ in acts if verb)
         unfed = not acts and bool(reads) and reads <= unbound
         children = node.get("children")
+        lines = list(dict.fromkeys(line for key, line in sorted((gone or {}).items()) if key in reads))
+        text = node.get("text")
+        if lines and isinstance(text, str) and keys_in(text):
+            own = [] if reads <= (gone or {}).keys() else [text]
+            node["text"] = " · ".join([*own, *lines])
+        elif lines and reads <= (gone or {}).keys() and not root and not children:
+            unfed = True  # a bar or a dial has no words: dimmed, its device is named by the texts that read it
         if (idle or unfed) and not root and not children:
             style = node.get("style")
             node["style"] = {**(style if isinstance(style, dict) else {}), "opacity": DIMMED}
