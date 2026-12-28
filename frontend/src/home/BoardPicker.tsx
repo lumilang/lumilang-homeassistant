@@ -63,7 +63,7 @@ export function BoardPicker({ onClose, onNext, initial, taken = [], panels = [],
   const rec = recommended(list);
   const was = initial?.board ? glassOf(initial.board) : null;
   // The user's own panels come first: one showing no display yet is chosen, and the new display goes on it at Finish.
-  // A browser panel is one of them (HA-154) once HA knows its size; a wall panel is chosen before it.
+  // A browser panel is one of them once HA knows its size; a wall panel is chosen before it. @req HA-154
   const showing = (pn: Panel) => designs.find((d) => d.id === pn.design_id || d.panels.includes(pn.panel_id));
   const own = panels.filter((pn) => !pn.virtual || pn.sized);
   const walls = own.filter((pn) => !pn.virtual), tabs = own.filter((pn) => pn.virtual);
