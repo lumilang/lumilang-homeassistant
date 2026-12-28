@@ -25,7 +25,7 @@ import secrets
 import time
 from typing import Any
 
-from homeassistant.components import websocket_api
+from homeassistant.components import persistent_notification, websocket_api
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later
@@ -35,7 +35,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import assist, catalog, messages, pictures, relay_protocol as proto, studio, theme as looks
+from . import assist, catalog, messages, pictures, relay_protocol as proto, screen_read, studio, theme as looks
 from .account import ACCOUNT, SIGNED_OUT, linked, signed_in
 from .ai import SETTINGS
 from .assist_history import HISTORY, AssistHistory, digest
@@ -121,6 +121,7 @@ class Grant:
         None  # HA's light or dark as the person who made the link sees it: the look an assistant draws in
     )
     timers: list[CALLBACK_TYPE] = field(default_factory=list, repr=False)
+    editing: tuple[dict[str, Any], set[str]] | None = field(default=None, repr=False)  # the screen read, its doc ids
 
     def expires_at(self) -> float | None:
         """When it stops working: its own end once an assistant has connected, the unused end before that. None while
@@ -807,9 +808,45 @@ class Assistants:
         self.audit(f"Assistant {link.id[:8]} asked {op}")
         if op == proto.BINDINGS_LIST:  # with the home's look, which the cloud draws in by default
             return {**await catalog.build(self.hass, link.consent), "theme": self.look(link)}
+        if op == proto.SCREENS_READ:
+            return await self._read_screen(link, args.get("name"))
         if op == proto.HISTORY_ADD:
             return await self._render(link, args)
         raise RelayError("unsupported")
+
+    async def _read_screen(self, link: Grant, name: Any) -> dict[str, Any]:
+        """The home's screens, or the one `name` means (HA-148). Refused for a connection with a picked list."""
+        if not link.consent.get("all"):
+            raise RelayError("reconnect_needed")
+        if name is not None and not (isinstance(name, str) and 0 < len(name) <= MAX_NAME):
+            raise RelayError("bad_args")
+        answer, ref = await screen_read.read(self.hass, name)
+        if ref is not None:
+            link.editing = (ref, {d["id"] for d in answer["documents"] if isinstance(d.get("id"), str)})
+        return answer
+
+    def _edited(self, link: Grant, document: Any, named: Any) -> dict[str, Any] | None:
+        """The screen of this home a version is an edit of: the one the connection read, where the document still has
+        its id or the assistant names it."""
+        if link.editing is None:
+            return None
+        ref, ids = link.editing
+        kept_id = isinstance(document, dict) and document.get("id") in ids
+        return ref if kept_id or (isinstance(named, str) and named == ref["name"]) else None
+
+    async def _ask_to_save(self, entry: dict[str, Any], wanted: dict[str, Any]) -> str:
+        """Put the person's question up: the version waits, and Home Assistant says so. Nothing is saved (HA-149)."""
+        said = wanted.get("name") or (entry.get("screen") or {}).get("name")
+        name = _name(said)
+        await self.hass.data[HISTORY].async_save_request(entry, name)
+        persistent_notification.async_create(
+            self.hass,
+            await messages.async_text(self.hass, "save_asked", name=name or "?"),
+            await messages.async_text(self.hass, "save_asked_title"),
+            f"{DOMAIN}_save_{entry['link']}",
+        )
+        self.audit(f"Assistant {entry['link']} asked the person to save a version")
+        return name or ""
 
     async def _render(self, link: Grant, args: dict[str, Any]) -> dict[str, Any]:
         """The cloud drew a document without errors: check it here, keep it, answer with the findings to show."""
@@ -820,13 +857,16 @@ class Assistants:
         if not isinstance(shots, list) or not all(isinstance(x, dict) for x in shots) or len(shots) > MAX_RENDERINGS:
             raise RelayError("bad_args")
         actions = args.get("actions")
+        ref = self._edited(link, document, args.get("screen"))
+        source = await screen_read.source(self.hass, ref)
         found = await catalog.findings(
             self.hass,
             link.consent,
             document,
             actions if isinstance(actions, dict) else None,
             args["state"] if isinstance(args.get("state"), dict) else None,
-            handled=(await self.own_sidecar(link.origin))["actions"],
+            handled={**(await self.own_sidecar(link.origin))["actions"], **source["actions"]},
+            bound={*source["bindings"], *source["state"]},
         )
         board, state, touch = args.get("board"), args.get("state"), args.get("touch_errors")
         drawn = looks.check_message(args.get("theme")) if isinstance(args.get("theme"), dict) else None
@@ -844,8 +884,12 @@ class Assistants:
             when=args["made_at"]
             if isinstance(args.get("made_at"), str)
             else None,  # a push sent late, once HA was back
+            screen=ref,
         )
-        return {"entry_id": entry["id"], "findings": found, "errors": entry["errors"], "warnings": entry["warnings"]}
+        answer = {"entry_id": entry["id"], "findings": found, "errors": entry["errors"], "warnings": entry["warnings"]}
+        if isinstance(wanted := args.get("save"), dict):
+            answer |= {"save_requested": True, "save_name": await self._ask_to_save(entry, wanted)}
+        return answer
 
     @callback
     def _on_event(self, name: str, args: dict[str, Any]) -> None:
@@ -894,6 +938,7 @@ def _drawn_in(checked: dict[str, Any] | None) -> dict[str, Any] | None:
 
 _CONSENT = vol.Schema(
     {
+        vol.Optional("all"): bool,  # everything is read, nothing picked (HA-146)
         vol.Optional("domains"): [str],
         vol.Optional("names"): bool,
         vol.Optional("areas"): bool,

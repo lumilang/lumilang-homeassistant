@@ -175,6 +175,7 @@ started), and a design gets a `binding_missing` or `binding_mismatch` finding.
 | `assist/list` | | the history, newest first, without document, state or pictures: `{entries: [{id, time, link, board, errors, warnings, touch_errors, findings, pictures, caught_up, version, pad_version}]}` (HA-81) |
 | `assist/get` | `entry_id` | one entry whole, with `document`, `state` and `renderings`; error `not_found` |
 | `assist/delete` | `entry_id` | removes it; error `not_found` |
+| `assist/save_dismiss` | `entry_id` | the person says no to the assistant's save request (HA-149); nothing is written |
 | `assist/try` | `entry_id`, `board?`, `session?` | Try it on an entry: events as `designs/try`'s (`designs/try_emit` reaches the same session). The entry's document goes out as it is with its state; a tap pages or is named, nothing runs |
 | `assist/preview` | `entry_id`, `panel_id`, `force?`, `mine?`, `confirm_errors?` | the entry on a panel, not retained, events as `designs/preview`'s; an entry with errors is refused (`has_errors`) without `confirm_errors` |
 | `assist/check` | `document`, `state?` (objects or JSON text) | `{errors, findings}` for an edited version |
@@ -415,10 +416,21 @@ An assistant writes no service call. A button's verb is the name of a control, `
 
 A lock, a valve, a garage door and any other way into the home asks on the panel at every use (HA-103), as from every screen of the home; it is told only where the person shares its safety group. An alarm system and a siren have no `verb`. A slider's or a drag's own key is bound to the attribute its control sets when the screen is kept, so it follows the entity.
 
+### Reading a screen and asking to save it (HA-146, HA-148, HA-149)
+
+A connection made through the account has consent `{all: true}`: every entity and every screen is read, nothing is
+controlled. The relay's `screens.read` `{link_id, name?}` answers the screen names, or for one name its document, what
+each value shows and the current values, never actions or templates. A connection with a picked list answers
+`reconnect_needed`. `history.add` with `screen` (the name read) and `save: {name}` marks the version with a save request
+and notifies; no relay call writes a screen.
+
+Critical devices (HA-147): the claim review lists them in `critical`, and `claim/apply` keeps a button for one only when
+its entity id is in `allow`. Taps on assistant and website screens fire `lumilang_assistant_emit`.
+
 ### Claiming what an assistant made (HA-82)
 
 Admin-only websocket commands turn an assistant's work into a screen file pair (`<name>.lumi.json` plus a sidecar `<name>.lumi.yaml` with `bindings`, `actions`, `state` and a `claim` pin), as a store install writes them. It is never a tile design and can no longer be edited in the tile editor. Only documents and the sidecar are copied; any other file in a pad, a generator's source included, is never fetched, written, imported or run (SEC-18).
 
 - `lumilang/claim/review` with one of `{entry_id}` (a history entry's document, with what Home Assistant compiles for the design it started from), `{link_id}` (the live pad of an open link: `pad.summary`, then `pad.pull` per file in chunks, each file's sha256 checked) or `{url}` (a pasted claim URL of a session that had no link). Nothing is written. It answers `{claim_id, source, name, pads: [{pages, sidecar, diff, introduced, controls, calls, not_allowed, needs_entity, findings, errors, warnings, skipped, problems}], existing, blocked}`: `diff` is the new pad against the origin design's current compile (null without one), `introduced` the entities the assistant added with the HA-33 check's verdict, `controls` what the screen will operate (`[{entity_id, name, controls}]`, the services its design's own actions call among them), `calls` the rest of what those actions do (`[{action, aim}]`, `aim` the fields as written, a code hidden), `not_allowed` the controls it names that mean nothing now and stay refused (`[{entity_id, control, problem}]`, `problem` `unknown_entity`, `not_offered` or `composed`: its name is put together from a value), `needs_entity` the state keys bound to nothing (saved with sample or empty state; there is no mapping yet). The bytes are kept in memory for 15 minutes.
-- `lumilang/claim/apply` with `{claim_id, mode: "new" | "replace", name?}`. `new` picks a free name; `replace` overwrites only pairs an earlier claim wrote (never a hand-made or store file) and keeps the old pair for `claim/undo {stem}`. A page per file: `<name>.lumi.json`, `<name>-<slug>.lumi.json`. Then the pad is handed over: `pad.done` with the latest sha256 of each pad (a link; the cloud deletes the pads and ends the link) or `POST /v1/relay/claims/redeem` `{token, ack: [{pad_id, sha256}]}` (the cloud deletes the pad and spends the token). Answer `{files, folder, undo, handed_over}`; `handed_over` is false when the files were written but the cloud could not be told.
+- `lumilang/claim/apply` with `{claim_id, mode: "new" | "replace", name?, allow?}`. `new` picks a free name; `replace` overwrites only pairs an earlier claim wrote (never a hand-made or store file) and keeps the old pair for `claim/undo {stem}`. A page per file: `<name>.lumi.json`, `<name>-<slug>.lumi.json`. Then the pad is handed over: `pad.done` with the latest sha256 of each pad (a link; the cloud deletes the pads and ends the link) or `POST /v1/relay/claims/redeem` `{token, ack: [{pad_id, sha256}]}` (the cloud deletes the pad and spends the token). Answer `{files, folder, undo, handed_over}`; `handed_over` is false when the files were written but the cloud could not be told.
 - A claim URL is accepted only as `<Cloud address>/claim/<token>`: the configured address's host and port, https unless the configured address is http, no user, query or fragment. The redemption goes to the configured address, with the account's token, and follows no redirect. A token already claimed, expired or unknown answers 404 alike (`claim_unknown`).

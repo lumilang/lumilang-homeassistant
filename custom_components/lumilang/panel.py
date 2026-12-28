@@ -87,6 +87,7 @@ from .const import (
     DN_UPDATE,
     DOC_SETTLE_S,
     DOMAIN,
+    EVENT_ASSISTANT_EMIT,
     EVENT_EMIT,
     HEALTH_STALE,
     IDENT_ID,
@@ -287,6 +288,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self.alert_kept: dict[str, Any] | None = None
         self._layered = False  # the document last sent carries an alert's layer (shown or hidden)
         self._bindings: BindingSet | None = None
+        self._tap_hass: Any = None  # what a kept control's call goes through (asking.Asks), guarded on a drawn screen
         self._actions: dict[str, Script] = {}
         self._controls: dict[str, str] = {}  # a kept screen's verbs that name a control the person agreed to
         self._agreed: dict[str, dict[str, str]] = {}  # those controls' devices, by name (controls.judged)
@@ -617,7 +619,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 screen["bindings"],
                 screen["state"],
                 screen["actions"],
-                extra={k: screen[k] for k in ("assistant", "stopped", "controls", "runs") if k in screen},
+                extra={k: screen[k] for k in ("assistant", "stopped", "controls", "runs", "critical") if k in screen},
                 file=self.file,
             )
 
@@ -1188,9 +1190,12 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 data[k] = emit[k]
         if script is not None and sends_code(script.sequence):  # the event and the entity's state reach the database
             data.pop("value", None)
-        self.hass.bus.async_fire(EVENT_EMIT, data)
-        for listener in list(self._emit_listeners):
-            listener(data)
+        if self._drawn_by_another(emit["v"], emit.get("doc")):
+            self.hass.bus.async_fire(EVENT_ASSISTANT_EMIT, data)
+        else:
+            self.hass.bus.async_fire(EVENT_EMIT, data)
+            for listener in list(self._emit_listeners):
+                listener(data)
         if emit["v"] in PAGE_VERBS and self.screen and self.screen.get("spec"):
             step = 1 if emit["v"] == "page.next" else -1
             page = (self.screen["page"] + step) % self.screen["pages"]
@@ -1237,7 +1242,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 self._lead_until = self.hass.loop.time() + LEAD_FOR
             self.hass.async_create_task(self._run(script, variables, context, tid if waits else None), eager_start=True)
         elif name := self._controls.get(emit["v"]):
-            control = controls.Control(self.asks.hass, name, self._agreed[name], self._shapes.get(emit["v"]))
+            control = controls.Control(self._tap_hass, name, self._agreed[name], self._shapes.get(emit["v"]))
             variables = {"verb": emit["v"], "value": emit.get("value")}
             self.hass.async_create_task(self._run(control, variables, Context(), None), eager_start=True)
 
@@ -1247,6 +1252,9 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         shown = self.screen  # a script's run may outlast it
         try:
             await script.async_run(variables, context)
+        except asking.NotAllowed:
+            verb = variables["verb"]
+            _LOGGER.warning("%s: %s reaches a critical device this screen may not operate", self.panel_id, verb)
         except asking.Unconfirmed:  # Home Assistant asked, and nobody said yes
             _LOGGER.info("%s: %s runs nothing: it was not confirmed on the panel", self.panel_id, variables["verb"])
         except Exception as err:  # a script's own failure, whatever it is, is the tap's
@@ -1589,7 +1597,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     ) -> dict[str, Any] | None:
         """Show `document`, a stored screen's own or the written-out one, with what is known of who made it."""
         file, bindings, actions = screen.get("file"), screen.get("bindings") or {}, screen.get("actions") or {}
-        marks = {k: screen[k] for k in ("assistant", "stopped", "store", "controls", "runs") if k in screen}
+        marks = {k: screen[k] for k in ("assistant", "stopped", "store", "controls", "runs", "critical") if k in screen}
         state = screen.get("state") or {}
         if file and "assistant" not in marks:  # stored before its origin was: an assistant's as likely as the person's
             own = {k: b for k, b in bindings.items() if not templated(b)}
@@ -1677,6 +1685,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 "store": "store" in side,
                 "controls": (side.get("claim") or {}).get("controls"),
                 "runs": (side.get("claim") or {}).get("runs"),
+                "critical": (side.get("claim") or {}).get("critical"),
                 "connect": (side.get("connect") or {}).get("controls"),
                 "unbound": sorted(set(inputs) - set(side.get("bindings") or {})),
             },
@@ -1684,6 +1693,27 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             automatic=automatic,
             refresh=refresh,
         )
+
+    def _taps_of(self, extra: dict[str, Any]) -> Any:
+        """What the taps of this screen call through: on one an assistant drew, a critical device only where the person
+        allowed it when keeping the screen, or connected a button to it themselves (HA-147)."""
+        if not extra.get("assistant"):
+            return self.asks.hass
+        allowed = set(extra.get("critical") or ())
+        for it in (extra.get("connect") or {}).values():
+            allowed |= controls.reach(self.hass, it["device"]["entity_id"])
+        return self.asks.guarded(controls.critical, frozenset(allowed))
+
+    def _drawn_by_another(self, verb: str, doc: Any) -> bool:
+        """Whether a tap is one of a screen an assistant or the studio drew, not of Home Assistant's own layer on it."""
+        screen = self.screen or {}
+        if not (screen.get("assistant") or "studio" in screen):
+            return False
+        from .alerts import VERB  # here: alerts imports this module
+
+        if verb.startswith(VERB) and self.overlay is not None and self.overlay.up:
+            return False
+        return doc is None or doc == screen["document"].get("id")
 
     def _marked(self, doc: dict[str, Any], extra: dict[str, Any], acting: set[str]) -> tuple[dict[str, Any], set[str]]:
         """A connected screen, or a studio's whose buttons still wait, with what does nothing dimmed, so that it shows
@@ -1994,7 +2024,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._runs = ((extra or {}).get("runs") or {}) if isinstance(agreed, dict) else None
         if self._runs is not None:  # an action nobody was shown gets none either
             runs = {v: a for v, a in runs.items() if v in self._runs}
-        self._actions = action_scripts(self.asks.hass, runs, self.panel_id)  # what opens the home asks first (HA-103)
+        self._tap_hass = self._taps_of(extra or {})
+        self._actions = action_scripts(self._tap_hass, runs, self.panel_id)  # what opens the home asks first (HA-103)
         self._agreed, named = (agreed, controls.names_in(doc, state)) if isinstance(agreed, dict) else ({}, {})
         self._controls = {verb: name for verb, name in named.items() if name in self._agreed}
         if refused := sorted(set(named.values()) - self._agreed.keys()):

@@ -4,7 +4,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+### Action required
+- An assistant connected before this version keeps what you picked and cannot read your screens: revoke it and connect it again.
+- A button that operates a lock, alarm, garage, gate or door on a screen your assistant drew no longer works until you keep the screen again and tick that device.
+- A tap on a screen your assistant or the website drew fires `lumilang_assistant_emit` instead of `lumilang_emit`. An automation that should answer such a button must listen for the new event.
+
 ### Added
+- Your assistant can open one of your screens by its name ("please edit screen abc") and each change shows as it lands, with your own values. It can ask to save; you confirm in Home Assistant.
+- Connecting an assistant through your account needs no picking: it reads your home and screens and controls nothing.
 - Editing an assistant's screen as text has a code editor: highlighting, completion and explanations of property names and values, and the checker's findings marked where they are. It works without internet and loads when first opened.
 
 ### Changed

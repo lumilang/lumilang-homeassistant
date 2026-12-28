@@ -53,6 +53,17 @@ describe("Keep as a screen (HA-82)", () => {
     expect(screen.getByText(/1 other file was not copied. Generator code is never copied/)).toBeTruthy();
   });
 
+  it("leaves every critical device off until the person ticks it, and sends only what was ticked (HA-147)", async () => {
+    const critical = [{ entity_id: "lock.front", name: "Front door" }, { entity_id: "cover.garage", name: "Garage" }];
+    const api = mount({ ...REVIEW, critical });
+    const box = (await screen.findByLabelText(/Allow this screen to operate Front door/)) as HTMLInputElement;
+    expect(screen.getAllByRole("checkbox").filter((c) => (c as HTMLInputElement).checked)).toEqual([]);
+    fireEvent.click(box);
+    fireEvent.click(screen.getByText("Keep as a screen", { selector: "button" }));
+    await waitFor(() => expect(api.claimApply).toHaveBeenCalled());
+    expect(api.claimApply.mock.calls[0][0].allow).toEqual(["lock.front"]);
+  });
+
   it("says one thing found once, however many places it was found in", async () => {
     const twice = { id: "safety", message: "cover.gate: a safety entity" };
     mount({ ...REVIEW, pads: [{ ...REVIEW.pads[0], findings: [{ ...twice, path: "/a" }, { ...twice, path: "/b" }] as any }] });

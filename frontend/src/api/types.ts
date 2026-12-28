@@ -340,7 +340,8 @@ export interface Account {
 }
 
 /** lumilang/link/* (link.py, HA-80): what an assistant link would share, and the links open now. */
-export interface LinkConsent { domains: string[]; names: boolean; areas: boolean; safety: string[]; exclude: string[] }
+/** `all`: everything is read and nothing picked (HA-146); it gives no control. */
+export interface LinkConsent { all?: boolean; domains: string[]; names: boolean; areas: boolean; safety: string[]; exclude: string[] }
 export interface LinkPreview {
   consent: LinkConsent;
   domains: { domain: string; count: number; ticked: boolean }[];
@@ -352,6 +353,10 @@ export interface LinkPreview {
 }
 /** lumilang/assist/list (assist.py, HA-81): one render an assistant made, without its bulk. */
 export interface AssistEntry {
+  /** The assistant asks the person to save this version (HA-149); `name`: under which screen name. */
+  save_request?: { name: string | null; at: string };
+  /** The screen of this home it is an edit of. */
+  screen?: { name: string };
   id: string;
   time: string;
   link: string;
@@ -405,6 +410,8 @@ export interface ClaimPad {
   problems: string[];
 }
 export interface ClaimReview {
+  /** Devices the screen could operate that stay off unless the person ticks them (HA-147). */
+  critical?: { entity_id: string; name: string }[];
   claim_id: string;
   source: "entry" | "link" | "token";
   name: string;
@@ -769,7 +776,9 @@ export interface Api {
   linkCatchUp?(linkId: string): Promise<number>;
   /** Claim an assistant's work as a screen file pair (HA-82): review first, nothing is written by it. */
   claimReview?(source: ClaimSource): Promise<ClaimReview>;
-  claimApply?(input: { claim_id: string; mode: "replace" | "new"; name?: string }): Promise<ClaimResult>;
+  claimApply?(input: { claim_id: string; mode: "replace" | "new"; name?: string; allow?: string[] }): Promise<ClaimResult>;
+  /** The person answers an assistant's save request with no. */
+  assistSaveDismiss?(entryId: string): Promise<void>;
   claimUndo?(stem: string): Promise<void>;
   assistList?(): Promise<AssistEntry[]>;
   /** The entries as `assistList` gives them, now and after every change (a render landed, one was deleted); the unsubscribe. */

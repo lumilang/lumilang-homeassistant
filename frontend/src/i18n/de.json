@@ -855,7 +855,7 @@
   "cai.card": "Mit Claude, ChatGPT oder jedem MCP-Assistenten gestalten",
   "cai.intro": "Lass deinen eigenen Assistenten einen Bildschirm gestalten. Er verbindet sich per MCP über einen befristeten Link, und jedes Bild, das er zeichnet, erscheint hier, live im Renderer des Panels.",
   "cai.step.link": "MCP-Link erstellen",
-  "cai.step.ask_body": "Sag, was der Bildschirm zeigen soll und für welches Panel. Jedes Bild, das Home Assistant geprüft hat, erscheint sofort hier.",
+  "cai.step.ask_body": "Bitte deinen Assistenten, einen deiner Bildschirme zu ändern oder einen neuen zu machen. Jede Änderung erscheint sofort hier.",
   "cai.prompt": "Gestalte einen Bildschirm für mein {board} mit den Lichtern im Wohnzimmer und der Außentemperatur.",
   "cai.copy_prompt": "Prompt kopieren",
   "cai.emulator": "Vorschau des Panels",
@@ -1197,7 +1197,7 @@
   "link.add.chatgpt": "ChatGPT: Schalte den Entwicklermodus ein, öffne Konnektoren, füge einen MCP-Server hinzu und trage die Adresse ein. Wähle OAuth, wenn ChatGPT nach der Anmeldung fragt; ein Probelink braucht keine Anmeldung.",
   "link.add.other": "Jeder andere Assistent: Trage die Adresse als MCP-Server-URL über Streamable HTTP ein. Er meldet sich mit deinem LumiLang-Konto an; ein Probelink bringt stattdessen sein eigenes Geheimnis mit.",
   "cai.page": "Eigene KI verbinden (MCP-Server)",
-  "cai.lead": "Dein eigener Assistent gestaltet einen Bildschirm über MCP, also so, wie Assistenten mit Werkzeugen sprechen: Er verbindet sich unter einer festen Adresse mit dem LumiLang-MCP-Server, liest die Entitäten, die du teilst, und ändert nichts in deinem Zuhause. Jedes Bild, das er zeichnet, erscheint hier, live im Renderer des Panels.",
+  "cai.lead": "Dein eigener Assistent ändert deine Bildschirme über MCP: Er verbindet sich mit dem LumiLang-MCP-Server unter einer festen Adresse, liest dein Zuhause und deine Bildschirme und steuert nichts. Jede Version erscheint hier, live im Renderer des Panels, und gespeichert wird erst, wenn du es sagst.",
   "cai.lead_short": "Dein Assistent gestaltet einen Bildschirm für dein Panel, und du siehst ihn hier live.",
   "cai.about": "Wie funktioniert das?",
   "cai.phase.start": "Verbinde einen Assistenten, um zu beginnen",
@@ -1400,5 +1400,13 @@
   "size.use": "Diese Größe verwenden",
   "size.copy": "Kopie in dieser Größe anlegen",
   "size.on_panel": "{panels} zeigt dieses Display und zeichnet es auf seinem eigenen Bildschirm mit {size} px. Für eine andere Größe lege eine Kopie an.",
-  "size.button": "Bildschirmgröße und -typ: {w} × {h}"
+  "size.button": "Bildschirmgröße und -typ: {w} × {h}",
+  "path.reads": "Er liest dein Zuhause und deine Bildschirme. Er steuert nie etwas, und gespeichert wird erst, wenn du es sagst.",
+  "cai.prompt_edit": "Bitte bearbeite den Bildschirm „{name}“ für mich.",
+  "cai.asked": "Dein Assistent möchte Version {n} als „{name}“ speichern. Gespeichert wird erst, wenn du bestätigst.",
+  "cai.asked_review": "Prüfen und speichern",
+  "cai.asked_no": "Nicht speichern",
+  "claim.critical": "Schlösser, Alarm und Zugänge zu deinem Zuhause",
+  "claim.critical_why": "Für diese bekommt der Bildschirm nur dann eine funktionierende Taste, wenn du sie ankreuzt. Wo Home Assistant vor der Bedienung am Panel fragt, fragt er weiterhin.",
+  "claim.critical_allow": "Diesem Bildschirm erlauben, {name} zu bedienen"
 }

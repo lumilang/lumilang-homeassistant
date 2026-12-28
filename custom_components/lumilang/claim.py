@@ -34,11 +34,12 @@ from homeassistant.util.hass_dict import HassKey
 from homeassistant.util.yaml import dump, parse_yaml
 import voluptuous as vol
 
-from . import assistant_document, catalog, controls, messages, pictures, relay_protocol as proto
+from . import asking, assistant_document, catalog, controls, messages, pictures, relay_protocol as proto, screen_read
 from .account import AccountError, linked
 from .ai import SETTINGS
 from .assist_history import HISTORY
 from .bindings import SHORT, implied, named_entity, numeric_keys, short_names
+from .calls import as_sequences
 from .const import CONF_CLOUD, DOMAIN
 from .designs import DESIGNS
 from .files import DOC_SUFFIXES, FILES, SCREENS_DIR, SIDECAR, SIDECAR_SCHEMA, templated
@@ -217,6 +218,13 @@ class Pad:
     # Per document, what was shown as working: its controls, and its design's own actions, each with its devices.
     agreed: list[dict[str, dict[str, str]]] = field(default_factory=list)
     runs: list[dict[str, list[dict[str, str]]]] = field(default_factory=list)
+    own: dict[str, Any] | None = None  # what Home Assistant holds for the screen an entry edits (screen_read.source)
+    reach: dict[str, set[str]] = field(default_factory=dict)  # control name -> the critical devices it can reach
+    run_reach: dict[str, set[str]] = field(default_factory=dict)  # verb of a design's action -> the same
+
+
+def _critical(pads: list[Pad]) -> set[str]:
+    return {e for pad in pads for found in [*pad.reach.values(), *pad.run_reach.values()] for e in found}
 
 
 def _wanted(path: str) -> bool:
@@ -374,6 +382,7 @@ class Pending:
     pads: list[Pad]
     hub: Hub | None
     link_id: str | None
+    entry_id: str | None = None
     made: float = field(default_factory=time.monotonic)
 
 
@@ -420,13 +429,21 @@ class Claims:
             live = next((x for x in links.grants.values() if x.id[:8] == entry["link"]), None)
             origin = proto.origin_tag(live.origin["id"], live.origin["rev"]) if live and live.origin else None
             # An entry is a document alone: what the design it started from does goes with it, as a pad brings it back.
-            own, keys, verbs = await self._own(origin), state_keys(document), emit_verbs(document)
+            ref = entry.get("screen")  # the screen of this home it edits: its own bindings and actions go with it
+            held = None
+            if ref:
+                held = await screen_read.source(self.hass, ref)
+                held = SIDECAR_SCHEMA(held)
+                if ref["kind"] == screen_read.DESIGN:
+                    origin = proto.origin_tag(ref["id"], ref["rev"])
+            own = held or await self._own(origin)
+            keys, verbs = state_keys(document), emit_verbs(document)
             side = {
                 "bindings": {k: b for k, b in own["bindings"].items() if k in keys},
                 "actions": {v: a for v, a in own["actions"].items() if v in verbs},
-                "state": dict(state),
+                "state": {**(held["state"] if held else {}), **state},
             }
-            pads = [Pad("entry", "", origin, [("main", document)], side)]
+            pads = [Pad("entry", "", origin, [("main", document)], side, own=held)]
         elif link_id is not None:
             if link_id not in links.grants:
                 raise ClaimError("gone")
@@ -463,8 +480,9 @@ class Claims:
                 if why := await assistant_document.async_refusal(self.hass, doc, pad.sidecar):
                     pad.problems.append(f"{slug}: {why}")
         claim_id = uuid.uuid4().hex
-        self.pending[claim_id] = Pending(kind, pads, hub, link_id)
-        return await self._describe(claim_id, kind, pads, origin)
+        self.pending[claim_id] = Pending(kind, pads, hub, link_id, entry_id)
+        ref = self.hass.data[HISTORY].get(entry_id).get("screen") if entry_id else None
+        return await self._describe(claim_id, kind, pads, origin, ref)
 
     async def _own(self, origin: str | None) -> dict[str, Any]:
         """The bindings and actions Home Assistant compiles for the design a pad started from, none once it changed."""
@@ -474,7 +492,7 @@ class Claims:
     async def _keep_own(self, pad: Pad) -> None:
         """Drop from the pad what the cloud could have written: an action, or a template, that is not the one Home
         Assistant compiles for the design the pad started from."""
-        checked = await self._own(pad.origin)
+        checked = pad.own or await self._own(pad.origin)
         actions, bindings = pad.sidecar.get("actions") or {}, pad.sidecar.get("bindings") or {}
 
         def mine(kind: str, key: str, returned: Any) -> list[Any]:
@@ -492,7 +510,9 @@ class Claims:
             },
         }
 
-    async def _describe(self, claim_id: str, kind: str, pads: list[Pad], origin: str | None) -> dict[str, Any]:
+    async def _describe(
+        self, claim_id: str, kind: str, pads: list[Pad], origin: str | None, edits: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         domains, safety = catalog.counts(self.hass)
         everything = {"domains": sorted(domains), "names": True, "areas": True, "safety": sorted(safety), "exclude": []}
         ref = proto.origin_ref(origin or pads[0].origin)
@@ -503,7 +523,10 @@ class Claims:
                 current = await self.hass.data[ASSISTANTS].pad(design["id"])
             except RelayError:
                 current = None
-        name = _stem(design["name"]) if design else "assistant"
+        was = self.hass.data[FILES].screens.get(edits["id"]) if edits and edits["kind"] == screen_read.FILE else None
+        if was is not None and was.document is not None:  # a file is compared with itself as it is now
+            current = {"documents": [{"document": was.document}], "sidecar": was.sidecar}
+        name = _stem(design["name"]) if design else _stem(edits["name"]) if edits else "assistant"
         out = []
         for pad in pads:
             found: list[dict[str, str]] = []
@@ -537,6 +560,13 @@ class Claims:
             names = set().union(*named)
             agreed, absent = controls.judged(self.hass, names)
             pad.agreed = [{name: agreed[name] for name in sorted(one) if name in agreed} for one in named]
+            pad.reach = {n: at for n, it in agreed.items() if (at := controls.reach(self.hass, it["entity_id"]))}
+            pad.run_reach = {}
+            for verb, sequence in as_sequences({v: own[v] for v in runs}).items():
+                reached = asking.reached_by(self.hass, sequence, ask=controls.critical)
+                reached |= {e for it in runs[verb] for e in controls.reach(self.hass, it["entity_id"])}
+                if reached:
+                    pad.run_reach[verb] = reached
             for d in docs:
                 gone += [row for row in controls.composed(d, own) if row not in gone]
             out.append(
@@ -567,6 +597,11 @@ class Claims:
             "name": name,
             "pads": out,
             "existing": existing,
+            # Off unless the person ticks it: without that its buttons are not written and run nothing (HA-147).
+            "critical": [
+                {"entity_id": e, "name": s.name if (s := self.hass.states.get(e)) else e}
+                for e in sorted(_critical(pads))
+            ],
             "blocked": any(p.problems for p in pads),
             "keep_seconds": KEEP_S,
         }
@@ -588,7 +623,7 @@ class Claims:
                 raise ClaimError("taken")
             chosen = f"{want[:44]}-{n}"
 
-    async def apply(self, claim_id: str, mode: str, name: str | None) -> dict[str, Any]:
+    async def apply(self, claim_id: str, mode: str, name: str | None, allow: list[str] | None = None) -> dict[str, Any]:
         """Write the screen file pairs, then hand the pad over; what was written and whether the cloud was told."""
         self._purge()
         pending = self.pending.get(claim_id)
@@ -599,8 +634,11 @@ class Claims:
         plan = self._plan(pending, mode, name, "assistant")
         at = datetime.now(UTC).isoformat(timespec="seconds")
         writes = []
+        allowed = set(allow or ()) & _critical(pending.pads)  # nothing the person was not shown
         for pad, group in zip(pending.pads, plan, strict=True):
             for (_, doc), agreed, runs, stem in zip(pad.docs, pad.agreed, pad.runs, group, strict=True):
+                agreed = {n: it for n, it in agreed.items() if pad.reach.get(n, set()) <= allowed}
+                runs = {v: its for v, its in runs.items() if pad.run_reach.get(v, set()) <= allowed}
                 side = {
                     "claim": {
                         "source": pending.kind,
@@ -608,6 +646,7 @@ class Claims:
                         "actions": "design",
                         "controls": agreed,
                         "runs": runs,
+                        "critical": sorted(allowed),
                         **({"origin": pad.origin} if pad.origin else {}),
                     },
                     "bindings": pad.sidecar.get("bindings") or {},
@@ -637,6 +676,8 @@ class Claims:
                 _LOGGER.info("claim hand-over: %s", err.code)
                 handed = False  # written here; the cloud's copy ends by itself
         del self.pending[claim_id]
+        if pending.entry_id:
+            await self.hass.data[HISTORY].async_save_answered(pending.entry_id)
         self.hass.data[ASSISTANTS].audit(f"Assistant work claimed as {len(writes)} screen file(s)")
         return {
             "files": [{"file": f"{s}{_DOC}", "sidecar": f"{s}{SIDECAR}", "stem": s} for s, _, _ in writes],
@@ -743,6 +784,7 @@ async def ws_review(hass: HomeAssistant, connection: websocket_api.ActiveConnect
         vol.Required("claim_id"): str,
         vol.Required("mode"): vol.In(["replace", "new"]),
         vol.Optional("name"): vol.All(str, vol.Length(max=80)),
+        vol.Optional("allow"): [str],  # the critical devices the person ticked
     }
 )
 @websocket_api.require_admin
@@ -750,7 +792,7 @@ async def ws_review(hass: HomeAssistant, connection: websocket_api.ActiveConnect
 async def ws_apply(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Write the reviewed pad as screen file pairs (replace keeps the old pair for undo), then hand the pad over."""
     try:
-        result = await hass.data[CLAIMS].apply(msg["claim_id"], msg["mode"], msg.get("name"))
+        result = await hass.data[CLAIMS].apply(msg["claim_id"], msg["mode"], msg.get("name"), msg.get("allow"))
     except ClaimError as err:
         _fail(connection, msg["id"], err)
         return

@@ -146,6 +146,7 @@ export function wsApi(hass: () => Hass): Api {
     linkCatchUp: async (link_id) => (await call<{ added: number }>("link/catch_up", { link_id })).added,
     claimReview: (source) => call("claim/review", source),
     claimApply: (input) => call("claim/apply", input),
+    assistSaveDismiss: async (entry_id) => void (await call("assist/save_dismiss", { entry_id })),
     claimUndo: async (stem) => void (await call("claim/undo", { stem })),
     assistList: async () => (await call<{ entries: AssistEntry[] }>("assist/list")).entries,
     subscribeAssist: (cb) => subscribe<{ entries: AssistEntry[]; dropped?: number }>("assist/subscribe", (e) => cb(e.entries, e.dropped ?? 0)),

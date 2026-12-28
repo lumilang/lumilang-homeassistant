@@ -43,7 +43,7 @@ async def async_get_triggers(hass: HomeAssistant, device_id: str) -> list[dict[s
         return []
     base = {CONF_PLATFORM: "device", CONF_DOMAIN: DOMAIN, CONF_DEVICE_ID: device_id}
     ended = [{**base, CONF_TYPE: ALERT_ENDED, CONF_SUBTYPE: r} for r in REASONS]
-    if not panel.screen:
+    if not panel.screen or panel.screen.get("assistant") or "studio" in panel.screen:  # their taps send no emit
         return ended
     tiles: dict[str, str] = panel.screen.get("tiles") or {}
     out = [{**base, CONF_TYPE: TILE_USED, CONF_SUBTYPE: e} for e in sorted(set(tiles.values()))]

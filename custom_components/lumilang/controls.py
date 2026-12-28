@@ -24,7 +24,7 @@ from homeassistant.const import ATTR_ENTITY_ID, STATE_UNAVAILABLE
 from homeassistant.core import Context, HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 
-from .asking import NESTED, named as entities_named
+from .asking import NESTED, asks, named as entities_named, touched
 from .bindings import SHORT, Shape, named_entity, short_name, short_names, unit_of
 from .calls import TARGETS, as_sequences
 from .designs import renamed
@@ -126,6 +126,22 @@ def safety_of(entity_id: str, device_class: Any) -> str | None:
     if domain in SAFETY:
         return domain
     return f"{COVER}.{device_class}" if domain == COVER and device_class in SAFETY_COVERS else None
+
+
+def critical(hass: HomeAssistant, entity_id: str) -> bool:
+    """A device a screen an assistant drew never operates unless a person allowed it in Home Assistant (HA-147): one of
+    the safety groups, siren included, or one that asks on a panel (a lock, a way in, one the person marked)."""
+    state = hass.states.get(entity_id)
+    entry = er.async_get(hass).async_get(entity_id)
+    kinds = {entry.device_class, entry.original_device_class} if entry else set()
+    kinds.add(state.attributes.get("device_class") if state else None)
+    return any(safety_of(entity_id, kind) for kind in kinds) or asks(hass, entity_id)
+
+
+def reach(hass: HomeAssistant, entity_id: str) -> set[str]:
+    """The critical devices using `entity_id` reaches as far as Home Assistant can see: itself, a group's or a scene's
+    members, what a script's or an automation's actions name."""
+    return touched(hass, entity_id, ask=critical)
 
 
 class Range(NamedTuple):
@@ -767,6 +783,8 @@ def replaced(hass: HomeAssistant, screen: dict[str, Any], old: str, new: str, pi
         there = judged(hass, [k for k, it in agreed.items() if it["entity_id"] == new])[0]
         agreed = {k: it for k, it in agreed.items() if it["entity_id"] != new or k in there}
     out["controls"] = agreed
+    if "critical" in screen:
+        out["critical"] = [new if e == old else e for e in screen["critical"] or []]
     out["runs"] = {names(verb): [device(it) for it in its] for verb, its in (screen.get("runs") or {}).items()}
     out["actions"] = {names(verb): steps for verb, steps in out["actions"].items()}
     return out | {"bindings": {names(key): bound for key, bound in out["bindings"].items()}}

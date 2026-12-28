@@ -261,9 +261,11 @@ async def entry_of(ws, cloud, document: dict, link: str | None = None, **more) -
     return got["result"]
 
 
-async def keep(ws, entry: str, name: str = "Kept") -> tuple[dict, str]:
+async def keep(ws, entry: str, name: str = "Kept", allow: bool = False) -> tuple[dict, str]:
+    """`allow`: the person ticks every critical device the review names (HA-147)."""
     review = await ok(ws, type=f"{C}/review", entry_id=entry)
-    made = await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="new", name=name)
+    ticked = [c["entity_id"] for c in review["critical"]] if allow else []
+    made = await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="new", name=name, allow=ticked)
     return review["pads"][0], made["files"][0]["file"]
 
 
@@ -764,7 +766,8 @@ async def test_what_the_entity_can_do_is_read_at_the_tap(ws, hass, cloud, panel_
 async def test_what_opens_the_home_asks_on_the_panel_at_every_use(
     ws, hass, cloud, panel_entry, home, calls, monkeypatch, name
 ):
-    """HA-103's question, for a kept screen's control too: without a yes nothing moves, and each use asks again."""
+    """HA-103's question, for a kept screen's control too: without a yes nothing moves, and each use asks again.
+    Here the person allowed the device when keeping the screen (HA-147; test_critical.py: without that)."""
     asked, answers = [], [False, True, False]
 
     async def put(_self, words) -> bool:
@@ -777,7 +780,7 @@ async def test_what_opens_the_home_asks_on_the_panel_at_every_use(
     link = (await ok(ws, type=f"{T}/create", kind="trial", accepted=shown["sha"], consent=SAFE))["link_id"]
     entry = await entry_of(ws, cloud, screen(press(name)), link)
     assert not [f for f in entry["findings"] if f["id"] == "dead_control"]
-    _, file = await keep(ws, entry["entry_id"])
+    _, file = await keep(ws, entry["entry_id"], allow=True)
     await panel_entry.runtime_data.async_show_file(file)
     for ran_so_far in (0, 1, 1):
         await tap(hass, name)

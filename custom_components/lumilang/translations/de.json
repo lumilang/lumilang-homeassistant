@@ -1290,7 +1290,9 @@
       "ask_position": "Auf {n} % stellen",
       "ask_reaches": "Betrifft auch: {names}",
       "ask_remote": "Gerade aus der Ferne bedient. Versuche es in einer Minute noch einmal.",
-      "ask_outside": "Das geht nur, solange das Panel im Heimnetz ist."
+      "ask_outside": "Das geht nur, solange das Panel im Heimnetz ist.",
+      "save_asked_title": "Dein Assistent möchte einen Bildschirm speichern",
+      "save_asked": "Dein Assistent möchte seine Version als „{name}“ speichern. Gespeichert wird erst, wenn du bestätigst: [LumiLang öffnen](/lumilang/ai)."
     }
   }
 }

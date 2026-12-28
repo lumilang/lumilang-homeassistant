@@ -105,6 +105,7 @@ export function Claim({ source, onClose, onDone }: { source: ClaimSource; onClos
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<ClaimResult | null>(null);
+  const [allow, setAllow] = useState<string[]>([]); // the critical devices ticked: none until the person ticks one
   useEffect(() => {
     api.claimReview!(source).then((r) => { setReview(r); setName(r.name); setMode(r.existing.length ? "replace" : "new"); }).catch((e) => setError(e.message));
   }, []);
@@ -113,7 +114,7 @@ export function Claim({ source, onClose, onDone }: { source: ClaimSource; onClos
     setBusy(true);
     setError(null);
     try {
-      setDone(await api.claimApply!({ claim_id: review.claim_id, mode, ...(mode === "new" ? { name } : {}) }));
+      setDone(await api.claimApply!({ claim_id: review.claim_id, mode, ...(mode === "new" ? { name } : {}), ...(allow.length ? { allow } : {}) }));
       onDone?.();
     } catch (e: any) {
       setError(e.message);
@@ -134,6 +135,18 @@ export function Claim({ source, onClose, onDone }: { source: ClaimSource; onClos
         <>
           <div class="alert warn" role="status"><Icon name="information-outline" /><span>{t("claim.final")}</span></div>
           {review.pads.map((p) => <Pad pad={p} t={t} />)}
+          {!!review.critical?.length && (
+            <fieldset class="fld claim-critical">
+              <legend>{t("claim.critical")}</legend>
+              <p>{t("claim.critical_why")}</p>
+              {review.critical.map((c) => (
+                <label key={c.entity_id}>
+                  <input type="checkbox" checked={allow.includes(c.entity_id)} onChange={(e) => setAllow((e.target as HTMLInputElement).checked ? [...allow, c.entity_id] : allow.filter((x) => x !== c.entity_id))} />{" "}
+                  {t("claim.critical_allow", { name: c.name })} <code>{c.entity_id}</code>
+                </label>
+              ))}
+            </fieldset>
+          )}
           <div class="fld">
             {review.existing.length > 0 && <label><input type="radio" name="df-claim-mode" checked={mode === "replace"} onChange={() => setMode("replace")} /> {t("claim.replace", { files: review.existing.join(", ") })}</label>}
             <label><input type="radio" name="df-claim-mode" checked={mode === "new"} onChange={() => setMode("new")} /> {t("claim.new")}</label>
