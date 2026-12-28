@@ -633,8 +633,10 @@ export interface StoreShare { id: string; title: string; visibility: PublishTarg
   submission: { id: string; target: "unlisted" | "public"; approve_url: string; expires_at: string | null } | null }
 /** A port as publishing proposes it: `from` is the key the document reads now (an entity id), `key` its shared name. */
 export interface PublishPort { from: string; key: string; domain: string; device_class?: string | null; unit?: string | null; attribute?: string | null; as?: string | null; name_hint: string; required: boolean }
-export interface PublishPreview { ports: PublishPort[]; document: unknown; bindings: { format: 1; ports: unknown[] }; state: Record<string, unknown>; leaks: PublishLeak[] }
-/** Something of this home in what would leave: where (`path`), and in words which node and property holds which text. */
+export interface PublishPreview { ports: PublishPort[]; document: unknown; bindings: { format: 1; ports: unknown[] }; state: Record<string, unknown>; leaks: PublishLeak[]; texts: PublishText[] }
+/** A text or sample value that would leave, which the person may replace; `why` when it may not leave as it is. */
+export interface PublishText { path: string; value: string; why?: string; field?: string; node?: string; id?: string }
+/** Something that must not leave: where (`path`), and in words which node and property holds which text. */
 export interface PublishLeak { path: string; why: string; value?: string; field?: string; node?: string; id?: string }
 export type PublishTarget = "private" | "unlisted" | "public";
 export interface PublishInput { entry_id: string; title: string; summary: string; tags: string[]; license: string; changelog?: string; ports: PublishPort[]; replacements?: Record<string, string>; target: PublishTarget }

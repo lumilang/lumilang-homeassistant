@@ -334,7 +334,7 @@ export function ConnectAi() {
       </div>
       {keeping && <Claim source={{ entry_id: keeping }} onClose={() => setKeeping(null)} />}
       {editing && <DocEditor entryId={editing} onClose={() => setEditing(null)} onSaved={(id) => { setEditing(null); setSel(id); setFollow(false); toast(t("cai.edit.saved"), api.claimReview ? { label: t("assist.keep"), run: () => setKeeping(id) } : undefined); }} />}
-      {sharing && <PublishSheet entryId={sharing} onClose={() => setSharing(null)} />}
+      {sharing && <PublishSheet entryId={sharing} board={boardOf(entries.find((e) => e.id === sharing) ?? null, boards, waitBoard)} onClose={() => setSharing(null)} />}
     </div>
   );
 }
