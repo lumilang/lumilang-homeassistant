@@ -5459,7 +5459,7 @@
     "by": "agent"
   },
   "publish.leak.intro": {
-    "sha": "dff1096d07a7",
+    "sha": "c9bf4b9549ec",
     "review": "machine",
     "by": "claude-sonnet-5-6",
     "date": "2026-12-28"

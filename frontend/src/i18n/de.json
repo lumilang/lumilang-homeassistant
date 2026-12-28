@@ -1105,7 +1105,7 @@
   "publish.port.required": "Nötig",
   "publish.leaves_ha": "Was Home Assistant verlässt",
   "publish.leak": "Nicht geteilt: {path} nennt noch etwas aus deinem Zuhause.",
-  "publish.leak.intro": "{n} Texte verraten noch etwas über dein Zuhause. Ändere sie hier; geteilt wird erst, wenn keiner mehr übrig ist.",
+  "publish.leak.intro": "{n, plural, one {# Text verrät} other {# Texte verraten}} noch etwas über dein Zuhause. Ändere jeden hier; geteilt wird erst, wenn keiner mehr übrig ist.",
   "publish.leak.node": "Im Element {node} „{id}“, {field}:",
   "publish.leak.sample": "In den Beispielwerten, {field}:",
   "publish.leak.port": "In Wert {n} der Tabelle, {field}:",

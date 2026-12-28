@@ -40,7 +40,14 @@ export function PublishSheet({ entryId, title: start, onClose, onLink }: { entry
       api.assistPorts!(entryId, ports ?? undefined, Object.keys(said).length ? said : undefined).then((p) => {
         if (gone) return;
         setPreview(p);
-        if (!ports) setPorts(p.ports);
+        if (ports) return;
+        setPorts(p.ports);
+        // The title starts as the screen's own id, which leaves with it anyway; never one that is a name of this home.
+        const id = (p.document as { id?: unknown } | null)?.id;
+        if (typeof id === "string" && !p.leaks.some((l) => l.field === "id" && !l.node)) {
+          const said = id.replace(/[._-]+/g, " ").trim().slice(0, 80);
+          setTitle((now) => now || said.charAt(0).toUpperCase() + said.slice(1));
+        }
       }).catch((e) => !gone && setFailed(e?.message ?? String(e)));
     }, ports ? 250 : 0);
     return () => { gone = true; clearTimeout(id); };
