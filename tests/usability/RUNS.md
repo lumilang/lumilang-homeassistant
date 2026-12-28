@@ -123,3 +123,23 @@ new devices*, and the panel's status line and *Change design* name the panel's o
 
 Not run: the fresh-eyes scenarios, `test_add_display.py`, the from-empty install and the release zip. A test reads the
 words; whether a person tells the two rooms apart by them was not tried with a new tester.
+
+## Run 8: the scenarios left open (2026-12-28, main with pull request 135, informed; `R8` in `results.yml`)
+
+By screen in a headless Chrome, Home Assistant 2026.9.4, an emulated 800×480 panel and a browser panel. The tester had
+read the code: **not fresh eyes**. S19 was taken only as far as it goes without an AI, so that nothing is spent.
+
+- S14 passed by picking the first screen again; the panel showed it exactly as before. The light colours of run 2: a
+  panel without a design is dark, while every new design is saved with the theme of the user's Home Assistant (light
+  here), so picking a design turns the panel light. There is still no one-press Back.
+- S19: with no assistant set up, *Create your own with AI* says so, offers a temporary link and keeps the display.
+  No screen from a sentence was tried.
+- E7 passed: *Device settings* holds brightness, the screen and, behind the pencil, name and room. A browser panel has no
+  brightness.
+- E10 passed: "Offline since" with a time. E11 passed: the seeded display reads *Clock (sample)*, "Not on a panel yet".
+
+| Found | Requirement | Steps |
+|---|---|---|
+| E6: nothing shows where the next key goes; a fourth key lands on a second screen while the first stays in view | HA-3 | Add a display from *Bedside*, then *Add a device* twice |
+| The editor's *Layout* reads *Grid, in pages* for a bedside page, and its outlines cross the clock | HA-3 | The same display in the editor |
+| A new display for an added 800×480 panel is named `3.6″ screen`, the size of another glass: the panel's own size is not in the board list, so the name is taken from the 480×320 default | HA-56 | *Add a display*, keep the pre-picked panel |

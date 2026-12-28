@@ -40,3 +40,11 @@ runs:
     ha: "2026.9.4"
     note: "tests/e2e/test_usability.py against the source tree."
     results: {S0b: pass, S1: pass, S2: pass, S3: pass, S4: pass, S5: pass, S6: pass, S7: pass, S8: pass, S8i: pass, S9: pass, S9i: pass, S11: pass, S12: pass, S13: pass, S15: pass, S16: fail, S17: pass, S18: pass, S20: fail, E1: fail, E2: fail, E3: fail, E4: fail, E5: pass, E8: pass, E9: pass}
+
+  - id: R8
+    date: 2026-12-28
+    kind: informed
+    target: "source, main at 0710380 with the branch of pull request 135"
+    ha: "2026.9.4"
+    note: "Scenarios no run had tried or looked at again, by screen with an emulated and a browser panel. No AI."
+    results: {S14: pass, S19: not possible, E6: fail, E7: pass, E10: pass, E11: pass}
