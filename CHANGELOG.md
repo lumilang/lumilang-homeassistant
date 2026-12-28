@@ -5,14 +5,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ## Unreleased
 
 ### Added
-- Screens you imported from a file or kept from your assistant can be edited: *Edit* on the display or the panel removes parts (the clock too), renames them, adds a device and opens the screen's code, with preview, undo and earlier versions. Only what you change is changed. Store designs are not edited this way.
 - A panel's device page and *Displays* point to each other: *Visit* on the device page opens the panel in *Displays*, each panel there has a *Device settings* link, and *Configure* says which settings are where.
+
+## 0.4.3 — 2026-12-28
+
+### Action required
+- A screen connected with *Allow and show* in 0.4.2 or earlier may show a wrong value (a lamp at half reading 1 %): connect it again.
+
+### Added
+- Screens you imported from a file or kept from your assistant can be edited: *Edit* on the display or the panel removes parts (the clock too), renames them, adds a device and opens the screen's code, with preview, undo and earlier versions. Only what you change is changed. Store designs are not edited this way.
 
 ### Changed
 - The editor's *Room* field reads *Room for new devices*, and where a choice means a panel's own room it names that room.
 
 ### Fixed
-- Pressing *Allow and show* right after choosing a device in *Connect a screen* saved the value unfitted, so a lamp at half read 1 %. A screen connected this way in 0.4.2 or earlier is put right by connecting it again.
+- Pressing *Allow and show* right after choosing a device in *Connect a screen* saved the value unfitted, so a lamp at half read 1 %.
 - A connected screen names a device that is unavailable, unknown or gone ("Kitchen: Unavailable") and dims the bar that reads it.
 - The Panels page shows your panels first; the waiting section appears while a new panel waits.
 - *Change design* for a browser panel that is open nowhere says so and offers to open it.
