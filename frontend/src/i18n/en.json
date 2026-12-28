@@ -1102,7 +1102,7 @@
   "publish.port.required": "Required",
   "publish.leaves_ha": "What leaves Home Assistant",
   "publish.leak": "Not shared: {path} still names something from your home.",
-  "publish.leak.intro": "{n} texts still say something about your home. Change them here; nothing is shared until none is left.",
+  "publish.leak.intro": "{n, plural, one {# text still says} other {# texts still say}} something about your home. Fix each one here; nothing is shared until none is left.",
   "publish.leak.node": "In the {node} “{id}”, {field}:",
   "publish.leak.sample": "In the sample values, {field}:",
   "publish.leak.port": "In value {n} of the table, {field}:",
