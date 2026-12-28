@@ -472,7 +472,9 @@ def test_e09_change_design_says_what_each_choice_holds(stack, ha, chrome, glass,
 @pytest.fixture
 def rooms(ha, glass) -> Iterator[tuple[str, str]]:
     """Two rooms: one for a display's new devices, and one the panel stands in."""
-    ids = [ha.ws(type="config/area_registry/create", name=name)["area_id"] for name in ("Usability den", "Usability attic")]
+    ids = [
+        ha.ws(type="config/area_registry/create", name=name)["area_id"] for name in ("Usability den", "Usability attic")
+    ]
     device = next(p["device_id"] for p in ha.ws(type="lumilang/panels/list")["panels"] if p["panel_id"] == glass.id)
     before = next(d["area_id"] for d in ha.ws(type="config/device_registry/list") if d["id"] == device)
     ha.ws(type="config/device_registry/update", device_id=device, area_id=ids[1])
