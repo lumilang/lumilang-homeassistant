@@ -1,0 +1,21 @@
+# Beside the front door: who is at the porch, the lock, the door, the alarm and who is home.
+# The lock asks before it opens. Made for a 7-inch panel.
+title: Front door
+header: status
+tiles:
+  - tile: lumilang
+    size: 2x2
+    rows: 3
+    node:
+      type: col
+      class: tile
+      children:
+        - {type: image, src: {$: porch}, alt: Porch, fit: cover, radius: 2mm, width: fill, height: fill}
+        - {type: label, class: name, text: Porch}
+    bindings:
+      porch: {camera: camera.porch, width: 480, height: 240}
+  - {entity: lock.front_door, size: 2x1}
+  - {entity: binary_sensor.front_door, size: 2x1}
+  - {entity: alarm_control_panel.home, size: 2x2, name: Alarm, features: [status], write: true}
+  - {entity: person.alex}
+  - {entity: person.sam}
