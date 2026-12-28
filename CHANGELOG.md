@@ -6,7 +6,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ### Changed
 - *Connect a screen*: the values come before the buttons, devices are grouped by room and found by name or room, what is still unconnected is named, and one press takes the suggestions whose unit or class fits.
-- *Share this version* shows the screen and one list of the texts and sample values in it, each of which you can change before sharing. Names of your devices, rooms and people are no longer detected: you check them yourself. Entity IDs, addresses, email addresses and passwords or tokens still have to be changed.
 - *Share this version* shows the screen and one list of the texts and sample values in it, each of which you can change before sharing. Names of your devices, rooms and people are no longer detected: you check them yourself. Entity IDs, addresses, email addresses and long keys or tokens still have to be changed, also in the title, summary, tags and change note.
 
 ### Action required
