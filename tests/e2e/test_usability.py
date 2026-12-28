@@ -1,6 +1,6 @@
 """The editor's usability scenarios a machine can judge (tests/usability/scenarios.yml), as a person does them.
 
-Run them alone with scripts/usability.sh. A test marked `open_fault` states what the requirement asks for and fails
+Run them with scripts/usability.py. A test marked `open_fault` states what the requirement asks for and fails
 today: it is a strict expected failure, so the fix that turns it green must also remove the mark and close the fault in
 tests/usability/.
 """
@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 import json
+import os
+import re
 import time
 from typing import Any
 
@@ -23,6 +25,7 @@ from .touch import tap
 SCREEN = ROOT / "tests" / "usability" / "lounge.lumi.json"
 DESK = {"width": 1280, "height": 900}
 PHONE = {"width": 390, "height": 844}
+MANIFEST = ROOT / "custom_components" / "lumilang" / "manifest.json"
 
 
 def open_fault(reason: str):
@@ -95,6 +98,20 @@ def connected(stack, ha, chrome, glass) -> Iterator[ChromePanel]:  # noqa: F811
     finally:
         page.context.close()
     yield glass
+
+
+def test_s00_the_panels_page_names_the_installed_version(stack, ha, chrome, glass):  # noqa: F811
+    # @req HA-98
+    release = os.environ.get("USABILITY_RELEASE")
+    want = release.removeprefix("v") if release else json.loads(MANIFEST.read_text())["version"]
+    page = _home(chrome, stack, "/lumilang/panels")
+    try:
+        foot = page.get_by_text(re.compile(r"LumiLang \d+\.\d+\.\d+")).first.inner_text()
+        assert f"LumiLang {want}" in foot
+        if release:  # loaded from the release's zip, not from this checkout
+            assert f"· {release} @" in foot
+    finally:
+        page.context.close()
 
 
 def test_s01_displays_lists_the_added_panel_and_what_it_shows(stack, ha, chrome, connected):  # noqa: F811

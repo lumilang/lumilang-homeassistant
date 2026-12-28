@@ -1,338 +1,388 @@
-# Every usability scenario of the Displays app and the editor: README.md explains the fields, RUNS.md what each run found.
-# tests/test_usability_scenarios.py fails when one names no requirement, or one that is gone from the register.
+# Every usability scenario of the Displays app and the editor: README.md explains the fields. Its story is in
+# stories.yml, its results are in results.yml. `python3 scripts/usability.py check` fails on a broken link.
 scenarios:
+  - id: S0
+    story: US-01
+    title: "Install LumiLang by hand in an empty Home Assistant"
+    steps: ["Run the commands of the README, section \"Without the Marketplace\", in the terminal", "Restart Home Assistant", "Settings, Devices & services, Add integration, LumiLang"]
+    expected: "Displays is in the sidebar and its first page opens"
+    requirements: [HA-106, HA-98]
+    run: browser
+    tests:
+      - tests/from_zero/test_from_zero.py::test_the_guides_commands_install_it
+      - tests/from_zero/test_from_zero.py::test_the_first_page_opens
+
+  - id: S0b
+    story: US-01
+    title: "See which version I installed"
+    steps: ["Open Displays, then Manage panels, and read the foot of the page"]
+    expected: "It names the version of the release that was installed"
+    requirements: [HA-98]
+    run: browser
+    tests:
+      - tests/e2e/test_usability.py::test_s00_the_panels_page_names_the_installed_version
+
+  - id: S0c
+    story: US-01
+    title: "Install through the Marketplace or HACS"
+    steps: ["Add the repository address in the Marketplace or HACS, install, restart"]
+    expected: "LumiLang is installed from the release and names its version"
+    requirements: [HA-98]
+    run: fresh-eyes
+    note: "Needs a GitHub sign-in; no run here has one."
+
+  - id: S0d
+    story: US-01
+    title: "Add my first panel to a fresh installation"
+    steps: ["Switch the panel on", "Add it in Home Assistant with the code it shows"]
+    expected: "The panel is online and draws its first screen"
+    requirements: [HA-106]
+    run: browser
+    tests:
+      - tests/from_zero/test_from_zero.py::test_a_new_panel_shows_on_the_panels_page
+      - tests/from_zero/test_from_zero.py::test_a_second_try_with_the_same_board_adds_it
+
   - id: S1
+    story: US-02
     title: "Find my panel and see what it shows"
     steps: ["Open Displays in Home Assistant"]
     expected: "The panel is listed with its state and the screen it shows"
     requirements: [HA-55]
     run: browser
-    result: pass
     tests:
       - tests/e2e/test_usability.py::test_s01_displays_lists_the_added_panel_and_what_it_shows
 
   - id: S2
+    story: US-03
     title: "Put a screen file of my own on the panel"
     steps: ["In Displays, press Import from file", "Choose the screen file and press Import", "Connect it (S3, S4) and press Allow and show"]
     expected: "Import opens Connect a screen, and the panel draws the screen"
     requirements: [HA-145]
     run: browser
-    result: pass
     tests:
       - tests/e2e/test_usability.py::test_s02_s03_an_imported_file_shows_my_devices_numbers
 
   - id: S3
+    story: US-03
     title: "The screen shows my devices' values"
     steps: ["In Connect a screen, choose a lamp for the level and a thermostat for the temperature", "Wait until the sheet has answered, then press Allow and show"]
     expected: "A level reads the lamp's brightness in percent and the temperature the thermostat's target, and \"N of M connected\" counts what is filled"
     requirements: [HA-145]
     run: browser
-    result: pass
     tests:
       - tests/e2e/test_usability.py::test_s02_s03_an_imported_file_shows_my_devices_numbers
     note: "The count line is held by frontend/test/screenconnect.test.tsx, not in the browser run."
 
   - id: S4
+    story: US-03
     title: "The screen's buttons run my devices"
     steps: ["Choose a device for each button", "Press Allow and show", "Press a button on the panel"]
     expected: "Every device that can run a button is offered, a press acts on exactly the chosen one, and nothing unlisted runs"
     requirements: [HA-145, HA-103]
     run: browser
-    result: pass
     tests:
       - tests/e2e/test_usability.py::test_s04_the_button_lists_hold_every_device_that_can_run_them
       - tests/e2e/test_usability.py::test_s04_a_tap_acts_on_exactly_the_chosen_device
 
   - id: S5
+    story: US-03
     title: "What I leave unconnected shows as such"
     steps: ["Leave one button on Not allowed and show the screen", "Press that button on the panel"]
     expected: "It is dimmed, and a press says it is not connected"
     requirements: [HA-145, HA-144]
     run: browser
-    result: pass
     tests:
       - tests/e2e/test_usability.py::test_s05_what_is_not_connected_is_dimmed_and_says_so
 
   - id: S6
+    story: US-03
     title: "A change in Home Assistant reaches the panel"
     steps: ["Change the lamp's brightness in Home Assistant"]
     expected: "The panel shows the new level within 2 s"
     requirements: [HA-145, HA-116]
     run: browser
-    result: pass
     tests:
       - tests/e2e/test_usability.py::test_s06_a_change_in_home_assistant_is_on_the_panel_within_2_s
 
   - id: S7
+    story: US-04
     title: "Change which device a button uses"
     steps: ["On the panel's row press Change design, then Connect beside the screen", "Choose another device for the button, press Allow and show", "Press the button on the panel"]
     expected: "The new device acts and the old one does not"
     requirements: [HA-145]
     run: browser
-    result: pass
     tests:
       - tests/e2e/test_usability.py::test_s07_connecting_again_moves_a_button_to_the_new_device
 
   - id: S8
+    story: US-05
     title: "Add a device to a display made in the editor"
     steps: ["Open the display in the editor", "Search the device in the list and press it"]
     expected: "A tile for it appears on the screen"
     requirements: [HA-3]
     run: browser
-    result: pass
     tests:
       - tests/e2e/test_usability.py::test_s08_a_device_is_added_to_a_display
     note: "The test reads the editor; that a saved tile acts on a panel is test_builder.py's."
 
   - id: S8i
+    story: US-04
     title: "Add a device to a screen that was imported"
     steps: ["Import and connect a screen file", "Look for a way to add one more device to it"]
     expected: "The device appears on the panel, shows and acts"
     requirements: [HA-150]
     run: fresh-eyes
-    result: fail
     note: "Not possible in the interface on 2026-12-27; no such way has been built since."
 
   - id: S9
+    story: US-05
     title: "Remove the clock from a display made in the editor"
     steps: ["Select the clock tile and press Remove tile", "Press Hide the time"]
     expected: "No clock is left on the screen"
     requirements: [HA-122, HA-143]
     run: browser
-    result: pass
     tests:
       - tests/e2e/test_usability.py::test_s09_s12_the_clock_can_be_removed_and_offers_only_its_own_settings
 
   - id: S9i
+    story: US-04
     title: "Remove the clock from a screen that was imported"
     steps: ["Import and connect a screen file that shows the time", "Look for a way to remove the clock"]
     expected: "No clock is left on the panel"
     requirements: [HA-150]
     run: fresh-eyes
-    result: fail
     note: "Not possible in the interface on 2026-12-27; no such way has been built since."
 
   - id: S10
+    story: US-06
     title: "Set up a new display for the panel I have"
     steps: ["Press Add a display", "Pick my panel, go through the steps, press Finish"]
     expected: "My panel is offered first and shows the new display"
     requirements: [HA-57]
     run: browser
-    result: pass
     tests:
       - tests/e2e/test_add_display.py::test_a_new_display_goes_on_the_users_own_panel
 
   - id: S11
+    story: US-07
     title: "A second page, reached on the panel by swiping"
     steps: ["Make a display with two pages and show it on a browser panel", "Drag sideways on the panel"]
     expected: "Page 2 is shown"
     requirements: [HA-60]
     run: browser
-    result: pass
     tests:
       - tests/e2e/test_usability.py::test_s11_a_second_page_is_reached_by_swiping_the_panel
 
   - id: S12
+    story: US-05
     title: "A widget offers only its own settings"
     steps: ["Select the clock tile in the editor"]
     expected: "No device picker and no device action is offered"
     requirements: [HA-132]
     run: browser
-    result: pass
     tests:
       - tests/e2e/test_usability.py::test_s09_s12_the_clock_can_be_removed_and_offers_only_its_own_settings
 
   - id: S13
+    story: US-08
     title: "Try a display without switching real things"
     steps: ["In the editor press Try it", "Press a lamp tile"]
     expected: "Nothing is switched and the page says what the press would have run, readable in full"
     requirements: [HA-34, HA-144]
     run: browser
-    result: pass
     tests:
       - tests/e2e/test_usability.py::test_s13_try_it_shows_what_a_tap_would_run_and_runs_nothing
     note: "Run 2 passed it with a clipped notice; whether it is still clipped is a fresh-eyes look, not run since."
 
   - id: S14
+    story: US-09
     title: "Go back to the screen the panel showed before"
     steps: ["Show screen A, then screen B", "Put A back"]
     expected: "A is back as it looked before"
     requirements: [HA-121, HA-114]
     run: fresh-eyes
-    result: not run
     note: "Run 2: passed by picking A again, and the colours came back light where they had been dark; cause not examined. A one-press Back is a concept, not built."
 
   - id: S15
+    story: US-03
     title: "A lock asks on the panel before it opens"
     steps: ["Connect an Unlock button to a lock", "Press it on the panel, then confirm"]
     expected: "The lock stays locked until the confirmation on the panel"
     requirements: [HA-103, HA-145]
     run: browser
-    result: pass
     tests:
       - tests/e2e/test_usability.py::test_s15_unlocking_asks_on_the_panel_first
 
   - id: S16
+    story: US-07
     title: "A connected device becomes unavailable"
     steps: ["With the screen on the panel, make the lamp unavailable"]
     expected: "The panel says so instead of showing nothing, and Home Assistant offers the fix"
     requirements: [HA-11, HA-145]
     run: browser
-    result: fail
     tests:
       - tests/e2e/test_usability.py::test_s16_an_unavailable_device_is_named_as_such_on_the_panel
     note: "The value is sent as missing and no word goes with it. The repair in Home Assistant was not looked at."
 
   - id: S17
+    story: US-10
     title: "Connect a screen on a phone"
     steps: ["At 390 x 844 with touch, press Connect a screen and paste the screen", "Type in a filter box, choose values and buttons, press Allow and show"]
-    expected: "As on a desktop, also with the on-screen keyboard open"
+    expected: "As on a desktop"
     requirements: [HA-151, HA-145]
     run: browser
-    result: pass
     tests:
       - tests/e2e/test_usability.py::test_s17_connect_works_by_touch_at_phone_width
     note: "The test has touch and phone width but no on-screen keyboard: that part was never run and needs a real phone."
 
+  - id: S17k
+    story: US-10
+    title: "Connect a screen on a real phone with its keyboard open"
+    steps: ["On a phone, paste the screen, type in a filter box and choose while the keyboard is open, then show it"]
+    expected: "What is being typed in and the choices stay visible, and the screen reaches the panel"
+    requirements: [HA-151]
+    run: fresh-eyes
+    note: "Needs a real phone; no run here has one."
+
   - id: S18
+    story: US-09
     title: "Switch a panel between screens quickly"
     steps: ["With the processor slowed 4x, pick screens one after another in Change design"]
     expected: "The panel ends on the last pick"
     requirements: [HA-121]
     run: browser
-    result: pass
     tests:
       - tests/e2e/test_usability.py::test_s18_quick_picks_leave_the_panel_on_the_last_one
 
   - id: S19
+    story: US-11
     title: "A screen from a sentence, made by my AI"
     steps: ["Say what the screen should do to the AI set up in Home Assistant", "Look at the result before accepting it"]
     expected: "A screen of my own devices, applied only when I accept it"
     requirements: [HA-117, HA-116]
     run: fresh-eyes
-    result: not run
     note: "Needs a connected AI. No run has tried it."
 
   - id: S20
+    story: US-03
     title: "Press Allow and show right after choosing a device"
     steps: ["Choose the devices and press Allow and show without waiting"]
     expected: "Values are fitted as when one waits (a lamp at half reads 50 %)"
     requirements: [HA-145]
     run: browser
-    result: fail
     tests:
       - tests/e2e/test_usability.py::test_s03_a_press_right_after_choosing_still_fits_the_value
     note: "Found by the automated run (run 4), by no person. The lamp reads 1 %."
 
   - id: E1
+    story: US-02
     title: "The Panels page shows my panels first"
     steps: ["Open Displays, then Manage panels, with one panel added and none waiting"]
     expected: "Added panels come first and no empty waiting section stands above them"
     requirements: [HA-134]
     run: browser
-    result: fail
     tests:
       - tests/e2e/test_usability.py::test_e01_the_panels_page_shows_added_panels_first
 
   - id: E2
+    story: US-09
     title: "Show a screen on a browser panel that is open nowhere"
     steps: ["Add a browser panel and close its tab", "Change design on it and pick a screen"]
     expected: "The dialog says at once that the browser panel is not open and offers to open it"
     requirements: [HA-135]
     run: browser
-    result: fail
     tests:
       - tests/e2e/test_usability.py::test_e02_showing_on_a_closed_browser_panel_says_it_is_not_open
 
   - id: E3
+    story: US-05
     title: "Come back to unsaved changes"
     steps: ["Change a display, do not save, reload the editor"]
     expected: "The offer to restore says what differs"
     requirements: [HA-136]
     run: browser
-    result: fail
     tests:
       - tests/e2e/test_usability.py::test_e03_the_offer_to_restore_unsaved_changes_says_what_differs
 
   - id: E4
+    story: US-05
     title: "A layout that allows one tile size"
     steps: ["In a one-at-a-time layout, select a tile"]
     expected: "The size buttons are disabled and the reason is given once above them"
     requirements: [HA-137]
     run: browser
-    result: fail
     tests:
       - tests/e2e/test_usability.py::test_e04_a_layout_without_sizes_gives_the_reason_once
 
   - id: E5
+    story: US-12
     title: "Tell the editor's room from the panel's room"
     steps: ["Set Room in the editor, then pick \"the devices of its room\" for a panel"]
     expected: "A person can tell which room is which"
     requirements: [HA-152]
     run: fresh-eyes
-    result: fail
     note: "The editor's field is still labelled only \"Room\" (frontend/src/i18n/en.json, inspector.room)."
 
   - id: E6
+    story: US-05
     title: "Add a device to a bedside display"
     steps: ["Open a display with the bedside layout and add a device"]
     expected: "The editor shows where the next key goes"
     requirements: [HA-3]
     run: fresh-eyes
-    result: not run
 
   - id: E7
+    story: US-12
     title: "Find all of a panel's settings"
     steps: ["Look for a panel's brightness, rotation, name, room and screen"]
     expected: "They are in one place, or each place points to the other"
     requirements: [HA-153]
     run: fresh-eyes
-    result: fail
     note: "Still split between the device page and Displays."
 
   - id: E8
+    story: US-03
     title: "A screen file is listed under Displays"
     steps: ["Connect a screen file and go to Displays"]
     expected: "It has its own card"
     requirements: [HA-82, HA-145]
     run: browser
-    result: pass
     tests:
       - tests/e2e/test_usability.py::test_e08_a_connected_screen_file_is_listed_under_displays
 
   - id: E9
+    story: US-09
     title: "Change design says what each choice is"
     steps: ["On a panel's row press Change design"]
     expected: "Each display names what it holds"
     requirements: [HA-121]
     run: browser
-    result: pass
     tests:
       - tests/e2e/test_usability.py::test_e09_change_design_says_what_each_choice_holds
 
   - id: E10
+    story: US-09
     title: "A browser panel's live view while it is closed"
     steps: ["Open the live view of a browser panel that is open nowhere"]
     expected: "It says since when the panel is offline, with no question mark in place of the time"
     requirements: [HA-144]
     run: fresh-eyes
-    result: not run
     note: "Run 1 saw \"Offline since ?\"; not looked at again."
 
   - id: E11
+    story: US-02
     title: "The first display's name"
     steps: ["Open Displays on a new installation"]
     expected: "The seeded display is not mistaken for a browser panel"
     requirements: [HA-55]
     run: fresh-eyes
-    result: not run
     note: "The English name is now \"Clock (sample)\" (translations/en.json); not looked at in a fresh installation by a run since."
 
   - id: E12
+    story: US-06
     title: "Set up a new display for my browser panel"
     steps: ["With a browser panel added, press Add a display"]
     expected: "The browser panel is offered to pick, as any panel is"
     requirements: [HA-154]
     run: fresh-eyes
-    result: fail
     note: "Only panels that are not browser tabs are offered (frontend/src/home/BoardPicker.tsx; read in the code)."

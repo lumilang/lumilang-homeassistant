@@ -1,0 +1,87 @@
+# Each user story: who, goal, why, and what the person sees when it works. Written for these tests from the requirements
+# it names; scenarios.yml holds the scenarios, each naming its story. The chain: requirement, story, scenario, test or
+# brief, result (results.yml). `python3 scripts/usability.py chain` prints it.
+stories:
+  - id: US-01
+    who: "a person who has Home Assistant"
+    goal: "install LumiLang and add a panel by the README alone"
+    why: "to have a panel on the wall without help"
+    accepts: ["Following the README ends with Displays in the sidebar and a panel that draws a screen", "The page names the version installed"]
+    requirements: [HA-98, HA-106]
+
+  - id: US-02
+    who: "a person with a panel"
+    goal: "see my panels and what each shows"
+    why: "to know what is where and whether it works"
+    accepts: ["Added panels come first, each with its state and screen"]
+    requirements: [HA-55, HA-134]
+
+  - id: US-03
+    who: "a person who got a screen file from somewhere"
+    goal: "put it on my panel and have it use my devices"
+    why: "so it shows my home and its buttons work my things"
+    accepts: ["The screen is on the panel with my values", "Each button acts on the device I chose and nothing else", "What opens the home asks first"]
+    requirements: [HA-82, HA-103, HA-116, HA-144, HA-145]
+
+  - id: US-04
+    who: "a person with a screen on the panel"
+    goal: "change what it does: another device, one more, no clock"
+    why: "because the first version does not fit my home"
+    accepts: ["The change is on the panel, also for an imported screen"]
+    requirements: [HA-145, HA-150]
+
+  - id: US-05
+    who: "a person making a display in the editor"
+    goal: "add, remove and size tiles without losing work"
+    why: "to lay the screen out as I want it"
+    accepts: ["What I add or remove is what the panel gets", "The editor says why something is not possible"]
+    requirements: [HA-3, HA-122, HA-132, HA-136, HA-137, HA-143]
+
+  - id: US-06
+    who: "a person with a panel already added"
+    goal: "make a new display for it"
+    why: "to have a screen of my own on that panel"
+    accepts: ["My panel is offered and shows the new display at the end"]
+    requirements: [HA-57, HA-154]
+
+  - id: US-07
+    who: "a person in front of the panel"
+    goal: "turn pages and see when a device is not there"
+    why: "to trust what the panel shows"
+    accepts: ["A swipe turns the page", "An unavailable device is named as such"]
+    requirements: [HA-11, HA-60, HA-145]
+
+  - id: US-08
+    who: "a person editing a display"
+    goal: "try it without switching anything"
+    why: "to check it before it is on the wall"
+    accepts: ["Nothing is switched and the page says what would have run"]
+    requirements: [HA-34, HA-144]
+
+  - id: US-09
+    who: "a person with several screens"
+    goal: "choose what a panel shows and go back"
+    why: "to change the panel at any time without surprise"
+    accepts: ["Each choice says what it is", "The panel ends on the last pick", "A panel that cannot take it is named at once"]
+    requirements: [HA-114, HA-121, HA-135, HA-144]
+
+  - id: US-10
+    who: "a person holding only a phone"
+    goal: "connect a screen by touch"
+    why: "to set the panel up where it hangs"
+    accepts: ["Everything needed stays on screen, also with the keyboard open"]
+    requirements: [HA-145, HA-151]
+
+  - id: US-11
+    who: "a person with an AI set up in Home Assistant"
+    goal: "say in a sentence which screen I want"
+    why: "to get controls for my devices without building them"
+    accepts: ["A screen of my devices, applied only when I accept it"]
+    requirements: [HA-116, HA-117]
+
+  - id: US-12
+    who: "a person who set up a panel"
+    goal: "find its settings and its room"
+    why: "to adjust it later without searching"
+    accepts: ["One place leads to every setting", "The two rooms cannot be taken for each other"]
+    requirements: [HA-152, HA-153]
