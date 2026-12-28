@@ -133,6 +133,7 @@
     "step": {
       "init": {
         "title": "Panel",
+        "description": "Helligkeit, Drehung, Name und Raum stehen auf der [Geräteseite dieses Panels]({device}). Was es zeigt und seine Live-Ansicht sind [unter Displays]({displays}).",
         "menu_options": {
           "screen": "Bildschirm",
           "display": "Panel-Modell und Aussehen",

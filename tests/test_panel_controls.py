@@ -7,6 +7,7 @@ from datetime import timedelta
 import json
 
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
@@ -201,3 +202,13 @@ async def test_a_reply_that_comes_at_once_is_heard(hass, mqtt_mock, entry, monke
     await asyncio.sleep(0.35)  # the subscriptions made at setup are at the broker now
     press = await _restart_answered(hass, mqtt_mock, "@@BEGIN {tag}", "@@OK RESTART disp-b2", "@@DONE {tag}")
     await press  # answered, not "did not answer within 8 s"
+
+
+async def test_the_device_page_and_configure_point_into_displays(hass, mqtt_mock, panel_entry):  # @req HA-153
+    [device] = dr.async_entries_for_config_entry(dr.async_get(hass), panel_entry.entry_id)
+    assert device.configuration_url == "homeassistant://lumilang/panels/disp-b2"
+    menu = await hass.config_entries.options.async_init(panel_entry.entry_id)
+    assert menu["description_placeholders"] == {
+        "device": f"/config/devices/device/{device.id}",
+        "displays": "/lumilang/panels/disp-b2",
+    }

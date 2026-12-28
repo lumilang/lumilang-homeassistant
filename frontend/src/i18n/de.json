@@ -632,7 +632,7 @@
   "panels.connection_https": "HTTPS (verschlüsselt)",
   "panels.connection_http": "HTTP (nicht verschlüsselt)",
   "panels.connection_hint": "HTTPS verschlüsselt alles zwischen Panel und Home Assistant, HTTP nicht.",
-  "panels.device": "Geräteseite",
+  "panels.device": "Geräteeinstellungen",
   "panels.listening": "Home Assistant hört seit {time} auf den Broker.",
   "time.min": "vor {n} Min.",
   "time.at": "um {time}",
