@@ -1023,7 +1023,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           {typed?.trim() && isTaken(typed, others) && <span id="df-rename-hint" class="nm-hint" role="status">{t("names.will_be", { name: freeName(typed, others) })}</span>}
         </span>
         {/* The glass's size and type, in words and one press from changing them. */}
-        <button class="btn text tb size-btn" title={t("size.title")} aria-label={t("size.button", { w: board.w, h: board.h })} onClick={() => setSizeOpen(true)}>
+        <button class="btn text tb size-btn hide-narrow" title={t("size.title")} aria-label={t("size.button", { w: board.w, h: board.h })} onClick={() => setSizeOpen(true)}>
           <Icon name="tablet-dashboard" /><span>{board.w} × {board.h}</span>
         </button>
         <span class="grow" />
