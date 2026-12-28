@@ -24,6 +24,7 @@ import { ChangeDesign, PanelRow, ShowFileOnPanels, ShowOnPanels } from "./PanelR
 import { AddDialog, PendingRow, pending } from "./Panels";
 import { CopyLayoutDialog, ImportDialog, exportDesign } from "./DesignFiles";
 import { ConnectSheet } from "./ConnectSheet";
+import { useScreenEditor } from "./ScreenEdit";
 import { HomeUpdates } from "../store/HomeUpdates";
 
 /** What a design's layout depends on: its tiles, board, and the states of its entities (not the whole house). */
@@ -73,7 +74,9 @@ export function Home() {
   const [files, setFiles] = useState<ScreenFile[]>([]);
   const [showFile, setShowFile] = useState<string | null>(null);
   const [showOn, setShowOn] = useState<Design | null>(null);
+  const [revision, setRevision] = useState(0); // a saved screen's card is drawn again
 
+  const editor = useScreenEditor(panels, () => { setRevision((n) => n + 1); loadFiles(); });
   const loadFiles = () => api.listScreens?.().then(setFiles).catch(() => {});
   useEffect(() => void loadFiles(), [api]);
   const load = () => { loadFiles(); return api.listDesigns().then(setDesigns).catch((e) => setError(e?.message ?? String(e))); };
@@ -160,7 +163,8 @@ export function Home() {
                 onCopyLayout={api.copyLayout ? () => setCopyInto(d) : undefined} />
             ))}
             {files.map((f) => (
-              <ScreenCard key={f.file} screen={f} panels={panels} info={info}
+              <ScreenCard key={`${f.file} ${revision}`} screen={f} panels={panels} info={info}
+                onEdit={editor.canEdit(f.file, files) ? () => editor.edit(f.file) : undefined}
                 onShowOn={panels.length && api.assignScreen ? () => setShowFile(f.file) : undefined}
                 onConnect={api.connectCheck && f.origin !== "store" ? () => setConnecting({ file: f.file, ...(panels.find((p) => p.file === f.file) ? { panel_id: panels.find((p) => p.file === f.file)!.panel_id } : {}) }) : undefined} />
             ))}
@@ -174,7 +178,7 @@ export function Home() {
           <div class="card plist">
             {panels.length + waiting.length === 0 && <div class="empty-p">{t("home.no_panels")}</div>}
             {waiting.map((f) => <PendingRow f={f} onAdd={() => setAdding(f)} />)}
-            {panels.map((p) => <PanelRow p={p} designs={designs} onChange={() => setChange(p)} onConnect={api.connectCheck ? () => setConnecting({ panel_id: p.panel_id }) : undefined} />)}
+            {panels.map((p) => <PanelRow p={p} designs={designs} onChange={() => setChange(p)} onEdit={editor.canEdit(p.file, files) ? () => editor.edit(p.file!) : undefined} onConnect={api.connectCheck ? () => setConnecting({ panel_id: p.panel_id }) : undefined} />)}
           </div>
         </>
       )}
@@ -184,6 +188,7 @@ export function Home() {
       {adding && <AddDialog f={adding} onClose={() => setAdding(null)} />}
       {importing && <ImportDialog onClose={() => setImporting(false)} onScreen={(document) => { setImporting(false); setConnecting({ document }); }} onDone={(d) => { setImporting(false); toast(t("design.imported", { name: d.name }), { label: t("design.open"), run: () => navigate(`/design/${d.id}`) }); }} />}
       {connecting !== undefined && <ConnectSheet source={connecting} panels={panels} onClose={() => setConnecting(undefined)} onDone={load} />}
+      {editor.sheet}
       {copyInto && <CopyLayoutDialog design={copyInto} designs={designs} onClose={() => setCopyInto(null)} />}
       {showOn && <ShowOnPanels design={showOn} panels={panels} onClose={() => setShowOn(null)} />}
       {showFile && <ShowFileOnPanels file={showFile} panels={panels} onPanels={setPanels} onClose={() => setShowFile(null)} />}

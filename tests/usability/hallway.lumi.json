@@ -1,0 +1,16 @@
+{
+ "lumilang": 1,
+ "id": "hallway",
+ "root": {
+  "type": "col",
+  "width": "fill",
+  "height": "fill",
+  "padding": "2mm",
+  "gap": "2mm",
+  "children": [
+   {"type": "label", "id": "time", "text": "{g.time.hour}:{g.time.minute}"},
+   {"type": "label", "id": "greeting", "text": "Welcome home"},
+   {"type": "button", "id": "coffee", "text": "Coffee", "height": "9mm", "width": "fill", "on": {"tap": "coffee.toggle"}}
+  ]
+ }
+}

@@ -937,7 +937,7 @@ requirements:
 
   - id: HA-150
     title: "A person changes a screen they imported: adds a device to it, or takes its clock away"
-    status: open
+    status: done
     kind: capability
     projects: [ha]
     text: requirements/HA-150.md

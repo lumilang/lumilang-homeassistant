@@ -86,12 +86,13 @@ scenarios:
 
   - id: S8i
     title: "Add a device to a screen that was imported"
-    steps: ["Import and connect a screen file", "Look for a way to add one more device to it"]
+    steps: ["Import and connect a screen file", "Press Edit on the panel, search the device and press it, save"]
     expected: "The device appears on the panel, shows and acts"
     requirements: [HA-150]
-    run: fresh-eyes
-    result: fail
-    note: "Not possible in the interface on 2026-12-27; no such way has been built since."
+    run: browser
+    result: pass
+    tests:
+      - tests/e2e/test_usability.py::test_s08i_a_device_is_added_to_an_imported_screen
 
   - id: S9
     title: "Remove the clock from a display made in the editor"
@@ -105,12 +106,13 @@ scenarios:
 
   - id: S9i
     title: "Remove the clock from a screen that was imported"
-    steps: ["Import and connect a screen file that shows the time", "Look for a way to remove the clock"]
+    steps: ["Import and connect a screen file that shows the time", "Press Edit on the panel, remove the Clock, save"]
     expected: "No clock is left on the panel"
     requirements: [HA-150]
-    run: fresh-eyes
-    result: fail
-    note: "Not possible in the interface on 2026-12-27; no such way has been built since."
+    run: browser
+    result: pass
+    tests:
+      - tests/e2e/test_usability.py::test_s09i_the_clock_is_removed_from_an_imported_screen_and_can_be_put_back
 
   - id: S10
     title: "Set up a new display for the panel I have"

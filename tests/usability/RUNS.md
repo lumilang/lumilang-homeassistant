@@ -85,3 +85,10 @@ New in this run:
 | Found | Requirement | Steps |
 |---|---|---|
 | S20: a value saved unfitted, so a lamp at half reads 1 % | HA-145 | In Connect a screen, choose the lamp and press Allow and show at once, before the sheet has answered |
+
+## Run 5: editing an imported screen (2026-12-28, the branch adding HA-150's editor, informed, automated)
+
+`scripts/usability.sh`, Home Assistant 2026.9.4. S8i and S9i pass as browser tests: from the panel's row, Edit, one
+device added (it shows and switches it), the clock removed and put back. The maker looked at the pictures; **not fresh
+eyes**, so whether a person finds Edit, and reads the parts list right, is not tested. Seen: the preview draws the time
+of a screen's own clock as ":" (the Connect sheet's preview does too; not looked into).

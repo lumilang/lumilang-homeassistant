@@ -22,7 +22,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import dump
 import voluptuous as vol
 
-from . import connect_hints, controls
+from . import connect_hints, controls, screen_edit
 from .bindings import ON_OFF, TWO_STATE, async_values, numeric_keys, parse_bindings, shape_of, unit_converted, unit_of
 from .const import DOMAIN
 from .files import FILE_BROKEN, FILES, SIDECAR, SIDECAR_SCHEMA
@@ -359,6 +359,7 @@ def _write(folder: Path, stem: str, suffix: str, text: str | None, sidecar: str,
     doc = folder / f"{stem}{suffix}"
     if not own and any((folder / f"{stem}{s}").exists() for s in (".lumi.json", ".lumi.xml", SIDECAR, ".yaml")):
         raise ConnectError("name_taken", stem)
+    screen_edit.keep(folder, doc.name)  # connecting again can be put back from the screen's editor
     parts = [(folder / f"{stem}{SIDECAR}", sidecar)] + ([(doc, text)] if text is not None else [])
     try:
         for final, data in parts:
