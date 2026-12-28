@@ -998,6 +998,13 @@ requirements:
     projects: [ha]
     text: requirements/HA-158.md
 
+  - id: HA-159
+    title: "Glass's glows show no rings on a panel that draws soft lights"
+    status: open
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-159.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next
