@@ -206,7 +206,9 @@ def outcomes(report: Path) -> dict[str, str]:
 
 def broken(report: Path) -> bool:
     """No report, or a test that never got to run: its expected failures say nothing about the product."""
-    return not report.is_file() or any(case.find("error") is not None for case in ElementTree.parse(report).iter("testcase"))
+    if not report.is_file():
+        return True
+    return any(case.find("error") is not None for case in ElementTree.parse(report).iter("testcase"))
 
 
 def results_of(scenarios: list[dict], found: dict[str, str]) -> dict[str, str]:
