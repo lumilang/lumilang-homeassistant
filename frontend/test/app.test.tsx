@@ -1335,6 +1335,19 @@ describe("the editor", () => {
     expect(screen.getByText("Connecting…")).toBeTruthy();
   });
 
+  it("shows the added panels first and no empty waiting section (HA-134); a waiting one stands above them", async () => {
+    const hass = fakeHass();
+    const panels: Panel[] = [{ panel_id: "disp-b2", name: "Bedroom", status: "online", board: null }];
+    const view = render(<Harness api={mockApi({ panels, hass: () => hass })} hass={hass} start="/panels" />);
+    await screen.findByRole("heading", { name: "Added" });
+    expect(screen.queryByRole("heading", { name: "Waiting to be added" })).toBeNull();
+    view.unmount();
+    const found: FoundPanel[] = [{ panel_id: "new-1", via: "ha_mqtt", state: "waiting", ignored: false, heard: true }];
+    render(<Harness api={mockApi({ panels, found, hass: () => hass })} hass={hass} start="/panels" />);
+    const waiting = await screen.findByRole("heading", { name: "Waiting to be added" });
+    expect(waiting.compareDocumentPosition(screen.getByRole("heading", { name: "Added" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("adds a panel by the code on its glass (SEC-36)", async () => {
     const api = mockApi({ found: [{ panel_id: "new-1", name: null, via: "ws", state: "waiting", ignored: false, heard: true, code: true }] });
     const addPanel = vi.spyOn(api, "addPanel");

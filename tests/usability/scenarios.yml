@@ -224,7 +224,7 @@ scenarios:
     run: browser
     tests:
       - tests/e2e/test_usability.py::test_s16_an_unavailable_device_is_named_as_such_on_the_panel
-    note: "The value is sent as missing and no word goes with it. The repair in Home Assistant was not looked at."
+    note: "Texts that read the device name it; a bar that reads it is dimmed; a button of an unavailable device is not marked. No Home Assistant repair is raised for a device that is only unavailable."
 
   - id: S17
     story: US-10
@@ -274,7 +274,6 @@ scenarios:
     run: browser
     tests:
       - tests/e2e/test_usability.py::test_s03_a_press_right_after_choosing_still_fits_the_value
-    note: "Found by the automated run (run 4), by no person. The lamp reads 1 %."
 
   - id: E1
     story: US-02

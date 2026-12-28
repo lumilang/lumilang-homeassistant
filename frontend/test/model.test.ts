@@ -324,3 +324,17 @@ describe("the editor's Shows ticks read tiles.py OPTIONAL_PARTS", () => {
     expect(features({ entity_id: "light.old", state: "on", attributes: {} } as never).map((f) => f.key)).toEqual(["brightness"]);
   });
 });
+
+describe("what a kept draft changes (HA-136)", () => {
+  const saved = ops.content(design([{ entity: "light.a" }, { entity: "switch.b" }]));
+  const of = (tiles: Design["pages"][0]["tiles"]) => ops.draftDiff(saved, ops.content(design(tiles)));
+  const none = { added: 0, removed: 0, changed: 0, moved: false, settings: false };
+
+  it("counts tiles added, removed and changed, and says where only their order or the settings differ", () => {
+    expect(of([{ entity: "light.a" }])).toEqual({ ...none, removed: 1 });
+    expect(of([{ entity: "light.a" }, { entity: "switch.b" }, { entity: "switch.b" }])).toEqual({ ...none, added: 1 });
+    expect(of([{ entity: "light.a", size: "2x2" }, { entity: "switch.b" }])).toEqual({ ...none, changed: 1 });
+    expect(of([{ entity: "switch.b" }, { entity: "light.a" }])).toEqual({ ...none, moved: true });
+    expect(ops.draftDiff(saved, { ...saved, name: "Hall" })).toEqual({ ...none, settings: true });
+  });
+});

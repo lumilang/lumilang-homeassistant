@@ -198,7 +198,11 @@ def _unshaped(spec: Any) -> bool:
     `{"entity_id"}` alone is the person's choice of the state itself."""
     if isinstance(spec, str):
         return spec.count(".") in (1, 2)
-    return isinstance(spec, dict) and set(spec) == {"entity_id", "attribute"}
+    return (
+        isinstance(spec, dict)
+        and set(spec) == {"entity_id", "attribute"}
+        and all(isinstance(v, str) for v in spec.values())
+    )
 
 
 def _fitted(hass: HomeAssistant, port: dict[str, Any], spec: Any, numeric: bool) -> dict[str, Any] | str:
@@ -212,6 +216,25 @@ def _fitted(hass: HomeAssistant, port: dict[str, Any], spec: Any, numeric: bool)
     if not attribute and (st := hass.states.get(entity_id)) is not None:
         attribute = connect_hints.attribute_for(port, st, numeric) or ""
     return proposed(hass, {**port, "attribute": attribute} if attribute else port, entity_id)
+
+
+def _shape_picks(
+    hass: HomeAssistant,
+    document: dict[str, Any],
+    ports: list[dict[str, Any]],
+    values: dict[str, Any],
+    buttons: dict[str, Any],
+) -> None:
+    """Give each pick that has none yet the attribute, unit or scale the screen asks for. The sheet's answer and the
+    save both do: a press may come before the sheet has had its answer."""
+    numeric = numeric_keys(document)
+    for port in ports:
+        key = port["key"]
+        if port["direction"] == "in":
+            if _unshaped(values.get(key)):
+                values[key] = _fitted(hass, port, values[key], key in numeric)
+        elif isinstance(buttons.get(key), str):
+            buttons[key] = _control_shape(hass, port, buttons[key])
 
 
 def _entity_of(spec: Any) -> str | None:
@@ -241,6 +264,7 @@ def check(
     for e in controls.emits(document):
         sends.setdefault(e.verb, set()).add(e.valued)
     values, buttons = dict(mapping.get("values") or {}), dict(mapping.get("controls") or {})
+    _shape_picks(hass, document, ports, values, buttons)
     needs, found_buttons = [], []
     for port in (p for p in ports if p["direction"] == "in"):
         found, auto = candidates(hass, port, area, places)
@@ -249,8 +273,6 @@ def check(
         key = port["key"]
         if key not in values and auto and propose:
             values[key] = _fitted(hass, port, auto, key in numeric)
-        elif _unshaped(values.get(key)):
-            values[key] = _fitted(hass, port, values[key], key in numeric)
         near = key_hints.get(key, {}).get("near", "")
         needs.append(
             {**port, "safety": is_safety_port(port), "candidates": found, "picked": key in values, "near": near}
@@ -261,8 +283,6 @@ def check(
         found, auto = _button_candidates(hass, port, picked, hint, sends.get(port["key"], set()))
         if port["key"] not in buttons and auto and propose_buttons and propose:
             buttons[port["key"]] = _control_shape(hass, port, auto)
-        elif isinstance(buttons.get(port["key"]), str):
-            buttons[port["key"]] = _control_shape(hass, port, buttons[port["key"]])
         words = {k: hint[k] for k in ("type", "text", "near") if hint.get(k)}
         found_buttons.append({**port, "candidates": found, **words})
     listed = {p["key"] for p in ports if p["direction"] == "out"}
@@ -444,7 +464,9 @@ async def async_connect(
         raise ConnectError("bad_mapping", "allow lists exactly the buttons of the mapping")
     if unlisted := sorted(set(controls_asked) - {p["key"] for p in ports if p["direction"] == "out"}):
         raise ConnectError("bad_mapping", f"{', '.join(unlisted)}: not a button the sheet lists")
-    bindings = _bindings(hass, document, ports, dict(mapping.get("values") or {}))
+    values = dict(mapping.get("values") or {})
+    _shape_picks(hass, document, ports, values, controls_asked)
+    bindings = _bindings(hass, document, ports, values)
     allowed = {verb: _control(hass, document, verb, spec) for verb, spec in controls_asked.items()}
     missing = [p["key"] for p in ports if p["direction"] == "in" and p["required"] and p["key"] not in bindings]
     if missing:
