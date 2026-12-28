@@ -77,7 +77,7 @@ on; S7, S10, S13 and S19 were not repeated. It also saw the heating value's sugg
 
 ## Run 4: the browser tests (2026-12-28, `76dbb18`, automated)
 
-`scripts/usability.sh`, Home Assistant 2026.9.4 with the made-up devices of `harness/config/`. No person looked at the
+The browser tests against the source tree, Home Assistant 2026.9.4 with the made-up devices of `harness/config/`. No person looked at the
 screens. Passed: S1 to S9, S11 to S13, S15, S17, S18, E8, E9; S10 by `test_add_display.py`. Failed: S16, S20, E1 to E4.
 
 New in this run:
@@ -86,9 +86,29 @@ New in this run:
 |---|---|---|
 | S20: a value saved unfitted, so a lamp at half reads 1 % | HA-145 | In Connect a screen, choose the lamp and press Allow and show at once, before the sheet has answered |
 
-## Run 5: editing an imported screen (2026-12-28, the branch adding HA-150's editor, informed, automated)
+## Run 5: the released 0.4.2 (2026-12-28, automated; `R5` in `results.yml`)
 
-`scripts/usability.sh`, Home Assistant 2026.9.4. S8i and S9i pass as browser tests: from the panel's row, Edit, one
+`python3 scripts/usability.py run --release v0.4.2 --record` from a fresh clone in a throwaway Linux lab without Docker.
+The published `lumilang.zip` (sha256 starting `c5f9ded14cb5`, commit `0467cc8`) was checked against its published sum.
+
+- From an empty Home Assistant 2026.12.3, installed by the README's commands: 11 tests passed, 1 known fault (a second
+  board behind an install link is refused, #33). S0 and S0d passed.
+- Browser scenarios on a fresh Home Assistant 2026.9.4 with made-up devices, the zip unpacked by the install script; the
+  Panels page named `v0.4.2`: 19 tests passed, 6 expected failures.
+- Passed: S0, S0b, S0d, S1 to S13 (the automated ones), S15, S17, S18, E8, E9.
+- Failed: S16, S20, E1, E2, E3, E4, as in run 4.
+
+Not run: every fresh-eyes scenario (S0c, S8i, S9i, S14, S17k, S19, E5, E6, E7, E10, E11, E12); no new tester was started. No
+real panel, phone, on-screen keyboard, Marketplace or HACS install, or AI. Home Assistant 2026.2 was not run against the
+release (CI runs the source tree on it).
+
+Friction met following the method from a clean clone: a Debian `mosquitto` could not read the harness's config under
+`/tmp` until a copy of the binary stood earlier on `PATH`; a run whose setup failed looked like six expected failures,
+which is why `run` now records nothing from such a run.
+
+## Run 6: editing an imported screen (2026-12-28, the branch adding HA-150's editor, informed, automated)
+
+`scripts/usability.py`, Home Assistant 2026.9.4. S8i and S9i pass as browser tests: from the panel's row, Edit, one
 device added (it shows and switches it), the clock removed and put back. The maker looked at the pictures; **not fresh
 eyes**, so whether a person finds Edit, and reads the parts list right, is not tested. Seen: the preview draws the time
 of a screen's own clock as ":" (the Connect sheet's preview did too: the test screen did not declare the time in `globals`, which it now does).

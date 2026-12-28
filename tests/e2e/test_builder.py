@@ -39,7 +39,7 @@ GLASS = {  # the case's board: the display its emulated panel announces, and its
     "esp32_8048s070c": ("800x480@133", "esp32_8048s070c"),
     "amoled_143": ("466x466@329:round", "amoled_143"),
 }
-MIX = {  # the demo integration's entities, by friendly name
+MIX = {  # entities of the demo integration and of harness/config/packages/tiles.yaml, by friendly name
     "lights": ["Ceiling Lights", "Kitchen Lights", "Bed Light", "Office RGBW Lights"],
     "mixed": ["Kitchen Lights", "Decorative Lights", "Kitchen Window", "Living Room Fan", "Front Door", "Guest mode"],
     "sensors": ["Outside Temperature", "Outside Humidity", "Carbon dioxide", "Movement Backyard"],
@@ -111,7 +111,9 @@ class Person:
     def __init__(self, chrome: Browser, stack, ha, case: dict[str, Any]) -> None:  # noqa: F811
         self.case = case
         names = {s["attributes"].get("friendly_name") for s in ha.rest("GET", "/api/states")}
-        self.devices = [n for n in MIX[case["mix"]] if n in names]  # what this HA's demo has
+        self.devices = MIX[case["mix"]]
+        missing = [n for n in self.devices if n not in names]
+        assert not missing, f"this HA has no {', '.join(missing)}: the case would make a display without them"
         self.texts = json.loads((I18N / f"{case['lang']}.json").read_text())
         tokens = {
             "access_token": stack.token,
@@ -311,7 +313,7 @@ def test_a_display_made_in_the_builder_works_on_its_panel(stack, ha, chrome, gla
             seen = dict(panel.state)
             ha.call(f"{entity.split('.')[0]}.toggle", entity_id=entity)
             wait_for(lambda: panel.state != seen, f"{entity}'s change in the panel's state")
-        assert entities, "the wizard put devices on the display"
+        assert len(entities) >= len(person.devices), f"the wizard put {person.devices} on the display: {entities}"
         # Ours: an error whose source or stack is the integration's (/lumilang_static/...), or an unknown lumilang/
         # command. Home Assistant's own pages log theirs (no recorder in this HA, view transitions), not this test's.
         ours = [c for c in person.unknown if c.startswith("lumilang/")]

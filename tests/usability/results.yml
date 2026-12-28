@@ -1,0 +1,34 @@
+# Recorded results, oldest first: what was run, against what, and what each scenario gave. A scenario a run does not
+# name was not run in it. Values: pass, difficult, fail, not possible. RUNS.md tells each run in words.
+runs:
+  - id: R2
+    date: 2026-12-27
+    kind: fresh-eyes
+    target: "source ca2307c"
+    ha: "2026.9.4"
+    note: "S17 was not completed, S19 not tried and S15 not tried on an imported screen, so none is listed."
+    results: {S1: pass, S2: difficult, S3: fail, S4: difficult, S5: fail, S6: pass, S7: difficult, S8: pass, S8i: not possible, S9: pass, S9i: not possible, S10: difficult, S11: fail, S12: pass, S13: pass, S14: pass, S16: difficult, S18: pass}
+
+  - id: R3
+    date: 2026-12-27
+    kind: informed
+    target: "source, the heads of pull requests 111 and 112"
+    ha: "2026.9.4"
+    note: "A replay by the agent that made the fixes."
+    results: {S2: pass, S3: pass, S4: pass, S5: pass, S11: pass, S15: pass, S16: fail}
+
+  - id: R4
+    date: 2026-12-28
+    kind: browser
+    target: "source 76dbb18"
+    ha: "2026.9.4"
+    note: "The browser tests against the source tree."
+    results: {S1: pass, S2: pass, S3: pass, S4: pass, S5: pass, S6: pass, S7: pass, S8: pass, S9: pass, S10: pass, S11: pass, S12: pass, S13: pass, S15: pass, S16: fail, S17: pass, S18: pass, S20: fail, E1: fail, E2: fail, E3: fail, E4: fail, E8: pass, E9: pass}
+
+  - id: R5
+    date: 2026-12-28
+    kind: browser
+    target: "release v0.4.2 (lumilang.zip sha256 c5f9ded14cb5)"
+    ha: "2026.9.4, from empty 2026.12.3"
+    note: "scripts/usability.py, tests at 1be8a40."
+    results: {S0: pass, S0b: pass, S0d: pass, S1: pass, S2: pass, S3: pass, S4: pass, S5: pass, S6: pass, S7: pass, S8: pass, S9: pass, S10: pass, S11: pass, S12: pass, S13: pass, S15: pass, S16: fail, S17: pass, S18: pass, S20: fail, E1: fail, E2: fail, E3: fail, E4: fail, E8: pass, E9: pass}

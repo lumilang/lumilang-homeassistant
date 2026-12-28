@@ -25,7 +25,7 @@ nothing in it, everything through its pages in a browser, the built zip installe
 `scripts/panel_emulator.py` as a panel on another address. It prints each fault still open as `KNOWN FAULT`. Without docker,
 `E2E_BACKEND=native HASS_BIN=<venv>/bin/hass` runs it on this machine, on port 8123.
 
-`scripts/usability.sh` runs the usability scenarios a machine can judge; method, scenarios and past runs are in [tests/usability](../tests/usability/README.md).
+`scripts/usability.py` runs the usability scenarios a machine can judge, against this checkout or a published release, and prints the chain from requirement to result: [tests/usability](../tests/usability/README.md).
 
 `scripts/e2e.sh [HA version...] [-- pytest args]` starts mosquitto and a pinned HA (every version in
 `harness/stack.py`'s `HA_IMAGES` by default), onboards it headlessly, seeds `harness/config/`, and
