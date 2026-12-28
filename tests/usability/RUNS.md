@@ -77,7 +77,7 @@ on; S7, S10, S13 and S19 were not repeated. It also saw the heating value's sugg
 
 ## Run 4: the browser tests (2026-12-28, `76dbb18`, automated)
 
-`scripts/usability.sh`, Home Assistant 2026.9.4 with the made-up devices of `harness/config/`. No person looked at the
+The browser tests against the source tree, Home Assistant 2026.9.4 with the made-up devices of `harness/config/`. No person looked at the
 screens. Passed: S1 to S9, S11 to S13, S15, S17, S18, E8, E9; S10 by `test_add_display.py`. Failed: S16, S20, E1 to E4.
 
 New in this run:

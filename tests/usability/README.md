@@ -1,50 +1,67 @@
 # Usability tests of the Displays app and the editor
 
-A usability test asks whether a person gets a thing done, not whether the code does what it says. This folder holds:
+A usability test asks whether a person gets a thing done, not whether the code does what it says.
 
-| File | What it is |
-|---|---|
-| `scenarios.yml` | every scenario: steps, expected result, the requirements it proves, how it is run, its result on main |
-| `RUNS.md` | what each past run found and whether it is fixed |
-| `FRESH_EYES.md` | the brief for a tester who has never seen the product |
-| `lounge.lumi.json` | the made-up screen the scenarios import |
+## The chain
+
+```
+requirement (requirements.yml) -> story (stories.yml) -> scenario (scenarios.yml)
+    -> browser test, or fresh-eyes brief (FRESH_EYES.md) -> recorded result (results.yml)
+```
+
+Each link is by id. A story says who, the goal, why and what the person sees when it works; a scenario says the steps
+and names its story and the requirements it proves. `RUNS.md` tells each run in words; `lounge.lumi.json` is the
+made-up screen the scenarios import.
+
+```
+python3 scripts/usability.py chain    # the chain, with the latest result per requirement
+python3 scripts/usability.py check    # fails on a broken link; CI runs it as tests/test_usability_scenarios.py
+```
+
+The check fails on: a story or scenario without a requirement or with a gone one; a scenario without a story; a story
+without a scenario, or with a requirement none of its scenarios proves; a browser scenario without a test; a fresh-eyes
+scenario the brief does not name; a result for a scenario that is gone.
 
 ## Method
 
-1. **Scenarios first.** From the requirements, the README and what was promised, write what a person must be able to do:
-   a goal, what counts as passing, the requirement. Never how to do it in the interface.
+1. **Stories and scenarios first**, from the requirements, the README and what was promised. Never how to do it in the
+   interface.
 2. **Two ways to run one.** What a machine can judge (a device's state, what the panel is sent, a word on the page) is a
-   browser test. Whether a person finds the way, reads a label right or notices a feedback needs a fresh-eyes run
-   (`FRESH_EYES.md`): it is the only one that can find what nobody thought of.
-3. **Judge by the effect.** The panel's picture and the device's state, before and after each press, not the button's own
-   reaction. Change a device from outside and watch the panel.
-4. **Record.** A run adds a section to `RUNS.md`: date, commit, Home Assistant version, who ran it (fresh eyes or
-   informed), each scenario's result, each fault with a reproduction, what was not tried.
-5. **Every finding names a requirement.** Where none fits, add one to `requirements.yml` in the same change, then the
-   scenario that proves it.
-6. **A fixed fault keeps its test.** A fault still open is a test marked `open_fault` (a strict expected failure). The
-   change that fixes it removes the mark and sets the scenario to `pass`; either alone fails CI.
+   browser test. Whether a person finds the way, reads a label right or notices a feedback needs a fresh-eyes run: it is
+   the only one that finds what nobody thought of.
+3. **Judge by the effect**: the panel and the device before and after, not the button's own reaction.
+4. **Test what ships.** A result counts for a release only when the published zip ran. A run against the source tree is
+   recorded as that, and `chain` does not count it for a release.
+5. **Record** every run in `results.yml` and tell it in `RUNS.md`: what ran, against what, each fault with a way to
+   reproduce it, and what was not run.
+6. **Every finding names a requirement.** Where none fits, add one to `requirements.yml`, with its story and scenario.
+7. **A fault still open is a test marked `open_fault`** (a strict expected failure). The change that fixes it removes
+   the mark.
 
-## Run the browser tests
+## Run against what ships
 
 ```
-scripts/usability.sh            # one test: scripts/usability.sh -k s16
+python3 scripts/usability.py run --release v0.4.2 --record
 ```
 
-It starts Home Assistant 2026.9.4 and an MQTT broker with the made-up devices of `harness/config/`, opens the Displays
-app and a browser panel in headless Chrome, and works them by clicks and touches. It needs what `scripts/e2e.sh` needs:
-`pip install -r harness/requirements.txt`, a Chrome (`E2E_CHROME`, or the system's), and Docker or, without it,
-`mosquitto` and `E2E_BACKEND=native HASS_BIN=<venv>/bin/hass`. CI runs them with the other end-to-end tests, on every
-Home Assistant version it covers.
+It downloads that release's `lumilang.zip`, checks it against the published sha256, and runs:
 
-Limits: no real panel, no real phone and no on-screen keyboard. The unavailable device (S16) is set through Home
+- from an empty Home Assistant (`tests/from_zero`, newest pinned version): the README's own commands install the zip,
+  Home Assistant restarts, a person adds the integration and a panel through its pages;
+- the browser scenarios (`tests/e2e/test_usability.py`, `--ha`, default 2026.9.4): a fresh Home Assistant with the
+  made-up devices of `harness/config/`, the zip unpacked by `scripts/install_into_config.sh`, a browser panel.
+
+The tests come from this checkout; the product is the zip. Without `--release` the same runs against the checkout (CI
+runs the browser tests with the other end-to-end tests). `--record` appends the results to `results.yml`.
+
+Needs `pip install -r harness/requirements.txt`, a Chrome (`E2E_CHROME`, or the system's), and Docker or
+`mosquitto`, `unzip`, `E2E_BACKEND=native`, `HASS_BIN` (the `--ha` version) and `HASS_BIN_NEWEST`.
+
+`python3 scripts/usability.py serve --release v0.4.2` starts that Home Assistant with the release for a fresh-eyes
+tester.
+
+## What this does not reach
+
+No real panel (the panels are the browser tab and `scripts/panel_emulator.py`), no real phone or on-screen keyboard, no
+install through the Marketplace or HACS (a GitHub sign-in), no AI. The unavailable device (S16) is set through Home
 Assistant's REST API, which a real outage does not do.
-
-## Fields of a scenario
-
-- `requirements`: ids in `requirements.yml`; at least one.
-- `run`: `browser` (the tests under `tests:` decide) or `fresh-eyes`.
-- `result`: `pass`, `fail` or `not run`, on the main commit named in the last run of `RUNS.md`.
-
-`tests/test_usability_scenarios.py` fails when a scenario names no requirement, names one that is gone or obsolete,
-names a test that does not exist, or its result disagrees with the test's mark.
