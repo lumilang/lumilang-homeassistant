@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+### Changed
+- *Connect a screen*: the values come before the buttons, devices are grouped by room and found by name or room, what is still unconnected is named, and one press takes the suggestions whose unit or class fits.
+
 ### Fixed
 - Sharing a screen no longer refuses generic words and device classes (an entity called "Window"). Each text that still names something from your home is shown where it is, with a field to replace it there.
 

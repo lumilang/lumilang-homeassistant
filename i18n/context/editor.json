@@ -53,6 +53,9 @@
     "size.": "The dialog that changes a display's screen size and type."
   },
   "keys": {
+    "adopt.port.no_room": "Group heading in a device list for devices that are in no room.",
+    "connect.unlinked": "In the Connect a screen dialog: the values that no device fills yet; {what} is their names, comma separated.",
+    "connect.use_suggested": "Button that connects every open value to the device suggested first; {n} is how many.",
     "publish.leak.intro": "Above the list of texts that block sharing a screen; {n} is how many.",
     "publish.leak.node": "Where a blocking text is: {node} is the element's type (label, button), {id} its identifier, {field} the property name (text, id, alt); the three stay untranslated.",
     "publish.leak.sample": "Where a blocking text is: among the sample values; {field} is the value's key, untranslated.",

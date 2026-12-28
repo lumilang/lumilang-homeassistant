@@ -98,9 +98,9 @@ describe("Connect a screen to this home's devices (HA-145)", () => {
     const api: any = { connectCheck: vi.fn(async (input: any) => many(input.mapping ?? { values: { lamp_level: "light.l3" }, controls: {} })), connectScreen: vi.fn() };
     const ctx: any = { api, t: translator("en"), toast: vi.fn(), hass, boards: [] };
     render(<App.Provider value={ctx}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[PANEL]} onClose={() => {}} /></App.Provider>);
-    const value = await screen.findByRole("searchbox", { name: "Filter entities" });
+    const value = await screen.findByRole("searchbox", { name: "Search name or room" });
     fireEvent.input(value, { target: { value: "coffee" } });
-    expect(screen.getByRole("searchbox", { name: "Filter entities" })).toBe(value);
+    expect(screen.getByRole("searchbox", { name: "Search name or room" })).toBe(value);
     const button = screen.getByRole("combobox", { name: "“Coffee” button" }) as HTMLSelectElement;
     expect(button.options.length).toBe(32);
     fireEvent.input(screen.getByRole("searchbox", { name: "Filter the devices for “Coffee” button" }), { target: { value: "coffee tog" } });
@@ -155,5 +155,19 @@ describe("Connect a screen to this home's devices (HA-145)", () => {
     expect(fitText("light.x")).toBe("");
     expect(fitText({ entity_id: "climate.x", attribute: "temperature", unit: "°F" })).toBe("°F");
     expect(fitText({ control: "light.x.brightness", scale: [0, 255, 0, 100] })).toBe("0–255 → 0–100");
+  });
+});
+
+describe("Use the suggestions (R106)", () => {
+  it("takes only a suggestion of the same unit or class, never a safety value or a name alone", async () => {
+    const need = (key: string, why: string[], safety = false) => ({ key, direction: "in" as const, domain: "*", required: false, safety, picked: false,
+      candidates: [{ entity_id: `sensor.${key}`, name: key, area: null, state: "1", unit: null, score: 5, why: why as any }] });
+    const api: any = { connectCheck: vi.fn(async (input: any) => ({ ...answer(input.mapping ?? { values: {}, controls: {} }), buttons: [], values: {},
+      needs: [need("humidity", ["unit"]), need("power", ["name"]), need("door", ["device_class"], true)] })) };
+    const ctx: any = { api, t: translator("en"), toast, hass: HASS, boards: [] };
+    render(<App.Provider value={ctx}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[PANEL]} onClose={closed} /></App.Provider>);
+    expect(await screen.findByText("Not connected yet: Humidity, Power, Door")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Use the suggestions (1)" }));
+    await waitFor(() => expect(api.connectCheck.mock.calls.at(-1)[0].mapping.values).toEqual({ humidity: "sensor.humidity" }));
   });
 });
