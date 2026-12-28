@@ -4,6 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+### Added
+- Glass shows far fainter rings around its glows: a panel that draws fills gets soft, dithered light instead of small images scaled up (HA-159).
+
+## 0.4.4 — 2026-12-28
+
 ### Changed
 - Each panel has its own page in *Displays* (HA-158): a live view, what it shows with *Change…* and *Edit*, brightness, rotation and its other controls, model and look, name and room. The device page's *Visit* opens it. *Configure* keeps *Screen* and links to the page; *Panel model and look* moved there.
 - The settings for every panel moved from each panel's *Configure* to *Displays* → *Settings* (HA-157): ask every time, Design with Assist, your own AI, a store, the studio, the assistant identity and the board identification records. What you set stays.
@@ -11,7 +16,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - *Add a display* offers your browser panels too.
 
 ### Added
-- Glass shows far fainter rings around its glows: a panel that draws fills gets soft, dithered light instead of small images scaled up (HA-159).
 - A panel's device page and *Displays* point to each other: *Visit* on the device page opens the panel in *Displays*, each panel there has a *Device settings* link, and *Configure* says which settings are where.
 
 ## 0.4.3 — 2026-12-28
