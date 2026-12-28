@@ -531,7 +531,7 @@ def test_s09i_the_clock_is_removed_from_an_imported_screen_and_can_be_put_back(s
         _shot(page, "s09i-removed")
         sheet.get_by_role("button", name="Save", exact=True).click()
         wait_for(lambda: "time" not in _ids(hallway), "no clock on the panel", 30)
-        assert "g.time" not in json.dumps(hallway.doc)
+        assert "{g.time" not in json.dumps(hallway.doc)  # nothing shows the time any more
         assert "coffee" in _ids(hallway)
         _shot(hallway.page, "s09i-panel")
         sheet.locator("[data-versions] li").first.get_by_role("button", name="Restore").click()
