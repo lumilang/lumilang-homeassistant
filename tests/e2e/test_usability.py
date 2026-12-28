@@ -558,3 +558,19 @@ def test_s09i_the_clock_is_removed_from_an_imported_screen_and_can_be_put_back(s
         _shot(page, "code-tab")
     finally:
         page.context.close()
+
+
+def test_e13_the_device_page_and_displays_lead_to_each_other(stack, ha, chrome, glass):  # noqa: F811
+    """HA-153: "Visit" on the panel's device page opens its row in Displays, and the row leads back."""
+    device = next(p["device_id"] for p in ha.ws(type="lumilang/panels/list")["panels"] if p["panel_id"] == glass.id)
+    page = _home(chrome, stack, f"/config/devices/device/{device}")
+    try:
+        page.get_by_role("link", name="Visit").click()
+        page.wait_for_url(f"**/lumilang/panels/{glass.id}")
+        row = page.locator(".prow2[aria-current=true]", has_text=_name(ha, glass))
+        row.wait_for()
+        _shot(page, "e13-row")
+        row.get_by_role("link", name="Device settings").click()
+        page.wait_for_url(f"**/config/devices/device/{device}")
+    finally:
+        page.context.close()

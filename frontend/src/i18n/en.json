@@ -628,7 +628,7 @@
   "panels.connection_https": "HTTPS (encrypted)",
   "panels.connection_http": "HTTP (not encrypted)",
   "panels.connection_hint": "HTTPS encrypts everything between the panel and Home Assistant; HTTP does not.",
-  "panels.device": "Device page",
+  "panels.device": "Device settings",
   "panels.listening": "Home Assistant has listened to the broker since {time}.",
   "time.min": "{n} min ago",
   "time.at": "at {time}",

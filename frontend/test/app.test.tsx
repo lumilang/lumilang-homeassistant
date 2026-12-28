@@ -105,6 +105,18 @@ describe("Displays home", () => {
     expect((await api.listDesigns()).map((d) => d.name).sort()).toEqual(["Kitchen", "kitchen 2"]);
   });
 
+  it("a panel's address in Displays marks its row, and every row leads to its device page (HA-153)", async () => {
+    const api = mockApi({ panels: [{ ...panel, device_id: "dev1" }, { ...panel, panel_id: "p2", name: "Hall panel", device_id: "dev2" }] });
+    render(<Harness api={api} hass={fakeHass()} start="/panels/p2" />);
+    const row = (await screen.findByText("Hall panel")).closest(".prow2") as HTMLElement;
+    expect(row.getAttribute("aria-current")).toBe("true");
+    expect(document.querySelectorAll(".prow2[aria-current]")).toHaveLength(1);
+    expect(within(row).getByRole("link", { name: "Device settings" }).getAttribute("href")).toBe("/config/devices/device/dev2");
+    cleanup();
+    render(<Harness api={api} hass={fakeHass()} />);
+    expect((await screen.findAllByRole("link", { name: "Device settings" })).length).toBe(2);
+  });
+
   it("I already have a panel opens the install dialog", async () => {
     render(<Harness api={mockApi()} hass={fakeHass()} />);
     fireEvent.click(await screen.findByRole("button", { name: /I already have a panel/ }));

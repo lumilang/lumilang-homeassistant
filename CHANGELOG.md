@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ### Added
 - Screens you imported from a file or kept from your assistant can be edited: *Edit* on the display or the panel removes parts (the clock too), renames them, adds a device and opens the screen's code, with preview, undo and earlier versions. Only what you change is changed. Store designs are not edited this way.
+- A panel's device page and *Displays* point to each other: *Visit* on the device page opens the panel in *Displays*, each panel there has a *Device settings* link, and *Configure* says which settings are where.
 
 ## 0.4.2 — 2026-12-28
 

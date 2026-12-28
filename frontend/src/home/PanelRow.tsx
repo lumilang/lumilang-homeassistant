@@ -1,5 +1,5 @@
 import { FileThumb } from "./ScreenCards";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { NoReport, type Design, type Panel, type ScreenFile, type Tile } from "../api/types";
 import { useApp } from "../context";
 import type { Key, T } from "../i18n";
@@ -58,7 +58,7 @@ export function useIssueTitle(): (a: NonNullable<Panel["attention"]>[number]) =>
 }
 
 /** One added panel: status, what it shows, and its actions (Home and the Panels page). */
-export function PanelRow({ p, designs, onChange, onRemove, onConnect, onEdit, device }: { p: Panel; designs: Design[]; onChange: () => void; onRemove?: () => void; onConnect?: () => void; onEdit?: () => void; device?: boolean }) {
+export function PanelRow({ p, designs, onChange, onRemove, onConnect, onEdit, focus }: { p: Panel; designs: Design[]; onChange: () => void; onRemove?: () => void; onConnect?: () => void; onEdit?: () => void; focus?: boolean }) {
   const { t, hass, api, toast } = useApp();
   const lang = hass.locale?.language ?? hass.language;
   const [keeping, setKeeping] = useState(false);
@@ -73,8 +73,11 @@ export function PanelRow({ p, designs, onChange, onRemove, onConnect, onEdit, de
   };
   const design = p.file ? screenName(p.file) : designs.find((d) => d.id === p.design_id)?.name;
   const why = useIssueTitle();
+  // The panel a device page's "Visit" or a Configure dialog led here (HA-153): marked and brought into view.
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (focus) row.current?.scrollIntoView?.({ block: "center" }); }, [focus]);
   return (
-    <div class="prow2">
+    <div class={focus ? "prow2 focus" : "prow2"} ref={row} aria-current={focus ? "true" : undefined}>
       <span class="pico"><Icon name="tablet-dashboard" /></span>
       <span class="pmeta">
         <b>{p.name}</b>
@@ -95,7 +98,7 @@ export function PanelRow({ p, designs, onChange, onRemove, onConnect, onEdit, de
         {onEdit && <button class="btn text" onClick={onEdit}>{t("screen.edit")}</button>}
         <button class="btn text" onClick={onChange}>{t("panel.change")}</button>
         <a class="btn text" href={`?mirror=${encodeURIComponent(p.panel_id)}`}>{t("panel.mirror")}</a>
-        {device && p.device_id && <a class="btn text" href={`/config/devices/device/${p.device_id}`} target="_top">{t("panels.device")}</a>}
+        {p.device_id && <a class="btn text" href={`/config/devices/device/${p.device_id}`} target="_top">{t("panels.device")}</a>}
         {onRemove && <button class="btn danger" onClick={onRemove} aria-label={t("panels.remove_name", { name: p.name })}>{t("panels.remove")}</button>}
       </span>
     </div>

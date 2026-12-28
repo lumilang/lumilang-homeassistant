@@ -3014,9 +3014,9 @@
     "by": "legacy"
   },
   "panels.device": {
-    "sha": "419ec84fe794",
+    "sha": "3c9a6d6389f7",
     "review": "machine",
-    "by": "legacy"
+    "by": "claude-opus-5-5"
   },
   "panels.listening": {
     "sha": "34388b482c2e",

@@ -109,6 +109,10 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .dnew:hover { background: var(--df-sel); }
 .plist .prow2 { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--divider-color); }
 .plist .prow2:first-child { border-top: 0; }
+.plist .prow2.focus { background: color-mix(in srgb, var(--primary-color) 10%, transparent); box-shadow: inset 3px 0 0 var(--primary-color); }
+.plist .prow2:first-child { border-radius: var(--df-radius) var(--df-radius) 0 0; }
+.plist .prow2:last-child { border-radius: 0 0 var(--df-radius) var(--df-radius); }
+.plist .prow2:only-child { border-radius: var(--df-radius); }
 .plist label.prow { padding: 10px 16px; border-top: 1px solid var(--divider-color); margin: 0; }
 .plist label.prow:first-child { border-top: 0; }
 .pico { width: 40px; height: 40px; border-radius: 50%; background: var(--df-sel); color: var(--primary-color); display: grid; place-items: center; }

@@ -340,7 +340,7 @@ scenarios:
     expected: "They are in one place, or each place points to the other"
     requirements: [HA-153]
     run: fresh-eyes
-    note: "Still split between the device page and Displays."
+    note: "Still split; since E13 the device page and Displays link to each other. Not run fresh-eyes since."
 
   - id: E8
     story: US-03
@@ -388,3 +388,13 @@ scenarios:
     requirements: [HA-154]
     run: fresh-eyes
     note: "Only panels that are not browser tabs are offered (frontend/src/home/BoardPicker.tsx; read in the code)."
+
+  - id: E13
+    story: US-12
+    title: "From the panel's device page to the panel in Displays, and back"
+    steps: ["On the panel's device page press Visit", "On the panel's row press Device settings"]
+    expected: "Visit opens Displays with that panel marked, and the row leads back to the device page"
+    requirements: [HA-153]
+    run: browser
+    tests:
+      - tests/e2e/test_usability.py::test_e13_the_device_page_and_displays_lead_to_each_other

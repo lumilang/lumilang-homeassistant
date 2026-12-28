@@ -10,7 +10,7 @@ import { useScreenEditor } from "./ScreenEdit";
 import { ChangeDesign, PanelRow, ago, removable, when } from "./PanelRow";
 
 /** Displays → Panels (docs/user-journeys.md §3): every panel the broker shows, added or not, and what to do about each. */
-export function Panels() {
+export function Panels({ focus }: { focus?: string }) {
   const { api, t, hass, toast, confirm, navigate } = useApp();
   const lang = hass.locale?.language ?? hass.language;
   const [fleet, setFleet] = useState<Fleet | null>(null);
@@ -80,7 +80,7 @@ export function Panels() {
         <>
           <h2 class="sect">{t("panels.added")}</h2>
           <div class="card plist" style={{ marginBottom: 32 }}>
-            {fleet.panels.map((p) => <PanelRow p={p} designs={designs} onChange={() => setChange(p)} onRemove={removable(p) ? () => remove(p) : undefined} onEdit={editor.canEdit(p.file) ? () => editor.edit(p.file!) : undefined} device />)}
+            {fleet.panels.map((p) => <PanelRow p={p} designs={designs} onChange={() => setChange(p)} onRemove={removable(p) ? () => remove(p) : undefined} onEdit={editor.canEdit(p.file) ? () => editor.edit(p.file!) : undefined} focus={p.panel_id === focus} />)}
           </div>
         </>
       )}

@@ -51,6 +51,8 @@
     "config_panel.panel.not_found": "A tile's state line when its entity does not exist in Home Assistant; Home Assistant's own words for a missing entity."
   },
   "placeholders": {
+    "device": "The path of this panel's device page in Home Assistant; keep it inside the Markdown link.",
+    "displays": "The path of this panel in the Displays app; keep it inside the Markdown link.",
     "area": "a room's name",
     "asked": "what was asked of the panel: a rotation such as 90° or a method such as cpu (not translated)",
     "broker": "an MQTT broker's name or address",
