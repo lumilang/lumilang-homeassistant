@@ -235,6 +235,15 @@ scenarios:
       - tests/e2e/test_usability.py::test_s17_connect_works_by_touch_at_phone_width
     note: "The test has touch and phone width but no on-screen keyboard: that part was never run and needs a real phone."
 
+  - id: S17k
+    story: US-10
+    title: "Connect a screen on a real phone with its keyboard open"
+    steps: ["On a phone, paste the screen, type in a filter box and choose while the keyboard is open, then show it"]
+    expected: "What is being typed in and the choices stay visible, and the screen reaches the panel"
+    requirements: [HA-151]
+    run: fresh-eyes
+    note: "Needs a real phone; no run here has one."
+
   - id: S18
     story: US-09
     title: "Switch a panel between screens quickly"

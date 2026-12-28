@@ -98,7 +98,7 @@ The published `lumilang.zip` (sha256 starting `c5f9ded14cb5`, commit `0467cc8`) 
 - Passed: S0, S0b, S0d, S1 to S13 (the automated ones), S15, S17, S18, E8, E9.
 - Failed: S16, S20, E1, E2, E3, E4, as in run 4.
 
-Not run: every fresh-eyes scenario (S0c, S8i, S9i, S14, S19, E5, E6, E7, E10, E11, E12); no new tester was started. No
+Not run: every fresh-eyes scenario (S0c, S8i, S9i, S14, S17k, S19, E5, E6, E7, E10, E11, E12); no new tester was started. No
 real panel, phone, on-screen keyboard, Marketplace or HACS install, or AI. Home Assistant 2026.2 was not run against the
 release (CI runs the source tree on it).
 

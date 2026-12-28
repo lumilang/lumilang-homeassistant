@@ -22,6 +22,9 @@ The check fails on: a story or scenario without a requirement or with a gone one
 without a scenario, or with a requirement none of its scenarios proves; a browser scenario without a test; a fresh-eyes
 scenario the brief does not name; a result for a scenario that is gone.
 
+A requirement's `pass` means its scenarios passed. It does not mean every line under the requirement's `accepts` was
+tried: add a scenario for a line that has none.
+
 ## Method
 
 1. **Stories and scenarios first**, from the requirements, the README and what was promised. Never how to do it in the

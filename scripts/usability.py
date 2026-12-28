@@ -144,7 +144,10 @@ def _number(req: str) -> int:
 
 def chain_text(chain: dict) -> str:
     stories, scenarios, runs = chain["stories"], chain["scenarios"], chain["runs"]
-    out = ["Results against a released package; an older result from elsewhere is named as such."]
+    out = [
+        "Results against a released package; an older result from elsewhere is named as such.",
+        "A requirement's result is that of its scenarios, not of every line under its accepts.",
+    ]
     for req in sorted({r for s in stories for r in s["requirements"]}, key=_number):
         own = [s for s in scenarios if req in s["requirements"]]
         states = [latest(runs, s["id"], release=True)[0] for s in own]
