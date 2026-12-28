@@ -66,7 +66,7 @@ function Live({ panel }: { panel: Panel }) {
   useEffect(() => {
     if (!customElements.get("lumilang-card")) return;
     const el = document.createElement("lumilang-card") as NonNullable<typeof card.current>;
-    el.setConfig!({ mirror: panel.panel_id });
+    el.setConfig!({ mirror: panel.panel_id, fit: true });
     el.hass = hass;
     card.current = el;
     host.current!.append(el);

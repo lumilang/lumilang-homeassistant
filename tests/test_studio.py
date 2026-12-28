@@ -152,7 +152,7 @@ async def test_withdrawing_refuses_at_once_and_no_panel_follows_any_more(ws, has
     assert len(docs(mqtt_mock)) == before  # a save no longer reaches the panel
 
 
-async def test_an_admin_allows_and_withdraws_it_in_the_settings(panel_ws, hass, cloud, mqtt_mock, panel_entry):
+async def test_an_admin_allows_and_withdraws_it_in_the_settings(panel_ws, hass, cloud, mqtt_mock, panel_entry):  # noqa: F811
     for allowed in (True, False):
         assert (await panel_ws("settings/set", studio={"allowed": allowed, "domains": ["sensor"]}))["success"]
         assert hass.data[STUDIO].data["allowed"] is allowed

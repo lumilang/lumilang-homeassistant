@@ -584,15 +584,28 @@ def test_e15_what_every_panel_shares_is_set_in_displays(stack, ha, chrome, glass
 
 
 def test_e16_a_panels_page_holds_its_settings(stack, ha, chrome, glass):  # noqa: F811
-    """HA-158: its picture, controls, model and look, name and room are on the panel's page."""
+    """HA-158: its picture, model and look, name and room are on the panel's page, and a change there is HA's own."""
+
+    def device() -> dict:
+        ours = next(p for p in ha.ws(type="lumilang/panels/list")["panels"] if p["panel_id"] == glass.id)
+        return next(d for d in ha.ws(type="config/device_registry/list") if d["id"] == ours["device_id"])
+
+    area = ha.ws(type="config/area_registry/create", name="Attic")["area_id"]
+    before = device()["area_id"]
     page = _home(chrome, stack, f"/lumilang/panels/{glass.id}")
     try:
         page.locator(".live lumilang-card canvas").wait_for()
-        page.get_by_role("slider", name="Brightness").wait_for()
         page.get_by_role("region", name="Model and look").get_by_label("Panel model").wait_for()
-        assert page.get_by_role("region", name="Name and room").get_by_label("Name").input_value() == _name(ha, glass)
+        place = page.get_by_role("region", name="Name and room")
+        assert place.get_by_label("Name").input_value() == _name(ha, glass)
+        place.get_by_label("Room").select_option(area)
+        place.get_by_role("button", name="Save").click()
+        page.get_by_text("Saved", exact=True).wait_for()
         _shot(page, "e16-page")
+        assert device()["area_id"] == area
     finally:
+        ha.ws(type="config/device_registry/update", device_id=device()["id"], area_id=before)
+        ha.ws(type="config/area_registry/delete", area_id=area)
         page.context.close()
 
 

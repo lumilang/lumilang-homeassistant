@@ -119,6 +119,9 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .scard .fld { margin: 0 0 8px; }
 .checks { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .wrap { flex-wrap: wrap; }
+.scard .row .grow { min-width: 30%; }
+.scard .row select.inp { max-width: 60%; }
+.scard form > .btn { justify-self: start; }
 .top .toend { margin-left: auto; }
 .live { max-width: 420px; }
 .ptitle { margin: 0; font-size: 22px; font-weight: 400; }

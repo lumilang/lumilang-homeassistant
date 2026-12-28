@@ -170,7 +170,6 @@ def main() -> None:
         extra = ("--display", "480x480@170", "--render-harness", a.render_harness, "--out", str(frames))
         emulator = Panel(stack, ha, a.out, PANEL, "Hall panel", extra)
         emulator.accept_discovery()
-        entry_id = emulator.entry_id
         ha.ws(type="lumilang/settings/set", cloud_url=hub.url)
         anna, ben = PERSONAS["anna"], PERSONAS["ben"]
         link_account(ha, hub, anna)

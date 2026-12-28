@@ -84,4 +84,4 @@ stories:
     goal: "find its settings and its room"
     why: "to adjust it later without searching"
     accepts: ["One place leads to every setting", "The two rooms cannot be taken for each other"]
-    requirements: [HA-152, HA-153]
+    requirements: [HA-152, HA-153, HA-157, HA-158]

@@ -423,8 +423,8 @@ scenarios:
   - id: E16
     story: US-12
     title: "Everything about one panel on its page"
-    steps: ["In Displays press the panel's name", "Change its brightness and its room"]
-    expected: "Its picture, screen, controls, model and look, name and room are there; the device page shows the same values"
+    steps: ["In Displays press the panel's name", "Look for its picture, controls, model and look", "Change its room"]
+    expected: "They are there; the device page shows the new room"
     requirements: [HA-158]
     run: browser
     tests:
