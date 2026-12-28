@@ -40,6 +40,10 @@ async def _entry(hass, doc=DOC, state=STATE):
     return await hass.data[HISTORY].async_add("link1234", doc, [], [], None, state=state)
 
 
+def _said(leaks):
+    return [{"path": x["path"], "why": x["why"]} for x in leaks]
+
+
 async def _publish(env, entry, **kw):
     return await env.ws("store/publish", entry_id=entry["id"], title="Room climate", ports=kw.pop("ports", PORTS), **kw)
 
@@ -94,7 +98,7 @@ async def test_a_leak_blocks_the_publish_with_its_path(hass, store_env):
     entry = await _entry(hass, doc=doc)
     store_env.link()
     preview = (await store_env.ws("assist/ports", entry_id=entry["id"]))["result"]
-    assert preview["leaks"] == [{"path": "main.lumi.json#/root/children/2/text", "why": "host"}]
+    assert _said(preview["leaks"]) == [{"path": "main.lumi.json#/root/children/2/text", "why": "host"}]
     got = await _publish(store_env, entry)
     assert got["error"]["code"] == "leak" and got["error"]["message"] == "main.lumi.json#/root/children/2/text"
     renamed = await _publish(
@@ -113,10 +117,14 @@ async def test_a_key_named_like_an_entity_is_not_a_leak(hass, store_env):
     label = {"type": "label", "id": "n", "text": "Text"}
     named = await _entry(hass, doc={**DOC, "root": {**DOC["root"], "children": [label]}})
     leaks = (await store_env.ws("assist/ports", entry_id=named["id"]))["result"]["leaks"]
-    assert leaks == [{"path": "main.lumi.json#/root/children/0/text", "why": "name"}], "a value naming it still is"
+    assert _said(leaks) == [{"path": "main.lumi.json#/root/children/0/text", "why": "name"}], (
+        "a value naming it still is"
+    )
     keyed = await _entry(hass, state={**STATE, "Kitchen ceiling": 1})
     leaks = (await store_env.ws("assist/ports", entry_id=keyed["id"]))["result"]["leaks"]
-    assert {"path": "state/sample.json#/Kitchen ceiling", "why": "name"} in leaks, "a sample key naming it still is"
+    assert {"path": "state/sample.json#/Kitchen ceiling", "why": "name"} in _said(leaks), (
+        "a sample key naming it still is"
+    )
 
 
 async def test_an_entity_id_in_free_text_or_a_key_is_a_leak_in_any_case(hass, store_env):
@@ -133,7 +141,7 @@ async def test_an_entity_id_in_free_text_or_a_key_is_a_leak_in_any_case(hass, st
         entry = await _entry(hass, doc={**DOC, "root": {**DOC["root"], "children": [*DOC["root"]["children"], label]}})
         leaks = (await store_env.ws("assist/ports", entry_id=entry["id"]))["result"]["leaks"]
         path = f"main.lumi.json#/root/children/2/{key or 'text'}"
-        assert leaks == [{"path": path, "why": "entity_id"}], (n, leaks)
+        assert _said(leaks) == [{"path": path, "why": "entity_id"}], (n, leaks)
     plain = {"type": "label", "id": "x", "text": "Version 2.0 is out. Done.Next time"}
     entry = await _entry(hass, doc={**DOC, "root": {**DOC["root"], "children": [*DOC["root"]["children"], plain]}})
     assert (await store_env.ws("assist/ports", entry_id=entry["id"]))["result"]["leaks"] == [], "no domain, no leak"
@@ -206,3 +214,54 @@ async def test_save_makes_a_new_version_and_leaves_the_edited_one(hass, store_en
     assert bad["error"]["code"] == "invalid_document" and "double quotes" in bad["error"]["message"]
     gone = await store_env.ws("assist/save", entry_id="nope", document=DOC)
     assert gone["error"]["code"] == "not_found"
+
+
+def _with(*nodes):
+    return {**DOC, "root": {**DOC["root"], "children": [*DOC["root"]["children"], *nodes]}}
+
+
+async def test_generic_words_and_device_classes_are_no_names(hass, store_env):
+    """An entity called "Window" does not make the word private: ids, texts, the port's key and class pass."""
+    doc = _with(
+        {"type": "label", "id": "window", "text": "Window"},
+        {"type": "label", "id": "c", "text": "{binary_sensor.window}"},
+    )
+    hass.states.async_set("binary_sensor.window", "off", {"device_class": "window", "friendly_name": "Window"})
+    hass.states.async_set("binary_sensor.front_door", "off", {"friendly_name": "Temperature sensor"})
+    got = (await store_env.ws("assist/ports", entry_id=(await _entry(hass, doc=doc))["id"]))["result"]
+    assert got["leaks"] == []
+    assert got["bindings"]["ports"][-1]["device_class"] == "window"
+
+
+async def test_names_areas_and_people_stay_private(hass, store_env):
+    hass.states.async_set("binary_sensor.w", "off", {"friendly_name": "Anna's window"})
+    ar.async_get(hass).async_get_or_create("Office")
+    hass.states.async_set("sensor.odd", "1", {"device_class": "Zed", "friendly_name": "Zed"})
+    for text in ("Anna's window", "Anna's room", "Office", "Kitchen ceiling"):
+        entry = await _entry(hass, doc=_with({"type": "label", "id": "x", "text": text}))
+        leaks = (await store_env.ws("assist/ports", entry_id=entry["id"]))["result"]["leaks"]
+        assert [(x["why"], x["value"], x["field"], x["node"], x["id"]) for x in leaks] == [
+            ("name", text, "text", "label", "x")
+        ], text
+    entry = await _entry(hass, doc=_with({"type": "label", "id": "x", "text": "{sensor.odd}"}))
+    leaks = (await store_env.ws("assist/ports", entry_id=entry["id"]))["result"]["leaks"]
+    assert leaks, "a device class Home Assistant does not have is searched like any text"
+
+
+async def test_replacements_are_searched_like_the_rest_and_are_what_leaves(hass, store_env):
+    doc = _with({"type": "label", "id": "Kitchen ceiling", "text": "Kitchen ceiling"})
+    entry = await _entry(hass, doc=doc)
+    store_env.link()
+    at = "main.lumi.json#/root/children/2/"
+    bad = await _publish(store_env, entry, replacements={at + "text": "Anna's room", at + "id": "lamp"})
+    assert bad["error"]["code"] == "leak"
+    assert not any(r["method"] == "POST" for r in store_env.fake.requests)
+    said = {at + "text": "Lamp", at + "id": "lamp"}
+    got = (await store_env.ws("assist/ports", entry_id=entry["id"], replacements=said))["result"]
+    assert got["leaks"] == [] and got["document"]["root"]["children"][2] == {
+        "type": "label",
+        "id": "lamp",
+        "text": "Lamp",
+    }
+    assert (await _publish(store_env, entry, replacements=said))["result"]["seq"] == 1
+    assert b"Kitchen ceiling" not in b"".join(store_env.fake.sent())

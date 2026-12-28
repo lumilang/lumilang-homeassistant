@@ -17,6 +17,12 @@ import re
 from typing import Any
 
 from homeassistant.components import websocket_api
+from homeassistant.components.binary_sensor import BinarySensorDeviceClass
+from homeassistant.components.cover import CoverDeviceClass
+from homeassistant.components.media_player import MediaPlayerDeviceClass
+from homeassistant.components.number import NumberDeviceClass
+from homeassistant.components.sensor import SensorDeviceClass
+from homeassistant.components.switch import SwitchDeviceClass
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers.storage import Store as Storage
@@ -45,6 +51,20 @@ _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 _SECRET = re.compile(r"\b(?:[A-Za-z0-9_-]{32,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+)\b")
 _TAG = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 NAME_WORD = {"sensor": "sensor", "binary_sensor": "sensor", "weather": "forecast", "light": "light", "switch": "switch"}
+# Words that say what a thing is and nothing about whose it is. An entity whose friendly name is made only of these
+# ("Window", "Temperature sensor") does not make the word private; an area's name stays private whatever it is.
+_GENERIC_WORDS = (
+    "alarm air awning battery blind blinds bulb button camera climate co2 conductivity contact cooling cover current "
+    "dehumidifier dew dimmer distance door doorbell duration energy fan frequency garage gas gate heat heater heating "
+    "humidifier humidity illuminance lamp leak level light lights lock media moisture motion occupancy opening outlet "
+    "person player plug power presence pressure pump rain remote scene script sensor shade shutter signal siren smoke "
+    "socket speaker speed switch tamper temperature thermostat timer tv vacuum valve ventilation vibration voltage "
+    "volume water weather weight wind window windows "
+    "batterie bewegung bewegungsmelder energie fenster feuchtigkeit gerät heizung helligkeit lampe leistung licht "
+    "lüfter luft markise rauch regen rollladen rollo schalter schloss spannung steckdose strom temperatur thermostat "
+    "tor tür ventil wasser wetter"
+)
+_GENERIC = frozenset(_GENERIC_WORDS.split())
 
 
 class Shares:
@@ -178,29 +198,116 @@ def bindings_file(ports: list[dict[str, Any]]) -> dict[str, Any]:
     return {"format": 1, "ports": out}
 
 
+def _generic(name: str) -> bool:
+    return all(word in _GENERIC for word in re.split(r"[\s_.-]+", name) if word)
+
+
+def _replaced(v: Any, path: str, said: dict[str, str], ids: dict[str, str]) -> Any:
+    """`v` with the person's replacements: a text by its path, a node's id wherever the document names it."""
+    if isinstance(v, dict):
+        return {k: _replaced(x, f"{path}/{k}", said, ids) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_replaced(x, f"{path}/{i}", said, ids) for i, x in enumerate(v)]
+    if not isinstance(v, str):
+        return v
+    return said[path] if path in said else ids.get(v, v)
+
+
+def _ids_said(document: dict[str, Any], said: dict[str, str]) -> dict[str, str]:
+    """The replacements that rename a node's id, as old id -> new id."""
+    ids: dict[str, str] = {}
+    for path, new in said.items():
+        if path.startswith("main.lumi.json#/") and path.endswith("/id"):
+            at: Any = document
+            for seg in path.split("#/", 1)[1].split("/"):
+                try:
+                    at = at[int(seg)] if isinstance(at, list) else at[seg]
+                except (KeyError, IndexError, ValueError, TypeError):
+                    at = None
+                    break
+            if isinstance(at, str):
+                ids[at] = new
+    return ids
+
+
+def _where(tree: Any, path: str) -> dict[str, str]:
+    """A leak's place in words: the text itself, the property it is, and the node (type and id) that has it."""
+    at, node = tree, None
+    segs = path.split("#/", 1)[1].split("/") if "#/" in path else []
+    for seg in segs:
+        if isinstance(at, dict) and isinstance(at.get("type"), str):
+            node = at
+        try:
+            at = at[int(seg)] if isinstance(at, list) else at[seg]
+        except (KeyError, IndexError, ValueError, TypeError):
+            return {}
+    out = {"field": segs[-1] if segs else ""}
+    if isinstance(at, str):
+        out["value"] = at[:200]
+    if node:
+        out["node"] = str(node["type"])[:40]
+        if isinstance(node.get("id"), str):
+            out["id"] = node["id"][:64]
+    return out
+
+
 def parametrize(
-    hass: HomeAssistant, document: dict[str, Any], state: dict[str, Any], ports: list[dict[str, Any]]
-) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], list[dict[str, str]]]:
-    """(document, bindings, state) as they would leave, and every leak found in them as {path, why}."""
+    hass: HomeAssistant,
+    document: dict[str, Any],
+    state: dict[str, Any],
+    ports: list[dict[str, Any]],
+    said: dict[str, str] | None = None,
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
+    """(document, bindings, state) as they would leave, and every leak found in them as {path, why, ...where}. `said`:
+    the person's replacements by leak path, put in before the search, so they are searched like the rest."""
     keys = {p["from"]: p["key"] for p in ports}
     names = {p["key"] for p in ports}
     bad = [p for p in ports if not isinstance(p.get("key"), str) or not KEY.match(p["key"])]
     doc = _rename(copy.deepcopy(document), keys)
     sample = {keys.get(k, k): v for k, v in (state or {}).items()}
-    friendly = {s.name.strip().lower() for s in hass.states.async_all() if s.name and len(s.name.strip()) > 2}
+    if said:
+        ids = _ids_said(doc, said)
+        doc = _replaced(doc, "main.lumi.json#", said, ids)
+        sample = _replaced(sample, "state/sample.json#", said, {})
+    friendly = {
+        low for s in hass.states.async_all() if s.name and len(low := s.name.strip().lower()) > 2 and not _generic(low)
+    }
     areas = {a.name.strip().lower() for a in ar.async_get(hass).async_list_areas() if len(a.name.strip()) > 2}
     # A sample value that is a friendly name or an area name of this house is replaced, not refused.
     for k, v in list(sample.items()):
         if isinstance(v, str) and v.strip().lower() in friendly | areas:
             sample[k] = "Name"
     bindings = bindings_file(ports)
-    leaks: list[dict[str, str]] = [{"path": f"bindings.json#/ports/{ports.index(p)}/key", "why": "key"} for p in bad]
+    # What the format or this module wrote is no name of this home: a domain, a device class Home Assistant has, and the
+    # key and hint proposed from them. What the person typed is searched.
+    fixed = {f"bindings.json#/ports/{i}/{k}" for i in range(len(ports)) for k in ("domain", "direction", "as")}
+    for i, p in enumerate(ports):
+        if p.get("device_class") in _device_classes():
+            fixed.add(f"bindings.json#/ports/{i}/device_class")
+    leaks: list[dict[str, Any]] = [{"path": f"bindings.json#/ports/{ports.index(p)}/key", "why": "key"} for p in bad]
     if len(names) != len(ports):
         leaks.append({"path": "bindings.json#/ports", "why": "duplicate_key"})
     domains = {s.domain for s in hass.states.async_all()}
     for name, tree in (("main.lumi.json", doc), ("bindings.json", bindings), ("state/sample.json", sample)):
-        _scan(tree, f"{name}#", domains, friendly, areas, leaks, key_names=name == "state/sample.json")
+        found: list[dict[str, Any]] = []
+        _scan(tree, f"{name}#", domains, friendly, areas, found, key_names=name == "state/sample.json")
+        leaks += [{**leak, **_where(tree, leak["path"])} for leak in found if leak["path"] not in fixed]
     return doc, bindings, sample, leaks[:50]
+
+
+def _device_classes() -> frozenset[str]:
+    return frozenset(
+        str(c)
+        for enum in (
+            SensorDeviceClass,
+            BinarySensorDeviceClass,
+            CoverDeviceClass,
+            NumberDeviceClass,
+            SwitchDeviceClass,
+            MediaPlayerDeviceClass,
+        )
+        for c in enum
+    )
 
 
 def _scan(
@@ -253,9 +360,14 @@ def _entry(hass: HomeAssistant, entry_id: str) -> dict[str, Any]:
     return entry
 
 
-def preview(hass: HomeAssistant, entry: dict[str, Any], asked: list[dict[str, Any]] | None) -> dict[str, Any]:
+def preview(
+    hass: HomeAssistant,
+    entry: dict[str, Any],
+    asked: list[dict[str, Any]] | None,
+    said: dict[str, str] | None = None,
+) -> dict[str, Any]:
     ports = merge(propose(hass, entry["document"], entry.get("state") or {}), asked)
-    doc, bindings, sample, leaks = parametrize(hass, entry["document"], entry.get("state") or {}, ports)
+    doc, bindings, sample, leaks = parametrize(hass, entry["document"], entry.get("state") or {}, ports, said)
     # As it is sent from here and as whoever opens it reads it, without its notes (HA-111).
     if max(map(ends_together, (doc, strip_notes(doc), sample))) > MOST_ENDS:
         raise StoreError("bad_document")
@@ -272,12 +384,15 @@ PORT_IN = vol.Schema(
     extra=vol.ALLOW_EXTRA,
 )
 
+REPLACEMENTS = vol.All({str: vol.All(str, vol.Length(max=200))}, vol.Length(max=50))
+
 
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/assist/ports",
         vol.Required("entry_id"): str,
         vol.Optional("ports"): [PORT_IN],
+        vol.Optional("replacements"): REPLACEMENTS,
     }
 )
 @websocket_api.require_admin
@@ -285,7 +400,8 @@ PORT_IN = vol.Schema(
 async def ws_assist_ports(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """The ports a version would share and exactly what would leave Home Assistant, with any leak found."""
     try:
-        connection.send_result(msg["id"], preview(hass, _entry(hass, msg["entry_id"]), msg.get("ports")))
+        got = preview(hass, _entry(hass, msg["entry_id"]), msg.get("ports"), msg.get("replacements"))
+        connection.send_result(msg["id"], got)
     except StoreError as err:
         connection.send_error(msg["id"], err.code, err.code)
 
@@ -334,7 +450,7 @@ async def async_publish(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, A
     if not linked(hass):
         raise StoreError("no_account")
     entry = _entry(hass, msg["entry_id"])
-    got = preview(hass, entry, msg["ports"])
+    got = preview(hass, entry, msg["ports"], msg.get("replacements"))
     if got["leaks"]:
         raise StoreRefused("leak", 422, {"path": got["leaks"][0]["path"], "why": got["leaks"][0]["why"]})
     files = [
@@ -408,6 +524,7 @@ async def async_publish(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, A
         vol.Optional("license", default="CC-BY-4.0"): vol.In(LICENSES),
         vol.Optional("changelog"): vol.All(str, vol.Length(max=2000)),
         vol.Required("ports"): [PORT_IN],
+        vol.Optional("replacements"): REPLACEMENTS,
         vol.Optional("target", default="private"): vol.In(TARGETS),
     }
 )

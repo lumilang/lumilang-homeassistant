@@ -9,6 +9,7 @@ import { ApiError, type Account, type PublishPort, type PublishPreview, type Pub
 import { useApp } from "../context";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
+import { Leaks } from "./Leaks";
 import { refusal } from "./RatingInput";
 
 export const MAX_TAGS = 12;
@@ -19,6 +20,7 @@ export function PublishSheet({ entryId, title: start, onClose, onLink }: { entry
   const [account, setAccount] = useState<Account | null | undefined>(undefined);
   const [preview, setPreview] = useState<PublishPreview | null>(null);
   const [ports, setPorts] = useState<PublishPort[] | null>(null);
+  const [said, setSaid] = useState<Record<string, string>>({});
   const [title, setTitle] = useState(start ?? "");
   const [summary, setSummary] = useState("");
   const [tags, setTags] = useState<string[]>([]);
@@ -35,14 +37,14 @@ export function PublishSheet({ entryId, title: start, onClose, onLink }: { entry
   useEffect(() => {
     let gone = false;
     const id = setTimeout(() => {
-      api.assistPorts!(entryId, ports ?? undefined).then((p) => {
+      api.assistPorts!(entryId, ports ?? undefined, Object.keys(said).length ? said : undefined).then((p) => {
         if (gone) return;
         setPreview(p);
         if (!ports) setPorts(p.ports);
       }).catch((e) => !gone && setFailed(e?.message ?? String(e)));
     }, ports ? 250 : 0);
     return () => { gone = true; clearTimeout(id); };
-  }, [api, entryId, ports]);
+  }, [api, entryId, ports, said]);
 
   const edit = (i: number, change: Partial<PublishPort>) => setPorts((ps) => ps!.map((p, j) => (j === i ? { ...p, ...change } : p)));
   const addTag = () => {
@@ -57,7 +59,7 @@ export function PublishSheet({ entryId, title: start, onClose, onLink }: { entry
     setBusy(true);
     setFailed(null);
     try {
-      setDone(await api.storePublish!({ entry_id: entryId, title: title.trim(), summary: summary.trim(), tags, license: licence, ...(changelog.trim() ? { changelog: changelog.trim() } : {}), ports: ports ?? [], target }));
+      setDone(await api.storePublish!({ entry_id: entryId, title: title.trim(), summary: summary.trim(), tags, license: licence, ...(changelog.trim() ? { changelog: changelog.trim() } : {}), ports: ports ?? [], ...(Object.keys(said).length ? { replacements: said } : {}), target }));
     } catch (e) {
       const code = e instanceof ApiError ? e.code : "unknown";
       setFailed(code === "leak" ? t("publish.leak", { path: (e as Error).message }) : t("publish.failed", { reason: refusal(t, code) }));
@@ -147,7 +149,7 @@ export function PublishSheet({ entryId, title: start, onClose, onLink }: { entry
               </tbody>
             </table>
           )}
-          {leaks.map((l) => <div class="alert err" role="alert">{t("publish.leak", { path: l.path })}</div>)}
+          <Leaks leaks={leaks} onReplace={(more) => setSaid((now) => ({ ...now, ...more }))} />
           {preview && (
             <details class="card publish-out">
               <summary>{t("publish.leaves_ha")}</summary>

@@ -633,9 +633,11 @@ export interface StoreShare { id: string; title: string; visibility: PublishTarg
   submission: { id: string; target: "unlisted" | "public"; approve_url: string; expires_at: string | null } | null }
 /** A port as publishing proposes it: `from` is the key the document reads now (an entity id), `key` its shared name. */
 export interface PublishPort { from: string; key: string; domain: string; device_class?: string | null; unit?: string | null; attribute?: string | null; as?: string | null; name_hint: string; required: boolean }
-export interface PublishPreview { ports: PublishPort[]; document: unknown; bindings: { format: 1; ports: unknown[] }; state: Record<string, unknown>; leaks: { path: string; why: string }[] }
+export interface PublishPreview { ports: PublishPort[]; document: unknown; bindings: { format: 1; ports: unknown[] }; state: Record<string, unknown>; leaks: PublishLeak[] }
+/** Something of this home in what would leave: where (`path`), and in words which node and property holds which text. */
+export interface PublishLeak { path: string; why: string; value?: string; field?: string; node?: string; id?: string }
 export type PublishTarget = "private" | "unlisted" | "public";
-export interface PublishInput { entry_id: string; title: string; summary: string; tags: string[]; license: string; changelog?: string; ports: PublishPort[]; target: PublishTarget }
+export interface PublishInput { entry_id: string; title: string; summary: string; tags: string[]; license: string; changelog?: string; ports: PublishPort[]; replacements?: Record<string, string>; target: PublishTarget }
 /** A gate line that keeps a link or listing back, in the store's own words. */
 export interface GateLine { id: string; status: string; what: string; fix: string }
 export interface PublishResult { item_id: string; version_id: string; seq: number; created: boolean; submission?: { id: string; approve_url: string; status: string } | null;
@@ -688,7 +690,7 @@ export interface Api {
   assistSave?(input: { entry_id: string; document: unknown; state?: Record<string, unknown> }): Promise<string>;
   assistCheck?(input: { document: unknown; state?: Record<string, unknown> }): Promise<DocCheck>;
   /** What publishing this entry would send: ports proposed (or as edited in `ports`), the rewritten files, and leaks. */
-  assistPorts?(entryId: string, ports?: PublishPort[]): Promise<PublishPreview>;
+  assistPorts?(entryId: string, ports?: PublishPort[], replacements?: Record<string, string>): Promise<PublishPreview>;
   /** Rejects `no_account`, `leak` (message: the path), `store-limit`; a refused link or listing answers `gate`. */
   storePublish?(input: PublishInput): Promise<PublishResult>;
   /** An entry with its document and state (assist/get), for the editor. */

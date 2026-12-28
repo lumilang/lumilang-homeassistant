@@ -618,6 +618,9 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .cai-found p + p { margin-top: 6px; }
 .cai-conn summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500; list-style: none; }
 .cai-conn summary::-webkit-details-marker { display: none; }
+.publish-leaks { display: block; }
+.publish-leaks li { margin: 8px 0; }
+.publish-leaks .row { display: flex; gap: 8px; margin-top: 4px; }
 .cai-conn summary { flex-wrap: wrap; }
 .cai-conn summary .grow { min-width: max-content; }
 .cai-conn[open] summary { margin-bottom: 12px; }

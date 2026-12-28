@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+### Fixed
+- Sharing a screen no longer refuses generic words and device classes (an entity called "Window"). Each text that still names something from your home is shown where it is, with a field to replace it there.
+
 ### Added
 - Editing an assistant's screen as text has a code editor: highlighting, completion and explanations of property names and values, and the checker's findings marked where they are. It works without internet and loads when first opened.
 

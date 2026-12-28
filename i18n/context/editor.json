@@ -53,6 +53,22 @@
     "size.": "The dialog that changes a display's screen size and type."
   },
   "keys": {
+    "publish.leak.intro": "Above the list of texts that block sharing a screen; {n} is how many.",
+    "publish.leak.node": "Where a blocking text is: {node} is the element's type (label, button), {id} its identifier, {field} the property name (text, id, alt); the three stay untranslated.",
+    "publish.leak.sample": "Where a blocking text is: among the sample values; {field} is the value's key, untranslated.",
+    "publish.leak.port": "Where a blocking text is: row {n} of the table of shared values; {field} is a property name, untranslated.",
+    "publish.leak.doc": "Where a blocking text is when it belongs to no element; {field} is a property name, untranslated.",
+    "publish.leak.replacement": "The accessible label of the input that takes the new text; {where} is the sentence that says where.",
+    "publish.leak.neutral": "The word suggested in place of a private name, shown in the shared screen.",
+    "publish.leak.why.name": "Why a text blocks sharing; {value} is the text itself.",
+    "publish.leak.why.entity_id": "Why a text blocks sharing; {value} is the text itself.",
+    "publish.leak.why.host": "Why a text blocks sharing; {value} is the text itself.",
+    "publish.leak.why.email": "Why a text blocks sharing; {value} is the text itself.",
+    "publish.leak.why.secret": "Why a text blocks sharing; {value} is the text itself.",
+    "publish.leak.why.other": "Why a row of the shared values table blocks sharing.",
+    "publish.leak.replace": "A button or hint in the list of texts that block sharing a screen.",
+    "publish.leak.replace_all": "A button or hint in the list of texts that block sharing a screen.",
+    "publish.leak.in_table": "A button or hint in the list of texts that block sharing a screen.",
     "board.glass": "A screen size; {cm} centimetres and {inch} inches. Keep the inch sign.",
     "board.px": "A screen size in pixels, width × height; px is pixels.",
     "board.price": "An approximate price in US dollars; keep the dollar sign before the number.",
@@ -159,6 +175,9 @@
     "panel.pick_body": "Lead line of the dialog that picks a design for a panel."
   },
   "placeholders": {
+    "field": "a property name of the screen's format (text, id, alt), untranslated",
+    "node": "the element's type in the screen's format (label, button), untranslated",
+    "where": "the sentence that says where the text is",
     "attribute": "an entity attribute's name, as Home Assistant names it (pressure)",
     "board": "a board's name",
     "broker": "an MQTT broker's name",
