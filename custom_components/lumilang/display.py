@@ -23,6 +23,7 @@ class Display:
     touch: bool = True
     color: str = "rgb565"
     caps: frozenset[str] = frozenset()  # up/announce's `caps` (display-fleet DEV-18); none announced is none
+    card: str = ""  # a dashboard card (HA-110), no panel's glass: "one" screen, or "pages" with the dots' band
 
     @property
     def paper(self) -> bool:
@@ -34,7 +35,8 @@ class Display:
         return self.w / self.dpi * 25.4, self.h / self.dpi * 25.4
 
     def as_dict(self) -> dict[str, Any]:
-        return {**asdict(self), "caps": sorted(self.caps)}
+        glass = {k: v for k, v in asdict(self).items() if k != "card"}  # never a board's: no board is a card
+        return {**glass, "caps": sorted(self.caps)}
 
 
 # TOUCH.md §13's panels by board id, and DEV-18's chip targets (what `model` says today).

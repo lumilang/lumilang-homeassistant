@@ -387,6 +387,8 @@ async def test_removing_is_for_admins(hass, virtual_entry, ws, hass_read_only_ac
 # --- who may (#247) -------------------------------------------------------------------------------------------------
 
 OPEN_COMMANDS = {WS_CONNECT, WS_PUBLISH, WS_MIRROR, "lumilang/virtual/bundle"}
+# A dashboard card is any signed-in user's: what it shows and does is checked by that user's own rights (HA-110).
+CARD_COMMANDS = {"lumilang/card/renderer", "lumilang/card/open", "lumilang/card/press"}
 
 
 def _admin_only(handler) -> bool:
@@ -402,7 +404,7 @@ async def test_only_the_virtual_panel_commands_are_open_to_a_user_who_is_not_an_
     handlers = hass.data["websocket_api"]
     ours = {t for t in handlers if t.startswith(f"{DOMAIN}/")}
     assert len(ours) > 20  # every command is registered at setup
-    assert {t for t in ours if not _admin_only(handlers[t][0])} == OPEN_COMMANDS | {"lumilang/about"}
+    assert {t for t in ours if not _admin_only(handlers[t][0])} == OPEN_COMMANDS | CARD_COMMANDS | {"lumilang/about"}
 
 
 async def _user_token(hass, name: str) -> str:

@@ -154,8 +154,10 @@ function buildTileNow(t: Obj, tid: string, grid: Grid, ctx: Context, titles: (st
   let kind: string | undefined = t.tile;
   if (kind === "lumilang") {
     // spec.py `_tile`: on a focus page a node that does not fill its cell sits in the middle, inside a round face.
-    const node = grid.focus ? { type: "col", align: "center", justify: "center", children: [{ ...t.node }] } : { ...t.node };
-    return makeTile(node, { ...(t.bindings || {}) });
+    const fills = t.node?.height === "fill" ? { width: "fill", height: "fill" } : {};
+    const node = grid.focus ? { type: "col", align: "center", justify: "center", ...fills, children: [{ ...t.node }] } : { ...t.node };
+    if (!grid.focus && (t.size || "1x1") !== "1x1") (node as Obj).span = Math.min(2, grid.columns);
+    return { ...makeTile(node, { ...(t.bindings || {}) }), rows: t.rows ?? 1 };
   }
   let entity: Entity;
   if (kind && NO_ENTITY.includes(kind)) {

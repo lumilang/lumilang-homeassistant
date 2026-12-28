@@ -173,6 +173,18 @@ export function apply(doc: Obj, look: string, msg: Obj | null = null): Obj {
   return walkIn(doc, look, colours);
 }
 
+/** theme.py `_CHOICE`: a word that a string chooses ("{on == 1 ? 'accent' : 'fg'}"), not one it compares with. */
+const CHOICE = /'([a-z][a-z0-9-]*)'(?!\s*[=!]=)/g, COMPARED = /[=!]= ?$/;   // no lookbehind: Safari before 16.4 has none
+
+/** theme.py `named`: a token's colour; in a choice, each token it names, a tint left alone. */
+function named(x: string, colours: Obj): Json {
+  if (!x.startsWith("{")) return get(colours, x, x);
+  return x.replace(CHOICE, (whole, token: string, at: number) => {
+    const colour = COMPARED.test(x.slice(Math.max(0, at - 3), at)) ? null : get(colours, token, null);
+    return typeof colour === "string" ? `'${colour}'` : whole;
+  });
+}
+
 function walkIn(doc: Obj, look: string, colours: Obj): Obj {
   let seen = walked.get(colours);
   if (!seen) walked.set(colours, (seen = new WeakMap()));
@@ -190,7 +202,7 @@ function walkIn(doc: Obj, look: string, colours: Obj): Obj {
     else {
       out = {};
       for (const [k, x] of Object.entries(v)) {
-        const got = (k.endsWith("color") || k === "tint" || k === "tone") && typeof x === "string" ? get(colours, x, x) : walk(x);
+        const got = (k.endsWith("color") || k === "tint" || k === "tone") && typeof x === "string" ? named(x, colours) : walk(x);
         if (got && typeof got === "object" && !Array.isArray(got) && typeof x === "string") Object.assign(out, k === "background-color" ? got : { [k]: x });
         else out[k] = got;
       }

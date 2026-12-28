@@ -16,6 +16,10 @@ const WS = { connect: "lumilang/virtual/connect", publish: "lumilang/virtual/pub
 const FIRST_FRAME_MS = 10000;   // a live view with a screen to show and no frame by then says why it may be
 const PARK_MS = 5 * 60 * 1000;   // a panel whose card is gone stays running this long, for the card that comes back
 const TEXT = fetch(Object.assign(new URL("text.json", import.meta.url), { search: new URL(import.meta.url).search })).then((r) => r.json());   // the module's ?v=: HA serves this folder cached for a month
+const beside = (name) => Object.assign(new URL(name, import.meta.url), { search: new URL(import.meta.url).search }).href;
+let fit = null;   // card.js once loaded: a LumiLang screen as a card, and what suits a home (HA-110)
+const CARD = import(beside("card.js")).then((m) => (fit = m));
+CARD.catch(() => {});   // each user of it says so itself; without this the page logs it as lost
 const bundles = new Map();
 const gpus = new Map();
 const lists = new Map();
@@ -892,11 +896,76 @@ class LumiLangPanel extends Screen {
     }
 }
 
-/* The dashboard card: this browser as a panel (`panel_id`, else the one it remembers), or `mirror: <panel id>`. */
+/* The dashboard card: a screen (`screen`, or `ready` with its `entities`: card.js); or, as before, this browser as a
+ * panel (`panel_id`, else the one it remembers), or `mirror: <panel id>`. */
+const rowsOf = ({ ready, entities = [] }) => {
+    if (ready !== "room") return ({ lights: 2, blinds: 3, heating: 3, music: 3 }[ready] ?? 6) * (ready === "lights" || ready === "blinds" ? Math.min(3, entities.length || 1) : 1);
+    const lights = entities.filter((e) => e.startsWith("light.")).length;   // two to a row; anything else has a row of controls
+    return Math.max(2, Math.ceil(lights / 2) + 2 * (entities.length - lights));
+};
 class LumiLangCard extends Screen {
+    /* Home Assistant says after setConfig that the card stands in a grid, whose place decides its height. */
+    get layout() { return this._layout; }
+    set layout(v) { this._layout = v; this._view?.least(); }
+
     setConfig(config) {
+        const shows = Boolean(config?.screen || config?.ready);
+        if (this._config && shows !== this._shows) {   // a panel and a screen are two elements: Home Assistant makes this one anew
+            queueMicrotask(() => this.dispatchEvent(new CustomEvent("ll-rebuild", { bubbles: true, composed: true })));
+            return;
+        }
         this._config = config || {};
-        if (this._hass && this.isConnected) this._start();
+        if (!this._shows) { if (this._hass && this.isConnected) this._start(); return; }
+        this._mount();
+        this._view?.configure(this._config);
+    }
+
+    /* Whether this card shows a screen of its own, rather than being or mirroring a panel. */
+    get _shows() { return Boolean(this._config?.screen || this._config?.ready); }
+
+    async _mount() {
+        if (this._mounting) return;
+        this._mounting = true;
+        const [card, all] = await Promise.all([CARD.catch(() => null), TEXT]);
+        this._strings = all;
+        if (!card) { this._text("card_no_engine"); return; }   // the file did not arrive: a reload asks again
+        const { CardView } = card;
+        const box = document.createElement("div");
+        box.style.height = "100%";
+        this.shadowRoot.replaceChildren(Object.assign(document.createElement("style"), { textContent: ":host { display: block; height: 100%; }" }), box);
+        this._view = new CardView(this, box.attachShadow({ mode: "open" }), (key, vars) => this._str(key, vars));
+        this._view.configure(this._config);
+        if (this._hass) this._view.hass(this._hass);
+        if (this.isConnected) this._view.connect();
+    }
+
+    set hass(hass) {
+        if (!this._shows) { super.hass = hass; return; }
+        this._hass = hass;
+        this._view?.hass(hass);
+    }
+
+    get hass() { return this._hass; }
+
+    connectedCallback() { if (this._shows) this._view?.connect(); else super.connectedCallback(); }
+
+    disconnectedCallback() { if (this._shows) this._view?.disconnect(); else super.disconnectedCallback(); }
+
+    getGridOptions() { return this._shows ? { columns: 12, rows: rowsOf(this._config), min_columns: 6, min_rows: 2 } : {}; }
+
+    /* The engine's own account of what it drew, once it stands (the editor's check). */
+    async drawnTree(most) {
+        const until = performance.now() + most;
+        while (performance.now() < until) {
+            const v = this._view;
+            if (v?.panel && !v.canvas.hidden && v.draws > 3) {
+                await new Promise((r) => setTimeout(r, 300));
+                const tree = v.panel?.tree() ?? [];
+                if (tree.length) return tree; // empty: a neighbour's fault took the shared engine down; the next frame draws again
+            }
+            await new Promise((r) => setTimeout(r, 50));
+        }
+        throw new Error("not drawn");
     }
 
     get mirrorOf() { return this._config?.mirror || null; }
@@ -906,7 +975,7 @@ class LumiLangCard extends Screen {
 
     get panelId() { return this.mirrorOf || this._config?.panel_id || localStorage.getItem(KEY); }
 
-    getCardSize() { return 6; }
+    getCardSize() { return this._shows ? rowsOf(this._config) : 6; }
 
     size() {
         const w = Math.max(120, Math.floor(this.getBoundingClientRect().width));
@@ -915,7 +984,21 @@ class LumiLangCard extends Screen {
 
     noPanel() { this._text("no_panel_card"); }
 
-    static getStubConfig() { return {}; }
+    /* A new card: the room this home has most to use in, else its lights. */
+    static async getStubConfig(hass) {
+        const { devicesFor } = await CARD, room = devicesFor(hass, "room");
+        const stub = room.length ? { ready: "room", entities: room } : { ready: "lights", entities: devicesFor(hass, "lights") };
+        LumiLangCard.offered = JSON.stringify(stub);   // nobody chose it: the editor starts with the choice
+        return stub;
+    }
+
+    static texts() { return TEXT; }
+
+    static async getConfigElement() {
+        const { defineEditor } = await import(beside("card-editor.js"));
+        defineEditor(await CARD, LumiLangCard);
+        return document.createElement("lumilang-card-editor");
+    }
 }
 
 /* HA's app can swap a scoped-registry polyfill in for window.customElements after this module ran: define in the
@@ -928,7 +1011,8 @@ class LumiLangCard extends Screen {
     TEXT.then((all) => {
         const lang = (document.documentElement.lang || "en").split("-")[0];
         window.customCards = window.customCards || [];
-        window.customCards.push({ type: "lumilang-card", name: "LumiLang",
-            description: (all[lang] || all.en).card_description });
+        const say = (key) => (all[lang] || all.en)[key] || all.en[key];
+        window.customCards.push({ type: "lumilang-card", name: say("card_name"), description: say("card_description"), preview: true,
+            getEntitySuggestion: (hass, id) => fit?.suggest(hass, id, "custom:lumilang-card", say) ?? null });
     });
 })();

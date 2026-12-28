@@ -65,6 +65,11 @@ def _read_about() -> dict[str, Any]:
     return {"version": version, "sha": sha, "ref": ref}
 
 
+def _card_files() -> bytes:
+    """What every page loads for the card, and what those files load by the same `?v=`."""
+    return b"".join((HERE / name).read_bytes() for name in ("lumilang.js", "card.js", "card-editor.js", "text.json"))
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/about"})
 @callback
 def ws_about(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
@@ -226,7 +231,7 @@ async def async_setup(hass: HomeAssistant) -> None:
     hass.data[BUNDLES] = Bundles(hass)
     hass.data[ABOUT] = await hass.async_add_executor_job(_read_about)
     websocket_api.async_register_command(hass, ws_about)
-    card = await hass.async_add_executor_job((HERE / "lumilang.js").read_bytes)
+    card = await hass.async_add_executor_job(_card_files)  # one version for all: each is served cached for a month
     page = await hass.async_add_executor_job((HERE / "displays.js").read_bytes)
     await hass.http.async_register_static_paths([StaticPathConfig(f"{STATIC}/frontend", str(HERE), True)])
     websocket_api.async_register_command(hass, ws_bundle)
