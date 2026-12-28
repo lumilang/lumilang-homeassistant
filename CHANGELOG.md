@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+### Changed
+- The editor's *Room* field reads *Room for new devices*, and where a choice means a panel's own room it names that room.
+
 ## 0.4.2 — 2026-12-28
 
 ### Action required

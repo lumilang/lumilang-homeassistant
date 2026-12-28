@@ -22,7 +22,7 @@ the tester knew the product.
 |---|---|---|
 | Removing the clock leaves the time at the top | HA-143 | fixed (#109); test S9 |
 | Clock and energy widgets offer device actions | HA-132 | fixed (#109); test S12 (clock only) |
-| "Room" in the editor and a panel's room cannot be told apart | HA-152 | **open** (E5; read in the code) |
+| "Room" in the editor and a panel's room cannot be told apart | HA-152 | fixed: the editor says *Room for new devices*, choices name the panel's room; test E5 |
 | A seeded display named like the browser panel | HA-55 | name changed to "Clock (sample)"; not looked at |
 | The Panels page opens on an empty waiting section | HA-134 | **open**; test E1 |
 | A screen sent to a closed browser panel is not explained | HA-135 | **open**; test E2 |
@@ -105,3 +105,12 @@ release (CI runs the source tree on it).
 Friction met following the method from a clean clone: a Debian `mosquitto` could not read the harness's config under
 `/tmp` until a copy of the binary stood earlier on `PATH`; a run whose setup failed looked like six expected failures,
 which is why `run` now records nothing from such a run.
+
+## Run 6: the room labels (2026-12-28, automated, source tree; `R6` in `results.yml`)
+
+`tests/e2e/test_usability.py` on the source with the change for HA-152, Home Assistant 2026.9.4, a throwaway Linux lab
+without Docker: 18 tests passed, 6 expected failures. E5 passed for the first time: the editor's field reads *Room for
+new devices*, and the panel's status line and *Change design* name the panel's own room.
+
+Not run: the fresh-eyes scenarios, `test_add_display.py`, the from-empty install and the release zip. A test reads the
+words; whether a person tells the two rooms apart by them was not tried with a new tester.

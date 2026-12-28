@@ -223,7 +223,7 @@ export function AddDialog({ f, onClose }: { f: FoundPanel; onClose: () => void }
           </select>
         </div>
       </div>
-      <p class="fine" style={{ margin: "4px 0 0" }}>{t("panels.name_hint")} {t("panels.add_fine")}</p>
+      <p class="fine" style={{ margin: "4px 0 0" }}>{t("panels.name_hint")} {area && hass.areas?.[area] ? t("panels.add_fine_named", { room: hass.areas[area].name }) : t("panels.add_fine")}</p>
       {err && <div class="alert err" role="alert" style={{ marginTop: 12 }}><Icon name="alert-circle-outline" />{t("panels.add_failed", { reason: err })}</div>}
     </Dialog>
   );

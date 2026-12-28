@@ -467,3 +467,35 @@ def test_e09_change_design_says_what_each_choice_holds(stack, ha, chrome, glass,
         assert "Coffee" in choice.inner_text()
     finally:
         page.context.close()
+
+
+@pytest.fixture
+def rooms(ha, glass) -> Iterator[tuple[str, str]]:
+    """Two rooms: one for a display's new devices, and one the panel stands in."""
+    ids = [ha.ws(type="config/area_registry/create", name=name)["area_id"] for name in ("Usability den", "Usability attic")]
+    device = next(p["device_id"] for p in ha.ws(type="lumilang/panels/list")["panels"] if p["panel_id"] == glass.id)
+    before = next(d["area_id"] for d in ha.ws(type="config/device_registry/list") if d["id"] == device)
+    ha.ws(type="config/device_registry/update", device_id=device, area_id=ids[1])
+    yield ids[0], ids[1]
+    ha.ws(type="config/device_registry/update", device_id=device, area_id=before)
+    for area_id in ids:
+        ha.ws(type="config/area_registry/delete", area_id=area_id)
+
+
+def test_e05_the_displays_room_and_the_panels_room_are_told_apart(stack, ha, chrome, glass, design, rooms):  # noqa: F811
+    page = _editor(chrome, stack, design("Usability rooms", [{"entity": "light.kitchen"}], area_id=rooms[0]))
+    try:
+        assert page.get_by_label("Room for new devices").input_value() == rooms[0]
+    finally:
+        page.context.close()
+    page = _home(chrome, stack)
+    try:
+        row = page.locator(".prow2", has_text=_name(ha, glass))
+        row.get_by_role("button", name="Change design").click()
+        choice = page.get_by_role("option", name="The devices of Usability attic")
+        choice.wait_for()
+        assert "Usability den" not in choice.inner_text()
+        choice.click()
+        row.get_by_text("Shows the devices of Usability attic").wait_for()
+    finally:
+        page.context.close()

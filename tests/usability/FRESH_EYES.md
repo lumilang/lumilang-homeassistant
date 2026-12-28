@@ -9,7 +9,7 @@ browser scenarios this way too when a flow has changed: a passing test says the 
 | 2. Change it | US-04, US-05 | S8i, S9i, E6 |
 | 3. A new screen | US-06 | E12 |
 | 4. What the panel shows, and back | US-09 | S14, E10 |
-| 5. The panel's settings | US-12, US-02 | E5, E7, E11 |
+| 5. The panel's settings | US-12, US-02 | E7, E11 |
 | 6. A screen from a sentence | US-11 | S19 |
 | Install through the Marketplace or HACS (needs a GitHub sign-in) | US-01 | S0c |
 
