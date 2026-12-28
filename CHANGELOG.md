@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+### Added
+- Editing an assistant's screen as text has a code editor: highlighting, completion and explanations of property names and values, and the checker's findings marked where they are. It works without internet and loads when first opened.
+
 ### Changed
 - What your assistant draws is shown as it lands: from the list of displays its page opens by itself, elsewhere in *Displays* a note offers it, and a panel showing a version follows to the newer one.
 - A display's screen size and type can be changed: the editor's top bar shows the size; pick another panel or your own pixels, density and round. While a panel shows the display, you get a copy in the new size.

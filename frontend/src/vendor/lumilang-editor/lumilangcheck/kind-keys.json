@@ -1,0 +1,177 @@
+{
+ "_": "Which keys each node kind reads, in each place a key sits: `node` on the node, `class` in a class it names or its `style`, `when` in a size-class patch. `reads` is measured on the renderer (a key is read where adding it changes the drawing) by the renderer's own probe, which writes it; `inert` and `refused` are kept by hand, each cell pattern with its reason. lumilangcheck's rule kind-key refuses a key outside `reads` and `inert` in its place; `refused` names what the renderer would draw and the format keeps out. display-fleet FMT-24.",
+ "structural": ["type", "id", "note", "class", "style", "when", "children", "camera"],
+ "reads": {
+  "arc": {
+   "class": ["arc-color", "arc-knob", "arc-mode", "arc-width", "background-color", "background-opacity", "border-color", "border-radius", "border-width", "color", "fill-alpha", "fill-angle", "fill-blur", "fill-color", "fill-count", "fill-dither", "fill-glow", "fill-glow-at", "fill-grain", "fill-jitter", "fill-level", "fill-pattern", "fill-pitch", "fill-seed", "font", "from", "gradient-direction", "gradient-shape", "gradient-to", "gradient-via", "gradient-via-at", "grow", "height", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "opacity", "padding", "shadow-blur", "shadow-color", "shadow-opacity", "shadow-spread", "shadow-x", "shadow-y", "span", "to", "track-color", "value", "while", "width"],
+   "node": ["at", "bind", "checked", "disabled", "grow", "height", "hidden", "hit", "hit-items", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "on", "padding", "span", "text", "touch-action", "value", "while", "width", "zone"],
+   "when": ["at", "checked", "disabled", "grow", "height", "hidden", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "on", "padding", "span", "text", "value", "while", "width", "zone"]
+  },
+  "bar": {
+   "class": ["background-color", "background-opacity", "border-color", "border-radius", "border-width", "color", "fill-alpha", "fill-angle", "fill-blur", "fill-color", "fill-count", "fill-dither", "fill-glow", "fill-glow-at", "fill-grain", "fill-jitter", "fill-level", "fill-pattern", "fill-pitch", "fill-seed", "font", "gradient-direction", "gradient-shape", "gradient-to", "gradient-via", "gradient-via-at", "grow", "height", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "opacity", "padding", "shadow-blur", "shadow-color", "shadow-opacity", "shadow-spread", "shadow-x", "shadow-y", "span", "value", "while", "width"],
+   "node": ["at", "checked", "disabled", "grow", "height", "hidden", "hit", "hit-items", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "on", "padding", "span", "touch-action", "value", "while", "width", "zone"],
+   "when": ["at", "checked", "disabled", "grow", "height", "hidden", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "on", "padding", "span", "value", "while", "width", "zone"]
+  },
+  "box": {
+   "class": ["background-color", "background-opacity", "border-color", "border-radius", "border-width", "clip", "color", "fill-alpha", "fill-angle", "fill-blur", "fill-color", "fill-count", "fill-dither", "fill-glow", "fill-glow-at", "fill-grain", "fill-jitter", "fill-level", "fill-pattern", "fill-pitch", "fill-seed", "font", "gradient-direction", "gradient-shape", "gradient-to", "gradient-via", "gradient-via-at", "grow", "height", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "opacity", "padding", "route-gap", "scroll", "scroll-snap", "shadow-blur", "shadow-color", "shadow-opacity", "shadow-spread", "shadow-x", "shadow-y", "span", "while", "width"],
+   "node": ["at", "checked", "disabled", "drag", "each", "grow", "height", "hidden", "hit", "hit-items", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "on", "padding", "refreshing", "scroll", "scroll-snap", "span", "touch-action", "while", "width", "zone"],
+   "when": ["at", "checked", "disabled", "drag", "grow", "height", "hidden", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "on", "padding", "scroll", "scroll-snap", "span", "while", "width", "zone"]
+  },
+  "button": {
+   "class": ["background-color", "background-opacity", "border-color", "border-radius", "border-width", "clip", "color", "fill-alpha", "fill-angle", "fill-blur", "fill-color", "fill-count", "fill-dither", "fill-glow", "fill-glow-at", "fill-grain", "fill-jitter", "fill-level", "fill-pattern", "fill-pitch", "fill-seed", "font", "gradient-direction", "gradient-shape", "gradient-to", "gradient-via", "gradient-via-at", "grow", "height", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "opacity", "padding", "scroll", "scroll-snap", "shadow-blur", "shadow-color", "shadow-opacity", "shadow-spread", "shadow-x", "shadow-y", "span", "while", "width"],
+   "node": ["at", "checked", "disabled", "each", "grow", "height", "hidden", "hit", "hit-items", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "on", "padding", "refreshing", "scroll", "scroll-snap", "span", "text", "touch-action", "while", "width", "zone"],
+   "when": ["at", "checked", "disabled", "grow", "height", "hidden", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "on", "padding", "scroll", "scroll-snap", "span", "text", "while", "width", "zone"]
+  },
+  "col": {
+   "class": ["align", "background-color", "background-opacity", "border-color", "border-radius", "border-width", "clip", "color", "fill-alpha", "fill-angle", "fill-blur", "fill-color", "fill-count", "fill-dither", "fill-glow", "fill-glow-at", "fill-grain", "fill-jitter", "fill-level", "fill-pattern", "fill-pitch", "fill-seed", "font", "gap", "gradient-direction", "gradient-shape", "gradient-to", "gradient-via", "gradient-via-at", "grow", "height", "justify", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "opacity", "padding", "route-gap", "scroll", "scroll-snap", "shadow-blur", "shadow-color", "shadow-opacity", "shadow-spread", "shadow-x", "shadow-y", "span", "while", "width", "wrap"],
+   "node": ["align", "at", "checked", "disabled", "drag", "each", "gap", "grow", "height", "hidden", "hit", "hit-items", "justify", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "on", "padding", "refreshing", "scroll", "scroll-snap", "span", "touch-action", "while", "width", "wrap", "zone"],
+   "when": ["align", "at", "checked", "disabled", "drag", "gap", "grow", "height", "hidden", "justify", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "on", "padding", "scroll", "scroll-snap", "span", "while", "width", "wrap", "zone"]
+  },
+  "image": {
+   "class": ["alt", "background-color", "background-opacity", "border-color", "border-radius", "border-width", "color", "fill-alpha", "fill-angle", "fill-blur", "fill-color", "fill-count", "fill-dither", "fill-glow", "fill-glow-at", "fill-grain", "fill-jitter", "fill-level", "fill-pattern", "fill-pitch", "fill-seed", "font", "gradient-direction", "gradient-shape", "gradient-to", "gradient-via", "gradient-via-at", "grow", "height", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "opacity", "shadow-blur", "shadow-color", "shadow-opacity", "shadow-spread", "shadow-x", "shadow-y", "span", "src", "tint", "while", "width"],
+   "node": ["alt", "at", "checked", "disabled", "fit", "grow", "height", "hidden", "hit", "hit-items", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "on", "radius", "span", "src", "tint", "touch-action", "while", "width", "zone"],
+   "when": ["alt", "at", "checked", "disabled", "fit", "grow", "height", "hidden", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "on", "radius", "span", "src", "tint", "while", "width", "zone"]
+  },
+  "input": {
+   "class": ["background-color", "background-opacity", "border-color", "border-radius", "border-width", "color", "fill-alpha", "fill-angle", "fill-blur", "fill-color", "fill-count", "fill-dither", "fill-glow", "fill-glow-at", "fill-grain", "fill-jitter", "fill-level", "fill-pattern", "fill-pitch", "fill-seed", "font", "gradient-direction", "gradient-shape", "gradient-to", "gradient-via", "gradient-via-at", "grow", "height", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "opacity", "padding", "shadow-blur", "shadow-color", "shadow-opacity", "shadow-spread", "shadow-x", "shadow-y", "span", "value", "while", "width"],
+   "node": ["at", "checked", "decimals", "disabled", "grow", "height", "hidden", "hit", "hit-items", "kind", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-length", "max-width", "min-height", "min-width", "on", "options", "padding", "placeholder", "span", "touch-action", "value", "while", "width", "zone"],
+   "when": ["at", "checked", "decimals", "disabled", "grow", "height", "hidden", "kind", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-length", "max-width", "min-height", "min-width", "options", "padding", "placeholder", "span", "value", "while", "width", "zone"]
+  },
+  "label": {
+   "class": ["background-color", "background-opacity", "border-color", "border-radius", "border-width", "color", "fill-alpha", "fill-angle", "fill-blur", "fill-color", "fill-count", "fill-dither", "fill-glow", "fill-glow-at", "fill-grain", "fill-jitter", "fill-level", "fill-pattern", "fill-pitch", "fill-seed", "font", "gradient-direction", "gradient-shape", "gradient-to", "gradient-via", "gradient-via-at", "grow", "height", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-lines", "max-width", "min-height", "min-width", "opacity", "padding", "reserve", "shadow-blur", "shadow-color", "shadow-opacity", "shadow-spread", "shadow-x", "shadow-y", "span", "text", "text-align", "text-overflow", "while", "width"],
+   "node": ["at", "checked", "disabled", "grow", "height", "hidden", "hit", "hit-items", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-lines", "max-width", "min-height", "min-width", "on", "padding", "reserve", "span", "text", "text-align", "text-overflow", "touch-action", "while", "width", "zone"],
+   "when": ["at", "checked", "disabled", "grow", "height", "hidden", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-lines", "max-width", "min-height", "min-width", "on", "padding", "reserve", "span", "text", "text-align", "text-overflow", "while", "width", "zone"]
+  },
+  "line": {
+   "class": ["background-color", "background-opacity", "border-color", "border-radius", "border-width", "color", "fill-alpha", "fill-angle", "fill-blur", "fill-color", "fill-count", "fill-dither", "fill-glow", "fill-glow-at", "fill-grain", "fill-jitter", "fill-level", "fill-pattern", "fill-pitch", "fill-seed", "font", "gradient-direction", "gradient-shape", "gradient-to", "gradient-via", "gradient-via-at", "grow", "height", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "needle", "opacity", "poc-trend", "points", "route", "route-gap", "shadow-blur", "shadow-color", "shadow-opacity", "shadow-spread", "shadow-x", "shadow-y", "span", "stroke-color", "stroke-width", "ticks", "while", "width"],
+   "node": ["at", "checked", "disabled", "grow", "height", "hidden", "hit", "hit-items", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "motion", "needle", "on", "poc-trend", "points", "rotate", "route", "span", "ticks", "touch-action", "while", "width", "zone"],
+   "when": ["at", "checked", "disabled", "grow", "height", "hidden", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "motion", "needle", "on", "poc-trend", "points", "rotate", "route", "span", "ticks", "while", "width", "zone"]
+  },
+  "polygon": {
+   "class": ["background-color", "background-opacity", "border-color", "border-radius", "border-width", "color", "fill-alpha", "fill-angle", "fill-blur", "fill-color", "fill-count", "fill-dither", "fill-glow", "fill-glow-at", "fill-grain", "fill-jitter", "fill-level", "fill-pattern", "fill-pitch", "fill-seed", "font", "gradient-direction", "gradient-shape", "gradient-to", "gradient-via", "gradient-via-at", "grow", "height", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "needle", "opacity", "poc-trend", "points", "route", "shadow-blur", "shadow-color", "shadow-opacity", "shadow-spread", "shadow-x", "shadow-y", "span", "stroke-color", "stroke-width", "ticks", "while", "width"],
+   "node": ["at", "checked", "disabled", "drag", "grow", "height", "hidden", "hit", "hit-items", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "motion", "needle", "on", "poc-trend", "points", "rotate", "route", "span", "ticks", "touch-action", "while", "width", "zone"],
+   "when": ["at", "checked", "disabled", "grow", "height", "hidden", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "motion", "needle", "on", "poc-trend", "points", "rotate", "route", "span", "ticks", "while", "width", "zone"]
+  },
+  "repeat": {
+   "node": ["binding", "count"]
+  },
+  "row": {
+   "class": ["align", "background-color", "background-opacity", "border-color", "border-radius", "border-width", "clip", "color", "columns", "fill-alpha", "fill-angle", "fill-blur", "fill-color", "fill-count", "fill-dither", "fill-glow", "fill-glow-at", "fill-grain", "fill-jitter", "fill-level", "fill-pattern", "fill-pitch", "fill-seed", "font", "gap", "gradient-direction", "gradient-shape", "gradient-to", "gradient-via", "gradient-via-at", "grow", "height", "justify", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "opacity", "padding", "route-gap", "scroll", "scroll-snap", "shadow-blur", "shadow-color", "shadow-opacity", "shadow-spread", "shadow-x", "shadow-y", "span", "while", "width", "wrap"],
+   "node": ["align", "at", "checked", "columns", "disabled", "drag", "each", "gap", "grow", "height", "hidden", "hit", "hit-items", "justify", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "on", "padding", "refreshing", "scroll", "scroll-snap", "span", "touch-action", "while", "width", "wrap", "zone"],
+   "when": ["align", "at", "checked", "columns", "disabled", "drag", "gap", "grow", "height", "hidden", "justify", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "on", "padding", "scroll", "scroll-snap", "span", "while", "width", "wrap", "zone"]
+  },
+  "scale": {
+   "class": ["background-color", "background-opacity", "border-color", "border-radius", "border-width", "color", "fill-alpha", "fill-angle", "fill-blur", "fill-color", "fill-count", "fill-dither", "fill-glow", "fill-glow-at", "fill-grain", "fill-jitter", "fill-level", "fill-pattern", "fill-pitch", "fill-seed", "font", "gradient-direction", "gradient-shape", "gradient-to", "gradient-via", "gradient-via-at", "grow", "height", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "opacity", "padding", "scale-color", "scale-tick-length", "scale-width", "shadow-blur", "shadow-color", "shadow-opacity", "shadow-spread", "shadow-x", "shadow-y", "span", "while", "width"],
+   "node": ["at", "checked", "disabled", "drag", "from", "grow", "height", "hidden", "hit", "hit-items", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max", "max-height", "max-width", "min", "min-height", "min-width", "on", "padding", "scale-labels", "scale-major-every", "scale-mode", "scale-ticks", "span", "text", "to", "touch-action", "while", "width", "zone"],
+   "when": ["at", "checked", "disabled", "drag", "from", "grow", "height", "hidden", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max", "max-height", "max-width", "min", "min-height", "min-width", "on", "padding", "scale-labels", "scale-major-every", "scale-mode", "scale-ticks", "span", "text", "to", "touch-action", "while", "width"]
+  },
+  "shapes": {
+   "class": ["background-color", "background-opacity", "border-color", "border-radius", "border-width", "color", "fill-alpha", "fill-angle", "fill-blur", "fill-color", "fill-count", "fill-dither", "fill-glow", "fill-glow-at", "fill-grain", "fill-jitter", "fill-level", "fill-pattern", "fill-pitch", "fill-seed", "font", "gradient-direction", "gradient-shape", "gradient-to", "gradient-via", "gradient-via-at", "grow", "height", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "opacity", "padding", "scroll", "scroll-snap", "shadow-blur", "shadow-color", "shadow-opacity", "shadow-spread", "shadow-x", "shadow-y", "span", "while", "width"],
+   "node": ["at", "binding", "checked", "disabled", "drag", "grow", "height", "hidden", "hit", "hit-items", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "on", "padding", "span", "touch-action", "while", "width", "zone"],
+   "when": ["at", "checked", "disabled", "grow", "height", "hidden", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "on", "padding", "span", "while", "width", "zone"]
+  },
+  "shapes/box": {
+   "class": ["background-color", "background-opacity", "border-color", "border-radius", "border-width", "fill-glow", "fill-glow-at", "gradient-direction", "gradient-to", "height", "opacity", "shadow-blur", "shadow-color", "shadow-opacity", "shadow-spread", "shadow-x", "shadow-y", "width"],
+   "node": ["anchor", "at", "height", "hidden", "width"],
+   "when": ["height", "width"]
+  },
+  "shapes/label": {
+   "class": ["color", "font", "opacity", "text"],
+   "node": ["anchor", "at", "hidden", "text"],
+   "when": ["text"]
+  },
+  "shapes/line": {
+   "class": ["height", "needle", "opacity", "poc-trend", "points", "route", "shadow-blur", "shadow-color", "shadow-opacity", "shadow-spread", "shadow-x", "shadow-y", "stroke-color", "stroke-width", "ticks", "width"],
+   "node": ["anchor", "at", "height", "hidden", "needle", "poc-trend", "points", "rotate", "route", "ticks", "width"],
+   "when": ["height", "needle", "poc-trend", "points", "rotate", "route", "ticks", "width"]
+  },
+  "shapes/path": {
+   "class": ["d", "fill-color", "height", "opacity", "width"],
+   "node": ["anchor", "at", "d", "fill-rule", "height", "hidden", "rotate", "view", "width"],
+   "when": ["height", "width"]
+  },
+  "shapes/polygon": {
+   "class": ["fill-color", "height", "needle", "opacity", "poc-trend", "points", "route", "shadow-blur", "shadow-color", "shadow-opacity", "shadow-spread", "shadow-x", "shadow-y", "stroke-color", "stroke-width", "ticks", "width"],
+   "node": ["anchor", "at", "height", "hidden", "needle", "poc-trend", "points", "rotate", "route", "ticks", "width"],
+   "when": ["height", "needle", "poc-trend", "points", "rotate", "route", "ticks", "width"]
+  },
+  "shapes/repeat": {
+   "node": ["as", "binding", "count"]
+  },
+  "slider": {
+   "class": ["background-color", "background-opacity", "border-color", "border-radius", "border-width", "color", "fill-alpha", "fill-angle", "fill-blur", "fill-color", "fill-count", "fill-dither", "fill-glow", "fill-glow-at", "fill-grain", "fill-jitter", "fill-level", "fill-pattern", "fill-pitch", "fill-seed", "font", "gradient-direction", "gradient-shape", "gradient-to", "gradient-via", "gradient-via-at", "grow", "height", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "opacity", "padding", "shadow-blur", "shadow-color", "shadow-opacity", "shadow-spread", "shadow-x", "shadow-y", "span", "value", "while", "width"],
+   "node": ["at", "bind", "checked", "disabled", "grow", "height", "hidden", "hit", "hit-items", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "on", "padding", "span", "touch-action", "value", "while", "width", "zone"],
+   "when": ["at", "checked", "disabled", "grow", "height", "hidden", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "padding", "span", "value", "while", "width", "zone"]
+  },
+  "spacer": {
+   "class": ["background-color", "background-opacity", "border-color", "border-width", "color", "fill-alpha", "fill-angle", "fill-blur", "fill-color", "fill-count", "fill-dither", "fill-glow", "fill-glow-at", "fill-grain", "fill-jitter", "fill-level", "fill-pattern", "fill-pitch", "fill-seed", "font", "gradient-direction", "gradient-shape", "gradient-to", "gradient-via", "gradient-via-at", "height", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "shadow-blur", "shadow-color", "shadow-opacity", "shadow-spread", "shadow-x", "shadow-y", "span", "width"],
+   "node": ["at", "checked", "disabled", "height", "hidden", "hit", "hit-items", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "on", "span", "touch-action", "width", "zone"],
+   "when": ["at", "checked", "disabled", "height", "hidden", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "on", "span", "width", "zone"]
+  },
+  "toggle": {
+   "class": ["background-color", "background-opacity", "border-color", "border-radius", "border-width", "color", "fill-alpha", "fill-angle", "fill-blur", "fill-color", "fill-count", "fill-dither", "fill-glow", "fill-glow-at", "fill-grain", "fill-jitter", "fill-level", "fill-pattern", "fill-pitch", "fill-seed", "font", "gradient-direction", "gradient-shape", "gradient-to", "gradient-via", "gradient-via-at", "grow", "height", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "opacity", "shadow-blur", "shadow-color", "shadow-opacity", "shadow-spread", "shadow-x", "shadow-y", "span", "while", "width"],
+   "node": ["at", "disabled", "grow", "height", "hidden", "hit", "hit-items", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "on", "span", "touch-action", "value", "while", "width", "zone"],
+   "when": ["at", "disabled", "grow", "height", "hidden", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "max-height", "max-width", "min-height", "min-width", "span", "value", "while", "width", "zone"]
+  }
+ },
+ "inert": [
+  {
+   "cells": ["*.node.transition-property", "*.node.transition-duration"],
+   "reason": "animates a change between two looks: a settled frame shows none"
+  },
+  {
+   "cells": ["*.node.motion"],
+   "reason": "`reveal` plays once as the node is built and `flow` runs along a line: a settled frame shows neither"
+  },
+  {
+   "cells": ["box.*.overscroll", "button.*.overscroll", "col.*.overscroll", "row.*.overscroll", "shapes.class.overscroll"],
+   "reason": "gives past an end and coasts only under a finger: a settled frame shows neither"
+  },
+  {
+   "cells": ["*.node.cache"],
+   "reason": "draws the same pixels from a copy: it changes how often a surface is drawn, not what"
+  },
+  {
+   "cells": ["input.node.min", "input.node.max", "input.node.min-length", "input.node.pattern"],
+   "reason": "what the keyboard lets a field take as keys are typed: a closed field shows none of it"
+  },
+  {
+   "cells": ["shapes.node.overflow"],
+   "reason": "room past the group's box for a child that paints there (a bar scale's numbers): the probe's children stay inside, so a settled frame shows none"
+  }
+ ],
+ "refused": [
+  {
+   "cells": ["*.when.*"],
+   "reason": "a size-class patch carries a node's layout for that class ($defs/patch); the panel's lookup would take any key through it"
+  },
+  {
+   "cells": ["*.class.text", "*.class.value", "*.class.points", "*.class.needle", "*.class.poc-trend", "*.class.route", "*.class.ticks", "*.class.src", "*.class.alt", "*.class.d"],
+   "reason": "a node's own content, never a class's: a class carries paint and layout"
+  },
+  {
+   "cells": ["*.node.padding"],
+   "reason": "padding insets a container's children; a leaf hugs its own content"
+  },
+  {
+   "cells": ["spacer.node.margin", "spacer.class.margin"],
+   "reason": "a spacer grows along its flow and `margin` sets that axis too, which its share leaves no room for; a side across the flow is drawn"
+  },
+  {
+   "cells": ["polygon.node.needle", "polygon.node.ticks", "polygon.node.route", "polygon.node.poc-trend", "shapes/*.node.needle", "shapes/*.node.ticks", "shapes/*.node.route", "shapes/*.node.poc-trend"],
+   "reason": "a needle, ticks, a trend and a route are a widget line's; a polygon and a group's line are drawn from their points"
+  },
+  {
+   "cells": ["shapes.node.*"],
+   "reason": "a group is one picture: it takes no touch, state flag, look, scroll, padding or caption"
+  },
+  {
+   "cells": ["input.node.checked", "input.node.hit", "input.node.on", "input.node.touch-action", "input.node.hit-items", "input.node.zone"],
+   "reason": "a text field takes its own press and keys: its box is where a press lands, `on.submit` its one event"
+  },
+  {
+   "cells": ["spacer.node.checked"],
+   "reason": "a spacer draws nothing that could be checked"
+  }
+ ]
+}

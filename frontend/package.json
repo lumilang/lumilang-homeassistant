@@ -4,7 +4,7 @@
   "type": "module",
   "description": "The Displays sidebar panel and screen editor (docs/ux/editor.md). `npm run build` writes custom_components/lumilang/frontend/displays.js; versions are pinned exact and installed with `npm ci`.",
   "scripts": {
-    "build": "vite build",
+    "build": "vite build -c vite.editor.config.ts && vite build",
     "check": "tsc --noEmit",
     "test": "vitest run",
     "dev": "vite",
@@ -13,12 +13,25 @@
     "layouts": "vite build --config perf/vite.config.ts && node perf/layouts.mjs"
   },
   "devDependencies": {
+    "@codemirror/autocomplete": "6.20.4",
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-json": "6.0.2",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/lint": "6.9.8",
+    "@codemirror/search": "6.7.3",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.5",
+    "@lezer/highlight": "1.2.5",
     "@testing-library/preact": "3.2.4",
     "happy-dom": "21.0.4",
+    "json-schema-library": "9.3.5",
+    "jsonc-parser": "3.3.1",
     "playwright-core": "1.61.1",
     "preact": "10.29.8",
     "typescript": "7.0.2",
     "vite": "6.4.6",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "vscode-languageserver-textdocument": "1.0.15",
+    "vscode-languageserver-types": "3.18.6"
   }
 }
