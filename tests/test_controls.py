@@ -1008,7 +1008,7 @@ async def test_a_short_name_does_not_leave_with_a_shared_screen(hass, home):
     assert [(p["from"], p["key"], p["domain"]) for p in ports] == [(f"{short}.brightness", "brightness", "light")]
     shared, _, _, leaks = store_publish.parametrize(hass, document, {}, ports)
     assert shared["root"]["children"][1]["value"] == {"$": "brightness"}
-    assert leaks == [{"path": "main.lumi.json#/root/children/0/on/tap", "why": "entity_id"}]
+    assert [(x["path"], x["why"]) for x in leaks] == [("main.lumi.json#/root/children/0/on/tap", "entity_id")]
 
 
 async def test_one_odd_entity_does_not_take_the_catalogue_down(hass, home):

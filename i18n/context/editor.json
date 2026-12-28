@@ -53,6 +53,19 @@
     "size.": "The dialog that changes a display's screen size and type."
   },
   "keys": {
+    "publish.texts": "Heading in the share dialog above the list of everything written in the screen.",
+    "publish.texts.help": "Below that heading: what the list is for.",
+    "publish.texts.none": "Shown when the screen has no text and no sample value.",
+    "publish.texts.check": "Above the list when some entries cannot be shared as they are; {n} is how many.",
+    "publish.leak.node": "Where a blocking text is: {node} is the element's type (label, button), {id} its identifier, {field} the property name (text, id, alt); the three stay untranslated.",
+    "publish.leak.sample": "Where a blocking text is: among the sample values; {field} is the value's key, untranslated.",
+    "publish.leak.port": "Where a blocking text is: row {n} of the table of shared values; {field} is a property name, untranslated.",
+    "publish.leak.doc": "Where a blocking text is when it belongs to no element; {field} is a property name, untranslated.",
+    "publish.leak.why.entity_id": "Short mark on an entry that cannot be shared as it is.",
+    "publish.leak.why.host": "Short mark on an entry that cannot be shared as it is.",
+    "publish.leak.why.email": "Short mark on an entry that cannot be shared as it is.",
+    "publish.leak.why.secret": "Short mark on an entry that cannot be shared as it is.",
+    "publish.leak.why.other": "Why a row of the shared values table blocks sharing.",
     "board.glass": "A screen size; {cm} centimetres and {inch} inches. Keep the inch sign.",
     "board.px": "A screen size in pixels, width × height; px is pixels.",
     "board.price": "An approximate price in US dollars; keep the dollar sign before the number.",
@@ -159,6 +172,9 @@
     "panel.pick_body": "Lead line of the dialog that picks a design for a panel."
   },
   "placeholders": {
+    "field": "a property name of the screen's format (text, id, alt), untranslated",
+    "node": "the element's type in the screen's format (label, button), untranslated",
+    "where": "the sentence that says where the text is",
     "attribute": "an entity attribute's name, as Home Assistant names it (pressure)",
     "board": "a board's name",
     "broker": "an MQTT broker's name",

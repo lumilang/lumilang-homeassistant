@@ -5411,7 +5411,7 @@
     "by": "agent"
   },
   "publish.ports.help": {
-    "sha": "95536e7c605f",
+    "sha": "376d51ac0a38",
     "review": "machine",
     "by": "agent"
   },
@@ -5440,8 +5440,86 @@
     "review": "machine",
     "by": "agent"
   },
+  "publish.leak.node": {
+    "sha": "101afcf98227",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-28"
+  },
+  "publish.leak.sample": {
+    "sha": "08a1c7dd3030",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-28"
+  },
+  "publish.leak.port": {
+    "sha": "962ed320e6b2",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-28"
+  },
+  "publish.leak.doc": {
+    "sha": "089fb9ff9e73",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-28"
+  },
+  "publish.leak.why.entity_id": {
+    "sha": "9877aaebee9b",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-28"
+  },
+  "publish.leak.why.host": {
+    "sha": "779c14ef5d5a",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-28"
+  },
+  "publish.leak.why.email": {
+    "sha": "8484edbc9b4d",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-28"
+  },
+  "publish.leak.why.secret": {
+    "sha": "b77dc98858ee",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-28"
+  },
+  "publish.leak.why.other": {
+    "sha": "581d4643d5ec",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-28"
+  },
+  "publish.texts": {
+    "sha": "efe6cb352d60",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-28"
+  },
+  "publish.texts.help": {
+    "sha": "8a3784a74100",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-28"
+  },
+  "publish.texts.none": {
+    "sha": "100c3d0e7cc9",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-28"
+  },
+  "publish.texts.check": {
+    "sha": "8d290635433e",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-28"
+  },
   "publish.leak": {
-    "sha": "3681d68b8e1e",
+    "sha": "f6410cf2198b",
     "review": "machine",
     "by": "agent"
   },

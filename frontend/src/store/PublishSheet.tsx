@@ -4,21 +4,27 @@
  * website, which this sheet links to and never does itself. When the store's checks refuse a link or listing, the
  * draft is still saved and the sheet lists each failed check in the store's words. Without a linked account it says
  * so (no silent hiding). */
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useState, useMemo } from "preact/hooks";
+import type { Board } from "../api/types";
 import { ApiError, type Account, type PublishPort, type PublishPreview, type PublishResult, type PublishTarget } from "../api/types";
 import { useApp } from "../context";
+import { thumbScale } from "../editor/Glass";
+import { GlassShot, useShot } from "../setup/draw";
+import { snapshotsFor } from "../setup/Snapshots";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
+import { Texts } from "./Texts";
 import { refusal } from "./RatingInput";
 
 export const MAX_TAGS = 12;
 const LICENCES = ["CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0", "MIT"];
 
-export function PublishSheet({ entryId, title: start, onClose, onLink }: { entryId: string; title?: string; onClose: () => void; onLink?: () => void }) {
-  const { t, api } = useApp();
+export function PublishSheet({ entryId, board, title: start, onClose, onLink }: { entryId: string; board?: Board; title?: string; onClose: () => void; onLink?: () => void }) {
+  const { t, api, boards } = useApp();
   const [account, setAccount] = useState<Account | null | undefined>(undefined);
   const [preview, setPreview] = useState<PublishPreview | null>(null);
   const [ports, setPorts] = useState<PublishPort[] | null>(null);
+  const [said, setSaid] = useState<Record<string, string>>({});
   const [title, setTitle] = useState(start ?? "");
   const [summary, setSummary] = useState("");
   const [tags, setTags] = useState<string[]>([]);
@@ -35,15 +41,26 @@ export function PublishSheet({ entryId, title: start, onClose, onLink }: { entry
   useEffect(() => {
     let gone = false;
     const id = setTimeout(() => {
-      api.assistPorts!(entryId, ports ?? undefined).then((p) => {
+      api.assistPorts!(entryId, ports ?? undefined, Object.keys(said).length ? said : undefined).then((p) => {
         if (gone) return;
         setPreview(p);
-        if (!ports) setPorts(p.ports);
+        if (ports) return;
+        setPorts(p.ports);
+        // The title starts as the screen's own id, which leaves with it anyway; never one that is a name of this home.
+        const id = (p.document as { id?: unknown } | null)?.id;
+        if (typeof id === "string" && !p.leaks.some((l) => l.field === "id" && !l.node)) {
+          const said = id.replace(/[._-]+/g, " ").trim().slice(0, 80);
+          setTitle((now) => now || said.charAt(0).toUpperCase() + said.slice(1));
+        }
       }).catch((e) => !gone && setFailed(e?.message ?? String(e)));
     }, ports ? 250 : 0);
     return () => { gone = true; clearTimeout(id); };
-  }, [api, entryId, ports]);
+  }, [api, entryId, ports, said]);
 
+  // The screen as it would leave, on the glass it was drawn for.
+  const glass = board ?? boards[0];
+  const snaps = useMemo(() => (glass ? snapshotsFor(api, glass) : null), [glass?.id]);
+  const drawn = useShot(snaps, JSON.stringify([preview?.document ?? null, preview?.state ?? null]), async () => ({ screen: preview ? { document: preview.document as any, state: preview.state, page: 0 } : null, crop: "glass" }), !!preview);
   const edit = (i: number, change: Partial<PublishPort>) => setPorts((ps) => ps!.map((p, j) => (j === i ? { ...p, ...change } : p)));
   const addTag = () => {
     const x = tag.trim().toLowerCase();
@@ -57,7 +74,7 @@ export function PublishSheet({ entryId, title: start, onClose, onLink }: { entry
     setBusy(true);
     setFailed(null);
     try {
-      setDone(await api.storePublish!({ entry_id: entryId, title: title.trim(), summary: summary.trim(), tags, license: licence, ...(changelog.trim() ? { changelog: changelog.trim() } : {}), ports: ports ?? [], target }));
+      setDone(await api.storePublish!({ entry_id: entryId, title: title.trim(), summary: summary.trim(), tags, license: licence, ...(changelog.trim() ? { changelog: changelog.trim() } : {}), ports: ports ?? [], ...(Object.keys(said).length ? { replacements: said } : {}), target }));
     } catch (e) {
       const code = e instanceof ApiError ? e.code : "unknown";
       setFailed(code === "leak" ? t("publish.leak", { path: (e as Error).message }) : t("publish.failed", { reason: refusal(t, code) }));
@@ -103,6 +120,7 @@ export function PublishSheet({ entryId, title: start, onClose, onLink }: { entry
         </div>
       ) : (
         <div class="publish">
+          {preview && glass && <div class="gl publish-shot"><GlassShot board={glass} px={Math.min(1, 300 / glass.w) || thumbScale(glass)} drawn={drawn} label={t("adopt.preview")} /></div>}
           <label class="fld"><span class="lbl">{t("publish.field.title")}</span><input value={title} maxLength={80} onInput={(e) => setTitle((e.currentTarget as HTMLInputElement).value)} /></label>
           <div class="fld">
             <label class="lbl" for="df-pub-summary">{t("publish.field.summary")}</label>
@@ -147,7 +165,7 @@ export function PublishSheet({ entryId, title: start, onClose, onLink }: { entry
               </tbody>
             </table>
           )}
-          {leaks.map((l) => <div class="alert err" role="alert">{t("publish.leak", { path: l.path })}</div>)}
+          {preview && <Texts texts={preview.texts} leaks={leaks} onReplace={(more) => setSaid((now) => ({ ...now, ...more }))} />}
           {preview && (
             <details class="card publish-out">
               <summary>{t("publish.leaves_ha")}</summary>
