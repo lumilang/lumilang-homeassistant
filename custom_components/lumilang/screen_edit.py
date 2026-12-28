@@ -333,6 +333,8 @@ async def _async_save(hass: HomeAssistant, file: str, text: str, base: str, adde
     folder, old, side_text, side = await _open(hass, file)
     if _digest(old, side_text) != base:
         raise EditError("changed", file)
+    if "\r\n" in old and "\r" not in text:  # a browser's text box gives a Windows file back with bare line ends
+        text = text.replace("\n", "\r\n")
     document = _parse(text)[0]
     sidecar = sidecar_after(hass, old, text, side, added) if _reads(old) else side
     try:

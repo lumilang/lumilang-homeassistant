@@ -253,6 +253,15 @@ async def test_of_two_saves_from_one_state_one_is_refused(hass, house, client):
     assert [isinstance(out, screen_edit.EditError) for out in outcomes].count(True) == 1
 
 
+async def test_a_windows_file_typed_in_the_browser_keeps_its_line_ends(hass, house, client):
+    await screen(hass, TEXT.replace("\n", "\r\n"))
+    opened = (await ws(client, "edit", file="hall.lumi.json"))["result"]
+    typed = {"text": TEXT.replace("Lamp {lamp}", "Light {lamp}"), "added": opened["added"]}
+    assert (await save(client, typed, opened["base"]))["success"]
+    written = (folder(hass) / "hall.lumi.json").read_bytes()
+    assert b"Light" in written and written.count(b"\n") == written.count(b"\r\n")
+
+
 def test_the_versions_kept_are_bounded(tmp_path):
     (tmp_path / "a.lumi.json").write_text("{}")
     for _ in range(screen_edit.KEPT + 3):
