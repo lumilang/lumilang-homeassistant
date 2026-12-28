@@ -1,7 +1,7 @@
 /* How a LumiLang document nests: its node trees, the scope each node sees and
  * every expression in it with the context that decides what it may read.
  * Shared by lumilangcheck.js and tools/lumilang-lsp, over a parsed document; a
- * half-typed one is walked as far as it goes. @req WEB-12 */
+ * half-typed one is walked as far as it goes. */
 import { EXPR_CONTEXTS, ruleNames } from "./lumiexpr.js";
 
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -98,7 +98,7 @@ export function nodeSegs(path) {
   return out;
 }
 
-/** A position's coordinates by name: [x, y], {x, y} or {radius, angle}. @req UI-50 */
+/** A position's coordinates by name: [x, y], {x, y} or {radius, angle}. */
 export function positionCoords(item) {
   if (Array.isArray(item)) return Object.fromEntries(item.slice(0, 2).map((c, j) => [["x", "y"][j], c]));
   if (isObj(item) && !("repeat" in item)) {

@@ -4,7 +4,7 @@
  * Each written node's source is kept, so a finding lands where it was
  * written. A component's own `classes` are written into the document's as
  * `<component>.<name>`, and a `class` inside its body names them first.
- * Shared by lumilangcheck.js and tools/lumilang-lsp. @req UI-58 @req UI-69 */
+ * Shared by lumilangcheck.js and tools/lumilang-lsp. */
 
 export const MAX_DEPTH = 8;
 export const PREFIX_MAX = 96;

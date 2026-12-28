@@ -3,7 +3,7 @@
  * `style.when`), and the panel reads `style` alone. A node's own key beats its classes, and the `style` is the last
  * class, so the move changes no pixel. Snake_case input is read as its kebab-case word, with a note. `styleToNode` is the reverse, for `lumilangcheck --fix`.
  * A key that is a node property of some kind (width, gap, padding, from, to, tint ...) stays where it is: it is
- * already the node's own, and a kind that lacks it is refused as before. @req FMT-25 */
+ * already the node's own, and a kind that lacks it is refused as before. */
 import { lumilangSchema } from "#data";
 import { nodeSegs, walkBodies, walkDoc } from "./lumilangwalk.js";
 

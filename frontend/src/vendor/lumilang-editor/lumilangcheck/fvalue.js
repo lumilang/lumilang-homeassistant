@@ -4,7 +4,7 @@
  * precision arithmetic (fnumber.js, a mirror of lumilang_value_number.inc, bit for bit). A departure from the C is a bug
  * here; test_value_v5.mjs holds both to the engine's corpus and a probe recorded from its compiler.
  * `has(key)` and a unary `!` are the owner's additions to the engine's grammar.
- * @req FMT-29 @req UI-142 */
+ * */
 import { BINARY, UNARY, clamp, floatBits, floatOf, formatNumber, hold, map, millimetres, numberOfDigits } from "./fnumber.js";
 
 /** The engine's caps (lumilang_value.inc): program bytes, source bytes, stack, texts an evaluation names, distinct keys, quoted levels, expression depth. */

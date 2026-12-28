@@ -1,4 +1,4 @@
-/* Colour tokens as theme.py derives them, and contrast as theme.py grades it. @req WEB-12 */
+/* Colour tokens as theme.py derives them, and contrast as theme.py grades it. */
 import { DiagnosticSeverity } from "vscode-languageserver";
 import { lumilangSchema } from "@lumilang/check";
 import TOKENS from "./tokens.js";

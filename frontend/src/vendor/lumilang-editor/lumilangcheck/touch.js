@@ -1,6 +1,6 @@
 /* TOUCH.md rules 1 and 3 on what a document states without drawing it: a touch area (the box grown by the engine's or
  * the stated pad) under the floor, and tap targets a stated gap or `at` puts too close. Percent, `fill`, hugging text
- * and scrolling are laid out by the renderer and left to it (its checks use touch.json's numbers too). @req UI-2 */
+ * and scrolling are laid out by the renderer and left to it (its checks use touch.json's numbers too). */
 import { classConditions, walkDoc } from "./lumilangwalk.js";
 import { touchData } from "#data";
 
