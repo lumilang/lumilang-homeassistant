@@ -1,6 +1,6 @@
 """Sharing an assistant's version (HA-30, CLD-66, CLD-69) and editing one (assist/save, assist/check): no entity id,
-address or secret leaves, a lineage's second share is a version, a link or listing is a submission the person approves on the website,
-and the bearer goes only to the account's own service."""
+address or secret leaves, a lineage's second share is a version, a link or listing is a submission the person approves
+on the website, and the bearer goes only to the account's own service."""
 
 from __future__ import annotations
 
