@@ -66,3 +66,12 @@ which is committed; CI rebuilds it and fails on any difference.
 cd frontend && npm ci --include=dev && npm run check && npm test && npm run build
 npm run dev   # the page on a test house with a mock API: ?seed ?dark ?lang=de
 ```
+
+## Imported screens
+
+A screen imported from a file, or kept from an assistant, stays a LumiLang file in `lumilang/screens/`; *Edit* on its
+card or on its panel changes that file (`screen_edit.py`). A change is spliced into the JSON or XML text
+(`screen_text.py`), so keys the editor does not know, comments in XML and the layout stay as written. An added device
+gets its value and its allowed button in the sidecar, as *Connect a screen* keeps them. Each save, and each connect
+over an existing file, first keeps the pair in `lumilang/screens/.history/<file>/` (the newest 20). Store designs are
+pinned to their version and are not edited.

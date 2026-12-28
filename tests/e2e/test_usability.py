@@ -467,3 +467,94 @@ def test_e09_change_design_says_what_each_choice_holds(stack, ha, chrome, glass,
         assert "Coffee" in choice.inner_text()
     finally:
         page.context.close()
+
+
+# Editing a screen that was imported (HA-150).
+
+HALLWAY = ROOT / "tests" / "usability" / "hallway.lumi.json"
+
+
+def _shot(page: Page, name: str) -> None:
+    """A picture of what the person sees, where USABILITY_SHOTS names a folder."""
+    if folder := os.environ.get("USABILITY_SHOTS"):
+        page.screenshot(path=f"{folder}/{name}.png")
+
+
+@pytest.fixture(scope="module")
+def hallway(stack, ha, chrome, glass) -> Iterator[ChromePanel]:  # noqa: F811
+    """A screen with a clock and one button, imported from its file and connected in the sheet."""
+    page = _home(chrome, stack)
+    try:
+        page.get_by_role("button", name="Import from file").click()
+        page.locator("#df-imp-file").set_input_files(str(HALLWAY))
+        page.get_by_role("button", name="Import", exact=True).click()
+        page.get_by_role("dialog").get_by_text("What the screen needs").wait_for()
+        _connect(page, ha, glass, {}, {"coffee.toggle": "switch.coffee.toggle"})
+        wait_for(lambda: glass.doc.get("id") == "hallway", "the hallway screen on the panel", 30)
+    finally:
+        page.context.close()
+    yield glass
+
+
+def _edit(page: Page, ha, glass):
+    """From the panel's row on the Displays page into the screen's editor."""
+    row = page.locator(".prow2", has_text=_name(ha, glass))
+    row.get_by_role("button", name="Edit", exact=True).click()
+    sheet = page.get_by_role("dialog")
+    sheet.locator("[data-parts]").wait_for()
+    return sheet
+
+
+def _ids(glass) -> list[str]:
+    return [n.get("id") for n in glass.doc["root"]["children"]]
+
+
+def test_s08i_a_device_is_added_to_an_imported_screen(stack, ha, chrome, hallway):  # noqa: F811
+    ha.call("input_boolean.turn_off", entity_id="input_boolean.hall")
+    page = _home(chrome, stack)
+    try:
+        sheet = _edit(page, ha, hallway)
+        sheet.locator("input[type=search]").fill("input_boolean.hall")
+        sheet.locator("[data-devices] button", has_text="input_boolean.hall").click()
+        sheet.get_by_role("textbox", name="{hall}").wait_for()
+        page.wait_for_timeout(2000)  # the preview is drawn
+        _shot(page, "s08i-added")
+        assert "hall" not in _ids(hallway), "nothing reaches the panel before Save"
+        sheet.get_by_role("button", name="Allow 1 button and save").click()
+        wait_for(lambda: "hall" in _ids(hallway), "the new button on the panel", 30)
+        wait_for(lambda: hallway.state.get("hall") == "off", "its state")
+        assert _ids(hallway)[:3] == ["time", "greeting", "coffee"]
+        page.wait_for_timeout(1000)
+        hallway.command("tap hall")
+        wait_for(lambda: _toggle(ha, "input_boolean.hall") == "on", "the input boolean on")
+        wait_for(lambda: hallway.state.get("hall") == "on", "the new state on the panel")
+        _shot(hallway.page, "s08i-panel")
+    finally:
+        page.context.close()
+
+
+def test_s09i_the_clock_is_removed_from_an_imported_screen_and_can_be_put_back(stack, ha, chrome, hallway):  # noqa: F811
+    page = _home(chrome, stack)
+    try:
+        sheet = _edit(page, ha, hallway)
+        _shot(page, "s09i-before")
+        sheet.get_by_role("button", name="Remove Clock").click()
+        sheet.get_by_role("button", name="Remove Clock").wait_for(state="detached")
+        sheet.get_by_role("button", name="Undo").click()
+        sheet.get_by_role("button", name="Remove Clock").click()
+        sheet.get_by_role("button", name="Remove Clock").wait_for(state="detached")
+        page.wait_for_timeout(2000)
+        _shot(page, "s09i-removed")
+        sheet.get_by_role("button", name="Save", exact=True).click()
+        wait_for(lambda: "time" not in _ids(hallway), "no clock on the panel", 30)
+        assert "{g.time" not in json.dumps(hallway.doc)  # nothing shows the time any more
+        assert "coffee" in _ids(hallway)
+        _shot(hallway.page, "s09i-panel")
+        sheet.locator("[data-versions] li").first.get_by_role("button", name="Restore").click()
+        wait_for(lambda: "time" in _ids(hallway), "the clock put back", 30)
+        _shot(page, "s09i-restored")
+        sheet.get_by_role("tab", name="Code").click()
+        page.wait_for_timeout(1500)
+        _shot(page, "code-tab")
+    finally:
+        page.context.close()

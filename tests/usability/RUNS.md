@@ -105,3 +105,10 @@ release (CI runs the source tree on it).
 Friction met following the method from a clean clone: a Debian `mosquitto` could not read the harness's config under
 `/tmp` until a copy of the binary stood earlier on `PATH`; a run whose setup failed looked like six expected failures,
 which is why `run` now records nothing from such a run.
+
+## Run 6: editing an imported screen (2026-12-28, the branch adding HA-150's editor, informed, automated)
+
+`scripts/usability.py`, Home Assistant 2026.9.4. S8i and S9i pass as browser tests: from the panel's row, Edit, one
+device added (it shows and switches it), the clock removed and put back. The maker looked at the pictures; **not fresh
+eyes**, so whether a person finds Edit, and reads the parts list right, is not tested. Seen: the preview draws the time
+of a screen's own clock as ":" (the Connect sheet's preview did too: the test screen did not declare the time in `globals`, which it now does).
