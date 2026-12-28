@@ -8,6 +8,7 @@ import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { thumbScale } from "../editor/Glass";
 import { boardById } from "../model/boards";
+import { reachable } from "../model/panels";
 import { RenderedThumb, useDrawInfo } from "../setup/draw";
 
 /** "just now", "12 min ago", "at 14:02", or a date: when something was last heard. */
@@ -141,13 +142,16 @@ export function ChangeDesign({ panel, designs, onClose, onPick, onConnect }: { p
   const board = boardById(boards, panel.board);
   // Only a panel that is on can answer: one that is off gets the screen when it is back, without a wait that ends in "not confirmed".
   const wait = panel.status === "online";
+  // A browser panel that is open nowhere has nobody to look at it: the dialog says so, offers to open it and stays.
+  const closed = !!panel.virtual && !reachable(panel);
   const show = async (id: string, put: () => Promise<unknown>) => {
     if (busy !== null) return;
     setBusy(id);
     setErr(null);
     try {
       await put();
-      onClose();
+      if (closed) setBusy(null);
+      else onClose();
     } catch (e: any) {
       if (e instanceof NoReport) {
         toast(t("panel.pick_no_report", { panel: panel.name }));
@@ -168,6 +172,13 @@ export function ChangeDesign({ panel, designs, onClose, onPick, onConnect }: { p
   return (
     <Dialog title={title} onClose={onClose}>
       <p class="muted" style={{ marginTop: 0 }}>{t("panel.pick_body", { panel: panel.name })}</p>
+      {closed && (
+        <div class="alert warn" role="status" style={{ marginBottom: 12, alignItems: "center" }}>
+          <Icon name="alert-circle-outline" />
+          <span class="grow">{t("panel.pick_closed", { panel: panel.name })}</span>
+          <a class="btn text" href={`?panel=${encodeURIComponent(panel.panel_id)}`} target="_blank" rel="noreferrer">{t("panel.open")}</a>
+        </div>
+      )}
       {err && <div class="alert err" role="alert" style={{ marginBottom: 12 }}><Icon name="alert-circle-outline" /><span class="grow">{t("panel.pick_failed", { panel: panel.name, reason: err })}</span></div>}
       <div class="findings" role="listbox" aria-label={title} aria-busy={busy !== null}>
         {roomName || !panel.device_id ? (

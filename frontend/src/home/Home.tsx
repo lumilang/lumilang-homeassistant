@@ -192,7 +192,7 @@ export function Home() {
       {copyInto && <CopyLayoutDialog design={copyInto} designs={designs} onClose={() => setCopyInto(null)} />}
       {showOn && <ShowOnPanels design={showOn} panels={panels} onClose={() => setShowOn(null)} />}
       {showFile && <ShowFileOnPanels file={showFile} panels={panels} onPanels={setPanels} onClose={() => setShowFile(null)} />}
-      {change && <ChangeDesign panel={change} designs={designs} onClose={() => setChange(null)}
+      {change && <ChangeDesign panel={panels.find((p) => p.panel_id === change.panel_id) ?? change} designs={designs} onClose={() => setChange(null)}
         onPick={() => { setChange(null); setPicker({ panel_id: change.panel_id, area_id: change.area_id ?? null }); }}
         onConnect={api.connectCheck ? (file) => { setChange(null); setConnecting({ file, panel_id: change.panel_id }); } : undefined} />}
       {del && (

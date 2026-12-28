@@ -28,11 +28,6 @@ PHONE = {"width": 390, "height": 844}
 MANIFEST = ROOT / "custom_components" / "lumilang" / "manifest.json"
 
 
-def open_fault(reason: str):
-    """A fault the records name that is still in main."""
-    return pytest.mark.xfail(strict=True, reason=reason, raises=AssertionError)
-
-
 def _home(browser: Browser, stack, path: str = "/lumilang", view: dict | None = None) -> Page:
     page = open_page(browser, stack, path)
     page.set_viewport_size(view or DESK)
@@ -193,17 +188,15 @@ def test_s15_unlocking_asks_on_the_panel_first(ha, connected):
     wait_for(lambda: connected.doc.get("id") == "lounge", "the screen back", 30)
 
 
-@open_fault("S16: an imported screen says nothing when its device is unavailable (HA-11)")
 def test_s16_an_unavailable_device_is_named_as_such_on_the_panel(ha, connected):
     try:
         ha.rest(
             "POST", "/api/states/light.kitchen", {"state": "unavailable", "attributes": {"friendly_name": "Kitchen"}}
         )
-        time.sleep(3)
-        sent = json.dumps([connected.doc, connected.state], ensure_ascii=False).lower()
-        assert "unavailable" in sent
+        wait_for(lambda: "Kitchen: Unavailable" in json.dumps(connected.doc), "the panel naming it", 15)
     finally:
         ha.call("light.turn_on", entity_id="light.kitchen", brightness=128)
+    wait_for(lambda: "Unavailable" not in json.dumps(connected.doc), "the words gone once it is back", 15)
 
 
 def test_s07_connecting_again_moves_a_button_to_the_new_device(stack, ha, chrome, connected):  # noqa: F811
@@ -227,7 +220,6 @@ def test_s07_connecting_again_moves_a_button_to_the_new_device(stack, ha, chrome
     assert _toggle(ha, "switch.coffee") == "off"
 
 
-@open_fault("found by this run: a press within a moment of choosing saves the value unfitted (a level reads 1 %)")
 def test_s03_a_press_right_after_choosing_still_fits_the_value(stack, ha, chrome, connected):  # noqa: F811
     ha.call("light.turn_on", entity_id="light.kitchen", brightness=128)
     page = _home(chrome, stack)
@@ -386,17 +378,18 @@ def test_s17_connect_works_by_touch_at_phone_width(stack, ha, chrome, glass):  #
 # What the walk through the editor and the Panels page found (tests/usability/RUNS.md, run 1).
 
 
-@open_fault("E1: the empty waiting section stands above the added panels (HA-134)")
 def test_e01_the_panels_page_shows_added_panels_first(stack, ha, chrome, glass):  # noqa: F811
     page = _home(chrome, stack, "/lumilang/panels")
     try:
         page.get_by_text(_name(ha, glass)).wait_for()
-        assert page.locator("h2.sect").first.inner_text().strip().lower() == "added"
+        assert page.locator(".empty-p").count() == 0, "an empty waiting section"
+        headings = [h.strip().lower() for h in page.locator("h2.sect").all_inner_texts()]
+        # A panel another test left waiting stands above the added ones, as HA-134 asks.
+        assert headings[0] == "added" or headings[:2] == ["waiting to be added", "added"], headings
     finally:
         page.context.close()
 
 
-@open_fault("E2: a browser panel nobody has open is not named as such (HA-135)")
 def test_e02_showing_on_a_closed_browser_panel_says_it_is_not_open(stack, ha, chrome, design):  # noqa: F811
     entry_id, panel_id = add_virtual(ha)
     page = None
@@ -413,13 +406,13 @@ def test_e02_showing_on_a_closed_browser_panel_says_it_is_not_open(stack, ha, ch
         page.get_by_role("option", name="Usability closed").click()
         page.wait_for_timeout(2000)
         assert page.get_by_text("not open", exact=False).count() > 0
+        assert page.get_by_role("link", name="Open it").get_attribute("href") == f"?panel={panel_id}"
     finally:
         if page:
             page.context.close()
         ha.rest("DELETE", f"/api/config/config_entries/entry/{entry_id}")
 
 
-@open_fault("E3: the restore offer does not say what differs (HA-136)")
 def test_e03_the_offer_to_restore_unsaved_changes_says_what_differs(stack, ha, chrome, design):  # noqa: F811
     design_id = design("Usability draft", [{"entity": "light.kitchen"}, {"entity": "switch.coffee"}])
     page = _editor(chrome, stack, design_id)
@@ -435,7 +428,6 @@ def test_e03_the_offer_to_restore_unsaved_changes_says_what_differs(stack, ha, c
         page.context.close()
 
 
-@open_fault("E4: each size button carries its own long reason (HA-137)")
 def test_e04_a_layout_without_sizes_gives_the_reason_once(stack, ha, chrome, design):  # noqa: F811
     page = _editor(chrome, stack, design("Usability focus", [{"entity": "light.kitchen"}], layout="focus"))
     try:

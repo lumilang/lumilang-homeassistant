@@ -227,6 +227,15 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   useEffect(askWiring, [askWiring]);
 
   const dirty = !!design && ops.serialize(design) !== saved;
+  /** "Differs: 1 tile removed, display settings." for the offer to restore. */
+  const draftSummary = (d: Design, draft: ops.Content) => {
+    const x = ops.draftDiff(ops.content(d), draft);
+    const parts = [
+      x.added && t("editor.diff_added", { n: x.added }), x.removed && t("editor.diff_removed", { n: x.removed }),
+      x.changed && t("editor.diff_changed", { n: x.changed }), x.moved && t("editor.diff_moved"), x.settings && t("editor.diff_settings"),
+    ].filter(Boolean);
+    return t("editor.diff", { what: parts.join(", ") });
+  };
   // The tab's close asks too; leaving the page without asking (HA's sidebar) keeps the changes for the next open.
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
@@ -1051,7 +1060,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       {restore && (
         <div class="alert" role="status" style={{ margin: "8px 12px 0", alignItems: "center" }}>
           <Icon name="information-outline" />
-          <span class="grow">{t(restore.older ? "editor.draft_older" : "editor.draft", { time: restore.at ? new Date(restore.at).toLocaleString() : "?" })}</span>
+          <span class="grow">{t(restore.older ? "editor.draft_older" : "editor.draft", { time: restore.at ? new Date(restore.at).toLocaleString() : "?" })}{" "}{draftSummary(design, restore.content)}</span>
           <button class="btn text" onClick={() => { setRestore(null); writeDraft(design.id, null); }}>{t("save.discard")}</button>
           <button class="btn" onClick={() => { const c = restore.content; setRestore(null); edit((d) => ops.withContent(d, c)); }}>{t("editor.restore_do")}</button>
         </div>
