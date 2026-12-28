@@ -6,7 +6,7 @@ runs:
     kind: fresh-eyes
     target: "source ca2307c"
     ha: "2026.9.4"
-    note: "S17 was not completed and S19 not tried, so neither is listed."
+    note: "S17 was not completed, S19 not tried and S15 not tried on an imported screen, so none is listed."
     results: {S1: pass, S2: difficult, S3: fail, S4: difficult, S5: fail, S6: pass, S7: difficult, S8: pass, S8i: not possible, S9: pass, S9i: not possible, S10: difficult, S11: fail, S12: pass, S13: pass, S14: pass, S16: difficult, S18: pass}
 
   - id: R3

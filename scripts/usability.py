@@ -22,6 +22,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -233,7 +234,16 @@ def newest_ha() -> str:
     return re.search(r'^NEWEST = "([^"]+)"', (ROOT / "harness" / "stack.py").read_text(), re.M)[1]
 
 
+def native() -> bool:
+    backend = os.environ.get("E2E_BACKEND", "auto")
+    if backend != "auto":
+        return backend == "native"
+    return not shutil.which("docker") or subprocess.run(["docker", "info"], capture_output=True).returncode != 0
+
+
 def run(tag: str | None, ha: str, record: bool) -> int:
+    if not os.environ.get("HASS_BIN_NEWEST") and native():
+        sys.exit("set HASS_BIN_NEWEST: the from-zero run is recorded as the newest Home Assistant")
     chain = load()
     work = Path(tempfile.mkdtemp(prefix="lumilang-usability-"))
     extra = {t for s in chain["scenarios"] for t in s.get("tests") or [] if not t.startswith(f"{BROWSER}::")}
@@ -247,8 +257,6 @@ def run(tag: str | None, ha: str, record: bool) -> int:
     codes = [pytest(work / "e2e.xml", "tests/e2e", [BROWSER, *others], env)]
     if newest := os.environ.get("HASS_BIN_NEWEST"):
         zero["HASS_BIN"] = newest
-    elif os.environ.get("E2E_BACKEND") == "native":
-        sys.exit("set HASS_BIN_NEWEST: the from-zero run is recorded as the newest Home Assistant")
     # One story from an empty Home Assistant, each step on the last one's: the whole file runs.
     codes.append(pytest(work / "zero.xml", "tests/from_zero", ["tests/from_zero"], zero))
     if bad := [name for name in ("e2e", "zero") if broken(work / f"{name}.xml")]:
