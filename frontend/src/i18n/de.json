@@ -863,6 +863,8 @@
   "cai.play": "Tippe solange auf den Bildschirm, um zu spielen.",
   "cai.first": "Das erste Bild deines Assistenten ist da",
   "cai.arrived": "Eine neue Version von deinem Assistenten",
+  "cai.arrived_elsewhere": "Dein Assistent hat eine neue Version gezeichnet.",
+  "cai.watch": "Ansehen",
   "cai.versions": "Versionen",
   "cai.version": "Version {n}",
   "cai.newest": "Neueste",

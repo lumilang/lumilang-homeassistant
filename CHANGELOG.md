@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ## Unreleased
 
 ### Changed
+- What your assistant draws is shown as it lands: from the list of displays its page opens by itself, elsewhere in *Displays* a note offers it, and a panel showing a version follows to the newer one.
 - A display's screen size and type can be changed: the editor's top bar shows the size; pick another panel or your own pixels, density and round. While a panel shows the display, you get a copy in the new size.
 - Screens kept from your assistant, installed ones and screen files are listed under *Displays* with their picture, and *Keep as a screen* links there.
 - New displays are named after their room or what is on them, not "Display"; the dialog for a panel says to pick a design from the list, with each one's picture.

@@ -93,6 +93,8 @@
     "link.how.other": "One step line for other assistants; MCP and Streamable HTTP are protocol names and stay.",
     "cai.prompt": "An example request the person can copy and paste into their assistant; it addresses the assistant, so use the informal form (German: du). {board} is a panel's product name.",
     "cai.play": "Under the panel preview while waiting: the preview runs a small Flappy Bird-like game the person can tap.",
+    "cai.arrived_elsewhere": "A short note at the bottom of any Displays page other than the assistant's own, when the person's assistant drew a new version.",
+    "cai.watch": "The button in that note; it opens the page that shows the version.",
     "cai.version": "A version of the assistant's design in the list; {n} counts from 1 for the oldest.",
     "cai.to_newest": "A button that selects the newest version again after the person picked an older one.",
     "cai.card": "Under the page's title on its card on the Displays home. MCP is a protocol name and stays.",
