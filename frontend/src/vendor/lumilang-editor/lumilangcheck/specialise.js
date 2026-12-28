@@ -8,7 +8,7 @@
  * bound to state, or written as an expression that reads, never folds. Where lumilangcheck refuses the written-out
  * document (a param that reads w, h or a unit inlined as text past 255 bytes or 8 levels), or an instance binds a param
  * to state, the instances stay shared with their folded params and `majors` written. Nothing folds across w/h, state,
- * g.uptime, a unit (mm needs the panel's dpi), fixed()/pad() or rand(). @req FMT-5 */
+ * g.uptime, a unit (mm needs the panel's dpi), fixed()/pad() or rand(). */
 import { lumilangSchema } from "#data";
 import { PLACEMENT, expand, isParamRef } from "./lumilangexpand.js";
 import { REPEAT_COUNT_MAX, check } from "./lumilangcheck.js";

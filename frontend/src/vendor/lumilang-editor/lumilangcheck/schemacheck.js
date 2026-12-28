@@ -6,7 +6,7 @@
  *
  * Used by lumilangcheck.js, tools/lumilang-lsp and docs/verify_validation.mjs.
  *
- * @req WEB-8
+ *
  */
 // A namespace import, not `{ Draft07 }`: json-schema-library has no
 // "exports" map, so a bundler (Vite/Rollup, resolving its real ESM
@@ -29,7 +29,7 @@ const Draft07 = jsonSchemaLibrary.Draft07 || jsonSchemaLibrary.default.Draft07;
 // 18.19 on the real CI runner; `assert` then threw a *different*
 // SyntaxError on node 24, used to verify this fix. init() below takes the
 // already-parsed schema instead, each caller loading it however suits its
-// own environment (@req WEB-8).
+// own environment ().
 let draft = null;
 /* step()'s answers by `$ref` of a parent's `children` items, then by the child's `type`: the `$defs` typeOnly() holds for. */
 let steps = new Map();
@@ -84,7 +84,7 @@ function typeOnly(def, defs) {
  * shipped `at()`, not a hypothetical. `resolveAllOf(nodeValue, schema)`
  * is the library's own call for exactly this - matching `nodeValue.t`
  * against each `if/then` branch and merging in the one that fires - and
- * `at()` below now takes that second step. @req WEB-8
+ * `at()` below now takes that second step.
  *
  * The one thing it does not do is carry a `description` down onto a
  * resolved value schema, so nothing here asks it to: a property's
@@ -209,7 +209,7 @@ export function describe(data, pointer, key) {
  * turns the same oneOf cost from combinatorial-with-depth into genuinely
  * linear-in-node-count: heatpump dropped from 951ms to well under 100ms
  * (verified directly, not assumed - `docs/verify_validation.mjs`).
- * @req WEB-8 */
+ * */
 
 function typeOf(v) {
   if (v === null) return "null";

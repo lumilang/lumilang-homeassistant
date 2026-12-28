@@ -1,4 +1,4 @@
-/* LumiLang XML documents (tools/lumilang-xml) answered by the JSON server's own functions, ranges mapped back. @req WEB-13 */
+/* LumiLang XML documents (tools/lumilang-xml) answered by the JSON server's own functions, ranges mapped back. */
 import { CompletionItemKind, DiagnosticSeverity, MarkupKind } from "vscode-languageserver";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { lumilangSchema } from "@lumilang/check";
@@ -162,7 +162,7 @@ export function elementHover(doc, position) {
   return { contents: { kind: MarkupKind.Markdown, value }, range };
 }
 
-/* A document's `<component name>` elements, by name. @req UI-58 */
+/* A document's `<component name>` elements, by name. */
 function componentEls(root) {
   const els = (root?.kids.find((k) => k.tag === "components")?.kids || []).filter((c) => c.tag === "component");
   return new Map(els.map((c) => [c.attrs.find((a) => a.name === "name")?.value, c]).filter(([n]) => n));
@@ -251,7 +251,7 @@ function schemaSpot(tag, dotted) {
 
 const ptr = (base, segs) => [base, ...segs].join("/");
 
-/* Inside `style="background-color: surface-3; bo|"`: a declaration's dotted name, or the value after its `:`. @req UI-52 */
+/* Inside `style="background-color: surface-3; bo|"`: a declaration's dotted name, or the value after its `:`. */
 function styleComplete(text, off, t, edit) {
   const start = Math.max(t.from, text.lastIndexOf(";", off - 1) + 1);
   const part = text.slice(start, off), colon = part.indexOf(":");
@@ -327,7 +327,7 @@ export function xmlComplete(doc, position, c = {}) {
   if (t.kind === "value" && t.name === "style" && NODE_TYPES.includes(t.tag) && !"{['".includes(text[t.from])) return styleComplete(text, off, t, edit);
   if (t.kind === "value") {
     const segs = t.name.split(".");
-    if (t.name === "src") return Object.keys(c.manifest?.images || {}).map((n) => edit(n, CompletionItemKind.Reference));   // @req UI-60
+    if (t.name === "src") return Object.keys(c.manifest?.images || {}).map((n) => edit(n, CompletionItemKind.Reference));   //
     if (t.name === "class") {
       t.from = Math.max(t.from, text.lastIndexOf(" ", off - 1) + 1);
       return (parseXml(text).root?.kids.find((k) => k.tag === "classes")?.kids || [])

@@ -1,6 +1,6 @@
 /* lumilangcheck's findings placed on the text: a finding's path, property and
  * token name the place, so no message is read. Also the one entry point that
- * checks a JSON document, which lumilang-mcp's `verify` shares. @req WEB-12 */
+ * checks a JSON document, which lumilang-mcp's `verify` shares. */
 import { DiagnosticSeverity } from "vscode-languageserver";
 import { applyEdits, modify, parseTree, printParseErrorCode } from "jsonc-parser";
 import { check, line } from "@lumilang/check";
@@ -122,7 +122,7 @@ function inProperty(c, f, target) {
   return { range: home(c.doc, target) };
 }
 
-/* A style moves between the document's `classes` and a component's: the old entry out, the new one in before `root` / `components`. @req UI-69 */
+/* A style moves between the document's `classes` and a component's: the old entry out, the new one in before `root` / `components`. */
 function moveStyle(c, name, from, to) {
   const def = from.reduce((n, seg) => val(n, seg), c.tree);
   const body = plain(prop(def, name)?.children[1]);

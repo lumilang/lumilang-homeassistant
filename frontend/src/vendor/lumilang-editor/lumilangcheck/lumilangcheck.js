@@ -188,7 +188,7 @@ export function checkMotionModel() {
   return [...checkMotionRoles(), ...checkMotionStillClasses(), ...checkWhileSchema()];
 }
 
-/* The schema's `while` states motion.json's numbers, which are the ones the renderer is held to. @req UI-66 */
+/* The schema's `while` states motion.json's numbers, which are the ones the renderer is held to. */
 function checkWhileSchema() {
   const D = lumilangSchema.$defs, bad = [];
   if (!D.look_duration.anyOf.every((b) => (b.items ?? b).maximum === motionData.ease_cap_ms)) bad.push(`look duration max is not ease_cap_ms (${motionData.ease_cap_ms})`);
@@ -225,7 +225,7 @@ function nodeRepeatCount(node) {
 }
 
 // How many times a node's subtree is built: a repeat's count (0 is none), an
-// `each` its limit (the schema's default 16), else once. @req UI-49 @req UI-66
+// `each` its limit (the schema's default 16), else once.
 function nodeCopies(node) {
   const c = nodeRepeatCount(node);
   if (c !== null) return c;
@@ -308,7 +308,7 @@ function* whenBindings(node) {
   }
 }
 
-/* An `at`'s coordinates that read state. @req UI-55 */
+/* An `at`'s coordinates that read state. */
 function* atBindings(at) {
   for (const [name, c] of Object.entries(positionCoords(at))) {
     const seg = Array.isArray(at) ? ["x", "y"].indexOf(name) : name;
@@ -329,7 +329,7 @@ function* propBindings(k, v) {
   }
 }
 
-/* A `while` entry's condition and a watched `on.change`. @req UI-66 */
+/* A `while` entry's condition and a watched `on.change`. */
 function* whileBindings(node) {
   const sites = (Array.isArray(node.while) ? node.while : []).map((en, i) => [en, `while.${i}`, ["while", i]]);
   const ch = node.on?.change;
@@ -352,7 +352,7 @@ function* classBindings(node) {
   }
 }
 
-/* A group's named values read state like any binding. @req UI-59 */
+/* A group's named values read state like any binding. */
 function* shapesBindings(node) {
   const b = node.type === "shapes" && node.binding && typeof node.binding === "object" ? node.binding : {};
   for (const [name, entry] of Object.entries(b)) {
@@ -482,7 +482,7 @@ const TEXT_PART_KEYS = ["$", "expr", "step", "digits"];
 const RESERVE_FIX = "Give the label a `reserve` text as wide as its longest line", PICK_FIX = "Pick between two words with a pick as the whole text";
 const TEXT_PART_FIX = { min: RESERVE_FIX, max: RESERVE_FIX, ease: "Remove `ease`: a text snaps to its value", then: PICK_FIX, else: PICK_FIX };
 
-/** What is wrong with a `text` list, in the author's terms, or null when it is a list the schema accepts. @req UI-132 */
+/** What is wrong with a `text` list, in the author's terms, or null when it is a list the schema accepts. */
 export function textListFault(list) {
   const fault = (code, what, why, fix) => ({ code, what, why, fix });
   if (!list.length) return fault("text-list-empty", "this text list is empty", "it shows nothing and the document is refused", "Add a string, a `$` or an `expr`, or write a plain string");
@@ -693,7 +693,7 @@ function capabilityRefs(doc, man, path, n, problems) {
   }
 }
 
-// LVGL's colour-format byte by name, for a finding a person reads. @req UI-60
+// LVGL's colour-format byte by name, for a finding a person reads.
 const IMAGE_CF = { 0x07: "I1", 0x08: "I2", 0x09: "I4", 0x0e: "A8", 0x0f: "RGB888", 0x10: "ARGB8888", 0x11: "XRGB8888",
   0x12: "RGB565", 0x14: "RGB565A8" };
 
@@ -737,7 +737,7 @@ function capabilityImage(doc, man, path, n, features, problems) {
     problems.push(err("capability", at, "a class's look turns or scales this image, which uses image_transform, which this panel lacks", "the document is refused", "Drop the look's rotate and scale, or target a panel that has image_transform"));
   }
   if ("tint" in n && cf && cf !== "A8") problems.push(err("image", at, `\`tint\` is set on a ${cf} image`, "only an A8 (alpha-only) image takes a tint", "Convert the image to A8, or drop the tint"));
-  // A bound tint is checked when the state is; a condition names its tokens here. @req UI-60
+  // A bound tint is checked when the state is; a condition names its tokens here.
   const tints = typeof n.tint === "string" ? [n.tint] : [n.tint?.then, n.tint?.else].filter((t) => typeof t === "string");
   for (const t of tints.filter((x) => !x.startsWith("#") && !new Set(man.tokens || []).has(x))) {
     problems.push(err("capability", at, `the tint '${t}' is not a colour in this panel's theme`, "the document is refused", "Use a theme colour name or a #rrggbb value"));
@@ -772,7 +772,7 @@ function gridImages(doc, path, n, problems) {
   }
 }
 
-/* A fill the panel's image was built without: `fill_ramp` for the keys, `fill_pattern` for the conic ramp and every pattern. @req UI-134 */
+/* A fill the panel's image was built without: `fill_ramp` for the keys, `fill_pattern` for the conic ramp and every pattern. */
 function capabilityFill(doc, features, problems) {
   if (!features) return;
   for (const [name, body] of Object.entries(doc.classes || {})) {
@@ -800,7 +800,7 @@ const FILL_PARTS = {
   fill_glow: [(view) => view["fill-glow"] > 0, "`fill-glow`"],
 };
 
-/* A shadow the panel's image was built without: the panel refuses the whole document, so lumilangcheck does too. @req UI-137 */
+/* A shadow the panel's image was built without: the panel refuses the whole document, so lumilangcheck does too. */
 function capabilityShadow(doc, features, problems) {
   if (!features || features.has("shadow")) return;
   const classes = doc.classes || {};
@@ -826,7 +826,7 @@ export function checkCapability(doc, man, problems) {
   for (const [path, n] of walkDoc(doc)) capabilityNode(doc, man, path, n, features, problems);
 }
 
-/** The `icons` block against the device's icon_store (icons.js); `index` a provider's icon list, or null. @req UI-85 */
+/** The `icons` block against the device's icon_store (icons.js); `index` a provider's icon list, or null. */
 export function checkIcons(doc, man, index, problems) {
   for (const { severity, rule, what, why, fix, ...loc } of iconVerdicts(doc, man, index && !(index instanceof Map) ? iconIndex(index) : index)) {
     const place = loc.path ? here(loc.path, loc.property ? { property: loc.property, where: `${loc.path}.${loc.property.join(".")}` } : {}) : {};
@@ -853,7 +853,7 @@ function portWordEnd(spec, ids) {
   return letter === undefined || ids.has(spec) ? null : [spec.slice(0, dot), letter];
 }
 
-/** The refusal of an end that spells its port as a word, or null; its fix names the port alone, since `spec` may carry an instance's prefix the author never wrote. @req UI-37 */
+/** The refusal of an end that spells its port as a word, or null; its fix names the port alone, since `spec` may carry an instance's prefix the author never wrote. */
 function portWordFinding(path, k, spec, ids) {
   const end = portWordEnd(spec, ids);
   return end === null ? null : err("route", here(path, { property: ["route", k] }), `route.${k} '${spec}' spells its port as a word`,
@@ -1005,12 +1005,12 @@ function eachWindow(node, classes = {}) {
 
 /* LVGL pool a records build holds for any document, by pointer width: no widget (a widget is a record in LumiLang's heap).
  * lumilang_budget.inc's LUMILANG_RECORDS_POOL_BYTES and lumilang.h's LUMILANG_POOL_RESERVE, which lumilang/test_lumilangcheck.mjs holds
- * these to. @req CAP-1 */
+ * these to. */
 export const RECORDS_POOL_BYTES = { 4: 928, 8: 1504 };
 export const POOL_RESERVE = 2048;
 /* LVGL pool an `ease` holds while it sweeps, by pointer width: lv_anim_start()'s list node, lv_anim_t with two links and
  * the pool's block header; every one of EASE_SLOTS is kept for any document. lumilang_budget.inc's LUMILANG_EASE_POOL_BYTES.
- * @req CAP-1 @req UI-49 */
+ * */
 export const EASE_POOL_BYTES = { 4: 108, 8: 160 };
 
 const states = (o, key, want) => !!o && (want(o[key]) || Object.values(o.when || {}).some((p) => p && want(p[key])));
@@ -1033,7 +1033,7 @@ function nodeOrClassStates(node, classes, pred) {
 }
 
 /* A page: `hidden: {expr: "KEY != N"}` and no `when`, shown only while KEY is N, so siblings on one KEY with a
- * different N each show one at a time; lumilang_budget.inc's page_of(). @req CAP-1 */
+ * different N each show one at a time; lumilang_budget.inc's page_of(). */
 const PAGE_EXPR = /^ *([A-Za-z_.][A-Za-z0-9_.]*) *!= *(-?\d{1,6}) *$/;
 export function pageOf(node) {
   if (!isObj(node) || "when" in node || node.type === "repeat") return null;
@@ -1071,14 +1071,14 @@ export function countNodes(node) {
 }
 
 /* The pool every load must find free, the same for any document: the records' own blocks, every ease slot sweeping and
- * the reserve. lumilang_budget.inc's LUMILANG_LOAD_POOL_BYTES; the panel refuses a load short of it with F241. @req CAP-1 */
+ * the reserve. lumilang_budget.inc's LUMILANG_LOAD_POOL_BYTES; the panel refuses a load short of it with F241. */
 export const loadPoolBytes = (pointerBytes) => {
   const width = pointerBytes === 8 ? 8 : 4;
   return RECORDS_POOL_BYTES[width] + EASE_SLOTS * EASE_POOL_BYTES[width] + POOL_RESERVE;
 };
 
 /* What is statically knowable of a load: its widgets against the records' limit, and the panel's pool against the fixed
- * figure every load needs. LumiLang's heap is the panel's to refuse as it builds (F110); no document is costed. @req CAP-1 */
+ * figure every load needs. LumiLang's heap is the panel's to refuse as it builds (F110); no document is costed. */
 export function checkBudget(doc, man, problems) {
   const classes = doc.classes || {};
   let nodes = 3 * (doc.layers || []).length;
@@ -1283,7 +1283,7 @@ const NUMBER_KINDS = { kinds: ["number"], text: "a number" };
 const PICTURE_KINDS = { kinds: ["string", "object"], text: "a string or an object" };
 const NUMBER_PROPS = new Set(["width", "height", "value", "rotate", "at.x", "at.y", "at.radius", "at.angle", "hidden", "disabled", "checked"]);
 
-/* A state value of another kind than the place that reads it: the panel reads the place's default and draws that. @req UI-142 */
+/* A state value of another kind than the place that reads it: the panel reads the place's default and draws that. */
 function checkStateKind(at, node, binding, value, problems) {
   const place = binding.prop.replace(/^when\.[^.]+\./, "");
   const holder = binding.property.reduce((object, segment) => object?.[segment], node);
@@ -1321,7 +1321,7 @@ function checkNodeBindings(path, n, eachKey, repeatNames, declared, state, probl
 
 export function checkBindings(doc, state, problems, textReads) {
   const declared = checkReservedNameCollisions(doc, state, problems);
-  /* A class's `while` conditions read state as a node's do. @req UI-66 */
+  /* A class's `while` conditions read state as a node's do. */
   for (const [name, st] of Object.entries(isObj(doc.classes) ? doc.classes : {})) {
     (Array.isArray(st?.while) ? st.while : []).forEach((en, i) => {
       const keys = !isObj(en) ? [] : typeof en.$ === "string" ? [[en.$, null]] : typeof en.expr === "string" ? [...exprNameTokens(en.expr)] : [];
@@ -1629,7 +1629,7 @@ export function checkPercent(doc, problems) {
   }
 }
 
-/* A new document keeps a list's place by its id; without one only by its place in the tree. @req HA-2 */
+/* A new document keeps a list's place by its id; without one only by its place in the tree. */
 export function checkScrollIds(doc, problems) {
   for (const [path, raw] of walkDoc(doc)) {
     const n = patched(doc, raw, null);
@@ -1648,7 +1648,7 @@ const groundOf = (doc, n) => {
 
 /* A cached surface is blitted only while nothing inside it moves: a list scrolling in it never lets it. A glow covers none
  * of its box, so as its own surface its copy lies over the one plain colour under it; over anything else the panel
- * refuses the copy and draws it directly. @req UI-94 @req UI-134 */
+ * refuses the copy and draws it directly. */
 export function checkCache(doc, problems) {
   const cached = [], nodes = new Map();
   for (const [path, raw, scope] of walkDoc(doc)) {
@@ -1715,7 +1715,7 @@ function zeroAlong(own, axis, flow) {
   return own[axis] == null && own[minimum] == null && !(main && own.grow > 0);
 }
 
-/** A slider, bar, scale or arc takes its length from its size alone: left out, it draws nothing and says nothing. The finding is on the node: the key it lacks is not there to point at. @req UI-7 */
+/** A slider, bar, scale or arc takes its length from its size alone: left out, it draws nothing and says nothing. The finding is on the node: the key it lacks is not there to point at. */
 export function checkZeroSize(doc, problems) {
   const axes = { slider: ["width"], bar: ["width"], scale: ["width", "height"], arc: ["width", "height"] };
   function visit(node, path, parent) {
@@ -1746,7 +1746,7 @@ function marginFinding(doc, own, path, parent, sizeClass) {
   return along ? err("margin", here(path, { property: [along] }), `this ${own.type} grows along its ${flow} and has \`${along}\``,
     "its share of the free space leaves no room for it", `Put the margin on a neighbour, or use the ${flow}'s \`gap\``, { ref: "UI-7" }) : null;
 }
-/** A margin where nothing keeps room for it: outside a row, col or grid, or along a growing node's main axis, in any size class. @req UI-7 */
+/** A margin where nothing keeps room for it: outside a row, col or grid, or along a growing node's main axis, in any size class. */
 export function checkMargin(doc, problems) {
   function visit(node, path, parent) {
     if (!isObj(node)) return;
@@ -1792,7 +1792,7 @@ export function checkStableText(doc, problems) {
        * array it names: `here()` can no longer point at one copy, so the new checks below (not the
        * existing number one, left as it was) skip a position `raw.children` does not hold as is. */
       const anchorable = raw.children[i] === kid;
-      if (Array.isArray(t)) {   /* @req UI-132 */
+      if (Array.isArray(t)) {   /* */
         if (anchorable && i !== kids.length - 1 && !held && t.some(isObj)) {
           problems.push(warn("stable-text", at, "this text joins values whose width changes", `the ${pn.type} shifts what is beside it as they change`,
             "Give the label a `width`, or a `reserve`", { ref: "UI-7" }));
@@ -2157,7 +2157,7 @@ function pointIndexReads(shape, path, repeat, problems) {
   }
 }
 
-// @req UI-43
+//
 export function checkPointIndex(doc, problems) {
   const visit = (node, path, repeat, inGroup) => {
     if (!isObj(node)) return;
@@ -2267,7 +2267,7 @@ function checkShapeClasses(doc, path, n, problems) {
   }
   const bodies = [...nodeStyleNames(n)].map((name) => styles[name]).filter(isObj);
   if (n.type !== "box" || !bodies.some((b) => states(b, "fill-glow", (v) => typeof v === "number" && v > 0))) return;
-  const dropped = LIGHT_DROPS.filter((key) => bodies.some((b) => states(b, key, (v) => v !== undefined)));   /* @req UI-134 */
+  const dropped = LIGHT_DROPS.filter((key) => bodies.some((b) => states(b, key, (v) => v !== undefined)));   /* */
   if (dropped.length) {
     problems.push(warn("light", here(path, { property: ["class"] }), `this light's classes set ${dropped.map((k) => `\`${k}\``).join(", ")}`,
       "a light is a soft ellipse in one colour, with no ramp, border, corner or shadow", `Move ${dropped.length > 1 ? "them" : "it"} to a class the light does not name`, { ref: "UI-134" }));
@@ -2277,7 +2277,7 @@ function checkShapeClasses(doc, path, n, problems) {
 /* What a box in a shapes group that states `fill-glow`, a light, does not draw. A corner is not said: the light is the ellipse in its box either way. */
 const LIGHT_DROPS = ["gradient-to", "border-width", ...SHADOW_KEYS];
 
-/** A node's children that are widgets: a group draws its own. @req UI-59 */
+/** A node's children that are widgets: a group draws its own. */
 function widgetChildren(node) {
   return node.type === "shapes" ? [] : node.children || [];
 }
@@ -2341,7 +2341,7 @@ const GROUP_SIZE = { w: "width", h: "height" };
 /* Written group `group` with its binding `from` named `to`, and every `$`, `expr` and "{...}" under it that reads it so,
  * down to a repeat that binds `from` itself; null when a text template mixes it in (no safe rename). */
 /* A written-out point in a group's outer repeat that reads `i` or `total` means the repeat's: it reads the repeat's `as` instead,
- * and a repeat without one is given one. The written value string is changed, token by token. @req UI-43 */
+ * and a repeat without one is given one. The written value string is changed, token by token. */
 function pointIndexFixes(written, found, state) {
   const taken = new Set([...Object.keys(isObj(state) ? state : {}), ...exprNamesOf(written)]);
   for (const finding of found.filter((each) => each.data?.code === "point-index")) {
@@ -2357,7 +2357,7 @@ function pointIndexFixes(written, found, state) {
   }
 }
 
-/* A drag's `emit` means the value it reports, which `on.drag-end` sends on release: it moves there, where nothing else is said. @req UI-57 */
+/* A drag's `emit` means the value it reports, which `on.drag-end` sends on release: it moves there, where nothing else is said. */
 function dragEmitFixes(written, found) {
   for (const finding of found.filter((each) => each.data?.code === "unknown-property" && each.data.name === "emit" && /\/drag\/emit$/.test(each.path ?? ""))) {
     const at = `/${finding.path}`, nodeAt = at.slice(0, -"/drag/emit".length), node = valueAtPointer(written, nodeAt), emit = valueAtPointer(written, at);
@@ -2428,7 +2428,7 @@ function exprNamesOf(written) {
   return names;
 }
 
-function groupRenamed(group, { from, to }) {   // @req UI-31
+function groupRenamed(group, { from, to }) {   //
   let whole = true;
   const rename = (src, points) => scanExpr(src, points).refs.filter((r) => r.name === from && !r.call)
     .reduceRight((text, r) => text.slice(0, r.at) + to + text.slice(r.end), src);
@@ -2453,7 +2453,7 @@ function groupRenamed(group, { from, to }) {   // @req UI-31
   return whole ? renamed : null;
 }
 
-// @req UI-59
+//
 export function checkShapes(doc, problems) {
   for (const [path, n, scope] of walkDoc(doc)) {
     if (n.type === "shapes") {
@@ -2479,7 +2479,7 @@ export function checkShapes(doc, problems) {
         problems.push(err("shapes", here(path, { property: ["binding", name] }), `the binding '${name}' has a name expressions already use`,
           `an expression reads the built-in '${name}', never this binding`, `Rename the binding and what reads it, to '${to}'`, { data: { code: "rule-name-binding", from: name, to } }));
       }
-      for (const name of Object.keys(isObj(n.binding) ? n.binding : {}).filter((k) => Object.hasOwn(GROUP_SIZE, k))) {   // @req UI-31
+      for (const name of Object.keys(isObj(n.binding) ? n.binding : {}).filter((k) => Object.hasOwn(GROUP_SIZE, k))) {   //
         let to = `${GROUP_SIZE[name]}_value`;
         while (Object.hasOwn(n.binding, to)) to += "_";
         problems.push(err("shapes", here(path, { property: ["binding", name] }), `the binding '${name}' has the name of the group's ${GROUP_SIZE[name]}`,
@@ -2498,7 +2498,7 @@ export function checkShapes(doc, problems) {
   }
 }
 
-/* The kinds that read their own bound `opacity`: a shapes child's, not a camera group's item. @req UI-50 */
+/* The kinds that read their own bound `opacity`: a shapes child's, not a camera group's item. */
 const FADING_SHAPES = new Set(["box", "path", "polygon", "line", "label"]);
 
 /* A value that reads: a binding, or a value string before it is read as one. */
@@ -2553,7 +2553,7 @@ function tableKind(node, scope, cameras) {
   return scope.inShapes && node.type !== "shapes" ? `shapes/${node.type}` : node.type;
 }
 
-/** A key the node's kind never reads, set on the node, in its size-class patch, or in a class only such kinds name. @req FMT-24 */
+/** A key the node's kind never reads, set on the node, in its size-class patch, or in a class only such kinds name. */
 export function checkKindKeys(doc, problems) {
   const cameras = new Set(), users = new Map();
   for (const [path, n, scope] of walkDoc(doc)) {
@@ -2596,7 +2596,7 @@ const MOTION_KEYS = { flow: ["kind", "value", "count"], reveal: ["kind"], none: 
 /* A bound value's range on the panel: whole numbers, its fraction cut. */
 const BOUND_SITES = { arc: [["value"]], bar: [["value"]], slider: [["value"]], line: [["needle", "value"], ["motion", "value"], ["poc-trend"]] };
 
-/** A value the panel reads and does nothing with, where the key alone is one its kind reads. @req FMT-24 */
+/** A value the panel reads and does nothing with, where the key alone is one its kind reads. */
 export function checkDeadValues(doc, problems) {
   for (const [path, n] of walkDoc(doc)) {
     const transition = n["transition-property"];
@@ -2621,7 +2621,7 @@ export function checkDeadValues(doc, problems) {
         "it settles nothing", "Give the node `scroll`, or remove `scroll-snap`"));
     }
     const scrolls = "scroll" in n || [...nodeStyleNames(n)].some((name) => isObj(doc.classes?.[name]) && "scroll" in doc.classes[name]);
-    if (("pull" in (n.on || {}) || "refreshing" in n) && (!scrolls || "scroll-snap" in n)) {   // @req UI-207
+    if (("pull" in (n.on || {}) || "refreshing" in n) && (!scrolls || "scroll-snap" in n)) {   //
       problems.push(err("lone-pull", here(path, { property: "refreshing" in n && !("pull" in (n.on || {})) ? ["refreshing"] : ["on", "pull"] }),
         `this ${"pull" in (n.on || {}) ? "on.pull" : "`refreshing`"} is on a node that ${scrolls ? "snaps" : "does not scroll"}`,
         "only a scroller that does not snap is pulled, so the document is refused", "Put it on the scroller of the list, without `scroll-snap`"));
@@ -2679,7 +2679,7 @@ function sceneFaceLevel(k, index) {
 /** A `camera` group holds only 3D items, boxes and labels, within the panel's limits; a 3D item sits in one; a label is
  * placed by `at` outside one, by `position` in one, or lies flat in a solid's face with `lie`; a `hit-items` target
  * names a 3D item and takes a press.
- * @req UI-104 @req UI-136 */
+ * */
 export function checkScene3d(doc, problems) {
   const styles = doc.classes || {}, items = new Set();
   const inner = (kids, path, fn) => (kids || []).forEach((k, i) => { fn(k, `${path}/${i}`); inner(k.children, `${path}/${i}`, fn); });
@@ -2762,7 +2762,7 @@ function hugs(node, parent, axis) {
   return kind === "row" ? axis === "width" : kind === "col" ? axis === "height" : kind === "box" || kind === "shapes";
 }
 
-// @req UI-51
+//
 export function checkAt(doc, problems) {
   const seen = new Map(), kids = new Map();
   function walkA(node, path, parent, inRepeat) {
@@ -2862,7 +2862,7 @@ function paddingPixels(doc, node) {
 }
 
 /* A child placed by a polar `at`: in a box that is not square its radius reads per axis, so a ring of them is an ellipse; a literal radius
- * that puts the child past the box's edge is cut by the box, which clips what it places. @req UI-50 */
+ * that puts the child past the box's edge is cut by the box, which clips what it places. */
 export function checkPolar(doc, manifest, problems) {
   const panel = manifest?.panel?.w > 0 && manifest?.panel?.h > 0 ? [manifest.panel.w, manifest.panel.h] : [null, null];
   const told = new Set();
@@ -2899,7 +2899,7 @@ export function checkPolar(doc, manifest, problems) {
 }
 
 /* A line or polygon outside a shapes group scales its `points` into its own box, which is 24 px square when no size is
- * stated, so the drawing is a speck in the corner (#3712). @req UI-29 */
+ * stated, so the drawing is a speck in the corner (#3712). */
 function checkPointsSize(doc, problems) {
   function visit(node, path, parent, inShapes) {
     if (!isObj(node)) return;
@@ -2931,7 +2931,7 @@ export function checkHExprOne(path, h, problems, inRepeat = false, prop = "heigh
 }
 
 /* A `%` in a bound size is of the parent's content box, read as its own part:
- * inside a function it would not scale with that box. @req UI-55 */
+ * inside a function it would not scale with that box. */
 function checkSizePct(path, prop, src, problems) {
   const calls = [];
   let call = false;
@@ -2948,7 +2948,7 @@ function checkSizePct(path, prop, src, problems) {
 }
 
 /* A `%` or `mm` on a number where the key is already percent of its box: the panel reads it as another number. A shape's
- * `at` reads its group's `w` and `h` in pixels, so a length in mm is one more of them there. @req UI-139 */
+ * `at` reads its group's `w` and `h` in pixels, so a length in mm is one more of them there. */
 function checkNoUnits(site, problems) {
   const key = site.suffix.slice(1);
   const refused = site.kind === "at" && site.scope.inShapes ? /%$/ : /(%|mm)$/;
@@ -3011,7 +3011,7 @@ export function checkExprs(doc, problems) {
     }
     if (site.points) checkPointsExpr(site, problems);
   }
-  /* A class's `while` conditions read state as a node's do. @req UI-66 */
+  /* A class's `while` conditions read state as a node's do. */
   for (const [name, st] of Object.entries(isObj(doc.classes) ? doc.classes : {})) {
     (Array.isArray(st?.while) ? st.while : []).forEach((en, i) => {
       if (isObj(en) && typeof en.expr === "string") {
@@ -3096,7 +3096,7 @@ function lineStyleHas(doc, n, key) {
   return [...names].some((nm) => styles[nm] && typeof styles[nm] === "object" && key in styles[nm]);
 }
 
-// schemacheck.js checks a node's own properties only; $defs/position, restated. @req UI-50
+// schemacheck.js checks a node's own properties only; $defs/position, restated.
 function checkPositionShape(path, i, item, problems) {
   const c = positionCoords(item);
   const cart = "x" in c && "y" in c, polar = "radius" in c && "angle" in c;
@@ -3150,7 +3150,7 @@ function checkFillColor(doc, problems) {
   }
 }
 
-// @req UI-50
+//
 function checkShapeSize(doc, problems) {
   for (const [path, n] of walkDoc(doc)) {
     if (!SHAPES.includes(n.type)) continue;
@@ -3162,7 +3162,7 @@ function checkShapeSize(doc, problems) {
   }
 }
 
-/* Decimals in a position: two at most, and a plain number says what `{"expr": "13.5"}` would. @req UI-50 @req UI-51 */
+/* Decimals in a position: two at most, and a plain number says what `{"expr": "13.5"}` would. */
 const PLAIN_NUMBER = /^\s*(\d+(?:\.\d+)?)\s*$/;
 const decimals = (v) => { const m = /\.(\d+)(?:e|$)/i.exec(String(v)); return m ? m[1].length : 0; };
 
@@ -3193,7 +3193,7 @@ function checkCoordNumbers(doc, problems) {
 }
 
 /* A `path`'s commands, as the panel's reader takes them (lumilang_path.inc): absolute M, L, C and Z, numbers the format's
- * decimals (no exponent, at most nine decimals, within int32 unscaled), spaces or commas between; pairs after an M are lines. `{commands, contours, points}` or `{error, at}`. @req UI-59 */
+ * decimals (no exponent, at most nine decimals, within int32 unscaled), spaces or commas between; pairs after an M are lines. `{commands, contours, points}` or `{error, at}`. */
 export const PATH_COMMANDS_MAX = 255;
 const PATH_ARGS = { M: 2, L: 2, C: 6, Z: 0 };
 export function parsePathData(d) {
@@ -3227,7 +3227,7 @@ export function parsePathData(d) {
   return { commands, contours, points };
 }
 
-/* A `path`: its `d` read as the panel reads it, its command budget, and `view` a rectangle its points stay near. @req UI-59 */
+/* A `path`: its `d` read as the panel reads it, its command budget, and `view` a rectangle its points stay near. */
 function checkPaths(doc, problems) {
   for (const [path, n] of walkDoc(doc)) {
     if (n.type !== "path" || typeof n.d !== "string") continue;
@@ -3359,7 +3359,7 @@ function convexLiteral(points) {
   return true;
 }
 
-/** A shadow only where the engine draws one, and every form it leaves out named. @req UI-137 */
+/** A shadow only where the engine draws one, and every form it leaves out named. */
 export function checkShadow(doc, problems) {
   const classes = doc.classes || {};
   for (const [path, n] of walkDoc(doc)) {
@@ -3449,7 +3449,7 @@ function panelsNamed(keys) {
   return `${[...new Set(named)].sort().join(", ").replace(/, ([^,]*)$/, " and $1")} panels`;
 }
 
-/** A shadow or glow past the box its parent clips it to ends in a straight line: said, with the edge, the px and the classes. @req UI-189 */
+/** A shadow or glow past the box its parent clips it to ends in a straight line: said, with the edge, the px and the classes. */
 export function checkShadowClip(doc, problems) {
   const visit = (node, path, parent, depth) => {
     if (!isObj(node)) return;
@@ -3508,7 +3508,7 @@ function easeSlots(keys, parent, mult) {
   return null;
 }
 
-// @req UI-49
+//
 export function checkEase(doc, problems) {
   const found = [];
   let slots = 0;
@@ -3584,7 +3584,7 @@ function checkDragParts(path, drag, problems) {
   checkDragGesture(path, drag, problems);
 }
 
-/* The least interval of `throttle` and `debounce`, the panel's DRAG_CLOCK_FLOOR_MS: SPEC "Change reports". @req UI-91 */
+/* The least interval of `throttle` and `debounce`, the panel's DRAG_CLOCK_FLOOR_MS: SPEC "Change reports". */
 const DRAG_CLOCK_FLOOR_MS = 100;
 
 /* A drag's `on.change`: it emits, on one clock, in a form the panel reads, and `on.drag` is not reported beside it; a watched key's motion takes no clock. */
@@ -3605,7 +3605,7 @@ function checkDragChange(path, on, problems) {
   }
 }
 
-/* `rest` and `threshold` inside the part's range, `rest` only where a spring reads it, one threshold a drag. @req UI-91 */
+/* `rest` and `threshold` inside the part's range, `rest` only where a spring reads it, one threshold a drag. */
 function checkDragRelease(path, drag, problems) {
   const parts = DRAG_PARTS.filter((p) => isObj(drag[p]));
   for (const part of parts) {
@@ -3627,7 +3627,7 @@ const mmOf = (v) => (typeof v === "string" ? parseFloat(v) : null);
 /* The keys only a circled angle reads, as a knob's drag states them: none of them does anything there. */
 const ringKeys = (drag) => [["mode", drag.mode], ["zone.ring", drag.zone?.ring], ...["min-radius", "max-radius"].map((key) => [key, drag[key]]), ...["min-angle", "max-angle", "direction"].map((key) => [key, drag.angle[key]])].filter(([, value]) => value !== undefined).map(([key]) => `\`${key}\``);
 
-/* An angle part is a knob, moved by the finger's height, unless it circles or a radius part is beside it. @req UI-68 */
+/* An angle part is a knob, moved by the finger's height, unless it circles or a radius part is beside it. */
 function checkDragGesture(path, drag, problems) {
   if (!isObj(drag.angle)) return;
   const at = here(path, { property: ["drag", "angle"] });
@@ -3663,13 +3663,13 @@ function checkDragZone(path, drag, problems) {
   }
 }
 
-/* A travel is read with no state and divides the finger's way, so it is a literal length above 0. @req UI-68 */
+/* A travel is read with no state and divides the finger's way, so it is a literal length above 0. */
 function checkTravel(at, what, travel, problems) {
   if (typeof travel === "object") problems.push(err("drag", at, `${what}'s \`travel\` is an expression`, "the panel reads a travel with no state, so it would use the default", "Write a length such as `40mm`", { ref: "UI-68" }));
   else if (parseFloat(travel) === 0) problems.push(err("drag", at, `${what}'s \`travel\` is 0`, "no finger movement could set the value", "Write a length above 0, or remove `travel`", { ref: "UI-68" }));
 }
 
-/* `bind` is a one-part drag on the control's own axis, so a drag's limits hold it, and it replaces `value`. @req UI-57 */
+/* `bind` is a one-part drag on the control's own axis, so a drag's limits hold it, and it replaces `value`. */
 function checkBind(path, n, scope, problems) {
   const at = here(path, { property: ["bind"] });
   if ("value" in n) problems.push(err("bind", at, "this control has both `bind` and `value`", "`bind` already reads the key, so one of them would be ignored", "Keep `bind`, or remove it for a read-only gauge"));
@@ -3686,7 +3686,7 @@ function checkBind(path, n, scope, problems) {
 }
 
 /* A drag's own events are emits; a tap beside it is refused in v1, a change only as the drag's own on.change (UI-140), and so is a hold beside a drag
- * that takes the press as it lands, and any report from one whose value is put back on release or that has no part to report. @req UI-91 */
+ * that takes the press as it lands, and any report from one whose value is put back on release or that has no part to report. */
 function checkDragEvents(path, n, problems) {
   const on = n.on || {};
   checkDragChange(path, on, problems);
@@ -3799,7 +3799,7 @@ export function countPatchEntries(node, classes, shapes = new Map()) {
 const CLASS_SETS = [[], ["round"]].flatMap((shape) => [["compact"], ["regular"], ["regular", "wide"], ["compact", "wide"]]
   .flatMap((size) => [["portrait"], ["landscape"]].map((o) => [...shape, ...size, ...o])));
 
-/* A screen built again on every state change: a look on a state key rides each build instead of a patch. @req UI-66 */
+/* A screen built again on every state change: a look on a state key rides each build instead of a patch. */
 function checkRebuiltLooks(doc, problems, why) {
   const watched = (n) => isObj(n.on?.change) && ("$" in n.on.change || "expr" in n.on.change);
   const used = new Set([...walkDoc(doc)].flatMap(([, n]) => styleNames(n.class)));
@@ -3811,7 +3811,7 @@ function checkRebuiltLooks(doc, problems, why) {
     "its state looks carry over smoothly, but each change costs a full build", "Nothing to do unless changes come often; then drop the list or layers", { ref: "UI-66" }));
 }
 
-/* The most a build records, every state-hidden node counted as shown. @req UI-57 */
+/* The most a build records, every state-hidden node counted as shown. */
 export function checkFastPatch(doc, problems) {
   const why = [[...walkDoc(doc)].some(([, n]) => "each" in n) && "an `each` list", (doc.layers || []).length && "`layers`"];
   if (why.some(Boolean)) {
@@ -3842,7 +3842,7 @@ export function checkTouch(doc, man, problems) {
   if (more > 0) problems.push(info("touch-more", { where: null }, `${more} more touch findings are not listed`, "they have the same cause", "Fix these, then check again"));
 }
 
-/* A hit shape needs a press to shape, no grab pad beside it, and pieces the panel will build. @req UI-88 */
+/* A hit shape needs a press to shape, no grab pad beside it, and pieces the panel will build. */
 export function checkHit(doc, problems) {
   for (const [path, n] of walkDoc(doc)) {
     if (!("hit" in n)) continue;
@@ -3889,7 +3889,7 @@ export function checkSystemVerbs(doc, man, problems) {
   }
 }
 
-// @req UI-57
+//
 export function checkDrag(doc, man, problems) {
   const drags = [];
   const unpatched = (doc.layers || []).length > 0 || [...walkDoc(doc)].some(([, n]) => "each" in n);
@@ -3990,7 +3990,7 @@ function gateMap(doc, cls) {
 
 /* A `hidden`, or a class picked by state outside a `shapes` group, that reads a key a finger writes while it is down
  * flips in place, unless no node around it can be rebuilt alone or the one that would be holds the dragged node:
- * then the screen holds still until release. A `while` look shows, hides and recolours in place. @req UI-91 */
+ * then the screen holds still until release. A `while` look shows, hides and recolours in place. */
 function checkFingerHidden(doc, problems) {
   const writers = new Map();
   for (const [path, n] of walkDoc(doc)) {
@@ -4189,13 +4189,13 @@ export function checkWhileShape(doc, problems) {
 
 // --- reaction (FMT-16) --------------------------------------------------------
 
-/** Every `on` key the schema names, by what starts it; `$`/`expr` or a key missing here makes a watcher. @req FMT-16 */
+/** Every `on` key the schema names, by what starts it; `$`/`expr` or a key missing here makes a watcher. */
 export const TRIGGERS = {
   tap: "input", hold: "input", repeat: "input", change: "input", submit: "input", dismiss: "input", swipe: "input",
   drag: "input", "drag-end": "input", "drag-cancel": "input", threshold: "input", pull: "input",
 };
 
-/** Only an input runs an action: one on a watcher could start itself again. Returns the paths it spoke for. @req FMT-16 */
+/** Only an input runs an action: one on a watcher could start itself again. Returns the paths it spoke for. */
 export function checkReaction(doc, problems) {
   const said = new Set();
   for (const [path, node] of walkDoc(doc)) {
@@ -4480,7 +4480,7 @@ function motionBudget(ctx, display) {
   }
 }
 
-// @req UI-66
+//
 export function checkWhile(doc, problems, man = null) {
   const classes = doc.classes || {};
   for (const [name, st] of Object.entries(classes)) {
@@ -4546,7 +4546,7 @@ function componentUses(doc, root) {
   return out;
 }
 
-/* How many components deep each component's use goes, each definition walked once; `cycle` is the first loop found. @req UI-58 */
+/* How many components deep each component's use goes, each definition walked once; `cycle` is the first loop found. */
 function componentNesting(doc) {
   const depth = new Map(), trail = [], onTrail = new Set();
   let cycle = null;
@@ -4604,7 +4604,7 @@ function* defaultReads(value, key) {
 }
 
 /* A default that reads itself, directly or through other defaults, has no value: the panel reads nothing or refuses the document.
- * A walk on its own stack, as a document writes any number of params. @req UI-58 */
+ * A walk on its own stack, as a document writes any number of params. */
 function checkParamCycles(name, def, problems) {
   const params = isObj(def.params) ? def.params : {};
   const done = new Set(), onTrail = new Set(), trail = [], left = [];
@@ -4703,7 +4703,7 @@ function styleUsers(doc) {
   return users;
 }
 
-/* A component's style read outside it is an error naming the owner; a document style read only by one component, a warning to move it. @req UI-69 */
+/* A component's style read outside it is an error naming the owner; a document style read only by one component, a warning to move it. */
 function checkStyleScope(doc, problems) {
   const owners = new Map();
   for (const [comp, def] of Object.entries(doc.components)) for (const cls of Object.keys(ownClasses(def))) owners.set(cls, [...(owners.get(cls) ?? []), comp]);
@@ -4860,7 +4860,7 @@ function parameterSiteOf(finding, expansion) {
 /* A kind refusal: the schema's general one (a specific one, such as a bare `expr`, says more where it stands) or a state value's. */
 const refusesKind = (found) => found.severity === "error" && (found.rule === "state-kind" || (found.rule === "schema" && !found.data?.code));
 
-/* A refusal at a place a parameter filled is said of the parameter, on the instance that passed it. @req UI-142 */
+/* A refusal at a place a parameter filled is said of the parameter, on the instance that passed it. */
 function blameParameter(placed, original, expansion) {
   const hit = refusesKind(original) ? parameterSiteOf(original, expansion) : null;
   if (!hit || (original.rule === "schema" && hit.rest > 0)) return placed;
@@ -4875,7 +4875,7 @@ function blameParameter(placed, original, expansion) {
     flag ? "Pass true, false or a value string such as {x == 1}" : `Pass a value \`${hit.key}\` takes`, { ref: "UI-142", data: { code: "param-kind" } });
 }
 
-/* A parameter an expression reads as a number, passed as something else: the panel reads 0. @req UI-142 */
+/* A parameter an expression reads as a number, passed as something else: the panel reads 0. */
 function checkMisreads(expansion, problems) {
   const said = new Set();   // a copy of a repeat, or a second read in one expression, says it again
   for (const { from, value } of expansion.misreads) {

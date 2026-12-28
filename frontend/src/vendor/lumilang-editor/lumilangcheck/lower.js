@@ -2,7 +2,7 @@
  * resolved (lumilanglib resolve): a document written for the native kinds stays valid, and the panel builds the same
  * instances a document written as `std.scale_dial`, `std.ticks` or `std.hand` builds. The panel itself knows none of
  * the three: this is the one place they are read. A scale's `majors` and a dial's `steps` (std 2.3) are written here
- * too, for a scale the document writes as a std instance as well. @req UI-31 @req UI-30 @req UI-32 */
+ * too, for a scale the document writes as a std instance as well. */
 
 import { compileValue, evalValue } from "./fvalue.js";
 

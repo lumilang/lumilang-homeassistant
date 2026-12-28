@@ -4,7 +4,7 @@
  * The kernels the engine runs in integers (the square root, log2, 2^x, the CORDIC arctangent, the sine table, the decimal reader
  * and writer) are the same integers here, on BigInt where the engine uses wide words, so a result matches bit for bit.
  * A departure from the C is a bug here; test_value_v5.mjs holds both to the engine's corpus and its probe.
- * @req FMT-30 @req UI-42 */
+ * */
 
 const f = Math.fround;
 const F32 = new Float32Array(1), U32 = new Uint32Array(F32.buffer);

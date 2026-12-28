@@ -1,5 +1,5 @@
 /* The format's words grouped by the role a checker or an editor gives them;
- * every word is names.json's, which test_lumilangcheck.mjs holds. @req FMT-4 @req WEB-12 */
+ * every word is names.json's, which test_lumilangcheck.mjs holds. */
 
 /** The device classes a `when` patch is keyed by. */
 export const DEVICE_CLASSES = ["round", "compact", "regular", "wide", "portrait", "landscape"];

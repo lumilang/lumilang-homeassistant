@@ -1,4 +1,4 @@
-/* The language server's protocol-neutral half; server.js (stdio) and worker.js (browser) pick the pipe. @req WEB-12 */
+/* The language server's protocol-neutral half; server.js (stdio) and worker.js (browser) pick the pipe. */
 import {
   CodeActionKind, CompletionItemKind, DiagnosticSeverity, MarkupKind, SymbolKind,
   TextDocuments, TextDocumentSyncKind,
@@ -56,10 +56,10 @@ function documentNames(path, tree, data, c) {
     return [...Object.keys(c.state || {}), ...bindings];
   }
   if (isStyleRef(path)) return styleNames(path, data, c.libs);
-  if (path[0] === "use" && (path.length === 2 || path[2] === "lib")) {   // @req FMT-5
+  if (path[0] === "use" && (path.length === 2 || path[2] === "lib")) {   //
     return (c.libs || []).flatMap((l) => [`${l.lib}@${l.version.split(".")[0]}`, `${l.lib}@${l.version}`]);
   }
-  if (key === "src") return Object.keys(c.manifest?.images || {});   // @req UI-60
+  if (key === "src") return Object.keys(c.manifest?.images || {});   //
   if (path[path.length - 2] === "route" && (key === "from" || key === "to")) {
     return [...nodes(tree)].map(([n]) => val(n, "id")?.value).filter((v) => typeof v === "string");
   }
@@ -123,7 +123,7 @@ export function hover(doc, position, c = {}) {
   return { contents: { kind: MarkupKind.Markdown, value: parts.join("\n\n---\n\n") }, range: span(doc, loc.previousNode) };
 }
 
-/* A library component's file as a URI, and the span at JSON path `at` in it; its start when unreadable. @req FMT-5 */
+/* A library component's file as a URI, and the span at JSON path `at` in it; its start when unreadable. */
 function inFile(file, at, readText) {
   const uri = /^[a-z][a-z0-9+.-]*:/.test(file) ? file : `file://${encodeURI(file)}`;
   const text = readText(file);
@@ -134,7 +134,7 @@ function inFile(file, at, readText) {
 }
 
 /** textDocument/definition: an instance's `type` or parameter, or a `{"param": …}`, to its declaration,
- * a library component's in its own file. `c.readText(file)` reads one, or returns null. @req UI-58 */
+ * a library component's in its own file. `c.readText(file)` reads one, or returns null. */
 export function definition(doc, position, c = {}) {
   const { loc, tree, data } = context(doc, position);
   const lib = libDefinition(data, loc.path, loc.isAtPropertyKey, c.libs);
@@ -203,7 +203,7 @@ function xmlHover(doc, position, c) {
 }
 
 /** textDocument/formatting: the whole document laid out by @lumilang/format, or no edit
- * when it is formatted already or does not parse. @req WEB-14 */
+ * when it is formatted already or does not parse. */
 export function formatting(doc) {
   const text = doc.getText();
   let out;

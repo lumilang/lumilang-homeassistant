@@ -1,7 +1,7 @@
 /* Components in the editor: an instance's parameters completed and hovered, and
  * go-to-definition from an instance, one of its parameters or a `{"param": …}` to
  * where the component declares it, a library's in its own file (FMT-5). On JSON
- * paths; xml.js maps XML onto them. @req UI-58 @req UI-69 @req FMT-5 */
+ * paths; xml.js maps XML onto them. */
 import { CompletionItemKind, MarkupKind } from "vscode-languageserver";
 import { NODE_TYPES } from "@lumilang/check";
 import { PLACEMENT, componentOf } from "@lumilang/check/lumilangexpand";

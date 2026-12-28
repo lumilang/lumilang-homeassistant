@@ -1,4 +1,4 @@
-/* References nothing defines, definitions nothing references, faint text; state names only once the state is known. @req WEB-12 */
+/* References nothing defines, definitions nothing references, faint text; state names only once the state is known. */
 import { DiagnosticSeverity } from "vscode-languageserver";
 import { findNodeAtLocation } from "jsonc-parser";
 import { lowerValues } from "@lumilang/check";

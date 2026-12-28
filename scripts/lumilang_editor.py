@@ -3,8 +3,9 @@
     python scripts/lumilang_editor.py                                   # check the copy against its pin
     python scripts/lumilang_editor.py --from <lumilang-tools checkout>  # copy from that checkout and re-pin
 
-The files are unchanged copies; PIN.json holds the commit and each file's sha256, written only by --from. lumilang-tools
-is private, so CI checks the hashes, not the source."""
+The files are copies without their `@req` markers, which point into lumilang-tools' register, not this one. PIN.json
+holds the commit and each file's sha256, written only by --from. lumilang-tools is private, so CI checks the hashes,
+not the source."""
 
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -110,7 +112,7 @@ def copy(checkout: Path) -> None:
         old.rmdir() if old.is_dir() else old.unlink()
     for name in FILES:
         (VENDOR / name).parent.mkdir(parents=True, exist_ok=True)
-        (VENDOR / name).write_bytes((checkout / "packages" / name).read_bytes())
+        (VENDOR / name).write_bytes(re.sub(rb" ?@req [A-Z]+-\d+", b"", (checkout / "packages" / name).read_bytes()))
     pin = {"commit": commit, "files": {n: _sha(VENDOR / n) for n in sorted(FILES)}}
     PIN.write_text(json.dumps(pin, indent=2) + "\n")
     print(f"lumilang-editor at lumilang-tools@{commit[:8]}: {len(FILES)} files")

@@ -4,7 +4,7 @@
  * pick with its literal branches, a text list of its keys), so each check that follows keeps its place and its kind
  * rules. `oldValueForms` finds what the panel no longer reads as a value: `$`, `expr`, a compare, a `then`/`else` pick, an
  * options object, a text list; a `$` stays where it is a key the panel writes to (a slider's value, a drag, an `each`, a
- * `binding` array, an image `src`). @req FMT-29 */
+ * `binding` array, an image `src`). */
 import { lumilangSchema, oldFormExceptions } from "#data";
 import { FLAG_KEYS } from "./lumilangwords.js";
 import { compileValue, evalValue, textBytesOf, uptimePeriods } from "./fvalue.js";

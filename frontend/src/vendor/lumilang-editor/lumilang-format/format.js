@@ -1,6 +1,6 @@
 /* LumiLang's formatter, XML and JSON: one implementation behind lumilang-lsp's formatting, the docs
  * editor's Format and the lumilang-format command (cli.js). It changes layout and expression spacing only, and
- * refuses (throws) rather than return text that parses to a different document. @req WEB-14 */
+ * refuses (throws) rather than return text that parses to a different document. */
 import { lexExpr, scanExpr } from "@lumilang/check/lumiexpr";
 import { collapseWhile } from "@lumilang/check/looks";
 import { cssForm, declarations, escAttr, escText, isObject, pairTokens, parseXml, SHAPES, TEXT_CONTENT, valueText, xmlToJson } from "@lumilang/xml";
@@ -156,7 +156,7 @@ function styleValue(v, col) {
 }
 
 /* A `while` attribute's list with each condition written once, as the JSON formatter writes it; the
- * text as written where nothing folds. @req UI-66 */
+ * text as written where nothing folds. */
 function whileValue(v) {
   let list;
   try {
@@ -227,7 +227,7 @@ const canon = (v) => JSON.stringify(v, (k, x) => {
   return isObj(x) ? Object.fromEntries(Object.keys(x).sort().map((y) => [y, x[y]])) : x;
 });
 
-/** `v` with every `while` list's repeated conditions folded, as both formatters write it. @req UI-66 */
+/** `v` with every `while` list's repeated conditions folded, as both formatters write it. */
 export function foldLooks(v) {
   if (Array.isArray(v)) return v.map(foldLooks);
   if (!isObj(v)) return v;

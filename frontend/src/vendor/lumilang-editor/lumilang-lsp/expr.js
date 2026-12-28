@@ -1,6 +1,6 @@
 /* Inside an expression - the braces of a value string (FMT-29), or a kept JSON `expr` string (a group's value with an
  * `ease`): completion, signature help and function words, from lumiexpr.js's lexer and context table and fvalue.js's
- * functions, so a name is offered only where it is bound. @req WEB-12 @req WEB-13 @req FMT-29 */
+ * functions, so a name is offered only where it is bound. */
 import { CompletionItemKind, MarkupKind } from "vscode-languageserver";
 import { getLocation, parse } from "jsonc-parser";
 import { EXPR_FUNC_DOCS, EXPR_RULE_NAMES, isExprFunc, lexExpr } from "@lumilang/check/lumiexpr";
