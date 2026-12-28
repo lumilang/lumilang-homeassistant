@@ -30,10 +30,12 @@ from homeassistant.util.hass_dict import HassKey
 from paho.mqtt.client import topic_matches_sub
 import voluptuous as vol
 
-from . import messages, stamps
+from . import display as displays, messages, stamps
 from .at_home import request_in_home
 from .config_flow import BOARDS, VIRTUAL_ID, parse_announce
 from .const import (
+    CONF_ASK_SIZE,
+    CONF_DISPLAY,
     CONF_TRANSPORT,
     DN_PATCH,
     DOMAIN,
@@ -56,6 +58,8 @@ from .transport import MessageCallback
 BUS: HassKey[VirtualBus] = HassKey(f"{DOMAIN}_virtual")
 PANEL_ID = vol.All(str, vol.Match(r"^[A-Za-z0-9_-]{1,64}$"))
 WS_RESEND = f"{DOMAIN}/panels/resend"
+WS_SIZE = f"{DOMAIN}/virtual/size"
+PIXELS = vol.All(vol.Coerce(int), vol.Range(min=64, max=4096))  # as Configure's custom size takes them
 ERR_NOT_ADDED, ERR_NOT_LOADED = "not_added", "not_loaded"
 MIRROR_GRACE = 3.0  # s for the broker's retained dn/ to arrive before the view falls back to what HA sent
 ERR_ADMIN_ONLY, ERR_NOT_YOURS = "virtual_admin_only", "virtual_not_yours"  # translation keys of the refusals
@@ -266,6 +270,46 @@ def ws_publish(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
     connection.send_result(msg["id"])
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_SIZE,
+        vol.Required("panel_id"): PANEL_ID,
+        vol.Required("size"): vol.Any(
+            None,  # follow the window
+            {
+                vol.Required("w"): PIXELS,
+                vol.Required("h"): PIXELS,
+                vol.Optional("dpi", default=96): vol.All(vol.Coerce(int), vol.Range(min=50, max=600)),
+                vol.Optional("shape", default="rect"): vol.In(displays.SHAPES),
+                vol.Optional("nodes"): vol.All(vol.Coerce(int), vol.Range(min=20, max=1000)),
+                vol.Optional("color"): str,
+                vol.Optional("turns"): bool,  # a device's own screen: held upright it is the same screen turned
+            },
+        ),
+    }
+)
+@callback
+# @req HA-155
+def ws_size(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """How big a browser panel's screen is: the glass HA compiles for, or (None) the window it is in."""
+    panel_id = msg["panel_id"]
+    if refusal := _refusal(hass, panel_id):
+        connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, refusal)
+        return
+    bus = hass.data[BUS]
+    if key := bus.refusal(hass, connection, panel_id):
+        messages.send_error(connection, msg["id"], websocket_api.ERR_UNAUTHORIZED, key, panel_id=panel_id)
+        return
+    bus.claim(connection, panel_id)
+    entry = hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, panel_id)
+    options = {k: v for k, v in entry.options.items() if k != CONF_DISPLAY}
+    if msg["size"] is not None:
+        options[CONF_DISPLAY] = msg["size"]
+    data = {k: v for k, v in entry.data.items() if k != CONF_ASK_SIZE}
+    hass.config_entries.async_update_entry(entry, data=data, options=options)
+    connection.send_result(msg["id"])
+
+
 def mirror_status(panel: Any, source: str = "broker") -> dict[str, Any]:
     """What a live view says until, and besides, what the panel draws (docs/user-journeys.md §6)."""
     health = panel.data.health if isinstance(panel.data.health, dict) else {}
@@ -380,5 +424,5 @@ async def async_setup(hass: HomeAssistant) -> None:
     """The bus and its commands."""
     hass.data[BUS] = VirtualBus(hass)
     await hass.data[BUS].async_load()
-    for command in (ws_connect, ws_publish, ws_mirror, ws_resend):
+    for command in (ws_connect, ws_publish, ws_mirror, ws_resend, ws_size):
         websocket_api.async_register_command(hass, command)

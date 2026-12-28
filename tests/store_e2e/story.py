@@ -445,6 +445,7 @@ class Story:
         menu = self.ha.flow("", {"handler": "lumilang"})
         done = self.ha.flow(f"/{menu['flow_id']}", {"next_step_id": "virtual"})
         self.vp = done["description_placeholders"]["link"].split("panel=")[1]
+        self.ha.ws(type="lumilang/virtual/size", panel_id=self.vp, size=None)  # no size sheet over its tab (HA-155)
         entry = done["result"]["entry_id"]
         for step, key in (("store", "store_url"), ("cloud", "cloud_url")):
             options(self.ha, entry, step, {key: self.hub.url})
@@ -929,8 +930,9 @@ class Story:
             }
 
         def s16() -> dict:
-            ta = dlg().get_by_role("textbox", name="Document")
-            doc = json.loads(ta.input_value())
+            ta = dlg().get_by_role("textbox", name="Document")  # CodeMirror: its text is the view's, not the element's
+            view = "(e.cmTile.view || e.cmTile.root.view)"
+            doc = json.loads(ta.evaluate(f"e => {view}.state.doc.toString()"))
             done = False
 
             def walk(n: Any) -> None:
@@ -949,7 +951,9 @@ class Story:
 
             walk(doc["root"])
             doc["root"].setdefault("children", []).append(label("e2e_temp", read(T_C), "title"))
-            ta.fill(json.dumps(doc, indent=2))
+            change = "{changes: {from: 0, to: v.state.doc.length, insert: t}}"
+            replace = f"(e, t) => {{ const v = {view}; v.dispatch({change}) }}"
+            ta.evaluate(replace, json.dumps(doc, indent=2))
             dlg().get_by_role("button", name="Check").click()
             chk = until(lambda: text(dlg().locator(".doc-check")), 10) or ""
             shot = r.shot(page, "16-edited-checked")
@@ -987,8 +991,8 @@ class Story:
 
         def open_share() -> None:
             A.get_by_role("button", name="Share…").first.click()
-            dlg().get_by_label("Title").wait_for(timeout=15000)
-            dlg().get_by_label("Title").fill(SHARE_TITLE)
+            dlg().get_by_label("Title", exact=True).wait_for(timeout=15000)
+            dlg().get_by_label("Title", exact=True).fill(SHARE_TITLE)
 
         def s18() -> dict:
             open_share()

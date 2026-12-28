@@ -201,5 +201,70 @@
     "review": "machine",
     "by": "claude",
     "date": "2026-10-11"
+  },
+  "size_menu": {
+    "sha": "b782da2bf7f3",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "size_title": {
+    "sha": "d26d10653919",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "size_lead": {
+    "sha": "ad69f2fb0e1b",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "size_screen": {
+    "sha": "1b940bafd703",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "size_window": {
+    "sha": "cf17d4d7d805",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "size_panel": {
+    "sha": "4d397e9d1a66",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "size_custom": {
+    "sha": "494ca78f7374",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "size_width": {
+    "sha": "b3f8f713b7db",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "size_height": {
+    "sha": "fb343686a7ba",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "size_follow": {
+    "sha": "d0a2bf2484f4",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "size_use": {
+    "sha": "c36d819e7bc6",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "size_shown": {
+    "sha": "7da8399634f3",
+    "review": "machine",
+    "by": "claude-opus-5-5"
+  },
+  "size_full": {
+    "sha": "674fe2acd0d5",
+    "review": "machine",
+    "by": "claude-opus-5-5"
   }
 }

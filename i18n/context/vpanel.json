@@ -165,7 +165,20 @@
     "ed_flawed": "Over the sentence, when a drawn card still has a fault after the AI corrected it once.",
     "ed_unchecked": "Over the sentence, when the page could not draw the AI's card to look for faults; nothing is known to be wrong with it.",
     "does_set_temperature_low": "One thing a press can do with a device, in the list after ed_does.",
-    "does_set_temperature_high": "One thing a press can do with a device, in the list after ed_does."
+    "does_set_temperature_high": "One thing a press can do with a device, in the list after ed_does.",
+    "size_menu": "A menu item that opens the size sheet.",
+    "size_title": "The heading of the sheet that asks a browser panel its screen size.",
+    "size_lead": "One or two sentences under that heading.",
+    "size_screen": "A choice in that sheet.",
+    "size_window": "A choice in that sheet.",
+    "size_panel": "A choice in that sheet, followed by a list of the person's panels.",
+    "size_custom": "A choice in that sheet, followed by width and height fields.",
+    "size_width": "The name of the width field.",
+    "size_height": "The name of the height field.",
+    "size_follow": "A choice in that sheet.",
+    "size_use": "The sheet's button.",
+    "size_shown": "A small note over a scaled screen.",
+    "size_full": "A button that goes full screen."
   },
   "placeholders": {
     "app": "another app's name",
@@ -180,6 +193,9 @@
     "what": "a list of words",
     "name": "a device's or an AI's name",
     "n": "a number",
-    "names": "a list of devices' names"
+    "names": "a list of devices' names",
+    "w": "A width in pixels.",
+    "h": "A height in pixels.",
+    "percent": "The zoom, in percent."
   }
 }

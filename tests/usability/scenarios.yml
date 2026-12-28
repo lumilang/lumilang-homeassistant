@@ -386,5 +386,16 @@ scenarios:
     steps: ["With a browser panel added, press Add a display"]
     expected: "The browser panel is offered to pick, as any panel is"
     requirements: [HA-154]
-    run: fresh-eyes
-    note: "Only panels that are not browser tabs are offered (frontend/src/home/BoardPicker.tsx; read in the code)."
+    run: browser
+    tests:
+      - tests/e2e/test_usability.py::test_e12_a_new_display_offers_my_browser_panel
+
+  - id: E14
+    story: US-06
+    title: "A browser panel keeps its size in a window of another size"
+    steps: ["Open a new browser panel and keep the size it proposes", "Make the window smaller, then reload"]
+    expected: "The same screen, scaled to fit, with a note of the zoom; it is not asked again"
+    requirements: [HA-155]
+    run: browser
+    tests:
+      - tests/e2e/test_usability.py::test_e14_a_browser_panel_keeps_its_size_in_a_smaller_window

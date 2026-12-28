@@ -25,6 +25,8 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.lumilang.const import (
     CONF_ANNOUNCE,
+    CONF_ASK_SIZE,
+    CONF_DISPLAY,
     CONF_PANEL_ID,
     CONF_TRANSPORT,
     DOMAIN,
@@ -386,7 +388,7 @@ async def test_removing_is_for_admins(hass, virtual_entry, ws, hass_read_only_ac
 
 # --- who may (#247) -------------------------------------------------------------------------------------------------
 
-OPEN_COMMANDS = {WS_CONNECT, WS_PUBLISH, WS_MIRROR, "lumilang/virtual/bundle"}
+OPEN_COMMANDS = {WS_CONNECT, WS_PUBLISH, WS_MIRROR, "lumilang/virtual/bundle", "lumilang/virtual/size"}
 # A dashboard card is any signed-in user's: what it shows and does is checked by that user's own rights (HA-110).
 CARD_COMMANDS = {"lumilang/card/renderer", "lumilang/card/open", "lumilang/card/press"}
 
@@ -490,3 +492,44 @@ async def test_a_mirror_follows_a_page_the_panel_turned_itself(hass, mqtt_mock, 
     assert json.loads(got["payload"]) == {"page": 2, "~o": "p", "~n": 7}
     with pytest.raises(TimeoutError):  # a tap is not a page
         await asyncio.wait_for(client.receive_json(), 0.2)
+
+
+def _announced(w: int, h: int) -> dict:
+    return {**VIRTUAL, "display": {"w": w, "h": h, "dpi": 96, "shape": "rect"}}
+
+
+async def test_a_browser_panel_keeps_its_stored_size_whatever_its_window(hass, virtual_entry, ws):  # @req HA-155
+    """The stored size is the glass; a device's own screen held upright is that screen turned; None follows again."""
+    client = await ws()
+    await connect(client)
+    panel = virtual_entry.runtime_data
+    await publish(client, "up/announce", _announced(1004, 690), retain=True)
+    assert (panel.display.w, panel.display.h) == (1004, 690)
+    size = {"w": 1280, "h": 800, "turns": True}
+    assert (await call(client, type="lumilang/virtual/size", panel_id=ID, size=size))["success"]
+    assert virtual_entry.options[CONF_DISPLAY] == {**size, "dpi": 96, "shape": "rect"}
+    assert (panel.display.w, panel.display.h) == (1280, 800)  # the window says 1004 x 690: it only scales
+    await publish(client, "up/announce", _announced(800, 1280), retain=True)
+    assert (panel.display.w, panel.display.h) == (800, 1280)  # turned, not another size
+    assert (await call(client, type="lumilang/virtual/size", panel_id=ID, size={"w": 1280, "h": 800}))["success"]
+    assert (panel.display.w, panel.display.h) == (1280, 800)  # a size of one's own does not turn
+    assert (await call(client, type="lumilang/virtual/size", panel_id=ID, size=None))["success"]
+    assert CONF_DISPLAY not in virtual_entry.options
+    assert (panel.display.w, panel.display.h) == (800, 1280)
+    refused = await call(client, type="lumilang/virtual/size", panel_id=ID, size={"w": 1, "h": 800})
+    assert refused["error"]["code"] == "invalid_format"
+
+
+async def test_a_new_browser_panel_is_asked_its_size_once_and_an_old_one_never(hass, virtual_entry, ws):  # @req HA-155
+    client = await ws()
+    made = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "virtual"})
+    await hass.async_block_till_done()
+    new = made["result"]
+    assert new.data[CONF_ASK_SIZE] is True and CONF_ASK_SIZE not in virtual_entry.data
+    asked = await call(client, type="lumilang/virtual/bundle", panel_id=new.unique_id)
+    assert asked["result"]["ask_size"] is True and asked["result"]["size"] is None
+    await call(client, type="lumilang/virtual/size", panel_id=new.unique_id, size=None)
+    asked = await call(client, type="lumilang/virtual/bundle", panel_id=new.unique_id)
+    assert asked["result"]["ask_size"] is False
+    old = await call(client, type="lumilang/virtual/bundle", panel_id=ID)
+    assert old["result"]["ask_size"] is False and old["result"]["size"] is None  # as before the update

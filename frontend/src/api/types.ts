@@ -278,6 +278,8 @@ export interface Panel {
   board: string | null;
   fw?: string | null;
   virtual?: boolean;
+  /** HA knows its glass (stored or announced): false for a browser panel never opened (HA-154). */
+  sized?: boolean;
   /** Removing it revokes its broker login, which restarts the Mosquitto add-on. */
   broker_restart_on_delete?: boolean;
   /** The colour tokens it defines: its own theme contract's, else lumilang-theme's. */

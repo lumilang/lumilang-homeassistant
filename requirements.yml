@@ -965,10 +965,17 @@ requirements:
 
   - id: HA-154
     title: "A new display can be set up for a browser panel the person already has"
-    status: open
+    status: done
     kind: capability
     projects: [ha]
     text: requirements/HA-154.md
+
+  - id: HA-155
+    title: "A browser panel keeps one screen size whatever window shows it"
+    status: done
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-155.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"

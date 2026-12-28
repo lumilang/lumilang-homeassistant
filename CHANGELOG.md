@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+### Changed
+- A browser panel keeps one screen size (HA-155). A new one asks on first open and proposes the full screen of the device; a window of another size shows the screen scaled to fit instead of laying it out again. Browser panels you already have follow their window as before; choose *Screen size…* in the panel's ⋮ menu to fix a size.
+- *Add a display* offers your browser panels too.
+
 ### Added
 - Screens you imported from a file or kept from your assistant can be edited: *Edit* on the display or the panel removes parts (the clock too), renames them, adds a device and opens the screen's code, with preview, undo and earlier versions. Only what you change is changed. Store designs are not edited this way.
 

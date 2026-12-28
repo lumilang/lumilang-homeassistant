@@ -12,7 +12,7 @@ window.customIcons.lumilang = {
 };
 const KEY = "lumilang_panel_id";
 const WS = { connect: "lumilang/virtual/connect", publish: "lumilang/virtual/publish",
-    mirror: "lumilang/virtual/mirror", bundle: "lumilang/virtual/bundle", resend: "lumilang/panels/resend" };
+    mirror: "lumilang/virtual/mirror", bundle: "lumilang/virtual/bundle", resend: "lumilang/panels/resend", size: "lumilang/virtual/size" };
 const FIRST_FRAME_MS = 10000;   // a live view with a screen to show and no frame by then says why it may be
 const PARK_MS = 5 * 60 * 1000;   // a panel whose card is gone stays running this long, for the card that comes back
 const TEXT = fetch(Object.assign(new URL("text.json", import.meta.url), { search: new URL(import.meta.url).search })).then((r) => r.json());   // the module's ?v=: HA serves this folder cached for a month
@@ -197,6 +197,27 @@ export function fitScale(w, h, aw, ah) {
     return whole >= 1 && whole / s >= CRISP_MIN ? whole : s;
 }
 
+/* A browser panel's glass (HA-154): the stored size, a device's own screen turned as the device is held, else the
+ * window it is in. */
+export function glassFor(kept, turns, window_, portrait) {
+    if (!kept) return window_;
+    const swap = turns && portrait !== (kept.h > kept.w);
+    const glass = { w: swap ? kept.h : kept.w, h: swap ? kept.w : kept.h, dpi: kept.dpi, shape: kept.shape };
+    if (kept.color && kept.color !== "rgb565") glass.color = kept.color;
+    return glass;
+}
+
+/* The sizes the sheet proposes: this device's whole screen and this window, within what the renderer takes, their shape
+ * kept. */
+export const MOST_PX = 2400;
+export function sizeOf(w, h) {
+    const k = Math.min(1, MOST_PX / Math.max(w, h));
+    return { w: Math.max(120, Math.round(w * k)), h: Math.max(120, Math.round(h * k)) };
+}
+
+const portraitNow = () => window.screen.orientation?.type?.startsWith("portrait") ?? window.screen.height > window.screen.width;
+const NOTE_MS = 8000;   // how long "Shown at 80 %" stays
+
 const ICON = {
     back: "M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z",
     info: "M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z",
@@ -226,7 +247,7 @@ class Screen extends HTMLElement {
                 border-bottom: 1px solid var(--divider-color, rgba(0,0,0,.12));
                 background: var(--app-header-background-color, var(--primary-background-color, #fafafa));
                 color: var(--app-header-text-color, var(--primary-text-color, #212121)); }
-            .bar[hidden], .alerts:empty, .detail[hidden], .intro[hidden], .menu[hidden], .kebab[hidden], .say:empty, .note:empty, .dev[hidden] { display: none; }
+            .bar[hidden], .alerts:empty, .detail[hidden], .intro[hidden], .menu[hidden], .kebab[hidden], .scaled[hidden], .size[hidden], .say:empty, .note:empty, .dev[hidden] { display: none; }
             .ttl { flex: 1; min-width: 0; margin: 0 8px; }
             h1 { margin: 0; font-size: 20px; font-weight: 400; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
             .sub { display: flex; align-items: center; gap: 6px; font-size: 12px; opacity: .75; min-height: 16px; }
@@ -279,6 +300,19 @@ class Screen extends HTMLElement {
             .menu { position: absolute; top: 52px; right: 8px; z-index: 3; min-width: 220px; padding: 8px 0; border-radius: 8px;
                 background: var(--card-background-color, #fff); color: var(--primary-text-color, #212121); box-shadow: 0 4px 16px rgba(0,0,0,.35); }
             .menu button { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; padding: 12px 16px; cursor: pointer; }
+            :host([kept]) .stage { overflow: hidden; }
+            .scaled { position: absolute; left: 8px; bottom: 8px; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px;
+                min-height: 36px; border-radius: 18px; background: rgba(0,0,0,.7); color: #fff; font-size: 13px; }
+            .scaled .btn { height: 28px; padding: 0 12px; }
+            .size { position: absolute; z-index: 4; left: 8px; right: 8px; bottom: 8px; max-width: 460px; max-height: calc(100% - 16px); overflow: auto;
+                margin: 0 auto; padding: 16px 20px; border-radius: 12px; background: var(--card-background-color, #fff);
+                color: var(--primary-text-color, #212121); box-shadow: 0 4px 24px rgba(0,0,0,.45); font-size: 14px; text-align: left; }
+            .size h2 { margin: 0 0 4px; font-size: 18px; font-weight: 500; }
+            .size p { margin: 0 0 8px; color: var(--secondary-text-color, #727272); }
+            .size label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
+            .size input[type="number"] { width: 84px; }
+            .size input[type="number"], .size select { font: inherit; min-height: 32px; max-width: 100%; }
+            .size .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
             @media (max-width: 600px) { .dev .lbl { display: none; } .dev { width: 40px; padding: 0; border-radius: 50%; } .intro { padding: 16px; } }
         </style>
         <header class="bar" hidden>
@@ -289,7 +323,7 @@ class Screen extends HTMLElement {
         </header>
         <div class="stage"><div class="say"></div><section class="intro" hidden></section><canvas hidden></canvas>
             <button class="icb kebab" type="button" aria-haspopup="menu" aria-expanded="false" hidden>${svg(ICON.dots)}</button>
-            <div class="menu" role="menu" hidden></div></div>
+            <div class="menu" role="menu" hidden></div><div class="scaled" hidden></div><section class="size" role="dialog" hidden></section></div>
         <div class="alerts" role="status"></div><div class="modes" hidden></div><div class="detail" hidden></div>
         <div class="note" role="status"></div>`;
         const $ = (q) => this.shadowRoot.querySelector(q);
@@ -304,6 +338,8 @@ class Screen extends HTMLElement {
         this._intro = $(".intro");
         this._kebab = $(".kebab");
         this._menu = $(".menu");
+        this._scaled = $(".scaled");
+        this._sheet = $(".size");
         $(".back").addEventListener("click", () => this._back());
         $(".info").addEventListener("click", () => this._toggleDetail());
         this._kebab.addEventListener("click", () => this._toggleMenu());
@@ -451,18 +487,51 @@ class Screen extends HTMLElement {
 
     _menuItems() { return []; }
 
-    /* The glass at a whole-number zoom where that wastes little room, else fitted to the stage (live view only). */
+    /* The glass at a whole-number zoom where that wastes little room, else fitted to the stage: the live view, and a
+     * browser panel of a stored size (HA-154). A dashboard card only shrinks it to its width. */
     _fit() {
-        const c = this._canvas;
-        if (this.view !== "live" || c.hidden || !c.width) return;
+        const c = this._canvas, live = this.view === "live", kept = !this.mirrorOf && Boolean(this._info?.size);
+        this.toggleAttribute("kept", kept);
+        if (c.hidden || !c.width) return;
+        if (!live && !kept) {
+            c.style.width = c.style.height = "";
+            this._shrunk(1);
+            return;
+        }
         const st = this._stage, cs = getComputedStyle(st);
         const aw = st.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
         const ah = st.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-        if (aw <= 0 || ah <= 0) return;
-        const k = fitScale(c.width, c.height, aw, ah);
+        if (aw <= 0 || (ah <= 0 && this.view)) return;
+        const k = this.view ? fitScale(c.width, c.height, aw, ah) : Math.min(1, aw / c.width);
         c.style.width = `${Math.round(c.width * k)}px`;
         c.style.height = `${Math.round(c.height * k)}px`;
         c.style.imageRendering = Number.isInteger(k) ? "pixelated" : "auto";
+        if (this.view === "panel") this._shrunk(k);
+    }
+
+    /* The note that the screen is shown at another size than it is, with the way to the whole screen. */
+    _shrunk(k) {
+        const percent = Math.round(k * 100);
+        if (percent === this._percent) return;
+        this._percent = percent;
+        clearTimeout(this._noteTimer);
+        this._scaled.hidden = percent === 100 || !this._strings;
+        if (this._scaled.hidden) return;
+        this._scaled.replaceChildren(Object.assign(document.createElement("span"), { textContent: this._str("size_shown", { percent }) }));
+        if (document.fullscreenEnabled && !document.fullscreenElement) {
+            const b = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: this._str("size_full") });
+            b.addEventListener("click", () => { this.requestFullscreen().catch(() => {}); this._scaled.hidden = true; });
+            this._scaled.append(b);
+        } else this._scaled.style.paddingRight = "12px";
+        this._noteTimer = setTimeout(() => { this._scaled.hidden = true; }, NOTE_MS);
+    }
+
+    /* The bars beside a screen of another shape take the colour of its corner. */
+    _bars(ctx) {
+        try {
+            const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+            if (a) this._stage.style.background = `rgb(${r}, ${g}, ${b})`;
+        } catch { /* a renderer that draws without a 2D context: the bars stay black */ }
     }
 
     set hass(hass) {
@@ -594,6 +663,9 @@ class Screen extends HTMLElement {
         cancelAnimationFrame(this._raf);
         clearTimeout(this._lateTimer);
         this._status = this._info = this._draw = null;
+        if (this._sheet) this._sheet.hidden = true;
+        if (this._scaled) this._scaled.hidden = true;
+        this._percent = undefined;
         this._late = false;
         if (this._note) this._note.textContent = "";
         this._alerts?.replaceChildren();
@@ -657,6 +729,7 @@ class Screen extends HTMLElement {
             await new Promise(requestAnimationFrame);   // laid out, so size() measures the page
             if (gen !== this._gen) return;
             const display = this.mirrorOf ? info.display : this.size();
+            this._stage.style.background = "";
             const type = this.mirrorOf ? WS.mirror : WS.connect;
             const hold = { end: (why) => this._replaced(gen, why), status: this.mirrorOf ? (state) => { this._status = state; this._showStatus(gen); } : null };
             const key = JSON.stringify([type, id, info.fw, display, !!listModule]);
@@ -684,6 +757,7 @@ class Screen extends HTMLElement {
             }
             this._loop(panel, display, session.still);
             session.still = null;
+            if (info.ask_size && this.view === "panel") this._askSize();
         } catch (e) {
             if (gen !== this._gen) return;
             const retry = { key: "retry", run: () => this._start() };
@@ -745,9 +819,14 @@ class Screen extends HTMLElement {
             ctx.drawImage(still, 0, 0);
         }
         this._drag = null;
+        let sampled = 0;
         const step = async (now) => {
             if (this._panel !== panel) return;
             try {
+                if (this._info?.size && !this.mirrorOf && !this._canvas.hidden && now - sampled > 1000) {
+                    sampled = now;
+                    this._bars(ctx);
+                }
                 const ms = now - last;
                 const f = await panel.frame(ms);
                 last = now;
@@ -800,8 +879,82 @@ class LumiLangPanel extends Screen {
     }
 
     size() {
+        return glassFor(this._info?.size, this._info?.turns, this._window(), portraitNow());
+    }
+
+    _window() {
         const r = this._stage.getBoundingClientRect();
         return { w: Math.max(120, Math.floor(r.width)), h: Math.max(120, Math.floor(r.height)), dpi: 96, shape: "rect" };
+    }
+
+    /* How big this panel's screen is (HA-154): asked once of a new browser panel, and from its menu. The screen goes on
+     * running behind the sheet. `asked`: opened from the menu, so it can be closed without choosing. */
+    async _askSize(asked = false) {
+        const info = this._info, sheet = this._sheet, gen = this._gen, id = this.panelId;
+        if (!info || !sheet.hidden) return;
+        let others = [];
+        if (this._admin) {
+            try {
+                others = (await this._hass.callWS({ type: "lumilang/panels/list" })).panels.filter((p) => !p.virtual && p.sized && p.display);
+            } catch { /* the sheet offers the other choices */ }
+        }
+        if (gen !== this._gen || !sheet.hidden) return;
+        const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
+        const device = sizeOf(window.screen.width, window.screen.height), now = sizeOf(this._window().w, this._window().h);
+        const kept = info.size;
+        const chosen = !kept ? (info.ask_size ? "screen" : "follow") : info.turns ? "screen" : "custom";
+        const rows = [];
+        const choice = (value, text, ...more) => {
+            const radio = el("input", { type: "radio", name: "size", value, checked: value === chosen });
+            const label = el("label");
+            label.append(radio, el("span", { textContent: text }), ...more);
+            for (const field of more) field.addEventListener("focus", () => { radio.checked = true; });
+            rows.push(label);
+        };
+        choice("screen", this._str("size_screen", device));
+        choice("window", this._str("size_window", now));
+        let pick;
+        if (others.length) {
+            pick = el("select", { ariaLabel: this._str("size_panel") });
+            pick.append(...others.map((p, i) => el("option", { value: i, textContent: `${p.name} · ${p.display.w} × ${p.display.h}` })));
+            choice("panel", this._str("size_panel"), pick);
+        }
+        const num = (value, text) => el("input", { type: "number", min: 120, max: MOST_PX, value, ariaLabel: this._str(text), inputMode: "numeric" });
+        const w = num((kept ?? now).w, "size_width"), h = num((kept ?? now).h, "size_height");
+        choice("custom", this._str("size_custom"), w, el("span", { textContent: "×" }), h);
+        choice("follow", this._str("size_follow"));
+        const acts = el("div", { className: "acts" });
+        const use = el("button", { type: "button", className: "btn", textContent: this._str("size_use") });
+        if (asked) {
+            const cancel = el("button", { type: "button", className: "btn text", textContent: this._str("cancel") });
+            cancel.addEventListener("click", () => { sheet.hidden = true; });
+            acts.append(cancel);
+        }
+        acts.append(use);
+        const fail = el("p", { role: "alert" });
+        use.addEventListener("click", async () => {
+            const value = sheet.querySelector('input[name="size"]:checked')?.value;
+            let size = null;
+            if (value === "screen") size = { ...device, turns: true };
+            else if (value === "window") size = now;
+            else if (value === "panel") {
+                const { w, h, dpi, shape, color, nodes } = others[pick.value].display;
+                size = { w, h, dpi, shape, color, nodes };
+            } else if (value === "custom") size = { w: Math.round(Number(w.value)), h: Math.round(Number(h.value)) };
+            use.disabled = true;
+            try {
+                await this._hass.callWS({ type: WS.size, panel_id: id, size });
+                sheet.hidden = true;
+                this._start();
+            } catch (e) {
+                use.disabled = false;
+                fail.textContent = this._str("failed", { error: await this._why(e) });
+            }
+        });
+        const title = el("h2", { textContent: this._str("size_title") });
+        sheet.setAttribute("aria-label", title.textContent);
+        sheet.replaceChildren(title, el("p", { textContent: this._str("size_lead") }), ...rows, fail, acts);
+        sheet.hidden = false;
     }
 
     _back() { this._go("/lumilang"); }
@@ -832,6 +985,7 @@ class LumiLangPanel extends Screen {
         return [
             ...(this._admin && id ? [{ key: "open_device", run: () => this._leaveTo(`/config/devices/device/${id}`) }] : []),
             ...(this._admin ? [{ key: "open_displays", run: () => this._leaveTo("/lumilang/panels") }] : []),
+            ...(this._info ? [{ key: "size_menu", run: () => this._askSize(true) }] : []),
             { key: "exit_panel", run: () => this._leaveTo(null) },
             ...this._modeItems(),
         ];
@@ -979,7 +1133,8 @@ class LumiLangCard extends Screen {
 
     size() {
         const w = Math.max(120, Math.floor(this.getBoundingClientRect().width));
-        return { w, h: Math.round(w * 0.6), dpi: 96, shape: "rect" };
+        // A browser panel of a stored size keeps it in a card too: the card shows the panel, it is no size of its own.
+        return glassFor(this._info?.size, this._info?.turns, { w, h: Math.round(w * 0.6), dpi: 96, shape: "rect" }, portraitNow());
     }
 
     noPanel() { this._text("no_panel_card"); }

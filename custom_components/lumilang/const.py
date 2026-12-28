@@ -55,6 +55,7 @@ CONF_TRANSPORT: Final = "transport"
 CONF_BROKER: Final = "broker"
 CONF_TLS: Final = "tls"
 CONF_ANNOUNCE: Final = "announce"
+CONF_ASK_SIZE: Final = "ask_size"  # a browser panel added and not yet asked how big its screen is (HA-154)
 # The ident ids (display-fleet DEV-35) heard announcing on this entry's namespace: one is a board that can move.
 CONF_IDENTS: Final = "idents"
 IDENT_ID: Final = re.compile(r"[0-9a-f]{32}")

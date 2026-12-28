@@ -161,6 +161,8 @@ class ChromePanel(Mirror):
             d["id"] for d in ha.ws(type="config/device_registry/list") if self.entry_id in d["config_entries"]
         )
         super().__init__(stack, self.id)
+        # Answered before the page opens: a new panel's sheet would lie over what the tests tap (HA-155).
+        ha.ws(type="lumilang/virtual/size", panel_id=self.id, size=None)
         self.page = open_page(chrome, stack, f"/lumilang?panel={self.id}")
         self.screen = self.page.locator("lumilang-panel")
 
