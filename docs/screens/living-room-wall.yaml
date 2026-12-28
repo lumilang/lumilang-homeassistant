@@ -1,0 +1,11 @@
+# The living room's wall panel: heating, music, weather, lights, the blind and two scenes.
+# Made for a 7-inch panel. Put your own entities in and save it as /config/lumilang/screens/living-room.yaml.
+tiles:
+  - {entity: climate.living_room, size: 2x2, name: Heating}
+  - {entity: media_player.living_speaker, size: 2x2}
+  - {entity: weather.home, size: 2x2}
+  - {entity: light.living_room, size: 2x1}
+  - {entity: scene.movie, name: Movie}
+  - {entity: scene.good_night, name: Good night}
+  - {entity: light.reading_lamp, name: Lamp}
+  - {entity: cover.living_blind, size: 1x1}
