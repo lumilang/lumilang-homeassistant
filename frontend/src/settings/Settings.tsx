@@ -71,7 +71,7 @@ export function Settings() {
       {url("store_url", "settings.store", "settings.store.help", "https://store.example.ts.net")}
       <Card title={t("settings.studio")} help={t("settings.studio.help")}>
         <label class="row"><input type="checkbox" checked={s.studio.allowed} onChange={() => save({ studio: { allowed: !s.studio.allowed, domains: s.studio.domains } })} />{t("settings.studio.allow")}</label>
-        <div class="checks" role="group" aria-label={t("settings.studio.types")}>
+        <div class="types" role="group" aria-label={t("settings.studio.types")}>
           <span class="fine">{t("settings.studio.types")}</span>
           {s.studio.choices.map((d) => (
             <label class="row" key={d}><input type="checkbox" checked={s.studio.domains.includes(d)} onChange={() => save({ studio: { allowed: s.studio.allowed, domains: toggle(s.studio.domains, d) } })} />{title(d)}</label>

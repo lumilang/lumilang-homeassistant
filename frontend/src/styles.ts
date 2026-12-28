@@ -117,8 +117,8 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .scard form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .scard form.row { display: flex; gap: 8px; }
 .scard .fld { margin: 0 0 8px; }
-.checks { display: flex; flex-wrap: wrap; gap: 8px 16px; }
-.checks > span { flex-basis: 100%; }
+.types { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.types > span { flex-basis: 100%; }
 .wrap { flex-wrap: wrap; }
 .scard .row .grow { min-width: 30%; }
 .scard .row select.inp { max-width: 60%; }
