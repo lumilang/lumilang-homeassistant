@@ -941,6 +941,10 @@
       "title": "{panel} refused its screen",
       "description": "**Why:** {panel} refused its {what} and keeps showing its previous screen; it gave the reason `{why}`.\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This repair closes itself when the panel reports a screen built."
     },
+    "login_refused": {
+      "title": "{panel} is refused at the LumiLang broker",
+      "description": "**Why:** a device used a login that may not be {panel}, so it shows its waiting screen.\n\n**Fix:** add it by its code under [Displays → Panels](/lumilang/panels), or install again."
+    },
     "ws_unavailable": {
       "title": "The WebSocket link is unavailable",
       "description": "**Why:** the broker LumiLang serves panels over a WebSocket could not start: {reason}\n\n**Fix:** no panel can connect until it does. Update LumiLang and restart Home Assistant; if this stays after an update, report the line above."

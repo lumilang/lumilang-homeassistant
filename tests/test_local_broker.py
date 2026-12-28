@@ -12,6 +12,7 @@ import time
 from unittest.mock import patch
 
 from aiohttp import TCPConnector
+from homeassistant.helpers import issue_registry as ir
 
 from custom_components.lumilang import wslink, wslink_broker
 from custom_components.lumilang.const import DOMAIN, TRANSPORT_WS
@@ -269,3 +270,57 @@ async def test_a_socket_that_stays_silent_counts_as_a_failed_login(hass, broker)
             await until(lambda: not broker.link.waiting)
             await stream.close()
     assert "127.0.0.9" in broker.link.shut
+
+
+async def _link(client, name: str = "Hall panel") -> tuple[str, str, str]:
+    """A new install link's login and claim."""
+    await client.send_json_auto_id({"type": f"{DOMAIN}/install/link", "name": name})
+    token = (await client.receive_json())["result"]["url"].split("#t=", 1)[1]
+    link = json.loads(base64.urlsafe_b64decode(token + "=" * (-len(token) % 4)))
+    return link["mqtt"]["id"], link["mqtt"]["pass"], link["claim"]
+
+
+async def _signs_in(hass, broker, account: str, secret: str):
+    """The board with this login: the panel, stopped again."""
+    panel = await stock_client(broker, account, secret).start(hass)
+    await (panel.stop(hass) if panel.refused is None else hass.async_add_executor_job(panel.client.loop_stop))
+    return panel
+
+
+async def test_a_second_link_takes_the_board_whose_first_install_failed(hass, hass_ws_client, broker):  # @req HA-161
+    client = await hass_ws_client(hass)
+    first, first_secret, _claim = await _link(client)
+    assert (await _signs_in(hass, broker, first, first_secret)).refused is None  # and never claims
+    second, secret, claim = await _link(client)
+    await hass.data[INSTALLS]._async_listen()
+    panel = await stock_client(broker, second, secret).start(hass)
+    assert panel.refused is None
+    hello = {**ANNOUNCE, "id": IDENT, "ident": IDENT, "account": second, "remote": True, "claim": claim}
+    panel.client.publish(f"disp/{IDENT}/up/announce", json.dumps(hello), qos=1)
+    await until(lambda: hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, IDENT) is not None)
+    await hass.async_block_till_done()
+    assert first not in hass.data[INSTALLS].reserved  # the failed link is over
+    assert (await _signs_in(hass, broker, first, first_secret)).refused is not None
+    await panel.stop(hass)
+
+
+async def test_an_older_link_cannot_take_the_board_from_a_newer_one(hass, hass_ws_client, broker):  # @req HA-161
+    client = await hass_ws_client(hass)
+    older, older_secret, _claim = await _link(client)
+    newer, newer_secret, _claim = await _link(client)
+    assert (await _signs_in(hass, broker, newer, newer_secret)).refused is None
+    assert (await _signs_in(hass, broker, older, older_secret)).refused is not None
+    assert broker.secrets.bound(newer) == IDENT and newer in hass.data[INSTALLS].reserved
+
+
+async def test_a_login_refused_for_its_id_is_a_repair(hass, broker):  # @req HA-161
+    await _signs_in(hass, broker, ACCOUNT, broker.secret)
+    thief = "dfp_ffffffffffffffff"
+    secret = await broker.secrets.async_mint(thief)  # no install link's: nothing lets it take the id
+    assert (await _signs_in(hass, broker, thief, secret)).refused is not None
+    await hass.async_block_till_done()
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"login_refused_{IDENT}")
+    assert issue is not None and issue.translation_placeholders == {"panel": IDENT}
+    await _signs_in(hass, broker, ACCOUNT, broker.secret)  # its own login gets in: the repair goes
+    await hass.async_block_till_done()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, f"login_refused_{IDENT}") is None

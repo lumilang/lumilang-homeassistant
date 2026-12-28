@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+### Fixed
+- A board whose first install failed can be installed again from a new install link; a board refused at the broker shows as a repair.
+
 ## 0.4.4 — 2026-12-28
 
 ### Changed

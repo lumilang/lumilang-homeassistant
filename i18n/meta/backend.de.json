@@ -1955,6 +1955,16 @@
     "review": "machine",
     "by": "claude"
   },
+  "issues.login_refused.title": {
+    "sha": "b36fdebd7e75",
+    "review": "machine",
+    "by": "claude"
+  },
+  "issues.login_refused.description": {
+    "sha": "2a22698cc9be",
+    "review": "machine",
+    "by": "claude"
+  },
   "issues.ws_unavailable.title": {
     "sha": "cb5d0062247b",
     "review": "machine",

@@ -28,7 +28,15 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 
 from . import relay
-from .const import CONF_LOGIN, CONF_PANEL_ID, CONF_TRANSPORT, DOMAIN, TRANSPORT_HA, TRANSPORT_WS
+from .const import (
+    CONF_LOGIN,
+    CONF_PANEL_ID,
+    CONF_TRANSPORT,
+    DOMAIN,
+    INSTALLS_KEY,
+    TRANSPORT_HA,
+    TRANSPORT_WS,
+)
 
 _LOGGER = logging.getLogger(__name__)
 PATH = "/api/lumilang/mqtt"
@@ -120,11 +128,21 @@ class Secrets:
     def bind(self, account: str, client_id: str) -> bool:
         """Whether this account may use this topic id: its bound one, or at its first login one nobody holds."""
         bound = self._bound.get(account)
+        if bound is None and account in self._hashes and client_id:
+            self._supersede(account, client_id)
         if bound is None and account in self._hashes and client_id and not self._taken(account, client_id):
             self._bound[account] = client_id
             self._store.async_delay_save(self._rows, 0)
             return True
         return bound == client_id
+
+    def _supersede(self, account: str, client_id: str) -> None:
+        """A board flashed again with a newer install link: the older link that never claimed it gives up the id."""
+        older = next((pid for pid, held in self._bound.items() if held == client_id and pid != account), None)
+        installs = self._hass.data.get(INSTALLS_KEY)
+        if older and installs and self._entry(client_id) is None and installs.supersede(older, account):  # @req HA-161
+            self._drop(older)
+            self._store.async_delay_save(self._rows, 0)
 
     def _taken(self, account: str, client_id: str) -> bool:
         """Another login's topic id, or a configured panel's that this account did not sign in as."""

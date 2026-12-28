@@ -998,6 +998,13 @@ requirements:
     projects: [ha]
     text: requirements/HA-158.md
 
+  - id: HA-161
+    title: "A board whose first install failed can be installed again"
+    status: done
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-161.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next

@@ -941,6 +941,10 @@
       "title": "{panel} hat seinen Bildschirm abgelehnt",
       "description": "**Warum:** {panel} hat {what} abgelehnt und zeigt weiter seinen vorigen Bildschirm; als Grund nannte es `{why}`.\n\n**Lösung:** wähle unter [Displays → Panels](/lumilang/panels) → *Design ändern* einen kleineren oder einfacheren Bildschirm. Diese Reparatur schließt sich selbst, sobald das Panel einen aufgebauten Bildschirm meldet."
     },
+    "login_refused": {
+      "title": "{panel} wird vom LumiLang-Broker abgewiesen",
+      "description": "**Warum:** Ein Gerät nutzte eine Anmeldung, die nicht {panel} sein darf, deshalb zeigt es seinen Wartebildschirm.\n\n**Lösung:** Füge es unter [Displays → Panels](/lumilang/panels) mit seinem Code hinzu oder installiere es neu."
+    },
     "ws_unavailable": {
       "title": "Die WebSocket-Verbindung ist nicht verfügbar",
       "description": "**Warum:** Der Broker, den LumiLang den Panels über einen WebSocket anbietet, konnte nicht starten: {reason}\n\n**Lösung:** Solange er das nicht tut, kann sich kein Panel verbinden. Aktualisiere LumiLang und starte Home Assistant neu; bleibt die Meldung nach einem Update bestehen, melde die obige Zeile."

@@ -30,6 +30,7 @@ from typing import Any
 from aiohttp import WSMsgType, web
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.network import is_cloud_connection
 from homeassistant.helpers.storage import Store
 
@@ -58,6 +59,7 @@ BAD_LOGINS = 5  # refused or silent CONNECTs from one address within BAD_WINDOW 
 BAD_WINDOW = 60.0
 SHUT_FOR = 600.0
 MAX_ADDRESSES = 256  # addresses remembered; the oldest go first
+LOGIN_REFUSED = "login_refused"  # the repair for a right password refused for its id
 CLIENT_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # a panel's topic id: one topic level, never a wildcard
 DN_TOPIC = re.compile(rf"{TOPIC_ROOT}/[A-Za-z0-9_-]{{1,64}}/dn/.+")
 SAVE_AFTER = 5.0  # s between a retained dn/ change and its write
@@ -490,12 +492,27 @@ class Link:
             reason = f"its will is not under {TOPIC_ROOT}/<client id>/up/"
         elif not self.secrets.bind(account, panel_id):
             reason = f"this login signed in as {self.secrets.bound(account) or 'another panel'} before"
+            self._say_refused(panel_id)
         else:
+            ir.async_delete_issue(self.hass, DOMAIN, f"{LOGIN_REFUSED}_{panel_id}")
             return True
         if (account, reason) not in self.refused:  # once per login, reason and start
             self.refused.add((account, reason))
             _LOGGER.warning("local broker: %s (client id %r) refused: %s", account, login.client_id[:80], reason)
         return False
+
+    def _say_refused(self, panel_id: str) -> None:
+        """A device with a right password is kept out: said where the person looks, not only in the log."""
+        entry = self.hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, panel_id)  # @req HA-161
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            f"{LOGIN_REFUSED}_{panel_id}",
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=LOGIN_REFUSED,
+            translation_placeholders={"panel": entry.title if entry else panel_id},
+        )
 
     def _still_moving(self, login: codec.Connect, guest: str | None) -> bool:
         """May this login use the old port: a panel that was on it and has not been seen over the WebSocket.

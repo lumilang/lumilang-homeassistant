@@ -340,6 +340,17 @@ class Installs:
     def is_reserved(self, panel_id: str | None) -> bool:
         return panel_id in self.reserved
 
+    def supersede(self, older: str, newer: str) -> bool:
+        """Whether the link `newer` replaces the link `older`, both unclaimed, at the broker: the board holding `older`
+        never proved it and was flashed again. Never the other way round, nor for a login no link made."""
+        # @req HA-161
+        old, new = self.reserved.get(older), self.reserved.get(newer)
+        if old is None or new is None or new.made <= old.made:
+            return False
+        self._drop(old)
+        self.hass.async_create_task(self._async_save())
+        return True
+
     async def async_prune(self, _now: Any = None) -> None:
         """Drop links nobody used in time. Their logins go at the broker's next restart for another reason: an
         expiry never restarts it. An existing panel a link would replace stays as it is."""
