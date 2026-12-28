@@ -12,9 +12,11 @@ from pytest_homeassistant_custom_component.common import async_capture_events
 
 from custom_components.lumilang import alerts, identify, relay_protocol as proto
 from custom_components.lumilang.const import EVENT_ASSISTANT_EMIT, EVENT_EMIT
+from custom_components.lumilang.device_trigger import async_get_triggers
 from custom_components.lumilang.files import FILES
 
 from .conftest import fire
+from .test_ai import _applied, ai  # noqa: F401 - the fixture
 from .test_controls import calls, entry_of, home, keep, press, ran, screen, tap  # noqa: F401
 from .test_relay import T, cloud, ok, ws  # noqa: F401 - the fixtures
 from .test_studio import SCREEN, serve, show
@@ -160,3 +162,74 @@ async def test_keeping_a_screen_confirms_it_lock_and_all(ws, hass, cloud, panel_
     assert "lock.front_1.unlock" in hass.data[FILES].screens[file].sidecar["claim"]["controls"]
     await panel_entry.runtime_data.async_show_file(file)
     assert await tapped(hass, heard, "s") == (1, 0)
+
+
+NODE = {"type": "button", "id": "n", "text": "Light", "on": {"tap": "open_the_door"}}
+TILES = [{"tile": "lumilang", "node": NODE}, {"entity": "sensor.outside"}]
+PAGES = {"pages": [{"tiles": TILES}, {"tiles": [{"tile": "lumilang", "node": {**NODE, "id": "m"}}]}]}
+
+
+async def assist_applies(hass, panel) -> None:
+    hass.states.async_set("sensor.outside", "1")
+    hass.states.async_set("sensor.b", "2")
+    await _applied(hass, spec=PAGES)
+
+
+async def still_drawn(hass, heard, panel) -> None:
+    await hass.async_block_till_done()
+    assert panel.screen["spec"] and panel.screen["unconfirmed"] is True
+    assert await tapped(hass, heard, panel.screen["document"]["id"]) == (0, 1)
+    assert not [t for t in await async_get_triggers(hass, panel.device_id) if t["type"] in ("emit", "tile_used")]
+
+
+async def reload(hass, entry, panel):
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry.runtime_data
+
+
+async def rename(hass, entry, panel):
+    await panel.async_replace_entity("sensor.outside", "sensor.b")
+    assert "sensor.b" in json.dumps(panel.screen["spec"])  # compiled again
+    return panel
+
+
+async def page_service(hass, entry, panel):
+    panel.screen.pop("local", None)  # as for pages HA sends one at a time
+    await panel.async_page("next")
+    return panel
+
+
+async def page_named(hass, entry, panel):
+    panel.screen.pop("local", None)
+    await panel.async_page(1)
+    return panel
+
+
+async def rotation(hass, entry, panel):
+    panel.screen.pop("local", None)
+    panel._rotate(None)  # also what a page tap and a recompile call: async_try_show_spec
+    return panel
+
+
+@pytest.mark.parametrize("path", [reload, rename, page_service, page_named, rotation])
+async def test_what_assist_applied_from_tiles_stays_unconfirmed(hass, ai, mqtt_mock, panel_entry, heard, path):
+    panel = panel_entry.runtime_data
+    await assist_applies(hass, panel)
+    await still_drawn(hass, heard, panel)
+    await still_drawn(hass, heard, await path(hass, panel_entry, panel))
+
+
+async def test_reverting_to_what_assist_applied_keeps_it_unconfirmed(hass, ai, mqtt_mock, panel_entry, heard):
+    panel = panel_entry.runtime_data
+    await assist_applies(hass, panel)
+    await _applied(hass, spec={"tiles": [{"tile": "clock"}]})
+    await panel.async_revert_ai()
+    await still_drawn(hass, heard, panel)
+
+
+async def test_the_same_tiles_shown_by_the_person_are_theirs(hass, ai, mqtt_mock, panel_entry, heard):
+    panel = panel_entry.runtime_data
+    await assist_applies(hass, panel)
+    await panel.async_show_spec(panel.screen["spec"])
+    assert await tapped(hass, heard, panel.screen["document"]["id"]) == (1, 0)

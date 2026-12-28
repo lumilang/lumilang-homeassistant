@@ -615,7 +615,13 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                         kept(t, Entity.of(state)) if isinstance(t, dict) and t.get("entity") == new else t
                         for t in page["tiles"]
                     ]
-            await self.async_show_spec(spec, screen.get("page", 0), previous=self.screen["document"], file=self.file)
+            await self.async_show_spec(
+                spec,
+                screen.get("page", 0),
+                previous=self.screen["document"],
+                file=self.file,
+                unconfirmed=self._unconfirmed,
+            )
         else:
             await self.async_show(
                 screen.get("source") or screen["document"],
@@ -1459,6 +1465,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         design_page: int | None = None,
         automatic: bool = False,
         refresh: bool = False,
+        unconfirmed: bool = False,
     ) -> dict[str, Any] | None:
         """Compile a screen spec for this panel's glass and show one of its pages (`file`/`design`: what it is).
 
@@ -1472,6 +1479,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         extra = {"spec": spec, "page": screen["page"], "pages": screen["pages"], "tiles": screen["tiles"]}
         extra["starts"] = screen["starts"]
         extra["page_names"] = screen["page_names"]
+        if unconfirmed:
+            extra["unconfirmed"] = True  # an assistant's: every re-show of it passes this on (HA-147)
         if "local" in screen:
             extra["local"] = screen["local"]
         if why := screen.get("why"):
@@ -1577,7 +1586,13 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             return await self.async_show_design(screen["design"], screen.get("page", 0), wait, previous, automatic)
         if screen.get("spec"):
             return await self.async_show_spec(
-                screen["spec"], screen.get("page", 0), wait=wait, previous=previous, file=file, automatic=automatic
+                screen["spec"],
+                screen.get("page", 0),
+                wait=wait,
+                previous=previous,
+                file=file,
+                automatic=automatic,
+                unconfirmed=bool(screen.get("unconfirmed")),
             )
         if not screen.get("document"):
             await self.async_clear()
@@ -1692,6 +1707,10 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             automatic=automatic,
             refresh=refresh,
         )
+
+    @property
+    def _unconfirmed(self) -> bool:
+        return bool(self.screen and self.screen.get("unconfirmed"))
 
     def _unconfirmed_tap(self, verb: str) -> bool:
         """Whether a tap comes from a screen an assistant or the website drew and the person has not confirmed
@@ -1847,6 +1866,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 file=self.file,
                 design=self.design,
                 automatic=True,
+                unconfirmed=self._unconfirmed,
             )
         )
 
@@ -1869,13 +1889,21 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             if self.screen.get("local"):
                 await self._async_turn(page)
                 return
-            await self.async_show_spec(spec, page, previous=previous, file=self.file, design=self.design)
+            await self.async_show_spec(
+                spec, page, previous=previous, file=self.file, design=self.design, unconfirmed=self._unconfirmed
+            )
             return
         if self.screen.get("local"):
             await self._async_turn(starts[int(target) % len(starts)])
             return
         await self.async_show_spec(
-            spec, 0, previous=previous, file=self.file, design=self.design, design_page=int(target) % len(starts)
+            spec,
+            0,
+            previous=previous,
+            file=self.file,
+            design=self.design,
+            design_page=int(target) % len(starts),
+            unconfirmed=self._unconfirmed,
         )
 
     @property
