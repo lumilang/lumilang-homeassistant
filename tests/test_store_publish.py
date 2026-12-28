@@ -1,5 +1,5 @@
-"""Sharing an assistant's version (HA-30, CLD-66, CLD-69) and editing one (assist/save, assist/check): nothing personal
-leaves, a lineage's second share is a version, a link or listing is a submission the person approves on the website,
+"""Sharing an assistant's version (HA-30, CLD-66, CLD-69) and editing one (assist/save, assist/check): no entity id,
+address or secret leaves, a lineage's second share is a version, a link or listing is a submission the person approves on the website,
 and the bearer goes only to the account's own service."""
 
 from __future__ import annotations
@@ -56,7 +56,7 @@ async def test_the_proposal_is_generic_and_shows_exactly_what_leaves(hass, store
         ("brightness", "Light brightness", None),
     ]
     assert got["document"]["root"]["children"][0]["text"] == "{temperature}"
-    assert got["state"] == {"temperature": 21.5, "brightness": 128, "title": "Name"}, "an area name is replaced"
+    assert got["state"] == {"temperature": 21.5, "brightness": 128, "title": "Anna's room"}
     assert got["bindings"]["ports"][0]["placeholder"] == "{{temperature}}"
     assert got["leaks"] == []
 
@@ -81,7 +81,7 @@ async def test_nothing_personal_is_in_any_byte_sent(hass, store_env):
     got = (await _publish(store_env, entry))["result"]
     assert got["seq"] == 1 and got["created"] is True and got["submission"] is None
     sent = b"".join(store_env.fake.sent())
-    for personal in (b"anna_room_temp", b"light.kitchen", b"Anna", b"Kitchen ceiling", b"link1234"):
+    for personal in (b"anna_room_temp", b"light.kitchen", b"link1234"):
         assert personal not in sent, personal
     (create,) = [r for r in store_env.fake.requests if r["path"] == "/v1/items" and r["method"] == "POST"]
     assert {f["path"] for f in create["body"]["files"]} == {"main.lumi.json", "bindings.json", "state/sample.json"}
@@ -102,29 +102,10 @@ async def test_a_leak_blocks_the_publish_with_its_path(hass, store_env):
     got = await _publish(store_env, entry)
     assert got["error"]["code"] == "leak" and got["error"]["message"] == "main.lumi.json#/root/children/2/text"
     renamed = await _publish(
-        store_env, await _entry(hass), ports=[{**PORTS[0], "name_hint": "Kitchen ceiling"}, PORTS[1]]
+        store_env, await _entry(hass), ports=[{**PORTS[0], "name_hint": "light.kitchen"}, PORTS[1]]
     )
     assert renamed["error"]["code"] == "leak" and "name_hint" in renamed["error"]["message"]
     assert not any(r["method"] == "POST" for r in store_env.fake.requests)
-
-
-async def test_a_key_named_like_an_entity_is_not_a_leak(hass, store_env):
-    """HA's demo has an entity called "Text": a document's "text" keys are the format's words, not names."""
-    entry = await _entry(hass)
-    hass.states.async_set("text.text", "x", {"friendly_name": "Text"})
-    got = (await store_env.ws("assist/ports", entry_id=entry["id"]))["result"]
-    assert got["leaks"] == []
-    label = {"type": "label", "id": "n", "text": "Text"}
-    named = await _entry(hass, doc={**DOC, "root": {**DOC["root"], "children": [label]}})
-    leaks = (await store_env.ws("assist/ports", entry_id=named["id"]))["result"]["leaks"]
-    assert _said(leaks) == [{"path": "main.lumi.json#/root/children/0/text", "why": "name"}], (
-        "a value naming it still is"
-    )
-    keyed = await _entry(hass, state={**STATE, "Kitchen ceiling": 1})
-    leaks = (await store_env.ws("assist/ports", entry_id=keyed["id"]))["result"]["leaks"]
-    assert {"path": "state/sample.json#/Kitchen ceiling", "why": "name"} in _said(leaks), (
-        "a sample key naming it still is"
-    )
 
 
 async def test_an_entity_id_in_free_text_or_a_key_is_a_leak_in_any_case(hass, store_env):
@@ -216,52 +197,49 @@ async def test_save_makes_a_new_version_and_leaves_the_edited_one(hass, store_en
     assert gone["error"]["code"] == "not_found"
 
 
-def _with(*nodes):
-    return {**DOC, "root": {**DOC["root"], "children": [*DOC["root"]["children"], *nodes]}}
-
-
-async def test_generic_words_and_device_classes_are_no_names(hass, store_env):
-    """An entity called "Window" does not make the word private: ids, texts, the port's key and class pass."""
-    doc = _with(
-        {"type": "label", "id": "window", "text": "Window"},
-        {"type": "label", "id": "c", "text": "{binary_sensor.window}"},
-    )
-    hass.states.async_set("binary_sensor.window", "off", {"device_class": "window", "friendly_name": "Window"})
-    hass.states.async_set("binary_sensor.front_door", "off", {"friendly_name": "Temperature sensor"})
-    got = (await store_env.ws("assist/ports", entry_id=(await _entry(hass, doc=doc))["id"]))["result"]
-    assert got["leaks"] == []
-    assert got["bindings"]["ports"][-1]["device_class"] == "window"
-
-
-async def test_names_areas_and_people_stay_private(hass, store_env):
-    hass.states.async_set("binary_sensor.w", "off", {"friendly_name": "Anna's window"})
-    ar.async_get(hass).async_get_or_create("Office")
-    hass.states.async_set("sensor.odd", "1", {"device_class": "Zed", "friendly_name": "Zed"})
-    for text in ("Anna's window", "Anna's room", "Office", "Kitchen ceiling"):
-        entry = await _entry(hass, doc=_with({"type": "label", "id": "x", "text": text}))
-        leaks = (await store_env.ws("assist/ports", entry_id=entry["id"]))["result"]["leaks"]
-        assert [(x["why"], x["value"], x["field"], x["node"], x["id"]) for x in leaks] == [
-            ("name", text, "text", "label", "x")
-        ], text
-    entry = await _entry(hass, doc=_with({"type": "label", "id": "x", "text": "{sensor.odd}"}))
-    leaks = (await store_env.ws("assist/ports", entry_id=entry["id"]))["result"]["leaks"]
-    assert leaks, "a device class Home Assistant does not have is searched like any text"
-
-
-async def test_replacements_are_searched_like_the_rest_and_are_what_leaves(hass, store_env):
-    doc = _with({"type": "label", "id": "Kitchen ceiling", "text": "Kitchen ceiling"})
-    entry = await _entry(hass, doc=doc)
-    store_env.link()
-    at = "main.lumi.json#/root/children/2/"
-    bad = await _publish(store_env, entry, replacements={at + "text": "Anna's room", at + "id": "lamp"})
-    assert bad["error"]["code"] == "leak"
-    assert not any(r["method"] == "POST" for r in store_env.fake.requests)
-    said = {at + "text": "Lamp", at + "id": "lamp"}
-    got = (await store_env.ws("assist/ports", entry_id=entry["id"], replacements=said))["result"]
-    assert got["leaks"] == [] and got["document"]["root"]["children"][2] == {
-        "type": "label",
-        "id": "lamp",
-        "text": "Lamp",
+async def test_names_are_the_persons_to_judge(hass, store_env):
+    """@req HA-30: a device's, area's or person's name is no leak (owner 2026-12-28); it is listed to be looked over."""
+    named = {
+        "lumilang": 1,
+        "id": "anna",
+        "root": {"type": "label", "id": "t", "text": "Kitchen ceiling"},
     }
-    assert (await _publish(store_env, entry, replacements=said))["result"]["seq"] == 1
-    assert b"Kitchen ceiling" not in b"".join(store_env.fake.sent())
+    entry = await _entry(hass, doc=named, state={"title": "Anna's room"})
+    got = (await store_env.ws("assist/ports", entry_id=entry["id"]))["result"]
+    assert got["leaks"] == []
+    assert got["state"] == {"title": "Anna's room"}
+    assert [x["value"] for x in got["texts"]] == ["anna", "Kitchen ceiling", "Anna's room"]
+
+
+async def test_every_text_is_listed_and_replaced(hass, store_env):
+    """@req HA-30: what a person types is what leaves, and it is searched like the rest."""
+    screen = {
+        "lumilang": 1,
+        "id": "hall",
+        "root": {
+            "type": "col",
+            "id": "s",
+            "bg": "#FF0000",
+            "children": [
+                {"type": "label", "id": "w", "text": "See http://hub.local"},
+                {"type": "label", "id": "n", "text": "Anna"},
+                {"type": "label", "id": "v", "text": "{temperature}"},
+            ],
+        },
+    }
+    entry = await _entry(hass, doc=screen, state={"level": 21.5})
+    got = (await store_env.ws("assist/ports", entry_id=entry["id"]))["result"]
+    address = "main.lumi.json#/root/children/0/text"
+    assert [(x["path"], x.get("why")) for x in got["texts"]] == [
+        ("main.lumi.json#/id", None),
+        (address, "host"),
+        ("main.lumi.json#/root/children/1/text", None),
+        ("state/sample.json#/level", None),
+    ]
+    said = {address: "See the hub", "main.lumi.json#/root/children/1/text": "", "state/sample.json#/level": "20"}
+    got = (await store_env.ws("assist/ports", entry_id=entry["id"], replacements=said))["result"]
+    assert got["leaks"] == [] and got["state"] == {"level": 20}
+    assert [c["text"] for c in got["document"]["root"]["children"]] == ["See the hub", "", "{temperature}"]
+    said["main.lumi.json#/root/children/1/text"] = "mail anna@example.org"
+    got = (await store_env.ws("assist/ports", entry_id=entry["id"], replacements=said))["result"]
+    assert [x["why"] for x in got["leaks"]] == ["email"]

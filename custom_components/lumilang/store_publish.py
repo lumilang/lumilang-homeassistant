@@ -4,8 +4,10 @@ for a link or a public listing, which only their approval on the store website g
 
 Parametrize: every key the document reads that names an entity of this house (`sensor.anna_room_temp`,
 `light.kitchen.brightness`) becomes a port key (`temperature`, `brightness`) in the document, the sample state and
-`bindings.json`; names, areas, hosts and secrets are then looked for in every string that would leave, and any found
-blocks the publish with its path. The lineage (one assistant link, or one reused store item) keeps its store item in
+`bindings.json`; entity ids, addresses, email addresses and secrets are then looked for in every string that would
+leave, and any found blocks the publish with its path. Names are not looked for: the person sees the screen and one
+list of its texts, and replaces what they do not want to share. The lineage (one assistant link, or one reused store
+item) keeps its store item in
 `.storage`, so a later share of it is a new version, not a new item.
 """
 
@@ -17,14 +19,7 @@ import re
 from typing import Any
 
 from homeassistant.components import websocket_api
-from homeassistant.components.binary_sensor import BinarySensorDeviceClass
-from homeassistant.components.cover import CoverDeviceClass
-from homeassistant.components.media_player import MediaPlayerDeviceClass
-from homeassistant.components.number import NumberDeviceClass
-from homeassistant.components.sensor import SensorDeviceClass
-from homeassistant.components.switch import SwitchDeviceClass
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers.storage import Store as Storage
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
@@ -42,6 +37,7 @@ SHARES: HassKey[Shares] = HassKey(f"{DOMAIN}_store_shares")
 LICENSES = ("CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0", "MIT")
 TARGETS = ("private", "unlisted", "public")
 _ENTITY_KEY = re.compile(r"^([a-z_]+)\.([a-z0-9_]+)(?:\.([a-z0-9_]+))?$")
+MOST_TEXTS = 200
 # Case-blind: "Light.Kitchen_Ceiling" typed into a label is still this house's entity id.
 _ID_IN_TEXT = re.compile(r"(?i)(?<![\w.])([a-z_]+)\.([a-z0-9_]+)(?!\w)")
 _HOST = re.compile(
@@ -51,20 +47,6 @@ _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 _SECRET = re.compile(r"\b(?:[A-Za-z0-9_-]{32,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+)\b")
 _TAG = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 NAME_WORD = {"sensor": "sensor", "binary_sensor": "sensor", "weather": "forecast", "light": "light", "switch": "switch"}
-# Words that say what a thing is and nothing about whose it is. An entity whose friendly name is made only of these
-# ("Window", "Temperature sensor") does not make the word private; an area's name stays private whatever it is.
-_GENERIC_WORDS = (
-    "alarm air awning battery blind blinds bulb button camera climate co2 conductivity contact cooling cover current "
-    "dehumidifier dew dimmer distance door doorbell duration energy fan frequency garage gas gate heat heater heating "
-    "humidifier humidity illuminance lamp leak level light lights lock media moisture motion occupancy opening outlet "
-    "person player plug power presence pressure pump rain remote scene script sensor shade shutter signal siren smoke "
-    "socket speaker speed switch tamper temperature thermostat timer tv vacuum valve ventilation vibration voltage "
-    "volume water weather weight wind window windows "
-    "batterie bewegung bewegungsmelder energie fenster feuchtigkeit gerät heizung helligkeit lampe leistung licht "
-    "lüfter luft markise rauch regen rollladen rollo schalter schloss spannung steckdose strom temperatur thermostat "
-    "tor tür ventil wasser wetter"
-)
-_GENERIC = frozenset(_GENERIC_WORDS.split())
 
 
 class Shares:
@@ -198,10 +180,6 @@ def bindings_file(ports: list[dict[str, Any]]) -> dict[str, Any]:
     return {"format": 1, "ports": out}
 
 
-def _generic(name: str) -> bool:
-    return all(word in _GENERIC for word in re.split(r"[\s_.-]+", name) if word)
-
-
 def _replaced(v: Any, path: str, said: dict[str, str], ids: dict[str, str]) -> Any:
     """`v` with the person's replacements: a text by its path, a node's id wherever the document names it."""
     if isinstance(v, dict):
@@ -213,11 +191,32 @@ def _replaced(v: Any, path: str, said: dict[str, str], ids: dict[str, str]) -> A
     return said[path] if path in said else ids.get(v, v)
 
 
+def _sample_said(v: Any, path: str, said: dict[str, str]) -> Any:
+    """The sample values with the person's replacements; a number or a yes/no stays one where what they typed is one."""
+    if isinstance(v, dict):
+        return {k: _sample_said(x, f"{path}/{k}", said) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_sample_said(x, f"{path}/{i}", said) for i, x in enumerate(v)]
+    if path not in said:
+        return v
+    new = said[path]
+    if isinstance(v, bool) and new.lower() in ("true", "false"):
+        return new.lower() == "true"
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        try:
+            number = json.loads(new)
+        except ValueError:
+            return new
+        return number if type(number) in (int, float) else new
+    return new
+
+
 def _ids_said(document: dict[str, Any], said: dict[str, str]) -> dict[str, str]:
     """The replacements that rename a node's id, as old id -> new id."""
     ids: dict[str, str] = {}
     for path, new in said.items():
-        if path.startswith("main.lumi.json#/") and path.endswith("/id"):
+        # The screen's own id (`#/id`) is named nowhere else, so changing it changes nothing else.
+        if path.startswith("main.lumi.json#/") and path.endswith("/id") and path != "main.lumi.json#/id":
             at: Any = document
             for seg in path.split("#/", 1)[1].split("/"):
                 try:
@@ -251,6 +250,68 @@ def _where(tree: Any, path: str) -> dict[str, str]:
     return out
 
 
+# Keys whose text a person reads or wrote; elsewhere a text is listed when it looks written by a person.
+_TEXT_KEYS = frozenset(
+    {
+        "text",
+        "title",
+        "label",
+        "alt",
+        "value",
+        "placeholder",
+        "options",
+        "items",
+        "name",
+        "caption",
+        "hint",
+        "url",
+        "src",
+    }
+)
+_FORMAT_KEYS = frozenset({"type", "d", "points", "transform", "$"})
+_ONLY_PLACEHOLDER = re.compile(r"\{[^{}]*\}")
+
+
+def _written(key: str, text: str) -> bool:
+    if key in _FORMAT_KEYS or not text.strip() or _ONLY_PLACEHOLDER.fullmatch(text.strip()):
+        return False
+    return key in _TEXT_KEYS or (not text.startswith("#") and (" " in text.strip() or text != text.lower()))
+
+
+def texts(document: dict[str, Any], sample: dict[str, Any], leaks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The texts and sample values that would leave, as {path, value, field, node?, id?, why?}: what the person looks
+    over and may replace. Every text a leak was found in is one of them."""
+    flagged = {leak["path"]: leak["why"] for leak in leaks}
+    out: list[dict[str, Any]] = []
+
+    def walk(v: Any, path: str, key: str, every: bool) -> None:
+        if isinstance(v, dict):
+            for k, x in v.items():
+                walk(x, f"{path}/{k}", k, every)
+        elif isinstance(v, list):
+            for i, x in enumerate(v):
+                walk(x, f"{path}/{i}", key, every)
+        elif v is not None:
+            listed = every or path in flagged or path == "main.lumi.json#/id"
+            if listed or (isinstance(v, str) and _written(key, v)):
+                value = v if isinstance(v, str) else json.dumps(v)
+                why = {"why": flagged[path]} if path in flagged else {}
+                out.append({"path": path, **_where(tree, path), "value": value[:200], **why})
+
+    for tree, name, every in ((document, "main.lumi.json", False), (sample, "state/sample.json", True)):
+        walk(tree, f"{name}#", "", every)
+    # In the document's order, so that a row stays where it is once fixed; past the most, the flagged ones are kept.
+    room = MOST_TEXTS - sum("why" in t for t in out)
+    kept = []
+    for t in out:
+        if "why" not in t:
+            room -= 1
+            if room < 0:
+                continue
+        kept.append(t)
+    return kept[:MOST_TEXTS]
+
+
 def parametrize(
     hass: HomeAssistant,
     document: dict[str, Any],
@@ -268,74 +329,33 @@ def parametrize(
     if said:
         ids = _ids_said(doc, said)
         doc = _replaced(doc, "main.lumi.json#", said, ids)
-        sample = _replaced(sample, "state/sample.json#", said, {})
-    friendly = {
-        low for s in hass.states.async_all() if s.name and len(low := s.name.strip().lower()) > 2 and not _generic(low)
-    }
-    areas = {a.name.strip().lower() for a in ar.async_get(hass).async_list_areas() if len(a.name.strip()) > 2}
-    # A sample value that is a friendly name or an area name of this house is replaced, not refused.
-    for k, v in list(sample.items()):
-        if isinstance(v, str) and v.strip().lower() in friendly | areas:
-            sample[k] = "Name"
+        sample = _sample_said(sample, "state/sample.json#", said)
     bindings = bindings_file(ports)
-    # What the format or this module wrote is no name of this home: a domain, a device class Home Assistant has, and the
-    # key and hint proposed from them. What the person typed is searched.
-    fixed = {f"bindings.json#/ports/{i}/{k}" for i in range(len(ports)) for k in ("domain", "direction", "as")}
-    for i, p in enumerate(ports):
-        if p.get("device_class") in _device_classes():
-            fixed.add(f"bindings.json#/ports/{i}/device_class")
     leaks: list[dict[str, Any]] = [{"path": f"bindings.json#/ports/{ports.index(p)}/key", "why": "key"} for p in bad]
     if len(names) != len(ports):
         leaks.append({"path": "bindings.json#/ports", "why": "duplicate_key"})
     domains = {s.domain for s in hass.states.async_all()}
     for name, tree in (("main.lumi.json", doc), ("bindings.json", bindings), ("state/sample.json", sample)):
         found: list[dict[str, Any]] = []
-        _scan(tree, f"{name}#", domains, friendly, areas, found, key_names=name == "state/sample.json")
-        leaks += [{**leak, **_where(tree, leak["path"])} for leak in found if leak["path"] not in fixed]
+        _scan(tree, f"{name}#", domains, found)
+        leaks += [{**leak, **_where(tree, leak["path"])} for leak in found]
     return doc, bindings, sample, leaks[:50]
 
 
-def _device_classes() -> frozenset[str]:
-    return frozenset(
-        str(c)
-        for enum in (
-            SensorDeviceClass,
-            BinarySensorDeviceClass,
-            CoverDeviceClass,
-            NumberDeviceClass,
-            SwitchDeviceClass,
-            MediaPlayerDeviceClass,
-        )
-        for c in enum
-    )
-
-
-def _scan(
-    v: Any,
-    path: str,
-    domains: set[str],
-    friendly: set[str],
-    areas: set[str],
-    out: list[dict[str, str]],
-    key_names: bool = True,
-    names: bool = True,
-) -> None:
-    """`key_names`: a key is checked for names too. A document's or bindings' key is the format's word ("text",
-    "style"), not a name, so an entity called "Text" must not refuse each label; the sample's keys are the home's own
-    state keys and stay checked. `names`: this string is checked for names."""
+def _scan(v: Any, path: str, domains: set[str], out: list[dict[str, str]]) -> None:
+    """Every entity id, address, email address and secret in `v`, its keys included."""
     if isinstance(v, dict):
         for k, x in v.items():
             if k != "$":
-                _scan(k, f"{path}/{k}~key", domains, friendly, areas, out, key_names, names=key_names)
-            _scan(x, f"{path}/{k}", domains, friendly, areas, out, key_names)
+                _scan(k, f"{path}/{k}~key", domains, out)
+            _scan(x, f"{path}/{k}", domains, out)
         return
     if isinstance(v, list):
         for i, x in enumerate(v):
-            _scan(x, f"{path}/{i}", domains, friendly, areas, out, key_names)
+            _scan(x, f"{path}/{i}", domains, out)
         return
     if not isinstance(v, str):
         return
-    low = v.strip().lower()
     why = None
     if any(m[1].lower() in domains or SHORT.fullmatch(m[0]) for m in _ID_IN_TEXT.finditer(v)):
         why = "entity_id"
@@ -345,8 +365,6 @@ def _scan(
         why = "email"
     elif _SECRET.search(v) and not re.fullmatch(r"[0-9a-f]{64}", v):
         why = "secret"
-    elif names and low and (low in friendly or low in areas):
-        why = "name"
     if why:
         out.append({"path": path.removesuffix("~key"), "why": why})
 
@@ -371,7 +389,14 @@ def preview(
     # As it is sent from here and as whoever opens it reads it, without its notes (HA-111).
     if max(map(ends_together, (doc, strip_notes(doc), sample))) > MOST_ENDS:
         raise StoreError("bad_document")
-    return {"ports": ports, "document": doc, "bindings": bindings, "state": sample, "leaks": leaks}
+    return {
+        "ports": ports,
+        "document": doc,
+        "bindings": bindings,
+        "state": sample,
+        "leaks": leaks,
+        "texts": texts(doc, sample, leaks),
+    }
 
 
 PORT_IN = vol.Schema(
@@ -384,7 +409,7 @@ PORT_IN = vol.Schema(
     extra=vol.ALLOW_EXTRA,
 )
 
-REPLACEMENTS = vol.All({str: vol.All(str, vol.Length(max=200))}, vol.Length(max=50))
+REPLACEMENTS = vol.All({str: vol.All(str, vol.Length(max=200))}, vol.Length(max=MOST_TEXTS))
 
 
 @websocket_api.websocket_command(
@@ -398,7 +423,7 @@ REPLACEMENTS = vol.All({str: vol.All(str, vol.Length(max=200))}, vol.Length(max=
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_assist_ports(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """The ports a version would share and exactly what would leave Home Assistant, with any leak found."""
+    """The ports a version would share, exactly what would leave Home Assistant, its texts and any leak found."""
     try:
         got = preview(hass, _entry(hass, msg["entry_id"]), msg.get("ports"), msg.get("replacements"))
         connection.send_result(msg["id"], got)

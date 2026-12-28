@@ -223,7 +223,8 @@ export function mockStoreApi(opts: {
     scan(document, "document");
     scan(state, "state");
     ps.forEach((p, i) => scan(p.name_hint, `bindings.ports[${i}].name_hint`));
-    return { ports: ps, document, bindings, state, leaks };
+    const texts = Object.entries(state).map(([k, x]) => ({ path: `state/sample.json#/${k}`, field: k, value: String(x) }));
+    return { ports: ps, document, bindings, state, leaks, texts };
   };
   const installedAs = (file: string) => {
     const it = items.find((x) => x.item.installed?.file === file);
