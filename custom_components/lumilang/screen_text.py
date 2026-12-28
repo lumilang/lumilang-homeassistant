@@ -138,6 +138,10 @@ def _step(text: str) -> str:
     return found[1] if found else " "
 
 
+def _eol(text: str) -> str:
+    return "\r\n" if "\r\n" in text else "\n"
+
+
 def _append_json(text: str, value: _Value, what: Any) -> str:
     """`what` after the last item of the array `value`."""
     if not value.items:
@@ -145,7 +149,8 @@ def _append_json(text: str, value: _Value, what: Any) -> str:
     last = value.items[-1]
     indent = _indent(text, last.start)
     join = ", " if indent is None else ",\n" + indent
-    return text[: last.end] + join + _dumped(what, indent, _step(text)) + text[last.end :]
+    new = (join + _dumped(what, indent, _step(text))).replace("\n", _eol(text))
+    return text[: last.end] + new + text[last.end :]
 
 
 # --- XML: where each element stands ---
@@ -183,7 +188,10 @@ def _elements(data: bytes) -> _Element:
             element.end = data.index(b">", element.close) + 1
 
     parser.StartElementHandler, parser.EndElementHandler = start, end
-    parser.Parse(data, True)
+    try:
+        parser.Parse(data, True)
+    except expat.ExpatError as err:  # a declared encoding the text is not in
+        raise TextError("no_part") from err
     return stack[0].kids[0]
 
 
@@ -244,7 +252,7 @@ def remove(text: str, path: str) -> str:
     start = node.start
     line = data.rfind(b"\n", 0, start)
     if line >= 0 and not data[line:start].strip():  # its own line goes with it
-        start = line
+        start = line - (data[line - 1 : line] == b"\r")
     return _bytes_splice(data, start, node.end, "")
 
 
@@ -262,7 +270,8 @@ def set_text(text: str, path: str, value: str) -> str:
         quoted = '"' + escape(value, {'"': "&quot;"}) + '"'
         tag = re.sub(r"(\stext\s*=\s*)(\"[^\"]*\"|'[^']*')", lambda m: m[1] + quoted, tag, count=1)
         return _bytes_splice(data, node.start, node.inner, tag)
-    if node.kids or not data[node.inner : node.close].strip():
+    body = data[node.inner : node.close]
+    if node.kids or b"<!--" in body or not body.strip():
         raise TextError("no_text")
     return _bytes_splice(data, node.inner, node.close, escape(value))
 
@@ -294,6 +303,7 @@ def append(text: str, path: str, child: dict[str, Any]) -> str:
     if node.kids:
         last = node.kids[-1]
         line = data.rfind(b"\n", 0, last.start)
+        line -= line > 0 and data[line - 1 : line] == b"\r"
         blank = data[line : last.start].decode() if line >= 0 and not data[line : last.start].strip() else ""
         return _bytes_splice(data, last.end, last.end, blank + new)
     return _bytes_splice(data, node.close, node.close, new)
@@ -312,6 +322,10 @@ def edit_needs(text: str, change: Callable[[list[Any]], list[Any]]) -> str:
     ports = change(value["ports"])
     if ports == value["ports"]:
         return text
-    old = needs.members["ports"]
-    indent = _indent(text, text.rfind('"ports"', needs.start, old.start))
-    return text[: old.start] + _dumped(ports, indent, _step(text)) + text[old.end :]
+    # Entry by entry, so that the others stay as they were written: a change only takes some away or adds at the end.
+    have = value["ports"]
+    for at in reversed([i for i, port in enumerate(have) if port not in ports]):
+        text = _cut(text, _tree(text).members["_needs"].members["ports"], at)
+    for port in ports[sum(port in ports for port in have) :]:
+        text = _append_json(text, _tree(text).members["_needs"].members["ports"], port)
+    return text

@@ -9,6 +9,7 @@ A store design is pinned to its version and has its own sheet.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 import copy
 import hashlib
@@ -317,8 +318,18 @@ async def _view(hass: HomeAssistant, text: str, side: dict[str, Any], added: dic
     return out
 
 
+def _writing(hass: HomeAssistant) -> asyncio.Lock:
+    """One write at a time: what a save compared is still what it replaces."""
+    return hass.data.setdefault(f"{DOMAIN}_screen_edit", asyncio.Lock())
+
+
 async def async_save(hass: HomeAssistant, file: str, text: str, base: str, added: dict[str, Any]) -> dict[str, Any]:
     """Write what the person edited, the pair before it kept; every panel showing the file follows."""
+    async with _writing(hass):
+        return await _async_save(hass, file, text, base, added)
+
+
+async def _async_save(hass: HomeAssistant, file: str, text: str, base: str, added: dict[str, Any]) -> dict[str, Any]:
     folder, old, side_text, side = await _open(hass, file)
     if _digest(old, side_text) != base:
         raise EditError("changed", file)
@@ -370,7 +381,8 @@ async def async_restore(hass: HomeAssistant, file: str, version: str) -> dict[st
         )
     except (OSError, ValueError) as err:
         raise EditError("no_version", version) from err
-    await _async_write(hass, folder, file, kept["document"], kept["sidecar"])
+    async with _writing(hass):
+        await _async_write(hass, folder, file, kept["document"], kept["sidecar"])
     return await _async_opened(hass, file)
 
 

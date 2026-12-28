@@ -1,6 +1,7 @@
 {
  "lumilang": 1,
  "id": "hallway",
+ "globals": {"g.time.hour": 0, "g.time.minute": 0},
  "root": {
   "type": "col",
   "width": "fill",

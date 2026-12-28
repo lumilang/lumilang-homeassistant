@@ -91,4 +91,4 @@ New in this run:
 `scripts/usability.sh`, Home Assistant 2026.9.4. S8i and S9i pass as browser tests: from the panel's row, Edit, one
 device added (it shows and switches it), the clock removed and put back. The maker looked at the pictures; **not fresh
 eyes**, so whether a person finds Edit, and reads the parts list right, is not tested. Seen: the preview draws the time
-of a screen's own clock as ":" (the Connect sheet's preview does too; not looked into).
+of a screen's own clock as ":" (the Connect sheet's preview did too: the test screen did not declare the time in `globals`, which it now does).

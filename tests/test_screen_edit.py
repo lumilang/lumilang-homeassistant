@@ -4,6 +4,7 @@ was agreed."""  # @req HA-150
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 
@@ -35,6 +36,26 @@ XML = """<lumilang version="1" id="hall">
   </col>
 </lumilang>
 """
+
+
+def test_a_windows_file_keeps_its_line_ends_and_a_commented_text_is_left_alone():
+    for source, path in ((TEXT, "r/1"), (XML, "r/1")):
+        source = source.replace("\n", "\r\n")
+        for out in (screen_text.remove(source, path), screen_text.append(source, "r", {"type": "label", "text": "x"})):
+            assert "\r\r" not in out and out.count("\n") == out.count("\r\n")
+    noted = XML.replace("<label>Lamp {lamp}</label>", "<label>Lamp <!-- mine --></label>")
+    with pytest.raises(screen_text.TextError):
+        screen_text.set_text(noted, "r/1", "Yo")
+
+
+def test_a_listed_need_is_added_and_taken_away_without_rewriting_the_others():
+    mine = '{"key": "a",  "x": 1.50}'
+    text = '{"_needs": {"ports": [\n  ' + mine + ',\n  {"key": "b"}\n]}}'
+    less = screen_text.edit_needs(text, lambda have: [p for p in have if p["key"] != "b"])
+    more = screen_text.edit_needs(text, lambda have: [*have, {"key": "c"}])
+    assert mine in less and mine in more
+    assert [p["key"] for p in json.loads(less)["_needs"]["ports"]] == ["a"]
+    assert [p["key"] for p in json.loads(more)["_needs"]["ports"]] == ["a", "b", "c"]
 
 
 def test_a_change_touches_only_its_part():
@@ -221,6 +242,15 @@ async def test_only_an_admin_edits(hass, house, client, hass_admin_user):
     hass_admin_user.groups = []
     hass_admin_user.invalidate_cache() if hasattr(hass_admin_user, "invalidate_cache") else None
     assert (await ws(client, "edit", file="hall.lumi.json"))["error"]["code"] == "unauthorized"
+
+
+async def test_of_two_saves_from_one_state_one_is_refused(hass, house, client):
+    await screen(hass)
+    opened = (await ws(client, "edit", file="hall.lumi.json"))["result"]
+    drafts = [await op(client, opened, op="remove", path=path) for path in ("r/0", "r/1")]
+    saves = (screen_edit.async_save(hass, "hall.lumi.json", d["text"], opened["base"], d["added"]) for d in drafts)
+    outcomes = await asyncio.gather(*saves, return_exceptions=True)
+    assert [isinstance(out, screen_edit.EditError) for out in outcomes].count(True) == 1
 
 
 def test_the_versions_kept_are_bounded(tmp_path):

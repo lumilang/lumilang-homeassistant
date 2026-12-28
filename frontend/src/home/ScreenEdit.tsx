@@ -72,12 +72,14 @@ export function ScreenEdit({ file, panels, onClose, onSaved, onConnect }: {
     return d;
   };
   const change = async (op: ScreenOp) => {
-    if (!draft || busy) return;
+    if (!draft || busy || unread) return; // the parts follow the typed code first
     setBusy(true);
     try {
       const before = { text: draft.text, added: draft.added };
       const d = await ask({ ...before, op });
-      if (d && d.text !== before.text) setSteps((s) => [...s, before]);
+      if (!d) return;
+      setTyped(null); // what was typed is read and part of `before`
+      if (d.text !== before.text) setSteps((s) => [...s, before]);
     } catch (e: any) { setError(reason(e)); } finally { setBusy(false); }
   };
   // Typed code is read a moment after the last key; one undo step per pause.
