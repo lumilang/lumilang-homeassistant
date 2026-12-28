@@ -41,47 +41,29 @@ import voluptuous as vol
 
 from . import (
     account,
-    asking,
-    catalog,
     discovery_lan,
     display as displays,
     fingerprint,
     messages,
     relay,
     seen,
-    styles,
     templates,
-    theme as looks,
-    themes,
     wslink,
 )
-from .ai import SETTINGS, agents_with_api
 from .camera_feed import HTTPS_DOCS, base_url
 from .const import (
     ANNOUNCE_SUB,
-    BOARD_AUTO,
-    BOARD_CUSTOM,
     CONF_ANNOUNCE,
     CONF_AREA,
-    CONF_ASK,
     CONF_ASK_SIZE,
-    CONF_BOARD,
     CONF_BROKER,
-    CONF_CLOUD,
     CONF_CONNECTION,
     CONF_DESIGN,
-    CONF_DISPLAY,
     CONF_IDENTS,
     CONF_KIND,
     CONF_LOGIN,
-    CONF_LOOK,
-    CONF_LUMILANG_MCP,
-    CONF_OPTIMISE,
     CONF_PANEL_ID,
-    CONF_SEED,
-    CONF_STORE,
     CONF_TEMPLATE,
-    CONF_THEME,
     CONF_TLS,
     CONF_TRANSPORT,
     DEFAULT_CLOUD_URL,
@@ -97,8 +79,6 @@ from .const import (
 )
 from .lumilang import LumiLangError
 from .spec import SpecError
-from .studio import CONF_STUDIO_ALLOWED, CONF_STUDIO_DOMAINS, STUDIO
-from .themes import THEMES
 from .transport import (
     PANEL_ID,
     BrokerConfig,
@@ -761,12 +741,11 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class PanelOptionsFlow(OptionsFlow):
-    """A screen for the panel, the glass and look it is compiled for; and, for every panel, where AI designs render."""
+    """A screen for the panel. Its model and look are on the panel's page in Displays, and what every panel shares on
+    Displays' Settings page; the menu says so."""
 
     def __init__(self) -> None:
         self._template = ""
-        self._display: dict[str, Any] = {}
-        self._deleted: dict[str, int] = {}
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         panel_id = self.config_entry.data[CONF_PANEL_ID]
@@ -775,9 +754,10 @@ class PanelOptionsFlow(OptionsFlow):
             step_id="init",
             description_placeholders={
                 "device": f"/config/devices/device/{devices[0].id}" if devices else "/config/devices/dashboard",
-                "displays": f"{SIDEBAR}/panels/{panel_id}",
+                "panel": f"{SIDEBAR}/panels/{panel_id}",
+                "settings": f"{SIDEBAR}/settings",
             },
-            menu_options=["screen", "display", "ask", "ai", "store", "cloud", "studio", "identity", "setup_data"],
+            menu_options=["screen"],
         )
 
     def _save(self, **changes: Any) -> ConfigFlowResult:
@@ -861,226 +841,6 @@ class PanelOptionsFlow(OptionsFlow):
     def _save_screen(self, answers: dict[str, Any]) -> ConfigFlowResult:
         keep = {k: v for k, v in self.config_entry.options.items() if k not in SCREEN_KEYS}
         return self.async_create_entry(data={**keep, CONF_TEMPLATE: self._template, **answers})
-
-    # --- display -------------------------------------------------------------
-
-    def _looks(self) -> list[selector.SelectOptionDict]:
-        """The built-in looks (translated), then the custom themes, made in the editor or in YAML, by name."""
-        custom = self.hass.data.get(THEMES)
-        own = [] if custom is None else custom.list()
-        return [selector.SelectOptionDict(value=x, label=x) for x in looks.THEMES] + [
-            selector.SelectOptionDict(value=themes.look(t["id"]), label=t["name"]) for t in own
-        ]
-
-    async def async_step_display(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        opts = self.config_entry.options
-        if user_input is not None:
-            look = {
-                CONF_THEME: user_input[CONF_THEME],
-                CONF_LOOK: user_input.get(CONF_LOOK) or opts.get(CONF_LOOK, styles.STANDARD),
-                CONF_OPTIMISE: user_input.get(CONF_OPTIMISE, True),
-            }
-            if rgb := user_input.get(CONF_SEED):
-                look[CONF_SEED] = "#" + "".join(f"{int(c):02x}" for c in rgb)
-            if user_input[CONF_BOARD] == BOARD_CUSTOM:
-                self._display = look
-                return await self.async_step_custom()
-            glass = None if user_input[CONF_BOARD] == BOARD_AUTO else user_input[CONF_BOARD]
-            return self._save(**look, **{CONF_DISPLAY: glass})
-        current = opts.get(CONF_DISPLAY)
-        board = BOARD_CUSTOM if isinstance(current, dict) else (current or BOARD_AUTO)
-        now = self.config_entry.runtime_data.display
-        seed = {CONF_SEED: [int(c[i : i + 2], 16) for i in (1, 3, 5)]} if (c := opts.get(CONF_SEED)) else {}
-        return self.async_show_form(
-            step_id="display",
-            data_schema=self.add_suggested_values_to_schema(
-                vol.Schema(
-                    {
-                        vol.Required(CONF_BOARD): selector.SelectSelector(
-                            selector.SelectSelectorConfig(
-                                options=[BOARD_AUTO, *displays.BOARDS, BOARD_CUSTOM], translation_key=CONF_BOARD
-                            )
-                        ),
-                        vol.Required(CONF_THEME): selector.SelectSelector(
-                            selector.SelectSelectorConfig(options=self._looks(), translation_key=CONF_THEME)
-                        ),
-                        vol.Optional(CONF_LOOK): selector.SelectSelector(
-                            selector.SelectSelectorConfig(options=list(styles.STYLES), translation_key=CONF_LOOK)
-                        ),
-                        vol.Optional(CONF_SEED): selector.ColorRGBSelector(),
-                        vol.Optional(CONF_OPTIMISE): selector.BooleanSelector(),
-                    }
-                ),
-                {
-                    CONF_BOARD: board,
-                    CONF_THEME: opts.get(CONF_THEME, looks.DEFAULT_THEME),
-                    CONF_LOOK: opts.get(CONF_LOOK, styles.STANDARD),
-                    CONF_OPTIMISE: opts.get(CONF_OPTIMISE, True),
-                    **seed,
-                },
-            ),
-            description_placeholders={"w": str(now.w), "h": str(now.h), "dpi": str(now.dpi), "shape": now.shape},
-        )
-
-    async def async_step_custom(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        if user_input is not None:
-            glass = {k: int(user_input[k]) for k in ("w", "h", "dpi", "nodes")} | {"shape": user_input["shape"]}
-            old = self.config_entry.options.get(CONF_DISPLAY)
-            if isinstance(old, dict) and (old.get("w"), old.get("h")) == (glass["w"], glass["h"]):
-                glass = {**old, **glass}  # a browser panel's "turns" and colour stay
-            return self._save(**self._display, **{CONF_DISPLAY: glass})
-        now = self.config_entry.runtime_data.display.as_dict()
-        pixels = selector.NumberSelector(selector.NumberSelectorConfig(min=64, max=4096, mode="box"))
-        return self.async_show_form(
-            step_id="custom",
-            data_schema=self.add_suggested_values_to_schema(
-                vol.Schema(
-                    {
-                        vol.Required("w"): pixels,
-                        vol.Required("h"): pixels,
-                        vol.Required("dpi"): selector.NumberSelector(
-                            selector.NumberSelectorConfig(min=50, max=600, mode="box")
-                        ),
-                        vol.Required("shape"): selector.SelectSelector(
-                            selector.SelectSelectorConfig(options=list(displays.SHAPES), translation_key="shape")
-                        ),
-                        vol.Required("nodes"): selector.NumberSelector(
-                            selector.NumberSelectorConfig(min=20, max=1000, mode="box")
-                        ),
-                    }
-                ),
-                now,
-            ),
-        )
-
-    async def async_step_setup_data(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """The setup records this whole install sent when boards were identified; ticked and saved, deleted at once."""
-        data = self.hass.data[fingerprint.SETUP_DATA]
-        if user_input is not None:
-            if not user_input.get("delete"):
-                return self._save()
-            self._deleted = await data.async_delete_all()
-            return await self.async_step_setup_data_deleted()
-        status = data.status()
-        return self.async_show_form(
-            step_id="setup_data",
-            data_schema=vol.Schema({vol.Optional("delete", default=False): selector.BooleanSelector()}),
-            description_placeholders={"sent": str(status["sent"]), "undeleted": str(status["undeleted"])},
-        )
-
-    async def async_step_setup_data_deleted(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        if user_input is not None:
-            return self._save()
-        done = self._deleted
-        key = "fp_deleted_pending" if done["failed"] else "fp_deleted"
-        return self.async_show_form(
-            step_id="setup_data_deleted",
-            description_placeholders={
-                "result": await messages.async_text(self.hass, key, deleted=done["deleted"], failed=done["failed"])
-            },
-        )
-
-    async def async_step_ask(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:  # @req HA-103
-        """The devices a person marks "ask every time", for every panel: a mark only adds a question."""
-        if user_input is not None:
-            await self.hass.data[SETTINGS].async_set(
-                **{CONF_ASK: asking.marks(self.hass, user_input.get(CONF_ASK, []))}
-            )
-            return self._save()
-        pick = selector.EntitySelector(selector.EntitySelectorConfig(multiple=True))
-        return self.async_show_form(
-            step_id="ask",
-            data_schema=self.add_suggested_values_to_schema(
-                vol.Schema({vol.Optional(CONF_ASK): pick}), {CONF_ASK: asking.marked(self.hass)}
-            ),
-        )
-
-    async def async_step_ai(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        if user_input is not None:
-            await self.hass.data[SETTINGS].async_set(**{CONF_LUMILANG_MCP: user_input.get(CONF_LUMILANG_MCP)})
-            return self._save()
-        url = selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.URL))
-        return self.async_show_form(
-            step_id="ai",
-            description_placeholders={
-                "example_url": "https://lumilang.ai/mcp/anonymous",  # no URL in a string (hassfest)
-                "agents": ", ".join(agents_with_api(self.hass)) or "-",
-            },
-            data_schema=self.add_suggested_values_to_schema(
-                vol.Schema({vol.Optional(CONF_LUMILANG_MCP): url}), self.hass.data[SETTINGS].data
-            ),
-        )
-
-    async def async_step_store(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        if user_input is not None:
-            await self.hass.data[SETTINGS].async_set(**{CONF_STORE: user_input.get(CONF_STORE)})
-            return self._save()
-        url = selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.URL))
-        return self.async_show_form(
-            step_id="store",
-            description_placeholders={"example_url": "https://store.example.ts.net"},  # no URL in a string (hassfest)
-            data_schema=self.add_suggested_values_to_schema(
-                vol.Schema({vol.Optional(CONF_STORE): url}), self.hass.data[SETTINGS].data
-            ),
-        )
-
-    async def async_step_cloud(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            address = (user_input.get(CONF_CLOUD) or "").strip()
-            if address and relay.address_problem(address) == "insecure":
-                errors[CONF_CLOUD] = "cloud_insecure"
-            else:
-                await self.hass.data[SETTINGS].async_set(**{CONF_CLOUD: address or None})
-                self.hass.data[STUDIO].redial()  # a linked account's socket goes to the new address
-                return self._save()
-        url = selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.URL))
-        return self.async_show_form(
-            step_id="cloud",
-            description_placeholders={"example_url": "https://cloud.example.ts.net"},  # no URL in a string (hassfest)
-            data_schema=self.add_suggested_values_to_schema(
-                vol.Schema({vol.Optional(CONF_CLOUD): url}), user_input or self.hass.data[SETTINGS].data
-            ),
-            errors=errors,
-        )
-
-    async def async_step_studio(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Whether the linked account's LumiLang studio may show its screens on these panels, with which values."""
-        studio = self.hass.data[STUDIO]
-        domains = sorted(catalog.counts(self.hass)[0])
-        if user_input is not None:
-            consent = {"domains": user_input.get(CONF_STUDIO_DOMAINS, [])}
-            await studio.async_allow(bool(user_input[CONF_STUDIO_ALLOWED]), consent)
-            return self._save()
-        kept = studio.data["consent"] or {}
-        pick = selector.SelectSelector(selector.SelectSelectorConfig(options=domains, multiple=True))
-        return self.async_show_form(
-            step_id="studio",
-            data_schema=self.add_suggested_values_to_schema(
-                vol.Schema(
-                    {
-                        vol.Required(CONF_STUDIO_ALLOWED): selector.BooleanSelector(),
-                        vol.Optional(CONF_STUDIO_DOMAINS): pick,
-                    }
-                ),
-                {CONF_STUDIO_ALLOWED: studio.data["allowed"], CONF_STUDIO_DOMAINS: kept.get("domains", [])},
-            ),
-        )
-
-    async def async_step_identity(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """INTERIM (SRV-24): what the assistant identity is, and Reset: every open link ends, a new id and secret."""
-        from .link import ASSISTANTS  # here: link -> websocket -> ... -> frontend imports this module
-
-        if user_input is not None:
-            done = await self.hass.data[ASSISTANTS].reset_identity()
-            return self.async_abort(
-                reason="identity_reset", description_placeholders={"count": str(done["revoked"] + done["unreached"])}
-            )
-        return self.async_show_form(
-            step_id="identity",
-            description_placeholders={"count": str(len(self.hass.data[ASSISTANTS].grants))},
-            data_schema=vol.Schema({}),
-        )
 
 
 async def async_watch_fleet(hass: HomeAssistant, transport: FleetTransport, broker: dict[str, Any]) -> None:

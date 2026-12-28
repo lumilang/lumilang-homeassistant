@@ -196,3 +196,16 @@ async def wired(hass, hass_client_no_auth):
     state.heard = []
     state.link.listeners.append(lambda topic, data, retain: state.heard.append((topic, data, retain)))
     return state
+
+
+@pytest.fixture
+def panel_ws(hass, hass_ws_client):
+    """One `lumilang/…` websocket command as an admin, and its reply."""
+
+    async def call(type_: str, **kw):
+        assert await async_setup_component(hass, DOMAIN, {})
+        client = await hass_ws_client(hass)
+        await client.send_json_auto_id({"type": f"{DOMAIN}/{type_}", **kw})
+        return await client.receive_json()
+
+    return call

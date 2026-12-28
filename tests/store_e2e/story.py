@@ -276,12 +276,6 @@ def create(hub: Hub, who: Persona, body: dict) -> tuple[str, str]:
 # --- Home Assistant -------------------------------------------------------------------------------------------------
 
 
-def options(ha: HA, entry_id: str, step: str, answer: dict) -> dict:
-    flow = ha.rest("POST", "/api/config/config_entries/options/flow", {"handler": entry_id})
-    flow = ha.rest("POST", f"/api/config/config_entries/options/flow/{flow['flow_id']}", {"next_step_id": step})
-    return ha.rest("POST", f"/api/config/config_entries/options/flow/{flow['flow_id']}", answer)
-
-
 def template_sensor(ha: HA, name: str, state: str, unit: str, dc: str) -> str:
     flow = ha.rest("POST", "/api/config/config_entries/flow", {"handler": "template", "show_advanced_options": True})
     flow = ha.rest("POST", f"/api/config/config_entries/flow/{flow['flow_id']}", {"next_step_id": "sensor"})
@@ -446,9 +440,7 @@ class Story:
         done = self.ha.flow(f"/{menu['flow_id']}", {"next_step_id": "virtual"})
         self.vp = done["description_placeholders"]["link"].split("panel=")[1]
         self.ha.ws(type="lumilang/virtual/size", panel_id=self.vp, size=None)  # no size sheet over its tab (HA-155)
-        entry = done["result"]["entry_id"]
-        for step, key in (("store", "store_url"), ("cloud", "cloud_url")):
-            options(self.ha, entry, step, {key: self.hub.url})
+        self.ha.ws(type="lumilang/settings/set", store_url=self.hub.url, cloud_url=self.hub.url)
         needed = {T_C, T_F, HUM, LAMP, OUTSIDE}
         entities = until(lambda: (e := self._entities()) >= needed and e, 30) or self._entities()
         if missing := needed - entities:

@@ -133,17 +133,9 @@
     "step": {
       "init": {
         "title": "Panel",
-        "description": "Helligkeit, Drehung, Name und Raum stehen auf der [Geräteseite dieses Panels]({device}). Was es zeigt und seine Live-Ansicht sind [unter Displays]({displays}).",
+        "description": "Helligkeit, Drehung, Name und Raum stehen auf der [Geräteseite dieses Panels]({device}). Modell, Aussehen und Inhalt stehen [auf seiner Seite in Displays]({panel}). Was alle Panels teilen, steht unter [Displays → Einstellungen]({settings}).",
         "menu_options": {
-          "screen": "Bildschirm",
-          "display": "Panel-Modell und Aussehen",
-          "ai": "Mit Assist entwerfen (alle Panels)",
-          "store": "Einen Store lesen (alle Panels)",
-          "setup_data": "Von diesem Home Assistant Gesendetes löschen",
-          "cloud": "Eigene KI verbinden (alle Panels)",
-          "studio": "LumiLang-Studio (alle Panels)",
-          "identity": "Assistenten-Identität (alle Panels)",
-          "ask": "Jedes Mal fragen (alle Panels)"
+          "screen": "Bildschirm"
         }
       },
       "screen": {
@@ -169,119 +161,10 @@
           "title": "Wird oben angezeigt; leer lassen für keinen.",
           "entity": "Eine Entität, die gezeigt wird."
         }
-      },
-      "display": {
-        "title": "Panel-Modell und Aussehen",
-        "description": "Bildschirme werden für {w}×{h} px bei {dpi} dpi ({shape}) gesetzt.",
-        "data": {
-          "board": "Panel-Modell",
-          "theme": "Aussehen",
-          "look": "Widget-Stil",
-          "seed": "Grundfarbe",
-          "optimise": "Dokumente optimieren"
-        },
-        "data_description": {
-          "board": "Auto nimmt, was das Panel ankündigt, sonst sein Modell.",
-          "theme": "Dem Theme von Home Assistant folgen (zuerst seinem dunklen Standard-Theme) und seinen Änderungen, die eingebauten Farben von HA, das eigene Theme des Panels oder die Farben des Panels aus einer Grundfarbe. Das Panel hält jede Farbe auf seinem Display lesbar und folgt seinem Nachtmodus.",
-          "look": "Wie jede Kachel, jedes Sheet und jede Meldung gezeichnet wird: Standard, Material (tonal, abgerundet) oder Glas (mattierte Karten vor einem weichen Hintergrund). Material und Glas leiten die Farben des obigen Farbschemas jeweils auf ihre eigene Art ab. Ein Design, das einen eigenen Widget-Stil festlegt, behält diesen.",
-          "seed": "Die Farbe, aus der das Panel sein Theme ableitet, beim Aussehen „Grundfarbe“.",
-          "optimise": "Jeden Bildschirm durch den Dokument-Optimierer senden: das Panel zeichnet ihn identisch mit weniger Speicher. Ausschalten, um Dokumente genau wie geschrieben zu senden (die Diagnose zeigt die gesparten Bytes)."
-        }
-      },
-      "custom": {
-        "title": "Eigene Panel-Größe",
-        "data": {
-          "w": "Breite (px)",
-          "h": "Höhe (px)",
-          "dpi": "Punkte pro Zoll",
-          "shape": "Form",
-          "nodes": "Widget-Budget"
-        },
-        "data_description": {
-          "nodes": "Höchstzahl an Widgets pro Seite; etwa 100 auf einem ESP32-C3, 200 mit PSRAM.",
-          "w": "Breite des Bildschirms in Pixeln.",
-          "h": "Höhe des Bildschirms in Pixeln.",
-          "dpi": "Pixel pro Zoll des Bildschirms; bestimmt, wie groß Text und Kacheln gezeichnet werden.",
-          "shape": "Ein rechteckiger oder runder Bildschirm."
-        }
-      },
-      "ai": {
-        "title": "Mit Assist entwerfen (alle Panels)",
-        "description": "Jeder Assist-Gesprächsagent mit aktivierter LumiLang-API kann Bildschirme für deine Panels entwerfen. Diese Einstellung gilt für alle Panels. Ohne LumiLang-MCP-Server werden Entwürfe hier geprüft, aber nicht gerendert. Gesprächsagenten mit eingeschaltetem LumiLang: {agents}. Einschalten lässt es sich in den Optionen des Agenten unter Home Assistant steuern.",
-        "data": {
-          "lumilang_mcp_url": "LumiLang-MCP-Server"
-        },
-        "data_description": {
-          "lumilang_mcp_url": "Seine Adresse ohne Konto, z. B. {example_url}; er prüft Entwürfe vollständig und rendert sie."
-        }
-      },
-      "setup_data": {
-        "title": "Board-Erkennungsdaten",
-        "description": "Beim Erkennen eines Boards wird die Einrichtung 90 Tage lang beim Erkennungsdienst gespeichert. Dieser Home Assistant hat {sent} solcher Einträge gesendet; {undeleted} weitere warten darauf, gelöscht zu werden, bis der Dienst antwortet. Das gilt für den gesamten Home Assistant, nicht für ein einzelnes Panel.",
-        "data": {
-          "delete": "Von diesem Home Assistant gesendete Daten löschen"
-        },
-        "data_description": {
-          "delete": "Bittet den Identifizierungsdienst, jeden Eintrag zu löschen, den dieser Home Assistant gesendet hat."
-        }
-      },
-      "setup_data_deleted": {
-        "title": "Datensätze gelöscht",
-        "description": "{result}"
-      },
-      "store": {
-        "title": "Einen Store lesen (alle Panels)",
-        "description": "Die Design-Karten im Einrichten können aus einem LumiLang-Store kommen, den du betreibst, zum Beispiel in deinem Tailscale-Netz. Leer lassen, um die mitgelieferten Designs zu behalten. Der Store wird nur gelesen: keine Entität, kein Zustand und kein Bestand wird an ihn gesendet.",
-        "data": {
-          "store_url": "Store-Adresse"
-        },
-        "data_description": {
-          "store_url": "Seine Adresse, z. B. {example_url}; nur http oder https."
-        }
-      },
-      "cloud": {
-        "title": "Eigene KI verbinden (alle Panels)",
-        "description": "Ein Assistent wie Claude kann ein Design über einen befristeten Link bearbeiten. Home Assistant verbindet sich nach außen zu diesem Cloud-Dienst, angemeldet mit deinem verknüpften Konto oder, ohne eines, als diese Installation (siehe Assistenten-Identität); nach innen verbindet sich nichts. Lass die Adresse leer, um das auszuschalten.",
-        "data": {
-          "cloud_url": "Cloud-Adresse"
-        },
-        "data_description": {
-          "cloud_url": "Seine Adresse, z. B. {example_url}; https, oder http nur zu diesem Rechner oder deinem Heimnetz."
-        }
-      },
-      "identity": {
-        "title": "Assistenten-Identität (alle Panels)",
-        "description": "Ohne verknüpftes Konto meldet sich Home Assistant bei der Cloud als diese Installation an: mit einer zufälligen ID und einem Geheimnis, die es selbst erzeugt und in seinem eigenen Speicher behält. Das ist weder deine MAC-Adresse noch die eigene ID von Home Assistant noch etwas über dich; die Cloud nutzt es nur, um deine Assistenten-Links von denen anderer Haushalte zu trennen. Eine aus einem Backup wiederhergestellte Kopie dieses Home Assistant erzeugt sich eine neue.\n\nSende ab, um sie zurückzusetzen: Jeder offene Link endet (jetzt {count}) und eine neue ID und ein neues Geheimnis werden erzeugt."
-      },
-      "studio": {
-        "title": "LumiLang-Studio (alle Panels)",
-        "description": "Erlaubt dem LumiLang-Studio des verknüpften Kontos, seine Bildschirme auf diesen Panels zu zeigen und die Werte der angehakten Entitätstypen zu lesen. Home Assistant holt jeden Bildschirm selbst und prüft jeden Wert gegen diese Wahl. Ausschalten beendet das sofort; was ein Panel zeigt, bleibt und folgt nichts mehr.",
-        "data": {
-          "studio_allowed": "Studio erlauben",
-          "studio_domains": "Entitätstypen, die seine Bildschirme lesen dürfen"
-        },
-        "data_description": {
-          "studio_allowed": "Aus: Anfragen des Studios werden abgelehnt, und kein Panel folgt einem Studio-Bildschirm.",
-          "studio_domains": "Jeder Wert, den ein Studio-Bildschirm liest, muss eine Entität dieser Typen sein; Vorlagen werden nie angenommen."
-        }
-      },
-      "ask": {
-        "title": "Jedes Mal fragen (alle Panels)",
-        "description": "Schlösser, Alarmanlagen, Ventile, Garagentore, Fenster, Türen und Tore fragen immer auf dem Panel nach, bevor sie sich bewegen, ebenso eine Abdeckung, deren Art Home Assistant nicht kennt. Markiere hier weitere Geräte, bei denen du auch gefragt werden willst, zum Beispiel einen Schalter, der ein Tor öffnet. Ein Skript, eine Automation, eine Szene oder eine Taste fragt nach, wenn Home Assistant erkennt, dass sie ein solches Gerät verwendet. Wo es das nicht erkennt, wirkt das Tippen sofort, außer du markierst sie hier.",
-        "data": {
-          "ask_every_time": "Auch fragen bei"
-        },
-        "data_description": {
-          "ask_every_time": "Jedes Tippen auf einem Panel, das eines davon verwendet, fragt zuerst auf diesem Panel nach. Nichts hier nimmt eine Nachfrage weg."
-        }
       }
     },
     "error": {
-      "not_shown": "Der Bildschirm konnte nicht gesendet werden, daher behält das Panel seinen aktuellen. Prüfe, ob das Panel online ist.",
-      "cloud_insecure": "Einfaches http geht nur zu diesem Rechner oder deinem Heimnetz (private Adresse, localhost, ein .local-Name oder dein Tailscale-Tailnet). Nutze https für eine Cloud im Internet."
-    },
-    "abort": {
-      "identity_reset": "Die Assistenten-Identität ist neu und {count} offene Links sind beendet. Erstelle einen neuen Link, um wieder einen Assistenten zu verbinden."
+      "not_shown": "Der Bildschirm konnte nicht gesendet werden, daher behält das Panel seinen aktuellen. Prüfe, ob das Panel online ist."
     }
   },
   "selector": {
@@ -1010,6 +893,9 @@
     },
     "store_address_invalid": {
       "message": "Das ist keine Webadresse. Eine Store-Adresse beginnt mit https:// (oder http:// für einen in deinem eigenen Netz)."
+    },
+    "cloud_insecure": {
+      "message": "Unverschlüsseltes http geht nur an diesen Rechner oder dein Heimnetz (private Adresse, localhost, ein .local-Name oder dein Tailscale-Tailnet). Nutze https für eine Cloud im Internet."
     }
   },
   "issues": {

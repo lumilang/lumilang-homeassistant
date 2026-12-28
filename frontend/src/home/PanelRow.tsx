@@ -1,5 +1,5 @@
 import { FileThumb } from "./ScreenCards";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { NoReport, type Design, type Panel, type ScreenFile, type Tile } from "../api/types";
 import { useApp } from "../context";
 import type { Key, T } from "../i18n";
@@ -59,8 +59,8 @@ export function useIssueTitle(): (a: NonNullable<Panel["attention"]>[number]) =>
 }
 
 /** One added panel: status, what it shows, and its actions (Home and the Panels page). */
-export function PanelRow({ p, designs, onChange, onRemove, onConnect, onEdit, focus }: { p: Panel; designs: Design[]; onChange: () => void; onRemove?: () => void; onConnect?: () => void; onEdit?: () => void; focus?: boolean }) {
-  const { t, hass, api, toast } = useApp();
+export function PanelRow({ p, designs, onChange, onRemove, onConnect, onEdit }: { p: Panel; designs: Design[]; onChange: () => void; onRemove?: () => void; onConnect?: () => void; onEdit?: () => void }) {
+  const { t, hass, api, toast, navigate } = useApp();
   const lang = hass.locale?.language ?? hass.language;
   const [keeping, setKeeping] = useState(false);
   const keep = async () => {
@@ -74,15 +74,12 @@ export function PanelRow({ p, designs, onChange, onRemove, onConnect, onEdit, fo
   };
   const design = p.file ? screenName(p.file) : designs.find((d) => d.id === p.design_id)?.name;
   const why = useIssueTitle();
-  // The panel a device page's "Visit" or a Configure dialog led here (HA-153): marked and brought into view.
-  const row = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (focus) row.current?.scrollIntoView?.({ block: "center" }); }, [focus]);
   const room = p.area_id ? hass.areas?.[p.area_id]?.name : undefined;
   return (
-    <div class={focus ? "prow2 focus" : "prow2"} ref={row} aria-current={focus ? "true" : undefined}>
+    <div class="prow2">
       <span class="pico"><Icon name="tablet-dashboard" /></span>
       <span class="pmeta">
-        <b>{p.name}</b>
+        <button class="plink" onClick={() => navigate(`/panels/${encodeURIComponent(p.panel_id)}`)}><b>{p.name}</b></button>
         <span class="row">
           <span class={`dot ${p.status}`} aria-hidden="true" />
           <span>{statusLine(p, t, lang, why)}</span>

@@ -105,16 +105,49 @@ describe("Displays home", () => {
     expect((await api.listDesigns()).map((d) => d.name).sort()).toEqual(["Kitchen", "kitchen 2"]);
   });
 
-  it("a panel's address in Displays marks its row, and every row leads to its device page (HA-153)", async () => {
+  it("a panel's address in Displays opens its page, and every row leads there and to its device page (HA-153, HA-158)", async () => {
     const api = mockApi({ panels: [{ ...panel, device_id: "dev1" }, { ...panel, panel_id: "p2", name: "Hall panel", device_id: "dev2" }] });
     render(<Harness api={api} hass={fakeHass()} start="/panels/p2" />);
-    const row = (await screen.findByText("Hall panel")).closest(".prow2") as HTMLElement;
-    expect(row.getAttribute("aria-current")).toBe("true");
-    expect(document.querySelectorAll(".prow2[aria-current]")).toHaveLength(1);
-    expect(within(row).getByRole("link", { name: "Device settings" }).getAttribute("href")).toBe("/config/devices/device/dev2");
+    expect(await screen.findByRole("heading", { name: "Hall panel" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Device settings" }).getAttribute("href")).toBe("/config/devices/device/dev2");
     cleanup();
     render(<Harness api={api} hass={fakeHass()} />);
     expect((await screen.findAllByRole("link", { name: "Device settings" })).length).toBe(2);
+    fireEvent.click(screen.getByRole("button", { name: "Hall panel" }));
+  });
+
+  it("a panel's page writes the device's own entities, its name and room, and its look (HA-158)", async () => {
+    const api = mockApi({ panels: [{ ...panel, panel_id: "p2", name: "Hall panel", device_id: "dev2" }] });
+    const hass = fakeHass();
+    hass.devices = { ...hass.devices, dev2: { id: "dev2", name: "Hall panel" } };
+    hass.entities = { ...hass.entities, "number.hall_brightness": { entity_id: "number.hall_brightness", platform: "lumilang", device_id: "dev2", translation_key: "brightness" } } as typeof hass.entities;
+    hass.states["number.hall_brightness"] = { entity_id: "number.hall_brightness", state: "40", attributes: { friendly_name: "Hall panel Brightness", min: 0, max: 100 } } as never;
+    const sent: any[] = [];
+    hass.callWS = (async (m: any) => void sent.push(m)) as typeof hass.callWS;
+    render(<Harness api={api} hass={hass} start="/panels/p2" />);
+    fireEvent.change(await screen.findByRole("slider", { name: "Brightness" }), { target: { value: "70" } });
+    expect(hass.calls).toContainEqual(["number", "set_value", { entity_id: "number.hall_brightness", value: 70 }]);
+    const place = screen.getByRole("region", { name: "Name and room" });
+    fireEvent.input(within(place).getByLabelText("Name"), { target: { value: "Entrance" } });
+    fireEvent.click(within(place).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(sent).toContainEqual({ type: "config/device_registry/update", device_id: "dev2", name_by_user: "Entrance", area_id: null }));
+    const look = await screen.findByRole("region", { name: "Model and look" });
+    fireEvent.change(within(look).getByLabelText("Panel model"), { target: { value: "square480" } });
+    fireEvent.click(within(look).getByRole("button", { name: "Save" }));
+    await waitFor(async () => expect((await api.panelLook!("p2")).model).toBe("square480"));
+  });
+
+  it("Settings keeps what every panel shares, each card on its own (HA-157)", async () => {
+    const api = mockApi();
+    const hass = fakeHass(), shown = render(<Harness api={api} hass={hass} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+    const store = await screen.findByRole("region", { name: "Read a store" });
+    fireEvent.input(within(store).getByLabelText("Read a store"), { target: { value: "https://store.example" } });
+    shown.rerender(<Harness api={api} hass={{ ...hass, states: { ...hass.states } }} />);   // HA sends a new hass at any change: what is typed stays
+    fireEvent.click(within(store).getByRole("button", { name: "Save" }));
+    await waitFor(async () => expect((await api.settings!()).store_url).toBe("https://store.example"));
+    fireEvent.change(screen.getByLabelText("Also ask for…"), { target: { value: "switch.coffee" } });
+    await waitFor(async () => expect((await api.settings!()).ask).toEqual(["switch.coffee"]));
   });
 
   it("I already have a panel opens the install dialog", async () => {

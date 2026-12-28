@@ -46,13 +46,8 @@ def _expose(ha, entity_id: str, exposed: bool) -> None:
 
 
 def _set_mcp(ha, panel, url: str | None) -> None:
-    """The LumiLang MCP server, set in this panel's options, for every panel."""
-    step = ha.rest("POST", "/api/config/config_entries/options/flow", {"handler": panel.entry_id})
-    step = ha.rest("POST", f"/api/config/config_entries/options/flow/{step['flow_id']}", {"next_step_id": "ai"})
-    answer = {"lumilang_mcp_url": url} if url else {}
-    assert (
-        ha.rest("POST", f"/api/config/config_entries/options/flow/{step['flow_id']}", answer)["type"] == "create_entry"
-    )
+    """The LumiLang MCP server, set in Displays → Settings, for every panel."""
+    ha.ws(type="lumilang/settings/set", ai_url=url or "")
 
 
 def test_an_agent_designs_checks_and_applies_a_screen(ha, panel, agent):

@@ -109,7 +109,23 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .dnew:hover { background: var(--df-sel); }
 .plist .prow2 { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--divider-color); }
 .plist .prow2:first-child { border-top: 0; }
-.plist .prow2.focus { background: color-mix(in srgb, var(--primary-color) 10%, transparent); box-shadow: inset 3px 0 0 var(--primary-color); }
+.plink { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.plink:hover b, .plink:focus-visible b { text-decoration: underline; }
+.settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 640px; }
+.scard { padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.scard h2, .scard p { margin: 0; }
+.scard form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.scard form.row { display: flex; gap: 8px; }
+.scard .fld { margin: 0 0 8px; }
+.types { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.types > span { flex-basis: 100%; }
+.wrap { flex-wrap: wrap; }
+.scard .row .grow { min-width: 30%; }
+.scard .row select.inp { max-width: 60%; }
+.scard form > .btn { justify-self: start; }
+.top .toend { margin-left: auto; }
+.live { max-width: 420px; }
+.ptitle { margin: 0; font-size: 22px; font-weight: 400; }
 .plist .prow2:first-child { border-radius: var(--df-radius) var(--df-radius) 0 0; }
 .plist .prow2:last-child { border-radius: 0 0 var(--df-radius) var(--df-radius); }
 .plist .prow2:only-child { border-radius: var(--df-radius); }
