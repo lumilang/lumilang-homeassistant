@@ -165,7 +165,6 @@ class Cycle:
             document, bindings, state = await weather_screen.async_build(panel.hass, step[ATTR_ENTITY_ID])
         shown = panel.screen or {}
         again = (shown.get("source") or shown.get("document")) == document
-        mine = {"cycle": True, "own": True}
         await panel.async_show(
-            document, bindings, state, {}, republish=resumed or not again, extra=mine, refresh=refresh
+            document, bindings, state, {}, republish=resumed or not again, extra={"cycle": True}, refresh=refresh
         )

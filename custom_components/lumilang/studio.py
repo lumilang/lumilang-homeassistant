@@ -188,7 +188,7 @@ class Studio:
             document = json.loads(got["document"])
         except ValueError as err:
             raise RelayError("bad_answer") from err
-        extra = {SHOWN: screen_id, FOLLOW: follow_after, "studio_version": got.get("version")}
+        extra = {SHOWN: screen_id, FOLLOW: follow_after, "studio_version": got.get("version"), "unconfirmed": True}
         if mapping or (
             isinstance(document, dict) and "_needs" in document
         ):  # kept only here; buttons run nothing until allowed in Home Assistant

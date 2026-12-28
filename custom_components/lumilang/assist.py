@@ -137,7 +137,7 @@ class DocumentTry(_Document, TrySession):
                 row["device"] = st.name if st else entity_id
                 if why := await self._may_not(entity_id):
                     row["why"] = why
-                elif controls.reach(self.hass, entity_id):
+                elif st is not None and controls.safety_of(entity_id, st.attributes.get("device_class")):
                     row["asks"] = True
             out.append(row)
         return {
@@ -176,7 +176,7 @@ class DocumentTry(_Document, TrySession):
             self._dead(verb, why)
             return
         st = self.hass.states.get(entity_id)
-        if controls.reach(self.hass, entity_id):
+        if st is not None and controls.safety_of(entity_id, st.attributes.get("device_class")):
             token = secrets.token_hex(8)
             self._asked = {token: call}  # only the newest question stands
             self._later({"ask": {"token": token, "verb": verb, "device": st.name, "action": call["action"]}})

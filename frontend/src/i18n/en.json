@@ -1405,8 +1405,5 @@
   "cai.prompt_edit": "Please edit screen “{name}” for me.",
   "cai.asked": "Your assistant asks to save version {n} as “{name}”. Nothing is saved until you confirm.",
   "cai.asked_review": "Review and save",
-  "cai.asked_no": "Don’t save",
-  "claim.critical": "Locks, alarms and ways into your home",
-  "claim.critical_why": "This screen gets no working button for these unless you tick them. Where Home Assistant asks on the panel before using one, it still does.",
-  "claim.critical_allow": "Allow this screen to operate {name}"
+  "cai.asked_no": "Don’t save"
 }

@@ -91,7 +91,6 @@ CLAIM_PIN = vol.Schema(
         # No other name runs, whatever the document says later.
         vol.Optional("controls"): {str: AGREED},
         # The same for the actions of the design it started from: each verb with the devices its action names.
-        vol.Optional("critical"): [str],  # the critical devices a person allowed this screen to operate (HA-147)
         vol.Optional("runs"): {str: [AGREED]},
     }
 )

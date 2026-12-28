@@ -410,8 +410,6 @@ export interface ClaimPad {
   problems: string[];
 }
 export interface ClaimReview {
-  /** Devices the screen could operate that stay off unless the person ticks them (HA-147). */
-  critical?: { entity_id: string; name: string }[];
   claim_id: string;
   source: "entry" | "link" | "token";
   name: string;
@@ -776,7 +774,7 @@ export interface Api {
   linkCatchUp?(linkId: string): Promise<number>;
   /** Claim an assistant's work as a screen file pair (HA-82): review first, nothing is written by it. */
   claimReview?(source: ClaimSource): Promise<ClaimReview>;
-  claimApply?(input: { claim_id: string; mode: "replace" | "new"; name?: string; allow?: string[] }): Promise<ClaimResult>;
+  claimApply?(input: { claim_id: string; mode: "replace" | "new"; name?: string }): Promise<ClaimResult>;
   /** The person answers an assistant's save request with no. */
   assistSaveDismiss?(entryId: string): Promise<void>;
   claimUndo?(stem: string): Promise<void>;

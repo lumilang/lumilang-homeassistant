@@ -260,9 +260,7 @@ async def test_a_kept_screen_asks_and_the_same_one_live_from_outside_controls_no
     files = {"main.lumi.json": json.dumps(document).encode(), "state/sidecar.json": json.dumps(own).encode()}
     serve_pad(cloud, files, origin=f"{design['id']}@{design['rev']}")
     review = await ok(ws, type=f"{C}/review", link_id=link)
-    ticked = [c["entity_id"] for c in review["critical"]]
-    assert ticked  # the person allows the lock for this screen (HA-147)
-    made = await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="new", name="Kept", allow=ticked)
+    made = await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="new", name="Kept")
     await panel.async_show_file(made["files"][0]["file"])
     await asks_then_runs(hass, mqtt_mock, panel, calls, verb, "ai")
 

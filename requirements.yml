@@ -912,7 +912,7 @@ requirements:
     text: requirements/HA-146.md
 
   - id: HA-147
-    title: "A screen an assistant drew operates no lock, alarm or way into the home unless a person allowed that device in Home Assistant"
+    title: "A screen an assistant or the website drew is the person's own once they confirm it; until then its taps reach none of their automations"
     status: next
     kind: capability
     projects: [ha]

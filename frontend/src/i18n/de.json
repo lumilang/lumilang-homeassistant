@@ -1405,8 +1405,5 @@
   "cai.prompt_edit": "Bitte bearbeite den Bildschirm „{name}“ für mich.",
   "cai.asked": "Dein Assistent möchte Version {n} als „{name}“ speichern. Gespeichert wird erst, wenn du bestätigst.",
   "cai.asked_review": "Prüfen und speichern",
-  "cai.asked_no": "Nicht speichern",
-  "claim.critical": "Schlösser, Alarm und Zugänge zu deinem Zuhause",
-  "claim.critical_why": "Für diese bekommt der Bildschirm nur dann eine funktionierende Taste, wenn du sie ankreuzt. Wo Home Assistant vor der Bedienung am Panel fragt, fragt er weiterhin.",
-  "claim.critical_allow": "Diesem Bildschirm erlauben, {name} zu bedienen"
+  "cai.asked_no": "Nicht speichern"
 }

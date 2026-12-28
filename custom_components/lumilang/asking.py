@@ -17,7 +17,7 @@ automation, a scene, a button or a switch may open a door by a command, an event
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 import contextlib
 from dataclasses import dataclass
 import json
@@ -66,8 +66,6 @@ QUIET_COVERS = frozenset({"awning", "blind", "curtain", "damper", "shade", "shut
 
 # --- which devices ask -----------------------------------------------------------------------------------------------
 
-Test = Callable[[HomeAssistant, str], bool]  # which devices a walk looks for; `asks` unless said
-
 
 def _marked(hass: HomeAssistant) -> set[str]:
     """The entities a person marked "ask every time" (kept by registry id where there is one, so a rename keeps it)."""
@@ -103,29 +101,26 @@ def asks(hass: HomeAssistant, entity_id: str) -> bool:
     return not kinds or not kinds <= QUIET_COVERS
 
 
-def touched(
-    hass: HomeAssistant, entity_id: str, seen: frozenset[str] = frozenset(), ask: Test | None = None
-) -> set[str]:
+def touched(hass: HomeAssistant, entity_id: str, seen: frozenset[str] = frozenset()) -> set[str]:
     """The entities that ask which using `entity_id` reaches, as far as Home Assistant can see: itself, a group's or a
     scene's members, what a script's or an automation's actions name, and for a button its own device's."""
     if entity_id in seen:
         return set()
-    ask = ask or asks
-    if ask(hass, entity_id):
+    if asks(hass, entity_id):
         return {entity_id}
     seen |= {entity_id}
     domain, state = entity_id.partition(".")[0], hass.states.get(entity_id)
     found: set[str] = set()
     members = state.attributes.get(ATTR_ENTITY_ID) if state else None
     for member in members if isinstance(members, (list, tuple, set)) else ():
-        found |= touched(hass, str(member), seen, ask)
+        found |= touched(hass, str(member), seen)
     if domain in ("automation", "script"):
-        found |= reached_by(hass, _sequence(hass, domain, entity_id), seen, ask)
+        found |= _reached(hass, _sequence(hass, domain, entity_id), seen)
     elif domain == "button":
         registry = er.async_get(hass)
         if (entry := registry.async_get(entity_id)) and entry.device_id:
             on_device = er.async_entries_for_device(registry, entry.device_id)
-            found |= {e.entity_id for e in on_device if ask(hass, e.entity_id)}
+            found |= {e.entity_id for e in on_device if asks(hass, e.entity_id)}
     return found
 
 
@@ -140,11 +135,10 @@ def _sequence(hass: HomeAssistant, domain: str, entity_id: str) -> Any:
 NESTED = ("sequence", "then", "else", "default", "choose", "repeat", "parallel")
 
 
-def reached_by(hass: HomeAssistant, step: Any, seen: frozenset[str] = frozenset(), ask: Test | None = None) -> set[str]:
+def _reached(hass: HomeAssistant, step: Any, seen: frozenset[str]) -> set[str]:
     """What the steps of a stored sequence touch, whichever branch runs; what they only read (a condition) is none."""
-    ask = ask or asks
     if isinstance(step, (list, tuple)):
-        return set().union(*(reached_by(hass, one, seen, ask) for one in step))
+        return set().union(*(_reached(hass, one, seen) for one in step))
     if not isinstance(step, dict) or step.get("enabled") is False:
         return set()
     found: set[str] = set()
@@ -153,19 +147,19 @@ def reached_by(hass: HomeAssistant, step: Any, seen: frozenset[str] = frozenset(
         if ATTR_ENTITY_ID in step:
             data = {**data, ATTR_ENTITY_ID: step[ATTR_ENTITY_ID]}
         name = "" if isinstance(action, Template) else str(action)
-        for reached in called(hass, name, step.get("target") or {}, data, seen, ask).values():
+        for reached in called(hass, name, step.get("target") or {}, data, seen).values():
             found |= reached
     elif "scene" in step:
-        found |= touched(hass, str(step["scene"]), seen, ask)
+        found |= touched(hass, str(step["scene"]), seen)
     elif ATTR_DEVICE_ID in step and "condition" not in step and "trigger" not in step:  # a device action
         registry = er.async_get(hass)
         if entity_id := er.async_resolve_entity_id(registry, str(step.get(ATTR_ENTITY_ID) or "")):
-            found |= touched(hass, entity_id, seen, ask)
+            found |= touched(hass, entity_id, seen)
         else:
             on_device = er.async_entries_for_device(registry, str(step[ATTR_DEVICE_ID]))
-            found |= {e.entity_id for e in on_device if ask(hass, e.entity_id)}
+            found |= {e.entity_id for e in on_device if asks(hass, e.entity_id)}
     for key in NESTED:
-        found |= reached_by(hass, step.get(key), seen, ask)
+        found |= _reached(hass, step.get(key), seen)
     return found
 
 
@@ -204,12 +198,7 @@ def _serves(hass: HomeAssistant, domain: str, entity_id: str) -> bool:
 
 
 def called(
-    hass: HomeAssistant,
-    service: str,
-    target: Any,
-    data: Any,
-    seen: frozenset[str] = frozenset(),
-    ask: Test | None = None,
+    hass: HomeAssistant, service: str, target: Any, data: Any, seen: frozenset[str] = frozenset()
 ) -> dict[str, set[str]]:
     """What calling `service` touches: each entity it names or aims at, with the ones that ask it reaches ({}: none)."""
     domain, _, name = service.lower().partition(".")
@@ -227,7 +216,7 @@ def called(
         ids += [e for e in sorted(inside) if _serves(hass, domain, e)]
     if domain == "script" and name not in ("turn_on", "turn_off", "toggle", "reload"):  # a script's own service
         ids.insert(0, er.async_get(hass).async_get_entity_id("script", "script", name) or f"script.{name}")
-    return {e: reached for e in dict.fromkeys(ids) if (reached := touched(hass, e, seen, ask))}
+    return {e: reached for e in dict.fromkeys(ids) if (reached := touched(hass, e, seen))}
 
 
 def _texts(value: Any) -> list[str]:
@@ -351,10 +340,6 @@ class Unconfirmed(messages.TranslatedError):
     """A call a tap makes that nobody confirmed on the panel."""
 
 
-class NotAllowed(Unconfirmed):
-    """A call of an assistant's screen to a critical device the person never allowed for it."""
-
-
 # --- asking it -------------------------------------------------------------------------------------------------------
 
 
@@ -432,18 +417,6 @@ class Asks:
     @property
     def up(self) -> bool:
         return self._open is not None
-
-    def guarded(self, ask: Test, allowed: frozenset[str]) -> Any:
-        """Home Assistant to the taps of a screen an assistant drew (HA-147): a call that reaches a device `ask` marks
-        and the person did not allow for this screen is not made at all; one they allowed still asks as any other."""
-
-        async def check(service: str, data: dict[str, Any], target: dict[str, Any], context: Context | None) -> None:
-            found = called(self._real, service, target, data, ask=ask)
-            if set().union(*found.values()) - allowed:
-                raise NotAllowed("not_confirmed", service=service)
-            await self.async_check(service, data, target, context)
-
-        return _Hass(self._real, check)
 
     async def async_check(
         self, service: str, data: dict[str, Any], target: dict[str, Any], context: Context | None

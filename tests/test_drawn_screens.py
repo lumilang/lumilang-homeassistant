@@ -1,4 +1,4 @@
-"""HA-147: only a screen of the person's own reaches their automations; what reads give out; the save notification."""
+"""HA-147: an unconfirmed screen reaches no automation of the person's; what reads give out; the save notification."""
 
 # ruff: noqa: F811  # the fixtures are imported by name, then taken as arguments
 
@@ -7,11 +7,10 @@ from __future__ import annotations
 import json
 
 from homeassistant.components import persistent_notification
-from homeassistant.helpers import device_registry as dr
 import pytest
 from pytest_homeassistant_custom_component.common import async_capture_events
 
-from custom_components.lumilang import _first_screen, alerts, identify, relay_protocol as proto
+from custom_components.lumilang import alerts, identify, relay_protocol as proto
 from custom_components.lumilang.const import EVENT_ASSISTANT_EMIT, EVENT_EMIT
 from custom_components.lumilang.files import FILES
 
@@ -77,33 +76,6 @@ async def test_an_entity_rename_keeps_who_drew_the_screen(ws, hass, cloud, mqtt_
     assert await tapped(hass, heard) == (0, 1)
 
 
-async def test_a_screen_stored_without_saying_whose_it_is_is_not_the_persons(hass, panel_entry, heard):
-    panel = panel_entry.runtime_data
-    await panel.async_show(DRAWN)  # as one kept by an earlier version is put back
-    assert await tapped(hass, heard) == (0, 1)
-
-
-async def test_the_persons_own_action_reaches_their_automations_and_after_a_reload(hass, panel_entry, heard):
-    await hass.services.async_call(
-        "lumilang", "show", {"device_id": panel_entry.runtime_data.device_id, "document": DRAWN}, blocking=True
-    )
-    assert await tapped(hass, heard) == (1, 0)
-    assert await hass.config_entries.async_reload(panel_entry.entry_id)
-    await hass.async_block_till_done()
-    assert await tapped(hass, heard) == (1, 0)
-
-
-async def test_an_assistants_screen_stays_drawn_after_a_reload(ws, hass, cloud, panel_entry, home, calls, heard):
-    entry = await entry_of(ws, cloud, screen(press("lock.front_1.unlock", "a"), press("open_the_door", "b")))
-    _, file = await keep(ws, entry["entry_id"])
-    await panel_entry.runtime_data.async_show_file(file)
-    assert await hass.config_entries.async_reload(panel_entry.entry_id)
-    await hass.async_block_till_done()
-    assert await tapped(hass, heard, "s") == (0, 1)
-    await tap(hass, "lock.front_1.unlock")
-    assert not ran(calls)
-
-
 async def test_only_the_alerts_own_buttons_are_home_assistants_on_a_drawn_screen(
     ws, hass, cloud, panel_entry, home, calls, heard
 ):
@@ -111,6 +83,7 @@ async def test_only_the_alerts_own_buttons_are_home_assistants_on_a_drawn_screen
     _, file = await keep(ws, entry["entry_id"])
     panel = panel_entry.runtime_data
     await panel.async_show_file(file)
+    await panel.async_show({**panel.screen["document"]}, state=panel.screen["state"], extra={"unconfirmed": True})
     button = {"title": "Yes", "action": "yes"}
     await alerts._alert(hass, panel).async_show(alerts.CONTENT_SCHEMA({"title": "Hi", "buttons": [button]}))
     await hass.async_block_till_done()
@@ -153,35 +126,13 @@ async def test_a_name_given_with_a_save_request_makes_no_link_or_picture(ws, has
         assert mark not in said
 
 
-async def test_a_spec_an_assistant_showed_stays_drawn_wherever_it_is_shown_again(hass, panel_entry, heard):
-    panel = panel_entry.runtime_data
-    await panel.async_show_spec({"area": "this"}, own=False)
-    spec = panel.screen["spec"]
-    await panel.async_try_show_spec(spec, 0)
-    assert panel.screen["own"] is False
-    assert await hass.config_entries.async_reload(panel_entry.entry_id)
-    await hass.async_block_till_done()
-    assert panel_entry.runtime_data.screen["own"] is False
-    await panel_entry.runtime_data.async_show_spec(spec)  # the person picks it themselves
-    assert panel_entry.runtime_data.screen["own"] is True
-
-
 async def test_identify_still_ends_on_a_drawn_screen(hass, panel_entry, heard):
     panel = panel_entry.runtime_data
-    await panel.async_show(DRAWN)
+    await panel.async_show(DRAWN, extra={"unconfirmed": True})
     await identify.async_identify(hass, panel, "hint")
     await hass.async_block_till_done()
     assert await tapped(hass, heard, identify.LAYER, identify.VERB) == (1, 0)
     assert not hass.data[identify.IDENTIFIES][panel.panel_id].up
-
-
-async def test_a_new_panels_first_screen_is_the_persons_own(hass, panel_entry, heard):
-    panel = panel_entry.runtime_data
-    await panel.async_clear()
-    hass.config_entries.async_update_entry(panel_entry, data={**panel_entry.data, "area": None})
-    await _first_screen(hass, panel_entry, dr.async_get(hass).async_get(panel.device_id))
-    await hass.async_block_till_done()
-    assert panel.screen["spec"] == {"area": "this"} and panel.screen["own"] is True
 
 
 async def test_a_verb_a_drawn_screen_takes_from_state_is_never_an_alerts(
@@ -192,6 +143,20 @@ async def test_a_verb_a_drawn_screen_takes_from_state_is_never_an_alerts(
     _, file = await keep(ws, entry["entry_id"])
     panel = panel_entry.runtime_data
     await panel.async_show_file(file)
+    await panel.async_show({**panel.screen["document"]}, state=panel.screen["state"], extra={"unconfirmed": True})
     await alerts._alert(hass, panel).async_show(alerts.CONTENT_SCHEMA({"title": "Hi"}))
     await hass.async_block_till_done()
     assert await tapped(hass, heard, "s", "alert.dismissed") == (0, 1)
+
+
+async def test_a_screen_stored_before_this_version_is_approved(hass, panel_entry, heard):
+    await panel_entry.runtime_data.async_show(DRAWN, extra={"assistant": True, "studio": "s"})
+    assert await tapped(hass, heard) == (1, 0)
+
+
+async def test_keeping_a_screen_confirms_it_lock_and_all(ws, hass, cloud, panel_entry, home, calls, heard):
+    entry = await entry_of(ws, cloud, screen(press("lock.front_1.unlock", "a"), press("open_the_door", "b")))
+    _, file = await keep(ws, entry["entry_id"])
+    assert "lock.front_1.unlock" in hass.data[FILES].screens[file].sidecar["claim"]["controls"]
+    await panel_entry.runtime_data.async_show_file(file)
+    assert await tapped(hass, heard, "s") == (1, 0)

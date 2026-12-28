@@ -267,7 +267,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                         call.data[ATTR_STATE],
                         call.data[ATTR_ACTIONS],
                         wait=wait,
-                        extra={"own": True},  # the person's action or automation says what to show
                     )
             except (LumiLangError, SpecError, vol.Invalid) as err:
                 raise ServiceValidationError(
@@ -458,7 +457,7 @@ async def _first_screen(hass: HomeAssistant, entry: LumiLangConfigEntry, device:
     if design is not None:
         await panel._logged(panel.async_show_design(design["id"]))
     else:
-        await panel.async_try_show_spec({"area": AREA_THIS}, 0, own=True)  # HA's own, for this panel
+        await panel.async_try_show_spec({"area": AREA_THIS}, 0)
 
 
 async def _options_updated(hass: HomeAssistant, entry: LumiLangConfigEntry) -> None:

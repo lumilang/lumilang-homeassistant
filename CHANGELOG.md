@@ -6,9 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ### Action required
 - An assistant connected before this version keeps what you picked and cannot read your screens: revoke it and connect it again.
-- A button that operates a lock, alarm, garage, gate or door on a screen your assistant drew no longer works until you keep the screen again and tick that device.
-- A tap on a screen your assistant or the website drew fires `lumilang_assistant_emit` instead of `lumilang_emit`. An automation that should answer such a button must listen for the new event.
-- A screen a panel kept from before this version fires `lumilang_emit` again only once it is shown again (run the action or pick it on the panel); until then its taps fire `lumilang_assistant_emit`.
+- A tap on a screen the website or Assist puts on a panel fires `lumilang_assistant_emit` instead of `lumilang_emit` until you keep it as a screen. Screens already on a panel or saved before this version are not affected.
 
 ### Added
 - Your assistant can open one of your screens by its name ("please edit screen abc") and each change shows as it lands, with your own values. It can ask to save; you confirm in Home Assistant.
