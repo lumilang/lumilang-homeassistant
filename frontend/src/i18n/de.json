@@ -1401,7 +1401,7 @@
   "size.copy": "Kopie in dieser Größe anlegen",
   "size.on_panel": "{panels} zeigt dieses Display und zeichnet es auf seinem eigenen Bildschirm mit {size} px. Für eine andere Größe lege eine Kopie an.",
   "size.button": "Bildschirmgröße und -typ: {w} × {h}",
-  "path.reads": "Er liest dein Zuhause und deine Bildschirme. Er steuert nie etwas, und gespeichert wird erst, wenn du es sagst.",
+  "path.reads": "Er liest dein Zuhause und deine Bildschirme. Er steuert nie etwas, und gespeichert wird erst, wenn du es sagst. Text und Werte, die in deinen Bildschirmen stehen, werden so gelesen, wie sie dastehen.",
   "cai.prompt_edit": "Bitte bearbeite den Bildschirm „{name}“ für mich.",
   "cai.asked": "Dein Assistent möchte Version {n} als „{name}“ speichern. Gespeichert wird erst, wenn du bestätigst.",
   "cai.asked_review": "Prüfen und speichern",

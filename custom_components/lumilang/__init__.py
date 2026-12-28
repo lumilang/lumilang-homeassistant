@@ -267,6 +267,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                         call.data[ATTR_STATE],
                         call.data[ATTR_ACTIONS],
                         wait=wait,
+                        extra={"own": True},  # the person's action or automation says what to show
                     )
             except (LumiLangError, SpecError, vol.Invalid) as err:
                 raise ServiceValidationError(

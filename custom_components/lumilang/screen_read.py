@@ -19,7 +19,7 @@ from homeassistant.core import HomeAssistant
 from . import pictures
 from .designs import DESIGNS
 from .display import CATALOGUE
-from .files import FILES
+from .files import FILES, templated
 
 MAX_DOCUMENT = 200 * 1024  # characters of the documents of one answer: the relay's frame and the assistant's context
 MAX_LISTED = 200
@@ -104,7 +104,9 @@ async def _design_state(hass: HomeAssistant, design_id: str) -> dict[str, Any]:
 
 
 def _plain(binding: Any) -> str | None:
-    """The entity (and attribute) a binding shows, for one that only names them."""
+    """The entity (and attribute) a binding shows, for one that only names them; never a template."""
+    if templated(binding):
+        return None
     if isinstance(binding, str):
         return binding
     if isinstance(binding, dict) and isinstance(entity := binding.get("entity_id"), str):

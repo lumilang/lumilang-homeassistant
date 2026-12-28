@@ -8,7 +8,7 @@ garage/door/gate cover) only as counts until ticked.
 
 from __future__ import annotations
 
-from collections.abc import Container
+from collections.abc import Container, Mapping
 import hashlib
 import json
 import re
@@ -27,10 +27,26 @@ from .spec import PAGE_KEY
 
 SENSITIVE = ("person", "device_tracker", "camera")  # listed, but not ticked until the person does
 HIDDEN_ATTRS = ("friendly_name", "entity_picture", "access_token", "token", "password")
-HIDDEN_ATTRS += ("latitude", "longitude", "gps_accuracy")  # where the home and its people are: no screen needs it
+# Where the home and its people are, by any name an integration gives it: no screen needs it.
+_PLACE = ("latitude", "longitude", "gps", "location", "address", "coordinates", "postal", "zip_code", "zip code")
+_PLACE += ("locality", "thoroughfare", "administrative area")
 MAX_VALUE = 200  # characters of a text value; longer ones and nested ones are left out
 MAX_EXCLUDED = 500
 _ID = re.compile(r"(?<![\w.])([a-z_]+)\.([a-z0-9_]+)(?!\w)")
+
+
+def _hidden(attr: str) -> bool:
+    name = attr.lower()
+    return name in HIDDEN_ATTRS or any(part in name for part in _PLACE)
+
+
+def secret_state(entity_id: str, attrs: Mapping[str, Any]) -> bool:
+    """Whether the state itself is not given out: a password field's text, or a sensor that says where somebody is."""
+    if attrs.get("mode") == "password":
+        return True
+    if not entity_id.startswith("sensor."):
+        return False
+    return "geocode" in entity_id or any(part in a.lower() for a in attrs for part in _PLACE)
 
 
 def normalise(raw: dict[str, Any] | None, domains: dict[str, int]) -> dict[str, Any]:
@@ -120,8 +136,8 @@ async def build(hass: HomeAssistant, consent: dict[str, Any], values: bool = Tru
             item["device_class"] = device_class
         if unit := attrs.get("unit_of_measurement"):
             item["unit"] = unit
-        item["attributes"] = sorted(a for a in attrs if a not in HIDDEN_ATTRS)
-        if values:
+        item["attributes"] = sorted(a for a in attrs if not _hidden(a))
+        if values and not secret_state(entity_id, attrs):
             item["state"] = state.state
             item["values"] = {a: attrs[a] for a in item["attributes"] if _value(attrs[a])}
         if isinstance(attrs.get("options"), list):

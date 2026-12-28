@@ -21,6 +21,7 @@ from datetime import datetime
 import hashlib
 import json
 import logging
+import re
 import secrets
 import time
 from typing import Any
@@ -837,7 +838,8 @@ class Assistants:
     async def _ask_to_save(self, entry: dict[str, Any], wanted: dict[str, Any]) -> str:
         """Put the person's question up: the version waits, and Home Assistant says so. Nothing is saved (HA-149)."""
         said = wanted.get("name") or (entry.get("screen") or {}).get("name")
-        name = _name(said)
+        # The notification is markdown and the name the assistant's: nothing in it may make a link or a picture.
+        name = _name(re.sub(r"[^\w' -]+", " ", said) if isinstance(said, str) else None)
         await self.hass.data[HISTORY].async_save_request(entry, name)
         persistent_notification.async_create(
             self.hass,
