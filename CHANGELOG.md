@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+### Changed
+- A browser panel keeps one screen size (HA-155). A new one asks on first open and proposes the full screen of the device; a window of another size shows the screen scaled to fit instead of laying it out again. Browser panels you already have follow their window as before; choose *Screen size…* in the panel's ⋮ menu to fix a size.
+- *Add a display* offers your browser panels too.
+
 ### Added
 - A panel's device page and *Displays* point to each other: *Visit* on the device page opens the panel in *Displays*, each panel there has a *Device settings* link, and *Configure* says which settings are where.
 

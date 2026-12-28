@@ -162,6 +162,11 @@ def resolve(announce: dict[str, Any], override: str | dict[str, Any] | None = No
 def _glass(announce: dict[str, Any], override: str | dict[str, Any] | None) -> Display:
     """The options' override, else what the panel announces, else its board's or model's entry, else the bench."""
     if isinstance(override, dict) and (d := from_dict(override)):
+        # A device's own screen (HA-154): held upright, the browser announces it the other way round, which is the
+        # same screen turned, not another size.
+        shown = from_dict(announce.get("display"))
+        if override.get("turns") and shown and (shown.w, shown.h) == (d.h, d.w):
+            return replace(d, w=d.h, h=d.w)
         return d
     if isinstance(override, str) and override in BOARDS:
         return BOARDS[override]

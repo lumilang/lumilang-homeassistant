@@ -4,6 +4,8 @@ import text from "../../custom_components/lumilang/frontend/text.json";
 
 const BUNDLE = `file://${__dirname}/fake-bundle/`;
 let fitScale: (w: number, h: number, aw: number, ah: number) => number;
+let glassFor: (...a: any[]) => any;
+let sizeOf: (w: number, h: number) => { w: number; h: number };
 
 beforeAll(async () => {
   customElements.define("home-assistant", class extends HTMLElement {});
@@ -15,6 +17,8 @@ beforeAll(async () => {
   })) as any;
   const mod: any = await import("../../custom_components/lumilang/frontend/lumilang.js" as string);
   fitScale = mod.fitScale;
+  glassFor = mod.glassFor;
+  sizeOf = mod.sizeOf;
   await vi.waitFor(() => expect(customElements.get("lumilang-card")).toBeTruthy());
 });
 
@@ -89,6 +93,61 @@ describe("the live view page", () => {
   });
 });
 
+describe("a browser panel's screen size (HA-154, HA-155)", () => {
+  const window_ = { w: 300, h: 200, dpi: 96, shape: "rect" };
+  const kept = { w: 1280, h: 800, dpi: 96, shape: "rect", color: "rgb565" };
+
+  it("is the stored one, a device's own screen turned as the device is held, else the window", () => {
+    expect(glassFor(null, false, window_, false)).toBe(window_);
+    expect(glassFor(kept, true, window_, false)).toEqual({ w: 1280, h: 800, dpi: 96, shape: "rect" });
+    expect(glassFor(kept, true, window_, true)).toMatchObject({ w: 800, h: 1280 });
+    expect(glassFor(kept, false, window_, true)).toMatchObject({ w: 1280, h: 800 });
+    expect(sizeOf(3840, 2160)).toEqual({ w: 2400, h: 1350 });
+  });
+
+  function asking(extra: Record<string, unknown>) {
+    const sent: any[] = [];
+    const answer = async (msg: any) => {
+      if (msg.type.endsWith("/bundle")) return { ...info, ...extra };
+      if (msg.type === "lumilang/panels/list") return { panels: [{ name: "Hall panel", sized: true, virtual: false, display: { w: 480, h: 320, dpi: 165, shape: "rect", color: "rgb565", nodes: 200 } }] };
+      sent.push(msg);
+      return null;
+    };
+    const el = document.createElement("lumilang-panel") as any;
+    document.body.append(el);
+    el.hass = { language: "en", user: { is_admin: true }, callWS: answer, connection: { subscribeMessage: async () => async () => {}, addEventListener() {}, removeEventListener() {} } };
+    const q = (s: string) => el.shadowRoot.querySelector(s) as HTMLElement;
+    return { el, q, sent };
+  }
+
+  it("is asked of a new panel, this device's full screen first, and what is picked is stored", async () => {
+    localStorage.setItem("lumilang_panel_id", "v12345678");
+    const m = asking({ ask_size: true, size: null });
+    await vi.waitFor(() => expect(m.q(".size").hidden).toBe(false));
+    const labels = [...m.el.shadowRoot.querySelectorAll(".size label")].map((l: any) => l.textContent);
+    expect(labels[0]).toBe(`Full screen of this device · ${screen.width} × ${screen.height}`);
+    expect((m.el.shadowRoot.querySelector('.size input[value="screen"]') as HTMLInputElement).checked).toBe(true);
+    expect(labels.join()).toContain("Hall panel · 480 × 320");
+    expect(labels.join()).toContain("Follow this window");
+    (m.q(".size .acts .btn:not(.text)") as HTMLElement).click();
+    await vi.waitFor(() => expect(m.sent).toContainEqual({ type: "lumilang/virtual/size", panel_id: "v12345678", size: { ...sizeOf(screen.width, screen.height), turns: true } }));
+  });
+
+  it("copies one of the person's panels, and an old panel is never asked", async () => {
+    localStorage.setItem("lumilang_panel_id", "v12345678");
+    const m = asking({ ask_size: false, size: null });
+    await vi.waitFor(() => expect(m.q(".kebab").hidden).toBe(false));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(m.q(".size").hidden).toBe(true);
+    m.q(".kebab").click();
+    ([...m.el.shadowRoot.querySelectorAll(".menu button")] as HTMLElement[]).find((b) => b.textContent === "Screen size…")!.click();
+    await vi.waitFor(() => expect(m.q(".size").hidden).toBe(false));
+    (m.el.shadowRoot.querySelector('.size input[value="panel"]') as HTMLInputElement).checked = true;
+    (m.q(".size .acts .btn:not(.text)") as HTMLElement).click();
+    await vi.waitFor(() => expect(m.sent[0]?.size).toEqual({ w: 480, h: 320, dpi: 165, shape: "rect", color: "rgb565", nodes: 200 }));
+  });
+});
+
 describe("this browser as a panel", () => {
   it("explains what will happen before it starts, with Cancel back to Displays", async () => {
     const m = page(null);
@@ -111,8 +170,8 @@ describe("this browser as a panel", () => {
     expect(m.el.getAttribute("view")).toBe("panel");
     m.q(".kebab").click();
     const items = [...m.root.querySelectorAll(".menu button")].map((b) => b.textContent);
-    expect(items).toEqual(["Open device page", "Open Displays", "Exit panel mode"]);
-    (m.root.querySelectorAll(".menu button")[2] as HTMLElement).click();
+    expect(items).toEqual(["Open device page", "Open Displays", "Screen size…", "Exit panel mode"]);
+    (m.root.querySelectorAll(".menu button")[3] as HTMLElement).click();
     expect(localStorage.getItem("lumilang_panel_id")).toBeNull();
     expect(location.pathname).toBe("/lumilang");
   });
@@ -149,7 +208,7 @@ describe("this browser as a panel", () => {
     const m = page(null, { is_admin: false });
     await m.connected();
     m.q(".kebab").click();
-    expect([...m.root.querySelectorAll(".menu button")].map((b) => b.textContent)).toEqual(["Exit panel mode"]);
+    expect([...m.root.querySelectorAll(".menu button")].map((b) => b.textContent)).toEqual(["Screen size…", "Exit panel mode"]);
   });
 });
 

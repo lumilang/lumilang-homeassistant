@@ -64,6 +64,7 @@ from .const import (
     CONF_ANNOUNCE,
     CONF_AREA,
     CONF_ASK,
+    CONF_ASK_SIZE,
     CONF_BOARD,
     CONF_BROKER,
     CONF_CLOUD,
@@ -660,6 +661,7 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
         name = await messages.async_text(self.hass, "panel_virtual")
         announce = {"v": 1, "id": panel_id, "name": name, "virtual": True}
         await self._async_announced(announce, TRANSPORT_VIRTUAL, None)  # its label names the entry and the device
+        self._extra = {CONF_ASK_SIZE: True}  # its first browser asks how big its screen is (HA-154)
         return self._create(None, description="virtual", description_placeholders={"link": _link(self.hass, panel_id)})
 
     async def async_step_esp(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -923,6 +925,9 @@ class PanelOptionsFlow(OptionsFlow):
     async def async_step_custom(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             glass = {k: int(user_input[k]) for k in ("w", "h", "dpi", "nodes")} | {"shape": user_input["shape"]}
+            old = self.config_entry.options.get(CONF_DISPLAY)
+            if isinstance(old, dict) and (old.get("w"), old.get("h")) == (glass["w"], glass["h"]):
+                glass = {**old, **glass}  # a browser panel's "turns" and colour stay
             return self._save(**self._display, **{CONF_DISPLAY: glass})
         now = self.config_entry.runtime_data.display.as_dict()
         pixels = selector.NumberSelector(selector.NumberSelectorConfig(min=64, max=4096, mode="box"))

@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DisplaysApp } from "../src/App";
+import { mockApi } from "../src/api/mock";
 import type { Api } from "../src/api/types";
 import { boardById, boardsIn, boardsOut, customId, glassOf } from "../src/model/boards";
 import { draftOf } from "../src/editor/AiSheet";
@@ -251,5 +252,21 @@ describe("draftOf", () => {
     expect(draftOf('{"tiles": ["light.a", "light.b"]}', states)).toEqual([{ tiles: [{ entity: "light.a", size: "1x1" }] }]);
     expect(draftOf("no json {here", states)).toBeNull();
     expect(draftOf('{"pages": [{"tiles": ["light.b"]}]}', states)).toBeNull();
+  });
+});
+
+describe("a browser panel among one's own (HA-154)", () => {
+  it("is offered once Home Assistant knows its size, with that size", async () => {
+    const panel = { status: "online", board: "wasm32", design_id: null, virtual: true } as const;
+    const api = mockApi({ panels: [
+      { ...panel, panel_id: "v1", name: "Hall tablet", sized: true, display: { w: 1280, h: 800, dpi: 96, shape: "rect" } },
+      { ...panel, panel_id: "v2", name: "Never opened", sized: false, display: { w: 320, h: 240, dpi: 167, shape: "rect" } },
+    ] });
+    await open(api);
+    const own = await screen.findByRole("radiogroup", { name: "Your panels" });
+    expect(own.textContent).toContain("Hall tablet");
+    expect(own.textContent).toContain("Browser, 1280 × 800 px");
+    expect(own.textContent).not.toContain("Never opened");
+    expect((within(own).getByRole("radio") as HTMLInputElement).checked).toBe(true);
   });
 });

@@ -7,7 +7,7 @@ import { PROPOSED } from "../setup/model";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { thumbScale } from "../editor/Glass";
-import { boardById } from "../model/boards";
+import { boardById, boardOfPanel } from "../model/boards";
 import { reachable } from "../model/panels";
 import { RenderedThumb, useDrawInfo } from "../setup/draw";
 
@@ -143,7 +143,8 @@ export function ChangeDesign({ panel, designs, onClose, onPick, onConnect }: { p
   useEffect(() => { api.listScreens?.().then(setFiles).catch(() => {}); }, []);
   const areas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
   const roomName = panel.area_id ? hass.areas?.[panel.area_id]?.name : undefined;
-  const board = boardById(boards, panel.board);
+  // The glass it draws on, else its board: a browser panel's stored size, a turned or overridden one.
+  const board = boardById(boards, panel.display?.w && panel.display.h ? boardOfPanel(panel, boards) : panel.board);
   // Only a panel that is on can answer: one that is off gets the screen when it is back, without a wait that ends in "not confirmed".
   const wait = panel.status === "online";
   // A browser panel that is open nowhere has nobody to look at it: the dialog says so, offers to open it and stays.

@@ -1201,6 +1201,7 @@
   "editor.page_added": "Seite {n} hinzugefügt. Füge ihr Geräte aus der Liste oder mit + hinzu.",
   "board.yours": "Deine Panels",
   "board.yours_body": "Das neue Display kommt beim Fertigstellen auf das Panel, das du wählst. Sein Bildschirm richtet sich nach der Größe dieses Panels.",
+  "board.yours_browser": "Browser, {size}",
   "board.yours_free": "Zeigt noch kein Display",
   "board.yours_replaces": "Zeigt jetzt {name}; das neue Display ersetzt es",
   "board.models": "Oder plane für ein Panel-Modell",

@@ -6,7 +6,7 @@ import { thumbScale } from "../editor/Glass";
 import type { CompilerInfo } from "../compile/index";
 import { RenderedThumb, useDrawInfo } from "../setup/draw";
 import type { HassEntityState } from "../hass";
-import { CUSTOM_DPI, CUSTOM_PX, allPriced, boardOfPanel as panelBoard, customBoard, customId, glassOf, inches, mm, productBoards, recommended, type Glass } from "../model/boards";
+import { CUSTOM_DPI, CUSTOM_PX, allPriced, boardOfPanel as panelBoard, customBoard, customId, glassOf, glassWords, inches, mm, productBoards, recommended, type Glass } from "../model/boards";
 import { newTile } from "../model/tiles";
 import { demoStates } from "../setup/demo";
 import { gridFor } from "../model/layout";
@@ -63,9 +63,12 @@ export function BoardPicker({ onClose, onNext, initial, taken = [], panels = [],
   const rec = recommended(list);
   const was = initial?.board ? glassOf(initial.board) : null;
   // The user's own panels come first: one showing no display yet is chosen, and the new display goes on it at Finish.
+  // A browser panel is one of them once HA knows its size; a wall panel is chosen before it. @req HA-154
   const showing = (pn: Panel) => designs.find((d) => d.id === pn.design_id || d.panels.includes(pn.panel_id));
-  const own = panels.filter((pn) => !pn.virtual);
-  const free = own.find((pn) => !showing(pn) && pn.status === "online") ?? own.find((pn) => !showing(pn));
+  const own = panels.filter((pn) => !pn.virtual || pn.sized);
+  const walls = own.filter((pn) => !pn.virtual), tabs = own.filter((pn) => pn.virtual);
+  const free = walls.find((pn) => !showing(pn) && pn.status === "online") ?? walls.find((pn) => !showing(pn))
+    ?? tabs.find((pn) => !showing(pn) && pn.status === "online");
   const [panelId, setPanelId] = useState<string | null>(initial ? initial.panel_id ?? null : free?.panel_id ?? null);
   // A panel's own board, else (a board the catalogue lacks) the glass it announced: the new display gets that panel's size.
   const boardOf = (pn: Panel | undefined) =>
@@ -145,7 +148,7 @@ export function BoardPicker({ onClose, onNext, initial, taken = [], panels = [],
                   <input type="radio" name="df-own-panel" checked={panelId === pn.panel_id} onChange={() => pickPanel(pn)} />
                   <span>
                     <span>{pn.name}</span>
-                    <small>{[statusLine(pn, t, hass.locale?.language ?? hass.language, why),
+                    <small>{[...(pn.virtual && pn.display ? [t("board.yours_browser", { size: glassWords(pn.display, t("board.custom_round")) })] : []), statusLine(pn, t, hass.locale?.language ?? hass.language, why),
                       now ? t("board.yours_replaces", { name: now.name }) : t("board.yours_free")].join(" · ")}</small>
                   </span>
                 </label>

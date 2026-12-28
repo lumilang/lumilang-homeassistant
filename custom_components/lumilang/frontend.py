@@ -27,9 +27,9 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import messages
+from . import display as displays, messages
 from .config_flow import SIDEBAR
-from .const import CONF_TRANSPORT, DOMAIN, TRANSPORT_VIRTUAL, WS_BUNDLE
+from .const import CONF_ASK_SIZE, CONF_DISPLAY, CONF_TRANSPORT, DOMAIN, TRANSPORT_VIRTUAL, WS_BUNDLE
 from .messages import send_translated
 from .virtual import BUS
 
@@ -207,9 +207,14 @@ async def ws_bundle(hass: HomeAssistant, connection: websocket_api.ActiveConnect
         return
     panel = entry.runtime_data
     device = dr.async_get(hass).async_get(panel.device_id) if panel.device_id else None
+    kept = entry.options.get(CONF_DISPLAY) if entry.data.get(CONF_TRANSPORT) == TRANSPORT_VIRTUAL else None
     connection.send_result(
         msg["id"],
         {
+            # A browser panel's stored size (HA-154), as stored (not turned); None: it follows its window.
+            "size": displays.resolve({}, kept).as_dict() if kept else None,
+            "turns": bool(isinstance(kept, dict) and kept.get("turns")),
+            "ask_size": bool(entry.data.get(CONF_ASK_SIZE)),
             "url": url,
             "drawing_modes": hass.data[BUNDLES].has_drawing_modes,  # the page asks for no file the bundle lacks
             "fw": fw,

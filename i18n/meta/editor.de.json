@@ -7314,5 +7314,10 @@
     "sha": "eb1a70e39274",
     "review": "machine",
     "by": "claude"
+  },
+  "board.yours_browser": {
+    "sha": "9621eee60730",
+    "review": "machine",
+    "by": "claude-opus-5-5"
   }
 }

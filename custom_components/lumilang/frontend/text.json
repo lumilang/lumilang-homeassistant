@@ -162,7 +162,20 @@
     "ed_flawed": "This try is not good yet: something is cut off, too small or on top of something else. Say what should be different, or go one step back.",
     "ed_unchecked": "The drawing could not be checked here. Look at it before you save it.",
     "does_set_temperature_low": "set the temperature it heats to",
-    "does_set_temperature_high": "set the temperature it cools to"
+    "does_set_temperature_high": "set the temperature it cools to",
+    "size_menu": "Screen size…",
+    "size_title": "How big is this panel’s screen?",
+    "size_lead": "With a fixed size the layout stays the same; a window of another size shows it scaled to fit.",
+    "size_screen": "Full screen of this device · {w} × {h}",
+    "size_window": "This window as it is now · {w} × {h}",
+    "size_panel": "Same as one of my panels",
+    "size_custom": "Custom",
+    "size_width": "Width in pixels",
+    "size_height": "Height in pixels",
+    "size_follow": "Follow this window (the layout changes with it)",
+    "size_use": "Use",
+    "size_shown": "Shown at {percent} %",
+    "size_full": "Full screen"
   },
   "de": {
     "waiting": "Warte, bis Home Assistant diesem Panel seinen Bildschirm schickt …",
@@ -327,6 +340,19 @@
     "ed_flawed": "Dieser Versuch ist noch nicht gut: Etwas ist abgeschnitten, zu klein oder liegt übereinander. Sag, was anders sein soll, oder geh einen Schritt zurück.",
     "ed_unchecked": "Die Zeichnung ließ sich hier nicht prüfen. Sieh sie dir an, bevor du speicherst.",
     "does_set_temperature_low": "einstellen, bis wohin geheizt wird",
-    "does_set_temperature_high": "einstellen, bis wohin gekühlt wird"
+    "does_set_temperature_high": "einstellen, bis wohin gekühlt wird",
+    "size_menu": "Bildschirmgröße…",
+    "size_title": "Wie groß ist der Bildschirm dieses Panels?",
+    "size_lead": "Mit fester Größe bleibt das Layout gleich; ein Fenster anderer Größe zeigt es passend skaliert.",
+    "size_screen": "Ganzer Bildschirm dieses Geräts · {w} × {h}",
+    "size_window": "Dieses Fenster, wie es jetzt ist · {w} × {h}",
+    "size_panel": "Wie eines meiner Panels",
+    "size_custom": "Eigene",
+    "size_width": "Breite in Pixeln",
+    "size_height": "Höhe in Pixeln",
+    "size_follow": "Diesem Fenster folgen (das Layout ändert sich mit ihm)",
+    "size_use": "Übernehmen",
+    "size_shown": "Zu {percent} % gezeigt",
+    "size_full": "Vollbild"
   }
 }

@@ -41,8 +41,8 @@ stories:
     who: "a person with a panel already added"
     goal: "make a new display for it"
     why: "to have a screen of my own on that panel"
-    accepts: ["My panel is offered and shows the new display at the end"]
-    requirements: [HA-57, HA-154]
+    accepts: ["My panel is offered and shows the new display at the end", "A browser panel is one of them, and keeps its screen size"]
+    requirements: [HA-57, HA-154, HA-155]
 
   - id: US-07
     who: "a person in front of the panel"

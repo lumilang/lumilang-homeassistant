@@ -1201,6 +1201,7 @@
   "editor.page_added": "Added page {n}. Add devices to it from the list or with +.",
   "board.yours": "Your panels",
   "board.yours_body": "The new display goes on the panel you pick when you finish. Its screen follows that panel's size.",
+  "board.yours_browser": "Browser, {size}",
   "board.yours_free": "Shows no display yet",
   "board.yours_replaces": "Shows {name} now; the new display replaces it",
   "board.models": "Or plan for a panel model",

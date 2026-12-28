@@ -600,3 +600,50 @@ def test_e05_the_displays_room_and_the_panels_room_are_told_apart(stack, ha, chr
         row.get_by_text("Shows the devices of Usability attic").wait_for()
     finally:
         page.context.close()
+
+
+def test_e12_a_new_display_offers_my_browser_panel(stack, ha, chrome, glass):  # noqa: F811
+    """HA-154: a browser panel already added is one of "Your panels" in Add a display."""
+    page = _home(chrome, stack)
+    try:
+        page.get_by_role("button", name="Add a display").click()
+        own = page.get_by_role("radiogroup", name="Your panels")
+        own.get_by_role("radio", name=_name(ha, glass)).wait_for()
+        _shot(page, "e12-picker")
+    finally:
+        page.context.close()
+
+
+def test_e14_a_browser_panel_keeps_its_size_in_a_smaller_window(stack, ha, chrome):  # noqa: F811
+    """HA-155: asked on first open, this device's full screen first; then a smaller window scales it, and Home
+    Assistant goes on compiling for that size."""
+    entry_id, panel_id = add_virtual(ha)
+    page = None
+
+    def glass_of() -> tuple[int, int]:
+        d = next(p for p in ha.ws(type="lumilang/panels/list")["panels"] if p["panel_id"] == panel_id)["display"]
+        return d["w"], d["h"]
+
+    try:
+        page = _home(chrome, stack, f"/lumilang?panel={panel_id}", {"width": 1280, "height": 800})
+        sheet = page.get_by_role("dialog", name="How big is this panel’s screen?")
+        assert sheet.get_by_role("radio").first.is_checked()
+        _shot(page, "e14-sheet")
+        sheet.get_by_role("button", name="Use").click()
+        wait_for(lambda: glass_of() == (1280, 800), "the full screen stored")
+        canvas = page.locator("lumilang-panel canvas")
+        canvas.wait_for()
+        page.set_viewport_size({"width": 800, "height": 700})
+        page.get_by_text("Shown at 63 %").wait_for()
+        box = canvas.bounding_box()
+        assert (round(box["width"]), round(box["height"])) == (800, 500)
+        assert canvas.evaluate("c => [c.width, c.height]") == [1280, 800]
+        assert glass_of() == (1280, 800)
+        _shot(page, "e14-scaled")
+        page.reload()
+        page.locator("lumilang-panel canvas").wait_for()
+        assert not sheet.is_visible()
+    finally:
+        if page:
+            page.context.close()
+        ha.rest("DELETE", f"/api/config/config_entries/entry/{entry_id}")
