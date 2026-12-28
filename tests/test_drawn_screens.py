@@ -285,7 +285,7 @@ async def test_a_keep_meant_for_another_screen_does_nothing(hass, ai, mqtt_mock,
     assert await tapped(hass, heard, "other") == (0, 1)
 
 
-@pytest.mark.parametrize("part", [{"state": {"label": "Lamp"}}, {"bindings": {"label": "sensor.hall"}}])
+@pytest.mark.parametrize("part", [{"state": {"label": "Lamp"}}, {"bindings": {"label": "sensor.outside"}}])
 async def test_a_keep_covers_the_state_and_bindings_that_were_seen(
     hass, ai, mqtt_mock, panel_entry, hass_ws_client, heard, part
 ):
