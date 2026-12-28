@@ -280,7 +280,7 @@ def _written(key: str, text: str) -> bool:
 
 def texts(document: dict[str, Any], sample: dict[str, Any], leaks: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The texts and sample values that would leave, as {path, value, field, node?, id?, why?}: what the person looks
-    over and may replace. Every text a leak was found in is one of them, those first."""
+    over and may replace. Every text a leak was found in is one of them."""
     flagged = {leak["path"]: leak["why"] for leak in leaks}
     out: list[dict[str, Any]] = []
 
@@ -300,7 +300,16 @@ def texts(document: dict[str, Any], sample: dict[str, Any], leaks: list[dict[str
 
     for tree, name, every in ((document, "main.lumi.json", False), (sample, "state/sample.json", True)):
         walk(tree, f"{name}#", "", every)
-    return sorted(out, key=lambda t: "why" not in t)[:MOST_TEXTS]
+    # In the document's order, so that a row stays where it is once fixed; past the most, the flagged ones are kept.
+    room = MOST_TEXTS - sum("why" in t for t in out)
+    kept = []
+    for t in out:
+        if "why" not in t:
+            room -= 1
+            if room < 0:
+                continue
+        kept.append(t)
+    return kept[:MOST_TEXTS]
 
 
 def parametrize(

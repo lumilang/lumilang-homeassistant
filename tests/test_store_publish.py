@@ -231,8 +231,8 @@ async def test_every_text_is_listed_and_replaced(hass, store_env):
     got = (await store_env.ws("assist/ports", entry_id=entry["id"]))["result"]
     address = "main.lumi.json#/root/children/0/text"
     assert [(x["path"], x.get("why")) for x in got["texts"]] == [
-        (address, "host"),
         ("main.lumi.json#/id", None),
+        (address, "host"),
         ("main.lumi.json#/root/children/1/text", None),
         ("state/sample.json#/level", None),
     ]
