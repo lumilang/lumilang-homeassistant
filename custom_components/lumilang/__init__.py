@@ -458,7 +458,7 @@ async def _first_screen(hass: HomeAssistant, entry: LumiLangConfigEntry, device:
     if design is not None:
         await panel._logged(panel.async_show_design(design["id"]))
     else:
-        await panel.async_try_show_spec({"area": AREA_THIS}, 0)
+        await panel.async_try_show_spec({"area": AREA_THIS}, 0, own=True)  # HA's own, for this panel
 
 
 async def _options_updated(hass: HomeAssistant, entry: LumiLangConfigEntry) -> None:

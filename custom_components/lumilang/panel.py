@@ -1736,9 +1736,11 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         layered = self.overlay.verbs() if self.overlay is not None else set()
         if identify is not None and identify.up:
             layered.add(IDENTIFY_VERB)
-        # Not where a drawn screen names the same verb: it could be the one tapped.
-        if verb in layered and (screen is None or self._own_screen or verb not in emit_verbs(screen["document"])):
-            return False
+        # Not where a drawn screen could be the one tapped: it names the same verb, or takes a verb from state.
+        if verb in layered:
+            drawn = None if screen is None or self._own_screen else declared_verbs(screen["document"])
+            if screen is None or self._own_screen or (drawn is not None and verb not in drawn):
+                return False
         if screen is None:
             return self._broker_doc is not None
         return not self._own_screen
@@ -1870,7 +1872,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if self.screen and self.screen.get("spec"):
             await self.async_try_show_spec(self.screen["spec"], self.screen["page"])
 
-    async def async_try_show_spec(self, spec: dict[str, Any], page: int) -> None:
+    async def async_try_show_spec(self, spec: dict[str, Any], page: int, own: bool | None = None) -> None:
         """Show `spec` again (a new page, glass or state of HA), keeping its file link; failures are logged. HA's own
         doing, so a foreign retained document stays on the glass."""
         await self._logged(
@@ -1881,7 +1883,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 file=self.file,
                 design=self.design,
                 automatic=True,
-                own=self._own_screen,
+                own=self._own_screen if own is None else own,
             )
         )
 

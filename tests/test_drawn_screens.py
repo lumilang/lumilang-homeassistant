@@ -7,10 +7,11 @@ from __future__ import annotations
 import json
 
 from homeassistant.components import persistent_notification
+from homeassistant.helpers import device_registry as dr
 import pytest
 from pytest_homeassistant_custom_component.common import async_capture_events
 
-from custom_components.lumilang import alerts, identify, relay_protocol as proto
+from custom_components.lumilang import _first_screen, alerts, identify, relay_protocol as proto
 from custom_components.lumilang.const import EVENT_ASSISTANT_EMIT, EVENT_EMIT
 from custom_components.lumilang.files import FILES
 
@@ -172,3 +173,25 @@ async def test_identify_still_ends_on_a_drawn_screen(hass, panel_entry, heard):
     await hass.async_block_till_done()
     assert await tapped(hass, heard, identify.LAYER, identify.VERB) == (1, 0)
     assert not hass.data[identify.IDENTIFIES][panel.panel_id].up
+
+
+async def test_a_new_panels_first_screen_is_the_persons_own(hass, panel_entry, heard):
+    panel = panel_entry.runtime_data
+    await panel.async_clear()
+    hass.config_entries.async_update_entry(panel_entry, data={**panel_entry.data, "area": None})
+    await _first_screen(hass, panel_entry, dr.async_get(hass).async_get(panel.device_id))
+    await hass.async_block_till_done()
+    assert panel.screen["spec"] == {"area": "this"} and panel.screen["own"] is True
+
+
+async def test_a_verb_a_drawn_screen_takes_from_state_is_never_an_alerts(
+    ws, hass, cloud, panel_entry, home, calls, heard
+):
+    bound = {"type": "button", "id": "c", "text": "x", "on": {"tap": {"emit": {"$": "v"}}}}
+    entry = await entry_of(ws, cloud, screen(bound), state={"v": "alert.dismissed"})
+    _, file = await keep(ws, entry["entry_id"])
+    panel = panel_entry.runtime_data
+    await panel.async_show_file(file)
+    await alerts._alert(hass, panel).async_show(alerts.CONTENT_SCHEMA({"title": "Hi"}))
+    await hass.async_block_till_done()
+    assert await tapped(hass, heard, "s", "alert.dismissed") == (0, 1)
