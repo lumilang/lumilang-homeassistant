@@ -1,8 +1,17 @@
 # The fresh-eyes run
 
-The tester is a person, or an AI agent, that has not seen this product's code, documentation or interface. Scenarios
-that need it: S8i, S9i, S14, S19, E5, E6, E7, E10, E11, E12. Run the browser scenarios this way too when a flow has changed:
-a passing test says the path works, not that anyone finds it.
+The tester is a person, or an AI agent, that has not seen this product's code, documentation or interface. Run the
+browser scenarios this way too when a flow has changed: a passing test says the path works, not that anyone finds it.
+
+| Goal in the brief | Stories | Scenarios it must answer (only a fresh-eyes run can) |
+|---|---|---|
+| 1. My screen on the panel | US-03, US-10 | S17k (on a real phone) |
+| 2. Change it | US-04, US-05 | S8i, S9i, E6 |
+| 3. A new screen | US-06 | E12 |
+| 4. What the panel shows, and back | US-09 | S14, E10 |
+| 5. The panel's settings | US-12, US-02 | E5, E7, E11 |
+| 6. A screen from a sentence | US-11 | S19 |
+| Install through the Marketplace or HACS (needs a GitHub sign-in) | US-01 | S0c |
 
 ## Who sets up, who tests
 
@@ -12,8 +21,8 @@ below and nothing else. Do not hand it `scenarios.yml` as written, whose steps s
 ## Environment
 
 - A throwaway machine or container, never a home that is in use.
-- `python harness/stack.py serve --ha 2026.9.4` (`--backend native` without Docker): a Home Assistant with made-up
-  devices. The address and the token file are printed; log the tester's browser in.
+- `python3 scripts/usability.py serve --release vX.Y.Z`: a Home Assistant with that release and made-up devices
+  (without `--release`, this checkout). The address and the token file are printed; log the tester's browser in.
 - LumiLang added once, and one browser panel, opened in its own tab.
 - `tests/usability/lounge.lumi.json` handed to the tester as "a screen file I got from somewhere".
 - A headless browser is enough: one long-lived page, each command returning a screenshot. Drop-down lists and file
@@ -44,12 +53,13 @@ end, unclear word and missing feedback, with the screenshot that shows it; what 
 told you the answer before you found it.
 ```
 
-Goals 1 to 3 are S1 to S12; 4 is S14, 5 is E7, 6 is S19. The setup also looks at E5, E6, E10, E11 and E12 afterwards,
-and says it was not fresh for them.
+The table above names the scenarios each goal answers. Whoever sets up looks at what the tester did not reach and
+records it as `informed`, not `fresh-eyes`.
 
 ## Recording
 
-The person who set up adds a section to `RUNS.md`: date, commit, Home Assistant version, desktop and phone, each goal and
+The person who set up appends the run to `results.yml` (kind `fresh-eyes`, the target as `release vX.Y.Z` or `source
+<sha>`; only what was tried) and adds a section to `RUNS.md`: date, commit, Home Assistant version, desktop and phone, each goal and
 scenario, each fault reproduced once more with its steps, the requirement it breaks (a new one where none fits), and the
 limits. Screenshots stay out of the repository.
 

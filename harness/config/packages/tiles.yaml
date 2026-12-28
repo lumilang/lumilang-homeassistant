@@ -9,11 +9,13 @@ input_boolean:
   heater: {name: Heater}
   speaker_playing: {name: Speaker playing}
   evening: {name: Evening mood}
+  guest_mode: {name: Guest mode}
 
 input_number:
   kitchen_brightness: {name: Kitchen brightness, min: 0, max: 255, step: 1, initial: 0}
   living_temperature: {name: Living temperature, min: 0, max: 40, step: 0.5, initial: 19}
   script_runs: {name: Script runs, min: 0, max: 1000, step: 1, initial: 0}
+  target_humidity: {name: Target humidity, min: 0, max: 100, step: 1, initial: 50}
 
 input_button:
   doorbell: {name: Doorbell}
@@ -122,6 +124,9 @@ scene:
   - name: Evening
     entities:
       input_boolean.evening: "on"
+  - name: Bright
+    entities:
+      input_boolean.evening: "off"
 
 script:
   count_run:
@@ -129,6 +134,11 @@ script:
     sequence:
       - action: input_number.increment
         target: {entity_id: input_number.script_runs}
+  good_night:
+    alias: Good night
+    sequence:
+      - action: input_boolean.turn_off
+        target: {entity_id: input_boolean.evening}
 
 person:
   - name: Anna

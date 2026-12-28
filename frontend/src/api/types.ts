@@ -288,6 +288,25 @@ export interface Panel {
   display?: { w: number; h: number; dpi?: number; shape?: string; caps?: string[] } | null;
 }
 
+/** What was added to a screen being edited, and what fills it. */
+export interface ScreenAdded { values: Record<string, string>; controls: Record<string, string> }
+export type ScreenOp = { op: "remove"; path: string } | { op: "text"; path: string; text: string } | { op: "add"; entity_id: string };
+/** One part of a screen file, as the editor lists it. */
+export interface ScreenPart { path: string; depth: number; type: string; text: string | null; clock: boolean; devices: string[]; removable: boolean }
+export interface ScreenDraft {
+  text: string;
+  added: ScreenAdded;
+  parts: ScreenPart[];
+  /** Null, with `problem`, for a text a panel would not take. */
+  document: unknown | null;
+  state: Record<string, unknown>;
+  problem: string | null;
+  can_add?: boolean;
+  /** With an opened or saved file: what a save is checked against, and the versions to put back. */
+  base?: string;
+  versions?: { id: string; at: string }[];
+}
+
 /** A screen file a panel can show: kept from an assistant, installed from the store, or written by hand. */
 export interface ScreenFile { file: string; origin: "assistant" | "store" | "file" }
 
@@ -688,6 +707,12 @@ export interface Api {
   connectCheck?(input: ConnectSource & { mapping?: ConnectMapping; propose?: boolean }): Promise<ConnectCheck>;
   /** Save the screen with these devices, allow exactly `allow` (the mapping's buttons) and show it on `panel_id`. */
   connectScreen?(input: ConnectSource & { panel_id: string; name?: string; mapping: ConnectMapping; allow: string[] }): Promise<ConnectResult>;
+  /** Open a screen file to edit it (no `text`), or make one change to the draft of it; nothing is written (HA-150). */
+  editScreen?(input: { file: string; text?: string; added?: ScreenAdded; op?: ScreenOp }): Promise<ScreenDraft>;
+  /** Write the draft; rejects with `changed` when the file is no longer the one opened (`base`). */
+  saveScreen?(input: { file: string; text: string; base: string; added: ScreenAdded }): Promise<ScreenDraft>;
+  /** Put an earlier version of the screen file back. */
+  restoreScreen?(file: string, version: string): Promise<ScreenDraft>;
   /** Delete an installed design's files; its panels go back to their room screen. */
   storeRemove?(file: string): Promise<StoreRemoved>;
   /** My shares: rejects `no_account`. */

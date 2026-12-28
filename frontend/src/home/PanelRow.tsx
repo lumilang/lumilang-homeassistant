@@ -59,7 +59,7 @@ export function useIssueTitle(): (a: NonNullable<Panel["attention"]>[number]) =>
 }
 
 /** One added panel: status, what it shows, and its actions (Home and the Panels page). */
-export function PanelRow({ p, designs, onChange, onRemove, onConnect, device }: { p: Panel; designs: Design[]; onChange: () => void; onRemove?: () => void; onConnect?: () => void; device?: boolean }) {
+export function PanelRow({ p, designs, onChange, onRemove, onConnect, onEdit, device }: { p: Panel; designs: Design[]; onChange: () => void; onRemove?: () => void; onConnect?: () => void; onEdit?: () => void; device?: boolean }) {
   const { t, hass, api, toast } = useApp();
   const lang = hass.locale?.language ?? hass.language;
   const [keeping, setKeeping] = useState(false);
@@ -93,6 +93,7 @@ export function PanelRow({ p, designs, onChange, onRemove, onConnect, device }: 
         {p.status === "attention" && <a class="btn text" href="/config/repairs" target="_top">{t("panel.repairs")}</a>}
         {p.unconfirmed && api.keepScreen && <button class="btn" disabled={keeping} onClick={keep}>{t("panel.keep_screen")}</button>}
         {onConnect && p.connect && <button class={`btn ${p.connect.waiting ? "" : "text"}`} onClick={onConnect}>{t("connect.open")}</button>}
+        {onEdit && <button class="btn text" onClick={onEdit}>{t("screen.edit")}</button>}
         <button class="btn text" onClick={onChange}>{t("panel.change")}</button>
         <a class="btn text" href={`?mirror=${encodeURIComponent(p.panel_id)}`}>{t("panel.mirror")}</a>
         {device && p.device_id && <a class="btn text" href={`/config/devices/device/${p.device_id}`} target="_top">{t("panels.device")}</a>}

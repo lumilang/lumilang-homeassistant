@@ -6,6 +6,7 @@ import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { useSubscription } from "../util";
 import { InstallDialog } from "./InstallDialog";
+import { useScreenEditor } from "./ScreenEdit";
 import { ChangeDesign, PanelRow, ago, removable, when } from "./PanelRow";
 
 /** Displays → Panels (docs/user-journeys.md §3): every panel the broker shows, added or not, and what to do about each. */
@@ -23,6 +24,7 @@ export function Panels() {
   useEffect(() => { api.account?.().then(setAccount).catch(() => {}); }, [api]);
   useSubscription(() => api.subscribeFleet(setFleet), null, [api]);
   useSubscription(() => api.subscribeDesigns(setDesigns), null, [api]);
+  const editor = useScreenEditor(fleet?.panels ?? []);
   if (!fleet) return <div class="pad muted" aria-busy="true">{t("common.loading")}</div>;
 
   const waiting = pending(fleet.found);
@@ -61,6 +63,7 @@ export function Panels() {
 
   return (
     <div class="pad">
+      {editor.sheet}
       {nothing && (
         <div class="alert" style={{ marginBottom: 24, alignItems: "center" }}>
           <Icon name="information-outline" />
@@ -81,7 +84,7 @@ export function Panels() {
         <>
           <h2 class="sect">{t("panels.added")}</h2>
           <div class="card plist" style={{ marginBottom: 32 }}>
-            {fleet.panels.map((p) => <PanelRow p={p} designs={designs} onChange={() => setChange(p)} onRemove={removable(p) ? () => remove(p) : undefined} device />)}
+            {fleet.panels.map((p) => <PanelRow p={p} designs={designs} onChange={() => setChange(p)} onRemove={removable(p) ? () => remove(p) : undefined} onEdit={editor.canEdit(p.file) ? () => editor.edit(p.file!) : undefined} device />)}
           </div>
         </>
       )}
