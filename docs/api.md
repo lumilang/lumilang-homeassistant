@@ -111,7 +111,7 @@ started), and a design gets a `binding_missing` or `binding_mismatch` finding.
 |---|---|---|
 | `designs/list` | | `{designs: [design]}` |
 | `designs/get` | `design_id` | the design |
-| `designs/seed` | | the Displays page's first open (HA-55): the first display, *Virtual display* in HA's language on the recommended board with a clock, made once on a store that never had a design; else null |
+| `designs/seed` | | the Displays page's first open (HA-55): the first display, *Clock (sample)* in HA's language on the recommended board with a clock, made once on a store that never had a design; else null |
 | `designs/create` | `name`; `board`, `area_id`, `title`, `theme`, `layout`, `pages`? (default one empty page) | the design. A name another design, a screen file or a built-in screen holds is stored numbered ("Kitchen 2"), never refused (HA-56); the design carries the stored name |
 | `designs/update` | `design_id`, `design` (the design as held, or just the fields that change: the rest keeps its stored value), `base_rev`? | the design plus `updates`: per panel showing it, `{panel_id, updated: true}` or `{panel_id, updated: false, why}` (a panel that cannot show the new version keeps its last screen), and `renamed: true` when the name asked was taken and a numbered one stored; `conflict` if `base_rev` is stale |
 | `designs/delete` | `design_id` | null; panels showing it keep its last screen, unlinked |
@@ -275,7 +275,7 @@ No screen makes one: *Install a panel* opens the plain page, and the panel joins
 
 ### Making one
 
-`lumilang/install/link` (admin) with `name`? (the panel's name, default "Display"), `area_id`?,
+`lumilang/install/link` (admin) with `name`? (the panel's name, default: its room's panel, else the board's name), `area_id`?,
 `design_id`?, `detect`? (no board goes in the link: the install page asks which board it is or detects it), `board`? (a catalogue id or a glass, for a caller that knows the board; default: the design's
 board, and nothing with `detect`) and `replace_panel_id`? (a panel being replaced; see below) returns.
 Home Assistant lists no board (HA-84).

@@ -618,6 +618,8 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .cai-found p + p { margin-top: 6px; }
 .cai-conn summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500; list-style: none; }
 .cai-conn summary::-webkit-details-marker { display: none; }
+.cai-conn summary { flex-wrap: wrap; }
+.cai-conn summary .grow { min-width: max-content; }
 .cai-conn[open] summary { margin-bottom: 12px; }
 .dnew .cai-sub { font-weight: 400; font-size: 13px; max-width: 24ch; text-align: center; }
 @media (max-width: 1000px) {

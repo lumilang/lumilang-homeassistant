@@ -1,0 +1,202 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Component libraries (FMT-5): a document's `use` and a library's shape, over lumilang.schema.json's $defs. Apart from it on purpose: tools/lumilanggen.py builds the panel's word tables from every key lumilang.schema.json names, and the panel never sees `use`.",
+  "$defs": {
+    "lib_alias": {
+      "description": "A library's alias in `use`: the prefix of its qualified names.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,11}$"
+    },
+    "lib_spec": {
+      "description": "`<lib>@<major>`, `<lib>@<x.y.z>`, either with `#<sha256>`; or a store version, `store:<item id>@<version number>#<content sha256>`, both pinned (FMT-13).",
+      "type": "string",
+      "pattern": "^([a-z][a-z0-9_]*@[0-9]+(\\.[0-9]+\\.[0-9]+)?(#[0-9a-f]{64})?|store:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}@[1-9][0-9]{0,8}#[0-9a-f]{64})$"
+    },
+    "lib_use": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/lib_spec"
+        },
+        {
+          "type": "object",
+          "required": [
+            "lib"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "lib": {
+              "$ref": "#/$defs/lib_spec"
+            },
+            "look": {
+              "description": "One of the library's `looks`, patched over its classes.",
+              "type": "string"
+            },
+            "import": {
+              "description": "Exports named bare in this scope; one named like another import or a local name is refused.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "uniqueItems": true
+            },
+            "classes": {
+              "description": "Patches over exported classes, a state's look merged; a colour is a token.",
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/style"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "library": {
+      "description": "A component library (FMT-5): library.json's keys and `components`, one per components/<name>.json. Only `export`ed names are visible to an importer; a library's own `use` is not.",
+      "type": "object",
+      "required": [
+        "lumilang",
+        "lib",
+        "version",
+        "export",
+        "components"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "lumilang": {
+          "const": 1
+        },
+        "lib": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "needs": {
+          "description": "What an importer's panel must have: DEV-18 `caps` and each literal `mdi:` icon.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "caps": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "icons": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "use": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/lib_alias"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/lib_use"
+          }
+        },
+        "export": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "classes": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/style"
+          }
+        },
+        "looks": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/style"
+            }
+          }
+        },
+        "meta": {
+          "type": "object",
+          "properties": {
+            "license": {
+              "type": "string"
+            },
+            "author": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            },
+            "forked_from": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "components": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/component_name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/lib_component"
+          }
+        }
+      }
+    },
+    "lib_component": {
+      "description": "A library component: a component and its `example`, an instance's parameters and state for the reference page and tests.",
+      "type": "object",
+      "required": [
+        "root"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/component/properties/params"
+        },
+        "classes": {
+          "$ref": "#/$defs/component/properties/classes"
+        },
+        "root": {
+          "$ref": "#/$defs/component/properties/root"
+        },
+        "example": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "instance": {
+              "type": "object"
+            },
+            "state": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    "use": {
+      "description": "Component libraries by alias (FMT-5): `{\"ha\": \"ha@1\"}` names `ha`'s exports `ha.tile`, `ha.card`. A spec is `<lib>@<major>` (the newest held), `<lib>@<x.y.z>`, either with `#<sha256>`; an object adds `look` (a named set of class patches the library ships), `import` (exports named bare, a clash refused) and `classes` (patches over exported classes, colours as tokens). lumilangcheck inlines what the document reaches; the panel never sees `use`.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/lib_alias"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/lib_use"
+      }
+    }
+  }
+}

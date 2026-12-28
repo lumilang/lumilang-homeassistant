@@ -74,7 +74,7 @@ describe("which display (HA-57)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
     await waitFor(async () => expect((await api.listDesigns()).length).toBe(1));
     const [d] = await api.listDesigns();
-    expect(d.name).toBe("Display");
+    expect(d.name).toBe("7.0″ screen");
     expect(glassOf(d.board)).toEqual({ w: 1024, h: 600, dpi: 170, shape: "rect" });
     expect(boardById([], d.board)).toMatchObject({ w: 1024, h: 600, dpi: 170, touch: true });
   });

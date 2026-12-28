@@ -1,0 +1,9 @@
+{
+  "_": "The router's numbers. One file, two readers: lumilang/route.py and, through the generated lumilang_route_data.h, panel/main/theme/lumilang_route.c. gap_mm is the default clearance between two routes' painted edges in a shared corridor (a container's `route-gap` overrides it); curve_reach_px is how far a curve leaves its port perpendicularly before bending when the ports are close; curve_segments is the most chords a curve may adaptively flatten to (route.py/lumilang_route.c place fewer when the curve is flat enough) - it has to fit LUMILANG_LINE_MAX_POINTS with room for nothing else. max_routes and max_anchors bound the per-screen registry the renderer walks.",
+  "version": 1,
+  "gap_mm": 1.0,
+  "curve_reach_px": 24,
+  "curve_segments": 16,
+  "max_routes": 8,
+  "max_anchors": 16
+}

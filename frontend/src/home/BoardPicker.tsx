@@ -76,13 +76,15 @@ export function BoardPicker({ onClose, onNext, initial, taken = [], panels = [],
   const [glass, setGlass] = useState<Glass>(was ?? { w: 480, h: 320, dpi: 160, shape: "rect" });
   const areas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
   const [area, setArea] = useState<string | null>(initial?.area_id ?? null);
-  const [name, setName] = useState(initial?.name ?? "");
-  // A name is never refused (HA-56): the default is free, and a typed one that is taken says what it will be saved as.
-  const fallback = freeName((area && hass.areas?.[area]?.name) || t("board.name_default"), taken);
-  const saved = name.trim() ? freeName(name, taken) : fallback;
+  const [name, setName] = useState(initial?.auto ? "" : initial?.name ?? "");
   const fixed: Glass = { w: clampInt(glass.w, CUSTOM_PX), h: clampInt(glass.h, CUSTOM_PX), dpi: clampInt(glass.dpi, CUSTOM_DPI), shape: glass.shape };
   const custom = customBoard(customId(fixed), fixed);
-  const next = () => onNext({ name: saved, board: pick === CUSTOM ? custom.id : pick, area_id: area, panel_id: panelId });
+  // A name is never refused (HA-56): the default is free, and a typed one that is taken says what it will be saved as.
+  // Without a name or a room it says the glass's size, until Finish knows what was put on it.
+  const glassAt = pick === CUSTOM ? custom : list.find((b) => b.id === pick) ?? custom;
+  const fallback = freeName((area && hass.areas?.[area]?.name) || t("board.name_default", { size: inches(glassAt).toFixed(1) }), taken);
+  const saved = name.trim() ? freeName(name, taken) : fallback;
+  const next = () => onNext({ name: saved, board: pick === CUSTOM ? custom.id : pick, area_id: area, panel_id: panelId, auto: !name.trim() && !area });
   const pickModel = (id: string) => { setPick(id); setPanelId(null); };
   const pickPanel = (pn: Panel) => { setPanelId(pn.panel_id); setPick(boardOf(pn) ?? pick); };
   const ids = [...list.map((b) => b.id), CUSTOM];

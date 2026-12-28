@@ -2947,9 +2947,9 @@
     "date": "2026-10-08"
   },
   "config_panel.text.first_display": {
-    "sha": "d7dc31cb9d6f",
+    "sha": "77343603b0dc",
     "review": "machine",
-    "by": "claude-opus-5-5"
+    "by": "claude-sonnet-5-6"
   },
   "config_panel.text.panel_sized": {
     "sha": "50967d8435b9",
@@ -2957,9 +2957,9 @@
     "by": "claude-opus-5-5"
   },
   "config_panel.text.panel_unnamed": {
-    "sha": "1a084057b1b2",
+    "sha": "856fb0be2300",
     "review": "machine",
-    "by": "claude-opus-5-5"
+    "by": "claude-sonnet-5-6"
   },
   "config_panel.text.panel_virtual": {
     "sha": "a00a50a66c45",
@@ -3105,5 +3105,10 @@
     "sha": "12d370574c34",
     "review": "machine",
     "by": "agent"
+  },
+  "config_panel.text.panel_in_room": {
+    "sha": "97beb37aabe8",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
   }
 }

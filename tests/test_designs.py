@@ -112,7 +112,7 @@ async def test_the_first_open_makes_one_display_once(hass, hass_storage):
     await store.async_load()
     made = await store.async_seed()
     assert (made["name"], made["board"], made["spec"]["pages"]) == (
-        "Virtual display", "dlc35010r", [{"tiles": [{"tile": "clock"}]}],
+        "Clock (sample)", "dlc35010r", [{"tiles": [{"tile": "clock"}]}],
     )  # fmt: skip
     assert await store.async_seed() is None
     await store.async_delete(made["id"])
@@ -713,7 +713,7 @@ async def test_a_screen_files_name_is_numbered_and_a_rename_says_so(hass, ws):
 
 async def test_seed_over_the_api(hass, ws):
     made = await ok(ws, type=f"{T}/seed")
-    assert made["name"] == "Virtual display" and made["pages"] == [{"tiles": [{"tile": "clock"}]}]
+    assert made["name"] == "Clock (sample)" and made["pages"] == [{"tiles": [{"tile": "clock"}]}]
     assert await ok(ws, type=f"{T}/seed") is None
     assert [d["id"] for d in (await ok(ws, type=f"{T}/list"))["designs"]] == [made["id"]]
 

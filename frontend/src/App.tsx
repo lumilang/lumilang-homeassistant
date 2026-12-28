@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Api, Board } from "./api/types";
 import { App as Ctx, leave, type AppCtx, type Confirm } from "./context";
+import { useArrivals } from "./connect/arrivals";
 import { ConnectAi } from "./connect/ConnectAi";
 import { Editor } from "./editor/Editor";
 import { preloadRenderer } from "./editor/PanelPreview";
@@ -67,6 +68,14 @@ export function DisplaysApp(p: AppProps) {
     toast: (message, action) => setToast({ message, action }),
     confirm: (q) => new Promise<boolean>((done) => setAsk({ ...q, done })),
   };
+  // What the assistant draws is shown without the person looking for it: from the list of displays (no dialog open) the
+  // page of its versions opens; elsewhere a note offers it.
+  const root = useRef<HTMLDivElement>(null);
+  useArrivals(p.api, (_entry, live) => {
+    if (p.path.startsWith("/ai")) return;
+    if (live && (p.path === "" || p.path === "/") && !root.current?.querySelector('[role="dialog"]')) return ctx.navigate("/ai");
+    ctx.toast(t("cai.arrived_elsewhere"), { label: t("cai.watch"), run: () => ctx.navigate("/ai") });
+  });
   const m = /^\/design\/([^/]+)/.exec(p.path);
   // One list of displays (HA-55); the panels' page (adoption, the broker, diagnostics) is one link away, not a tab.
   const panelsPage = p.path.startsWith("/panels") || p.path.startsWith("/diagnostics");
@@ -77,7 +86,7 @@ export function DisplaysApp(p: AppProps) {
   const diagPage = p.path.startsWith("/diagnostics");
   return (
     <Ctx.Provider value={ctx}>
-      <div class="app">
+      <div class="app" ref={root}>
         {m ? (
           <Editor key={m[1]} designId={decodeURIComponent(m[1])} onMenu={p.onMenu} />
         ) : (

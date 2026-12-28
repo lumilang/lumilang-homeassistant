@@ -1,3 +1,18 @@
+import type { T } from "../i18n";
+import { sectionOf } from "./layout";
+
+/** What a new display left unnamed, with no room, is called after: the kinds of thing put on it, in the order added
+ * ("Lights and climate"); "" with nothing picked.  @req HA-57 */
+export function contentsName(t: T, picked: readonly string[]): string {
+  const kinds = [...new Set(picked.map((id) => (id.startsWith("tile:") ? id.slice(5) : sectionOf(id))))]
+    .filter((k) => k !== "other")
+    .map((k) => t(`names.kind.${k}` as Parameters<T>[0]));
+  const [a, b, ...more] = kinds;
+  if (!a) return "";
+  if (!b) return t("names.of_one", { a });
+  return t(more.length ? "names.of_more" : "names.of_two", { a, b });
+}
+
 /* A display's name is never refused for being taken (display-fleet HA-56): designs.py `free_name`, mirrored so the
  * name a person sees before a save is the one HA stores. */
 

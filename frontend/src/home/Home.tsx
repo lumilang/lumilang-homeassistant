@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { REMEMBERED } from "../route";
 import { useSubscription } from "../util";
-import type { ConnectSource, Design, FoundPanel, Panel } from "../api/types";
+import type { ConnectSource, Design, FoundPanel, Panel, ScreenFile } from "../api/types";
 import { useApp } from "../context";
 import { thumbBox, thumbScale } from "../editor/Glass";
 import { isPaper } from "../editor/paper";
@@ -17,8 +17,10 @@ import { AI } from "../setup/featured";
 import { designOf, styleFor, type Choice, type Start } from "../setup/model";
 import { aiKey } from "../editor/Editor";
 import { BoardPicker } from "./BoardPicker";
+import { contentsName, freeName } from "../model/names";
+import { ScreenCard } from "./ScreenCards";
 import { InstallDialog } from "./InstallDialog";
-import { ChangeDesign, PanelRow, ShowOnPanels } from "./PanelRow";
+import { ChangeDesign, PanelRow, ShowFileOnPanels, ShowOnPanels } from "./PanelRow";
 import { AddDialog, PendingRow, pending } from "./Panels";
 import { CopyLayoutDialog, ImportDialog, exportDesign } from "./DesignFiles";
 import { ConnectSheet } from "./ConnectSheet";
@@ -67,9 +69,14 @@ export function Home() {
   const [importing, setImporting] = useState(false);
   const [connecting, setConnecting] = useState<ConnectSource | null | undefined>(undefined);
   const [copyInto, setCopyInto] = useState<Design | null>(null);
+  // Screens kept from an assistant, installed or written by hand: listed with the displays, so a save has a place to land.
+  const [files, setFiles] = useState<ScreenFile[]>([]);
+  const [showFile, setShowFile] = useState<string | null>(null);
   const [showOn, setShowOn] = useState<Design | null>(null);
 
-  const load = () => api.listDesigns().then(setDesigns).catch((e) => setError(e?.message ?? String(e)));
+  const loadFiles = () => api.listScreens?.().then(setFiles).catch(() => {});
+  useEffect(() => void loadFiles(), [api]);
+  const load = () => { loadFiles(); return api.listDesigns().then(setDesigns).catch((e) => setError(e?.message ?? String(e))); };
   useSubscription(() => api.subscribeDesigns(setDesigns), load, [api]);
   // The first open makes the first display (HA-55); the list shows once that is answered, so the empty state never
   // flashes before it. A release without `seed` lists as it is.
@@ -86,7 +93,8 @@ export function Home() {
 
   /** The design as the setup chose it: created, then saved with its choices, and opened. */
   const finish = async (c: Choice) => {
-    const d = await api.createDesign({ name: c.name, board: c.board, area_id: c.area_id });
+    const named = setup?.auto ? contentsName(t, c.picked) : "";
+    const d = await api.createDesign({ name: named ? freeName(named, designs!.map((x) => x.name)) : c.name, board: c.board, area_id: c.area_id });
     // The name as stored (a taken one numbered, HA-56): the save after it must not ask for the asked one again.
     const chosen = designOf({ ...c, name: d.name }, d, hass, boardById(boards, c.board));
     // Created already: a save that fails opens it as created, and says so, rather than offer to create it twice.
@@ -107,7 +115,7 @@ export function Home() {
   }
   if (!designs || !seeded) return <div class="pad muted" aria-busy="true">{t("common.loading")}</div>;
 
-  const firstRun = designs.length === 0 && panels.length === 0 && waiting.length === 0;
+  const firstRun = designs.length === 0 && files.length === 0 && panels.length === 0 && waiting.length === 0;
   return (
     <div class="pad">
       {api.kind === "mock" && <div class="alert" style={{ marginBottom: 16 }}><Icon name="information-outline" />{t("home.mock")}</div>}
@@ -151,6 +159,11 @@ export function Home() {
                 onExport={api.exportDesign ? () => exportDesign(api, d, t, toast) : undefined}
                 onCopyLayout={api.copyLayout ? () => setCopyInto(d) : undefined} />
             ))}
+            {files.map((f) => (
+              <ScreenCard key={f.file} screen={f} panels={panels} info={info}
+                onShowOn={panels.length && api.assignScreen ? () => setShowFile(f.file) : undefined}
+                onConnect={api.connectCheck && f.origin !== "store" ? () => setConnecting({ file: f.file, ...(panels.find((p) => p.file === f.file) ? { panel_id: panels.find((p) => p.file === f.file)!.panel_id } : {}) }) : undefined} />
+            ))}
           </div>
           <div class="row sect-head">
             <h2 class="sect grow" style={{ margin: 0 }}>{t("home.panels")}</h2>
@@ -173,6 +186,7 @@ export function Home() {
       {connecting !== undefined && <ConnectSheet source={connecting} panels={panels} onClose={() => setConnecting(undefined)} onDone={load} />}
       {copyInto && <CopyLayoutDialog design={copyInto} designs={designs} onClose={() => setCopyInto(null)} />}
       {showOn && <ShowOnPanels design={showOn} panels={panels} onClose={() => setShowOn(null)} />}
+      {showFile && <ShowFileOnPanels file={showFile} panels={panels} onPanels={setPanels} onClose={() => setShowFile(null)} />}
       {change && <ChangeDesign panel={change} designs={designs} onClose={() => setChange(null)}
         onPick={() => { setChange(null); setPicker({ panel_id: change.panel_id, area_id: change.area_id ?? null }); }}
         onConnect={api.connectCheck ? (file) => { setChange(null); setConnecting({ file, panel_id: change.panel_id }); } : undefined} />}

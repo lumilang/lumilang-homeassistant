@@ -73,7 +73,7 @@ describe("Displays home", () => {
   it("the first open makes one virtual display, once, and a panel showing it is on its card (HA-55)", async () => {
     const api = mockApi({ firstOpen: true, panels: [{ ...panel, panel_id: "p9", name: "Hall panel", design_id: null }] });
     render(<Harness api={api} hass={fakeHass()} />);
-    expect(await screen.findByRole("button", { name: "Open Virtual display" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Open Clock (sample)" })).toBeTruthy();
     expect(screen.queryByText("A screen for your wall")).toBeNull();
     // One list of displays: no Designs/Panels tabs; every panel is listed under Panels, the panels page one link away.
     expect(screen.queryByRole("navigation")).toBeNull();
@@ -81,13 +81,13 @@ describe("Displays home", () => {
     expect(screen.getByText("Hall panel")).toBeTruthy();
     cleanup();
     render(<Harness api={api} hass={fakeHass()} />);
-    await screen.findByRole("button", { name: "Open Virtual display" });
+    await screen.findByRole("button", { name: "Open Clock (sample)" });
     expect((await api.listDesigns()).length).toBe(1);
     await api.deleteDesign((await api.listDesigns())[0].id);
     cleanup();
     render(<Harness api={api} hass={fakeHass()} />);
     expect(await screen.findByRole("button", { name: "Add a display" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Open Virtual display" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open Clock (sample)" })).toBeNull();
     expect(await api.listDesigns()).toEqual([]);
   });
 
@@ -912,7 +912,7 @@ describe("the editor", () => {
     const labels = (root: Element) => [...root.querySelectorAll(".fld > label")].map((l) => l.textContent);
     const all = labels(document.querySelector("details.more")!.parentElement!);
     expect(all.slice(0, 5)).toEqual(["Theme", "Layout", "Header", "Page title", "Room"]); // the header shows the time (HA-143)
-    expect(labels(more)).toEqual(["Panel model", "Tile style", "This page"]);
+    expect(labels(more)).toEqual(["Tile style", "This page"]);
   });
 
   it("shows no trailing page while the last screen has room", async () => {
@@ -1053,7 +1053,9 @@ describe("the editor", () => {
     await new Promise((ok) => setTimeout(ok, 50));
     expect(fresh()).toBe("");
     // The board is the Screen inspector's, shown while no tile is picked.
-    fireEvent.change(screen.getByLabelText("Panel model"), { target: { value: "esp32_2432s024" } });
+    fireEvent.click(document.querySelector("#df-d-board")!);
+    fireEvent.click(await screen.findByDisplayValue("esp32_2432s024"));
+    fireEvent.click(screen.getByRole("button", { name: "Use this size" }));
     fireEvent.click(screen.getByRole("listitem", { name: /Kitchen heating/ }));
     await waitFor(() => expect(fresh()).toMatch(/^(New warning|\d new warnings)/));
     expect(fresh()).toContain("Kitchen heating");
@@ -1455,10 +1457,11 @@ describe("the editor", () => {
     expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["Compare panel models", "Preview in light mode", "History", "Themes", "Install a panel"]);
   });
 
-  it("has one board picker", async () => {
+  it("says the glass's size in the bar and changes size and type from there (HA-57)", async () => {
     render(<Harness api={nativeApi({ designs: [kitchen] })} hass={fakeHass()} start="/design/k1" />);
     await screen.findByLabelText("Rename display");
-    expect(screen.getAllByRole("combobox", { name: "Panel model" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: /^Screen size and type: \d+ × \d+$/ }));
+    expect(await screen.findByRole("radiogroup", { name: "Screen size and type" })).toBeTruthy();
   });
 
   it("chooses a layout for the screen or for one page, and names the ones this board can't show", async () => {
