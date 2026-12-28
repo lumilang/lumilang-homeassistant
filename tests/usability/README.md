@@ -55,7 +55,9 @@ The tests come from this checkout; the product is the zip. Without `--release` t
 runs the browser tests with the other end-to-end tests). `--record` appends the results to `results.yml`.
 
 Needs `pip install -r harness/requirements.txt`, a Chrome (`E2E_CHROME`, or the system's), and Docker or
-`mosquitto`, `unzip`, `E2E_BACKEND=native`, `HASS_BIN` (the `--ha` version) and `HASS_BIN_NEWEST`.
+`mosquitto`, `unzip`, `E2E_BACKEND=native`, `HASS_BIN` (the `--ha` version) and `HASS_BIN_NEWEST`. A
+Debian `mosquitto` may be unable to read the harness's config under `/tmp`: put a copy of the binary earlier on `PATH`.
+One run at a time: they share ports.
 
 `python3 scripts/usability.py serve --release v0.4.2` starts that Home Assistant with the release for a fresh-eyes
 tester.

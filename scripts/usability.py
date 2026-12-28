@@ -265,7 +265,7 @@ def run(tag: str | None, ha: str, record: bool) -> int:
 
 
 def serve(tag: str | None, ha: str) -> int:
-    env = dict(os.environ)
+    env = {**os.environ, "PYTHONUNBUFFERED": "1"}  # the address is read from a log as often as from a terminal
     if tag:
         env["E2E_INSTALL"] = str(fetch(tag, Path(tempfile.mkdtemp(prefix="lumilang-usability-")))[0])
     return subprocess.run([sys.executable, str(ROOT / "harness/stack.py"), "serve", "--ha", ha], env=env).returncode
