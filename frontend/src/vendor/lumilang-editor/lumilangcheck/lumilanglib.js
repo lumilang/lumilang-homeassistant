@@ -2,7 +2,7 @@
  * held into one document with no `use`, each library a scope of its own:
  * `ha.tile` names an export, `import` names one bare, a library's own `use` is
  * invisible to its importer. Pure, so lumilang-lsp's browser worker shares it;
- * libload.js reads a disk. @req FMT-5 */
+ * libload.js reads a disk. */
 import { lumilangSchema, libSchema } from "#data";
 import { isParamRef } from "./lumilangexpand.js";
 import { classResults, compileValue } from "./fvalue.js";
@@ -41,7 +41,7 @@ const storeSpec = (st) => `store:${st.item}@${st.seq}#${st.sha256}`;
 
 /** A store version's document as the library a `use` resolves: a library artefact as it is, or a screen's
  * `components` and `classes`, with its `root` as the component `screen`; stamped `store` with the pin and the
- * licence and attribution it was published under (CLD-19). null when it holds nothing to use. @req FMT-13 */
+ * licence and attribution it was published under (CLD-19). null when it holds nothing to use. */
 export function storeLib(doc, ref, meta = {}) {
   if (!isObj(doc)) return null;
   const store = { item: ref.item, seq: ref.seq, sha256: ref.sha, license: meta.license ?? null,

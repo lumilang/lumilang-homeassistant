@@ -1,5 +1,5 @@
 /* Icons (SPEC 5, "An image"): a document's `icons` block and what its names cost the device's
- * `icon_store`. Pure: returns verdicts, lumilangcheck.js makes them findings. @req UI-85 */
+ * `icon_store`. Pure: returns verdicts, lumilangcheck.js makes them findings. */
 import { roots, walk } from "./lumilangwalk.js";
 
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);

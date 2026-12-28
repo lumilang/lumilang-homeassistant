@@ -1,4 +1,4 @@
-/* UI-52's two quick fixes: inline a single-use class into its node's `style`, and extract a `style` into a class. @req UI-52 */
+/* UI-52's two quick fixes: inline a single-use class into its node's `style`, and extract a `style` into a class. */
 import { CodeActionKind } from "vscode-languageserver";
 import { findNodeAtLocation, getLocation, getNodeValue, modify, parseTree } from "jsonc-parser";
 import { escAttr, parseXml, classElement, styleText, toJsonOffset } from "@lumilang/xml";

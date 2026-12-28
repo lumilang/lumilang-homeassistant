@@ -1,4 +1,4 @@
-/* Hovers past the schema's words; pictures are SVG data URIs, which lsp-client and VS Code render. @req WEB-12 */
+/* Hovers past the schema's words; pictures are SVG data URIs, which lsp-client and VS Code render. */
 import { findNodeAtLocation, getLocation } from "jsonc-parser";
 import { EXPR_RULE_NAMES, isExprFunc, isRuleName, scanExpr } from "@lumilang/check/lumiexpr";
 import { TOUCH, lumilangSchema, motionData } from "@lumilang/check";
@@ -94,7 +94,7 @@ function styleDoc(name, body, theme, owner) {
   return [`**class \`${name}\`** (${theme.dir} ${theme.mode})${where}`, "", ...own, ...looks, ...when].join("\n");
 }
 
-/* @req UI-66 - one `while` entry: how it layers, its timing, and its look beside the base it covers. */
+/* - one `while` entry: how it layers, its timing, and its look beside the base it covers. */
 const STILL = Object.entries(motionData.classes).filter(([k, v]) => k !== "_" && !v.animate).map(([k]) => k).join(", ");
 function whileDoc(en, owner, theme) {
   const r = motionData.roles;
@@ -142,7 +142,7 @@ function bindingOf(data, name) {
   return found;
 }
 
-/* The value the innermost `shapes` group on `path` computes by this name, or undefined. @req UI-59 */
+/* The value the innermost `shapes` group on `path` computes by this name, or undefined. */
 function groupValueAt(data, path, name) {
   let node = data, found;
   for (const seg of path) {
@@ -204,7 +204,7 @@ const DRAG_AXIS = {
   angle: ["the finger's angle round the box's centre", "clockwise"], radius: ["the finger's distance from the centre", "outward"],
 };
 
-/* An angle part is a knob, dragged up and down, unless it circles or a radius part is beside it. @req UI-68 */
+/* An angle part is a knob, dragged up and down, unless it circles or a radius part is beside it. */
 const isKnob = (part, p, drag) => part === "angle" && p?.gesture !== "circle" && !("radius" in drag);
 
 /* The gesture range a drag part reads over, in words. */
@@ -223,7 +223,7 @@ function dragRange(part, p, drag) {
 const DEAD_ZONE = "max(3mm, 25% of the outer radius)";
 const mmOf = (v) => (typeof v === "string" && /^\d+(\.\d+)?mm$/.test(v) ? parseFloat(v) : null);
 
-/* Where a drag node reads the finger: its slop, grab area and dead zone, stated or default. @req UI-57 */
+/* Where a drag node reads the finger: its slop, grab area and dead zone, stated or default. */
 function dragZoneDoc(node) {
   const drag = node.drag;
   const [w, h] = [mmOf(node.width), mmOf(node.height)];
@@ -249,7 +249,7 @@ function dragValues(p, flip) {
   return `0% → ${at(0)}, 50% → ${at(0.5)}, 100% → ${at(1)}${step}`;
 }
 
-/* A drag part: what it reads, over what, and where its value lands. @req UI-57 */
+/* A drag part: what it reads, over what, and where its value lands. */
 function dragDoc(part, p, drag) {
   if (typeof p?.min !== "number" || typeof p.max !== "number") return null;
   const knob = isKnob(part, p, drag), [reads, dflt] = knob ? ["the finger's height, up to raise", undefined] : DRAG_AXIS[part];

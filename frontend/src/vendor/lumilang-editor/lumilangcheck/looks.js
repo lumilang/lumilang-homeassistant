@@ -1,6 +1,6 @@
 /* `while` entries and `on` motions, one definition for the checker, the formatter, the
  * library merge and the language server: what a condition is, what a look names, and when
- * two entries on one condition are one. @req UI-66 */
+ * two entries on one condition are one. */
 import { lexExpr } from "./lumiexpr.js";
 import { motionData } from "#data";
 
@@ -79,7 +79,7 @@ export function collapsesInto(list, j) {
   return mergeEntries(list[i], list[j]) ? i : -1;
 }
 
-/** A `while` list with each condition written once, where folding keeps the same looks. @req UI-66 */
+/** A `while` list with each condition written once, where folding keeps the same looks. */
 export function collapseWhile(list) {
   const out = [];
   for (const en of list) {

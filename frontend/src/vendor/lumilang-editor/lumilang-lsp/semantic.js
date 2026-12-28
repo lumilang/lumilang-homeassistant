@@ -1,7 +1,7 @@
 /* textDocument/semanticTokens: a class for every word of a LumiLang document,
  * past the lexical JSON/XML colouring - node types, keys by category, values,
  * the insides of expressions, bindings and class/id/verb references - the
- * same for a construct in JSON and in LumiLang XML. @req WEB-12 @req WEB-13 */
+ * same for a construct in JSON and in LumiLang XML. */
 import { parse, parseTree } from "jsonc-parser";
 import { STYLE_KEYS } from "@lumilang/check";
 import { isExprFunc, isRuleName, lexExpr } from "@lumilang/check/lumiexpr";

@@ -4,7 +4,7 @@
  * bug here. The caps are lumilang_expr.h's, restated; test_lumiexpr.mjs holds both
  * to the C. Also the one table of which names an expression may read where
  * (EXPR_CONTEXTS), shared by lumilangcheck.js and tools/lumilang-lsp.
- * @req WEB-8 @req WEB-12 @req UI-133 */
+ * */
 export const EXPR_MAX_NODES = 64;
 export const EXPR_MAX_NAMES = 8;
 /** A key a value or an expression READS: VP_NAME_LEN (64, NUL included) in lumilang_value.inc. A key the panel WRITES (set, drag, a global) is 15, LUMIEXPR_NAME_LEN. */

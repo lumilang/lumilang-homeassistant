@@ -1,4 +1,4 @@
-/* The document's JSON tree, read the way LumiLang nests it. @req WEB-12 */
+/* The document's JSON tree, read the way LumiLang nests it. */
 import { findNodeAtLocation, getNodeValue, modify } from "jsonc-parser";
 import { nodeSegs, walkBodies, walkDoc } from "@lumilang/check/lumilangwalk";
 import { classResults, compileValue, templatePattern } from "@lumilang/check/fvalue";

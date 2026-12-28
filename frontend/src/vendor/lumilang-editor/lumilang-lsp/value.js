@@ -1,6 +1,6 @@
 /* Value strings in an editor (FMT-29): where the braces of one are, what each word inside them is, and what the
  * position a string stands in lets it read. Words come from lumilangcheck's lexExpr, names and functions from its tables;
- * a string that does not compile (one being typed) is read just as well, so completion and hover work while it is wrong. @req WEB-12 @req FMT-29 */
+ * a string that does not compile (one being typed) is read just as well, so completion and hover work while it is wrong. */
 import { lowerValues } from "@lumilang/check";
 import { EXPR_FUNC_DOCS, lexExpr } from "@lumilang/check/lumiexpr";
 import { docExprs, nodeSegs } from "@lumilang/check/lumilangwalk";

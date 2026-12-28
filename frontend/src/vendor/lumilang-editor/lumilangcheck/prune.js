@@ -2,7 +2,7 @@
  * and then the params nothing reads any more. A part is a node in a shapes group (or in a repeat there) whose `hidden`
  * is true, or a repeat whose count is 0, for every instance's literal params and, inside a repeat, for every index. The
  * panel draws the same picture from fewer nodes: a part it never shows still costs its parse. A library holds parts for
- * every way it is used (a scale's numbers, its end ticks), a document uses some of them. @req FMT-5 */
+ * every way it is used (a scale's numbers, its end ticks), a document uses some of them. */
 import { compileValue, evalValue } from "./fvalue.js";
 
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
