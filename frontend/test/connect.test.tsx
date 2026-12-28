@@ -218,6 +218,24 @@ describe("Connect your own AI", () => {
     expect(await screen.findByText("Tab5 draws this screen on its own glass, 800 × 480. The assistant drew it for 1280 × 720 at 294 dpi, so sizes on that panel differ from this picture.")).toBeTruthy();
   });
 
+  it("says beside the glass what is live, what is linked to nothing and why a control does not act, and asks before a lock (R73, R74)", async () => {
+    let said: ((leaf: string, payload: string) => void) | null = null;
+    const confirmTap = vi.fn(async () => {});
+    const m = mount(status(), FALLBACK_BOARDS, {
+      previewBundle: vi.fn(() => new Promise(() => {})),
+      tryEntry: vi.fn(async (_input: unknown, onMessage: (leaf: string, payload: string) => void) => { said = onMessage; return { emit: vi.fn(), confirm: confirmTap, stop: vi.fn() }; }),
+    });
+    m.push([entry({ board: "480x320" })]);
+    await waitFor(() => expect(said).not.toBeNull());
+    await act(async () => said!("status", JSON.stringify({ live: ["light.porch"], unbound: [{ key: "kitchen_state", sample: true }], controls: [{ verb: "light.porch.toggle", device: "Porch" }, { verb: "lock.front.unlock", device: "Front door", asks: true }, { verb: "made_up", why: "made_up: no control of an entity" }] })));
+    expect(await screen.findByText(/Live values of your home\. A tap on a control linked to a device switches it for real/)).toBeTruthy();
+    expect(screen.getByText(/show the assistant's sample value, not your home's: kitchen_state/)).toBeTruthy();
+    expect(screen.getByText("Asks before it acts: Front door.")).toBeTruthy();
+    expect(screen.getByText("made_up: no control of an entity")).toBeTruthy();
+    await act(async () => said!("ask", JSON.stringify({ token: "t1", verb: "lock.front.unlock", device: "Front door", action: "lock.unlock" })));
+    await waitFor(() => expect(confirmTap).toHaveBeenCalledWith("t1"));
+  });
+
   it("knows the phase, the board and the scale", () => {
     expect(phaseOf(null)).toBe("start");
     expect(phaseOf(status({ assistants: [link({ expires_at: 1 })] }))).toBe("start");

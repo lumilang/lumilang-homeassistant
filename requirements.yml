@@ -783,6 +783,22 @@ requirements:
     projects: [ha]
     text: requirements/HA-118.md
 
+  - id: HA-121
+    title: "Choosing what a panel shows says what each choice is, shows it on that panel's glass, and reports when the panel did not take it"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-55, HA-82]
+    text: requirements/HA-121.md
+
+  - id: HA-122
+    title: "In the editor a selected tile has a visible remove control, the layout is never folded away, and a widget is named as one"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-61]
+    text: requirements/HA-122.md
+
   - id: HA-130
     title: "The brightness slider offers only levels the panel shows"
     status: next
@@ -870,6 +886,22 @@ requirements:
     kind: capability
     projects: [ha]
     text: requirements/HA-143.md
+
+  - id: HA-144
+    title: "Wherever Home Assistant shows a screen whose controls do not act, it says so, with the reason and what to do"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-81]
+    text: requirements/HA-144.md
+
+  - id: HA-145
+    title: "A screen made anywhere is connected to this home's devices in Home Assistant, and only the buttons the person allowed run"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-103]
+    text: requirements/HA-145.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"

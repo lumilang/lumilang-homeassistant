@@ -1,0 +1,560 @@
+"""R77, HA-145: a screen made anywhere names its needs; Home Assistant alone keeps which device fills each, fits the
+device's number to the screen's unit and range, runs only the buttons the person allowed, never picks a lock by itself,
+and stops a button whose device changed."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import time
+
+from homeassistant.core import State
+from homeassistant.helpers import entity_registry as er, issue_registry as ir
+from homeassistant.setup import async_setup_component
+from homeassistant.util.yaml import parse_yaml
+import pytest
+from pytest_homeassistant_custom_component.common import async_capture_events
+import voluptuous as vol
+
+from custom_components.lumilang import connect_hints, controls, screen_connect, studio
+from custom_components.lumilang.bindings import BindingSet, Shape, async_values, parse_bindings, shape_of
+from custom_components.lumilang.const import DOMAIN
+from custom_components.lumilang.files import SCREENS_DIR
+from custom_components.lumilang.lumilang import LumiLangError, check_document
+from custom_components.lumilang.relay import RelayError
+
+from .conftest import fire, published
+
+NEEDS = {
+    "format": 1,
+    "ports": [
+        {"key": "lamp_level", "domain": "light", "attribute": "brightness", "range": [0, 100], "unit": "%"},
+        {"key": "temp", "domain": "climate", "attribute": "temperature", "unit": "°F"},
+        {"key": "door", "domain": "lock", "required": False},
+        {"key": "lamp", "direction": "out", "domain": "light", "control": "toggle"},
+        {"key": "lamp_set", "direction": "out", "domain": "light", "control": "brightness", "range": [0, 100]},
+    ],
+}
+SLIDER = {"type": "slider", "id": "s", "value": {"$": "lamp_level"}, "min": 0, "max": 100, "on": {"change": "lamp_set"}}
+DOC = {
+    "lumilang": 1,
+    "id": "night",
+    "_needs": NEEDS,
+    "root": {
+        "type": "col",
+        "children": [
+            {"type": "label", "id": "t", "text": "{temp}"},
+            {"type": "label", "id": "d", "text": "{door}"},
+            {"type": "button", "id": "b", "text": "Lamp", "on": {"tap": "lamp"}},
+            {"type": "button", "id": "c", "text": "Other", "on": {"tap": "other"}},
+            SLIDER,
+        ],
+    },
+}
+TEXT = json.dumps(DOC)
+VALUES = {"lamp_level": "light.bedroom.brightness", "temp": "climate.bedroom.temperature"}
+
+
+@pytest.fixture
+def house(hass):
+    reg = er.async_get(hass)
+    reg.async_get_or_create("light", "test", "bed-1", suggested_object_id="bedroom")
+    hass.states.async_set("light.bedroom", "on", {"brightness": 128, "supported_color_modes": ["brightness"]})
+    hass.states.async_set(
+        "climate.bedroom",
+        "heat",
+        {"supported_features": 1, "temperature": 20.0, "min_temp": 7, "max_temp": 30, "target_temp_step": 0.5},
+    )
+    hass.states.async_set("lock.front", "locked", {})
+
+
+@pytest.fixture
+def calls(hass):
+    for service in ("light.turn_on", "light.toggle", "light.turn_off"):
+        hass.services.async_register(*service.split("."), lambda call: None)
+    return async_capture_events(hass, "call_service")
+
+
+@pytest.fixture
+async def client(hass, panel_entry, hass_ws_client):
+    assert await async_setup_component(hass, DOMAIN, {})
+    return await hass_ws_client(hass)
+
+
+async def ws(client, type_: str, **kw) -> dict:
+    await client.send_json_auto_id({"type": f"{DOMAIN}/screens/{type_}", **kw})
+    return await client.receive_json()
+
+
+def ran(calls) -> list[tuple[str, dict]]:
+    return [(f"{c.data['domain']}.{c.data['service']}", c.data["service_data"]) for c in calls]
+
+
+async def tap(hass, verb: str, **more) -> None:
+    fire(hass, "up/lumilang/emit", {"doc": "night", "v": verb, **more})
+    await hass.async_block_till_done()
+
+
+def test_a_shape_scales_clamps_steps_and_converts_both_ways():
+    brightness = Shape((0, 255, 0, 100), 1)
+    assert [brightness.forward(v, None) for v in (0, 128, 255, 300)] == [0, 50, 100, 100]
+    assert [brightness.back(v, None) for v in (0, 50, 100, 120)] == [0, 128, 255, 255]
+    assert Shape(unit="°F").forward(20, "°C") == 68 and Shape(unit="°F").back(68, "°C") == 20
+    assert Shape(unit="°F", step=0.5).forward(20.4, "°C") == 68.5
+    assert Shape(unit="km").forward(3, "°C") == 3, "units no converter joins are left as they are"
+    with pytest.raises(vol.Invalid):
+        shape_of({"scale": [5, 5, 0, 100]})
+
+
+async def test_a_binding_shows_the_entity_on_the_screens_scale_and_unit(hass, house):
+    bindings = parse_bindings(
+        hass,
+        {
+            "lvl": {"entity_id": "light.bedroom", "attribute": "brightness", "scale": [0, 255, 0, 100], "step": 1},
+            "t": {"entity_id": "climate.bedroom", "attribute": "temperature", "unit": "°F"},
+            "plain": "light.bedroom.brightness",
+        },
+    )
+    assert async_values(hass, bindings) == {"lvl": 50, "t": 68, "plain": 128}
+    hass.states.async_set("light.bedroom", "unavailable", {})
+    assert async_values(hass, bindings)["lvl"] is None, "a missing value is never a scaled sample"
+
+
+async def test_needs_come_from_the_file_else_from_its_keys_and_verbs(hass):
+    document, ports, source = screen_connect.read(TEXT)
+    assert source == "needs" and "_needs" not in document, "a note: never sent to a panel"
+    assert [p["key"] for p in ports] == ["lamp_level", "temp", "door", "lamp", "lamp_set"]
+    assert ports[0]["range"] == [0.0, 100.0] and ports[4]["control"] == "brightness"
+    _, legacy, source = screen_connect.read(json.dumps({k: v for k, v in DOC.items() if k != "_needs"}))
+    assert source == "document"
+    assert {(p["key"], p["direction"]) for p in legacy} == {
+        ("door", "in"),
+        ("lamp_level", "in"),
+        ("temp", "in"),
+        ("lamp", "out"),
+        ("lamp_set", "out"),
+        ("other", "out"),
+    }
+    with pytest.raises(screen_connect.ConnectError) as err:
+        screen_connect.read('{"lumilang": 1, "id": "x"}')
+    assert err.value.code == "bad_document" and "root" in err.value.detail
+    with pytest.raises(screen_connect.ConnectError) as err:
+        screen_connect.read(json.dumps({**DOC, "_needs": {"format": 1, "ports": [{"key": "Bad", "domain": "x"}]}}))
+    assert err.value.code == "bad_needs" and err.value.detail == "/_needs/ports/0/key"
+
+
+async def test_the_sheet_fills_what_it_can_but_never_a_lock(hass, house, client):
+    got = (await ws(client, "connect_check", document=TEXT, panel_id="disp-b2"))["result"]
+    mapping = got["mapping"]
+    assert mapping["values"] == {
+        "lamp_level": {
+            "entity_id": "light.bedroom",
+            "attribute": "brightness",
+            "scale": [0, 255, 0.0, 100.0],
+            "step": 1,
+        },
+        "temp": {"entity_id": "climate.bedroom", "attribute": "temperature", "unit": "°F"},
+    }
+    assert "door" not in mapping["values"], "a lock is chosen by hand only"
+    (door,) = [n for n in got["needs"] if n["key"] == "door"]
+    assert door["safety"] is True and [c["entity_id"] for c in door["candidates"]] == ["lock.front"]
+    assert mapping["controls"] == {
+        "lamp": "light.bedroom.toggle",
+        "lamp_set": {"control": "light.bedroom.brightness", "scale": [0, 255, 0.0, 100.0]},
+    }
+    assert got["values"] == {"lamp_level": 50, "temp": 68}, "the preview's live values, as the screen shows them"
+
+
+async def test_what_the_person_left_out_stays_out_and_a_pick_gets_its_fit(hass, house, client):
+    picked = {"values": {"lamp_level": "light.bedroom"}, "controls": {"lamp_set": "light.bedroom.brightness"}}
+    got = (await ws(client, "connect_check", document=TEXT, panel_id="disp-b2", mapping=picked, propose=False))[
+        "result"
+    ]
+    assert got["mapping"] == {
+        "values": {
+            "lamp_level": {
+                "entity_id": "light.bedroom",
+                "attribute": "brightness",
+                "scale": [0, 255, 0.0, 100.0],
+                "step": 1,
+            }
+        },
+        "controls": {"lamp_set": {"control": "light.bedroom.brightness", "scale": [0, 255, 0.0, 100.0]}},
+    }, "nothing proposed for temp or lamp; the picked light reads its brightness on the screen's 0..100"
+    again = await ws(client, "connect_check", document=TEXT, panel_id="disp-b2", mapping=got["mapping"], propose=False)
+    assert again["result"]["mapping"] == got["mapping"], "the sheet's answer is stable"
+
+
+async def test_a_button_the_sheet_does_not_list_is_never_allowed(hass, house, client):
+    sneaky = {"values": VALUES, "controls": {"lamp": "light.bedroom.toggle", "other": "light.bedroom.turn_on"}}
+    got = (await ws(client, "connect_check", document=TEXT, panel_id="disp-b2", mapping=sneaky, propose=False))[
+        "result"
+    ]
+    assert set(got["mapping"]["controls"]) == {"lamp"}, "a verb no need lists as a button is left out of the sheet"
+    assert any(f["code"] == "not_a_button" for f in got["findings"])
+    refused = await ws(
+        client, "connect", document=TEXT, panel_id="disp-b2", name="Sneaky", mapping=sneaky, allow=["lamp", "other"]
+    )
+    assert refused["error"]["code"] == "bad_mapping"
+    bad_scale = {
+        "values": VALUES,
+        "controls": {"lamp_set": {"control": "light.bedroom.brightness", "scale": [5, 5, 0, 100]}},
+    }
+    refused = await ws(
+        client, "connect", document=TEXT, panel_id="disp-b2", name="Scale", mapping=bad_scale, allow=["lamp_set"]
+    )
+    assert refused["error"]["code"] == "bad_mapping", "a scale that cannot run is refused before anything is written"
+    assert not (Path(hass.config.path(*SCREENS_DIR)) / "scale.lumi.json").exists()
+
+
+async def test_allowed_buttons_run_shaped_and_nothing_else_runs(hass, house, client, calls, mqtt_mock):
+    first = (await ws(client, "connect_check", document=TEXT, panel_id="disp-b2"))["result"]["mapping"]
+    wrong = await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping=first, allow=["lamp"])
+    assert wrong["error"]["code"] == "bad_mapping", "each listed button is allowed, or none"
+    asked = {"values": first["values"], "controls": {"lamp_set": first["controls"]["lamp_set"]}}
+    got = await ws(
+        client,
+        "connect",
+        document=TEXT,
+        panel_id="disp-b2",
+        name="Night",
+        mapping=asked,
+        allow=["lamp_set"],
+        state={"door": "open", "lamp_level": 99},  # the author's samples
+    )
+    assert got["success"], got
+    result = got["result"]
+    assert result["file"] == "night.lumi.json" and result["buttons"] == ["lamp_set"] and result["unmapped"] == ["door"]
+    folder = Path(hass.config.path(*SCREENS_DIR))
+    assert "_needs" in json.loads((folder / "night.lumi.json").read_text()), "the file keeps its needs"
+    assert "light.bedroom" not in (folder / "night.lumi.json").read_text(), "and never a device"
+    side = parse_yaml((folder / "night.lumi.yaml").read_text())
+    registry = er.async_get(hass).async_get("light.bedroom").id
+    assert side["connect"]["controls"] == {
+        "lamp_set": {
+            "control": "light.bedroom.brightness",
+            "scale": [0, 255, 0, 100],
+            "device": {"entity_id": "light.bedroom", "registry": registry},
+        }
+    }
+    sent = json.loads(published(mqtt_mock, "dn/lumilang/state")[-1][0])
+    assert sent["lamp_level"] == 50
+    assert side["connect"]["inputs"] == ["door", "lamp_level", "temp"]
+    assert "door" in sent and sent["door"] is None, "a need left unconnected is missing, never its sample"
+    await tap(hass, "lamp")  # shown, not allowed: the panel says so
+    hass.config_entries.async_entries(DOMAIN)[0].runtime_data.asks.end()
+    await hass.async_block_till_done()
+    await tap(hass, "other")
+    await tap(hass, "lamp_set", value=40)
+    assert ran(calls) == [("light.turn_on", {"entity_id": "light.bedroom", "brightness": 102})]
+
+
+async def test_a_changed_device_stops_its_button_and_raises_a_repair(hass, house, client, calls, panel_entry):
+    mapping = {"values": VALUES, "controls": {"lamp": "light.bedroom.toggle"}}
+    await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping=mapping, allow=["lamp"])
+    await tap(hass, "lamp")
+    assert ran(calls) == [("light.toggle", {"entity_id": "light.bedroom"})]
+    calls.clear()
+    reg = er.async_get(hass)
+    reg.async_remove("light.bedroom")
+    reg.async_get_or_create("light", "test", "another-bulb", suggested_object_id="bedroom")
+    await panel_entry.runtime_data.async_show_file("night.lumi.json")
+    await tap(hass, "lamp")
+    assert not ran(calls)
+    panel_entry.runtime_data.asks.end()
+    await hass.async_block_till_done()
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"buttons_stopped.{panel_entry.entry_id}")
+    assert issue is not None and issue.translation_placeholders["buttons"] == "lamp"
+    again = (await ws(client, "connect_check", file="night.lumi.json", panel_id="disp-b2"))["result"]
+    assert again["mapping"]["controls"] == {"lamp": "light.bedroom.toggle"}, "connect again: kept choices come back"
+    done = await ws(
+        client, "connect", file="night.lumi.json", panel_id="disp-b2", mapping=again["mapping"], allow=["lamp"]
+    )
+    assert done.get("result", {}).get("shown") is True, done
+    assert ir.async_get(hass).async_get_issue(DOMAIN, f"buttons_stopped.{panel_entry.entry_id}") is None
+    await tap(hass, "lamp")
+    assert ran(calls) == [("light.toggle", {"entity_id": "light.bedroom"})]
+
+
+async def test_a_name_another_screen_holds_is_refused(hass, house, client):
+    folder = Path(hass.config.path(*SCREENS_DIR))
+
+    def held() -> None:
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "night.yaml").write_text("pages: []\n")
+
+    await hass.async_add_executor_job(held)
+    mapping = {"values": VALUES}
+    got = await ws(client, "connect", document=TEXT, panel_id="disp-b2", name="Night", mapping=mapping, allow=[])
+    assert got["error"]["code"] == "name_taken"
+
+
+async def test_the_studio_binds_attributes_of_shared_entities_only(hass, house):
+    shared = {"light.bedroom": ("light", None)}
+    assert studio.shared_value("light.bedroom.brightness", shared) == {
+        "entity_id": "light.bedroom",
+        "attribute": "brightness",
+    }
+    scaled = {"entity_id": "light.bedroom", "attribute": "brightness", "scale": [0, 255, 0, 100]}
+    assert studio.shared_value(scaled, shared) == scaled
+    for refused in ("lock.front", {"entity_id": "light.bedroom", "template": "{{ 1 }}"}, "light.bedroom.access_token"):
+        with pytest.raises(RelayError):
+            studio.shared_value(refused, shared)
+
+
+async def test_devices_tell_their_ranges(hass, house):
+    told = controls.described(hass.states.get("light.bedroom"))
+    assert told["ranges"]["brightness"] == [0, 255, 26]
+    assert controls.described(hass.states.get("climate.bedroom"))["ranges"]["temperature"] == [7, 30, 0.5]
+
+
+# A screen that names no needs, the path a person took: whole lists, a level and a target temperature read.
+LOUNGE = {
+    "lumilang": 1,
+    "id": "lounge",
+    "root": {
+        "type": "col",
+        "children": [
+            {
+                "type": "row",
+                "children": [
+                    {"type": "label", "text": "Dim"},
+                    {
+                        "type": "slider",
+                        "id": "dim",
+                        "value": {"$": "lamp_level", "min": 0, "max": 100},
+                        "on": {"change": "lamp.dim"},
+                    },
+                    {"type": "label", "text": "{lamp_level} %"},
+                ],
+            },
+            {
+                "type": "row",
+                "children": [
+                    {"type": "label", "text": "Heating {set_temp} °C"},
+                    {"type": "button", "id": "more", "text": "+", "on": {"tap": "heat.up"}},
+                ],
+            },
+            {"type": "row", "children": [{"type": "label", "text": "{lamp_on == 1 ? 'Lamp on' : 'Lamp off'}"}]},
+            {
+                "type": "row",
+                "children": [
+                    {"type": "label", "text": "Front door"},
+                    {"type": "button", "id": "door", "text": "Unlock", "on": {"tap": "entrance.unlock"}},
+                ],
+            },
+        ],
+    },
+}
+LOUNGE_TEXT = json.dumps(LOUNGE)
+
+
+@pytest.fixture
+def full_home(hass):
+    """More devices than the list once held, the ones meant last by name."""
+    for i in range(60):
+        hass.states.async_set(f"cover.a{i:02}", "open", {"supported_features": 15, "current_position": 100})
+    er.async_get(hass).async_get_or_create("light", "test", "k-1", suggested_object_id="kitchen")
+    hass.states.async_set("light.kitchen", "off", {"supported_color_modes": ["brightness"], "brightness": None})
+    hass.states.async_set("switch.zz_coffee", "off", {})
+    hass.states.async_set("lock.zz_front", "locked", {})
+    hass.states.async_set(
+        "climate.living",
+        "heat",
+        {"supported_features": 1, "temperature": 21.0, "current_temperature": 19.0, "min_temp": 7, "max_temp": 30},
+    )
+
+
+async def test_every_button_lists_every_device_that_could_run_it(hass, full_home, client):
+    got = (await ws(client, "connect_check", document=LOUNGE_TEXT, panel_id="disp-b2"))["result"]
+    buttons = {b["key"]: b for b in got["buttons"]}
+    listed = {c["entity_id"] for c in buttons["entrance.unlock"]["candidates"]}
+    assert {"switch.zz_coffee", "lock.zz_front", "light.kitchen"} <= listed and len(listed) > 60
+    assert buttons["entrance.unlock"]["candidates"][0]["entity_id"] == "lock.zz_front", "the likely one first"
+    tapped = [c for b in ("entrance.unlock", "heat.up") for x in buttons[b]["candidates"] for c in x["controls"]]
+    assert not any(c.endswith((".brightness", ".temperature", ".position")) for c in tapped), "a tap has no value"
+    assert buttons["lamp.dim"]["candidates"][0]["controls"][0] == "light.kitchen.brightness"
+    assert got["mapping"]["controls"] == {}, "nothing is allowed that was not picked"
+    assert buttons["entrance.unlock"]["text"] == "Unlock"
+    assert buttons["entrance.unlock"]["near"] == "Front door" and buttons["heat.up"]["near"] == "Heating"
+    needs = {n["key"]: n for n in got["needs"]}
+    assert needs["lamp_level"]["near"] == "Dim" and needs["lamp_on"]["near"] == "Lamp on / Lamp off"
+
+
+async def test_a_lamps_level_and_a_target_temperature_are_read_and_half_sends_half(
+    hass, full_home, client, calls, mqtt_mock
+):
+    picks = {
+        "values": {"lamp_level": "light.kitchen", "set_temp": "climate.living", "lamp_on": "light.kitchen"},
+        "controls": {"lamp.dim": "light.kitchen.brightness"},
+    }
+    got = (await ws(client, "connect_check", document=LOUNGE_TEXT, panel_id="disp-b2", mapping=picks, propose=False))[
+        "result"
+    ]
+    assert got["values"]["set_temp"] == 21 and got["values"]["lamp_level"] == 0, "off is 0 %"
+    assert got["mapping"]["values"]["set_temp"] == "climate.living.temperature"
+    assert got["mapping"]["values"]["lamp_on"] == "light.kitchen", "on or off stays the state"
+    hass.states.async_set("light.kitchen", "on", {"supported_color_modes": ["brightness"], "brightness": 128})
+    again = await ws(
+        client, "connect_check", document=LOUNGE_TEXT, panel_id="disp-b2", mapping=got["mapping"], propose=False
+    )
+    assert again["result"]["values"]["lamp_level"] == 50 and again["result"]["mapping"] == got["mapping"]
+    chosen = {**got["mapping"]["values"], "set_temp": {"entity_id": "climate.living"}}
+    kept = await ws(
+        client,
+        "connect_check",
+        document=LOUNGE_TEXT,
+        panel_id="disp-b2",
+        mapping={**got["mapping"], "values": chosen},
+        propose=False,
+    )
+    assert kept["result"]["values"]["set_temp"] == "heat", "the state, when the person asks for it"
+    sent = await ws(
+        client,
+        "connect",
+        document=LOUNGE_TEXT,
+        panel_id="disp-b2",
+        name="Lounge",
+        mapping=got["mapping"],
+        allow=["lamp.dim"],
+    )
+    assert sent["success"], sent
+    fire(hass, "up/lumilang/emit", {"doc": "lounge", "v": "lamp.dim", "value": 50})
+    await hass.async_block_till_done()
+    assert ran(calls)[-1] == ("light.turn_on", {"brightness": 127.5, "entity_id": "light.kitchen"})  # HA rounds it
+
+
+async def test_a_choice_is_never_picked_by_itself(hass, house, client):  # HA-145
+    hass.states.async_set("climate.office", "heat", {"hvac_modes": ["off", "heat"], "preset_modes": ["eco"]})
+    need = {"key": "mode", "direction": "out", "domain": "climate", "control": "hvac_mode"}
+    root = {"type": "button", "id": "mode", "text": "Mode", "on": {"tap": {"emit": "mode"}}}
+    document = {"lumilang": 1, "id": "office", "root": root}
+    document["_needs"] = {"format": 1, "ports": [need]}
+    got = await ws(client, "connect_check", document=json.dumps(document), panel_id="disp-b2")
+    assert got["success"], got
+    result = got["result"]
+    assert result["buttons"][0]["candidates"][0]["controls"], "the person can choose"
+    assert result["mapping"]["controls"] == {}, "and Home Assistant does not"
+
+
+async def test_only_a_value_in_degrees_reads_a_temperature(hass):  # HA-145
+    attrs = {"temperature": 20, "current_temperature": 19, "humidity": 50, "current_humidity": 45}
+    climate, weather = State("climate.a", "heat", attrs), State("weather.a", "sunny", attrs)
+
+    def of(st, key, **more):
+        return connect_hints.attribute_for({"key": key, **more}, st, True)
+
+    assert of(climate, "set_temp") == "temperature" and of(climate, "room_temp") == "current_temperature"
+    assert of(climate, "room_humidity", unit="%") == "current_humidity"
+    assert of(weather, "outside_humidity", unit="%") == "humidity"
+    assert of(climate, "heating") is None and of(weather, "rain") is None
+
+
+async def test_a_long_row_of_labels_is_read_at_once(hass):  # HA-145
+    labels = [{"type": "label", "text": f"Room {n} {{t{n}}}"} for n in range(8000)]
+    started = time.monotonic()
+    keys, _ = connect_hints.read({"lumilang": 1, "root": {"type": "col", "children": labels}})
+    assert time.monotonic() - started < 2 and keys["t1"]["near"] == "Room 1"
+
+
+async def test_a_lamp_that_is_off_reads_zero_without_a_scale(hass):  # HA-145
+    hass.states.async_set("light.a", "off", {"supported_color_modes": ["brightness"]})
+    bound = BindingSet(hass, parse_bindings(hass, {"level": "light.a.brightness"}), lambda _c: None, (480, 480))
+    assert bound.async_start()["level"] == 0
+    bound.async_stop()
+
+
+async def test_what_does_nothing_is_dimmed_and_says_so_when_tapped(  # HA-144
+    hass, full_home, client, calls, mqtt_mock
+):
+    mapping = {"values": {"lamp_level": "light.kitchen"}, "controls": {"lamp.dim": "light.kitchen.brightness"}}
+    sent = await ws(
+        client, "connect", document=LOUNGE_TEXT, panel_id="disp-b2", name="Lounge", mapping=mapping, allow=["lamp.dim"]
+    )
+    assert sent["success"], sent
+    doc = json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0])
+    nodes = {n.get("id") or n.get("text"): n for row in doc["root"]["children"] for n in row["children"]}
+    faded = {"opacity": 40}
+    assert nodes["door"]["style"] == faded and nodes["more"]["style"] == faded, "a button nobody allowed"
+    assert nodes["Heating {set_temp} °C"]["style"] == faded, "a value nothing feeds"
+    assert "style" not in nodes["dim"] and "style" not in nodes["{lamp_level} %"], "what is connected is as designed"
+    before = len(ran(calls))
+    await tap(hass, "entrance.unlock", doc="lounge")
+    asked = json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0])
+    assert asked["id"] == "ha.ask" and "Connect this button" in json.dumps(asked) and len(ran(calls)) == before
+    await client.send_json_auto_id({"type": f"{DOMAIN}/panels/list"})
+    (row,) = [r for r in (await client.receive_json())["result"]["panels"] if r["panel_id"] == "disp-b2"]
+    assert row["connect"] == {"waiting": 0, "idle": 2}, "Displays counts the buttons shown dimmed"
+
+
+async def test_a_long_label_is_read(hass):  # HA-145
+    text = "Rooms " + " ".join(f"{{t{n}}} °C" for n in range(8000))
+    started = time.monotonic()
+    keys, _ = connect_hints.read({"lumilang": 1, "root": {"type": "label", "id": "all", "text": text}})
+    assert time.monotonic() - started < 2
+    root = {"type": "col", "children": [{"type": "label", "text": text}]}
+    keys, _ = connect_hints.read({"lumilang": 1, "root": root})
+    assert time.monotonic() - started < 4 and keys["t7999"]["unit"] == "°C"
+
+
+def test_only_what_does_nothing_is_dimmed():  # HA-145
+    def button(nid, action):
+        return {"type": "button", "id": nid, "on": {"tap": action}}
+
+    kids = [button("a", {"nav": "settings"}), button("b", {"emit": {"$": ".verb"}}), button("c", {"emit": "no"})]
+    kids += [{"type": "key", "id": "k1"}, {"type": "key", "id": "k2"}, {"type": "key", "id": "k3"}]
+    key = {"root": {"type": "button", "text": "Go", "on": {"tap": {"emit": "go"}}}}
+    document = {"components": {"key": key}, "root": {"type": "col", "children": kids}}
+    out, dead = connect_hints.mark(document, {"k2.go"}, set())
+    drawn = out["root"]["children"]
+    assert ["style" in n for n in drawn[:3]] == [False, False, True]
+    assert dead == {"no", "k1.go", "k3.go"}
+    assert drawn[4]["type"] == "key" and drawn[3]["type"] == drawn[5]["type"] != "key", "alike share a copy"
+    assert out["components"][drawn[3]["type"]]["root"]["style"] == {"opacity": 40}
+    assert document["components"] == {"key": key} and "style" not in key["root"]
+
+
+@pytest.mark.parametrize("held", [1, 12])
+def test_components_nest_only_so_far(held):  # HA-145
+    parts = [{"type": "again", "id": f"c{n}"} for n in range(held)]
+    again = {"root": {"type": "col", "children": parts}}
+    document = {"lumilang": 1, "id": "d", "components": {"again": again}, "root": parts[0]}
+    started = time.monotonic()
+    with pytest.raises(LumiLangError, match="nest deeper"):
+        check_document(document)
+    assert time.monotonic() - started < 1
+
+
+def test_components_are_written_out_only_so_often():  # HA-145
+    comps = {}
+    for n in range(6):
+        parts = [{"type": f"c{n + 1}", "id": f"i{k}"} for k in range(12)]
+        comps[f"c{n}"] = {"root": {"type": "col", "children": parts}}
+    comps["c6"] = {"root": {"type": "box"}}
+    document = {"lumilang": 1, "id": "d", "components": comps, "root": {"type": "c0", "id": "top"}}
+    with pytest.raises(LumiLangError, match="written out"):
+        check_document(document)
+
+
+@pytest.mark.parametrize(
+    ("body", "instances", "ids", "why"),
+    [(1, 2001, False, "more than 2000 times"), (200, 2000, True, "too large"), (1, 2001, True, "more than 2000 times")],
+)
+def test_what_components_write_out_is_bounded(body, instances, ids, why):  # HA-145
+    part = {"root": {"type": "col", "children": [{"type": "label", "text": "x"}] * body}}
+    parts = [{"type": "part", **({"id": f"i{n}"} if ids else {})} for n in range(instances)]
+    document = {"lumilang": 1, "id": "d", "components": {"part": part}, "root": {"type": "col", "children": parts}}
+    with pytest.raises(LumiLangError, match=why):
+        check_document(document)
+
+
+def test_copies_of_a_dimmed_component_add_only_so_much():  # HA-145
+    buttons = [{"type": "button", "id": f"k{n}", "on": {"tap": {"emit": f"v{n}"}}} for n in range(20)]
+    comps = {"keys": {"root": {"type": "col", "children": buttons}}}
+    parts = [{"type": "keys", "id": f"b{n}"} for n in range(200)]
+    document = {"lumilang": 1, "id": "d", "components": comps, "root": {"type": "col", "children": parts}}
+    live = {f"b{i}.v{j}" for i in range(200) for j in range(20) if (i >> j) & 1}  # every instance differs
+    out, dead = connect_hints.mark(document, live, set())
+    assert len(json.dumps(out)) < len(json.dumps(document)) + 2 * connect_hints.COPIES
+    assert all(n["type"] == "keys" or n["type"] in out["components"] for n in out["root"]["children"])
+    assert "b199.v19" in dead

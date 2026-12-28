@@ -1,0 +1,73 @@
+# Entities, actions and automations
+
+[Back to the README](../README.md)
+
+## What a panel adds to Home Assistant
+
+Each panel is a device with *Online*, *Screen*, *Last render*, an *Emit* event entity and, if it
+reports one, *Brightness*; *Firmware*, *Free heap* and *Last restart* follow its `up/health` and are
+unavailable while it is offline. What a panel measures becomes one entity each, only on a panel that sends it: *Temperature*, *Humidity*, *Air pressure*,
+*Carbon dioxide*, *VOC index*, *Illuminance* or *Light level*, *Presence*, *Distance to person*, *Moving*, *Orientation*, *Battery*, *Charging*, *USB power* and
+*Charger fault*; *Battery voltage* and *Battery current* are there but disabled until you enable them on the device page. A second sensor of one kind is
+*Temperature 2*. *Configure* puts a starter screen on it (room lights, climate, media)
+bound to the entities you pick.
+
+## `lumilang.show`
+
+```yaml
+action: lumilang.show
+data:
+  device_id: <panel device>
+  document: <LumiLang JSON object, JSON text, or LumiLang XML>
+  bindings:                 # state key -> where its value comes from
+    temp: sensor.outside_temperature            # the entity's state
+    level: light.kitchen.brightness             # an attribute
+    label: "{{ states('sensor.t') | round(1) }} °C"   # a template
+    on: {entity_id: light.kitchen, map: {"on": 1, "off": 0}, default: 0}
+    cam: {camera: camera.door, width: 240, height: 135}   # a short-lived link to its frame
+  actions:                  # emit verb -> an action sequence (value, from, verb, state are variables), or a call (docs/api.md)
+    lamp.set:
+      - action: "light.turn_{{ 'on' if (value | float(0)) > 0 else 'off' }}"
+        target: {entity_id: light.kitchen}
+  wait: true                # wait for the panel's render report; fail if it refused
+```
+A bound entity's change is sent as a live `dn/lumilang/patch` (changes within 100 ms are folded
+into one) and the retained `dn/lumilang/state` is republished. Documents are checked for what every
+panel refuses (version, id, root, node types, duplicate ids, swipe directions); the rest is the
+panel's render report, returned by `wait`/`return_response` and shown by *Last render*. The
+full `lumilangcheck` is JavaScript and needs the panel's manifest, so it stays in LumiLang.
+Every emit also fires `lumilang_emit` (`device_id`, `panel_id`, `verb`, `doc`, `value`, `from`); a tap whose action hands over a code carries no `value`.
+`lumilang.clear` takes HA's screen off a panel. `lumilang.page` switches a spec screen to `next`, `prev` or a page number; `lumilang.patch` sets state keys on what is shown.
+`lumilang.alert` puts `title`, `text`, `icon`, up to two `buttons`, a `camera` picture, a `flash` and a `timeout` (s, default 60) over whatever is shown, on the panels, areas, floors or labels it targets (`device_id: all`: every panel). A pressed button fires `lumilang_emit` with verb `alert.<action>` (a button without `action` uses its title as a slug); an alert without buttons has *OK*, and a tap beside it dismisses it too (`alert.dismissed`). However it ends, `lumilang_alert_ended` fires with `device_id`, `panel_id`, `title`, `reason` (`ok`: OK, the first button or a tap beside it; `button2`; `timeout`; `replaced`: a newer alert, or a screen with no room for it) and the button's `action`; each panel's device has *Alert ended* triggers for the same. The screen underneath is left as it was and a screen rebuilt meanwhile carries the alert; on a panel HA shows nothing on, its placeholder returns after it. An HA restart puts the alert back for the rest of its timeout, or takes it off when that has passed. On a glass under 60 mm or a round one the alert takes the whole screen (a round one without the icon and the picture, which a small one also drops when it has no room); a panel without touch gets no buttons and goes after its timeout; e-paper does not flash. Each panel also has a `notify` entity (*Alert*): `notify.send_message` shows the message under its title, or as the title.
+A camera binding's value is a link to the snapshot, rotated every minute and ended 90 s after it is issued. A panel
+adds the box it draws and the format it decodes (`?w=320&h=240&fmt=raw|jpeg`; each side 1 to 2048, at most
+1,048,576 pixels, else 400); without them it gets the binding's size as raw. `raw` is one LVGL RGB565 image, `jpeg`
+a baseline 4:2:0 JPEG at quality 75. Panels asking for the same camera at the same size share one fetch, made when
+someone asks, as often as the source bears (at most every four times the last fetch took, or the binding's `pace` in
+seconds where it asks for a slower picture). Every answer has an ETag; a panel that sends the newest one in
+`If-None-Match` waits up to a second for the next frame, then gets a 304 whose `Retry-After` says when to ask again. The link is https when HA has it; otherwise a repair issue
+recommends HTTPS.
+
+## `lumilang.cycle`
+
+```yaml
+action: lumilang.cycle
+data:
+  device_id: <e-paper panel device>
+  minutes: 15                   # per screen; slots start on the clock, so 15 is the quarter hours
+  screens:                      # slot number modulo this list picks the screen
+    - {type: weather, entity_id: weather.home}
+    - type: calendar            # the next day with events of a calendar, beside the weather
+      entity_id: calendar.family
+      icons: {Restmüll: sack, Papier: bundle}   # a keyword of an event's title -> bin, bundle, box or sack; else a leaf
+      weather: weather.garden   # optional
+```
+The turn is made by Home Assistant's clock, not by a wake: a panel that sleeps finds the slot's screen waiting. `screens: []` ends it. A calendar screen reads `calendar.get_events` at each slot, today and the 60 days after it, and shows only what the calendar holds.
+
+## Automations
+
+Each panel has a device trigger per entity tile on its screen (*light.kitchen tile used*, stable when tiles move) and per other verb its document sends, and a `select` of its screens (*Room*, *Configured screen*). The device also has *Page* (a `select` of the shown screen's pages by title, so an automation can open one), *Restart* (the firmware's `RESTART` on `dn/ctrl`; a refusal or no answer is an error, never silence) and *Identify* (the whole glass flashes with the panel's name for about 10 s; HA draws it, as the firmware has no identify verb). A panel that reports its rotation on `up/device` also has *Rotation* (0°, 90°, 180°, 270°) and, if it lists its methods, a configuration select *Rotation method* (only the ones it lists: automatic, display controller, processor). Both show what the panel reports, never what was asked: a choice sends `ROTATE`, the panel shows its corner test and puts the turn back unless the glass confirms it, and until then both say `confirmation: pending` (then `confirmed` or `reverted`). A reverted turn is a Repairs issue (*not confirmed on the panel*); an offline panel is unavailable and a panel that does not answer is an error. `MADCTL` is a glass-test command, not an entity: with the panel on Home Assistant's own broker, call `mqtt.publish` with topic `disp/<id>/dn/ctrl`, payload `MADCTL a0` (one byte in hex) and no retain, and read `@@MADCTL {"sent":"0xa0","result":"ESP_OK"}` on `disp/<id>/up/ctrl`; it writes the controller's register 0x36 raw and leaves the reported rotation as it was. Three blueprints are in `blueprints/automation/lumilang/`: a panel button runs a scene, motion wakes a panel's backlight, and a doorbell alerts panels (with a camera picture and a flash if picked, and Open unlocking a lock, if one is picked).
+
+## Screen files
+
+Screens can live in `/config/lumilang/screens/`: `name.yaml` is a spec (JSON Schema: [`schema/screen.schema.json`](../schema/screen.schema.json), regenerated by `python scripts/screen_schema.py`), `name.lumi.json` or `name.lumi.xml` is a LumiLang document with an optional `name.lumi.yaml` sidecar (`bindings`, `actions`, `state`). Each file is offered in the panel's *Active screen* select; a panel showing one gets each save within about a second. A save that does not load raises a repair and the last good version stays up.

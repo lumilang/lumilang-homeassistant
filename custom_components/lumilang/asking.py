@@ -414,6 +414,7 @@ class Question:
     token: str
     since: float
     answer: asyncio.Future[bool]
+    notice: bool = False  # no key lets anything: a screen someone asks for may take its place
 
 
 class Asks:
@@ -475,6 +476,15 @@ class Asks:
             resume()
             return True
 
+    async def async_notice(self, key: str) -> None:
+        """Say on the panel why a tap did nothing (`<key>_head`, `<key>`), with the way out alone (HA-144)."""
+        async with self._turn:
+            panel = self._panel
+            if panel.preview is not None or not panel.display.touch:
+                return
+            head, said, close = [await messages.async_text(self._real, k) for k in (f"{key}_head", key, "ask_close")]
+            await self._async_put(Words(head, said, "", close))
+
     async def _async_blocked(self) -> str | None:
         """Why no press on the panel can be taken for a finger in the home now (a text's key), or None."""
         if self._touched_from_afar():
@@ -491,7 +501,7 @@ class Asks:
         panel, loop = self._panel, self._real.loop
         if panel.preview is not None:  # the editor took the glass while the words were looked up
             return False
-        question = self._open = Question(secrets.token_hex(8), loop.time(), loop.create_future())
+        question = self._open = Question(secrets.token_hex(8), loop.time(), loop.create_future(), not words.yes)
         cancel = async_call_later(self._real, ASK_FOR, callback(lambda _now: self.end()))
         try:
             shown = json.dumps(document(words, panel.display, question.token), separators=(",", ":"))
@@ -510,6 +520,11 @@ class Asks:
         question, self._open = self._open, None
         if question is not None and not question.answer.done():
             question.answer.set_result(answer)
+
+    @callback
+    def end_notice(self) -> None:
+        if self._open is not None and self._open.notice:
+            self.end()
 
     @callback
     def heard(self, emit: dict[str, Any]) -> None:

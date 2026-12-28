@@ -42,6 +42,7 @@ from . import (
     messages,
     preview,
     repairs,
+    screen_connect,
     seen,
     store,
     store_browse,
@@ -234,6 +235,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     checks.async_setup(hass)
     store.async_setup(hass)
     store_install.async_setup(hass)
+    screen_connect.async_setup(hass)
     store_browse.async_setup(hass)
     store_publish.async_setup(hass)
     store_shares.async_setup(hass)

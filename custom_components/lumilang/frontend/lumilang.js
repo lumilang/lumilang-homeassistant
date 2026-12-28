@@ -96,6 +96,7 @@ function relay(conn, id, type, session) {
                     session.status = ev.status;   // a live view's state (virtual.py mirror_status)
                     session.hold.status?.(ev.status);
                 } else {
+                    heard(session, ev.leaf.slice(3), ev.payload);
                     onMessage(ev.leaf.slice(3), ev.payload);
                 }
             }, { type, panel_id: id }, { resubscribe: false });
@@ -113,6 +114,77 @@ function relay(conn, id, type, session) {
             if (u) u().catch(() => {});
         },
     };
+}
+
+/* The document on the glass and the page it shows: what a swipe needs to know. */
+function heard(session, leaf, text) {
+    if (leaf !== "lumilang/doc" && leaf !== "lumilang/state" && leaf !== "lumilang/patch") return;
+    let v = null;
+    try { v = text ? JSON.parse(text) : null; } catch { return; }
+    const screen = session.screen ??= { doc: null, page: 0 };
+    if (leaf === "lumilang/doc") screen.doc = v;
+    else if (typeof v?.page === "number") screen.page = v.page;
+}
+
+/* A sideways drag turns the page of a screen that claims the swipe, as a panel's own system layer does: the renderer has
+ * none. Not from a control that takes the press, nor from a sideways scroller. A control answers a finger beyond its own
+ * box, so which it is comes from the renderer: the node its tree marks "pressed" once it has read the press. */
+const CLAIM_SHARE = 0.04, TURN_SHARE = 0.25, FLING_SHARE = 0.6;   // of the glass's width; the last one a second
+const READ_MS = 40;   // longer than the renderer's pointer read period (LVGL's 33 ms)
+
+export function swipeStart(session, nodes, w, x, y, at) {
+    const act = session?.screen?.doc?.on?.swipe;
+    if (!act?.left && !act?.right) return null;
+    const open = [];   // the boxes around the node: what is outside one is not there (a closed sheet's children)
+    const scrolls = nodes.some((n) => {
+        const d = n.depth ?? 1, up = open[d - 1] ?? [-Infinity, -Infinity, Infinity, Infinity];
+        const b = open[d] = [Math.max(up[0], n.x), Math.max(up[1], n.y), Math.min(up[2], n.x + n.w), Math.min(up[3], n.y + n.h)];
+        return d > 0 && n.type !== "label" && /x/.test(n.scroll ?? "") && x >= b[0] && x < b[2] && y >= b[1] && y < b[3];
+    });
+    return scrolls ? null : { x, y, at, w, claimed: false, dropped: false, control: undefined, read: 0 };
+}
+
+/* After each frame until it is known whether a control took the press: `ms` is that frame's. True once it is. */
+export function swipeRead(s, nodes, ms) {
+    if (!s || s.control !== undefined) return false;
+    const held = nodes.some((n) => n.state?.includes("pressed")
+        && (n.gesture === "exclude" || /^(slider|arc|toggle)$/.test(n.type ?? "")));
+    s.read += ms;
+    if (held || s.read >= READ_MS) s.control = held;
+    return s.control !== undefined;
+}
+
+/* True from the moment the drag is the page's: the document's press is over then. */
+export function swipeMove(s, x, y) {
+    if (!s || s.dropped) return false;
+    const dx = Math.abs(x - s.x), dy = Math.abs(y - s.y), claim = s.w * CLAIM_SHARE;
+    if (!s.claimed && dy >= claim && dy > dx) s.dropped = true;
+    else if (dx >= claim && dx > dy) s.claimed = true;
+    return s.claimed;
+}
+
+/* "left" or "right" where the released drag turns the page, else null. */
+export function swipeEnd(s, x, at) {
+    if (!s?.claimed) return null;
+    const dx = x - s.x, speed = (Math.abs(dx) / Math.max(at - s.at, 1)) * 1000;
+    if (Math.abs(dx) < s.w * TURN_SHARE && !(speed >= s.w * FLING_SHARE && Math.abs(dx) >= s.w * 2 * CLAIM_SHARE)) return null;
+    return dx < 0 ? "left" : "right";
+}
+
+/* The document's own swipe: the page it sets itself, shown at once, and its verb said, as a panel does both. */
+export function swipeTurn(session, panel, dir, emit) {
+    const screen = session.screen, act = screen.doc.on.swipe[dir];
+    const verb = typeof act === "string" ? act : act?.emit;
+    const m = /^\{floor\(page\) (>=|<=) (\d+) \? (\d+) : floor\(page\) [+-] 1\}$/.exec(act?.set?.page ?? "");
+    let said = {};
+    if (m) {
+        const k = Math.floor(screen.page);
+        const to = m[1] === ">=" ? (k >= +m[2] ? +m[3] : k + 1) : (k <= +m[2] ? +m[3] : k - 1);
+        screen.page = to;
+        panel.receive("lumilang/patch", JSON.stringify({ page: to }));
+        said = { from: "page", value: to };
+    }
+    if (typeof verb === "string") emit(JSON.stringify({ doc: screen.doc.id ?? "", v: verb, ...said }));
 }
 
 /* The zoom that shows a w x h screen in aw x ah px: a whole number where that wastes little room (crisp pixels), else
@@ -247,6 +319,19 @@ class Screen extends HTMLElement {
             if (e.type === "pointerdown") this._canvas.setPointerCapture(e.pointerId);   // the release comes here too
             const r = this._canvas.getBoundingClientRect();
             const at = [(e.clientX - r.left) * this._canvas.width / r.width, (e.clientY - r.top) * this._canvas.height / r.height];
+            if (e.type === "pointerdown") {
+                if (this._drag?.up) this._release();   // a release still waiting goes first
+                this._drag = swipeStart(this._session, this._panel.tree?.() ?? [], this._canvas.width, ...at, e.timeStamp);
+            } else if (this._drag) {
+                swipeMove(this._drag, ...at);
+                if (!down) {
+                    this._drag.up = { at, time: e.timeStamp, cancelled: e.type !== "pointerup" };
+                    // Not read yet: the release waits for the frame that says whose the press is.
+                    if (!this._drag.claimed || this._drag.control !== undefined) this._release();
+                    return;
+                }
+                if (this._drag.claimed && this._drag.control === false) return this._take();
+            }
             this._held = down ? at : null;
             this._panel.touch(...at, down);
         };
@@ -263,6 +348,11 @@ class Screen extends HTMLElement {
                 if (now && (now.w !== this._shown.w || now.h !== this._shown.h)) this._start();
             }, 500);
         });
+    }
+
+    _say_up(leaf, payload) {
+        const s = this._session;
+        s.conn.sendMessagePromise({ type: WS.publish, panel_id: s.id, leaf: `up/${leaf}`, payload, retain: false }).catch(() => {});
     }
 
     /* "live" (a live view as a page), "intro" (this browser is no panel yet), "panel" (it is one), or null (a dashboard card). */
@@ -514,6 +604,35 @@ class Screen extends HTMLElement {
     }
 
     /* A hidden tab is a closed socket and the relay then says offline, as a board's will does; a card that goes parks its panel (PARK_MS). */
+    /* The press is taken from the document: off the glass, never a click. */
+    _take() {
+        if (!this._held) return;
+        this._held = null;
+        this._panel.touch(-1000, -1000, true);
+        this._panel.touch(-1000, -1000, false);
+    }
+
+    _release() {
+        const d = this._drag, up = d.up;
+        this._drag = null;
+        if (d.claimed && d.control === false) {
+            this._take();
+            const dir = !up.cancelled && swipeEnd(d, up.at[0], up.time);
+            if (dir) swipeTurn(this._session, this._panel, dir, (payload) => this._say_up("lumilang/emit", payload));
+            return;
+        }
+        this._held = null;
+        this._panel.touch(...up.at, false);
+    }
+
+    /* A frame of the panel is drawn: a drag still asking whose its press is, asks its tree. */
+    _framed(ms) {
+        const d = this._drag;
+        if (!d || !swipeRead(d, d.control === undefined ? this._panel.tree?.() ?? [] : [], ms)) return;
+        if (d.up) this._release();
+        else if (d.claimed && !d.control) this._take();
+    }
+
     async _start() {
         this._stop();
         const gen = this._gen, hass = this._hass, id = this.panelId;
@@ -625,11 +744,14 @@ class Screen extends HTMLElement {
             this._reveal(w, h);
             ctx.drawImage(still, 0, 0);
         }
+        this._drag = null;
         const step = async (now) => {
             if (this._panel !== panel) return;
             try {
-                const f = await panel.frame(now - last);
+                const ms = now - last;
+                const f = await panel.frame(ms);
                 last = now;
+                if (this._panel === panel) this._framed(ms);
                 if (f && this._panel === panel) {
                     if (this._canvas.hidden) this._reveal(w, h);
                     if (f.list && panel.paint) {

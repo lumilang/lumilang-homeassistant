@@ -25,7 +25,7 @@ export function Panels() {
   useSubscription(() => api.subscribeDesigns(setDesigns), null, [api]);
   if (!fleet) return <div class="pad muted" aria-busy="true">{t("common.loading")}</div>;
 
-  const waiting = fleet.found.filter((f) => (f.state === "waiting" || f.state === "connecting") && f.heard);
+  const waiting = pending(fleet.found);
   const blocked = fleet.found.filter((f) => f.state === "blocked" && f.heard);
   const gone = fleet.found.filter((f) => !f.heard);
   const since = fleet.listening_since ? when(fleet.listening_since, lang) : "";
@@ -71,11 +71,7 @@ export function Panels() {
       <h2 class="sect">{t("panels.waiting")}</h2>
       <div class="card plist" style={{ marginBottom: 32 }}>
         {waiting.length === 0 && <div class="empty-p">{t("panels.waiting_none")}</div>}
-        {waiting.map((f) => (
-          <FoundRow f={f}>
-            {f.state === "connecting" ? <span class="muted" aria-busy="true">{t("panels.connecting")}</span> : <button class="btn" onClick={() => setAdding(f)} aria-label={t("panels.add_name", { name: f.name || f.panel_id })}>{t("panels.add")}</button>}
-          </FoundRow>
-        ))}
+        {waiting.map((f) => <PendingRow f={f} onAdd={() => setAdding(f)} />)}
       </div>
       {fleet.panels.length > 0 && (
         <>
@@ -128,6 +124,19 @@ export function Panels() {
   );
 }
 
+/** The panels the broker shows that wait to be added (or are being added): Home and this page list the same ones. */
+export const pending = (found: FoundPanel[]) => found.filter((f) => (f.state === "waiting" || f.state === "connecting") && f.heard);
+
+/** A pending panel's row with its Add button (or "connecting"), as Home and this page show it. */
+export function PendingRow({ f, onAdd }: { f: FoundPanel; onAdd: () => void }) {
+  const { t } = useApp();
+  return (
+    <FoundRow f={f}>
+      {f.state === "connecting" ? <span class="muted" aria-busy="true">{t("panels.connecting")}</span> : <button class="btn" onClick={onAdd} aria-label={t("panels.add_name", { name: f.name || f.panel_id })}>{t("panels.add")}</button>}
+    </FoundRow>
+  );
+}
+
 function FoundRow({ f, children }: { f: FoundPanel; children?: ComponentChildren }) {
   const { t, hass } = useApp();
   const lang = hass.locale?.language ?? hass.language;
@@ -151,7 +160,7 @@ function FoundRow({ f, children }: { f: FoundPanel; children?: ComponentChildren
   );
 }
 
-function AddDialog({ f, onClose }: { f: FoundPanel; onClose: () => void }) {
+export function AddDialog({ f, onClose }: { f: FoundPanel; onClose: () => void }) {
   const { t, api, hass, toast } = useApp();
   const areas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
   const [name, setName] = useState(f.name ?? "");

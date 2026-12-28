@@ -1063,6 +1063,10 @@
       "title": "Der Bildschirm {file} wird nicht mehr gezeigt",
       "description": "**Warum:** ein KI-Assistent hat diesen Bildschirm gemacht, und ein Bild darauf könnte an eine Adresse außerhalb deines Zuhauses schicken, was deine Geräte melden. Home Assistant kann das nicht ausschließen, deshalb zeigt kein Panel den Bildschirm. Bildschirme aus dem Editor sind nicht betroffen. Gefunden: {error}\n\n**Lösung:** mach den Bildschirm neu, mit Symbolen statt Bildern aus dem Internet, und lösche dann diese Datei."
     },
+    "buttons_stopped": {
+      "title": "Einige Knöpfe auf {panel} tun nichts mehr",
+      "description": "**Warum:** das Gerät hinter {buttons} auf dem Bildschirm {file} hat sich geändert oder ist weg, seit du diese Knöpfe erlaubt hast. Deshalb tun sie nichts.\n\n**Lösung:** öffne den Bildschirm in Displays, tippe auf Verbinden und erlaube die Knöpfe erneut. Diese Reparatur schließt sich dann von selbst."
+    },
     "copy_stopped": {
       "title": "Die Knöpfe auf {panel} tun nichts mehr",
       "description": "**Warum:** die Datei {file} seines Bildschirms lädt nicht, und Home Assistant kann nicht erkennen, wer ihn gemacht hat: du oder ein KI-Assistent.\n\n**Lösung:** stelle die Datei wieder her oder korrigiere sie, oder wähle für das Panel einen anderen Bildschirm."
@@ -1269,6 +1273,8 @@
       "pick_entry": "{name} (ID endet auf {id})",
       "pick_entry_sized": "{name}, {n}\" (ID endet auf {id})",
       "card_hidden": "Für dich nicht sichtbar",
+      "not_connected_head": "Nicht verbunden",
+      "not_connected": "Verbinde den Knopf in Home Assistant: Displays, dann Verbinden.",
       "ask_head": "Bitte bestätigen",
       "ask_cancel": "Abbrechen",
       "ask_close": "OK",

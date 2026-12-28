@@ -1063,6 +1063,10 @@
       "title": "The screen {file} is no longer shown",
       "description": "**Why:** an AI assistant made this screen, and a picture on it could send what your devices report to an address outside your home. Home Assistant can't rule that out, so no panel shows the screen. Screens you made in the editor are not affected. Found: {error}\n\n**Fix:** make the screen again with icons instead of web pictures, then delete this file."
     },
+    "buttons_stopped": {
+      "title": "Some buttons on {panel} no longer do anything",
+      "description": "**Why:** the device behind {buttons} on the screen {file} changed or is gone since you allowed these buttons, so they run nothing.\n\n**Fix:** open the screen in Displays, press Connect and allow the buttons again. This repair closes itself then."
+    },
     "copy_stopped": {
       "title": "Buttons on {panel} no longer do anything",
       "description": "**Why:** the file {file} of its screen does not load, and Home Assistant can't tell who made that screen: you or an AI assistant.\n\n**Fix:** restore or correct the file, or choose another screen for the panel."
@@ -1269,6 +1273,8 @@
       "pick_entry": "{name} (id ending {id})",
       "pick_entry_sized": "{name}, {n}\" (id ending {id})",
       "card_hidden": "Not visible to you",
+      "not_connected_head": "Not connected",
+      "not_connected": "Connect this button in Home Assistant: Displays, then Connect.",
       "ask_head": "Please confirm",
       "ask_cancel": "Cancel",
       "ask_close": "OK",

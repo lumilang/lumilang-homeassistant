@@ -1,6 +1,7 @@
 /* One port of a store design and the entity of this home that feeds it: a picker of the port's domain (searchable),
  * the suggestions HA ranked with why, the live value; an optional port left empty says what the panel then shows (HA-76). A
  * safety port (lock, alarm, cover, garage/gate/door) is never picked for the person (HA-30). */
+import type { ComponentChildren } from "preact";
 import { useMemo, useState } from "preact/hooks";
 import type { StorePort } from "../api/types";
 import { useApp } from "../context";
@@ -16,15 +17,15 @@ export function liveValue(hass: { states: Record<string, { state: string; attrib
 
 const shown = (v: unknown) => (v === undefined || v === null ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v));
 
-export function PortRow({ port, value, onChange, isNew }: { port: StorePort; value: string; onChange: (entityId: string) => void; isNew?: boolean }) {
+export function PortRow({ port, value, onChange, isNew, title, children }: { port: StorePort; value: string; onChange: (entityId: string) => void; isNew?: boolean; title?: string; children?: ComponentChildren }) {
   const { t, hass } = useApp();
   const [filter, setFilter] = useState("");
+  const all = useMemo(() => Object.values(hass?.states ?? {}).filter((s) => port.domain === "*" || s.entity_id.split(".")[0] === port.domain)
+    .sort((a, b) => a.entity_id.localeCompare(b.entity_id)), [hass, port.domain]);
   const options = useMemo(() => {
-    const all = Object.values(hass?.states ?? {}).filter((s) => port.domain === "*" || s.entity_id.split(".")[0] === port.domain);
     const f = filter.trim().toLowerCase();
-    return all.filter((s) => !f || s.entity_id.includes(f) || String(s.attributes?.friendly_name ?? "").toLowerCase().includes(f))
-      .sort((a, b) => a.entity_id.localeCompare(b.entity_id)).slice(0, 200);
-  }, [hass, port.domain, filter]);
+    return all.filter((s) => !f || s.entity_id.includes(f) || String(s.attributes?.friendly_name ?? "").toLowerCase().includes(f));
+  }, [all, filter]);
   const id = `df-port-${port.key}`;
   const now = value ? liveValue(hass, port, value) : undefined;
   const unit = value ? hass?.states[value]?.attributes?.unit_of_measurement : undefined;
@@ -32,9 +33,9 @@ export function PortRow({ port, value, onChange, isNew }: { port: StorePort; val
   return (
     <div class="port-row" role="group" aria-labelledby={id} data-port={port.key}>
       <div class="row wrap">
-        <b id={id}>{port.name_hint || port.key}</b>
+        <b id={id}>{title || port.name_hint || port.key}</b>
         <code class="muted">{port.key}</code>
-        <span class="chip">{port.domain}{port.device_class ? ` · ${port.device_class}` : ""}{port.unit ? ` · ${port.unit}` : ""}</span>
+        {!!(port.domain !== "*" || port.device_class || port.unit) && <span class="chip">{[port.domain !== "*" && port.domain, port.device_class, port.unit].filter(Boolean).join(" · ")}</span>}
         {port.required && <span class="chip warn">{t("adopt.port.required")}</span>}
         {isNew && <span class="chip info">{t("adopt.new_port")}</span>}
       </div>
@@ -51,8 +52,9 @@ export function PortRow({ port, value, onChange, isNew }: { port: StorePort; val
         </div>
       )}
       <div class="row wrap">
-        {options.length > 8 && <input class="inp port-filter" type="search" aria-label={t("adopt.port.filter")} placeholder={t("adopt.port.filter")} value={filter} onInput={(e) => setFilter((e.currentTarget as HTMLInputElement).value)} />}
-        <select class="inp grow" aria-label={port.name_hint || port.key} value={value} onChange={(e) => onChange((e.currentTarget as HTMLSelectElement).value)}>
+        {/* by the whole list, never by what is left of it: a box that goes while being typed in hands the keys to Home Assistant */}
+        {all.length > 8 && <input class="inp port-filter" type="search" aria-label={t("adopt.port.filter")} placeholder={t("adopt.port.filter")} value={filter} onInput={(e) => setFilter((e.currentTarget as HTMLInputElement).value)} />}
+        <select class="inp grow" aria-label={title || port.name_hint || port.key} value={value} onChange={(e) => onChange((e.currentTarget as HTMLSelectElement).value)}>
           <option value="">{t("adopt.port.none")}</option>
           {value && !options.some((o) => o.entity_id === value) && <option value={value}>{value}</option>}
           {options.map((s) => <option value={s.entity_id}>{String(s.attributes?.friendly_name ?? s.entity_id)} ({s.entity_id})</option>)}
@@ -60,6 +62,7 @@ export function PortRow({ port, value, onChange, isNew }: { port: StorePort; val
         {value && <span class="muted">{t("adopt.port.now", { value: `${shown(now)}${unit ? ` ${unit}` : ""}` })}</span>}
       </div>
       {!value && !port.required && <p class="muted">{empty}</p>}
+      {children}
     </div>
   );
 }

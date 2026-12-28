@@ -1,6 +1,7 @@
 import { isCustom, productBoards } from "../model/boards";
 import { useState } from "preact/hooks";
 import { LookSegment } from "../setup/LookSegment";
+import { PROPOSED } from "../setup/model";
 import type { ActionSeq, Board, Compiled, CustomTheme, Design, Finding, Header, Hold, Layout, Panel, Size, Tap, Tile, WhileEntry } from "../api/types";
 import { SIZES } from "../api/types";
 import { D } from "../compile/data";
@@ -58,15 +59,16 @@ function SizePicto({ size }: { size: Size }) {
   return <i style={{ gridTemplateColumns: `repeat(${w},10px)`, gridTemplateRows: `repeat(${h},8px)` }}>{Array.from({ length: w * h }, () => <b />)}</i>;
 }
 
-function ActionPicker({ label, hold, value, entity, pages, onChange, id }: {
-  label: string; hold: boolean; value: Tap | Hold | undefined; entity?: string; pages: string[]; onChange: (v: Tap | Hold | undefined) => void; id: string;
+/** `widget`: a tile with no entity (clock, energy) does nothing by itself or opens a page; it operates no device (HA-132). */
+function ActionPicker({ label, hold, value, entity, widget, pages, onChange, id }: {
+  label: string; hold: boolean; value: Tap | Hold | undefined; entity?: string; widget?: boolean; pages: string[]; onChange: (v: Tap | Hold | undefined) => void; id: string;
 }) {
   const { t, hass } = useApp();
   const cur = actKind(value, hold);
   const d = entity ? domainOf(entity) : "";
   const runs = ["script", "scene", "button", "input_button"].includes(d);
   const defaultLabel = hold ? t("action.more_info") : runs ? t("action.run") : ["climate", "media_player", "alarm_control_panel", "select", "input_select", "number", "input_number", "weather", "sensor", "binary_sensor"].includes(d) ? t("action.more_info") : t("action.toggle");
-  const kinds: [ActKind, string][] = [
+  const kinds: [ActKind, string][] = widget ? [["none", t("action.none")], ["page", t("action.page")]] : [
     [hold ? "more_info" : "default", defaultLabel],
     ["script", t("action.script")], ["scene", t("action.scene")], ["service", t("action.service")], ["page", t("action.page")], ["none", t("action.none")],
   ];
@@ -78,7 +80,7 @@ function ActionPicker({ label, hold, value, entity, pages, onChange, id }: {
   return (
     <div class="fld">
       <label for={id}>{label}</label>
-      <select id={id} value={cur.kind === "default" && hold ? "more_info" : cur.kind} onChange={(e) => set((e.target as HTMLSelectElement).value as ActKind)}>
+      <select id={id} value={widget && cur.kind !== "page" ? "none" : cur.kind === "default" && hold ? "more_info" : cur.kind} onChange={(e) => set((e.target as HTMLSelectElement).value as ActKind)}>
         {kinds.map(([k, l]) => <option value={k}>{l}</option>)}
       </select>
       {(cur.kind === "script" || cur.kind === "scene") && (
@@ -182,6 +184,8 @@ function Looks({ tile, onChange }: { tile: Tile; onChange: (w: WhileEntry[] | un
 
 export interface InspectorProps {
   design: Design;
+  /** The last clock tile was just removed while the header shows the time: say where the time comes from (HA-143). */
+  clockGone?: boolean;
   board: Board;
   /** The layout drawn: the sizes each tile's board can't show (`tall`) come from it. */
   compiled: Compiled | null;
@@ -211,6 +215,9 @@ export interface InspectorProps {
   onBoard?: (id: string) => void;
 }
 
+/** The widgets a tile can be without an entity (setup/model.ts PROPOSED), named by `setup.tile.<kind>`. */
+const WIDGET_NAMES: readonly string[] = PROPOSED;
+
 export function Inspector(p: InspectorProps) {
   const { t, hass, boards } = useApp();
   const issueTitle = useIssueTitle(); // "Needs attention" says which repair, as the Displays page does
@@ -234,6 +241,26 @@ export function Inspector(p: InspectorProps) {
             <button class="btn text" style={{ justifySelf: "start", paddingLeft: 4 }} title={t("inspector.theme.edit_hint")} onClick={p.onThemes}>
               <Icon name="palette" />{t("inspector.theme.edit")}
             </button>
+          )}
+        </div>
+        {/* The layout decides what a page holds (a bedside clock is the layout's, not a tile): never folded away. */}
+        <div class="fld">
+          <label for="df-d-layout">{t("layout.title")}</label>
+          <LayoutSelect id="df-d-layout" board={p.board} value={p.design.layout} onChange={(layout) => p.onDesign({ layout })} />
+          {p.design.layout === "bedside" && <span class="fine">{t("layout.bedside_hint", { layout: t("layout.grid") })}</span>}
+        </div>
+        {/* The time at the top is the header, not a tile: its setting stands beside the layout, never folded (HA-143). */}
+        <div class="fld">
+          <label for="df-d-header">{t("inspector.header")}</label>
+          <select id="df-d-header" value={p.design.header ?? "status"} onChange={(e) => { const v = (e.target as HTMLSelectElement).value as Header; p.onDesign({ header: v === "status" ? undefined : v }); }}>
+            {(["status", "title", "none"] as const).map((x) => <option value={x}>{t(`inspector.header.${x}`)}</option>)}
+          </select>
+          {p.clockGone && (p.design.header ?? "status") === "status" && (
+            <div class="alert" role="status">
+              <Icon name="clock-outline" />
+              <span class="grow">{t("inspector.header_clock")}</span>
+              <button class="btn text" onClick={() => p.onDesign({ header: "none" })}>{t("inspector.header_hide")}</button>
+            </div>
           )}
         </div>
         {p.page < p.design.pages.length && p.onPageTitle && (
@@ -277,10 +304,6 @@ export function Inspector(p: InspectorProps) {
             <label for="df-d-look">{t("look.title")}</label>
             <LookSegment id="df-d-look" value={p.design.look} onPick={(look) => p.onDesign({ look: look === "standard" ? undefined : look })} />
           </div>
-          <div class="fld">
-            <label for="df-d-layout">{t("layout.title")}</label>
-            <LayoutSelect id="df-d-layout" board={p.board} value={p.design.layout} onChange={(layout) => p.onDesign({ layout })} />
-          </div>
           {p.page < p.design.pages.length && (
             <section class="pg-sect" aria-labelledby="df-p-head">
               <h3 id="df-p-head">{p.design.pages.length > 1 ? t("inspector.this_page", { n: p.page + 1, of: p.design.pages.length }) : t("inspector.this_page_only")}</h3>
@@ -293,12 +316,6 @@ export function Inspector(p: InspectorProps) {
               )}
             </section>
           )}
-          <div class="fld">
-            <label for="df-d-header">{t("inspector.header")}</label>
-            <select id="df-d-header" value={p.design.header ?? "status"} onChange={(e) => { const v = (e.target as HTMLSelectElement).value as Header; p.onDesign({ header: v === "status" ? undefined : v }); }}>
-              {(["status", "title", "none"] as const).map((x) => <option value={x}>{t(`inspector.header.${x}`)}</option>)}
-            </select>
-          </div>
         </details>
         <div class="emptyins" style={{ paddingTop: 24 }}>
           <Icon name="gesture-tap" />
@@ -326,7 +343,9 @@ export function Inspector(p: InspectorProps) {
   const feats = features(st);
   const on = tile.features ?? feats.map((f) => f.key);
   const tn = tone(st);
-  const name = tile.entity ? friendlyName(hass, tile.entity) : tile.tile ?? "";
+  // A widget (clock, energy) has no entity: its kind's name, never "missing".
+  const widget = !tile.entity && tile.tile && WIDGET_NAMES.includes(tile.tile) ? tile.tile : null;
+  const name = tile.entity ? friendlyName(hass, tile.entity) : widget ? t(`setup.tile.${widget}` as Key) : tile.tile ?? "";
   const pageTitles = p.design.pages.map((pg) => pg.title ?? "");
   const bigger = (need: Size) => sizeSpan(need)[0] > sizeSpan(size)[0] || sizeSpan(need)[1] > sizeSpan(size)[1];
   // A feature the tile is too small for is unticked: it doesn't show. Ticking it grows the tile to what it needs.
@@ -347,9 +366,9 @@ export function Inspector(p: InspectorProps) {
         <span class={`ei${tn ? " on" : ""}`} style={{ ["--df-t" as any]: toneVar(tn) }}><EntityIcon hass={hass} entityId={tile.entity} icon={tile.icon} /></span>
         <span class="t">
           <div>{name}</div>
-          <small>{st ? tile.entity : t("editor.missing_entity", { entity: tile.entity ?? "" })}</small>
+          <small>{st ? tile.entity : widget ? t("inspector.widget") : t("editor.missing_entity", { entity: tile.entity ?? "" })}</small>
         </span>
-        <button class="btn text" onClick={(e) => p.onChangeEntity((e.currentTarget as HTMLElement).getBoundingClientRect())}>{t("inspector.change")}</button>
+        {!widget && <button class="btn text" onClick={(e) => p.onChangeEntity((e.currentTarget as HTMLElement).getBoundingClientRect())}>{t("inspector.change")}</button>}
       </div>
       {p.selected.finding && (
         <div class={`alert ${p.selected.finding.severity === "error" ? "err" : p.selected.finding.severity === "warning" ? "warn" : ""}`} style={{ marginTop: 12 }}>
@@ -409,6 +428,8 @@ export function Inspector(p: InspectorProps) {
         </label>
       )}
       {d === "script" && <ScriptControl tile={tile} script={p.scripts?.[tile.entity!]} t={t} onTile={p.onTile} />}
+      {/* A widget has no entity: nothing to wire, and no "any entity" (HA-132). */}
+      {!widget && <>
       <h3>{t("inspector.wiring")}</h3>
       {!!p.wired?.length && (
         <ul class="wired">
@@ -425,11 +446,14 @@ export function Inspector(p: InspectorProps) {
         <input type="checkbox" checked={!!tile.override} onChange={(e) => p.onTile({ override: (e.target as HTMLInputElement).checked || undefined })} />
         <span>{t("inspector.override")}<small>{t("inspector.override_hint")}</small></span>
       </label>
+      </>}
       <h3>{t("inspector.actions")}</h3>
-      <ActionPicker id="df-tap" label={t("inspector.tap")} hold={false} value={tile.tap} entity={tile.entity} pages={pageTitles} onChange={(v) => p.onTile({ tap: v as Tap | undefined })} />
-      <ActionPicker id="df-hold" label={t("inspector.hold")} hold value={tile.hold} entity={tile.entity} pages={pageTitles} onChange={(v) => p.onTile({ hold: v as Hold | undefined })} />
+      <ActionPicker id="df-tap" label={t("inspector.tap")} hold={false} value={tile.tap} entity={tile.entity} widget={!!widget} pages={pageTitles} onChange={(v) => p.onTile({ tap: v as Tap | undefined })} />
+      <ActionPicker id="df-hold" label={t("inspector.hold")} hold value={tile.hold} entity={tile.entity} widget={!!widget} pages={pageTitles} onChange={(v) => p.onTile({ hold: v as Hold | undefined })} />
+      {!widget && <>
       <h3>{t("inspector.looks")}</h3>
       <Looks tile={tile} onChange={(w) => p.onTile({ while: w })} />
+      </>}
       <div style={{ marginTop: 24 }}>
         <button class="btn danger" onClick={p.onRemove}><Icon name="delete-outline" />{t("inspector.remove")}</button>
       </div>

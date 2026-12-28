@@ -338,6 +338,7 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-
 .findings { display: grid; gap: 8px; }
 .finding { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--divider-color); cursor: pointer; text-align: left; background: none; width: 100%; }
 .finding:hover { background: var(--df-hover); }
+.finding .pthumb { flex: none; margin-left: auto; align-self: center; }
 .finding svg { width: 20px; height: 20px; flex: none; }
 .finding.error svg { color: var(--error-color); }
 .finding.warning svg { color: var(--warning-color); }
@@ -419,6 +420,9 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .stage.plain .tile.hit[aria-pressed="true"] { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .tile.hit:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .handle { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; cursor: nwse-resize; touch-action: none; z-index: 4; }
+/* The selected tile's remove control: on its top right corner, 32 px to see, 44 px to hit (TOUCH.md). */
+.tile-x { position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 6px; border: none; background: none; cursor: pointer; z-index: 5; }
+.tile-x svg { box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border-radius: 50%; background: var(--error-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); }
 .cell { position: absolute; border: 0; background: none; padding: 0; cursor: pointer; display: grid; place-items: center; color: var(--g-muted); }
 .cell:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .cell.blank { border: 1px dashed var(--g-edit); border-radius: 8px; }
@@ -577,6 +581,9 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .cai-status.connected .cai-dot { background: var(--success-color); animation: cai-pulse 1.6s ease-in-out infinite; }
 @keyframes cai-pulse { 0%, 100% { opacity: .3; transform: scale(.75); } 50% { opacity: 1; transform: scale(1); } }
 .cai-hint { margin: 0; font-size: 13px; text-align: center; }
+.cai-notes { display: grid; gap: 4px; }
+.cai-hint.warn { color: color-mix(in srgb, var(--warning-color) 70%, var(--primary-text-color)); }
+.cai-hint.warn p { margin: 0; }
 .cai-versions { padding: 16px 10px 12px; max-height: calc(100vh - 120px); overflow: auto; position: sticky; top: 16px; }
 .cai-vhead { display: flex; align-items: center; gap: 8px; padding: 0 6px 8px; }
 .cai-vhead .sect { margin: 0; }

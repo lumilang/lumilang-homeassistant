@@ -18,11 +18,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 
 from . import assistant_document, controls, pictures
-from .bindings import SHORT, named_entity
+from .bindings import SHORT, implied, named_entity
 from .calls import async_problems, named_actions
 from .const import DOMAIN
 from .controls import SAFETY, safety_of
-from .lumilang import LumiLangError, parse_document
+from .lumilang import LumiLangError, parse_document, state_keys, written_keys
+from .spec import PAGE_KEY
 
 SENSITIVE = ("person", "device_tracker", "camera")  # listed, but not ticked until the person does
 HIDDEN_ATTRS = ("friendly_name", "entity_picture", "access_token", "token", "password")
@@ -193,6 +194,27 @@ async def findings(
     for message in [*await async_problems(hass, known, document), *(m for found in lacking.values() for m in found)]:
         out.append(_finding("action", "/actions", message))
     out += [_finding("dead_control", _path_of(document, verb), why) for verb, why in dead]
+    out += [_finding("unbound", "", why) for why in _unbound(hass, document, domains)]
+    return out
+
+
+def _unbound(hass: HomeAssistant, document: dict[str, Any], domains: Container[str]) -> list[str]:
+    """What to say of each value the screen shows that names no device of this house (R73): it would show only a
+    sample, never the home's value. A key the panel writes itself, the page, and an entity id (judged above) are not."""
+    try:
+        keys = state_keys(document) - written_keys(document) - {PAGE_KEY}
+    except (AttributeError, TypeError):
+        return []
+    bound = implied(hass, keys)
+    out = []
+    for key in sorted(keys - set(bound)):
+        parts = key.split(".")
+        if len(parts) >= 2 and parts[0] in domains:
+            continue
+        out.append(
+            f"{key}: linked to no device of this home, so the screen shows a fixed or sample value here. Bind it to "
+            "an entity id from the list, or tell the person it stays fixed."
+        )
     return out
 
 

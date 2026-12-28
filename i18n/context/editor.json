@@ -46,7 +46,10 @@
     "share.": "Opening a share link someone sent: a dialog with one field for the link, which then opens the design to use it on a display.",
     "installed.": "The Store page's list of store designs installed in this home (from the store or a share link), with the panels showing each and actions to map its entities again or remove it.",
     "signin.": "The sign-in to a LumiLang account started by one button on the Displays page: LumiLang's page opens in a new browser tab, this page waits, then says why a sign-in failed.",
-    "path.": "Connect your own AI: one step at a time (sign in, connect, waiting for the assistant, connected); every other option is under More options."
+    "path.": "Connect your own AI: one step at a time (sign in, connect, waiting for the assistant, connected); every other option is under More options.",
+    "connect.": "Connecting a screen made elsewhere (lumilang.ai, an AI, a file) to the person's own Home Assistant devices: each need of the screen gets a device, each button the control it runs; buttons run only once the person allowed them.",
+    "connect.ctl.": "In the list of what a button may do, after the device's name: one action, short.",
+    "connect.attr.": "Which number of a device a value on the screen reads: a short noun."
   },
   "keys": {
     "board.glass": "A screen size; {cm} centimetres and {inch} inches. Keep the inch sign.",
@@ -59,7 +62,6 @@
     "panels.forget_name": "The Forget button's accessible name for one panel; use the same verb as panels.forget (German „Vergessen“).",
     "inspector.header": "The design's choice of what the one line over a panel's tiles shows: the panel's time, the page's title, or nothing. One word.",
     "setup_data.explain": "What the Delete button in this dialog does.",
-    "home.unshown": "A heading over the real panels that show none of the person's displays (their room screen instead).",
     "home.manage_panels": "A link to the page that adds, checks and removes the panels themselves (hardware).",
     "home.back": "The back button from the panels page to the list of displays.",
     "design.card.none": "On a display's card: it is drawn in the browser only.",
@@ -98,7 +100,6 @@
     "cai.no_picture": "Inside a small thumbnail box in the versions list, at most about 16 characters per line: this version came without a picture from the assistant.",
     "cai.dropped": "Under the list of an assistant's versions on the Connect your own AI page, shown only when the history's caps pushed older versions out; {n} is that count since the history began. The numbers 200 and 8 MB are the integration's caps.",
     "cai.no_picture_tip": "Tooltip of that box and a line in the findings card: the version has no picture of its own, and the preview beside the list draws it live.",
-    "assist.try_note": "Under the panel preview of an assistant's version: the values drawn are the samples the assistant sent, else the current values of the person's home entities.",
     "link.shares_summary": "One line above the Create button on the Connect your own AI page; {domains} is a comma-separated list of Home Assistant domain ids (light, sensor) and stays as is.",
     "link.change": "Opens the boxes that choose what the assistant link shares.",
     "link.change.connected": "Under the opened boxes, only while an assistant is connected: the choice does not reach a connection that exists.",
@@ -114,8 +115,35 @@
     "link.identity.confirm": "A button's second, confirming label: what Reset does.",
     "design.copy_layout": "A menu item that opens a dialog to take another display's pages and tiles; the ellipsis says a dialog follows.",
     "editor.draft": "A banner when the editor opens and this browser kept unsaved edits; {time} is a local date and time.",
+    "home.panels": "Panels: the Panels page's title and its link label, and the heading over every real panel on the Displays page (added ones and ones waiting to be added).",
+    "panel.pick_room_named": "The entry that shows the devices of the panel's room on it; {room} is that room.",
+    "panel.pick_room_hint": "Under the room entry: what it shows, and that it follows the room.",
+    "panel.pick_room_none": "Under the room entry when the panel has no room: a room must be picked first; the room can be changed on its device page.",
+    "panel.pick_room_show": "A button: put the room's devices on the panel now.",
+    "panel.pick_empty": "Under a design that has no tiles.",
+    "panel.pick_holds": "Under a design with one page: what it shows, a list of tile names.",
+    "panel.pick_holds_pages": "Under a design with several pages: how many, then a list of tile names.",
+    "panel.pick_more": "The first tile names, then how many more there are.",
+    "panel.pick_failed": "An error in the choose-a-design dialog: the panel did not take the screen, with the reason.",
+    "panel.pick_no_report": "A notice after sending a screen: the panel did not confirm it within the wait, so the person should look at it.",
+    "layout.bedside_hint": "Under the Layout field with the bedside layout: the big clock is part of the layout; {layout} is the grid layout's name.",
+    "editor.remove_tile": "The label of the remove button on a selected tile.",
+    "inspector.widget": "Under a widget tile's name (clock, energy) in the side panel: it has no device, the panel draws it.",
     "cai.panel_glass": "A note under the screen on the versions page, shown when the panel picked for a preview (else the first panel) has another size, density or shape than the display the assistant drew for: sizes on that panel then differ from the picture. A second variant leaves the density out when the panel does not report it.",
-    "cai.panel_glass_nodpi": "The same note as cai.panel_glass, for a panel that does not report its density."
+    "cai.panel_glass_nodpi": "The same note as cai.panel_glass, for a panel that does not report its density.",
+    "assist.live_note": "Under the screen on the versions page: values are live and a tap on a linked control really operates the device as the signed-in person; risky devices ask first; the AI assistant changes nothing itself.",
+    "assist.live_note_show": "Under the screen on the versions page, for a screen without any control.",
+    "assist.unbound": "A warning under the screen: the listed state keys name no device of this home, so they show no value. {keys} is a comma-separated list of technical key names, shown as they are.",
+    "assist.unbound_sample": "Like assist.unbound, when some of those keys show an example value the AI assistant sent instead of a real one.",
+    "assist.asks": "Under the screen: these devices ask for confirmation before a tap acts.",
+    "assist.dead_list": "Heading of a list under the screen: each line says why one control does nothing when tapped.",
+    "assist.ran": "A short message after a tap on the versions page operated a device; {action} is Home Assistant's technical action name, shown as it is.",
+    "assist.dead": "A short message after a tap on a control that does nothing; {cause} is the reason, a sentence in English from Home Assistant, shown as it is.",
+    "assist.ask_title": "Title of a confirmation dialog before a tap operates a lock, garage door or alarm.",
+    "assist.ask_body": "Body of that dialog; {action} is Home Assistant's technical action name.",
+    "assist.ask_ok": "The dialog's button that runs the action.",
+    "assist.preview_note": "Under the screen while it is previewed on a real panel: taps on the panel do nothing during a preview.",
+    "assist.panel_offline": "Under the screen: the picked panel is offline and cannot show a preview."
   },
   "placeholders": {
     "attribute": "an entity attribute's name, as Home Assistant names it (pressure)",
@@ -224,6 +252,12 @@
     "dpi": "A display's density in dots per inch, a whole number (294).",
     "drawn": "The size in pixels of the display a screen was drawn for, width × height (1280 × 720).",
     "drawn_dpi": "The density in dots per inch of the display a screen was drawn for (294).",
-    "panel_size": "A panel display's size in pixels, width × height (1280 × 720)."
+    "panel_size": "A panel display's size in pixels, width × height (1280 × 720).",
+    "keys": "a comma-separated list of technical state key names, such as light.kitchen, shown as they are",
+    "devices": "a comma-separated list of device names",
+    "device": "a device's name in Home Assistant",
+    "action": "Home Assistant's technical action name, such as lock.unlock, shown as it is",
+    "cause": "a reason in English, one sentence, shown as it is",
+    "button": "a button's name"
   }
 }

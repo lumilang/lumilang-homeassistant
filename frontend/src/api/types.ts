@@ -271,6 +271,8 @@ export interface Panel {
   screen?: string | null;
   /** The screen file it shows, where a file put its screen there. */
   file?: string | null;
+  /** What it shows can be connected to this home's devices; `waiting`: buttons the studio proposed, not yet allowed (R77). */
+  connect?: { waiting: number; idle?: number } | null;
   board: string | null;
   fw?: string | null;
   virtual?: boolean;
@@ -523,7 +525,19 @@ export interface LivePreview {
 
 export interface TrySession {
   emit: (leaf: string, payload: string) => Promise<void>;
+  /** An entry's Try it (assist/try): yes to what a tap asked (`ask`), which then runs once. */
+  confirm?: (token: string) => Promise<void>;
   stop: () => void;
+}
+
+/** What an entry's Try it tells the page beside the glass (assist.py DocumentTry, R73/R74). */
+export const TRY_NOTES = ["status", "ran", "dead", "ask"] as const;
+export type TryNote = (typeof TRY_NOTES)[number];
+/** The keys shown live, those linked to no device, and each control: acts, asks first, or why it does nothing. */
+export interface TryStatus {
+  live: string[];
+  unbound: { key: string; sample: boolean }[];
+  controls: { verb: string; device?: string; asks?: boolean; why?: string }[];
 }
 
 /** The screen file a store install wrote and pinned (HA-76): which item and version, and the hash of the bytes. */
@@ -598,6 +612,20 @@ export type PortMapping = Record<string, string>;
 export interface AdoptFinding { port?: string; code: string; level: "error" | "warning"; detail?: { have?: string; want?: string } }
 export interface StoreCheck { ok: boolean; findings: AdoptFinding[] }
 export interface StoreUpdate { file: string; panel_ids: string[]; pin: StorePin; title?: string; mapping?: PortMapping; latest: { id: string; seq: number; label?: string; changelog?: string | null }; new_ports: string[] }
+/** A screen made anywhere, connected to this home's devices (R77, HA-145): a need's value is an entity id, entity.attribute,
+ * or one with the scale, step or unit that fits the device's number to the screen's. */
+export type ConnectValue = string | { entity_id: string; attribute?: string; scale?: number[]; step?: number; unit?: string };
+/** A button's control: `<entity>.<control>` (controls.py names), or one with the scale that runs the screen's range onto it. */
+export type ConnectControl = string | { control: string; scale?: number[]; step?: number; unit?: string };
+export interface ConnectMapping { values: Record<string, ConnectValue>; controls: Record<string, ConnectControl> }
+export interface ConnectNeed extends Omit<StorePort, "auto" | "direction"> { direction: "in"; range?: number[] | null; picked: boolean; near?: string }
+export interface ButtonCandidate { entity_id: string; name: string; state: string; safety: boolean; controls: string[]; score?: number }
+export interface ConnectButton { key: string; direction: "out"; domain: string; control?: string | null; name_hint?: string | null; range?: number[] | null; candidates: ButtonCandidate[]; type?: string; text?: string; near?: string }
+export interface ConnectCheck { needs: ConnectNeed[]; buttons: ConnectButton[]; mapping: ConnectMapping; values: Record<string, unknown>;
+  findings: { code: string; level: "error" | "warning"; detail?: string }[]; document: unknown; source: "needs" | "document"; state: Record<string, unknown>; text: string; kept?: boolean }
+/** Where the screen comes from: pasted text, a screen file, or what a panel shows now. */
+export interface ConnectSource { document?: string; file?: string; panel_id?: string }
+export interface ConnectResult { file: string; shown: boolean; online: boolean; problem: string | null; buttons: string[]; unmapped: string[] }
 export interface StoreRemap { file: string; findings: AdoptFinding[]; unmapped: string[] }
 export interface StoreRemoved { removed: string[]; panels: string[]; kept: string[] }
 /** One of the account's own store items (My shares). */
@@ -645,6 +673,10 @@ export interface Api {
   storeInstalled?(): Promise<StorePin[]>;
   /** Map an installed design's ports again (same version); rejects `mapping_invalid`, `not_store`. */
   storeRemap?(input: { file: string; mapping: PortMapping }): Promise<StoreRemap>;
+  /** The Connect sheet's rows for a screen; `propose` false once the person changed it (nothing left out comes back). */
+  connectCheck?(input: ConnectSource & { mapping?: ConnectMapping; propose?: boolean }): Promise<ConnectCheck>;
+  /** Save the screen with these devices, allow exactly `allow` (the mapping's buttons) and show it on `panel_id`. */
+  connectScreen?(input: ConnectSource & { panel_id: string; name?: string; mapping: ConnectMapping; allow: string[] }): Promise<ConnectResult>;
   /** Delete an installed design's files; its panels go back to their room screen. */
   storeRemove?(file: string): Promise<StoreRemoved>;
   /** My shares: rejects `no_account`. */
@@ -699,13 +731,14 @@ export interface Api {
    */
   compile(design: Design, board?: string, opts?: { page?: number; preview?: boolean; glass?: "light" | "dark"; caps?: string[] }): Promise<Compiled>;
   /** Each panel shows the design (compiled for its own glass) and follows its saves. */
-  assign(designId: string, panelIds: string[]): Promise<Panel[]>;
+  /** `wait`: until each panel reports; rejects with the panel's reason where it refused, NoReport where it said nothing. */
+  assign(designId: string, panelIds: string[], wait?: boolean): Promise<Panel[]>;
   /** The screen files a panel can show; absent: the integration predates it. */
   listScreens?(): Promise<ScreenFile[]>;
   /** Each panel shows the screen file and follows its saves; rejects with the reason where a panel can't. */
-  assignScreen?(file: string, panelIds: string[]): Promise<Panel[]>;
-  /** Each panel goes back to its room screen. */
-  unassign(panelIds: string[]): Promise<Panel[]>;
+  assignScreen?(file: string, panelIds: string[], wait?: boolean): Promise<Panel[]>;
+  /** Each panel goes back to its room screen; rejects with the reason where one can't (`wait` as for assign). */
+  unassign(panelIds: string[], wait?: boolean): Promise<Panel[]>;
   listPanels(): Promise<Panel[]>;
   subscribePanels(cb: (panels: Panel[]) => void): Promise<() => void>;
   /** The added panels and the ones a broker shows that are not. */
@@ -770,6 +803,22 @@ export interface Api {
   livePreview(input: { design: Design; panel_id: string; page: number; force?: boolean; mine?: boolean; handoff_from?: string; glass?: Glass }, onEvent: (e: PreviewEvent) => void): Promise<LivePreview>;
   /** onMessage gets the panel's dn/ leaves, `error`, and `would_run` (a JSON list): what a tap would have run on HA. */
   tryIt(input: { design: Design; board: string; page: number; caps?: string[] }, onMessage: (leaf: string, payload: string) => void): Promise<TrySession>;
+}
+
+/** A panel's answer to a screen it was sent (panel.py `async_show`): built, refused, or none in time. */
+export interface Report { t?: string; why?: string; delivery?: string }
+
+/** The screen went out, but the panel did not say within the wait that it took it. */
+export class NoReport extends Error {}
+
+/** The panels, unless one reported an error or refused the screen (thrown with its reason) or did not answer. */
+export function settled(panels: Panel[], reports: Record<string, Report | null>): Panel[] {
+  const all = Object.values(reports);
+  const bad = all.find((r) => r?.t === "error" || r?.t === "refused");
+  if (bad) throw new Error(bad.why ?? bad.t);
+  const late = all.find((r) => r?.t === "timeout");
+  if (late) throw new NoReport(late.why ?? "timeout");
+  return panels;
 }
 
 export class ApiError extends Error {
