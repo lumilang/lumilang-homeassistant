@@ -54,10 +54,23 @@ def screens(hass: HomeAssistant) -> list[dict[str, Any]]:
     return [{**r, "panels": shown.get((r["kind"], r["id"]), [])} for r in rows[:MAX_LISTED]]
 
 
+def _origin(hass: HomeAssistant, file: str) -> str | None:
+    """`<design>@<rev>` a screen file was saved from, None for any other."""
+    claim = (hass.data[FILES].screens[file].sidecar or {}).get("claim")
+    return claim.get("origin") if isinstance(claim, dict) else None
+
+
+def _rev(hass: HomeAssistant, design_id: str) -> Any:
+    return (hass.data[DESIGNS].get(design_id) or {}).get("rev")
+
+
 def find(hass: HomeAssistant, name: str) -> list[dict[str, Any]]:
     """The screens `name` means: those called so, else what the panel called so shows."""
     wanted, rows = _key(name), screens(hass)
     named = [r for r in rows if wanted in (_key(r["name"]), _key(r["id"]))]
+    # A screen saved from a design that has not changed since is the newer of the two: the name means it.
+    saved = {_origin(hass, r["id"]) for r in named if r["kind"] == FILE}
+    named = [r for r in named if r["kind"] != DESIGN or f"{r['id']}@{_rev(hass, r['id'])}" not in saved]
     return named or [r for r in rows if wanted in map(_key, r["panels"])]
 
 

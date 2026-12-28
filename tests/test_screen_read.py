@@ -123,8 +123,14 @@ async def test_an_edit_shows_the_homes_values_and_waits_for_the_persons_yes(
     side = hass.data[FILES].screens[made["files"][0]["file"]].sidecar
     assert side["bindings"] and "save_request" not in entry and "lock.unlock" not in json.dumps(side["actions"])
 
-    # the design and the screen saved from it now share a name: both are named, nothing is guessed
-    again = await read(cloud, await connect(ws), name="living room")
+    # the design and the screen saved from it share a name: the saved one is the newer, and the name means it
+    link = await connect(ws)
+    again = await read(cloud, link, name="living room")
+    assert again["kind"] == "file" and again["documents"]
+    # once the design has changed since, neither is guessed
+    kept = hass.data[DESIGNS].get(design["id"])
+    await hass.data[DESIGNS].async_update(design["id"], {**kept, "name": kept["name"], "title": "New"}, kept["rev"])
+    again = await read(cloud, link, name="living room")
     assert again["problem"] == "screen_ambiguous" and [s["kind"] for s in again["screens"]] == ["file", "design"]
 
 
