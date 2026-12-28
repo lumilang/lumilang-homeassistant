@@ -285,6 +285,19 @@ async def test_a_keep_meant_for_another_screen_does_nothing(hass, ai, mqtt_mock,
     assert await tapped(hass, heard, "other") == (0, 1)
 
 
+@pytest.mark.parametrize("part", [{"state": {"label": "Lamp"}}, {"bindings": {"label": "sensor.outside"}}])
+async def test_a_keep_covers_the_state_and_bindings_that_were_seen(
+    hass, ai, mqtt_mock, panel_entry, hass_ws_client, heard, part
+):
+    panel = panel_entry.runtime_data
+    await _applied(hass, document=DRAWN)
+    seen = panel.unconfirmed
+    await _applied(hass, document=DRAWN, **part)
+    client = await hass_ws_client(hass)
+    assert not (await keep_screen(client, panel, seen))["success"]
+    assert panel.unconfirmed is not None
+
+
 async def test_only_an_administrators_command_keeps_a_screen(
     ws, hass, ai, cloud, mqtt_mock, panel_entry, home, hass_ws_client, hass_read_only_access_token, heard
 ):
