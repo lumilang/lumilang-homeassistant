@@ -48,7 +48,7 @@ def test_a_change_touches_only_its_part():
         ',\n        {"type": "button",   "id": "go", "text": "Lamp", "on": {"tap": "lamp.go"}}', ""
     )
     added = screen_text.append(TEXT, "r", {"type": "label", "text": "New"})
-    before, after = added.split(",\n        {\n", 1)
+    before = added.split(",\n        {\n", 1)[0]
     assert TEXT.startswith(before) and added.endswith(TEXT[len(before) :])
     assert parse_document(added)["root"]["children"][-1] == {"type": "label", "text": "New"}
     only = screen_text.remove('{"lumilang":1,"root":{"type":"col","children":[{"type":"label"}]}}', "r/0")
