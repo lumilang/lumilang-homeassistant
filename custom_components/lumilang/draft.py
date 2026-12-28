@@ -1,0 +1,1437 @@
+"""A screen from a sentence (HA-117): the person's own AI, asked over Home Assistant's AI Task, draws it.
+
+Nothing leaves before the person asks, and then only what Assist may see already goes to the AI they chose. The AI is
+given no tools and what it answers is not trusted: it names entities it was sent and actions from the table below, and
+this module writes every binding and every action itself. The answer is a draft; a dashboard saved with it keeps it.
+"""  # @req HA-117
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable, Iterator
+import contextlib
+from datetime import timedelta
+import json
+import logging
+import math
+from pathlib import Path
+import re
+import secrets
+import time
+from typing import Any, NamedTuple
+
+from homeassistant.components import websocket_api
+from homeassistant.components.homeassistant.exposed_entities import async_should_expose
+from homeassistant.core import Event, HomeAssistant, State, callback, split_entity_id
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
+from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+from homeassistant.util.hass_dict import HassKey
+import voluptuous as vol
+
+from . import assistant_document, icons, pictures
+from .const import DOMAIN
+from .designs import DESIGNS, renamed
+from .lumilang import LumiLangError, count_nodes, emit_verbs, state_keys
+from .spec import SPEC_SCHEMA, SpecError
+
+_LOGGER = logging.getLogger(__name__)
+
+AI_TASK = "ai_task"
+ASSISTANT = "conversation"
+FULL, MOST = 60, 400  # entities sent with their attributes, and by name only
+STEPS_BACK = 20
+KEPT_DAYS = 7  # a draft no dashboard names
+NODES = 300
+TEXT_MOST, ANSWER_MOST = 2_000, 200_000  # characters in one text, and in a whole answer
+ROWS_MOST = 12  # of Home Assistant's, for a card of whole devices
+DEEP = 40  # objects and lists in each other; a drawing needs about 12
+ANSWER_S = 240
+NAME = re.compile(r"[a-z][a-z0-9_]{0,31}")
+FIELD = re.compile(r"[A-Za-z_][\w-]{0,40}(\.[A-Za-z_][\w-]{0,40}){0,3}")
+WORD = re.compile(r"\w{3,}")
+SIZES = {"small": 2, "medium": 4, "large": 6}
+UNKNOWN = "–"
+SLIDER_PX, CORNER_PX = 42, 12  # Home Assistant's own feature row
+LOOK = re.compile(r"color|font|opacity|letter-spacing|(background|border|gradient|shadow|fill|stroke|arc)-[a-z-]+")
+GLYPHS = str.maketrans({"\u2212": "\u2013", "\u2026": "...", "\u202f": " ", "\u00a0": " "})  # what the faces lack
+FILLS = ("accent", "light", "heat", "cool", "water", "shade", "ok", "warn", "danger")
+# Percentages an entity reports in another scale.
+PERCENT = {
+    (
+        "light",
+        "brightness_pct",
+    ): "{{% if is_state('{e}', 'on') %}}{{{{ ((state_attr('{e}', 'brightness') or 255) / 2.55) "
+    "| round | int }}}}{{% else %}}0{{% endif %}}",
+    ("media_player", "volume_pct"): "{{{{ ((state_attr('{e}', 'volume_level') or 0) * 100) | round | int }}}}",
+}
+# A whole device as the ready cards show it, in a drawing that came from one: per size its tile's and what that can do.
+_ON_OFF = {"half": ("1x1", ("toggle",)), "main": ("2x1", ("toggle",))}
+_READS = {"half": ("1x1", ()), "main": ("2x1", ())}
+_SHUTTER, _PLAYER = ("open", "close", "stop"), ("play_pause", "next", "previous")
+_WARM = ("set_temperature", "set_temperature_low", "set_temperature_high")
+DEVICE: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
+    "light": {"half": ("1x1", ("toggle",)), "main": ("2x1", ("toggle", "set_brightness"))},
+    "cover": {"main": ("2x1", _SHUTTER), "full": ("2x2", (*_SHUTTER, "set_position"))},
+    "climate": {"main": ("2x1", _WARM), "full": ("2x2", (*_WARM, "set_mode"))},
+    "media_player": {"main": ("2x1", _PLAYER), "full": ("2x2", (*_PLAYER, "set_volume"))},
+    **dict.fromkeys(("switch", "input_boolean"), _ON_OFF),
+    **dict.fromkeys(("sensor", "binary_sensor"), _READS),
+}
+DEVICE_SIZES = ("half", "main", "full")
+DEVICE_GUIDE = """# Whole devices in this card
+A node {"type":"device","entity":"light.x","size":"main"} is a device as the person sees it now: its symbol, its name \
+(a tap on it opens the details), its state and its ordinary controls, all drawn and bound for you. `size` "half" is \
+half as wide with the name and a switch, two beside each other (lights, switches, sensors); "main" has the ordinary \
+controls; "full" adds a blind's position, a thermostat's modes, a player's volume. For light, cover, climate, \
+media_player, switch, input_boolean, sensor and binary_sensor.
+Keep every device node the wish does not speak of exactly as it is, in its place; add, leave out, move or resize \
+whole nodes for the rest ("with the bedroom lamp" is one more device node). A device node stands directly in the \
+root's `children`, the root is a "col". What the wish adds beside them (a key that turns all off, a line of \
+text) is drawn with the ordinary nodes, directly in the root too, before, between or after them. Draw one of \
+these devices yourself only if the wish asks for a control or a look its node does not have, and then only that \
+one. Leave out `size` of the card. If the wish asks for a card about something else altogether, draw that one \
+without device nodes."""
+SWITCHED = ("light", "switch", "fan", "input_boolean", "media_player", "humidifier")
+
+
+class Do:
+    """One action an answer may name: for which domains, by which service, with which value."""
+
+    def __init__(
+        self,
+        domains: tuple[str, ...],
+        service: str,
+        field: str | None = None,
+        now: str | None = None,
+        bounds: tuple[Any, Any] = (0, 100),
+        scale: int = 1,
+        choices: str | None = None,
+        needs: dict[str, int] | None = None,
+        within: tuple[str | None, str | None] = (None, None),
+        beside: dict[str, str] | None = None,
+    ) -> None:
+        self.domains, self.service, self.field, self.now = domains, service, field, now
+        self.bounds, self.scale, self.choices, self.needs = bounds, scale, choices, needs or {}
+        # The bounds as they are at the press, where a reading moves them, and what the service wants sent as well.
+        self.within, self.beside = within, beside or {}
+
+
+_BRIGHT = "((state_attr('{e}', 'brightness') or 0) / 2.55)"
+_LOW, _HIGH = "state_attr('{e}', 'target_temp_low')", "state_attr('{e}', 'target_temp_high')"
+DO: dict[str, Do] = {
+    "toggle": Do(SWITCHED, "toggle"),
+    "turn_on": Do(SWITCHED, "turn_on"),
+    "turn_off": Do(SWITCHED, "turn_off"),
+    "set_brightness": Do(("light",), "turn_on", "brightness_pct", _BRIGHT),
+    "open": Do(("cover", "valve"), "open_{d}", needs={"cover": 1, "valve": 1}),
+    "close": Do(("cover", "valve"), "close_{d}", needs={"cover": 2, "valve": 2}),
+    "stop": Do(("cover", "valve"), "stop_{d}", needs={"cover": 8, "valve": 8}),
+    "set_position": Do(
+        ("cover",), "set_cover_position", "position", "state_attr('{e}', 'current_position')", needs={"cover": 4}
+    ),
+    "set_temperature": Do(
+        ("climate", "water_heater"),
+        "set_temperature",
+        "temperature",
+        "state_attr('{e}', 'temperature')",
+        bounds=("min_temp", "max_temp"),
+        needs={"climate": 1, "water_heater": 1},
+    ),
+    # A thermostat that keeps a range: Home Assistant takes both ends in one call.
+    "set_temperature_low": Do(
+        ("climate",),
+        "set_temperature",
+        "target_temp_low",
+        _LOW,
+        bounds=("min_temp", "max_temp"),
+        needs={"climate": 2},
+        within=(None, _HIGH),
+        beside={"target_temp_high": _HIGH},
+    ),
+    "set_temperature_high": Do(
+        ("climate",),
+        "set_temperature",
+        "target_temp_high",
+        _HIGH,
+        bounds=("min_temp", "max_temp"),
+        needs={"climate": 2},
+        within=(_LOW, None),
+        beside={"target_temp_low": _LOW},
+    ),
+    "set_mode": Do(("climate",), "set_hvac_mode", "hvac_mode", choices="hvac_modes"),
+    "play_pause": Do(("media_player",), "media_play_pause"),
+    "next": Do(("media_player",), "media_next_track", needs={"media_player": 32}),
+    "previous": Do(("media_player",), "media_previous_track", needs={"media_player": 16}),
+    "set_volume": Do(
+        ("media_player",),
+        "volume_set",
+        "volume_level",
+        "((state_attr('{e}', 'volume_level') or 0) * 100)",
+        scale=100,
+        needs={"media_player": 4},
+    ),
+    "select": Do(("select", "input_select"), "select_option", "option", choices="options"),
+    "set_number": Do(("number", "input_number"), "set_value", "value", "states('{e}')", bounds=("min", "max")),
+    "press": Do(("button", "input_button"), "press"),
+    "run": Do(("script", "scene"), "turn_on"),
+    "start": Do(("vacuum",), "start"),
+    "pause": Do(("vacuum",), "pause"),
+    "dock": Do(("vacuum",), "return_to_base"),
+    "lock": Do(("lock",), "lock"),
+    "unlock": Do(("lock",), "unlock"),
+}
+
+DRAFTS: HassKey[Drafts] = HassKey(f"{DOMAIN}_drafts")
+# What the page found in a drawing: a sentence, and the drawn texts its [0], [1] stand for (`told`).
+FAULT = {
+    vol.Required("say"): vol.All(str, vol.Length(max=300)),
+    vol.Optional("texts", default=list): vol.All([vol.All(str, vol.Length(max=400))], vol.Length(max=2)),
+}
+WISH = vol.All(str, vol.Strip, vol.Length(min=2, max=1000))
+
+
+class Failed(Exception):
+    """The person is told `key` (a text of the card's editor) and gets no screen."""
+
+    def __init__(self, key: str, **placeholders: Any) -> None:
+        super().__init__(key)
+        self.key, self.placeholders = key, placeholders
+
+
+class Faults(Exception):
+    """What is wrong with an answer, said to the AI once."""
+
+    def __init__(self, faults: list[str]) -> None:
+        super().__init__("; ".join(faults))
+        self.faults = faults
+
+
+# --- what the AI is sent ------------------------------------------------------------------
+
+
+def shared(hass: HomeAssistant) -> list[State]:
+    """What Assist may see: the only entities an AI is told of or a drawn card may use."""
+    return [s for s in hass.states.async_all() if async_should_expose(hass, ASSISTANT, s.entity_id)]
+
+
+def _room(hass: HomeAssistant, entity_id: str) -> str | None:
+    entry = er.async_get(hass).async_get(entity_id)
+    device = dr.async_get(hass).async_get(entry.device_id) if entry and entry.device_id else None
+    area_id = (entry and entry.area_id) or (device and device.area_id)
+    area = ar.async_get(hass).async_get_area(area_id) if area_id else None
+    return area.name if area else None
+
+
+def _short(value: Any, depth: int = 0) -> Any:
+    """An attribute as an example of its shape: a list by its first two elements, a text cut short."""
+    if isinstance(value, str):
+        return value[:80]
+    if isinstance(value, dict):
+        return {str(k)[:40]: _short(v, depth + 1) for k, v in list(value.items())[:12]} if depth < 3 else "…"
+    if isinstance(value, (list, tuple)):
+        plain = all(isinstance(v, (str, int, float)) for v in value)
+        return [_short(v, depth + 1) for v in value[: 16 if plain else 2]] if depth < 3 else "…"
+    return value if isinstance(value, (int, float, bool)) or value is None else str(value)[:80]
+
+
+def home(hass: HomeAssistant, wish: str, used: set[str]) -> dict[str, Any]:
+    """The house as the AI reads it: the entities nearest to the wish in full, the others by name."""
+    words = {w.lower() for w in WORD.findall(wish)}
+    rows = []
+    for s in shared(hass):
+        room = _room(hass, s.entity_id)
+        named = " ".join((s.name, room or "", s.entity_id, str(s.attributes.get("device_class", "")))).lower()
+        rows.append((s.entity_id not in used, -sum(w in named for w in words), s.entity_id, s, room))
+    rows.sort(key=lambda r: r[:3])
+    full, brief = [], []
+    for *_order, s, room in rows[:MOST]:
+        item: dict[str, Any] = {"entity": s.entity_id, "name": s.name, "room": room, "state": s.state[:80]}
+        if len(full) >= FULL:
+            brief.append(pictures.without({k: item[k] for k in ("entity", "name", "room")}, s.domain))
+            continue
+        attributes = {
+            k: _short(v) for k, v in s.attributes.items() if k not in ("friendly_name", "icon", "attribution")
+        }
+        extra = [name for domain, name in PERCENT if domain == s.domain]
+        item["can"] = [do for do in DO if _can(s, do)]
+        item["attributes"] = attributes | dict.fromkeys(extra, "0-100")
+        full.append(pictures.without(item, s.domain))
+    return {"entities": full, "more_by_name_only": brief}
+
+
+def _data(tag: str, value: Any) -> str:
+    """`value` as a marked block; nothing in it can close the block."""
+    return f"<{tag}>\n{json.dumps(value, ensure_ascii=False, default=str).replace('<', chr(92) + 'u003c')}\n</{tag}>"
+
+
+def prompt(
+    guide: str,
+    hass: HomeAssistant,
+    wish: str,
+    width: int,
+    language: str,
+    card: dict[str, Any] | None = None,
+    faults: list[str] | None = None,
+) -> str:
+    used = _entities(card) if card else set()
+    parts = [guide, f"# This request\nThe card is {width} px wide. Words on it are in the language `{language}`."]
+    parts.append(_data("home", home(hass, wish, used)))
+    if card:
+        if devices(card):
+            parts.append(DEVICE_GUIDE)
+        parts.append(_data("card", card))
+    if faults:
+        parts.append(_data("faults", faults))
+        parts.append("The card above was your answer and has these faults. Answer with the whole object, mended.")
+    parts.append(f"The person's wish: {json.dumps(wish, ensure_ascii=False)}")
+    return "\n\n".join(parts)
+
+
+# --- what it answers ----------------------------------------------------------------------
+
+
+def answer_of(text: Any) -> dict[str, Any]:
+    """The one JSON object in an AI's answer."""
+    if isinstance(text, dict):
+        return text
+    text = str(text)
+    if len(text) > ANSWER_MOST:
+        raise Faults([f"the answer is longer than {ANSWER_MOST} characters"])
+    decoder, at = json.JSONDecoder(), text.find("{")
+    while at >= 0:
+        try:
+            found, _end = decoder.raw_decode(text, at)
+        except ValueError:
+            at = text.find("{", at + 1)
+            continue
+        except RecursionError:
+            break
+        if isinstance(found, dict) and ("root" in found or "cannot" in found):
+            return found
+        at = text.find("{", at + 1)
+    raise Faults(["the answer is not one whole JSON object with `root`"])
+
+
+def _listed(value: Any) -> list[Any]:
+    return value if isinstance(value, list) else [value]
+
+
+def whole(answer: dict[str, Any]) -> dict[str, Any]:
+    """`answer` where every part has the shape the rest of this module reads; Faults that say which has not."""
+    faults, open_ = [], [(answer, 0)]
+    while open_:
+        node, deep = open_.pop()
+        if deep > DEEP:
+            raise Faults([f"root: at most {DEEP} nodes inside each other"])
+        if isinstance(node, float) and not math.isfinite(node):
+            raise Faults(["a number in the answer is no number"])
+        if isinstance(node, str) and len(node) > TEXT_MOST:
+            raise Faults([f"a text in the answer is longer than {TEXT_MOST} characters"])
+        kids = node.values() if isinstance(node, dict) else node if isinstance(node, list) else ()
+        open_ += [(kid, deep + 1) for kid in kids]
+    for what in ("inputs", "controls", "state"):
+        given = answer.get(what)
+        if given is not None and not isinstance(given, dict):
+            faults.append(f"{what}: an object of names")
+        elif what != "state":
+            for name, value in (given or {}).items():
+                parts = _listed(value) if what == "controls" else [value]
+                if not parts or not all(isinstance(p, dict) and _names_entities(p.get("entity")) for p in parts):
+                    form = 'write {"entity": …' + (
+                        f', "do": …}}; `do` is one of {", ".join(DO)}' if what == "controls" else "}"
+                    )
+                    faults.append(f"{what}.{str(name)[:40]}: {form}")
+    faults += [
+        f'a device: write {{"type": "device", "entity": …, "size": one of {", ".join(DEVICE_SIZES)}}}'
+        for d in devices(answer)
+        if not isinstance(d.get("entity"), str) or d.get("size") not in DEVICE_SIZES
+    ][:1]
+    if not isinstance(answer.get("size", ""), str):
+        faults.append("size: small, medium or large")
+    if faults:
+        raise Faults(faults[:12])
+    return answer
+
+
+def _names_entities(value: Any) -> bool:
+    return bool(value) and all(isinstance(e, str) for e in _listed(value))
+
+
+def devices(answer: dict[str, Any]) -> list[dict[str, Any]]:
+    """The whole devices of a drawing: they stand directly in its root, where the grid gives each its rows."""
+    root = answer.get("root")
+    kids = root.get("children") if isinstance(root, dict) else None
+    return [k for k in kids if isinstance(k, dict) and k.get("type") == "device"] if isinstance(kids, list) else []
+
+
+def _entities(answer: dict[str, Any]) -> set[str]:
+    controls = [c for v in (answer.get("controls") or {}).values() for c in _listed(v)]
+    parts = [*(answer.get("inputs") or {}).values(), *controls, *devices(answer)]
+    named = [e for x in parts for e in _listed(x.get("entity"))]
+    return {e for e in named if isinstance(e, str)}
+
+
+def _can(state: State, do: str) -> bool:
+    """Whether this action exists for this entity, with what it supports."""
+    d = DO[do]
+    if state.domain not in d.domains:
+        return False
+    need = d.needs.get(state.domain, 0)
+    if need and not int(state.attributes.get("supported_features") or 0) & need:
+        return False
+    if do == "set_brightness":
+        return bool(set(state.attributes.get("supported_color_modes") or []) - {"onoff", "unknown"})
+    return not d.choices or bool(state.attributes.get(d.choices))
+
+
+def _input(hass: HomeAssistant, name: str, spec: Any, allowed: set[str]) -> dict[str, Any]:
+    """The binding of one input, written here from what the answer names."""
+    if not isinstance(spec, dict) or not isinstance(spec.get("entity"), str):
+        raise Faults([f'inputs.{name}: write {{"entity": …}}'])
+    e, attribute = spec["entity"], spec.get("attribute")
+    if e not in allowed or (state := hass.states.get(e)) is None:
+        raise Faults([f"inputs.{name}: there is no entity {str(e)[:80]} in the data"])
+    if attribute is None or attribute == "state":
+        return {"entity_id": e, "default": UNKNOWN}
+    if not isinstance(attribute, str):
+        raise Faults([f"inputs.{name}: `attribute` is one name"])
+    if template := PERCENT.get((state.domain, attribute)):
+        return {"template": template.format(e=e)}
+    if not FIELD.fullmatch(attribute) or attribute not in state.attributes:
+        raise Faults([f"inputs.{name}: {e} has no attribute {str(attribute)[:60]}"])
+    if attribute in ("entity_picture", "access_token"):
+        raise Faults([f"inputs.{name}: {attribute} cannot be shown"])
+    if not isinstance(state.attributes[attribute], (list, tuple)):
+        return {"entity_id": e, "attribute": attribute, "default": UNKNOWN}
+    count, field = spec.get("count", 8), spec.get("field")
+    if not isinstance(count, int) or not 1 <= count <= 32:
+        raise Faults([f"inputs.{name}: count is 1 to 32"])
+    if field is not None and (not isinstance(field, str) or not FIELD.fullmatch(field)):
+        raise Faults([f"inputs.{name}: field is a name such as line or route.name"])
+    picked = f" | map(attribute='{field}')" if field else ""
+    rows = f"(state_attr('{e}', '{attribute}') or [])[:{count}]{picked}"
+    return {"template": f"{{{{ {rows} | map('default', '{UNKNOWN}', true) | list }}}}"}
+
+
+def _control(hass: HomeAssistant, verb: str, spec: Any, allowed: set[str]) -> dict[str, Any]:
+    """The action of one control, written here: the answer names an entity and a word of the table, never a service."""
+    where = f"controls.{verb}"
+    if not isinstance(spec, dict) or not isinstance(do := spec.get("do"), str) or do not in DO:
+        raise Faults([f"{where}: `do` is one of {', '.join(DO)}"])
+    ids = _listed(spec.get("entity"))
+    if not 1 <= len(ids) <= 12 or not all(isinstance(e, str) for e in ids):
+        raise Faults([f"{where}: `entity` is one entity or a list of up to 12"])
+    d, states = DO[do], []
+    for e in ids:
+        if e not in allowed or (state := hass.states.get(e)) is None:
+            raise Faults([f"{where}: there is no entity {str(e)[:80]} in the data"])
+        if not _can(state, do):
+            raise Faults(
+                [f"{where}: {e} cannot {do}; it can {', '.join(x for x in DO if _can(state, x)) or 'nothing'}"]
+            )
+        states.append(state)
+    if len({s.domain for s in states}) > 1:
+        raise Faults([f"{where}: entities of one kind only; give the verb a list of controls for several kinds"])
+    first = states[0]
+    step: dict[str, Any] = {
+        "action": f"{first.domain}.{d.service.format(d=first.domain)}",
+        "target": {"entity_id": ids},
+    }
+    if d.field is None:
+        return step
+    to, by = spec.get("to"), spec.get("by")
+    if d.choices:
+        if to not in first.attributes[d.choices]:
+            raise Faults([f"{where}: `to` is one of {', '.join(map(str, first.attributes[d.choices]))}"])
+        if "{" in str(to):  # Home Assistant would run it as a template
+            raise Faults([f"{where}: this option cannot be chosen from a card"])
+        return {**step, "data": {d.field: to}}
+    for given in (to, by):
+        if given is not None and (isinstance(given, bool) or not isinstance(given, (int, float))):
+            raise Faults([f"{where}: `to` and `by` are numbers"])
+    lo, hi = (
+        first.attributes.get(b, 0 if i == 0 else 100) if isinstance(b, str) else b for i, b in enumerate(d.bounds)
+    )
+    e = first.entity_id
+    now = f"({(d.now or '0').format(e=e)}) | float({float(lo)})"
+    value = (
+        str(float(to)) if to is not None else f"({now}) + ({float(by)})" if by is not None else f"value | float({now})"
+    )
+    least, most = (
+        f"(({way.format(e=e)}) | float({float(end)}))" if way else str(float(end))
+        for way, end in zip(d.within, (lo, hi), strict=True)
+    )
+    value = f"[[({value}), {least}] | max, {most}] | min"
+    data = {d.field: f"{{{{ ({value}){f' / {d.scale}' if d.scale != 1 else ''} }}}}"}
+    data |= {
+        name: f"{{{{ ({way.format(e=e)}) | float({float(hi if way == _HIGH else lo)}) }}}}"
+        for name, way in d.beside.items()
+    }
+    step = {**step, "data": data}
+    if not d.beside and (by is None or not d.now or "state_attr" not in d.now or "or 0" in d.now):
+        return step
+    # A step from a value the device does not have now would be a step from a made-up one.
+    return {
+        "if": [{"condition": "template", "value_template": f"{{{{ ({d.now.format(e=e)}) is not none }}}}"}],
+        "then": [step],
+    }
+
+
+def _plain(value: Any) -> bool:
+    return isinstance(value, (str, int, float)) and len(str(value)) <= 200
+
+
+def _pressed(node: Any) -> Iterator[dict[str, Any]]:
+    if isinstance(node, dict):
+        if isinstance(node.get("on"), dict):
+            yield node
+        for v in node.values():
+            yield from _pressed(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _pressed(v)
+
+
+def _bound(node: dict[str, Any]) -> tuple[str, float, float, float]:
+    """The input a slider or an arc shows, and its range and step."""
+    bind = node.get("bind") or (node.get("value") if node["type"] == "arc" else None)  # an arc as `_arc` leaves it
+    if not isinstance(bind, dict) or not isinstance(key := bind.get("$"), str) or not NAME.fullmatch(key):
+        raise Faults([f'the {node["type"]} needs "bind": {{"$": an input, "min": …, "max": …}}'])
+    lo, hi, step = bind.get("min", 0), bind.get("max", 100), bind.get("step", 1)
+    if not all(isinstance(v, (int, float)) for v in (lo, hi, step)) or lo >= hi:
+        raise Faults([f"the {node['type']} of {key}: `min` and `max` are numbers, `min` the smaller"])
+    return key, lo, hi, step
+
+
+POSITIONS = ("current_position", "position")
+
+
+class Reads(NamedTuple):
+    """What the nodes of a drawing have to know of its sliders' inputs."""
+
+    shut: frozenset[str]  # a blind's position: filled as it closes
+    steps: dict[str, float]  # an input a slider moves, and by what: a finger leaves it between two steps
+
+
+def _steps(node: Any) -> dict[str, float]:
+    out: dict[str, float] = {}
+    for part in _pressed(node):
+        if part.get("type") == "slider":
+            key, _lo, _hi, step = _bound(part)
+            out[key] = step
+    return out
+
+
+def _whole_steps(text: str, steps: dict[str, float]) -> str:
+    """A text that shows a slider's value shows it in the slider's steps, also while a finger moves it. A value not
+    known stays a dash, which is no number to round; a text near the engine's limit of choices is left as it is."""
+    for key, step in steps.items():
+        if text.count("?") > 3 or len(re.findall(r"[=!<>]=|[<>]", text)) > 6:
+            return text
+        near = f"round({key})" if float(step).is_integer() else f"fixed({key}, 1)"
+        said = f"({key}=='{UNKNOWN}'?'{UNKNOWN}':{near})"
+        text = re.sub(rf"(?<=[{{?:])(\s*){key}(?=\s*[}}:])", lambda m, said=said: m[1] + said, text)
+    return text
+
+
+SIDE_PX = 7  # a tile's own edge: what is drawn between devices lines up with their controls
+GRIP = {"type": "box", "width": 5, "height": 22, "border-radius": 2, "background-color": "surface-1"}
+
+
+def _slider(node: dict[str, Any], reads: Reads) -> dict[str, Any]:
+    """A slider as Home Assistant draws one and the ready cards do: a wide track, filled from the left up to its grip.
+    A blind's position (`shut`) is filled as far as the blind covers the window.
+
+    The language's own slider wears the engine's accent colour, which is not the page's."""
+    key, lo, hi, step = _bound(node)
+    on = node.get("on") if isinstance(node.get("on"), dict) else {}
+    closes = key in reads.shut
+    colour = node["color"] if node.get("color") in FILLS else "accent"
+    share = f"({hi} - {key})" if closes else f"({key} - ({lo}))"
+    least = f"{{{key} >= {hi}}}" if closes else f"{{{key} <= {lo}}}"
+    track = {k: node[k] for k in ("id", "width", "at", "anchor", "hidden") if k in node}
+    return {
+        "type": "box",
+        "id": f"{key}_slider",
+        "width": "fill",
+        **track,
+        "height": SLIDER_PX,
+        "border-radius": CORNER_PX,
+        "background-color": f"{colour}_tint",  # not a key's grey: beside one it would look like another key
+        "drag": {"x": {"set": key, "min": lo, "max": hi, "step": step, **({"direction": "to-left"} if closes else {})}},
+        **({"on": {"drag-end": on["change"]}} if isinstance(on.get("change"), str) else {}),
+        "children": [
+            {
+                "type": "row",
+                "height": "fill",
+                "width": f"{{(clamp({share} * 100 / {hi - lo}, 0, 100) * 0.92 + 8) * 1%}}",
+                "justify": "end",
+                "align": "center",
+                "gap": 7,
+                "border-radius": CORNER_PX,
+                "background-color": colour,
+                "while": [{"state": least, "background-opacity": 0}],
+                "children": [
+                    {**GRIP, "while": [{"state": least, "background-color": "muted"}]},
+                    {"type": "box"},
+                ],
+            }
+        ],
+    }
+
+
+def _unknown_symbol(node: Any) -> bool:
+    """A symbol the engine does not hold: left out, its word says it, and no address is asked for it."""
+    src = node.get("src") if isinstance(node, dict) and node.get("type") == "image" else None
+    if not isinstance(src, str) or not src.startswith("mdi:"):
+        return False
+    return src[4:] not in icons.MDI_SUBSET and src[4:] not in icons.MDI_NEAR
+
+
+def _rows_there_are(node: Any, lists: set[str]) -> None:
+    """A row drawn for an element a list does not have is hidden, not drawn with nothing in it."""
+    if isinstance(node, list):
+        for v in node:
+            _rows_there_are(v, lists)
+    elif isinstance(node, dict):
+        read = (
+            [v.get("$") for v in (node.get("binding") or {}).values() if isinstance(v, dict)]
+            if isinstance(node.get("binding"), dict)
+            else []
+        )
+        if node.get("type") == "repeat" and (mine := [n for n in read if n in lists]):
+            index = node["as"] if isinstance(node.get("as"), str) else "i"
+            for kid in node.get("children") or []:
+                if isinstance(kid, dict):
+                    kid.setdefault("hidden", f"{{{index} >= {mine[0]}_count}}")
+        _rows_there_are(node.get("children"), lists)
+
+
+def _readable_when_chosen(node: dict[str, Any], out: dict[str, Any]) -> None:
+    """The label of a key that turns the accent's colour turns the colour that is read on it."""
+    looks = node.get("while") if isinstance(node.get("while"), list) else []
+    chosen = [
+        w["state"][1:-1]
+        for w in looks
+        if isinstance(w, dict) and w.get("background-color") == "accent" and str(w.get("state")).startswith("{")
+    ]
+    if len(chosen) != 1:
+        return
+    for kid in out.get("children") or []:
+        if isinstance(kid, dict) and kid.get("type") == "label" and kid.get("style", {}).get("color", "fg") == "fg":
+            kid["style"] = {**kid.get("style", {}), "color": f"{{({chosen[0]}) ? 'on-accent' : 'fg'}}"}
+
+
+def _arc(node: dict[str, Any]) -> dict[str, Any]:
+    """A share of a whole as an open ring, its track in the keys' colour: the engine's own look is another."""
+    key, low, high, _step = _bound(node)
+    fill = node.get("color") if node.get("color") in FILLS else "accent"
+    size = node.get("width")
+    size = size if isinstance(size, int) and 48 <= size <= 200 else 120
+    return {
+        "type": "arc",
+        **{k: node[k] for k in ("id", "at", "anchor", "hidden") if k in node},
+        "width": size,
+        "height": size,
+        "value": {"$": key, "min": low, "max": high},
+        "style": {
+            "arc-width": 10, "arc-color": fill, "track-color": "surface-2", "arc-knob": False, "from": 135, "to": 45
+        },
+    }  # fmt: skip
+
+
+def _drawn(node: Any, reads: Reads) -> Any:
+    """The answer's nodes with each slider in the house's form, and each look where a document holds it (`style`)."""
+    if isinstance(node, list):
+        return [_drawn(v, reads) for v in node]
+    if not isinstance(node, dict):
+        return node
+    if isinstance(node.get("children"), list):
+        node = {**node, "children": [k for k in node["children"] if not _unknown_symbol(k)]}
+    if node.get("type") == "slider":
+        node = _slider(node, reads)
+    elif node.get("type") == "image" and isinstance(node.get("src"), str) and node["src"].startswith("mdi:"):
+        name = node["src"][4:]
+        node = {**node, "src": f"mdi:{name if name in icons.MDI_SUBSET else icons.MDI_NEAR[name]}"}
+    elif node.get("type") == "arc":
+        return _arc(node)
+    if not isinstance(node.get("type"), str):
+        return {k: _drawn(v, reads) for k, v in node.items()}
+    given = node.get("style") if isinstance(node.get("style"), dict) else {}
+    style = {**given, **{k: v for k, v in node.items() if LOOK.fullmatch(k)}}
+    out = {k: _drawn(v, reads) for k, v in node.items() if k != "style" and not LOOK.fullmatch(k)}
+    if "lines" in out:
+        out["max-lines"] = out.pop("lines")
+    if node["type"] == "col":
+        out.setdefault("align", "start")  # texts under each other share their left edge
+    elif node["type"] == "label":
+        out["text"] = _whole_steps(str(out.get("text", "")).translate(GLYPHS), reads.steps)
+        if style.get("font") in ("numeral", "display"):  # engraved faces, strangers beside Home Assistant's
+            style["font"] = "title"
+    _readable_when_chosen(node, out)
+    return out | ({"style": style} if style else {})
+
+
+def _is_device(node: Any) -> bool:
+    return isinstance(node, dict) and node.get("type") == "device"
+
+
+def _tiles(hass: HomeAssistant, root: dict[str, Any], allowed: set[str]) -> list[dict[str, Any] | None]:
+    """A tile for each whole device in the root, None for each other node; [] for a drawing without devices."""
+    kids = root.get("children") if isinstance(root.get("children"), list) else []
+    if any(_is_device(n) for kid in kids for n in _nodes(kid) if n is not kid):
+        raise Faults(["root: a device stands directly in the root, not inside another node"])
+    if not any(map(_is_device, kids)):
+        return []
+    if root["type"] != "col":
+        raise Faults(['root: a card with devices is a "col"'])
+    out: list[dict[str, Any] | None] = []
+    for kid in kids:
+        if not _is_device(kid):
+            if isinstance(kid, dict) and not _unknown_symbol(kid):
+                out.append(None)
+            continue
+        e = kid["entity"]
+        if e not in allowed or hass.states.get(e) is None:
+            raise Faults([f"root: there is no entity {e[:80]} in the data"])
+        if (domain := split_entity_id(e)[0]) not in DEVICE:
+            raise Faults([f"root: no device node for {domain}; draw it with the ordinary nodes"])
+        out.append({"entity": e, "size": DEVICE[domain][_device_size(domain, kid["size"])][0]})
+    return out
+
+
+def _device_size(domain: str, size: str) -> str:
+    """The size asked for, or the nearest one this kind of device is shown in."""
+    has, want = DEVICE[domain], DEVICE_SIZES.index(size)
+    return min(has, key=lambda s: abs(DEVICE_SIZES.index(s) - want))
+
+
+def _nodes(node: Any) -> Iterator[dict[str, Any]]:
+    if isinstance(node, dict):
+        yield node
+    for v in node.values() if isinstance(node, dict) else node if isinstance(node, list) else ():
+        yield from _nodes(v)
+
+
+LINE = {"caption": 18, "label": 20, "body": 24, "title": 32}  # px one line takes
+
+
+def _px(node: dict[str, Any], key: str, default: float = 0, most: float = 2400) -> float:
+    """A number the answer gives, where it is one and within reason; it may be any JSON."""
+    v = node.get(key)
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= most else default
+
+
+def _high(node: Any) -> float:
+    """About how high a drawn node is, in px: what Home Assistant's rows are counted from; the page measures it."""
+    if not isinstance(node, dict):
+        return 0
+    if own := _px(node, "height"):
+        return own
+    kids = [k for k in node.get("children") or [] if isinstance(k, dict)]
+    gap, pad, column = _px(node, "gap"), _px(node, "padding"), node.get("type") == "col"
+    if node.get("type") == "label":
+        style = node.get("style") if isinstance(node.get("style"), dict) else {}
+        return LINE.get(str(style.get("font")), 20)
+    highs = [_high(k) * (_px(k, "count", 1, NODES) if column and k.get("type") == "repeat" else 1) for k in kids]
+    if column:
+        return sum(highs) + gap * max(0, len(highs) - 1) + 2 * pad
+    return max(highs, default=0) + 2 * pad
+
+
+def _between(
+    tiles: list[dict[str, Any] | None], drawn: list[dict[str, Any]], gap: int, tile: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """The devices' tiles with what is drawn between them, each run of it one tile across the card."""
+    out: list[dict[str, Any]] = []
+    rest, run = iter(drawn), []
+    # The document's, with every run: a later one may stand on a page of its own.
+    reads = {"bindings": tile["bindings"], "actions": tile["actions"]}
+
+    def close() -> None:
+        nonlocal run
+        if run:
+            node = {"type": "col", "width": "fill", "height": "fill", "justify": "center", "align": "start"}
+            node |= {"gap": gap, "children": run}
+            rows = math.ceil((_high({**node, "height": None}) + 8) / 64)
+            side = {"type": "box", "width": SIDE_PX, "height": 1}
+            node = {"type": "row", "width": "fill", "height": "fill", "gap": 0, "children": [side, node, side]}
+            out.append({"tile": "lumilang", "size": "2x1", "rows": max(1, min(ROWS_MOST, rows)), "node": node, **reads})
+            run = []
+
+    for one in tiles:
+        if one is None:
+            run.append(next(rest))
+        else:
+            close()
+            out.append(one)
+    close()
+    return out
+
+
+async def async_rows(hass: HomeAssistant, spec: dict[str, Any]) -> int | None:
+    """How many of Home Assistant's rows a card of whole devices takes; None for a drawing, which the page measures."""
+    if spec["pages"][0].get("layout") == "focus":
+        return None
+    from .card import DPI, FULL_CAPS
+    from .websocket import async_compile
+
+    try:
+        screen = await async_compile(hass, spec, {"w": 460, "h": 2400, "dpi": DPI}, caps=FULL_CAPS, card="one")
+    except (SpecError, LumiLangError, vol.Invalid) as err:
+        raise Faults([str(err)[:300]]) from err
+    rows = screen["filled"][0]
+    if screen["pages"] > 1 or rows > ROWS_MOST:
+        raise Faults([f"root: the card is {rows} rows high; at most {ROWS_MOST}. Use fewer or smaller device nodes"])
+    return rows
+
+
+def build(hass: HomeAssistant, answer: dict[str, Any], allowed: set[str]) -> dict[str, Any]:
+    """The spec an answer draws; Faults with everything wrong in it at once."""
+    whole(answer)
+    faults: list[str] = []
+    bindings: dict[str, Any] = {}
+    actions: dict[str, Any] = {}
+
+    def each(what: str, make: Callable[[str, Any], None]) -> None:
+        given = answer.get(what) or {}
+        if not isinstance(given, dict) or len(given) > 80:
+            faults.append(f"{what}: an object of at most 80 names")
+            return
+        for name, value in given.items():
+            if not isinstance(name, str) or not NAME.fullmatch(name):
+                faults.append(f"{what}.{str(name)[:40]}: a name is a-z, 0-9 and _, from a letter")
+                continue
+            try:
+                make(name, value)
+            except Faults as err:
+                faults.extend(err.faults)
+
+    def remembered(name: str, value: Any) -> None:
+        if name in bindings:
+            return  # an input's value is the house's, whatever the answer writes for it
+        if not (_plain(value) or (isinstance(value, list) and len(value) <= 32 and all(map(_plain, value)))):
+            raise Faults([f"state.{name}: a number, a short text or a list of them"])
+        bindings[name] = {"template": f"{{{{ {json.dumps(value)} }}}}"}
+
+    each("inputs", lambda n, v: bindings.__setitem__(n, _input(hass, n, v, allowed)))
+    each("controls", lambda n, v: actions.__setitem__(n, [_control(hass, n, c, allowed) for c in _listed(v)[:8]]))
+    each("state", remembered)
+    root = answer.get("root")
+    if not isinstance(root, dict) or not isinstance(root.get("type"), str):
+        raise Faults([*faults, "root: a node of type col, row or box"])
+    try:
+        inputs = (answer.get("inputs") or {}).items()
+        shut = frozenset(
+            n for n, i in inputs if str(i["entity"]).startswith("cover.") and i.get("attribute") in POSITIONS
+        )
+        tiles = _tiles(hass, root, allowed)  # in the order of the drawing; None where what is drawn stands
+        if tiles:
+            root = {**root, "children": [k for k in root["children"] if isinstance(k, dict) and not _is_device(k)]}
+        gap = root.get("gap") if isinstance(root.get("gap"), int) else 8
+        root = _drawn({**root, "width": "fill", "height": "fill"}, Reads(shut, _steps(root)))
+        for kid in root.get("children") or [] if root["type"] == "row" else []:
+            if isinstance(kid, dict) and kid.get("type") == "col":
+                kid.setdefault("justify", "center")  # beside a symbol, not above it
+        if root["type"] == "col":
+            root["justify"] = "center"  # the card becomes as high as its content, so nothing is spread over it
+    except Faults as err:
+        raise Faults([*faults, *err.faults]) from err
+    lists = {
+        n for n, b in bindings.items() if n in (answer.get("inputs") or {}) and "| list }}" in b.get("template", "")
+    }
+    _rows_there_are(root, lists)
+    for name in lists:
+        bindings[f"{name}_count"] = {"template": bindings[name]["template"].replace("| list }}", "| list | count }}")}
+    document = {"lumilang": 1, "id": "card", "root": root}
+    try:
+        if count_nodes(root, {}) > NODES:
+            faults.append(f"root: at most {NODES} nodes")
+        if missing := sorted(state_keys(document) - set(bindings)):
+            faults.append(f"read but neither in inputs nor in state: {', '.join(missing)[:200]}")
+        if missing := sorted(emit_verbs(document) - set(actions)):
+            faults.append(f"emitted but not in controls: {', '.join(missing)[:200]}")
+        if unused := sorted(set(actions) - emit_verbs(document)):
+            faults.append(f"in controls but no node emits it: {', '.join(unused)[:200]}")
+        if why := assistant_document.refusal(document, {"bindings": bindings, "actions": actions}):
+            faults.append(why)
+    except (LumiLangError, RecursionError, TypeError, ValueError, AttributeError) as err:
+        faults.append(str(err)[:300])
+    if faults:
+        raise Faults(faults[:12])
+    tile = {"tile": "lumilang", "node": root, "bindings": bindings, "actions": actions}
+    page: dict[str, Any] = {"layout": "focus", "tiles": [tile]}
+    if tiles:
+        page = {"fill": True, "tiles": _between(tiles, root["children"], gap, tile)}
+    spec = {"header": "none", "theme": "ha", "pages": [page]}
+    try:
+        return SPEC_SCHEMA(spec)
+    except vol.Invalid as err:
+        raise Faults([str(err)[:300]]) from err
+
+
+# --- the drafts ---------------------------------------------------------------------------
+
+
+class Drafts:
+    """Screens drawn from a sentence and not kept yet, by the id each will have as a screen."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+        self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.drafts")
+        self._drafts: dict[str, dict[str, Any]] = {}
+        self._loaded = asyncio.Lock()
+        self._ready = False
+        self._keeping = asyncio.Lock()
+
+    async def _load(self) -> None:
+        async with self._loaded:
+            if not self._ready:
+                self._drafts = await self._store.async_load() or {}
+                self._ready = True
+
+    async def async_get(self, draft_id: str) -> dict[str, Any] | None:
+        await self._load()
+        draft = self._drafts.get(draft_id)
+        # One that was kept is its screen's: once that is deleted, it is too.
+        return None if draft and draft.get("kept") and draft_id not in self.hass.data[DESIGNS] else draft
+
+    async def async_put(
+        self,
+        draft_id: str | None,
+        wish: str,
+        answer: dict[str, Any],
+        again: bool = False,
+        ready: dict[str, Any] | None = None,
+        spec: dict[str, Any] | None = None,
+    ) -> str:
+        """The answer as the draft's newest state; `again`: it mends the last one instead of following it. `ready`: the
+        card's configuration it started from, which is its first step. `spec`: what the answer built, judged then."""
+        await self._load()
+        old = self._drafts.get(draft_id or "", {}).get("steps", []) or ([{"wish": "", "ready": ready}] if ready else [])
+        before = old[:-1] if again and len(old) > 1 else old
+        return self._save([*before, {"wish": wish, "answer": answer, "spec": spec}][-STEPS_BACK - 1 :], draft_id)
+
+    def _new(self) -> str:
+        """An id for a draft's next step: a dashboard names the step it was saved with, so Cancel leaves that one shown
+        and a kept screen stays as it is wherever else it is shown."""
+        return f"d{secrets.token_hex(8)}"
+
+    async def async_back(self, draft_id: str) -> str:
+        """The draft one step earlier, by its id now. A ready card is no draft: `ready` says that this step was one."""
+        await self._load()
+        steps = self._drafts.get(draft_id, {}).get("steps", [])
+        return self._save(steps[:-1], draft_id) if len(steps) > 1 and "answer" in steps[-2] else draft_id
+
+    def ready(self, draft_id: str) -> dict[str, Any] | None:
+        """The ready card one step before this draft."""
+        steps = self._drafts.get(draft_id, {}).get("steps", [])
+        return steps[-2].get("ready") if len(steps) > 1 else None
+
+    def _save(self, steps: list[dict[str, Any]], before: str | None = None) -> str:
+        """The steps under an id of their own; `was` is the kept screen they change."""
+        draft_id, old = self._new(), self._drafts.get(before or "", {})
+        was = before if old.get("kept") else old.get("was")
+        self._drafts[draft_id] = {"steps": steps, "at": dt_util.utcnow().isoformat()} | ({"was": was} if was else {})
+        self._store.async_delay_save(lambda: self._drafts, 1)
+        return draft_id
+
+    def replaced(self, draft_id: str) -> bool:
+        """Whether it was a screen until a change took its place: a dashboard still open on another device names it."""
+        return self._drafts.get(draft_id, {}).get("kept") is False
+
+    def spec(self, draft: dict[str, Any]) -> dict[str, Any]:
+        """What the newest step draws, as it was judged when it was made: a player that has stopped shows no title now
+        and will again. What is gone or no longer shared is a fault."""
+        answer, spec = (draft["steps"][-1].get(k) for k in ("answer", "spec"))
+        allowed = {s.entity_id for s in shared(self.hass)} | set(answer.get("by_hand", []))
+        if spec is None:
+            return build(self.hass, answer, allowed)
+        if lost := sorted(e for e in _entities(answer) if e not in allowed or self.hass.states.get(e) is None):
+            raise Faults([f"there is no entity {e} in the data" for e in lost])
+        return spec
+
+    def as_it_is(self, draft_id: str) -> dict[str, Any]:
+        """The draft's answer with what the person drew differently in the editor since they kept it."""
+        answer = self._drafts[draft_id]["steps"][-1]["answer"]
+        if (design := self.hass.data[DESIGNS].get(draft_id)) is None:
+            return answer
+        try:
+            built = self.spec(self._drafts[draft_id])["pages"][0]["tiles"]
+        except Faults:  # a device is gone or no longer shared: the AI is told so when it answers
+            return answer
+        pages = design["spec"].get("pages") or [{"tiles": design["spec"].get("tiles") or []}]
+        tiles = [t for p in pages for t in p.get("tiles") or []]
+        if [_bare(t) for t in tiles] == [_bare(t) for t in built]:
+            return answer
+        if len(tiles) != 1 or any(tiles[0].get(k) != built[0].get(k) for k in ("tile", "bindings", "actions")):
+            raise Failed("ai_edited")
+        return {**answer, "root": tiles[0]["node"]}
+
+    async def async_keep(self, _event: Any = None) -> None:
+        async with self._keeping:
+            await self._async_keep()
+
+    async def _async_keep(self) -> None:
+        """A saved dashboard names a draft: it is a screen from now on, and its steps stay for the next change. A draft
+        no dashboard names goes after a week."""
+        await self._load()
+        if not self._drafts:
+            return
+        named, whole = await self._named()
+        designs = self.hass.data[DESIGNS]
+        for draft_id in [d for d, v in self._drafts.items() if d in named and d not in designs and not v.get("kept")]:
+            answer = self._drafts[draft_id]["steps"][-1]["answer"]
+            try:
+                spec = self.spec(self._drafts[draft_id])
+            except Faults as err:
+                _LOGGER.warning("the screen %s cannot be kept: %s", draft_id, err)
+                continue
+            if whole:
+                # The one it changed; and, where a dashboard's change was undone, the one that change had made.
+                after = [d for d, v in self._drafts.items() if v.get("was") == draft_id]
+                for other in (self._drafts[draft_id].get("was"), *after):
+                    await self._replace(other, named)
+            await designs.async_create({"name": title_of(answer), "spec": spec}, draft_id)
+            self._drafts[draft_id]["kept"] = True
+        old = (dt_util.utcnow() - timedelta(days=KEPT_DAYS)).isoformat()
+        self._drafts = {
+            d: v
+            for d, v in self._drafts.items()
+            if d in designs or (not v.get("kept") and (not whole or d in named or v["at"] > old))
+        }
+        self._store.async_delay_save(lambda: self._drafts, 1)
+
+    async def _replace(self, was: str | None, named: set[str]) -> None:
+        """The kept screen a change took the place of goes from the list, unless a dashboard or a panel shows it or the
+        person has changed it since. Its steps stay a week as a draft: undoing the dashboard's change keeps it again."""
+        from .websocket import showing
+
+        designs = self.hass.data[DESIGNS]
+        design, old = designs.get(was or ""), self._drafts.get(was or "")
+        if design is None or old is None or was in named or design["rev"] > 1 or showing(self.hass, design["id"]):
+            return
+        old |= {"kept": False, "at": dt_util.utcnow().isoformat()}
+        await designs.async_delete(design["id"])
+
+    async def _named(self) -> tuple[set[str], bool]:
+        """The screens the home's dashboards name, and whether every dashboard could be read."""
+        from homeassistant.components.lovelace.const import ConfigNotFound
+
+        found: set[str] = set()
+        whole = True
+
+        def look(node: Any) -> None:
+            if isinstance(node, dict):
+                if node.get("type") == "custom:lumilang-card" and isinstance(node.get("screen"), str):
+                    found.add(node["screen"])
+                for v in node.values():
+                    look(v)
+            elif isinstance(node, list):
+                for v in node:
+                    look(v)
+
+        for dashboard in list(getattr(self.hass.data.get("lovelace"), "dashboards", {}).values()):
+            try:
+                look(await dashboard.async_load(False))
+            except ConfigNotFound:  # a dashboard Home Assistant makes itself has no config
+                continue
+            except HomeAssistantError:
+                whole = False
+        return found, whole
+
+
+def _bare(tile: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in tile.items() if k != "uid"}  # which the screens' store adds
+
+
+def title_of(answer: dict[str, Any]) -> str:
+    return " ".join(str(answer.get("title") or "").split())[:60] or "Screen"
+
+
+def uses(hass: HomeAssistant, answer: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every device the screen reads or acts on, and what it does: shown before anything is kept."""
+    does: dict[str, list[str]] = {e: [] for e in sorted(_entities(answer))}
+    for node in devices(answer):
+        if (s := hass.states.get(e := node["entity"])) and s.domain in DEVICE:
+            does[e] += [do for do in DEVICE[s.domain][_device_size(s.domain, node["size"])][1] if _can(s, do)]
+    for control in (c for v in (answer.get("controls") or {}).values() for c in _listed(v)):
+        for e in _listed(control["entity"]):
+            if control["do"] not in does[e]:
+                does[e].append(control["do"])
+    return [{"entity": e, "name": s.name if (s := hass.states.get(e)) else e, "does": d} for e, d in does.items()]
+
+
+def unshared(hass: HomeAssistant, wish: str) -> list[str]:
+    """Devices the wish names that Assist may not see: the person is told, the AI is not."""
+    low = wish.lower()
+
+    def named(name: str) -> bool:
+        # One word is a name only as it is written: "volume" is not the device "Volume".
+        return name.lower() in low if " " in name else len(name) > 3 and name[0].isupper() and name in wish
+
+    return sorted(
+        s.name
+        for s in hass.states.async_all()
+        if named(s.name) and not async_should_expose(hass, ASSISTANT, s.entity_id)
+    )[:5]
+
+
+# --- a device in another's place, and what the AI is not told ---------------------------------
+
+SAID = ("text", "alt", "title", "note")  # where an answer writes words
+QUOTED = "a text with a live value"
+
+
+def _name(hass: HomeAssistant, entity_id: str) -> str:
+    """A device's name as a drawing can hold it: nothing in it opens or ends an expression."""
+    return re.sub(r"[{}'\"\\\\]", "", s.name) if (s := hass.states.get(entity_id)) else entity_id
+
+
+def reworded(answer: Any, old: str, new: str, others: tuple[str, ...] = ()) -> Any:
+    """`answer` with the name `old` as `new` in its words; a longer name in `others` that holds `old` is left alone."""
+    names = sorted({old, *(o for o in others if old in o)}, key=len, reverse=True)
+    find = re.compile(rf"(?<!\w)(?:{'|'.join(map(re.escape, names))})(?!\w)")
+
+    def walk(node: Any) -> Any:
+        if isinstance(node, list):
+            return [walk(v) for v in node]
+        if not isinstance(node, dict):
+            return node
+        return {
+            k: find.sub(lambda m: new if m[0] == old else m[0], v) if k in SAID and isinstance(v, str) else walk(v)
+            for k, v in node.items()
+        }
+
+    return walk(answer) if old else answer
+
+
+def _words(node: Any, keys: tuple[str, ...]) -> Iterator[str]:
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if k in keys and isinstance(v, str):
+                yield v
+            else:
+                yield from _words(v, keys)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _words(v, keys)
+
+
+def _made_of(drawn: str, fixed: list[str]) -> bool:
+    """Whether `drawn` is the pieces `fixed` in their order with anything between them.
+
+    One pass over it, no pattern: the AI writes the pieces, and a pattern of ten of them held Home Assistant up."""
+    if len(fixed) == 1:
+        return drawn == fixed[0]
+    first, *middle, last = fixed
+    if len(drawn) < len(first) + len(last) or not (drawn.startswith(first) and drawn.endswith(last)):
+        return False
+    at, end = len(first), len(drawn) - len(last)
+    for piece in middle:
+        if (found := drawn.find(piece, at, end)) < 0:
+            return False
+        at = found + len(piece)
+    return True
+
+
+def told(faults: list[dict[str, Any]], answer: dict[str, Any] | None) -> list[str]:
+    """What the page found, for the AI: a drawn text is named as the answer wrote it, never by the value it showed,
+    which may be that of a device the person does not share."""
+    root = (answer or {}).get("root")
+    texts, names = list(_words(root, ("text",))), {*_words(root, ("id", "emit", "tap", "change"))}
+    pieces = {t: re.split(r"\{[^{}]*\}", t) for t in texts}
+
+    def source(drawn: str) -> str:
+        if (name := drawn.rpartition(".")[2]) in names:
+            return f'"{name}"'
+        fits = [t for t, fixed in pieces.items() if _made_of(drawn, fixed)]
+        best = max(fits, key=lambda t: sum(map(len, pieces[t])), default=None)
+        return QUOTED if best is None else json.dumps(best[:120], ensure_ascii=False)
+
+    out = []
+    for fault in faults:
+        said = fault["say"]
+        for i, drawn in enumerate(fault["texts"]):
+            said = said.replace(f"[{i}]", source(drawn))
+        out.append(said)
+    return out
+
+
+def _untold(faults: list[str], answer: dict[str, Any] | None, secret: list[str]) -> list[str]:
+    """Faults of a part that names a device the AI does not know say only that it does not fit: no option of it."""
+
+    def hides(fault: str) -> bool:
+        found = re.match(r"(inputs|controls)\.(\w+):", fault)
+        parts = _listed(((answer or {}).get(found[1]) or {}).get(found[2])) if found else []
+        return any(e in secret for p in parts if isinstance(p, dict) for e in _listed(p.get("entity")))
+
+    return [f"{f.partition(':')[0]}: this does not fit its device" if hides(f) else f for f in faults]
+
+
+# --- the AI -------------------------------------------------------------------------------
+
+
+def agents(hass: HomeAssistant) -> dict[str, Any]:
+    """The AIs Home Assistant can ask for data, and the one the home prefers."""
+    try:
+        from homeassistant.components.ai_task import DATA_COMPONENT, DATA_PREFERENCES, AITaskEntityFeature
+    except ImportError:
+        return {"agents": [], "preferred": None}
+    if (component := hass.data.get(DATA_COMPONENT)) is None:
+        return {"agents": [], "preferred": None}
+    able = [e for e in component.entities if AITaskEntityFeature.GENERATE_DATA in (e.supported_features or 0)]
+    found = [{"id": e.entity_id, "name": s.name if (s := hass.states.get(e.entity_id)) else e.entity_id} for e in able]
+    preferred = prefs.gen_data_entity_id if (prefs := hass.data.get(DATA_PREFERENCES)) else None
+    ids = [a["id"] for a in found]
+    return {"agents": found, "preferred": preferred if preferred in ids else next(iter(ids), None)}
+
+
+async def _ask(hass: HomeAssistant, agent: str, instructions: str, context: Any) -> dict[str, Any]:
+    from homeassistant.components.ai_task import async_generate_data
+
+    try:
+        async with asyncio.timeout(ANSWER_S):
+            result = await async_generate_data(
+                hass, task_name="LumiLang screen", entity_id=agent, instructions=instructions, context=context
+            )
+    except TimeoutError as err:
+        raise Failed("ai_slow") from err
+    except HomeAssistantError as err:
+        raise Failed("ai_failed", reason=str(err)[:200]) from err
+    return answer_of(result.data)
+
+
+async def async_make(hass: HomeAssistant, msg: dict[str, Any], context: Any, said: Callable[[dict], None]) -> None:
+    """One wish to one draft: ask, check, and once more with what was wrong."""
+    drafts = hass.data[DRAFTS]
+    guide = await hass.async_add_executor_job(Path(__file__).with_name("draft_guide.md").read_text, "utf-8")
+    guide = guide.replace("SYMBOLS", " ".join(sorted(icons.MDI_SUBSET)))
+    known = agents(hass)
+    agent = msg.get("agent") or known["preferred"]
+    if agent not in [a["id"] for a in known["agents"]]:
+        raise Failed("ai_none")
+    began, again = time.monotonic(), bool(msg.get("faults"))
+    draft = await drafts.async_get(msg["draft"]) if "draft" in msg else None
+    card = drafts.as_it_is(msg["draft"]) if draft else None
+    faults = told(msg["faults"], card) if again else None
+    ready = None
+    if "ready" in msg and not card:  # the ready card itself is what the wish changes
+        ready = {k: msg[k] for k in ("ready", "entities", "grid_options") if k in msg}
+        card = starter(hass, msg["ready"], msg["entities"])
+    wish, language = msg["wish"], msg["language"]
+    # A device the person connected by hand and does not share with the AI goes to it under another id and name.
+    mine = list((card or {}).get("by_hand", []))
+    secret = [e for e in mine if not async_should_expose(hass, ASSISTANT, e)]
+    alias = {e: (f"{split_entity_id(e)[0]}.own_device_{i + 1}", f"Own device {i + 1}") for i, e in enumerate(secret)}
+
+    def hidden(value: Any) -> Any:
+        for e, (other, name) in alias.items():
+            value = reworded(renamed(value, e, other), _name(hass, e), name)
+        return value
+
+    def shown(value: Any) -> Any:
+        for e, (other, name) in alias.items():
+            value = reworded(renamed(value, other, e), name, _name(hass, e))
+        return value
+
+    for turn in ("drawing", "correcting"):
+        said({"step": "correcting" if faults else turn})
+        # What is shared is read at each turn: it is what the AI is sent, and the only thing it may use.
+        allowed = {s.entity_id for s in shared(hass)}
+        answer: dict[str, Any] | None = None
+        try:
+            sent = hidden({k: v for k, v in card.items() if k != "by_hand"}) if card else None
+            wrong = [hidden({"text": f})["text"] for f in faults] if faults else None
+            asked = prompt(guide, hass, wish, msg["width"], language, sent, wrong)
+            answer = await _ask(hass, agent, asked, context)
+            if "cannot" in answer:
+                raise Failed("ai_cannot", said=str(answer["cannot"])[:300])
+            answer = shown({k: v for k, v in whole(answer).items() if k != "by_hand"})
+            answer |= {"by_hand": mine} if mine else {}
+            said({"step": "checking"})
+            spec = build(hass, answer, allowed | set(mine))
+            rows = await async_rows(hass, spec)
+            break
+        except Faults as err:
+            _LOGGER.debug("a drawn screen has faults: %s", err)
+            if faults:
+                raise Failed("ai_poor") from err
+            # An answer that is no whole object is not sent back: only what is wrong with it.
+            faults, card = _untold(err.faults, answer, secret), answer if _whole(answer) else card
+    draft_id = await drafts.async_put(msg.get("draft"), wish, answer, again, ready, spec)
+    shown_as = made(hass, draft_id, answer, wish, rows)
+    said({"made": shown_as | {"seconds": round(time.monotonic() - began), "mended": bool(faults)}})
+
+
+def starter(hass: HomeAssistant, ready: str, entities: list[str]) -> dict[str, Any]:
+    """A ready card as an answer that draws it, for a wish to change; what is not shared stays unknown to the AI."""
+    from .card import ready_spec
+
+    size = {grid: name for name, grid in (("half", "1x1"), ("main", "2x1"), ("full", "2x2"))}
+    kids = [
+        {"type": "device", "entity": t["entity"], "size": size[t["size"]]}
+        for t in ready_spec(ready, entities)["pages"][0]["tiles"]
+        if split_entity_id(t["entity"])[0] in DEVICE and hass.states.get(t["entity"])
+    ]
+    mine = [k["entity"] for k in kids if not async_should_expose(hass, ASSISTANT, k["entity"])]
+    answer = {"title": "", "note": "", "root": {"type": "col", "children": kids}, "inputs": {}, "controls": {}}
+    return answer | {"state": {}} | ({"by_hand": mine} if mine else {})
+
+
+def _whole(answer: dict[str, Any] | None) -> bool:
+    try:
+        return bool(answer) and bool(whole(answer))
+    except Faults:
+        return False
+
+
+def made(
+    hass: HomeAssistant, draft_id: str, answer: dict[str, Any], wish: str, rows: int | None = None
+) -> dict[str, Any]:
+    """What the editor shows of a drawing; `measured`: its rows are known, so the page need not find them."""
+    return {
+        "screen": draft_id,
+        "title": title_of(answer),
+        "note": str(answer.get("note") or "")[:300],
+        "rows": rows or SIZES.get(answer.get("size"), SIZES["medium"]),
+        "measured": rows is not None,
+        "uses": uses(hass, answer),
+        "unshared": unshared(hass, wish),
+    }
+
+
+# --- the commands -------------------------------------------------------------------------
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/draft/agents"})
+@websocket_api.require_admin
+@callback
+def ws_agents(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    connection.send_result(msg["id"], agents(hass))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/draft/make",
+        vol.Required("wish"): WISH,
+        vol.Required("width"): vol.All(int, vol.Range(min=200, max=2400)),
+        vol.Optional("language", default="en"): vol.Match(r"^[A-Za-z-]{2,12}$"),
+        vol.Optional("agent"): str,
+        vol.Exclusive("draft", "from"): vol.Match(r"^d[0-9a-f]{16}$"),
+        vol.Exclusive("ready", "from"): vol.In(("lights", "blinds", "heating", "music", "room")),
+        vol.Optional("entities", default=list): vol.All([vol.Match(r"^[a-z0-9_]+\.[a-z0-9_]+$")], vol.Length(max=12)),
+        vol.Optional("grid_options"): {vol.In(("columns", "rows")): vol.Any(int, vol.In(("full", "auto")))},
+        vol.Optional("faults"): vol.All([FAULT], vol.Length(min=1, max=12)),
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_make(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Draw a wish: events `{step}`, then `{made}` or `{failed}`. Unsubscribing stops it."""
+
+    @callback
+    def said(event: dict[str, Any]) -> None:
+        connection.send_message(websocket_api.event_message(msg["id"], event))
+
+    async def run() -> None:
+        try:
+            await async_make(hass, msg, connection.context(msg), said)
+        except Failed as err:
+            said({"failed": err.key, "with": err.placeholders})
+        except Exception:
+            _LOGGER.exception("a screen could not be drawn")
+            said({"failed": "ai_poor", "with": {}})
+
+    connection.send_result(msg["id"])
+    task = hass.async_create_background_task(run(), "lumilang draft")
+    connection.subscriptions[msg["id"]] = task.cancel
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/draft/get", vol.Required("draft"): str, vol.Optional("back", default=False): bool}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_get(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """A drawn screen as the editor shows it, after one step back if asked; null for a screen made otherwise."""
+    drafts, draft_id = hass.data[DRAFTS], msg["draft"]
+    draft = await drafts.async_get(draft_id)
+    if draft is not None and msg["back"]:
+        if ready := drafts.ready(draft_id):
+            connection.send_result(msg["id"], {"ready": ready})
+            return
+        draft = await drafts.async_get(draft_id := await drafts.async_back(draft_id))
+    if draft is None:
+        connection.send_result(msg["id"], None)
+        return
+    step, rows = draft["steps"][-1], None
+    with contextlib.suppress(Faults):  # a device is gone: the card itself says which
+        rows = await async_rows(hass, drafts.spec(draft))
+    shown = made(hass, draft_id, step["answer"], step["wish"], rows) | {"back": len(draft["steps"]) > 1}
+    connection.send_result(msg["id"], shown)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/draft/connect",
+        vol.Required("draft"): str,
+        vol.Required("old"): str,
+        vol.Required("new"): str,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Another device in one's place: the person's own choice, so it need not be shared with the AI."""
+    drafts, old, new = hass.data[DRAFTS], msg["old"], msg["new"]
+    draft = await drafts.async_get(msg["draft"])
+    if draft is None or hass.states.get(new) is None or split_entity_id(new)[0] != split_entity_id(old)[0]:
+        connection.send_result(msg["id"], {"unfit": True})
+        return
+    step = draft["steps"][-1]
+    parts = {k: renamed(step["answer"].get(k) or {}, old, new) for k in ("inputs", "controls")}
+    root = step["answer"]["root"]
+    if devices(step["answer"]):
+        kids = [{**k, "entity": new} if _is_device(k) and k["entity"] == old else k for k in root["children"]]
+        parts["root"] = {**root, "children": kids}
+    was, name = _name(hass, old), _name(hass, new)
+    others = tuple(_name(hass, e) for e in _entities(step["answer"]) - {old})
+    before = {**step["answer"], **parts}
+    answer = reworded(before, was, name, others)
+    mine = [e for e in answer.get("by_hand", []) if e != old]
+    try:
+        spec = build(hass, answer, {s.entity_id for s in shared(hass)} | {*mine, new})
+        rows = await async_rows(hass, spec)
+    except Faults:
+        connection.send_result(msg["id"], {"unfit": True})
+        return
+    answer["by_hand"] = [*mine, new]
+    draft_id = await drafts.async_put(msg["draft"], step["wish"], answer, spec=spec)
+    # Words that do not name the device are not found: the person is asked to read them.
+    drawn = any(
+        old in _listed(p.get("entity"))
+        for v in (step["answer"].get(k) or {} for k in ("inputs", "controls"))
+        for x in v.values()
+        for p in _listed(x)
+    )
+    unnamed = was if drawn and answer["root"] == before["root"] and was != name else None
+    shown = made(hass, draft_id, answer, step["wish"], rows) | {"back": True, "words_for": unnamed}
+    connection.send_result(msg["id"], shown)
+
+
+@callback
+def async_setup(hass: HomeAssistant) -> None:
+    drafts = hass.data[DRAFTS] = Drafts(hass)
+    for command in (ws_agents, ws_make, ws_get, ws_connect):
+        websocket_api.async_register_command(hass, command)
+
+    @callback
+    def saved(event: Event) -> None:
+        hass.async_create_task(drafts.async_keep())
+
+    hass.bus.async_listen("lovelace_updated", saved)
+    async_track_time_interval(hass, drafts.async_keep, timedelta(days=1), cancel_on_shutdown=True)

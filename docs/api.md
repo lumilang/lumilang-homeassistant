@@ -189,6 +189,22 @@ A panel's colour tokens: its `up/lumilang/theme` report's `contract: {version, c
 written from the vendored `data.js` by `scripts/lumilang_theme.py`). What it is sent keeps to them: a token it does not
 define is left out, one of its own is sent as the theme gives it. `panels/list` gives each panel's `theme_tokens`.
 
+### Cards (HA-110) and drawn screens (HA-117)
+
+`lumilang/card/*` is open to every signed-in user and works with that user's rights; `lumilang/draft/*` is an administrator's.
+
+| command | takes | answers |
+|---|---|---|
+| `card/renderer` | | `{url, fw}`: the folder of the engine cards are drawn with |
+| `card/open` | `session`, `glass: {w, h}` in CSS px, `screen` (a design's id, or for an administrator a draft's) or `ready` with `entities`, `theme: {mode, vars}`, `own_colours`, `caps` | a subscription: `{leaf, payload}` as a panel's `dn/` messages; `{gone, all, shows}` (devices that are gone, by name, and the ids of those it shows and the person may read), `{deleted}`, `{confirm: {id, does, name, also, n, seconds}}`, `{more: entity}`, `{true: state}`, `{say, with}`, `{error}` |
+| `card/press` | `session`, and `payload` (the engine's emit) or `confirm` or `decline` (the question's id) | |
+| `draft/agents` | | `{agents: [{id, name}], preferred}`: the AI Task entities that generate data |
+| `draft/make` | `wish`, `width`, `language`, `agent`, `draft` to change one or `ready` with `entities` and `grid_options` to start from a ready card, `faults: [{say, texts}]` for the one correction | a subscription: `{step}`, then `{made: {screen, title, note, rows, measured, uses, unshared, seconds, mended}}` or `{failed, with}`; unsubscribing stops it |
+| `draft/get` | `draft`, `back` | what `made` holds and `back`: whether there is an earlier step; going back to the ready card it was made from: `{ready: {ready, entities, grid_options}}`; `null` for a screen made otherwise |
+| `draft/connect` | `draft`, `old`, `new`: entities of one domain | as `draft/get` with `words_for` (the old device's name where the words do not hold it), or `{unfit: true}` |
+
+The card's configuration: `type: custom:lumilang-card` with `screen: <id>`, or `ready: lights | blinds | heating | music | room` and `entities: [...]`; `colours: own` keeps the screen's colours.
+
 ### `designs/compile`
 
 ```json

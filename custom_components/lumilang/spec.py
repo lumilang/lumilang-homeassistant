@@ -60,6 +60,7 @@ from .tiles import (
     ALIASES,
     BESIDE_MM,
     BUILDERS,
+    CARD_WEAR,
     CHART_CLASSES,
     CHART_COMPONENTS,
     CHIP_MM,
@@ -87,6 +88,7 @@ from .tiles import (
     default_kind,
     default_size,
     library_tile,
+    on_card,
     wait_keys,
     waited,
 )
@@ -152,6 +154,10 @@ SCROLL_LANE = 2.5  # mm: a horizontal scroller's bar and its clearance (display-
 TILE_PAD = 1.5  # mm: the `tile` class's padding
 EDGE_ZONE = 4.0  # mm: a touch glass's edge swipe-in zone (TOUCH.md, UI-57); no slider starts inside it
 TILE_MIN_W = 32.0  # mm: a 7.5 mm icon, 2 mm, a name worth reading, 3 mm of padding
+CARD_PAD = 1.0  # mm: a dashboard card's edge is no glass edge, so nothing swipes in from it  @req HA-110
+CARD_COLUMNS = 2  # a card's tile is as wide as the card, or half of it
+CARD_ROW, CARD_GAP = 56, 8  # px: Home Assistant's own grid rows, which a card's height is counted in
+CARD_FRAME = 8  # px: a theme's frame around the card takes up to this much of that height
 FOCUS_W = 24.0  # mm: a column narrower than this shows one tile per page, stacked (a round watch face)
 MAX_COLUMNS = 6
 MAX_DOTS = 8  # past it the dots become "3 / 9"
@@ -317,6 +323,7 @@ TILE_SCHEMA = vol.Any(
                 vol.Optional("override"): bool,
                 vol.Optional("uid"): cv.string,  # the entity's registry unique id; `entity` caches its id  @req HA-5
                 vol.Optional("node"): dict,
+                vol.Optional("rows"): vol.All(int, vol.Range(min=1, max=12)),  # a drawn tile's, beside others
                 vol.Optional("bindings"): dict,
                 vol.Optional("actions"): dict,
                 vol.Optional("field"): cv.string,  # the script field its control drives  @req HA-25
@@ -591,17 +598,24 @@ class Grid:
     def for_display(cls, display: Display, header: str | None = None) -> Grid:
         w, h = display.mm
         pad = max(PAD, EDGE_ZONE - TILE_PAD) if display.touch else PAD
+        if display.card:
+            pad = CARD_PAD
         if display.shape == "round":
             # Only the inscribed square is usable on a round glass (TOUCH.md §13).
             pad = (min(w, h) - min(w, h) / math.sqrt(2)) / 2
         usable = w - 2 * pad
         columns = max(1, min(MAX_COLUMNS, int((usable + GAP) // (TILE_MIN_W + GAP))))
+        if display.card:
+            columns = CARD_COLUMNS if usable >= CARD_COLUMNS * FOCUS_W else 1
         focus = display.shape == "round" or usable < FOCUS_W
         band = _line(display.dpi) + 2 * BAND_INSET
         headed = (header or HEADERS[0]) != "none"
         top = max(pad, band) if headed else pad
-        bottom = max(pad, band) if display.touch else pad  # the dots' band, kept whether or not a screen pages
+        # The dots' band, kept whether or not a screen pages; a card of one screen has no dots to keep it for.
+        bottom = max(pad, band) if display.touch and display.card != "one" else pad
         rows_in = lambda room: 1 if focus else max(1, int((room + GAP) // (ROW_H + GAP)))  # noqa: E731
+        if display.card and not focus:  # a tile's rows are as low as Home Assistant's, so as many of them fit
+            rows_in = lambda _room: max(1, (display.h + CARD_FRAME + CARD_GAP) // (CARD_ROW + CARD_GAP))  # noqa: E731
         rows, head = rows_in(h - top - bottom), "caption"
         for role, px in HEAD_FONTS if headed else ():
             if rows_in(h - (deep := max(pad, _line(display.dpi, px))) - bottom) == rows:
@@ -673,13 +687,17 @@ def _tile(
     big: int = 0,  # a hero's or a split page's first tile: drawn 2x2 across this many columns
     room: float = 0.0,  # mm between the bands: what a focus page's energy tile fills
     plain: bool = False,  # its one-row form, whose tap does what it does: a bedside page's round key
+    card: bool = False,  # on a dashboard card (HA-110)
 ) -> Tile:
     kind, fill = tile.get("tile"), 0.0
     if kind == "lumilang":
         node = dict(tile["node"])
         if grid.focus:  # the page is its cell: a node that does not fill it sits in the middle, inside a round face
-            node = {"type": "col", "align": "center", "justify": "center", "children": [node]}
-        return Tile(node, dict(tile.get("bindings") or {}), dict(tile.get("actions") or {}))
+            fills = {"width": "fill", "height": "fill"} if node.get("height") == "fill" else {}
+            node = {"type": "col", "align": "center", "justify": "center", **fills, "children": [node]}
+        elif tile.get("size", "1x1") != "1x1":
+            node["span"] = min(2, grid.columns)
+        return Tile(node, dict(tile.get("bindings") or {}), dict(tile.get("actions") or {}), rows=tile.get("rows", 1))
     if kind in NO_ENTITY:
         n = tile.get("page", 0)
         name = titles[n - 1] if 0 < n <= len(titles) else None
@@ -727,6 +745,7 @@ def _tile(
         page=grid.focus and grid.column_mm >= FOCUS_W,
         script=ctx.scripts.get(entity.entity_id),
         dpi=dpi,
+        card=card,
     )
     built = make(b, span)
     short = False
@@ -739,7 +758,7 @@ def _tile(
     while not grid.focus:  # a focus page is one tile, as tall as the glass
         # Two columns (a 3.5"): a 2x1 featured tile puts its feature beside its name, one row tall; and any
         # two-row tile does, rather than lose its feature, where the glass shows fewer rows than it needs.
-        one_row = touch and grid.columns == 2 and b.size == "2x1"
+        one_row = touch and grid.columns == 2 and b.size == "2x1" and not card
         if (one_row or built.rows > rows_fit) and built.rows == 2 and built.node.get("type") in ROWS:
             if not _beside(built.node["type"], b.width_mm) and not b.plain:  # its keys would leave no name
                 b.size, b.plain = "1x1", True
@@ -752,6 +771,8 @@ def _tile(
         b.size = "2x1" if b.size == "2x2" else "1x1"  # still taller than a page: a size down
         built, short = make(b, span), True
     built.short, built.fitted = short, b.size
+    if card:
+        built = on_card(b, built)
     if span > 1:
         built.node["span"] = span
     built.node["height"] = "fill" if grid.focus else _mm(fill or grid.tall(built.rows))
@@ -1246,7 +1267,7 @@ def compile_spec(
     lay = Lay(bed=(bed := Bed.for_display(display, base)), header=header, round=display.shape == "round")
     for p in _pages(spec):
         kind = pick(p.get("layout") or spec.get("layout"), base, display)[0]
-        if kind == "grid" and _lone(spec):
+        if kind == "grid" and _lone(spec) and not display.card:  # a card is as low as its tile needs
             kind = "focus"
         grid = grids[kind]
         tiles_, costs = [], []
@@ -1274,6 +1295,7 @@ def compile_spec(
                     lib_params,
                     big,
                     room,
+                    card=bool(display.card),
                 )
             if not display.touch:
                 tile = _read_only(tile)
@@ -1708,6 +1730,7 @@ def _shell(
             "status": {**HEADER_CLASS["status"], "font": grid.head},
             **(PAGE_DOTS if dotted else {}),
             **(CHART_CLASSES if used.intersection(CHART_COMPONENTS) else {}),
+            **(CARD_WEAR[looks_while] if any(str(u).startswith("card_") for u in used) else {}),
         },
         "root": {"type": "col", "width": "fill", "height": "fill"}
         | inset

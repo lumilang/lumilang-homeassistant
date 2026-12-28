@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ## Unreleased
 
 ### Added
+- LumiLang screens as dashboard cards: *Add card* offers a ready card for a light, a cover, a thermostat or a player and for its room, drawn with your own devices, and *LumiLang card* under *By card* takes a sentence, a ready card or a screen of your own. A card takes your theme's colours, light or dark, and its controls work as Home Assistant's: a switch switches, a name opens the details, a blind's slider fills as the blind closes, a thermostat that keeps a range has keys for both ends. It acts with the rights of the person who presses it, never shows them a value they may not see, and asks by the same rules as a panel before a lock, a garage door, a gate, a door or a window moves. An action that names no device runs only for an administrator. A card needs no panel and no account.
+- Describe a card in a sentence, and the AI you set up in Home Assistant (AI Task) draws it. The AI gets the names, rooms, states and details of the devices you share with voice assistants, no tools, and can only choose actions from a fixed list. You see what the card uses before you save, change it with a further sentence and take steps back. A ready card changed by a sentence keeps its devices and their controls, and the first step back leads to it.
 - Editing an assistant's screen as text has a code editor: highlighting, completion and explanations of property names and values, and the checker's findings marked where they are. It works without internet and loads when first opened.
 
 ### Changed

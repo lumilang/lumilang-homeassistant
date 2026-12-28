@@ -256,14 +256,14 @@ class DesignStore:
     def by_name(self, name: str) -> dict[str, Any] | None:
         return next((d for d in self._designs.values() if d["name"].casefold() == name.casefold()), None)
 
-    async def async_create(self, data: dict[str, Any]) -> dict[str, Any]:
+    async def async_create(self, data: dict[str, Any], design_id: str | None = None) -> dict[str, Any]:
         """A new design; a name that is taken is stored numbered ("Kitchen 2"), never refused (HA-56)."""
         valid = DESIGN_SCHEMA({k: v for k, v in data.items() if k in FIELDS})
         valid["name"] = self.free_name(valid["name"])
         bind(valid["spec"], self._uid_of, self._resolve, self._exists)
         self._pin(valid["spec"])
         now = dt_util.utcnow().isoformat()
-        design_id = f"d{secrets.token_hex(4)}"
+        design_id = design_id or f"d{secrets.token_hex(4)}"
         while design_id in self._designs:
             design_id = f"d{secrets.token_hex(4)}"
         self._designs[design_id] = {
