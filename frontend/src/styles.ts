@@ -111,13 +111,14 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .plist .prow2:first-child { border-top: 0; }
 .plink { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .plink:hover b, .plink:focus-visible b { text-decoration: underline; }
-.settings { display: grid; gap: 16px; max-width: 640px; }
-.scard { padding: 16px; display: grid; gap: 12px; }
+.settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 640px; }
+.scard { padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .scard h2, .scard p { margin: 0; }
-.scard form { display: grid; gap: 4px; }
+.scard form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .scard form.row { display: flex; gap: 8px; }
 .scard .fld { margin: 0 0 8px; }
-.checks { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.checks { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.checks > span { flex-basis: 100%; }
 .wrap { flex-wrap: wrap; }
 .scard .row .grow { min-width: 30%; }
 .scard .row select.inp { max-width: 60%; }
