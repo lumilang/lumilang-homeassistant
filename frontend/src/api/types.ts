@@ -273,6 +273,8 @@ export interface Panel {
   file?: string | null;
   /** What it shows can be connected to this home's devices; `waiting`: buttons the studio proposed, not yet allowed (R77). */
   connect?: { waiting: number; idle?: number } | null;
+  /** An assistant or the website put this screen up and nobody kept it yet; what `keepScreen` is given (HA-147). */
+  unconfirmed?: string | null;
   board: string | null;
   fw?: string | null;
   virtual?: boolean;
@@ -340,7 +342,8 @@ export interface Account {
 }
 
 /** lumilang/link/* (link.py, HA-80): what an assistant link would share, and the links open now. */
-export interface LinkConsent { domains: string[]; names: boolean; areas: boolean; safety: string[]; exclude: string[] }
+/** `all`: everything is read and nothing picked (HA-146); it gives no control. */
+export interface LinkConsent { all?: boolean; domains: string[]; names: boolean; areas: boolean; safety: string[]; exclude: string[] }
 export interface LinkPreview {
   consent: LinkConsent;
   domains: { domain: string; count: number; ticked: boolean }[];
@@ -352,6 +355,10 @@ export interface LinkPreview {
 }
 /** lumilang/assist/list (assist.py, HA-81): one render an assistant made, without its bulk. */
 export interface AssistEntry {
+  /** The assistant asks the person to save this version (HA-149); `name`: under which screen name. */
+  save_request?: { name: string | null; at: string };
+  /** The screen of this home it is an edit of. */
+  screen?: { name: string };
   id: string;
   time: string;
   link: string;
@@ -739,6 +746,8 @@ export interface Api {
   assignScreen?(file: string, panelIds: string[], wait?: boolean): Promise<Panel[]>;
   /** Each panel goes back to its room screen; rejects with the reason where one can't (`wait` as for assign). */
   unassign(panelIds: string[], wait?: boolean): Promise<Panel[]>;
+  /** The person keeps the unconfirmed screen they were shown as their own (HA-147). */
+  keepScreen?(panelId: string, screen: string): Promise<void>;
   listPanels(): Promise<Panel[]>;
   subscribePanels(cb: (panels: Panel[]) => void): Promise<() => void>;
   /** The added panels and the ones a broker shows that are not. */
@@ -770,6 +779,8 @@ export interface Api {
   /** Claim an assistant's work as a screen file pair (HA-82): review first, nothing is written by it. */
   claimReview?(source: ClaimSource): Promise<ClaimReview>;
   claimApply?(input: { claim_id: string; mode: "replace" | "new"; name?: string }): Promise<ClaimResult>;
+  /** The person answers an assistant's save request with no. */
+  assistSaveDismiss?(entryId: string): Promise<void>;
   claimUndo?(stem: string): Promise<void>;
   assistList?(): Promise<AssistEntry[]>;
   /** The entries as `assistList` gives them, now and after every change (a render landed, one was deleted); the unsubscribe. */

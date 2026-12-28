@@ -87,6 +87,7 @@ from .const import (
     DN_UPDATE,
     DOC_SETTLE_S,
     DOMAIN,
+    EVENT_ASSISTANT_EMIT,
     EVENT_EMIT,
     HEALTH_STALE,
     IDENT_ID,
@@ -231,6 +232,10 @@ class PanelData:
     battery: dict[str, Any] | None = None  # up/power's `batt` as last sent (readings.py); None: none
     wake_off: list[str] = field(default_factory=list)  # the wake sources HA switched off, as it last sent them
     theme: dict[str, Any] | None = None  # the panel's up/lumilang/theme; None: never answered (before UI-61)
+
+
+# Who made a screen and what was agreed for it: kept with it wherever it is shown again.
+_KEPT_MARKS = ("unconfirmed", "assistant", "stopped", "controls", "runs")
 
 
 class DisplayPanel(DataUpdateCoordinator[PanelData]):
@@ -610,14 +615,20 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                         kept(t, Entity.of(state)) if isinstance(t, dict) and t.get("entity") == new else t
                         for t in page["tiles"]
                     ]
-            await self.async_show_spec(spec, screen.get("page", 0), previous=self.screen["document"], file=self.file)
+            await self.async_show_spec(
+                spec,
+                screen.get("page", 0),
+                previous=self.screen["document"],
+                file=self.file,
+                unconfirmed=self._unconfirmed,
+            )
         else:
             await self.async_show(
                 screen.get("source") or screen["document"],
                 screen["bindings"],
                 screen["state"],
                 screen["actions"],
-                extra={k: screen[k] for k in ("assistant", "stopped", "controls", "runs") if k in screen},
+                extra={k: screen[k] for k in _KEPT_MARKS if k in screen},
                 file=self.file,
             )
 
@@ -1188,9 +1199,12 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 data[k] = emit[k]
         if script is not None and sends_code(script.sequence):  # the event and the entity's state reach the database
             data.pop("value", None)
-        self.hass.bus.async_fire(EVENT_EMIT, data)
-        for listener in list(self._emit_listeners):
-            listener(data)
+        if self._unconfirmed_tap(emit["v"]):
+            self.hass.bus.async_fire(EVENT_ASSISTANT_EMIT, data)
+        else:
+            self.hass.bus.async_fire(EVENT_EMIT, data)
+            for listener in list(self._emit_listeners):
+                listener(data)
         if emit["v"] in PAGE_VERBS and self.screen and self.screen.get("spec"):
             step = 1 if emit["v"] == "page.next" else -1
             page = (self.screen["page"] + step) % self.screen["pages"]
@@ -1451,6 +1465,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         design_page: int | None = None,
         automatic: bool = False,
         refresh: bool = False,
+        unconfirmed: bool = False,
     ) -> dict[str, Any] | None:
         """Compile a screen spec for this panel's glass and show one of its pages (`file`/`design`: what it is).
 
@@ -1464,6 +1479,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         extra = {"spec": spec, "page": screen["page"], "pages": screen["pages"], "tiles": screen["tiles"]}
         extra["starts"] = screen["starts"]
         extra["page_names"] = screen["page_names"]
+        if unconfirmed:
+            extra["unconfirmed"] = True  # an assistant's: every re-show of it passes this on (HA-147)
         if "local" in screen:
             extra["local"] = screen["local"]
         if why := screen.get("why"):
@@ -1569,7 +1586,13 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             return await self.async_show_design(screen["design"], screen.get("page", 0), wait, previous, automatic)
         if screen.get("spec"):
             return await self.async_show_spec(
-                screen["spec"], screen.get("page", 0), wait=wait, previous=previous, file=file, automatic=automatic
+                screen["spec"],
+                screen.get("page", 0),
+                wait=wait,
+                previous=previous,
+                file=file,
+                automatic=automatic,
+                unconfirmed=bool(screen.get("unconfirmed")),
             )
         if not screen.get("document"):
             await self.async_clear()
@@ -1589,7 +1612,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     ) -> dict[str, Any] | None:
         """Show `document`, a stored screen's own or the written-out one, with what is known of who made it."""
         file, bindings, actions = screen.get("file"), screen.get("bindings") or {}, screen.get("actions") or {}
-        marks = {k: screen[k] for k in ("assistant", "stopped", "store", "controls", "runs") if k in screen}
+        marks = {k: screen[k] for k in (*_KEPT_MARKS, "store") if k in screen}
         state = screen.get("state") or {}
         if file and "assistant" not in marks:  # stored before its origin was: an assistant's as likely as the person's
             own = {k: b for k, b in bindings.items() if not templated(b)}
@@ -1684,6 +1707,44 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             automatic=automatic,
             refresh=refresh,
         )
+
+    @property
+    def unconfirmed(self) -> str | None:
+        """What a person confirms (HA-147): a digest of the unconfirmed screen that is up, so that a Keep meant for
+        another one does nothing; None: nothing to confirm."""
+        if not (screen := self.screen) or not screen.get("unconfirmed"):
+            return None
+        what = screen.get("spec") or [screen.get("source") or screen["document"], screen.get("actions")]
+        return digest(json.dumps(what, sort_keys=True))
+
+    async def async_confirm(self, seen: str) -> None:
+        """The person keeps the screen they saw as their own. Only the admin's websocket command comes here: no
+        service, entity, assistant tool or relay call does."""
+        if seen != self.unconfirmed:
+            raise messages.error("screen_changed")
+        self.screen.pop("unconfirmed")
+        await self._async_save()
+        self.async_update_listeners()
+
+    @property
+    def _unconfirmed(self) -> bool:
+        return bool(self.screen and self.screen.get("unconfirmed"))
+
+    def _unconfirmed_tap(self, verb: str) -> bool:
+        """Whether a tap comes from a screen an assistant or the website drew and the person has not confirmed
+        (`unconfirmed`, HA-147): none of their automations hears it. The buttons of an alert or an identify that is up
+        are Home Assistant's, unless that screen could be the one tapped: it names the verb or takes one from state."""
+        from .identify import IDENTIFIES, VERB as IDENTIFY_VERB  # here: identify imports this module
+
+        screen = self.screen or {}
+        if not screen.get("unconfirmed"):
+            return False
+        identify = self.hass.data.get(IDENTIFIES, {}).get(self.panel_id)
+        layered = self.overlay.verbs() if self.overlay is not None else set()
+        if identify is not None and identify.up:
+            layered.add(IDENTIFY_VERB)
+        drawn = declared_verbs(screen["document"]) if verb in layered else None
+        return drawn is None or verb in drawn
 
     def _marked(self, doc: dict[str, Any], extra: dict[str, Any], acting: set[str]) -> tuple[dict[str, Any], set[str]]:
         """A connected screen, or a studio's whose buttons still wait, with what does nothing dimmed, so that it shows
@@ -1823,6 +1884,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 file=self.file,
                 design=self.design,
                 automatic=True,
+                unconfirmed=self._unconfirmed,
             )
         )
 
@@ -1845,13 +1907,21 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             if self.screen.get("local"):
                 await self._async_turn(page)
                 return
-            await self.async_show_spec(spec, page, previous=previous, file=self.file, design=self.design)
+            await self.async_show_spec(
+                spec, page, previous=previous, file=self.file, design=self.design, unconfirmed=self._unconfirmed
+            )
             return
         if self.screen.get("local"):
             await self._async_turn(starts[int(target) % len(starts)])
             return
         await self.async_show_spec(
-            spec, 0, previous=previous, file=self.file, design=self.design, design_page=int(target) % len(starts)
+            spec,
+            0,
+            previous=previous,
+            file=self.file,
+            design=self.design,
+            design_page=int(target) % len(starts),
+            unconfirmed=self._unconfirmed,
         )
 
     @property

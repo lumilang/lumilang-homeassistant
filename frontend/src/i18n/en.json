@@ -855,7 +855,7 @@
   "cai.card": "Design with Claude, ChatGPT or any MCP assistant",
   "cai.intro": "Let your own assistant design a screen. It connects over MCP with a temporary link, and every picture it draws lands here, live on the panel's own renderer.",
   "cai.step.link": "Make an MCP link",
-  "cai.step.ask_body": "Say what the screen should show and for which panel. Each picture Home Assistant has checked appears here at once.",
+  "cai.step.ask_body": "Ask your assistant to change one of your screens, or to make a new one. Each change appears here at once.",
   "cai.prompt": "Design a screen for my {board} with the living room lights and the outside temperature.",
   "cai.copy_prompt": "Copy prompt",
   "cai.emulator": "The panel's preview",
@@ -1197,7 +1197,7 @@
   "link.add.chatgpt": "ChatGPT: turn on developer mode, open Connectors, add an MCP server and paste the address. Choose OAuth when it asks how to sign in; a trial link needs no sign-in.",
   "link.add.other": "Any other assistant: use the address as its MCP server URL over Streamable HTTP. It signs in with your LumiLang account; a trial link carries its own secret instead.",
   "cai.page": "Connect your own AI (MCP server)",
-  "cai.lead": "Your own assistant designs a screen over MCP, the way assistants talk to tools: it connects to the LumiLang MCP server at one fixed address, reads the entities you share, and changes nothing in your home. Every picture it draws lands here, live on the panel's own renderer.",
+  "cai.lead": "Your own assistant changes your screens over MCP, the way assistants talk to tools: it connects to the LumiLang MCP server at one fixed address, reads your home and your screens, and controls nothing. Every version appears here, live on the panel's own renderer, and nothing is saved until you say so.",
   "cai.lead_short": "Your assistant designs a screen for your panel, and you watch it live here.",
   "cai.about": "How does this work?",
   "cai.phase.start": "Connect an assistant to begin",
@@ -1285,6 +1285,8 @@
   "connect.filled_by_ha": "{n} of {total} connected by themselves",
   "connect.paste_open": "Connect a screen",
   "connect.open_file": "Connect {name}",
+  "panel.keep_screen": "Keep",
+  "panel.unconfirmed": "Put up by an assistant or the website: its buttons don't start your automations until you keep it.",
   "connect.open": "Connect",
   "connect.waiting": "{n, plural, one {# button waits for your OK: tap Connect.} other {# buttons wait for your OK: tap Connect.}}",
   "connect.idle": "{n, plural, one {# button is not connected: it is dimmed on the panel.} other {# buttons are not connected: they are dimmed on the panel.}}",
@@ -1400,5 +1402,10 @@
   "size.use": "Use this size",
   "size.copy": "Make a copy in this size",
   "size.on_panel": "{panels} shows this display and draws it on its own {size} px screen. For another size, make a copy.",
-  "size.button": "Screen size and type: {w} × {h}"
+  "size.button": "Screen size and type: {w} × {h}",
+  "path.reads": "It reads your home and your screens. It never controls anything, and nothing is saved until you say so. Text and values written into your screens are read as they are.",
+  "cai.prompt_edit": "Please edit screen “{name}” for me.",
+  "cai.asked": "Your assistant asks to save version {n} as “{name}”. Nothing is saved until you confirm.",
+  "cai.asked_review": "Review and save",
+  "cai.asked_no": "Don’t save"
 }

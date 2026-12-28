@@ -25,7 +25,7 @@ from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 import voluptuous as vol
 
-from . import assistant_document, catalog, controls, display as displays, messages, stamps, theme as looks
+from . import assistant_document, catalog, controls, display as displays, messages, screen_read, stamps, theme as looks
 from .assist_history import HISTORY, listed
 from .bindings import BindingSet, implied, numeric_keys, parse_bindings
 from .const import DOMAIN
@@ -45,6 +45,7 @@ class _Document:
 
     document: dict[str, Any]
     entry_state: dict[str, Any]
+    screen_ref: dict[str, Any] | None = None
 
     async def async_show(self, page: int = 0, design_page: int | None = None) -> None:
         async with self._writing:
@@ -62,11 +63,15 @@ class _Document:
             keys = state_keys(document)
         except (AttributeError, TypeError):  # a document the cloud drew but this Home Assistant cannot read
             keys = set()
+        source = await screen_read.source(self.hass, self.screen_ref)  # the edited screen's own
+        held = source["bindings"]
         follows = {**controls.shown_by(self.hass, document), **implied(self.hass, keys, numeric_keys(document))}
+        follows |= {k: b for k, b in held.items() if k in keys}
         live = parse_bindings(self.hass, follows)
         self._bindings = BindingSet(self.hass, live, self._bound_changed, (display.w, display.h))
-        self.state = {**self.entry_state, **self._bindings.async_start()}
+        self.state = {**source["state"], **self.entry_state, **self._bindings.async_start()}
         self.written, self.live_keys = document, {b.key for b in live}
+        self.own_state: set[str] = set(source["state"])  # the edited screen's own fixed values: linked, not missing
         self._emits = {e.verb: e for e in _emits_of(document)}
         drawn = getattr(self, "entry_theme", None)
         self._put(looks.message(None, "light") if display.paper else drawn, document)
@@ -93,7 +98,7 @@ class DocumentTry(_Document, TrySession):
     ) -> None:
         super().__init__(hass, {}, ref, None, send, **kw)
         self.document, self.entry_state = entry["document"], entry.get("state") or {}
-        self.entry_theme = entry.get("theme")
+        self.entry_theme, self.screen_ref = entry.get("theme"), entry.get("screen")
         self._tell = tell  # an event for the page: `status`, `ran`, `dead`, `ask`
         self._asked: dict[str, dict[str, Any]] = {}  # token -> the call a question waits on
 
@@ -110,7 +115,7 @@ class DocumentTry(_Document, TrySession):
             keys = state_keys(self.written) - written_keys(self.written) - {PAGE_KEY}
         except (AttributeError, TypeError):
             keys = set()
-        unbound = sorted(k for k in keys if k not in self.live_keys)
+        unbound = sorted(k for k in keys if k not in self.live_keys and k not in self.own_state)
         out = []
         for verb, e in sorted(self._emits.items()):
             if verb in PAGE_VERBS:
@@ -221,7 +226,7 @@ class DocumentPreview(_Document, PreviewSession):
     ) -> None:
         super().__init__(hass, panel, notify, spec={}, ref=panel.display.as_dict(), area_id=None, context=context)
         self.document, self.entry_state = entry["document"], entry.get("state") or {}
-        self.entry_theme = entry.get("theme")
+        self.entry_theme, self.screen_ref = entry.get("theme"), entry.get("screen")
 
     async def async_show(self, page: int = 0, design_page: int | None = None) -> None:
         self._touch()
@@ -289,6 +294,7 @@ async def _shown(
         document = parse_document(entry["document"])
         written = await async_write_out(hass, document)
         bound = implied(hass, state_keys(written), numeric_keys(written))  # as the panel would be sent them
+        bound |= (await screen_read.source(hass, entry.get("screen")))["bindings"]
         side = {"state": entry.get("state") or {}, "bindings": bound}
         why = await hass.async_add_executor_job(assistant_document.refusal, written, side)
     except (LumiLangError, AttributeError, TypeError) as err:  # what cannot be read cannot be judged either
@@ -537,7 +543,17 @@ async def ws_save(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     connection.send_result(msg["id"], {"entry_id": saved["id"]})
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{T}/save_dismiss", vol.Required("entry_id"): str})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_save_dismiss(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The person answered an assistant's save request with no (HA-149)."""
+    await hass.data[HISTORY].async_save_answered(msg["entry_id"])
+    connection.send_result(msg["id"])
+
+
 @callback
 def async_setup(hass: HomeAssistant) -> None:
-    for command in (ws_list, ws_subscribe, ws_get, ws_delete, ws_try, ws_try_confirm, ws_preview, ws_check, ws_save):
+    commands = (ws_list, ws_subscribe, ws_get, ws_delete, ws_try, ws_try_confirm, ws_preview, ws_check, ws_save)
+    for command in (*commands, ws_save_dismiss):
         websocket_api.async_register_command(hass, command)

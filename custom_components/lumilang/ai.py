@@ -607,10 +607,10 @@ class ApplyScreen(_Tool):
         screen = await _checked(hass, args, ctx)
         panel, before = screen.panel, screen.panel.screen
         if screen.spec is not None:
-            report = await panel.async_show_spec(screen.spec, 0, wait=True, design_page=args["page"])
+            report = await panel.async_show_spec(screen.spec, 0, wait=True, design_page=args["page"], unconfirmed=True)
         else:
             show = (args["document"], args.get("bindings"), args.get("state"), args.get("actions"))
-            report = await panel.async_show(*show, wait=True)
+            report = await panel.async_show(*show, wait=True, extra={"unconfirmed": True})
         await panel.async_mark_ai(before)
         out: dict[str, Any] = {"report": report, **({"skipped": screen.skipped} if screen.skipped else {})}
         return out | ({"dead_controls": screen.dead, "hint": DEAD_HINT} if screen.dead else {})

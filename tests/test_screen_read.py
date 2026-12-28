@@ -1,0 +1,162 @@
+"""HA-146, HA-148, HA-149: the assistant reads the home and its screens by name, and asks a person to save."""
+
+# ruff: noqa: F811  # the fixtures are imported by name, then taken as arguments
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from custom_components.lumilang import relay_protocol as proto
+from custom_components.lumilang.assist_history import HISTORY
+from custom_components.lumilang.designs import DESIGNS
+from custom_components.lumilang.files import FILES
+from custom_components.lumilang.lumilang import state_keys
+
+from .conftest import published
+from .test_claim import C
+from .test_controls import calls, home, press, screen  # noqa: F401
+from .test_relay import SHOT, T, cloud, ok, ws  # noqa: F401 - the fixtures
+
+A = "lumilang/assist"
+ALL = {"all": True}
+
+
+async def connect(ws, consent=ALL) -> str:
+    shown = await ok(ws, type=f"{T}/preview", consent=consent)
+    made = await ok(ws, type=f"{T}/create", kind="trial", accepted=shown["sha"], consent=shown["consent"])
+    return made["link_id"]
+
+
+async def read(cloud, link: str, **args) -> dict:
+    got = await cloud.ask(proto.SCREENS_READ, link_id=link, **args)
+    assert got["ok"], got
+    return got["result"]
+
+
+def files(hass) -> dict[str, str]:
+    folder = hass.data[FILES].folder
+    return {p.name: p.read_text() for p in sorted(folder.glob("*"))} if folder.exists() else {}
+
+
+@pytest.fixture
+async def design(hass, home):
+    spec = {"pages": [{"tiles": [{"entity": "light.sofa"}, {"entity": "lock.front_1"}]}]}
+    return await hass.data[DESIGNS].async_create({"name": "Living Room", "board": "dlc35010r", "spec": spec})
+
+
+async def test_everything_is_read_without_picking_and_gives_no_control(ws, hass, cloud, home):
+    hass.states.async_set("person.anna", "home", {"latitude": 1.5, "longitude": 2.5, "friendly_name": "Anna"})
+    link = await connect(ws)
+    got = (await cloud.ask(proto.BINDINGS_LIST, link_id=link))["result"]
+    listed = {e["entity_id"]: e for e in got["entities"]}
+    assert {"lock.front_1", "cover.garage_1", "person.anna"} <= set(listed) and got["safety"] == {}
+    assert "1.5" not in json.dumps(listed["person.anna"])  # where people are is not part of it
+    hass.states.async_set("sensor.added_later", "1")
+    got = (await cloud.ask(proto.BINDINGS_LIST, link_id=link))["result"]
+    assert "sensor.added_later" in {e["entity_id"] for e in got["entities"]}
+
+
+@pytest.mark.parametrize("asked", ["Living Room", "living-room", "LIVING  ROOM"])
+async def test_a_design_is_read_by_its_name_as_a_person_says_it(ws, cloud, design, asked):
+    got = await read(cloud, await connect(ws), name=asked)
+    assert got["name"] == "Living Room" and got["kind"] == "design" and got["documents"]
+    assert "lock.front_1" in json.dumps(got["shows"])
+    assert "actions" not in got and "lock.unlock" not in json.dumps(got)  # what a tap runs is not read
+
+
+async def test_the_names_are_listed_and_an_unknown_one_says_which_there_are(ws, cloud, design):
+    link = await connect(ws)
+    assert [s["name"] for s in (await read(cloud, link))["screens"]] == ["Living Room"]
+    got = await read(cloud, link, name="abc")
+    assert got["problem"] == "screen_unknown" and [s["name"] for s in got["screens"]] == ["Living Room"]
+
+
+async def test_a_panels_name_stands_for_what_it_shows(ws, hass, cloud, panel_entry, design):
+    await panel_entry.runtime_data.async_show_design(design["id"])
+    link = await connect(ws)
+    (row,) = (await read(cloud, link))["screens"]
+    assert (await read(cloud, link, name=row["panels"][0]))["name"] == "Living Room"
+
+
+async def test_a_connection_made_with_a_picked_list_reads_no_screen(ws, cloud, design):
+    link = await connect(ws, consent={"domains": ["light"]})
+    got = await cloud.ask(proto.SCREENS_READ, link_id=link, name="Living Room")
+    assert not got["ok"] and got["error"]["code"] == "reconnect_needed"
+
+
+async def test_no_call_of_the_cloud_writes_a_screen(ws, hass, cloud, design):
+    link = await connect(ws)
+    before, designs = files(hass), json.dumps(hass.data[DESIGNS].list())
+    got = await read(cloud, link, name="Living Room")
+    made = await cloud.ask(
+        proto.HISTORY_ADD, link_id=link, document=got["documents"][0], renderings=SHOT, save={"name": "Living Room"}
+    )
+    assert made["result"]["save_requested"] is True
+    for op in ("claim/apply", "claim.apply", "screens.save", "assist/save"):
+        assert not (await cloud.ask(op, link_id=link, claim_id="x", mode="replace"))["ok"]
+    assert files(hass) == before and json.dumps(hass.data[DESIGNS].list()) == designs
+
+
+async def test_an_edit_shows_the_homes_values_and_waits_for_the_persons_yes(
+    ws, hass, hass_ws_client, cloud, panel_entry, mqtt_mock, design
+):
+    link = await connect(ws)
+    document = (await read(cloud, link, name="Living Room"))["documents"][0]
+    added = await cloud.ask(proto.HISTORY_ADD, link_id=link, document=document, renderings=SHOT, save={})
+    entry = hass.data[HISTORY].get(added["result"]["entry_id"])
+    assert entry["screen"]["name"] == "Living Room" and entry["save_request"]["name"] == "Living Room"
+    assert not [f for f in added["result"]["findings"] if f["id"] == "unbound"]  # the design's own bindings hold
+    viewer = await hass_ws_client(hass)
+    await ok(viewer, type=f"{A}/preview", entry_id=entry["id"], panel_id="disp-b2", confirm_errors=True)
+    await hass.async_block_till_done()
+    sent = json.loads(published(mqtt_mock, "dn/lumilang/state")[-1][0])
+    assert any(k in sent and sent[k] not in (None, "") for k in state_keys(document))
+    await viewer.close()
+
+    review = await ok(ws, type=f"{C}/review", entry_id=entry["id"])
+    assert review["name"] == "living-room"
+    assert "linked to no device" not in json.dumps(review["pads"])  # the design's own values are linked
+    made = await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="new", name=review["name"])
+    side = hass.data[FILES].screens[made["files"][0]["file"]].sidecar
+    assert side["bindings"] and "save_request" not in entry and "lock.unlock" in json.dumps(side["actions"])
+
+    # the design and the screen saved from it share a name: the saved one is the newer, and the name means it
+    link = await connect(ws)
+    again = await read(cloud, link, name="living room")
+    assert again["kind"] == "file" and again["documents"]
+    # once the design has changed since, neither is guessed
+    kept = hass.data[DESIGNS].get(design["id"])
+    await hass.data[DESIGNS].async_update(design["id"], {**kept, "name": kept["name"], "title": "New"}, kept["rev"])
+    again = await read(cloud, link, name="living room")
+    assert again["problem"] == "screen_ambiguous" and [s["kind"] for s in again["screens"]] == ["file", "design"]
+
+
+async def test_a_kept_screen_is_edited_in_place(ws, hass, cloud, home):
+    link = await connect(ws)
+    first = screen(press("light.sofa.toggle"))
+    entry = (await cloud.ask(proto.HISTORY_ADD, link_id=link, document=first, renderings=SHOT))["result"]
+    review = await ok(ws, type=f"{C}/review", entry_id=entry["entry_id"])
+    made = await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="new", name="abc")
+    file = made["files"][0]["file"]
+    got = await read(cloud, link, name="abc")
+    edited = got["documents"][0]
+    edited["root"]["children"].append(press("light.lamp.toggle", "c"))
+    added = await cloud.ask(proto.HISTORY_ADD, link_id=link, document=edited, renderings=SHOT, save={})
+    before = files(hass)
+    review = await ok(ws, type=f"{C}/review", entry_id=added["result"]["entry_id"])
+    assert review["name"] == "abc" and review["existing"] == ["abc"] and files(hass) == before
+    await ok(ws, type=f"{C}/apply", claim_id=review["claim_id"], mode="replace", name="abc")
+    assert "light.lamp.toggle" in hass.data[FILES].screens[file].sidecar["claim"]["controls"]
+
+
+async def test_the_person_can_say_no(ws, hass, cloud, home):
+    link = await connect(ws)
+    added = await cloud.ask(
+        proto.HISTORY_ADD, link_id=link, document=screen(press("light.sofa.toggle")), renderings=SHOT, save={}
+    )
+    entry = hass.data[HISTORY].get(added["result"]["entry_id"])
+    before = files(hass)
+    await ok(ws, type=f"{A}/save_dismiss", entry_id=entry["id"])
+    assert "save_request" not in entry and files(hass) == before

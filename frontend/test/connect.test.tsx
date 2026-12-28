@@ -38,7 +38,7 @@ describe("Connect your own AI", () => {
   it("waits with one path: the address, one action, one consent line, everything else under More options, and the game", async () => {
     const { api } = mount();
     expect(((await screen.findByLabelText("MCP server address")) as HTMLInputElement).value).toBe("https://mcp.example/mcp");
-    const signIn = await screen.findByText("Sign in to LumiLang");
+    const signIn = await screen.findByText("Sign in and connect");
     // Not signed in: the one action on the page is signing in; connecting and the help per assistant come later.
     expect(screen.queryByText("Connect my assistant")).toBeNull();
     expect(screen.queryByRole("tab")).toBeNull();
@@ -63,7 +63,7 @@ describe("Connect your own AI", () => {
     const connect = await screen.findByText("Connect my assistant");
     expect(connect.closest("details")).toBeNull();
     expect(await screen.findByText(/It sees 4 entities you share and changes nothing/)).toBeTruthy();  // the consent, by the button
-    expect(screen.queryByText("Sign in to LumiLang")).toBeNull();
+    expect(screen.queryByText("Sign in and connect")).toBeNull();
     cleanup();
     const until = Date.now() / 1000 + 600;
     mount(status({ signed_in: signed, account_state: "signed_in", assistants: [link({ kind: "account", expires_at: until })] }));
@@ -77,7 +77,7 @@ describe("Connect your own AI", () => {
     cleanup();
     mount(status({ signed_in: signed, account_state: "signed_in", assistants: [link({ kind: "account", name: "Claude", first_seen: Date.now() / 1000 })] }));
     expect(await screen.findByText("Connected with Claude.")).toBeTruthy();
-    expect(screen.getByText(/Say what the screen should show/)).toBeTruthy();  // what to ask, only now
+    expect(screen.getByText(/Ask your assistant to change one of your screens/)).toBeTruthy();  // what to ask, only now
     expect(screen.queryByText(/Add the address above/)).toBeNull();
     expect(api).toBeTruthy();
   });
@@ -86,8 +86,8 @@ describe("Connect your own AI", () => {
     mount();
     const address = await screen.findByLabelText("MCP server address");
     const after = (el: Element) => address.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING;
-    expect(after(screen.getByText(/Your own assistant designs a screen over MCP/))).toBeTruthy();
-    expect(after(screen.getByText("Sign in to LumiLang"))).toBeTruthy();
+    expect(after(screen.getByText(/Your own assistant changes your screens over MCP/))).toBeTruthy();
+    expect(after(screen.getByText("Sign in and connect"))).toBeTruthy();
     expect(after(document.querySelector(".cai-emu")!)).toBeTruthy();
     expect(screen.getAllByLabelText("MCP server address").length).toBe(1);
   });
@@ -138,7 +138,7 @@ describe("Connect your own AI", () => {
     });
     const { api, push } = mount(status({ signed_in: { entry_id: "e", name: "Ada", state: "signed_in" } }), FALLBACK_BOARDS, { linkPreview });
     const lock = () => screen.getByLabelText(/lock \(2\)/) as HTMLInputElement;
-    const connect = () => screen.getByText(/Connect (my|another) assistant/).closest("button") as HTMLButtonElement;
+    const connect = () => screen.getByText("Make a trial link").closest("button") as HTMLButtonElement; // the boxes are the trial link's
     await screen.findByLabelText(/lock \(2\)/);
     const before = connect();
     fireEvent.click(lock());
@@ -151,6 +151,24 @@ describe("Connect your own AI", () => {
     fireEvent.click(connect());
     await waitFor(() => expect(api.linkCreate).toHaveBeenCalled());
     expect(api.linkCreate.mock.calls[0].slice(1, 3)).toEqual([{ ...usual, safety: [] }, "locks: 0"]);
+  });
+
+  it("names one of this home's screens in the prompt, so it can be pasted as it is (HA-148)", async () => {
+    const shown = status({ signed_in: { entry_id: "e", name: "Ada", state: "signed_in" }, assistants: [link({ kind: "account", name: "Claude", first_seen: 1 })] });
+    mount(shown, FALLBACK_BOARDS, { listDesigns: vi.fn(async () => [{ id: "d", name: "abc" }]), listScreens: vi.fn(async () => []) });
+    expect(await screen.findByText("Please edit screen “abc” for me.")).toBeTruthy();
+  });
+
+  it("shows an assistant's save request, opens the review, and takes a no (HA-149)", async () => {
+    const assistSaveDismiss = vi.fn(async () => {});
+    const claimReview = vi.fn(() => new Promise(() => {}));
+    const { push } = mount(status(), FALLBACK_BOARDS, { assistSaveDismiss, claimReview });
+    await push([entry({ id: "a", save_request: { name: "abc", at: "2026-10-10T10:00:00+00:00" } })]);
+    expect(await screen.findByText(/asks to save version 1 as “abc”. Nothing is saved until you confirm/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Don’t save"));
+    expect(assistSaveDismiss).toHaveBeenCalledWith("a");
+    fireEvent.click(screen.getByText("Review and save"));
+    await waitFor(() => expect(claimReview).toHaveBeenCalledWith({ entry_id: "a" }));
   });
 
   it("opens the Connection card with versions there and no assistant, and keeps it open after a trial link", async () => {
@@ -172,7 +190,7 @@ describe("Connect your own AI", () => {
 
   it("turns into versions beside the glass when the first picture lands, and follows the newest", async () => {
     const { api, toast, push } = mount();
-    await screen.findByText("Sign in to LumiLang");
+    await screen.findByText("Sign in and connect");
     push([entry({ id: "a" })]);
     expect(await screen.findByText("Versions")).toBeTruthy();
     expect(toast).toHaveBeenCalledWith("Your assistant's first picture is here");
@@ -194,7 +212,7 @@ describe("Connect your own AI", () => {
 
   it("says how many older versions the history no longer lists, and nothing while it lists them all", async () => {
     const { push } = mount();
-    await screen.findByText("Sign in to LumiLang");
+    await screen.findByText("Sign in and connect");
     push([entry({ id: "a" })]);
     await screen.findAllByText("Version 1");
     expect(screen.queryByText(/no longer listed/)).toBeNull();
@@ -269,7 +287,7 @@ describe("Connect your own AI", () => {
 
   it("says a version has no picture, and lists the version's findings and the connection under the glass", async () => {
     const { api, push } = mount();
-    await screen.findByText("Sign in to LumiLang");
+    await screen.findByText("Sign in and connect");
     push([entry({ id: "b", warnings: 1, findings: [{ id: "x", path: "/", severity: "warning", message: "light.ghost: no such entity" }] }), entry({ id: "a", pictures: 0 })]);
     expect(await screen.findByText("No picture yet")).toBeTruthy();
     expect(api.assistGet).toHaveBeenCalledTimes(1); // only the version that has one is fetched
@@ -284,7 +302,7 @@ describe("Connect your own AI", () => {
   it("draws an e-paper version on paper and any other in the board's colours", async () => {
     const boards = [...FALLBACK_BOARDS, { id: "nm-epd-420", name: "EPD", w: 400, h: 300, dpi: 119, shape: "rect" as const, touch: false, color: "bwr", kind: "epaper" as const, nodes: 100, product: true }];
     const { push } = mount(undefined, boards);
-    await screen.findByText("Sign in to LumiLang");
+    await screen.findByText("Sign in and connect");
     push([entry({ id: "p", board: "nm-epd-420" })]);
     await screen.findByText("Versions");
     expect(document.querySelector(".cai-glass .glass")!.classList.contains("light")).toBe(true);

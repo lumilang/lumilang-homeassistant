@@ -710,6 +710,9 @@
     "no_ai_change": {
       "message": "This panel has no AI change to revert."
     },
+    "screen_changed": {
+      "message": "The panel shows another screen now. Look at it and keep it again."
+    },
     "no_panel_ids": {
       "message": "No panel is set up as {ids}."
     },
@@ -1293,7 +1296,9 @@
       "ask_position": "Set to {n}%",
       "ask_reaches": "Includes: {names}",
       "ask_remote": "Not now: this panel was operated from afar. Try again in a minute.",
-      "ask_outside": "This works only while the panel is in the home network."
+      "ask_outside": "This works only while the panel is in the home network.",
+      "save_asked_title": "Your assistant asks to save a screen",
+      "save_asked": "Your assistant asks to save its version as “{name}”. Nothing is saved until you confirm: [open LumiLang](/lumilang/ai)."
     }
   }
 }

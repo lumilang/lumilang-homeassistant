@@ -59,8 +59,18 @@ export function useIssueTitle(): (a: NonNullable<Panel["attention"]>[number]) =>
 
 /** One added panel: status, what it shows, and its actions (Home and the Panels page). */
 export function PanelRow({ p, designs, onChange, onRemove, onConnect, device }: { p: Panel; designs: Design[]; onChange: () => void; onRemove?: () => void; onConnect?: () => void; device?: boolean }) {
-  const { t, hass } = useApp();
+  const { t, hass, api, toast } = useApp();
   const lang = hass.locale?.language ?? hass.language;
+  const [keeping, setKeeping] = useState(false);
+  const keep = async () => {
+    setKeeping(true);
+    try {
+      await api.keepScreen!(p.panel_id, p.unconfirmed!);
+    } catch (e: any) {
+      toast(t("common.error", { reason: e?.message ?? String(e) }));
+    }
+    setKeeping(false);
+  };
   const design = p.file ? screenName(p.file) : designs.find((d) => d.id === p.design_id)?.name;
   const why = useIssueTitle();
   return (
@@ -74,11 +84,13 @@ export function PanelRow({ p, designs, onChange, onRemove, onConnect, device }: 
           <span aria-hidden="true">·</span>
           <span>{design ? t("panel.shows", { design }) : t("panel.shows_room")}</span>
         </span>
+        {p.unconfirmed && <span class="row warn" role="status">{t("panel.unconfirmed")}</span>}
         {!!p.connect?.waiting && <span class="row warn" role="status">{t("connect.waiting", { n: p.connect.waiting })}</span>}
         {!!p.connect?.idle && <span class="row warn" role="status">{t("connect.idle", { n: p.connect.idle })}</span>}
       </span>
       <span class="pacts">
         {p.status === "attention" && <a class="btn text" href="/config/repairs" target="_top">{t("panel.repairs")}</a>}
+        {p.unconfirmed && api.keepScreen && <button class="btn" disabled={keeping} onClick={keep}>{t("panel.keep_screen")}</button>}
         {onConnect && p.connect && <button class={`btn ${p.connect.waiting ? "" : "text"}`} onClick={onConnect}>{t("connect.open")}</button>}
         <button class="btn text" onClick={onChange}>{t("panel.change")}</button>
         <a class="btn text" href={`?mirror=${encodeURIComponent(p.panel_id)}`}>{t("panel.mirror")}</a>
