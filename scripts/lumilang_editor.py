@@ -22,17 +22,69 @@ PIN = VENDOR / "PIN.json"
 # What the editor's bundle reads (vite.editor.config.ts), as paths under lumilang-tools' packages/.
 FILES = [
     "lumilang-format/format.js",
-    *(f"lumilang-lsp/{n}.js" for n in "colour components expr hover inline locate lsp refs semantic tokens tree value xml".split()),
+    *(
+        f"lumilang-lsp/{n}.js"
+        for n in [
+            "colour",
+            "components",
+            "expr",
+            "hover",
+            "inline",
+            "locate",
+            "lsp",
+            "refs",
+            "semantic",
+            "tokens",
+            "tree",
+            "value",
+            "xml",
+        ]
+    ),
     *(
         f"lumilangcheck/{n}.js"
-        for n in "data.browser fixops fnumber fvalue hitshape icons looks lower lumiexpr lumilangcheck lumilangexpand "
-        "lumilanglib lumilangnames lumilangwalk lumilangwords paintonnode prune schemacheck specialise themecontract "
-        "touch unfence valuesyntax writtenfixes".split()
+        for n in [
+            "data.browser",
+            "fixops",
+            "fnumber",
+            "fvalue",
+            "hitshape",
+            "icons",
+            "looks",
+            "lower",
+            "lumiexpr",
+            "lumilangcheck",
+            "lumilangexpand",
+            "lumilanglib",
+            "lumilangnames",
+            "lumilangwalk",
+            "lumilangwords",
+            "paintonnode",
+            "prune",
+            "schemacheck",
+            "specialise",
+            "themecontract",
+            "touch",
+            "unfence",
+            "valuesyntax",
+            "writtenfixes",
+        ]
     ),
     *(
         f"lumilangcheck/{n}.json"
-        for n in "contract.schema globals kind-keys library.schema lumilang.schema motion old-form-exceptions route "
-        "theme-contract.schema theme-contract touch written-words".split()
+        for n in [
+            "contract.schema",
+            "globals",
+            "kind-keys",
+            "library.schema",
+            "lumilang.schema",
+            "motion",
+            "old-form-exceptions",
+            "route",
+            "theme-contract.schema",
+            "theme-contract",
+            "touch",
+            "written-words",
+        ]
     ),
 ]
 

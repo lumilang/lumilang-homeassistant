@@ -3,7 +3,9 @@
 import importlib.util
 from pathlib import Path
 
-SPEC = importlib.util.spec_from_file_location("lumilang_editor", Path(__file__).parents[1] / "scripts/lumilang_editor.py")
+SPEC = importlib.util.spec_from_file_location(
+    "lumilang_editor", Path(__file__).parents[1] / "scripts/lumilang_editor.py"
+)
 MOD = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MOD)
 
