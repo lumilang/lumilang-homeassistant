@@ -227,3 +227,18 @@ def test_glass_on_e_paper_has_no_backdrop_and_no_gradient_where_colour_keeps_bot
     assert not [n for n in _walk(paper) if n.get("id") == "wall" or n.get("type") == styles.GLOW_COMPONENT]
     assert not [c for c in paper["classes"].values() if "gradient-to" in c or "gradient-direction" in c]
     assert "wall" not in paper["classes"] and styles.GLOW_COMPONENT not in paper.get("components", {})
+
+
+def test_glass_glows_are_soft_lights_where_the_panel_draws_fills():
+    """@req HA-159"""
+    board = displays.BOARDS["dlc35010r"]
+    soft = replace(board, caps=frozenset({styles.SOFT_CAP}))
+    for display, is_soft in ((board, False), (soft, True)):
+        document = compile_spec({"tiles": ["light.a"], "look": "glass"}, display, CTX)["document"]
+        wall = document["root"]["children"][0]
+        assert [g["type"] for g in wall["children"]] == ["box" if is_soft else styles.GLOW_COMPONENT] * 3
+        assert (styles.GLOW_COMPONENT in (document.get("components") or {})) is not is_soft
+        assert document["classes"]["wall"].get("fill-dither", False) is is_soft
+        if is_soft:
+            assert {g["style"]["fill-glow"] for g in wall["children"]} == {100}
+        check_document(document)

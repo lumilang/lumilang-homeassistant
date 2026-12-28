@@ -7,6 +7,7 @@ import type { Json, Obj } from "./py";
 const S = (D as unknown as { styles: Obj }).styles;
 export const STANDARD: string = S.STANDARD;
 export const GLASS: string = S.GLASS;
+export const SOFT_CAP: string = S.SOFT_CAP;
 export const STYLES: string[] = S.STYLES;
 export const BACKDROP_NODES: number = S.BACKDROP_NODES;
 const WEIGHT: Record<string, number> = S.WEIGHT;
@@ -99,8 +100,8 @@ export function restyle(node: Json, rules: [Obj, Obj][]): Json {
 
 const clone = <V>(v: V): V => JSON.parse(JSON.stringify(v));
 
-/** styles.py `apply`: `doc` in `style`, `mode` the theme's; `asWhile`, the panel takes `while`; `flat` (e-paper): no backdrop, no gradient. Standard is `doc`. */
-export function apply(doc: Obj, style: string | null | undefined, mode: string, asWhile: boolean, flat = false): Obj {
+/** styles.py `apply`: `doc` in `style`, `mode` the theme's; `asWhile`, the panel takes `while`; `flat` (e-paper): no backdrop, no gradient; `soft`: Glass's glows as soft lights. Standard is `doc`. */
+export function apply(doc: Obj, style: string | null | undefined, mode: string, asWhile: boolean, flat = false, soft = false): Obj {
   style = style || STANDARD;
   if (style === STANDARD) return doc;
   const look = S.LOOKS[variant(style, mode)];
@@ -124,9 +125,9 @@ export function apply(doc: Obj, style: string | null | undefined, mode: string, 
   } else if (style === GLASS) {
     const { style: _bg, ...rest } = doc.root as Obj;
     const root = { ...rest, width: "100%", height: "100%", at: [50, 50] };
-    doc.root = { type: "box", width: "fill", height: "fill", padding: 0, children: [clone(look.backdrop), root] };
-    Object.assign(classes, clone(S.WALL_CLASSES));
-    doc.components = { ...(doc.components || {}), [S.GLOW_COMPONENT]: clone(S.GLOW_DEF) };
+    doc.root = { type: "box", width: "fill", height: "fill", padding: 0, children: [clone(soft ? look.soft_backdrop : look.backdrop), root] };
+    Object.assign(classes, clone(soft ? S.SOFT_WALL_CLASSES : S.WALL_CLASSES));
+    if (!soft) doc.components = { ...(doc.components || {}), [S.GLOW_COMPONENT]: clone(S.GLOW_DEF) };
   }
   return doc;
 }
