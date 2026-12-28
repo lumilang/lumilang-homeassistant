@@ -553,17 +553,45 @@ def test_s09i_the_clock_is_removed_from_an_imported_screen_and_can_be_put_back(s
 
 
 def test_e13_the_device_page_and_displays_lead_to_each_other(stack, ha, chrome, glass):  # noqa: F811
-    """HA-153: "Visit" on the panel's device page opens its row in Displays, and the row leads back."""
+    """HA-153: "Visit" on the panel's device page opens its page in Displays, and the page leads back."""
     device = next(p["device_id"] for p in ha.ws(type="lumilang/panels/list")["panels"] if p["panel_id"] == glass.id)
     page = _home(chrome, stack, f"/config/devices/device/{device}")
     try:
         page.get_by_role("link", name="Visit").click()
         page.wait_for_url(f"**/lumilang/panels/{glass.id}")
-        row = page.locator(".prow2[aria-current=true]", has_text=_name(ha, glass))
-        row.wait_for()
-        _shot(page, "e13-row")
-        row.get_by_role("link", name="Device settings").click()
+        page.get_by_role("heading", name=_name(ha, glass)).wait_for()
+        _shot(page, "e13-page")
+        page.get_by_role("link", name="Device settings").click()
         page.wait_for_url(f"**/config/devices/device/{device}")
+    finally:
+        page.context.close()
+
+
+def test_e15_what_every_panel_shares_is_set_in_displays(stack, ha, chrome, glass):  # noqa: F811
+    """HA-157: a setting for every panel is changed in Displays → Settings, and stays."""
+    page = _home(chrome, stack)
+    try:
+        page.get_by_role("button", name="Settings", exact=True).last.click()
+        store = page.get_by_role("region", name="Read a store")
+        store.get_by_role("textbox").fill("http://127.0.0.1:9")
+        store.get_by_role("button", name="Save").click()
+        page.get_by_text("Saved", exact=True).wait_for()
+        _shot(page, "e15-settings")
+        assert ha.ws(type="lumilang/settings/get")["store_url"] == "http://127.0.0.1:9"
+    finally:
+        ha.ws(type="lumilang/settings/set", store_url="")
+        page.context.close()
+
+
+def test_e16_a_panels_page_holds_its_settings(stack, ha, chrome, glass):  # noqa: F811
+    """HA-158: its picture, controls, model and look, name and room are on the panel's page."""
+    page = _home(chrome, stack, f"/lumilang/panels/{glass.id}")
+    try:
+        page.locator(".live lumilang-card canvas").wait_for()
+        page.get_by_role("slider", name="Brightness").wait_for()
+        page.get_by_role("region", name="Model and look").get_by_label("Panel model").wait_for()
+        assert page.get_by_role("region", name="Name and room").get_by_label("Name").input_value() == _name(ha, glass)
+        _shot(page, "e16-page")
     finally:
         page.context.close()
 

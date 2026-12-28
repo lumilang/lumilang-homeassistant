@@ -16,6 +16,7 @@ export interface HassEntityEntry {
   area_id?: string | null;
   hidden?: boolean;
   entity_category?: string | null;
+  translation_key?: string | null;
   /** The integration that made it. */
   platform?: string;
 }

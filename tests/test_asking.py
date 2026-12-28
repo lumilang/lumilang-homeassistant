@@ -385,9 +385,9 @@ def test_the_documentation_and_the_page_say_what_acts_without_a_question():
     assert (
         "Where it cannot see that, the tap acts at once" in readme and f"after {asking.ASK_FOR:.0f} seconds" in readme
     )
-    for language, said in (("en", "the tap acts at once unless you mark it"), ("de", "wirkt das Tippen sofort")):
-        page = json.loads((root / "translations" / f"{language}.json").read_text("utf-8"))["options"]["step"]["ask"]
-        assert said in page["description"]
+    pages = root.parent.parent / "frontend/src/i18n"
+    for language, said in (("en", "Nothing here removes a question"), ("de", "Keine Rückfrage wird hier entfernt")):
+        assert said in json.loads((pages / f"{language}.json").read_text("utf-8"))["settings.ask.help"]
 
 
 async def test_a_button_on_the_device_of_a_lock_asks(hass):
@@ -460,7 +460,7 @@ async def test_a_call_without_a_context_is_refused_alone(hass, mqtt_mock, panel_
     assert len(calls) == 1
 
 
-async def test_a_mark_adds_a_question_and_nothing_takes_one_away(hass, mqtt_mock, panel_entry):
+async def test_a_mark_adds_a_question_and_nothing_takes_one_away(hass, mqtt_mock, panel_entry, panel_ws):
     """@accept 5: a plain switch, marked in the options; a rename keeps the mark."""
     entry = er.async_get(hass).async_get_or_create("switch", "demo", "g", suggested_object_id="gate")
     hass.states.async_set("switch.gate", "off", {"friendly_name": "Gate relay"})
@@ -471,10 +471,7 @@ async def test_a_mark_adds_a_question_and_nothing_takes_one_away(hass, mqtt_mock
     assert len(calls) == 1 and not panel.asks.up
 
     async def choose(marked: list[str]) -> None:
-        flow = await hass.config_entries.options.async_init(panel_entry.entry_id)
-        flow = await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "ask"})
-        assert flow["step_id"] == "ask"
-        await hass.config_entries.options.async_configure(flow["flow_id"], {CONF_ASK: marked})
+        assert (await panel_ws("settings/set", ask=marked))["success"]
         await hass.async_block_till_done()
 
     await choose(["switch.gate"])

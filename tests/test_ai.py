@@ -330,12 +330,10 @@ async def test_apply_passes_a_value_template(hass, ai):
     assert out["report"]["t"] == "built"
 
 
-async def test_one_mcp_server_for_every_panel_set_in_any_panels_options(hass, ai, hass_storage):
-    for answer, want in (({CONF_LUMILANG_MCP: MCP}, MCP), ({}, None)):
-        result = await hass.config_entries.options.async_init(ai.entry_id)
-        result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "ai"})
-        result = await hass.config_entries.options.async_configure(result["flow_id"], answer)
-        assert result["type"] == "create_entry" and CONF_LUMILANG_MCP not in ai.options
+async def test_one_mcp_server_for_every_panel_set_in_the_settings(hass, ai, hass_storage, panel_ws):
+    for answer, want in ((MCP, MCP), ("", None)):
+        assert (await panel_ws("settings/set", ai_url=answer))["success"]
+        assert CONF_LUMILANG_MCP not in ai.options
         assert hass.data[SETTINGS].data.get(CONF_LUMILANG_MCP) == want
         assert hass_storage[f"{DOMAIN}.settings"]["data"].get(CONF_LUMILANG_MCP) == want
 
@@ -408,24 +406,20 @@ async def test_a_room_screen_leaves_out_what_is_not_exposed(hass, ai, mqtt_mock)
         await panel.async_try_show_spec(panel.screen["spec"], 0)
 
 
-async def test_the_agents_with_the_api_turned_on_are_named(hass, ai):
-    """How a person sees it is on: the options step and the diagnostics name each agent that offers the tools."""
+async def test_the_agents_with_the_api_turned_on_are_named(hass, ai, panel_ws):
+    """How a person sees it is on: the settings page and the diagnostics name each agent that offers the tools."""
     from homeassistant.config_entries import ConfigSubentryData
 
     from custom_components.lumilang.diagnostics import async_get_config_entry_diagnostics
 
-    result = await hass.config_entries.options.async_init(ai.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "ai"})
-    assert result["description_placeholders"]["agents"] == "-"
+    assert (await panel_ws("settings/get"))["result"]["agents"] == []
     agent = ConfigSubentryData(
         data={"llm_hass_api": ["assist", DOMAIN]}, subentry_type="conversation", title="Claude", unique_id=None
     )
     MockConfigEntry(domain="anthropic", title="Anthropic", subentries_data=[agent]).add_to_hass(hass)
     MockConfigEntry(domain="openai_conversation", title="GPT", options={"llm_hass_api": DOMAIN}).add_to_hass(hass)
     MockConfigEntry(domain="ollama", title="Local", options={"llm_hass_api": ["assist"]}).add_to_hass(hass)
-    result = await hass.config_entries.options.async_init(ai.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "ai"})
-    assert result["description_placeholders"]["agents"] == "Claude, GPT"
+    assert (await panel_ws("settings/get"))["result"]["agents"] == ["Claude", "GPT"]
     diagnostics = await async_get_config_entry_diagnostics(hass, ai)
     assert diagnostics["ai"] == {"agents": ["Claude", "GPT"], "lumilang_mcp": False}
 

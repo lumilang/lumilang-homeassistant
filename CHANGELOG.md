@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ## Unreleased
 
 ### Changed
+- Each panel has its own page in *Displays* (HA-158): a live view, what it shows with *Change…* and *Edit*, brightness, rotation and its other controls, model and look, name and room. The device page's *Visit* opens it. *Configure* keeps *Screen* and links to the page; *Panel model and look* moved there.
+- The settings for every panel moved from each panel's *Configure* to *Displays* → *Settings* (HA-157): ask every time, Design with Assist, your own AI, a store, the studio, the assistant identity and the board identification records. What you set stays.
 - A browser panel keeps one screen size (HA-155). A new one asks on first open and proposes the full screen of the device; a window of another size shows the screen scaled to fit instead of laying it out again. Browser panels you already have follow their window as before; choose *Screen size…* in the panel's ⋮ menu to fix a size.
 - *Add a display* offers your browser panels too.
 

@@ -36,6 +36,7 @@ from . import (
     fingerprint,
     frontend,
     health,
+    home_settings,
     install,
     library,
     link,
@@ -229,6 +230,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.services.async_register(DOMAIN, SERVICE_RELOAD_THEMES, reload_themes)
     health.async_setup(hass)
     websocket.async_setup(hass)
+    home_settings.async_setup(hass)
     card.async_setup(hass)
     draft.async_setup(hass)
     account.async_setup(hass)

@@ -119,21 +119,13 @@ async def _sent(hass, *ids: str) -> fingerprint.SetupData:
     return data
 
 
-async def test_delete_what_this_ha_sent_in_the_options(hass, mqtt_mock, panel_entry, service):
+async def test_delete_what_this_ha_sent_in_the_settings(hass, mqtt_mock, panel_entry, service, panel_ws):
     data = await _sent(hass, "s1", "s2")
-    result = await hass.config_entries.options.async_init(panel_entry.entry_id)
-    assert "setup_data" in result["menu_options"]
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "setup_data"})
-    assert result["data_schema"]({}) == {"delete": False}
-    assert result["description_placeholders"] == {"sent": "2", "undeleted": "0"}
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"delete": True})
-    assert result["step_id"] == "setup_data_deleted"
-    assert result["description_placeholders"]["result"] == "2 setup records this Home Assistant sent were deleted."
+    assert (await panel_ws("settings/get"))["result"]["records"] == {"sent": 2, "undeleted": 0}
+    assert (await panel_ws("settings/delete_records"))["result"]["deleted"] == 2
     assert sorted(service.deleted) == ["s1", "s2"]
     assert service.headers("/v1/identify/s2") == [{"Authorization": "Bearer k2"}]
     assert data.status() == {"sent": 0, "undeleted": 0}
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
-    assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
 async def test_a_record_the_service_could_not_delete_is_kept_and_deleted_later(
