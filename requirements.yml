@@ -1081,6 +1081,14 @@ requirements:
     projects: [ha]
     text: requirements/HA-172.md
 
+  - id: HA-173
+    title: "Design with AI (MCP) says in every state how to get designs, and how to add an assistant"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-80, HA-167]
+    text: requirements/HA-173.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next

@@ -12,6 +12,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - The game on the *Design with AI (MCP)* page is now *Scarf Hare*: a tap jumps a snow hare over stumps, boulders and firs.
 
 ### Added
+- *Design with AI (MCP)* says in every state what to do next (chat with your assistant; designs appear on the page), gives the steps to add the server to Claude, Claude Code, ChatGPT and GitHub Copilot from their own documentation, and offers requests to copy (HA-173). A version's actions are two buttons and a menu, and *Keep as a screen* is now *Keep as a design*.
 - *Designs* has *Design with AI (MCP)* at the top; its page says how to connect your assistant and what it can then do (HA-167).
 - *Designs* shows your LumiLang account at the top, beside the actions: connect it with one press, or see who is signed in and unlink (HA-163). *Store* sits in the page header, beside *Settings*.
 - The store has *Preview on*, to draw every design on one board (HA-164).
