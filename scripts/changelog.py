@@ -7,11 +7,11 @@ in a pull request, so two pull requests never write the same lines. <kind> is on
 The file holds the entry as it will read, a bullet (`- ...`, a longer one continues on lines indented by two spaces) or
 several; `none` holds one line saying why the change shows nothing to a person (a test, a CI step, a refactor).
 
-    python3 scripts/changelog.py check [--base REF]   # in CI: a visible change has its file, every file is well formed
+    python3 scripts/changelog.py check [--base REF]   # in CI: a visible change has its file, files well formed
     python3 scripts/changelog.py render               # the Unreleased section, as the release will write it
     python3 scripts/changelog.py release VERSION [--date YYYY-MM-DD]
                                                       # the release pull request: files -> CHANGELOG.md, files removed
-    python3 scripts/changelog.py check --release      # on a tag: manifest.json's version has its section, no file is left
+    python3 scripts/changelog.py check --release      # on a tag: manifest.json's version has a section, none left
     python3 scripts/changelog.py adopt --source REF --base REF --slug NAME
                                                       # a branch's own CHANGELOG.md lines -> files (scripts/take_main_in.sh)
 
@@ -31,7 +31,15 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 FRAGMENTS = "changelog.d"
-KINDS = ("action-required", "changed", "added", "deprecated", "removed", "fixed", "security")  # the order a release lists
+KINDS = (
+    "action-required",
+    "changed",
+    "added",
+    "deprecated",
+    "removed",
+    "fixed",
+    "security",
+)  # the order a release lists
 HEADINGS = {"action-required": "Action required", **{k: k.capitalize() for k in KINDS[1:]}}
 # What a person meets: the integration, the editor's source, the blueprints. A change under these needs its file.
 VISIBLE = ("custom_components/", "frontend/src/", "blueprints/")
@@ -48,7 +56,9 @@ def faults(path: Path) -> list[str]:
     """What is wrong with one file: its name, and that the text is bullets (or one line of reason for `none`)."""
     name = path.name
     if not NAME.match(name):
-        return [f"{FRAGMENTS}/{name}: the name is <slug>.<{'|'.join((*KINDS, 'none'))}>.md, the slug lower case with dashes"]
+        return [
+            f"{FRAGMENTS}/{name}: the name is <slug>.<{'|'.join((*KINDS, 'none'))}>.md, the slug lower case with dashes"
+        ]
     lines = path.read_text("utf-8").rstrip("\n").split("\n")
     if not lines or not lines[0].strip():
         return [f"{FRAGMENTS}/{name}: empty"]
@@ -108,13 +118,18 @@ def release(version: str, date: str, root: Path = ROOT) -> int:
 
 
 def adopt(source: str, base: str, slug: str, root: Path = ROOT) -> int:
-    """A branch written before the files: its CHANGELOG.md lines under `## Unreleased` become `changelog.d/<slug>.<kind>.md`.
+    """A branch written before the files: its lines under `## Unreleased` become `changelog.d/<slug>.<kind>.md`.
 
     `source` is the branch's commit and `base` the commit it started from (the merge base with main); a line outside
     Unreleased is named and left, for a person to place."""
     old = git("show", f"{base}:CHANGELOG.md", root=root).splitlines()
     new = git("show", f"{source}:CHANGELOG.md", root=root).splitlines()
-    added = {j for tag, _, _, j1, j2 in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes() if tag in ("insert", "replace") for j in range(j1, j2)}
+    added = {
+        j
+        for tag, _, _, j1, j2 in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes()
+        if tag in ("insert", "replace")
+        for j in range(j1, j2)
+    }
     release, kind, found, left = "", "", {}, []
     for number, line in enumerate(new):
         if line.startswith("## "):
@@ -129,7 +144,9 @@ def adopt(source: str, base: str, slug: str, root: Path = ROOT) -> int:
     for kind, lines in found.items():
         (root / FRAGMENTS).mkdir(exist_ok=True)
         (root / FRAGMENTS / f"{slug}.{kind}.md").write_text("\n".join(lines) + "\n", "utf-8")
-    print(f"{sum(map(len, found.values()))} line(s) moved to {FRAGMENTS}/{slug}.<kind>.md ({', '.join(found) or 'none'})")
+    print(
+        f"{sum(map(len, found.values()))} line(s) moved to {FRAGMENTS}/{slug}.<kind>.md ({', '.join(found) or 'none'})"
+    )
     for line in left:
         print(f"not under Unreleased, left for you to place: {line[:100]}")
     return 0
@@ -139,7 +156,9 @@ def check_release(root: Path = ROOT) -> int:
     version = json.loads((root / "custom_components/lumilang/manifest.json").read_text("utf-8"))["version"]
     bad = []
     if not re.search(rf"^## {re.escape(version)} ", (root / "CHANGELOG.md").read_text("utf-8"), re.M):
-        bad.append(f"CHANGELOG.md has no section for {version}, the version manifest.json holds: run scripts/changelog.py release")
+        bad.append(
+            f"CHANGELOG.md has no section for {version}, the version manifest.json holds: scripts/changelog.py release"
+        )
     bad += [f"{FRAGMENTS}/{p.name} is not in a release yet" for p in fragments(root)]
     print("\n".join(bad) or f"CHANGELOG.md has {version}, and {FRAGMENTS}/ is empty")
     return 1 if bad else 0
@@ -148,16 +167,28 @@ def check_release(root: Path = ROOT) -> int:
 def check(base: str, root: Path = ROOT) -> int:
     bad = [f for path in fragments(root) for f in faults(path)]
     merge_base = git("merge-base", base, "HEAD", root=root).strip()
-    changed = [line.split("\t") for line in git("diff", "--name-status", "--no-renames", f"{merge_base}...HEAD", root=root).splitlines()]
+    changed = [
+        line.split("\t")
+        for line in git("diff", "--name-status", "--no-renames", f"{merge_base}...HEAD", root=root).splitlines()
+    ]
     visible = [p for _, p in changed if p.startswith(VISIBLE)]
-    added = [p for status, p in changed if status == "A" and p.startswith(f"{FRAGMENTS}/") and not p.endswith("README.md")]
-    released = any(p == "CHANGELOG.md" for _, p in changed)  # the release pull request writes it from the files it removes
+    added = [
+        p for status, p in changed if status == "A" and p.startswith(f"{FRAGMENTS}/") and not p.endswith("README.md")
+    ]
+    released = any(
+        p == "CHANGELOG.md" for _, p in changed
+    )  # the release pull request writes it from the files it removes
     if visible and not added and not released:
         bad.append(
-            f"{visible[0]} changes what a person sees ({len(visible)} files), and the pull request adds no {FRAGMENTS}/<slug>.<kind>.md: "
+            f"{visible[0]} changes what a person sees ({len(visible)} files), and the pull request adds "
+            f"no {FRAGMENTS}/<slug>.<kind>.md: "
             f"write the entry there, or <slug>.none.md with the reason nothing shows (scripts/changelog.py)"
         )
-    print("\n".join(bad) or f"{len(added)} changelog file(s) added, {len(visible)} visible file(s) changed, all {len(fragments(root))} files well formed")
+    print(
+        "\n".join(bad)
+        or f"{len(added)} changelog file(s) added, {len(visible)} visible file(s) changed, "
+        f"all {len(fragments(root))} files well formed"
+    )
     return 1 if bad else 0
 
 

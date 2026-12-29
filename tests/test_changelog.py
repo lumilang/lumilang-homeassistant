@@ -1,4 +1,4 @@
-"""The changelog is one small file per pull request, written into CHANGELOG.md by the release (scripts/changelog.py)."""  # @req HA-98
+"""The changelog is a small file per pull request, written into CHANGELOG.md by the release."""  # @req HA-98
 
 from __future__ import annotations
 
@@ -19,7 +19,11 @@ LOG = "# Changelog\n\nFormat: Keep a Changelog.\n\n## 0.1.0 — 2026-01-01\n\n##
 
 
 def git(root: Path, *args: str) -> None:
-    subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.com", *args], check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+        check=True,
+        capture_output=True,
+    )
 
 
 @pytest.fixture
@@ -59,10 +63,21 @@ def test_a_change_nobody_sees_needs_none_or_nothing(repo):
 
 
 def test_a_file_that_is_not_an_entry_is_refused(repo, capsys):
-    commit(repo, **{"changelog.d__Bad Name.md": "- x\n", "changelog.d__no-bullet.fixed.md": "x\n", "changelog.d__why.none.md": "a\nb\n"})
+    commit(
+        repo,
+        **{
+            "changelog.d__Bad Name.md": "- x\n",
+            "changelog.d__no-bullet.fixed.md": "x\n",
+            "changelog.d__why.none.md": "a\nb\n",
+        },
+    )
     assert changelog.check("main", repo) == 1
     out = capsys.readouterr().out
-    assert "Bad Name.md: the name is" in out and "no-bullet.fixed.md: starts with `- `" in out and "why.none.md: one line" in out
+    assert (
+        "Bad Name.md: the name is" in out
+        and "no-bullet.fixed.md: starts with `- `" in out
+        and "why.none.md: one line" in out
+    )
 
 
 def test_the_release_writes_the_files_in_order_and_removes_them(repo):
@@ -78,7 +93,11 @@ def test_the_release_writes_the_files_in_order_and_removes_them(repo):
     )
     assert changelog.release("0.2.0", "2026-02-02", repo) == 0
     text = (repo / "CHANGELOG.md").read_text()
-    assert text.startswith("# Changelog\n\nFormat: Keep a Changelog.\n\n## 0.2.0 — 2026-02-02\n\n### Action required\n- Do this first.\n\n### Added\n- Added a.\n- Added c.\n\n### Fixed\n- Fixed b,\n  on two lines.\n\n## 0.1.0")
+    assert text.startswith(
+        "# Changelog\n\nFormat: Keep a Changelog.\n\n## 0.2.0 — 2026-02-02\n\n"
+        "### Action required\n- Do this first.\n\n### Added\n- Added a.\n- Added c.\n\n"
+        "### Fixed\n- Fixed b,\n  on two lines.\n\n## 0.1.0"
+    )
     assert "CI only" not in text and sorted(p.name for p in (repo / "changelog.d").iterdir()) == ["README.md"]
     assert changelog.check_release(repo) == 0  # the manifest says 0.2.0
     commit(repo, **{"changelog.d__f.fixed.md": "- later\n"})
