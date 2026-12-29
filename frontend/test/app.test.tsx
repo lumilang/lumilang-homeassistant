@@ -1410,6 +1410,19 @@ describe("the editor", () => {
     await waitFor(() => expect(removePanel).toHaveBeenCalledWith("p2"));
   });
 
+  it("offers Design with AI (MCP) once, above everything else, only where the integration connects assistants (HA-167)", async () => {
+    render(<Harness api={{ ...mockApi({ designs: [kitchen] }), linkStatus: async () => ({ address: "https://cloud.example/mcp", state: "online", assistants: [] }) as any }} hass={fakeHass()} />);
+    const button = await screen.findByRole("button", { name: "Design with AI (MCP)" });
+    expect(screen.getAllByRole("button", { name: "Design with AI (MCP)" })).toHaveLength(1);
+    expect(button.compareDocumentPosition(screen.getByRole("heading", { name: "Designs", level: 2 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(button);
+    expect(await screen.findByRole("heading", { name: "Design with AI (MCP)", level: 1 })).toBeTruthy();
+    cleanup();
+    render(<Harness api={{ ...mockApi({ designs: [kitchen] }), linkStatus: undefined }} hass={fakeHass()} />);
+    await screen.findByRole("heading", { name: "Designs", level: 2 });
+    expect(screen.queryByRole("button", { name: "Design with AI (MCP)" })).toBeNull();
+  });
+
   it("shows blocked and gone panels under the first run's empty state too (HA-162)", async () => {
     const found: FoundPanel[] = [{ panel_id: "lab-x", via: "ha_mqtt", state: "waiting", ignored: false, heard: false }];
     render(<Harness api={mockApi({ found })} hass={fakeHass()} />);

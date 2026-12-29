@@ -43,7 +43,7 @@ const api = mockApi({
 });
 
 const account = q.get("account");
-if (account && !q.has("ai")) {
+if (account) {
   api.account = async () => (account === "none" ? null : { entry_id: "acc", name: "Alex", state: account === "lapsed" ? "signed_out" : "signed_in" });
   api.accountSignIn = async () => ({ state: "done" });
   api.unlinkAccount = async () => {};

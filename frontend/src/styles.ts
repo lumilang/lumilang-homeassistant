@@ -92,6 +92,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .hero .acts { display: flex; gap: 8px; flex-wrap: wrap; }
 /* Cards of one width, each the whole glass scaled to fit (thumbScale), two to a row on a phone. */
 .sect-head { gap: 8px; margin: 4px 0 12px; flex-wrap: wrap; }
+.ai-top { display: flex; justify-content: flex-end; margin-bottom: 16px; }
 .grid-d { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, calc(50% - 6px)), 1fr)); align-items: start; gap: 12px; margin-bottom: 28px; }
 .grid-d > .dcard, .grid-d > .dnew { min-width: 0; }
 .dcard { overflow: hidden; display: flex; flex-direction: column; text-align: left; padding: 0; position: relative; transition: border-color .15s, box-shadow .15s; }
@@ -104,7 +105,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .dmeta .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .dmeta b { font-size: 16px; font-weight: 500; }
 .dcard .more { position: absolute; right: 4px; top: 4px; background: color-mix(in srgb, var(--card-background-color) 85%, transparent); }
-@media (max-width: 600px) { .dmeta { padding: 8px 10px 10px; } .dmeta b { font-size: 14px; } .sect-head > h2 { flex-basis: 100%; } }
+@media (max-width: 600px) { .dmeta { padding: 8px 10px 10px; } .dmeta b { font-size: 14px; } .sect-head > h2 { flex-basis: 100%; } .ai-top .btn { flex: 1; justify-content: center; } }
 .dnew { border-style: dashed; display: grid; place-items: center; align-content: center; min-height: 250px; color: var(--primary-color); font-weight: 500; gap: 8px; background: none; cursor: pointer; }
 .dnew:hover { background: var(--df-sel); }
 .plist .prow2 { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--divider-color); }
@@ -538,7 +539,8 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 ul.plain { list-style: none; margin: 0; padding: 0; }
 .cai { max-width: 1280px; }
 .cai h3 { margin: 0 0 8px; font-size: 16px; font-weight: 500; }
-.cai-lead { margin: 0 0 20px; font-size: 16px; line-height: 1.55; max-width: 58ch; }
+.cai-h { margin: 0 0 6px; font-size: 16px; font-weight: 500; }
+.cai-how { margin: 0 0 20px; padding-left: 20px; line-height: 1.5; max-width: 58ch; }
 .cai-wait, .cai-split { display: grid; gap: 32px; align-items: start; }
 .cai-wait { grid-template-columns: minmax(320px, 1fr) minmax(0, 1.15fr); }
 .cai-split { grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 24px; }
@@ -560,10 +562,8 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .link-change { color: var(--primary-color); font-weight: 500; white-space: nowrap; }
 .link-path .link-more > * + * { margin-top: 12px; }
 .link-path h4 { margin: 0 0 4px; font-size: 14px; font-weight: 500; }
-.cai-help summary, .cai-about summary { cursor: pointer; color: var(--primary-color); font-size: 13px; font-weight: 500; padding: 2px 0; }
+.cai-help summary { cursor: pointer; color: var(--primary-color); font-size: 13px; font-weight: 500; padding: 2px 0; }
 .cai-help[open] { width: 100%; }
-.cai-about { margin-top: 24px; }
-.cai-about p { line-height: 1.5; }
 .cai .link-panel .acts { display: flex; gap: 8px; margin: 4px 0 8px; }
 .cai .link-panel .btn:not(.text) { height: 40px; padding: 0 20px; }
 /* The MCP server address leads the page; a trial link's address stays the smaller one. */

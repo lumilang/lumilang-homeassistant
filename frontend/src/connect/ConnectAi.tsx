@@ -229,9 +229,12 @@ export function ConnectAi() {
         {status && <div class="card cai-address"><McpAddress address={status.address} /></div>}
         <div class="cai-wait">
           <section class="cai-steps">
-            <p class="cai-lead">{t("cai.lead_short")}</p>
+            {/* Plain words first (HA-167): how to connect, and what the assistant can then do. */}
+            <h2 class="cai-h">{t("cai.how")}</h2>
+            <ol class="cai-how">{(["account", "address", "ask"] as const).map((k) => <li>{t(`cai.how.${k}`)}</li>)}</ol>
+            <h2 class="cai-h">{t("cai.can")}</h2>
+            <ul class="cai-how">{(["design", "home", "show", "keep"] as const).map((k) => <li>{t(`cai.can.${k}`)}</li>)}</ul>
             {path}
-            <details class="cai-about"><summary>{t("cai.about")}</summary><p class="muted">{t("cai.lead")}</p></details>
           </section>
           <section class="cai-emu" ref={emu} aria-label={t("cai.emulator")}>
             {glass(game, waitBoard)}

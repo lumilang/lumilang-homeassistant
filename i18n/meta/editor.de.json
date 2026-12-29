@@ -6087,16 +6087,10 @@
     "date": "2026-12-26"
   },
   "cai.page": {
-    "sha": "0f9fcf2f9019",
+    "sha": "d927d66926bc",
     "review": "machine",
-    "by": "claude-opus-5-6",
-    "date": "2026-12-26"
-  },
-  "cai.lead": {
-    "sha": "c194a2451edf",
-    "review": "machine",
-    "by": "claude-opus-5-6",
-    "date": "2026-12-26"
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-29"
   },
   "cai.phase.start": {
     "sha": "072fbf507dfb",
@@ -6528,15 +6522,59 @@
     "review": "machine",
     "by": "agent"
   },
-  "cai.lead_short": {
-    "sha": "b5a5046b7448",
+  "cai.how": {
+    "sha": "2198ec8ff357",
     "review": "machine",
-    "by": "agent"
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-29"
   },
-  "cai.about": {
-    "sha": "6cae34c8db7e",
+  "cai.how.account": {
+    "sha": "54fea7147e96",
     "review": "machine",
-    "by": "agent"
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-29"
+  },
+  "cai.how.address": {
+    "sha": "66bb5661aad2",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-29"
+  },
+  "cai.how.ask": {
+    "sha": "28d80c8536f2",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-29"
+  },
+  "cai.can": {
+    "sha": "f66da78075ee",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-29"
+  },
+  "cai.can.design": {
+    "sha": "1eaedea0ee78",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-29"
+  },
+  "cai.can.home": {
+    "sha": "f5c75499c85e",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-29"
+  },
+  "cai.can.show": {
+    "sha": "0358e05d64d6",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-29"
+  },
+  "cai.can.keep": {
+    "sha": "52294f6b6aed",
+    "review": "machine",
+    "by": "claude-sonnet-5-6",
+    "date": "2026-12-29"
   },
   "path.sign_in": {
     "sha": "91a05e3eafa6",
