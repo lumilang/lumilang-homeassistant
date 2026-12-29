@@ -14,29 +14,28 @@ export function withScreenPage(pages: Page[], page: Page): Page[] {
   return pages.some((p) => p.tiles.length) ? [...pages, page] : [page];
 }
 
-/** Where the tiles the selected one belongs to are: the page and the first and last tile of the run of tiles made from the
- * same drawn screen around tile `i` of page `page`. The same saved screen can stand on several pages, or twice on one, so
- * the place is the selection's, never the first page that holds the drawn screen. */
-export function whereMade(pages: Page[], from: string, page: number, i: number): { page: number; first: number; last: number } | null {
+/** Where the selected drawing's tiles are: the page it stands on and the place of the first tile on it made from the same
+ * drawn screen. The same saved screen can be added more than once, each time as a page of its own, so the place is the
+ * selection's page and never the first page that holds the drawn screen. */
+export function whereMade(pages: Page[], from: string, page: number, i: number): { page: number; at: number } | null {
   const tiles = pages[page]?.tiles;
   if (!tiles || madeOf(tiles[i]) !== from) return null;
-  let first = i, last = i;
-  while (first > 0 && madeOf(tiles[first - 1]) === from && sameMake(tiles[first - 1], tiles[i])) first--;
-  while (last < tiles.length - 1 && madeOf(tiles[last + 1]) === from && sameMake(tiles[last + 1], tiles[i])) last++;
-  return { page, first, last };
+  return { page, at: tiles.findIndex((t) => madeOf(t) === from) };
 }
-const sameMake = (a: Tile, b: Tile): boolean => a.made?.at === b.made?.at;
 
-/** The pages with the selected drawing's tiles (see `whereMade`) taken out and the new ones (`next`'s) put where the first
- * was. What the person set on the first drawing, its name, size and cell, stays; every other tile and page stays as it is. */
+/** The pages with the tiles of the selected drawing's screen taken out of its page and the new ones (`next`'s) put where
+ * the first was. What the person set on the selected drawing, its name, size and cell, stays; every other tile of that page
+ * and every other page stays as it is, also another page made from the same drawn screen. */
 export function changedPage(pages: Page[], from: string, next: Page, page: number, i: number): Page[] {
   const where = whereMade(pages, from, page, i);
   if (!where) return pages;
   return pages.map((p, n) => {
     if (n !== where.page) return p;
-    const old = p.tiles[where.first];
+    const old = p.tiles[i];
     const keep = (t: Tile): Tile => (t.tile === "lumilang" && old.tile === "lumilang"
       ? { ...t, ...(old.name ? { name: old.name } : {}), ...(old.at ? { at: old.at } : {}), ...(old.size ? { size: old.size } : {}) } : t);
-    return { ...p, tiles: [...p.tiles.slice(0, where.first), ...next.tiles.map(keep), ...p.tiles.slice(where.last + 1)] };
+    const rest = p.tiles.filter((t) => madeOf(t) !== from);
+    const before = p.tiles.slice(0, where.at).filter((t) => madeOf(t) !== from).length;
+    return { ...p, tiles: [...rest.slice(0, before), ...next.tiles.map(keep), ...rest.slice(before)] };
   });
 }

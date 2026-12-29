@@ -101,21 +101,22 @@ async def test_the_history_a_design_points_to_is_not_purged_after_a_week(home, a
     """After the first change the page points to an unkept draft; a week later the purge dropped it, and "Change with AI"
     drew an unrelated screen in its place."""
     drafts = home.data[draft.DRAFTS]
-    first = (await asking(Ai(answer())))[-1]["made"]["screen"]
-    changed = (await asking(Ai(answer(title="Bigger")), "bigger", draft=first))[-1]["made"]["screen"]
+    first = (await asking(Ai(answer(title="Reading nook"))))[-1]["made"]["screen"]
+    changed = (await asking(Ai(answer(title="Bigger page")), "bigger", draft=first))[-1]["made"]["screen"]
     await home.data[DESIGNS].async_create({"name": "Mine", "spec": _made_from(changed)})
     other = (await asking(Ai(answer(title="Unrelated"))))[-1]["made"]["screen"]
     for d in (changed, other):
         drafts._drafts[d]["at"] = "2020-01-01"
     await drafts.async_keep()
     assert changed in drafts._drafts and other not in drafts._drafts
-    again = await asking(Ai(answer(title="Bigger still")), "bigger", draft=changed)
-    assert again[-1]["made"]["title"] == "Bigger still"
+    ai = Ai(answer(title="Bigger still"))
+    assert (await asking(ai, "bigger", draft=changed))[-1]["made"]["title"] == "Bigger still"
+    assert "Bigger page" in ai.asked[0]  # it was shown the drawing the page has
 
 
 async def test_a_page_made_from_a_saved_screen_can_still_be_changed_when_the_saved_screen_is_deleted(home, asking):  # noqa: F811
     drafts, designs = home.data[draft.DRAFTS], home.data[DESIGNS]
-    kept = (await asking(Ai(answer())))[-1]["made"]["screen"]
+    kept = (await asking(Ai(answer(title="Reading nook"))))[-1]["made"]["screen"]
     dashboard(home, kept)
     await drafts.async_keep()
     await designs.async_create({"name": "Mine", "spec": _made_from(kept)})
@@ -123,7 +124,7 @@ async def test_a_page_made_from_a_saved_screen_can_still_be_changed_when_the_sav
     await drafts.async_keep()
     ai = Ai(answer(title="Bigger"))
     assert (await asking(ai, "bigger", draft=kept))[-1]["made"]["title"] == "Bigger"
-    assert "<card>" in ai.asked[0] and "Sofa" in ai.asked[0]  # it was shown the drawing it goes on from
+    assert "Reading nook" in ai.asked[0]  # it was shown the drawing it goes on from
 
 
 async def test_change_with_ai_on_a_drawing_whose_history_is_gone_draws_nothing(home, asking, ws):  # noqa: F811

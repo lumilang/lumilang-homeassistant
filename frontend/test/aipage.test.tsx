@@ -51,9 +51,6 @@ describe("the pages", () => {
     expect(got[1]).toBe(twice[1]);  // page 2 stays as it was
     expect(got[2].tiles.map((t) => t.made?.draft)).toEqual([NEXT]);
     expect(got[2].tiles[0].name).toBe("Three");
-    // two copies on one page: only the selected one changes
-    const same: Page[] = [{ tiles: [drawing(DRAWN, { made: { draft: DRAWN, at: "a" } }), lamp, drawing(DRAWN, { made: { draft: DRAWN, at: "b" } })] }];
-    expect(changedPage(same, DRAWN, next, 0, 2)[0].tiles.map((t) => t.entity ?? t.made?.draft)).toEqual([DRAWN, "light.kitchen_ceiling", NEXT]);
   });
 });
 
