@@ -191,7 +191,7 @@
        "children": [
         {
          "alt": {
-          "$": "why"
+          "param": "name"
          },
          "fit": "cover",
          "height": "fill",
@@ -320,9 +320,7 @@
        "alt": "Door camera",
        "fit": "contain",
        "height": "fill",
-       "src": {
-        "$": "t0.big"
-       },
+       "src": "{t0.big}",
        "type": "image",
        "width": "fill"
       }

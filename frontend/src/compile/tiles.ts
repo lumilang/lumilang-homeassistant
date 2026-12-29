@@ -154,7 +154,7 @@ export function defaultSize(kind: string, entity: Entity | null): string {
   const attrs = entity ? entity.attributes : {};
   if (kind === "cover") return SIZES[T.COVER_RAILS.filter((r: Json[]) => attrs[r[0] as string] != null && supports(entity, r[3] as number)).length];
   if ((kind === "fan" || kind === "toggle") && leveledEntity(entity)) return "2x1";
-  if (kind === "sensor" && entity && T.CARD_DOMAINS.includes(domainOf(entity))) return "2x2";
+  if (kind === "camera" || (kind === "sensor" && entity && T.CARD_DOMAINS.includes(domainOf(entity)))) return "2x2";
   return ["climate", "media", "weather", "number", "vacuum", "timer"].includes(kind) ? "2x1" : "1x1";
 }
 

@@ -2925,7 +2925,7 @@ def camera(b: Build, span: int) -> Tile:
     if b.card:  # a dashboard card opens Home Assistant's own dialog
         return tile
     full = {"camera": e, "fit": "contain", "pace": CAMERA_FULL_PACE}  # no box: the panel's glass
-    picture = {"type": "image", "src": {"$": b.key("big")}, "alt": b.name, "fit": "contain", "width": "fill"}
+    picture = {"type": "image", "src": read(b.key("big")), "alt": b.name, "fit": "contain", "width": "fill"}
     sheet = _sheet(b, b.name, {**picture, "height": "fill"}, anchor="fill")
     sheet.bindings[b.key("big")] = full
     return _add(tile, sheet)
