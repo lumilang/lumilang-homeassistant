@@ -36,8 +36,8 @@ from .virtual import BUS
 
 _LOGGER = logging.getLogger(__name__)
 
-VIRTUAL_FW = "0.1.3+4a74cc97.fd362b4"  # the shipped bundle.json names it (vp_pin_check.py)
-VIRTUAL_SHA256 = "d699ab22118595ae00f2dca1e368436f4fb6b7fd710388a26ce838aa7eea2d8c"
+VIRTUAL_FW = "0.1.3+9d93c0eb.22ecc5f"  # the shipped bundle.json names it (vp_pin_check.py)
+VIRTUAL_SHA256 = "f8daecbd91a7a3128172586e732d49c9527179dde07ee7719732e3c1dd49a5dc"
 TGZ = Path(__file__).parent / "vendor" / "virtual-panel.tgz"
 FW = re.compile(r"[0-9A-Za-z][0-9A-Za-z.+-]{0,30}")  # mkwebsim.py's, never "." or "..": a board's fw names a folder
 FILES = ("render.wasm", "wasi.js", "panel.js", "bundle.json", "LICENSES")
