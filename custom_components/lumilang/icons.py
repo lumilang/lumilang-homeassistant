@@ -446,13 +446,16 @@ _FOLDED = str.maketrans({"\u0141": "L", "\u0142": "l", "\u0110": "D", "\u0111": 
 
 
 def _folded(match: re.Match[str]) -> str:
-    """The letter the face has in place of one it lacks: the same without its mark (č is c), the Polish L-stroke as L,
-    Greek mu (the one Home Assistant writes in µg/m³) as the micro sign; else nothing."""
+    """The letter the face has in place of one it lacks: the same without its mark (č is c; canonical decomposition, so
+    "™" and "㎏" stay compatibility characters and are dropped), the Polish L-stroke as L, Greek mu (the one Home
+    Assistant writes in µg/m³) as the micro sign; else nothing."""
     char = match[0].translate(_FOLDED)
     if not _NOT_FACE.fullmatch(char):
         return char
-    base = unicodedata.normalize("NFKD", char)[0]
-    return "" if _NOT_FACE.fullmatch(base) else base
+    base, *marks = unicodedata.normalize("NFD", char)
+    if _NOT_FACE.fullmatch(base) or not all(unicodedata.combining(m) for m in marks):
+        return ""
+    return base
 
 
 def face(text: str) -> str:  # @req HA-202

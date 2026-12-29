@@ -19,6 +19,11 @@ from custom_components.lumilang import icons
         ("Luminosité", "Luminosité"),  # what the face has is kept as it is
         ("PM2.5 μg/m³", "PM2.5 µg/m³"),  # Greek mu (what Home Assistant writes) becomes the micro sign the face has
         ("Kitchen ♥♥", "Kitchen"),  # nothing to fold to: dropped, as before
+        ("Hue\u2122 Lamp", "Hue Lamp"),  # a trade mark sign is dropped, not read as a T
+        ("Pump 5\u338f", "Pump 5"),
+        ("Wohn\u21163", "Wohn3"),
+        ("\ufb01sh", "sh"),  # the fi ligature has no single plain letter: dropped, as before
+        ("K\u00fcche \u2103", "Küche"),
         ("Привет", ""),  # no Latin letter to stand for it: dropped, see the proposal
     ],
 )

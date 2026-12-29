@@ -80,6 +80,14 @@ class Setpoints:  # @req HA-201
             self._running[tile] = task
 
     @callback
+    def flush(self) -> None:
+        """The held calls go now (the panel is unloaded: a tap of the last second is not lost)."""
+        held, self._held = self._held, {}
+        for item in held.values():
+            item.stop()
+            item.start()
+
+    @callback
     def stop(self) -> None:
         for held in self._held.values():
             held.stop()

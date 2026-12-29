@@ -447,7 +447,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._recompiler.async_cancel()
         self.rotation.stop()
         self.cycle.stop()
-        self.setpoints.stop()
+        self.setpoints.flush()  # a tap held for its run goes before the panel is let go
         if self.asks.up:
             self.asks.end()
             await self._logged(self.async_restore_glass())

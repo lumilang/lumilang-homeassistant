@@ -89,3 +89,15 @@ async def test_taps_while_the_device_still_answers_follow_it_one_at_a_time(hass,
     await _fire(0.1)
     assert seen == [20.5, 21.5]  # the last tap is the one that arrives
     await hass.async_block_till_done()
+
+
+async def test_a_held_tap_is_not_lost_when_the_panel_is_unloaded(hass, mqtt_mock, panel_entry):
+    calls = async_mock_service(hass, "climate", "set_temperature")
+    await _thermostat(hass, panel_entry)
+    for value in (20.5, 21, 21.5):
+        _tap(hass, "t0.sp", value)
+        await _settle(hass)
+    assert [c.data["temperature"] for c in calls] == [20.5]  # 21 and 21.5 held
+    assert await hass.config_entries.async_unload(panel_entry.entry_id)
+    await _settle(hass)
+    assert [c.data["temperature"] for c in calls] == [20.5, 21.5]
