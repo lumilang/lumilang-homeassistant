@@ -926,3 +926,27 @@ async def test_the_same_chip_is_offered_as_soon_as_the_feed_names_a_signed_image
     await hass.async_block_till_done()
     assert hass.states.get(ENTITY).attributes["latest_version"] == p4["version"]
     assert words(mqtt_mock)[-1] == "managed"
+
+
+async def test_a_panel_hears_the_feed_fail_even_when_no_update_entity_listens(hass, mqtt_mock, entry, monkeypatch):
+    """Home Assistant restarting without internet: the panel's retained managed word is taken back by the panel
+    itself, not through its update entity, which may not exist yet when the look fails."""
+    from custom_components.lumilang.update import FirmwareUpdate
+
+    monkeypatch.setattr(FirmwareUpdate, "_feed_changed", lambda self: None)
+    folder = Path(hass.config.path(firmware.FOLDER_NAME))
+    fill(folder, {"firmware.json": signed(), "panel-ota-esp32s3.bin": IMAGE}, firmware_feed.FEED)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    fire(hass, "up/health", health(OLD))
+    await hass.async_block_till_done()
+    assert words(mqtt_mock) == [], "nothing said while no look has worked"
+
+    async def down(_hass, _name, _limit):
+        raise firmware_feed.FeedError("Home Assistant could not reach the feed: Network is unreachable")
+
+    monkeypatch.setattr(firmware, "_get", down)
+    with pytest.raises(firmware_feed.FeedError):
+        await firmware.async_refresh(hass)
+    await hass.async_block_till_done()
+    assert words(mqtt_mock) == [""]

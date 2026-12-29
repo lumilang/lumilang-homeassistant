@@ -51,7 +51,6 @@ class FirmwareUpdate(PanelEntity, UpdateEntity):
     @callback
     def _feed_changed(self) -> None:
         self.async_write_ha_state()
-        self.hass.async_create_task(self.coordinator.async_firmware_changed())
 
     async def async_update(self) -> None:
         """Home Assistant's "check for updates": look at the feed now, switched off or not."""

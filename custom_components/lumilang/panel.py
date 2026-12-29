@@ -26,6 +26,7 @@ from homeassistant.helpers import (
     issue_registry as ir,
 )
 from homeassistant.helpers.debounce import Debouncer
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import (
     async_call_later,
     async_track_device_registry_updated_event,
@@ -408,6 +409,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._unsubs.append(custom.async_listen(self._on_custom_themes))
             self._unsubs.append(async_track_state_change_event(self.hass, [SUN], self._on_sun))
         self._unsubs.append(self.hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, self._on_core_config))
+        self._unsubs.append(async_dispatcher_connect(self.hass, firmware.SIGNAL, self._on_firmware_signal))
         self.before_ai = stored.pop("before_ai", None)
         self.alert_kept = stored.pop("alert", None)
         self._layered = bool(stored.pop("layered", False))
@@ -857,6 +859,11 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._update(**changes)
         if self._loaded and firmware.image_of(self.data) != self._managed_for:
             self.hass.async_create_task(self._async_send_managed(), eager_start=True)
+
+    @callback
+    def _on_firmware_signal(self) -> None:
+        if self._loaded:
+            self.hass.async_create_task(self.async_firmware_changed())
 
     async def async_firmware_changed(self) -> None:
         """The firmware manifest changed: say again whether Home Assistant manages this panel's updates."""
