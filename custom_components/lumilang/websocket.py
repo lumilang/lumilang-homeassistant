@@ -364,12 +364,14 @@ async def async_compile(
     colours: dict[str, Any] | None = None,
     caps: frozenset[str] = frozenset(),
     card: str = "",
+    named: bool = False,
 ) -> dict[str, Any]:
     """One page of a spec compiled for a board with no panel involved; `area_id` stands in for `area: this`.
     `caps` are what the reader of the document announces on top of the board's own (a catalogue board announces none).
 
     The screen as compile_spec makes it, plus `full` (the spec with a room's tiles filled in) and `grid`.
     `colours` (a theme message) goes into the document, as for a panel that takes no `dn/lumilang/theme`.
+    `named`: for a reader that is no glass (an assistant), so every icon stays a name and none is an outline.
     """
     display = board_display(board_ref(ref))
     if caps:
@@ -382,6 +384,8 @@ async def async_compile(
     texts = await async_texts(hass)
     full = expand(hass, spec, None, texts)
     ctx = await async_context(hass, full, texts)
+    if named:
+        ctx = replace(ctx, outlines={})
     screen = compile_spec(full, display, ctx, None, page, colours, design_page)
     return {
         **screen,

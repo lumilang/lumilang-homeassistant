@@ -1,0 +1,291 @@
+"""Icons as vector outlines: a compiled document's `mdi:` images drawn as paths where the panel's bitmap is no match.
+
+A panel holds MDI_SUBSET as 24 px bitmaps. One drawn at 24 px stays that bitmap, the cheapest and the sharpest there;
+at any other size, and for any other of the 7,447 names, the image becomes a `shapes` group of one `path`, the icon's
+outline on its 24-unit view, which the panel draws at the size of the box. `d` is a text no value can change, so an
+icon that follows a value is one path per name the value can be, all but one `hidden`. Where an outline is missing, or
+the document already holds as many as its panel takes, the nearest built-in is drawn as before.
+
+frontend/src/compile/vector.ts is this in the browser, held to it by CI's parity job.  @req HA-280"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+import json
+import re
+from typing import Any
+
+from .icons import MDI_NEAR, MDI_SUBSET
+from .values import NAME, lone_key, map_names, quote, quoted_names
+
+NATIVE = 24  # px: the panel's bitmaps
+VIEW = [0, 0, 24, 24]
+NAMES_MOST = 16  # what one value may choose between: every weather condition is 15
+# What the outlines of one document may take of the panel's heap, by its widgets: a 320x240 ESP32-C3 has about 100 KB
+# for a whole document, an S3 with PSRAM far more. An outline costs about `cost` (measured, docs/tiles.md).
+HEAP_MOST = {False: 24_000, True: 96_000}
+NAMED = re.compile(r"mdi:([a-z0-9-]+)")
+# An image's keys a group has too; the rest are its picture's (`alt`, `fit`, `tint`, `src`) or its looks (below).
+_PLACE = frozenset(
+    "id at grow hidden margin margin-bottom margin-left margin-right margin-top max-height max-width min-height"
+    " min-width note on span when".split()
+)
+_PAINT = frozenset({"font", "color", "tint", "fill-color"})  # a class of these alone paints an outline too
+
+
+def cost(d: str) -> int:
+    """About the bytes of heap one outline takes while its screen is up."""
+    return 430 + 7 * len(d) // 5
+
+
+def names_in(v: Any) -> set[str]:
+    """Every `mdi:` name written anywhere in `v`, without the prefix."""
+    return set(NAMED.findall(json.dumps(v)))
+
+
+def sized(v: Any) -> set[str]:
+    """The names of the images in `v` that state a size."""
+    if isinstance(v, dict):
+        own = names_in(v.get("src")) if v.get("type") == "image" and {"width", "height"} & v.keys() else set()
+        return own.union(*(sized(x) for x in v.values()))
+    return set().union(*(sized(x) for x in v)) if isinstance(v, list) else set()
+
+
+def nearest(name: str) -> str | None:
+    """The built-in for `name` where no outline is drawn: itself, or one that shows the same thing."""
+    return name if name in MDI_SUBSET else MDI_NEAR.get(name)
+
+
+def _side(v: Any, dpi: int) -> float | None:
+    """A length in pixels; None for one only the panel knows (`fill`, a percentage, a value)."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return v
+    if isinstance(v, str) and (m := re.fullmatch(r"(\d+(?:\.\d+)?)mm", v)):
+        return int(float(m[1]) * dpi / 25.4 + 0.5)
+    return None
+
+
+def _operand(v: Any) -> str:
+    """A colour as an operand: a parameter's name, a value's expression, or the quoted token."""
+    if isinstance(v, dict):
+        return str(v["param"])
+    if isinstance(v, str) and v[:1] == "{" and v[-1:] == "}":
+        return f"({v[1:-1]})"
+    return quote(str(v))
+
+
+class _Pass:
+    def __init__(self, doc: dict[str, Any], outlines: Mapping[str, str], dpi: int, most: int, near: Mapping[str, str]):
+        self.outlines, self.dpi, self.left, self.near = outlines, dpi, most, near
+        self.classes = doc.get("classes") or {}
+        self.comps: dict[str, Any] = doc.get("components") or {}
+        self.made: dict[str, Any] = {}
+        self.icon_params = {n: p for n, c in self.comps.items() if (p := _icon_param(c["root"]))}
+
+    def take(self, names: list[str]) -> dict[str, str] | None:
+        """The outlines of `names`, charged to the document; None where one is missing or they no longer fit."""
+        found = {n: self.outlines.get(n) for n in names}
+        price = sum(cost(d) for d in found.values() if d)
+        if not all(found.values()) or price > self.left:
+            return None
+        self.left -= price
+        return found  # type: ignore[return-value]
+
+    def builtin(self, name: str) -> str | None:
+        return self.near.get(name) or nearest(name)
+
+    def walk(self, v: Any, listed: bool = False) -> Any:
+        if isinstance(v, list):
+            return [self.walk(x, listed) for x in v]
+        if not isinstance(v, dict):
+            return v
+        if v.get("type") == "image":
+            return self.image(v, listed)
+        listed = listed or "each" in v  # the panel draws no group inside a list of its own
+        out = {k: self.walk(x, listed) for k, x in v.items()}
+        kind = v.get("type")
+        if isinstance(kind, str) and kind in self.icon_params:
+            return self.instance(out, kind, *self.icon_params[kind])
+        return out
+
+    def instance(self, node: dict[str, Any], kind: str, param: str, image: dict[str, Any]) -> dict[str, Any]:
+        """A component's instance: with an icon of its own to draw, one of the same component drawing an outline."""
+        value = node.get(param)
+        if not isinstance(value, str) or not (m := NAMED.fullmatch(value)) or not self.wanted([m[1]], image):
+            return node
+        if found := self.take([m[1]]):
+            if (group := self.group(image, [{"d": {"param": param}}])) is not None:
+                name = f"{kind}_path"
+                if name not in self.made:
+                    self.made[name] = {**self.comps[kind], "root": _swap(self.comps[kind]["root"], image, group)}
+                return {**node, "type": name, param: found[m[1]]}
+        return {**node, param: f"mdi:{self.builtin(m[1]) or 'information-outline'}"}
+
+    def wanted(self, names: Any, image: dict[str, Any]) -> bool:
+        """Whether the panel's bitmaps are no match for these names at this image's size."""
+        if any(n not in MDI_SUBSET for n in names):
+            return True
+        if image.get("fit") == "none":
+            return False
+        width, height = (_side(image.get(k, NATIVE), self.dpi) for k in ("width", "height"))
+        if width is None or height is None:
+            return True
+        return (width, height) != (NATIVE, NATIVE) if image.get("fit") == "fill" else min(width, height) != NATIVE
+
+    def image(self, node: dict[str, Any], listed: bool) -> dict[str, Any]:
+        src = node.get("src")
+        if isinstance(src, dict) and isinstance(src.get("$"), str):
+            src = "{" + src["$"] + "}"
+        if not isinstance(src, str):
+            return node
+        if m := NAMED.fullmatch(src):
+            if not self.wanted([m[1]], node):
+                return node
+            found = None if listed else self.take([m[1]])
+            group = self.group(node, [{"d": found[m[1]]}]) if found else None
+            if group is not None:
+                return group
+            if near := self.builtin(m[1]):
+                return {**node, "src": f"mdi:{near}"}
+            return {"type": "box", **{k: x for k, x in node.items() if k in _PLACE}} | {
+                k: node.get(k, NATIVE) for k in ("width", "height")
+            }
+        if src[:1] != "{" or src[-1:] != "}":
+            return node
+        names = sorted({n.removeprefix("mdi:") for n in quoted_names(src) if NAMED.fullmatch(n)})
+        if not names or not self.wanted(names, node):
+            return node
+        found = None if listed or len(names) > NAMES_MOST else self.take(names)
+        if found:
+            paths = [{"d": d, "hidden": "{(" + src[1:-1] + ") != " + quote(f"mdi:{n}") + "}"} for n, d in found.items()]
+            if (group := self.group(node, paths)) is not None:
+                return group
+        return {**node, "src": map_names(src, self._mapped)}
+
+    def _mapped(self, text: str) -> str:
+        m = NAMED.fullmatch(text)
+        return f"mdi:{near}" if m and (near := self.builtin(m[1])) else text
+
+    def group(self, node: dict[str, Any], paths: list[dict[str, Any]]) -> dict[str, Any] | None:
+        """The image as a group of `paths`; None where a group cannot do what the image does."""
+        style = node.get("style") if isinstance(node.get("style"), dict) else {}
+        named = node.get("class")
+        refs = named if isinstance(named, list) else [named] if named else []
+        if any(not isinstance(r, str) for r in refs):
+            return None
+        worn = [c for r in refs for c in ([r] if "{" not in r else quoted_names(r)) if c]
+        if any(not (self.classes.get(c) or {}).keys() <= _PAINT for c in worn):
+            return None  # a class that sizes or animates the picture
+        if any("width" in w or "height" in w for w in (node.get("when") or {}).values() if isinstance(w, dict)):
+            return None
+        fill = node.get("tint", style.get("tint"))
+        if fill is None and not any("tint" in (self.classes.get(c) or {}) for c in worn):
+            fill = "fg"
+        moves = []
+        for entry in [*_entries(style.get("while")), *_entries(node.get("while"))]:
+            state = entry.get("state")
+            if "scale" in entry:
+                moves.append({k: x for k, x in entry.items() if k not in ("tint", "opacity", "rotate")})
+            if state == "checked":
+                state = node.get("checked")
+            if "tint" in entry:
+                if not isinstance(state, (str, int, dict)) or state in ("pressed", "focused", "disabled", "dragging"):
+                    return None  # an outline's colour follows values, not a finger
+                if fill is None:
+                    return None
+                fill = f"{{{_condition(state)} ? {_operand(entry['tint'])} : {_operand(fill)}}}"
+        width, height = node.get("width", NATIVE), node.get("height", NATIVE)
+        out: dict[str, Any] = {"type": "shapes", **{k: x for k, x in node.items() if k in _PLACE}}
+        out |= {"width": width, "height": height}
+        if moves:
+            out["style"] = {"while": moves}
+        box: dict[str, Any] = {}
+        if width != height and node.get("fit") != "fill":  # as an image is contained, or covers
+            w, h = _side(width, self.dpi), _side(height, self.dpi)
+            side = "max" if node.get("fit") == "cover" else "min"
+            if w is not None and h is not None:
+                box = dict.fromkeys(("width", "height"), int((max if side == "max" else min)(w, h)))
+            else:
+                out["binding"] = {"side": f"{{{side}(w, h)}}"}
+                box = dict.fromkeys(("width", "height"), "{side}")
+        paint: dict[str, Any] = {} if fill is None else {"fill-color": fill}
+        if "opacity" in style:
+            paint["opacity"] = style["opacity"]
+        look: dict[str, Any] = {"class": named} if worn and fill is None else {}
+        if fill is None:
+            for c in worn:
+                if "tint" in self.classes[c]:
+                    self.classes[c] = {**self.classes[c], "fill-color": self.classes[c]["tint"]}
+        out["children"] = [
+            {"type": "path", **box, "view": VIEW, **look, **({"style": paint} if paint else {}), **p} for p in paths
+        ]
+        return out
+
+
+def _condition(state: Any) -> str:
+    if isinstance(state, dict):
+        return str(state["param"])
+    text = str(state)
+    inner = text[1:-1] if text[:1] == "{" and text[-1:] == "}" else text
+    return inner if NAME.fullmatch(inner) else f"({inner})"
+
+
+def _entries(v: Any) -> list[dict[str, Any]]:
+    return [e for e in v if isinstance(e, dict)] if isinstance(v, list) else []
+
+
+def _icon_param(root: Any) -> tuple[str, dict[str, Any]] | None:
+    """The one parameter a component draws as its icon and as nothing else, and the image that does."""
+    images: list[dict[str, Any]] = []
+    reads: list[str] = []
+
+    def look(v: Any) -> None:
+        if isinstance(v, dict):
+            if v.get("type") == "image" and isinstance(v.get("src"), dict) and "param" in v["src"]:
+                images.append(v)
+            if len(v) == 1 and isinstance(v.get("param"), str):
+                reads.append(v["param"])
+            for x in v.values():
+                look(x)
+        elif isinstance(v, list):
+            for x in v:
+                look(x)
+
+    look(root)
+    if len(images) != 1 or reads.count(images[0]["src"]["param"]) != 1:
+        return None
+    return images[0]["src"]["param"], images[0]
+
+
+def _swap(v: Any, old: dict[str, Any], new: dict[str, Any]) -> Any:
+    if v is old:
+        return new
+    if isinstance(v, dict):
+        return {k: _swap(x, old, new) for k, x in v.items()}
+    return [_swap(x, old, new) for x in v] if isinstance(v, list) else v
+
+
+def draw(
+    doc: dict[str, Any], outlines: Mapping[str, str], dpi: int, many: bool, near: Mapping[str, str] | None = None
+) -> dict[str, Any]:
+    """`doc` with its icons as the panel draws them best. `outlines` by name; `many`, a panel of over 100 widgets;
+    `near`, the built-in to draw for a name that gets no outline."""
+    if "mdi:" not in json.dumps(doc):
+        return doc
+    work = _Pass(doc, outlines, dpi, HEAP_MOST[many], near or {})
+    out = {k: work.walk(v) if k in ("root", "layers") else v for k, v in doc.items()}
+    if work.comps:
+        own = {n: {**c, "root": work.walk(c["root"])} for n, c in work.comps.items()}
+        used = _types([out.get("root"), out.get("layers"), [c["root"] for c in own.values()]])
+        gone = {k.removesuffix("_path") for k in work.made}
+        out["components"] = {n: c for n, c in own.items() if n not in gone or n in used} | work.made
+    return out
+
+
+def _types(v: Any) -> set[str]:
+    if isinstance(v, dict):
+        own = {v["type"]} if isinstance(v.get("type"), str) else set()
+        return own.union(*(_types(x) for x in v.values()))
+    return set().union(*(_types(x) for x in v)) if isinstance(v, list) else set()

@@ -33,10 +33,11 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import assistant_document, icons, pictures
+from . import assistant_document, icons, pictures, vector_icons
 from .const import DOMAIN
 from .designs import DESIGNS, pages_of, renamed
 from .lumilang import LumiLangError, count_nodes, emit_verbs, state_keys
+from .outlines import async_outlines
 from .spec import SPEC_SCHEMA, SpecError
 
 _LOGGER = logging.getLogger(__name__)
@@ -406,6 +407,7 @@ def _entities(answer: dict[str, Any]) -> set[str]:
 SHADES = ("awning", "blind", "curtain", "damper", "shade", "shutter")  # covers that are no way into the home
 OPENS = ("open", "set_position", "toggle")
 # What the drawing being changed already has, (entity, verb) and (entity, "device"): it stays; a new one is refused.
+NO_SYMBOL: ContextVar[frozenset[str]] = ContextVar("lumilang_no_symbol", default=frozenset())
 KEPT: ContextVar[frozenset[tuple[str, str]]] = ContextVar("lumilang_kept", default=frozenset())
 
 
@@ -647,11 +649,17 @@ def _slider(node: dict[str, Any], reads: Reads) -> dict[str, Any]:
 
 
 def _unknown_symbol(node: Any) -> bool:
-    """A symbol the engine does not hold: left out, its word says it, and no address is asked for it."""
+    """A symbol Material Design has none of: left out, its word says it, and no address is asked for it."""
     src = node.get("src") if isinstance(node, dict) and node.get("type") == "image" else None
     if not isinstance(src, str) or not src.startswith("mdi:"):
         return False
-    return src[4:] not in icons.MDI_SUBSET and src[4:] not in icons.MDI_NEAR
+    return src[4:] in NO_SYMBOL.get() and vector_icons.nearest(src[4:]) is None
+
+
+async def _async_symbols(hass: HomeAssistant, answer: dict[str, Any]) -> None:
+    """Look up the symbols an answer names before it is built: those Material Design has none of are left out."""
+    named = vector_icons.names_in(answer.get("root"))
+    NO_SYMBOL.set(frozenset(named - (await async_outlines(hass, named)).keys()))
 
 
 def _rows_there_are(node: Any, lists: set[str]) -> None:
@@ -716,9 +724,6 @@ def _drawn(node: Any, reads: Reads) -> Any:
         node = {**node, "children": [k for k in node["children"] if not _unknown_symbol(k)]}
     if node.get("type") == "slider":
         node = _slider(node, reads)
-    elif node.get("type") == "image" and isinstance(node.get("src"), str) and node["src"].startswith("mdi:"):
-        name = node["src"][4:]
-        node = {**node, "src": f"mdi:{name if name in icons.MDI_SUBSET else icons.MDI_NEAR[name]}"}
     elif node.get("type") == "arc":
         return _arc(node)
     if not isinstance(node.get("type"), str):
@@ -1379,6 +1384,7 @@ async def async_make(hass: HomeAssistant, msg: dict[str, Any], context: Any, sai
             answer = shown({k: v for k, v in whole(answer).items() if k != "by_hand"})
             answer |= {"by_hand": mine} if mine else {}
             said({"step": "checking"})
+            await _async_symbols(hass, answer)
             spec = build(hass, answer, allowed | set(mine), _held(card))
             rows = await async_rows(hass, spec)
             break
