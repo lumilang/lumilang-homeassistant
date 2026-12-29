@@ -66,7 +66,9 @@ export function Settings() {
           {others.map((id) => <option value={id}>{`${name(id)} (${id})`}</option>)}
         </select>
       </Card>
-      {url("ai_url", "settings.ai", "settings.ai.help", "https://lumilang.ai/mcp/anonymous", <p class="fine">{t("settings.ai.agents", { agents: s.agents.join(", ") || "-" })}</p>)}
+      {url("ai_url", "settings.ai", "settings.ai.help", "https://lumilang.ai/mcp/anonymous", <><p class="fine">{t("settings.ai.agents", { agents: s.agents.join(", ") || "-" })}</p>
+        {/* Assist talks to Home Assistant's own agent until an assistant uses an agent with LumiLang; null: not readable, so the step stays. */}
+        {!s.assistants?.length && <p class="fine" role="note">{t("settings.ai.assistant")}</p>}</>)}
       {url("cloud_url", "settings.cloud", "settings.cloud.help", "https://cloud.example.ts.net")}
       {url("store_url", "settings.store", "settings.store.help", "https://store.example.ts.net")}
       <Card title={t("settings.studio")} help={t("settings.studio.help")}>

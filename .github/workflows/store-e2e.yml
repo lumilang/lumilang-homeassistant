@@ -31,6 +31,8 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.14"
+      # displays.js and editor.js are built, not committed; the story installs this checkout.
+      - run: scripts/build_frontend.sh
       - run: sudo apt-get update -q && sudo apt-get install -y -q mosquitto apparmor-utils  # PostgreSQL is here already
       # The story runs native processes, because a Home Assistant container cannot reach the hub on the host's
       # loopback; the host's profile then lets mosquitto read a config only from /etc/mosquitto, and the harness
