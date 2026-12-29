@@ -29,13 +29,10 @@ def test_device_entries_read_without_the_deprecated_set():
 def test_ours_asks_the_entry_of_the_device():
     asked = []
     hass = SimpleNamespace(
-        config_entries=SimpleNamespace(
-            async_get_entry=lambda i: asked.append(i) or SimpleNamespace(domain="lumilang")
-        )
+        config_entries=SimpleNamespace(async_get_entry=lambda i: asked.append(i) or SimpleNamespace(domain="lumilang"))
     )
     entity = SimpleNamespace(platform="other")
     assert ours(hass, entity, _Device2612()) is True and asked == ["entry-a"]
-
 
 
 def _build(entity_id, dpi, **attrs):
@@ -50,7 +47,12 @@ def test_a_one_row_reading_and_clock_that_do_not_fit_the_glass_leave_out_what_do
     """At 96 dpi a one-row tile holds 34 px: the big value under a name, and the date under the time, were cut off."""
     from custom_components.lumilang import tiles
 
-    for dpi, reading, clock in ((96, "readout", "clock_time"), (100, "readout", "clock_time"), (104, "reading", "clock"), (165, "reading", "clock")):
+    for dpi, reading, clock in (
+        (96, "readout", "clock_time"),
+        (100, "readout", "clock_time"),
+        (104, "reading", "clock"),
+        (165, "reading", "clock"),
+    ):
         humidity = tiles.sensor(_build("sensor.humidity", dpi, unit_of_measurement="%"), 1)
         assert humidity.node["type"] == reading, dpi
         assert tiles.clock(_build("", dpi), 1).node["type"] == clock, dpi

@@ -421,7 +421,11 @@ def _setpoint_attribute(hass: HomeAssistant, entity_id: str) -> str | None:
     the heat's), else the one it measures; never its state, which is its mode."""
     st = hass.states.get(entity_id)
     return next(
-        (a for a in ("temperature", "target_temp_low", "current_temperature") if st and st.attributes.get(a) is not None),
+        (
+            a
+            for a in ("temperature", "target_temp_low", "current_temperature")
+            if st and st.attributes.get(a) is not None
+        ),
         None,
     )
 
@@ -439,7 +443,11 @@ def thermostat_choice(
     numeric = numeric_keys(document)
     values = {}
     for key, entity_id in mapping.items():
-        if key in numeric and entity_id.partition(".")[0] in THERMOSTATS and (a := _setpoint_attribute(hass, entity_id)):
+        if (
+            key in numeric
+            and entity_id.partition(".")[0] in THERMOSTATS
+            and (a := _setpoint_attribute(hass, entity_id))
+        ):
             values[key] = f"{entity_id}.{a}"
     if not values:
         return None
