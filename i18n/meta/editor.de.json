@@ -7534,5 +7534,30 @@
     "sha": "8b5b554cfdac",
     "review": "machine",
     "by": "claude"
+  },
+  "page.energy": {
+    "sha": "0f5d970f8b11",
+    "review": "machine",
+    "by": "claude"
+  },
+  "page.wake": {
+    "sha": "532d77765bc3",
+    "review": "machine",
+    "by": "claude"
+  },
+  "page.wake.help": {
+    "sha": "a7385b647c74",
+    "review": "machine",
+    "by": "claude"
+  },
+  "page.wake.none": {
+    "sha": "a7c37b9321b2",
+    "review": "machine",
+    "by": "claude"
+  },
+  "page.wake.delay": {
+    "sha": "dac38f260ac4",
+    "review": "machine",
+    "by": "claude"
   }
 }

@@ -806,6 +806,13 @@ requirements:
     projects: [ha]
     text: requirements/HA-130.md
 
+  - id: HA-131
+    title: "A person sets when a panel's screen dims and goes dark, switches it off, and lets presence keep it lit"
+    status: next
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-131.md
+
   - id: HA-132
     title: "A widget tile in the editor offers only what that widget can do"
     status: next

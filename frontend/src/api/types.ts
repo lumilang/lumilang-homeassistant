@@ -289,6 +289,8 @@ export interface PanelLook extends Omit<PanelLookInput, "glass"> {
   glass: PanelGlass;
 }
 
+export interface PanelWake { supported: boolean; sensors: string[]; delay: number }
+
 export interface Panel {
   panel_id: string;
   device_id?: string;
@@ -872,6 +874,9 @@ export interface Api {
   /** The model and look a panel's screens are compiled for (its page, HA-158). */
   panelLook?(panelId: string): Promise<PanelLook>;
   setPanelLook?(panelId: string, look: PanelLookInput): Promise<void>;
+  /** The presence sensors that keep a panel's screen lit (its page, HA-131); `supported` false: the panel cannot. */
+  panelWake?(panelId: string): Promise<PanelWake>;
+  setPanelWake?(panelId: string, sensors: string[], delay: number): Promise<void>;
   previewBundle(board: string): Promise<PreviewBundle>;
   /** What the editor's own compiler reads besides hass.states (designs/compiler); absent: every edit is compiled by the
    * integration. */
