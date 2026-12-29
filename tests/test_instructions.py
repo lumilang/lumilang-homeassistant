@@ -4,6 +4,7 @@ The three texts are whole and stamped, one core, the request quotes the numbers 
 in every one."""
 
 from pathlib import Path
+import re
 
 from custom_components.lumilang import draft, icons
 from custom_components.lumilang.instructions import read_guide, request_of, stamp_of, text_hash, without_stamp
@@ -68,7 +69,7 @@ def test_one_touch_floor_the_request_gives_the_numbers_the_page_names():
     room = draft.glass_room({"w": 800, "h": 480, "dpi": 133})
     assert set(room["touch"]) == {6.5, 9, 10}
     text = draft._glass_text({"w": 800, "h": 480, "dpi": 133}, "en")
-    assert f"6.5 mm = {room['touch'][6.5]} px" in text and "2 mm" not in text
+    assert f"6.5 mm = {room['touch'][6.5]} px" in text and not re.search(r"\b2 mm = ", text)
     for name in TEXTS.values():
         assert "7 mm" not in (HERE / name).read_text("utf-8"), name
 

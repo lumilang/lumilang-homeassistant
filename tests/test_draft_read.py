@@ -168,6 +168,23 @@ SKY = {
 }  # fmt: skip
 
 
+@pytest.mark.parametrize(
+    ("colour", "ink"),
+    [
+        ("#123456", "#ffffff"),
+        ("#f0f0e0", "#000000"),
+        ("surface-1", "fg"),
+        ("accent", "on-accent"),
+        ("{busy=='on'?'#2e1114':'#0e2a1f'}", "#ffffff"),
+        ("{busy == 'on'?'#2e1114':'#ffffff'}", None),
+        ("{on==1?'heat':'bg'}", None),
+        ("{x}", None),
+    ],
+)
+def test_the_time_over_a_drawing_is_in_a_colour_read_on_its_ground(colour, ink):
+    assert spec._ink({"background-color": colour, "gradient-direction": "to-bottom"}) == ink
+
+
 def test_a_ground_of_the_drawings_own_is_the_whole_glass():
     looks = {"background-color": "#123456", "gradient-to": "#345678"}
     grounded = lambda node, header="none": spec._grounded(  # noqa: E731
@@ -177,9 +194,11 @@ def test_a_ground_of_the_drawings_own_is_the_whole_glass():
     assert ground == looks and content[0]["children"][0]["style"] == {}  # painted once, on the glass
     state = {"background-color": "{on==1?'#112233':'bg'}"}  # a ground that follows the house is the glass's too
     assert grounded({**SKY, "style": state})[1] == state
+    assert grounded(SKY, "status")[1] == looks  # under the time too, which then takes the colour read on it
     assert SKY["style"] == looks  # the answer itself is not touched
     for node, header in (
-        (SKY, "status"),  # the time is read on the theme's ground
+        ({**SKY, "style": {**looks, "gradient-to": "#ffffff"}}, "status"),  # no one colour of the time is read on it
+        ({**SKY, "style": {"background-color": "heat"}}, "title"),
         ({**SKY, "style": {**looks, "border-radius": 12}}, "none"),  # a card, not a ground
         ({**SKY, "height": 100}, "none"),
         ({**SKY, "style": {"color": "fg"}}, "none"),

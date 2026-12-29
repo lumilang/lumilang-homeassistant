@@ -3384,6 +3384,49 @@
      ]
     }
    ]
+  },
+  "drawn_ground_time": {
+   "name": "Drawn ground",
+   "title": "Sky",
+   "board": "dlc35010r",
+   "header": "status",
+   "pages": [
+    {
+     "layout": "focus",
+     "tiles": [
+      {
+       "tile": "lumilang",
+       "node": {
+        "type": "box",
+        "width": "fill",
+        "height": "fill",
+        "style": {
+         "background-color": "{on=='on'?'#f0f0e0':'#ffe0a0'}"
+        },
+        "children": [
+         {
+          "type": "label",
+          "at": [
+           50,
+           50
+          ],
+          "text": "Clear",
+          "style": {
+           "font": "title",
+           "color": "#ffffff"
+          }
+         }
+        ]
+       },
+       "bindings": {
+        "on": {
+         "template": "{{ 1 }}"
+        }
+       }
+      }
+     ]
+    }
+   ]
   }
  },
  "glasses": {

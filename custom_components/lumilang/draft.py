@@ -70,6 +70,7 @@ GLASS = {
     vol.Optional("header"): vol.In(HEADERS),  # the design's header takes room from every page of it
 }
 # A drawing that moves a machine while it works wrecks the work: a key that presses such a device is drawn locked.
+TOUCH_MM = 6.5  # a pressed thing's floor on every panel: UI-1 / TOUCH.md rule 1 and the checker's min_target_mm
 WORKING = frozenset({"printing", "running", "cleaning", "returning", "opening", "closing", "moving", "homing"})
 STATUS = re.compile(r"status|state|stage|phase|job", re.I)
 STAYS_LIVE = re.compile(r"stop|pause|resume|continue|cancel|abort|emergency|light|lamp|speed|fan", re.I)
@@ -319,13 +320,13 @@ def glass_room(glass: dict[str, Any]) -> dict[str, Any]:
     """What a page's drawing has of the glass: the area inside the panel's own edge and dots band, in px and mm, and
     what 6.5, 9 and 10 mm are in px there. The same Grid as the panel lays its screens out with."""
     display = Display(glass["w"], glass["h"], glass["dpi"], glass.get("shape", "rect"))
-    grid = Grid.for_display(display, glass.get("header", "none")).focused()
+    grid = Grid.for_display(display, glass.get("header") or HEADERS[0]).focused()
     mm_w, mm_h = grid.width(grid.columns), grid.room_mm
     px = lambda mm: math.ceil(mm * glass["dpi"] / 25.4 - 1e-6)  # noqa: E731  a touch size is never a pixel short
     area = lambda mm: math.floor(mm * glass["dpi"] / 25.4 + 1e-6)  # noqa: E731  the room never a pixel over
     return {
         "w": area(mm_w), "h": area(mm_h), "mm_w": round(mm_w, 1), "mm_h": round(mm_h, 1), "dpi": glass["dpi"],
-        "round": glass.get("shape") == "round", "touch": {mm: px(mm) for mm in (6.5, 9, 10)},
+        "round": glass.get("shape") == "round", "touch": {mm: px(mm) for mm in (TOUCH_MM, 9, 10)},
     }  # fmt: skip
 
 
@@ -335,6 +336,14 @@ def overflow(root: Any, glass: dict[str, Any]) -> int:
     if not isinstance(root, dict):
         return 0
     return max(0, math.ceil(drawn_size(root, glass["dpi"])[1] - glass_room(glass)["h"]))
+
+
+def spec_overflow(spec: dict[str, Any], glass: dict[str, Any]) -> int:
+    """`overflow` of the one drawing a built page holds."""
+    try:
+        return overflow(spec["pages"][0]["tiles"][0]["node"], glass)
+    except (KeyError, IndexError, TypeError):
+        return 0
 
 
 def fit_fault(over: int, glass: dict[str, Any]) -> str:
@@ -356,7 +365,7 @@ def _glass_text(glass: dict[str, Any], language: str) -> str:
     return (
         f"The drawing area is {room['w']} x {room['h']} px ({room['mm_w']} x {room['mm_h']} mm) at {room['dpi']} dpi "
         f"(1 mm = {room['dpi'] / 25.4:.1f} px). `root` is that area: x runs 0 to {room['w'] - 1}, y 0 to "
-        f"{room['h'] - 1}, and the drawing fills it.{shape} Touch: 6.5 mm = {t[6.5]} px, 9 mm = {t[9]} px, "
+        f"{room['h'] - 1}, and the drawing fills it.{shape} Touch: {TOUCH_MM} mm = {t[TOUCH_MM]} px, 9 mm = {t[9]} px, "
         f"10 mm = {t[10]} px. Words on it are in the language `{language}`."
     )
 
@@ -680,7 +689,7 @@ class Reads(NamedTuple):
 
     shut: frozenset[str]  # a blind's position: filled as it closes
     steps: dict[str, float]  # an input a slider moves, and by what: a finger leaves it between two steps
-    slider: int = SLIDER_PX  # a slider's height: 6.5 mm of the glass a page is drawn for
+    slider: int = SLIDER_PX  # a slider's height: TOUCH_MM of the glass a page is drawn for
     faces: bool = False  # a page keeps the large faces, which the panel draws; a card turns them into the title's
 
 
@@ -1020,15 +1029,18 @@ def _working(hass: HomeAssistant, entity: str, allowed: set[str]) -> str | None:
         if e == entity or e not in allowed or state is None:
             continue
         options = [str(o).lower() for o in state.attributes.get("options") or ()]
+        # "running" is a machine's work only where it also rests (a state besides the working ones): a server or a
+        # pump whose normal state is "running" would otherwise have its keys locked for good.
+        words = WORKING if {*options} - WORKING or state.state.lower() not in WORKING else WORKING - {"running"}
         if state.domain == "binary_sensor" and state.attributes.get("device_class") in ("running", "moving"):
             tests.append(f"is_state('{e}', 'on')")
         elif state.domain in ("sensor", "vacuum") and (
-            state.state.lower() in WORKING
-            or WORKING & {*options}
+            state.state.lower() in words
+            or words & {*options}
             or state.domain == "vacuum"
             or STATUS.search(f"{e} {state.name}")  # a status sensor of an idle machine: it may work when drawn later
         ):
-            tests.append(f"states('{e}') | lower in {sorted(WORKING)!r}")
+            tests.append(f"states('{e}') | lower in {sorted(words)!r}")
     return " or ".join(tests) or None
 
 
@@ -1074,8 +1086,8 @@ def _locked(
                 kids.append(walk(kid))
                 continue
             idle = f"({own[1:-1]}) || {key}==1" if isinstance(own, str) and own.startswith("{") else f"{key}==1"
-            busy = f"({own[1:-1]}) || {key}==0" if isinstance(own, str) and own.startswith("{") else f"{key}==0"
-            kids += [{**kid, "hidden": f"{{{idle}}}"}, {**plain(kid), "opacity": 40, "hidden": f"{{{busy}}}"}]
+            dimmed = f"({own[1:-1]}) || {key}==0" if isinstance(own, str) and own.startswith("{") else f"{key}==0"
+            kids += [{**kid, "hidden": f"{{{idle}}}"}, {**plain(kid), "opacity": 40, "hidden": f"{{{dimmed}}}"}]
         return {**node, "children": kids}
 
     return walk(root) if works else root
@@ -1088,20 +1100,18 @@ def build(
     kept: frozenset[tuple[str, str]] = frozenset(),
     *,
     glass: dict[str, Any] | None = None,
-    fit: bool = False,
 ) -> dict[str, Any]:
     """The spec an answer draws; Faults with everything wrong in it at once. `kept` is what the drawing being changed
-    already opens: it stays. `glass`: it is a page of that panel; `fit`: and a drawing taller than the glass is a fault,
-    the AI is asked to make it fit."""
+    already opens: it stays. `glass`: it is a page of that panel."""
     token = KEPT.set(kept)
     try:
-        return _build(hass, answer, allowed, glass, fit)
+        return _build(hass, answer, allowed, glass)
     finally:
         KEPT.reset(token)
 
 
 def _build(
-    hass: HomeAssistant, answer: dict[str, Any], allowed: set[str], glass: dict[str, Any] | None, fit: bool
+    hass: HomeAssistant, answer: dict[str, Any], allowed: set[str], glass: dict[str, Any] | None
 ) -> dict[str, Any]:
     """The spec an answer draws; Faults with everything wrong in it at once."""
     answer, faults = draft_read.put_right(whole(answer), glass_room(glass) if glass else None)
@@ -1148,7 +1158,7 @@ def _build(
         gap = root.get("gap") if isinstance(root.get("gap"), int) else 8
         reads = Reads(shut, _steps(root))
         if glass:
-            reads = reads._replace(slider=glass_room(glass)["touch"][6.5], faces=True)
+            reads = reads._replace(slider=glass_room(glass)["touch"][TOUCH_MM], faces=True)
             root = _locked(hass, root, answer, allowed, bindings)
         root = _drawn({**root, "width": "fill", "height": "fill"}, reads)
         for kid in root.get("children") or [] if root["type"] == "row" else []:
@@ -1158,8 +1168,6 @@ def _build(
             root["justify"] = "center"  # the card becomes as high as its content, so nothing is spread over it
     except Faults as err:
         raise (Forbidden if isinstance(err, Forbidden) or any(forbidden) else Faults)([*faults, *err.faults]) from err
-    if glass and fit and not tiles and (over := overflow(root, glass)):
-        faults.append(fit_fault(over, glass))
     lists = {
         n for n, b in bindings.items() if n in (answer.get("inputs") or {}) and "| list }}" in b.get("template", "")
     }
@@ -1638,6 +1646,7 @@ async def async_make(
             value = reworded(renamed(value, other, e), name, _name(hass, e))
         return value
 
+    first: tuple[dict[str, Any], dict[str, Any], int | None, int] | None = None  # a valid drawing that scrolls
     for turn in ("drawing", "correcting"):
         said({"step": "correcting" if faults else turn})
         # What is shared is read at each turn: it is what the AI is sent, and the only thing it may use.
@@ -1653,20 +1662,32 @@ async def async_make(
             answer = shown({k: v for k, v in whole(answer).items() if k != "by_hand"})
             answer |= {"by_hand": mine} if mine else {}
             said({"step": "checking"})
-            spec = build(
-                hass, answer, allowed | set(mine), _held(card), glass=glass, fit=not faults
-            )  # once told, it stands
+            spec = build(hass, answer, allowed | set(mine), _held(card), glass=glass)
             rows = await async_rows(hass, spec)
+            over = spec_overflow(spec, glass) if glass else 0
+            if first is None and over and not faults:
+                # Valid but taller than the glass: sent back once. It is kept until the second answer is better.
+                first, faults, card = (answer, spec, rows, over), [fit_fault(over, glass)], answer
+                continue
+            if first and over >= first[3]:
+                answer, spec, rows, _ = first  # the second is no better: the first stands
             break
-        except Forbidden as err:
-            _LOGGER.debug("a drawn screen was refused: %s", err)
-            raise Failed("ai_unsafe") from err
-        except Faults as err:
+        except (Forbidden, Faults, Failed) as err:
+            if first:  # a faulty or missing second answer: the first valid drawing stands
+                _LOGGER.debug("the second answer was not used (%r): the first drawing stands", err)
+                answer, spec, rows, _ = first
+                break
+            if isinstance(err, Forbidden):
+                _LOGGER.debug("a drawn screen was refused: %s", err)
+                raise Failed("ai_unsafe") from err
+            if not isinstance(err, Faults):
+                raise
             _LOGGER.debug("a drawn screen has faults: %s", err)
             if faults:
                 raise Failed("ai_poor") from err
             # An answer that is no whole object is not sent back: only what is wrong with it.
             faults, card = _untold(err.faults, answer, secret), answer if _whole(answer) else card
+    scrolls = spec_overflow(spec, glass) if glass else 0
     draft_id = await drafts.async_put(msg.get("draft"), wish, answer, again, ready, spec, glass)
     shown_as = made(hass, draft_id, answer, wish, rows)
     # A look needs a page of a panel, an editor to ask, an AI that takes pictures and has not shown it cannot read them,
@@ -1688,7 +1709,11 @@ async def async_make(
             _LOGGER.debug("the AI was not asked to look at its drawing: %s", skipped)
     looking = bool(msg.get("look")) and skipped is None
     said(
-        {"made": shown_as | {"seconds": round(time.monotonic() - began), "mended": bool(faults), "looks": looking}}
+        {
+            "made": shown_as
+            | {"seconds": round(time.monotonic() - began), "mended": bool(faults), "looks": looking}
+            | ({"scrolls": scrolls} if scrolls else {})
+        }
         | ({"nolook": skipped} if skipped else {})
     )
     if looking:

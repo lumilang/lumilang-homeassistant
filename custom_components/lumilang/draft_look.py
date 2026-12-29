@@ -42,6 +42,12 @@ PATHS = re.compile(r"/(root(/[^/]*)*|title|note)")
 STALE_S = 600
 FILE_PREFIX = "lumilang-look-"
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+BLIND_AFTER = 2  # one misread code is a slip, two in a row say the assistant does not see the picture
+
+
+def same_code(said: Any, code: str) -> bool:
+    """The letters read off the strip, as the AI writes them: spaces, case and marks between them do not matter."""
+    return isinstance(said, str) and re.sub(r"[^A-Z]", "", said.upper()) == code
 
 
 @dataclass
@@ -60,7 +66,8 @@ class Pending:
 class Looks:
     pending: dict[str, Pending] = field(default_factory=dict)  # by draft id: one asked at a time
     files: dict[str, Path] = field(default_factory=dict)  # a picture's media id -> its private file
-    blind: set[str] = field(default_factory=set)  # agents that did not echo the code in this run of Home Assistant
+    blind: set[str] = field(default_factory=set)  # agents that twice in a row did not read the code of the picture
+    misses: dict[str, int] = field(default_factory=dict)  # misread codes in a row, by agent
 
 
 LOOKS: HassKey[Looks] = HassKey(f"{DOMAIN}_looks")
@@ -317,11 +324,13 @@ async def async_look(
     wish, language = msg["wish"], msg["language"]
     text = await hass.async_add_executor_job(_guide_text)
     shown, now, why, keys, rounds, ended = answer, draft_id, "", [], 0, None
+    refused, settled = 0, False
+    held, known = d._held(answer), d._entities(answer)  # what the first drawing opens and names: no change adds to it
     began = time.monotonic()
 
     def over_of(screen: dict[str, Any]) -> int:
         try:
-            return d.overflow(d.build(hass, screen, allowed, glass=glass)["pages"][0]["tiles"][0]["node"], glass)
+            return d.spec_overflow(d.build(hass, screen, allowed, held, glass=glass), glass)
         except (d.Faults, LookupError, TypeError):
             return 0
 
@@ -329,11 +338,15 @@ async def async_look(
         async with asyncio.timeout(TOTAL_S + PNG_S * ROUNDS):
             for n in range(1, ROUNDS + 1):
                 if time.monotonic() - began > TOTAL_S:
+                    ended = "slow"
                     break
                 code = "".join(secrets.choice(CODE) for _ in range(4))
                 got = await _picture(hass, said, who, now, n, code)
-                if got is None or not png_checked(got[0], glass):
+                if got is None:
                     ended = "picture"
+                    break
+                if not png_checked(got[0], glass):
+                    ended = "picture_bad"
                     break
                 rounds = n
                 over = over_of(shown)  # a page that scrolls is told so, whatever the browser's own findings say
@@ -346,22 +359,30 @@ async def async_look(
                         context,
                         attachments=[attachment],
                         limit=CALL_S,
-                        wants=("code", "cannot"),
+                        wants=("code", "cannot", "good", "patch"),
                     )
-                if reply.get("code") != code:  # it did not read the picture: it cannot see, whatever it is called
-                    state.blind.add(agent)
-                    ended = "no_pictures"
+                if "code" not in reply or not same_code(reply["code"], code):
+                    # It did not read the picture: one slip is not a verdict, two in a row mark it blind.
+                    state.misses[agent] = state.misses.get(agent, 0) + 1
+                    if state.misses[agent] >= BLIND_AFTER:
+                        state.blind.add(agent)
+                    ended = "cannot" if "cannot" in reply else "no_code" if "code" not in reply else "wrong_code"
                     break
+                state.misses[agent] = 0
                 if reply.get("good") is True or "patch" not in reply:
+                    settled = True  # it looked and found nothing to change
                     break
                 try:
                     patched = apply_patch(shown, reply["patch"])
-                    spec = d.build(hass, patched, allowed, glass=glass)
-                    if (after := d.overflow(spec["pages"][0]["tiles"][0]["node"], glass)) > over:
+                    spec = d.build(hass, patched, allowed, held, glass=glass)
+                    if d._entities(patched) - known or d._held(patched) - held:
+                        raise ValueError("it adds a device or a control the first drawing did not have")
+                    if (after := d.spec_overflow(spec, glass)) > over:
                         raise ValueError(f"{after - over} px taller than before")
                 except (ValueError, LookupError, d.Faults) as err:
                     _LOGGER.debug("a change of a drawn screen was dropped: %s", err)
-                    continue  # the screen stays as it was; nothing of why is told back
+                    refused += 1
+                    continue  # the screen stays as it was; nothing of why is told back to the AI
                 now = await drafts.async_put(now, wish, patched, spec=spec, glass=glass, replace=True)
                 keys = changed_keys(shown, patched)
                 why = " ".join(str(reply.get("why") or "").split())[:WHY_MOST]
@@ -370,10 +391,16 @@ async def async_look(
     except TimeoutError as err:
         _LOGGER.debug("the AI's second look ended: %r", err)
         ended = "slow"
+    except d.Faults as err:  # an answer that is no JSON object, cut off or empty
+        _LOGGER.debug("the AI's look answer was not usable: %s", err)
+        ended = "not_json"
     except d.Failed as err:
         _LOGGER.debug("the AI's second look ended: %s", err.key)
-        ended = "slow" if err.key == "ai_slow" else "failed"
+        ended = {"ai_slow": "slow", "ai_cut_off": "cut_off"}.get(err.key, "failed")
     finally:
         state.pending.pop(now, None)
+    if ended is None and refused and now == draft_id and not settled:
+        ended = "refused"
     done = {"screen": now, "rounds": rounds, "improved": now != draft_id}
-    said({"looked": done | ({"ended": ended} if ended else {})})
+    final = over_of(shown)
+    said({"looked": done | ({"ended": ended} if ended else {}) | ({"scrolls": final} if final else {})})

@@ -839,13 +839,31 @@ const timed = (doc: Obj, lay: Lay): Obj => (lay.header === "status" ? { ...doc, 
 
 const GROUND = ["background-color", "gradient-to", "gradient-via", "gradient-via-at", "gradient-direction", "gradient-shape"];
 const FRAME = ["border-radius", "border-width", "opacity", "background-opacity", "fill-pattern"];
+const INKS: Record<string, string> = { accent: "on-accent", "accent-container": "on-accent-container", bg: "fg", "surface-1": "fg", "surface-2": "fg", "surface-3": "fg" };
+/** spec.py `_ink`: the colour of a text read on every colour of a ground, null where no one colour is. */
+function ink(ground: Obj): string | null {
+  const inks = new Set<string | null>();
+  for (const k of ["background-color", "gradient-to", "gradient-via"]) {
+    if (!(k in ground)) continue;
+    const value = String(ground[k]), picked = value.includes("{") ? [...value.matchAll(/([=!]= ?)?'([^']*)'/g)].filter((m) => !m[1]).map((m) => m[2]) : [value];
+    for (const colour of picked.length ? picked : [""]) {
+      if (/^#[0-9a-fA-F]{6}$/.test(colour)) {
+        const [r, g, b] = [1, 3, 5].map((i) => (parseInt(colour.slice(i, i + 2), 16) / 255) ** 2.2);
+        inks.add(0.2126 * r + 0.7152 * g + 0.0722 * b > 0.2 ? "#000000" : "#ffffff");
+      } else inks.add(INKS[colour] ?? null);
+    }
+  }
+  return inks.size === 1 ? [...inks][0] : null;
+}
 /** spec.py `_grounded`: a page that is one drawing with a ground of its own: the drawing without it, and the ground for the whole glass.  @req HA-270 */
 function grounded(c: Obj[], lay: Lay): [Obj[], Obj | null] {
-  const kids = c.length === 1 && lay.header === "none" ? c[0].children : null;
+  const kids = c.length === 1 ? c[0].children : null;
   const drawn = Array.isArray(kids) && kids.length === 1 && kids[0].height === "fill" ? kids[0] : null, look = drawn?.style, colour = look?.["background-color"];
   if (typeof colour !== "string" || FRAME.some((k) => k in look)) return [c, null];
+  const ground = Object.fromEntries(GROUND.filter((k) => k in look).map((k) => [k, look[k]]));
+  if (lay.header !== "none" && ink(ground) === null) return [c, null];
   const style = Object.fromEntries(Object.entries(look).filter(([k]) => !GROUND.includes(k)));
-  return [[{ ...c[0], children: [{ ...drawn, style }] }], Object.fromEntries(GROUND.filter((k) => k in look).map((k) => [k, look[k]]))];
+  return [[{ ...c[0], children: [{ ...drawn, style }] }], ground];
 }
 
 function documentOf(docId: string, title: string | null, tiles: Tile[], grid: Grid, kind: Layout, pages: number, empty: string, touch: boolean, page: number | null, looksWhile: boolean, lib: [Obj, Obj], lay: Lay = NO_LAY): Obj {
@@ -856,7 +874,10 @@ function documentOf(docId: string, title: string | null, tiles: Tile[], grid: Gr
   if (grid.focus && pages === 1) [c, ground] = grounded(c, lay);
   const children = [head(grid, lay, [title], false), ...c, foot(grid, dotted ? dots(pages, page!) : null)];
   const doc = shell(docId, children, tiles, grid, touch, dotted, swipe, looksWhile, lib);
-  if (ground) doc.root.style = ground;
+  if (ground) {
+    doc.root.style = ground;
+    if (lay.header !== "none") doc.classes.status.color = ink(ground);
+  }
   return timed(doc, lay);
 }
 

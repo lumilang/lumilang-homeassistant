@@ -1,6 +1,8 @@
 """A screen the AI draws for a panel's glass looks as good as a designed one: the room it is told of, its own faces, the
 locks and checks in code, short names.  @req HA-257"""
 
+import json
+import math
 from pathlib import Path
 from unittest.mock import patch
 
@@ -11,6 +13,8 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.lumilang import draft
 from custom_components.lumilang.const import DOMAIN
+from custom_components.lumilang.display import BOARDS, Display
+from custom_components.lumilang.spec import HEADERS, Grid
 
 from .test_draft import KEY, LABEL, Ai, allowed, answer, asking, home, tile_of, ws  # noqa: F401
 
@@ -22,23 +26,38 @@ HERE = Path(draft.__file__).parent
 
 def test_the_room_is_the_one_the_panel_lays_a_page_out_in():
     room = draft.glass_room(DLC)
-    assert (room["w"], room["h"], room["mm_w"], room["mm_h"]) == (447, 278, 68.9, 42.9)  # edge and dots' band kept
+    assert (room["w"], room["h"]) == (447, 266)  # edge, dots' band and the header every panel shows by default
     assert room["touch"] == {6.5: 43, 9: 59, 10: 65}  # a touch size is never a pixel short
     wide = draft.glass_room(TAB)
-    assert (wide["w"], wide["h"], wide["touch"][6.5]) == (773, 443, 35)  # 6.5 mm of another density
+    assert (wide["w"], wide["h"], wide["touch"][6.5]) == (773, 435, 35)  # 6.5 mm of another density
     cut = draft.glass_room(ROUND)
     assert cut["round"] and cut["w"] == cut["h"] < 466 * 0.71  # the square inside the circle
 
 
 def test_a_design_with_a_header_leaves_its_pages_less_room():
     plain, headed = draft.glass_room(DLC), draft.glass_room({**DLC, "header": "status"})
-    assert plain["h"] == 278 and headed["h"] < plain["h"] and headed["w"] == plain["w"]  # the strip over the grid
-    assert draft.glass_room({**DLC, "header": "none"}) == plain
+    assert plain == headed  # a design that names none has the panel's default one, the status
+    bare = draft.glass_room({**DLC, "header": "none"})
+    assert bare["h"] == 278 and plain["h"] == 266 and bare["w"] == plain["w"]  # the strip over the grid
+
+
+@pytest.mark.parametrize("header", [None, "status", "title", "none"])
+@pytest.mark.parametrize("name", sorted(BOARDS))
+def test_the_room_is_what_the_panels_own_grid_gives_on_every_supported_size(name, header):
+    """No second formula: what the AI is told is the same Grid the panel lays out with, from its own header default."""
+    board = BOARDS[name]
+    glass = {"w": board.w, "h": board.h, "dpi": board.dpi, "shape": board.shape} | (
+        {"header": header} if header else {}
+    )
+    grid = Grid.for_display(Display(board.w, board.h, board.dpi, board.shape), header or HEADERS[0]).focused()
+    room = draft.glass_room(glass)
+    assert room["h"] == math.floor(grid.room_mm * board.dpi / 25.4 + 1e-6)
+    assert room["w"] == math.floor(grid.width(grid.columns) * board.dpi / 25.4 + 1e-6)
 
 
 async def test_the_request_names_the_room_in_px_and_mm_for_that_panel(home):  # noqa: F811
     text = draft.prompt("GUIDE", home, "lamp", 400, "de", glass=TAB)
-    assert "773 x 443 px (147.8 x 84.8 mm) at 133 dpi" in text and "6.5 mm = 35 px" in text and "`de`" in text
+    assert "773 x 435 px" in text and "at 133 dpi" in text and "6.5 mm = 35 px" in text and "`de`" in text
     assert "The card is" not in text
     assert "The card is 400 px wide" in draft.prompt("GUIDE", home, "lamp", 400, "de")  # a card says what it said
 
@@ -50,7 +69,7 @@ async def test_a_page_is_asked_with_the_page_guide_and_a_card_with_the_card_guid
         return ai.asked[0]
 
     page, card = await sees(glass=DLC), await sees()
-    assert "drawing area is 447 x 278 px" in page and "The card is 400 px wide" in card
+    assert "drawing area is 447 x 266 px" in page and "The card is 400 px wide" in card
     assert page.startswith("# How to make a screen (style)") and card.startswith("# How to make a screen (style)")
     assert "Here: a page, the whole glass of one panel" in page and "Here: a card on a Home Assistant dashboard" in card
 
@@ -245,27 +264,55 @@ def tall(n=8):
     return answer(children=[LABEL, *keys])
 
 
-def test_only_a_page_asked_to_fit_refuses_a_drawing_taller_than_its_glass(home):  # noqa: F811
-    assert draft.build(home, tall(), allowed(home), glass=DLC)  # a stored drawing is rebuilt as it was accepted
-    refused = r"the drawing is \d+ px taller than the glass \(278 px high\); nothing scrolls"
-    with pytest.raises(draft.Faults, match=refused):
-        draft.build(home, tall(), allowed(home), glass=DLC, fit=True)
-    assert draft.build(home, answer(), allowed(home), glass=DLC, fit=True)  # a short one fits
-    assert draft.build(home, tall(), allowed(home), glass=None, fit=True)  # a card is not a page of a glass
-    assert draft.build(home, tall(5), allowed(home), glass=TAB, fit=True)  # five keys fit a taller glass
+def test_the_overflow_is_the_height_past_the_glass_and_a_card_has_none(home):  # noqa: F811
+    over = lambda node, glass: draft.overflow(node, glass)  # noqa: E731
+    node = lambda spec: tile_of(spec)["node"]  # noqa: E731
+    assert over(node(draft.build(home, tall(), allowed(home), glass=DLC)), DLC) > 0
+    assert over(node(draft.build(home, answer(), allowed(home), glass=DLC)), DLC) == 0  # a short one fits
+    assert over(node(draft.build(home, tall(5), allowed(home), glass=TAB)), TAB) == 0  # five keys fit a taller glass
 
 
 async def test_a_page_taller_than_its_glass_is_sent_back_once_to_fit(asking):  # noqa: F811
     ai = Ai(tall(), answer())
     said = await asking(ai, glass=DLC)
     assert len(ai.asked) == 2 and "nothing scrolls. Make it fit" in ai.asked[1] and "Make it fit" not in ai.asked[0]
-    assert next(e for e in said if "made" in e)["made"]["mended"] is True
+    made = next(e for e in said if "made" in e)["made"]
+    assert made["mended"] is True and "scrolls" not in made  # the second one fits
 
 
-async def test_a_page_still_too_tall_after_it_was_told_is_kept_as_drawn(asking):  # noqa: F811
-    ai = Ai(tall(), tall(9))
+async def test_a_page_still_too_tall_after_it_was_told_is_kept_and_says_it_scrolls(asking):  # noqa: F811
+    ai = Ai(tall(), tall(9))  # the second is taller: the first stands
     said = await asking(ai, glass=DLC)
-    assert len(ai.asked) == 2 and next(e for e in said if "made" in e)["made"]["mended"] is True  # not refused for that
+    made = next(e for e in said if "made" in e)["made"]
+    assert len(ai.asked) == 2 and made["scrolls"] > 0
+
+
+class Then(Ai):
+    """Answers from its list; the provider fails once the list is spent."""
+
+    async def __call__(self, hass, agent, instructions, context):
+        if not self.answers:
+            raise draft.Failed("ai_failed")
+        return await super().__call__(hass, agent, instructions, context)
+
+
+BAD = answer(controls={"x": {"entity": "light.nope", "do": "toggle"}})
+
+
+@pytest.mark.parametrize("second", ["not json at all", BAD, None])
+async def test_a_faulty_or_missing_second_answer_leaves_the_first_valid_drawing(asking, second):  # noqa: F811
+    """The retry is a try, not a loss: a first drawing that was valid is never thrown away for it."""
+    ai = Then(tall(), *([second] if second is not None else []))
+    said = await asking(ai, glass=DLC)
+    made = next(e for e in said if "made" in e)["made"]
+    assert made["scrolls"] > 0 and not any("failed" in e for e in said)  # it is there, with the word that it scrolls
+
+
+async def test_a_better_second_answer_replaces_the_first(asking, home):  # noqa: F811
+    said = await asking(Ai(tall(9), tall(7)), glass=DLC)  # still too tall, but less
+    made = next(e for e in said if "made" in e)["made"]
+    first = draft.overflow(tile_of(draft.build(home, tall(9), allowed(home), glass=DLC))["node"], DLC)
+    assert 0 < made["scrolls"] < first
 
 
 def test_a_max_or_min_of_three_values_is_written_as_pairs():
@@ -292,8 +339,42 @@ async def test_a_locked_key_takes_the_room_of_one_key_not_two(printer):
     keys, controls = _keys("home", "x_plus", "stop")  # two keys are drawn twice (live and dimmed); stop stays one
     text = {**LABEL, "text": "Printer"}
     given = answer(inputs={}, controls=controls, children=[text, text, text, *keys])
-    spec = draft.build(
-        printer, given, allowed(printer), glass=DLC, fit=True
-    )  # about 230 px as one each; 320 if all counted
-    node = tile_of(spec)["node"]
+    node = tile_of(draft.build(printer, given, allowed(printer), glass=DLC))["node"]  # about 230 px; 320 if all counted
     assert len(node["children"]) == 8 and draft.overflow(node, DLC) == 0
+
+
+async def test_the_dimmed_copy_of_a_key_hides_wherever_the_key_itself_is_hidden(printer):
+    """A key of another tab, or hidden by a condition of its own, shows no dimmed copy while the machine works."""
+    keys, controls = _keys("home")
+    inner = {**keys[0], "hidden": "{level>5}"}
+    deep = {"type": "col", "id": "box", "children": [inner]}
+    given = answer(inputs={"level": {"entity": "sensor.printer_nozzle"}}, controls=controls, children=[deep, LABEL])
+    node = tile_of(draft.build(printer, given, allowed(printer), glass=DLC))["node"]
+    live, dim = node["children"][0]["children"]
+    assert live["hidden"] == "{(level>5) || home_works==1}" and dim["hidden"] == "{(level>5) || home_works==0}"
+    assert dim["style"]["opacity"] == 40 and "on" not in dim
+
+
+async def _locked_by(printer, entity, state, attributes):
+    """The integration's test for "this machine works", for an entity under test as the only one of its device."""
+    printer.states.async_set(entity, state, attributes)
+    async_expose_entity(printer, "conversation", entity, True)
+    for name in ("sensor.printer_status", "sensor.printer_nozzle"):
+        if name != entity:
+            printer.states.async_remove(name)  # only the entity under test tells what the machine does
+    spec = _built(printer, "home")
+    return json.dumps(spec) if "home_works" in json.dumps(spec) else ""
+
+
+async def test_a_sensor_that_lists_working_states_locks_by_its_options_alone(printer):
+    """Its name says nothing of a status: only the `options` give the machine away, and without them nothing locks."""
+    assert await _locked_by(printer, "sensor.printer_nozzle", "idle", {"options": ["idle", "printing"]})
+    assert not await _locked_by(printer, "sensor.printer_nozzle", "idle", {})
+
+
+async def test_a_machine_whose_normal_state_is_running_is_not_locked_for_good(printer):
+    """A server or a pump says "running" all day: that word does not lock its keys; one that also rests is locked."""
+    steady = await _locked_by(printer, "sensor.printer_status", "running", {"friendly_name": "Server status"})
+    assert "running" not in steady  # it may still lock on a word that is only ever work, like printing
+    rests = await _locked_by(printer, "sensor.printer_status", "idle", {"options": ["idle", "running"]})
+    assert "running" in rests
