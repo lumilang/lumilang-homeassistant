@@ -2,10 +2,10 @@
 may have no device class), by its verbs `open`, `set_position` and `toggle` and as a whole device with its default
 controls. Only what the drawing already had stays.  @req HA-174"""
 
+from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
 import pytest
 
 from custom_components.lumilang import draft
-from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
 
 from .test_draft import Ai, answer, asking, home, ws  # noqa: F401
 
@@ -56,7 +56,7 @@ async def test_a_shade_is_still_drawn_with_its_controls(covers, asking):  # noqa
     assert ok[-1]["made"]["screen"] != screen
 
 
-def test_what_the_drawing_already_has_stays_and_only_a_new_opening_is_refused(covers):  # noqa: F811
+def test_what_the_drawing_already_has_stays_and_only_a_new_opening_is_refused(covers):
     held = draft._held({"controls": {"go": {"entity": "cover.side", "do": "open"}}})
     assert ("cover.side", "open") in held
     allowed = {"cover.side", "light.sofa"}
