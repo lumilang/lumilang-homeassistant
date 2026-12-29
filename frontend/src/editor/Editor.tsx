@@ -19,6 +19,7 @@ import { Menu } from "../ui/Menu";
 import { MenuButton } from "../ui/MenuButton";
 import { useSubscription } from "../util";
 import { AiSheet, headerForOneDevice, withDraft } from "./AiSheet";
+import { offerKey } from "./InlineName";
 import { AssistHistory } from "./AssistHistory";
 import { LinkSheet } from "./LinkSheet";
 import { Canvas, type CanvasApi, type DropTarget } from "./Canvas";
@@ -629,10 +630,11 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const redo = () => step(hist.current.redo(cur.current!));
   const selPlace = sel != null ? fromFlat(design, sel) : null;
   const [renameNow, setRenameNow] = useState<{ index: number; n: number } | null>(null); // the phone's Rename key (HA-213)
-  const [offer, setOffer] = useState<number | null>(null); // the tile just added: its name is offered for a change (HA-213)
+  const [offer, setOffer] = useState<string | null>(null); // the tile just added, by what it is (not where it is): its name is offered for a change (HA-213)
+  // The offer ends when another tile is selected or the added one is gone (a reorder moves it, it is still the same tile).
+  useEffect(() => { if (offer && (sel == null || offerKey(flat[sel] ?? {}) !== offer)) setOffer(null); }, [sel, design]);
   const select = (index: number | null, focus = false) => {
     setSel(index);
-    setOffer((o) => (o === index ? o : null));
     if (!focus) setKeyMove(null); // only the keyboard picks a tile up
     if (index != null) setFocusIdx(index);
     focusTile.current = focus;
@@ -650,7 +652,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     edit((x) => ops.addTile(withPage(x, at.page), at.page, i, tile), t("editor.added", { name: label }),
       at.page !== pageRef.current ? (next) => flatIndex(next, at.page, 0) + i : undefined);
     select(flatIndex(d, at.page, 0) + i);
-    setOffer(flatIndex(d, at.page, 0) + i);
+    setOffer(offerKey(tile));
     if (narrow) setMtab("screen");
   };
   const append = (entityId: string) => addAt(entityId, { page, i: cur.current!.pages[page]?.tiles.length ?? 0 });
@@ -850,7 +852,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         const where = c && on ? designPageOf(c, r.design, on.page) : null;
         if (where) { setPage(where.page); setSub(where.sub); }
         select(r.index, true);
-        if (what.entity) setOffer(r.index);
+        if (what.entity) setOffer(offerKey({ entity: what.entity }));
         if (what.entity && narrow) setMtab("screen");
       },
     });

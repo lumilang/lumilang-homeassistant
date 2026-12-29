@@ -46,6 +46,7 @@ export function HitTile(p: HitTileProps) {
     <div
       class={p.selected ? "tile hit sel" : "tile hit"}
       data-index={p.index}
+      data-offered={p.offered ? "true" : undefined}
       role="button"
       tabIndex={p.tabbable ? 0 : -1}
       aria-label={[p.label, p.moved, p.title].filter(Boolean).join(". ")}

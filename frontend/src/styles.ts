@@ -477,7 +477,7 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .band-pen svg { box-sizing: border-box; width: 24px; height: 24px; padding: 4px; border-radius: 50%; background: var(--primary-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); }
 .name-hit { position: absolute; z-index: 4; display: flex; align-items: center; padding: 0 4px; border: none; background: none; cursor: text; }
 .name-hit span { display: block; box-sizing: border-box; margin-bottom: -4px; border-bottom: 2px dotted var(--primary-color); }
-.stage.small .name-hit span { border-bottom: none; } /* on a small glass the line would run through the letters */
+.name-hit.bare span, .stage.small .name-hit span { border-bottom: none; } /* on a small glass the line would run through the letters */
 .name-hit:hover span, .name-hit:focus-visible span { background: color-mix(in srgb, var(--primary-color) 18%, transparent); }
 .inline-name { position: absolute; box-sizing: border-box; z-index: 6; padding: 0 10px; font: inherit; font-size: 16px; color: var(--primary-text-color); background: var(--card-background-color); border: 2px solid var(--primary-color); border-radius: 8px; box-shadow: var(--df-shadow); }
 .tile-x svg { box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border-radius: 50%; background: var(--error-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); }

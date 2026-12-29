@@ -16,11 +16,8 @@ export interface InlineNameProps {
   onDone: (value: string | null) => void;
 }
 
-/** What a field's text means for a name: none (the generated one) when empty or the generated text itself. */
-export function typedName(text: string, generated: string): string | undefined {
-  const v = text.trim();
-  return !v || v === generated ? undefined : v;
-}
+/** What the tile is, for the offer to rename it: the entity (or the widget's kind), never its place in the design. */
+export const offerKey = (t: { entity?: string; tile?: string }): string => t.entity ?? (t.tile ? `tile:${t.tile}` : "");
 
 export function InlineName(p: InlineNameProps) {
   const field = useRef<HTMLInputElement>(null);

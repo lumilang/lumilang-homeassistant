@@ -1789,4 +1789,38 @@ describe("a name is changed where it stands (HA-213)", () => {
     expect(input.value).toBe("Ceiling"); // the text that stands there, to be changed
     expect(input.style.width).not.toBe(""); // where the name stands, over the tile
   }, 30000);
+
+  it("a name typed equal to the generated one stays a typed name", async () => {
+    await open();
+    await select(1);
+    fireEvent.keyDown(tiles()[1], { key: "F2" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
+    typeIn("Hot end", "Enter");
+    await waitFor(() => expect(field().value).toBe("Hot end"));
+    fireEvent.keyDown(tiles()[1], { key: "F2" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
+    typeIn("Workshop printer Nozzle temperature", "Enter"); // the generated name, chosen on purpose: it must not change when that one does
+    await waitFor(() => expect(field().value).toBe("Workshop printer Nozzle temperature"));
+  }, 30000);
+
+  it("the offer to rename belongs to the tile that was added, also after it moved", async () => {
+    await open();
+    fireEvent.click(screen.getAllByRole("button", { name: "Add a device here" })[0]);
+    await waitFor(() => expect(document.querySelector(".pop")).toBeTruthy());
+    fireEvent.input(within(document.querySelector(".pop") as HTMLElement).getByRole("searchbox"), { target: { value: "hood" } });
+    fireEvent.click(within(document.querySelector(".pop") as HTMLElement).getByText("Cooker hood"));
+    await drawn(3);
+    const offered = () => [...document.querySelectorAll("[data-offered]")].map((t) => t.getAttribute("aria-label") ?? "");
+    await waitFor(() => expect(offered()).toHaveLength(1));
+    expect(offered()[0]).toContain("Cooker hood");
+    const added = tiles().find((t) => t.getAttribute("aria-label")!.includes("Cooker hood"))!;
+    fireEvent.keyDown(added, { key: "Enter" }); // picked up by the keyboard
+    fireEvent.keyDown(added, { key: "ArrowUp" }); // and put in the first cell: every flat index changes
+    await waitFor(() => expect(tiles().findIndex((t) => t.getAttribute("aria-label")!.includes("Cooker hood"))).toBe(0));
+    expect(offered()).toHaveLength(1);
+    expect(offered()[0]).toContain("Cooker hood");
+    // Another tile selected: the offer is over.
+    fireEvent.click(tiles()[1]);
+    await waitFor(() => expect(offered()).toHaveLength(0));
+  }, 30000);
 });
