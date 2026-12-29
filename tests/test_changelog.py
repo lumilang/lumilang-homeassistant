@@ -134,3 +134,99 @@ def test_the_release_refuses_lines_left_under_unreleased(repo):
     )
     with pytest.raises(SystemExit, match="Unreleased holds lines"):
         changelog.release("0.2.0", "2026-02-02", repo)
+
+
+def test_adopt_moves_a_branchs_unreleased_lines_into_files(repo, capsys):
+    log = "# Changelog\n\nFormat.\n\n## Unreleased\n\n## 0.1.0 — 2026-01-01\n\n### Added\n- first\n"
+    commit(repo, **{"CHANGELOG.md": log})
+    git(repo, "checkout", "-q", "-b", "mine")
+    mine = log.replace(
+        "## Unreleased\n",
+        "## Unreleased\n\n### Added\n- A thing.\n  It goes on.\n\n  A second paragraph.\n- Another.\n\n### Fixed\n- A fault.\n",
+    ).replace("- first\n", "- first\n- edited into a release\n")
+    commit(repo, **{"CHANGELOG.md": mine})
+    base = subprocess.run(["git", "-C", str(repo), "rev-parse", "main"], capture_output=True, text=True).stdout.strip()
+    base = subprocess.run(["git", "-C", str(repo), "merge-base", "main", "mine"], capture_output=True, text=True).stdout.strip()
+    assert changelog.adopt("mine", base, "mine", repo) == 0
+    assert (repo / "changelog.d/mine.added.md").read_text() == "- A thing.\n  It goes on.\n\n  A second paragraph.\n- Another.\n"
+    assert (repo / "changelog.d/mine.fixed.md").read_text() == "- A fault.\n"
+    assert [f for path in changelog.fragments(repo) for f in changelog.faults(path)] == []
+    assert "not under Unreleased, left for you to place: - edited into a release" in capsys.readouterr().out
+
+
+TAKE = ROOT / "scripts/take_main_in.sh"
+
+
+@pytest.fixture
+def clones(tmp_path):
+    """origin (bare), a `main` clone for the work that lands, and a `feature` clone on a branch written before the files."""
+    env = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.test", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.test", "PATH": "/usr/bin:/bin"}
+
+    def run(where, *args):
+        return subprocess.run(["git", "-C", str(where), *args], capture_output=True, text=True, env=env)
+
+    origin = tmp_path / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    landing, feature = tmp_path / "landing", tmp_path / "feature"
+    subprocess.run(["git", "clone", "-q", str(origin), str(landing)], check=True, capture_output=True)
+    page = landing / "custom_components/lumilang/frontend"
+    page.mkdir(parents=True)
+    (page / "displays.js").write_text("built 1\n")
+    (landing / "src.txt").write_text("one\ntwo\nthree\n")
+    (landing / "CHANGELOG.md").write_text("# Changelog\n\nFormat.\n\n## Unreleased\n\n## 0.1.0 — 2026-01-01\n\n### Added\n- first\n")
+    run(landing, "add", "-A")
+    run(landing, "commit", "-qm", "base")
+    run(landing, "push", "-q", "origin", "main")
+    subprocess.run(["git", "clone", "-q", str(origin), str(feature)], check=True, capture_output=True)
+    run(feature, "checkout", "-q", "-b", "tile-names")
+    (feature / "custom_components/lumilang/frontend/displays.js").write_text("built by the branch\n")
+    (feature / "CHANGELOG.md").write_text(
+        "# Changelog\n\nFormat.\n\n## Unreleased\n\n### Added\n- Tiles have names.\n\n## 0.1.0 — 2026-01-01\n\n### Added\n- first\n"
+    )
+    run(feature, "add", "-A")
+    run(feature, "commit", "-qm", "the branch's work")
+    # main moves on: the built files leave git, the changelog becomes files, a release is written
+    run(landing, "rm", "-q", "custom_components/lumilang/frontend/displays.js")
+    (landing / "scripts").mkdir()
+    shutil.copy(ROOT / "scripts/changelog.py", landing / "scripts/changelog.py")
+    (landing / "changelog.d").mkdir()
+    (landing / "changelog.d/README.md").write_text("how\n")
+    (landing / "CHANGELOG.md").write_text(
+        "# Changelog\n\nFormat.\n\n## 0.2.0 — 2026-02-02\n\n### Fixed\n- A fix.\n\n## 0.1.0 — 2026-01-01\n\n### Added\n- first\n"
+    )
+    run(landing, "add", "-A")
+    run(landing, "commit", "-qm", "main moves on")
+    run(landing, "push", "-q", "origin", "main")
+    return feature, landing, run, env
+
+
+def take(feature, env):
+    return subprocess.run(["bash", str(TAKE)], cwd=feature, capture_output=True, text=True, env=env)
+
+
+def test_take_main_in_drops_the_built_file_and_moves_the_changelog_lines(clones):
+    feature, landing, run, env = clones
+    done = take(feature, env)
+    assert done.returncode == 0, done.stderr
+    assert "your built copies are deleted" in done.stderr
+    assert run(feature, "ls-files", "custom_components/lumilang/frontend/displays.js").stdout == ""
+    assert (feature / "changelog.d/tile-names.added.md").read_text() == "- Tiles have names.\n"
+    assert (feature / "CHANGELOG.md").read_text() == (landing / "CHANGELOG.md").read_text()
+    assert run(feature, "status", "--short").stdout == ""
+    assert len(run(feature, "rev-list", "--parents", "-n1", "HEAD").stdout.split()) == 3  # a merge: no rebase
+    assert "already has main" in take(feature, env).stderr  # a second run changes nothing
+
+
+def test_take_main_in_refuses_a_dirty_tree_and_leaves_a_source_conflict_to_the_person(clones):
+    feature, landing, run, env = clones
+    (feature / "src.txt").write_text("changed here\n")
+    refused = take(feature, env)
+    assert refused.returncode == 1 and "commit or stash" in refused.stderr
+    run(feature, "commit", "-qam", "edit")
+    (landing / "src.txt").write_text("changed there\n")
+    run(landing, "commit", "-qam", "edit the same line")
+    run(landing, "push", "-q", "origin", "main")
+    stopped = take(feature, env)
+    assert stopped.returncode == 2 and "src.txt" in stopped.stderr and "resolve them" in stopped.stderr
+    assert (feature / "changelog.d/tile-names.added.md").exists()  # what could be done is done; the merge stays open
+    assert run(feature, "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode == 0

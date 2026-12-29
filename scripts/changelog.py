@@ -135,15 +135,21 @@ def adopt(source: str, base: str, slug: str, root: Path = ROOT) -> int:
         if tag in ("insert", "replace")
         for j in range(j1, j2)
     }
+    blank = False
     release, kind, found, left = "", "", {}, []
     for number, line in enumerate(new):
         if line.startswith("## "):
-            release, kind = line[3:].strip(), ""
+            release, kind, blank = line[3:].strip(), "", False
         elif line.startswith("### "):
             kind = next((k for k, h in HEADINGS.items() if h == line[4:].strip()), "")
-        elif number in added and line.strip():
+        elif number in added and not line.strip():
+            blank = True
+        elif number in added:
             if release == "Unreleased" and kind:
+                if blank and line.startswith("  ") and found.get(kind):  # a paragraph break inside one entry
+                    found[kind].append("")
                 found.setdefault(kind, []).append(line)
+                blank = False
             else:
                 left.append(line)
     for kind, lines in found.items():

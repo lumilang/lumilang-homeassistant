@@ -6,14 +6,15 @@
 # main's CHANGELOG.md; a conflict in requirements.yml goes to lumilang-interfaces' register_format.py resolve (run
 # `git submodule update --init` once). A source file that still conflicts is left as git leaves it, for you; nothing is pushed.
 set -euo pipefail
-git diff --quiet && git diff --cached --quiet || { echo "commit or stash first" >&2; exit 1; }
+git diff --quiet && git diff --cached --quiet || { echo "uncommitted changes: commit or stash them first (git stash), then run this again" >&2; exit 1; }
 git fetch -q origin main
+echo "note: displays.js and editor.js leave git with this merge, so your built copies are deleted; rebuild with scripts/build_frontend.sh" >&2
 mine=$(git rev-parse HEAD)
 base=$(git merge-base HEAD origin/main)
 slug=$(git rev-parse --abbrev-ref HEAD | tr 'A-Z_/' 'a-z--' | tr -cd 'a-z0-9-' | sed 's/^-*//')
-if git merge-base --is-ancestor origin/main HEAD; then echo "already has main" >&2; exit 0; fi
+if git merge-base --is-ancestor origin/main HEAD; then echo "already has main: nothing to merge" >&2; exit 0; fi
 git merge --no-commit --no-ff origin/main > /dev/null 2>&1 || true
-git rev-parse -q --verify MERGE_HEAD > /dev/null || { echo "the merge did not start (see: git merge origin/main)" >&2; exit 1; }
+git rev-parse -q --verify MERGE_HEAD > /dev/null || { echo "git could not start the merge of origin/main; nothing was changed. Run: git merge origin/main, read what it says, and resolve it by hand" >&2; exit 1; }
 git rm -q -f --ignore-unmatch custom_components/lumilang/frontend/displays.js custom_components/lumilang/frontend/editor.js
 python3 - "$mine" "$base" "$slug" <<'PY'
 import importlib.util, sys

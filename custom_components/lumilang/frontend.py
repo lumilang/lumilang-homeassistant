@@ -24,13 +24,13 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
 from . import display as displays, messages
 from .config_flow import SIDEBAR
-from .const import CONF_ASK_SIZE, CONF_DISPLAY, CONF_TRANSPORT, DOMAIN, TRANSPORT_VIRTUAL, WS_BUNDLE
+from .const import CONF_ASK_SIZE, PAGE_BUILT, CONF_DISPLAY, CONF_TRANSPORT, DOMAIN, TRANSPORT_VIRTUAL, WS_BUNDLE
 from .messages import send_translated
 from .virtual import BUS
 
@@ -79,6 +79,7 @@ def ws_about(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
     connection.send_result(msg["id"], hass.data[ABOUT])
 
 
+PAGE_ISSUE = "page_not_built"
 BUNDLES: HassKey[Bundles] = HassKey(f"{DOMAIN}_bundles")
 
 
@@ -250,6 +251,18 @@ async def async_setup(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_about)
     card = await hass.async_add_executor_job(_card_files)  # one version for all: each is served cached for a month
     page = await hass.async_add_executor_job(_read_page)
+    hass.data[PAGE_BUILT] = page is not None
+    if page is None:
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            PAGE_ISSUE,
+            is_fixable=False,
+            severity=ir.IssueSeverity.ERROR,
+            translation_key=PAGE_ISSUE,
+        )
+    else:
+        ir.async_delete_issue(hass, DOMAIN, PAGE_ISSUE)
     await hass.http.async_register_static_paths([StaticPathConfig(f"{STATIC}/frontend", str(HERE), True)])
     websocket_api.async_register_command(hass, ws_bundle)
     if "frontend" not in hass.config.components:  # a test HA without hass_frontend

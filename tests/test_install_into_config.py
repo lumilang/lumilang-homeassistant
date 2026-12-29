@@ -75,3 +75,57 @@ async def test_about_over_the_websocket(hass, hass_ws_client):
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": f"{DOMAIN}/about"})
     assert (await client.receive_json())["result"]["version"] == VERSION
+
+
+def _fake_curl(tmp_path, *, release: bool):
+    """A `curl` that answers GitHub's three addresses from files, so the tag path runs without a network."""
+    import io
+    import tarfile
+    import zipfile
+
+    served = tmp_path / "served"
+    served.mkdir()
+    with zipfile.ZipFile(served / "release.zip", "w") as archive:
+        archive.writestr("manifest.json", json.dumps({"version": "9.9.9"}))
+        archive.writestr("frontend/displays.js", "built")
+        archive.writestr(".installed-from", "0123456789abcdef\nv9.9.9\n")
+    tree = io.BytesIO()
+    with tarfile.open(fileobj=tree, mode="w:gz") as tar:
+        data = json.dumps({"version": "9.9.9"}).encode()
+        info = tarfile.TarInfo("repo-abc/custom_components/lumilang/manifest.json")
+        info.size = len(data)
+        tar.addfile(info, io.BytesIO(data))
+    (served / "tree.tgz").write_bytes(tree.getvalue())
+    (served / "sha").write_text("abcdef0123456789\n")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    curl = bin_dir / "curl"
+    curl.write_text(
+        "#!/bin/bash\nout=''; url=''\n"
+        'while [ $# -gt 0 ]; do case "$1" in -o) out=$2; shift;; http*) url=$1;; esac; shift; done\n'
+        f'case "$url" in\n  */releases/download/*) {"cp " + str(served / "release.zip") + " \"$out\"" if release else "echo \"curl: (22) The requested URL returned error: 404\" >&2; exit 22"};;\n'
+        f'  */commits/*) cat {served / "sha"};;\n  */tarball/*) cat {served / "tree.tgz"};;\n  *) exit 22;;\nesac\n'
+    )
+    curl.chmod(0o755)
+    return bin_dir
+
+
+def test_a_tag_installs_the_releases_zip(tmp_path):
+    config = tmp_path / "config"
+    config.mkdir()
+    env = {"PATH": f"{_fake_curl(tmp_path, release=True)}:/usr/bin:/bin"}
+    run = subprocess.run([str(SCRIPT), "v9.9.9", str(config)], capture_output=True, text=True, env=env)
+    assert run.returncode == 0, run.stderr
+    assert "installed lumilang 9.9.9 (v9.9.9 @ 0123456789ab)" in run.stdout
+    assert (config / "custom_components/lumilang/frontend/displays.js").read_text() == "built"
+
+
+def test_a_ref_with_no_release_and_no_built_page_is_refused_with_a_way_out(tmp_path):
+    config = tmp_path / "config"
+    config.mkdir()
+    env = {"PATH": f"{_fake_curl(tmp_path, release=False)}:/usr/bin:/bin"}
+    run = subprocess.run([str(SCRIPT), "some-branch", str(config)], capture_output=True, text=True, env=env)
+    assert run.returncode == 1
+    assert "no built Designs page" in run.stderr and "no release zip for some-branch" in run.stderr and "404" in run.stderr
+    assert "download lumilang.zip" in run.stderr and "build_frontend.sh" in run.stderr
+    assert not (config / "custom_components").exists()

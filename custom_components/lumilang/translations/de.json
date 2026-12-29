@@ -123,7 +123,8 @@
       "invalid_discovery_info": "Die Ankündigung des Panels konnte nicht gelesen werden, daher kann es nicht hinzugefügt werden. Starte das Panel neu, damit es sich erneut ankündigt."
     },
     "create_entry": {
-      "virtual": "Öffne [{link}]({link}) in dem Browser, der das Panel sein soll. Er zeigt den Bildschirm seines Raums; den Raum wählst du auf der Geräteseite. Der Link enthält kein Passwort."
+      "virtual": "Öffne [{link}]({link}) in dem Browser, der das Panel sein soll. Er zeigt den Bildschirm seines Raums; den Raum wählst du auf der Geräteseite. Der Link enthält kein Passwort.",
+      "virtual_no_page": "Dieses Browser-Panel braucht die Designs-Seite, und diese Installation hat sie nicht: Sie wurde aus git kopiert, und git enthält keine gebaute Seite. Installiere das LumiLang-Release (HACS oder lumilang.zip) und starte Home Assistant neu; Einstellungen → Reparaturen sagt dasselbe. Die ID des Panels ist {panel_id}."
     },
     "progress": {
       "link_wait": "Öffne [{url}]({link}) und gib den Code **{code}** ein, oder bestätige ihn in der LumiLang-App. Diese Seite geht von selbst weiter."
@@ -160,6 +161,13 @@
           "entities": "Die Entitäten, die er zeigt: auf einem Lichter-Bildschirm Lichter; auf einem Entitäten-Bildschirm jede Mischung, etwa Lichter, Schalter, Klima, Abdeckungen, Medien, Szenen, Sensoren, Personen und Wetter.",
           "title": "Wird oben angezeigt; leer lassen für keinen.",
           "entity": "Eine Entität, die gezeigt wird."
+        }
+      },
+      "init_no_page": {
+        "title": "Panel",
+        "description": "Helligkeit, Drehung, Name und Raum stehen auf [der Geräteseite dieses Panels]({device}). Die Designs-Seite, auf der sein Modell, sein Aussehen und sein Inhalt eingestellt werden, fehlt in dieser Installation: Installiere das LumiLang-Release (siehe Einstellungen → Reparaturen).",
+        "menu_options": {
+          "screen": "Bildschirm"
         }
       }
     },
@@ -1122,6 +1130,10 @@
     "design_too_large": {
       "title": "{panel} hat sein Design nicht bekommen: es ist zu groß",
       "description": "**Warum:** das Design ist {size} KB groß, und die Verbindung zu {panel} trägt höchstens {limit} KB auf einmal. Home Assistant hat es nicht gesendet, deshalb zeigt {panel} weiter sein voriges Design.\n\n**Lösung:** wähle unter [Designs → Panels](/lumilang/panels) → *Design ändern* ein kleineres Design. Diese Reparatur schließt sich selbst, sobald ein passendes Design gesendet wird."
+    },
+    "page_not_built": {
+      "title": "Die Designs-Seite fehlt in dieser LumiLang-Installation",
+      "description": "**Warum:** Diese Kopie von LumiLang stammt aus git, und git enthält keine gebaute Designs-Seite (`frontend/displays.js`). Darum hat die Seitenleiste keinen Designs-Eintrag, und die Seiten, auf die die Einrichtung verweist, gibt es nicht. Panels und die Dashboard-Karte funktionieren weiter.\n\n**Lösung:** Installiere ein Release, nicht die Dateien des Repositorys: HACS (eine LumiLang-Version, nicht *main*) oder `lumilang.zip` von der [Release-Seite](https://github.com/lumilang/lumilang-homeassistant/releases), und starte dann Home Assistant neu. Diese Reparatur schließt sich selbst, sobald die Seite da ist."
     }
   },
   "device_automation": {

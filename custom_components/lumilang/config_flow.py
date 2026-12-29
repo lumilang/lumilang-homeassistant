@@ -52,6 +52,7 @@ from . import (
 )
 from .camera_feed import HTTPS_DOCS, base_url
 from .const import (
+    PAGE_BUILT,
     ANNOUNCE_SUB,
     CONF_ANNOUNCE,
     CONF_AREA,
@@ -650,6 +651,10 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
         announce = {"v": 1, "id": panel_id, "name": name, "virtual": True}
         await self._async_announced(announce, TRANSPORT_VIRTUAL, None)  # its label names the entry and the device
         self._extra = {CONF_ASK_SIZE: True}  # its first browser asks how big its screen is (HA-154)
+        if not self.hass.data.get(PAGE_BUILT, True):  # a copy from git has no page behind the link
+            return self._create(
+                None, description="virtual_no_page", description_placeholders={"panel_id": panel_id}
+            )
         return self._create(None, description="virtual", description_placeholders={"link": _link(self.hass, panel_id)})
 
     async def async_step_esp(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -758,8 +763,9 @@ class PanelOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         panel_id = self.config_entry.data[CONF_PANEL_ID]
         devices = dr.async_entries_for_config_entry(dr.async_get(self.hass), self.config_entry.entry_id)
+        built = self.hass.data.get(PAGE_BUILT, True)  # without the page its links answer 404: the step has none
         return self.async_show_menu(  # @req HA-153
-            step_id="init",
+            step_id="init" if built else "init_no_page",
             description_placeholders={
                 "device": f"/config/devices/device/{devices[0].id}" if devices else "/config/devices/dashboard",
                 "panel": f"{SIDEBAR}/panels/{panel_id}",

@@ -15,11 +15,16 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 zipfile=""
+norelease=""
 [ -f "$ref" ] && [ "${ref%.zip}" != "$ref" ] && zipfile=$ref
 if [ -z "$zipfile" ] && [ ! -d "$ref" ]; then  # a tag with a release installs the release's zip
   auth=()
   [ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
-  curl -fsSL "${auth[@]}" -o "$work/release.zip" "https://github.com/$REPO/releases/download/$ref/lumilang.zip" 2>/dev/null && zipfile=$work/release.zip
+  if why=$(curl -fsSL "${auth[@]}" -o "$work/release.zip" "https://github.com/$REPO/releases/download/$ref/lumilang.zip" 2>&1); then
+    zipfile=$work/release.zip
+  else
+    norelease="no release zip for $ref (${why:-curl failed})"
+  fi
 fi
 if [ -n "$zipfile" ]; then
   mkdir "$work/zip"
@@ -42,7 +47,7 @@ else
 fi
 [ -f "$src/manifest.json" ] || { echo "no custom_components/lumilang at $ref" >&2; exit 1; }
 # The Displays page is built, not committed: a release zip carries it, a tree from git does not.
-[ -f "$src/frontend/displays.js" ] || { echo "$ref has no built Designs page (displays.js): install the release zip, or build the checkout with scripts/build_frontend.sh first" >&2; exit 1; }
+[ -f "$src/frontend/displays.js" ] || { echo "$ref has no built Designs page (displays.js)${norelease:+; $norelease}. Do this by hand: download lumilang.zip from the repository's releases page and run $0 lumilang.zip, or build a checkout with scripts/build_frontend.sh and run $0 <that checkout>" >&2; exit 1; }
 version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$src/manifest.json")
 
 dest=$config/custom_components/lumilang
