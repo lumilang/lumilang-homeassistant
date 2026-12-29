@@ -13,18 +13,19 @@ englischer Oberfläche; deutsch: *Einstellungen → Geräte & Dienste → Integr
 
 1. Öffne *Einstellungen → Geräte & Dienste → Integration hinzufügen*, suche **Anthropic** und wähle es, oder öffne
    `/config/integrations/dashboard/add?domain=anthropic` (2026.12 fragt „Do you want to set up Anthropic?“; bestätige).
-2. Füge den API-Schlüssel aus der Konsole des Anbieters ein und wähle *Senden*.
-3. Home Assistant legt von selbst einen Konversations-Agenten (*Claude conversation*) und eine KI-Aufgabe
+2. Füge den API-Schlüssel aus der Konsole des Anbieters ein und bestätige mit der Schaltfläche unten im Dialog.
+3. Home Assistant legt von selbst einen Konversations-Agenten (*Claude conversation*) und einen KI-Task
    (*Claude AI Task*) an, beide mit dem Modell *Claude Haiku 5.5*. Du wählst dafür nichts unter *Sprachassistenten*.
 4. Im Editor fragt *KI fragen* den Konversations-Agenten, den du wählst. Er kann nur Entitäten nutzen, die für
    Assistenten freigegeben sind (*Einstellungen → Sprachassistenten → Freigeben*): Lampen, Schalter und Ähnliches
    sind standardmäßig freigegeben, Helfer wie *input_boolean* nicht.
 5. Für Assist per Chat oder Sprache füge einen Assistenten hinzu (*Einstellungen → Sprachassistenten → Assistent
-   hinzufügen*), gib ihm einen Namen und wähle den Agenten unter *Konversations-Agent*.
+   hinzufügen*), gib ihm einen Namen und wähle den Agenten unter *Konversations-Agent*; öffne dann Assist (die
+   Sprechblasen-Schaltfläche oder die Taste `a`) und wähle oben den Assistenten.
 6. Optional, für einen Agenten mit den Werkzeugen von LumiLang: In den Einstellungen des Agenten (Zahnrad neben
-   *Claude conversation* auf der Anthropic-Seite) unter *KI-Werkzeuge* **LumiLang** ankreuzen.
+   *Claude conversation* auf der Anthropic-Seite) unter *KI-Tools* **LumiLang** ankreuzen (*Device control* ist schon angekreuzt). *KI fragen* im Editor braucht das nicht, wenn die Version die freigegebenen Geräte mit der Anfrage schickt; Assist braucht es.
 7. Optional, für Bilder: Trage unter *Designs → Einstellungen → Design mit Assist* einen **LumiLang-MCP-Server** ein,
-   etwa `https://lumilang.ai/mcp/anonymous`.
+   etwa `https://lumilang.ai/mcp/anonymous` (die Integration hat keine MCP-Anmeldung, `/mcp` verlangt eine); es ist eine Einstellung für alle Panels. Diese Seite und die Diagnose eines Panels nennen die Agenten, bei denen LumiLang an ist.
 
 Andere Anbieter, aus dem Quelltext von Home Assistant 2026.12.4 gelesen (hier nicht ausgeführt): **OpenAI** (*ChatGPT*)
 und **Google Gemini** nehmen einen API-Schlüssel; **Ollama** nimmt die Adresse deines Ollama-Servers.
@@ -37,8 +38,8 @@ Home Assistant 2026.12.4 legt seinen Anthropic-Agenten mit *Claude Haiku 5.5*, A
 Ausgabe-Tokens an; ist *Empfohlene Modelleinstellungen* an, lässt sich davon nichts ändern. Die Grenze zählt das Denken
 mit. Braucht eine Antwort mehr, bricht Home Assistant mit „Claude hat das Limit für die Anzahl der Ausgabe-Token
 erreicht, bevor die Antwort abgeschlossen werden konnte.“ ab. Lege einen zweiten Agenten nur für LumiLang an und lass
-den ersten, wie er ist. Alle Namen unten stehen so in der deutschen Oberfläche von Home Assistant 2026.12.4; die Bilder
-stammen aus einem echten Durchlauf mit erfundenen Geräten.
+den ersten, wie er ist: Opus kostet pro Token etwa das 40-Fache von Haiku (Listenpreise, 4 $ gegen 0,10 $ Eingabe); behalte den günstigen Standard für Sprachsteuerung und den Alltags-Chat. Alle Namen unten stehen so in der deutschen Oberfläche von Home Assistant 2026.12.4, wie die Bilder sie zeigen; die Bilder
+stammen aus einem echten Durchlauf mit erfundenen Geräten. Die beiden Fehlertexte von Home Assistant weiter unten sind nach der Übersetzung zitiert und wurden auf dem Bildschirm nicht gesehen.
 
 1. Öffne *Einstellungen → Geräte & Dienste* und die Kachel **Anthropic**.
    ![Die Anthropic-Seite](images/ai-opus/de-1-anthropic.png)
@@ -87,8 +88,7 @@ gelesen am 29.12.2026:
 LumiLang-Dokument, das ein Assistent schreibt, ist länger (3.101 bis 4.486 Ausgabe-Tokens in 3 früheren Läufen über
 Claude Code, nicht über Home Assistant); bei dieser Art kann 3.000 abschneiden. An der Grenze gesehen (Agent auf 60
 gestellt): Home Assistant bricht die Antwort ab, und *KI fragen* fragt zweimal (zwei Anfragen werden berechnet) und
-sagt dann „Der Assistent hat auch beim zweiten Versuch kein Design mit deinen Geräten geliefert.“ (englisch: „The
-assistant did not come back with a design that uses your devices, even on a second try.“). Der Text nennt die Geräte,
+sagt dann, auf Englisch gesehen: „The assistant did not come back with a design that uses your devices, even on a second try.“ (die deutsche Fassung wurde nicht auf dem Bildschirm gesehen). Der Text nennt die Geräte,
 nicht die Grenze: Siehst du ihn, erhöhe **Maximalzahl Token in der Antwort**.
 
 **Zeitüberschreitung?** Mit Opus bei niedrigem Aufwand nicht: 1,4 s und 9,0 s. Die Grenzen sind: Die Anthropic-Bibliothek
@@ -116,11 +116,13 @@ Eingabe-Tokens, 3.101 bis 4.486 Ausgabe; Sonnet 5.5 ein Design 0,19 $, Haiku 5.5
 
 Mit einem Claude-Tarif kann ein Assistent, der einen MCP-Server (einen Konnektor) hinzufügen kann, über den MCP-Server
 von LumiLang Designs machen; ein API-Schlüssel ist dann nicht nötig. So fängst du an:
-[Deine KI mit Home Assistant verbinden](https://lumilang.ai/de/home-assistant/ai/). Wann ist das billiger? Über einen Claude-Tarif wird
-kein einzelnes Design berechnet: Die Gebühr deckt es ab, im Rahmen der Nutzungsgrenzen des Tarifs (Anthropic
-veröffentlicht dafür keine Token-Zahlen). Ein Tarif ist für Wenignutzer also **nicht** billiger: 5 *KI-fragen*-Designs
-im Monat kosten mit Schlüssel etwa 0,10 $, der Tarif kostet 20 $. Er kostet nichts extra, wenn du ihn ohnehin zahlst. Nach
-der Rechnung der Tabelle ist er billiger als ein Schlüssel ab etwa 75 freien Dokumenten im Monat (zu 0,27 $, Pro 20 $)
-oder etwa 1.000 *KI-fragen*-Designs (zu 0,02 $). Damit ein Tarif zu API-Preisen das 20-Fache seiner Gebühr wert ist,
-brauchst du auf Pro etwa 1.490 freie Dokumente im Monat (400 $), auf Max etwa 7.450 (2.000 $); ob die Nutzungsgrenzen
-das erlauben, ist nicht veröffentlicht, darum versprechen wir es nicht. Preise ändern sich; prüfe die Seite.
+[Deine KI mit Home Assistant verbinden](https://lumilang.ai/de/home-assistant/ai/). Wann ist das billiger? Über einen
+Claude-Tarif wird kein einzelnes Design berechnet: Die Gebühr deckt es ab, im Rahmen der Nutzungsgrenzen des Tarifs
+(Anthropic veröffentlicht dafür keine Token-Zahlen). Ein Tarif ist für Wenignutzer also **nicht** billiger: Ein freies
+Dokument, das ein Assistent über den MCP-Server von LumiLang schreibt, kostet etwa 0,27 $, wenn die API dieselbe
+Arbeit berechnet (Mittel der drei Claude-Code-Läufe oben); 5 im Monat sind 1,35 $, der Tarif kostet 20 $. *KI fragen*
+führt ein Tarif nicht aus. Der Tarif kostet nichts extra, wenn du ihn ohnehin zahlst. Er ist billiger als die API ab
+etwa 75 freien Dokumenten im Monat (Pro 20 $). Bei etwa 1.490 freien Dokumenten im Monat auf Pro (400 $ zu
+API-Preisen) oder etwa 7.460 auf Max (2.000 $) ist sein Wert das 20-Fache der Gebühr, darüber mehr. Ob die
+Nutzungsgrenzen das erlauben, ist nicht veröffentlicht, darum versprechen wir es nicht. Preise ändern sich; prüfe die
+Seite.

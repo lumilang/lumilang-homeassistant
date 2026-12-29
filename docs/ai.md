@@ -17,14 +17,14 @@ Steps, checked in Home Assistant 2026.12.4 with the Anthropic integration (names
 3. Home Assistant adds, by itself, one conversation agent (*Claude conversation*) and one AI task (*Claude AI Task*),
    both on the model *Claude Haiku 5.5*; *Name and assign* only names the two devices and gives them an area. You
    choose nothing under *Voice assistants* for this.
-4. In the editor, *Ask AI* lists the conversation agents and uses the one you pick: nothing else is needed.
+4. In the editor, *Create it with AI* lists the conversation agents and uses the one you pick: nothing else is needed.
    It can only use entities shared with assistants (*Settings → Voice assistants → Expose*): lights, switches and the
    like are shared by default, helpers such as *input_boolean* are not.
 5. For Assist by chat or voice, add an assistant: *Settings → Voice assistants → Add assistant*, give it a name and
    pick the agent under *Conversation agent*, then open Assist (the speech-bubble button, or the key `a`) and choose
    the assistant at the top.
 6. Optional, for an agent that uses LumiLang's tools (below): in the agent's settings (the cogwheel beside *Claude
-   conversation* on the Anthropic page), under *AI tools*, tick **LumiLang** (*Device control* is ticked already). *Ask AI* in
+   conversation* on the Anthropic page), under *AI tools*, tick **LumiLang** (*Device control* is ticked already). *Create it with AI* in
    the editor does not need this from the release that sends the shared devices with the request; Assist does.
 7. Optional, for pictures: set a **LumiLang MCP server** under *Designs → Settings → Design with Assist*, such as
    `https://lumilang.ai/mcp/anonymous` (the integration has no MCP sign-in, `/mcp` asks for one); it is one setting for every panel. That page and a panel's diagnostics name the agents that have LumiLang on.
@@ -132,8 +132,9 @@ If you have a Claude plan, an assistant that can add an MCP server (a connector)
 and no API key is used. How to start: [Connect your AI to Home Assistant](https://lumilang.ai/home-assistant/ai/).
 When is it cheaper? Through a Claude plan nothing is billed per design: the fee covers it, within the plan's usage limits
 (Anthropic publishes no token counts for them). So a plan is **not** cheaper for a light user: 5 *Ask AI* designs a month
-cost about $0.10 by key, the plan costs $20. It is free to you if you pay for the plan anyway. By the table's
-arithmetic it is cheaper than a key above about 75 free documents a month (at $0.27, Pro $20) or about 1,000 *Ask AI*
-designs (at $0.02). For a plan to be worth 20 times its fee in API prices you need about 1,490 free documents a month on
-Pro ($400), about 7,450 on Max ($2,000); whether the usage limits allow that is not published, so we do not promise it.
-Prices change; check the page.
+cost about $0.10 by key, the plan costs $20; *Ask AI* is not something a plan runs. It is free to you if you pay for the
+plan anyway. A free document written by an assistant through LumiLang's MCP server costs about $0.27 when the API bills
+the same work (mean of the three Claude Code runs above), so 5 a month are $1.35 against $20. The plan is cheaper than
+the API above about 75 free documents a month (Pro $20). At about 1,490 free documents a month on Pro ($400 in API
+prices) or about 7,460 on Max ($2,000) the plan's value is 20 times its fee, and more above that. Whether the usage
+limits allow that is not published, so we do not promise it. Prices change; check the page.
