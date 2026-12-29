@@ -98,9 +98,12 @@ def samples(document: dict[str, Any]) -> dict[str, Any]:
                     if _number(low) and _number(high) and (field == "bind" or "min" in spec or "max" in spec):
                         ranged.setdefault(key, _middle(low, high, spec.get("step")))
             if isinstance(checked := node.get("checked"), (str, dict)):
+                # A level held against a bound ("{v > 0}") is no on/off: a 1 there would read as 1 %.
+                compared = isinstance(checked, str) and ("<" in checked or ">" in checked)
                 for name in keys_in(checked) if isinstance(checked, str) else [checked.get("$")]:
                     if key := key_of(name):
-                        flags.add(key)
+                        if not compared:
+                            flags.add(key)
                         shown.setdefault(key, None)
             if isinstance(each := node.get("each"), dict) and (key := key_of(each.get("$"))):
                 limit = each.get("limit")

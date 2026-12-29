@@ -645,6 +645,8 @@ DIAL = {
 
 def test_what_nothing_fills_gets_a_sample_for_the_preview():  # @req HA-166
     assert screen_samples.samples(DIAL) == {"t": 22}
+    level = {"type": "col", "children": [{"type": "box", "checked": "{lamp > 0}"}, {"type": "box", "checked": "{fan}"}]}
+    assert screen_samples.samples(level) == {"lamp": 20, "fan": 1}, "a level held against a bound is no on/off"
     listed = {
         "type": "col",
         "children": [
