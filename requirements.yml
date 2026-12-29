@@ -1113,6 +1113,14 @@ requirements:
     depends_on: [HA-172, HA-210]
     text: requirements/HA-185.md
 
+  - id: HA-174
+    title: "A saved AI screen is a page of a design, and a drawing in it is changed with AI"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-171, HA-172, HA-117]
+    text: requirements/HA-174.md
+
   - id: HA-190
     title: "A design too large for a panel gives a repair that says so, and the panel stays connected to the local broker"
     status: next

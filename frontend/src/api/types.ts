@@ -52,6 +52,8 @@ export interface Tile {
   rows?: number;
   bindings?: Record<string, Json>;
   actions?: Record<string, Json>;
+  /** A tile of a screen an AI drew: the drawn screen it came from, which "Change with AI" goes on from (HA-174). */
+  made?: { draft: string; at?: string };
 }
 
 /** How a page lays its tiles out (spec.py `LAYOUTS`, docs/ux/layouts.md): pages of a grid, one scrolling grid, one snapping
