@@ -22,6 +22,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - Glass shows far fainter rings around its glows: a panel that draws fills gets soft, dithered light instead of small images scaled up (HA-159).
 
 ### Fixed
+- *Ask AI* in the editor gave "answered without a draft" with a freshly added AI integration (Anthropic, OpenAI, ...) unless you had also selected LumiLang's tools for it. The request now carries the devices you share with the assistant, so a design comes with nothing set up; an answer that names a device by its name is read, a faulty answer is tried once more, and a failure says in plain words what to do (share devices under *Settings* > *Voice assistants* > *Expose*) instead of showing the raw answer (HA-210).
 - The store drew every design on your first panel's board, so colour designs came out black and white on a home with e-paper. Each is now drawn on a board it was made for.
 - The store's *Board* filter found nothing: it asked for a board's name where the store knows its size.
 - Two drawings in one design that used the same name for different devices showed and switched the wrong one; such a

@@ -3680,9 +3680,16 @@
     "by": "claude-opus-5-5"
   },
   "ai.no_agent": {
-    "sha": "df073ba03647",
+    "sha": "4cd4f6fb5792",
     "review": "machine",
-    "by": "claude"
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "ai.add_provider": {
+    "sha": "506566f58dc1",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
   },
   "ai.connect": {
     "sha": "434335e12cd1",
