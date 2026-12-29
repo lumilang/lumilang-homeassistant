@@ -28,6 +28,7 @@ HEAP_MOST = {False: 24_000, True: 96_000}
 WRITTEN_MOST = 200  # characters of an expression written into another: the panel compiles one to 255 bytes at most
 NAMED = re.compile(r"mdi:([a-z0-9-]+)")
 _TEXT = re.compile(r"'((?:[^'\\]|\\.)*)'")
+_MARK = re.compile(_TEXT.pattern + r"|[()?:]")
 # An image's keys a group has too; the rest are its picture's (`alt`, `fit`, `tint`, `src`) or its looks (below).
 _PLACE = frozenset(
     [
@@ -122,6 +123,29 @@ def _operand(v: Any) -> str:
     return quote(str(v))
 
 
+def as_classes(value: str, tokens: dict[str, str]) -> str | None:
+    """An expression that picks between written colours, each as the class painting it (`tokens` gets them by name);
+    None for one that picks anything else. The checker takes such a pick as a class and refuses it as a colour."""
+    text = value.strip()
+    if m := _TEXT.fullmatch(text):
+        name = ("icon_" + re.sub("[^a-z0-9]+", "_", m[1].lower()).strip("_"))[:24]
+        return f"'{name}'" if tokens.setdefault(name, m[1]) == m[1] else None
+    depth, open_, marks = 0, 0, {}
+    for m in _MARK.finditer(text):
+        depth += {"(": 1, ")": -1}.get(m[0], 0)
+        if m[0] == ")" and not depth and m.end() < len(text):
+            open_ = 1  # the first parenthesis closes before the end: it wraps no whole
+        if not depth and m[0] in "?:":
+            marks.setdefault(m[0], m.start())
+    if text[:1] == "(" and text[-1:] == ")" and not open_:
+        inner = as_classes(text[1:-1], tokens)
+        return inner and f"({inner})"
+    if marks.keys() != {"?", ":"}:
+        return None
+    a, b = as_classes(text[marks["?"] + 1 : marks[":"]], tokens), as_classes(text[marks[":"] + 1 :], tokens)
+    return f"{text[: marks['?']].strip()} ? {a} : {b}" if a and b else None
+
+
 class _Pass:
     def __init__(
         self,
@@ -136,6 +160,7 @@ class _Pass:
         self.repeated = False
         self.classes = doc.get("classes") or {}
         self.comps: dict[str, Any] = doc.get("components") or {}
+        self.colours: dict[str, str] = {}  # the classes that paint an outline, by name (as_classes)
         self.made: dict[str, Any] = {}  # by component, the same one drawing an outline
         self.twins = {n: f"own_icon_{k}" for k, n in enumerate(self.comps)}  # its name: the panel takes 24 characters
         self.times = 1  # how often what is being walked is on the page: a component's instances, a repeat's rows
@@ -257,6 +282,8 @@ class _Pass:
         fill = node.get("tint", style.get("tint"))
         if fill is None and not any("tint" in (self.classes.get(c) or {}) for c in worn):
             fill = "fg"
+        if any(not isinstance(v, list) for v in (style.get("while", []), node.get("while", []))):
+            return None
         moves = []
         for entry in [*_entries(style.get("while")), *_entries(node.get("while"))]:
             state = entry.get("state")
@@ -292,6 +319,10 @@ class _Pass:
         if "opacity" in style:
             paint["opacity"] = style["opacity"]
         look: dict[str, Any] = {"class": named} if worn and fill is None else {}
+        picked = as_classes(fill[1:-1], self.colours) if isinstance(fill, str) and fill[:1] == "{" else None
+        if picked:
+            del paint["fill-color"]
+            look = {"class": ["{" + picked + "}"]}
         if fill is None:
             for c in worn:
                 if "tint" in self.classes[c]:
@@ -381,6 +412,9 @@ def draw(
         used = _types([out.get("root"), out.get("layers"), [c["root"] for c in own.values()]])
         out["components"] = {n: c for n, c in own.items() if n not in work.made or n in used}
         out["components"] |= {work.twins[n]: c for n, c in work.made.items()}
+    text = json.dumps([out.get("root"), out.get("layers"), out.get("components")]) if work.colours else ""
+    if used := {n: {"fill-color": c} for n, c in work.colours.items() if f"'{n}'" in text}:
+        out["classes"] = {**work.classes, **used}
     return out
 
 

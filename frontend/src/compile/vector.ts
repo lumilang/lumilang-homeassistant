@@ -95,6 +95,7 @@ export function draw(doc: Obj, outlines: Record<string, string>, dpi: number, ma
     if (Object.values(node.when || {}).some((w) => isObj(w) && (has(w, "width") || has(w, "height")))) return null;
     let fill: Json = has(node, "tint") ? node.tint : get(style, "tint", null);
     if (fill === null && !worn.some((c) => has(cls(c), "tint"))) fill = "fg";
+    if ([style.while ?? [], node.while ?? []].some((w) => !Array.isArray(w))) return null;
     const moves: Obj[] = [];
     for (const e of [...entries(style.while), ...entries(node.while)]) {
       let state = e.state;
@@ -106,6 +107,8 @@ export function draw(doc: Obj, outlines: Record<string, string>, dpi: number, ma
         fill = `{${condition(state)} ? ${operand(e.tint)} : ${operand(fill)}}`;
       }
     }
+    // A pick between written colours is painted by classes: only a drawing has one, and those are the integration's.
+    if (typeof fill === "string" && fill[0] === "{" && fill.includes("? '")) throw new NoOutline(fill);
     const width = get(node, "width", NATIVE), height = get(node, "height", NATIVE);
     const out: Obj = { type: "shapes" };
     for (const [k, x] of Object.entries(node)) if (PLACE.has(k)) out[k] = x;

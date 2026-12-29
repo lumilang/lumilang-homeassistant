@@ -1,0 +1,831 @@
+{
+ "builtins": [
+  "mdi:fan",
+  "mdi:lightbulb",
+  "mdi:lock",
+  "mdi:play"
+ ],
+ "cases": [
+  {
+   "title": "built-in, no size: its own 24 px bitmap",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:fan",
+      "alt": "x"
+     }
+    ]
+   },
+   "dpi": 170,
+   "keep": true
+  },
+  {
+   "title": "built-in, 24 px",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:fan",
+      "alt": "x",
+      "width": 24,
+      "height": 24
+     }
+    ]
+   },
+   "dpi": 170,
+   "keep": true
+  },
+  {
+   "title": "built-in, 4 mm at 170 dpi is 26.8 px: not 24",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:fan",
+      "alt": "x",
+      "width": "4mm",
+      "height": "4mm"
+     }
+    ]
+   },
+   "dpi": 170,
+   "doc_out": {
+    "root": [
+     {
+      "type": "shapes",
+      "width": "4mm",
+      "height": "4mm",
+      "children": [
+       {
+        "type": "path",
+        "d": "M12 11C11.448 11 11 11.448 11 12 11 12.552 11.448 13 12 13 12.552 13 13 12.552 13 12 13 11.448 12.552 11 12 11M12.5 2C17 2 17.11 5.57 14.75 6.75 13.76 7.24 13.32 8.29 13.13 9.22 13.61 9.42 14.03 9.73 14.35 10.13 18.05 8.13 22.03 8.92 22.03 12.5 22.03 17 18.46 17.1 17.28 14.73 16.78 13.74 15.72 13.3 14.79 13.11 14.59 13.59 14.28 14 13.88 14.34 15.87 18.03 15.08 22 11.5 22 7 22 6.91 18.42 9.27 17.24 10.25 16.75 10.69 15.71 10.89 14.79 10.4 14.59 9.97 14.27 9.65 13.87 5.96 15.85 2 15.07 2 11.5 2 7 5.56 6.89 6.74 9.26 7.24 10.25 8.29 10.68 9.22 10.87 9.41 10.39 9.73 9.97 10.14 9.65 8.15 5.96 8.94 2 12.5 2Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "title": "built-in, 3.6 mm at 170 dpi is 24.1 px: native",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:fan",
+      "alt": "x",
+      "width": "3.6mm",
+      "height": "3.6mm"
+     }
+    ]
+   },
+   "dpi": 170,
+   "keep": true
+  },
+  {
+   "title": "built-in, 6 mm: stretched, so a path",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:fan",
+      "alt": "x",
+      "width": "6mm",
+      "height": "6mm"
+     }
+    ]
+   },
+   "dpi": 170,
+   "doc_out": {
+    "root": [
+     {
+      "type": "shapes",
+      "width": "6mm",
+      "height": "6mm",
+      "children": [
+       {
+        "type": "path",
+        "d": "M12 11C11.448 11 11 11.448 11 12 11 12.552 11.448 13 12 13 12.552 13 13 12.552 13 12 13 11.448 12.552 11 12 11M12.5 2C17 2 17.11 5.57 14.75 6.75 13.76 7.24 13.32 8.29 13.13 9.22 13.61 9.42 14.03 9.73 14.35 10.13 18.05 8.13 22.03 8.92 22.03 12.5 22.03 17 18.46 17.1 17.28 14.73 16.78 13.74 15.72 13.3 14.79 13.11 14.59 13.59 14.28 14 13.88 14.34 15.87 18.03 15.08 22 11.5 22 7 22 6.91 18.42 9.27 17.24 10.25 16.75 10.69 15.71 10.89 14.79 10.4 14.59 9.97 14.27 9.65 13.87 5.96 15.85 2 15.07 2 11.5 2 7 5.56 6.89 6.74 9.26 7.24 10.25 8.29 10.68 9.22 10.87 9.41 10.39 9.73 9.97 10.14 9.65 8.15 5.96 8.94 2 12.5 2Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "title": "built-in, fit none keeps its own size",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:fan",
+      "alt": "x",
+      "width": "6mm",
+      "height": "6mm",
+      "fit": "none"
+     }
+    ]
+   },
+   "dpi": 170,
+   "keep": true
+  },
+  {
+   "title": "built-in, one side only, 6 mm: the other side is 24 px, the icon 24 px",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:fan",
+      "alt": "x",
+      "width": "6mm"
+     }
+    ]
+   },
+   "dpi": 133,
+   "keep": true
+  },
+  {
+   "title": "not a built-in, one side only: a box of that width and 24 px, the path the smaller side",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:rocket",
+      "alt": "x",
+      "width": "10mm"
+     }
+    ]
+   },
+   "dpi": 170,
+   "doc_out": {
+    "root": [
+     {
+      "type": "shapes",
+      "width": "10mm",
+      "height": 24,
+      "children": [
+       {
+        "type": "path",
+        "d": "M20 22L16.14 20.45C16.84 18.92 17.34 17.34 17.65 15.73L20 22M7.86 20.45L4 22 6.35 15.73C6.66 17.34 7.16 18.92 7.86 20.45M12 2C12 2 17 4 17 12 17 15.1 16.25 17.75 15.33 19.83 15 20.55 14.29 21 13.5 21L10.5 21C9.71 21 9 20.55 8.67 19.83 7.76 17.75 7 15.1 7 12 7 4 12 2 12 2M12 12C13.1 12 14 11.1 14 10 14 8.9 13.1 8 12 8 10.9 8 10 8.9 10 10 10 11.1 10.9 12 12 12Z",
+        "view": [
+         -21.465,
+         0,
+         66.929,
+         24
+        ],
+        "fill-color": "fg"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "title": "built-in, percentage: not known when compiling",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:fan",
+      "alt": "x",
+      "width": "100%",
+      "height": "100%"
+     }
+    ]
+   },
+   "dpi": 170,
+   "doc_out": {
+    "root": [
+     {
+      "type": "shapes",
+      "width": "100%",
+      "height": "100%",
+      "children": [
+       {
+        "type": "path",
+        "d": "M12 11C11.448 11 11 11.448 11 12 11 12.552 11.448 13 12 13 12.552 13 13 12.552 13 12 13 11.448 12.552 11 12 11M12.5 2C17 2 17.11 5.57 14.75 6.75 13.76 7.24 13.32 8.29 13.13 9.22 13.61 9.42 14.03 9.73 14.35 10.13 18.05 8.13 22.03 8.92 22.03 12.5 22.03 17 18.46 17.1 17.28 14.73 16.78 13.74 15.72 13.3 14.79 13.11 14.59 13.59 14.28 14 13.88 14.34 15.87 18.03 15.08 22 11.5 22 7 22 6.91 18.42 9.27 17.24 10.25 16.75 10.69 15.71 10.89 14.79 10.4 14.59 9.97 14.27 9.65 13.87 5.96 15.85 2 15.07 2 11.5 2 7 5.56 6.89 6.74 9.26 7.24 10.25 8.29 10.68 9.22 10.87 9.41 10.39 9.73 9.97 10.14 9.65 8.15 5.96 8.94 2 12.5 2Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "title": "built-in in mm with no dpi: not known",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:fan",
+      "alt": "x",
+      "width": "3.6mm",
+      "height": "3.6mm"
+     }
+    ]
+   },
+   "doc_out": {
+    "root": [
+     {
+      "type": "shapes",
+      "width": "3.6mm",
+      "height": "3.6mm",
+      "children": [
+       {
+        "type": "path",
+        "d": "M12 11C11.448 11 11 11.448 11 12 11 12.552 11.448 13 12 13 12.552 13 13 12.552 13 12 13 11.448 12.552 11 12 11M12.5 2C17 2 17.11 5.57 14.75 6.75 13.76 7.24 13.32 8.29 13.13 9.22 13.61 9.42 14.03 9.73 14.35 10.13 18.05 8.13 22.03 8.92 22.03 12.5 22.03 17 18.46 17.1 17.28 14.73 16.78 13.74 15.72 13.3 14.79 13.11 14.59 13.59 14.28 14 13.88 14.34 15.87 18.03 15.08 22 11.5 22 7 22 6.91 18.42 9.27 17.24 10.25 16.75 10.69 15.71 10.89 14.79 10.4 14.59 9.97 14.27 9.65 13.87 5.96 15.85 2 15.07 2 11.5 2 7 5.56 6.89 6.74 9.26 7.24 10.25 8.29 10.68 9.22 10.87 9.41 10.39 9.73 9.97 10.14 9.65 8.15 5.96 8.94 2 12.5 2Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "title": "not a built-in, no size",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:rocket",
+      "alt": "x"
+     }
+    ]
+   },
+   "dpi": 170,
+   "doc_out": {
+    "root": [
+     {
+      "type": "shapes",
+      "width": 24,
+      "height": 24,
+      "children": [
+       {
+        "type": "path",
+        "d": "M20 22L16.14 20.45C16.84 18.92 17.34 17.34 17.65 15.73L20 22M7.86 20.45L4 22 6.35 15.73C6.66 17.34 7.16 18.92 7.86 20.45M12 2C12 2 17 4 17 12 17 15.1 16.25 17.75 15.33 19.83 15 20.55 14.29 21 13.5 21L10.5 21C9.71 21 9 20.55 8.67 19.83 7.76 17.75 7 15.1 7 12 7 4 12 2 12 2M12 12C13.1 12 14 11.1 14 10 14 8.9 13.1 8 12 8 10.9 8 10 8.9 10 10 10 11.1 10.9 12 12 12Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "title": "not a built-in, tint token and id kept",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:rocket",
+      "alt": "x",
+      "id": "go",
+      "tint": "ok",
+      "width": "6mm",
+      "height": "6mm"
+     }
+    ]
+   },
+   "dpi": 170,
+   "doc_out": {
+    "root": [
+     {
+      "type": "shapes",
+      "id": "go",
+      "width": "6mm",
+      "height": "6mm",
+      "children": [
+       {
+        "type": "path",
+        "d": "M20 22L16.14 20.45C16.84 18.92 17.34 17.34 17.65 15.73L20 22M7.86 20.45L4 22 6.35 15.73C6.66 17.34 7.16 18.92 7.86 20.45M12 2C12 2 17 4 17 12 17 15.1 16.25 17.75 15.33 19.83 15 20.55 14.29 21 13.5 21L10.5 21C9.71 21 9 20.55 8.67 19.83 7.76 17.75 7 15.1 7 12 7 4 12 2 12 2M12 12C13.1 12 14 11.1 14 10 14 8.9 13.1 8 12 8 10.9 8 10 8.9 10 10 10 11.1 10.9 12 12 12Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "ok"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "title": "not a built-in, tint condition kept",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:rocket",
+      "alt": "x",
+      "tint": "{on == 1 ? 'ok' : 'muted'}",
+      "width": 40,
+      "height": 40
+     }
+    ]
+   },
+   "dpi": 170,
+   "doc_out": {
+    "root": [
+     {
+      "type": "shapes",
+      "width": 40,
+      "height": 40,
+      "children": [
+       {
+        "type": "path",
+        "d": "M20 22L16.14 20.45C16.84 18.92 17.34 17.34 17.65 15.73L20 22M7.86 20.45L4 22 6.35 15.73C6.66 17.34 7.16 18.92 7.86 20.45M12 2C12 2 17 4 17 12 17 15.1 16.25 17.75 15.33 19.83 15 20.55 14.29 21 13.5 21L10.5 21C9.71 21 9 20.55 8.67 19.83 7.76 17.75 7 15.1 7 12 7 4 12 2 12 2M12 12C13.1 12 14 11.1 14 10 14 8.9 13.1 8 12 8 10.9 8 10 8.9 10 10 10 11.1 10.9 12 12 12Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "class": [
+         "{on == 1 ? 'icon_ok' : 'icon_muted'}"
+        ]
+       }
+      ]
+     }
+    ],
+    "classes": {
+     "icon_ok": {
+      "fill-color": "ok"
+     },
+     "icon_muted": {
+      "fill-color": "muted"
+     }
+    }
+   }
+  },
+  {
+   "title": "two sides: the box stays, the path is the smaller side, centred",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:lock-open-variant",
+      "alt": "x",
+      "width": "10mm",
+      "height": "6mm"
+     }
+    ]
+   },
+   "dpi": 170,
+   "doc_out": {
+    "root": [
+     {
+      "type": "shapes",
+      "width": "10mm",
+      "height": "6mm",
+      "children": [
+       {
+        "type": "path",
+        "d": "M18 1C15.24 1 13 3.24 13 6L13 8 4 8C2.9 8 2 8.89 2 10L2 20C2 21.11 2.9 22 4 22L16 22C17.11 22 18 21.11 18 20L18 10C18 8.9 17.11 8 16 8L15 8 15 6C15 4.34 16.34 3 18 3 19.66 3 21 4.34 21 6L21 8 23 8 23 6C23 3.24 20.76 1 18 1M10 13C11.1 13 12 13.89 12 15 12 16.11 11.11 17 10 17 8.9 17 8 16.11 8 15 8 13.9 8.9 13 10 13Z",
+        "view": [
+         -8,
+         0,
+         40,
+         24
+        ],
+        "fill-color": "fg"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "title": "tint pick of two literals: a class pick and the two classes",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:rocket",
+      "alt": "x",
+      "width": "6mm",
+      "height": "6mm",
+      "tint": "{on == 1 ? 'ok' : 'muted'}"
+     }
+    ]
+   },
+   "dpi": 170,
+   "doc_out": {
+    "root": [
+     {
+      "type": "shapes",
+      "width": "6mm",
+      "height": "6mm",
+      "children": [
+       {
+        "type": "path",
+        "d": "M20 22L16.14 20.45C16.84 18.92 17.34 17.34 17.65 15.73L20 22M7.86 20.45L4 22 6.35 15.73C6.66 17.34 7.16 18.92 7.86 20.45M12 2C12 2 17 4 17 12 17 15.1 16.25 17.75 15.33 19.83 15 20.55 14.29 21 13.5 21L10.5 21C9.71 21 9 20.55 8.67 19.83 7.76 17.75 7 15.1 7 12 7 4 12 2 12 2M12 12C13.1 12 14 11.1 14 10 14 8.9 13.1 8 12 8 10.9 8 10 8.9 10 10 10 11.1 10.9 12 12 12Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "class": [
+         "{on == 1 ? 'icon_ok' : 'icon_muted'}"
+        ]
+       }
+      ]
+     }
+    ],
+    "classes": {
+     "icon_ok": {
+      "fill-color": "ok"
+     },
+     "icon_muted": {
+      "fill-color": "muted"
+     }
+    }
+   }
+  },
+  {
+   "title": "tint function call stays fill-color",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:rocket",
+      "alt": "x",
+      "width": "6mm",
+      "height": "6mm",
+      "tint": "{mix(#fff0df, #23375b, night)}"
+     }
+    ]
+   },
+   "dpi": 170,
+   "doc_out": {
+    "root": [
+     {
+      "type": "shapes",
+      "width": "6mm",
+      "height": "6mm",
+      "children": [
+       {
+        "type": "path",
+        "d": "M20 22L16.14 20.45C16.84 18.92 17.34 17.34 17.65 15.73L20 22M7.86 20.45L4 22 6.35 15.73C6.66 17.34 7.16 18.92 7.86 20.45M12 2C12 2 17 4 17 12 17 15.1 16.25 17.75 15.33 19.83 15 20.55 14.29 21 13.5 21L10.5 21C9.71 21 9 20.55 8.67 19.83 7.76 17.75 7 15.1 7 12 7 4 12 2 12 2M12 12C13.1 12 14 11.1 14 10 14 8.9 13.1 8 12 8 10.9 8 10 8.9 10 10 10 11.1 10.9 12 12 12Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "{mix(#fff0df, #23375b, night)}"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "title": "tint any other expression keeps the image",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:rocket",
+      "alt": "x",
+      "width": "6mm",
+      "height": "6mm",
+      "tint": "{t0.tint}"
+     }
+    ]
+   },
+   "dpi": 170,
+   "keep": true
+  },
+  {
+   "title": "src pick of two names: two paths, the state shows one",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "{lock == 1 ? 'mdi:lock' : 'mdi:lock-open-variant'}",
+      "alt": "x",
+      "width": "6mm",
+      "height": "6mm"
+     }
+    ]
+   },
+   "dpi": 170,
+   "doc_out": {
+    "root": [
+     {
+      "type": "shapes",
+      "width": "6mm",
+      "height": "6mm",
+      "binding": {
+       "icon": "{lock == 1 ? 1 : 2}"
+      },
+      "children": [
+       {
+        "type": "path",
+        "d": "M12 17C13.105 17 14 16.105 14 15 14 13.89 13.1 13 12 13 10.895 13 10 13.895 10 15 10 16.105 10.895 17 12 17M18 8C19.105 8 20 8.895 20 10L20 20C20 21.105 19.105 22 18 22L6 22C4.895 22 4 21.105 4 20L4 10C4 8.89 4.9 8 6 8L7 8 7 6C7 3.239 9.239 1 12 1 14.761 1 17 3.239 17 6L17 8 18 8M12 3C10.343 3 9 4.343 9 6L9 8 15 8 15 6C15 4.343 13.657 3 12 3Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg",
+        "hidden": "{icon != 1}"
+       },
+       {
+        "type": "path",
+        "d": "M18 1C15.24 1 13 3.24 13 6L13 8 4 8C2.9 8 2 8.89 2 10L2 20C2 21.11 2.9 22 4 22L16 22C17.11 22 18 21.11 18 20L18 10C18 8.9 17.11 8 16 8L15 8 15 6C15 4.34 16.34 3 18 3 19.66 3 21 4.34 21 6L21 8 23 8 23 6C23 3.24 20.76 1 18 1M10 13C11.1 13 12 13.89 12 15 12 16.11 11.11 17 10 17 8.9 17 8 16.11 8 15 8 13.9 8.9 13 10 13Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg",
+        "hidden": "{icon != 2}"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "title": "src pick of two built-ins at their own size stays",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "{lock == 1 ? 'mdi:lock' : 'mdi:fan'}",
+      "alt": "x"
+     }
+    ]
+   },
+   "dpi": 170,
+   "keep": true
+  },
+  {
+   "title": "src pick with a name that does not exist",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "{lock == 1 ? 'mdi:lock' : 'mdi:lokc'}",
+      "alt": "x",
+      "width": "6mm",
+      "height": "6mm"
+     }
+    ]
+   },
+   "dpi": 170,
+   "unknown_nearest_first": "lock"
+  },
+  {
+   "title": "no tint stated: the class's tint paints the path",
+   "doc": {
+    "classes": {
+     "ic": {
+      "tint": "muted"
+     }
+    },
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:rocket",
+      "alt": "x",
+      "class": "ic",
+      "width": "6mm",
+      "height": "6mm"
+     }
+    ]
+   },
+   "dpi": 170,
+   "doc_out": {
+    "classes": {
+     "ic": {
+      "tint": "muted"
+     }
+    },
+    "root": [
+     {
+      "type": "shapes",
+      "class": "ic",
+      "width": "6mm",
+      "height": "6mm",
+      "children": [
+       {
+        "type": "path",
+        "d": "M20 22L16.14 20.45C16.84 18.92 17.34 17.34 17.65 15.73L20 22M7.86 20.45L4 22 6.35 15.73C6.66 17.34 7.16 18.92 7.86 20.45M12 2C12 2 17 4 17 12 17 15.1 16.25 17.75 15.33 19.83 15 20.55 14.29 21 13.5 21L10.5 21C9.71 21 9 20.55 8.67 19.83 7.76 17.75 7 15.1 7 12 7 4 12 2 12 2M12 12C13.1 12 14 11.1 14 10 14 8.9 13.1 8 12 8 10.9 8 10 8.9 10 10 10 11.1 10.9 12 12 12Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "muted"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "title": "style tint moves to the path",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:rocket",
+      "alt": "x",
+      "style": {
+       "tint": "ok",
+       "opacity": 80
+      },
+      "width": "6mm",
+      "height": "6mm"
+     }
+    ]
+   },
+   "dpi": 170,
+   "doc_out": {
+    "root": [
+     {
+      "type": "shapes",
+      "style": {
+       "opacity": 80
+      },
+      "width": "6mm",
+      "height": "6mm",
+      "children": [
+       {
+        "type": "path",
+        "d": "M20 22L16.14 20.45C16.84 18.92 17.34 17.34 17.65 15.73L20 22M7.86 20.45L4 22 6.35 15.73C6.66 17.34 7.16 18.92 7.86 20.45M12 2C12 2 17 4 17 12 17 15.1 16.25 17.75 15.33 19.83 15 20.55 14.29 21 13.5 21L10.5 21C9.71 21 9 20.55 8.67 19.83 7.76 17.75 7 15.1 7 12 7 4 12 2 12 2M12 12C13.1 12 14 11.1 14 10 14 8.9 13.1 8 12 8 10.9 8 10 8.9 10 10 10 11.1 10.9 12 12 12Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "ok"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "title": "a class picked by the state: its tint is not known, the image stays",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:rocket",
+      "alt": "x",
+      "class": [
+       "{on == 1 ? 'a' : 'b'}"
+      ],
+      "width": "6mm",
+      "height": "6mm"
+     }
+    ]
+   },
+   "dpi": 170,
+   "keep": true
+  },
+  {
+   "title": "a look (while) only an image takes: the image stays",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:rocket",
+      "alt": "x",
+      "while": {
+       "pressed": {
+        "opacity": 50
+       }
+      },
+      "width": "6mm",
+      "height": "6mm"
+     }
+    ]
+   },
+   "dpi": 170,
+   "keep": true
+  },
+  {
+   "title": "inside an each list: the image stays (a group is refused there)",
+   "doc": {
+    "root": [
+     {
+      "type": "col",
+      "each": "{rows}",
+      "children": [
+       {
+        "type": "image",
+        "src": "mdi:rocket",
+        "alt": "x",
+        "width": "6mm",
+        "height": "6mm"
+       }
+      ]
+     }
+    ]
+   },
+   "dpi": 170,
+   "keep": true
+  },
+  {
+   "title": "a name that does not exist",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:rockt",
+      "alt": "x"
+     }
+    ]
+   },
+   "dpi": 170,
+   "unknown_nearest_first": "rocket"
+  },
+  {
+   "title": "a bound name is not touched",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "{sky_icon}",
+      "alt": "x",
+      "width": "8mm"
+     }
+    ]
+   },
+   "dpi": 170,
+   "keep": true
+  },
+  {
+   "title": "a link is not touched",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "https://example.org/a.png",
+      "alt": "x",
+      "width": "8mm"
+     }
+    ]
+   },
+   "dpi": 170,
+   "keep": true
+  },
+  {
+   "title": "a bitmap name without mdi: is not touched",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "x",
+      "width": "8mm"
+     }
+    ]
+   },
+   "dpi": 170,
+   "keep": true
+  }
+ ]
+}

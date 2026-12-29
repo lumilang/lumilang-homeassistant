@@ -127,7 +127,8 @@ def test_colour_opacity_and_state_colours_go_along():
     looks = {"opacity": 50, "while": [{"state": "{lit}", "tint": "warn"}, {"state": "pressed", "scale": 90}]}
     out = draw(icon("cactus", id="c", tint="muted", style=looks))["root"]
     assert out["id"] == "c" and out["style"] == {"while": [{"state": "pressed", "scale": 90}]}
-    assert out["children"][0]["style"] == {"fill-color": "{lit ? 'warn' : 'muted'}", "opacity": 50}
+    assert out["children"][0]["style"] == {"opacity": 50}
+    assert out["children"][0]["class"] == ["{lit ? 'icon_warn' : 'icon_muted'}"]
     assert draw(icon("cactus"))["root"]["children"][0]["style"] == {"fill-color": "fg"}
 
 
@@ -284,3 +285,47 @@ async def test_the_editor_is_sent_the_outlines_it_draws_with(hass, ws, hass_ws_c
 def test_every_fixture_is_an_icon_the_panel_lacks_or_resizes():
     assert set(DRAWN) - icons.MDI_SUBSET >= {"cactus", "sofa-outline", "washing-machine"}
     assert all(re.fullmatch(r"[MLCZ0-9 .-]+", d) for d in DRAWN.values())
+
+
+# --- the rule every surface shares ---------------------------------------------------------------
+
+# lumilang-tools packages/lumilang-icons/vector_cases.json at b22f066a: one rule with the MCP server's and website's.
+SHARED = json.loads((FILES.parent / "vector_cases.json").read_text())["cases"]
+# Where Home Assistant draws otherwise, and why.
+OTHERWISE = {
+    "built-in in mm with no dpi: not known": "Home Assistant always knows a panel's dpi",
+    "tint any other expression keeps the image": "a path's fill-color takes it: checker and renderer both",
+    "style tint moves to the path": "a group's opacity does not reach its path in the renderer; the path states it",
+    "a class picked by the state: its tint is not known, the image stays": "the classes' tint paints the path",
+}
+
+
+def _drawn(node, dpi, classes):
+    """What a panel draws of an icon: None for an image or its stand-in, else its box and each path's looks."""
+    if node["type"] != "shapes":
+        return None
+    w, h = (vector_icons._side(node[k], dpi) for k in ("width", "height"))
+    paths = []
+    for p in node["children"]:
+        view = p["view"]  # theirs is as wide as the box, for a square of 24 units in its middle; ours a smaller path
+        side = p.get("width", w if w is None else round(min(w * 24 / view[2], h * 24 / view[3])))
+        style = {**({"fill-color": p["fill-color"]} if "fill-color" in p else {}), **p.get("style", {})}
+        named = p.get("class")
+        pick = named[0] if isinstance(named, list) else None
+        if isinstance(named, str):
+            style["fill-color"] = classes[named].get("fill-color") or classes[named]["tint"]
+        paths.append((p["d"], side, style, pick, p.get("hidden")))
+    return node["width"], node["height"], node.get("id"), node.get("binding"), paths
+
+
+@pytest.mark.parametrize("case", SHARED, ids=[c["title"] for c in SHARED])
+def test_the_shared_cases(case):
+    doc = case["doc"]
+    want = doc if case.get("keep") else case.get("doc_out")
+    known = json.loads((FILES.parent / "vector_outlines.json").read_text())
+    got = vector_icons.draw(json.loads(json.dumps(doc)), known, case.get("dpi", 170), True)
+    icon_, one = got["root"][0], (want or doc)["root"][0]
+    if "each" in icon_:
+        icon_, one = icon_["children"][0], one["children"][0]
+    same = _drawn(icon_, 170, got.get("classes", {})) == _drawn(one, 170, (want or doc).get("classes", {}))
+    assert same is (case["title"] not in OTHERWISE)
