@@ -75,9 +75,11 @@ from .designs import (
 from .files import FILES
 from .frontend import BUNDLES, VIRTUAL_FW, BundleError
 from .health import HEALTH
+from .icons import mdi_name
 from .library import LIBRARY
 from .lumilang import LumiLangError
 from .messages import send_translated
+from .outlines import async_outlines
 from .panel import ACTIONS_SCHEMA, DATA_DEFAULT_DARK_THEME, DATA_DEFAULT_THEME, DATA_THEMES, action_scripts
 from .repairs import PANEL_AWAY
 from .seen import SEEN
@@ -85,6 +87,7 @@ from .spec import (
     AREA_THIS,
     FEATURES,
     HOLDS,
+    SIZED_ICONS,
     PAGE_KEY,
     PAGE_VERBS,
     ROOM_ORDER,
@@ -1434,9 +1437,11 @@ async def ws_compiler(hass: HomeAssistant, connection: websocket_api.ActiveConne
     """What the editor's own compiler (frontend/src/compile) reads besides hass.states, asked once per editor: the
     glass texts and state names in HA's language, the temperature unit, each script's service and fields (HA-25), the
     pinned `ha` library and HA's themes.
-    The editor draws an edit with it at once; this integration's compile stays the authority."""  # @req HA-1
+    The editor draws an edit with it at once; this integration's compile stays the authority. `outlines`: the icons
+    the entities wear now and the tiles' own; a design with another is left to the integration (HA-280)."""  # @req HA-1
     domains = {s.domain for s in hass.states.async_all()} | {"climate"}
     translations = await async_get_translations(hass, hass.config.language, "entity_component", domains)
+    icons = {mdi_name(s.attributes.get("icon")) for s in hass.states.async_all()} | SIZED_ICONS
     lib = hass.data.get(LIBRARY)
     data = hass.data
     connection.send_result(
@@ -1445,6 +1450,7 @@ async def ws_compiler(hass: HomeAssistant, connection: websocket_api.ActiveConne
             "texts": await async_texts(hass),
             "translations": {k: v for k, v in translations.items() if ".entity_component." in k and ".state." in k},
             "temp_unit": str(hass.config.units.temperature_unit),
+            "outlines": await async_outlines(hass, icons),
             "scripts": scripts(hass),  # a script tile's control follows its field's selector (HA-25)
             "library": lib
             and {"version": lib.version, "sha256": lib.sha256, "components": lib.components, "classes": lib.classes},

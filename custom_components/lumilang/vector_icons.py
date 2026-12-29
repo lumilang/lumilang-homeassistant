@@ -82,12 +82,13 @@ class _Pass:
         self.classes = doc.get("classes") or {}
         self.comps: dict[str, Any] = doc.get("components") or {}
         self.made: dict[str, Any] = {}
+        self.times = 1  # how often what is being walked is on the page: a component's instances, a repeat's rows
         self.icon_params = {n: p for n, c in self.comps.items() if (p := _icon_param(c["root"]))}
 
     def take(self, names: list[str]) -> dict[str, str] | None:
         """The outlines of `names`, charged to the document; None where one is missing or they no longer fit."""
         found = {n: self.outlines.get(n) for n in names}
-        price = sum(cost(d) for d in found.values() if d)
+        price = self.times * sum(cost(d) for d in found.values() if d)
         if not all(found.values()) or price > self.left:
             return None
         self.left -= price
@@ -104,8 +105,12 @@ class _Pass:
         if v.get("type") == "image":
             return self.image(v, listed)
         listed = listed or "each" in v  # the panel draws no group inside a list of its own
+        kind, rows = v.get("type"), v.get("count")
+        most = self.times
+        if kind == "repeat" and isinstance(rows, int):
+            self.times *= max(1, rows)
         out = {k: self.walk(x, listed) for k, x in v.items()}
-        kind = v.get("type")
+        self.times = most
         if isinstance(kind, str) and kind in self.icon_params:
             return self.instance(out, kind, *self.icon_params[kind])
         return out
@@ -115,12 +120,12 @@ class _Pass:
         value = node.get(param)
         if not isinstance(value, str) or not (m := NAMED.fullmatch(value)) or not self.wanted([m[1]], image):
             return node
-        if found := self.take([m[1]]):
-            if (group := self.group(image, [{"d": {"param": param}}])) is not None:
-                name = f"{kind}_path"
-                if name not in self.made:
-                    self.made[name] = {**self.comps[kind], "root": _swap(self.comps[kind]["root"], image, group)}
-                return {**node, "type": name, param: found[m[1]]}
+        group = self.group(image, [{"d": {"param": param}}])
+        if group is not None and (found := self.take([m[1]])):
+            name = f"{kind}_path"
+            if name not in self.made:
+                self.made[name] = {**self.comps[kind], "root": _swap(self.comps[kind]["root"], image, group)}
+            return {**node, "type": name, param: found[m[1]]}
         return {**node, param: f"mdi:{self.builtin(m[1]) or 'information-outline'}"}
 
     def wanted(self, names: Any, image: dict[str, Any]) -> bool:
@@ -143,9 +148,9 @@ class _Pass:
         if m := NAMED.fullmatch(src):
             if not self.wanted([m[1]], node):
                 return node
-            found = None if listed else self.take([m[1]])
-            group = self.group(node, [{"d": found[m[1]]}]) if found else None
-            if group is not None:
+            group = None if listed else self.group(node, [{"d": m[1]}])
+            if group is not None and (found := self.take([m[1]])):
+                group["children"][0]["d"] = found[m[1]]
                 return group
             if near := self.builtin(m[1]):
                 return {**node, "src": f"mdi:{near}"}
@@ -157,11 +162,12 @@ class _Pass:
         names = sorted({n.removeprefix("mdi:") for n in quoted_names(src) if NAMED.fullmatch(n)})
         if not names or not self.wanted(names, node):
             return node
-        found = None if listed or len(names) > NAMES_MOST else self.take(names)
-        if found:
-            paths = [{"d": d, "hidden": "{(" + src[1:-1] + ") != " + quote(f"mdi:{n}") + "}"} for n, d in found.items()]
-            if (group := self.group(node, paths)) is not None:
-                return group
+        paths = [{"d": n, "hidden": "{(" + src[1:-1] + ") != " + quote(f"mdi:{n}") + "}"} for n in names]
+        group = None if listed or len(names) > NAMES_MOST else self.group(node, paths)
+        if group is not None and (found := self.take(names)):
+            for path in group["children"]:
+                path["d"] = found[path["d"]]
+            return group
         return {**node, "src": map_names(src, self._mapped)}
 
     def _mapped(self, text: str) -> str:
@@ -277,11 +283,23 @@ def draw(
     work = _Pass(doc, outlines, dpi, HEAP_MOST[many], near or {})
     out = {k: work.walk(v) if k in ("root", "layers") else v for k, v in doc.items()}
     if work.comps:
-        own = {n: {**c, "root": work.walk(c["root"])} for n, c in work.comps.items()}
+        own = {}
+        for n, c in work.comps.items():
+            work.times = _count(out.get("root"), n) + _count(out.get("layers"), n)
+            own[n] = {**c, "root": work.walk(c["root"])}
         used = _types([out.get("root"), out.get("layers"), [c["root"] for c in own.values()]])
         gone = {k.removesuffix("_path") for k in work.made}
         out["components"] = {n: c for n, c in own.items() if n not in gone or n in used} | work.made
     return out
+
+
+def _count(v: Any, kind: str) -> int:
+    """How often `kind` (or its outlined twin) is placed in `v`, a repeat's rows each."""
+    if isinstance(v, dict):
+        own = sum(_count(x, kind) for x in v.values())
+        rows = v.get("count") if v.get("type") == "repeat" else 1
+        return own * (rows if isinstance(rows, int) else 1) + (v.get("type") in (kind, f"{kind}_path"))
+    return sum(_count(x, kind) for x in v) if isinstance(v, list) else 0
 
 
 def _types(v: Any) -> set[str]:

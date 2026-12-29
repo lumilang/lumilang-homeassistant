@@ -1,0 +1,181 @@
+/* vector_icons.py: a compiled document's `mdi:` images as outlines where the panel's 24 px bitmap is no match. Held to
+ * it by the parity job. An outline this editor was not sent is the integration's to compile. @req HA-280 */
+import { D } from "./data";
+import { NoOutline } from "./icons";
+import { get, has, type Json, type Obj } from "./py";
+
+const V = D.vector, NATIVE: number = V.NATIVE;
+const SUBSET = new Set<string>(D.icons.MDI_SUBSET), PLACE = new Set<string>(V.PLACE), PAINT = new Set<string>(V.PAINT);
+const NAMED = /^mdi:([a-z0-9-]+)$/;
+
+const cost = (d: string): number => 430 + Math.floor((7 * d.length) / 5);
+const nearest = (name: string): string | undefined => (SUBSET.has(name) ? name : get(D.icons.MDI_NEAR, name));
+
+function side(v: Json, dpi: number): number | null {
+  if (typeof v === "number") return v;
+  const m = typeof v === "string" ? /^(\d+(?:\.\d+)?)mm$/.exec(v) : null;
+  return m ? Math.trunc((parseFloat(m[1]) * dpi) / 25.4 + 0.5) : null;
+}
+const quoted = (s: string): string => "'" + s.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\{/g, "\\{") + "'";
+const quotedNames = (s: string): string[] => [...s.matchAll(/'((?:\\.|[^'\\])*)'/g)].map((m) => m[1]);
+const operand = (v: Json): string =>
+  v && typeof v === "object" ? String(v.param) : typeof v === "string" && v[0] === "{" && v.at(-1) === "}" ? `(${v.slice(1, -1)})` : quoted(String(v));
+function condition(state: Json): string {
+  if (state && typeof state === "object") return String(state.param);
+  const text = String(state), inner = text[0] === "{" && text.at(-1) === "}" ? text.slice(1, -1) : text;
+  return /^[A-Za-z_./][A-Za-z0-9_.]*$/.test(inner) ? inner : `(${inner})`;
+}
+const entries = (v: Json): Obj[] => (Array.isArray(v) ? v.filter((e) => e && typeof e === "object" && !Array.isArray(e)) : []);
+const isObj = (v: Json): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
+
+function iconParam(root: Json): [string, Obj] | null {
+  const images: Obj[] = [], reads: string[] = [];
+  const look = (v: Json): void => {
+    if (Array.isArray(v)) return v.forEach(look);
+    if (!isObj(v)) return;
+    if (v.type === "image" && isObj(v.src) && has(v.src, "param")) images.push(v);
+    if (Object.keys(v).length === 1 && typeof v.param === "string") reads.push(v.param);
+    Object.values(v).forEach(look);
+  };
+  look(root);
+  if (images.length !== 1) return null;
+  const p = images[0].src.param as string;
+  return reads.filter((r) => r === p).length === 1 ? [p, images[0]] : null;
+}
+const swap = (v: Json, old: Obj, now: Obj): Json =>
+  v === old ? now : Array.isArray(v) ? v.map((x) => swap(x, old, now)) : isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swap(x, old, now)])) : v;
+function count(v: Json, kind: string): number {
+  if (Array.isArray(v)) return v.reduce((s: number, x) => s + count(x, kind), 0);
+  if (!isObj(v)) return 0;
+  const own = Object.values(v).reduce((s: number, x) => s + count(x, kind), 0);
+  return own * (v.type === "repeat" && Number.isInteger(v.count) ? v.count : 1) + (v.type === kind || v.type === `${kind}_path` ? 1 : 0);
+}
+function types(v: Json, out = new Set<string>()): Set<string> {
+  if (Array.isArray(v)) v.forEach((x) => types(x, out));
+  else if (isObj(v)) {
+    if (typeof v.type === "string") out.add(v.type);
+    Object.values(v).forEach((x) => types(x, out));
+  }
+  return out;
+}
+
+/** `doc` with its icons as the panel draws them best: `many`, a panel of over 100 widgets; `near`, the built-in for a
+ * name that gets no outline. */
+export function draw(doc: Obj, outlines: Record<string, string>, dpi: number, many: boolean, near: Record<string, string>): Obj {
+  if (!JSON.stringify(doc).includes("mdi:")) return doc;
+  let left: number = many ? V.HEAP_MANY : V.HEAP_FEW, times = 1;
+  const classes: Obj = doc.classes || {}, comps: Obj = doc.components || {}, made: Obj = {};
+  const params = new Map<string, [string, Obj]>();
+  for (const [n, c] of Object.entries(comps)) { const p = iconParam((c as Obj).root); if (p) params.set(n, p); }
+
+  const take = (name: string): string | null => {
+    if (!has(outlines, name)) throw new NoOutline(name);
+    const price = times * cost(outlines[name]);
+    if (price > left) return null;
+    left -= price;
+    return outlines[name];
+  };
+  const builtin = (name: string): string | undefined => get(near, name) || nearest(name);
+  const wanted = (name: string, image: Obj): boolean => {
+    if (!SUBSET.has(name)) return true;
+    if (image.fit === "none") return false;
+    const [w, h] = ["width", "height"].map((k) => side(get(image, k, NATIVE), dpi));
+    if (w === null || h === null) return true;
+    return image.fit === "fill" ? w !== NATIVE || h !== NATIVE : Math.min(w, h) !== NATIVE;
+  };
+  const group = (node: Obj, d: Json): Obj | null => {
+    const style: Obj = isObj(node.style) ? node.style : {};
+    const refs: Json[] = Array.isArray(node.class) ? node.class : node.class ? [node.class] : [];
+    if (refs.some((r) => typeof r !== "string")) return null;
+    const worn = refs.flatMap((r: string) => (r.includes("{") ? quotedNames(r) : [r])).filter(Boolean);
+    const cls = (c: string): Obj => get(classes, c) || {};
+    if (worn.some((c) => Object.keys(cls(c)).some((k) => !PAINT.has(k)))) return null;
+    if (Object.values(node.when || {}).some((w) => isObj(w) && (has(w, "width") || has(w, "height")))) return null;
+    let fill: Json = has(node, "tint") ? node.tint : get(style, "tint", null);
+    if (fill === null && !worn.some((c) => has(cls(c), "tint"))) fill = "fg";
+    const moves: Obj[] = [];
+    for (const e of [...entries(style.while), ...entries(node.while)]) {
+      let state = e.state;
+      if (has(e, "scale")) moves.push(Object.fromEntries(Object.entries(e).filter(([k]) => !["tint", "opacity", "rotate"].includes(k))));
+      if (state === "checked") state = node.checked;
+      if (has(e, "tint")) {
+        if (state === undefined || state === null || Array.isArray(state) || ["pressed", "focused", "disabled", "dragging"].includes(state) || fill === null) return null;
+        fill = `{${condition(state)} ? ${operand(e.tint)} : ${operand(fill)}}`;
+      }
+    }
+    const width = get(node, "width", NATIVE), height = get(node, "height", NATIVE);
+    const out: Obj = { type: "shapes" };
+    for (const [k, x] of Object.entries(node)) if (PLACE.has(k)) out[k] = x;
+    out.width = width;
+    out.height = height;
+    if (moves.length) out.style = { while: moves };
+    let box: Obj = {};
+    if (width !== height && node.fit !== "fill") {
+      const w = side(width, dpi), h = side(height, dpi), pick = node.fit === "cover" ? "max" : "min";
+      if (w !== null && h !== null) box = { width: Math.trunc(Math[pick](w, h)), height: Math.trunc(Math[pick](w, h)) };
+      else {
+        out.binding = { side: `{${pick}(w, h)}` };
+        box = { width: "{side}", height: "{side}" };
+      }
+    }
+    const paint: Obj = fill === null ? {} : { "fill-color": fill };
+    if (has(style, "opacity")) paint.opacity = style.opacity;
+    const look: Obj = worn.length && fill === null ? { class: node.class } : {};
+    if (fill === null) for (const c of worn) if (has(cls(c), "tint")) classes[c] = { ...classes[c], "fill-color": classes[c].tint };
+    out.children = [{ type: "path", ...box, view: V.VIEW, ...look, ...(Object.keys(paint).length ? { style: paint } : {}), d }];
+    return out;
+  };
+  const image = (node: Obj, listed: boolean): Obj => {
+    const src = isObj(node.src) && typeof node.src.$ === "string" ? `{${node.src.$}}` : node.src;
+    if (typeof src !== "string") return node;
+    const m = NAMED.exec(src);
+    if (!m) {
+      if (/'mdi:/.test(src)) throw new NoOutline(src); // only a drawing picks between names, and those are the integration's
+      return node;
+    }
+    if (!wanted(m[1], node)) return node;
+    const g = listed ? null : group(node, "");
+    const d = g && take(m[1]);
+    if (g && d) {
+      g.children[0].d = d;
+      return g;
+    }
+    const other = builtin(m[1]);
+    if (!other) throw new NoOutline(m[1]);
+    return { ...node, src: `mdi:${other}` };
+  };
+  const walk = (v: Json, listed = false): Json => {
+    if (Array.isArray(v)) return v.map((x) => walk(x, listed));
+    if (!isObj(v)) return v;
+    if (v.type === "image") return image(v, listed);
+    const within = listed || has(v, "each"), most = times;
+    if (v.type === "repeat" && Number.isInteger(v.count)) times *= Math.max(1, v.count);
+    const out: Obj = {};
+    for (const [k, x] of Object.entries(v)) out[k] = walk(x, within);
+    times = most;
+    const icon = typeof v.type === "string" ? params.get(v.type) : undefined;
+    if (!icon) return out;
+    const [param, picture] = icon;
+    const m = typeof out[param] === "string" ? NAMED.exec(out[param]) : null;
+    if (!m || !wanted(m[1], picture)) return out;
+    const g = group(picture, { param });
+    const d = g && take(m[1]);
+    if (!g || !d) return { ...out, [param]: `mdi:${builtin(m[1]) || "information-outline"}` };
+    const name = `${v.type}_path`;
+    if (!has(made, name)) made[name] = { ...comps[v.type], root: swap(comps[v.type].root, picture, g) };
+    return { ...out, type: name, [param]: d };
+  };
+  const out: Obj = {};
+  for (const [k, v] of Object.entries(doc)) out[k] = k === "root" || k === "layers" ? walk(v) : v;
+  if (Object.keys(comps).length) {
+    const own: Obj = {};
+    for (const [n, c] of Object.entries(comps)) {
+      times = count(out.root, n) + count(out.layers, n);
+      own[n] = { ...(c as Obj), root: walk((c as Obj).root) };
+    }
+    const used = types([out.root, out.layers, Object.values(own).map((c: any) => c.root)]);
+    const gone = new Set(Object.keys(made).map((k) => k.replace(/_path$/, "")));
+    out.components = { ...Object.fromEntries(Object.entries(own).filter(([n]) => !gone.has(n) || used.has(n))), ...made };
+  }
+  return out;
+}

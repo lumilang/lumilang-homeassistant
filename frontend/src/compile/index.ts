@@ -21,6 +21,8 @@ export interface CompilerInfo {
   temp_unit: string;
   library: Library | null;
   themes: looks.Themes;
+  /** Outlines by icon name (HA-280): the entities' icons and the tiles' own; absent from an integration older than them. */
+  outlines?: Record<string, string>;
   /** Each script's own service and fields (HA-25); absent from an integration older than them. */
   scripts?: Record<string, Obj>;
   /** A demo Energy setup, for the setup's cards: with it an energy tile is compiled here, else it is the integration's. */
@@ -46,7 +48,7 @@ function contextNow(info: CompilerInfo, states: States): Context {
     const a = s.attributes || {};
     entities[id] = { entity_id: id, name: a.friendly_name || id, icon: a.icon ?? null, device_class: a.device_class ?? null, attributes: a };
   }
-  return { entities, translations: info.translations, temp_unit: info.temp_unit, texts: info.texts, library: info.library, scripts: info.scripts ?? {}, energy: info.energy };
+  return { entities, translations: info.translations, temp_unit: info.temp_unit, texts: info.texts, library: info.library, scripts: info.scripts ?? {}, outlines: info.outlines, energy: info.energy };
 }
 
 export const displayOf = (b: Pick<Board, "w" | "h" | "dpi" | "shape" | "touch" | "color" | "nodes" | "caps">): Display =>
