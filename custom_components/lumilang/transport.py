@@ -17,7 +17,7 @@ import orjson
 
 from . import messages
 from .at_home import address_in_home, async_host_in_home
-from .const import DOMAIN, TOPIC_ROOT
+from .const import DOMAIN, MAX_MESSAGE, TOPIC_ROOT
 from .lumilang import MOST_ENDS, ends_together
 
 _LOGGER = logging.getLogger(__name__)
@@ -115,6 +115,10 @@ class HaMqttTransport:
 
 class WsTransport:
     """The WebSocket link's broker, in this process: HA's side of the panels that dial in (HA-62)."""
+
+    max_message = (
+        MAX_MESSAGE  # bytes of one message its connections can queue (HA-190); other brokers carry what is sent
+    )
 
     def __init__(self, link: Any) -> None:
         self.link = link  # wslink_broker.Link: this module never imports the vendored broker

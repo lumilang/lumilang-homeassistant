@@ -93,7 +93,6 @@ from .const import (
     IDENT_ID,
     IDENTS_KEPT,
     LEAD_FOR,
-    MAX_MESSAGE,
     PATCH_DEBOUNCE,
     REPORT_TIMEOUT,
     SLEEP_GRACE,
@@ -1293,23 +1292,28 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
 
     # --- what HA sends -------------------------------------------------------
 
+    @callback
+    def design_too_large(self, payload: str) -> bool:  # @req HA-190
+        """The design is more than this panel's link carries at once: said in a repair, with its size and the limit, and
+        not sent. Only a transport with a limit (the local broker's queue) refuses; others carry what is sent."""
+        limit = getattr(self.transport, "max_message", None)
+        size = len(payload.encode())
+        if limit is None or size <= limit:
+            return False
+        _LOGGER.warning(
+            "%s: a design of %s B is over the %s B this panel's link carries: not sent", self.panel_id, size, limit
+        )
+        repairs.async_design_too_large(self.hass, self.config_entry.entry_id, self.config_entry.title, size, limit)
+        return True
+
     async def async_send(self, leaf: str, payload: str, retain: bool = False, qos: int = 1) -> None:
         """Publish under the panel's topic, kept for a live view the broker won't serve (virtual.py's mirror)."""
         if retain:
             self._unsent.pop(leaf, None)  # a newer payload: what failed before is not sent again
-        if (
-            leaf == DN_DOC and len(payload.encode()) > MAX_MESSAGE
-        ):  # HA-190: no queue holds it, and a retained copy would repeat
-            _LOGGER.warning(
-                "%s: a design of %s B is over the %s B a panel is sent",
-                self.panel_id,
-                len(payload.encode()),
-                MAX_MESSAGE,
-            )
-            repairs.async_screen_refused(
-                self.hass, self.config_entry.entry_id, self.config_entry.title, {"what": "design", "why": "too_large"}
-            )
-            return
+        if leaf == DN_DOC:
+            if self.design_too_large(payload):  # HA-190: no queue holds it, and a retained copy would repeat
+                return
+            repairs.async_design_fits(self.hass, self.config_entry.entry_id)  # one that goes out ends the repair
         # An editor's preview or a question holds the glass: what is saved meanwhile goes out when it ends.
         if self.preview is None and not (self.asks.up and leaf in _GLASS):
             if self.sleeping and retain and leaf in (DN_DOC, DN_STATE):

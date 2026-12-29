@@ -34,7 +34,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - Connecting a screen: the preview draws on the chosen panel's own screen size, shows marked sample values for what is not connected yet instead of an empty number and a dial at its start, and names each value by the words on the screen (HA-166).
 - A screen with drawn shapes, such as lumilang.ai's thermostat and room screens, was refused with "unknown node type 'path'".
 - A screen file with a text, password or PIN field (`input`) was refused as an unknown element type (HA-191).
-- A design over 240 KB cut its panel off the local broker at every reconnect; it now gives a repair, "refused a screen too large for it", and the panel stays connected (HA-190).
+- A design over 448 KB (the local broker's queue less room for a reconnect) cut its panel off the local broker at every reconnect; it now gives a repair that names its size and the limit, in your language, and the panel stays connected. An editor's preview or a question that large says so too. Other brokers are not limited (HA-190).
 - Two waiting panels of one model without names had identical cards; each card now ends with the last four characters of its panel's id (HA-142).
 
 ## 0.4.4 — 2026-12-28
