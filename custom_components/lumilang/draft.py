@@ -59,7 +59,7 @@ WORD = re.compile(r"\w{3,}")
 SIZES = {"small": 2, "medium": 4, "large": 6}
 UNKNOWN = "–"
 SLIDER_PX, CORNER_PX = 42, 12  # Home Assistant's own feature row
-# The glass a page is drawn for: the panel's own size, and what the editor sends of it.  @req HA-232
+# The glass a page is drawn for: the panel's own size, and what the editor sends of it.  @req HA-240
 GLASS = {
     vol.Required("w"): vol.All(int, vol.Range(min=120, max=2400)),
     vol.Required("h"): vol.All(int, vol.Range(min=120, max=2400)),
@@ -919,7 +919,7 @@ def _locked(
     """A key that presses a button or runs a script of a machine that is working (a printer's arrows, home) is drawn
     twice in its place: the live one while it is idle, a dimmed copy with no press while it works. Written here, not
     left to the answer: a model told to do it did it for 32 of 58 drawings. Stop, pause and the like stay live.
-    @req HA-232"""
+    @req HA-240"""
     works: dict[str, str] = {}  # control name -> its input
     for name, parts in (answer.get("controls") or {}).items():
         for part in _listed(parts):

@@ -1,5 +1,5 @@
 """A screen the AI draws for a panel's glass looks as good as a designed one: the room it is told of, its own faces, the
-locks and checks in code, short names.  @req HA-232"""
+locks and checks in code, short names.  @req HA-240"""
 
 from pathlib import Path
 from unittest.mock import patch

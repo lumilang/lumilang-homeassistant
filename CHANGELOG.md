@@ -5,7 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ## Unreleased
 
 ### Changed
-- *Change with AI* on a page draws for your panel's own size (inside its edge and dots), uses the large faces and 7 mm keys of that panel, keeps the look to your wish, and locks a key that moves a printer or similar while it works (HA-232).
+- *Change with AI* on a page draws for your panel's own size (inside its edge and dots), uses the large faces and 7 mm keys of that panel, keeps the look to your wish, and locks a key that moves a printer or similar while it works (HA-240).
 
 ### Added
 - A screen an AI drew for you and you kept can be added as a page of a design (⋮ menu), and *Change with AI* on that drawing redraws it from your wish as a draft you keep or undo. A design with an AI drawing is stored as format 4; every other design stays as before, so an older release still opens it (HA-174).
