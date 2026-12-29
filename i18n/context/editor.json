@@ -61,6 +61,7 @@
     "change.": "Changing a drawing an AI drew with a sentence to the person's own assistant: the sheet, its steps, its failures, and the draft that is kept or undone."
   },
   "keys": {
+    "editor.try.skipped": "Follows Try it's note in the strip under the glass, on two lines together: how many pages with nothing on them are left out ({n}).",
     "adopt.port.no_room": "Group heading in a device list for devices that are in no room.",
     "connect.unlinked": "In the Connect a screen dialog: the values that no device fills yet; {what} is their names, comma separated.",
     "connect.use_suggested": "Button that connects every open value to the device suggested first; {n} is how many.",
@@ -230,7 +231,7 @@
     "list": "a list of names",
     "max": "a number",
     "min": "a number",
-    "n": "How many pages with nothing on them Try it leaves out",
+    "n": "a number (plural messages pick their form by it)",
     "name": "a design's, tile's, panel's or theme's name",
     "next": "a number",
     "now": "a version or value",
