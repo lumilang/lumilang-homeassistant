@@ -32,7 +32,7 @@
   "panel.status.quiet": "Nichts gehört seit {since}",
   "panel.status.unknown": "Noch nichts gehört",
   "panel.shows": "Zeigt {design}",
-  "panel.shows_room": "Zeigt seinen Raum",
+  "panel.shows_none": "Zeigt noch kein Design",
   "panel.shows_room_named": "Zeigt die Geräte von {room}",
   "panel.change": "Design ändern",
   "panel.repairs": "Reparaturen öffnen",

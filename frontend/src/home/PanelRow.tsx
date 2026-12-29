@@ -59,6 +59,11 @@ export function useIssueTitle(): (a: NonNullable<Panel["attention"]>[number]) =>
 }
 
 /** One added panel: status, what it shows, and its actions (Home and the Panels page). */
+/** What a panel shows, in a few words: its design, the devices of its room, or that nothing is chosen yet (a panel with
+ * neither shows a line asking for a room, never "its room"). */
+export const shownLine = (t: T, design: string | undefined, room: string | undefined): string =>
+  design ? t("panel.shows", { design }) : room ? t("panel.shows_room_named", { room }) : t("panel.shows_none");
+
 export function PanelRow({ p, designs, onChange, onRemove, onConnect, onEdit }: { p: Panel; designs: Design[]; onChange: () => void; onRemove?: () => void; onConnect?: () => void; onEdit?: () => void }) {
   const { t, hass, api, toast, navigate } = useApp();
   const lang = hass.locale?.language ?? hass.language;
@@ -84,7 +89,7 @@ export function PanelRow({ p, designs, onChange, onRemove, onConnect, onEdit }: 
           <span class={`dot ${p.status}`} aria-hidden="true" />
           <span>{statusLine(p, t, lang, why)}</span>
           <span aria-hidden="true">·</span>
-          <span>{design ? t("panel.shows", { design }) : room ? t("panel.shows_room_named", { room }) : t("panel.shows_room")}</span>
+          <span>{shownLine(t, design, room)}</span>
         </span>
         {p.unconfirmed && <span class="row warn" role="status">{t("panel.unconfirmed")}</span>}
         {!!p.connect?.waiting && <span class="row warn" role="status">{t("connect.waiting", { n: p.connect.waiting })}</span>}
