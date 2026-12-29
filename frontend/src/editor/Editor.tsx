@@ -1337,6 +1337,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         const next = { ...cur.current!, pages: changedPage(cur.current!.pages, changing.draft, drawn, changing.page, changing.i) };
         edit(() => next, t("change.drafted"));
         setSel(null); setDrafted(ops.serialize(next));
+        if (narrow) setMtab("screen");  // the draft's Keep and Undo are over the screen, not in the inspector
       }} />}
       {install && <InstallDialog onClose={() => setInstall(false)} />}
       <div class="sr" aria-live="polite">{live}</div>

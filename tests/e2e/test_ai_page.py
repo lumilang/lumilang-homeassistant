@@ -8,6 +8,7 @@ and the shipped editor's own. @req HA-174
 from __future__ import annotations
 
 from collections.abc import Iterator
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -17,7 +18,7 @@ import time
 import pytest
 import websocket
 
-from .fixtures import wait_for
+from .fixtures import HAError, wait_for
 from .test_usability import _home, glass  # noqa: F401 - `glass` is a fixture: a browser panel
 from .test_virtual import add_virtual
 from .test_virtual_panel import chrome  # noqa: F401 - a fixture
@@ -141,7 +142,8 @@ def saved(stack, ha, agent) -> Iterator[str]:
     )
     yield drawn
     ha.ws(type="lovelace/config/delete")
-    ha.ws(type="lumilang/designs/delete", design_id=drawn)
+    with contextlib.suppress(HAError):  # a test may have deleted it
+        ha.ws(type="lumilang/designs/delete", design_id=drawn)
 
 
 @pytest.fixture
