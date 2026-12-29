@@ -769,6 +769,7 @@
   "ai.external": "Or connect Claude, ChatGPT or another assistant with a temporary link. You see what it would share before anything is sent.",
   "ai.no_draft": "The assistant answered without a draft: {answer}",
   "ai.failed": "The assistant could not be asked: {reason}",
+  "ai.guarded": "Locks, alarms, garage doors and gates come without a tap. Give them one yourself in the tile's settings.",
   "ai.drafted": "The assistant's draft is in the design. Undo takes it back.",
   "ai.design": "Design with AI",
   "ai.replace": "Replace the design's pages",

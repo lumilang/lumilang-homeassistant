@@ -1308,7 +1308,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         // Added pages are shown at once: the first of them.
         const added = !replace && design.pages.some((p) => p.tiles.length);
         const said = t(added ? "ai.added" : "ai.drafted");
-        edit((d) => ({ ...d, pages: withDraft(d.pages, drafted, replace) }), said);
+        edit((d) => ({ ...d, pages: withDraft(d.pages, drafted, replace, hass.states) }), said);
         setPage(added ? design.pages.length : 0); setSub(0); setSel(null); toast(said);
       }} />}
       {install && <InstallDialog onClose={() => setInstall(false)} />}

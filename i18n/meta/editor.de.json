@@ -3722,6 +3722,11 @@
     "review": "machine",
     "by": "claude-opus-5-5"
   },
+  "ai.guarded": {
+    "by": "claude-sonnet-5-6",
+    "review": "machine",
+    "sha": "f202dab180cb"
+  },
   "ai.drafted": {
     "by": "claude-sonnet-5-6",
     "review": "machine",

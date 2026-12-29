@@ -154,26 +154,40 @@ function buildTile(t: Obj, tid: string, grid: Grid, ctx: Context, titles: (strin
 const DRAWN_LINE: Record<string, number> = { caption: 15, label: 16, body: 20, title: 26, numeral: 46, display: 63, icon: 23 };
 const DRAWN_HIGH: Record<string, number> = { slider: 14, bar: 14, toggle: 28 };
 const DRAWN_GAP = 11, ROWS_DRAWN = 12;
+// spec.py: the parts of one node, the nodes deep and the px a drawing is reckoned with.
+const DRAWN_MOST = 512, DRAWN_DEEP = 40, DRAWN_FAR = 100_000;
 
 /** spec.py `_length`: px as a number, or "7mm"; null for `fill`, `%` and `hug`. */
 const lengthOf = (v: Json, dpi: number): number | null => {
-  if (typeof v === "number") return v;
+  const near = (px: number) => Math.min(Math.max(px, 0), DRAWN_FAR);
+  if (typeof v === "number") return Number.isNaN(v) ? null : near(v);
   if (typeof v !== "string" || !v.endsWith("mm")) return null;
   const n = Number(v.slice(0, -2));
-  return v.length > 2 && !Number.isNaN(n) ? (n * dpi) / 25.4 : null;
+  return v.length > 2 && !Number.isNaN(n) ? near((n * dpi) / 25.4) : null;
 };
 
-/** spec.py `_shown`: a node's children that take room, a `repeat`'s written out. */
-const takingRoom = (node: Obj): Obj[] => ((node.children ?? []) as Json[]).flatMap((kid: Json): Obj[] => {
-  if (!kid || typeof kid !== "object" || Array.isArray(kid) || kid.hidden === true) return [];
-  if (kid.type !== "repeat") return [kid as Obj];
-  const count = Number.isInteger(kid.count) ? Math.max(0, Math.min(kid.count, 64)) : 1;
-  return Array.from({ length: count }, () => takingRoom(kid as Obj)).flat();
-});
+/** spec.py `_shown`: a node's children that take room, a `repeat`'s written out: at most DRAWN_MOST, never a copy. */
+const takingRoom = (node: Obj, deep = 0): Obj[] => {
+  const out: Obj[] = [];
+  for (const kid of (Array.isArray(node.children) ? node.children : []) as Json[]) {
+    if (out.length >= DRAWN_MOST) break;
+    if (!kid || typeof kid !== "object" || Array.isArray(kid) || kid.hidden === true) continue;
+    if (kid.type !== "repeat") { out.push(kid as Obj); continue; }
+    const inner = deep < DRAWN_DEEP ? takingRoom(kid as Obj, deep + 1) : [];
+    if (!inner.length) continue;
+    const times = Math.max(0, Math.min(Number.isInteger(kid.count) ? (kid.count as number) : 1, 64, Math.floor(DRAWN_MOST / inner.length) + 1));
+    for (let i = 0; i < times; i++) for (const k of inner) out.push(k);
+  }
+  return out.slice(0, DRAWN_MOST);
+};
 
 /** spec.py `drawn_size`: the width and height below which a drawn node's parts are cut, px. */
-export function drawnSize(node: Obj, dpi: number): [number, number] {
-  const kids = takingRoom(node), sizes = kids.map((k) => drawnSize(k, dpi));
+export function drawnSize(node: Obj, dpi: number, deep = 0): [number, number] {
+  if (deep > DRAWN_DEEP) return [0, 0];
+  const kids = takingRoom(node, deep), of = new Map<Obj, [number, number]>();
+  // Each distinct child once, however often a repeat shows it.
+  for (const k of kids) if (!of.has(k)) of.set(k, drawnSize(k, dpi, deep + 1));
+  const sizes = kids.map((k) => of.get(k)!);
   const gap = lengthOf(node.gap, dpi) ?? DRAWN_GAP;
   const wide = sizes.map((s) => s[0]), high = sizes.map((s) => s[1]), sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
   const kind = node.type, columns = node.columns;
@@ -193,7 +207,7 @@ export function drawnSize(node: Obj, dpi: number): [number, number] {
   [w, h] = [w + 2 * pad, h + 2 * pad];
   w = lengthOf(node.width, dpi) ?? w;
   h = lengthOf(node.height, dpi) ?? h;
-  return [Math.max(w, lengthOf(node["min-width"], dpi) || 0), Math.max(h, lengthOf(node["min-height"], dpi) || 0)];
+  return [Math.min(Math.max(w, lengthOf(node["min-width"], dpi) || 0), DRAWN_FAR), Math.min(Math.max(h, lengthOf(node["min-height"], dpi) || 0), DRAWN_FAR)];
 }
 
 /** spec.py `drawn_cells`: the rows and columns a drawn node needs, and whether even the whole glass is too small. */

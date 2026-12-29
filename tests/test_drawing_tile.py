@@ -1,11 +1,14 @@
 """A drawn tile (`tile: lumilang`, an AI card's drawing) in the editor's design: it has a box, keeps its name and is
 never cut. @req HA-171"""
 
+import contextlib
+import time
+
 import pytest
 
 from custom_components.lumilang import draft
 from custom_components.lumilang.const import DOMAIN
-from custom_components.lumilang.spec import compile_spec
+from custom_components.lumilang.spec import SpecError, compile_spec, drawn_size
 
 from .test_draft import answer, home, ws  # noqa: F401
 from .test_spec import CTX, SIZES, _node
@@ -114,3 +117,34 @@ async def test_the_editor_is_told_of_a_drawing_too_tall(hass, ws, mqtt_mock):  #
     got = (await client.receive_json())["result"]
     [finding] = [f for f in got["findings"] if f["code"] == "drawing_scroll"]
     assert finding["index"] == 0
+
+
+def _repeats(deep, count, inner):
+    for _ in range(deep):
+        inner = {"type": "repeat", "count": count, "children": [inner]}
+    return inner
+
+
+@pytest.mark.parametrize(
+    "kids",
+    [
+        [_repeats(6, 64, {"type": "label"})],  # 64**6 parts written out
+        [_repeats(30, 10**12, {"type": "label"})],
+        [_repeats(6, 64, {"type": "col", "children": [_repeats(6, 64, {"type": "label"})]})],
+        [_repeats(6, 64, {"type": "label", "hidden": True})] * 2000,
+        [_repeats(2000, 2, {"type": "label"})],
+    ],
+)
+def test_repeats_in_repeats_are_not_written_out(kids):
+    """A few hundred bytes must not hold Home Assistant: the drawing is reckoned with a bounded number of parts."""
+    node = {"type": "col", "children": kids}
+    began = time.monotonic()
+    w, h = drawn_size(node, 165)
+    assert w <= 100_000 and h <= 100_000
+    with contextlib.suppress(SpecError, RecursionError):  # refused is fine; hanging is not
+        compile_spec({"tiles": [{"tile": "lumilang", "node": node}]}, SIZES["480x320"], CTX)
+    assert time.monotonic() - began < 2
+
+
+def test_a_repeat_still_counts_what_it_shows():
+    assert drawn_size({"type": "col", "children": [_repeats(1, 3, {"type": "label"})]}, 165) == (0, 3 * 20 + 2 * 11)

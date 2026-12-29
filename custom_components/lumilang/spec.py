@@ -677,39 +677,53 @@ DRAWN_LINE = {"caption": 15, "label": 16, "body": 20, "title": 26, "numeral": 46
 DRAWN_HIGH = {"slider": 14, "bar": 14, "toggle": 28}
 DRAWN_GAP = 11
 ROWS_DRAWN = 12  # the most rows a drawn tile takes (TILE_SCHEMA `rows`)
+DRAWN_MOST, DRAWN_DEEP, DRAWN_FAR = 512, 40, 100_000.0  # parts of one node, nodes deep and px it is reckoned with
 
 
 def _length(value: Any, dpi: int) -> float | None:
     """A length a node writes: px as a number, or "7mm"; None for `fill`, `%` and `hug`."""
     if isinstance(value, (int, float)) and not isinstance(value, bool):
-        return float(value)
-    if isinstance(value, str) and value.endswith("mm"):
+        px = value
+    elif isinstance(value, str) and value.endswith("mm"):
         try:
-            return float(value[:-2]) * dpi / 25.4
+            px = float(value[:-2]) * dpi / 25.4
         except ValueError:
             return None
-    return None
+    else:
+        return None
+    return float(min(max(px, 0), DRAWN_FAR)) if px == px else None  # not NaN
 
 
-def _shown(node: Any) -> list[dict[str, Any]]:
-    """A node's children that take room, a `repeat`'s written out."""
-    out = []
-    for kid in node.get("children") or []:
+def _shown(node: Any, deep: int = 0) -> list[dict[str, Any]]:
+    """A node's children that take room, a `repeat`'s written out: at most DRAWN_MOST, each the node itself again,
+    never a copy. A document is not trusted: repeats in repeats would otherwise be billions of entries."""
+    out: list[dict[str, Any]] = []
+    kids = node.get("children")
+    for kid in kids if isinstance(kids, list) else []:
+        if len(out) >= DRAWN_MOST:
+            break
         if not isinstance(kid, dict) or kid.get("hidden") is True:
             continue
-        if kid.get("type") == "repeat":
-            count = kid.get("count")
-            out += _shown(kid) * (min(count, 64) if isinstance(count, int) else 1)
-        else:
+        if kid.get("type") != "repeat":
             out.append(kid)
-    return out
+        elif deep < DRAWN_DEEP and (inner := _shown(kid, deep + 1)):
+            count = kid.get("count")
+            times = count if isinstance(count, int) else 1
+            out += inner * max(0, min(times, 64, DRAWN_MOST // len(inner) + 1))
+    return out[:DRAWN_MOST]
 
 
-def drawn_size(node: dict[str, Any], dpi: int) -> tuple[float, float]:
+def drawn_size(node: dict[str, Any], dpi: int, deep: int = 0) -> tuple[float, float]:
     """The width and height below which a drawn node's parts are cut, px: fixed sizes, lines of text and gaps (what
     fills or ellipsizes takes none)."""  # @req HA-171
-    kids = _shown(node)
-    sizes = [drawn_size(kid, dpi) for kid in kids]
+    if deep > DRAWN_DEEP:
+        return 0.0, 0.0
+    kids = _shown(node, deep)
+    of: dict[int, tuple[float, float]] = {}  # each distinct child once, however often a repeat shows it
+    for kid in kids:
+        if id(kid) not in of:
+            of[id(kid)] = drawn_size(kid, dpi, deep + 1)
+    sizes = [of[id(kid)] for kid in kids]
     gap = _length(node.get("gap"), dpi)
     gap = DRAWN_GAP if gap is None else gap
     wide = [w for w, _ in sizes]
@@ -735,7 +749,8 @@ def drawn_size(node: dict[str, Any], dpi: int) -> tuple[float, float]:
     own_w, own_h = _length(node.get("width"), dpi), _length(node.get("height"), dpi)
     w = w if own_w is None else own_w
     h = h if own_h is None else own_h
-    return max(w, _length(node.get("min-width"), dpi) or 0.0), max(h, _length(node.get("min-height"), dpi) or 0.0)
+    w, h = max(w, _length(node.get("min-width"), dpi) or 0.0), max(h, _length(node.get("min-height"), dpi) or 0.0)
+    return min(w, DRAWN_FAR), min(h, DRAWN_FAR)
 
 
 def drawn_cells(node: dict[str, Any], grid: Grid, dpi: int) -> tuple[int, int, bool]:

@@ -769,6 +769,7 @@
   "ai.external": "Oder verbinde Claude, ChatGPT oder einen anderen Assistenten mit einem befristeten Link. Du siehst vorher, was er teilen würde.",
   "ai.no_draft": "Der Assistent hat ohne Entwurf geantwortet: {answer}",
   "ai.failed": "Der Assistent konnte nicht gefragt werden: {reason}",
+  "ai.guarded": "Schlösser, Alarmanlagen, Garagentore und Tore kommen ohne Antippen. Gib es ihnen selbst in den Einstellungen der Kachel.",
   "ai.drafted": "Der Vorschlag des Assistenten ist im Design. Rückgängig nimmt ihn zurück.",
   "ai.design": "Mit KI gestalten",
   "ai.replace": "Die Seiten des Designs ersetzen",
