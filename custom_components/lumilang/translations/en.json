@@ -1133,7 +1133,7 @@
     },
     "page_not_built": {
       "title": "The Designs page is missing from this LumiLang installation",
-      "description": "**Why:** this copy of LumiLang came from git, which holds no built Designs page (`frontend/displays.js`), so the sidebar has no Designs entry and the pages the setup refers to do not exist. Panels and the dashboard card still work.\n\n**Fix:** install a release, not the repository's files: HACS (a LumiLang version, not *main*) or `lumilang.zip` from the [releases page](https://github.com/lumilang/lumilang-homeassistant/releases), then restart Home Assistant. This repair closes itself when the page is there."
+      "description": "**Why:** this copy of LumiLang came from git, which holds no built Designs page, so the sidebar has no Designs entry.\n\n**Fix:** install a release (a HACS version or [lumilang.zip](https://github.com/lumilang/lumilang-homeassistant/releases)) and restart Home Assistant."
     }
   },
   "device_automation": {
