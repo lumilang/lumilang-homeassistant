@@ -106,18 +106,22 @@ def _shot(page, name: str) -> None:
 
 
 @pytest.fixture(scope="module")
-def agent(stack, ha) -> Agent:
-    ha.flow("", {"handler": "e2e_agent"})
+def agent(stack, ha) -> Iterator[Agent]:
+    """The stub AI Task entity, a loaded lumilang and the kitchen light shared and on; all as it was afterwards, for the
+    tests that follow (test_panel taps the light from off)."""
+    entry = ha.flow("", {"handler": "e2e_agent"})["result"]["entry_id"]
     wait_for(lambda: ha.state("ai_task.stub_drawing")["entity_id"], "the stub AI Task entity", 90)
-    add_virtual(ha)  # the entry that loads lumilang's commands
-    ha.ws(
-        type="homeassistant/expose_entity",
-        assistants=["conversation"],
-        entity_ids=["light.kitchen"],
-        should_expose=True,
-    )
+    virtual, _ = add_virtual(ha)  # the entry that loads lumilang's commands
+    expose = {"type": "homeassistant/expose_entity", "assistants": ["conversation"], "entity_ids": ["light.kitchen"]}
+    ha.ws(**expose, should_expose=True)
     ha.call("light.turn_on", entity_id="light.kitchen", brightness_pct=60)
-    return Agent(stack)
+    try:
+        yield Agent(stack)
+    finally:
+        ha.call("light.turn_off", entity_id="light.kitchen")
+        ha.ws(**expose, should_expose=False)
+        for entry_id in (virtual, entry):
+            ha.rest("DELETE", f"/api/config/config_entries/entry/{entry_id}")
 
 
 @pytest.fixture
@@ -135,6 +139,7 @@ def saved(stack, ha, agent) -> Iterator[str]:
         30,
     )
     yield drawn
+    ha.ws(type="lovelace/config/delete")
     ha.ws(type="lumilang/designs/delete", design_id=drawn)
 
 
