@@ -46,7 +46,7 @@ export function AiLine({ name, board, drafted, unseen, onDraft, onKeep, onUndo, 
       <button type="button" class="btn out" onClick={onUndo}>{t("ailine.undo")}</button>
       <button type="button" class="btn" onClick={onKeep}>{t("ailine.keep")}</button>
     </div>
-  ) : said ? <div class="alert warn" role="status" title={said}><Icon name="alert-circle-outline" /><span class="grow">{said}</span></div> : null;
+  ) : said ? <div class="alert warn" role="status" title={said}><Icon name="alert-circle-outline" /><span class="grow">{said}</span><button type="button" class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={clear}><Icon name="close" /></button></div> : null;
   const line = (
     <form class={`ailine${unseen ? " unseen" : ""}`} aria-hidden={unseen || undefined} inert={unseen || undefined} role="search" aria-label={t("ailine.title")} onSubmit={send}>
       <div class="row">
@@ -59,6 +59,8 @@ export function AiLine({ name, board, drafted, unseen, onDraft, onKeep, onUndo, 
           </select>
         )}
         {busy && <button type="button" class="btn text" onClick={cancel}>{t("ai.cancel")}</button>}
+        {/* Where the window is low the quiet line below goes, and its way stays here, one key by the star. */}
+        {!none && onOwn && <button type="button" class="icb own-mini" aria-label={t("ai.own_connect")} title={`${t("ai.own_ask")} ${t("ai.own_connect")}`} onClick={onOwn}><Icon name="link-variant" /></button>}
         <button type="submit" class="btn" disabled={busy || none || !text.trim() || !agent}>
           <Icon name="send" />{busy ? t("ai.drafting") : t("ailine.send")}
         </button>

@@ -53,6 +53,7 @@ describe("the AI line", () => {
     // Hidden, not gone: the glass must not move when Try it starts, or a tap lands beside the tile.
     await waitFor(() => expect(screen.queryByRole("search", { name: "Ask the AI" })).toBeNull());
     expect(document.querySelector(".ailine.unseen")).toBeTruthy();
+    expect(document.querySelector(".ailine.unseen")!.hasAttribute("inert")).toBe(true); // not reachable by keyboard, pointer or screen reader
     expect(document.querySelector(".pg-nav.unseen")).toBeTruthy();
   });
 
@@ -186,6 +187,7 @@ describe("the editor's other lines in the same picture", () => {
     const group = await screen.findByText("Cameras");
     expect(group).toBeTruthy();
     expect(within(group.closest("div,section,details") as HTMLElement).queryByText("Loose")).toBeNull();
+    expect(screen.getAllByText("Cameras")).toHaveLength(1); // one group, with the camera under it
   });
 });
 
@@ -207,7 +209,11 @@ describe("your own assistant stays on offer (MCP)", () => {
   it("is the line's own offer too, going to the page of the person's own AI", async () => {
     render(<Harness api={link(nativeApi({ designs: [kitchen] }))} hass={home(claude, () => "")} start="/design/k1" />);
     const form = await screen.findByRole("search", { name: "Ask the AI" });
-    fireEvent.click(within(form).getByRole("button", { name: "Connect it (MCP)" }));
+    // Two keys to the same place, one shown at a time by the window's height: the line below, and one by the star where it is low.
+    const keys = within(form).getAllByRole("button", { name: "Connect it (MCP)" });
+    expect(keys).toHaveLength(2);
+    expect(keys.some((k) => k.classList.contains("own-mini"))).toBe(true);
+    fireEvent.click(keys[1]);
     await waitFor(() => expect(screen.getByTestId("path").textContent).toBe("/ai"));
   });
 

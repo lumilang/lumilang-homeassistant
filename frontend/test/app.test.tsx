@@ -973,14 +973,14 @@ describe("the editor", () => {
     expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();   // nothing was changed
   });
 
-  it("keeps the places of the glass and the keys under it: a slot each for the save bar, the add-a-device key and Try it's note (HA-240)", async () => {
+  it("keeps the places of the glass and the keys under it: the save bar's room, and one strip for the add keys, Try it's note and the AI's answer (HA-240)", async () => {
     render(<Harness api={nativeApi({ designs: [kitchen] })} hass={fakeHass()} start="/design/k1" />);
     await drawn(2);
-    expect(document.querySelector(".savebar.idle")).toBeTruthy();
-    expect(document.querySelector(".more-slot")).toBeTruthy();
-    expect(document.querySelector(".band")).toBeTruthy();
+    expect(document.querySelector("section.center.clean")).toBeTruthy();   // the save bar's room is kept in the stage while it is away
+    expect(document.querySelector(".addslot")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Add page" }));
-    await waitFor(() => expect(document.querySelector(".savebar:not(.idle)")).toBeTruthy());
+    await waitFor(() => expect(document.querySelector(".savebar")).toBeTruthy());
+    expect(document.querySelector("section.center.clean")).toBeNull();
     expect(document.querySelectorAll(".savebar").length).toBe(1);
   });
 

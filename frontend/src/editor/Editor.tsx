@@ -42,6 +42,9 @@ import { ThemeStudio } from "./ThemeStudio";
 import { byMode, idOf, lookOf, paired } from "../theme/custom";
 
 type SaveState = { s: "idle" } | { s: "saving" } | { s: "saved" } | { s: "error"; reason: string };
+/** The editor's own width below which the glass would get less than about 320 px beside the two side columns (280 + 320 px, and its own padding): the tabs layout instead. */
+export const TABS_BELOW = 1010;
+
 /** A drag: what is dragged, the pointer, where it would land, and the tile drawn whole under the pointer (HA-61): a
  * picture of it cut from the glass (a palette row's: its size, with its name), `ox`/`oy` where the pointer holds it. */
 /** `k`: how much the picture was scaled down (fitGhost); aiming uses the tile's glass size, `w/k` × `h/k`. */
@@ -106,7 +109,7 @@ const GHOST_MAX: [number, number] = [280, 160];
 
 export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => void }) {
   const app = useApp();
-  const { api, t, hass, boards, navigate, toast, narrow } = app;
+  const { api, t, hass, boards, navigate, toast, narrow: windowNarrow } = app;
   const [design, setDesignState] = useState<Design | null>(null);
   // The latest design, for handlers that run after an await or from a toast: never a render's stale copy.
   const cur = useRef<Design | null>(null);
@@ -200,6 +203,19 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     for (const [k, x] of Object.entries(b)) if (k in s.values && (x as { template?: unknown }).template != null) heard.current.set(JSON.stringify(x), s.values[k]);
   };
   const root = useRef<HTMLDivElement>(null);
+  // The layout follows the room the editor really has, not the window's: Home Assistant's sidebar takes 256 px of it. Three columns need the
+  // glass's column to be wide enough (TABS_BELOW, less the two side columns); below that the phone's layout, with its tabs, is used.
+  const [hostW, setHostW] = useState(() => (typeof innerWidth === "number" ? innerWidth : 1280));
+  useLayoutEffect(() => {
+    const el = ((root.current?.getRootNode() as ShadowRoot | undefined)?.host as HTMLElement | undefined) ?? root.current?.parentElement;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => { const w = el.getBoundingClientRect().width; if (w > 0) setHostW(w); };
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    measure();
+    return () => ro.disconnect();
+  }, [design === null]); // the editor's own element is there once the design is
+  const narrow = windowNarrow || hostW < TABS_BELOW;
   const focusTile = useRef(false);
 
   useEffect(() => {
@@ -1018,9 +1034,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   };
   const skipped = useMemo(() => (design ? ops.dropEmptyPages(design) : null), [design]);
   const checks = (
-    <button class={`checks ${errors.length ? "err" : issues.length ? "bad" : "ok"}`} onClick={() => setShowFindings(!showFindings)} aria-expanded={showFindings}>
+    <button class={`checks ${errors.length ? "err" : issues.length ? "bad" : "ok"}`} onClick={() => setShowFindings(!showFindings)} aria-expanded={showFindings}
+      aria-label={issues.length === 0 ? t("editor.checks.ok") : t("editor.checks.n", { n: issues.length })} title={issues.length === 0 ? t("editor.checks.ok") : t("editor.checks.n", { n: issues.length })}>
       <Icon name={issues.length ? "alert-circle-outline" : "check-circle"} />
-      {issues.length === 0 ? t("editor.checks.ok") : t("editor.checks.n", { n: issues.length })}
+      <span class="lbl">{issues.length === 0 ? t("editor.checks.ok") : t("editor.checks.n", { n: issues.length })}</span>
     </button>
   );
   // The glass the preview is on: the one picked, else the look's (an HA look sent light, or `ha_light`).
@@ -1028,7 +1045,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const glassLabel = light ? t("editor.glass_to_dark") : t("editor.glass_to_light");
 
   return (
-    <div ref={root} style={{ display: "contents" }}>
+    <div ref={root} style={{ display: "contents" }} data-tabs={narrow ? "1" : undefined}>
       <div class="top">
         <MenuButton onMenu={onMenu} />
         <button class="icb" aria-label={t("editor.back")} title={t("editor.back")} onClick={() => navigate("")}><Icon name="arrow-left" /></button>
@@ -1084,7 +1101,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         <aside class="pane pal" aria-label={t("editor.tab.devices")}>
           <Palette areaFirst={design.area_id} placed={ops.placements(design)} onAdd={append} onDragStart={(entity, e) => startDrag(e, { entity })} dragging={drag?.entity} />
         </aside>
-        <section class="center" aria-label={t("editor.tab.screen")} data-screen={want} data-page={page} data-sub={shownSub} data-pages={design.pages.length} data-screens={screens.length - 1} data-tiles={laid.tiles.map((lt) => lt.index).join(",")} tabIndex={-1}
+        <section class={`center${dirty || save.s !== "idle" ? "" : " clean"}`} aria-label={t("editor.tab.screen")} data-screen={want} data-page={page} data-sub={shownSub} data-pages={design.pages.length} data-screens={screens.length - 1} data-tiles={laid.tiles.map((lt) => lt.index).join(",")} tabIndex={-1}
           onKeyDown={(e) => {
             // Page Up and Page Down turn the glass (HA-60); on a tile picked up they move the tile (onTileKey).
             if (e.defaultPrevented || (e.target as HTMLElement).closest?.("input, select, textarea") || (e.key !== "PageDown" && e.key !== "PageUp")) return;
@@ -1094,11 +1111,12 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           <AiLine unseen={mode !== "edit"} name={design.name} board={board} drafted={drafted !== null && drafted === ops.serialize(design)}
               onDraft={(pages) => {
                 const fn = (d: Design): Design => ({ ...d, pages: withDraft(d.pages, pages, false, hass.states) });
-                const added = design.pages.some((p) => p.tiles.length);
-                beforeDraft.current = { page, pages: design.pages.length };
+                const now = cur.current ?? design; // the design as it is when the answer arrives, not as it was at Send
+                const added = now.pages.some((p) => p.tiles.length);
+                beforeDraft.current = { page, pages: now.pages.length };
                 edit(fn, t(added ? "ai.added" : "ai.drafted"));
-                setDrafted(ops.serialize(fn(design)));
-                setPage(added ? design.pages.length : 0); setSub(0); setSel(null);
+                setDrafted(ops.serialize(fn(now)));
+                setPage(added ? now.pages.length : 0); setSub(0); setSel(null);
               }}
               onKeep={() => setDrafted(null)}
               onUndo={() => { setDrafted(null); undo(); setPage(Math.max(0, Math.min(beforeDraft.current.page, beforeDraft.current.pages - 1))); setSub(0); setSel(null); }}
@@ -1145,19 +1163,14 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             onTileKey={onTileKey}
             onCell={(at, anchor, cell) => setPick({ anchor, at: { page, i: at, cell: free ? cell : undefined } })}
             onMore={(anchor) => setPick({ anchor, at: { page, i: design.pages[page]?.tiles.length ?? 0 } })}
-            aside={ai.aside}
+            // Where the tabs are used, the key to edit the picked tile stands in the strip's place for the add keys: nothing is added to the layout when a tile is picked (HA-240).
+            aside={ai.aside ?? (narrow && mode === "edit" && selTile ? <button class="btn out editkey" onClick={() => setMtab("tile")}><Icon name="pencil" /><span>{t("editor.edit_tile", { name: nameOf(selTile) })}</span></button> : null)}
             onAi={() => { if (narrow) setMtab("screen"); (root.current?.querySelector(`#${AI_LINE}`) as HTMLElement | null)?.focus(); }}
             aiFirst={!design.pages.some((p) => p.tiles.length)}
             onNoTiles={setNoTiles}
             pan={mode === "edit" ? { prev: atScreen > 0, next: atScreen < screens.length - 1, turn } : null}
             edgeLit={edgeLit}
           />
-          {narrow && mode === "edit" && (
-            // Its place is kept while no tile is picked: the glass and the keys under it do not move when one is (HA-240).
-            <div style={{ textAlign: "center", paddingBottom: 6, visibility: selTile ? "visible" : "hidden" }} aria-hidden={selTile ? undefined : "true"}>
-              <button class="btn out" tabIndex={selTile ? 0 : -1} disabled={!selTile} onClick={() => setMtab("tile")}><Icon name="pencil" />{t("editor.edit_tile", { name: selTile ? nameOf(selTile) : "…" })}</button>
-            </div>
-          )}
               {ai.line}
             </>)}
           </AiLine>
@@ -1171,14 +1184,14 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
                 <button class="icb sm" aria-label={t("editor.screen_back")} title={t("editor.screen_back")} disabled={atScreen === 0} onClick={() => turn(-1)}><Icon name="chevron-left" /></button>
                 <span class="pg-at" role="status" title={t("editor.where.why")}>{mode === "edit" ? where : ""}</span>
                 <button class="icb sm" aria-label={t("editor.screen_on")} title={t("editor.screen_on")} disabled={atScreen >= screens.length - 2} onClick={() => turn(1)}><Icon name="chevron-right" /></button>
-                <button class="btn text" onClick={addPageHere}><Icon name="plus" />{t("editor.add_page")}</button>
+                <button class="btn text" onClick={addPageHere} aria-label={t("editor.add_page")} title={t("editor.add_page")}><Icon name="plus" /><span class="lbl">{t("editor.add_page")}</span></button>
               </span>
             )}
             {onPanel.ui}
             {checks}
             <label class="chk hide-narrow" title={t("editor.one_to_one_hint")} style={{ padding: 0, alignItems: "center" }}>
               <input type="checkbox" checked={oneToOne} onChange={(e) => setOneToOne((e.target as HTMLInputElement).checked)} />
-              {t("editor.one_to_one")}
+              <span class="lbl">{t("editor.one_to_one")}</span>
             </label>
           </div>
           {mode === "edit" && fresh.length > 0 && (
@@ -1242,7 +1255,6 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           </button>
         ))}
       </nav>
-      {!(dirty || save.s !== "idle") && <div class="savebar idle" aria-hidden="true" />}
       {(dirty || save.s !== "idle") && (
         <div class="savebar" role="region" aria-label={t("save.unsaved")}>
           <span class={`msg${save.s === "error" ? " err" : ""}`} role="status">
