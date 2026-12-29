@@ -119,7 +119,7 @@ from .wiring import (
     wire_entity,
     wire_service,
 )
-from .write_out import async_write_out
+from .write_out import WriteOutError, async_write_out
 
 SIGNAL_PANELS = f"{DOMAIN}_panels"
 ERR_CONFLICT = "conflict"
@@ -1045,7 +1045,10 @@ async def ws_compile(hass: HomeAssistant, connection: websocket_api.ActiveConnec
                 | await async_source_values(hass, bound)
             )
             screen["theme"] = theme
-    except (SpecError, LumiLangError, vol.Invalid) as err:
+            # The renderer reads no `scale`, `ticks` or `needle`, nor a library part: a panel gets the document written
+            # out, so the editor's picture of the glass does too (a gauge drawn with its scale).  @req HA-185
+            screen["document"] = await async_write_out(hass, screen["document"])
+    except (SpecError, LumiLangError, vol.Invalid, WriteOutError) as err:
         finding = {"severity": "error", "code": "compile", "message": str(err)}
         result = {"verdict": None, "columns": None, "pages": 0, "layout": [], "findings": [finding], "screen": None}
         connection.send_result(msg["id"], {"ok": False, "checked_by": DOMAIN, "board": ref, **result})

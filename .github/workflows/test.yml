@@ -135,6 +135,8 @@ jobs:
         run: node perf/touch.mjs
       # HA-21: every board of the catalogue takes every device, saves, and reloads identical, on the pinned renderer.
       - run: node perf/layouts.mjs
+      # HA-185: the AI's line, its add buttons and its answer have room in every state; the glass does not move.
+      - run: node perf/aifit.mjs
       # WEB-17: a card created again (a page change in HA) takes over its parked panel: nothing fetched, compiled or booted.
       - run: node perf/navigation.mjs --check
       # HA-22: a tile added from a "+" cell is drawn where that cell was, on every board, at desktop and phone widths.

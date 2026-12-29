@@ -1113,6 +1113,14 @@ requirements:
     depends_on: [HA-171, HA-172, HA-117]
     text: requirements/HA-174.md
 
+  - id: HA-185
+    title: "The AI assistant is present in the design editor: its own line, \"Add with AI\", and its answer as a draft"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-172, HA-210]
+    text: requirements/HA-185.md
+
   - id: HA-190
     title: "A design too large for a panel gives a repair that says so, and the panel stays connected to the local broker"
     status: next
@@ -1152,6 +1160,14 @@ requirements:
     projects: [ha]
     depends_on: [HA-145]
     text: requirements/HA-202.md
+
+  - id: HA-203
+    title: "No button of the browser panel's page lies over its glass, so every control of the glass can be tapped"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-155]
+    text: requirements/HA-203.md
 
   - id: HA-210
     title: "\"Ask AI\" gives a design from a freshly added AI integration, with no setting in the assistant"
