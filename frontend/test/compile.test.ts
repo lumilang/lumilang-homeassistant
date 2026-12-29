@@ -121,11 +121,19 @@ describe("a tile's name in the browser compiler (HA-211)", () => {
     expect(names(plain.document)[0]).toBe("Cellar workshop printer Nozzle temperature");
     expect(plain.titles).toEqual([null]);
     const tiles = [{ entity: printer[0], name: "Hot end" }, { entity: printer[1] }, { entity: printer[3] }];
-    const typed = compileSpec({ pages: [{ title: "Corner", tiles }] }, glass, contextOf(info, states, registry));
+    const typed = compileSpec({ header: "title", pages: [{ title: "Corner", tiles }] }, glass, contextOf(info, states, registry));
     expect(names(typed.document)).toEqual(["Hot end", "Cellar workshop printer Bed temperature", "Cellar workshop printer Part cooling fan"]);
     expect(typed.titles).toEqual(["Corner"]);
-    const named = compileSpec({ pages: [{ title: "Cellar workshop printer", tiles }] }, glass, contextOf(info, states, registry));
-    expect(names(named.document)).toEqual(["Hot end", "Bed temperature", "Part cooling fan"]);
+    for (const title of ["Cellar workshop printer", "Cellar workshop printer, left"]) {
+      const named = compileSpec({ header: "title", pages: [{ title, tiles }] }, glass, contextOf(info, states, registry));
+      expect(names(named.document), title).toEqual(["Hot end", "Bed temperature", "Part cooling fan"]);
+    }
+    const part = compileSpec({ header: "title", pages: [{ title: "Printer", tiles }] }, glass, contextOf(info, states, registry));
+    expect(names(part.document)).toEqual(names(typed.document)); // a part of the device's name does not say the device
+    for (const header of ["status", "none"]) { // a typed title no header draws
+      const undrawn = compileSpec({ header, pages: [{ title: "Cellar workshop printer", tiles }] }, glass, contextOf(info, states, registry));
+      expect(names(undrawn.document), header).toEqual(names(typed.document));
+    }
   });
 
   it("keeps the full names of every tile of two devices whose own names read alike", () => {

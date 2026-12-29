@@ -1066,7 +1066,7 @@ def _own_names(
     devices = {ctx.entity(t["entity"]).device_id if t.get("entity") else None for t in page}
     one = len(devices) == 1 and None not in devices and all(t.get("entity") for t in page)
     device = found[next(iter(chosen))].device if chosen and one else None
-    shown = title or (device if header == "title" else None)
+    shown = (title or device) if header == "title" else None  # no other header draws a page's title, typed or not
     standing = {k: v for k, v in chosen.items() if shown and (found[k].device or "").lower() in shown.lower()}
     return standing, shown if standing else title
 
