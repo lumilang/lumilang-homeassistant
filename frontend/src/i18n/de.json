@@ -889,7 +889,7 @@
   "cai.no_link": "Kein Link offen",
   "cai.keys": "Mit den Pfeiltasten durch die Versionen gehen.",
   "cai.dropped": "{n, plural, one {# ältere Version ist nicht mehr aufgeführt: Home Assistant behält die neuesten 200 Versionen, höchstens 8 MB} other {# ältere Versionen sind nicht mehr aufgeführt: Home Assistant behält die neuesten 200 Versionen, höchstens 8 MB}}",
-  "cai.game.tap": "Tippen zum Spielen",
+  "cai.game.tap": "Tippen zum Springen",
   "cai.game.score": "Punkte: {n}",
   "cai.findings": "Was Home Assistant gefunden hat",
   "cai.no_findings": "Home Assistant hat an dieser Version nichts zu beanstanden.",

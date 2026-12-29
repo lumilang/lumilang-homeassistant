@@ -19,7 +19,7 @@ import { PanelPreview, type LocalSession } from "../editor/PanelPreview";
 import { isPaper, mmScale, naturalScale, paperLook } from "../editor/paper";
 import { boardById, customBoard, customId, productBoards, recommended, type Glass as GlassSize } from "../model/boards";
 import { Icon } from "../ui/Icon";
-import { flappySession } from "./flappy";
+import { scarfHareSession } from "./scarfHare";
 
 /** How often an older integration's list (no `subscribeAssist`) and the link's connection are asked again. */
 const POLL_MS = 4000;
@@ -186,7 +186,7 @@ export function ConnectAi() {
     return () => { on = false; };
   }, [api]);
   const asked = entries?.find((e) => e.save_request) ?? null;
-  const game = useMemo<LocalSession>(() => ({ name: "flappy", start: flappySession(waitBoard, { tap: t("cai.game.tap"), score: (n) => t("cai.game.score", { n }) }) }), [waitBoard.id, t]);
+  const game = useMemo<LocalSession>(() => ({ name: "scarf-hare", start: scarfHareSession({ tap: t("cai.game.tap"), score: (n) => t("cai.game.score", { n }) }) }), [t]);
   const [emu, room] = useRoom();
   // The assistant just connected lives here, not in the card: the page turns from the steps to the versions when the
   // first picture lands, and a trial link's address with its Copy stays in view through that.
