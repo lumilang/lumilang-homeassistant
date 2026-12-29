@@ -1,4 +1,4 @@
-"""@req HA-181: quick taps on + and - make two calls at most and end on the last value."""
+"""@req HA-201: quick taps on + and - make two calls at most and end on the last value."""
 
 from __future__ import annotations
 

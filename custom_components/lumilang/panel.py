@@ -1679,7 +1679,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         await (self._store.async_save(data) if data else self._store.async_remove())
 
     @callback
-    def _save_data(self) -> dict[str, Any]:  # @req HA-180
+    def _save_data(self) -> dict[str, Any]:  # @req HA-200
         """What the store holds for this panel; also what the delayed save takes when its time comes."""
         self._seen_kept = False
         data = {**(self.screen or {}), **({"before_ai": self.before_ai} if self.before_ai is not None else {})}

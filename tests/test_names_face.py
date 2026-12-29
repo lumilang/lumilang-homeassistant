@@ -1,4 +1,4 @@
-"""@req HA-182: a name keeps the letters the text face can draw, not a hole."""
+"""@req HA-202: a name keeps the letters the text face can draw, not a hole."""
 
 from __future__ import annotations
 

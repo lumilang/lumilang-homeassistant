@@ -1,4 +1,4 @@
-"""@req HA-180: the last-heard time is kept over a restart and costs few writes."""
+"""@req HA-200: the last-heard time is kept over a restart and costs few writes."""
 
 from __future__ import annotations
 
