@@ -121,7 +121,9 @@ async def test_a_page_made_from_a_saved_screen_can_still_be_changed_when_the_sav
     await designs.async_create({"name": "Mine", "spec": _made_from(kept)})
     await designs.async_delete(kept)
     await drafts.async_keep()
-    assert (await asking(Ai(answer(title="Bigger")), "bigger", draft=kept))[-1]["made"]["title"] == "Bigger"
+    ai = Ai(answer(title="Bigger"))
+    assert (await asking(ai, "bigger", draft=kept))[-1]["made"]["title"] == "Bigger"
+    assert "<card>" in ai.asked[0] and "Sofa" in ai.asked[0]  # it was shown the drawing it goes on from
 
 
 async def test_change_with_ai_on_a_drawing_whose_history_is_gone_draws_nothing(home, asking, ws):  # noqa: F811
