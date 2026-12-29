@@ -388,3 +388,77 @@ def test_a_picture_taken_on_its_side_is_drawn_upright():
 def test_rgb565_is_lvgl_little_endian(colour, word):
     body = rgb565(png(colour, (4, 2)), (4, 2), "contain")
     assert body[12:] == word.to_bytes(2, "little") * 8
+
+
+async def test_one_camera_at_three_sizes_is_asked_once_a_pace(hass, clock):  # @req HA-170
+    """Boards of three sizes showing one camera share the snapshot: asked once a pace, at the largest box."""
+    asked: list[tuple[float, int, int]] = []
+
+    async def snapshot(_hass, _entity, width=None, height=None) -> bytes:
+        asked.append((clock.now, width, height))
+        return png(size=(640, 360))
+
+    feed = camera_feed.CameraFeed(hass)
+    boxes = [(428, 202), (300, 140), (210, 100)]
+    tokens = [feed.link("camera.door", box, "cover", 5.0) for box in boxes]
+    with patch.object(camera_feed, "_snapshot", snapshot):
+        for _ in range(2):  # at t and t + 5 s: each size asks, and the camera is woken once
+            for token in tokens:
+                assert (await feed.answer(token, {}, set())).status == HTTPStatus.OK
+            clock.now += 5.0
+    assert asked == [(1000.0, 428, 202), (1005.0, 428, 202)]
+
+
+async def test_sizes_asking_together_share_the_snapshot_under_way(hass, clock):  # @req HA-170
+    started = asyncio.Event()
+    release = asyncio.Event()
+    calls: list[int] = []
+
+    async def snapshot(*_args) -> bytes:
+        calls.append(1)
+        started.set()
+        await release.wait()
+        return png()
+
+    feed = camera_feed.CameraFeed(hass)
+    tokens = [feed.link("camera.door", box, "cover") for box in [(64, 36), (32, 18), (16, 9)]]  # no pace
+    with patch.object(camera_feed, "_snapshot", snapshot):
+        answers = [asyncio.ensure_future(feed.answer(token, {}, set())) for token in tokens]
+        await started.wait()
+        release.set()
+        assert [(await a).status for a in answers] == [HTTPStatus.OK] * 3
+    assert len(calls) == 1
+
+
+async def test_a_camera_that_keeps_failing_is_told_to_its_tile_then_asked_again(hass, clock):  # @req HA-170
+    """Two fetches failed in a row: the tile's key says there is no link; 30 s later it has one again."""
+    await urls(hass)
+    said: list[dict] = []
+    failing = AsyncMock(side_effect=camera_feed.Refused("not an image"))
+    with patch.object(camera_feed, "_snapshot", failing):
+        link, stop = camera_feed.async_bind(hass, "t0.pic", "camera.door", (64, 36), "cover", 0.0, said.append, True)
+        feed = camera_feed.async_feed(hass)
+        client_answer = lambda: feed.answer(link[link.index("/api") :].rsplit("/", 1)[1], {}, set())  # noqa: E731
+        assert (await client_answer()).status == HTTPStatus.SERVICE_UNAVAILABLE
+        assert said == []  # once is a hiccup
+        clock.now += 2.0
+        assert (await client_answer()).status == HTTPStatus.SERVICE_UNAVAILABLE
+        assert said == [{"t0.pic": ""}]
+        assert (await client_answer()).status == HTTPStatus.SERVICE_UNAVAILABLE
+        assert said == [{"t0.pic": ""}]  # said once
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=camera_feed.FAULT_SECONDS + 1))
+        await hass.async_block_till_done()
+        assert said[-1]["t0.pic"].startswith("http://ha.local:8123" + PATH + "/") and len(said) == 2
+        stop()
+
+
+async def test_a_camera_that_answers_is_never_told_to_its_tile(hass, clock, snapshot):  # @req HA-170
+    await urls(hass)
+    said: list[dict] = []
+    link, stop = camera_feed.async_bind(hass, "t0.pic", "camera.door", (64, 36), "cover", 0.0, said.append, True)
+    feed = camera_feed.async_feed(hass)
+    for _ in range(4):
+        assert (await feed.answer(link.rsplit("/", 1)[1], {}, set())).status == HTTPStatus.OK
+        clock.now += 2.0
+    assert said == []
+    stop()
