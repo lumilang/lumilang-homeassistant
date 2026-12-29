@@ -8,8 +8,8 @@ import { SCROLLING } from "../api/types";
 import type { Grid } from "../model/layout";
 import { EntityIcon, Icon } from "../ui/Icon";
 
-export function DrawingInspector({ tile, index, finding, compiled, grid, onTile, onRemove }: {
-  tile: Tile; index: number; finding?: Finding; compiled: Compiled | null; grid: Grid; onTile: (patch: Partial<Tile>) => void; onRemove: () => void;
+export function DrawingInspector({ tile, index, finding, compiled, grid, onTile, onRemove, onChangeAi }: {
+  tile: Tile; index: number; finding?: Finding; compiled: Compiled | null; grid: Grid; onTile: (patch: Partial<Tile>) => void; onRemove: () => void; onChangeAi?: () => void;
 }) {
   const { t, hass } = useApp();
   const page = compiled?.layout.find((l) => l.tiles.some((x) => x.index === index));
@@ -31,6 +31,11 @@ export function DrawingInspector({ tile, index, finding, compiled, grid, onTile,
         <div class={`alert ${finding.severity === "error" ? "err" : finding.severity === "warning" ? "warn" : ""}`} style={{ marginTop: 12 }}>
           <Icon name={finding.severity === "info" ? "information-outline" : "alert-circle-outline"} />
           <span>{finding.message}</span>
+        </div>
+      )}
+      {tile.made && onChangeAi && (
+        <div class="fld" style={{ marginTop: 12 }}>
+          <button class="btn" onClick={onChangeAi}><Icon name="creation" />{t("change.title")}</button>
         </div>
       )}
       <h3>{t("inspector.name")}</h3>

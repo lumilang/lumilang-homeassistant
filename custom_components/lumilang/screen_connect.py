@@ -433,9 +433,10 @@ def _setpoint_attribute(hass: HomeAssistant, entity_id: str) -> str | None:
 def thermostat_choice(
     hass: HomeAssistant, text: str, sample: dict[str, Any], mapping: dict[str, str]
 ) -> tuple[dict[str, Any], dict[str, Any] | None] | None:
-    """A design that names no ports, put on a thermostat (HA-240): its dial reads the entity's state, "heat_cool", and its
-    buttons call nothing. The reading becomes the entity's temperature attribute and each button that sends a number
-    sets it, as the Connect sheet would propose; (bindings, the sidecar's `connect` or None), None where nothing applies."""
+    """A design that names no ports, put on a thermostat (HA-240): its dial reads the entity's state,
+    "heat_cool", and its buttons call nothing. The reading becomes the entity's temperature attribute and each button
+    that sends a number sets it, as the Connect sheet would propose; (bindings, the sidecar's `connect` or None),
+    None where nothing applies."""
     try:
         document, ports, _ = read(text, sample)
     except ConnectError:

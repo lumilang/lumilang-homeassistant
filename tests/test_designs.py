@@ -21,8 +21,8 @@ import voluptuous as vol
 from custom_components.lumilang import websocket
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.designs import (
+    BASE_FORMAT,
     DESIGNS,
-    FORMAT,
     HISTORY_MAX,
     DesignConflict,
     DesignNotFound,
@@ -101,7 +101,7 @@ async def test_a_store_from_before_keeps_every_design_byte_for_byte_and_is_never
                                          "data": {"designs": {"d0000001": copy.deepcopy(design)}}}  # fmt: skip
     store = DesignStore(hass)
     await store.async_load()
-    assert store.get("d0000001") == {**design, "format": FORMAT}  # a format step on load, nothing else
+    assert store.get("d0000001") == {**design, "format": BASE_FORMAT}  # a format step on load, nothing else
     assert await store.async_seed() is None
     assert [d["id"] for d in store.list()] == ["d0000001"]
 

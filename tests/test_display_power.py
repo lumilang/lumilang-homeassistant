@@ -156,8 +156,8 @@ async def test_a_timer_that_would_make_the_panel_drop_its_dim_is_refused_in_word
 ):  # @req HA-240
     """The firmware lets off win where the two meet and sets dim to 0 (never): Off after set below Dim after silently
     changed Dim after to 0. Now the setting says so and nothing is sent."""
-    import pytest
     from homeassistant.exceptions import ServiceValidationError
+    import pytest
 
     await _health(hass, NEW_HEALTH)  # dim 1 min, off 3 min
     sent = len(_lines(mqtt_mock))

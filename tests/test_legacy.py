@@ -12,7 +12,7 @@ import voluptuous as vol
 
 from custom_components.lumilang import legacy
 from custom_components.lumilang.const import DOMAIN
-from custom_components.lumilang.designs import FIELDS, FORMAT, DesignStore, pages_of
+from custom_components.lumilang.designs import BASE_FORMAT, FIELDS, DesignStore, pages_of
 from custom_components.lumilang.lumilang import LumiLangError
 from custom_components.lumilang.spec import SPEC_SCHEMA
 
@@ -37,10 +37,10 @@ async def test_a_stored_designs_raw_tile_is_taken_to_value_strings_on_load(hass,
     await store.async_load()
     await hass.async_block_till_done()
     design = store.get(DESIGN)
-    assert design["format"] == FORMAT
+    assert design["format"] == BASE_FORMAT
     assert [t["node"] for t in _raw(design["spec"])] == [{"type": "label", "text": "{k}"}]
     assert legacy.old_forms(design["spec"]) == []
-    assert hass_storage[stored["key"]]["data"]["designs"][DESIGN]["format"] == FORMAT  # kept, so it is done once
+    assert hass_storage[stored["key"]]["data"]["designs"][DESIGN]["format"] == BASE_FORMAT  # kept, so it is done once
 
 
 async def test_a_saved_version_is_taken_to_value_strings_too(hass, hass_storage) -> None:

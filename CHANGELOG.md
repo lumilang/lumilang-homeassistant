@@ -4,7 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+### Added
+- A screen an AI drew for you and you kept can be added as a page of a design (⋮ menu), and *Change with AI* on that drawing redraws it from your wish as a draft you keep or undo. A design with an AI drawing is stored as format 4; every other design stays as before, so an older release still opens it (HA-174).
+
 ### Fixed
+- The install dialog of a store design that names no ports says, when you chose a thermostat, that its number buttons may set that thermostat's temperature (HA-240).
 - A store design that names no ports (the Thermostat) put on a thermostat reads its temperature, not its mode, and its dial sets it; a store design's panel row no longer offers a Connect that answers with an error (HA-240).
 - A paste over 2 MB in *Connect a screen* says how large it is and the limit, not the validator's text with your paste in it (HA-145).
 - A start design that gives one tile the whole glass, such as the Thermostat, opens without a warning (HA-240).

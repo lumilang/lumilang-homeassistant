@@ -43,6 +43,8 @@
     "ai_failed": "A failure; {reason} is the AI's own message.",
     "ai_cannot": "The AI's own sentence on why there is no screen; keep as it is.",
     "ai_poor": "A failure after one correction.",
+    "ai_gone": "A failure: the screen the card was made from is gone.",
+    "ai_unsafe": "A failure: the wish asked for what no card does.",
     "does_toggle": "One thing a press can do with a device, in the list after ed_does.",
     "does_turn_on": "One thing a press can do with a device, in the list after ed_does.",
     "does_turn_off": "One thing a press can do with a device, in the list after ed_does.",

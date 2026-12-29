@@ -58,12 +58,12 @@ export function useIssueTitle(): (a: NonNullable<Panel["attention"]>[number]) =>
   return (a) => (a.key && loc ? loc.f(`component.lumilang.issues.${a.key}.title`, a.placeholders ?? {}) : "") || "";
 }
 
-/** One added panel: status, what it shows, and its actions (Home and the Panels page). */
 /** What a panel shows, in a few words: its design, the devices of its room, or that nothing is chosen yet (a panel with
  * neither shows a line asking for a room, never "its room"). */
 export const shownLine = (t: T, design: string | undefined, room: string | undefined): string =>
   design ? t("panel.shows", { design }) : room ? t("panel.shows_room_named", { room }) : t("panel.shows_none");
 
+/** One added panel: status, what it shows, and its actions (Home and the Panels page). */
 export function PanelRow({ p, designs, onChange, onRemove, onConnect, onEdit }: { p: Panel; designs: Design[]; onChange: () => void; onRemove?: () => void; onConnect?: () => void; onEdit?: () => void }) {
   const { t, hass, api, toast, navigate } = useApp();
   const lang = hass.locale?.language ?? hass.language;

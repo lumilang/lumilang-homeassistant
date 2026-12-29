@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import ClassVar
 
 from custom_components.lumilang.spec import device_entry_ids, ours
 
@@ -18,7 +19,7 @@ class _Device2612:
 
 
 class _Device20262:
-    config_entries = {"entry-a", "entry-b"}
+    config_entries: ClassVar[set[str]] = {"entry-a", "entry-b"}
 
 
 def test_device_entries_read_without_the_deprecated_set():

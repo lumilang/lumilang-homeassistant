@@ -3,7 +3,7 @@
   "name": "e2e stub conversation agent",
   "codeowners": [],
   "config_flow": true,
-  "dependencies": ["conversation"],
+  "dependencies": ["conversation", "ai_task"],
   "documentation": "https://github.com/lumilang/lumilang-homeassistant",
   "iot_class": "local_push",
   "requirements": [],

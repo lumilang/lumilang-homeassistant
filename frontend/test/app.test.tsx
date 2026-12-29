@@ -1599,7 +1599,7 @@ describe("the editor", () => {
     }
     // The rest is one ⋮ away, each named by what it does.
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
-    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["Compare panel models", "Preview in light mode", "History", "Themes", "Install a panel"]);
+    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["Compare panel models", "Preview in light mode", "Add a saved AI screen as a page", "History", "Themes", "Install a panel"]);
   });
 
   it("says the glass's size in the bar and changes size and type from there (HA-57)", async () => {

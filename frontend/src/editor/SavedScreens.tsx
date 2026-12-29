@@ -1,0 +1,123 @@
+/* A drawn screen as a page, and "Change with AI" on a drawing in one (@req HA-174). Both go through `draft.py`: the
+ * screen's tiles come from its own checked answer, and an answer's bindings and actions are written by the integration,
+ * never taken from the AI; nothing is sent before the person asks. */
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { Board, Design, Page } from "../api/types";
+import { useApp } from "../context";
+import { isDrawnScreen } from "../model/screens";
+import { Dialog } from "../ui/Dialog";
+import { Icon } from "../ui/Icon";
+
+/** What the integration says went wrong, and what the person reads for it. */
+const FAILED = { ai_none: "change.failed.ai_none", ai_slow: "change.failed.ai_slow", ai_failed: "change.failed.ai_failed", ai_poor: "change.failed.ai_poor", ai_cannot: "change.failed.ai_cannot", ai_edited: "change.failed.ai_edited", ai_gone: "change.failed.ai_gone", ai_unsafe: "change.failed.ai_unsafe" } as const;
+const STEPS = { drawing: "change.step.drawing", correcting: "change.step.correcting", checking: "change.step.checking" } as const;
+
+interface Agents { agents: { id: string; name: string }[]; preferred: string }
+type Asked = { page: Page } | { faults: string[] } | null;
+
+/** The saved drawn screens the person can add: the designs a drawn screen was kept as. */
+export function SavedScreens({ current, onAdd, onClose }: { current: string; onAdd: (page: Page, name: string) => void; onClose: () => void }) {
+  const { t, api, hass } = useApp();
+  const [list, setList] = useState<Design[] | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  useEffect(() => { api.listDesigns().then((d) => setList(d.filter((x) => isDrawnScreen(x) && x.id !== current))).catch(() => setList([])); }, []);
+  const add = async (d: Design) => {
+    setSaid(null);
+    try {
+      const got = await hass.callWS<Asked>({ type: "lumilang/draft/page", draft: d.id });
+      if (got && "page" in got) { onAdd(got.page, d.name); return; }
+      setSaid(t(got ? "screens.faults" : "screens.gone", { name: d.name }));
+    } catch { setSaid(t("screens.gone", { name: d.name })); }
+  };
+  return (
+    <Dialog title={t("screens.title")} onClose={onClose} footer={<button class="btn text" onClick={onClose}>{t("ai.later")}</button>}>
+      <p class="muted" style={{ marginTop: 0 }}>{t("screens.body")}</p>
+      {list === null && <p class="fine">…</p>}
+      {list?.length === 0 && <div class="alert" role="status"><Icon name="information-outline" /><span>{t("screens.none")}</span></div>}
+      {list?.map((d) => (
+        <div class="dev">
+          <span class="t"><div>{d.name}</div></span>
+          <button class="btn" onClick={() => add(d)}><Icon name="plus" />{t("screens.add")}</button>
+        </div>
+      ))}
+      {said && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span></div>}
+    </Dialog>
+  );
+}
+
+/** One wish about a drawing an AI drew: the answer comes back as the screen's new page, for the editor to show as a
+ * draft; nothing of the design is changed here. */
+export function ChangeWithAi({ draft, board, onDraft, onNew, onClose }: { draft: string; board: Board; onDraft: (page: Page) => void; /** The history is gone: the person may make a new one instead. */ onNew: () => void; onClose: () => void }) {
+  const { t, hass } = useApp();
+  const [known, setKnown] = useState<Agents | null>(null);
+  const [agent, setAgent] = useState("");
+  const [wish, setWish] = useState("");
+  const [step, setStep] = useState<string | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  const [gone, setGone] = useState(false);
+  const off = useRef<(() => void) | null>(null);
+  const run = useRef<{ done?: boolean } | null>(null);
+  useEffect(() => {
+    // Whether the drawing's history is still there, before the person writes a wish it could not be changed by.
+    hass.callWS<Asked>({ type: "lumilang/draft/page", draft }).then((got) => { if (got === null) setGone(true); }).catch(() => {});
+    hass.callWS<Agents>({ type: "lumilang/draft/agents" }).then((a) => { setKnown(a); setAgent(a.preferred); }).catch(() => setKnown({ agents: [], preferred: "" }));
+    return () => off.current?.();
+  }, []);
+  const stop = () => { if (run.current) run.current.done = true; off.current?.(); off.current = null; setStep(null); };
+  const fail = (key: string, vars: Record<string, string | number> = {}) => {
+    stop();
+    if (key === "ai_gone") setGone(true);
+    setSaid(t(FAILED[key as keyof typeof FAILED] ?? FAILED.ai_poor, vars));
+  };
+  const ask = async () => {
+    setSaid(null);
+    setStep("drawing");
+    const mine: { done?: boolean } = (run.current = {});
+    try {
+      const unsub = await hass.connection.subscribeMessage<any>(async (ev) => {
+        if (mine.done) return;
+        if (ev.step) return setStep(ev.step);
+        if (ev.failed) { return fail(ev.failed, ev.with ?? {}); }
+        if (!ev.made) return;
+        try {
+          const got = await hass.callWS<Asked>({ type: "lumilang/draft/page", draft: ev.made.screen });
+          stop();
+          if (got && "page" in got) { onDraft(got.page); onClose(); } else setSaid(t("change.failed.ai_poor"));
+        } catch { fail("ai_failed", { reason: "" }); }
+      }, { type: "lumilang/draft/make", wish: wish.trim(), width: Math.min(2400, Math.max(200, board.w)), language: hass.language ?? "en", agent, draft }, { resubscribe: false });
+      off.current = () => { unsub().catch(() => {}); };
+      if (mine.done) stop();  // the answer came before the subscription was ours to cancel
+    } catch (e: any) { fail("ai_failed", { reason: e?.message ?? String(e) }); }
+  };
+  const none = known !== null && known.agents.length === 0;
+  const busy = step !== null;
+  return (
+    <Dialog title={t("change.title")} onClose={() => { stop(); onClose(); }} footer={<>
+      <button class="btn text" onClick={() => { stop(); onClose(); }}>{t("ai.later")}</button>
+      {gone
+        ? <button class="btn" onClick={onNew}><Icon name="creation" />{t("change.new")}</button>
+        : <button class="btn" disabled={busy || none || wish.trim().length < 2 || !agent} onClick={ask}>{busy ? t("change.working") : t("change.ask")}</button>}
+    </>}>
+      <p class="muted" style={{ marginTop: 0 }}>{t("change.body")}</p>
+      {gone ? <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("change.failed.ai_gone")}</span></div> : none ? <div class="alert" role="status"><Icon name="information-outline" /><span>{t("change.no_agent")}</span></div> : (
+        <>
+          {known && known.agents.length > 1 && (
+            <div class="fld">
+              <label for="df-ch-agent">{t("ai.agent")}</label>
+              <select id="df-ch-agent" value={agent} onChange={(e) => setAgent((e.target as HTMLSelectElement).value)}>
+                {known.agents.map((a) => <option value={a.id}>{a.name}</option>)}
+              </select>
+            </div>
+          )}
+          <div class="fld">
+            <label for="df-ch-text">{t("change.what")}</label>
+            <textarea id="df-ch-text" rows={3} value={wish} placeholder={t("change.placeholder")} onInput={(e) => setWish((e.target as HTMLTextAreaElement).value)} />
+          </div>
+          <p class="fine">{t("change.guarded")}</p>
+          {step && <p class="fine" role="status">{t(STEPS[step as keyof typeof STEPS] ?? STEPS.drawing)}</p>}
+        </>
+      )}
+      {said && !gone && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span></div>}
+    </Dialog>
+  );
+}

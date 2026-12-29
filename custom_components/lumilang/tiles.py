@@ -694,10 +694,11 @@ NAME_TWO_LINES_PX = 52
 # word measured with them is never wider than drawn, so a second name line is given only where no word breaks across it.
 LABEL_PX = 14
 GLYPH_EM = 0.62
-# A one-row tile's room inside its padding (spec.ROW_H less twice TILE_PAD; tests/test_faults_real_ha.py holds them equal), and
-# what a name over a big value (the time over its date) needs of it, measured in the editor's preview: at 96 dpi the 34 px
-# clip the name's top and the date's foot by about 3 px, at 104 dpi (36.9 px) both stand whole. A glass of fewer dots per
-# inch leaves the big value out (the tile reads as its name over its state) and the clock its date.
+# A one-row tile's room inside its padding (spec.ROW_H less twice TILE_PAD; tests/test_faults_real_ha.py holds them
+# equal), and what a name over a big value (the time over its date) needs of it, measured in the editor's preview: at
+# 96 dpi the 34 px clip the name's top and the date's foot by about 3 px, at 104 dpi (36.9 px) both stand whole. A
+# glass of fewer dots per inch leaves the big value out (the tile reads as its name over its state) and the clock its
+# date.
 ROW_INNER_MM = 9.0
 READING_PX = 36
 _TRANSPORT = _keys(_key("prev", "skip-back", "prev"), _key("pp", "{pp}", "pp"), _key("next", "skip-forward", "next"))
@@ -3149,8 +3150,8 @@ def date_template(fmt: str, weekdays: str, months: str) -> str:
 
 
 def clock(b: Build, span: int) -> Tile:
-    """The time is the panel's own (_HHMM); the date a template, sent only when the day turns over. A one-row tile on a glass
-    too coarse for both shows the time alone (HA-240)."""
+    """The time is the panel's own (_HHMM); the date a template, sent only when the day turns over. A one-row tile on a
+    glass too coarse for both shows the time alone (HA-240)."""
     if not _big_fits(b):
         return Tile(_instance(b, "clock_time"))
     date = date_template(b.texts["date_format"], b.texts["weekdays"], b.texts["months"])
