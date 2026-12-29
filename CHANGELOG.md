@@ -4,6 +4,29 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+## 0.4.6 — 2026-12-29
+
+### Changed
+- A panel's last-heard time survives a restart of Home Assistant: the page no longer says *Nothing heard yet* for a panel heard minutes ago (HA-200).
+- Quick taps on a thermostat's + and - go to the device at once for the first, then once with the last value, one at a time, on the panel and on the dashboard card (HA-201).
+- A name with a letter the panel's font lacks shows its plain letter (Łódź as Lódz, μg/m³ with the micro sign) instead of dropping it (HA-202).
+- The connect box measures a design without its white space, so a pretty-printed design under 256 KB compact (the website's house, 254,932 B compact) is accepted; a refusal says how large it is and the limit, and a paste over 2 MB is refused unread (HA-145).
+- The connect box says *design* where it said *screen* for the file (in English and German), and each refusal is said in your language with its numbers and what to do next, not as English text from the server (HA-145).
+- The connect preview gives the digits of a drum or figure and a tile's note a sample too (HA-166).
+- The integration is ready for the Marketplace catalog: its page shows the README's pictures and links, says what goes to the internet, and the manifest names a category and how panels connect (HA-168).
+- The dialog that finds no AI assistant says how to get one on Home Assistant 2026.12: add your provider's integration and its API key, with a button that adds the Anthropic integration (HA-231).
+
+### Added
+- *Design with AI (MCP)* says in every state what to do next (chat with your assistant; designs appear on the page), gives the steps to add the server to Claude, Claude Code, ChatGPT and GitHub Copilot from their own documentation, and offers requests to copy (HA-173). A version's actions are two buttons and a menu, and *Keep as a screen* is now *Keep as a design*.
+
+### Fixed
+- *Ask AI* in the editor gave "answered without a draft" with a freshly added AI integration (Anthropic, OpenAI, ...) unless you had also selected LumiLang's tools for it. The request now carries the devices you share with the assistant, so a design comes with nothing set up; an answer that names a device by its name is read, a faulty answer is tried once more, and a failure says in plain words what to do (share devices under *Settings* > *Voice assistants* > *Expose*) instead of showing the raw answer (HA-210).
+- A screen file with a text, password or PIN field (`input`) was refused as an unknown element type (HA-191).
+- A design over 448 KB (the local broker's queue less room for a reconnect) cut its panel off the local broker at every reconnect; it now gives a repair that names its size and the limit, in your language, and the panel stays connected. An editor's preview or a question that large says so too. Other brokers are not limited (HA-190).
+- Two waiting panels of one model without names had identical cards; each card now ends with the last four characters of its panel's id (HA-142).
+- The live view, the dashboard card and the pictures in the lists draw in the light or dark the panel actually wears, not always dark (HA-230).
+- An assistant that edits a design is no longer told that a reading tile is not linked, and the preview page no longer lists the design's own actions as controls that do nothing.
+
 ## 0.4.5 — 2026-12-29
 
 ### Changed
@@ -15,7 +38,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - The AI is in the design editor: a line under the design to tell it what to add, *Add with AI* beside *Add a device*
   (first on an empty design), and its answer as a draft to keep or undo. Without an AI set up it says how to get one
   (HA-185).
-- *Design with AI (MCP)* says in every state what to do next (chat with your assistant; designs appear on the page), gives the steps to add the server to Claude, Claude Code, ChatGPT and GitHub Copilot from their own documentation, and offers requests to copy (HA-173). A version's actions are two buttons and a menu, and *Keep as a screen* is now *Keep as a design*.
 - *Designs* has *Design with AI (MCP)* at the top; its page says how to connect your assistant and what it can then do (HA-167).
 - *Designs* shows your LumiLang account at the top, beside the actions: connect it with one press, or see who is signed in and unlink (HA-163). *Store* sits in the page header, beside *Settings*.
 - The store has *Preview on*, to draw every design on one board (HA-164).

@@ -46,6 +46,7 @@ class _Document:
     document: dict[str, Any]
     entry_state: dict[str, Any]
     screen_ref: dict[str, Any] | None = None
+    held: frozenset[str] = frozenset()
 
     async def async_show(self, page: int = 0, design_page: int | None = None) -> None:
         async with self._writing:
@@ -72,6 +73,7 @@ class _Document:
         self.state = {**source["state"], **self.entry_state, **self._bindings.async_start()}
         self.written, self.live_keys = document, {b.key for b in live}
         self.own_state: set[str] = set(source["state"])  # the edited screen's own fixed values: linked, not missing
+        self.held = frozenset(source["actions"])  # the edited design's own actions: they go with it when it is kept
         self._emits = {e.verb: e for e in _emits_of(document)}
         drawn = getattr(self, "entry_theme", None)
         self._put(looks.message(None, "light") if display.paper else drawn, document)
@@ -114,8 +116,10 @@ class DocumentTry(_Document, TrySession):
         keys = catalog.device_keys(self.written)
         unbound = sorted(k for k in keys if k not in self.live_keys and k not in self.own_state)
         out = []
+        kept = sorted(v for v in self._emits if v in self.held)
         for verb, e in sorted(self._emits.items()):
-            if verb in PAGE_VERBS:
+            # A kept design's own action runs once it is kept: it is not a control that does nothing.
+            if verb in PAGE_VERBS or verb in self.held:
                 continue
             row: dict[str, Any] = {"verb": verb}
             if not verb.strip():
@@ -141,6 +145,7 @@ class DocumentTry(_Document, TrySession):
             "live": sorted(self.live_keys),
             "unbound": [{"key": k, "sample": k in self.entry_state} for k in unbound],
             "controls": out,
+            "kept": kept,
         }
 
     async def _may_not(self, entity_id: str) -> str | None:
@@ -162,6 +167,9 @@ class DocumentTry(_Document, TrySession):
             if isinstance(verb, str) and verb not in PAGE_VERBS and not verb.startswith(SYSTEM_PREFIX):
                 self._dead(verb, f"{verb}: nothing in Home Assistant answers this control")
             await super()._async_emit(payload)
+            return
+        if verb in self.held:
+            self._dead(verb, f"{verb}: an action of the design itself; it runs on the panel once this version is kept")
             return
         try:
             call = controls.step(self.hass, e.name, emit.get("value"))

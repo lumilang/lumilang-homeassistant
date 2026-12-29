@@ -231,6 +231,8 @@ export function AiSheet({ name, board, filled, onDraft, onClose, onLink }: { nam
       {none ? (
         <>
           <div class="alert" role="status"><Icon name="information-outline" /><span>{t("ai.no_agent")}</span></div>
+          {/* @req HA-231 */}
+          <p><a class="btn text" href="/config/integrations/dashboard/add?domain=anthropic" target="_blank" rel="noopener">{t("ai.add_provider")}</a></p>
           {onLink && (
             <>
               <p class="muted">{t("ai.external")}</p>

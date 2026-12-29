@@ -66,6 +66,8 @@ export function AiLine({ name, board, drafted, unseen, onDraft, onKeep, onUndo, 
         <div class="alert" role="status">
           <Icon name="information-outline" />
           <span class="grow" title={t("ailine.none")}>{t("ailine.none")}</span>
+          {/* The same link the sheet gives (HA-231): Home Assistant's page to add the AI provider's integration. */}
+          <a class="btn text" href="/config/integrations/dashboard/add?domain=anthropic" target="_blank" rel="noopener">{t("ai.add_provider")}</a>
           {onOwn && <button type="button" class="btn out" onClick={onOwn}>{t("ailine.own")}</button>}
         </div>
       )}

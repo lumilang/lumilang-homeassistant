@@ -102,6 +102,8 @@ describe("the AI line", () => {
     const api = { ...nativeApi({ designs: [kitchen] }), linkStatus: async () => ({}) } as unknown as Api;
     render(<Harness api={api} hass={home([{ id: "conversation.home_assistant", name: "Home Assistant" }], () => "", asked)} start="/design/k1" />);
     expect(await screen.findByText(/No AI yet: add your provider's integration under Settings → Devices & services/)).toBeTruthy();
+    // The way to get one is a link, the same as the sheet's (HA-231), wherever the notice stands.
+    expect((screen.getByRole("link", { name: "Add the Anthropic integration" }) as HTMLAnchorElement).getAttribute("href")).toBe("/config/integrations/dashboard/add?domain=anthropic");
     fireEvent.input(line(), { target: { value: "the blinds" } });
     expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(true);
     expect(line().value).toBe("the blinds"); // what was typed is kept
@@ -192,7 +194,9 @@ describe("your own assistant stays on offer (MCP)", () => {
     expect(within(form).queryByText("Prefer your own AI, such as Claude Code or ChatGPT?")).toBeNull(); // not twice
     fireEvent.click(await screen.findByRole("button", { name: "Ask AI" }));
     const sheet = await screen.findByRole("dialog", { name: "Ask AI" });
-    expect(await within(sheet).findByText(/No assistant of your own is set up/)).toBeTruthy();
+    expect(await within(sheet).findByText(/Home Assistant has no AI assistant yet/)).toBeTruthy();
+    expect(within(form).getByRole("link", { name: "Add the Anthropic integration" }).getAttribute("href")).toBe("/config/integrations/dashboard/add?domain=anthropic");
+    expect(within(sheet).getByRole("link", { name: "Add the Anthropic integration" }).getAttribute("href")).toBe("/config/integrations/dashboard/add?domain=anthropic");
     expect(within(sheet).queryByText("Prefer your own AI, such as Claude Code or ChatGPT?")).toBeNull();
   });
 });

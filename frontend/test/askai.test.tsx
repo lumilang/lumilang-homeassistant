@@ -138,6 +138,26 @@ describe("Ask AI in the app", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(async () => expect((await api.listDesigns()).at(-1)!.pages.map((p) => p.tiles.map((t) => t.entity))).toEqual([["light.kitchen_ceiling"], ["switch.coffee"]]));
   });
+
+  // @req HA-231
+  it("with no assistant says how to get one as 2026.12 shows it, and opens the page to add Anthropic", async () => {
+    const hass = fakeHass({
+      callWS: async (m: any): Promise<any> => {
+        if (m.type === "conversation/agent/list") return { agents: [{ id: "conversation.home_assistant", name: "Home Assistant" }] };
+        throw { code: "unknown_command", message: "Unknown command." };
+      },
+    });
+    render(<Harness api={nativeApi()} hass={hass} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Add a design/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Design with AI" }));
+    const sheet = await screen.findByRole("dialog", { name: "Ask AI" });
+    const said = (await within(sheet).findByRole("status")).textContent ?? "";
+    expect(said).toContain("Settings → Devices & services → Add integration");
+    expect(said).toContain("API key");
+    expect(said).not.toContain("Voice assistants");
+    const link = within(sheet).getByRole("link", { name: "Add the Anthropic integration" }) as HTMLAnchorElement;
+    expect(link.getAttribute("href")).toBe("/config/integrations/dashboard/add?domain=anthropic");
+  });
 });
 
 const recorded = JSON.parse(readFileSync(join(__dirname, "recorded/printer-answer.json"), "utf8")) as { wish: string; answer: string; devices: Device[] };
