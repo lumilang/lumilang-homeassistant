@@ -56,7 +56,7 @@ scenarios:
     story: US-03
     title: "Put a screen file of my own on the panel"
     steps: ["In Designs, press Import from file", "Choose the screen file and press Import", "Connect it (S3, S4) and press Allow and show"]
-    expected: "Import opens Connect a screen, and the panel draws the screen"
+    expected: "Import opens Connect a design, and the panel draws the screen"
     requirements: [HA-145]
     run: browser
     tests:
@@ -65,7 +65,7 @@ scenarios:
   - id: S3
     story: US-03
     title: "The screen shows my devices' values"
-    steps: ["In Connect a screen, choose a lamp for the level and a thermostat for the temperature", "Wait until the sheet has answered, then press Allow and show"]
+    steps: ["In Connect a design, choose a lamp for the level and a thermostat for the temperature", "Wait until the sheet has answered, then press Allow and show"]
     expected: "A level reads the lamp's brightness in percent and the temperature the thermostat's target, and \"N of M connected\" counts what is filled"
     requirements: [HA-145]
     run: browser
@@ -228,8 +228,8 @@ scenarios:
 
   - id: S17
     story: US-10
-    title: "Connect a screen on a phone"
-    steps: ["At 390 x 844 with touch, press Connect a screen and paste the screen", "Type in a filter box, choose values and buttons, press Allow and show"]
+    title: "Connect a design on a phone"
+    steps: ["At 390 x 844 with touch, press Connect a design and paste the screen", "Type in a filter box, choose values and buttons, press Allow and show"]
     expected: "As on a desktop"
     requirements: [HA-151, HA-145]
     run: browser
@@ -239,7 +239,7 @@ scenarios:
 
   - id: S17k
     story: US-10
-    title: "Connect a screen on a real phone with its keyboard open"
+    title: "Connect a design on a real phone with its keyboard open"
     steps: ["On a phone, paste the screen, type in a filter box and choose while the keyboard is open, then show it"]
     expected: "What is being typed in and the choices stay visible, and the screen reaches the panel"
     requirements: [HA-151]
@@ -345,7 +345,7 @@ scenarios:
   - id: E8
     story: US-03
     title: "A screen file is listed under Designs"
-    steps: ["Connect a screen file and go to Designs"]
+    steps: ["Connect a design file and go to Designs"]
     expected: "It has its own card"
     requirements: [HA-82, HA-145]
     run: browser
