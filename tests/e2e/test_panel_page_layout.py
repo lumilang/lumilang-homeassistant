@@ -169,7 +169,8 @@ def test_the_control_in_the_glass_top_right_corner_can_be_tapped(stack, ha, chro
             frame = render(screen, ha, panel_id, mirror.doc, mirror.state, mirror.theme)
             shown = frame["widgets"]
             head = next((w for w in shown if w["name"] == "head"), None)
-            fills = head and head["x"] >= 0 and head["w"] >= 0.9 * shown[0]["w"]  # an old glass's is off-centre or wider
+            # a screen made for another glass is off-centre or wider than this one
+            fills = head and head["x"] >= 0 and head["w"] >= 0.9 * shown[0]["w"]
             return frame if frame["differ"] == 0 and fills else None
 
         frame = wait_for(compiled_for_the_glass, "the screen compiled for this glass, drawn", 60)
