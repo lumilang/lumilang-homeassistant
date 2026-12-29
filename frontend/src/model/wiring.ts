@@ -4,6 +4,7 @@
 import type { Size, Tile } from "../api/types";
 import { D } from "../compile/data";
 import { ALIASES } from "../compile/tiles";
+import { isDrawing } from "./drawing";
 import { defaultKind, domainOf, tileSize, unmetInputs, type KindInput, type Offer } from "./tiles";
 
 export type { KindInput, Offer };
@@ -32,7 +33,7 @@ export function fits(w: Wiring, kind: string, size: Size, entityId: string, feat
 
 /** Whether `entityId` may take `tile`'s place: it fits the tile as it is, or the tile is wired by hand. */
 export const mayReplace = (w: Wiring | null, tile: Tile, entityId: string) =>
-  !w || !!tile.override || fits(w, kindOf(tile), tileSize(tile), entityId, tile.features);
+  !isDrawing(tile) && (!w || !!tile.override || fits(w, kindOf(tile), tileSize(tile), entityId, tile.features)); // a drawing is never replaced
 
 /** The inputs a binding_mismatch finding names in words (`finding.what.<name>`); any other is "what this tile shows". */
 const WHAT = ["setpoint", "brightness", "volume", "on", "play", "run", "option", "mode"];

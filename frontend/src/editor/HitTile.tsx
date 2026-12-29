@@ -22,6 +22,8 @@ export interface HitTileProps {
   title?: string;
   /** A scroller's tile that is partly scrolled out: its corner is not on the glass, so it has no resize handle. */
   clipped?: boolean;
+  /** A drawing: no resize handle, its size is the inspector's (HA-171). */
+  fixed?: boolean;
   onPointerDown: (e: PointerEvent) => void;
   onClick: (e: MouseEvent) => void;
   onKeyDown: (e: KeyboardEvent) => void;
@@ -56,7 +58,7 @@ export function HitTile(p: HitTileProps) {
       onBlur={() => p.onHover(false, true)}
     >
       {/* The renderer draws the grip on the corner; this is its 44 px hit area. */}
-      {p.selected && !p.clipped && <span class="handle" aria-hidden="true" onPointerDown={p.onHandleDown} />}
+      {p.selected && !p.clipped && !p.fixed && <span class="handle" aria-hidden="true" onPointerDown={p.onHandleDown} />}
       {/* Only on a tile roomy enough that a tap in its middle stays clear of it: a browser moves a finger's tap onto a
           button near it, so on a small key (a bedside one) a tap to select would remove. On a short tile it would cover the grip.
           There, Delete and the inspector's Remove. */}

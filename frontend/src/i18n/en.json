@@ -1516,5 +1516,20 @@
   "page.place": "Name and room",
   "page.name": "Name",
   "page.room": "Room",
-  "page.no_room": "No room"
+  "page.no_room": "No room",
+  "drawing.name": "Drawing",
+  "drawing.hint": "A screen part with its own layout. Move, name or remove it; its parts are not edited here.",
+  "drawing.width": "Width",
+  "drawing.columns": "{n, plural, one {1 column} other {# columns}}",
+  "drawing.height": "Height",
+  "drawing.rows": "{n, plural, one {1 row} other {# rows}}",
+  "drawing.needs_columns": "In one column this drawing would be cut off on this panel.",
+  "drawing.needs_rows": "Under {n} rows this drawing would be cut off on this panel.",
+  "drawing.devices": "Devices it uses",
+  "drawing.no_devices": "It uses no device.",
+  "drawing.shows": "shows it",
+  "drawing.controls": "controls it",
+  "drawing.shows_controls": "shows and controls it",
+  "finding.drawing_scroll": "{name} is taller than the panel's screen: swipe it there to see the rest.",
+  "finding.drawing_cut": "{name} is bigger than the panel's screen, so part of it is cut off."
 }

@@ -333,6 +333,8 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .dev .t div { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dev .t small { color: var(--secondary-text-color); font-size: 12px; }
 .sizes { display: flex; gap: 8px; }
+.sizes.wrap { flex-wrap: wrap; }
+.sizes.wrap button { flex: 1 0 72px; min-height: 44px; }
 .sizes button { flex: 1; border: 1px solid var(--divider-color); background: var(--card-background-color); border-radius: 10px; padding: 8px 4px 6px; cursor: pointer; display: grid; justify-items: center; gap: 4px; font-size: 12px; color: var(--secondary-text-color); position: relative; }
 .sizes button[aria-pressed="true"] { border-color: var(--primary-color); background: var(--df-sel); color: var(--primary-color); }
 .sizes button:disabled { opacity: .4; cursor: not-allowed; }

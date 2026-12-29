@@ -1516,5 +1516,20 @@
   "page.place": "Name und Raum",
   "page.name": "Name",
   "page.room": "Raum",
-  "page.no_room": "Kein Raum"
+  "page.no_room": "Kein Raum",
+  "drawing.name": "Zeichnung",
+  "drawing.hint": "Ein Teil mit eigener Aufteilung. Du kannst ihn verschieben, benennen oder entfernen; seine Teile werden hier nicht bearbeitet.",
+  "drawing.width": "Breite",
+  "drawing.columns": "{n, plural, one {1 Spalte} other {# Spalten}}",
+  "drawing.height": "Höhe",
+  "drawing.rows": "{n, plural, one {1 Zeile} other {# Zeilen}}",
+  "drawing.needs_columns": "In einer Spalte würde die Zeichnung auf diesem Panel abgeschnitten.",
+  "drawing.needs_rows": "Unter {n} Zeilen würde die Zeichnung auf diesem Panel abgeschnitten.",
+  "drawing.devices": "Verwendete Geräte",
+  "drawing.no_devices": "Sie verwendet kein Gerät.",
+  "drawing.shows": "zeigt es an",
+  "drawing.controls": "steuert es",
+  "drawing.shows_controls": "zeigt es an und steuert es",
+  "finding.drawing_scroll": "{name} ist höher als der Bildschirm des Panels: Wische dort darauf, um den Rest zu sehen.",
+  "finding.drawing_cut": "{name} ist größer als der Bildschirm des Panels, daher wird ein Teil abgeschnitten."
 }

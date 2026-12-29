@@ -28,6 +28,7 @@ import { beginDrag } from "./drag";
 import { Inspector } from "./Inspector";
 import { Palette } from "./Palette";
 import type { MarkSpec } from "./marks";
+import { isDrawing } from "../model/drawing";
 import { mayReplace, mismatchOf, type Wiring } from "../model/wiring";
 import { dropInCell, landingOf, type Landing } from "../model/drop";
 import { holdMargin, Steady } from "../model/steady";
@@ -93,6 +94,7 @@ const FINDING: Record<string, Key> = {
   // HA-11: a binding HA checked and found broken, in words.
   binding_mismatch: "finding.binding_mismatch", binding_missing: "finding.binding_missing",
   binding_unavailable: "finding.binding_unavailable", binding_override: "finding.binding_override",
+  drawing_scroll: "finding.drawing_scroll", drawing_cut: "finding.drawing_cut",
 };
 
 /** The largest drag picture, CSS px: a tile on a big glass still leaves the screen and its note in view. */
@@ -416,7 +418,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const offGlass: Finding | null = elsewhere.length
     ? { severity: "warning", code: "glass_mismatch", message: t("finding.glass_mismatch", { panel: elsewhere[0].name, glass: glassWords(elsewhere[0].display!, t("finding.glass_round")), model: planned.name }) }
     : null;
-  const allFindings = [...(offGlass ? [offGlass] : []), ...(compiled?.findings ?? [])];
+  // A drawing's readings are templates by design: that they are not checked is no news to the person (HA-171).
+  const tilesNow = design?.pages.flatMap((p) => p.tiles) ?? [];
+  const checked = (compiled?.findings ?? []).filter((f) => !(f.code === "binding_override" && f.index != null && isDrawing(tilesNow[f.index])));
+  const allFindings = [...(offGlass ? [offGlass] : []), ...checked];
   const warned = allFindings.filter((f) => f.severity !== "info");
   const warnKey = (f: Finding) => {
     const flat = design?.pages.flatMap((p) => p.tiles) ?? [];
@@ -516,10 +521,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   freeRef.current = free;
   const findings = new Map<number, Finding>();
   const sev = { error: 3, warning: 2, info: 1 } as const;
-  for (const f of compiled.findings) if (f.index != null && (!findings.has(f.index) || sev[f.severity] > sev[findings.get(f.index)!.severity])) findings.set(f.index, f);
+  for (const f of checked) if (f.index != null && (!findings.has(f.index) || sev[f.severity] > sev[findings.get(f.index)!.severity])) findings.set(f.index, f);
   const errors = allFindings.filter((f) => f.severity === "error");
   const issues = warned;
-  const nameOf = (tile?: Tile) => tile?.name || (tile?.entity ? friendlyName(hass, tile.entity) : tile?.tile ?? "");
+  const nameOf = (tile?: Tile) => tile?.name || (tile?.entity ? friendlyName(hass, tile.entity) : isDrawing(tile) ? t("drawing.name") : tile?.tile ?? "");
   const humanFinding = (f: Finding): string => {
     const tile = f.index != null ? flat[f.index] : undefined;
     if (f.code === "missing_entity") return t("finding.missing_entity", { entity: tile?.entity ?? f.message });
@@ -704,7 +709,9 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     if (target.cell && freeRef.current && base && subRef.current === 0) {
       const cell = target.cell.split(",").map(Number) as Cell;
       const size = tile ? tile.size ?? "1x1" : tileSize(d.pages[moving!.page].tiles[moving!.i], hass.states[d.pages[moving!.page].tiles[moving!.i].entity ?? ""]);
-      return dropInCell(withTarget, base, tile ? { tile } : { from: what.from! }, target.page, cell, sizeSpan(size));
+      const held = tile ? undefined : base.tiles.find((x) => x.index === what.from);
+      const span: [number, number] = held && isDrawing(d.pages[moving!.page].tiles[moving!.i]) ? [held.span, held.rows] : sizeSpan(size); // a drawing's cells are its own
+      return dropInCell(withTarget, base, tile ? { tile } : { from: what.from! }, target.page, cell, span);
     }
     if (tile) {
       const i = Math.min(target.i, withTarget.pages[target.page].tiles.length);
@@ -887,6 +894,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     const [w, h] = sizeSpan(size);
     if (e.shiftKey && e.key.startsWith("Arrow")) {
       e.preventDefault();
+      if (isDrawing(flat[index])) return; // its size is chosen in the inspector (HA-171)
       const next = e.key === "ArrowRight" ? sizeFrom(2, h) : e.key === "ArrowLeft" ? sizeFrom(1, 1) : e.key === "ArrowDown" ? sizeFrom(2, 2) : sizeFrom(w, 1);
       if (fits(index, next)) resize(index, next);
       return;

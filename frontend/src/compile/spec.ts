@@ -149,14 +149,85 @@ function buildTile(t: Obj, tid: string, grid: Grid, ctx: Context, titles: (strin
   return built;
 }
 
+/* spec.py DRAWN_LINE, DRAWN_HIGH, DRAWN_GAP, ROWS_DRAWN: a drawn tile's least size on the glass, px (the pinned
+ * renderer's line of each font role, its widgets' own heights, its gap between children).  @req HA-171 */
+const DRAWN_LINE: Record<string, number> = { caption: 15, label: 16, body: 20, title: 26, numeral: 46, display: 63, icon: 23 };
+const DRAWN_HIGH: Record<string, number> = { slider: 14, bar: 14, toggle: 28 };
+const DRAWN_GAP = 11, ROWS_DRAWN = 12;
+
+/** spec.py `_length`: px as a number, or "7mm"; null for `fill`, `%` and `hug`. */
+const lengthOf = (v: Json, dpi: number): number | null => {
+  if (typeof v === "number") return v;
+  if (typeof v !== "string" || !v.endsWith("mm")) return null;
+  const n = Number(v.slice(0, -2));
+  return v.length > 2 && !Number.isNaN(n) ? (n * dpi) / 25.4 : null;
+};
+
+/** spec.py `_shown`: a node's children that take room, a `repeat`'s written out. */
+const takingRoom = (node: Obj): Obj[] => ((node.children ?? []) as Json[]).flatMap((kid: Json): Obj[] => {
+  if (!kid || typeof kid !== "object" || Array.isArray(kid) || kid.hidden === true) return [];
+  if (kid.type !== "repeat") return [kid as Obj];
+  const count = Number.isInteger(kid.count) ? Math.max(0, Math.min(kid.count, 64)) : 1;
+  return Array.from({ length: count }, () => takingRoom(kid as Obj)).flat();
+});
+
+/** spec.py `drawn_size`: the width and height below which a drawn node's parts are cut, px. */
+export function drawnSize(node: Obj, dpi: number): [number, number] {
+  const kids = takingRoom(node), sizes = kids.map((k) => drawnSize(k, dpi));
+  const gap = lengthOf(node.gap, dpi) ?? DRAWN_GAP;
+  const wide = sizes.map((s) => s[0]), high = sizes.map((s) => s[1]), sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
+  const kind = node.type, columns = node.columns;
+  let w: number, h: number;
+  if (!kids.length) {
+    const style = node.style && typeof node.style === "object" && !Array.isArray(node.style) ? node.style : {};
+    const font = String(style.font || node.font);
+    [w, h] = [0, kind === "label" ? get(DRAWN_LINE, font, 20)! : get(DRAWN_HIGH, String(kind), 0)!];
+  } else if (kind === "row" && Number.isInteger(columns) && columns > 0) {
+    const lines = Array.from({ length: Math.ceil(sizes.length / columns) }, (_, i) => sizes.slice(i * columns, (i + 1) * columns));
+    w = Math.max(...lines.map((l) => sum(l.map((s) => s[0])) + gap * (l.length - 1)));
+    h = sum(lines.map((l) => Math.max(...l.map((s) => s[1])))) + gap * (lines.length - 1);
+  } else if (kind === "row") [w, h] = [sum(wide) + gap * (kids.length - 1), Math.max(...high)];
+  else if (kind === "col") [w, h] = [Math.max(...wide), sum(high) + gap * (kids.length - 1)];
+  else [w, h] = [Math.max(...wide), Math.max(...high)];
+  const pad = lengthOf(node.padding, dpi) || 0;
+  [w, h] = [w + 2 * pad, h + 2 * pad];
+  w = lengthOf(node.width, dpi) ?? w;
+  h = lengthOf(node.height, dpi) ?? h;
+  return [Math.max(w, lengthOf(node["min-width"], dpi) || 0), Math.max(h, lengthOf(node["min-height"], dpi) || 0)];
+}
+
+/** spec.py `drawn_cells`: the rows and columns a drawn node needs, and whether even the whole glass is too small. */
+function drawnCells(node: Obj, grid: Grid, dpi: number): [number, number, boolean] {
+  const [w, h] = drawnSize(node, dpi), ppm = dpi / 25.4;
+  const span = grid.columns < 2 || w <= grid.column_mm * ppm ? 1 : 2;
+  let rows = 1;
+  while (rows < ROWS_DRAWN && h > gridTall(grid, rows) * ppm) rows += 1;
+  return [rows, span, rows > grid.rows || w > (span * grid.column_mm + (span - 1) * GAP) * ppm];
+}
+
+/** spec.py `_scrolled`: a drawing taller than the whole glass keeps its height and is swiped up to, in place. */
+function scrolled(node: Obj, high: number): Obj {
+  const inner: Obj = { type: "col", width: "fill", height: Math.ceil(high), gap: 0, children: node.children };
+  if (node.type === "col") {
+    for (const k of ["align", "gap", "padding"]) if (k in node) inner[k] = node[k];
+  } else {
+    const { id: _, span: __, ...own } = node;
+    inner.children = [own];
+  }
+  return { ...node, type: "col", scroll: "y", justify: "start", children: [inner] };
+}
+
 /** `big`: a hero's or a split page's first tile, drawn 2x2 across this many columns; `plain`: its one-row form. */
 function buildTileNow(t: Obj, tid: string, grid: Grid, ctx: Context, titles: (string | null)[], touch: boolean, mdi: boolean, dpi: number, rowsFit: number, lib: Set<string>, big: number, plain: boolean, room: number): Tile {
   let kind: string | undefined = t.tile;
   if (kind === "lumilang") {
     // spec.py `_tile`: on a focus page a node that does not fill its cell sits in the middle, inside a round face.
     const fills = t.node?.height === "fill" ? { width: "fill", height: "fill" } : {};
-    const node = grid.focus ? { type: "col", align: "center", justify: "center", ...fills, children: [{ ...t.node }] } : { ...t.node };
-    if (!grid.focus && (t.size || "1x1") !== "1x1") (node as Obj).span = Math.min(2, grid.columns);
+    const node: Obj = grid.focus ? { type: "col", align: "center", justify: "center", ...fills, children: [{ ...t.node }] }
+      : "id" in t.node ? { type: "col", width: "fill", height: "fill", gap: 0, children: [{ ...t.node }] } : { ...t.node };
+    node.id = tid; // the tile the editor selects and moves  @req HA-171
+    const wide = (t.size || "1x1") !== "1x1" || drawnCells(t.node, grid, dpi)[1] > 1;
+    if (wide && !grid.focus) node.span = Math.min(2, grid.columns);
     return { ...makeTile(node, { ...(t.bindings || {}) }), rows: t.rows ?? 1 };
   }
   let entity: Entity;
@@ -826,7 +897,7 @@ export interface Screen {
   local?: boolean;
   why?: string;
   /** `lead`: a split page's first tile; `section`: a tile that begins a sections page's group. */
-  placed: { index: number; span: number; rows: number; size: string | null; short?: boolean; fitted?: string | null; lead?: boolean; section?: boolean; seat?: [number, number]; col?: number; row?: number }[][];
+  placed: { index: number; span: number; rows: number; size: string | null; short?: boolean; fitted?: string | null; lead?: boolean; drawn?: { rows: number; span: number }; too_big?: "scroll" | "cut"; section?: boolean; seat?: [number, number]; col?: number; row?: number }[][];
 }
 
 // spec.py _part: as written on the first screen, `Title (2)` from the second; an untitled page's screens are numbered.
@@ -850,6 +921,7 @@ export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string |
   const index = new Map<Tile, number>();
   const built: [string | null, Tile[], [number, number][], Layout][] = [];
   const bed = bedOf(d, base);
+  const drawnLeast = new Map<Tile, { rows: number; span: number }>(), tooBig = new Map<Tile, "scroll" | "cut">();
   const lay: Lay = { leads: new Set(), heads: new Map(), names: {}, bed, captions: new Map(), ats: new Map(), cells: new Map(), grown: new Map(), filled: new Map(), header: hdr, round: d.shape === "round" };
   for (const p of pagesOf(spec)) {
     const picked = pickLayout(p.layout || spec.layout, base, d)[0], kind = picked === "grid" && lone(pagesOf(spec) as { tiles: unknown[] }[]) ? "focus" : picked;
@@ -864,6 +936,20 @@ export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string |
       if (kind === "bedside") [tl, caption] = roundKey(t, `t${n}`, bed, ctx, titles, d.touch, mdi, d.dpi);
       else tl = buildTile(lead && !big ? { ...t, size: "1x1" } : t, `t${n}`, own, ctx, titles, d.touch, mdi, d.dpi, base.rows, libParams, big, false, base.room_mm);
       if (!d.touch) tl = readOnly(tl);
+      if (t.tile === "lumilang") {
+        const [need, span, cut] = drawnCells(t.node, own, d.dpi);
+        tl = { ...tl }; // the built tile is remembered: never changed
+        if (kind !== "bedside") { // the editor compiles no card
+          tl.rows = Math.max(tl.rows, need); // never cut  @req HA-171
+          drawnLeast.set(tl, { rows: need, span });
+          if (cut) {
+            const how = d.touch && need > own.rows ? "scroll" : "cut";
+            tooBig.set(tl, how);
+            if (how === "scroll") tl.node = scrolled(tl.node, drawnSize(t.node, d.dpi)[1]);
+          }
+        }
+        if (!SCROLLING.includes(kind)) tl.rows = Math.min(tl.rows, own.rows); // @req HA-160
+      }
       if (kind === "bedside") lay.captions.set(tl, caption);
       if (lead) lay.leads.add(tl);
       if (kind === "grid" && Array.isArray(t.at)) lay.ats.set(tl, [t.at[0], t.at[1]]);
@@ -958,7 +1044,8 @@ export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string |
       const begins = k === "sections" ? starts(p, lay.heads) : new Set<Tile>();
       return p.map((t) => ({
         index: index.get(t)!, span: FILLS.includes(k) ? 1 : lay.grown.get(t)?.[0] ?? spanOf(t), rows: FILLS.includes(k) ? 1 : lay.grown.get(t)?.[1] ?? t.rows, size: t.size,
-        ...(t.short ? { short: true, fitted: t.fitted } : {}), ...(lay.leads.has(t) ? { lead: true } : {}), ...(begins.has(t) ? { section: true } : {}),
+        ...(t.short ? { short: true, fitted: t.fitted } : {}), ...(lay.leads.has(t) ? { lead: true } : {}),
+        ...(drawnLeast.has(t) ? { drawn: drawnLeast.get(t) } : {}), ...(tooBig.has(t) ? { too_big: tooBig.get(t) } : {}), ...(begins.has(t) ? { section: true } : {}),
         ...(lay.grown.has(t) ? { seat: [Math.min(spanOf(t), base.columns), t.rows] as [number, number] } : {}),
         ...(k === "grid" ? { col: lay.cells.get(t)![0], row: lay.cells.get(t)![1] } : {}),
       }));
@@ -1060,12 +1147,22 @@ export function layoutOf(spec: Obj, screen: Screen, d: Display, ctx: Context, ex
       findings.push({ severity: "warning", code: "narrowed", index: t.index, page: t.page, columns: n, message: `shown ${n} column${n > 1 ? "s" : ""} wide on this board` });
     }
   }
+  const drawn: Record<string, { rows: number; span: number }> = {}; // websocket.py layout: each drawing's least cells
+  screen.placed.forEach((pp, p) => {
+    for (const t of pp) {
+      if (t.drawn) drawn[String(t.index)] = t.drawn;
+      if (t.too_big) {
+        const message = t.too_big === "scroll" ? "this drawing is taller than the screen: swipe it to see the rest" : "this drawing is bigger than the screen: part of it is cut off";
+        findings.push({ severity: "warning", code: `drawing_${t.too_big}`, index: t.index, page: p, message });
+      }
+    }
+  });
   let verdict = grid.focus ? "focus" : screen.pages > Math.max(1, pagesOf(spec).length) ? "split" : "fits";
   if (verdict === "fits" && kinds.some((k) => SCROLLING.includes(k))) verdict = "scrolls";
   const tall: Record<string, Record<string, number>> = {};
   tiles.forEach(([, , t], i) => { const x = sizeFits(t, d, ctx, spec.header); if (Object.keys(x).length) tall[String(i)] = x; });
   return {
     verdict, columns: grid.columns, pages: screen.pages, dotted: screen.dots !== null,
-    rows_fit: grid.rows, tall, layout, findings,
+    rows_fit: grid.rows, tall, drawn, layout, findings,
   };
 }
