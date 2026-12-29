@@ -4,6 +4,7 @@ export const css = `
 :host([mode="light"]) { color-scheme: light; }
 :host([mode="dark"]) { color-scheme: dark; }
 :host {
+  --savebar: 56px;
   display: block; height: 100%; min-height: 100dvh; box-sizing: border-box;
   background: var(--primary-background-color); color: var(--primary-text-color);
   font-family: inherit; font-size: 14px; line-height: 1.4; -webkit-font-smoothing: antialiased;
@@ -313,7 +314,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .nm-wrap { position: relative; display: inline-flex; }
 .nm-hint { position: absolute; top: 100%; left: 8px; z-index: 5; white-space: nowrap; font-size: 12px; padding: 2px 6px; border-radius: 4px; background: var(--card-background-color); color: var(--warning-color); box-shadow: var(--df-shadow); }
 .sel-board, .sel-layout { height: 36px; border-radius: 18px; border: 1px solid var(--divider-color); background: var(--card-background-color); padding: 0 12px; font: inherit; color: var(--primary-text-color); max-width: 240px; }
-.stage { flex: 1; display: grid; place-items: safe center; padding: 24px; min-height: 150px; overflow: auto; position: relative; }
+.stage { --pb: 24px; flex: 1; display: grid; place-items: safe center; padding: 24px 24px var(--pb); min-height: 150px; overflow: auto; position: relative; }
 .under { display: flex; align-items: center; gap: 12px; justify-content: center; padding: 8px 16px 14px; flex-wrap: wrap; }
 .seg { display: inline-flex; border: 1px solid var(--divider-color); border-radius: 18px; overflow: hidden; background: var(--card-background-color); }
 .seg button { border: 0; background: none; height: 34px; padding: 0 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; color: var(--secondary-text-color); font-weight: 500; }
@@ -333,8 +334,11 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .banner { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 18px;
   padding: 6px 14px; font-size: 13px; display: flex; gap: 8px; align-items: center; box-shadow: var(--df-shadow); z-index: 3; white-space: nowrap; }
 .banner svg { width: 18px; height: 18px; color: var(--primary-color); }
-.savebar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--divider-color); background: var(--card-background-color); animation: rise .18s ease-out; flex-wrap: wrap; }
-.savebar .msg { flex: 1; color: var(--secondary-text-color); font-size: 13px; min-width: 140px; }
+.savebar { display: flex; align-items: center; gap: 12px; height: var(--savebar); box-sizing: border-box; padding: 0 16px; border-top: 1px solid var(--divider-color); background: var(--card-background-color); animation: rise .18s ease-out; }
+.savebar .msg { flex: 1; color: var(--secondary-text-color); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.savebar .btn { flex: none; }
+/* The bar for unsaved changes is one height, and the room it will take is kept while it is away: the glass neither shrinks nor moves when the first edit brings it. */
+.center.clean .stage { padding-bottom: calc(var(--pb) + var(--savebar)); }
 .savebar .msg.err { color: var(--error-color); }
 .savebar .wcount { display: inline-flex; align-items: center; gap: 2px; margin-left: 8px; font-size: 12px; }
 .savebar .wcount svg { width: 14px; height: 14px; }
@@ -473,7 +477,7 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .cell.more svg { width: 20px; }
 .cell.more.ai.first { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color); }
 .unseen { visibility: hidden; }
-@media (max-width: 700px) { .stage { padding: 12px 8px; } }
+@media (max-width: 700px) { .stage { --pb: 12px; padding: 12px 8px var(--pb); } }
 .addslot { display: grid; flex: none; height: 46px; box-sizing: border-box; padding: 6px 12px 0; }
 .addslot > * { grid-area: 1 / 1; min-width: 0; }
 .addrow { display: flex; gap: 8px; justify-content: center; }

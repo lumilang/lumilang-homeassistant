@@ -1080,7 +1080,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         <aside class="pane pal" aria-label={t("editor.tab.devices")}>
           <Palette areaFirst={design.area_id} placed={ops.placements(design)} onAdd={append} onDragStart={(entity, e) => startDrag(e, { entity })} dragging={drag?.entity} />
         </aside>
-        <section class="center" aria-label={t("editor.tab.screen")} data-screen={want} data-page={page} data-sub={shownSub} data-pages={design.pages.length} data-screens={screens.length - 1} data-tiles={laid.tiles.map((lt) => lt.index).join(",")} tabIndex={-1}
+        <section class={`center${dirty || save.s !== "idle" ? "" : " clean"}`} aria-label={t("editor.tab.screen")} data-screen={want} data-page={page} data-sub={shownSub} data-pages={design.pages.length} data-screens={screens.length - 1} data-tiles={laid.tiles.map((lt) => lt.index).join(",")} tabIndex={-1}
           onKeyDown={(e) => {
             // Page Up and Page Down turn the glass (HA-60); on a tile picked up they move the tile (onTileKey).
             if (e.defaultPrevented || (e.target as HTMLElement).closest?.("input, select, textarea") || (e.key !== "PageDown" && e.key !== "PageUp")) return;
@@ -1090,10 +1090,11 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           <AiLine unseen={mode !== "edit"} name={design.name} board={board} drafted={drafted !== null && drafted === ops.serialize(design)}
               onDraft={(pages) => {
                 const fn = (d: Design): Design => ({ ...d, pages: withDraft(d.pages, pages, false, hass.states) });
-                const added = design.pages.some((p) => p.tiles.length);
+                const now = cur.current ?? design; // the design as it is when the answer arrives, not as it was at Send
+                const added = now.pages.some((p) => p.tiles.length);
                 edit(fn, t(added ? "ai.added" : "ai.drafted"));
-                setDrafted(ops.serialize(fn(design)));
-                setPage(added ? design.pages.length : 0); setSub(0); setSel(null);
+                setDrafted(ops.serialize(fn(now)));
+                setPage(added ? now.pages.length : 0); setSub(0); setSel(null);
               }}
               onKeep={() => setDrafted(null)}
               onUndo={() => { setDrafted(null); undo(); }}

@@ -43,8 +43,12 @@ for (const lang of ["en", "de"]) for (const [w, h] of SIZES) {
     await page.locator(".glass .tile.hit").first().waitFor({ timeout: 60000 });
     await page.waitForTimeout(1500);
     const S = SAY[lang], line = page.getByRole("search");
-    // The bar for unsaved changes comes with the first edit of any kind and takes room: every state is measured after one.
+    // Every state is measured after a first edit of any kind, as people meet it.
+    const before = await rect(page.locator(".glass"));
     await page.locator(".nm-in").fill("Kitchen again"); await page.locator(".nm-in").press("Tab"); await page.waitForTimeout(600);
+    const after = await rect(page.locator(".glass"));
+    // The bar for unsaved changes comes with that edit: the glass neither shrinks nor moves for it.
+    if (state === "line" && before && after && ["x", "y", "width", "height"].some((k) => Math.abs(before[k] - after[k]) > 0.5)) fail(`the glass moves with the first edit (${JSON.stringify(before)} to ${JSON.stringify(after)})`);
     if (state === "draft" || state === "working" || state === "error") {
       await line.getByRole("textbox").fill(S.wish);
       await line.getByRole("button", { name: S.send }).click();
