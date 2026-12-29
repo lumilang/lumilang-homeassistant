@@ -50,6 +50,8 @@ _PLACE = frozenset(
         "when",
     ]
 )
+# What an outline carries over in another form, or has no use for; with any other key the image stays an image.
+_TAKEN = _PLACE | {"type", "src", "alt", "fit", "tint", "class", "style", "while", "checked", "width", "height"}
 _PAINT = frozenset({"font", "color", "tint", "fill-color"})  # a class of these alone paints an outline too
 
 
@@ -241,6 +243,8 @@ class _Pass:
     def group(self, node: dict[str, Any], paths: list[dict[str, Any]]) -> dict[str, Any] | None:
         """The image as a group of `paths`; None where a group cannot do what the image does."""
         style = node.get("style") if isinstance(node.get("style"), dict) else {}
+        if not node.keys() <= _TAKEN or not style.keys() <= {"tint", "opacity", "while"}:
+            return None
         named = node.get("class")
         refs = named if isinstance(named, list) else [named] if named else []
         if any(not isinstance(r, str) for r in refs):
@@ -256,8 +260,10 @@ class _Pass:
         moves = []
         for entry in [*_entries(style.get("while")), *_entries(node.get("while"))]:
             state = entry.get("state")
+            if "opacity" in entry:
+                return None
             if "scale" in entry:
-                moves.append({k: x for k, x in entry.items() if k not in ("tint", "opacity", "rotate")})
+                moves.append({k: x for k, x in entry.items() if k not in ("tint", "rotate")})
             if state == "checked":
                 state = node.get("checked")
             if "tint" in entry:

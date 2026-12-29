@@ -5,7 +5,7 @@ import { NoOutline } from "./icons";
 import { get, has, type Json, type Obj } from "./py";
 
 const V = D.vector, NATIVE: number = V.NATIVE;
-const SUBSET = new Set<string>(D.icons.MDI_SUBSET), PLACE = new Set<string>(V.PLACE), PAINT = new Set<string>(V.PAINT);
+const SUBSET = new Set<string>(D.icons.MDI_SUBSET), PLACE = new Set<string>(V.PLACE), PAINT = new Set<string>(V.PAINT), TAKEN = new Set<string>(V.TAKEN);
 const NAMED = /^mdi:([a-z0-9-]+)$/;
 
 const cost = (d: string): number => 430 + Math.floor((7 * d.length) / 5);
@@ -86,6 +86,7 @@ export function draw(doc: Obj, outlines: Record<string, string>, dpi: number, ma
   };
   const group = (node: Obj, d: Json): Obj | null => {
     const style: Obj = isObj(node.style) ? node.style : {};
+    if (Object.keys(node).some((k) => !TAKEN.has(k)) || Object.keys(style).some((k) => !["tint", "opacity", "while"].includes(k))) return null;
     const refs: Json[] = Array.isArray(node.class) ? node.class : node.class ? [node.class] : [];
     if (refs.some((r) => typeof r !== "string")) return null;
     const worn = refs.flatMap((r: string) => (r.includes("{") ? quotedNames(r) : [r])).filter(Boolean);
@@ -97,7 +98,8 @@ export function draw(doc: Obj, outlines: Record<string, string>, dpi: number, ma
     const moves: Obj[] = [];
     for (const e of [...entries(style.while), ...entries(node.while)]) {
       let state = e.state;
-      if (has(e, "scale")) moves.push(Object.fromEntries(Object.entries(e).filter(([k]) => !["tint", "opacity", "rotate"].includes(k))));
+      if (has(e, "opacity")) return null;
+      if (has(e, "scale")) moves.push(Object.fromEntries(Object.entries(e).filter(([k]) => !["tint", "rotate"].includes(k))));
       if (state === "checked") state = node.checked;
       if (has(e, "tint")) {
         if (state === undefined || state === null || Array.isArray(state) || ["pressed", "focused", "disabled", "dragging"].includes(state) || fill === null) return null;

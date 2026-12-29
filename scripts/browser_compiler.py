@@ -152,6 +152,7 @@ def data() -> dict[str, Any]:
             "NATIVE": vector_icons.NATIVE,
             "VIEW": vector_icons.VIEW,
             "PLACE": sorted(vector_icons._PLACE),
+            "TAKEN": sorted(vector_icons._TAKEN),
             "PAINT": sorted(vector_icons._PAINT),
             "HEAP_FEW": vector_icons.HEAP_MOST[False],
             "HEAP_MANY": vector_icons.HEAP_MOST[True],

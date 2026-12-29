@@ -136,6 +136,19 @@ def test_a_colour_under_a_finger_stays_the_bitmaps():
     assert draw(node)["root"] == node
 
 
+@pytest.mark.parametrize(
+    "more",
+    [
+        {"hit": "9mm"},
+        {"style": {"background-color": "surface-1"}},
+        {"style": {"while": [{"state": "{off}", "opacity": 40}]}},
+    ],
+)
+def test_what_an_outline_cannot_carry_keeps_the_image(more):
+    node = icon("lightbulb", width=48, height=48, **more)
+    assert draw(node)["root"] == node
+
+
 def test_an_icon_that_follows_a_value_is_one_path_a_name():
     src = "{sky == 'a' ? 'mdi:weather-sunny' : 'mdi:weather-rainy'}"
     out = draw({"type": "image", "src": src, "alt": "sky", "width": 48, "height": 48})["root"]
