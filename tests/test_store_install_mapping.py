@@ -146,3 +146,21 @@ async def test_a_store_design_on_a_panel_offers_no_connect_it_would_refuse(hass,
     panels = (await store_env.ws("panels/list"))["result"]["panels"]
     (kitchen,) = [p for p in panels if p["panel_id"] == "disp-b2"]
     assert kitchen["file"] == "weather.lumi.json" and kitchen["connect"] is None
+
+
+async def test_a_heat_and_cool_thermostat_reads_its_low_setpoint_and_has_no_button_to_set_it(
+    hass, store_env
+):  # @req HA-240
+    hass.states.async_set(
+        "climate.ecobee",
+        "heat_cool",
+        {"target_temp_low": 21, "target_temp_high": 24, "current_temperature": 23, "supported_features": 2},
+    )
+    store_env.fake.add_version(NO_PORTS, ITEM, THERMOSTAT, {"sp": 21.5}, None, seq=4)
+    got = (await _install(store_env, version=NO_PORTS, mapping={"sp": "climate.ecobee"}))["result"]
+    assert got["shown"] is True
+    side = _side(hass)
+    assert (
+        side["bindings"]["sp"] == {"entity_id": "climate.ecobee", "attribute": "target_temp_low"}
+        and "connect" not in side
+    )

@@ -432,10 +432,10 @@ def _setpoint_attribute(hass: HomeAssistant, entity_id: str) -> str | None:
 
 def thermostat_choice(
     hass: HomeAssistant, text: str, sample: dict[str, Any], mapping: dict[str, str]
-) -> tuple[dict[str, Any], dict[str, Any]] | None:
+) -> tuple[dict[str, Any], dict[str, Any] | None] | None:
     """A design that names no ports, put on a thermostat (HA-240): its dial reads the entity's state, "heat_cool", and its
     buttons call nothing. The reading becomes the entity's temperature attribute and each button that sends a number
-    sets it, as the Connect sheet would propose; (bindings, the sidecar's `connect`), None where nothing applies."""
+    sets it, as the Connect sheet would propose; (bindings, the sidecar's `connect` or None), None where nothing applies."""
     try:
         document, ports, _ = read(text, sample)
     except ConnectError:
@@ -456,11 +456,16 @@ def thermostat_choice(
     wanted = {p["key"]: f"{picked}.temperature" for p in ports if p["direction"] == "out" and p["key"] in sends}
     try:
         bindings = _bindings(hass, document, ports, values)
-        allowed = {verb: _control(hass, document, verb, spec) for verb, spec in wanted.items()}
     except ConnectError:
-        return None  # a thermostat without that control: the plain mapping stays
+        return None
+    allowed = {}
+    for verb, spec in wanted.items():
+        try:  # a thermostat that holds a range (heat and cool) has no one setpoint to set: the reading stays, no button
+            allowed[verb] = _control(hass, document, verb, spec)
+        except ConnectError:
+            continue
     inputs = sorted(p["key"] for p in ports if p["direction"] == "in")
-    return bindings, {"at": dt_util.utcnow().isoformat(), "inputs": inputs, "controls": allowed}
+    return bindings, ({"at": dt_util.utcnow().isoformat(), "inputs": inputs, "controls": allowed} if allowed else None)
 
 
 def _folder(hass: HomeAssistant) -> Path:

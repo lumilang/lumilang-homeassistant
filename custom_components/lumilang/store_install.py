@@ -121,8 +121,7 @@ async def async_install(
         from .screen_connect import thermostat_choice  # screen_connect imports this module
 
         if chosen := thermostat_choice(hass, got.raw.decode(), sample, clean(mapping)):
-            bindings = {**bindings, **chosen[0]}
-            connect = chosen[1]
+            bindings, connect = {**bindings, **chosen[0]}, chosen[1]
     pin = {"item": item, "version": version, "sha256": got.sha}
     if isinstance(got.label, str) and got.label:
         pin["label"] = got.label[:24]
