@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 
 # panel/main/theme/hearth_*.c: the text face's lv_font_conv ranges, as a regex class; outside it, a box.
 FACE = " -~\u00a0-\u00ff\u2013\u2014\u2018-\u201d\u2022\u2026\u20ac"
@@ -441,6 +442,20 @@ def mdi_capable(caps: frozenset[str]) -> bool:
     return {"mdi", "tint_state"} <= caps
 
 
+_FOLDED = str.maketrans({"\u0141": "L", "\u0142": "l", "\u0110": "D", "\u0111": "d", "\u0131": "i", "\u03bc": "\u00b5"})
+
+
+def _folded(match: re.Match[str]) -> str:
+    """The letter the face has in place of one it lacks: the same without its mark (č is c), the Polish L-stroke as L,
+    Greek mu (the one Home Assistant writes in µg/m³) as the micro sign; else nothing."""
+    char = match[0].translate(_FOLDED)
+    if not _NOT_FACE.fullmatch(char):
+        return char
+    base = unicodedata.normalize("NFKD", char)[0]
+    return "" if _NOT_FACE.fullmatch(base) else base
+
+
 def face(text: str) -> str:
-    """`text` without the characters the text face lacks (HA's `♥♥` would draw boxes)."""
-    return _GAP_LEFT.sub("", _NOT_FACE.sub("", text)).strip()
+    """`text` as the text face can draw it: a letter it lacks as its plain form where there is one (ł as l), else
+    without it (HA's `♥♥` would draw boxes)."""
+    return _GAP_LEFT.sub("", _NOT_FACE.sub(_folded, text)).strip()
