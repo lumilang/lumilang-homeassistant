@@ -3,7 +3,8 @@
 #   git fetch origin main && git show origin/main:scripts/take_main_in.sh | bash
 # It merges origin/main (never a rebase), drops the built files from the branch (build them: scripts/build_frontend.sh),
 # moves the branch's own lines under `## Unreleased` of CHANGELOG.md into changelog.d/<branch>.<kind>.md and takes
-# main's CHANGELOG.md. A source file that still conflicts is left as git leaves it, for you; nothing is pushed.
+# main's CHANGELOG.md; a conflict in requirements.yml goes to lumilang-interfaces' register_format.py resolve (run
+# `git submodule update --init` once). A source file that still conflicts is left as git leaves it, for you; nothing is pushed.
 set -euo pipefail
 git diff --quiet && git diff --cached --quiet || { echo "commit or stash first" >&2; exit 1; }
 git fetch -q origin main
@@ -19,6 +20,10 @@ module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
 sys.exit(module.adopt(*sys.argv[1:4]))
 PY
 git checkout origin/main -- CHANGELOG.md
+# Two entries added at the end of requirements.yml: the register's own tool merges the three sides, normalised.
+if git ls-files -u | grep -q $'\trequirements.yml$' && [ -f lumilang-interfaces/tools/register_format.py ]; then
+  python3 lumilang-interfaces/tools/register_format.py resolve && git add requirements.yml || true
+fi
 git add changelog.d 2> /dev/null || true
 if [ -n "$(git ls-files -u)" ]; then
   echo "These still conflict, in the source: resolve them, git add them, git commit (the merge is open):" >&2
