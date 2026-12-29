@@ -18,7 +18,7 @@ import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
 import { MenuButton } from "../ui/MenuButton";
 import { useSubscription } from "../util";
-import { AiSheet, withDraft } from "./AiSheet";
+import { AiSheet, headerForOneDevice, withDraft } from "./AiSheet";
 import { AssistHistory } from "./AssistHistory";
 import { LinkSheet } from "./LinkSheet";
 import { Canvas, type CanvasApi, type DropTarget } from "./Canvas";
@@ -1310,7 +1310,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         // Added pages are shown at once: the first of them.
         const added = !replace && design.pages.some((p) => p.tiles.length);
         const said = t(added ? "ai.added" : "ai.drafted");
-        edit((d) => ({ ...d, pages: withDraft(d.pages, drafted, replace, hass.states) }), said);
+        edit((d) => ({ ...d, ...(headerForOneDevice(d, drafted, hass) ?? { pages: withDraft(d.pages, drafted, replace, hass.states) }) }), said);
         setPage(added ? design.pages.length : 0); setSub(0); setSel(null); toast(said);
       }} />}
       {install && <InstallDialog onClose={() => setInstall(false)} />}
