@@ -677,10 +677,12 @@ export type ConnectValue = string | { entity_id: string; attribute?: string; sca
 /** A button's control: `<entity>.<control>` (controls.py names), or one with the scale that runs the screen's range onto it. */
 export type ConnectControl = string | { control: string; scale?: number[]; step?: number; unit?: string };
 export interface ConnectMapping { values: Record<string, ConnectValue>; controls: Record<string, ConnectControl> }
-export interface ConnectNeed extends Omit<StorePort, "auto" | "direction"> { direction: "in"; range?: number[] | null; picked: boolean; near?: string }
+export interface ConnectNeed extends Omit<StorePort, "auto" | "direction"> { direction: "in"; range?: number[] | null; picked: boolean; near?: string; control?: string; degrees?: boolean }
 export interface ButtonCandidate { entity_id: string; name: string; state: string; safety: boolean; controls: string[]; score?: number }
 export interface ConnectButton { key: string; direction: "out"; domain: string; control?: string | null; name_hint?: string | null; range?: number[] | null; candidates: ButtonCandidate[]; type?: string; text?: string; near?: string }
 export interface ConnectCheck { needs: ConnectNeed[]; buttons: ConnectButton[]; mapping: ConnectMapping; values: Record<string, unknown>;
+  /** Made-up values for what nothing fills: the preview alone shows them (HA-166). */
+  samples?: Record<string, unknown>;
   findings: { code: string; level: "error" | "warning"; detail?: string }[]; document: unknown; source: "needs" | "document"; state: Record<string, unknown>; text: string; kept?: boolean }
 /** Where the screen comes from: pasted text, a screen file, or what a panel shows now. */
 export interface ConnectSource { document?: string; file?: string; panel_id?: string }
