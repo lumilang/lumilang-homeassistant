@@ -19,6 +19,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - A drawn tile (`tile: lumilang`) with more rows than the panel shows was cut off.
 - An alarm tile no longer shows "Changed by –" when Home Assistant names nobody.
 - An assistant was told a reading tile was not linked although it was (`t1.busy`).
+- Connecting a screen: the preview draws on the chosen panel's own screen size, shows marked sample values for what is not connected yet instead of an empty number and a dial at its start, and names each value by the words on the screen (HA-166).
+- A screen with drawn shapes, such as lumilang.ai's thermostat and room screens, was refused with "unknown node type 'path'".
 
 ## 0.4.4 — 2026-12-28
 

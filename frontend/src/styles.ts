@@ -707,6 +707,7 @@ textarea.inp.code { font-size: 12.5px; }
 .port-row select.inp { min-width: 0; }
 .port-row .port-filter { max-width: 220px; }
 .connect-open { color: var(--warning-color); }
+.connect-samples { font-size: 13px; margin: 0 0 8px; overflow-wrap: anywhere; }
 .adopt-findings li, .doc-check li { padding: 3px 0; font-size: 13px; }
 .publish-target { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
 .publish-target .chk { align-items: center; }

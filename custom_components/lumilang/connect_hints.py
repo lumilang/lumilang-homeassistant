@@ -68,8 +68,20 @@ def _range(*sources: Any) -> list[float] | None:
     return None
 
 
+def _inside(node: dict[str, Any]) -> str:
+    """The fixed words of the first label inside a control that has some: a dial's caption."""
+    found: list[str] = []
+
+    def visit(v: dict[str, Any]) -> None:
+        if not found and v.get("type") == "label" and (words := _words(v.get("text"))):
+            found.append(words)
+
+    _walk(node.get("children"), visit, skip="set")
+    return found[0] if found else ""
+
+
 def read(document: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
-    """({state key: {near, unit, range}}, {verb: {type, text, near, range}}), from the nodes that show or send them."""
+    """({state key: {near, unit, range, control, degrees}}, {verb: {type, text, near, range}}), from the nodes."""
     keys: dict[str, dict[str, Any]] = {}
     verbs: dict[str, dict[str, Any]] = {}
 
@@ -82,6 +94,8 @@ def read(document: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str,
     for prefix, tree, _ in _instances(document):
 
         def visit(parent: dict[str, Any], prefix: str = prefix) -> None:
+            if isinstance(top := parent.get("root"), dict):  # the screen's or a layer's own node: in no row
+                one(top, "", prefix)
             children = parent.get("children")
             row = children if isinstance(children, list) else []
             for node, near in zip(row, _beside(row), strict=True):
@@ -91,17 +105,32 @@ def read(document: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str,
         def one(node: dict[str, Any], near: str, prefix: str) -> None:
             text = node.get("text")
             own = _words(text)
+            if len(keys_in(text) if isinstance(text, str) else []) > 1:  # words around several values name none
+                own = ""
             if isinstance(text, str):
                 for holder in _HOLDER.finditer(text):
-                    if m := re.match(r"\{\s*([A-Za-z_][\w.]*)", holder[0]):
+                    if names := keys_in(holder[0]):
+                        name = names[0]
                         after = text[holder.end() : holder.end() + 8].lstrip()
                         unit = next((u for u in UNITS if after.startswith(u)), None)
-                        key_hint(_scoped(prefix, m[1]), near="" if m[1] in OWN_NAME else own or near, unit=unit)
+                        key_hint(
+                            _scoped(prefix, name),
+                            near="" if name in OWN_NAME else own or near,
+                            unit=unit,
+                            degrees=after.startswith("°"),
+                        )
             value = node.get("value")
-            bound = value if isinstance(value, dict) else {}
+            bound = value if isinstance(value, dict) else node.get("bind")
+            bound = bound if isinstance(bound, dict) else {}
             span = _range(bound, node)
             if isinstance(key := bound.get("$"), str):
-                key_hint(_scoped(prefix, key), near=near, range=span)
+                kind = node.get("type")
+                key_hint(
+                    _scoped(prefix, key),
+                    near=near or _inside(node),
+                    range=span,
+                    control=kind if kind in ("arc", "slider", "bar", "toggle") else None,
+                )
             on = node.get("on")
             for action in on.values() if isinstance(on, dict) else []:
                 verb = action if isinstance(action, str) else action.get("emit") if isinstance(action, dict) else None
@@ -116,6 +145,8 @@ def read(document: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str,
                         },
                     )
 
+        if isinstance(tree, dict) and tree.get("type"):  # a component's own node
+            one(tree, "", prefix)
         _walk(tree, visit, skip="set")
     for hint in keys.values():
         if hint.get("unit") == "%" and not hint.get("range"):

@@ -1012,6 +1012,14 @@ requirements:
     projects: [ha]
     text: requirements/HA-160.md
 
+  - id: HA-166
+    title: "A screen being connected previews as it will look: on the chosen panel's own glass, with marked sample values"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-145]
+    text: requirements/HA-166.md
+
   - id: HA-171
     title: "A drawing in a design is a tile a person can work with, and is never cut"
     status: done
