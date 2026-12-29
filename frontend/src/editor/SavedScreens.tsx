@@ -116,7 +116,11 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
         if (ev.failed) { return latest.current ? finish(latest.current) : fail(ev.failed, ev.with ?? {}); }
         if (ev.improved) { latest.current = ev.improved.screen; setImproved(ev.improved.why || ""); told.current = ev.improved.keys?.length ? t("change.keys", { keys: ev.improved.keys.join(", ") }) : ""; return; }
         if (ev.looked) {
-          if (ev.looked.ended && !told.current) told.current = t(NOLOOK[(ev.looked.ended === "slow" ? "look_slow" : ev.looked.ended) as keyof typeof NOLOOK] ?? NOLOOK.failed);
+          if (ev.looked.ended) {
+            // After a first change the second look failed: one sentence for that, the keys changed stay told.
+            const why = ev.looked.improved ? t("change.second_failed") : t(NOLOOK[(ev.looked.ended === "slow" ? "look_slow" : ev.looked.ended) as keyof typeof NOLOOK] ?? NOLOOK.failed);
+            told.current = [told.current, why].filter(Boolean).join(" ");
+          }
           scrolls.current = !!ev.looked.scrolls;
           return finish(ev.looked.screen);
         }

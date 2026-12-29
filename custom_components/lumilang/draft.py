@@ -37,7 +37,7 @@ from . import assistant_document, draft_look, icons, pictures
 from .const import DOMAIN
 from .designs import DESIGNS, pages_of, renamed
 from .display import Display
-from .lumilang import LumiLangError, count_nodes, emit_verbs, state_keys
+from .lumilang import NODE_TYPES, LumiLangError, count_nodes, emit_verbs, state_keys
 from .spec import HEADERS, SPEC_SCHEMA, Grid, SpecError, drawn_size
 
 _LOGGER = logging.getLogger(__name__)
@@ -317,7 +317,7 @@ def _data(tag: str, value: Any) -> str:
 
 def glass_room(glass: dict[str, Any]) -> dict[str, Any]:
     """What a page's drawing has of the glass: the area inside the panel's own edge and dots band, in px and mm, and
-    what 7, 9, 10 and 2 mm are in px there. The same Grid as the panel lays its screens out with."""
+    what 6.5, 9, 10 and 2 mm are in px there. The same Grid as the panel lays its screens out with."""
     display = Display(glass["w"], glass["h"], glass["dpi"], glass.get("shape", "rect"))
     grid = Grid.for_display(display, glass.get("header") or HEADERS[0]).focused()
     mm_w, mm_h = grid.width(grid.columns), grid.room_mm
@@ -459,9 +459,26 @@ def whole(answer: dict[str, Any]) -> dict[str, Any]:
     ][:1]
     if not isinstance(answer.get("size", ""), str):
         faults.append("size: small, medium or large")
+    if isinstance(answer.get("root"), dict):
+        faults += _unknown_nodes(answer["root"], "root")[:1]
     if faults:
         raise Faults(faults[:12])
     return answer
+
+
+def _unknown_nodes(node: dict[str, Any], path: str) -> list[str]:
+    """Where a node's children hold something that is no object of a known `type`: the renderer refuses such a
+    document, so the check does, for a first drawing and for a patch alike.  @req HA-257"""
+    kids = node.get("children")
+    if node.get("type") == "shapes" or not isinstance(kids, list):  # a shape's children are the renderer's to judge
+        return []
+    for n, kid in enumerate(kids):
+        where = f"{path}/children/{n}"
+        if not isinstance(kid, dict) or kid.get("type") not in (*NODE_TYPES, "device"):
+            return [f"{where}: a node is an object whose `type` is one of {', '.join(sorted(NODE_TYPES))}, device"]
+        if found := _unknown_nodes(kid, where):
+            return found
+    return []
 
 
 def _names_entities(value: Any) -> bool:
@@ -996,18 +1013,15 @@ def _working(hass: HomeAssistant, entity: str, allowed: set[str]) -> str | None:
         if e == entity or e not in allowed or state is None:
             continue
         options = [str(o).lower() for o in state.attributes.get("options") or ()]
-        # "running" is a machine's work only where it also rests (a state besides the working ones): a server or a
-        # pump whose normal state is "running" would otherwise have its keys locked for good.
-        words = WORKING if {*options} - WORKING or state.state.lower() not in WORKING else WORKING - {"running"}
         if state.domain == "binary_sensor" and state.attributes.get("device_class") in ("running", "moving"):
             tests.append(f"is_state('{e}', 'on')")
         elif state.domain in ("sensor", "vacuum") and (
-            state.state.lower() in words
-            or words & {*options}
+            state.state.lower() in WORKING
+            or WORKING & {*options}
             or state.domain == "vacuum"
             or STATUS.search(f"{e} {state.name}")  # a status sensor of an idle machine: it may work when drawn later
         ):
-            tests.append(f"states('{e}') | lower in {sorted(words)!r}")
+            tests.append(f"states('{e}') | lower in {sorted(WORKING)!r}")
     return " or ".join(tests) or None
 
 

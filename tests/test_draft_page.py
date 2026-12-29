@@ -359,9 +359,24 @@ async def test_a_sensor_that_lists_working_states_locks_by_its_options_alone(pri
     assert not await _locked_by(printer, "sensor.printer_nozzle", "idle", {})
 
 
-async def test_a_machine_whose_normal_state_is_running_is_not_locked_for_good(printer):
-    """A server or a pump says "running" all day: that word does not lock its keys; one that also rests is locked."""
-    steady = await _locked_by(printer, "sensor.printer_status", "running", {"friendly_name": "Server status"})
-    assert "running" not in steady  # it may still lock on a word that is only ever work, like printing
-    rests = await _locked_by(printer, "sensor.printer_status", "idle", {"options": ["idle", "running"]})
-    assert "running" in rests
+async def test_a_machine_that_was_running_when_it_was_drawn_locks_its_keys_with_or_without_options(printer):
+    """ "Running" is work like printing: it locks where the sensor lists states and where it lists none."""
+    assert "running" in await _locked_by(
+        printer, "sensor.printer_status", "running", {"friendly_name": "Server status"}
+    )
+    assert "running" in await _locked_by(printer, "sensor.printer_nozzle", "running", {})
+    assert "running" in await _locked_by(printer, "sensor.printer_status", "idle", {"options": ["idle", "running"]})
+
+
+@pytest.mark.parametrize("bad", [None, {"type": 5}, {"type": "nonsense"}, 7, "text", {"type": ["row"]}])
+async def test_a_part_of_a_drawing_that_is_no_known_node_is_refused(home, bad):  # noqa: F811
+    """The renderer refuses a document with such a part, so the check does too, for a first drawing and for a patch."""
+    with pytest.raises(draft.Faults, match="children"):
+        draft.build(home, answer(children=[LABEL, bad, KEY]), allowed(home), glass=DLC)
+
+
+def test_no_guide_and_no_docstring_keeps_a_touch_size_other_than_the_one_floor():
+    for name in ("draft_page_guide.md", "draft_look_guide.md"):
+        text = (HERE / name).read_text()
+        assert "7 mm" not in text and "7, 9, 10" not in text, name
+    assert "6.5, 9, 10" in (draft.glass_room.__doc__ or "")
