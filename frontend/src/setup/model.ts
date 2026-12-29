@@ -4,7 +4,7 @@ import type { Board, Compiled, Design, Layout, Page, Size, Tile } from "../api/t
 import { SCROLLING } from "../api/types";
 import type { Hass } from "../hass";
 import { areaOf, friendlyName } from "../hass";
-import { gridFor, localCompile, MAX_SHEETS, pagesOf, pickLayout, seated, sectionOf } from "../model/layout";
+import { gridFor, typedTitled, localCompile, MAX_SHEETS, pagesOf, pickLayout, seated, sectionOf } from "../model/layout";
 import { features, newTile, sizeSpan } from "../model/tiles";
 import { ALL_FEATURED, readyFor } from "./featured";
 import type { Remix } from "./remix";
@@ -97,7 +97,7 @@ const FEW = 3;
  * biggest tiles lower where that saves one.
  */
 export function arrange(pages: Page[], base: Design, hass: Hass, board: Board, layout: Layout): Page[] {
-  const grid = gridFor(board, base.header);
+  const grid = gridFor(board, base.header, undefined, typedTitled(base));
   if (grid.focus || !SHARED.includes(layout)) return pages;
   // Beside another page, so its dots take their band.
   const others = pages.length > 1 ? [{ tiles: [] }] : [];
