@@ -1,7 +1,7 @@
 /* "Create your own with AI" (display-fleet HA-58): the person describes the screen, and their own conversation agent,
  * with LumiLang's LLM API (ai.py), drafts it. Nothing is sent before they ask (HA-18); the draft is one undoable
  * edit of the design's pages, added after the person's own unless they say replace, and made only of entities Home
- * Assistant has.  @req HA-58 HA-80 HA-172 HA-210 */
+ * Assistant has.  @req HA-58 HA-80 HA-172 HA-210 HA-231 */
 import { useEffect, useState } from "preact/hooks";
 import type { ActionSeq, Board, Page, Tile } from "../api/types";
 import { apiError } from "../api/ws";
