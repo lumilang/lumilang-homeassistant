@@ -52,6 +52,8 @@ export interface Tile {
   rows?: number;
   bindings?: Record<string, Json>;
   actions?: Record<string, Json>;
+  /** A tile of a screen an AI drew: the drawn screen it came from, which "Change with AI" goes on from (HA-174). */
+  made?: { draft: string; at?: string };
 }
 
 /** How a page lays its tiles out (spec.py `LAYOUTS`, docs/ux/layouts.md): pages of a grid, one scrolling grid, one snapping
@@ -272,6 +274,8 @@ export interface HomeSettings {
   ai_url: string;
   /** Conversation agents that have LumiLang turned on. */
   agents: string[];
+  /** Assistants (Settings → Voice assistants) whose agent has LumiLang turned on; null where Home Assistant does not let it be read. */
+  assistants?: string[] | null;
   store_url: string;
   cloud_url: string;
   studio: { allowed: boolean; domains: string[]; choices: string[] };

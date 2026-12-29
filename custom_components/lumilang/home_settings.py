@@ -14,7 +14,7 @@ from homeassistant.helpers import config_validation as cv
 import voluptuous as vol
 
 from . import asking, catalog, display as displays, fingerprint, messages, relay, styles, theme as looks, themes, wake
-from .ai import SETTINGS, agents_with_api
+from .ai import SETTINGS, agents_with_api, assistants_with_api
 from .const import (
     BOARD_AUTO,
     BOARD_CUSTOM,
@@ -45,6 +45,7 @@ def _settings(hass: HomeAssistant) -> dict[str, Any]:
         "ask": asking.marked(hass),
         "ai_url": data.get(CONF_LUMILANG_MCP) or "",
         "agents": agents_with_api(hass),
+        "assistants": assistants_with_api(hass),
         "store_url": data.get(CONF_STORE) or "",
         "cloud_url": data.get(CONF_CLOUD) or "",
         "studio": {

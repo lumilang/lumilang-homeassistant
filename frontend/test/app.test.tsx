@@ -169,6 +169,23 @@ describe("Designs home", () => {
     await waitFor(async () => expect((await api.settings!()).ask).toEqual(["switch.coffee"]));
   });
 
+  it("Settings says how Assist gets LumiLang's tools while no assistant uses an agent that has them", async () => {
+    const api = mockApi();
+    const open = async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+      return screen.findByRole("region", { name: "Design with Assist" });
+    };
+    const first = render(<Harness api={api} hass={fakeHass()} />);
+    const section = await open();
+    const note = within(section).getByRole("note");
+    expect(note.textContent).toContain("Settings → Voice assistants → Add assistant");
+    expect(note.textContent).toContain("Conversation agent");
+    first.unmount();
+    api.settings = async () => ({ ...(await mockApi().settings!()), assistants: ["Claude"] });   // an assistant already uses such an agent
+    render(<Harness api={api} hass={fakeHass()} />);
+    expect(within(await open()).queryByRole("note")).toBeNull();
+  });
+
   it("I already have a panel opens the install dialog", async () => {
     render(<Harness api={mockApi()} hass={fakeHass()} />);
     fireEvent.click(await screen.findByRole("button", { name: /I already have a panel/ }));
@@ -1588,7 +1605,7 @@ describe("the editor", () => {
     }
     // The rest is one ⋮ away, each named by what it does.
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
-    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["Compare panel models", "Preview in light mode", "History", "Themes", "Install a panel"]);
+    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["Compare panel models", "Preview in light mode", "Add a saved AI screen as a page", "History", "Themes", "Install a panel"]);
   });
 
   it("says the glass's size in the bar and changes size and type from there (HA-57)", async () => {

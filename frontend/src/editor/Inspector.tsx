@@ -197,6 +197,8 @@ export interface InspectorProps {
   onTile: (patch: Partial<Tile>) => void;
   onChangeEntity: (anchor: DOMRect) => void;
   onRemove: () => void;
+  /** "Change with AI" on the selected drawing an AI drew (HA-174). */
+  onChangeAi?: () => void;
   onDesign: (patch: Partial<Content>) => void;
   /** The page shown, and its own layout choice (unset: the screen's). */
   page: number;
@@ -232,7 +234,7 @@ export function Inspector(p: InspectorProps) {
           <div class="fld">
             <span class="lbl">{t("size.title")}</span>
             <div class="row wrap">
-              <span class="grow">{p.board.name} · {p.board.w} × {p.board.h}</span>
+              <span class="grow">{p.board.name.includes(`${p.board.w} × ${p.board.h}`) ? p.board.name : `${p.board.name} · ${p.board.w} × ${p.board.h}`}</span>
               <button class="btn out" id="df-d-board" onClick={p.onSize}>{t("size.change")}</button>
             </div>
           </div>
@@ -328,7 +330,7 @@ export function Inspector(p: InspectorProps) {
   }
   const { tile } = p.selected;
   if (isDrawing(tile)) return <DrawingInspector tile={tile} index={p.selected.index} finding={p.selected.finding} compiled={p.compiled}
-    grid={sizesGrid(p.design, p.board, g)} onTile={p.onTile} onRemove={p.onRemove} />;
+    grid={sizesGrid(p.design, p.board, g)} onTile={p.onTile} onRemove={p.onRemove} onChangeAi={p.onChangeAi} />;
   const st = tile.entity ? hass.states[tile.entity] : undefined;
   const d = tile.entity ? domainOf(tile.entity) : "";
   const rec = tile.entity ? newTile(tile.entity, st).size! : "1x1"; // the size the palette and the setup give it

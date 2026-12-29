@@ -29,11 +29,15 @@ MOSQUITTO = "eclipse-mosquitto:2.0.22@sha256:199ea8ef2e35ec2b1b37e59cfd1dbae538e
 HA_IMAGES = {  # hacs.json's minimum, and the latest release
     "2026.2.0": "sha256:043ab74ba0ad529734d7d77ca3e893f286410864619329d5e8ca0524c3d260c1",
     "2026.9.4": "sha256:3e6710a7ab2a61311d9d899b719f6c3657791c63e8f4942cec4ebc42401d6b76",
+    "2026.12.4": "sha256:c3df3045f5b54ba0d889fe0f584284fb0c0feb249e2cfd93c1908e831d6cbfea",
 }
-LATEST = "2026.9.4"
+# The three the tests name (HA-139): the oldest hacs.json names, the one before the current, the current. A pull request
+# runs the first and the last; the nightly run all three. scripts/ha_current.py fails when a newer month is out.
+MINIMUM, PREVIOUS = "2026.2.0", "2026.9.4"
+LATEST = "2026.12.4"
 # What a person who installs Home Assistant today gets: harness/empty_home.py starts it with nothing in it.
-NEWEST = "2026.12.3"
-NEWEST_IMAGE = "sha256:fa89e5dd48140095bf5294949a4c8fdf5fd1bcf25bd2ef5b94638a68a140bbae"
+NEWEST = LATEST
+NEWEST_IMAGE = HA_IMAGES[NEWEST]
 
 
 def pinned(version: str) -> list[str]:

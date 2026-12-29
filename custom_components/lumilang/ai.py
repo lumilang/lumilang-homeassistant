@@ -206,6 +206,30 @@ def agents_with_api(hass: HomeAssistant) -> list[str]:
     return found
 
 
+def assistants_with_api(hass: HomeAssistant) -> list[str] | None:
+    """The names of the assistants (Settings → Voice assistants) whose conversation agent has this API on: Assist
+    talks to Home Assistant's own agent until one of these exists. None where Home Assistant does not let it be read."""
+    try:
+        from homeassistant.components.assist_pipeline.pipeline import async_get_pipelines
+
+        pipelines, registry = async_get_pipelines(hass), er.async_get(hass)
+        found = []
+        for pipeline in pipelines:
+            entity = registry.async_get(pipeline.conversation_engine)
+            entry_id = entity.config_entry_id if entity else None
+            entry = hass.config_entries.async_get_entry(entry_id) if entry_id else None
+            if entry is None:
+                continue
+            sub = entry.subentries.get(getattr(entity, "config_subentry_id", None) or "")
+            data = sub.data if sub else {**entry.data, **entry.options}
+            apis = data.get("llm_hass_api")
+            if DOMAIN in (apis if isinstance(apis, list) else [apis]):
+                found.append(pipeline.name)
+        return found
+    except Exception:  # whatever Home Assistant changes there, the settings page shows the step instead
+        return None
+
+
 class ScreenAPI(llm.API):
     """The tools; the provider and its key are the conversation agent's, and nothing here stores one."""
 
