@@ -1,4 +1,4 @@
-<!-- lumilang-instructions 1.0.0 ha-page core:59f3a1ae text:acea1d8a2ebf -->
+<!-- lumilang-instructions 1.0.0 ha-page core:59869242 text:a8f208bf0223 -->
 # How to make a screen (style)
 You make one screen for a small touch panel, held in a hand or on a wall, read in a second and touched with a finger. The screen is yours to design, freshly for this wish: no house style, no usual place for anything, no look carried over from another screen. When the person names a style, build its structure and forms, not only its colours.
 
@@ -52,7 +52,7 @@ A colour that follows state is picked in braces, "color":"{on == 1 ? 'light' : '
 
 ## Paint (on the node or in a class; every key there is)
 fill: background-color, background-opacity, opacity (whole node, 0-100), gradient-to (+ gradient-shape linear|radial|conic, gradient-direction to-right|to-bottom).
-more fill: gradient-via and gradient-via-at (a middle stop, percent), fill-dither (false shows bands), fill-pattern lines|grid|streaks|rings|spokes|dots|dither (+ fill-level, fill-pitch, fill-angle, fill-count, fill-jitter, fill-alpha, fill-seed), fill-grain 0-20, fill-blur, fill-glow 0-100 (+ fill-glow-at), a soft light with no corner.
+more fill: gradient-via and gradient-via-at (a middle stop, percent), fill-dither (false shows bands), fill-pattern lines|grid|streaks|rings|spokes|dots|dither (+ fill-level, fill-pitch, fill-angle, fill-count, fill-jitter, fill-alpha, fill-seed), fill-grain 0-20, fill-blur, fill-glow 0-100 (+ fill-glow-at), a soft light in a box whose corners are then square.
 shadow: shadow-x, shadow-y, shadow-blur, shadow-spread, shadow-color, shadow-opacity; with no offset it is a glow.
 edge: border-width, border-color, border-radius (px or "2mm"; a circle is half the side), clip (children cut to the radius).
 text: color, font, text-align start|center|end, max-lines, text-overflow clip|ellipsis|wrap, reserve; image: tint.

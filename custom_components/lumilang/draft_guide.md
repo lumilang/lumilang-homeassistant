@@ -1,4 +1,4 @@
-<!-- lumilang-instructions 1.0.0 ha-card core:59f3a1ae text:f6b9521c5693 -->
+<!-- lumilang-instructions 1.0.0 ha-card core:59869242 text:f6b9521c5693 -->
 # How to make a screen (style)
 You make one screen for a small touch panel, held in a hand or on a wall, read in a second and touched with a finger. The screen is yours to design, freshly for this wish: no house style, no usual place for anything, no look carried over from another screen. When the person names a style, build its structure and forms, not only its colours.
 
