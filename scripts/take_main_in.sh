@@ -11,7 +11,9 @@ git fetch -q origin main
 mine=$(git rev-parse HEAD)
 base=$(git merge-base HEAD origin/main)
 slug=$(git rev-parse --abbrev-ref HEAD | tr 'A-Z_/' 'a-z--' | tr -cd 'a-z0-9-' | sed 's/^-*//')
+if git merge-base --is-ancestor origin/main HEAD; then echo "already has main" >&2; exit 0; fi
 git merge --no-commit --no-ff origin/main > /dev/null 2>&1 || true
+git rev-parse -q --verify MERGE_HEAD > /dev/null || { echo "the merge did not start (see: git merge origin/main)" >&2; exit 1; }
 git rm -q -f --ignore-unmatch custom_components/lumilang/frontend/displays.js custom_components/lumilang/frontend/editor.js
 python3 - "$mine" "$base" "$slug" <<'PY'
 import importlib.util, sys

@@ -106,6 +106,9 @@ def release(version: str, date: str, root: Path = ROOT) -> int:
     text = log.read_text("utf-8")
     if re.search(rf"^## {re.escape(version)} ", text, re.M):
         raise SystemExit(f"CHANGELOG.md already has a section for {version}")
+    stub = re.search(r"^## Unreleased\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    if stub and stub.group(1).strip():
+        raise SystemExit("CHANGELOG.md's Unreleased holds lines: move them into changelog.d/ first (changelog.py adopt)")
     new = section(f"## {version} — {date}", found)
     first = re.search(r"^## ", text, re.M)
     head, rest = (text[: first.start()], text[first.start() :]) if first else (text.rstrip("\n") + "\n\n", "")
@@ -175,9 +178,10 @@ def check(base: str, root: Path = ROOT) -> int:
     added = [
         p for status, p in changed if status == "A" and p.startswith(f"{FRAGMENTS}/") and not p.endswith("README.md")
     ]
-    released = any(
-        p == "CHANGELOG.md" for _, p in changed
-    )  # the release pull request writes it from the files it removes
+    removed = [p for status, p in changed if status == "D" and p.startswith(f"{FRAGMENTS}/")]
+    released = bool(removed)  # the release pull request removes the files it writes into CHANGELOG.md
+    if any(p == "CHANGELOG.md" for _, p in changed) and not released:
+        bad.append(f"CHANGELOG.md is written by the release from {FRAGMENTS}/; add a file there instead of editing it")
     if visible and not added and not released:
         bad.append(
             f"{visible[0]} changes what a person sees ({len(visible)} files), and the pull request adds "
