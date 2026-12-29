@@ -32,7 +32,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import assistant_document, icons, pictures
+from . import assistant_document, draft_look, icons, pictures
 from .const import DOMAIN
 from .designs import DESIGNS, pages_of, renamed
 from .display import Display
@@ -371,8 +371,8 @@ def prompt(
 # --- what it answers ----------------------------------------------------------------------
 
 
-def answer_of(text: Any) -> dict[str, Any]:
-    """The one JSON object in an AI's answer."""
+def answer_of(text: Any, wants: tuple[str, ...] = ("root", "cannot")) -> dict[str, Any]:
+    """The one JSON object in an AI's answer that has one of the keys `wants`: a screen, or what a look answers."""
     if isinstance(text, dict):
         return text
     text = str(text)
@@ -387,10 +387,10 @@ def answer_of(text: Any) -> dict[str, Any]:
             continue
         except RecursionError:
             break
-        if isinstance(found, dict) and ("root" in found or "cannot" in found):
+        if isinstance(found, dict) and any(k in found for k in wants):
             return found
         at = text.find("{", at + 1)
-    raise Faults(["the answer is not one whole JSON object with `root`"])
+    raise Faults([f"the answer is not one whole JSON object with `{wants[0]}`"])
 
 
 def _listed(value: Any) -> list[Any]:
@@ -1099,13 +1099,15 @@ class Drafts:
         ready: dict[str, Any] | None = None,
         spec: dict[str, Any] | None = None,
         glass: dict[str, Any] | None = None,
+        replace: bool = False,
     ) -> str:
         """The answer as the draft's newest state; `again`: it mends the last one instead of following it. `ready`: the
         card's configuration it started from, which is its first step. `spec`: what the answer built, judged then.
-        `glass`: the panel it was drawn for, where it is a page's drawing."""
+        `glass`: the panel it was drawn for, where it is a page's drawing. `replace`: it takes the last step's place, so
+        a step back leads to before the wish and not to the answer it improved."""
         await self._load()
         old = self._drafts.get(draft_id or "", {}).get("steps", []) or ([{"wish": "", "ready": ready}] if ready else [])
-        before = old[:-1] if again and len(old) > 1 else old
+        before = old[:-1] if (again and len(old) > 1) or (replace and old and "answer" in old[-1]) else old
         step = {"wish": wish, "answer": answer, "spec": spec} | ({"glass": glass} if glass else {})
         return self._save([*before, step][-STEPS_BACK - 1 :], draft_id)
 
@@ -1388,13 +1390,26 @@ def agents(hass: HomeAssistant) -> dict[str, Any]:
     return {"agents": found, "preferred": preferred if preferred in ids else next(iter(ids), None)}
 
 
-async def _ask(hass: HomeAssistant, agent: str, instructions: str, context: Any) -> dict[str, Any]:
+async def _ask(
+    hass: HomeAssistant,
+    agent: str,
+    instructions: str,
+    context: Any,
+    attachments: list[dict[str, str]] | None = None,
+    limit: int = ANSWER_S,
+    wants: tuple[str, ...] = ("root", "cannot"),
+) -> dict[str, Any]:
     from homeassistant.components.ai_task import async_generate_data
 
     # Home Assistant 2026.2.0, the oldest this integration runs on, takes no `context`: the call fails with a TypeError.
-    more = {"context": context} if "context" in inspect.signature(async_generate_data).parameters else {}
+    known = inspect.signature(async_generate_data).parameters
+    more = {"context": context} if "context" in known else {}
+    if attachments:
+        if "attachments" not in known:
+            raise Failed("ai_failed", reason="this Home Assistant takes no attachments")
+        more["attachments"] = attachments
     try:
-        async with asyncio.timeout(ANSWER_S):
+        async with asyncio.timeout(limit):
             result = await async_generate_data(
                 hass, task_name="LumiLang screen", entity_id=agent, instructions=instructions, **more
             )
@@ -1402,11 +1417,18 @@ async def _ask(hass: HomeAssistant, agent: str, instructions: str, context: Any)
         raise Failed("ai_slow") from err
     except HomeAssistantError as err:
         raise Failed("ai_failed", reason=str(err)[:200]) from err
-    return answer_of(result.data)
+    return answer_of(result.data, wants)
 
 
-async def async_make(hass: HomeAssistant, msg: dict[str, Any], context: Any, said: Callable[[dict], None]) -> None:
-    """One wish to one draft: ask, check, and once more with what was wrong."""
+async def async_make(
+    hass: HomeAssistant,
+    msg: dict[str, Any],
+    context: Any,
+    said: Callable[[dict], None],
+    who: tuple[int, str | None] | None = None,
+) -> None:
+    """One wish to one draft: ask, check, and once more with what was wrong. `who`: the editor that asked, which a
+    look at the drawing's picture goes to, if the person asked for one."""
     drafts = hass.data[DRAFTS]
     glass = msg.get("glass")  # a page of that panel's glass; without it, a dashboard card
     name = "draft_page_guide.md" if glass else "draft_guide.md"
@@ -1473,7 +1495,31 @@ async def async_make(hass: HomeAssistant, msg: dict[str, Any], context: Any, sai
             faults, card = _untold(err.faults, answer, secret), answer if _whole(answer) else card
     draft_id = await drafts.async_put(msg.get("draft"), wish, answer, again, ready, spec, glass)
     shown_as = made(hass, draft_id, answer, wish, rows)
-    said({"made": shown_as | {"seconds": round(time.monotonic() - began), "mended": bool(faults)}})
+    # A look needs a page of a panel, an editor to ask, an AI that takes pictures and has not shown it cannot read them,
+    # nothing the person kept from the AI (a picture cannot hide a name as a text can), and a draw that left time.
+    looking = bool(
+        msg.get("look")
+        and glass
+        and who
+        and not mine
+        and time.monotonic() - began < draft_look.DRAW_S
+        and agent not in draft_look.looks(hass).blind
+        and draft_look.can_see(hass, agent)
+    )
+    said({"made": shown_as | {"seconds": round(time.monotonic() - began), "mended": bool(faults), "looks": looking}})
+    if looking:
+        await draft_look.async_look(
+            hass,
+            msg=msg,
+            agent=agent,
+            context=context,
+            said=said,
+            who=who,
+            draft_id=draft_id,
+            answer=answer,
+            allowed=allowed,
+            glass=glass,
+        )
 
 
 def starter(hass: HomeAssistant, ready: str, entities: list[str]) -> dict[str, Any]:
@@ -1544,6 +1590,7 @@ def ws_devices(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
         vol.Optional("language", default="en"): vol.Match(r"^[A-Za-z-]{2,12}$"),
         vol.Optional("agent"): str,
         vol.Optional("glass"): GLASS,
+        vol.Optional("look", default=False): bool,
         vol.Exclusive("draft", "from"): DRAFT_ID,
         vol.Exclusive("ready", "from"): vol.In(("lights", "blinds", "heating", "music", "room")),
         vol.Optional("entities", default=list): vol.All([vol.Match(r"^[a-z0-9_]+\.[a-z0-9_]+$")], vol.Length(max=12)),
@@ -1556,13 +1603,15 @@ def ws_devices(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
 def ws_make(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Draw a wish: events `{step}`, then `{made}` or `{failed}`. Unsubscribing stops it."""
 
+    user = connection.user.id if connection.user else None
+
     @callback
     def said(event: dict[str, Any]) -> None:
         connection.send_message(websocket_api.event_message(msg["id"], event))
 
     async def run() -> None:
         try:
-            await async_make(hass, msg, connection.context(msg), said)
+            await async_make(hass, msg, connection.context(msg), said, (id(connection), user))
         except Failed as err:
             said({"failed": err.key, "with": err.placeholders})
         except Exception:
@@ -1672,6 +1721,7 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
 @callback
 def async_setup(hass: HomeAssistant) -> None:
     drafts = hass.data[DRAFTS] = Drafts(hass)
+    draft_look.async_setup(hass)
     for command in (ws_agents, ws_devices, ws_make, ws_get, ws_page, ws_connect):
         websocket_api.async_register_command(hass, command)
 

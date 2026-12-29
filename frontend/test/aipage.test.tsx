@@ -13,6 +13,8 @@ import { changedPage, isDrawnScreen, withScreenPage } from "../src/model/screens
 import { forgetShots } from "../src/setup/Snapshots";
 import { fakeHass, nativeApi } from "./fixtures";
 
+vi.mock("../src/editor/looks", () => ({ STRIP: 40, pictureOf: vi.fn(async (_api: unknown, _board: unknown, _page: unknown, code: string) => `PNG:${code}`) }));
+
 const DRAWN = "d" + "a".repeat(16), NEXT = "d" + "b".repeat(16);
 const drawing = (draft: string, more: Partial<Tile> = {}): Tile => ({ tile: "lumilang", node: { type: "col", children: [] }, bindings: {}, actions: {}, made: { draft }, ...more });
 const lamp: Tile = { entity: "light.kitchen_ceiling" };
@@ -92,6 +94,32 @@ describe("Change with AI", () => {
     expect(sent).toEqual([{ type: "lumilang/draft/make", wish: "bigger temperature", width: board.w, glass: { w: board.w, h: board.h, dpi: board.dpi, shape: board.shape }, language: "de", agent: "ai_task.one", draft: DRAWN }]);
     expect(onClose).toHaveBeenCalled();
     expect(unsub).toHaveBeenCalled();
+  });
+
+  it("asks for a look only when the person ticked it, shows the drawing when the assistant has looked, and answers the server's picture request", async () => {
+    localStorage.setItem("lumilang.ai.look", "1");
+    const later = "d" + "c".repeat(16);
+    const called: any[] = [];
+    const { sent, onDraft, onClose } = ask(
+      [{ step: "drawing" }, { made: { screen: NEXT, looks: true } }, { step: "looking", look: { draft: NEXT, round: 1, code: "QRST", of: 2 } }, { improved: { screen: later, why: "the key reads better", keys: [] } }, { looked: { screen: later, rounds: 1, improved: true } }],
+      (m) => { called.push(m); },
+    );
+    await wish("bigger temperature");
+    await waitFor(() => expect(onDraft).toHaveBeenCalledTimes(1));
+    expect(sent[0]).toMatchObject({ type: "lumilang/draft/make", look: true });
+    expect(called.find((m) => m.type === "lumilang/draft/look")).toEqual({ type: "lumilang/draft/look", draft: NEXT, round: 1, png: "PNG:QRST", findings: [] });
+    expect(called.filter((m) => m.type === "lumilang/draft/page").map((m) => m.draft).slice(-1)).toEqual([later]);  // the last drawing is what is handed over
+    expect(onClose).toHaveBeenCalledTimes(1);
+    localStorage.removeItem("lumilang.ai.look");
+  });
+
+  it("sends no look and shows the drawing at once where the person did not tick it", async () => {
+    localStorage.removeItem("lumilang.ai.look");
+    const { sent, onDraft } = ask([{ made: { screen: NEXT } }]);
+    await wish("bigger");
+    await waitFor(() => expect(onDraft).toHaveBeenCalled());
+    expect("look" in sent[0]).toBe(false);
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
   });
 
   it("says what went wrong and changes nothing", async () => {

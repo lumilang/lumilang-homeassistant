@@ -1,0 +1,272 @@
+"""The AI looks at its own picture after it draws (HA-232): who is asked for the picture, what the picture and the answer
+may be, and that a refused change leaves the screen as it was.  @req HA-232"""
+
+import base64
+import copy
+import json
+import os
+import stat
+from unittest.mock import patch
+
+from homeassistant.components import media_source
+from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
+from homeassistant.setup import async_setup_component
+import pytest
+
+from custom_components.lumilang import draft, draft_look
+from custom_components.lumilang.const import DOMAIN
+
+from .test_draft import KEY, LABEL, Ai, allowed, answer, asking, home, tile_of, ws  # noqa: F401
+
+GLASS = {"w": 480, "h": 320, "dpi": 165}
+WHO = (1, "user-1")
+
+
+def png(w=2 * 480, h=2 * 320 + draft_look.STRIP_PX, extra=64):
+    """The first bytes of a PNG: all the server reads of it is the signature and the size."""
+    return draft_look.PNG_SIGNATURE + b"\x00\x00\x00\x0dIHDR" + w.to_bytes(4, "big") + h.to_bytes(4, "big") + bytes(extra)
+
+
+def drawn(**more):
+    return answer(children=[{**LABEL, "text": "Sofa lamp {level} %"}, {**KEY, "children": [{**LABEL, "text": "Toggle"}]}], **more)
+
+
+class Looker:
+    """The model's side of the look: draws from a list, then answers each look from a list, keeps what it was asked."""
+
+    def __init__(self, *replies, picture=png):
+        self.replies, self.asked, self.attachments, self.picture = list(replies), [], [], picture
+        self.seen: list[dict] = []
+
+    async def __call__(self, hass, agent, instructions, context, attachments=None, limit=None, wants=("root", "cannot")):
+        self.asked.append(instructions)
+        if not attachments:
+            return draft.answer_of(self.replies.pop(0))
+        item = attachments[0]
+        self.attachments.append(item)
+        resolved = await media_source.async_resolve_media(hass, item["media_content_id"], None)
+        self.seen.append({"path": resolved.path, "mode": stat.S_IMODE(os.stat(resolved.path).st_mode)})
+        reply = self.replies.pop(0)
+        if callable(reply):
+            reply = reply(self.code)
+        return draft.answer_of("Here: " + json.dumps(reply), wants)  # as a model's text comes, with words around it
+
+    code = ""
+
+
+@pytest.fixture
+async def looking(home):  # noqa: F811
+    assert await async_setup_component(home, "media_source", {})
+    known = {"agents": [{"id": "ai_task.one", "name": "One"}], "preferred": "ai_task.one"}
+
+    async def go(ai, *, picture=png, look=True, glass=GLASS, who=WHO, sees=True, **more):
+        said, pending = [], draft_look.looks(home).pending
+
+        def tell(event):
+            said.append(event)
+            if (asked := event.get("look")) is not None:
+                ai.code = asked["code"]
+                if picture is not None and (waiting := pending.get(asked["draft"])):
+                    waiting.future.set_result((picture(), []))
+
+        msg = {"wish": "lamp by the sofa", "width": 400, "language": "en", "look": look, **more}
+        if glass:
+            msg["glass"] = glass
+        with (
+            patch.object(draft, "_ask", ai),
+            patch.object(draft, "agents", return_value=known),
+            patch.object(draft_look, "can_see", return_value=sees),
+        ):
+            await draft.async_make(home, msg, None, tell, who)
+        return said
+
+    return go
+
+
+def patch_ops(text="Switch"):
+    return [{"op": "replace", "path": "/root/children/1/children/0/text", "value": text}]
+
+
+def good(code):
+    return {"code": code, "good": True}
+
+
+def change(ops=None, why="the key says what it does"):
+    return lambda code: {"code": code, "patch": ops or patch_ops(), "why": why}
+
+
+async def test_a_good_drawing_is_looked_at_and_left_as_it_is(looking, home):  # noqa: F811
+    ai = Looker(drawn(), good)
+    said = await looking(ai)
+    made = next(e["made"] for e in said if "made" in e)
+    assert made["looks"] is True and not any("improved" in e for e in said)
+    assert said[-1]["looked"] == {"screen": made["screen"], "rounds": 1, "improved": False}
+    assert ai.attachments[0]["media_content_id"].startswith(f"media-source://{DOMAIN}/")
+    assert ai.attachments[0]["media_content_type"] == "image/png"
+    assert "twice" in ai.asked[1] and "447 x 278" in ai.asked[1] and "Sofa lamp" in ai.asked[1]
+
+
+async def test_a_change_replaces_the_screen_and_a_step_back_leads_to_before_the_wish(looking, home):  # noqa: F811
+    said = await looking(Looker(drawn(), good))
+    first = next(e["made"]["screen"] for e in said if "made" in e)
+    again = await looking(Looker(drawn(), change(), good), draft=first)  # a wish on a drawing that has a step already
+    made = next(e["made"] for e in again if "made" in e)
+    improved = next(e["improved"] for e in again if "improved" in e)
+    assert improved["screen"] != made["screen"] and improved["why"] == "the key says what it does"
+    assert improved["keys"] == ["Switch"]  # the pressed thing that now reads another way is told
+    steps = home.data[draft.DRAFTS]._drafts[improved["screen"]]["steps"]
+    assert len(steps) == 2 and steps[0] == home.data[draft.DRAFTS]._drafts[first]["steps"][0]  # the machine's first answer is no step
+    key = tile_of(draft.build(home, steps[-1]["answer"], allowed(home), GLASS))["node"]["children"][1]
+    assert key["children"][0]["text"] == "Switch"
+    assert again[-1]["looked"] == {"screen": improved["screen"], "rounds": 2, "improved": True}
+
+
+async def test_it_is_asked_for_a_look_only_on_the_say_so_and_for_a_page(looking, home):  # noqa: F811
+    for kind, more in (("no look asked", {"look": False}), ("a card", {"glass": None}), ("no editor", {"who": None})):
+        said = await looking(Looker(drawn()), **more)
+        assert not any(e.get("made", {}).get("looks") for e in said), kind
+        assert not any(e.get("step") == "looking" for e in said), kind
+    said = await looking(Looker(drawn()), sees=False)  # an AI that takes no attachments
+    assert not any(e.get("step") == "looking" for e in said)
+
+
+async def test_a_picture_of_what_the_person_did_not_share_is_never_made(looking, home, ws):  # noqa: F811
+    first = (await looking(Looker(drawn(), good)))
+    screen = next(e["made"]["screen"] for e in first if "made" in e)
+    home.states.async_set("light.safe", "on", {"friendly_name": "Behind the safe", "supported_color_modes": ["brightness"]})
+    async_expose_entity(home, "conversation", "light.safe", False)  # connected by hand, not shared with the AI
+    client = await ws()
+    await client.send_json_auto_id({"type": f"{DOMAIN}/draft/connect", "draft": screen, "old": "light.sofa", "new": "light.safe"})
+    assert (await client.receive_json())["success"]
+    mine = next(d for d, v in home.data[draft.DRAFTS]._drafts.items() if len(v["steps"]) == 2)
+    ai = Looker(json.loads(json.dumps(drawn()).replace("light.sofa", "light.own_device_1")), good)
+    said = await looking(ai, draft=mine)
+    assert any("made" in e for e in said) and not any(e.get("step") == "looking" for e in said)
+    assert ai.attachments == [] and "Behind the safe" not in "".join(ai.asked)
+
+
+async def test_an_ai_that_does_not_echo_the_code_cannot_see_and_is_not_asked_again(looking, home):  # noqa: F811
+    ai = Looker(drawn(), lambda code: {"code": "ZZZZ", "patch": patch_ops()})
+    said = await looking(ai)
+    assert not any("improved" in e for e in said) and said[-1]["looked"]["improved"] is False
+    assert "ai_task.one" in draft_look.looks(home).blind
+    again = await looking(Looker(drawn()))
+    assert not any(e.get("step") == "looking" for e in again)  # no picture goes to an AI that did not read the first
+
+
+async def test_a_change_the_check_refuses_is_dropped_and_not_told_back(looking, home):  # noqa: F811
+    no_control = [{"op": "replace", "path": "/root/children/1/on/tap/emit", "value": "zzz_nowhere"}]
+    outside = [{"op": "replace", "path": "/controls/go/do", "value": "turn_off"}]
+    ai = Looker(drawn(), change(no_control), change(outside))
+    said = await looking(ai)
+    made = next(e["made"] for e in said if "made" in e)
+    assert not any("improved" in e for e in said)
+    assert said[-1]["looked"] == {"screen": made["screen"], "rounds": 2, "improved": False}
+    assert "zzz_nowhere" not in ai.asked[2] and "turn_off" not in ai.asked[2]  # no reason is sent back to teach a retry
+
+
+async def test_a_picture_that_is_not_the_size_asked_for_or_is_no_png_ends_the_look(looking, home):  # noqa: F811
+    for picture in (lambda: png(10, 10), lambda: b"GIF89a" + bytes(80), lambda: png(extra=draft_look.PNG_MOST)):
+        ai = Looker(drawn(), good)
+        said = await looking(ai, picture=picture)
+        assert said[-1]["looked"]["rounds"] == 0 and not ai.attachments
+
+
+async def test_no_picture_in_time_keeps_the_screen(looking, home):  # noqa: F811
+    with patch.object(draft_look, "PNG_S", 0.05):
+        said = await looking(Looker(drawn()), picture=None)
+    assert said[-1]["looked"]["rounds"] == 0 and any("made" in e for e in said)
+    assert draft_look.looks(home).pending == {}
+
+
+async def test_the_picture_file_is_private_and_gone_after_the_call(looking, home):  # noqa: F811
+    ai = Looker(drawn(), good)
+    await looking(ai)
+    (seen,) = ai.seen
+    assert seen["mode"] == 0o600 and not seen["path"].exists() and draft_look.looks(home).files == {}
+
+
+def test_a_patch_reaches_the_drawing_the_title_and_the_note_only():
+    given = drawn()
+    out = draft_look.apply_patch(given, [{"op": "replace", "path": "/title", "value": "Lamp"}, *patch_ops("Go")])
+    assert out["title"] == "Lamp" and out["root"]["children"][1]["children"][0]["text"] == "Go"
+    assert given["title"] == "Sofa" and given["root"]["children"][1]["children"][0]["text"] == "Toggle"  # a copy
+    out = draft_look.apply_patch(given, [{"op": "add", "path": "/root/children/-", "value": copy.deepcopy(LABEL)}])
+    assert len(out["root"]["children"]) == 3
+    out = draft_look.apply_patch(given, [{"op": "remove", "path": "/root/children/0"}])
+    assert len(out["root"]["children"]) == 1
+    for path in ("/inputs/level", "/controls/go/do", "/state", "/by_hand", "/root/../inputs", "/root/children/9/x", "title", ""):
+        with pytest.raises(ValueError):
+            draft_look.apply_patch(given, [{"op": "replace", "path": path, "value": 1}])
+    for ops in ([], "x", [{"op": "move", "path": "/title"}], [{"op": "replace", "path": "/title"}], patch_ops() * 25):
+        with pytest.raises(ValueError):
+            draft_look.apply_patch(given, ops)
+
+
+def test_a_picture_is_a_png_of_twice_the_glass_and_its_strip_and_nothing_more():
+    assert draft_look.png_checked(png(), GLASS)
+    for bad in (png(960, 640), png(959, 680), b"", png()[:20], bytes(33), png(extra=draft_look.PNG_MOST)):
+        assert not draft_look.png_checked(bad, GLASS)
+
+
+async def test_only_the_connection_that_asked_for_a_picture_can_answer_and_only_once(home, ws):  # noqa: F811
+    assert await async_setup_component(home, "media_source", {})
+    one, other = await ws(), await ws()
+    known = {"agents": [{"id": "ai_task.one", "name": "One"}], "preferred": "ai_task.one"}
+    ai = Looker(drawn(), good)
+    body = {"type": f"{DOMAIN}/draft/make", "wish": "lamp", "width": 400, "glass": GLASS, "look": True}
+
+    events, sent = [], {one: 1, other: 0}  # each client numbers its own messages from 1; `one` sent the drawing first
+
+    async def answer_with(client, draft_id, **more):
+        sent[client] += 1
+        mid = sent[client]
+        await client.send_json_auto_id(
+            {"type": f"{DOMAIN}/draft/look", "draft": draft_id, "round": 1, "png": base64.b64encode(png()).decode(), **more}
+        )
+        while (got := await client.receive_json())["id"] != mid or got["type"] != "result":
+            events.append(got)  # the events of the drawing come between
+        return got["error"]["code"] if "error" in got else got["success"]
+
+    answers = []
+    with (
+        patch.object(draft, "_ask", ai),
+        patch.object(draft, "agents", return_value=known),
+        patch.object(draft_look, "can_see", return_value=True),
+    ):
+        await one.send_json_auto_id(body)
+        while True:
+            event = events.pop(0) if events else await one.receive_json()
+            if event["type"] != "event":
+                continue
+            inner = event["event"]
+            if inner.get("step") == "looking":
+                look = inner["look"]
+                ai.code = look["code"]
+                answers.append(await answer_with(other, look["draft"]))  # another connection of the same administrator
+                answers.append(await answer_with(one, look["draft"], findings=[{"say": "a text is cut"}]))
+                answers.append(await answer_with(one, look["draft"]))  # a second answer to the one question
+            if "looked" in inner:
+                break
+    assert answers == ["not_asked", True, "not_asked"] and ai.attachments
+    assert "a text is cut" in ai.asked[1]
+
+
+async def test_a_picture_from_a_read_only_user_is_refused(home, ws, hass_read_only_access_token):  # noqa: F811
+    client = await ws(access_token=hass_read_only_access_token)
+    await client.send_json_auto_id({"type": f"{DOMAIN}/draft/look", "draft": "d" + "1" * 16, "round": 1, "png": ""})
+    assert (await client.receive_json())["error"]["code"] == "unauthorized"
+
+
+async def test_the_media_source_hands_over_only_a_picture_made_for_a_call_and_browses_empty(home):  # noqa: F811
+    assert await async_setup_component(home, "media_source", {})
+    state = draft_look.looks(home)
+    with pytest.raises(media_source.Unresolvable):
+        await media_source.async_resolve_media(home, f"media-source://{DOMAIN}/nope", None)
+    async with draft_look.Picture(home, png()) as item:
+        got = await media_source.async_resolve_media(home, item["media_content_id"], None)
+        assert got.mime_type == "image/png" and got.path.read_bytes() == png() and got.url.startswith("/")
+    with pytest.raises(media_source.Unresolvable):
+        await media_source.async_resolve_media(home, item["media_content_id"], None)
+    root = await media_source.async_browse_media(home, f"media-source://{DOMAIN}")
+    assert root.children == [] and state.files == {}
