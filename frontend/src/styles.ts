@@ -470,6 +470,18 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .cell svg { width: 40%; max-width: 24px; height: auto; aspect-ratio: 1; fill: currentColor; }
 .cell.more { position: static; border: 1px dashed var(--divider-color); min-height: 40px; padding: 0 16px 0 12px; border-radius: 20px; color: var(--primary-color); display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 14px; }
 .cell.more svg { width: 20px; }
+.cell.more.ai.first { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color); }
+.addrow { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; padding: 6px 12px 0; }
+.ailine { display: grid; gap: 8px; width: min(100%, 640px); margin: 0 auto; padding: 4px 16px 6px; box-sizing: border-box; }
+.ailine .row { display: flex; gap: 8px; align-items: center; }
+.ailine .row > svg { flex: none; color: var(--primary-color); width: 22px; }
+.ailine input[type="text"] { flex: 1; min-width: 0; height: 44px; border: 1px solid var(--divider-color); border-radius: 22px; padding: 0 16px; background: var(--card-background-color); color: var(--primary-text-color); font: inherit; }
+.ailine input[type="text"]:focus { border-color: var(--primary-color); outline: none; box-shadow: 0 0 0 1px var(--primary-color); }
+.ailine select { max-width: 30%; height: 44px; }
+.ailine .btn { min-height: 44px; flex: none; }
+.own-ai { margin: 4px 0 0; font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+.own-ai .btn { min-height: 44px; padding: 0 8px; }
+.ailine .alert.draft { align-items: center; flex-wrap: wrap; background: var(--df-sel); }
 .cell.more:hover { border-color: var(--primary-color); }
 .ghost { position: fixed; z-index: 50; pointer-events: none; background: var(--card-background-color); border: 2px solid var(--primary-color); border-radius: 12px; padding: 8px 12px; display: flex; align-items: center; gap: 10px; box-shadow: var(--df-shadow); font-weight: 500; opacity: .96; transform: translate(-50%, -120%); white-space: nowrap; }
 .ghost .gsz { font-size: 12px; color: var(--secondary-text-color); font-weight: 400; }

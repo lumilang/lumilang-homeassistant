@@ -19,6 +19,7 @@ import { Menu } from "../ui/Menu";
 import { MenuButton } from "../ui/MenuButton";
 import { useSubscription } from "../util";
 import { AiSheet, withDraft } from "./AiSheet";
+import { AI_LINE, AiLine } from "./AiLine";
 import { AssistHistory } from "./AssistHistory";
 import { LinkSheet } from "./LinkSheet";
 import { Canvas, type CanvasApi, type DropTarget } from "./Canvas";
@@ -164,6 +165,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const [themes, setThemes, themesRef] = useLive<CustomTheme[]>([]);
   const [studio, setStudio] = useState(false);
   const [link, setLink] = useState(false);
+  // What the AI line last answered, as the design reads once it is in: the line asks to keep or undo while it still does.
+  const [drafted, setDrafted] = useState<string | null>(null);
   const [assist, setAssist] = useState(false);
   const [ai, setAi] = useState(() => { try { const on = sessionStorage.getItem(aiKey(designId)) === "1"; sessionStorage.removeItem(aiKey(designId)); return on; } catch { return false; } });
   // The edge of the glass a drag is held at (HA-60): after a moment there, the page turns under the tile.
@@ -1116,6 +1119,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             onTileKey={onTileKey}
             onCell={(at, anchor, cell) => setPick({ anchor, at: { page, i: at, cell: free ? cell : undefined } })}
             onMore={(anchor) => setPick({ anchor, at: { page, i: design.pages[page]?.tiles.length ?? 0 } })}
+            onAi={() => { if (narrow) setMtab("screen"); (root.current?.querySelector(`#${AI_LINE}`) as HTMLElement | null)?.focus(); }}
+            aiFirst={!design.pages.some((p) => p.tiles.length)}
             onNoTiles={setNoTiles}
             pan={mode === "edit" ? { prev: atScreen > 0, next: atScreen < screens.length - 1, turn } : null}
             edgeLit={edgeLit}
@@ -1124,6 +1129,19 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             <div style={{ textAlign: "center", paddingBottom: 6 }}>
               <button class="btn out" onClick={() => setMtab("tile")}><Icon name="pencil" />{t("editor.edit_tile", { name: nameOf(selTile) })}</button>
             </div>
+          )}
+          {mode === "edit" && (
+            <AiLine name={design.name} board={board} drafted={drafted !== null && drafted === ops.serialize(design)}
+              onDraft={(pages) => {
+                const fn = (d: Design): Design => ({ ...d, pages: withDraft(d.pages, pages, false, hass.states) });
+                const added = design.pages.some((p) => p.tiles.length);
+                edit(fn, t(added ? "ai.added" : "ai.drafted"));
+                setDrafted(ops.serialize(fn(design)));
+                setPage(added ? design.pages.length : 0); setSub(0); setSel(null);
+              }}
+              onKeep={() => setDrafted(null)}
+              onUndo={() => { setDrafted(null); undo(); }}
+              onOwn={api.linkStatus ? () => navigate("/ai") : undefined} />
           )}
           <div class="under">
             <div class="seg" role="group" aria-label={t("editor.mode")}>

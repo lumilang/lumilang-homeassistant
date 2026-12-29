@@ -74,11 +74,12 @@ export function Palette(p: PaletteProps) {
   // Groups: the design's room first, then each area, then scripts, scenes, and everything else.
   const groups: { key: string; title: string; items: PaletteItem[] }[] = [];
   const byArea = new Map<string, PaletteItem[]>();
-  const scripts: PaletteItem[] = [], scenes: PaletteItem[] = [], other: PaletteItem[] = [];
+  const scripts: PaletteItem[] = [], scenes: PaletteItem[] = [], cameras: PaletteItem[] = [], other: PaletteItem[] = [];
   for (const i of shown) {
     if (i.domain === "script") scripts.push(i);
     else if (i.domain === "scene") scenes.push(i);
     else if (i.area && areas[i.area]) byArea.set(i.area, [...(byArea.get(i.area) ?? []), i]);
+    else if (i.domain === "camera") cameras.push(i); // one with no room is found as a camera, not among what has none
     else other.push(i);
   }
   const areaKeys = [...byArea.keys()].sort((a, b) => (a === p.areaFirst ? -1 : b === p.areaFirst ? 1 : areas[a].name.localeCompare(areas[b].name)));
@@ -88,6 +89,7 @@ export function Palette(p: PaletteProps) {
     for (const a of areaKeys) groups.push({ key: a, title: areas[a].name, items: byArea.get(a)! });
     if (scripts.length) groups.push({ key: "scripts", title: t("editor.group.scripts"), items: scripts });
     if (scenes.length) groups.push({ key: "scenes", title: t("editor.group.scenes"), items: scenes });
+    if (cameras.length) groups.push({ key: "cameras", title: t("editor.group.cameras"), items: cameras });
     if (other.length) groups.push({ key: "other", title: t("editor.group.other"), items: other });
   }
   const firstKey = p.areaFirst && byArea.has(p.areaFirst) ? p.areaFirst : groups[0]?.key;

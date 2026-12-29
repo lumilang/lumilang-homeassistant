@@ -104,6 +104,9 @@ export interface CanvasProps {
   onTileKey: (index: number, e: KeyboardEvent) => void;
   /** A "+" cell: the position in the page's order a new tile takes, and the cell itself ([column, row]). */
   onCell: (at: number, anchor: DOMRect, cell: [number, number]) => void;
+  /** "Add with AI" beside "Add a device": it takes the person to the AI line; `aiFirst`: the design is empty, so it leads. */
+  onAi?: () => void;
+  aiFirst?: boolean;
   /** A full page's "+" beside the glass: one more tile at the end of the page. */
   onMore?: (anchor: DOMRect) => void;
   /** The renderer drew tiles but its tree dump named none: nothing on the glass can be hit, and the editor says so. */
@@ -189,7 +192,7 @@ export function Canvas(p: CanvasProps) {
     : p.blank ? (trailing ? [{ col: 0, row: 0, b: tileBox(g, { col: 0, row: 0, span: 1, rows: 1 }) }] : [])
     : [...(shown?.cells ?? [])].map(([k, b]) => { const [col, row] = k.split(",").map(Number); return { col, row, b }; });
   // A page with no free cell still takes one more tile (it continues on the next screen): a "+" beside the glass.
-  const more = p.mode === "edit" && !trailing && !cells.length && pageTiles.length > 0 && p.onMore;
+  const more = p.mode === "edit" && !!p.onMore && (!trailing || p.blank) && (p.blank || pageTiles.length > 0 || !!p.aiFirst);
   // A scroller has one "+", after its last tile.
   const insertOf = (cell: { col: number; row: number }) => (trailing ? 0 : scrolls ? pageLen : insertAt(laid, p.firstIndex, pageLen, cell));
   // Hit testing for drags: a free cell under the pointer, else the insertion point between tiles (order is what is
@@ -391,10 +394,14 @@ export function Canvas(p: CanvasProps) {
         })}
       </Glass>
       {more && (
-        <button class="cell more" title={t("editor.add_more")}
-          onClick={(e) => p.onMore!((e.currentTarget as HTMLElement).getBoundingClientRect())}>
-          <Icon name="plus" /><span>{t("editor.add_more_short")}</span>
-        </button>
+        <div class="addrow">
+          {p.aiFirst && p.onAi && <button class="cell more ai first" onClick={p.onAi}><Icon name="creation" /><span>{t("ailine.add")}</span></button>}
+          <button class="cell more" title={t("editor.add_more")}
+            onClick={(e) => p.onMore!((e.currentTarget as HTMLElement).getBoundingClientRect())}>
+            <Icon name="plus" /><span>{t("editor.add_more_short")}</span>
+          </button>
+          {!p.aiFirst && p.onAi && <button class="cell more ai" onClick={p.onAi}><Icon name="creation" /><span>{t("ailine.add")}</span></button>}
+        </div>
       )}
     </div>
   );

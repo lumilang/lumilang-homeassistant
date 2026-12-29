@@ -122,38 +122,64 @@ export function draftOf(answer: string, states: Record<string, unknown>): Page[]
   return null;
 }
 
-export function AiSheet({ name, board, filled, onDraft, onClose, onLink }: { name: string; board: Board; /** The design has tiles of its own: the person says where the draft goes. */ filled?: boolean; onDraft: (pages: Page[], replace: boolean) => void; onClose: () => void; onLink?: () => void }) {
-  const { hass, t } = useApp();
+/** The person's own conversation agents (HA's own answers intents, not designs); null until listed. */
+export function useAgents() {
+  const { hass } = useApp();
   const [agents, setAgents] = useState<Agent[] | null>(null);
   const [agent, setAgent] = useState("");
-  const [text, setText] = useState("");
-  const [replace, setReplace] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState<string | null>(null);
   useEffect(() => {
     hass.callWS<{ agents: Agent[] }>({ type: "conversation/agent/list", language: hass.language })
       .then((r) => {
-        // HA's own agent answers intents, not designs: the person's own (an LLM with LumiLang's API) first.
-        const own = (r?.agents ?? []).filter((a) => a.id !== "conversation.home_assistant" && a.id !== "homeassistant");
+        const own = (r?.agents ?? []).filter((x) => x.id !== "conversation.home_assistant" && x.id !== "homeassistant");
         setAgents(own);
         setAgent(own[0]?.id ?? "");
       })
       .catch(() => setAgents([]));
   }, []);
-  const ask = async () => {
+  return { agents, agent, setAgent };
+}
+
+/** One wish to the agent: a draft's pages, or the words to tell the person. Nothing else is sent or kept. @req HA-173 */
+export function useAsk(name: string, board: Board, agent: string) {
+  const { hass, t } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+  const ask = async (what: string): Promise<Page[] | null> => {
     setBusy(true);
     setSaid(null);
-    const prompt = `${t("ai.prompt", { name, w: String(board.w), h: String(board.h), what: text.trim() })} ${EXAMPLE}`;
+    const prompt = `${t("ai.prompt", { name, w: String(board.w), h: String(board.h), what: what.trim() })} ${EXAMPLE}`;
     try {
       const r = await hass.callWS<{ response?: { speech?: { plain?: { speech?: string } } } }>({ type: "conversation/process", text: prompt, agent_id: agent, language: hass.language });
       const answer = r?.response?.speech?.plain?.speech ?? "";
       const pages = draftOf(answer, hass.states);
-      if (pages) { onDraft(pages, replace); onClose(); return; }
-      setSaid(t("ai.no_draft", { answer: answer.slice(0, 300) || "…" }));
+      if (!pages) setSaid(t("ai.no_draft", { answer: answer.slice(0, 300) || "…" }));
+      return pages;
     } catch (e) {
       setSaid(t("ai.failed", { reason: (await apiError(hass, e)).message }));
+      return null;
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
+  };
+  return { ask, busy, said, clear: () => setSaid(null) };
+}
+
+/** One quiet line: the person's own assistant (Claude Code, ChatGPT) through MCP, offered whether or not Home Assistant
+ * has an AI. Where one is already connected it will lead to the start prompt of the design (the hand-off, not built). */
+export function OwnAi({ onOpen }: { onOpen: () => void }) {
+  const { t } = useApp();
+  return <p class="muted own-ai"><span>{t("ai.own_ask")}</span> <button type="button" class="btn text" onClick={onOpen}>{t("ai.own_connect")}</button></p>;
+}
+
+export function AiSheet({ name, board, filled, onDraft, onClose, onLink }: { name: string; board: Board; /** The design has tiles of its own: the person says where the draft goes. */ filled?: boolean; onDraft: (pages: Page[], replace: boolean) => void; onClose: () => void; onLink?: () => void }) {
+  const { t } = useApp();
+  const { agents, agent, setAgent } = useAgents();
+  const [text, setText] = useState("");
+  const [replace, setReplace] = useState(false);
+  const { ask: wish, busy, said } = useAsk(name, board, agent);
+  const ask = async () => {
+    const pages = await wish(text);
+    if (pages) { onDraft(pages, replace); onClose(); }
   };
   const none = agents !== null && agents.length === 0;
   return (
@@ -195,6 +221,7 @@ export function AiSheet({ name, board, filled, onDraft, onClose, onLink }: { nam
               ))}
             </div>
           )}
+          {onLink && <OwnAi onOpen={onLink} />}
         </>
       )}
       {said && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span></div>}

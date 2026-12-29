@@ -10,6 +10,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - The game on the *Design with AI (MCP)* page is now *Scarf Hare*: a tap jumps a snow hare over stumps, boulders and firs.
 
 ### Added
+- The AI is in the design editor: a line under the design to tell it what to add, *Add with AI* beside *Add a device*
+  (first on an empty design), and its answer as a draft to keep or undo. Without an AI set up it says how to get one
+  (HA-173).
 - *Designs* has *Design with AI (MCP)* at the top; its page says how to connect your assistant and what it can then do (HA-167).
 - *Designs* shows your LumiLang account at the top, beside the actions: connect it with one press, or see who is signed in and unlink (HA-163). *Store* sits in the page header, beside *Settings*.
 - The store has *Preview on*, to draw every design on one board (HA-164).
