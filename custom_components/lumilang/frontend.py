@@ -33,11 +33,11 @@ from .const import CONF_ASK_SIZE, CONF_DISPLAY, CONF_TRANSPORT, DOMAIN, TRANSPOR
 from .messages import send_translated
 from .virtual import BUS
 
-VIRTUAL_FW = "0.1.3+4a74cc97.fd362b4"  # the shipped bundle.json names it (vp_pin_check.py)
-VIRTUAL_SHA256 = "d699ab22118595ae00f2dca1e368436f4fb6b7fd710388a26ce838aa7eea2d8c"
+VIRTUAL_FW = "0.1.3+pictures.133cc8c"  # the shipped bundle.json names it (vp_pin_check.py)
+VIRTUAL_SHA256 = "666827fa23e39dd20bc9a9f76e3ce31c5deeb8154e34a7590bc78608b54fe089"
 TGZ = Path(__file__).parent / "vendor" / "virtual-panel.tgz"
 FW = re.compile(r"[0-9A-Za-z][0-9A-Za-z.+-]{0,30}")  # mkwebsim.py's, never "." or "..": a board's fw names a folder
-FILES = ("render.wasm", "wasi.js", "panel.js", "bundle.json", "LICENSES")
+FILES = ("render.wasm", "wasi.js", "contexts.js", "pictures.js", "panel.js", "bundle.json", "LICENSES")
 # The GPU drawing modes (display-fleet WEB-109): a bundle carries all of them or none; its glass then offers a switch.
 GPU_FILES = (
     "render.list.wasm",

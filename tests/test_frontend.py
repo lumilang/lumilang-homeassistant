@@ -31,7 +31,7 @@ TEXT = Path(frontend.HERE / "text.json")
 
 def tarball(fw: str, gpu: tuple[str, ...] = (), **override: bytes) -> bytes:
     """What mkwebsim.py --bundle packs: FILES (and `gpu`, of GPU_FILES), and bundle.json naming each one's sha256."""
-    files = {"render.wasm": b"\0asm" + fw.encode(), "wasi.js": b"w", "panel.js": b"p", "LICENSES": b"l"}
+    files = {"render.wasm": b"\0asm" + fw.encode(), "wasi.js": b"w", "contexts.js": b"c", "pictures.js": b"i", "panel.js": b"p", "LICENSES": b"l"}
     files |= {name: name.encode() for name in gpu}
     meta = {"fw": fw, "files": {n: {"sha256": hashlib.sha256(b).hexdigest()} for n, b in files.items()}}
     files = {**files, "bundle.json": json.dumps(meta).encode(), **override}
