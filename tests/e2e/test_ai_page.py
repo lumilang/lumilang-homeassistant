@@ -281,7 +281,7 @@ def _words(language: str) -> dict[str, str]:
     return json.loads((Path(__file__).parents[2] / "frontend" / "src" / "i18n" / f"{language}.json").read_text("utf-8"))
 
 
-def _age(stack, ha, keep_only: set[str] | None = None, drop: set[str] = frozenset()) -> None:  # noqa: B006
+def _age(stack, ha, keep_only: set[str] | None = None, drop: set[str] = frozenset()) -> None:
     """The week that passed: every draft written a long time ago (and `drop` gone), through a restart of Home Assistant,
     then a dashboard saved, which is what makes the integration sweep its drafts. HA writes its stores a moment after a
     change, so the file is edited once it is quiet."""
@@ -303,8 +303,8 @@ def _drafts_now(stack) -> set[str]:
     return set(json.loads(stack.read(DRAFTS))["data"])
 
 
-def test_the_page_can_be_changed_after_the_week_a_draft_is_kept_and_after_its_saved_screen_is_deleted(  # noqa: F811
-    stack, ha, agent, saved, mine, chrome
+def test_the_page_can_be_changed_after_the_week_a_draft_is_kept_and_after_its_saved_screen_is_deleted(
+    stack, ha, agent, saved, mine, chrome  # noqa: F811
 ):
     page = _home(chrome, stack, f"/lumilang/design/{mine}")
     try:

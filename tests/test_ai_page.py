@@ -7,6 +7,7 @@ import sys
 import types
 from unittest.mock import patch
 
+from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
 import pytest
 import voluptuous as vol
 
@@ -14,8 +15,6 @@ from custom_components.lumilang import draft
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.designs import DESIGNS, FORMAT, migrate
 from custom_components.lumilang.spec import SPEC_SCHEMA, compile_spec
-
-from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
 
 from .test_draft import Ai, answer, asking, dashboard, home, ws  # noqa: F401
 from .test_spec import CTX, SIZES
@@ -63,7 +62,10 @@ async def test_a_design_keeps_made_and_one_without_it_is_as_before(hass, home): 
     made = await store.async_create(
         {"name": "Made", "spec": {"pages": [{"tiles": ["light.sofa"]}, {"tiles": [drawn]}]}}
     )
-    assert (plain["format"], made["format"]) == (3, 4)  # a design with no AI drawing stays where an older release opens it
+    assert (plain["format"], made["format"]) == (
+        3,
+        4,
+    )  # a design with no AI drawing stays where an older release opens it
     again = await store.async_update(made["id"], {"name": "Made 2"}, made["rev"])
     assert again["spec"]["pages"][1]["tiles"][0]["made"] == drawn["made"]
     assert "made" not in json.dumps(plain["spec"])
@@ -87,19 +89,23 @@ def test_every_older_design_is_taken_to_format_3_and_one_with_an_ai_drawing_to_4
 async def test_a_design_goes_back_to_format_3_when_its_last_ai_drawing_is_taken_out(hass, home):  # noqa: F811
     store = home.data[DESIGNS]
     drawn = {"tile": "lumilang", "node": {"type": "label", "text": "x"}, "made": {"draft": "d" + "b" * 16}}
-    made = await store.async_create({"name": "Made", "spec": {"pages": [{"tiles": ["light.sofa"]}, {"tiles": [drawn]}]}})
+    made = await store.async_create(
+        {"name": "Made", "spec": {"pages": [{"tiles": ["light.sofa"]}, {"tiles": [drawn]}]}}
+    )
     assert made["format"] == 4
     plain = await store.async_update(made["id"], {"spec": {"pages": [{"tiles": ["light.sofa"]}]}}, made["rev"])
     assert plain["format"] == 3
 
 
 def _made_from(screen):
-    return {"pages": [{"tiles": [{"tile": "lumilang", "node": {"type": "label", "text": "x"}, "made": {"draft": screen}}]}]}
+    return {
+        "pages": [{"tiles": [{"tile": "lumilang", "node": {"type": "label", "text": "x"}, "made": {"draft": screen}}]}]
+    }
 
 
 async def test_the_history_a_design_points_to_is_not_purged_after_a_week(home, asking):  # noqa: F811
-    """After the first change the page points to an unkept draft; a week later the purge dropped it, and "Change with AI"
-    drew an unrelated screen in its place."""
+    """After the first change the page points to an unkept draft; a week later the purge dropped it, and
+    "Change with AI" drew an unrelated screen in its place."""
     drafts = home.data[draft.DRAFTS]
     first = (await asking(Ai(answer(title="Reading nook"))))[-1]["made"]["screen"]
     changed = (await asking(Ai(answer(title="Bigger page")), "bigger", draft=first))[-1]["made"]["screen"]
@@ -144,7 +150,7 @@ async def test_change_with_ai_on_a_drawing_whose_history_is_gone_draws_nothing(h
 
 
 async def test_a_wish_that_unlocks_or_opens_is_refused_at_once_and_says_so(home, asking):  # noqa: F811
-    """Even where the person shares the lock or the garage with the assistant, a drawn screen never unlocks or opens them."""
+    """Even where the lock or the garage is shared with the assistant, a drawn screen never unlocks or opens them."""
     st = home.states.async_set
     st("lock.front", "locked", {"friendly_name": "Front lock"})
     st("cover.garage", "closed", {"friendly_name": "Garage door", "device_class": "garage", "supported_features": 15})
@@ -161,10 +167,16 @@ async def test_a_wish_that_unlocks_or_opens_is_refused_at_once_and_says_so(home,
         with pytest.raises(draft.Failed) as err:
             await asking(ai, "open it", draft=screen)
         assert err.value.key == "ai_unsafe" and len(ai.asked) == 1  # not sent back for a second try
-    ok = await asking(Ai(answer(controls={"go": {"entity": "cover.blind", "do": "open"}})), "open the blind", draft=screen)
+    ok = await asking(
+        Ai(answer(controls={"go": {"entity": "cover.blind", "do": "open"}})), "open the blind", draft=screen
+    )
     assert ok[-1]["made"]["screen"] != screen
     with pytest.raises(draft.Failed) as err:
-        await asking(Ai(answer(children=[{"type": "device", "entity": "cover.garage", "size": "main"}])), "with the garage", draft=screen)
+        await asking(
+            Ai(answer(children=[{"type": "device", "entity": "cover.garage", "size": "main"}])),
+            "with the garage",
+            draft=screen,
+        )
     assert err.value.key == "ai_unsafe"
 
 

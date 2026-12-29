@@ -11,7 +11,7 @@ from homeassistant.setup import async_setup_component
 import pytest
 
 from custom_components.lumilang.const import DOMAIN
-from custom_components.lumilang.designs import DESIGNS, BASE_FORMAT, FORMAT, DesignStore, bind, migrate
+from custom_components.lumilang.designs import BASE_FORMAT, DESIGNS, FORMAT, DesignStore, bind, migrate
 
 KEY = f"{DOMAIN}.designs"
 # A designs store as the release before HA-5 wrote it: no `format`, tiles by entity id alone.

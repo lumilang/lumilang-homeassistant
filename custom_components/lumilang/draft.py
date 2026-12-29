@@ -943,7 +943,9 @@ class Drafts:
         await self._load()
         draft = self._drafts.get(draft_id)
         # One that was kept is its screen's: once that is deleted, it is too, unless a design has a page made from it.
-        gone = draft and draft.get("kept") and draft_id not in self.hass.data[DESIGNS] and draft_id not in self.pointed()
+        gone = (
+            draft and draft.get("kept") and draft_id not in self.hass.data[DESIGNS] and draft_id not in self.pointed()
+        )
         return None if gone else draft
 
     def pointed(self) -> set[str]:
@@ -1277,7 +1279,9 @@ async def async_make(hass: HomeAssistant, msg: dict[str, Any], context: Any, sai
         raise Failed("ai_none")
     began, again = time.monotonic(), bool(msg.get("faults"))
     draft = await drafts.async_get(msg["draft"]) if "draft" in msg else None
-    if "draft" in msg and draft is None:  # no history to go on from: drawing another screen would take the place of this
+    if (
+        "draft" in msg and draft is None
+    ):  # no history to go on from: drawing another screen would take the place of this
         raise Failed("ai_gone")
     card = drafts.as_it_is(msg["draft"]) if draft else None
     faults = told(msg["faults"], card) if again else None

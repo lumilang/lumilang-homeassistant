@@ -491,7 +491,7 @@ def _to_4(design: dict[str, Any], uid_of: Callable, resolve: Callable) -> None:
 
 
 def format_of(spec: dict[str, Any]) -> int:
-    """The format a design with this spec is stored in: 4 where a tile says which AI-drawn screen it came from, else 3."""
+    """The format a design with this spec is stored in: 4 where a tile names its AI-drawn screen (`made`), else 3."""
     made = any("made" in t for p in pages_of(spec) for t in p.get("tiles") or [] if isinstance(t, dict))
     return FORMAT if made else BASE_FORMAT
 
