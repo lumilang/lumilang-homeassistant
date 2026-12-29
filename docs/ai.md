@@ -39,7 +39,8 @@ page to choose a model.
 Home Assistant 2026.12.4 makes its Anthropic agent with *Claude Haiku 5.5*, effort *Low* and at most 3,000 output
 tokens, and with *Recommended model settings* on none of it can be changed. The limit counts thinking too. When an
 answer needs more, Home Assistant stops with "Claude reached the output token limit before completing the response."
-Make a second agent only for LumiLang and leave the first one as it is. Every name below is as Home Assistant 2026.12.4
+Make a second agent only for LumiLang and leave the first one as it is: Opus costs about 40 times Haiku per token
+(list prices, $4 against $0.10 input), so keep the cheap default for voice control and everyday chat. Every name below is as Home Assistant 2026.12.4
 shows it in English (German: [ai.de.md](ai.de.md)); the pictures are from a real run with made-up devices.
 
 1. Open *Settings → Devices & services* and the tile **Anthropic**.
@@ -106,13 +107,7 @@ list prices: $0.02 to $0.04 with Opus 5.5, under a cent with Haiku 5.5, one run 
 LumiLang document written by an assistant through LumiLang's MCP server (*Connect your AI to Home Assistant* on
 lumilang.ai) is bigger: three real Opus 5.5 designs at low effort in Claude Code cost $0.35, $0.22 and $0.23 at list
 prices (mean $0.27; 121,070 to 228,615 input tokens, 3,101 to 4,486 output; Sonnet 5.5 one design $0.19, Haiku 5.5
-$0.016). Through a Claude plan nothing is billed per design: the fee covers it, within the plan's usage limits
-(Anthropic publishes no token counts for them). So a plan is **not** cheaper for a light user: 5 *Ask AI* designs a month
-cost about $0.10 by key, the plan costs $20. It is free to you if you pay for the plan anyway. By the table's
-arithmetic it is cheaper than a key above about 75 free documents a month (at $0.27, Pro $20) or about 1,000 *Ask AI*
-designs (at $0.02). For a plan to be worth 20 times its fee in API prices you need about 1,490 free documents a month on
-Pro ($400), about 7,450 on Max ($2,000); whether the usage limits allow that is not published, so we do not promise it.
-Prices change; check the page.
+$0.016).
 
 Then ask, e.g. "make the kitchen panel a screen with the four lights" or "show my energy flow on the living room
 panel". Your key stays in that integration; LumiLang stores none.
@@ -130,3 +125,15 @@ so those must be exposed too. A room screen (`area`) leaves out the room's unexp
 recompile, and `apply_screen` lists what it skipped. `apply_screen` replaces the panel's screen at once, as Assist's
 own tools act; `revert_screen` or the panel's *Revert last AI change* button puts back the screen it replaced (one
 step, kept across restarts).
+
+## Use your own subscription instead
+
+If you have a Claude plan, an assistant that can add an MCP server (a connector) can design through LumiLang's MCP server
+and no API key is used. How to start: [Connect your AI to Home Assistant](https://lumilang.ai/home-assistant/ai/).
+When is it cheaper? Through a Claude plan nothing is billed per design: the fee covers it, within the plan's usage limits
+(Anthropic publishes no token counts for them). So a plan is **not** cheaper for a light user: 5 *Ask AI* designs a month
+cost about $0.10 by key, the plan costs $20. It is free to you if you pay for the plan anyway. By the table's
+arithmetic it is cheaper than a key above about 75 free documents a month (at $0.27, Pro $20) or about 1,000 *Ask AI*
+designs (at $0.02). For a plan to be worth 20 times its fee in API prices you need about 1,490 free documents a month on
+Pro ($400), about 7,450 on Max ($2,000); whether the usage limits allow that is not published, so we do not promise it.
+Prices change; check the page.

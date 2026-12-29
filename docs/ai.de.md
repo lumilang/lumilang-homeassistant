@@ -110,7 +110,13 @@ Home Assistant zu Listenpreisen kosten: 0,02 bis 0,04 $ mit Opus 5.5, unter eine
 sind Kachel-Bildschirme. Ein freies LumiLang-Dokument, das ein Assistent über den MCP-Server von LumiLang schreibt
 (*Deine KI mit Home Assistant verbinden* auf lumilang.ai), ist größer: Drei echte Opus-5.5-Designs mit niedrigem
 Aufwand in Claude Code kosteten zu Listenpreisen 0,35 $, 0,22 $ und 0,23 $ (Mittel 0,27 $; 121.070 bis 228.615
-Eingabe-Tokens, 3.101 bis 4.486 Ausgabe; Sonnet 5.5 ein Design 0,19 $, Haiku 5.5 0,016 $). Über einen Claude-Tarif wird
+Eingabe-Tokens, 3.101 bis 4.486 Ausgabe; Sonnet 5.5 ein Design 0,19 $, Haiku 5.5 0,016 $).
+
+## Stattdessen deinen eigenen Tarif nutzen
+
+Mit einem Claude-Tarif kann ein Assistent, der einen MCP-Server (einen Konnektor) hinzufügen kann, über den MCP-Server
+von LumiLang Designs machen; ein API-Schlüssel ist dann nicht nötig. So fängst du an:
+[Deine KI mit Home Assistant verbinden](https://lumilang.ai/de/home-assistant/ai/). Wann ist das billiger? Über einen Claude-Tarif wird
 kein einzelnes Design berechnet: Die Gebühr deckt es ab, im Rahmen der Nutzungsgrenzen des Tarifs (Anthropic
 veröffentlicht dafür keine Token-Zahlen). Ein Tarif ist für Wenignutzer also **nicht** billiger: 5 *KI-fragen*-Designs
 im Monat kosten mit Schlüssel etwa 0,10 $, der Tarif kostet 20 $. Er kostet nichts extra, wenn du ihn ohnehin zahlst. Nach
