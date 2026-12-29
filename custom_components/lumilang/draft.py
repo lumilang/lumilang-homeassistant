@@ -1192,7 +1192,9 @@ def agents(hass: HomeAssistant) -> dict[str, Any]:
 
 
 SECRET = re.compile(
-    r"(sk-[\w-]{6,}|Bearer\s+\S+|(?i:api[-_ ]?key|token|authorization)\W{0,3}[\w.-]{8,}|[A-Za-z0-9_-]{32,})"
+    r"(sk-[\w-]{6,}|(?i:bearer|basic)\s+\S+|"
+    r"(?i:api[-_ ]?key|access[-_ ]?token|token|authorization|secret|password)[\W]{0,8}[\w.+/=-]{8,}|"
+    r"[A-Za-z0-9_-]{32,})"
 )
 
 
@@ -1213,7 +1215,7 @@ async def _ask(hass: HomeAssistant, agent: str, instructions: str, context: Any)
             )
     except TimeoutError as err:
         raise Failed("ai_slow") from err
-    except HomeAssistantError as err:
+    except Exception as err:  # noqa: BLE001 - whatever the provider's integration raises, the person gets the same sentence
         # The provider's own words (a status, an error body) are for the log; the person gets one plain sentence.
         _LOGGER.warning("the AI %s did not answer: %s", agent, _without_secrets(str(err))[:300])
         raise Failed("ai_failed") from err

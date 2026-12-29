@@ -14,7 +14,7 @@ from .test_draft import home, ws  # noqa: F401 - fixtures: a made-up home with d
 
 def ai_task(generate):
     """Home Assistant's `ai_task` as draft.py imports it, with `generate` as its function. The unit environment cannot
-    import the real component (its `conversation` needs hassil); the real function is called by tests/ai_e2e on every
+    import the real component (its `conversation` needs hassil); the real function is called by the browser suite on every
     version it covers, in a real Home Assistant each."""
     return patch.dict(sys.modules, {"homeassistant.components.ai_task": SimpleNamespace(async_generate_data=generate)})
 
@@ -79,3 +79,28 @@ def test_every_failure_has_a_plain_sentence_in_both_languages():
             sentence = text[lang][key]
             assert "{" not in sentence and sentence.rstrip().endswith((".", "?")), (lang, key, sentence)
         assert "Settings" in text["en"]["ai_failed"] and "Einstellungen" in text["de"]["ai_failed"]  # the next step
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"api_key": "abcdefgh1234"}',
+        "Authorization: Basic dXNlcjpwYXNzd29yZA==",
+        "header bearer abcdefghij",
+        '{"access_token":"abcdefgh1234"}',
+        "key 0123456789abcdef0123456789abcdef",
+        "password=hunter2hunter2",
+    ],
+)
+def test_every_secret_shape_is_taken_out_of_the_log(text):
+    out = draft._without_secrets(text)
+    assert "abcdefgh" not in out and "dXNlcjpw" not in out and "0123456789abcdef" not in out and "hunter2" not in out
+
+
+async def test_any_other_exception_of_the_provider_is_the_same_sentence_and_logs_no_secret(home, caplog):
+    async def generate(hass, **_):
+        raise ValueError('{"api_key": "abcdefgh1234"}')
+
+    with ai_task(generate), caplog.at_level("WARNING"), pytest.raises(draft.Failed) as raised:
+        await draft._ask(home, "ai_task.claude", "make", None)  # noqa: F811
+    assert raised.value.key == "ai_failed" and "abcdefgh1234" not in caplog.text

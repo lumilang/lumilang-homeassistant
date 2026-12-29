@@ -89,7 +89,7 @@ def report() -> dict[str, list[str]]:
     bad: set[str] = set()
     for path in sorted(ROOT.rglob("*.py")):
         tree = ast.parse(path.read_text("utf-8"))
-        names: dict[str, tuple[str, ast.AST | str]] = {}  # local name -> (the module it is from, what it is there)
+        names: dict[str, tuple[str, ast.AST | str, str]] = {}  # local name -> (its module, what it is there, its own name)
         rel = path.relative_to(ROOT.parent.parent)
         for node in ast.walk(tree):
             if (
@@ -105,23 +105,23 @@ def report() -> dict[str, list[str]]:
                     if (found := find(node.module, alias.name)) is None:
                         missing.add(f"{rel}:{node.lineno} {node.module}.{alias.name}: not there")
                     else:
-                        names[alias.asname or alias.name] = (node.module, found)
+                        names[alias.asname or alias.name] = (node.module, found, alias.name)
         for node in ast.walk(tree):
-            if not isinstance(node, ast.Call) or not node.keywords or any(k.arg is None for k in node.keywords):
+            if not isinstance(node, ast.Call) or not node.keywords:
                 continue
             func, target = node.func, None
             if isinstance(func, ast.Name):
-                target = names.get(func.id, (None, None))[1]
+                target = names.get(func.id, (None, None, None))[1]
             elif isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
-                module, kind = names.get(func.value.id, (None, None))
+                module, kind, own = names.get(func.value.id, (None, None, None))
                 if kind == "module" and module:
-                    target = find(f"{module}.{func.value.id}", func.attr)
+                    target = find(f"{module}.{own}", func.attr)
             if isinstance(target, ast.ClassDef):
                 target = next((n for n in target.body if isinstance(n, ast.FunctionDef) and n.name == "__init__"), None)
             if not isinstance(target, (ast.FunctionDef, ast.AsyncFunctionDef)) or (params := takes(target)) is None:
                 continue
             for k in node.keywords:
-                if k.arg not in params:
+                if k.arg is not None and k.arg not in params:
                     bad.add(f"{rel}:{node.lineno} {target.name}({k.arg}=...): not a parameter")
     return {"missing": sorted(missing), "bad_keywords": sorted(bad)}
 
