@@ -285,7 +285,7 @@ class Screen extends HTMLElement {
             .drawmode button.on { border-color: var(--primary-color, #03a9f4); color: var(--primary-color, #03a9f4); }
             .drawmode-note { font-style: normal; color: var(--warning-color, #ffa600); }
             .drawmode-note:empty { display: none; }
-            .note { position: absolute; left: 0; right: 0; top: 0; padding: 6px 12px; background: rgba(0, 0, 0, .75); white-space: pre-line; font-size: 13px; }
+            .note { padding: 6px 12px; background: rgba(0, 0, 0, .75); white-space: pre-line; font-size: 13px; }
             :host([view]) .note { display: none; }
             .intro { width: 100%; max-width: 560px; margin: 0 auto; padding: 24px; border-radius: var(--ha-card-border-radius, 12px);
                 background: var(--card-background-color, #fff); border: 1px solid var(--divider-color, rgba(0,0,0,.12)); }
