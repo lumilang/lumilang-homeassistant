@@ -643,7 +643,7 @@ DIAL = {
 }
 
 
-def test_what_nothing_fills_gets_a_sample_for_the_preview():  # HA-166
+def test_what_nothing_fills_gets_a_sample_for_the_preview():  # @req HA-166
     assert screen_samples.samples(DIAL) == {"t": 22}
     listed = {
         "type": "col",
@@ -667,14 +667,14 @@ def test_what_nothing_fills_gets_a_sample_for_the_preview():  # HA-166
     }
 
 
-def test_a_screen_with_drawn_shapes_is_read():  # HA-166
+def test_a_screen_with_drawn_shapes_is_read():  # @req HA-166
     shapes = {"type": "shapes", "children": [{"type": "path", "view": [0, 0, 10, 10], "d": "M0 0L9 9Z"}]}
     screen_connect.read(json.dumps({"lumilang": 1, "id": "a", "root": shapes}))
     with pytest.raises(screen_connect.ConnectError):
         screen_connect.read(json.dumps({"lumilang": 1, "id": "a", "root": {"type": "path"}}))
 
 
-async def test_the_sheet_offers_samples_and_names_a_value_by_the_screens_words(hass, house, client):  # HA-166
+async def test_the_sheet_offers_samples_and_names_a_value_by_the_screens_words(hass, house, client):  # @req HA-166
     got = (await ws(client, "connect_check", document=json.dumps(DIAL), panel_id="disp-b2"))["result"]
     assert got["samples"] == {"t": 22} and got["values"] == {}, "a sample is no value: nothing sends it"
     (need,) = got["needs"]

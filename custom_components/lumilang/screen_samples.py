@@ -1,6 +1,5 @@
 """Made-up values for the Connect sheet's preview, for what no device fills yet: without one a dial stands at its start
-and its number is empty, so the screen does not look as it will. Only the preview reads them; a panel never gets one.
-@req HA-166"""
+and its number is empty, so the screen does not look as it will. Only the preview reads them; a panel never gets one."""
 
 from __future__ import annotations
 
@@ -55,6 +54,7 @@ def _fields(node: Any) -> dict[str, bool]:
     return found
 
 
+# @req HA-166
 def samples(document: dict[str, Any]) -> dict[str, Any]:
     """{state key: a sample} for the keys a text, a control or a list shows. A key read only elsewhere (a class, a
     picture, `hidden`) gets none: a made-up one could take parts off the screen."""
