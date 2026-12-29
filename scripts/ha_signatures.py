@@ -9,7 +9,7 @@ imported, so a missing dependency hides nothing) and looks for the name; for eve
 each keyword the call passes that the function does not take. Run it with each Home Assistant release the integration
 claims (hacs.json's minimum up to the newest) and compare: a line in one release only is a call to code that release
 does not have. Method calls on objects (`hass.config_entries.x(...)`) are not seen. Version handling in the integration
-asks what the installed function takes (`draft._ask`), never which release it is.  @req HA-190
+asks what the installed function takes (`draft._ask`), never which release it is.  @req HA-117
 """
 
 from __future__ import annotations
