@@ -779,7 +779,7 @@
   "ailine.title": "KI fragen",
   "ailine.label": "Was soll die KI hinzufügen?",
   "ailine.send": "Senden",
-  "ailine.draft": "Der Vorschlag der KI ist im Design, noch nicht gespeichert. Behalten oder rückgängig machen.",
+  "ailine.draft": "Vorschlag der KI, noch nicht gespeichert.",
   "ailine.keep": "Behalten",
   "ailine.undo": "Rückgängig",
   "ailine.none": "In Home Assistant ist noch keine KI eingerichtet. Richte eine unter Einstellungen → Sprachassistenten ein, oder nutze deinen eigenen Assistenten (Claude, ChatGPT) über MCP.",

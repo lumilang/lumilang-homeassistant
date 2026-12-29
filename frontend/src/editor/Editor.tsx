@@ -1087,6 +1087,18 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             e.preventDefault();
             turn(e.key === "PageDown" ? 1 : -1);
           }}>
+          <AiLine unseen={mode !== "edit"} name={design.name} board={board} drafted={drafted !== null && drafted === ops.serialize(design)}
+              onDraft={(pages) => {
+                const fn = (d: Design): Design => ({ ...d, pages: withDraft(d.pages, pages, false, hass.states) });
+                const added = design.pages.some((p) => p.tiles.length);
+                edit(fn, t(added ? "ai.added" : "ai.drafted"));
+                setDrafted(ops.serialize(fn(design)));
+                setPage(added ? design.pages.length : 0); setSub(0); setSel(null);
+              }}
+              onKeep={() => setDrafted(null)}
+              onUndo={() => { setDrafted(null); undo(); }}
+              onOwn={api.linkStatus ? () => navigate("/ai") : undefined}>
+            {(ai) => (<>
           <Canvas
             design={design}
             board={board}
@@ -1119,6 +1131,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             onTileKey={onTileKey}
             onCell={(at, anchor, cell) => setPick({ anchor, at: { page, i: at, cell: free ? cell : undefined } })}
             onMore={(anchor) => setPick({ anchor, at: { page, i: design.pages[page]?.tiles.length ?? 0 } })}
+            aside={ai.aside}
             onAi={() => { if (narrow) setMtab("screen"); (root.current?.querySelector(`#${AI_LINE}`) as HTMLElement | null)?.focus(); }}
             aiFirst={!design.pages.some((p) => p.tiles.length)}
             onNoTiles={setNoTiles}
@@ -1130,19 +1143,9 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
               <button class="btn out" onClick={() => setMtab("tile")}><Icon name="pencil" />{t("editor.edit_tile", { name: nameOf(selTile) })}</button>
             </div>
           )}
-          {(
-            <AiLine unseen={mode !== "edit"} name={design.name} board={board} drafted={drafted !== null && drafted === ops.serialize(design)}
-              onDraft={(pages) => {
-                const fn = (d: Design): Design => ({ ...d, pages: withDraft(d.pages, pages, false, hass.states) });
-                const added = design.pages.some((p) => p.tiles.length);
-                edit(fn, t(added ? "ai.added" : "ai.drafted"));
-                setDrafted(ops.serialize(fn(design)));
-                setPage(added ? design.pages.length : 0); setSub(0); setSel(null);
-              }}
-              onKeep={() => setDrafted(null)}
-              onUndo={() => { setDrafted(null); undo(); }}
-              onOwn={api.linkStatus ? () => navigate("/ai") : undefined} />
-          )}
+              {ai.line}
+            </>)}
+          </AiLine>
           <div class="under">
             <div class="seg" role="group" aria-label={t("editor.mode")}>
               <button aria-pressed={mode === "edit"} onClick={() => setModeState("edit")}><Icon name="pencil" />{t("editor.mode.edit")}</button>

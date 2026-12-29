@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { SCROLLING, type Board, type Design, type Finding, type LaidPage, type LaidTile, type Screen } from "../api/types";
 import { useApp } from "../context";
@@ -105,6 +106,8 @@ export interface CanvasProps {
   /** A "+" cell: the position in the page's order a new tile takes, and the cell itself ([column, row]). */
   onCell: (at: number, anchor: DOMRect, cell: [number, number]) => void;
   /** "Add with AI" beside "Add a device": it takes the person to the AI line; `aiFirst`: the design is empty, so it leads. */
+  /** The AI's draft, answer or error: shown in the add buttons' place, which keeps its height. */
+  aside?: ComponentChildren;
   onAi?: () => void;
   aiFirst?: boolean;
   /** A full page's "+" beside the glass: one more tile at the end of the page. */
@@ -130,9 +133,14 @@ export function Canvas(p: CanvasProps) {
   useLayoutEffect(() => {
     const el = stage.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setRoom({ w: el.clientWidth - 48, h: el.clientHeight - 48 }));
+    // The room is what the stage's own padding leaves (less on a phone, where the glass is limited by the width).
+    const measure = () => {
+      const cs = getComputedStyle(el), pad = (a: string, b: string) => (parseFloat(a) || 24) + (parseFloat(b) || 24);
+      setRoom({ w: el.clientWidth - pad(cs.paddingLeft, cs.paddingRight), h: el.clientHeight - pad(cs.paddingTop, cs.paddingBottom) });
+    };
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
-    setRoom({ w: el.clientWidth - 48, h: el.clientHeight - 48 });
+    measure();
     return () => ro.disconnect();
   }, []);
   const { layout: kind, rows: filled } = p.drawn?.laid ?? p.laid;
@@ -339,6 +347,7 @@ export function Canvas(p: CanvasProps) {
   const plain = (shown?.level ?? 0) >= LEVELS;
 
   return (
+    <>
     <div class={`stage${plain ? " plain" : ""}${p.edgeLit ? ` edge${p.edgeLit < 0 ? "-l" : "-r"}` : ""}`} data-marks={shown?.level} ref={stage} onPointerDown={(e) => { if (e.target === e.currentTarget) p.onSelect(null); }}
       onPointerDownCapture={blankDown} onPointerMove={blankMove} onPointerUp={blankUp} onPointerCancel={() => (blankStroke.current = null)}>
       {paper && !p.blank && (
@@ -395,8 +404,12 @@ export function Canvas(p: CanvasProps) {
           );
         })}
       </Glass>
+    </div>
+    {/* One slot of one height in every state, outside the glass's room: the add buttons, or the AI's draft, answer or
+        error in their place. What is shown changes; the glass does not move, and nothing is drawn over anything. */}
+    <div class="addslot">
       {more && (
-        <div class={`addrow${unseen ? " unseen" : ""}`} aria-hidden={unseen || undefined} inert={unseen || undefined}>
+        <div class={`addrow${unseen || p.aside ? " unseen" : ""}`} aria-hidden={unseen || !!p.aside || undefined} inert={unseen || !!p.aside || undefined}>
           {p.aiFirst && p.onAi && <button class="cell more ai first" onClick={p.onAi}><Icon name="creation" /><span>{t("ailine.add")}</span></button>}
           <button class="cell more" title={t("editor.add_more")}
             onClick={(e) => p.onMore!((e.currentTarget as HTMLElement).getBoundingClientRect())}>
@@ -405,6 +418,8 @@ export function Canvas(p: CanvasProps) {
           {!p.aiFirst && p.onAi && <button class="cell more ai" onClick={p.onAi}><Icon name="creation" /><span>{t("ailine.add")}</span></button>}
         </div>
       )}
+      {p.aside}
     </div>
+    </>
   );
 }

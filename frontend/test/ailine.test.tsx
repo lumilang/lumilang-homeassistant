@@ -63,18 +63,18 @@ describe("the AI line", () => {
     await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
     expect(asked.some((m) => m.type === "conversation/process")).toBe(false); // nothing is sent before asking
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    const status = await screen.findByText(/The AI's draft is in the design, not saved yet/);
+    const status = await screen.findByText(/The AI's draft, not saved yet/);
     expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling"]]); // not saved
     expect(line().value).toBe(""); // the line is ready for the next
     // Undo takes it back, and the line stops talking of a draft.
     fireEvent.click(within(status.closest(".alert") as HTMLElement).getByRole("button", { name: "Undo" }));
-    await waitFor(() => expect(screen.queryByText(/The AI's draft is in the design/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/The AI's draft, not saved yet/)).toBeNull());
     expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
     // Keep saves nothing by itself; Save then keeps the added page after the first.
     fireEvent.input(line(), { target: { value: "the coffee machine" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    fireEvent.click(within((await screen.findByText(/The AI's draft is in the design/)).closest(".alert") as HTMLElement).getByRole("button", { name: "Keep" }));
-    await waitFor(() => expect(screen.queryByText(/The AI's draft is in the design/)).toBeNull());
+    fireEvent.click(within((await screen.findByText(/The AI's draft, not saved yet/)).closest(".alert") as HTMLElement).getByRole("button", { name: "Keep" }));
+    await waitFor(() => expect(screen.queryByText(/The AI's draft, not saved yet/)).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(async () => expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling"], ["switch.coffee"]]));
   });
@@ -87,7 +87,7 @@ describe("the AI line", () => {
     await screen.findByRole("search", { name: "Ask the AI" });
     fireEvent.input(line(), { target: { value: "the door" } });
     fireEvent.click(await screen.findByRole("button", { name: "Send" }));
-    await screen.findByText(/The AI's draft is in the design/);
+    await screen.findByText(/The AI's draft, not saved yet/);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(async () => expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling"], ["lock.front_door"]]));
     const saved = await api.getDesign("k1");
