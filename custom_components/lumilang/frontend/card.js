@@ -55,6 +55,16 @@ function solid(colour, under) {
 
 const heightOf = (n) => 64 * n - 8;   // Home Assistant's grid: rows of 56 px, 8 px apart
 
+/* A picture link of a camera or a player is Home Assistant's own address for a panel; a card fetches it through the
+ * address its page was loaded from (HA-170, as lumilang.js and the editor do). Any other link: as it is. */
+const pictureFetch = (url, init) => {
+    try {
+        const u = new URL(url, location.href);
+        if (/\/api\/lumilang\/camera\/[\w-]+$/.test(u.pathname)) return fetch(`${location.origin}${u.pathname}${u.search}`, init);
+    } catch { /* not a link: fetch says so */ }
+    return fetch(url, init);
+};
+
 export class CardView {
     /* `host`: the card's element; `root`: where this draws; `say(key, vars)`: its texts in the person's language. */
     constructor(host, root, say) {
@@ -266,7 +276,7 @@ export class CardView {
             },
             close() {},
         };
-        const panel = await startPanel({ module, transport, id: "card", fw, display: { w, h, dpi: 119, shape: "rect" } });
+        const panel = await startPanel({ module, transport, id: "card", fw, display: { w, h, dpi: 119, shape: "rect" }, fetcher: pictureFetch });
         told = panel;
         return panel;
     }

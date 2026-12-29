@@ -6,6 +6,7 @@ import { boxesOf, type Boxes } from "./boxes";
 import { EdgeStroke, PagePan } from "./gesture";
 import { turnedTo } from "../compile/spec";
 import { isPaper } from "./paper";
+import { pictureFaults, pictureFetch, type PictureState } from "./pictures";
 import { LEVELS, NO_MARKS, marked, withMarks, type MarkSpec, type MarkState } from "./marks";
 
 /* The panel's own renderer (the virtual-panel bundle, WEB-18) on the editor's glass. Try it feeds it a `designs/try`
@@ -164,6 +165,8 @@ export interface PreviewProps {
   /** Try it: a live session of the design on page `page`; `onWouldRun` names what a tap would have run on HA. */
   session?: { design: Design; page: number } | { entry: string } | LocalSession;
   onWouldRun?: (steps: string[]) => void;
+  /** The link images on the glass that failed to load, with the reasons; empty once they all show (HA-170). */
+  onPictures?: (failed: PictureState[]) => void;
   /** An entry's Try it: what it says beside the glass (`status`) and of a tap (`ran`, `dead`, `ask`), with the session. */
   onNote?: (note: TryNote, value: any, session: TrySession | null) => void;
   /** Edit layout: the compiled screen to show (and its page's layout), and `onDrawn` with where its tiles are, in the
@@ -401,7 +404,8 @@ export function PanelPreview(p: PreviewProps) {
           close() {},
         });
         const start = (module: WebAssembly.Module, d: number, id: string, measures: boolean) =>
-          mod.startPanel({ module, transport: transport(measures), id, fw: info.fw, display, ...(d > 1 ? { density: d } : {}) });
+          mod.startPanel({ module, transport: transport(measures), id, fw: info.fw, display, ...(d > 1 ? { density: d } : {}), fetcher: pictureFetch,
+            ...(measures ? { onPictures: (list: PictureState[]) => latest.current.onPictures?.(pictureFaults(list)) } : {}) });
         panel = meter = await start(module, 1, "editor-measure", true);
         if (!on) return panel.close();
         if (sharp2x) sharp.then(async (m) => {
@@ -496,6 +500,7 @@ export function PanelPreview(p: PreviewProps) {
       pending.current = null;
       sessionRef.current = null;
       removeEventListener("visibilitychange", onShown);
+      latest.current.onPictures?.([]);
       cancelAnimationFrame(raf);
       clearTimeout(beat);
       clearTimeout(wait);

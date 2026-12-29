@@ -20,6 +20,16 @@ const beside = (name) => Object.assign(new URL(name, import.meta.url), { search:
 let fit = null;   // card.js once loaded: a LumiLang screen as a card, and what suits a home (HA-110)
 const CARD = import(beside("card.js")).then((m) => (fit = m));
 CARD.catch(() => {});   // each user of it says so itself; without this the page logs it as lost
+/* A camera's or a player's picture link is Home Assistant's own address for a panel; this page fetches it through the
+ * address it was loaded from, which it reaches and does not refuse as mixed content (HA-170). Any other link: as it is. */
+const pictureFetch = (url, init) => {
+    try {
+        const u = new URL(url, location.href);
+        if (/\/api\/lumilang\/camera\/[\w-]+$/.test(u.pathname)) return fetch(`${location.origin}${u.pathname}${u.search}`, init);
+    } catch { /* not a link: fetch says so */ }
+    return fetch(url, init);
+};
+const PICTURE_CODES = { source: 1, refused: 1, ended: 1, unreachable: 1, insecure: 1, format: 1, address: 1, many: 1, panel: 1 };
 const bundles = new Map();
 const gpus = new Map();
 const lists = new Map();
@@ -614,6 +624,8 @@ class Screen extends HTMLElement {
         if (s.app && s.app !== "lumilang-remote") notes.push(this._str("note_other_app", { app: s.app }));
         if (s.theme === null && s.screen) notes.push(this._str("note_theme_unknown"));
         if (this._info?.board_fw) notes.push(this._str("note_other_fw", { fw: this._info.fw, board: this._info.board_fw }));
+        const pictures = this._canvas.hidden ? [] : (this._pictureFaults || []).map((f) => this._str(`note_picture_${f.code in PICTURE_CODES ? f.code : "source"}`, { reason: f.reason || "" }));   // a picture that did not load says why (HA-170)
+        notes.push(...pictures);
         if (this.view === "live") {
             // Notes sit in alerts under the glass; which renderer drew it is behind the info button.
             this._head();
@@ -623,6 +635,7 @@ class Screen extends HTMLElement {
                 if (s.online === false) alerts.push(["warn", this._str("note_offline", { since: this._when(s.since) })]);
                 if (s.app && s.app !== "lumilang-remote") alerts.push(["info", this._str("note_other_app", { app: s.app })]);
                 if (s.theme === null && s.screen) alerts.push(["info", this._str("note_theme_unknown")]);
+                for (const text of pictures) alerts.push(["warn", text]);
             }
             this._alerts.replaceChildren(...alerts.map(([kind, text]) => {
                 const el = document.createElement("div");
@@ -742,7 +755,8 @@ class Screen extends HTMLElement {
             } else {
                 unpark((candidate) => type === WS.connect && candidate.type === type && candidate.id === id)?.panel.close();   // one holder of a panel's id
                 session = { key, type, id, conn: hass.connection, hold, status: null, still: null };
-                session.panel = await startPanel({ module, transport: relay(hass.connection, id, type, session), id, fw: info.fw, display, ...(listModule ? { listModule } : {}) });
+                session.panel = await startPanel({ module, transport: relay(hass.connection, id, type, session), id, fw: info.fw, display, ...(listModule ? { listModule } : {}),
+                    fetcher: pictureFetch, onPictures: (list) => { this._pictureFaults = list.filter((f) => f.state === "failed"); this._showStatus(this._gen); } });
                 if (gen !== this._gen) return session.panel.close();
             }
             const panel = session.panel;

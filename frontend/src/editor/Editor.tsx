@@ -27,6 +27,8 @@ import { SizeDialog } from "./SizeDialog";
 import { beginDrag } from "./drag";
 import { Inspector } from "./Inspector";
 import { Palette } from "./Palette";
+import { usePictures } from "./usePictures";
+import { pictureWords, type PictureState } from "./pictures";
 import type { MarkSpec } from "./marks";
 import { isDrawing } from "../model/drawing";
 import { mayReplace, mismatchOf, type Wiring } from "../model/wiring";
@@ -173,6 +175,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const freeRef = useRef(false);
   const [live, setLive] = useState("");
   const canvasApi = useRef<CanvasApi | null>(null);
+  const [pictureFaults, setPictureFaults] = useState<PictureState[]>([]); // the glass says a picture did not load (HA-170)
   const preview = useRef<PreviewControl | null>(null);
   const setPreview = useCallback((c: PreviewControl | null) => (preview.current = c), []);
   // The compile last asked for, and the newest answer shown: an answer to an older request is not drawn.
@@ -422,7 +425,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   // A drawing's readings are templates by design: that they are not checked is no news to the person (HA-171).
   const tilesNow = design?.pages.flatMap((p) => p.tiles) ?? [];
   const checked = (compiled?.findings ?? []).filter((f) => !(f.code === "binding_override" && f.index != null && isDrawing(tilesNow[f.index])));
-  const allFindings = [...(offGlass ? [offGlass] : []), ...checked];
+  const pictureFindings: Finding[] = pictureFaults.map((f) => ({ severity: "warning", code: "camera_no_picture", message: pictureWords(f, t) }));
+  const allFindings = [...(offGlass ? [offGlass] : []), ...checked, ...pictureFindings];
   const warned = allFindings.filter((f) => f.severity !== "info");
   const warnKey = (f: Finding) => {
     const flat = design?.pages.flatMap((p) => p.tiles) ?? [];
@@ -476,6 +480,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     );
   }
   const onPanel = useLivePreview(design, page, panels, (design && haLookOf(design) && glass) || undefined);
+  // HA-170: the camera pictures of the screen shown, as links for this browser.
+  const withPictures = usePictures(api, design, board.id, compiled?.screen?.page ?? page, (compiled?.screen as { bindings?: Record<string, unknown> } | null | undefined)?.bindings);
   if (!design || !compiled) return <div class="pad muted" aria-busy="true">{t("common.loading")}</div>;
 
   const flat = design.pages.flatMap((p) => p.tiles);
@@ -553,8 +559,9 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const sizes = sizesGrid(design, board, g);
   const fits = (index: number, s: Size) => sizeFits(compiled, sizes, index, s).ok;
   const good = lastGood?.board === design.board ? lastGood.c : null;
-  const drawn = trailing && trail ? { screen: trail.screen, laid: trail.laid }
+  const shown = trailing && trail ? { screen: trail.screen, laid: trail.laid }
     : good?.screen ? { screen: good.screen, laid: good.layout.find((l) => l.page === good.screen!.page) ?? { page: good.screen.page, tiles: [] } } : null;
+  const drawn = shown && { ...shown, screen: withPictures(shown.screen) };
   const moved = movedUp(compiled);
   // A resize drag's preview: where the tile and its neighbours land, and the words for it (or why the glass refuses the size).
   const sizingMark = ((): MarkSpec["sizing"] => {
@@ -1093,6 +1100,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             page={page}
             firstIndex={firstIndex}
             tryPage={tryPage}
+            onPictures={setPictureFaults}
             onPage={followGlass}
             mode={mode}
             light={light}

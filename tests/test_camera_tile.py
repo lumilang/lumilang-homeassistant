@@ -318,3 +318,63 @@ async def test_a_camera_that_sends_nothing_takes_the_picture_off_the_panels_tile
         json.loads(p) for p, _ in published(mqtt_mock, "dn/lumilang/patch") + published(mqtt_mock, "dn/lumilang/state")
     ]
     assert any(m.get("t0.pic") == "" for m in sent), sent
+
+
+async def test_the_editors_canvas_gets_a_link_now_and_at_each_rotation_and_none_after_it_closes(
+    hass, hass_ws_client, hass_client_no_auth, camera
+):
+    """Requirement 1, the editor's canvas (HA-170): the links of the cameras of the open design, at once and at each
+    rotation, that serve the camera's picture, and end with the subscription."""
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.config.async_update(internal_url="http://ha.local:8123")
+    hass.states.async_set("camera.door", "idle", {"friendly_name": "Door"})
+    ws = await hass_ws_client(hass)
+    design = {"pages": [{"tiles": [{"entity": "camera.door", "size": "2x1"}, {"entity": "camera.yard"}]}]}
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/designs/pictures", "design": design, "board": "dlc35010r"})
+    sub = (reply := await ws.receive_json())["id"]
+    assert reply["success"]
+    first = (await _events(ws, 1))[0]["values"]
+    keys = {"t0.pic", "t0.big", "t1.pic", "t1.big"}  # the full-screen picture's link too: made, and asked for by no one
+    assert set(first) == keys and all(v.startswith("http://ha.local:8123" + camera_feed.PATH + "/") for v in first.values())
+    client = await hass_client_no_auth()
+    assert (await client.get(_path(first["t0.pic"]))).status == HTTPStatus.OK
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=camera_feed.ROTATE_SECONDS + 1))
+    await hass.async_block_till_done()
+    again = await _events(ws, 4)
+    assert {k for e in again for k in e["values"]} == keys
+    assert all(v != first[k] for e in again for k, v in e["values"].items())
+    await ws.send_json_auto_id({"type": "unsubscribe_events", "subscription": sub})
+    assert (await ws.receive_json())["success"]
+    await hass.async_block_till_done()
+    last = next(e["values"]["t0.pic"] for e in again if "t0.pic" in e["values"])
+    assert (await client.get(_path(last))).status == HTTPStatus.GONE  # the newest ended with the subscription
+    assert camera_feed.async_feed(hass).diagnostics()["links"] == 0  # all ended
+
+
+async def test_the_editors_canvas_links_are_for_an_admin_and_for_a_design_with_a_camera_only(
+    hass, hass_ws_client, hass_read_only_access_token, camera
+):
+    assert await async_setup_component(hass, DOMAIN, {})
+    design = {"pages": [{"tiles": [{"entity": "camera.door"}]}]}
+    reader = await hass_ws_client(hass, hass_read_only_access_token)
+    await reader.send_json_auto_id({"type": f"{DOMAIN}/designs/pictures", "design": design, "board": "dlc35010r"})
+    refused = await reader.receive_json()
+    assert not refused["success"] and refused["error"]["code"] == "unauthorized"
+    assert camera_feed.async_feed(hass).diagnostics()["links"] == 0  # a refused person gets no link
+    ws = await hass_ws_client(hass)
+    plain = {"pages": [{"tiles": [{"entity": "switch.fan"}]}]}
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/designs/pictures", "design": plain, "board": "dlc35010r"})
+    assert (await ws.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert camera_feed.async_feed(hass).diagnostics()["links"] == 0  # a design with no camera has no link
+
+
+async def test_the_design_the_editor_saves_and_compiles_holds_no_link(hass, hass_ws_client, camera):
+    """The links are made for the browser that has the design open, never written into it or its compile."""
+    assert await async_setup_component(hass, DOMAIN, {})
+    hass.states.async_set("camera.door", "idle", {"friendly_name": "Door"})
+    ws = await hass_ws_client(hass)
+    design = {"pages": [{"tiles": [{"entity": "camera.door"}]}]}
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/designs/compile", "design": design, "board": "dlc35010r", "preview": True})
+    got = (await ws.receive_json())["result"]
+    assert camera_feed.PATH not in json.dumps(got)

@@ -176,7 +176,16 @@
     "size_follow": "Follow this window (the layout changes with it)",
     "size_use": "Use",
     "size_shown": "Shown at {percent} %",
-    "size_full": "Full screen"
+    "size_full": "Full screen",
+    "note_picture_source": "No picture: the camera could not make one ({reason}).",
+    "note_picture_refused": "No picture: Home Assistant refused it ({reason}).",
+    "note_picture_ended": "No picture: its link has ended. It comes back with the next one.",
+    "note_picture_unreachable": "No picture: this page could not reach Home Assistant's picture link.",
+    "note_picture_insecure": "No picture: the browser blocks a picture from a plain http link on a secure page.",
+    "note_picture_format": "No picture: the link did not serve a picture.",
+    "note_picture_address": "No picture: the link is not one this page fetches.",
+    "note_picture_many": "No picture: too many pictures on the glass at once.",
+    "note_picture_panel": "No picture: the renderer could not hold it."
   },
   "de": {
     "waiting": "Warte, bis Home Assistant diesem Panel seinen Bildschirm schickt …",
@@ -355,6 +364,15 @@
     "size_follow": "Diesem Fenster folgen (das Layout ändert sich mit ihm)",
     "size_use": "Übernehmen",
     "size_shown": "Zu {percent} % gezeigt",
-    "size_full": "Vollbild"
+    "size_full": "Vollbild",
+    "note_picture_source": "Kein Bild: Die Kamera konnte keins liefern ({reason}).",
+    "note_picture_refused": "Kein Bild: Home Assistant hat es abgelehnt ({reason}).",
+    "note_picture_ended": "Kein Bild: Der Link ist abgelaufen. Mit dem nächsten kommt es wieder.",
+    "note_picture_unreachable": "Kein Bild: Diese Seite erreicht den Bildlink von Home Assistant nicht.",
+    "note_picture_insecure": "Kein Bild: Der Browser blockt ein Bild von einem einfachen http-Link auf einer gesicherten Seite.",
+    "note_picture_format": "Kein Bild: Der Link lieferte kein Bild.",
+    "note_picture_address": "Kein Bild: Diesen Link lädt diese Seite nicht.",
+    "note_picture_many": "Kein Bild: Zu viele Bilder auf einmal auf dem Glas.",
+    "note_picture_panel": "Kein Bild: Der Renderer konnte es nicht halten."
   }
 }

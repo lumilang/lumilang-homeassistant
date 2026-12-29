@@ -1074,6 +1074,47 @@ async def ws_compile(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     connection.send_result(msg["id"], {"ok": ok, "checked_by": checked_by, "board": ref, **result})
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/designs/pictures",
+        vol.Exclusive("design_id", "what"): str,
+        vol.Exclusive("design", "what"): EDITED,
+        vol.Optional("board"): BOARD,
+        vol.Optional("page", default=0): vol.All(int, vol.Range(min=0)),
+        vol.Optional("area_id"): str,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_pictures(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Events `{values}`: the links of the camera pictures a page of the design draws, now and at each rotation, for
+    the editor's canvas, which draws a document and its values and holds no link of its own (HA-170). They end with
+    the subscription; only the admin who asked has them."""
+    try:
+        design, spec = _spec_from(hass, msg)
+        ref = _board_of(design, msg.get("board"))
+    except (DesignError, vol.Invalid) as err:
+        _design_error(connection, msg["id"], err)
+        return
+    try:
+        screen = await async_compile(hass, spec, ref, msg["page"], msg.get("area_id") or (design or {}).get("area_id"))
+    except (SpecError, LumiLangError, vol.Invalid) as err:
+        send_translated(connection, msg["id"], ERR_INVALID_DESIGN, err)
+        return
+    cameras = {k: b for k, b in screen["bindings"].items() if isinstance(b, dict) and "camera" in b}
+    display = board_display(board_ref(ref))
+
+    @callback
+    def send(values: dict[str, Any]) -> None:
+        connection.send_message(websocket_api.event_message(msg["id"], {"values": values}))
+
+    bindings = BindingSet(hass, parse_bindings(hass, cameras), send, (display.w, display.h))
+    connection.subscriptions[msg["id"]] = bindings.async_stop
+    connection.send_result(msg["id"])
+    if cameras:
+        send(bindings.async_start())
+
+
 # --- wiring ---------------------------------------------------------------------------------
 
 
@@ -1808,6 +1849,7 @@ COMMANDS = (
     ws_copy_layout,
     ws_subscribe,
     ws_compile,
+    ws_pictures,
     ws_boards,
     ws_palette,
     ws_wire,
