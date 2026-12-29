@@ -1145,22 +1145,6 @@ requirements:
     depends_on: [HA-172]
     text: requirements/HA-210.md
 
-  - id: HA-230
-    title: "The live view shows what the panel shows: the same light or dark, and it follows when that changes"
-    status: done
-    kind: capability
-    projects: [ha]
-    depends_on: [HA-110, HA-158]
-    text: requirements/HA-230.md
-
-  - id: HA-231
-    title: "The dialog that finds no AI says how to get one as Home Assistant 2026.12 shows it: the provider's integration and its API key"
-    status: done
-    kind: capability
-    projects: [ha]
-    depends_on: [HA-172]
-    text: requirements/HA-231.md
-
   - id: HA-211
     title: "A tile's text says what the entity is: its own name where the whole one is cut, the device's name once as the page's title"
     status: done
@@ -1176,6 +1160,22 @@ requirements:
     projects: [ha]
     depends_on: [HA-211]
     text: requirements/HA-212.md
+
+  - id: HA-230
+    title: "The live view shows what the panel shows: the same light or dark, and it follows when that changes"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-110, HA-158]
+    text: requirements/HA-230.md
+
+  - id: HA-231
+    title: "The dialog that finds no AI says how to get one as Home Assistant 2026.12 shows it: the provider's integration and its API key"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-172]
+    text: requirements/HA-231.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"

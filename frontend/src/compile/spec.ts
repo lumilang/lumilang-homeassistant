@@ -101,7 +101,7 @@ export function gridOf(d: Display, header?: Header | null, titled = false): Grid
   const bottom = d.touch ? Math.max(pad, band) : pad;
   const rowsIn = (room: number) => (focus ? 1 : Math.max(1, Math.floor((room + GAP) / (ROW_H + GAP))));
   const rows = rowsIn(h - top - bottom);
-  // spec.py: a screen with a page title leaves air around the title's line, from what the rows leave over (HA-212).
+  // spec.py: a screen with a page title leaves air around the title's line, from what the rows leave over  @req HA-212.
   const airs = titled && header === "title" ? TITLE_AIRS : [];
   find: for (const air of headed ? [...airs, 0] : []) {
     for (const [role, px] of HEAD_FONTS) {

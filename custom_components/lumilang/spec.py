@@ -633,7 +633,7 @@ class Grid:
             rows_in = lambda _room: max(1, (display.h + CARD_FRAME + CARD_GAP) // (CARD_ROW + CARD_GAP))  # noqa: E731
         rows, head = rows_in(h - top - bottom), "caption"
         # A screen with a page title leaves air around the title's line, taken from what the rows leave over: as many
-        # rows as before, so the room is only ever the slack, never a row's height (HA-212).
+        # rows as before, so the room is only ever the slack, never a row's height   @req HA-212
         airs = TITLE_AIRS if titled and header == "title" and not display.card else ()
         fitted = False
         for air in (*airs, 0.0) if headed else ():
