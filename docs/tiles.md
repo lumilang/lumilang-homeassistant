@@ -3,7 +3,7 @@
 [Back to the README](../README.md)
 
 A new panel shows its room's devices, a page per room, as tiles: lights and switches toggle with a tap, a thermostat
-or a blind opens a sheet with its controls. To make your own: *Designs → Add a display*, drag devices onto the panel,
+or a blind opens a sheet with its controls. To make your own: *Designs → Add a design*, drag devices onto the panel,
 save, then *Change design* on the panel.
 
 Every step, what you see when it goes wrong and what to do next: [docs/user-journeys.md](user-journeys.md).

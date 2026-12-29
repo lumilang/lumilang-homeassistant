@@ -81,8 +81,12 @@ export function DisplaysApp(p: AppProps) {
   // /panels was a page of its own: Designs holds it now (HA-162), so its address leads to the Panels section there.
   const oldPanels = /^\/panels\/?$/.test(p.path);
   const [toPanels, setToPanels] = useState(oldPanels);
+  // Once per visit: a `navigate` that renders at once (perf/main.tsx) would run this effect again before it is done.
+  const redirected = useRef(false);
   useEffect(() => {
-    if (!oldPanels) return;
+    if (!oldPanels) { redirected.current = false; return; }
+    if (redirected.current) return;
+    redirected.current = true;
     setToPanels(true);
     p.navigate("", { replace: true });
   }, [oldPanels]);

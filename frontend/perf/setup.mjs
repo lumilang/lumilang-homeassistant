@@ -65,7 +65,7 @@ const coloursNow = (sel) => page.evaluate((s) => {
 const report = { load: loadavg().map((l) => +l.toFixed(1)) };
 
 console.log(`setup walkthrough, ${HOUSE} entities (load ${report.load.join(" ")}):`);
-await page.locator(S(".hero .acts .btn")).filter({ hasText: /^Add a display$/ }).click();
+await page.locator(S(".hero .acts .btn")).filter({ hasText: /^Add a design$/ }).click();
 await page.locator(S("#df-room")).selectOption("kitchen");
 await page.locator(S("#df-name")).fill("Kitchen wall");
 await shot("1-board");
@@ -243,7 +243,7 @@ assert.deepEqual(designs[0].pages.map((p) => p.title), ["Kitchen", "Living room"
   tall.on("pageerror", (e) => errors.push(String(e)));
   await tall.addInitScript(hooks);
   await tall.goto(`http://127.0.0.1:${server.address().port}/?store=1&house=${HOUSE}`);
-  await tall.locator(S(".hero .acts .btn")).filter({ hasText: /^Add a display$/ }).click();
+  await tall.locator(S(".hero .acts .btn")).filter({ hasText: /^Add a design$/ }).click();
   // The display's room is the one group open on the devices step, as in the walkthrough above (total counts its cards).
   await tall.locator(S("#df-room")).selectOption("kitchen");
   await tall.locator(S(".dlg footer .btn")).filter({ hasText: /^Next$/ }).click();
@@ -267,7 +267,7 @@ assert.deepEqual(designs[0].pages.map((p) => p.title), ["Kitchen", "Living room"
 {
   const bare = await browser.newPage({ viewport: { width: 1360, height: 1000 } });
   await bare.goto(`http://127.0.0.1:${server.address().port}/?store=1&house=1`);
-  await bare.locator(S(".hero .acts .btn")).filter({ hasText: /^Add a display$/ }).click();
+  await bare.locator(S(".hero .acts .btn")).filter({ hasText: /^Add a design$/ }).click();
   await bare.locator(S(".dlg footer .btn")).filter({ hasText: /^Next$/ }).click();
   await bare.locator(S(".thumbs")).first().waitFor();
   await groups(bare);

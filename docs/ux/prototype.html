@@ -269,7 +269,7 @@ figcaption{font-size:13px;color:var(--ink-2);margin-top:8px}
 
 <div class="proto" role="navigation" aria-label="Prototype screens">
   <b>Prototype</b>
-  <a href="#journey">Journey</a><a href="#home">Displays</a><a href="#editor">Editor</a><a href="#install">Install</a><a href="#glass">On glass</a>
+  <a href="#journey">Journey</a><a href="#home">Designs</a><a href="#editor">Editor</a><a href="#install">Install</a><a href="#glass">On glass</a>
   <span class="sp"></span>
   <button id="themeBtn" type="button">Light / dark</button>
   <button id="resetBtn" type="button">Reset</button>
@@ -477,7 +477,7 @@ function glassHTML(d, pageIdx, s, opts = {}) {
 
 /* ---------- views ---------- */
 function shell(title, body, actions = "") {
-  const items = [["view-dashboard", "Overview"], ["flash", "Energy"], ["map", "Map"], ["format-list-bulleted-square", "Logbook"], ["chart-box", "History"], ["tablet-dashboard", "Displays", 1], ["play", "Media"], ["tools", "Developer tools"], ["cog", "Settings"]];
+  const items = [["view-dashboard", "Overview"], ["flash", "Energy"], ["map", "Map"], ["format-list-bulleted-square", "Logbook"], ["chart-box", "History"], ["tablet-dashboard", "Designs", 1], ["play", "Media"], ["tools", "Developer tools"], ["cog", "Settings"]];
   return `<aside class="side" aria-label="Home Assistant"><div class="brand">${ic("home-assistant")}Home Assistant</div><nav>${items.map(([i, n, on]) => `<a href="${on ? "#home" : "#home"}" class="${on ? "on" : ""}">${ic(i)}${n}</a>`).join("")}</nav></aside>
   <div class="main"><div class="top"><h1>${title}</h1>${actions}</div><div class="content">${body}</div></div>`;
 }
@@ -487,14 +487,14 @@ function thumb(d) {
 }
 function homeView() {
   const noneYet = !S.designs.length && !S.panels.length;
-  if (noneYet) return shell("Displays", `<div class="pad"><div class="card hero"><div><h2>Design a screen for your wall</h2><p class="muted">Pick the devices you want at hand and see them on a real panel, before you own one.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><button class="btn" data-act="new">${ic("view-grid-plus")}Design a screen</button><button class="btn out" data-act="install">I already have a panel</button></div></div></div></div>`);
+  if (noneYet) return shell("Designs", `<div class="pad"><div class="card hero"><div><h2>Design a screen for your wall</h2><p class="muted">Pick the devices you want at hand and see them on a real panel, before you own one.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><button class="btn" data-act="new">${ic("view-grid-plus")}Design a screen</button><button class="btn out" data-act="install">I already have a panel</button></div></div></div></div>`);
   const dcards = S.designs.map((d) => {
     const f = flow(d.pages[0].tiles, board(d.board)), bad = findings(d).filter((x) => x.lvl === "e").length;
     return `<button class="card dcard" data-open="${d.id}"><div class="dthumb">${thumb(d)}</div><div class="dmeta"><b>${esc(d.name)}</b><span class="muted">${esc(board(d.board).name)} · ${d.pages.length} page${d.pages.length > 1 ? "s" : ""}${f.pages.length > 1 ? `, shown as ${f.pages.length}` : ""}</span>
       <span>${d.panels.length ? `<span class="chip ok"><span class="dot"></span>On ${esc(d.panels.join(", "))}</span>` : `<span class="chip">Not on a panel yet</span>`} ${bad ? `<span class="chip err">${bad} problem</span>` : ""}</span></div></button>`;
   }).join("");
   const prows = S.panels.map((p) => `<div class="row"><span class="pico">${ic("tablet-dashboard")}</span><div><b style="font-weight:500">${esc(p.name)}</b><div class="muted" style="font-size:13px"><span class="dot${p.online ? "" : " off"}"></span> ${p.online ? "Online" : "Offline"} · ${esc(p.room)} · ${esc(board(p.board).name)} · shows <b style="font-weight:500">${esc((S.designs.find((d) => d.id === p.design) || {}).name || "Room screen")}</b></div></div><button class="btn text">Change design</button><button class="icb" aria-label="More">${ic("dots-vertical")}</button></div>`).join("");
-  return shell("Displays", `<div class="pad">
+  return shell("Designs", `<div class="pad">
     <h2 class="sect">Designs</h2><div class="grid-d">${dcards}<button class="card dnew" data-act="new">${ic("view-grid-plus")}<span>Design a screen</span></button></div>
     <h2 class="sect">Panels</h2><div class="card plist">${prows || `<div class="row"><span></span><span class="muted">No panels yet.</span></div>`}<div class="row"><span class="pico">${ic("usb")}</span><div><b style="font-weight:500">Install a panel</b><div class="muted" style="font-size:13px">Plug a board into this computer; nothing to type but your Wi-Fi.</div></div><span></span><button class="btn out" data-act="install">Install a panel</button></div></div>
   </div>`, `<button class="btn" data-act="new">${ic("plus")}Design a screen</button>`);
@@ -555,7 +555,7 @@ function editorView() {
   const pageTabs = d.pages.map((p, i) => `<button role="tab" data-page="${i}" aria-selected="${i === V.page}">${esc(p.title)}</button>` + (i === V.page && f.pages.length > 1 ? f.pages.slice(1).map((_, k) => `<button class="cont" disabled title="Continues automatically: this page has more tiles than the board shows at once">${esc(p.title)} (${k + 2})</button>`).join("") : "")).join("");
   const errs = fs.filter((x) => x.lvl === "e").length;
   const save = V.dirty ? `<div class="savebar"><span class="msg">Unsaved changes</span><button class="btn text" data-act="discard">Discard</button><button class="btn" data-act="save">${errs && d.panels.length ? `Save as draft · ${errs} problem keeps it off ${esc(d.panels[0])}` : d.panels.length ? `Save · updates ${esc(d.panels.join(", "))}` : "Save"}</button></div>` : "";
-  return `<aside class="side" aria-label="Home Assistant"><div class="brand">${ic("home-assistant")}Home Assistant</div><nav>${[["view-dashboard", "Overview"], ["tablet-dashboard", "Displays", 1], ["cog", "Settings"]].map(([i, n, on]) => `<a href="#home" class="${on ? "on" : ""}">${ic(i)}${n}</a>`).join("")}</nav></aside>
+  return `<aside class="side" aria-label="Home Assistant"><div class="brand">${ic("home-assistant")}Home Assistant</div><nav>${[["view-dashboard", "Overview"], ["tablet-dashboard", "Designs", 1], ["cog", "Settings"]].map(([i, n, on]) => `<a href="#home" class="${on ? "on" : ""}">${ic(i)}${n}</a>`).join("")}</nav></aside>
   <div class="main"><div class="ed" data-m="${V.mtab}" style="flex:1;min-height:0">
     <div class="pane pal" aria-label="Devices">${palette()}</div>
     <div class="center">
@@ -634,9 +634,9 @@ function journeyView() {
       <figure>${screen("Joining Wi-Fi…", ["Hollowell 5G"], "wifi-strength-3")}<figcaption>After the password is sent over USB.</figcaption></figure>
       <figure>${screen("Connecting to Home Assistant…", ["kitchen-panel · v14829301"], "home-assistant")}<figcaption>Replaces today's "Waiting for the server".</figcaption></figure>
       <figure>${glassHTML(d, 0, s)}<figcaption>Adopted: the design it was installed for.</figcaption></figure>
-      <figure>${screen("Home Assistant refused this panel", ["Not authorized", "Reinstall it from Displays → Kitchen panel"], "alert-circle-outline")}<figcaption>A refused broker is named on glass (WEB-16), and HA raises a repair.</figcaption></figure>
+      <figure>${screen("Home Assistant refused this panel", ["Not authorized", "Reinstall it from Designs → Kitchen panel"], "alert-circle-outline")}<figcaption>A refused broker is named on glass (WEB-16), and HA raises a repair.</figcaption></figure>
       <figure>${screen("No Wi-Fi", ["'Hollowell 5G' is out of reach", "Retrying…"], "wifi-lock", `<span style="margin-top:${1.5 * s}px;border:1px solid var(--glass-line);border-radius:${3 * s}px;padding:${1 * s}px ${3 * s}px;font-size:${2.6 * s}px">Choose network</span>`)}<figcaption>Wi-Fi lost later: retry, with a way to pick another network.</figcaption></figure>
-      <figure>${screen("Nothing on this screen yet", ["Add devices in Home Assistant: Displays"], "view-grid-plus")}<figcaption>An empty design, instead of "No devices here yet".</figcaption></figure>
+      <figure>${screen("Nothing on this screen yet", ["Add devices in Home Assistant: Designs"], "view-grid-plus")}<figcaption>An empty design, instead of "No devices here yet".</figcaption></figure>
     </div></div>`;
 }
 
@@ -703,7 +703,7 @@ document.addEventListener("click", (ev) => {
   if (el.dataset.net) { I.net = el.dataset.net; I.err = ""; render(); setTimeout(() => { const p = $("#pw"); p && p.focus(); }, 0); return; }
   if (el.dataset.i === "connect") { I.step = 1; render(); runProgress(1600, () => { I.step = 2; render(); runProgress(3200, () => { I.step = 3; render(); }); }); return; }
   if (el.dataset.i === "join") { I.pw = ($("#pw") || {}).value || ""; I.err = ""; I.joining = true; render(); runProgress(1500, () => { I.joining = false; if (I.pw.length < 8) { I.err = `The panel couldn't join '${I.net}': wrong password. Try again.`; render(); return; } I.step = 4; render(); runProgress(1800, () => { I.step = 5; I.done = true; render(); }); }); return; }
-  if (el.dataset.i === "back") { if (!S.panels.find((p) => p.design === d.id && p.name === `${d.room} panel`) && d.id !== "kitchen") { S.panels.push({ name: `${d.room} panel`, room: d.room, board: I.board.id, online: true, design: d.id }); d.panels.push(`${d.room} panel`); } setTimeout(() => toast(`${d.room} panel is on your wall. It's showing '${esc(d.name)}'.`, "Open Displays"), 300); return; }
+  if (el.dataset.i === "back") { if (!S.panels.find((p) => p.design === d.id && p.name === `${d.room} panel`) && d.id !== "kitchen") { S.panels.push({ name: `${d.room} panel`, room: d.room, board: I.board.id, online: true, design: d.id }); d.panels.push(`${d.room} panel`); } setTimeout(() => toast(`${d.room} panel is on your wall. It's showing '${esc(d.name)}'.`, "Open Designs"), 300); return; }
   if (el.dataset.cell !== undefined && V.mode === "edit") { openPicker(el, +el.dataset.cell); return; }
   if (el.classList.contains("tile")) {
     if (V.mode === "edit") { if (ev.target.closest("[data-handle]")) return; V.sel = el.dataset.tid; if (innerWidth <= 870) V.mtab = "tile"; render(); }

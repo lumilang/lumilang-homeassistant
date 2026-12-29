@@ -7,7 +7,7 @@
     "selector.board.options.": "A board's product name and glass size. Keep product names and numbers exactly; translate only words like round or bench.",
     "entity.": "An entity's name or state in Home Assistant's device page, after the panel's name. One to three words, sentence case.",
     "services.": "An action (service) of the integration in Home Assistant's automation editor: its name is short, its description one or two sentences. Field keys in backticks or quotes are code: keep them.",
-    "exceptions.": "An error Home Assistant shows when an action fails, or the Displays editor shows as a toast. What happened and why in at most 25 words; the fix if there is one.",
+    "exceptions.": "An error Home Assistant shows when an action fails, or the Designs editor shows as a toast. What happened and why in at most 25 words; the fix if there is one.",
     "issues.": "A repair in Home Assistant's Settings > Repairs. The title is one line; the description keeps its **Why:** and **Fix:** labels translated and its Markdown.",
     "device_automation.": "A trigger's name in Home Assistant's automation editor.",
     "config_panel.panel.": "Drawn on the panel's small screen (often 320x240 px): keep each as short as the English or shorter.",
@@ -49,7 +49,7 @@
   },
   "placeholders": {
     "device": "The path of this panel's device page in Home Assistant; keep it inside the Markdown link.",
-    "displays": "The path of this panel in the Displays app; keep it inside the Markdown link.",
+    "displays": "The path of this panel in the Designs app; keep it inside the Markdown link.",
     "area": "a room's name",
     "asked": "what was asked of the panel: a rotation such as 90° or a method such as cpu (not translated)",
     "broker": "an MQTT broker's name or address",
@@ -125,6 +125,6 @@
     "names": "a list of device names",
     "service": "a Home Assistant action such as lock.unlock (not translated)",
     "buttons": "the names of buttons on a screen, comma separated (not translated)",
-    "settings": "A link to Displays → Settings."
+    "settings": "A link to Designs → Settings."
   }
 }
