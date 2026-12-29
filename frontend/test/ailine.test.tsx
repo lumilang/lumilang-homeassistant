@@ -185,7 +185,11 @@ describe("your own assistant stays on offer (MCP)", () => {
   it("is the line's own offer too, going to the page of the person's own AI", async () => {
     render(<Harness api={link(nativeApi({ designs: [kitchen] }))} hass={home(claude, () => "")} start="/design/k1" />);
     const form = await screen.findByRole("search", { name: "Ask the AI" });
-    fireEvent.click(within(form).getByRole("button", { name: "Connect it (MCP)" }));
+    // Two keys to the same place, one shown at a time by the window's height: the line below, and one by the star where it is low.
+    const keys = within(form).getAllByRole("button", { name: "Connect it (MCP)" });
+    expect(keys).toHaveLength(2);
+    expect(keys.some((k) => k.classList.contains("own-mini"))).toBe(true);
+    fireEvent.click(keys[1]);
     await waitFor(() => expect(screen.getByTestId("path").textContent).toBe("/ai"));
   });
 

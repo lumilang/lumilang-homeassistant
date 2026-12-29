@@ -478,6 +478,23 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .cell.more.ai.first { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color); }
 .unseen { visibility: hidden; }
 @media (max-width: 700px) { .stage { --pb: 12px; padding: 12px 8px var(--pb); } }
+.own-mini { display: none; }
+/* A low window (the design is what a person came for): the rows under the glass join, so the glass keeps its width. Nothing goes: what loses its words keeps its name and its title. */
+@media (max-height: 780px) {
+  .stage { --pb: 12px; padding: 12px 24px var(--pb); }
+  :host { --savebar: 48px; }
+  .savebar { padding: 0 12px; gap: 8px; }
+  .savebar .btn { min-height: 36px; }
+  .ailine .own-ai { display: none; }
+  .own-mini { display: inline-flex; width: 44px; height: 44px; flex: none; }
+  .under { flex-wrap: nowrap; gap: 8px; padding: 4px 8px 6px; }
+  .under .seg button { padding: 0 10px; }
+  .pg-nav { order: 0; flex: 0 1 auto; }
+  .pg-nav .pg-at { max-width: 110px; }
+  .pg-nav .btn .lbl, .checks .lbl, .under .chk .lbl { display: none; }
+  .pg-nav .btn.text { padding: 0 8px; min-width: 36px; }
+}
+@media (max-height: 780px) and (max-width: 700px) { .under { flex-wrap: wrap; } .pg-nav { flex: 1 0 100%; } .stage { padding: 8px 8px var(--pb); } }
 .addslot { display: grid; flex: none; height: 46px; box-sizing: border-box; padding: 6px 12px 0; }
 .addslot > * { grid-area: 1 / 1; min-width: 0; }
 .addrow { display: flex; gap: 8px; justify-content: center; }

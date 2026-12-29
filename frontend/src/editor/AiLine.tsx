@@ -58,6 +58,8 @@ export function AiLine({ name, board, drafted, unseen, onDraft, onKeep, onUndo, 
             {agents.map((a) => <option value={a.id}>{a.name}</option>)}
           </select>
         )}
+        {/* Where the window is low the quiet line below goes, and its way stays here, one key by the star. */}
+        {!none && onOwn && <button type="button" class="icb own-mini" aria-label={t("ai.own_connect")} title={`${t("ai.own_ask")} ${t("ai.own_connect")}`} onClick={onOwn}><Icon name="link-variant" /></button>}
         <button type="submit" class="btn" disabled={busy || none || !text.trim() || !agent}>
           <Icon name="send" />{busy ? t("ai.drafting") : t("ailine.send")}
         </button>

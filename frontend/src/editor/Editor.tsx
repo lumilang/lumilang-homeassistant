@@ -1016,9 +1016,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     setSel(null);
   };
   const checks = (
-    <button class={`checks ${errors.length ? "err" : issues.length ? "bad" : "ok"}`} onClick={() => setShowFindings(!showFindings)} aria-expanded={showFindings}>
+    <button class={`checks ${errors.length ? "err" : issues.length ? "bad" : "ok"}`} onClick={() => setShowFindings(!showFindings)} aria-expanded={showFindings}
+      aria-label={issues.length === 0 ? t("editor.checks.ok") : t("editor.checks.n", { n: issues.length })} title={issues.length === 0 ? t("editor.checks.ok") : t("editor.checks.n", { n: issues.length })}>
       <Icon name={issues.length ? "alert-circle-outline" : "check-circle"} />
-      {issues.length === 0 ? t("editor.checks.ok") : t("editor.checks.n", { n: issues.length })}
+      <span class="lbl">{issues.length === 0 ? t("editor.checks.ok") : t("editor.checks.n", { n: issues.length })}</span>
     </button>
   );
   // The glass the preview is on: the one picked, else the look's (an HA look sent light, or `ha_light`).
@@ -1158,14 +1159,14 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
                 <button class="icb sm" aria-label={t("editor.screen_back")} title={t("editor.screen_back")} disabled={atScreen === 0} onClick={() => turn(-1)}><Icon name="chevron-left" /></button>
                 <span class="pg-at" role="status" title={t("editor.where.why")}>{where}</span>
                 <button class="icb sm" aria-label={t("editor.screen_on")} title={t("editor.screen_on")} disabled={atScreen >= screens.length - 2} onClick={() => turn(1)}><Icon name="chevron-right" /></button>
-                <button class="btn text" onClick={addPageHere}><Icon name="plus" />{t("editor.add_page")}</button>
+                <button class="btn text" onClick={addPageHere} aria-label={t("editor.add_page")} title={t("editor.add_page")}><Icon name="plus" /><span class="lbl">{t("editor.add_page")}</span></button>
               </span>
             )}
             {onPanel.ui}
             {checks}
             <label class="chk hide-narrow" title={t("editor.one_to_one_hint")} style={{ padding: 0, alignItems: "center" }}>
               <input type="checkbox" checked={oneToOne} onChange={(e) => setOneToOne((e.target as HTMLInputElement).checked)} />
-              {t("editor.one_to_one")}
+              <span class="lbl">{t("editor.one_to_one")}</span>
             </label>
           </div>
           {mode === "edit" && fresh.length > 0 && (
