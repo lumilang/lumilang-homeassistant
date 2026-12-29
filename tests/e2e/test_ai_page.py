@@ -319,9 +319,7 @@ def _drafts_now(stack) -> set[str]:
     return set(json.loads(stack.read(DRAFTS))["data"])
 
 
-def test_the_page_can_be_changed_after_the_week_a_draft_is_kept_and_after_its_saved_screen_is_deleted(  # noqa: F811
-    stack, ha, agent, saved, mine, chrome
-):
+def test_a_page_is_changed_after_the_week_and_after_its_saved_screen_is_deleted(stack, ha, agent, saved, mine, chrome):  # noqa: F811
     page = _home(chrome, stack, f"/lumilang/design/{mine}")
     try:
         page.locator(".glass .tile.hit").first.wait_for(timeout=60_000)
