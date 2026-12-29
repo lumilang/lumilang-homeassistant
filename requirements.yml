@@ -1060,6 +1060,14 @@ requirements:
     depends_on: [HA-80]
     text: requirements/HA-167.md
 
+  - id: HA-168
+    title: "The repository meets every rule of the Marketplace catalog, so a pull request to hacs/default can be opened with nothing left to fix"
+    status: next
+    kind: constraint
+    projects: [ha]
+    depends_on: [HA-98, HA-118]
+    text: requirements/HA-168.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next
