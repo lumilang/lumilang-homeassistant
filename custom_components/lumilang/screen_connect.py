@@ -557,7 +557,7 @@ async def async_connect(
 
 _MAPPING = vol.Schema({vol.Optional("values", default={}): dict, vol.Optional("controls", default={}): dict})
 _SOURCE = {
-    vol.Exclusive("document", "source"): vol.All(str, vol.Length(max=MAX_PASTE)),
+    vol.Exclusive("document", "source"): str,  # `read` refuses a long one in words; a schema message would echo it
     vol.Exclusive("file", "source"): vol.All(str, vol.Length(max=80)),
     vol.Optional("panel_id"): str,
     vol.Optional("state"): dict,

@@ -35,3 +35,4 @@ def test_ours_asks_the_entry_of_the_device():
     )
     entity = SimpleNamespace(platform="other")
     assert ours(hass, entity, _Device2612()) is True and asked == ["entry-a"]
+
