@@ -1,4 +1,4 @@
-"""@req HA-117 Settings says how Assist gets LumiLang's tools while no assistant uses an agent that has them
+"""@req HA-117 HA-185 Settings says how Assist gets LumiLang's tools while no assistant uses an agent that has them
 (`ai.assistants_with_api`): Home Assistant's own agent is Assist's until the person makes an assistant."""
 
 from __future__ import annotations

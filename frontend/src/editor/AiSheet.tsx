@@ -1,7 +1,7 @@
 /* "Create your own with AI" (display-fleet HA-58): the person describes the screen, and their own conversation agent,
  * with LumiLang's LLM API (ai.py), drafts it. Nothing is sent before they ask (HA-18); the draft is one undoable
  * edit of the design's pages, added after the person's own unless they say replace, and made only of entities Home
- * Assistant has.  @req HA-58 HA-80 HA-172 HA-210 */
+ * Assistant has.  @req HA-58 HA-80 HA-172 HA-185 HA-210 */
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ActionSeq, Board, Page, Tile } from "../api/types";
 import { apiError } from "../api/ws";
@@ -115,7 +115,7 @@ function resolve(x: unknown, states: States, devices?: Device[]): { id?: string;
  * shared (all entities, when no list is given), and what was wrong with the answer, to be said to the agent once.  @req HA-210 */
 /** Home Assistant says it in its own words, in its language: the provider stopped at the token limit. It sends no code for it. */
 export function cutOff(error: string): boolean {
-  return /token.{0,30}(limit|limiet|limite|límite|grens)|(limit|limiet|limite|límite).{0,30}token/i.test(error);
+  return /(output|response|max(imum)?)[ _-]?tokens?[ _-]?limit|max_tokens|ausgabe-?token|uitvoertokens/i.test(error);
 }
 
 export function readDraft(answer: string, states: Record<string, unknown>, devices?: Device[]): { pages: Page[] | null; faults: string[] } {
@@ -200,7 +200,7 @@ export function useAsk(name: string, board: Board, agent: string) {
     setBusy(true);
     setSaid(null);
     // "Replace": the design's own pages go along, so "make the thermostat bigger" changes what is there instead of drawing anew.
-    const now = present?.some((p) => p.tiles.length) ? ` ${t("ai.present", { pages: JSON.stringify(present).slice(0, 6000) })}` : "";
+    const now = present?.some((p) => p.tiles.length) && JSON.stringify(present).length <= 6000 ? ` ${t("ai.present", { pages: JSON.stringify(present) })}` : "";
     const head = `${t("ai.prompt", { name, w: String(board.w), h: String(board.h), what: what.trim() })} ${EXAMPLE}${now} ${t("ai.decline")}`;
     const talk = async (devices: Device[], before?: { answer: string; faults: string[] }) => {
       const r = await hass.callWS<{ response?: { response_type?: string; speech?: { plain?: { speech?: string } } } }>({ type: "conversation/process", text: requestOf(head, devices, before), agent_id: agent, language: hass.language });
@@ -217,6 +217,7 @@ export function useAsk(name: string, board: Board, agent: string) {
       if (!first.failed && !first.answer.includes("{") && first.answer.trim()) { setSaid(t("ai.declined", { said: first.answer.trim().slice(0, 300) })); return null; }
       if (first.failed) { setSaid(t(cutOff(first.answer) ? "ai.cut_off" : "ai.refused")); return null; }
       let got = first;
+      if (!live.current) return null;   // cancelled while the first answer came: no second request
       if (!first.pages || first.faults.length) {
         // One more try, with what was wrong; a first draft that was only partly wrong stands if the second gets none.
         try { const again = await talk(devices, first); if (again.pages) got = again; else if (again.failed && !first.pages) { setSaid(t(cutOff(again.answer) ? "ai.cut_off" : "ai.refused")); return null; } } catch (e) { if (!first.pages) throw e; }

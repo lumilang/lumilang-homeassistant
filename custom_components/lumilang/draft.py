@@ -1228,7 +1228,7 @@ def cut_off(err: Exception) -> bool:
 
 
 CUT_OFF_WORDS = re.compile(
-    r"token.{0,30}(limit|limiet|limite|límite|grens)|(limit|limiet|limite|límite).{0,30}token", re.IGNORECASE
+    r"(output|response|max(imum)?)[ _-]?tokens?[ _-]?limit|max_tokens|ausgabe-?token|uitvoertokens", re.IGNORECASE
 )
 
 

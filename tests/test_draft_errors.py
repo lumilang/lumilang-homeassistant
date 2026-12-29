@@ -1,4 +1,4 @@
-"""@req HA-117 What the card editor is told when the AI cannot answer, and the call to Home Assistant's AI Task that
+"""@req HA-117 HA-185 What the card editor is told when the AI cannot answer, and the call to Home Assistant's AI Task that
 did not survive its oldest version (draft.py `_ask`)."""
 
 import json
@@ -117,6 +117,8 @@ async def test_any_other_exception_of_the_provider_is_the_same_sentence_and_logs
             True,
         ),
         (draft.HomeAssistantError("Anthropic API error: Error code: 529 - overloaded"), False),
+        (draft.HomeAssistantError("rate limit: 50,000 input tokens per minute"), False),
+        (draft.HomeAssistantError("the input token limit was exceeded"), False),
     ],
 )
 async def test_an_answer_cut_off_at_the_token_limit_says_so_and_asks_once(home, error, cut):  # noqa: F811

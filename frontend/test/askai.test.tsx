@@ -279,6 +279,7 @@ describe("Ask AI with the recorded answer, in the app", () => {
   it("knows Home Assistant's own words for the limit in its languages", () => {
     for (const said of ["Claude reached the output token limit before completing the response.", "Claude hat das Limit für die Anzahl der Ausgabe-Token erreicht, bevor die Antwort abgeschlossen werden konnte.", "Claude heeft de limiet voor uitvoertokens bereikt voordat het antwoord klaar was."]) expect(cutOff(said)).toBe(true);
     expect(cutOff("Anthropic API error: Error code: 529 - overloaded")).toBe(false);
+    for (const other of ["rate limit: 50,000 input tokens per minute", "the input token limit was exceeded", "Token-Limit pro Minute erreicht"]) expect(cutOff(other)).toBe(false);
   });
 
   it("stops waiting when the person cancels: the answer that comes back later is thrown away, and waiting says so", async () => {
