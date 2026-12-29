@@ -286,7 +286,7 @@
     "ed_does": "Die Karte kann: {what}",
     "ed_shows": "Die Karte zeigt es nur an",
     "ed_unfit": "Dieses Gerät kann nicht, was der Bildschirm braucht. Das vorige bleibt.",
-    "ed_unshared": "Nicht für deine KI freigegeben: {name}. Verbinde es unten von Hand oder gib es unter Sprachassistenten, Verfügbar machen, frei.",
+    "ed_unshared": "Nicht für deine KI freigegeben: {name}. Verbinde es unten von Hand oder gib es unter Sprachassistenten, Verfügbarkeit, frei.",
     "ai_none": "Diese KI gibt es nicht mehr. Wähle eine andere.",
     "ai_slow": "Deine KI hat zu lange gebraucht. Versuch es noch einmal.",
     "ai_failed": "Deine KI hat nicht geantwortet: {reason}",
