@@ -752,6 +752,7 @@ class Screen extends HTMLElement {
             this._session = session;
             this._panel = panel;
             this._shown = display;
+            this._remember?.(id);
             if (this.view !== "live") this._canvas.style.imageRendering = Number.isInteger(devicePixelRatio) ? "pixelated" : "auto";   // even pixels
             if (this.mirrorOf) {
                 this._showStatus(gen);
@@ -863,9 +864,12 @@ class Screen extends HTMLElement {
 /* The sidebar page: the panel `?panel=` names, remembered by this browser. */
 class LumiLangPanel extends Screen {
     get panelId() {
-        const asked = new URLSearchParams(location.search).get("panel");
-        if (asked) localStorage.setItem(KEY, asked);
-        return asked || localStorage.getItem(KEY);
+        return new URLSearchParams(location.search).get("panel") || localStorage.getItem(KEY);
+    }
+
+    /* The browser keeps the panel an address names once Home Assistant has taken it, not before: a real panel's id is refused. */
+    _remember(id) {
+        try { localStorage.setItem(KEY, id); } catch { /* private mode */ }
     }
 
     get view() { return this.panelId ? "panel" : "intro"; }

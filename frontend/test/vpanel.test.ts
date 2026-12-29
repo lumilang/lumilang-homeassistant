@@ -176,6 +176,25 @@ describe("this browser as a panel", () => {
     expect(location.pathname).toBe("/lumilang");
   });
 
+  it("remembers the panel an address names only once Home Assistant has taken it (HA-240)", async () => {
+    const hassFor = (subscribeMessage: any) => ({
+      language: "en", user: { is_admin: true },
+      callWS: async (msg: any) => (msg.type.endsWith("/bundle") ? { ...info, url: BUNDLE } : null),
+      connection: { subscribeMessage, addEventListener() {}, removeEventListener() {} },
+    });
+    const open = (hass: any) => { const el = document.createElement("lumilang-panel") as any; document.body.append(el); el.hass = hass; return el; };
+    history.replaceState(null, "", "/lumilang?panel=p-emu-002");
+    const el = open(hassFor(async () => { throw Object.assign(new Error("p-emu-002 is a physical panel's id"), { code: "refused" }); }));
+    await vi.waitFor(() => expect(el.shadowRoot.querySelector(".say").textContent).toContain("physical panel"));
+    expect(localStorage.getItem("lumilang_panel_id")).toBeNull();
+    document.body.innerHTML = "";
+    history.replaceState(null, "", "/lumilang?panel=v12345678");
+    let taken = false;
+    open(hassFor(async () => { taken = true; return async () => {}; }));
+    await vi.waitFor(() => expect(taken).toBe(true));
+    await vi.waitFor(() => expect(localStorage.getItem("lumilang_panel_id")).toBe("v12345678"));
+  });
+
   it("tells a browser whose panel was removed, and forgets it", async () => {
     localStorage.setItem("lumilang_panel_id", "v12345678");
     const m = page(null);
