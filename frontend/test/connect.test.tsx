@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssistEntry, Assistant, LinkStatus } from "../src/api/types";
 import { ConnectAi, boardOf, fitScale, phaseOf } from "../src/connect/ConnectAi";
-import { flappyDocument, flappySession, stateOf, stepWorld } from "../src/connect/flappy";
+import { fresh, scarfHareSession, stateOf, stepWorld, tap } from "../src/connect/scarfHare";
+import scene from "../src/connect/scarf-hare.lumi.json";
 import { App } from "../src/context";
 import { translator } from "../src/i18n";
 import { FALLBACK_BOARDS } from "../src/model/boards";
@@ -318,46 +319,40 @@ describe("the waiting game", () => {
   let seed = 3;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
-  it("plays itself for a long time without touching a pipe, and scores", () => {
-    let w: any = null;
-    // Reach the world through the session's first state, then step the pure function.
-    const start = { by: 45, vy: 0, px: [70, 116, 162], gy: [40, 50, 45], gx: 0, score: 0, passed: [false, false, false], mode: "play" as const, overAt: 0, t: 0 };
-    w = { ...start, mode: "auto" };
-    for (let i = 0; i < 1500; i++) w = stepWorld(w, 0.04, rand, i * 40);
+  it("plays itself for a long time without a crash, and ends a player's run at the first obstacle missed", () => {
+    let w = fresh(rand, "auto");
+    for (let i = 0; i < 4000; i++) w = stepWorld(w, 0.04, rand, i * 40);
     expect(w.mode).toBe("auto");
-    expect(w.score).toBeGreaterThan(10);
-    // The same flight under a player who never taps ends on the ground, then plays itself again.
-    let p: any = { ...start };
-    let over = false;
-    for (let i = 0; i < 400 && !over; i++) { p = stepWorld(p, 0.04, rand, i * 40); over = p.mode === "over"; }
-    expect(over).toBe(true);
-    for (let i = 0; i < 100; i++) p = stepWorld(p, 0.04, rand, 20_000 + i * 40);
+    expect(w.score).toBeGreaterThan(30);
+    // A player who never taps after the first jump runs into an obstacle, then the game plays itself again.
+    let p = fresh(rand, "play");
+    for (let i = 0; i < 400 && p.mode !== "over"; i++) p = stepWorld(p, 0.04, rand, i * 40);
+    expect(p.mode).toBe("over");
+    expect(tap(p, rand, 20_000)).toBe(p);
+    p = stepWorld(p, 0.04, rand, p.overAt + 3000);
     expect(p.mode).toBe("auto");
-    expect(stateOf(p, words)).toMatchObject({ show_hint: 1, hint: "Tap to play" });
+    expect(stateOf(p, words)).toMatchObject({ show_hint: 1, hint: "Tap to jump" });
   });
 
   it("is one widget of shapes and two labels, tapped as a whole", () => {
-    const d: any = flappyDocument(480, 320);
-    expect(d.root.on.tap).toBe("flap");
-    expect(d.root.children.map((c: any) => c.type)).toEqual(["shapes", "label", "label"]);
-    // Every coordinate written as a number keeps two decimals at most (lumilangcheck refuses a third).
-    const nums = JSON.stringify(d).match(/-?\d+\.\d+/g) ?? [];
-    expect(nums.filter((n) => !/^-?\d+\.\d{1,2}$/.test(n) && !JSON.stringify(d).includes(`* ${n}`))).toEqual([]);
+    expect(scene.root.on.tap).toBe("jump");
+    expect(scene.root.children.map((c) => c.type)).toEqual(["shapes", "label", "label"]);
   });
 
-  it("sends the document, then patches, and a tap on the glass is a flap that hands the game over", async () => {
+  it("sends the document, then patches, and a tap on the glass is a jump that hands the game over", async () => {
     vi.useFakeTimers();
     const sent: [string, string][] = [];
-    const s = await flappySession({ w: 480, h: 320 }, words, () => 0.5)((l, p) => sent.push([l, p]));
+    const s = await scarfHareSession(words, () => 0.5)((l, p) => sent.push([l, p]));
     expect(sent.map(([l]) => l)).toEqual(["dn/lumilang/theme", "dn/lumilang/doc", "dn/lumilang/state"]);
     vi.advanceTimersByTime(200);
     expect(sent.at(-1)![0]).toBe("dn/lumilang/patch");
     expect(JSON.parse(sent.at(-1)![1]).show_hint).toBe(1);
-    await s.emit("up/lumilang/emit", JSON.stringify({ doc: "flappy", v: "flap" }));
+    await s.emit("up/lumilang/emit", JSON.stringify({ doc: "scarf-hare", v: "jump" }));
     vi.advanceTimersByTime(80);
     const after = JSON.parse(sent.at(-1)![1]);
     expect(after.show_hint).toBe(0);
     expect(after.score).toBe("0");
+    expect(after.jy).toBeGreaterThan(0);
     s.stop();
     const n = sent.length;
     vi.advanceTimersByTime(500);
