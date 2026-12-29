@@ -1118,6 +1118,10 @@
     "no_panel_address": {
       "title": "Panels haben keine Adresse, unter der sie Home Assistant erreichen",
       "description": "**Warum:** Home Assistant hat keine Adresse im Heimnetz, deshalb wird nichts angekündigt, und ein Panel erfährt nicht, wo es sich anmelden soll.\n\n**Lösung:** Öffne Einstellungen → System → Netzwerk und aktiviere den Adapter des Heimnetzes. Diese Meldung schließt sich, sobald eine Adresse vorhanden ist."
+    },
+    "design_too_large": {
+      "title": "{panel} hat sein Design nicht bekommen: es ist zu groß",
+      "description": "**Warum:** das Design ist {size} KB groß, und die Verbindung zu {panel} trägt höchstens {limit} KB auf einmal. Home Assistant hat es nicht gesendet, deshalb zeigt {panel} weiter sein voriges Design.\n\n**Lösung:** wähle unter [Designs → Panels](/lumilang/panels) → *Design ändern* ein kleineres Design. Diese Reparatur schließt sich selbst, sobald ein passendes Design gesendet wird."
     }
   },
   "device_automation": {

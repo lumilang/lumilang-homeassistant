@@ -129,6 +129,7 @@
     "kb": "a number of kilobytes",
     "limit": "a number of kilobytes",
     "line": "a line number",
-    "col": "a column number"
+    "col": "a column number",
+    "size": "a number of kilobytes"
   }
 }

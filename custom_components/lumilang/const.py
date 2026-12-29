@@ -34,6 +34,11 @@ UP_POWER: Final = "up/power"  # retained: mode, interval_s, seq, wake (display-f
 UP_FINGERPRINT: Final = "up/fingerprint"  # the board's fingerprint record v1, retained; only cleared on forget
 DN_OUT: Final = "dn/out"  # dn/out/<name>: one output's command, never retained
 DN_DOC: Final = "dn/lumilang/doc"
+# Bytes of one message the local broker queues for a panel: the broker's 512 KiB backlog limit less 64 KiB for what a
+# reconnect sends behind a design (state, theme, acks). That is the real reason of the limit, so only the local broker's
+# transport applies it (HA-190); a design any other way in (the connect box and the store take 256 KiB) is far below it.
+# tests/test_oversized_design.py holds the headroom.
+MAX_MESSAGE: Final = 448 * 1024
 DN_STATE: Final = "dn/lumilang/state"
 DN_PATCH: Final = "dn/lumilang/patch"
 DN_BRIGHTNESS: Final = "dn/brightness"

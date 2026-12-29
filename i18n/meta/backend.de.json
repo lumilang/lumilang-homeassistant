@@ -2871,5 +2871,17 @@
     "review": "machine",
     "by": "claude-sonnet-5-5",
     "date": "2026-12-29"
+  },
+  "issues.design_too_large.title": {
+    "sha": "2cdc7b51e962",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "issues.design_too_large.description": {
+    "sha": "221303faf992",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
   }
 }

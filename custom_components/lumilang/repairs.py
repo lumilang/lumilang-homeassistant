@@ -19,6 +19,7 @@ from .tiles import Entity
 ENTITY_MISSING = "entity_missing"
 ENTITY_DISABLED = "entity_disabled"  # the same repair and fix, its own words
 SCREEN_REFUSED = "screen_refused"
+DESIGN_TOO_LARGE = "design_too_large"
 THEME_WALKED = "theme_walked"
 ROTATION_REVERTED = "rotation_reverted"
 MQTT_MISSING = "mqtt_missing"
@@ -66,6 +67,23 @@ def refusal_key(report: dict[str, Any]) -> str:
     what, why = report.get("what"), report.get("why")
     kind = "image" if what == "image" else REFUSAL_KIND.get(str(why))
     return f"{SCREEN_REFUSED}_{kind}" if kind else SCREEN_REFUSED
+
+
+def async_design_too_large(hass: HomeAssistant, entry_id: str, panel: str, size: int, limit: int) -> None:
+    """Home Assistant did not send a design: it is more than the link to the panel carries (HA-190)."""
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        f"{DESIGN_TOO_LARGE}.{entry_id}",
+        is_fixable=False,
+        severity=ir.IssueSeverity.ERROR,
+        translation_key=DESIGN_TOO_LARGE,
+        translation_placeholders={"panel": panel, "size": str(-(-size // 1024)), "limit": str(limit // 1024)},
+    )
+
+
+def async_design_fits(hass: HomeAssistant, entry_id: str) -> None:
+    ir.async_delete_issue(hass, DOMAIN, f"{DESIGN_TOO_LARGE}.{entry_id}")
 
 
 def async_screen_refused(hass: HomeAssistant, entry_id: str, panel: str, report: dict[str, Any]) -> None:
