@@ -17,14 +17,14 @@ Steps, checked in Home Assistant 2026.12.4 with the Anthropic integration (names
 3. Home Assistant adds, by itself, one conversation agent (*Claude conversation*) and one AI task (*Claude AI Task*),
    both on the model *Claude Haiku 5.5*; *Name and assign* only names the two devices and gives them an area. You
    choose nothing under *Voice assistants* for this.
-4. In the editor, *Create it with AI* lists the conversation agents and uses the one you pick: nothing else is needed.
+4. In the editor, *Ask AI* lists the conversation agents and uses the one you pick: nothing else is needed.
    It can only use entities shared with assistants (*Settings → Voice assistants → Expose*): lights, switches and the
    like are shared by default, helpers such as *input_boolean* are not.
 5. For Assist by chat or voice, add an assistant: *Settings → Voice assistants → Add assistant*, give it a name and
    pick the agent under *Conversation agent*, then open Assist (the speech-bubble button, or the key `a`) and choose
    the assistant at the top.
 6. Optional, for an agent that uses LumiLang's tools (below): in the agent's settings (the cogwheel beside *Claude
-   conversation* on the Anthropic page), under *AI tools*, tick **LumiLang** (*Device control* is ticked already). *Create it with AI* in
+   conversation* on the Anthropic page), under *AI tools*, tick **LumiLang** (*Device control* is ticked already). *Ask AI* in
    the editor does not need this from the release that sends the shared devices with the request; Assist does.
 7. Optional, for pictures: set a **LumiLang MCP server** under *Designs → Settings → Design with Assist*, such as
    `https://lumilang.ai/mcp/anonymous` (the integration has no MCP sign-in, `/mcp` asks for one); it is one setting for every panel. That page and a panel's diagnostics name the agents that have LumiLang on.
@@ -36,49 +36,83 @@ page to choose a model.
 
 ## Choose the model: Opus, low effort, 30,000 output tokens
 
-Out of the box (Home Assistant 2026.12.4) the Anthropic integration uses *Claude Haiku 5.5*, effort *low* and at most
-3,000 output tokens, and with *Recommended model settings* on you cannot change any of them. A design is long: in our
-45 test runs (Claude Code, no HA) a design used 856 to 19,984 output tokens including thinking, median 4,038, and 29 of
-the 45 used more than 3,000. The limit counts thinking too. At the limit Home Assistant stops with "Claude reached the
-output token limit before completing the response." and the design is lost. To use Opus with low effort and room for
-30,000 output tokens:
+Home Assistant 2026.12.4 makes its Anthropic agent with *Claude Haiku 5.5*, effort *Low* and at most 3,000 output
+tokens, and with *Recommended model settings* on none of it can be changed. The limit counts thinking too. When an
+answer needs more, Home Assistant stops with "Claude reached the output token limit before completing the response."
+Make a second agent only for LumiLang and leave the first one as it is. Every name below is as Home Assistant 2026.12.4
+shows it in English (German: [ai.de.md](ai.de.md)); the pictures are from a real run with made-up devices.
 
-1. *Settings → Devices & services → Anthropic*. Beside *Claude conversation* open the cogwheel and choose *Reconfigure*.
-   (*Create it with AI* in the editor asks this agent. Do the same for *Claude AI Task* if you want AI-drawn dashboard
-   cards to use it too.)
-2. Switch **Recommended model settings** off. Under **Model** pick **Claude Opus 5.5** (a newer Opus in the list works
-   the same; the field also takes a model name you type). Submit.
-3. On the next page, *Model-specific options*, set **Maximum tokens to return in response** to `30000`. Leave *Thinking
-   type* on *Adaptive*. Set **Effort** to **Low**. Submit.
+1. Open *Settings → Devices & services* and the tile **Anthropic**.
+   ![The Anthropic page](images/ai-opus/en-1-anthropic.png)
+2. Press **Add conversation agent**. Under **Name** type `LumiLang designer`; leave **Instructions**. Under **AI tools**
+   *Device control* stays ticked and **LumiLang** can stay off (see below). Untick **Recommended model settings**.
+   ![The new agent](images/ai-opus/en-2-agent-form.png)
+3. Click the field **Model**, type `opus` and choose **Claude Opus 5.5** (a model name you type works too). Leave
+   **Caching strategy**. Press **Submit**.
+   ![Model chosen](images/ai-opus/en-3-model.png)
+4. On *Model-specific options* type `30000` into the box at the right of **Maximum tokens to return in response**. **Effort**
+   already shows **Low**; leave it. There is no thinking field: Opus 5.5 accepts only *adaptive* thinking, and Home
+   Assistant sets that. Press **Submit**, then **Finish**.
+   ![Tokens and effort](images/ai-opus/en-4-tokens.png)
+5. For cards drawn by AI, press **Add AI task**, name it `LumiLang cards` and do steps 2 to 4 again (an AI task has no
+   *AI tools*).
+   ![Agent and task added](images/ai-opus/en-5-both.png)
+6. Use the agent: *Designs*, open a design, **Ask AI**, under **Assistant** choose `LumiLang designer`, type what you want,
+   press **Draft it**.
+   ![Ask AI](images/ai-opus/en-6-ask-ai.png)
+7. Use the AI task: a dashboard card needs a dashboard of your own (2026.12's *Overview* is generated): *Settings →
+   Dashboards → Add dashboard → New dashboard from scratch*, open it, **Edit dashboard**, **Add card**, the tab **By
+   card**, search `LumiLang`, choose the LumiLang card. Type into **Describe your card in a sentence**, choose
+   `LumiLang cards` in the list beside **Make it** (it shows when there are two AI tasks or more), press **Make it**.
+   ![The card editor](images/ai-opus/en-7-card.png)
+   ![The card it made](images/ai-opus/en-8-card-made.png)
 
-If you see the limit message, raise the number; the model's own ceiling is the top of that field. Steps read from the
-source of Home Assistant 2026.12.4 (`anthropic/const.py`, `config_flow.py`, `entity.py`), not clicked through in a real
-Home Assistant with a key; the labels are Home Assistant's English ones.
+**Is the LumiLang tool ticked for the agent?** Not for *Ask AI* or the card: the editor sends the shared devices with
+the question (it worked with *LumiLang* off, above). Tick **LumiLang** (*Settings → Devices & services → Anthropic*, the
+cogwheel of the agent, **AI tools**) only for chat with Assist, so the agent can use LumiLang's tools; that adds 7 tools
+and about 2,600 input tokens to every request (5,871 against 3,240 tokens written to the cache).
+
+**What it used**, Home Assistant 2026.12.4, one run each, in the lab with made-up devices; list prices of Opus 5.5
+($4 input, $5 cache write, $20 output per million tokens) and Haiku 5.5 ($0.10, $0.125, $0.50), pricing page read
+2026-12-29:
+
+| Answer | Model | input | written to cache | output (of it thinking) | seconds | list price |
+|---|---|---|---|---|---|---|
+| *Ask AI*, LumiLang tool off | Opus 5.5, low | 425 | 3,240 | 106 (0) | 1.4 | $0.020 |
+| *Ask AI*, LumiLang tool on | Opus 5.5, low | 424 | 5,871 | 168 (0) | 1.7 | $0.034 |
+| *Ask AI*, the default agent | Haiku 5.5, low, 3,000 | 425 | 3,240 | 311 (205) | 2.5 | $0.0006 |
+| a card, `LumiLang cards` | Opus 5.5, low | 4,742 | 0 | 1,218 (0) | 9.0 | $0.043 |
+
+**Cut off at 3,000?** Not in these four answers: the largest was 1,218 output tokens. A free LumiLang document written by
+an assistant is longer (3,101 to 4,486 output tokens in 3 earlier runs through Claude Code, not through Home Assistant),
+so 3,000 can cut that kind. Seen at the limit (the agent set to 60): Home Assistant stops the answer, and *Ask AI* asks
+twice (two requests are billed) and then says "The assistant did not come back with a design that uses your devices,
+even on a second try." That text names the devices, not the limit: if you see it, raise **Maximum tokens**.
+
+**Time out?** Not with Opus at low effort: 1.4 s and 9.0 s. The limits are: the Anthropic library waits up to 10 minutes
+for an answer, a card waits 240 s ("Your AI took too long to answer"), the *Ask AI* dialog has no limit of its own.
+
+**Home Assistant 2026.2 (read from its source, not run):** the integration has no *Effort* and no *Thinking type*. Its
+pages are *Basic settings* (name, instructions, *Control Home Assistant*, *Recommended model settings*), *Advanced
+settings* (*Model*, *Maximum tokens to return in response*, *Temperature*) and *Model-specific options* (*Thinking
+budget*, web search); the default model is Claude Haiku 4.5. It sends thinking "disabled" unless a thinking budget of
+1,024 or more is set. Anthropic's answer for Opus 5.5 with thinking disabled (one test request): "thinking.type.disabled
+is not supported for this model", so Opus 5.5 needs 2026.12.
 
 ## What a design costs
 
-With an API key the provider bills every request. Anthropic's list prices (platform.claude.com/docs/en/about-claude/pricing,
-read 2026-12-29), per million tokens, input / output: Haiku 5.5 $0.10 / $0.50, Sonnet 5.5 $2 / $10, Opus 5.5 $4 / $20.
-One request through Home Assistant, by our measured tokens (input 13,072, 9,617 and 9,617; output 8,021, 2,784 and an
-assumed 3,000 for Opus at low effort; the measured ones came through Claude Code and so include its ~3,300 tokens of
-system text):
-
-| Model | one design with an API key | designs a month before Claude Pro ($20) is cheaper |
-|---|---|---|
-| Haiku 5.5 | about $0.005 | about 3,800 |
-| Sonnet 5.5 | about $0.047 | about 425 |
-| Opus 5.5, low effort | about $0.10 | about 200 |
-
-Through a Claude plan and LumiLang's MCP server (*Connect your AI to Home Assistant* on lumilang.ai) nothing is billed
-per design: the plan's fee covers it, within its usage limits (Anthropic publishes no token counts for them). The
-assistant works in several steps (guide, check, render, fix), so the same design is worth more in API prices there:
-three real Opus 5.5 designs at low effort in Claude Code against the public LumiLang MCP server cost $0.35, $0.22 and
-$0.23 at list prices (mean $0.27; 121,070 to 228,615 tokens read or written as input, 3,101 to 4,486 output; Sonnet 5.5 one
-design $0.19, Haiku 5.5 $0.016). So a plan is **not** cheaper than an API key for a light or regular user: 5 designs a
-month cost about $0.50 with Opus and a key, and the plan costs $20. It is free to you if you pay for the plan anyway, and
-it is the cheaper way once you make more than about 200 Opus designs a month (Pro). For a plan to be worth 20 times its fee
-in API prices you need about 1,500 such Opus designs a month on Pro ($400), about 7,500 on Max ($2,000); whether the usage
-limits allow that is not published, so we do not promise it. Prices change; check the page.
+With an API key the provider bills every request. The table above is what Home Assistant's *Ask AI* and card cost at
+list prices: $0.02 to $0.04 with Opus 5.5, under a cent with Haiku 5.5, one run each. Those are tile screens. A free
+LumiLang document written by an assistant through LumiLang's MCP server (*Connect your AI to Home Assistant* on
+lumilang.ai) is bigger: three real Opus 5.5 designs at low effort in Claude Code cost $0.35, $0.22 and $0.23 at list
+prices (mean $0.27; 121,070 to 228,615 input tokens, 3,101 to 4,486 output; Sonnet 5.5 one design $0.19, Haiku 5.5
+$0.016). Through a Claude plan nothing is billed per design: the fee covers it, within the plan's usage limits
+(Anthropic publishes no token counts for them). So a plan is **not** cheaper for a light user: 5 *Ask AI* designs a month
+cost about $0.10 by key, the plan costs $20. It is free to you if you pay for the plan anyway. By the table's
+arithmetic it is cheaper than a key above about 75 free documents a month (at $0.27, Pro $20) or about 1,000 *Ask AI*
+designs (at $0.02). For a plan to be worth 20 times its fee in API prices you need about 1,490 free documents a month on
+Pro ($400), about 7,450 on Max ($2,000); whether the usage limits allow that is not published, so we do not promise it.
+Prices change; check the page.
 
 Then ask, e.g. "make the kitchen panel a screen with the four lights" or "show my energy flow on the living room
 panel". Your key stays in that integration; LumiLang stores none.
