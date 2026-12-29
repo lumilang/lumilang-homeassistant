@@ -413,6 +413,48 @@ def _control(hass: HomeAssistant, document: dict[str, Any], verb: str, spec: Any
     return {**spec, "device": controls.identity(hass, found.state.entity_id)}
 
 
+THERMOSTATS = ("climate", "water_heater")
+
+
+def _setpoint_attribute(hass: HomeAssistant, entity_id: str) -> str | None:
+    """What a thermostat's number is: the temperature it is set to (a heat-and-cool one has a low and a high; the low is
+    the heat's), else the one it measures; never its state, which is its mode."""
+    st = hass.states.get(entity_id)
+    return next(
+        (a for a in ("temperature", "target_temp_low", "current_temperature") if st and st.attributes.get(a) is not None),
+        None,
+    )
+
+
+def thermostat_choice(
+    hass: HomeAssistant, text: str, sample: dict[str, Any], mapping: dict[str, str]
+) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    """A design that names no ports, put on a thermostat (HA-240): its dial reads the entity's state, "heat_cool", and its
+    buttons call nothing. The reading becomes the entity's temperature attribute and each button that sends a number
+    sets it, as the Connect sheet would propose; (bindings, the sidecar's `connect`), None where nothing applies."""
+    try:
+        document, ports, _ = read(text, sample)
+    except ConnectError:
+        return None
+    numeric = numeric_keys(document)
+    values = {}
+    for key, entity_id in mapping.items():
+        if key in numeric and entity_id.partition(".")[0] in THERMOSTATS and (a := _setpoint_attribute(hass, entity_id)):
+            values[key] = f"{entity_id}.{a}"
+    if not values:
+        return None
+    picked = next(iter(values.values())).rsplit(".", 1)[0]
+    sends = {e.verb for e in controls.emits(document) if e.valued}
+    wanted = {p["key"]: f"{picked}.temperature" for p in ports if p["direction"] == "out" and p["key"] in sends}
+    try:
+        bindings = _bindings(hass, document, ports, values)
+        allowed = {verb: _control(hass, document, verb, spec) for verb, spec in wanted.items()}
+    except ConnectError:
+        return None  # a thermostat without that control: the plain mapping stays
+    inputs = sorted(p["key"] for p in ports if p["direction"] == "in")
+    return bindings, {"at": dt_util.utcnow().isoformat(), "inputs": inputs, "controls": allowed}
+
+
 def _folder(hass: HomeAssistant) -> Path:
     return hass.data[FILES].folder
 

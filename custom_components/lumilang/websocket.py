@@ -324,9 +324,13 @@ def _panel_info(hass: HomeAssistant, panel: Any) -> dict[str, Any]:
 
 def _connect_state(panel: Any) -> dict[str, int] | None:
     """Whether Connect can bind what the panel shows to this home's devices (a screen file, or a screen the studio
-    sent), and how many buttons the studio proposed that wait for the person's allowance (R77); None otherwise."""
+    sent), and how many buttons the studio proposed that wait for the person's allowance (R77); None otherwise, and for
+    a store design, which Connect refuses (its devices are mapped on the store's own sheet)."""
     screen = panel.screen or {}
     if screen.get("file"):
+        shown = panel.hass.data[FILES].screens.get(screen["file"])
+        if shown is not None and "store" in (shown.sidecar or {}):
+            return None
         return {"waiting": 0, **({"idle": len(panel.idle)} if panel.idle else {})}
     studio = screen.get("studio_mapping")
     if isinstance(studio, dict):

@@ -116,6 +116,13 @@ async def async_install(
         if any(f["level"] == "error" for f in found):
             raise InstallError("mapping_invalid", found)
         bindings = sidecar_bindings(hass, ports, mapping, numeric_keys(readable))
+    connect: dict[str, Any] | None = None
+    if _source == "state_keys" and mapping:
+        from .screen_connect import thermostat_choice  # screen_connect imports this module
+
+        if chosen := thermostat_choice(hass, got.raw.decode(), sample, clean(mapping)):
+            bindings = {**bindings, **chosen[0]}
+            connect = chosen[1]
     pin = {"item": item, "version": version, "sha256": got.sha}
     if isinstance(got.label, str) and got.label:
         pin["label"] = got.label[:24]
@@ -129,6 +136,8 @@ async def async_install(
     sidecar: dict[str, Any] = {"store": pin, "state": sample}
     if bindings:
         sidecar["bindings"] = bindings
+    if connect:
+        sidecar["connect"] = connect
     SIDECAR_SCHEMA(sidecar)
     files = hass.data[FILES]
     replaced = await hass.async_add_executor_job(_write, files.folder, stem, item, got.raw, dump(sidecar))
