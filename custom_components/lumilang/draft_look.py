@@ -138,7 +138,12 @@ async def _picture(
         vol.Required("round"): vol.All(int, vol.Range(min=1, max=ROUNDS)),
         vol.Required("png"): vol.All(str, vol.Length(max=PNG_MOST * 4 // 3 + 8)),
         vol.Optional("findings", default=list): vol.All(
-            [{vol.Required("say"): vol.All(str, vol.Length(max=300)), vol.Optional("texts", default=list): [str]}],
+            [
+                {
+                    vol.Required("say"): vol.All(str, vol.Length(max=300)),
+                    vol.Optional("texts", default=list): vol.All([vol.All(str, vol.Length(max=400))], vol.Length(max=2)),
+                }
+            ],
             vol.Length(max=FINDINGS_MOST),
         ),
     }
