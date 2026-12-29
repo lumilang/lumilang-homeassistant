@@ -786,6 +786,8 @@
   "ailine.keep": "Keep",
   "ailine.undo": "Undo",
   "ailine.none": "No AI yet: add your provider's integration under Settings → Devices & services.",
+  "ailine.none_short": "No AI yet",
+  "ailine.add_ai": "Add an AI",
   "ailine.own": "Your own AI (MCP)",
   "ailine.add": "Add with AI",
   "ai.design": "Design with AI",

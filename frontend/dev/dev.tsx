@@ -18,6 +18,12 @@ if (q.has("dark")) document.documentElement.classList.add("dark");
 // HA's own light/dark (themes.darkMode) as ?dark sets the page's: what the app draws in "Home Assistant's mode" follows it.
 const hass = fakeHass({ language: q.get("lang") ?? "en", locale: { language: q.get("lang") ?? "en" }, themes: { darkMode: q.has("dark") } });
 const seed = q.has("seed");
+
+// ?agent: Home Assistant has an AI assistant (Claude), so the editor's AI line is the working one, not the notice that none is set up.
+if (q.has("agent")) {
+  const was = hass.callWS.bind(hass);
+  (hass as any).callWS = (msg: any) => (msg?.type === "conversation/agent/list" ? Promise.resolve({ agents: [{ id: "conversation.claude", name: "Claude" }] }) : was(msg));
+}
 // The catalogue's e-paper board (display.py nm-epd-420), so ?ai can land a version drawn for it.
 const EPD: Board = { id: "nm-epd-420", name: 'NM-EPD-420 4.2" e-paper', w: 400, h: 300, dpi: 119, shape: "rect", touch: false, color: "bwr", kind: "epaper", nodes: 100, product: true };
 const api = mockApi({

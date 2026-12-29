@@ -50,7 +50,7 @@ export function AiLine({ name, board, drafted, unseen, onDraft, onKeep, onUndo, 
     <form class={`ailine${unseen ? " unseen" : ""}`} aria-hidden={unseen || undefined} inert={unseen || undefined} role="search" aria-label={t("ailine.title")} onSubmit={send}>
       <div class="row">
         <Icon name="creation" />
-        <input id={AI_LINE} ref={input} type="text" value={text} aria-label={t("ailine.label")} placeholder={t("ailine.label")} autocomplete="off"
+        <input id={AI_LINE} ref={input} type="text" value={text} aria-label={t("ailine.label")} placeholder={none ? t("ailine.none_short") : t("ailine.label")} title={none ? t("ailine.none") : undefined} autocomplete="off"
           onInput={(e) => { setText((e.target as HTMLInputElement).value); if (said) clear(); }} />
         {agents && agents.length > 1 && (
           <select aria-label={t("ai.agent")} value={agent} onChange={(e) => setAgent((e.target as HTMLSelectElement).value)}>
@@ -58,23 +58,19 @@ export function AiLine({ name, board, drafted, unseen, onDraft, onKeep, onUndo, 
           </select>
         )}
         <button type="submit" class="btn" disabled={busy || none || !text.trim() || !agent}>
-          <Icon name="send" />{busy ? t("ai.drafting") : t("ailine.send")}
+          <Icon name="send" /><span class="send-t">{busy ? t("ai.drafting") : t("ailine.send")}</span>
         </button>
-        {!none && onOwn && (
+        {none && (
+          /* The same link the sheet gives (HA-231): Home Assistant's page to add the AI provider's integration. One row, so the glass keeps its room. */
+          <a class="btn text" href="/config/integrations/dashboard/add?domain=anthropic" target="_blank" rel="noopener" aria-label={t("ai.add_provider")} title={t("ai.add_provider")}>{t("ailine.add_ai")}</a>
+        )}
+        {onOwn && (
           <button type="button" class="btn out own" onClick={onOwn} title={t("ailine.own")} aria-label={t("ailine.own")}>
             <Icon name="robot-outline" /><span class="own-t">{t("ailine.own")}</span>
           </button>
         )}
       </div>
-      {none && (
-        <div class="alert" role="status">
-          <Icon name="information-outline" />
-          <span class="grow" title={t("ailine.none")}>{t("ailine.none")}</span>
-          {/* The same link the sheet gives (HA-231): Home Assistant's page to add the AI provider's integration. */}
-          <a class="btn text" href="/config/integrations/dashboard/add?domain=anthropic" target="_blank" rel="noopener">{t("ai.add_provider")}</a>
-          {onOwn && <button type="button" class="btn out" onClick={onOwn}>{t("ailine.own")}</button>}
-        </div>
-      )}
+      {none && <span class="sr" role="status">{t("ailine.none")}</span>}
     </form>
   );
   return <>{children({ line, aside })}</>;

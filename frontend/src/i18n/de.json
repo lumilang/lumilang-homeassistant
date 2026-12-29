@@ -786,6 +786,8 @@
   "ailine.keep": "Behalten",
   "ailine.undo": "Rückgängig",
   "ailine.none": "Keine KI: Integration deines Anbieters unter Einstellungen → Geräte & Dienste hinzufügen.",
+  "ailine.none_short": "Noch keine KI",
+  "ailine.add_ai": "KI hinzufügen",
   "ailine.own": "Deine eigene KI (MCP)",
   "ailine.add": "Mit KI hinzufügen",
   "ai.design": "Mit KI gestalten",

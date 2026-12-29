@@ -8101,5 +8101,17 @@
     "review": "machine",
     "by": "claude-sonnet-5-5",
     "date": "2026-12-29"
+  },
+  "ailine.none_short": {
+    "sha": "68a526ecfdb7",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "ailine.add_ai": {
+    "sha": "56757306043d",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
   }
 }

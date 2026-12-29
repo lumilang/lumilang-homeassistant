@@ -489,7 +489,9 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .ailine input[type="text"]:focus { border-color: var(--primary-color); outline: none; box-shadow: 0 0 0 1px var(--primary-color); }
 .ailine select { max-width: 30%; height: 44px; }
 .ailine .btn { min-height: 44px; flex: none; }
-@media (max-width: 640px) { .ailine .own .own-t { display: none; } .ailine .own { padding: 0 10px; } }
+.ailine .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ailine > .row > a.btn { display: inline-flex; align-items: center; text-decoration: none; min-height: 44px; padding: 0 8px; flex: none; }
+@media (max-width: 640px) { .ailine .own .own-t, .ailine .send-t { display: none; } .ailine .btn { padding: 0 10px; } .ailine .own { padding: 0 10px; } }
 .ailine .own-ai, .ailine .alert { margin: 0; min-height: 36px; height: 36px; box-sizing: border-box; padding: 0 4px 0 0; font-size: 13px; line-height: 1.25; display: flex; align-items: center; gap: 0 6px; overflow: hidden; }
 .ailine .alert { padding: 4px 4px 4px 8px; height: auto; overflow: visible; } /* the notice that no AI is set up: its words are never cut; it stands for the whole visit, so nothing moves under it */
 .ailine .own-ai > span { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
