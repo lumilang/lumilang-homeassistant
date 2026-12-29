@@ -317,7 +317,7 @@ requirements:
     text: requirements/HA-52.md
 
   - id: HA-55
-    title: "The Displays home lists displays, one display is there on the first open, and every design a person had is a display"
+    title: "The Designs home lists designs, one design is there on the first open, and every design a person had is a design"
     status: next
     kind: capability
     projects: [ha]
@@ -325,7 +325,7 @@ requirements:
     text: requirements/HA-55.md
 
   - id: HA-56
-    title: "A display's name is never refused for being taken: a default is free, a typed one shows what it will be saved as, and HA numbers it"
+    title: "A design's name is never refused for being taken: a default is free, a typed one shows what it will be saved as, and HA numbers it"
     status: next
     kind: constraint
     projects: [ha]
@@ -333,7 +333,7 @@ requirements:
     text: requirements/HA-56.md
 
   - id: HA-57
-    title: "Adding a display asks which glass, each drawn at true relative size, or a custom size and dpi, and goes on without a name"
+    title: "Adding a design asks which glass, each drawn at true relative size, or a custom size and dpi, and goes on without a name"
     status: next
     kind: capability
     projects: [ha]
@@ -341,7 +341,7 @@ requirements:
     text: requirements/HA-57.md
 
   - id: HA-58
-    title: "A new display's layout step offers promoted store designs, creating one with AI, and the built-in layouts, each drawn on its glass"
+    title: "A new design's layout step offers promoted store designs, creating one with AI, and the built-in layouts, each drawn on its glass"
     status: next
     kind: capability
     projects: [ha]
@@ -349,7 +349,7 @@ requirements:
     text: requirements/HA-58.md
 
   - id: HA-59
-    title: "A new display's widgets are added in the setup in the order chosen, without placing them"
+    title: "A new design's widgets are added in the setup in the order chosen, without placing them"
     status: next
     kind: capability
     projects: [ha]
@@ -689,7 +689,7 @@ requirements:
     text: requirements/HA-106.md
 
   - id: HA-107
-    title: "Home Assistant loads LumiLang from an entry of its own, so Displays and the panels' broker survive a restart"
+    title: "Home Assistant loads LumiLang from an entry of its own, so Designs and the panels' broker survive a restart"
     status: next
     kind: capability
     projects: [ha]
@@ -777,7 +777,7 @@ requirements:
     text: requirements/HA-117.md
 
   - id: HA-118
-    title: "Home Assistant shows the LumiLang mark for the integration and for its Displays sidebar entry"
+    title: "Home Assistant shows the LumiLang mark for the integration and for its Designs sidebar entry"
     status: done
     kind: capability
     projects: [ha]
@@ -814,7 +814,7 @@ requirements:
     text: requirements/HA-132.md
 
   - id: HA-134
-    title: "The Panels page shows the added panels first, and a waiting notice only while a new panel waits"
+    title: "The Panels section of Designs shows the added panels, and no empty waiting notice"
     status: next
     kind: capability
     projects: [ha]
@@ -964,7 +964,7 @@ requirements:
     text: requirements/HA-153.md
 
   - id: HA-154
-    title: "A new display can be set up for a browser panel the person already has"
+    title: "A new design can be set up for a browser panel the person already has"
     status: done
     kind: capability
     projects: [ha]
@@ -1012,6 +1012,38 @@ requirements:
     projects: [ha]
     text: requirements/HA-160.md
 
+  - id: HA-162
+    title: "One page holds the designs and the panels, and nothing the Panels page did is lost"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-55, HA-134]
+    text: requirements/HA-162.md
+
+  - id: HA-163
+    title: "Designs shows the LumiLang account: an invitation to connect it, or who is signed in"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-42]
+    text: requirements/HA-163.md
+
+  - id: HA-164
+    title: "A store design is previewed on a board it was made for, or on the one the person picks"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-30]
+    text: requirements/HA-164.md
+
+  - id: HA-165
+    title: "What is designed is called a design; a panel is the hardware and a screen is its glass"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-55]
+    text: requirements/HA-165.md
+
   - id: HA-166
     title: "A screen being connected previews as it will look: on the chosen panel's own glass, with marked sample values"
     status: done
@@ -1019,6 +1051,14 @@ requirements:
     projects: [ha]
     depends_on: [HA-145]
     text: requirements/HA-166.md
+
+  - id: HA-167
+    title: "Designs offers Design with AI (MCP) at the top, and the page says how to connect and what the assistant can do"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-80]
+    text: requirements/HA-167.md
 
   - id: HA-171
     title: "A drawing in a design is a tile a person can work with, and is never cut"

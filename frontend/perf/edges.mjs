@@ -160,7 +160,7 @@ async function open(path) {
 async function fresh(board, layout) {
   const o = await open();
   const { page } = o;
-  await page.locator(S(".hero .acts .btn.big")).filter({ hasText: /^Add a display$/ }).click();
+  await page.locator(S(".hero .acts .btn.big")).filter({ hasText: /^Add a design$/ }).click();
   await page.locator(S(`[data-board="${board}"]`)).click();
   await page.locator(S("#df-name")).fill(`Edges ${board} ${layout}`);
   // No empty-design exit on the display step any more (HA-57): Next, Skip the layout, then Finish with no widgets.

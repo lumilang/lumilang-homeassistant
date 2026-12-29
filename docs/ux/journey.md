@@ -4,7 +4,7 @@ What a person does and sees at every step, from the first open of the
 integration to a panel on the wall showing a screen they designed. The editor
 itself is in `editor.md`, how everything looks is in `look.md`, and the
 clickable prototype of every screen named here is at
-https://claude.ai/artifact/Fz5EU1gDzkwfj4xvyrmAXb. `displays.md` restructures §1-2 (one list of displays, the
+https://claude.ai/artifact/Fz5EU1gDzkwfj4xvyrmAXb. `displays.md` restructures §1-2 (one list of designs, the
 add-display flow, pages on the glass) and holds where the two disagree.
 
 Two rules hold throughout:
@@ -26,8 +26,8 @@ Two rules hold throughout:
 
 | # | Stage | Where it happens | Built today | This design changes |
 |---|---|---|---|---|
-| 1 | Open "Displays" | HA sidebar | Sidebar page `/lumilang` is a virtual panel (V3, #43) | The page becomes the Displays home: designs + panels, the virtual panel moves into the editor preview |
-| 2 | Design a screen | HA → Displays → editor | Options flow only: starter screens, entity picker, YAML files | New: the editor (`editor.md`) |
+| 1 | Open "Designs" | HA sidebar | Sidebar page `/lumilang` is a virtual panel (V3, #43) | The page becomes the Designs home: designs + panels, the virtual panel moves into the editor preview |
+| 2 | Design a screen | HA → Designs → editor | Options flow only: starter screens, entity picker, YAML files | New: the editor (`editor.md`) |
 | 3 | Choose a board | Editor → board picker / compare | `BOARDS` in `display.py`; board pages on the bring-up site | New: design-driven board comparison with a "fits / tight / split" verdict |
 | 4 | Get the board | Link out to the board page | Board pages, `price_usd` in `boards/*.yml` | Links only; no shop |
 | 5 | Install | Install page in the browser, over USB | Bring-up page (WEB-1); owner page `install.html` in PR #1006 (WEB-16), unmerged | Opened from HA with a one-time install link; nothing to type but Wi-Fi |
@@ -35,10 +35,10 @@ Two rules hold throughout:
 | 7 | First screen | Panel + HA | HA pushes the room screen on adoption | HA pushes the design the link was made for; the room screen stays the fallback |
 | 8 | Live with it | Panel, HA editor | Options flow, services | Edit in the editor; changes reach the panel as you save |
 
-## 1. Opening Displays
+## 1. Opening Designs
 
-The sidebar entry "Displays" (the LumiLang mark, `lumilang:logo`) opens the
-Displays home. It has two sections:
+The sidebar entry "Designs" (the LumiLang mark, `lumilang:logo`) opens the
+Designs home. It has two sections:
 
 - **Designs.** Cards, one per design: a thumbnail of page 1 on its target board,
   the design name, the board name, and which panels show it ("On Kitchen
@@ -68,17 +68,17 @@ Acceptance:
 See `editor.md`. The design is stored in HA per design, not per panel, and
 targets a board. It needs no panel to exist.
 
-### Setting up a new display (HA-57, HA-58; was HA-48)
+### Setting up a new design (HA-57, HA-58; was HA-48)
 
-A new display is set up in three steps in one sheet, each with Back and a step count (Skip on the first two, Finish on
+A new design is set up in three steps in one sheet, each with Back and a step count (Skip on the first two, Finish on
 the last), before the editor opens
 (`displays.md`):
 
-1. **Display** — every catalogue glass drawing one sample screen at true relative size, and *Custom* (width, height,
+1. **Design** — every catalogue glass drawing one sample screen at true relative size, and *Custom* (width, height,
    dpi, round); a name, optional ([Weiter] with none takes a free one, HA-56), and a room.
 2. **Layout and style** — first *Start from*: promoted store designs (the 3D house, shown as coming with the store
    until HA can install a whole-document page, HA-9/HA-30; *Weather* (a 2x2 weather tile on a page of its own, which fills the glass; drawn with sample days), *Thermostat*, *Alarm* and *Now playing*, the house's own entity as one tile to the glass, drawn from a demo and not offered while HA has none, a moving picture last on e-paper; *Energy at a glance*, drawn from a demo Energy setup; *Bedside*) and *Create your own with
-   AI*, which makes the display at once and opens the editor's AI sheet (the person's own conversation agent drafts
+   AI*, which makes the design at once and opens the editor's AI sheet (the person's own conversation agent drafts
    it, one undoable edit). Then every layout (`layouts.md`) as a card, the person's room drawn in it on the chosen board, with
    one line on what it is for ("Pages of tiles, a room a page", "One long scrolling grid", "One big tile at a
    time"…), and every style (Home Assistant, Light, Dark, the panel's own, the person's own themes) drawn in the chosen
@@ -95,7 +95,7 @@ the last), before the editor opens
 Where Home Assistant has fewer than three devices to draw, the layout and style cards are drawn with a demo home
 (said in a line; nothing of it is added). The devices step proposes widgets that are no device first (the clock, the
 energy flow); widgets from the store follow once Home Assistant can reach it (HA-30: the store's read API is not served
-yet). The renderer is started for the recommended board as the Displays page opens, so the cards draw at once, and it
+yet). The renderer is started for the recommended board as the Designs page opens, so the cards draw at once, and it
 draws at 2x wherever the bundle has a 2x renderer, as the editor's glass does.
 
 What a card shows is drawn by the panel's own renderer, from one renderer for the whole setup (one at a time: another
@@ -111,7 +111,7 @@ Stories:
 - **S2** I choose a style the same way, each drawn in the layout I chose. The one in Home Assistant's mode is chosen
   (Dark while HA is dark, Light while it is light) until I pick another.
 - **S3** A sensible choice is made for me (the grid; Home Assistant's
-  look in its current mode), and I can skip the display and layout steps and keep it; Finish ends the devices step.
+  look in its current mode), and I can skip the design and layout steps and keep it; Finish ends the devices step.
 - **S4** I browse my devices by room and kind as the tiles the panel will draw, and search them by name, room or id.
 - **S5** I add and remove devices; each room's go on a page named after it, small rooms share one ("Pantry · Study"),
   and I see that page fill the glass as the panel will draw it.
@@ -145,7 +145,7 @@ Acceptance (frontend tests in `test/setup.test.tsx` and `test/setup.model.test.t
   tiles; Cancel puts back the colours from when More opened; Finish creates the theme (`themes/create`, a name taken
   gets a number) and the design wears it as `custom:<id>`; closing the setup, or choosing another style on the layout
   step, creates none.
-- Walkthrough: in headless Chromium on the pinned renderer, a display is created end to end and each step is
+- Walkthrough: in headless Chromium on the pinned renderer, a design is created end to end and each step is
   screenshot; about 100 entities are drawn by one renderer within 2 s; each colour picked is timed from the tap to
   every drawing in view drawn in it (`colours` in `setup.json`).
 
@@ -231,7 +231,7 @@ The panel's own screen during install mirrors the page: "Installing…",
 Acceptance:
 - With a link, the only field a person types is the Wi-Fi password.
 - An expired or used link opens the page with: "This install link has expired.
-  Make a new one in Home Assistant: Displays → Install a panel." and still
+  Make a new one in Home Assistant: Designs → Install a panel." and still
   allows the typed flow.
 - Nothing from the token is shown, logged, or stored by the page, and it isn't
   put in any URL other than the one it arrived in. The page removes the
@@ -250,7 +250,7 @@ without asking:
   set on the device page once the panel is on). An unreserved announce
   still gets the discovery card, unchanged.
 - HA shows a notification: "Kitchen panel is on your wall. It's showing
-  'Kitchen'." with [Open Displays].
+  'Kitchen'." with [Open Designs].
 
 ## 7. The first screen
 
@@ -266,7 +266,7 @@ pages. The design card then shows "Adapted for 2.4": 3 pages".
   save bar says "Save · updates Kitchen panel". There is no separate "Send".
 - A panel's row has [Change design] (pick any design; compiled for that
   panel), [Show on this device] (the virtual mirror, today's `mirror`), and
-  the existing Configure (options flow) for display settings.
+  the existing Configure (options flow) for design settings.
 - One design can be on several panels; each compiles for its own glass.
 
 ## Recovery paths
@@ -276,7 +276,7 @@ pages. The design card then shows "Adapted for 2.4": 3 pages".
 | No Wi-Fi saved on the panel | On glass: the network picker (`ui_wifi.c`), "Not now" goes to the lock screen | Panel | Yes |
 | Wi-Fi password wrong | Install page step 4: "wrong password" from the panel, retry in place | Page | Partly (#1006 names waits, not the reason) |
 | Wi-Fi gone later | On glass: "No Wi-Fi · 'Hollowell 5G' is out of reach. Retrying… [Choose network]" | Panel | No: today it shows the lock screen |
-| Broker refuses the panel | On glass: "Home Assistant refused this panel: not authorized. Reinstall it from Home Assistant: Displays → the panel → Reinstall." HA raises a repair on the panel | Panel + HA | No: only "mqtt down" in settings; WEB-16 requires the reason on glass |
+| Broker refuses the panel | On glass: "Home Assistant refused this panel: not authorized. Reinstall it from Home Assistant: Designs → the panel → Reinstall." HA raises a repair on the panel | Panel + HA | No: only "mqtt down" in settings; WEB-16 requires the reason on glass |
 | Panel offline in HA | Panel row: grey dot, "Offline since 14:02"; after 1 h a repair "Kitchen panel is offline" with checks (power, Wi-Fi, [Show last report]) | HA | Status entity yes; repair no |
 | Panel lost or replaced | Panel row → [Replace panel]: makes an install link that reuses the old panel's id, design and entities, so automations keep working | HA | No |
 | Reflash (same board) | The install page, same link flow; settings kept unless "Erase device" is ticked (WEB-4 keeps Wi-Fi) | Page | Yes (WEB-4) |

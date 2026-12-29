@@ -1,4 +1,4 @@
-"""Journey 3 against a real HA and broker: a new panel waits under Displays → Panels with a repair, and Add adds it."""
+"""Journey 3 against a real HA and broker: a new panel waits under Designs → Panels with a repair, and Add adds it."""
 
 from __future__ import annotations
 

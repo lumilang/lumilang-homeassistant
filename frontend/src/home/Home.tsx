@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { REMEMBERED } from "../route";
 import { useSubscription } from "../util";
-import type { ConnectSource, Design, FoundPanel, Panel, ScreenFile } from "../api/types";
+import type { ConnectSource, Design, Fleet, Panel, FoundPanel, ScreenFile } from "../api/types";
 import { useApp } from "../context";
 import { thumbBox, thumbScale } from "../editor/Glass";
 import { isPaper } from "../editor/paper";
@@ -20,8 +20,9 @@ import { BoardPicker } from "./BoardPicker";
 import { contentsName, freeName } from "../model/names";
 import { ScreenCard } from "./ScreenCards";
 import { InstallDialog } from "./InstallDialog";
-import { ChangeDesign, PanelRow, ShowFileOnPanels, ShowOnPanels } from "./PanelRow";
-import { AddDialog, PendingRow, pending } from "./Panels";
+import { ChangeDesign, PanelRow, ShowFileOnPanels, ShowOnPanels, removable } from "./PanelRow";
+import { AddDialog, OtherPanels, PanelsFoot, PendingRow, pending, useRemovePanel } from "./Panels";
+import { AccountCard } from "./AccountCard";
 import { CopyLayoutDialog, ImportDialog, exportDesign } from "./DesignFiles";
 import { ConnectSheet } from "./ConnectSheet";
 import { useScreenEditor } from "./ScreenEdit";
@@ -50,16 +51,19 @@ const cardThumb = () => ((globalThis.innerWidth || 1024) < 600 ? thumbBox() : 24
  * (Home Assistant's own look is its server theme, dark by default on a panel: theme.py `frontend`). */
 const lightGlass = (d: Design, board: ReturnType<typeof boardById>): boolean => d.theme === "ha_light" || isPaper(board);
 
-export function Home() {
+/** The Designs page. `toPanels`: opened as /panels (a repair's link, a bookmark), so it starts at the Panels section. */
+export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; onAtPanels?: () => void; onUpdates?: (count: number) => void } = {}) {
   const { api, t, navigate, toast, hass, boards } = useApp();
   const info = useDrawInfo(api);
   const [designs, setDesigns] = useState<Design[] | null>(null);
   const [panels, setPanels] = useState<Panel[]>([]);
-  // Panels that wait to be added: listed with the added ones, as the Panels page lists them.
-  const [waiting, setWaiting] = useState<FoundPanel[]>([]);
+  // What the broker shows that is not added: waiting ones are listed with the added ones, the rest below them.
+  const [fleet, setFleet] = useState<Fleet | null>(null);
+  const waiting = pending(fleet?.found ?? []);
+  const panelsHead = useRef<HTMLDivElement>(null);
+  const remove = useRemovePanel();
   const [adding, setAdding] = useState<FoundPanel | null>(null);
   // Pinned store screens with a newer version: a row each with its chip, and a count on the Store button (HA-76).
-  const [updates, setUpdates] = useState(0);
   const [error, setError] = useState<string | null>(null);
   // The setup (HA-48): the board picker, then its own steps; what the board step answered, kept for Back.
   const [picker, setPicker] = useState<Partial<Start> | null>(null);
@@ -88,7 +92,7 @@ export function Home() {
   useEffect(() => { api.seed?.(styleFor(hass)).catch(() => null).finally(() => setSeeded(true)); }, [api]);
   useSubscription(() => api.subscribeFleet((f) => {
     setPanels(f.panels);
-    setWaiting(pending(f.found));
+    setFleet(f);
   }), () => api.listPanels().then(setPanels).catch(() => {}), [api]);
   const fail = (e: any) => toast(t("common.error", { reason: e?.message ?? String(e) }));
   let remembered: string | null = null;
@@ -107,6 +111,14 @@ export function Home() {
     if (c.start === AI) try { sessionStorage.setItem(aiKey(d.id), "1"); } catch { /* storage blocked: the editor's AI button still opens it */ }
     navigate(`/design/${d.id}`);
   };
+
+  // Once the designs and the panels are on the page, so the section is where it will stay.
+  const ready = !!designs && seeded && !!fleet;
+  useEffect(() => {
+    if (!toPanels || !ready) return;
+    panelsHead.current?.scrollIntoView?.();
+    onAtPanels?.();
+  }, [toPanels, ready]);
 
   if (error) {
     return (
@@ -129,6 +141,19 @@ export function Home() {
           <a class="btn text" href={`?panel=${encodeURIComponent(remembered)}`}>{t("home.remembered_open")}</a>
         </div>
       )}
+      {/* One row of actions, the account's note beside them where there is room (HA-163, HA-167). The store is in the
+          page's header, beside Settings. */}
+      <div class="topwrap">
+        <div class="topbar">
+          <AccountCard />
+          <div class="topacts">
+            {api.linkStatus && <button class="btn out" onClick={() => navigate("/ai")} title={t("cai.card")}><Icon name="robot-outline" />{t("cai.page")}</button>}
+            {!firstRun && api.importDesign && <button class="btn out" onClick={() => setImporting(true)}><Icon name="upload" />{t("design.import")}</button>}
+            {!firstRun && api.connectCheck && <button class="btn out" onClick={() => setConnecting(null)}><Icon name="link-variant" />{t("connect.paste_open")}</button>}
+            {!firstRun && <button class="btn" onClick={() => setPicker({})}><Icon name="plus" />{t("home.new")}</button>}
+          </div>
+        </div>
+      </div>
       {firstRun ? (
         <div class="card hero">
           <div>
@@ -137,24 +162,14 @@ export function Home() {
             <div class="acts">
               <button class="btn big" onClick={() => setPicker({})}><Icon name="view-grid-plus" />{t("home.empty.design")}</button>
               <button class="btn out big" onClick={() => setInstall(true)}><Icon name="usb" />{t("home.empty.have")}</button>
-              {api.linkStatus && <button class="btn out big" onClick={() => navigate("/ai")}><Icon name="robot-outline" />{t("cai.page")}</button>}
-              {api.storeList && <button class="btn out big" onClick={() => navigate("/store")} title={t("home.store.title")}><Icon name="cart-outline" />{t("home.store")}</button>}
             </div>
           </div>
           <HeroArt />
         </div>
       ) : (
         <>
-          {/* Add a display sits in the section's header, as HA's lists put theirs: the cards are only displays. */}
-          <div class="row sect-head">
-            <h2 class="sect grow" style={{ margin: 0 }}>{t("home.displays")}</h2>
-            {api.linkStatus && <button class="btn text" onClick={() => navigate("/ai")} title={t("cai.card")}><Icon name="robot-outline" />{t("cai.page")}</button>}
-            {api.storeList && <button class="btn text" onClick={() => navigate("/store")} title={t("home.store.title")}><Icon name="cart-outline" />{t("home.store")}{updates > 0 && <span class="chip info">{updates}</span>}</button>}
-            {api.importDesign && <button class="btn text" onClick={() => setImporting(true)}><Icon name="upload" />{t("design.import")}</button>}
-            {api.connectCheck && <button class="btn text" onClick={() => setConnecting(null)}><Icon name="link-variant" />{t("connect.paste_open")}</button>}
-            <button class="btn" onClick={() => setPicker({})}><Icon name="plus" />{t("home.new")}</button>
-          </div>
-          <HomeUpdates panels={panels} onCount={setUpdates} />
+          <h2 class="sect">{t("home.displays")}</h2>
+          <HomeUpdates panels={panels} onCount={onUpdates} />
           <div class="grid-d">
             {designs.map((d) => (
               <DesignCard design={d} info={info} panels={panels} onInstall={() => setInstall(true)} onShowOn={panels.length ? () => setShowOn(d) : undefined} onDelete={() => setDel(d)}
@@ -169,19 +184,26 @@ export function Home() {
                 onConnect={api.connectCheck && f.origin !== "store" ? () => setConnecting({ file: f.file, ...(panels.find((p) => p.file === f.file) ? { panel_id: panels.find((p) => p.file === f.file)!.panel_id } : {}) }) : undefined} />
             ))}
           </div>
-          <div class="row sect-head">
+        </>
+      )}
+      {/* Panels: the added ones and those waiting, then what can't be added or is gone; the first run shows the hero
+          instead of an empty list. */}
+      {!firstRun && (
+        <>
+          <div class="row sect-head" ref={panelsHead}>
             <h2 class="sect grow" style={{ margin: 0 }}>{t("home.panels")}</h2>
             <a class="btn text" href="?device">{t("home.this_browser")}</a>
             <button class="btn text" onClick={() => setInstall(true)}><Icon name="usb" />{t("home.install")}</button>
-            <button class="btn text" onClick={() => navigate("/panels")}><Icon name="tablet-dashboard" />{t("home.manage_panels")}</button>
           </div>
           <div class="card plist">
-            {panels.length + waiting.length === 0 && <div class="empty-p">{t("home.no_panels")}</div>}
+            {panels.length + waiting.length === 0 && <div class="empty-p">{t(fleet?.found.length ? "home.no_panels" : "panels.none")}</div>}
             {waiting.map((f) => <PendingRow f={f} onAdd={() => setAdding(f)} />)}
-            {panels.map((p) => <PanelRow p={p} designs={designs} onChange={() => setChange(p)} onEdit={editor.canEdit(p.file, files) ? () => editor.edit(p.file!) : undefined} onConnect={api.connectCheck ? () => setConnecting({ panel_id: p.panel_id }) : undefined} />)}
+            {panels.map((p) => <PanelRow p={p} designs={designs} onChange={() => setChange(p)} onRemove={removable(p) ? () => remove(p) : undefined} onEdit={editor.canEdit(p.file, files) ? () => editor.edit(p.file!) : undefined} onConnect={api.connectCheck ? () => setConnecting({ panel_id: p.panel_id }) : undefined} />)}
           </div>
         </>
       )}
+      {fleet && <OtherPanels fleet={fleet} />}
+      <PanelsFoot since={fleet?.listening_since} />
       {picker && <BoardPicker initial={Object.keys(picker).length ? picker : undefined} panels={panels} designs={designs} taken={designs.map((d) => d.name)} onClose={() => setPicker(null)} onNext={(s) => { setPicker(null); setSetup(s); }} />}
       {setup && <Setup start={setup} onClose={() => setSetup(null)} onBack={(s) => { setSetup(null); setPicker(s); }} onDone={finish} />}
       {install && <InstallDialog onClose={() => setInstall(false)} />}

@@ -113,7 +113,7 @@ describe("Ask AI in the app", () => {
     });
     const api = nativeApi();
     render(<Harness api={api} hass={hass} />);
-    fireEvent.click(await screen.findByRole("button", { name: /Add a display/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Add a design/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Design with AI" }));
     const draftIt = async () => {
       const sheet = await screen.findByRole("dialog", { name: "Ask AI" });

@@ -9,8 +9,8 @@ from .fixtures import wait_for
 from .test_virtual_panel import chrome, open_page  # noqa: F401 - chrome is a fixture
 
 WORDS = {
-    "en": {"add": "Add a display", "yours": "Your panels", "next": "Next", "finish": "Finish"},
-    "de": {"add": "Display hinzufügen", "yours": "Deine Panels", "next": "Weiter", "finish": "Fertig"},
+    "en": {"add": "Add a design", "yours": "Your panels", "next": "Next", "finish": "Finish"},
+    "de": {"add": "Design hinzufügen", "yours": "Deine Panels", "next": "Weiter", "finish": "Fertig"},
 }
 
 

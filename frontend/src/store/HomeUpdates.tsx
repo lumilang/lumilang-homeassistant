@@ -46,7 +46,7 @@ export function HomeUpdates({ panels, onCount }: { panels: Panel[]; onCount?: (n
           ))}
         </div>
       )}
-      {open && <AdoptSheet item={itemOfUpdate(open)} mode="update" panels={panels} snaps={null} board={board} onClose={() => setOpen(null)} onDone={() => setAgain((n) => n + 1)} />}
+      {open && <AdoptSheet item={itemOfUpdate(open)} mode="update" panels={panels} board={board} onClose={() => setOpen(null)} onDone={() => setAgain((n) => n + 1)} />}
     </>
   );
 }

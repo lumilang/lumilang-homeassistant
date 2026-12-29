@@ -32,7 +32,7 @@ const group = (name: string) => within(screen.getByRole("radiogroup", { name }))
 
 async function open(api: Api, hass = fakeHass()) {
   render(<Harness api={api} hass={hass} />);
-  fireEvent.click(await screen.findByRole("button", { name: /Add a display/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /Add a design/ }));
   return screen.findByRole("dialog", { name: "Which panel will show it?" });
 }
 
@@ -75,7 +75,7 @@ describe("which display (HA-57)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
     await waitFor(async () => expect((await api.listDesigns()).length).toBe(1));
     const [d] = await api.listDesigns();
-    expect(d.name).toBe("7.0″ screen");
+    expect(d.name).toBe("7.0″ design");
     expect(glassOf(d.board)).toEqual({ w: 1024, h: 600, dpi: 170, shape: "rect" });
     expect(boardById([], d.board)).toMatchObject({ w: 1024, h: 600, dpi: 170, touch: true });
   });
@@ -90,7 +90,7 @@ describe("which display (HA-57)", () => {
     const own = group("Your panels").getAllByRole("radio") as HTMLInputElement[];
     expect(own).toHaveLength(1); // a browser panel is not a panel one sets up a display for
     expect(own[0].checked).toBe(true);
-    expect(screen.getByText("Online · Shows no display yet")).toBeTruthy();
+    expect(screen.getByText("Online · Shows no design yet")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
     fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
@@ -112,7 +112,7 @@ describe("which display (HA-57)", () => {
     expect(glassOf(d.board)).toEqual({ w: 480, h: 480, dpi: 200, shape: "rect" }); // not the recommended 480 × 320
   });
 
-  it("Change design on a panel opens Add a display for it, with its room, and the result goes on that panel", async () => {
+  it("Change design on a panel opens Add a design for it, with its room, and the result goes on that panel", async () => {
     const api = nativeApi({ panels: [{ panel_id: "hall", name: "Hall panel", status: "online", board: "esp32_8048s070c", design_id: null, area_id: "kitchen" }] });
     render(<Harness api={api} hass={fakeHass()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Change design" }));

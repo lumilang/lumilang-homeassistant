@@ -1,4 +1,4 @@
-/* The Displays panel's styles: HA's CSS variables only (docs/ux/look.md), so it follows the user's theme and dark mode.
+/* The Designs page's styles: HA's CSS variables only (docs/ux/look.md), so it follows the user's theme and dark mode.
  * The glass is the panel's own look, not HA's, so it is mixed from black and white rather than taken from the theme. */
 export const css = `
 :host([mode="light"]) { color-scheme: light; }
@@ -123,7 +123,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .scard .row .grow { min-width: 30%; }
 .scard .row select.inp { max-width: 60%; }
 .scard form > .btn { justify-self: start; }
-.top .toend { margin-left: auto; }
+.top .toend { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .live { max-width: 420px; }
 .ptitle { margin: 0; font-size: 22px; font-weight: 400; }
 .plist .prow2:first-child { border-radius: var(--df-radius) var(--df-radius) 0 0; }
@@ -131,6 +131,24 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .plist .prow2:only-child { border-radius: var(--df-radius); }
 .plist label.prow { padding: 10px 16px; border-top: 1px solid var(--divider-color); margin: 0; }
 .plist label.prow:first-child { border-top: 0; }
+/* The home's top row: the account's note, then the actions. Sized by the panel's own width, which HA's sidebar narrows. */
+.topwrap { container-type: inline-size; margin-bottom: 20px; }
+.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.topacts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.topacts .btn { justify-content: center; white-space: nowrap; }
+/* Two short lines, as tall as a button: what the account is, and what one can do about it. */
+.account { display: flex; flex: 1 1 190px; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: center; font-size: 13px; line-height: 18px; color: var(--secondary-text-color); }
+.account .btn { height: 18px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--primary-color); font-size: 13px; white-space: nowrap; }
+.account .btn:hover { text-decoration: underline; }
+.account .btn svg { display: none; }
+.account:has(.sign-in .alert) { flex-basis: 100%; }
+@container (max-width: 880px) {
+  .topacts { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .topacts .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@container (max-width: 440px) { .topacts { grid-template-columns: 1fr; } }
+.plist + .sect, .plist + .sect-head { margin-top: 24px; }
+.foot { flex-wrap: wrap; gap: 8px; margin-top: 24px; }
 .pico { width: 40px; height: 40px; border-radius: 50%; background: var(--df-sel); color: var(--primary-color); display: grid; place-items: center; }
 .pmeta { display: grid; gap: 2px; min-width: 0; }
 .pmeta b { font-weight: 500; }
@@ -534,7 +552,8 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 ul.plain { list-style: none; margin: 0; padding: 0; }
 .cai { max-width: 1280px; }
 .cai h3 { margin: 0 0 8px; font-size: 16px; font-weight: 500; }
-.cai-lead { margin: 0 0 20px; font-size: 16px; line-height: 1.55; max-width: 58ch; }
+.cai-h { margin: 0 0 6px; font-size: 16px; font-weight: 500; }
+.cai-how { margin: 0 0 20px; padding-left: 20px; line-height: 1.5; max-width: 58ch; }
 .cai-wait, .cai-split { display: grid; gap: 32px; align-items: start; }
 .cai-wait { grid-template-columns: minmax(320px, 1fr) minmax(0, 1.15fr); }
 .cai-split { grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 24px; }
@@ -556,10 +575,8 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .link-change { color: var(--primary-color); font-weight: 500; white-space: nowrap; }
 .link-path .link-more > * + * { margin-top: 12px; }
 .link-path h4 { margin: 0 0 4px; font-size: 14px; font-weight: 500; }
-.cai-help summary, .cai-about summary { cursor: pointer; color: var(--primary-color); font-size: 13px; font-weight: 500; padding: 2px 0; }
+.cai-help summary { cursor: pointer; color: var(--primary-color); font-size: 13px; font-weight: 500; padding: 2px 0; }
 .cai-help[open] { width: 100%; }
-.cai-about { margin-top: 24px; }
-.cai-about p { line-height: 1.5; }
 .cai .link-panel .acts { display: flex; gap: 8px; margin: 4px 0 8px; }
 .cai .link-panel .btn:not(.text) { height: 40px; padding: 0 20px; }
 /* The MCP server address leads the page; a trial link's address stays the smaller one. */
@@ -717,7 +734,7 @@ textarea.inp.code { font-size: 12.5px; }
 .adopt-earlier > summary { cursor: pointer; color: var(--secondary-text-color); }
 .my-shares { margin-top: 24px; }
 .share-row { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--divider-color); }
-.home-updates { margin-bottom: 16px; }
+.home-updates { display: grid; gap: 8px; margin-bottom: 16px; padding: 10px 16px; }
 .publish-ports { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }
 .publish-ports th { text-align: left; font-weight: 500; color: var(--secondary-text-color); padding: 4px; }
 .publish-ports td { padding: 4px; }

@@ -5,14 +5,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ## Unreleased
 
 ### Changed
-- The game under *Connect your own AI* is now *Scarf Hare*: a tap jumps a snow hare over stumps, boulders and firs.
+- What you design is now called a *design*: the sidebar entry and its page are *Designs*, and the strings follow in English and German. *Panel* is the hardware, *screen* its glass. Addresses, automations and the names of your designs stay (HA-165).
+- The *Panels* page is part of *Designs* (HA-162): panels waiting, added, not addable and not heard are under *Panels* there, with the listening time, version and *Diagnostics* at the foot. `/lumilang/panels` opens it.
+- The game on the *Design with AI (MCP)* page is now *Scarf Hare*: a tap jumps a snow hare over stumps, boulders and firs.
 
 ### Added
+- *Designs* has *Design with AI (MCP)* at the top; its page says how to connect your assistant and what it can then do (HA-167).
+- *Designs* shows your LumiLang account at the top, beside the actions: connect it with one press, or see who is signed in and unlink (HA-163). *Store* sits in the page header, beside *Settings*.
+- The store has *Preview on*, to draw every design on one board (HA-164).
 - The editor's AI is called *Ask AI*, and *Design with AI* is offered at the first step of a new design. Its draft is
   now added as new pages instead of replacing yours (replacing is a choice), and keeps names, icons and actions (HA-172).
 - Glass shows far fainter rings around its glows: a panel that draws fills gets soft, dithered light instead of small images scaled up (HA-159).
 
 ### Fixed
+- The store drew every design on your first panel's board, so colour designs came out black and white on a home with e-paper. Each is now drawn on a board it was made for.
+- The store's *Board* filter found nothing: it asked for a board's name where the store knows its size.
 - Two drawings in one design that used the same name for different devices showed and switched the wrong one; such a
   design is now refused with that reason.
 - In the editor a drawing (an AI card's, `tile: lumilang`) could not be selected or moved, and was cut off beside other

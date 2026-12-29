@@ -5,8 +5,8 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Board, Panel, StoreItem, StorePage as Page, StoreSort } from "../api/types";
 import { useApp } from "../context";
-import { boardById, recommended, productBoards } from "../model/boards";
-import { holdRenderer, snapshotsFor } from "../setup/Snapshots";
+import { boardById, productBoards } from "../model/boards";
+import { boardSizes, glassFor } from "./glass";
 import { SignInButton } from "../editor/SignIn";
 import { Icon } from "../ui/Icon";
 import { AdoptSheet, type AdoptMode } from "./AdoptSheet";
@@ -68,15 +68,11 @@ export function StorePage() {
   };
 
   const panelBoards = useMemo(() => [...new Set(panels.map((p) => p.board).filter(Boolean))].map((id) => boardById(boards, id)), [panels, boards]);
-  // The preview's glass: the first panel's board, else the one the setup recommends.
-  const glass: Board = panelBoards[0] ?? boardById(boards, recommended(productBoards(boards)));
-  const snaps = useMemo(() => snapshotsFor(api, glass), [api, glass.id]);
-  useEffect(() => holdRenderer(glass), [glass.id]);
-  const boardChoices = useMemo(() => {
-    const ids = new Set<string>(panelBoards.map((b) => b.id));
-    page?.items.forEach((i) => i.boards.forEach((b) => ids.add(b)));
-    return [...ids];
-  }, [panelBoards, page]);
+  // Each design is drawn on a glass it was made for, or all of them on the one picked under "Preview on".
+  const [shownOn, setShownOn] = useState("");
+  const previewChoices = [...new Map([...panelBoards, ...productBoards(boards), ...boards].map((b) => [b.id, b])).values()];
+  const glass = (item: Pick<StoreItem, "boards" | "tags">): Board => (shownOn ? boardById(boards, shownOn) : glassFor(item, boards, panelBoards));
+  const boardChoices = useMemo(() => boardSizes(boards, panelBoards, page?.items ?? []), [boards, panelBoards, page]);
 
   // No address and no linked account: one button reads LumiLang's store, or another address typed right here. The
   // store is asked nothing before that press.
@@ -115,7 +111,14 @@ export function StorePage() {
           <span class="lbl">{t("store.board")}</span>
           <select aria-label={t("store.board")} value={board} onChange={(e) => setBoard((e.currentTarget as HTMLSelectElement).value)}>
             <option value="">{t("store.board.any")}</option>
-            {boardChoices.map((b) => <option value={b}>{boards.find((x) => x.id === b)?.name ?? b}</option>)}
+            {boardChoices.map((b) => <option value={b.value}>{b.label}</option>)}
+          </select>
+        </label>
+        <label class="fld inline">
+          <span class="lbl">{t("store.preview_on")}</span>
+          <select aria-label={t("store.preview_on")} value={shownOn} onChange={(e) => setShownOn((e.currentTarget as HTMLSelectElement).value)}>
+            <option value="">{t("store.preview_on.own")}</option>
+            {previewChoices.map((b) => <option value={b.id}>{b.name}</option>)}
           </select>
         </label>
         <div class="seg" role="group" aria-label={t("store.sort")}>
@@ -140,15 +143,15 @@ export function StorePage() {
       {page?.state === "ok" && !page.items.length && <p class="muted">{t("store.none_found")}</p>}
       <div class="bgrid thumbs store-grid">
         {page?.items.map((i) => (
-          <StoreCard key={i.id} item={i} board={glass} panelBoards={panelBoards} snaps={snaps} onOpen={() => setOpen({ id: i.id })} onUpdate={() => setAdopt({ item: i, mode: "update" })} />
+          <StoreCard key={i.id} item={i} board={glass(i)} panelBoards={panelBoards} onOpen={() => setOpen({ id: i.id })} onUpdate={() => setAdopt({ item: i, mode: "update" })} />
         ))}
       </div>
       {page?.next && <button type="button" class="btn out" disabled={more} onClick={loadMore}>{t("store.load_more")}</button>}
-      <Installed panels={panels} board={glass} snaps={snaps} again={again} onChange={() => setAgain((n) => n + 1)} />
+      <Installed panels={panels} board={glass({ boards: [], tags: [] })} again={again} onChange={() => setAgain((n) => n + 1)} />
       {api.storeShares && <MyShares />}
       {open && <ItemSheet itemId={open.id} share={open.share} onClose={() => setOpen(null)} onAdopt={(item, mode) => { setOpen(null); setAdopt({ item, mode }); }} onRemoved={() => setAgain((n) => n + 1)} />}
       {opening && <OpenShare onClose={() => setOpening(false)} onOpen={(item) => { setOpening(false); setOpen({ id: item.id, share: item.share }); }} />}
-      {adopt && <AdoptSheet item={adopt.item} mode={adopt.mode} panels={panels} snaps={snaps} board={glass} onClose={() => setAdopt(null)} onDone={() => setAgain((n) => n + 1)} />}
+      {adopt && <AdoptSheet item={adopt.item} mode={adopt.mode} panels={panels} board={glass(adopt.item)} onClose={() => setAdopt(null)} onDone={() => setAgain((n) => n + 1)} />}
     </div>
   );
 }

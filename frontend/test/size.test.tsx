@@ -28,7 +28,7 @@ describe("screen size and type (HA-57)", () => {
 
   it("offers a copy while a panel shows the display", () => {
     const { onUse, onCopy } = open(["Hall"]);
-    expect(screen.getByRole("note").textContent).toContain("Hall shows this display");
+    expect(screen.getByRole("note").textContent).toContain("Hall shows this design");
     fireEvent.click(screen.getByDisplayValue("gc9a01"));
     fireEvent.click(screen.getByRole("button", { name: "Make a copy in this size" }));
     expect(onCopy).toHaveBeenCalledWith("gc9a01");

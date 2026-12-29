@@ -9,7 +9,7 @@ your own key) can design screens. Home Assistant's built-in agent cannot: it has
 2. In the agent's options, under *Control Home Assistant*, turn on **LumiLang** (next to *Assist*, if you want
    it to control your home as well).
 3. Pick that agent in an assistant (*Settings → Voice assistants*) and open Assist.
-4. Optional, for pictures: set a **LumiLang MCP server** under *Displays → Settings → Design with Assist*, such as
+4. Optional, for pictures: set a **LumiLang MCP server** under *Designs → Settings → Design with Assist*, such as
    `https://lumilang.ai/mcp/anonymous` (the integration has no MCP sign-in, `/mcp` asks for one); it is one setting for every panel. That page and a panel's diagnostics name the agents that have LumiLang on.
 
 Then ask, e.g. "make the kitchen panel a screen with the four lights" or "show my energy flow on the living room
