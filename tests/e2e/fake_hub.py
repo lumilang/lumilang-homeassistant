@@ -3,7 +3,7 @@
 One small aiohttp server in a thread: the account service (OpenID discovery, the device grant, tokens, who am I) and the
 relay socket Home Assistant dials. A test plays the assistant: `arrive` takes the connection that waits, `ask` makes the
 requests the real hub would make of Home Assistant for the assistant (`bindings.list`, `screens.read`, `history.add`).
-It is no copy of the real hub: it answers the few ops the card's states need, and what it answers is the contract's shape
+It is no copy of the real hub: it answers the few ops the card's states need, in the contract's shape
 (relay_protocol.py), nothing more.
 """
 
@@ -126,7 +126,10 @@ class Hub:
 
     def _answer(self, frame: dict[str, Any]) -> dict[str, Any]:
         op, args, now = frame["op"], frame["args"], time.time()
-        ok: Callable[[Any], dict[str, Any]] = lambda result: {"t": "res", "id": frame["id"], "ok": True, "result": result}  # noqa: E731
+
+        def ok(result: Any) -> dict[str, Any]:
+            return {"t": "res", "id": frame["id"], "ok": True, "result": result}
+
         if op == "grant.create":
             self.grants[args["grant_id"]] = {"created": now, "claimed": None, "used": None, "name": None}
             return ok({"grant_id": args["grant_id"], "claim_until": _iso(now + 600)})

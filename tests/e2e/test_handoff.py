@@ -11,9 +11,8 @@ import os
 from pathlib import Path
 import re
 import time
-from typing import Any
 
-from playwright.sync_api import Browser, Page
+from playwright.sync_api import Page
 import pytest
 
 from .fake_hub import Hub
@@ -27,7 +26,7 @@ QUIET_WAIT = 135  # s: QUIET_AFTER_S (120) and the card's clock tick (5)
 
 
 @pytest.fixture(scope="module")
-def hub(ha, glass) -> Iterator[Hub]:  # `glass`: the first panel is what loads the integration
+def hub(ha, glass) -> Iterator[Hub]:  # noqa: F811 - `glass`: the first panel is what loads the integration
     h = Hub().start()
     ha.ws(type="lumilang/settings/set", cloud_url=h.url)
     try:
@@ -41,7 +40,9 @@ def shot(page: Page, name: str, card_only: bool = True) -> None:
     if SHOTS:
         SHOTS.mkdir(parents=True, exist_ok=True)
         target = page.locator(".handoff").first if card_only else page
-        target.screenshot(path=str(SHOTS / f"{name}.png")) if card_only else page.screenshot(path=str(SHOTS / f"{name}.png"))
+        target.screenshot(path=str(SHOTS / f"{name}.png")) if card_only else page.screenshot(
+            path=str(SHOTS / f"{name}.png")
+        )
 
 
 def phase(page: Page) -> str:
@@ -110,7 +111,9 @@ def test_a_design_is_handed_to_the_persons_own_ai_and_its_work_shows_live(stack,
     # 7. a version of this design arrives while the editor is open: no reload, and the design is untouched
     before = ha.ws(type="lumilang/designs/get", design_id=design_id)
     document = read["result"]["documents"][0]
-    made = hub.ask(grant, "history.add", document=document, renderings=[{"board": "480x320", "png": PNG}], screen="Abcd")
+    made = hub.ask(
+        grant, "history.add", document=document, renderings=[{"board": "480x320", "png": PNG}], screen="Abcd"
+    )
     assert made["ok"], made
     until_phase(page, "version")
     assert "Version 1 from your AI." in card.inner_text()
@@ -126,7 +129,9 @@ def test_a_design_is_handed_to_the_persons_own_ai_and_its_work_shows_live(stack,
     if SHOTS:
         page.screenshot(path=str(SHOTS / "08-keep-review.png"))
     dialog.locator("button.btn", has_text="Keep as a screen").last.click()
-    wait_for(lambda: dialog.get_by_text(re.compile("screen file.* saved")).count() or None, "the claim to be applied", 30)
+    wait_for(
+        lambda: dialog.get_by_text(re.compile("screen file.* saved")).count() or None, "the claim to be applied", 30
+    )
     dialog.locator("button.btn.text", has_text="Close").click()
     after = ha.ws(type="lumilang/designs/get", design_id=design_id)
     assert (after["rev"], after["pages"]) == (before["rev"], before["pages"])
@@ -140,7 +145,9 @@ def test_the_page_design_with_ai_starts_with_the_card_and_a_choice_of_design(sta
     design("Abcd two", [{"entity": "switch.coffee"}])
     page = _home(chrome, stack, "/lumilang/ai")
     page.locator(".handoff").first.wait_for(timeout=60_000)
-    assert page.locator("#df-handoff-design").count() == 1  # the person picks the design; the page no longer takes the first
+    assert (
+        page.locator("#df-handoff-design").count() == 1
+    )  # the person picks the design; the page no longer takes the first
     page.locator("#df-handoff-design").select_option(label="Zebra")
     wait_for(lambda: "“Zebra”" in page.locator(".handoff").first.inner_text() or None, "the card to name Zebra")
     shot(page, "10-page-design-with-ai", card_only=False)
@@ -150,7 +157,7 @@ def test_the_page_design_with_ai_starts_with_the_card_and_a_choice_of_design(sta
 
 
 def test_the_card_speaks_german_with_design_panel_and_screen(stack, ha, chrome, hub, glass, design):  # noqa: F811
-    """The assistant of the first test is still connected, so the card shows the prompt at once, as on every later visit."""
+    """The first test's assistant is still connected: the card shows the prompt at once, as on every later visit."""
     design_id = design("Abcd de", [{"entity": "light.kitchen"}])
     ha.ws(type="lumilang/designs/assign", design_id=design_id, panel_ids=[glass.id])
     panel_name = next(p["name"] for p in ha.ws(type="lumilang/panels/list")["panels"] if p["panel_id"] == glass.id)
@@ -159,7 +166,8 @@ def test_the_card_speaks_german_with_design_panel_and_screen(stack, ha, chrome, 
     page.locator(".handoff").first.wait_for(timeout=60_000)
     until_phase(page, "waiting")
     prompt = page.locator("#df-handoff-prompt").inner_text()
-    assert prompt == f"Bearbeite für mich das LumiLang-Design „Abcd de“ für das Panel „{panel_name}“. Nutze dafür den LumiLang-Konnektor."
+    want = f"Bearbeite für mich das LumiLang-Design „Abcd de“ für das Panel „{panel_name}“. "
+    assert prompt == want + "Nutze dafür den LumiLang-Konnektor."
     text = page.locator(".handoff").first.inner_text()
     assert "Warte auf deine KI. Starte mit diesem Prompt:" in text and "Display" not in text
     shot(page, "12-german")
