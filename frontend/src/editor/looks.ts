@@ -9,8 +9,8 @@ import { drawOnBoard } from "../setup/Snapshots";
 export const STRIP = 40;
 
 /** The page drawn whole on `board`'s glass at twice its size, the code under it, as base64 PNG; null where nothing can be drawn. */
-export async function pictureOf(api: Api, board: Board, page: Page, code: string): Promise<string | null> {
-  const design = { id: "look", name: "", board: board.id, rev: 0, pages: [page] } as Design;
+export async function pictureOf(api: Api, board: Board, page: Page, code: string, wears: { theme?: string; look?: string } = {}): Promise<string | null> {
+  const design = { id: "look", name: "", board: board.id, rev: 0, pages: [page], ...(wears.theme ? { theme: wears.theme } : {}), ...(wears.look ? { look: wears.look } : {}) } as Design;
   const shot = await drawOnBoard(api, board, async () => (await api.compile(design, board.id, { page: 0, preview: true })).screen ?? null, { gone: false });
   if (!shot?.bitmap || typeof OffscreenCanvas === "undefined") return null;
   const w = board.w * 2, h = board.h * 2;

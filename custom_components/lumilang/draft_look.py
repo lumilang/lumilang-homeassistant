@@ -14,6 +14,7 @@ import base64
 import contextlib
 import copy
 from dataclasses import dataclass, field
+import json
 import logging
 import os
 from pathlib import Path
@@ -69,15 +70,19 @@ def looks(hass: HomeAssistant) -> Looks:
     return hass.data.setdefault(LOOKS, Looks())
 
 
-@callback
-def async_setup(hass: HomeAssistant) -> None:
-    websocket_api.async_register_command(hass, ws_look)
-    looks(hass)
-    # A picture left by a run that was stopped: removed when it is older than a call can take.
+def _remove_stale() -> None:
+    """A picture left by a run that was stopped: removed when it is older than a call can take."""
     for old in Path(tempfile.gettempdir()).glob(f"{FILE_PREFIX}*.png"):
         with contextlib.suppress(OSError):
             if time.time() - old.stat().st_mtime > STALE_S:
                 old.unlink()
+
+
+@callback
+def async_setup(hass: HomeAssistant) -> None:
+    websocket_api.async_register_command(hass, ws_look)
+    looks(hass)
+    hass.async_add_executor_job(_remove_stale)
 
 
 def picture_size(glass: dict[str, Any]) -> tuple[int, int]:
@@ -116,7 +121,6 @@ async def _picture(
     draft: str,
     n: int,
     code: str,
-    glass: dict[str, Any],
 ) -> tuple[bytes, list[dict[str, Any]]] | None:
     """Ask the editor that asked for the drawing for its picture; None where it does not answer or answers wrong."""
     state = looks(hass)
@@ -236,24 +240,25 @@ def changed_keys(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
     return sorted({words or emit for emit, words in pairs(after) - pairs(before)})[:4]
 
 
-def guide(glass: dict[str, Any], language: str) -> str:
+def _guide_text() -> str:
+    return Path(__file__).with_name("draft_look_guide.md").read_text("utf-8")
+
+
+def guide(text: str, glass: dict[str, Any], language: str) -> str:
     from .draft import _glass_text
 
-    text = (Path(__file__).with_name("draft_look_guide.md")).read_text("utf-8")
     return text.replace("GLASS", _glass_text(glass, language))
 
 
 def prompt(
-    glass: dict[str, Any], language: str, answer: dict[str, Any], findings: list[str], code: str, wish: str
+    text: str, glass: dict[str, Any], language: str, answer: dict[str, Any], findings: list[str], wish: str
 ) -> str:
-    import json
-
     from .draft import _data
 
     shown = {k: v for k, v in answer.items() if k in ("title", "note", "root", "inputs", "controls", "state")}
     return "\n\n".join(
         [
-            guide(glass, language),
+            guide(text, glass, language),
             _data("screen", shown),
             _data("findings", findings),
             f"The person's wish: {json.dumps(wish, ensure_ascii=False)}",
@@ -310,6 +315,7 @@ async def async_look(
     drafts = hass.data[d.DRAFTS]
     state = looks(hass)
     wish, language = msg["wish"], msg["language"]
+    text = await hass.async_add_executor_job(_guide_text)
     shown, now, why, keys, rounds = answer, draft_id, "", [], 0
     began = time.monotonic()
     try:
@@ -318,7 +324,7 @@ async def async_look(
                 if time.monotonic() - began > TOTAL_S:
                     break
                 code = "".join(secrets.choice(CODE) for _ in range(4))
-                got = await _picture(hass, said, who, now, n, code, glass)
+                got = await _picture(hass, said, who, now, n, code)
                 if got is None or not png_checked(got[0], glass):
                     break
                 rounds = n
@@ -327,7 +333,7 @@ async def async_look(
                     reply = await d._ask(
                         hass,
                         agent,
-                        prompt(glass, language, shown, findings, code, wish),
+                        prompt(text, glass, language, shown, findings, wish),
                         context,
                         attachments=[attachment],
                         limit=CALL_S,

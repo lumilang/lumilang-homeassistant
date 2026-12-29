@@ -1512,16 +1512,26 @@ async def async_make(
     shown_as = made(hass, draft_id, answer, wish, rows)
     # A look needs a page of a panel, an editor to ask, an AI that takes pictures and has not shown it cannot read them,
     # nothing the person kept from the AI (a picture cannot hide a name as a text can), and a draw that left time.
-    looking = bool(
-        msg.get("look")
-        and glass
-        and who
-        and not mine
-        and time.monotonic() - began < draft_look.DRAW_S
-        and agent not in draft_look.looks(hass).blind
-        and draft_look.can_see(hass, agent)
+    skipped = None
+    if msg.get("look"):
+        skipped = (
+            "no_glass"
+            if not (glass and who)
+            else "by_hand"
+            if mine
+            else "slow"
+            if time.monotonic() - began >= draft_look.DRAW_S
+            else "no_pictures"
+            if agent in draft_look.looks(hass).blind or not draft_look.can_see(hass, agent)
+            else None
+        )
+        if skipped:
+            _LOGGER.debug("the AI was not asked to look at its drawing: %s", skipped)
+    looking = bool(msg.get("look")) and skipped is None
+    said(
+        {"made": shown_as | {"seconds": round(time.monotonic() - began), "mended": bool(faults), "looks": looking}}
+        | ({"nolook": skipped} if skipped else {})
     )
-    said({"made": shown_as | {"seconds": round(time.monotonic() - began), "mended": bool(faults), "looks": looking}})
     if looking:
         await draft_look.async_look(
             hass,

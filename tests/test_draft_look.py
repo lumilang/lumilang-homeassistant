@@ -136,6 +136,20 @@ async def test_it_is_asked_for_a_look_only_on_the_say_so_and_for_a_page(looking,
         assert not any(e.get("step") == "looking" for e in said), kind
     said = await looking(Looker(drawn()), sees=False)  # an AI that takes no attachments
     assert not any(e.get("step") == "looking" for e in said)
+    assert next(e for e in said if "made" in e)["nolook"] == "no_pictures"  # and the person is told why
+    assert "nolook" not in next(e for e in await looking(Looker(drawn()), look=False) if "made" in e)
+    assert next(e for e in await looking(Looker(drawn()), glass=None) if "made" in e)["nolook"] == "no_glass"
+
+
+async def test_a_change_that_points_a_key_at_another_control_is_made_and_named(looking, home):  # noqa: F811
+    two = {"go": {"entity": "light.sofa", "do": "toggle"}, "other": {"entity": "light.sofa", "do": "toggle"}}
+    rewire = [{"op": "replace", "path": "/root/children/3/on/tap/emit", "value": "go"}]
+    key = {**KEY, "id": "k2", "on": {"tap": {"emit": "other"}}, "children": [{**LABEL, "text": "Other"}]}
+    both = drawn(controls=two)
+    third = {**key, "id": "k3", "on": {"tap": {"emit": "other"}}, "children": [{**LABEL, "text": "Third"}]}
+    both["root"]["children"] += [key, third]  # two keys press "other"; one of them is given "go"
+    said = await looking(Looker(both, change(rewire), good))
+    assert next(e["improved"] for e in said if "improved" in e)["keys"] == ["Third"]
 
 
 async def test_a_picture_of_what_the_person_did_not_share_is_never_made(looking, home, ws):  # noqa: F811

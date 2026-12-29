@@ -1334,9 +1334,9 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         edit((d) => ({ ...d, pages: withScreenPage(d.pages, drawn) }), said);
         setPage(at); setSub(0); setSel(null); setScreensOpen(false); toast(said);
       }} />}
-      {changing && <ChangeWithAi draft={changing.draft} board={board} onClose={() => setChanging(null)} onNew={() => { setChanging(null); setAi(true); }} onDraft={(drawn) => {
+      {changing && <ChangeWithAi draft={changing.draft} board={board} wears={{ theme: cur.current?.theme, look: cur.current?.look }} onClose={() => setChanging(null)} onNew={() => { setChanging(null); setAi(true); }} onDraft={(drawn, told) => {
         const next = { ...cur.current!, pages: changedPage(cur.current!.pages, changing.draft, drawn, changing.page, changing.i) };
-        edit(() => next, t("change.drafted"));
+        edit(() => next, told ? `${t("change.drafted")} ${told}` : t("change.drafted"));
         setSel(null); setDrafted(ops.serialize(next));
         if (narrow) setMtab("screen");  // the draft's Keep and Undo are over the screen, not in the inspector
       }} />}
