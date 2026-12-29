@@ -1,5 +1,5 @@
-"""The AI looks at its own picture after it draws (HA-240): who is asked for the picture, what the picture and the
-answer may be, and that a refused change leaves the screen as it was.  @req HA-240"""
+"""The AI looks at its own picture after it draws (HA-257): who is asked for the picture, what the picture and the
+answer may be, and that a refused change leaves the screen as it was.  @req HA-257"""
 
 import base64
 import copy
