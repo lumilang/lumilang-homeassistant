@@ -380,7 +380,7 @@ def whole(answer: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(answer.get("size", ""), str):
         faults.append("size: small, medium or large")
     if faults:
-        raise (Forbidden if any(forbidden) else Faults)(faults[:12])
+        raise Faults(faults[:12])
     return answer
 
 
