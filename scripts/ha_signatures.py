@@ -89,7 +89,7 @@ def report() -> dict[str, list[str]]:
     bad: set[str] = set()
     for path in sorted(ROOT.rglob("*.py")):
         tree = ast.parse(path.read_text("utf-8"))
-        names: dict[str, tuple[str, ast.AST | str, str]] = {}  # local name -> (its module, what it is there, its own name)
+        names: dict[str, tuple[str, ast.AST | str, str]] = {}  # local name -> (module, what it is, own name)
         rel = path.relative_to(ROOT.parent.parent)
         for node in ast.walk(tree):
             if (

@@ -1215,7 +1215,7 @@ async def _ask(hass: HomeAssistant, agent: str, instructions: str, context: Any)
             )
     except TimeoutError as err:
         raise Failed("ai_slow") from err
-    except Exception as err:  # noqa: BLE001 - whatever the provider's integration raises, the person gets the same sentence
+    except Exception as err:  # whatever the provider's integration raises, the person gets the same sentence
         # The provider's own words (a status, an error body) are for the log; the person gets one plain sentence.
         _LOGGER.warning("the AI %s did not answer: %s", agent, _without_secrets(str(err))[:300])
         raise Failed("ai_failed") from err
