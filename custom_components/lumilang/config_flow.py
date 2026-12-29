@@ -52,7 +52,6 @@ from . import (
 )
 from .camera_feed import HTTPS_DOCS, base_url
 from .const import (
-    PAGE_BUILT,
     ANNOUNCE_SUB,
     CONF_ANNOUNCE,
     CONF_AREA,
@@ -71,6 +70,7 @@ from .const import (
     DOMAIN,
     INSTALLS_KEY,
     KIND_HUB,
+    PAGE_BUILT,
     TOPIC_ROOT,
     TRANSPORT_FLEET,
     TRANSPORT_HA,

@@ -30,7 +30,7 @@ import voluptuous as vol
 
 from . import display as displays, messages
 from .config_flow import SIDEBAR
-from .const import CONF_ASK_SIZE, PAGE_BUILT, CONF_DISPLAY, CONF_TRANSPORT, DOMAIN, TRANSPORT_VIRTUAL, WS_BUNDLE
+from .const import CONF_ASK_SIZE, CONF_DISPLAY, CONF_TRANSPORT, DOMAIN, PAGE_BUILT, TRANSPORT_VIRTUAL, WS_BUNDLE
 from .messages import send_translated
 from .virtual import BUS
 

@@ -100,10 +100,15 @@ def _fake_curl(tmp_path, *, release: bool):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     curl = bin_dir / "curl"
+    release_answer = (
+        f'cp {served / "release.zip"} "$out"'
+        if release
+        else 'echo "curl: (22) The requested URL returned error: 404" >&2; exit 22'
+    )
     curl.write_text(
         "#!/bin/bash\nout=''; url=''\n"
         'while [ $# -gt 0 ]; do case "$1" in -o) out=$2; shift;; http*) url=$1;; esac; shift; done\n'
-        f'case "$url" in\n  */releases/download/*) {"cp " + str(served / "release.zip") + ' "$out"' if release else 'echo "curl: (22) The requested URL returned error: 404" >&2; exit 22'};;\n'
+        f'case "$url" in\n  */releases/download/*) {release_answer};;\n'
         f"  */commits/*) cat {served / 'sha'};;\n  */tarball/*) cat {served / 'tree.tgz'};;\n  *) exit 22;;\nesac\n"
     )
     curl.chmod(0o755)

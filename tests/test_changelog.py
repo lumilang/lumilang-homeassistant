@@ -142,7 +142,8 @@ def test_adopt_moves_a_branchs_unreleased_lines_into_files(repo, capsys):
     git(repo, "checkout", "-q", "-b", "mine")
     mine = log.replace(
         "## Unreleased\n",
-        "## Unreleased\n\n### Added\n- A thing.\n  It goes on.\n\n  A second paragraph.\n- Another.\n\n### Fixed\n- A fault.\n",
+        "## Unreleased\n\n### Added\n- A thing.\n  It goes on.\n\n  A second paragraph.\n- Another.\n\n"
+        "### Fixed\n- A fault.\n",
     ).replace("- first\n", "- first\n- edited into a release\n")
     commit(repo, **{"CHANGELOG.md": mine})
     base = subprocess.run(["git", "-C", str(repo), "rev-parse", "main"], capture_output=True, text=True).stdout.strip()
@@ -163,7 +164,7 @@ TAKE = ROOT / "scripts/take_main_in.sh"
 
 @pytest.fixture
 def clones(tmp_path):
-    """origin (bare), a `main` clone for the work that lands, and a `feature` clone on a branch written before the files."""
+    """origin (bare), a clone where work lands on main, and a clone on a branch written before the files."""
     env = {
         "GIT_AUTHOR_NAME": "t",
         "GIT_AUTHOR_EMAIL": "t@example.test",
@@ -193,7 +194,8 @@ def clones(tmp_path):
     run(feature, "checkout", "-q", "-b", "tile-names")
     (feature / "custom_components/lumilang/frontend/displays.js").write_text("built by the branch\n")
     (feature / "CHANGELOG.md").write_text(
-        "# Changelog\n\nFormat.\n\n## Unreleased\n\n### Added\n- Tiles have names.\n\n## 0.1.0 — 2026-01-01\n\n### Added\n- first\n"
+        "# Changelog\n\nFormat.\n\n## Unreleased\n\n### Added\n- Tiles have names.\n\n"
+        "## 0.1.0 — 2026-01-01\n\n### Added\n- first\n"
     )
     run(feature, "add", "-A")
     run(feature, "commit", "-qm", "the branch's work")
@@ -204,7 +206,8 @@ def clones(tmp_path):
     (landing / "changelog.d").mkdir()
     (landing / "changelog.d/README.md").write_text("how\n")
     (landing / "CHANGELOG.md").write_text(
-        "# Changelog\n\nFormat.\n\n## 0.2.0 — 2026-02-02\n\n### Fixed\n- A fix.\n\n## 0.1.0 — 2026-01-01\n\n### Added\n- first\n"
+        "# Changelog\n\nFormat.\n\n## 0.2.0 — 2026-02-02\n\n### Fixed\n- A fix.\n\n"
+        "## 0.1.0 — 2026-01-01\n\n### Added\n- first\n"
     )
     run(landing, "add", "-A")
     run(landing, "commit", "-qm", "main moves on")

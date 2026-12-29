@@ -324,7 +324,7 @@ async def test_a_namespace_two_boards_announced_on_moves_nothing(hass, panel_ent
 
 
 async def test_without_the_page_the_setup_gives_no_link_to_it(hass, panel_entry):
-    """A copy taken from git has no Designs page: the virtual panel's link and the options' page links would answer 404."""
+    """A copy taken from git has no Designs page: the links to it in the setup would answer 404."""
     from custom_components.lumilang.const import PAGE_BUILT
 
     hass.data[PAGE_BUILT] = False
