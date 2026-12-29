@@ -326,6 +326,11 @@ TILE_SCHEMA = vol.Any(
                 vol.Optional("rows"): vol.All(int, vol.Range(min=1, max=12)),  # a drawn tile's, beside others
                 vol.Optional("bindings"): dict,
                 vol.Optional("actions"): dict,
+                # A tile of a screen an AI drew: where it came from, for "Change with AI" (format 4).  @req HA-174
+                vol.Optional("made"): {
+                    vol.Required("draft"): vol.Match(r"^d[0-9a-f]{16}$"),
+                    vol.Optional("at"): cv.string,
+                },
                 vol.Optional("field"): cv.string,  # the script field its control drives  @req HA-25
                 vol.Optional("data"): dict,  # the script's other fields, as constants  @req HA-25
             }

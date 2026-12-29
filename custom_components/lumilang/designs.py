@@ -40,8 +40,9 @@ STORE_VERSION = 1
 STORE_MINOR = 3
 # A design's own format, migrated forward step by step on load (MIGRATIONS; display-fleet HA-10). 1: no `format`
 # key, tiles by entity id; 2: a tile's entity also by its registry unique id (`uid`); 3: a raw LumiLang tile's node
-# holds value strings, not the old read forms (legacy.py).
-FORMAT = 3
+# holds value strings, not the old read forms (legacy.py); 4: a drawing may say which AI-drawn screen it came from
+# (`made`), which "Change with AI" goes on from. No stored design has one before, so nothing is rewritten.
+FORMAT = 4
 MAX_NAME = 60
 RESERVED = ("room", "configured")  # the names of a panel's built-in screens
 FIELDS = ("name", "board", "area_id", "spec")
@@ -477,8 +478,12 @@ def _to_3(design: dict[str, Any], uid_of: Callable, resolve: Callable) -> None:
     lower_raw_tiles(design["spec"])
 
 
+def _to_4(design: dict[str, Any], uid_of: Callable, resolve: Callable) -> None:
+    """Format 3 to 4: a tile may carry `made`; no design has one, so there is nothing to change."""
+
+
 # A design of format n is taken to n + 1 by MIGRATIONS[n], in place.
-MIGRATIONS: dict[int, Callable[[dict[str, Any], Callable, Callable], None]] = {1: _to_2, 2: _to_3}
+MIGRATIONS: dict[int, Callable[[dict[str, Any], Callable, Callable], None]] = {1: _to_2, 2: _to_3, 3: _to_4}
 
 
 def migrate(design: dict[str, Any], uid_of: Callable, resolve: Callable) -> dict[str, Any]:

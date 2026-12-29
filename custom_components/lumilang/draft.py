@@ -191,6 +191,7 @@ FAULT = {
     vol.Optional("texts", default=list): vol.All([vol.All(str, vol.Length(max=400))], vol.Length(max=2)),
 }
 WISH = vol.All(str, vol.Strip, vol.Length(min=2, max=1000))
+DRAFT_ID = vol.Match(r"^d[0-9a-f]{16}$")  # what Drafts._new makes
 
 
 class Failed(Exception):
@@ -1321,7 +1322,7 @@ def ws_agents(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
         vol.Required("width"): vol.All(int, vol.Range(min=200, max=2400)),
         vol.Optional("language", default="en"): vol.Match(r"^[A-Za-z-]{2,12}$"),
         vol.Optional("agent"): str,
-        vol.Exclusive("draft", "from"): vol.Match(r"^d[0-9a-f]{16}$"),
+        vol.Exclusive("draft", "from"): DRAFT_ID,
         vol.Exclusive("ready", "from"): vol.In(("lights", "blinds", "heating", "music", "room")),
         vol.Optional("entities", default=list): vol.All([vol.Match(r"^[a-z0-9_]+\.[a-z0-9_]+$")], vol.Length(max=12)),
         vol.Optional("grid_options"): {vol.In(("columns", "rows")): vol.Any(int, vol.In(("full", "auto")))},
@@ -1375,6 +1376,29 @@ async def ws_get(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     connection.send_result(msg["id"], shown)
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/draft/page", vol.Required("draft"): DRAFT_ID})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_page(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """A drawn screen as one page of a design: its tiles, each saying which drawn screen it came from, so the editor can
+    go on from it with "Change with AI". `null` where there is no such screen, `{faults}` where a device it needs is
+    gone or no longer shared. The tiles are what `build` made: bindings and actions written by this module.  @req HA-174"""
+    drafts = hass.data[DRAFTS]
+    draft = await drafts.async_get(msg["draft"])
+    if draft is None:
+        connection.send_result(msg["id"], None)
+        return
+    try:
+        page = drafts.spec(draft)["pages"][0]
+    except Faults as err:
+        connection.send_result(msg["id"], {"faults": err.faults})
+        return
+    made = {"draft": msg["draft"], "at": draft["at"]}
+    step = draft["steps"][-1]
+    out = {"title": title_of(step["answer"]), **{k: v for k, v in page.items() if k != "tiles"}}
+    connection.send_result(msg["id"], {"page": out | {"tiles": [{**t, "made": made} for t in page["tiles"]]}})
+
+
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/draft/connect",
@@ -1426,7 +1450,7 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
 @callback
 def async_setup(hass: HomeAssistant) -> None:
     drafts = hass.data[DRAFTS] = Drafts(hass)
-    for command in (ws_agents, ws_make, ws_get, ws_connect):
+    for command in (ws_agents, ws_make, ws_get, ws_page, ws_connect):
         websocket_api.async_register_command(hass, command)
 
     @callback

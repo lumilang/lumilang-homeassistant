@@ -55,7 +55,9 @@
     "connect.attr.": "Which number of a device a value on the screen reads: a short noun.",
     "size.": "The dialog that changes a display's screen size and type.",
     "settings.": "The Designs page's Settings: what every panel of the home shares.",
-    "page.": "A panel's own page in Designs: live view and its settings."
+    "page.": "A panel's own page in Designs: live view and its settings.",
+    "screens.": "Adding a screen an AI drew and the person kept as a page of a design (the editor's ⋮ menu). A design is the file, a screen is what is on the glass.",
+    "change.": "Changing a drawing an AI drew with a sentence to the person's own assistant: the sheet, its steps, its failures, and the draft that is kept or undone."
   },
   "keys": {
     "adopt.port.no_room": "Group heading in a device list for devices that are in no room.",
@@ -302,6 +304,7 @@
     "sent": "How many records were sent.",
     "undeleted": "How many wait to be deleted.",
     "example": "An example web address.",
-    "agents": "Names of conversation agents."
+    "agents": "Names of conversation agents.",
+    "said": "what the assistant says it cannot do, in its own words"
   }
 }
