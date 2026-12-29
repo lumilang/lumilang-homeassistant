@@ -339,7 +339,7 @@ export function Canvas(p: CanvasProps) {
       {paper && !p.blank && (
         <label class="papertoggle"><input type="checkbox" checked={look} onChange={(e) => { const on = (e.currentTarget as HTMLInputElement).checked; setLook(on); keepPaperLook(on); }} />{t("editor.paper_look")}</label>
       )}
-      {p.mode === "try" && <div class="banner" role="status"><Icon name="gesture-tap" />{t("editor.try.banner")}</div>}
+      {p.mode === "try" && <div class="banner" role="status" title={t("editor.try.banner")}><Icon name="gesture-tap" /><span>{t("editor.try.banner")}</span></div>}
       {p.mode === "try" && ran && <div class="would-run" role="status" aria-live="polite">{t("editor.try.would_run", { steps: ran.join("; ") })}</div>}
       <Glass board={p.board} s={s} px={px ?? undefined} light={p.light || paper} mode={p.mode} glassRef={(el) => (glass.current = el)} onWheel={onWheel}
         caption={p.mode === "edit" && !pageTiles.length && (p.blank || shown) ? t(trailing ? "editor.page_new_hint" : "editor.hint.empty") : undefined}>

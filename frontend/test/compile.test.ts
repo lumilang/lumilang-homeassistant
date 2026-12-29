@@ -91,3 +91,47 @@ describe("the browser compiler", () => {
     }
   });
 });
+
+describe("a tile's name in the browser compiler (HA-211)", () => {
+  const names = (doc: unknown): string[] => {
+    const found = new Map<number, string>();
+    const walk = (n: any): void => {
+      if (Array.isArray(n)) n.forEach(walk);
+      else if (n && typeof n === "object") {
+        if (/^t\d+$/.test(String(n.id)) && "name" in n) found.set(Number(n.id.slice(1)), n.name);
+        Object.values(n).forEach(walk);
+      }
+    };
+    walk(doc);
+    return [...found.entries()].sort(([a], [b]) => a - b).map(([, v]) => v);
+  };
+  const glass = { ...D.boards.dlc35010r, caps: new Set<string>() };
+  const registry = { entities: fx.registry.entities, devices: fx.registry.devices };
+  const printer = ["sensor.printer_nozzle", "sensor.printer_bed", "sensor.printer_chamber", "fan.printer_part", "switch.printer_light"];
+
+  it("shows the entity's own names where one device's tiles are cut, and the device's name as the page's title", () => {
+    const s = compileSpec({ pages: [{ tiles: printer.map((entity) => ({ entity })) }] }, glass, contextOf(info, states, registry));
+    expect(names(s.document)).toEqual(["Nozzle temperature", "Bed temperature", "Chamber temperature", "Part cooling fan", "Chamber light"]);
+    expect(s.titles).toEqual(["Cellar workshop printer"]);
+  });
+
+  it("keeps the full names without the registry, a typed name, and a typed title", () => {
+    const plain = compileSpec({ pages: [{ tiles: printer.map((entity) => ({ entity })) }] }, glass, contextOf(info, states));
+    expect(names(plain.document)[0]).toBe("Cellar workshop printer Nozzle temperature");
+    expect(plain.titles).toEqual([null]);
+    const typed = compileSpec({ pages: [{ title: "Corner", tiles: [{ entity: printer[0], name: "Hot end" }, { entity: printer[1] }, { entity: printer[3] }] }] }, glass, contextOf(info, states, registry));
+    expect(names(typed.document)).toEqual(["Hot end", "Bed temperature", "Part cooling fan"]);
+    expect(typed.titles).toEqual(["Corner"]);
+  });
+
+  it("keeps the full names of two devices whose own names read alike", () => {
+    const s = compileSpec({ pages: [{ tiles: ["sensor.printer_bed", "sensor.oven_temperature", "sensor.printer_nozzle"].map((entity) => ({ entity })) }] }, glass, contextOf(info, states, registry));
+    expect(names(s.document)).toEqual(["Cellar workshop printer Bed temperature", "Oven Bed temperature", "Nozzle temperature"]);
+  });
+
+  it("a context is per registry: a device renamed in Home Assistant is read again", () => {
+    const first = contextOf(info, states, registry);
+    expect(contextOf(info, states, registry)).toBe(first);
+    expect(contextOf(info, states, { entities: registry.entities, devices: { ...registry.devices } })).not.toBe(first);
+  });
+});

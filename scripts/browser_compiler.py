@@ -91,6 +91,7 @@ def data() -> dict[str, Any]:
             "NAME_TWO_LINES_PX": tiles.NAME_TWO_LINES_PX,
             "LABEL_PX": tiles.LABEL_PX,
             "GLYPH_EM": tiles.GLYPH_EM,
+            "NAME_EM": tiles.NAME_EM,
             "WEEK": tiles.WEEK,
             "FORECAST_PARTS": forecast.PARTS,
             "MAX_DAYS": forecast.MAX_DAYS,
@@ -220,6 +221,10 @@ def _context(fx: dict[str, Any], lib: library.Library | None) -> specs.Context:
         )
         for s in fx["states"]
     }
+    for entity_id, at in fx.get("registry", {}).get("entities", {}).items():  # its device, as spec.py `_devices_of`
+        device = fx["registry"]["devices"][at["device_id"]]
+        entities[entity_id].device_id = at["device_id"]
+        entities[entity_id].device = device.get("name_by_user") or device["name"]
     return specs.Context(
         entities, fx["translations"], fx["temp_unit"], tiles.TEXTS | fx["texts"], lib, fx.get("scripts", {})
     )

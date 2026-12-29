@@ -313,7 +313,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .nm-wrap { position: relative; display: inline-flex; }
 .nm-hint { position: absolute; top: 100%; left: 8px; z-index: 5; white-space: nowrap; font-size: 12px; padding: 2px 6px; border-radius: 4px; background: var(--card-background-color); color: var(--warning-color); box-shadow: var(--df-shadow); }
 .sel-board, .sel-layout { height: 36px; border-radius: 18px; border: 1px solid var(--divider-color); background: var(--card-background-color); padding: 0 12px; font: inherit; color: var(--primary-text-color); max-width: 240px; }
-.stage { flex: 1; display: grid; place-items: safe center; padding: 24px; min-height: 0; overflow: auto; position: relative; }
+.stage { flex: 1; display: grid; place-items: safe center; padding: 24px; min-height: 0; overflow: auto; position: relative; container: stage / inline-size; }
 .under { display: flex; align-items: center; gap: 12px; justify-content: center; padding: 8px 16px 14px; flex-wrap: wrap; }
 .seg { display: inline-flex; border: 1px solid var(--divider-color); border-radius: 18px; overflow: hidden; background: var(--card-background-color); }
 .seg button { border: 0; background: none; height: 34px; padding: 0 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; color: var(--secondary-text-color); font-weight: 500; }
@@ -329,9 +329,12 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .pg-at { font-size: 13px; color: var(--secondary-text-color); }
 .pg-nav { display: inline-flex; align-items: center; gap: 2px; flex-wrap: wrap; }
 .icb.sm { width: 32px; height: 32px; }
-.banner { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 18px;
-  padding: 6px 14px; font-size: 13px; display: flex; gap: 8px; align-items: center; box-shadow: var(--df-shadow); z-index: 3; white-space: nowrap; }
-.banner svg { width: 18px; height: 18px; color: var(--primary-color); }
+.banner { position: absolute; top: 12px; left: 16px; right: 16px; margin: 0 auto; width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 18px;
+  padding: 6px 14px; font-size: 13px; line-height: 1.35; display: flex; gap: 8px; align-items: center; box-shadow: var(--df-shadow); z-index: 3; }
+.banner svg { width: 18px; height: 18px; flex: none; color: var(--primary-color); }
+/* A stage too narrow to read a sentence in (the editor's columns beside Home Assistant's sidebar, 871 to 1100 px): the
+   hint is its icon, the sentence in its tooltip. */
+@container stage (max-width: 260px) { .banner { width: auto; max-width: none; left: 4px; right: auto; margin: 0; padding: 4px; } .banner span { display: none; } }
 .savebar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--divider-color); background: var(--card-background-color); animation: rise .18s ease-out; flex-wrap: wrap; }
 .savebar .msg { flex: 1; color: var(--secondary-text-color); font-size: 13px; min-width: 140px; }
 .savebar .msg.err { color: var(--error-color); }

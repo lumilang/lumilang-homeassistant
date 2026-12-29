@@ -1,6 +1,7 @@
 import { useMemo, useState } from "preact/hooks";
 import { useApp } from "../context";
 import { areaOf, friendlyName, ours, type Hass } from "../hass";
+import { nameParts, rowTitles } from "../model/rowNames";
 import { controllable, defaultKind, defaultSize, domainOf, isSensor, offer, tone } from "../model/tiles";
 import { EntityIcon, Icon } from "../ui/Icon";
 import { consumeClickSuppression } from "./drag";
@@ -12,6 +13,10 @@ export interface PaletteItem {
   domain: string;
   area: string | null;
   sub: string;
+  /** The device and the entity's own name in its friendly name (model/rowNames.ts). */
+  deviceId?: string | null;
+  device?: string | null;
+  own?: string | null;
 }
 
 type Filter = "controllable" | "sensors" | "all";
@@ -36,7 +41,8 @@ function buildItems(hass: Hass, t: ReturnType<typeof useApp>["t"]): PaletteItem[
     const d = domainOf(id);
     if (["zone", "sun", "update", "persistent_notification", "conversation", "tts", "stt", "event", "image", "todo", "calendar", "device_tracker", "input_text", "input_datetime", "tag", "lumilang"].includes(d)) continue;
     const o = offer(st);
-    out.push({ entityId: id, name: friendlyName(hass, id), domain: d, area: areaOf(hass, id), sub: o.key ? t(o.key as any, o.args) : "" });
+    const name = friendlyName(hass, id);
+    out.push({ entityId: id, name, domain: d, area: areaOf(hass, id), sub: o.key ? t(o.key as any, o.args) : "", ...nameParts(hass, id, name) });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -90,6 +96,7 @@ export function Palette(p: PaletteProps) {
     if (scenes.length) groups.push({ key: "scenes", title: t("editor.group.scenes"), items: scenes });
     if (other.length) groups.push({ key: "other", title: t("editor.group.other"), items: other });
   }
+  const titles = useMemo(() => rowTitles(shown.map((i) => ({ deviceId: null, device: null, own: null, ...i }))), [shown]); // HA-211
   const firstKey = p.areaFirst && byArea.has(p.areaFirst) ? p.areaFirst : groups[0]?.key;
   const isOpen = (k: string) => (q.trim() ? true : open[k] ?? k === firstKey);
 
@@ -121,6 +128,7 @@ export function Palette(p: PaletteProps) {
                 const tn = tone(st);
                 const on = p.placed.get(i.entityId);
                 const size = defaultSize(defaultKind(i.domain), st);
+                const shownAs = titles.get(i.entityId)!;
                 return (
                   <div
                     class={`prow${p.dragging === i.entityId ? " dragging" : ""}`}
@@ -138,8 +146,8 @@ export function Palette(p: PaletteProps) {
                       <EntityIcon hass={hass} entityId={i.entityId} />
                     </span>
                     <span class="t">
-                      <div>{i.name}</div>
-                      <small>{i.sub}</small>
+                      <div>{shownAs.title}</div>
+                      <small>{[shownAs.device, i.sub].filter(Boolean).join(" · ")}</small>
                     </span>
                     {on && <span class="onp">{t("editor.on_page", { n: on[0] + 1 })}</span>}
                   </div>

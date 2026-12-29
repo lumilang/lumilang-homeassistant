@@ -490,6 +490,73 @@
     "friendly_name": "Mower",
     "supported_features": 7
    }
+  },
+  {
+   "entity_id": "sensor.printer_nozzle",
+   "state": "218.4",
+   "attributes": {
+    "friendly_name": "Cellar workshop printer Nozzle temperature",
+    "unit_of_measurement": "°C",
+    "device_class": "temperature"
+   }
+  },
+  {
+   "entity_id": "sensor.printer_bed",
+   "state": "59.8",
+   "attributes": {
+    "friendly_name": "Cellar workshop printer Bed temperature",
+    "unit_of_measurement": "°C",
+    "device_class": "temperature"
+   }
+  },
+  {
+   "entity_id": "sensor.printer_chamber",
+   "state": "34.1",
+   "attributes": {
+    "friendly_name": "Cellar workshop printer Chamber temperature",
+    "unit_of_measurement": "°C",
+    "device_class": "temperature"
+   }
+  },
+  {
+   "entity_id": "fan.printer_part",
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Cellar workshop printer Part cooling fan",
+    "percentage": 70
+   }
+  },
+  {
+   "entity_id": "switch.printer_light",
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Cellar workshop printer Chamber light"
+   }
+  },
+  {
+   "entity_id": "sensor.oven_temperature",
+   "state": "180",
+   "attributes": {
+    "friendly_name": "Oven Bed temperature",
+    "unit_of_measurement": "°C",
+    "device_class": "temperature"
+   }
+  },
+  {
+   "entity_id": "sensor.shed_temp",
+   "state": "12",
+   "attributes": {
+    "friendly_name": "Shed thermometer",
+    "unit_of_measurement": "°C",
+    "device_class": "temperature"
+   }
+  },
+  {
+   "entity_id": "sensor.printer_free",
+   "state": "5",
+   "attributes": {
+    "friendly_name": "Printer without a device"
+   }
   }
  ],
  "designs": {
@@ -3296,6 +3363,82 @@
      ]
     }
    ]
+  },
+  "device_names": {
+   "name": "Device names",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "tiles": [
+      {
+       "entity": "sensor.printer_nozzle"
+      },
+      {
+       "entity": "sensor.printer_bed"
+      },
+      {
+       "entity": "sensor.printer_chamber"
+      },
+      {
+       "entity": "fan.printer_part"
+      },
+      {
+       "entity": "switch.printer_light"
+      }
+     ]
+    },
+    {
+     "title": "Garage",
+     "tiles": [
+      {
+       "entity": "sensor.printer_bed"
+      },
+      {
+       "entity": "sensor.oven_temperature"
+      },
+      {
+       "entity": "sensor.shed_temp"
+      }
+     ]
+    },
+    {
+     "tiles": [
+      {
+       "entity": "sensor.printer_nozzle",
+       "name": "Hot end"
+      },
+      {
+       "entity": "sensor.printer_bed"
+      },
+      {
+       "entity": "fan.printer_part"
+      }
+     ]
+    },
+    {
+     "tiles": [
+      {
+       "entity": "sensor.printer_chamber"
+      },
+      {
+       "entity": "sensor.oven_temperature"
+      },
+      {
+       "entity": "sensor.printer_free"
+      }
+     ]
+    },
+    {
+     "tiles": [
+      {
+       "entity": "sensor.printer_bed"
+      },
+      {
+       "entity": "sensor.oven_temperature"
+      }
+     ]
+    }
+   ]
   }
  },
  "glasses": {
@@ -3418,6 +3561,9 @@
   "history_charts_glass": [
    "dark",
    "light"
+  ],
+  "device_names": [
+   "dark"
   ]
  },
  "scripts": {
@@ -3482,6 +3628,40 @@
       }
      }
     }
+   }
+  }
+ },
+ "registry": {
+  "entities": {
+   "sensor.printer_nozzle": {
+    "device_id": "dev_printer"
+   },
+   "sensor.printer_bed": {
+    "device_id": "dev_printer"
+   },
+   "sensor.printer_chamber": {
+    "device_id": "dev_printer"
+   },
+   "fan.printer_part": {
+    "device_id": "dev_printer"
+   },
+   "switch.printer_light": {
+    "device_id": "dev_printer"
+   },
+   "sensor.oven_temperature": {
+    "device_id": "dev_oven"
+   }
+  },
+  "devices": {
+   "dev_printer": {
+    "id": "dev_printer",
+    "name": "Workshop printer (made-up)",
+    "name_by_user": "Cellar workshop printer"
+   },
+   "dev_oven": {
+    "id": "dev_oven",
+    "name": "Oven",
+    "name_by_user": null
    }
   }
  }

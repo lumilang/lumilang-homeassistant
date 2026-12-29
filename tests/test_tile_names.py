@@ -1,0 +1,114 @@
+"""A tile's name is the entity's own where the whole one would be cut, and the device's name stands once as the page's
+title (HA-211): the five tiles of one printer no longer all begin with the printer's name and end in an ellipsis."""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from homeassistant.helpers import device_registry as dr, entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.lumilang import display as displays
+from custom_components.lumilang.spec import async_context, compile_spec
+
+PRINTER = "Workshop printer"
+OWN = {
+    "sensor.nozzle": "Nozzle temperature",
+    "sensor.bed": "Bed temperature",
+    "sensor.chamber": "Chamber temperature",
+    "fan.part": "Part cooling fan",
+    "switch.light": "Chamber light",
+}
+NARROW = displays.BOARDS["dlc35010r"]  # 480x320, two columns
+WIDE = displays.BOARDS["esp32_8048s070c"]
+
+
+def _device(hass, name: str, *entities: tuple[str, str]) -> None:
+    """A device and the entities that are its own: HA's friendly name is the device's name, then the entity's."""
+    source = MockConfigEntry(domain="demo")
+    source.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=source.entry_id, identifiers={("demo", name)}, name=name
+    )
+    for entity_id, own in entities:
+        domain, key = entity_id.split(".")
+        er.async_get(hass).async_get_or_create(
+            domain,
+            "demo",
+            f"{name}-{key}",
+            config_entry=source,
+            device_id=device.id,
+            suggested_object_id=key,
+            has_entity_name=True,
+            original_name=own,
+        )
+        hass.states.async_set(entity_id, "20", {"friendly_name": f"{name} {own}", "unit_of_measurement": "°C"})
+
+
+def _names(screen: dict[str, Any]) -> list[str]:
+    """The name each tile of the compiled page shows, in the spec's order."""
+    found: dict[int, str] = {}
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            if re.fullmatch(r"t\d+", str(node.get("id"))) and "name" in node:
+                found[int(node["id"][1:])] = node["name"]
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    walk(screen["document"])
+    return [found[k] for k in sorted(found)]
+
+
+async def _compile(hass, pages: list[dict[str, Any]], display=NARROW, page: int = 0) -> dict[str, Any]:
+    spec = {"pages": pages}
+    ctx = await async_context(hass, spec)
+    return compile_spec(spec, display, ctx, None, page)
+
+
+def _printer(hass) -> None:
+    _device(hass, PRINTER, *OWN.items())
+
+
+async def test_tiles_of_one_device_show_their_own_names_and_the_device_is_the_title(hass) -> None:
+    _printer(hass)
+    screen = await _compile(hass, [{"tiles": [{"entity": e} for e in OWN]}])
+    assert _names(screen) == list(OWN.values())
+    assert screen["titles"] == [PRINTER]
+
+
+async def test_a_name_the_person_typed_wins_and_so_does_a_title(hass) -> None:
+    _printer(hass)
+    tiles = [{"entity": "sensor.nozzle", "name": "Hot end"}, {"entity": "sensor.bed"}, {"entity": "fan.part"}]
+    screen = await _compile(hass, [{"title": "Corner", "tiles": tiles}])
+    assert _names(screen) == ["Hot end", "Bed temperature", "Part cooling fan"]
+    assert screen["titles"] == ["Corner"]
+
+
+async def test_a_page_where_every_name_fits_is_as_it_was(hass) -> None:
+    _device(hass, "Hall", ("sensor.nozzle", "Temp"), ("sensor.bed", "Humidity"))
+    screen = await _compile(hass, [{"tiles": [{"entity": "sensor.nozzle"}, {"entity": "sensor.bed"}]}], WIDE)
+    assert _names(screen) == ["Hall Temp", "Hall Humidity"]
+    assert screen["titles"] == [None]
+
+
+async def test_a_lone_cut_name_is_shown_as_its_own_and_a_foreign_tile_takes_no_title(hass) -> None:
+    _printer(hass)
+    _device(hass, "Oven", ("sensor.oven", "Door"))
+    screen = await _compile(hass, [{"tiles": [{"entity": "sensor.nozzle"}, {"entity": "sensor.oven"}]}])
+    assert _names(screen) == ["Nozzle temperature", "Oven Door"]
+    assert screen["titles"] == [None]
+
+
+async def test_two_devices_that_would_read_alike_keep_their_full_names(hass) -> None:
+    _printer(hass)
+    _device(hass, "Cellar workshop oven", ("sensor.oven", "Bed temperature"))
+    tiles = [{"entity": "sensor.bed"}, {"entity": "sensor.oven"}, {"entity": "sensor.nozzle"}]
+    screen = await _compile(hass, [{"tiles": tiles}])
+    full = [f"{PRINTER} Bed temperature", "Cellar workshop oven Bed temperature"]
+    assert _names(screen) == [*full, "Nozzle temperature"]
+    assert screen["titles"] == [None]

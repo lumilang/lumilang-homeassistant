@@ -69,6 +69,7 @@ from .tiles import (
     GLYPH_EM,
     KINDS,
     LABEL_PX,
+    NAME_EM,
     NAME_MIN_MM,
     NAME_TWO_LINES_PX,
     NO_ENTITY,
@@ -448,6 +449,7 @@ async def async_context(hass: HomeAssistant, spec: dict[str, Any], texts: dict[s
         if (st := hass.states.get(entity_id)) is not None:
             entities[entity_id] = Entity.of(st)
     await _async_state_names(hass, entities)
+    _devices_of(hass, entities)
     texts = texts or await async_texts(hass)
     # str(): the unit is an enum, whose repr would land in the templates.
     unit, scripts = str(hass.config.units.temperature_unit), script_services(hass, ids)
@@ -455,6 +457,17 @@ async def async_context(hass: HomeAssistant, spec: dict[str, Any], texts: dict[s
     shows_energy = any(t.get("tile") == "energy" for p in _pages(valid) for t in p["tiles"])
     setup = await energy.async_setup_of(hass) if shows_energy else None  # @req HA-45
     return Context(entities, translations, unit, texts, lib, scripts, setup)
+
+
+def _devices_of(hass: HomeAssistant, entities: dict[str, Entity]) -> None:
+    """Each entity's device and its name as a person sees it (HA-211): what splits "Workshop printer Nozzle
+    temperature" into the device's name and the entity's own."""
+    registry, devices = er.async_get(hass), dr.async_get(hass)
+    for entity_id, entity in entities.items():
+        entry = registry.async_get(entity_id)
+        if entry is not None and entry.device_id and (device := devices.async_get(entry.device_id)) is not None:
+            entity.device_id = device.id
+            entity.device = device.name_by_user or device.name
 
 
 async def _async_state_names(hass: HomeAssistant, entities: dict[str, Entity]) -> None:
@@ -520,7 +533,7 @@ def area_entities(hass: HomeAssistant, area_id: str) -> list[str]:
             continue
         st = hass.states.get(e.entity_id)
         name = (st and st.attributes.get("friendly_name")) or e.name or e.original_name or e.entity_id
-        found.append((ROOM_ORDER.index(e.domain), str(name).casefold(), e.entity_id))
+        found.append((ROOM_ORDER.index(e.domain), str(name).lower(), e.entity_id))
     return [entity_id for *_, entity_id in sorted(found)]
 
 
@@ -901,6 +914,7 @@ def _tile(
     rows = 2 if grid.focus else built.rows  # a focus cell is the page's height
     if takes_lines and _two_lines(rows, dpi, b.name, b.width_mm):
         built.node["lines"] = 2
+    built.cut = _cut(b.name, _name_lines(built.node), b.width_mm, dpi)
     if lib and not grid.focus:
         library_tile(kind, b, built, lib)
     if touch and kind in WAIT_KINDS and not isinstance(b.tap, list):
@@ -970,6 +984,71 @@ def _two_lines(rows: int, dpi: int, name: str = "", width_mm: float = math.inf) 
     line_px = (width_mm - 2 * TILE_PAD - CHIP_MM - GAP) * dpi / 25.4
     widest = max((len(word) for word in name.split()), default=0) * GLYPH_EM * LABEL_PX
     return tall and widest <= line_px
+
+
+def _name_lines(node: dict[str, Any]) -> int:
+    """The lines the component of `node` gives its name: the `max-lines` of its `name` label, or the `lines` it was
+    asked for where that is a parameter (a reading's name is one line, beside its big value)."""  # @req HA-211
+    comp = COMPONENTS.get(node.get("type")) or {}
+    found: list[Any] = []
+
+    def walk(n: Any) -> None:
+        if isinstance(n, dict):
+            if n.get("class") == "name" and n.get("type") == "label":
+                found.append(n.get("max-lines", 1))
+            for v in n.values():
+                walk(v)
+        elif isinstance(n, list):
+            for v in n:
+                walk(v)
+
+    walk(comp.get("root"))
+    lines = found[0] if found else 1
+    if isinstance(lines, dict):  # {"param": "lines"}: the instance's, else the component's own default
+        lines = node.get(lines["param"], (comp.get("params") or {}).get(lines["param"], 1))
+    return lines if isinstance(lines, int) and lines > 0 else 1
+
+
+def _cut(name: str, lines: int, width_mm: float, dpi: int) -> bool:
+    """Whether `name` is longer than the `lines` it is given beside the chip in a tile `width_mm` wide: the glass
+    would end it in an ellipsis. An estimate by the letters' average width (NAME_EM), the same on both compilers.
+    """  # @req HA-211
+    line_px = (width_mm - 2 * TILE_PAD - CHIP_MM - GAP) * dpi / 25.4
+    return len(name) * NAME_EM * LABEL_PX > lines * line_px
+
+
+def _own_names(
+    page: list[dict[str, Any]], tiles_: list[Tile], ctx: Context, title: str | None
+) -> tuple[dict[int, str], str | None]:
+    """The names a page's tiles show, where a tile's own name stands for its full one (HA-211): {the tile's place: its
+    own name}, and the title a page that has none is given (the one device its tiles all belong to).
+
+    A tile whose name the person typed keeps it. Of the others that have a device, the tiles of one device on a page
+    show the entity's own name when any of them is cut (the part that tells them apart is the part cut), and a lone
+    tile that is cut does. Two tiles that would read alike keep their full names."""
+    found: dict[int, Entity] = {}
+    for k, t in enumerate(page):
+        typed = t.get("name") or t.get("node") or t.get("tile") in NO_ENTITY
+        if t.get("entity") and not typed and (e := ctx.entity(t["entity"])).own:
+            found[k] = e
+    by_device: dict[str, list[int]] = {}
+    for k, e in found.items():
+        by_device.setdefault(e.device_id or "", []).append(k)
+    chosen = {k: e.own for k, e in found.items() if any(tiles_[j].cut for j in by_device[e.device_id or ""]) and e.own}
+
+    def label(k: int) -> str:
+        t = page[k]
+        return str(chosen.get(k) or t.get("name") or (ctx.entity(t["entity"]).name if t.get("entity") else "")).lower()
+
+    while True:  # two that read alike keep their full names (a full name is never the other's own: it ends the loop)
+        alike = {k for k in chosen if any(label(j) == label(k) for j in range(len(page)) if j != k)}
+        if not alike:
+            break
+        chosen = {k: v for k, v in chosen.items() if k not in alike}
+    devices = {ctx.entity(t["entity"]).device_id if t.get("entity") else None for t in page}
+    device = found[next(iter(chosen))].device if chosen else None
+    one = len(devices) == 1 and None not in devices and all(t.get("entity") for t in page)
+    return chosen, (device if one and not title and device else title)
 
 
 def _span(tile: Tile) -> int:
@@ -1388,38 +1467,53 @@ def compile_spec(
     lay = Lay(bed=(bed := Bed.for_display(display, base)), header=header, round=display.shape == "round")
     drawn_least: dict[int, dict[str, int]] = {}  # id(Tile) -> a drawing's least cells
     too_big: dict[int, str] = {}  # id(Tile) -> "scroll" or "cut": bigger than the whole glass
-    for p in _pages(spec):
+    for pi, p in enumerate(_pages(spec)):
         kind = pick(p.get("layout") or spec.get("layout"), base, display)[0]
         if kind == "grid" and _lone(spec) and not display.card:  # a card is as low as its tile needs
             kind = "focus"
         grid = grids[kind]
         tiles_, costs = [], []
-        for k, t in enumerate(p["tiles"]):
-            # A hero page's first tile: 2x2 across the whole width (HA-7). A split page's: as tall as the page, 2x2 on
-            # its half where that is two columns or more, else a 1x1 in its one column (a two-column component would
-            # not fit it); the rest built for the columns beside it.
+        # A hero page's first tile: 2x2 across the whole width (HA-7). A split page's: as tall as the page, 2x2 on
+        # its half where that is two columns or more, else a 1x1 in its one column (a two-column component would
+        # not fit it); the rest built for the columns beside it.
+        cells = []
+        for k in range(len(p["tiles"])):
             lead = kind == "split" and k == 0
             big = grid.columns if kind == "hero" and k == 0 else grid.lead() if lead and grid.lead() > 1 else 0
             own = grid.beside() if kind == "split" and k else replace(grid, columns=1) if lead else grid
-            asked = {**t, "size": "1x1"} if lead and not big else t
+            cells.append((lead, big, own, {**p["tiles"][k], "size": "1x1"} if lead and not big else p["tiles"][k]))
+
+        def build(k: int, name: str | None = None, first: int = n, cells: list[Any] = cells) -> Tile:
+            _, big, own, asked = cells[k]
+            return _tile(
+                {**asked, "name": name} if name else asked,
+                f"t{first + k}",
+                own,
+                ctx,
+                titles,
+                display.touch,
+                mdi,
+                display.dpi,
+                base.rows,
+                lib_params,
+                big,
+                room,
+                card=bool(display.card),
+            )
+
+        made = [build(k) for k in range(len(cells))] if kind != "bedside" else []
+        if (
+            made and not display.card
+        ):  # a cut name shows as the entity's own, the device's once as the title  @req HA-211
+            chosen, titles[pi] = _own_names(p["tiles"], made, ctx, titles[pi])
+            for k, name in chosen.items():
+                made[k] = build(k, name)
+        for k, t in enumerate(p["tiles"]):
+            lead, _, own, _ = cells[k]
             if kind == "bedside":
                 tile, caption = _round_key(t, f"t{n}", bed, ctx, titles, display.touch, mdi, display.dpi)
             else:
-                tile = _tile(
-                    asked,
-                    f"t{n}",
-                    own,
-                    ctx,
-                    titles,
-                    display.touch,
-                    mdi,
-                    display.dpi,
-                    base.rows,
-                    lib_params,
-                    big,
-                    room,
-                    card=bool(display.card),
-                )
+                tile = made[k]
             if not display.touch:
                 tile = _read_only(tile)
             if t.get("tile") == "lumilang":
@@ -1456,7 +1550,7 @@ def compile_spec(
             costs.append((c, 0 if grid.focus else _pool_cost(tile, components)))
         if kind == "sections":
             tiles_, costs = _grouped(tiles_, costs, lay, grid.columns)
-        built.append((p.get("title"), tiles_, costs, kind))
+        built.append((titles[pi], tiles_, costs, kind))
 
     def paginate(room: float, budget: int) -> tuple[list[tuple[str | None, list[Tile], str]], dict[int, int]]:
         # Every glass pages by what it shows at once (a touch glass swipes), so the editor draws each screen. A

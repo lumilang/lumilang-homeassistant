@@ -10,8 +10,8 @@ import { capitalize, format, get, has, type Json, type Obj } from "./py";
 import { grow, lone } from "./fill";
 import { calc, loneKey, pick as pickValue, read } from "./value";
 import {
-  ALIASES, BUILDERS, CHIP_MM, CLASSES, COMPONENTS, GLYPH_EM, LABEL_PX, NAME_TWO_LINES_PX, NO_ENTITY, PREFIX, ROUNDS, ROWS, SIZES, WAIT_KINDS, WHILE_CAP, WHILE_CLASSES,
-  barless, defaultKind, defaultSize, libraryTile, tile as makeTile, waited, type Build, type Entity, type Evaluate, type Tile,
+  ALIASES, BUILDERS, CHIP_MM, CLASSES, COMPONENTS, GLYPH_EM, LABEL_PX, NAME_EM, NAME_TWO_LINES_PX, NO_ENTITY, PREFIX, ROUNDS, ROWS, SIZES, WAIT_KINDS, WHILE_CAP, WHILE_CLASSES,
+  barless, defaultKind, defaultSize, libraryTile, ownOf, tile as makeTile, waited, type Build, type Entity, type Evaluate, type Tile,
 } from "./tiles";
 
 const S = D.spec;
@@ -134,6 +134,57 @@ const twoLines = (rows: number, dpi: number, name = "", widthMm = Infinity) => {
   const widest = Math.max(0, ...name.split(/\s+/).map((word) => word.length)) * GLYPH_EM * LABEL_PX;
   return tall && widest <= linePx;
 };
+
+/** spec.py `_name_lines`: the lines the component of a node gives its name: the `max-lines` of its `name` label, or the
+ * `lines` it was asked for where that is a parameter (a reading's name is one line, beside its big value). */
+function nameLines(node: Obj): number {
+  const comp = get(COMPONENTS, node.type) ?? {};
+  const found: Json[] = [];
+  const walk = (n: Json): void => {
+    if (Array.isArray(n)) n.forEach(walk);
+    else if (n && typeof n === "object") {
+      if (n.class === "name" && n.type === "label") found.push(has(n, "max-lines") ? n["max-lines"] : 1);
+      Object.values(n).forEach(walk);
+    }
+  };
+  walk(comp.root);
+  let lines: Json = found.length ? found[0] : 1;
+  if (lines && typeof lines === "object" && !Array.isArray(lines)) lines = get(node, lines.param as string, get(comp.params ?? {}, lines.param as string, 1));
+  return typeof lines === "number" && Number.isInteger(lines) && lines > 0 ? lines : 1;
+}
+
+/** spec.py `_cut`: a name longer than the lines it is given beside the chip, which the glass would end in an ellipsis. */
+const cutOf = (name: string, lines: number, widthMm: number, dpi: number) => {
+  const linePx = ((widthMm - 2 * TILE_PAD - CHIP_MM - GAP) * dpi) / 25.4;
+  return [...name].length * NAME_EM * LABEL_PX > lines * linePx;
+};
+
+/** spec.py `_own_names`: the names a page's tiles show where a tile's own name stands for its full one, and the title a
+ * page without one is given (HA-211). A name a person typed stays; the tiles of one device on a page show their own
+ * names when any of them is cut, a lone tile that is cut does; two that would read alike keep their full names. */
+function ownNames(page: Obj[], tiles: Tile[], ctx: Context, title: string | null): [Map<number, string>, string | null] {
+  const found = new Map<number, Entity>();
+  page.forEach((t, k) => {
+    if (t.entity && !t.name && !(t.tile && NO_ENTITY.includes(t.tile)) && !t.node) {
+      const e = entityOf(ctx, t.entity);
+      if (ownOf(e)) found.set(k, e);
+    }
+  });
+  const byDevice = new Map<string, number[]>();
+  for (const [k, e] of found) byDevice.set(e.device_id ?? "", [...(byDevice.get(e.device_id ?? "") ?? []), k]);
+  let chosen = new Map<number, string>();
+  for (const [k, e] of found) if (byDevice.get(e.device_id ?? "")!.some((j) => tiles[j].cut)) chosen.set(k, ownOf(e)!);
+  const label = (k: number): string => String(chosen.get(k) || page[k].name || (page[k].entity ? entityOf(ctx, page[k].entity).name : "")).toLowerCase();
+  for (;;) { // two that read alike keep their full names (a full name is never the other's own: it ends the loop)
+    const alike = [...chosen.keys()].filter((k) => page.some((_, j) => j !== k && label(j) === label(k)));
+    if (!alike.length) break;
+    chosen = new Map([...chosen].filter(([k]) => !alike.includes(k)));
+  }
+  const devices = new Set(page.map((t) => (t.entity ? entityOf(ctx, t.entity).device_id ?? null : null)));
+  const device = chosen.size ? found.get([...chosen.keys()][0])!.device ?? null : null;
+  const one = devices.size === 1 && !devices.has(null) && page.every((t) => t.entity);
+  return [chosen, one && !title && device ? device : title];
+}
 
 /** `_tile`, remembered per context: a tile's build depends only on these (and the entities, which the context holds);
  * nothing downstream writes to a built tile. */
@@ -312,6 +363,7 @@ function buildTileNow(t: Obj, tid: string, grid: Grid, ctx: Context, titles: (st
   if (span > 1) built.node.span = span;
   built.node.height = grid.focus ? "fill" : mm(fill || gridTall(grid, built.rows));
   if (has(get(COMPONENTS, built.node.type)?.params ?? {}, "lines") && twoLines(grid.focus ? 2 : built.rows, dpi, b.name, b.width_mm)) built.node.lines = 2; // a focus cell is the page's height
+  built.cut = cutOf(b.name, nameLines(built.node), b.width_mm ?? 0, dpi);
   if (lib.size && !grid.focus) libraryTile(kind!, b, built, lib);
   if (touch && WAIT_KINDS.includes(kind!) && !Array.isArray(b.tap)) built.state[`${b.tid}.busy`] = 0;
   built.size = asked;
@@ -948,18 +1000,33 @@ export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string |
   const bed = bedOf(d, base);
   const drawnLeast = new Map<Tile, { rows: number; span: number }>(), tooBig = new Map<Tile, "scroll" | "cut">();
   const lay: Lay = { leads: new Set(), heads: new Map(), names: {}, bed, captions: new Map(), ats: new Map(), cells: new Map(), grown: new Map(), filled: new Map(), header: hdr, round: d.shape === "round" };
-  for (const p of pagesOf(spec)) {
+  for (const [pi, p] of pagesOf(spec).entries()) {
     const picked = pickLayout(p.layout || spec.layout, base, d)[0], kind = picked === "grid" && lone(pagesOf(spec) as { tiles: unknown[] }[]) ? "focus" : picked;
     const grid = grids[kind];
     let ts: Tile[] = [], costs: [number, number][] = [];
-    for (const [k, t] of p.tiles.entries()) {
-      // spec.py: a split page's first tile is 2x2 on its half where that is two columns or more, else a 1x1 in its one.
+    // spec.py: a split page's first tile is 2x2 on its half where that is two columns or more, else a 1x1 in its one.
+    const cells = p.tiles.map((t: Obj, k: number) => {
       const lead = kind === "split" && k === 0;
       const big = kind === "hero" && k === 0 ? grid.columns : lead && leadOf(grid) > 1 ? leadOf(grid) : 0;
       const own = kind === "split" && k ? beside(grid) : lead ? { ...grid, columns: 1 } : grid;
+      return { lead, big, own, asked: lead && !big ? { ...t, size: "1x1" } : t };
+    });
+    const first = n;
+    const build = (k: number, name?: string): Tile => {
+      const { big, own, asked } = cells[k];
+      return buildTile(name ? { ...asked, name } : asked, `t${first + k}`, own, ctx, titles, d.touch, mdi, d.dpi, base.rows, libParams, big, false, base.room_mm);
+    };
+    const made = kind === "bedside" ? [] : cells.map((_: unknown, k: number) => build(k));
+    if (made.length) { // a cut name is shown as the entity's own, the device's once as the page's title  @req HA-211
+      const [chosen, named] = ownNames(p.tiles, made, ctx, titles[pi]);
+      titles[pi] = named;
+      for (const [k, name] of chosen) made[k] = build(k, name);
+    }
+    for (const [k, t] of p.tiles.entries()) {
+      const { lead, own } = cells[k];
       let caption: Json = null, tl: Tile;
       if (kind === "bedside") [tl, caption] = roundKey(t, `t${n}`, bed, ctx, titles, d.touch, mdi, d.dpi);
-      else tl = buildTile(lead && !big ? { ...t, size: "1x1" } : t, `t${n}`, own, ctx, titles, d.touch, mdi, d.dpi, base.rows, libParams, big, false, base.room_mm);
+      else tl = made[k];
       if (!d.touch) tl = readOnly(tl);
       if (t.tile === "lumilang") {
         const [need, span, cut] = drawnCells(t.node, own, d.dpi);
@@ -991,7 +1058,7 @@ export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string |
       costs.push([c, grid.focus ? 0 : poolCost(tl, components)]);
     }
     if (kind === "sections") [ts, costs] = grouped(ts, costs, lay.heads, lay.names, grid.columns);
-    built.push([p.title ?? null, ts, costs, kind]);
+    built.push([titles[pi], ts, costs, kind]);
   }
   // A scrolling page is cut by the node budget alone: what the glass shows at once does not bound it.
   const paginateAll = (r: number, bud: number): [[string | null, Tile[], Layout][], Map<number, number>] => {
