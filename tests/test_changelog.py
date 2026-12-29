@@ -125,6 +125,12 @@ def test_a_pull_request_that_edits_the_changelog_itself_is_refused(repo, capsys)
 
 
 def test_the_release_refuses_lines_left_under_unreleased(repo):
-    commit(repo, **{"CHANGELOG.md": LOG.replace("## 0.1.0", "## Unreleased\n\n- old\n\n## 0.1.0"), "changelog.d__a.added.md": "- A.\n"})
+    commit(
+        repo,
+        **{
+            "CHANGELOG.md": LOG.replace("## 0.1.0", "## Unreleased\n\n- old\n\n## 0.1.0"),
+            "changelog.d__a.added.md": "- A.\n",
+        },
+    )
     with pytest.raises(SystemExit, match="Unreleased holds lines"):
         changelog.release("0.2.0", "2026-02-02", repo)

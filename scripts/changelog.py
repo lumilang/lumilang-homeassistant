@@ -108,7 +108,9 @@ def release(version: str, date: str, root: Path = ROOT) -> int:
         raise SystemExit(f"CHANGELOG.md already has a section for {version}")
     stub = re.search(r"^## Unreleased\n(.*?)(?=^## |\Z)", text, re.M | re.S)
     if stub and stub.group(1).strip():
-        raise SystemExit("CHANGELOG.md's Unreleased holds lines: move them into changelog.d/ first (changelog.py adopt)")
+        raise SystemExit(
+            "CHANGELOG.md's Unreleased holds lines: move them into changelog.d/ first (changelog.py adopt)"
+        )
     new = section(f"## {version} — {date}", found)
     first = re.search(r"^## ", text, re.M)
     head, rest = (text[: first.start()], text[first.start() :]) if first else (text.rstrip("\n") + "\n\n", "")
