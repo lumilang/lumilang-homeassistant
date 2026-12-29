@@ -105,7 +105,6 @@ def test_a_panel_is_given_the_cameras_picture_at_the_tiles_box(stack, ha, chrome
         size, colours = frame_of(stack.url, p.state["t0.pic"])
         assert colours > SCENE_COLOURS and size[0] > size[1] > 0  # the scene, in a box wider than tall
         assert p.doc["id"] and "camera_proxy" not in str(p.doc) and "token" not in str(p.doc)
-        keep(p.page, "camera-panel.png")
         wait_for(lambda: p.state.get("t0.pic_on") == 1, "the picture on in the panel's state", 30)
         ha.call("lumilang.show", device_id=p.device_id, spec={"title": "Light", "tiles": ["light.kitchen"]})
         wait_for(lambda: "t0.pic" not in p.state, "the camera's link gone from the panel's state", 30)
