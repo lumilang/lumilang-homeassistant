@@ -73,6 +73,8 @@ for (const lang of ["en", "de"]) for (const W of [1280, 1180, 1024, 900, 820]) f
     await page.waitForTimeout(1200);
     // The new tile is picked: the key to edit it names it (the page was full, so it stands on the next screen).
     if (!(await page.getByRole("button", { name: /Desk lamp/ }).count())) fail("adding a device from the list picked no new tile");
+    // And the glass shows it: the picked tile is on the screen shown, and the key to edit it is only there for a tile that is.
+    if (!(await page.locator('.glass .tile.hit[aria-label^="Desk lamp"]').count())) fail("the new tile is not on the screen the glass shows");
   }
   if (SHOTS) await page.screenshot({ path: join(OUT, `room-${lang}-${W}-${sideName}.png`) });
   console.log(tag, tabs ? "tabs" : "three columns", `glass ${g ? g.width.toFixed(0) : "-"} px`);

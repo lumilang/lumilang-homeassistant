@@ -671,7 +671,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     const i = Math.min(at.i, d.pages[at.page]?.tiles.length ?? 0);
     // On the page shown the view stays (HA-2); dropped on another page's tab or the trailing new page, it follows the tile.
     edit((x) => ops.addTile(withPage(x, at.page), at.page, i, tile), t("editor.added", { name: label }),
-      at.page !== pageRef.current ? (next) => flatIndex(next, at.page, 0) + i : undefined);
+      // Where the tabs are used the person looks at the result at once, so the glass turns to the screen the new tile is on.
+      at.page !== pageRef.current || narrow ? (next) => flatIndex(next, at.page, 0) + i : undefined);
     select(flatIndex(d, at.page, 0) + i);
     if (narrow) setMtab("screen");
   };
@@ -1164,7 +1165,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             onCell={(at, anchor, cell) => setPick({ anchor, at: { page, i: at, cell: free ? cell : undefined } })}
             onMore={(anchor) => setPick({ anchor, at: { page, i: design.pages[page]?.tiles.length ?? 0 } })}
             // Where the tabs are used, the key to edit the picked tile stands in the strip's place for the add keys: nothing is added to the layout when a tile is picked (HA-240).
-            aside={ai.aside ?? (narrow && mode === "edit" && selTile ? <button class="btn out editkey" onClick={() => setMtab("tile")}><Icon name="pencil" /><span>{t("editor.edit_tile", { name: nameOf(selTile) })}</span></button> : null)}
+            aside={ai.aside ?? (narrow && mode === "edit" && selTile && sel != null && laid.tiles.some((lt) => lt.index === sel) ? <button class="btn out editkey" onClick={() => setMtab("tile")}><Icon name="pencil" /><span>{t("editor.edit_tile", { name: nameOf(selTile) })}</span></button> : null)}
             onAi={() => { if (narrow) setMtab("screen"); (root.current?.querySelector(`#${AI_LINE}`) as HTMLElement | null)?.focus(); }}
             aiFirst={!design.pages.some((p) => p.tiles.length)}
             onNoTiles={setNoTiles}
