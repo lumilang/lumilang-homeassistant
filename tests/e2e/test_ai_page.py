@@ -416,6 +416,7 @@ def test_a_drawing_whose_history_is_gone_says_so_and_changes_nothing(stack, ha, 
         dialog = page.get_by_role("dialog")
         dialog.get_by_text(words["change.failed.ai_gone"]).wait_for(timeout=30_000)
         assert dialog.get_by_label(words["change.what"]).count() == 0, "no wish is asked for"
+        time.sleep(1.0)  # the dialog has finished fading in
         _shot(page, f"gone-{language}-{view['width']}")
         assert dialog.get_by_role("button", name=words["change.new"]).count() == 1
         assert _stored(ha, other)["pages"][0]["tiles"][0]["made"]["draft"] == "d" + "0" * 16
