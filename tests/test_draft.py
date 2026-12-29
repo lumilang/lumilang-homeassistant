@@ -714,7 +714,7 @@ async def test_a_sliders_value_is_said_in_its_steps(home):
 
 
 async def test_the_editors_ai_is_told_of_the_shared_devices_and_no_others(home, ws):
-    """HA-173: no tool is needed, the request carries them; a device not shared is not among them."""
+    """HA-210: no tool is needed, the request carries them; a device not shared is not among them."""
     home.states.async_set("sensor.cold", "-3.5", {"friendly_name": "Freezer", "unit_of_measurement": "°C"})
     async_expose_entity(home, "conversation", "sensor.cold", True)
     client = await ws()
