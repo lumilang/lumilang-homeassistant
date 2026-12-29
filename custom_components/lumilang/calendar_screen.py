@@ -117,8 +117,7 @@ HERO_NOTHING: dict[str, Any] = {
     "h_n1": 0,
     "h_n10": 0,
     "h_cnt": 1,
-    "h_t1": NOTHING,
-    "h_t2": 0,
+    "h_t": [NOTHING, 0],
     "h_wdl": "",
     "h_wds": "",
     "h_date": "",
@@ -128,7 +127,7 @@ HERO_NOTHING: dict[str, Any] = {
 HERO_UNREACHABLE = {
     **HERO_NOTHING,
     "h_state": 4,
-    "h_t1": NEUTRAL,
+    "h_t": [NEUTRAL, 0],
     "h_name": "Kalender nicht erreichbar",
 }  # state 4 draws no word
 
@@ -152,8 +151,7 @@ def hero_for(
         "h_n1": days_off % 10,
         "h_n10": days_off // 10,
         "h_cnt": len(pictures),
-        "h_t1": pictures[0],
-        "h_t2": pictures[1] if len(pictures) > 1 else 0,
+        "h_t": (pictures + [0])[:2],
         "h_wdl": WEEKDAY_LONG[hero_day.weekday()],
         "h_wds": WEEKDAY_SHORT[hero_day.weekday()],
         "h_date": short_date(hero_day),

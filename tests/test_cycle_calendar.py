@@ -65,13 +65,13 @@ async def test_a_calendar_screen_takes_its_slot_and_is_read_again_at_each_one(
     await _turn_to(hass, clock, "2026-10-17T12:15:00+00:00")  # an odd slot: the calendar
     state = _state(panel)
     assert panel.screen["document"]["id"] == "hero_calendar" and len(calls) == 1
-    assert (state["cal"], state["h_name"], state["h_date"], state["h_t1"]) == ("Familie", "Grünabfälle", "19.10.", 1)
+    assert (state["cal"], state["h_name"], state["h_date"], state["h_t"][0]) == ("Familie", "Grünabfälle", "19.10.", 1)
     assert (state["w_temp"], state["l_top"][0]) == ("11°", "Restmüll")
     events.append(_event("Zahnarzt", "2026-10-18T09:00:00+02:00", "2026-10-18T10:00:00+02:00"))  # added in the calendar
     await _turn_to(hass, clock, "2026-10-17T12:30:00+00:00")
     assert panel.screen["document"]["id"] != "hero_calendar"
     await _turn_to(hass, clock, "2026-10-17T12:45:00+00:00")
-    assert len(calls) == 2 and (_state(panel)["h_name"], _state(panel)["h_t1"]) == ("Zahnarzt", 5)
+    assert len(calls) == 2 and (_state(panel)["h_name"], _state(panel)["h_t"][0]) == ("Zahnarzt", 5)
 
 
 async def test_the_day_is_the_local_one_and_a_new_day_is_a_new_state(hass, mqtt_mock, panel_entry, clock, family):
