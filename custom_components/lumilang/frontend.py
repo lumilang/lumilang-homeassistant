@@ -80,6 +80,7 @@ def ws_about(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
 
 
 PAGE_ISSUE = "page_not_built"
+RELEASES_URL = "https://github.com/lumilang/lumilang-homeassistant/releases"  # hassfest: no URL in a translation
 BUNDLES: HassKey[Bundles] = HassKey(f"{DOMAIN}_bundles")
 
 
@@ -260,6 +261,7 @@ async def async_setup(hass: HomeAssistant) -> None:
             is_fixable=False,
             severity=ir.IssueSeverity.ERROR,
             translation_key=PAGE_ISSUE,
+            translation_placeholders={"releases_url": RELEASES_URL},
         )
     else:
         ir.async_delete_issue(hass, DOMAIN, PAGE_ISSUE)

@@ -1133,7 +1133,7 @@
     },
     "page_not_built": {
       "title": "The Designs page is missing from this LumiLang installation",
-      "description": "**Why:** this copy of LumiLang came from git, which holds no built Designs page, so the sidebar has no Designs entry.\n\n**Fix:** install a release (a HACS version or [lumilang.zip](https://github.com/lumilang/lumilang-homeassistant/releases)) and restart Home Assistant."
+      "description": "**Why:** this copy of LumiLang came from git, which holds no built Designs page, so the sidebar has no Designs entry.\n\n**Fix:** install a release (a HACS version or [lumilang.zip]({releases_url})) and restart Home Assistant."
     }
   },
   "device_automation": {

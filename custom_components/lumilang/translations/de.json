@@ -1133,7 +1133,7 @@
     },
     "page_not_built": {
       "title": "Die Designs-Seite fehlt in dieser LumiLang-Installation",
-      "description": "**Warum:** Diese Kopie von LumiLang stammt aus git, und git enthält keine gebaute Designs-Seite, darum fehlt der Designs-Eintrag in der Seitenleiste.\n\n**Lösung:** Installiere ein Release (eine HACS-Version oder [lumilang.zip](https://github.com/lumilang/lumilang-homeassistant/releases)) und starte Home Assistant neu."
+      "description": "**Warum:** Diese Kopie von LumiLang stammt aus git, und git enthält keine gebaute Designs-Seite, darum fehlt der Designs-Eintrag in der Seitenleiste.\n\n**Lösung:** Installiere ein Release (eine HACS-Version oder [lumilang.zip]({releases_url})) und starte Home Assistant neu."
     }
   },
   "device_automation": {
