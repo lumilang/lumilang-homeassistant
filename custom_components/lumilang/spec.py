@@ -151,6 +151,7 @@ PAD, GAP, ROW_H = 2.0, 2.0, 12.0
 HEADERS = ("status", "title", "none")
 BAND_INSET = 0.75  # mm
 HEAD_FONTS = (("title", 22), ("body", 17))  # role, px
+TITLE_AIRS = (2 * 2.0, 2.0)  # mm: the room a page title is given around its line (half above, half below), the most first
 SCROLL_LANE = 2.5  # mm: a horizontal scroller's bar and its clearance (display-fleet lumilang_layout.inc apply_scroll)
 TILE_PAD = 1.5  # mm: the `tile` class's padding
 EDGE_ZONE = 4.0  # mm: a touch glass's edge swipe-in zone (TOUCH.md, UI-57); no slider starts inside it
@@ -608,7 +609,7 @@ class Grid:
     head: str = "caption"  # the header's font role
 
     @classmethod
-    def for_display(cls, display: Display, header: str | None = None) -> Grid:
+    def for_display(cls, display: Display, header: str | None = None, titled: bool = False) -> Grid:
         w, h = display.mm
         pad = max(PAD, EDGE_ZONE - TILE_PAD) if display.touch else PAD
         if display.card:
@@ -630,9 +631,16 @@ class Grid:
         if display.card and not focus:  # a tile's rows are as low as Home Assistant's, so as many of them fit
             rows_in = lambda _room: max(1, (display.h + CARD_FRAME + CARD_GAP) // (CARD_ROW + CARD_GAP))  # noqa: E731
         rows, head = rows_in(h - top - bottom), "caption"
-        for role, px in HEAD_FONTS if headed else ():
-            if rows_in(h - (deep := max(pad, _line(display.dpi, px))) - bottom) == rows:
-                top, head = deep, role
+        # A screen with a page title leaves air around the title's line, taken from what the rows leave over: as many
+        # rows as before, so the room is only ever the slack, never a row's height (HA-212).
+        airs = TITLE_AIRS if titled and header == "title" and not display.card else ()
+        fitted = False
+        for air in (*airs, 0.0) if headed else ():
+            for role, px in HEAD_FONTS:
+                if rows_in(h - (deep := max(pad, _line(display.dpi, px) + air)) - bottom) == rows:
+                    top, head, fitted = deep, role, True
+                    break
+            if fitted:
                 break
         room = h - top - bottom
         row_mm = room if focus else (room - GAP * (rows - 1)) / rows
@@ -1423,6 +1431,7 @@ def compile_spec(
     design_page: int | None = None,
     style: str | None = None,
     mode: str | None = None,
+    titled: bool = False,
 ) -> dict[str, Any]:
     """One page of a spec as a screen for `display`: document, bindings, state, actions, pages, tiles.
 
@@ -1439,7 +1448,8 @@ def compile_spec(
     spec = SPEC_SCHEMA(spec)
     drawn = spec.get("look") or style or styles.STANDARD
     header = spec.get("header") or HEADERS[0]
-    base = Grid.for_display(display, header)
+    titled = titled or any(p.get("title") for p in _pages(spec))
+    base = Grid.for_display(display, header, titled)
     grids = {
         "grid": base,
         "scroll": base,
@@ -1551,6 +1561,9 @@ def compile_spec(
         if kind == "sections":
             tiles_, costs = _grouped(tiles_, costs, lay, grid.columns)
         built.append((titles[pi], tiles_, costs, kind))
+
+    if header == "title" and not titled and any(titles):  # a page was given a title (HA-211): its air in the grid (HA-212)
+        return compile_spec(spec, display, ctx, theme, page, colours, design_page, style, mode, titled=True)
 
     def paginate(room: float, budget: int) -> tuple[list[tuple[str | None, list[Tile], str]], dict[int, int]]:
         # Every glass pages by what it shows at once (a touch glass swipes), so the editor draws each screen. A

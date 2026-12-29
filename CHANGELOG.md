@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
   that has no title and holds only that device is titled with the device's name once. A name you typed always stays, two
   names that would read alike keep their full form, and a page whose names all fit is as it was. The device list and the
   picker do the same, with the device's name beside the state.
+- A page title no longer touches the first row of tiles and the top edge of the glass: where the rows leave room it has air around it, so a design with page titles looks slightly different after the update (HA-212).
 - In *Try it* the hint over the design wraps inside the editor instead of being cut at both sides.
 
 ## 0.4.5 — 2026-12-29

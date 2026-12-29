@@ -86,7 +86,9 @@ const line = (dpi: number, px = CAPTION_PX) => Math.ceil(((px * 1.25) / dpi) * 2
 /** A grid of `columns` cells `column_mm` wide and nothing else: a round key's, a lead's (spec.py's defaults). */
 const plain = (columns: number, column_mm: number, pad_mm: number): Grid =>
   ({ columns, column_mm, pad_mm, focus: false, rows: 1, row_mm: ROW_H, top_mm: 0, bottom_mm: 0, room_mm: 0, px_mm: 0, head: "caption" });
-export function gridOf(d: Display, header?: Header | null): Grid {
+/** spec.py `TITLE_AIRS`: the room a page title is given around its line, mm, the most first. */
+const TITLE_AIRS = S.TITLE_AIRS as number[];
+export function gridOf(d: Display, header?: Header | null, titled = false): Grid {
   const [w, h] = mmOf(d);
   let pad = d.touch ? Math.max(PAD, EDGE_ZONE - TILE_PAD) : PAD;
   if (d.shape === "round") pad = (Math.min(w, h) - Math.min(w, h) / Math.SQRT2) / 2;
@@ -99,9 +101,13 @@ export function gridOf(d: Display, header?: Header | null): Grid {
   const bottom = d.touch ? Math.max(pad, band) : pad;
   const rowsIn = (room: number) => (focus ? 1 : Math.max(1, Math.floor((room + GAP) / (ROW_H + GAP))));
   const rows = rowsIn(h - top - bottom);
-  for (const [role, px] of headed ? HEAD_FONTS : []) {
-    const deep = Math.max(pad, line(d.dpi, px));
-    if (rowsIn(h - deep - bottom) === rows) { [top, head] = [deep, role]; break; }
+  // spec.py: a screen with a page title leaves air around the title's line, from what the rows leave over (HA-212).
+  const airs = titled && header === "title" ? TITLE_AIRS : [];
+  find: for (const air of headed ? [...airs, 0] : []) {
+    for (const [role, px] of HEAD_FONTS) {
+      const deep = Math.max(pad, line(d.dpi, px) + air);
+      if (rowsIn(h - deep - bottom) === rows) { [top, head] = [deep, role]; break find; }
+    }
   }
   const room = h - top - bottom;
   const row_mm = focus ? room : (room - GAP * (rows - 1)) / rows;
@@ -981,10 +987,11 @@ export interface Screen {
 const partTitle = (title: string | null, part: number) => (!title ? String(part) : part === 1 ? title : `${title} (${part})`);
 export const pagesOf = (spec: Obj): Obj[] => spec.pages ?? [{ title: spec.title, tiles: spec.tiles ?? [] }];
 
-export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string | null = null, page = 0, colours: Obj | null = null, style: string | null = null, mode: string | null = null): Screen {
+export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string | null = null, page = 0, colours: Obj | null = null, style: string | null = null, mode: string | null = null, titled = false): Screen {
   const drawn: string = spec.look || style || styles.STANDARD;
   const hdr: Header = spec.header || HEADERS[0];
-  const base = gridOf(d, hdr);
+  titled = titled || pagesOf(spec).some((p) => !!p.title);
+  const base = gridOf(d, hdr, titled);
   const grids: Record<Layout, Grid> = { grid: base, scroll: base, carousel: base, focus: focused(base), hero: base, list: listed(base), split: base, sections: base, bedside: focused(base) };
   const mdi = mdiCapable(d.caps);
   const budget = d.nodes - CHROME[hdr] - (drawn === styles.GLASS && !isPaper(d) ? styles.BACKDROP_NODES : 0);
@@ -1060,6 +1067,7 @@ export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string |
     if (kind === "sections") [ts, costs] = grouped(ts, costs, lay.heads, lay.names, grid.columns);
     built.push([titles[pi], ts, costs, kind]);
   }
+  if (hdr === "title" && !titled && titles.some((t) => t)) return compileSpec(spec, d, ctx, theme, page, colours, style, mode, true); // spec.py: a page was given a title
   // A scrolling page is cut by the node budget alone: what the glass shows at once does not bound it.
   const paginateAll = (r: number, bud: number): [[string | null, Tile[], Layout][], Map<number, number>] => {
     const out: [string | null, Tile[], Layout][] = [];

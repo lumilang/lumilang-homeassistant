@@ -1160,6 +1160,14 @@ requirements:
     depends_on: [HA-1]
     text: requirements/HA-211.md
 
+  - id: HA-212
+    title: "A page title has air around it, taken from what the rows leave over, and the rows stay"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-211]
+    text: requirements/HA-212.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next

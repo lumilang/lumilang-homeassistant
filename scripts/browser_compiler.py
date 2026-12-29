@@ -162,6 +162,7 @@ def data() -> dict[str, Any]:
                 "HEADERS",
                 "BAND_INSET",
                 "HEAD_FONTS",
+                "TITLE_AIRS",
                 "SCROLL_LANE",
                 "HEADER_CLASS",
                 "CHROME",
