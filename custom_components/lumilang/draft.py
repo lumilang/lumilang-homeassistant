@@ -1227,7 +1227,9 @@ def cut_off(err: Exception) -> bool:
     return "max_tokens" in key or "token_limit" in key or bool(CUT_OFF_WORDS.search(str(err)))
 
 
-CUT_OFF_WORDS = re.compile(r"token.{0,30}(limit|limiet|limite|límite|grens)|(limit|limiet|limite|límite).{0,30}token", re.IGNORECASE)
+CUT_OFF_WORDS = re.compile(
+    r"token.{0,30}(limit|limiet|limite|límite|grens)|(limit|limiet|limite|límite).{0,30}token", re.IGNORECASE
+)
 
 
 def _without_secrets(text: str) -> str:

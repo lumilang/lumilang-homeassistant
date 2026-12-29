@@ -112,7 +112,7 @@ async def test_any_other_exception_of_the_provider_is_the_same_sentence_and_logs
         (draft.HomeAssistantError("Claude reached the output token limit before completing the response."), True),
         (
             draft.HomeAssistantError(
-                "Claude hat das Limit für die Anzahl der Ausgabe-Token erreicht, bevor die Antwort abgeschlossen werden konnte."
+                "Claude hat das Limit für die Anzahl der Ausgabe-Token erreicht, bevor die Antwort fertig war."
             ),
             True,
         ),

@@ -28,8 +28,20 @@ def agents(hass):
     entry = MockConfigEntry(
         domain="provider",
         subentries_data=[
-            ConfigSubentryData(subentry_id="with", subentry_type="conversation", title="With", data={"llm_hass_api": ["assist", "lumilang"]}, unique_id=None),
-            ConfigSubentryData(subentry_id="without", subentry_type="conversation", title="Without", data={"llm_hass_api": ["assist"]}, unique_id=None),
+            ConfigSubentryData(
+                subentry_id="with",
+                subentry_type="conversation",
+                title="With",
+                data={"llm_hass_api": ["assist", "lumilang"]},
+                unique_id=None,
+            ),
+            ConfigSubentryData(
+                subentry_id="without",
+                subentry_type="conversation",
+                title="Without",
+                data={"llm_hass_api": ["assist"]},
+                unique_id=None,
+            ),
         ],
     )  # fmt: skip
     entry.add_to_hass(hass)

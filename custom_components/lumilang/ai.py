@@ -207,7 +207,7 @@ def agents_with_api(hass: HomeAssistant) -> list[str]:
 
 
 def assistants_with_api(hass: HomeAssistant) -> list[str] | None:
-    """The names of the assistants (Settings → Voice assistants) whose conversation agent has this API turned on: Assist
+    """The names of the assistants (Settings → Voice assistants) whose conversation agent has this API on: Assist
     talks to Home Assistant's own agent until one of these exists. None where Home Assistant does not let it be read."""
     try:
         from homeassistant.components.assist_pipeline.pipeline import async_get_pipelines
@@ -216,7 +216,8 @@ def assistants_with_api(hass: HomeAssistant) -> list[str] | None:
         found = []
         for pipeline in pipelines:
             entity = registry.async_get(pipeline.conversation_engine)
-            entry = hass.config_entries.async_get_entry(entity.config_entry_id) if entity and entity.config_entry_id else None
+            entry_id = entity.config_entry_id if entity else None
+            entry = hass.config_entries.async_get_entry(entry_id) if entry_id else None
             if entry is None:
                 continue
             sub = entry.subentries.get(getattr(entity, "config_subentry_id", None) or "")
