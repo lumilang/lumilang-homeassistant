@@ -69,6 +69,7 @@ GLASS = {
 # A drawing that moves a machine while it works wrecks the work: a key that presses such a device is drawn locked.
 WORKING = frozenset({"printing", "running", "cleaning", "returning", "opening", "closing", "moving", "homing"})
 STAYS_LIVE = re.compile(r"stop|pause|resume|continue|cancel|abort|emergency|light|lamp|speed|fan", re.I)
+PERCENT_OF = re.compile(r"\{([^{}]+)\}\s*%")  # a share written with its % outside the braces
 PIPE = re.compile(r"(?<!\|)\|(?!\|)")  # a filter; `||` is the language's own or
 RAW_TEXT = re.compile(r"\{\{|\{%|\bstates\s*\(")
 LOOK = re.compile(r"color|font|opacity|letter-spacing|(background|border|gradient|shadow|fill|stroke|arc)-[a-z-]+")
@@ -759,6 +760,12 @@ def _drawn(node: Any, reads: Reads) -> Any:
     given = node.get("style") if isinstance(node.get("style"), dict) else {}
     style = {**given, **{k: v for k, v in node.items() if LOOK.fullmatch(k)}}
     out = {k: _drawn(v, reads) for k, v in node.items() if k != "style" and not LOOK.fullmatch(k)}
+    for side in (
+        "width",
+        "height",
+    ):  # a bar that fills: "{share}%" is what a model writes for "{share*1%}", and draws nothing
+        if isinstance(out.get(side), str) and (found := PERCENT_OF.fullmatch(out[side])):
+            out[side] = f"{{({found[1]})*1%}}"
     if "lines" in out:
         out["max-lines"] = out.pop("lines")
     if node["type"] == "col":

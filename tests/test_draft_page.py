@@ -184,3 +184,16 @@ async def test_the_command_takes_a_glass_and_refuses_one_that_is_none(home, ws):
             )
             assert (await client.receive_json())["success"] is ok
     assert make.call_count <= 1
+
+
+async def test_a_bar_written_with_its_percent_outside_the_braces_still_fills(home):  # noqa: F811
+    bar = {"type": "box", "width": "{clamp(level,0,100)}%", "height": 12, "background-color": "accent"}
+    node = tile_of(draft.build(home, answer(children=[bar, LABEL, KEY]), allowed(home), DLC))["node"]
+    assert node["children"][0]["width"] == "{(clamp(level,0,100))*1%}"
+    whole = {
+        **bar,
+        "width": "{clamp(level,0,100)*1%}",
+        "height": "50%",
+    }  # a right one, and a plain share, stay as written
+    kids = tile_of(draft.build(home, answer(children=[whole, LABEL, KEY]), allowed(home), DLC))["node"]["children"]
+    assert kids[0]["width"] == "{clamp(level,0,100)*1%}" and kids[0]["height"] == "50%"
