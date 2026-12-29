@@ -9,6 +9,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ### Changed
 - On a phone the browser panel's menu button no longer lies over the picture: the page's buttons sit in a strip above it, so a control in the top right corner can be tapped (HA-203).
 - A camera tile without a fixed size is now 2x2 instead of 1x1: existing camera tiles grow (HA-170).
+- A copy of the integration folder taken from git, which holds no built Designs page, now loads. Settings → Repairs says
+  the page is missing and to install a release (in English and German), the setup shows no link to it, and the repair
+  closes itself once the page is there. Installing through HACS or the release zip is unchanged.
 
 ### Added
 - The AI is in the design editor: a line under the design to tell it what to add, *Add with AI* beside *Add a device*
