@@ -806,6 +806,13 @@ requirements:
     projects: [ha]
     text: requirements/HA-130.md
 
+  - id: HA-131
+    title: "A person sets when a panel's screen dims and goes dark, switches it off, and lets presence keep it lit"
+    status: next
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-131.md
+
   - id: HA-132
     title: "A widget tile in the editor offers only what that widget can do"
     status: next
@@ -1067,6 +1074,20 @@ requirements:
     projects: [ha]
     depends_on: [HA-98, HA-118]
     text: requirements/HA-168.md
+
+  - id: HA-171
+    title: "A drawing in a design is a tile a person can work with, and is never cut"
+    status: done
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-171.md
+
+  - id: HA-172
+    title: "\"Ask AI\" is read by its name, adds to a design and keeps what an answer and the person set"
+    status: done
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-172.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"

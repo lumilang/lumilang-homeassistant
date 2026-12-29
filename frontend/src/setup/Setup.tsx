@@ -88,6 +88,9 @@ export function Setup(p: SetupProps) {
       setBusy(false);
     }
   };
+  // "Design with AI" at the board step: the design is made with the usual look and the editor's AI sheet opens. A
+  // failure stays here with its reason, and Finish is still offered. @req HA-172
+  useEffect(() => { if (p.start.ai) void finish({ ...choice, start: AI }); }, []);
   const at = STEPS.indexOf(step);
   // A step is taller than the view (cards at 1x): the next opens at its top, not where the last was scrolled to.
   const head = useRef<HTMLParagraphElement>(null);

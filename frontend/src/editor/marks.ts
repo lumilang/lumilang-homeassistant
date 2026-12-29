@@ -39,6 +39,8 @@ export interface MarkSpec {
   replacing: number | null;
   tags: { replace: string };
   /** A resize drag: the screen as it would be laid (the tile's target span among it), the tiles that move, the tile's words, and whether the glass refuses it. */
+  /** The selected tile's resize grip; false on a drawing (HA-171). */
+  grip?: boolean;
   sizing: { index: number; laid: LaidPage; shifted: number[]; names: Record<number, string>; tag: string; bad: boolean } | null;
   colours: MarkColours;
 }
@@ -217,7 +219,7 @@ export function marked(doc: Obj, laid: LaidPage, s: MarkSpec, level: number): Ob
         if (i === last) kids.push(bar(i - s.first + 1, 100));
       }
     }
-    if (level < 2 && s.selected === i) kids.push(grip(false, lt));
+    if (level < 2 && s.selected === i && s.grip !== false) kids.push(grip(false, lt));
     const size = fill ? { width: "fill", height: "fill" }
       : boxed ? (node?.at ? { width: node.width, height: node.height, at: node.at } : atCell(lt.col, lt.row, lt.span, lt.rows))
       : { ...(lt.span > 1 || node?.span > 1 ? { span: node?.span ?? lt.span } : {}), height: node?.height ?? tall(lt.rows) };

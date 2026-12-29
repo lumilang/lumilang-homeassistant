@@ -1,4 +1,5 @@
 import { SCROLLING, type Board, type Compiled, type Design, type Finding, type Header, type LaidPage, type LaidTile, type Layout, type Size, type Verdict } from "../api/types";
+import { isDrawing } from "./drawing";
 import type { Hass } from "../hass";
 import { D } from "../compile/data";
 import { grow, lone } from "../compile/fill";
@@ -313,7 +314,8 @@ export function localCompile(design: Design, board: Board, hass?: Hass): Compile
       const shown = gt.focus ? "1x1" : big ? size : narrow(size, gt.columns);
       const span = big || sizeSpan(shown)[0];
       // A bedside page's round key is its tile's one-row form, never made smaller (spec.py `_round_key`).
-      const s = kinds[pi] === "bedside" ? { rows: 1, sheets: 0, fitted: "1x1" as Size, short: false } : shape(big || lead ? { ...t, size } : t, st, gt, board.touch, fit);
+      // A drawing takes the rows it asks for; the compile gives it those it needs (spec.py drawn_cells).
+      const s = isDrawing(t) ? { rows: t.rows ?? 1, sheets: 0, fitted: size, short: false } : kinds[pi] === "bedside" ? { rows: 1, sheets: 0, fitted: "1x1" as Size, short: false } : shape(big || lead ? { ...t, size } : t, st, gt, board.touch, fit);
       const sizes = tallSizes(t, st, gt, board.touch, fit);
       if (Object.keys(sizes).length) tall[String(index)] = sizes;
       if (t.entity && hass && !hass.states[t.entity]) {
