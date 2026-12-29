@@ -148,3 +148,23 @@ def test_repeats_in_repeats_are_not_written_out(kids):
 
 def test_a_repeat_still_counts_what_it_shows():
     assert drawn_size({"type": "col", "children": [_repeats(1, 3, {"type": "label"})]}, 165) == (0, 3 * 20 + 2 * 11)
+
+
+def _bound(entity):
+    button = {"type": "button", "id": "k", "text": "{v}", "on": {"tap": "go"}}
+    return {
+        "tile": "lumilang",
+        "node": {"type": "col", "children": [button]},
+        "bindings": {"v": {"entity_id": entity}},
+        "actions": {"go": [{"action": "light.toggle", "target": {"entity_id": entity}}]},
+    }
+
+
+def test_two_drawings_never_share_a_name_for_different_devices():
+    """The second's value and action took the first's place: a tap on one drawing switched the other's device."""
+    with pytest.raises(SpecError, match="two drawings use"):
+        compile_spec(
+            {"tiles": [_bound("light.kitchen_ceiling"), _bound("light.kitchen_counter")]}, SIZES["480x320"], CTX
+        )
+    same = compile_spec({"tiles": [_bound("light.kitchen_ceiling")] * 2}, SIZES["480x320"], CTX)
+    assert same["bindings"]["v"] == {"entity_id": "light.kitchen_ceiling"}

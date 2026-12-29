@@ -219,6 +219,17 @@ function drawnCells(node: Obj, grid: Grid, dpi: number): [number, number, boolea
   return [rows, span, rows > grid.rows || w > (span * grid.column_mm + (span - 1) * GAP) * ppm];
 }
 
+/** spec.py `_apart`: two tiles that use one value name for different things are refused: the later would take its
+ * place. Actions are HA's to compile, and it refuses those. */
+function apart(tiles: Tile[]): void {
+  const seen = new Map<string, string>();
+  for (const [name, read] of tiles.flatMap((t) => Object.entries(t.bindings))) {
+    const said = JSON.stringify(read);
+    if (!seen.has(name)) seen.set(name, said);
+    else if (seen.get(name) !== said) throw new SpecError(`two drawings use the value name "${name}" for different things; put them in separate designs`);
+  }
+}
+
 /** spec.py `_scrolled`: a drawing taller than the whole glass keeps its height and is swiped up to, in place. */
 function scrolled(node: Obj, high: number): Obj {
   const inner: Obj = { type: "col", width: "fill", height: Math.ceil(high), gap: 0, children: node.children };
@@ -1030,6 +1041,7 @@ export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string |
   const inl = (ts: Tile[]): [Obj, Obj] => (lib ? inline(lib, new Set(ts.map((t) => t.node.type as string).filter((x) => x.startsWith(PREFIX)))) : [{}, {}]);
   const laid: [string | null, Tile[], Layout][] = pages.map(([t, ts, k]) => [t, order(ts, k, grids[k], lay), k]);
   let shown = laid.flatMap(([, ts]) => ts);
+  apart(shown);
   let document: Obj | null = null, why: string | null = null;
   if (pages.length > 1) [document, why] = allPages(docId, laid, grids, d, empty, strip, looksWhile, inl(shown), lay);
   if (document === null) {

@@ -765,6 +765,19 @@ def drawn_cells(node: dict[str, Any], grid: Grid, dpi: int) -> tuple[int, int, b
     return rows, span, rows > grid.rows or w > (span * grid.column_mm + (span - 1) * GAP) * ppm
 
 
+def _apart(tiles: list[Tile]) -> None:
+    """Refuse two tiles that use one name for different things. A screen has one value per key and one action list per
+    verb, so the later drawing's would take the earlier's place: its value shown, and a tap acting on its device."""
+    for what, of in (("value", lambda t: t.bindings), ("action", lambda t: t.actions)):
+        seen: dict[str, Any] = {}
+        for tile in tiles:
+            for name, said in of(tile).items():
+                if seen.setdefault(name, said) != said:  # @req HA-171
+                    raise SpecError(
+                        f'two drawings use the {what} name "{name}" for different things; put them in separate designs'
+                    )
+
+
 def _scrolled(node: dict[str, Any], high: float) -> None:
     """A drawing taller than the whole glass keeps its height and is swiped up to, in place."""  # @req HA-171
     inner = {"type": "col", "width": "fill", "height": math.ceil(high), "gap": 0, "children": node["children"]}
@@ -1541,6 +1554,7 @@ def compile_spec(
     # A look's colours are a whole derived theme (styles.py): worn as a custom theme is, never as HA's own.
     worn = "panel" if drawn != styles.STANDARD else spec.get("theme") or theme or looks.DEFAULT_THEME
     document = looks.apply(document, worn, colours)
+    _apart(every)
     bindings: dict[str, Any] = {}
     actions: dict[str, Any] = {}
     state: dict[str, Any] = {PAGE_KEY: page} if why is None and len(pages) > 1 else {}

@@ -13,6 +13,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - Glass shows far fainter rings around its glows: a panel that draws fills gets soft, dithered light instead of small images scaled up (HA-159).
 
 ### Fixed
+- Two drawings in one design that used the same name for different devices showed and switched the wrong one; such a
+  design is now refused with that reason.
 - In the editor a drawing (an AI card's, `tile: lumilang`) could not be selected or moved, and was cut off beside other
   tiles. It is now a tile like any other: select, move, name and remove it; it takes the rows and columns it needs,
   and one taller than the panel's screen is swiped to (HA-171).
