@@ -40,7 +40,7 @@
     "ed_unshared": "After drawing, when the wish names a device the AI may not see.",
     "ai_none": "A failure.",
     "ai_slow": "A failure.",
-    "ai_failed": "A failure; {reason} is the AI's own message.",
+    "ai_failed": "A failure of the AI's provider (a refusal, a limit, no answer); no technical text is shown, it is in the log. Say the next step.",
     "ai_cannot": "The AI's own sentence on why there is no screen; keep as it is.",
     "ai_poor": "A failure after one correction.",
     "does_toggle": "One thing a press can do with a device, in the list after ed_does.",
