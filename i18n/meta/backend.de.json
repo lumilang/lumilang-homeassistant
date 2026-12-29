@@ -285,6 +285,36 @@
     "review": "machine",
     "by": "claude"
   },
+  "exceptions.link_address_unusable.message": {
+    "sha": "bb4f44632b7f",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "exceptions.link_sign_in_first.message": {
+    "sha": "6d2863bfb8b4",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "exceptions.link_full.message": {
+    "sha": "f3c7b7e18718",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "exceptions.link_not_connected.message": {
+    "sha": "7478bf1d1e18",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
+  "exceptions.link_not_wanted.message": {
+    "sha": "c69ac9fe2904",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-26"
+  },
   "config.error.join_address": {
     "sha": "451fcaa1ce1f",
     "review": "machine",
@@ -384,11 +414,6 @@
     "sha": "d0d91173008b",
     "review": "machine",
     "by": "legacy"
-  },
-  "options.step.init.description": {
-    "sha": "21cf1a53fe9a",
-    "review": "machine",
-    "by": "claude"
   },
   "options.step.init.menu_options.screen": {
     "sha": "6e56137e21d3",
@@ -775,26 +800,6 @@
     "review": "machine",
     "by": "claude-opus-5-6"
   },
-  "entity.sensor.screen_state.name": {
-    "sha": "ed5493f1e481",
-    "review": "machine",
-    "by": "claude"
-  },
-  "entity.sensor.screen_state.state.on": {
-    "sha": "130011756125",
-    "review": "machine",
-    "by": "claude"
-  },
-  "entity.sensor.screen_state.state.dimmed": {
-    "sha": "4ddaab2594c5",
-    "review": "machine",
-    "by": "claude"
-  },
-  "entity.sensor.screen_state.state.off": {
-    "sha": "ca7981b46ecf",
-    "review": "machine",
-    "by": "claude"
-  },
   "entity.event.emit.name": {
     "sha": "d77070920b63",
     "review": "machine",
@@ -814,16 +819,6 @@
     "sha": "ec811d30a89c",
     "review": "machine",
     "by": "legacy"
-  },
-  "entity.number.dim_after.name": {
-    "sha": "e6725c3c0e93",
-    "review": "machine",
-    "by": "claude"
-  },
-  "entity.number.off_after.name": {
-    "sha": "b8efcb873ef6",
-    "review": "machine",
-    "by": "claude"
   },
   "entity.select.screen_select.name": {
     "sha": "12409af2396e",
@@ -926,16 +921,6 @@
   },
   "entity.switch.wake_source.name": {
     "sha": "43bec58ab3ac",
-    "review": "machine",
-    "by": "claude"
-  },
-  "entity.switch.screen_power.name": {
-    "sha": "d04cc77cbbf8",
-    "review": "machine",
-    "by": "claude"
-  },
-  "entity.switch.wake_on_presence.name": {
-    "sha": "532d77765bc3",
     "review": "machine",
     "by": "claude"
   },
@@ -1879,36 +1864,6 @@
     "review": "machine",
     "by": "claude"
   },
-  "exceptions.link_address_unusable.message": {
-    "sha": "bb4f44632b7f",
-    "review": "machine",
-    "by": "claude-opus-5-6",
-    "date": "2026-12-26"
-  },
-  "exceptions.link_sign_in_first.message": {
-    "sha": "6d2863bfb8b4",
-    "review": "machine",
-    "by": "claude-opus-5-6",
-    "date": "2026-12-26"
-  },
-  "exceptions.link_full.message": {
-    "sha": "f3c7b7e18718",
-    "review": "machine",
-    "by": "claude-opus-5-6",
-    "date": "2026-12-26"
-  },
-  "exceptions.link_not_connected.message": {
-    "sha": "7478bf1d1e18",
-    "review": "machine",
-    "by": "claude-opus-5-6",
-    "date": "2026-12-26"
-  },
-  "exceptions.link_not_wanted.message": {
-    "sha": "c69ac9fe2904",
-    "review": "machine",
-    "by": "claude-opus-5-6",
-    "date": "2026-12-26"
-  },
   "exceptions.pairing_tries.message": {
     "sha": "de49c749a203",
     "review": "machine",
@@ -1923,16 +1878,6 @@
     "sha": "a757a5a7f96e",
     "review": "machine",
     "by": "claude"
-  },
-  "exceptions.not_confirmed.message": {
-    "sha": "ed8e159e5670",
-    "review": "machine",
-    "by": "claude"
-  },
-  "exceptions.store_address_invalid.message": {
-    "sha": "12d370574c34",
-    "review": "machine",
-    "by": "agent"
   },
   "issues.camera_http.title": {
     "sha": "2efdb17ab66d",
@@ -2697,11 +2642,6 @@
     "review": "machine",
     "by": "claude-sonnet-5-6"
   },
-  "config_panel.text.panel_in_room": {
-    "sha": "97beb37aabe8",
-    "review": "machine",
-    "by": "claude-sonnet-5-6"
-  },
   "config_panel.text.panel_virtual": {
     "sha": "a00a50a66c45",
     "review": "machine",
@@ -2721,6 +2661,11 @@
     "sha": "d9d5ce6450f3",
     "review": "machine",
     "by": "claude-opus-5-5"
+  },
+  "exceptions.not_confirmed.message": {
+    "sha": "ed8e159e5670",
+    "review": "machine",
+    "by": "claude"
   },
   "config_panel.text.ask_head": {
     "sha": "bf12c1b9ad74",
@@ -2809,6 +2754,61 @@
   },
   "config_panel.text.ask_outside": {
     "sha": "1e16171c3be5",
+    "review": "machine",
+    "by": "claude"
+  },
+  "exceptions.store_address_invalid.message": {
+    "sha": "12d370574c34",
+    "review": "machine",
+    "by": "agent"
+  },
+  "config_panel.text.panel_in_room": {
+    "sha": "97beb37aabe8",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "options.step.init.description": {
+    "sha": "21cf1a53fe9a",
+    "review": "machine",
+    "by": "claude"
+  },
+  "entity.sensor.screen_state.name": {
+    "sha": "ed5493f1e481",
+    "review": "machine",
+    "by": "claude"
+  },
+  "entity.sensor.screen_state.state.on": {
+    "sha": "130011756125",
+    "review": "machine",
+    "by": "claude"
+  },
+  "entity.sensor.screen_state.state.dimmed": {
+    "sha": "4ddaab2594c5",
+    "review": "machine",
+    "by": "claude"
+  },
+  "entity.sensor.screen_state.state.off": {
+    "sha": "ca7981b46ecf",
+    "review": "machine",
+    "by": "claude"
+  },
+  "entity.number.dim_after.name": {
+    "sha": "e6725c3c0e93",
+    "review": "machine",
+    "by": "claude"
+  },
+  "entity.number.off_after.name": {
+    "sha": "b8efcb873ef6",
+    "review": "machine",
+    "by": "claude"
+  },
+  "entity.switch.screen_power.name": {
+    "sha": "d04cc77cbbf8",
+    "review": "machine",
+    "by": "claude"
+  },
+  "entity.switch.wake_on_presence.name": {
+    "sha": "532d77765bc3",
     "review": "machine",
     "by": "claude"
   }

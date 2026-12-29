@@ -47,6 +47,11 @@ export interface Tile {
   write?: boolean;
   /** Wired by hand: any entity is accepted, and what can still be checked is (display-fleet HA-5). */
   override?: boolean;
+  /** A drawn tile (`tile: lumilang`): its node, what it reads and what its taps run, and the rows it asks for. */
+  node?: Record<string, Json>;
+  rows?: number;
+  bindings?: Record<string, Json>;
+  actions?: Record<string, Json>;
 }
 
 /** How a page lays its tiles out (spec.py `LAYOUTS`, docs/ux/layouts.md): pages of a grid, one scrolling grid, one snapping
@@ -196,6 +201,8 @@ export interface Compiled {
   /** The rows the board shows below a title, and by tile index the sizes taller than that (rows each needs). */
   rows_fit?: number;
   tall?: Record<string, Partial<Record<Size, number>>>;
+  /** By tile index, the least rows and columns a drawn tile (`tile: lumilang`) is drawn whole in (HA-171). */
+  drawn?: Record<string, { rows: number; span: number }>;
   screen?: Screen | null;
   /** Each binding's type check, by tile (designs/compile; the integration's only). */
   wiring?: Wired[];

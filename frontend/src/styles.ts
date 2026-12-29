@@ -351,6 +351,8 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .dev .t div { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dev .t small { color: var(--secondary-text-color); font-size: 12px; }
 .sizes { display: flex; gap: 8px; }
+.sizes.wrap { flex-wrap: wrap; }
+.sizes.wrap button { flex: 1 0 72px; min-height: 44px; }
 .sizes button { flex: 1; border: 1px solid var(--divider-color); background: var(--card-background-color); border-radius: 10px; padding: 8px 4px 6px; cursor: pointer; display: grid; justify-items: center; gap: 4px; font-size: 12px; color: var(--secondary-text-color); position: relative; }
 .sizes button[aria-pressed="true"] { border-color: var(--primary-color); background: var(--df-sel); color: var(--primary-color); }
 .sizes button:disabled { opacity: .4; cursor: not-allowed; }
@@ -690,7 +692,8 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
   .hero { grid-template-columns: 1fr; padding: 24px; }
   .stage { padding: 12px; }
   .hide-narrow { display: none !important; }
-  .top .nm-in { max-width: 30vw; }
+  .top .nm-in { max-width: 30vw; width: 100%; min-width: 0; }
+  .top .nm-wrap { min-width: 0; }
   .top .sel-board, .top .sel-layout { max-width: 24vw; padding: 0 6px; }
   .top .btn.tb { padding: 0 8px; }
 }
