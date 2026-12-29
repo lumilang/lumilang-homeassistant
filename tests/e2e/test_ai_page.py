@@ -269,3 +269,166 @@ def test_an_answer_that_would_unlock_is_refused_and_changes_nothing(stack, ha, a
         assert got["pages"][1]["tiles"][0]["made"]["draft"] == saved and "unlock" not in json.dumps(got)
     finally:
         page.context.close()
+
+
+# --- the history a page goes on from, the same screen twice, and what a person is told (HA-174) -----------------------
+
+DRAFTS = ".storage/lumilang.drafts"
+LONG_AGO = "2020-01-01T00:00:00+00:00"
+
+
+def _words(language: str) -> dict[str, str]:
+    return json.loads((Path(__file__).parents[2] / "frontend" / "src" / "i18n" / f"{language}.json").read_text("utf-8"))
+
+
+def _age(stack, ha, keep_only: set[str] | None = None, drop: set[str] = frozenset()) -> None:  # noqa: B006
+    """The week that passed: every draft written a long time ago (and `drop` gone), through a restart of Home Assistant,
+    then a dashboard saved, which is what makes the integration sweep its drafts. HA writes its stores a moment after a
+    change, so the file is edited once it is quiet."""
+    time.sleep(3)
+    data = json.loads(stack.read(DRAFTS))
+    drafts = data["data"]
+    for draft_id in list(drafts):
+        if draft_id in drop:
+            del drafts[draft_id]
+        else:
+            drafts[draft_id]["at"] = LONG_AGO
+    stack.put(DRAFTS, json.dumps(data))
+    stack.restart_ha()
+    ha.ws(type="lovelace/config/save", config={"views": [{"title": "Home", "cards": []}]})
+    time.sleep(3)
+
+
+def _drafts_now(stack) -> set[str]:
+    return set(json.loads(stack.read(DRAFTS))["data"])
+
+
+def test_the_page_can_be_changed_after_the_week_a_draft_is_kept_and_after_its_saved_screen_is_deleted(  # noqa: F811
+    stack, ha, agent, saved, mine, chrome
+):
+    page = _home(chrome, stack, f"/lumilang/design/{mine}")
+    try:
+        page.locator(".glass .tile.hit").first.wait_for(timeout=60_000)
+        _add(page)
+        agent.answers(SECOND)
+        _change(page, "Make the level big and add On and Off keys")
+        page.get_by_text("The AI's change is in the design as a draft").wait_for(timeout=60_000)
+        page.get_by_role("button", name="Keep").click()
+        page.get_by_role("button", name="Save").click()
+        pointed = wait_for(
+            lambda: (d := _stored(ha, mine))["pages"][1]["tiles"][0]["made"]["draft"] != saved and d,
+            "the change saved",
+            20,
+        )["pages"][1]["tiles"][0]["made"]["draft"]
+        agent.answers(FIRST)
+        stray = _make(stack, "a screen nobody keeps")["made"]["screen"]
+        time.sleep(3)
+        assert {pointed, stray} <= _drafts_now(stack)
+    finally:
+        page.context.close()
+
+    _age(stack, ha)
+    left = _drafts_now(stack)
+    assert pointed in left, "the history the design's page points to is kept"
+    assert stray not in left, "a draft nothing points to goes after the week"
+
+    # Change it again: it goes on from the history, and the stored page is replaced only when the person saves.
+    page = _home(chrome, stack, f"/lumilang/design/{mine}")
+    try:
+        page.locator(".glass .tile.hit").first.wait_for(timeout=60_000)
+        agent.answers(SECOND)
+        _change(page, "Make the level smaller")
+        page.get_by_text("The AI's change is in the design as a draft").wait_for(timeout=60_000)
+        assert "Level" in agent.asked()[0] and "Make the level smaller" in agent.asked()[0]
+        page.get_by_role("button", name="Keep").click()
+        page.get_by_role("button", name="Save").click()
+        wait_for(
+            lambda: _stored(ha, mine)["pages"][1]["tiles"][0]["made"]["draft"] != pointed, "the second change saved", 20
+        )
+        # The saved screen is deleted: the page made from it still has its history.
+        ha.ws(type="lovelace/config/delete")
+        ha.ws(type="lumilang/designs/delete", design_id=saved)
+        current = _stored(ha, mine)["pages"][1]["tiles"][0]["made"]["draft"]
+        page.reload()
+        page.locator(".glass .tile.hit").first.wait_for(timeout=60_000)
+        agent.answers(SECOND)
+        _change(page, "Make it red")
+        page.get_by_text("The AI's change is in the design as a draft").wait_for(timeout=60_000)
+        assert "Make it red" in agent.asked()[0] and current in _drafts_now(stack)
+    finally:
+        page.context.close()
+
+
+def test_the_same_saved_screen_twice_changes_only_the_page_that_is_selected(stack, ha, agent, saved, mine, chrome):  # noqa: F811
+    page = _home(chrome, stack, f"/lumilang/design/{mine}")
+    try:
+        page.locator(".glass .tile.hit").first.wait_for(timeout=60_000)
+        _add(page)
+        _add(page)  # the same screen again: page 3
+        agent.answers(SECOND)
+        _change(page, "Make the level big and add On and Off keys")  # on the page just added: page 3
+        page.get_by_text("The AI's change is in the design as a draft").wait_for(timeout=60_000)
+        page.get_by_role("button", name="Keep").click()
+        page.get_by_role("button", name="Save").click()
+        got = wait_for(lambda: (d := _stored(ha, mine)) and len(d["pages"]) == 3 and d, "three pages saved", 20)
+        assert got["pages"][1]["tiles"][0]["made"]["draft"] == saved, "page 2 is as it was"
+        assert got["pages"][2]["tiles"][0]["made"]["draft"] != saved and "turn_off" in json.dumps(got["pages"][2])
+        assert "turn_off" not in json.dumps(got["pages"][1])
+    finally:
+        page.context.close()
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+@pytest.mark.parametrize("view", [{"width": 1280, "height": 900}, {"width": 390, "height": 844}], ids=["1280", "390"])
+def test_a_drawing_whose_history_is_gone_says_so_and_changes_nothing(stack, ha, agent, mine, chrome, language, view):  # noqa: F811
+    from .test_virtual_panel import open_page
+
+    words = _words(language)
+    gone = {"tile": "lumilang", "node": TITLE, "bindings": {}, "actions": {}, "made": {"draft": "d" + "0" * 16}}
+    other = ha.ws(
+        type="lumilang/designs/create", name="Gone", board="dlc35010r", pages=[{"title": "Lights", "tiles": [gone]}]
+    )["id"]
+    page = open_page(chrome, stack, f"/lumilang/design/{other}", language)
+    page.set_viewport_size(view)
+    page.set_default_timeout(20_000)
+    try:
+        page.locator(".glass .tile.hit").first.wait_for(timeout=60_000)
+        page.locator(".glass .tile.hit").first.click()
+        page.get_by_role("button", name=words["change.title"]).first.click()
+        dialog = page.get_by_role("dialog")
+        dialog.get_by_text(words["change.failed.ai_gone"]).wait_for(timeout=30_000)
+        assert dialog.get_by_label(words["change.what"]).count() == 0, "no wish is asked for"
+        _shot(page, f"gone-{language}-{view['width']}")
+        assert dialog.get_by_role("button", name=words["change.new"]).count() == 1
+        assert _stored(ha, other)["pages"][0]["tiles"][0]["made"]["draft"] == "d" + "0" * 16
+    finally:
+        page.context.close()
+        ha.ws(type="lumilang/designs/delete", design_id=other)
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+@pytest.mark.parametrize("view", [{"width": 1280, "height": 900}, {"width": 390, "height": 844}], ids=["1280", "390"])
+def test_pictures_of_the_added_page_and_its_draft(stack, ha, agent, saved, mine, chrome, language, view):  # noqa: F811
+    from .test_virtual_panel import open_page
+
+    words = _words(language)
+    page = open_page(chrome, stack, f"/lumilang/design/{mine}", language)
+    page.set_viewport_size(view)
+    page.set_default_timeout(20_000)
+    try:
+        page.locator(".glass .tile.hit").first.wait_for(timeout=60_000)
+        page.get_by_role("button", name=words["editor.more"]).click()
+        page.get_by_role("menuitem", name=words["screens.title"]).click()
+        page.get_by_role("dialog").get_by_role("button", name=words["screens.add"]).first.click()
+        time.sleep(1.5)
+        _shot(page, f"added-{language}-{view['width']}")
+        agent.answers(SECOND)
+        page.locator(".glass .tile.hit").first.click()
+        page.get_by_role("button", name=words["change.title"]).first.click()
+        page.get_by_label(words["change.what"]).fill("Make the level big and add On and Off keys")
+        page.get_by_role("button", name=words["change.ask"]).click()
+        page.get_by_role("button", name=words["change.keep"]).wait_for(timeout=60_000)
+        time.sleep(2)
+        _shot(page, f"draft-{language}-{view['width']}")
+    finally:
+        page.context.close()
