@@ -79,7 +79,7 @@ def test_a_cards_height_stays_home_assistants():
     assert "drawn" not in screen["placed"][0][0] and "scroll" not in _node(screen["document"], "t0")
 
 
-async def test_an_ai_card_in_the_editor(hass, home, ws, mqtt_mock):
+async def test_an_ai_card_in_the_editor(hass, home, ws, mqtt_mock):  # noqa: F811 (fixtures)
     """The card an AI drew, opened in the editor beside a device: both tiles have a box and the drawing is whole."""
     parts = [
         {"type": "label", "text": "Sofa lamp", "font": "title"},
@@ -91,7 +91,11 @@ async def test_an_ai_card_in_the_editor(hass, home, ws, mqtt_mock):
     tiles = [spec["pages"][0]["tiles"][0] | {"name": "Lamp dial"}, {"entity": "light.sofa"}]
     client = await ws(hass)
     await client.send_json_auto_id(
-        {"type": f"{DOMAIN}/designs/compile", "board": "dlc35010r", "design": {"name": "n", "pages": [{"tiles": tiles}]}}
+        {
+            "type": f"{DOMAIN}/designs/compile",
+            "board": "dlc35010r",
+            "design": {"name": "n", "pages": [{"tiles": tiles}]},
+        }
     )
     reply = await client.receive_json()
     assert reply["success"], reply
@@ -102,7 +106,7 @@ async def test_an_ai_card_in_the_editor(hass, home, ws, mqtt_mock):
         assert _node(got["screen"]["document"], f"t{index}")
 
 
-async def test_the_editor_is_told_of_a_drawing_too_tall(hass, ws, mqtt_mock):
+async def test_the_editor_is_told_of_a_drawing_too_tall(hass, ws, mqtt_mock):  # noqa: F811
     tall = {"type": "col", "children": [{"type": "spacer", "height": 600}]}
     client = await ws(hass)
     design = {"name": "n", "pages": [{"tiles": [{"tile": "lumilang", "node": tall}]}]}
