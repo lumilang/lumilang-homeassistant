@@ -1,0 +1,31 @@
+#!/bin/bash
+# Bring an open pull request's branch up to main after displays.js and editor.js left git and the changelog became files:
+#   git fetch origin main && git show origin/main:scripts/take_main_in.sh | bash
+# It merges origin/main (never a rebase), drops the built files from the branch (build them: scripts/build_frontend.sh),
+# moves the branch's own lines under `## Unreleased` of CHANGELOG.md into changelog.d/<branch>.<kind>.md and takes
+# main's CHANGELOG.md. A source file that still conflicts is left as git leaves it, for you; nothing is pushed.
+set -euo pipefail
+git diff --quiet && git diff --cached --quiet || { echo "commit or stash first" >&2; exit 1; }
+git fetch -q origin main
+mine=$(git rev-parse HEAD)
+base=$(git merge-base HEAD origin/main)
+slug=$(git rev-parse --abbrev-ref HEAD | tr 'A-Z_/' 'a-z--' | tr -cd 'a-z0-9-' | sed 's/^-*//')
+git merge --no-commit --no-ff origin/main > /dev/null 2>&1 || true
+git rm -q -f --ignore-unmatch custom_components/lumilang/frontend/displays.js custom_components/lumilang/frontend/editor.js
+python3 - "$mine" "$base" "$slug" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("changelog", "scripts/changelog.py")
+module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+sys.exit(module.adopt(*sys.argv[1:4]))
+PY
+git checkout origin/main -- CHANGELOG.md
+git add changelog.d 2> /dev/null || true
+if [ -n "$(git ls-files -u)" ]; then
+  echo "These still conflict, in the source: resolve them, git add them, git commit (the merge is open):" >&2
+  git ls-files -u | cut -f2 | sort -u >&2
+  exit 2
+fi
+if git rev-parse -q --verify MERGE_HEAD > /dev/null; then
+  git commit -q -m "Merge main: built files out, changelog entries as files"
+fi
+echo "$(git rev-parse --abbrev-ref HEAD) has main; build the page with scripts/build_frontend.sh"

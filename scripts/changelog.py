@@ -12,6 +12,8 @@ several; `none` holds one line saying why the change shows nothing to a person (
     python3 scripts/changelog.py release VERSION [--date YYYY-MM-DD]
                                                       # the release pull request: files -> CHANGELOG.md, files removed
     python3 scripts/changelog.py check --release      # on a tag: manifest.json's version has its section, no file is left
+    python3 scripts/changelog.py adopt --source REF --base REF --slug NAME
+                                                      # a branch's own CHANGELOG.md lines -> files (scripts/take_main_in.sh)
 
 @req HA-98
 """
@@ -20,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import difflib
 import json
 from pathlib import Path
 import re
@@ -104,6 +107,34 @@ def release(version: str, date: str, root: Path = ROOT) -> int:
     return 0
 
 
+def adopt(source: str, base: str, slug: str, root: Path = ROOT) -> int:
+    """A branch written before the files: its CHANGELOG.md lines under `## Unreleased` become `changelog.d/<slug>.<kind>.md`.
+
+    `source` is the branch's commit and `base` the commit it started from (the merge base with main); a line outside
+    Unreleased is named and left, for a person to place."""
+    old = git("show", f"{base}:CHANGELOG.md", root=root).splitlines()
+    new = git("show", f"{source}:CHANGELOG.md", root=root).splitlines()
+    added = {j for tag, _, _, j1, j2 in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes() if tag in ("insert", "replace") for j in range(j1, j2)}
+    release, kind, found, left = "", "", {}, []
+    for number, line in enumerate(new):
+        if line.startswith("## "):
+            release, kind = line[3:].strip(), ""
+        elif line.startswith("### "):
+            kind = next((k for k, h in HEADINGS.items() if h == line[4:].strip()), "")
+        elif number in added and line.strip():
+            if release == "Unreleased" and kind:
+                found.setdefault(kind, []).append(line)
+            else:
+                left.append(line)
+    for kind, lines in found.items():
+        (root / FRAGMENTS).mkdir(exist_ok=True)
+        (root / FRAGMENTS / f"{slug}.{kind}.md").write_text("\n".join(lines) + "\n", "utf-8")
+    print(f"{sum(map(len, found.values()))} line(s) moved to {FRAGMENTS}/{slug}.<kind>.md ({', '.join(found) or 'none'})")
+    for line in left:
+        print(f"not under Unreleased, left for you to place: {line[:100]}")
+    return 0
+
+
 def check_release(root: Path = ROOT) -> int:
     version = json.loads((root / "custom_components/lumilang/manifest.json").read_text("utf-8"))["version"]
     bad = []
@@ -140,12 +171,18 @@ def main() -> int:
     two = commands.add_parser("release")
     two.add_argument("version")
     two.add_argument("--date", default=datetime.date.today().isoformat())
+    three = commands.add_parser("adopt")
+    three.add_argument("--source", required=True)
+    three.add_argument("--base", required=True)
+    three.add_argument("--slug", required=True)
     arguments = parser.parse_args()
     if arguments.command == "render":
         print(section("## Unreleased", entries()))
         return 0
     if arguments.command == "release":
         return release(arguments.version, arguments.date)
+    if arguments.command == "adopt":
+        return adopt(arguments.source, arguments.base, arguments.slug)
     return check_release() if arguments.release else check(arguments.base)
 
 
