@@ -3,6 +3,7 @@ import { SCROLLING, type Board, type Design, type Finding, type LaidPage, type L
 import { useApp } from "../context";
 import { gridFor, gridOfRows, insertAt, placesFreely, tileBox, type Box } from "../model/layout";
 import { Icon } from "../ui/Icon";
+import { isDrawing } from "../model/drawing";
 import { consumeClickSuppression } from "./drag";
 import { Glass, fitScale } from "./Glass";
 import { isPaper, keepPaperLook, paperLook, wholePixels } from "./paper";
@@ -249,6 +250,7 @@ export function Canvas(p: CanvasProps) {
     focus: g.focus, layout: kind, first: p.firstIndex, n: pageLen, cells: true, selected: p.selected,
     severity: Object.fromEntries([...p.findings].filter(([i]) => onDrawnPage(i)).map(([i, f]) => [i, f.severity])),
     moved: [...p.moved].filter(onDrawnPage),
+    grip: !(p.selected != null && isDrawing(flat[p.selected])),
     replacing: p.replacing, tags: { replace: t("editor.replace") }, sizing: p.sizing, colours,
   };
   // What the pointer is over is state the renderer draws from: a tile or cell under it (or keyboard-focused), and while a
@@ -349,7 +351,7 @@ export function Canvas(p: CanvasProps) {
           const tile = flat[lt.index];
           if (!tile) return null;
           const f = p.findings.get(lt.index);
-          const name = tile.name || hass.states[tile.entity ?? ""]?.attributes?.friendly_name || tile.entity || "";
+          const name = tile.name || hass.states[tile.entity ?? ""]?.attributes?.friendly_name || tile.entity || (isDrawing(tile) ? t("drawing.name") : "");
           return (
             <HitTile
               key={lt.index}
@@ -362,6 +364,7 @@ export function Canvas(p: CanvasProps) {
               tabbable={p.focused === lt.index}
               title={shown?.clipped.has(lt.index) ? t("editor.scrolled_edge") : f?.message}
               clipped={shown?.clipped.has(lt.index)}
+              fixed={isDrawing(tile)}
               moved={p.moved.has(lt.index) ? t("editor.moved_up") : undefined}
               onPointerDown={(e) => p.onTileDown(lt.index, e)}
               // Selects on a click that wasn't the end of a drag.

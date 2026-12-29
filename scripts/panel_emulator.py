@@ -237,6 +237,8 @@ class Panel:
         c.on_connect = self.on_connect
         c.on_message = self.on_message
         self.c = c
+        self.screen_kind = getattr(a, "screen", None)
+        self.screen = Screen(self) if self.screen_kind else None
 
     def t(self, leaf: str) -> str:
         return f"disp/{self.id}/{leaf}"
@@ -299,6 +301,9 @@ class Panel:
             self.take(msg)
 
     def take(self, msg: Any) -> None:
+        if self.screen and msg.topic == self.t("dn/ctrl"):
+            self.screen.command(msg.payload.decode("utf8", "replace"))
+            return
         leaf = msg.topic.split("/", 2)[2]
         text = msg.payload.decode("utf8", "replace")
         with self.lock:
@@ -479,6 +484,8 @@ class Panel:
         self.c.connect(os.environ["MQTT_HOST"], int(os.environ.get("MQTT_PORT", "1883")), 30)
         self.c.loop_start()
         threading.Thread(target=self.health, daemon=True).start()
+        if self.screen:
+            threading.Thread(target=self.screen.run, daemon=True).start()
         try:
             while True:
                 if self.a.commands:
@@ -498,8 +505,86 @@ class Panel:
         start = time.monotonic()
         while True:
             up = int((time.monotonic() - start) * 1000)
-            self.c.publish(self.t("up/health"), json.dumps({"version": "emu-0.1", "up_ms": up}), retain=True)
+            self.publish_health(up)
             time.sleep(60)
+
+    def publish_health(self, up: int | None = None) -> None:
+        if up is None:
+            up = int(time.monotonic() * 1000)
+        health = {"version": "emu-0.1", "up_ms": up, **(self.screen.health() if self.screen else {})}
+        self.c.publish(self.t("up/health"), json.dumps(health), retain=True)
+
+
+class Screen:
+    """The firmware's wake machine, coarsely (lumilang-firmware-next gesture.c): dim and off timers, a hold, a dark."""
+
+    def __init__(self, panel: Panel) -> None:
+        self.panel = panel
+        self.dim_s, self.off_s = 60, 180
+        self.seen = time.monotonic()
+        self.hold_until = 0.0
+        self.dark = False
+        self.state = "active"
+
+    def now_state(self) -> str:
+        now = time.monotonic()
+        if now < self.hold_until:
+            self.seen = now
+        if self.dark:
+            return "off"
+        idle = now - self.seen
+        return "off" if self.off_s and idle >= self.off_s else "dim" if self.dim_s and idle >= self.dim_s else "active"
+
+    def health(self) -> dict:
+        state = {"present": self.now_state(), "present_s": 0}
+        if self.panel.screen_kind == "display":
+            held = max(0, round(self.hold_until - time.monotonic()))
+            state["timeouts"] = [self.dim_s, self.off_s, held]
+        return state
+
+    def run(self) -> None:
+        while True:
+            state = self.now_state()
+            if state != self.state:
+                self.state = state
+                self.panel.log("screen", state)
+                self.panel.publish_health()
+            time.sleep(0.5)
+
+    def command(self, line: str) -> None:
+        tag, _, rest = line.partition(" ") if line.startswith("#") else ("", "", line)
+        words = rest.split()
+        say = []
+        if tag:
+            say.append(f"@@BEGIN {tag[1:]}")
+        if words[:1] != ["DISPLAY"] or self.panel.screen_kind != "display":
+            say.append(f"@@ERR unknown verb {words[0] if words else ''}")
+        else:
+            say.append(self.display(words[1:]))
+        if tag:
+            say.append(f"@@DONE {tag[1:]}")
+        self.panel.c.publish(self.panel.t("up/ctrl"), "\n".join(say))
+        self.panel.publish_health()
+
+    def display(self, args: list[str]) -> str:
+        now = time.monotonic()
+        if args[:1] == ["ON"] and len(args) <= 2:
+            self.dark, self.seen = False, now
+            self.hold_until = now + min(int(args[1]), 1800) if len(args) == 2 else 0
+        elif args == ["OFF"]:
+            self.dark, self.hold_until = True, 0
+        elif args[:1] == ["TIMEOUT"] and len(args) == 3:
+            self.dim_s, self.off_s = (min(int(v), 86400) for v in args[1:])
+            if self.off_s and self.dim_s >= self.off_s:
+                self.dim_s = 0
+        elif args:
+            return "@@ERR DISPLAY takes nothing, ON [seconds], OFF or TIMEOUT <dim seconds> <off seconds>"
+        self.panel.log("DISPLAY", *args)
+        held = max(0, round(self.hold_until - now))
+        return (
+            f'@@DISPLAY {{"state":"{self.now_state()}","dim_s":{self.dim_s},"off_s":{self.off_s},'
+            f'"held_s":{held},"result":"ok"}}'
+        )
 
 
 def main() -> None:
@@ -516,6 +601,12 @@ def main() -> None:
     ap.add_argument("--caps", help="comma-separated caps to announce")
     ap.add_argument("--client-id", help="the MQTT client id; the local broker wants the panel's own id")
     ap.add_argument("--claim", help="an install link's claim: announce it, not retained, until Home Assistant adopts")
+    ap.add_argument(
+        "--screen",
+        choices=["state", "display"],
+        help="report the screen's state in health (state: as every firmware since 2026-10-15); display: also its "
+        "timers, and answer DISPLAY on dn/ctrl as firmware with lumilang-firmware#6 does",
+    )
     ap.add_argument("--latency", help="MIN:MAX ms each way through the broker, order kept (a slow Wi-Fi link)")
     Panel(ap.parse_args()).run()
 

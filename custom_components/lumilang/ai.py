@@ -515,7 +515,7 @@ def as_drawn(document: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
             if v.get("type") == "repeat" and isinstance(count := v.get("count"), int):
                 for read in (v.get("binding") or {}).values():
                     if isinstance(read, dict) and out.get(key := read.get("$")) == []:
-                        out[key] = [0] * count
+                        out[key] = [0] * min(count, 1024)  # an assistant's number: never a list of any size
             for x in v.values():
                 walk(x)
 

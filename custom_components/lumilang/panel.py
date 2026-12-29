@@ -321,6 +321,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._gone_unsub: Callable[[], None] | None = None
         self._gone_drawn: dict[str, str] = {}  # the gone devices the document on the glass names
         self._loaded = False  # the store is read: a save before it would lose the screen
+        self.presence: Any = None  # wake.PresenceWake, set at setup (HA-131)
         self._sleeper = False  # it has published up/power or said `sleeping`: it reads dn/lumilang/rev when it wakes
         self._held: dict[str, str] = {}  # retained doc and state not yet published because the panel sleeps
         self._release_unsub: Callable[[], None] | None = None
