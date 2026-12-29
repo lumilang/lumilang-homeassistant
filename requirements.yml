@@ -1060,22 +1060,6 @@ requirements:
     depends_on: [HA-80]
     text: requirements/HA-167.md
 
-  - id: PLG-97
-    title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
-    status: next
-    kind: capability
-    projects: [ha, plugins, lumilang]
-    depends_on: [PLG-95, PLG-98, PLG-99, HA-5, SEC-1, SEC-2]
-    text: requirements/PLG-97.md
-
-  - id: PLG-99
-    title: "A camera simulator gives every test a deterministic camera it can size, slow, break and re-token, and never ships"
-    status: next
-    kind: capability
-    projects: [ha, plugins]
-    depends_on: [PLG-95]
-    text: requirements/PLG-99.md
-
   - id: HA-180
     title: "A design too large for a panel gives a repair that says so, and the panel stays connected to the local broker"
     status: next
@@ -1091,3 +1075,19 @@ requirements:
     projects: [ha]
     depends_on: [HA-5]
     text: requirements/HA-181.md
+
+  - id: PLG-97
+    title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
+    status: next
+    kind: capability
+    projects: [ha, plugins, lumilang]
+    depends_on: [PLG-95, PLG-98, PLG-99, HA-5, SEC-1, SEC-2]
+    text: requirements/PLG-97.md
+
+  - id: PLG-99
+    title: "A camera simulator gives every test a deterministic camera it can size, slow, break and re-token, and never ships"
+    status: next
+    kind: capability
+    projects: [ha, plugins]
+    depends_on: [PLG-95]
+    text: requirements/PLG-99.md
