@@ -14,7 +14,7 @@ import { screenName } from "../home/PanelRow";
 import { Icon } from "../ui/Icon";
 import { countsText, Picture } from "./AssistHistory";
 import { Claim } from "./Claim";
-import { LinkPanel, McpAddress, type MadeLink } from "./LinkSheet";
+import { LinkPanel, type MadeLink } from "./LinkSheet";
 
 /** Seconds without a call after which the card says nothing was heard. A guess to be set after a run with a real
  * assistant: an assistant is silent between calls and while a picture is drawn (up to 30 s), so this is no "finished". */
@@ -122,6 +122,21 @@ function useVersions(): { entries: AssistEntry[] | null; arrived: Set<string> } 
     return () => { alive = false; off?.(); };
   }, [api]);
   return { entries, arrived };
+}
+
+/** The MCP address as plain text, whole and wrapping, with a small Copy key (an icon: its name is "Copy address"). */
+function AddressLine({ address }: { address: string }) {
+  const { t } = useApp();
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(address); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* the text is there to select */ }
+  };
+  return (
+    <div class="handoff-addr">
+      <code id="df-handoff-address">{address}</code>
+      <button type="button" class="icb" aria-label={copied ? t("link.copied") : t("link.copy_address")} title={t("link.copy_address")} onClick={copy}><Icon name={copied ? "check" : "content-copy"} /></button>
+    </div>
+  );
 }
 
 /** The prompt, one line of context and its Copy button. */
@@ -271,7 +286,7 @@ export function AiHandoff({ design, panels, onVersions, onPage = false, sheet = 
           <span class="n" aria-hidden="true">2</span>
           <div>
             <p><b>{t(onPage ? "handoff.step2_below" : "handoff.step2")}</b></p>
-            {!onPage && <McpAddress address={status?.address ?? ""} />}
+            {!onPage && <AddressLine address={status?.address ?? ""} />}
           </div>
         </li>
         <li>
@@ -356,6 +371,7 @@ export function AiHandoff({ design, panels, onVersions, onPage = false, sheet = 
           </select>
         )}
       </div>}
+      {phase !== "loading" && <p class="handoff-guide"><a href={guide} target="_blank" rel="noopener noreferrer">{t("handoff.guide")}<Icon name="open-in-new" /></a></p>}
       <p class="muted">{panel ? t("handoff.target", { name: design.name, panel }) : t("handoff.target_nopanel", { name: design.name })}</p>
       {body}
       {!setup && (
@@ -364,7 +380,6 @@ export function AiHandoff({ design, panels, onVersions, onPage = false, sheet = 
           <Details designId={design.id} made={made} onMade={setMade} />
         </>
       )}
-      {phase !== "loading" && <p class="handoff-guide"><a href={guide} target="_blank" rel="noopener noreferrer">{t("handoff.guide")}<Icon name="open-in-new" /></a></p>}
       {keeping && <Claim source={{ entry_id: keeping }} onClose={() => setKeeping(null)} onDone={() => { setGone((g) => new Set([...g, keeping])); setKept(keeping); setDismissed(false); }} />}
     </section>
   );

@@ -691,7 +691,9 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 /* The step's own line says what the address is: the field keeps only the address and its key, one row (a phone has no room for more). */
 .handoff-steps .link-address, .handoff .handoff-steps .link-address { grid-template-columns: minmax(0, 1fr) auto; }
 .handoff-steps .link-address > label, .handoff-steps .link-address > p:not([role="status"]) { display: none; }
-.handoff-guide { font-size: 13px; }
+.handoff-guide { font-size: 13px; margin: -2px 0 2px; }
+.handoff-addr { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; border-radius: var(--df-radius); background: var(--df-hover); }
+.handoff-addr code { flex: 1; min-width: 0; font: 500 13px ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; }
 .handoff-guide a { color: var(--primary-color); display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
 .handoff-guide a .i { width: 14px; height: 14px; fill: currentColor; }
 .handoff-consent { font-size: 12px; }
