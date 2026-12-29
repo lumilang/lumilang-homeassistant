@@ -316,8 +316,15 @@ async def async_look(
     state = looks(hass)
     wish, language = msg["wish"], msg["language"]
     text = await hass.async_add_executor_job(_guide_text)
-    shown, now, why, keys, rounds = answer, draft_id, "", [], 0
+    shown, now, why, keys, rounds, ended = answer, draft_id, "", [], 0, None
     began = time.monotonic()
+
+    def over_of(screen: dict[str, Any]) -> int:
+        try:
+            return d.overflow(d.build(hass, screen, allowed, glass=glass)["pages"][0]["tiles"][0]["node"], glass)
+        except (d.Faults, LookupError, TypeError):
+            return 0
+
     try:
         async with asyncio.timeout(TOTAL_S + PNG_S * ROUNDS):
             for n in range(1, ROUNDS + 1):
@@ -326,9 +333,11 @@ async def async_look(
                 code = "".join(secrets.choice(CODE) for _ in range(4))
                 got = await _picture(hass, said, who, now, n, code)
                 if got is None or not png_checked(got[0], glass):
+                    ended = "picture"
                     break
                 rounds = n
-                findings = d.told(got[1], shown)
+                over = over_of(shown)  # a page that scrolls is told so, whatever the browser's own findings say
+                findings = d.told(got[1], shown) + ([d.fit_fault(over, glass)] if over else [])
                 async with Picture(hass, got[0]) as attachment:
                     reply = await d._ask(
                         hass,
@@ -341,13 +350,16 @@ async def async_look(
                     )
                 if reply.get("code") != code:  # it did not read the picture: it cannot see, whatever it is called
                     state.blind.add(agent)
+                    ended = "no_pictures"
                     break
                 if reply.get("good") is True or "patch" not in reply:
                     break
                 try:
                     patched = apply_patch(shown, reply["patch"])
-                    spec = d.build(hass, patched, allowed, glass)
-                except (ValueError, d.Faults) as err:
+                    spec = d.build(hass, patched, allowed, glass=glass)
+                    if (after := d.overflow(spec["pages"][0]["tiles"][0]["node"], glass)) > over:
+                        raise ValueError(f"{after - over} px taller than before")
+                except (ValueError, LookupError, d.Faults) as err:
                     _LOGGER.debug("a change of a drawn screen was dropped: %s", err)
                     continue  # the screen stays as it was; nothing of why is told back
                 now = await drafts.async_put(now, wish, patched, spec=spec, glass=glass, replace=True)
@@ -355,8 +367,13 @@ async def async_look(
                 why = " ".join(str(reply.get("why") or "").split())[:WHY_MOST]
                 shown = patched
                 said({"improved": {"screen": now, "why": why, "keys": keys}})
-    except (TimeoutError, d.Failed) as err:
-        _LOGGER.debug("the AI's second look ended: %s", err)
+    except TimeoutError as err:
+        _LOGGER.debug("the AI's second look ended: %r", err)
+        ended = "slow"
+    except d.Failed as err:
+        _LOGGER.debug("the AI's second look ended: %s", err.key)
+        ended = "slow" if err.key == "ai_slow" else "failed"
     finally:
         state.pending.pop(now, None)
-    said({"looked": {"screen": now, "rounds": rounds, "improved": now != draft_id}})
+    done = {"screen": now, "rounds": rounds, "improved": now != draft_id}
+    said({"looked": done | ({"ended": ended} if ended else {})})

@@ -9,3 +9,6 @@ frontend/perf/out/
 /out/
 harness/.installed/
 custom_components/lumilang/firmware/
+# What `npm run build` writes (scripts/build_frontend.sh): CI builds them, the release zip carries them, a checkout builds its own.
+/custom_components/lumilang/frontend/displays.js
+/custom_components/lumilang/frontend/editor.js

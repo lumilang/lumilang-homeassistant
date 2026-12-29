@@ -120,6 +120,31 @@ describe("Change with AI", () => {
     expect(onDraft.mock.calls[0][1]).toBe("The assistant did not look again: this assistant cannot read pictures.");
   });
 
+  it("says why a look that was asked for ended, and says nothing where it went well", async () => {
+    for (const [ended, said] of [["failed", "The assistant did not look again: it could not take the picture."], ["picture", "The assistant did not look again: the picture of the screen did not arrive in time."]] as const) {
+      const { onDraft } = ask([{ made: { screen: NEXT, looks: true } }, { step: "looking", look: { draft: NEXT, round: 1, code: "ABCD", of: 2 } }, { looked: { screen: NEXT, rounds: 1, improved: false, ended } }]);
+      fireEvent.click(await screen.findByLabelText("Let the assistant look at its own picture and correct it"));
+      await wish("bigger");
+      await waitFor(() => expect(onDraft).toHaveBeenCalledTimes(1));
+      expect(onDraft.mock.calls[0][1]).toBe(said);
+      cleanup();
+    }
+    const { onDraft } = ask([{ made: { screen: NEXT, looks: true } }, { looked: { screen: NEXT, rounds: 1, improved: false } }]);
+    fireEvent.click(await screen.findByLabelText("Let the assistant look at its own picture and correct it"));
+    await wish("bigger");
+    await waitFor(() => expect(onDraft).toHaveBeenCalledWith(page, undefined));
+  });
+
+  it("tells the server the header the design shows, which takes room from the drawing", async () => {
+    const { sent } = ask([{ step: "drawing" }]);
+    cleanup();
+    const hass = fakeHass({ language: "en", callWS: async (m: any) => (m.type === "lumilang/draft/agents" ? { agents: [{ id: "ai_task.one", name: "One" }], preferred: "ai_task.one" } : { page }), connection: { subscribeMessage: async (_cb: any, msg: any) => { sent.push(msg); return async () => {}; } } } as any);
+    render(<Ctx.Provider value={{ t: translator("en"), hass, boards: FALLBACK_BOARDS } as unknown as AppCtx}><ChangeWithAi draft={DRAWN} board={board} wears={{ header: "status" }} onDraft={vi.fn()} onNew={vi.fn()} onClose={vi.fn()} /></Ctx.Provider>);
+    await wish("bigger");
+    await waitFor(() => expect(sent.length).toBeGreaterThan(0));
+    expect(sent.at(-1).glass).toEqual({ w: board.w, h: board.h, dpi: board.dpi, shape: board.shape, header: "status" });
+  });
+
   it("sends no look and shows the drawing at once where the person did not tick it", async () => {
     const { sent, onDraft } = ask([{ made: { screen: NEXT } }]);
     await wish("bigger");

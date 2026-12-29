@@ -83,7 +83,9 @@ for (const board of catalogue) {
       const ms = Date.now() - t0;
       if (SHOTS) await page.screenshot({ path: join(HERE, "out", `placement-${board.id}-${label.replace(/\W+/g, "_")}-after.png`) });
       // The new tile: the one whose top-left is nearest the clicked cell's, each against its own glass (the glass moves as the hint goes).
-      const err = Math.min(...after.tiles.map((t) => Math.max(Math.abs(t.r[0] - after.glass[0] - (cell.r[0] - before.glass[0])), Math.abs(t.r[1] - after.glass[1] - (cell.r[1] - before.glass[1]))))) / px;
+      // The glass may be another size after the edit (the bar for unsaved changes takes room): each offset is taken on its own glass, in its own scale.
+      const k = after.glass[2] / before.glass[2];
+      const err = Math.min(...after.tiles.map((t) => Math.max(Math.abs((t.r[0] - after.glass[0]) / k - (cell.r[0] - before.glass[0])), Math.abs((t.r[1] - after.glass[1]) / k - (cell.r[1] - before.glass[1]))))) / px;
       results.push({ board: board.id, label, cell: cell.key, errMm: err, ms, nodes: after.nodes, cells: before.cells.length });
       if (err > TOL) errs.push(`${label}: tile ${err.toFixed(2)} mm from the cell it was added from (limit ${TOL})`);
     };
@@ -125,7 +127,8 @@ for (const board of catalogue) {
         await page.waitForTimeout(50);
         const now = await targets(page);
         const t = now.tiles.find((x) => x.i === tile.i);
-        if (t) err = Math.max(Math.abs(t.r[0] - now.glass[0] - (cell.r[0] - before.glass[0])), Math.abs(t.r[1] - now.glass[1] - (cell.r[1] - before.glass[1]))) / px;
+        const k = now.glass[2] / before.glass[2];
+        if (t) err = Math.max(Math.abs((t.r[0] - now.glass[0]) / k - (cell.r[0] - before.glass[0])), Math.abs((t.r[1] - now.glass[1]) / k - (cell.r[1] - before.glass[1]))) / px;
       }
       if (SHOTS) await page.screenshot({ path: join(HERE, "out", `placement-${board.id}-${label.replace(/\W+/g, "_")}.png`) });
       results.push({ board: board.id, label, cell: cell.key, errMm: err, ms: 0, nodes: before.nodes, cells: before.cells.length });

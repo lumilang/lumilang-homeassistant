@@ -124,7 +124,7 @@ async def test_a_change_replaces_the_screen_and_a_step_back_leads_to_before_the_
     assert (
         len(steps) == 2 and steps[0] == home.data[draft.DRAFTS]._drafts[first]["steps"][0]
     )  # the machine's first answer is no step
-    key = tile_of(draft.build(home, steps[-1]["answer"], allowed(home), GLASS))["node"]["children"][1]
+    key = tile_of(draft.build(home, steps[-1]["answer"], allowed(home), glass=GLASS))["node"]["children"][1]
     assert key["children"][0]["text"] == "Switch"
     assert again[-1]["looked"] == {"screen": improved["screen"], "rounds": 2, "improved": True}
 
@@ -335,5 +335,31 @@ async def test_what_a_camera_holds_never_goes_beside_the_picture(looking, home):
     for attribute in ("entity_picture", "access_token"):  # and a drawing cannot read them in the first place
         with pytest.raises(draft.Faults, match="cannot be shown"):
             draft.build(
-                home, drawn(inputs={"level": {"entity": "camera.door", "attribute": attribute}}), allowed(home), GLASS
+                home, drawn(inputs={"level": {"entity": "camera.door", "attribute": attribute}}), allowed(home), glass=GLASS
             )
+
+
+async def test_a_page_that_scrolls_is_told_so_and_a_change_may_not_make_it_taller(looking, home):  # noqa: F811
+    from .test_draft_page import tall
+
+    grow = [{"op": "add", "path": "/root/children/-", "value": {**KEY, "id": "more", "children": [LABEL]}}]
+    shrink = [{"op": "replace", "path": f"/root/children/{i}/height", "value": 20} for i in range(1, 9)]
+    ai = Looker(tall(), tall(), change(grow), change(shrink))
+    said = await looking(ai)  # told to fit once, still too tall: it stands, and the look is told of it
+    assert "nothing scrolls. Make it fit" in ai.asked[1] and "px taller than the glass" in ai.asked[2]
+    assert [e["improved"]["why"] for e in said if "improved" in e] == ["the key says what it does"]  # only the shrink
+    kept = home.data[draft.DRAFTS]._drafts[said[-1]["looked"]["screen"]]["steps"][-1]["answer"]
+    assert kept["root"]["children"][1]["height"] == 20 and len(kept["root"]["children"]) == 9
+
+
+async def test_a_look_that_cannot_go_on_says_why(looking, home):  # noqa: F811
+    def boom(code):
+        raise draft.Failed("ai_failed", reason="wrong_file_type")
+
+    with patch.object(draft_look, "PNG_S", 0.05):
+        none = await looking(Looker(drawn()), picture=None)
+    assert none[-1]["looked"]["ended"] == "picture"
+    assert (await looking(Looker(drawn(), boom)))[-1]["looked"]["ended"] == "failed"  # the assistant's own refusal
+    assert "ended" not in (await looking(Looker(drawn(), good)))[-1]["looked"]  # a look that went well
+    ai = Looker(drawn(), lambda code: {"code": "ZZZZ", "good": True})
+    assert (await looking(ai))[-1]["looked"]["ended"] == "no_pictures"

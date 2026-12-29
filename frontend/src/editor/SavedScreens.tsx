@@ -3,15 +3,15 @@
  * never taken from the AI; nothing is sent before the person asks. */
 import { useEffect, useRef, useState } from "preact/hooks";
 import { pictureOf } from "./looks";
-import type { Board, Design, Page } from "../api/types";
+import type { Board, Design, Header, Page } from "../api/types";
 import { useApp } from "../context";
 import { isDrawnScreen } from "../model/screens";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 
 /** What the integration says went wrong, and what the person reads for it. */
-const FAILED = { ai_none: "change.failed.ai_none", ai_slow: "change.failed.ai_slow", ai_failed: "change.failed.ai_failed", ai_poor: "change.failed.ai_poor", ai_cannot: "change.failed.ai_cannot", ai_edited: "change.failed.ai_edited", ai_gone: "change.failed.ai_gone", ai_unsafe: "change.failed.ai_unsafe" } as const;
-const NOLOOK = { no_glass: "change.nolook.no_glass", by_hand: "change.nolook.by_hand", slow: "change.nolook.slow", no_pictures: "change.nolook.no_pictures" } as const;
+const FAILED = { ai_none: "change.failed.ai_none", ai_slow: "change.failed.ai_slow", ai_failed: "change.failed.ai_failed", ai_cut_off: "change.failed.ai_cut_off", ai_poor: "change.failed.ai_poor", ai_cannot: "change.failed.ai_cannot", ai_edited: "change.failed.ai_edited", ai_gone: "change.failed.ai_gone", ai_unsafe: "change.failed.ai_unsafe" } as const;
+const NOLOOK = { no_glass: "change.nolook.no_glass", by_hand: "change.nolook.by_hand", slow: "change.nolook.slow", no_pictures: "change.nolook.no_pictures", picture: "change.nolook.picture", failed: "change.nolook.failed" } as const;
 const STEPS = { drawing: "change.step.drawing", correcting: "change.step.correcting", checking: "change.step.checking", looking: "change.step.looking" } as const;
 
 interface Agents { agents: { id: string; name: string }[]; preferred: string }
@@ -49,7 +49,7 @@ export function SavedScreens({ current, onAdd, onClose }: { current: string; onA
 
 /** One wish about a drawing an AI drew: the answer comes back as the screen's new page, for the editor to show as a
  * draft; nothing of the design is changed here. */
-export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: { draft: string; board: Board; /** How the design wears its screens, as the picture is drawn. */ wears?: { theme?: string; look?: string }; onDraft: (page: Page, told?: string) => void; /** The history is gone: the person may make a new one instead. */ onNew: () => void; onClose: () => void }) {
+export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: { draft: string; board: Board; /** How the design wears its screens, as the picture is drawn. */ wears?: { theme?: string; look?: string; header?: Header }; onDraft: (page: Page, told?: string) => void; /** The history is gone: the person may make a new one instead. */ onNew: () => void; onClose: () => void }) {
   const { t, hass, api } = useApp();
   const [known, setKnown] = useState<Agents | null>(null);
   const [agent, setAgent] = useState("");
@@ -109,7 +109,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
         if (ev.step) return setStep(ev.step);
         if (ev.failed) { return latest.current ? finish(latest.current) : fail(ev.failed, ev.with ?? {}); }
         if (ev.improved) { latest.current = ev.improved.screen; setImproved(ev.improved.why || ""); told.current = ev.improved.keys?.length ? t("change.keys", { keys: ev.improved.keys.join(", ") }) : ""; return; }
-        if (ev.looked) return finish(ev.looked.screen);
+        if (ev.looked) { if (ev.looked.ended && !told.current) told.current = t(NOLOOK[ev.looked.ended as keyof typeof NOLOOK] ?? NOLOOK.failed); return finish(ev.looked.screen); }
         if (!ev.made) return;
         if (ev.nolook) told.current = t(NOLOOK[ev.nolook as keyof typeof NOLOOK] ?? NOLOOK.no_pictures);
         if (ev.made.looks) { latest.current = ev.made.screen; return; }  // shown when the assistant has looked
@@ -118,7 +118,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
           stop();
           if (got && "page" in got) { onDraft(got.page, told.current || undefined); onClose(); } else setSaid(t("change.failed.ai_poor"));
         } catch { fail("ai_failed", { reason: "" }); }
-      }, { type: "lumilang/draft/make", wish: wish.trim(), width: Math.min(2400, Math.max(200, board.w)), glass: { w: board.w, h: board.h, dpi: board.dpi, shape: board.shape }, ...(look ? { look: true } : {}), language: hass.language ?? "en", agent, draft }, { resubscribe: false });
+      }, { type: "lumilang/draft/make", wish: wish.trim(), width: Math.min(2400, Math.max(200, board.w)), glass: { w: board.w, h: board.h, dpi: board.dpi, shape: board.shape, ...(wears?.header ? { header: wears.header } : {}) }, ...(look ? { look: true } : {}), language: hass.language ?? "en", agent, draft }, { resubscribe: false });
       off.current = () => { unsub().catch(() => {}); };
       if (mine.done) stop();  // the answer came before the subscription was ours to cancel
     } catch (e: any) { fail("ai_failed", { reason: e?.message ?? String(e) }); }
@@ -127,7 +127,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
   const busy = step !== null;
   return (
     <Dialog title={t("change.title")} onClose={() => { stop(); onClose(); }} footer={<>
-      <button class="btn text" onClick={() => { stop(); onClose(); }}>{t("ai.later")}</button>
+      <button class="btn text" onClick={() => { stop(); onClose(); }}>{t(busy ? "ai.cancel" : "ai.later")}</button>
       {step === "looking" && latest.current && <button class="btn text" onClick={() => finish(latest.current!)}>{t("change.use")}</button>}
       {gone
         ? <button class="btn" onClick={onNew}><Icon name="creation" />{t("change.new")}</button>
