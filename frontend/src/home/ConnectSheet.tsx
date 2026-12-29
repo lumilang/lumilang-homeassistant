@@ -15,7 +15,10 @@ import { CHECK_MS, defaultPanel } from "../store/AdoptSheet";
 import { PortRow } from "../store/PortRow";
 import { Dialog } from "../ui/Dialog";
 import { ButtonPicker, ReadPicker, words } from "./ConnectPickers";
-import { MAX_FILE } from "./DesignFiles";
+
+/** The most a paste or file is read, so a huge one cannot freeze the page; the design itself is measured without its
+ * white space by Home Assistant, which says how large it is and the limit. */
+const MAX_PASTE = 2 * 1024 * 1024;
 
 /** The entity a value or control names: `light.x` of `light.x.brightness` or `{entity_id}`/`{control}`. */
 export const entityOf = (spec: ConnectValue | ConnectControl | undefined): string =>
@@ -74,7 +77,7 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
     const file = input.files?.[0];
     input.value = "";
     if (!file) return;
-    if (file.size > MAX_FILE) { setError(t("connect.file_big", { name: file.name })); return; }
+    if (file.size > MAX_PASTE) { setError(t("connect.file_big", { name: file.name, kb: Math.ceil(file.size / 1024), limit: MAX_PASTE / 1024 })); return; }
     paste(await file.text());
   };
   const change = (f: (m: ConnectMapping) => ConnectMapping) => { setTouched(true); setMapping((m) => f(m ?? { values: {}, controls: {} })); };
@@ -186,7 +189,7 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
           <p class="muted" style={{ marginTop: 0 }}>{t("connect.body")}</p>
           {pasted && (
             <label class="fld"><span class="lbl">{t("connect.paste")}</span>
-              <textarea class="inp" rows={4} maxLength={MAX_FILE} value={text} onInput={(e) => paste((e.currentTarget as HTMLTextAreaElement).value)} />
+              <textarea class="inp" rows={4} maxLength={MAX_PASTE} value={text} onInput={(e) => paste((e.currentTarget as HTMLTextAreaElement).value)} />
             </label>
           )}
           {pasted && (

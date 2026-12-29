@@ -1318,7 +1318,7 @@
   "connect.body": "Choose which of your devices fills each thing the screen needs. Home Assistant keeps this choice; the screen file never names your devices.",
   "connect.paste": "Paste the screen (LumiLang JSON or XML)",
   "connect.file": "Or choose a screen file (.lumi.json or .lumi.xml)",
-  "connect.file_big": "{name} is too large for a screen.",
+  "connect.file_big": "{name} is {kb} KB; the most read is {limit} KB.",
   "connect.filled": "{n} of {total} connected",
   "connect.filled_by_ha": "{n} of {total} connected by themselves",
   "connect.paste_open": "Connect a screen",

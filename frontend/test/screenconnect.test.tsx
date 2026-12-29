@@ -84,7 +84,7 @@ describe("Connect a screen to this home's devices (HA-145)", () => {
     const big = new File(["x"], "huge.lumi.json");
     Object.defineProperty(big, "size", { value: 10 * 1024 * 1024 });
     fireEvent.change(input, { target: { files: [big] } });
-    expect(await screen.findByText(/huge.lumi.json is too large/)).toBeTruthy();
+    expect(await screen.findByText(/huge.lumi.json is 10240 KB; the most read is 2048 KB/)).toBeTruthy();
   });
 
   it("the filter box stays while it is typed in, the button list searches every device, and a level is read", async () => {

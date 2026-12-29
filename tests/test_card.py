@@ -408,8 +408,8 @@ def test_a_lamps_colour_is_the_themes_own_in_light_mode() -> None:
     assert style["background-color"] == "#ffc107" and theme._wcag(style["color"], "#ffffff") >= 3
 
 
-async def test_quick_taps_on_a_cards_thermostat_make_one_call(home: HomeAssistant, hass_ws_client: Any) -> None:
-    """@req HA-181: the card's + and - too make one call with the last value."""
+async def test_quick_taps_on_a_cards_thermostat_make_two_calls(home: HomeAssistant, hass_ws_client: Any) -> None:
+    """@req HA-181: the card's + and - too make two calls, the last with the last value."""
     looks = {"hvac_modes": ["heat", "off"], "min_temp": 7, "max_temp": 35, "supported_features": 1}
     home.states.async_set("climate.hall", "heat", {**looks, "friendly_name": "Hall", "temperature": 20})
     c, _doc, _state = await _opened(home, hass_ws_client, "heating", "climate.hall")
@@ -417,7 +417,7 @@ async def test_quick_taps_on_a_cards_thermostat_make_one_call(home: HomeAssistan
     for value in (20.5, 21, 21.5):
         await c.press("t0.sp", value=value)
     await home.async_block_till_done()
-    assert sent == []
+    assert [s.data["temperature"] for s in sent] == [20.5]  # the first at once
     async_fire_time_changed(home, dt_util.utcnow() + timedelta(seconds=SETPOINT_QUIET + 0.1))
     await home.async_block_till_done()
-    assert [s.data["temperature"] for s in sent] == [21.5]
+    assert [s.data["temperature"] for s in sent] == [20.5, 21.5]

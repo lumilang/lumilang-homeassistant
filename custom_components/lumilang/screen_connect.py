@@ -35,7 +35,8 @@ from .websocket import _loaded, async_panels_changed
 
 _LOGGER = logging.getLogger(__name__)
 NEEDS = "_needs"
-MAX_TEXT = 256 * 1024
+MAX_TEXT = 256 * 1024  # a design, counted without its white space
+MAX_PASTE = 2 * 1024 * 1024  # what is read at all: more could freeze the page and the server
 VALUE_FIELDS = frozenset({"entity_id", "attribute", "scale", "step", "unit"})
 CONTROL_FIELDS = frozenset({"control", "scale", "step", "unit"})
 
@@ -51,14 +52,18 @@ class ConnectError(Exception):
 def read(text: str, state: dict[str, Any] | None = None) -> tuple[dict[str, Any], list[dict[str, Any]], str]:
     """(the document, its needs, where they came from: `needs` or `document`); ConnectError for one that does not
     parse, naming why and where."""
-    if len(text) > MAX_TEXT:
-        raise ConnectError("bad_document", f"more than {MAX_TEXT // 1024} KB")
+    if len(text) > MAX_PASTE:
+        raise ConnectError("bad_document", f"{len(text) // 1024} KB pasted, the most read is {MAX_PASTE // 1024} KB")
     raw: Any = None
+    size = len(text.encode())
     if not text.lstrip().startswith("<"):
         try:
             raw = json.loads(text)
         except ValueError as err:
             raise ConnectError("bad_document", f"not JSON: {err}") from err
+        size = len(json.dumps(raw, separators=(",", ":"), ensure_ascii=False).encode())  # the design, not its indents
+    if size > MAX_TEXT:
+        raise ConnectError("bad_document", f"{size // 1024} KB without white space, the limit is {MAX_TEXT // 1024} KB")
     try:
         document = parse_document(text)
     except LumiLangError as err:
@@ -529,7 +534,7 @@ async def async_connect(
 
 _MAPPING = vol.Schema({vol.Optional("values", default={}): dict, vol.Optional("controls", default={}): dict})
 _SOURCE = {
-    vol.Exclusive("document", "source"): vol.All(str, vol.Length(max=MAX_TEXT)),
+    vol.Exclusive("document", "source"): vol.All(str, vol.Length(max=MAX_PASTE)),
     vol.Exclusive("file", "source"): vol.All(str, vol.Length(max=80)),
     vol.Optional("panel_id"): str,
     vol.Optional("state"): dict,

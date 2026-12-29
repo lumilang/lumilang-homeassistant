@@ -1,4 +1,4 @@
-"""@req HA-181: quick taps on + and - make one call with the last value, none is lost."""
+"""@req HA-181: quick taps on + and - make two calls at most and end on the last value."""
 
 from __future__ import annotations
 
@@ -34,24 +34,25 @@ async def _thermostat(hass, panel_entry):
     await _settle(hass)
 
 
-async def test_five_quick_taps_make_one_call_with_the_last_value(hass, mqtt_mock, panel_entry):
+async def test_a_single_tap_reaches_the_service_at_once(hass, mqtt_mock, panel_entry):
+    calls = async_mock_service(hass, "climate", "set_temperature")
+    await _thermostat(hass, panel_entry)
+    _tap(hass, "t0.sp", 20.5)
+    await _settle(hass)
+    assert [c.data["temperature"] for c in calls] == [20.5]  # no wait
+    await _after(hass, SETPOINT_QUIET + 0.1)
+    assert [c.data["temperature"] for c in calls] == [20.5]
+
+
+async def test_five_fast_taps_make_two_calls_and_end_on_the_last(hass, mqtt_mock, panel_entry):
     calls = async_mock_service(hass, "climate", "set_temperature")
     await _thermostat(hass, panel_entry)
     for value in (20.5, 21, 21.5, 22, 22.5):
         _tap(hass, "t0.sp", value)
         await _settle(hass)
-    assert calls == []  # held while the finger is still stepping
+    assert [c.data["temperature"] for c in calls] == [20.5]  # the first at once, the rest held
     await _after(hass, SETPOINT_QUIET + 0.1)
-    assert [c.data["temperature"] for c in calls] == [22.5]
-
-
-async def test_a_single_tap_is_sent_after_a_moment_not_lost(hass, mqtt_mock, panel_entry):
-    calls = async_mock_service(hass, "climate", "set_temperature")
-    await _thermostat(hass, panel_entry)
-    _tap(hass, "t0.sp", 20.5)
-    await _settle(hass)
-    await _after(hass, SETPOINT_QUIET + 0.1)
-    assert [c.data["temperature"] for c in calls] == [20.5]
+    assert [c.data["temperature"] for c in calls] == [20.5, 22.5]
 
 
 async def test_taps_while_the_device_still_answers_follow_it_one_at_a_time(hass, mqtt_mock, panel_entry):
@@ -77,13 +78,12 @@ async def test_taps_while_the_device_still_answers_follow_it_one_at_a_time(hass,
     await _thermostat(hass, panel_entry)
     _tap(hass, "t0.sp", 20.5)
     await _spin()
-    await _fire(SETPOINT_QUIET + 0.1)
-    assert seen == [20.5]  # on its way, not answered
+    assert seen == [20.5]  # at once, and on its way, not answered
     for value in (21, 21.5):
         _tap(hass, "t0.sp", value)
         await _spin()
     await _fire(SETPOINT_QUIET + 0.1)
-    assert seen == [20.5]  # the next waits for the first
+    assert seen == [20.5]  # the next waits for the first, though its quiet has passed
     release.set()
     await _spin()
     await _fire(0.1)

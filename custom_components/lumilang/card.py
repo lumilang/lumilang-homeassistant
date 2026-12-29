@@ -499,7 +499,9 @@ class CardSession(TrySession):
     def _act(self, verb: str, script: Any, variables: dict[str, Any]) -> None:
         if self.asks.up:  # a question stands: the press before this one is not over
             return
-        if setpoints.is_setpoint(verb, variables.get("value")):  # a run of + and - taps: one call, the last value
+        if setpoints.is_setpoint(
+            verb, variables.get("value")
+        ):  # a run of + and - taps: the first at once, then the last
             self.setpoints.hold(verb, lambda: self._launch(script, variables))
         else:
             self._launch(script, variables)

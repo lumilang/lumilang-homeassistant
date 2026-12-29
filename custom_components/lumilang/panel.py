@@ -1228,7 +1228,9 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             # Else the panel turned its page itself and did not say to which: nothing HA does may turn it again.
             return
         if script is not None:
-            if setpoints.is_setpoint(emit["v"], emit.get("value")):  # a run of + and - taps: one call, the last value
+            if setpoints.is_setpoint(
+                emit["v"], emit.get("value")
+            ):  # a run of + and - taps: the first at once, then the last
                 self.setpoints.hold(emit["v"], functools.partial(self._start_emit, emit, script, data))
             else:
                 self._start_emit(emit, script, data)

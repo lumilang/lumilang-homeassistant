@@ -189,6 +189,8 @@
     "board": "a board's name",
     "broker": "an MQTT broker's name",
     "cm": "a number",
+    "limit": "a number of kilobytes",
+    "kb": "a number of kilobytes",
     "col": "a number",
     "cols": "a number",
     "cond": "a condition, already translated",

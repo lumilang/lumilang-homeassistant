@@ -1,8 +1,10 @@
-"""A setpoint's taps (+ and -) become one call to the device, with the last value, not one call a tap (R-ha-defects).
+"""A setpoint's taps (+ and -) become few calls to the device, the last with the last value (R-ha-defects).
 
-A thermostat key sends the whole value it now shows (`t0.sp` 21.5), so the taps before the last carry nothing the
-last does not. Each tap holds the call a moment longer; when the taps stop, one call goes. A call still running for
-the tile is waited for, so the device never has two in flight and the last tap is never the one dropped."""
+A thermostat key sends the whole value it now shows (`t0.sp` 21.5), so the taps between carry nothing the last does
+not. The first tap of a run goes at once, as a single tap always did. The taps that follow are held; when they stop
+for SETPOINT_QUIET (1 s: the debounce of Home Assistant's own thermostat card, src/state-control/climate/
+ha-state-control-climate-temperature.ts, `debounce(..., 1000)`) one call goes with the newest. A call still running
+for the tile is waited for, so the device never has two in flight and the last tap is never the one dropped."""
 
 from __future__ import annotations
 
@@ -37,11 +39,23 @@ class Setpoints:  # @req HA-181
         self._hass = hass
         self._held: dict[str, _Held] = {}  # by verb: the newest tap's call, waiting for the taps to stop
         self._running: dict[str, asyncio.Task[Any]] = {}  # by tile: the call on its way to the device
+        self._tapped: dict[str, float] = {}  # by verb: loop time of its last tap
 
     @callback
     def hold(self, verb: str, start: Callable[[], asyncio.Task[Any] | None]) -> None:
         """`start` makes the call for the newest tap of `verb` and returns its task; an older held one is dropped."""
         now = self._hass.loop.time()
+        last, self._tapped[verb] = self._tapped.get(verb), now
+        tile = verb.partition(".")[0]
+        running = self._running.get(tile)
+        if (
+            verb not in self._held
+            and (last is None or now - last >= SETPOINT_QUIET)
+            and (running is None or running.done())
+        ):
+            if (task := start()) is not None and not task.done():  # the first tap of a run: now
+                self._running[tile] = task
+            return
         old = self._held.pop(verb, None)
         if old:
             old.stop()

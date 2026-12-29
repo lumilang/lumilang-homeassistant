@@ -1318,7 +1318,7 @@
   "connect.body": "Wähle, welches deiner Geräte liefert, was der Bildschirm braucht. Home Assistant merkt sich die Wahl; die Bildschirmdatei nennt deine Geräte nie.",
   "connect.paste": "Bildschirm einfügen (LumiLang-JSON oder -XML)",
   "connect.file": "Oder eine Bildschirmdatei wählen (.lumi.json oder .lumi.xml)",
-  "connect.file_big": "{name} ist zu groß für einen Bildschirm.",
+  "connect.file_big": "{name} hat {kb} KB; gelesen werden höchstens {limit} KB.",
   "connect.filled": "{n} von {total} verbunden",
   "connect.filled_by_ha": "{n} von {total} von selbst verbunden",
   "connect.paste_open": "Bildschirm verbinden",
