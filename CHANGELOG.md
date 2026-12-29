@@ -5,7 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ## Unreleased
 
 ### Changed
-- *Change with AI* on a page draws for your panel's own size (inside its edge and dots), uses the large faces and 7 mm keys of that panel, keeps the look to your wish, and locks a key that moves a printer or similar while it works (HA-240).
+- *Change with AI* on a page draws for your panel's own size (inside its edge and dots), uses the large faces and 7 mm keys of that panel, keeps the look to your wish, and locks a key that moves a printer or similar while it works (HA-257).
 
 ### Added
 - *Change with AI* can let the assistant look at a picture of its own screen, up to twice, and correct it: a box you tick, with its cost said (HA-240).
