@@ -77,24 +77,24 @@ describe("the setup's model", () => {
 
     it("keeps a light at one column on a glass of one column", () => {
       const pages = arrange([room("Room", 1)], base, hass, board("esp32_2432s024"), "grid");
-      if (gridFor(board("esp32_2432s024")).columns === 1) expect(pages[0].tiles[0].size).toBe("1x1");
+      if (gridFor(board("esp32_2432s024"), undefined, undefined, false).columns === 1) expect(pages[0].tiles[0].size).toBe("1x1");
       expect(localCompile({ ...base, pages }, board("esp32_2432s024"), hass).findings).toEqual([]);
     });
 
     it("leaves no hole on a wide glass, whatever its tiles' sizes", () => {
       const b = { ...board("esp32_8048s070c"), id: "wide", w: 1280, h: 800, dpi: 149 }, sizes = ["1x1", "2x1", "2x2", "2x2", "2x1"] as const;
-      expect(gridFor(b).columns).toBeGreaterThan(4);
+      expect(gridFor(b, undefined, undefined, false).columns).toBeGreaterThan(4);
       let seed = 7;
       const roll = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
       for (const tiles of [sizes, ...Array.from({ length: 60 }, () => Array.from({ length: 2 + roll(8) }, () => sizes[roll(3)]))]) {
         const pages = arrange([{ title: "Room", tiles: tiles.map((size) => ({ entity: light, size })) }], base, hass, b, "grid");
-        for (const s of localCompile({ ...base, pages }, b, hass).layout) expect([tiles, s.tiles.reduce((sum, t) => sum + t.span * t.rows, 0)]).toEqual([tiles, s.rows! * gridFor(b).columns]);
+        for (const s of localCompile({ ...base, pages }, b, hass).layout) expect([tiles, s.tiles.reduce((sum, t) => sum + t.span * t.rows, 0)]).toEqual([tiles, s.rows! * gridFor(b, undefined, undefined, false).columns]);
       }
     });
 
     it("lets the only tile of a filled page have the glass's sizes, and a grown tile's extra cells take another", () => {
       const b = board("dlc35010r"), one = { ...base, pages: [{ title: "", fill: true, tiles: [{ entity: light, size: "2x1" as const }] }] };
-      const alone = localCompile(one, b, hass), focus = gridFor(b, undefined, "focus");
+      const alone = localCompile(one, b, hass), focus = gridFor(b, undefined, "focus", false);
       expect(sizeFits(alone, focus, 0, "2x1").ok).toBe(false);
       expect(sizeFits(alone, sizesGrid(one, b, focus), 0, "2x1").ok).toBe(true);
       expect(alone.findings).toEqual([]);
@@ -111,7 +111,7 @@ describe("the setup's model", () => {
         const laid = localCompile({ ...base, pages: arrange([room("Room", n)], base, hass, b, "grid") }, b, hass).layout;
         for (const s of laid) {
           const cells = s.tiles.reduce((sum, t) => sum + t.span * t.rows, 0);
-          expect([b.id, n, cells]).toEqual([b.id, n, s.rows ? s.rows * gridFor(b).columns : 1]); // no `rows`: a lone tile takes the glass
+          expect([b.id, n, cells]).toEqual([b.id, n, s.rows ? s.rows * gridFor(b, undefined, undefined, false).columns : 1]); // no `rows`: a lone tile takes the glass
         }
       }
     });

@@ -28,7 +28,8 @@ interface Row extends NameParts {
 
 /** Each row's title and, where the title is the entity's own name, the device's name to show beside the state. A row
  * shows its own name when the whole one is longer than a line or another row is of the same device; two rows that
- * would read alike keep their full names. */
+ * would read alike keep their full names, and so do the other rows of their devices. Give it every row of the list, not
+ * the ones a search leaves: a row's name must not change while the search narrows. */
 export function rowTitles(rows: Row[], letters = ROW_LETTERS): Map<string, { title: string; device: string | null }> {
   const sized = new Map<string, number>();
   for (const r of rows) if (r.deviceId) sized.set(r.deviceId, (sized.get(r.deviceId) ?? 0) + 1);
@@ -37,7 +38,8 @@ export function rowTitles(rows: Row[], letters = ROW_LETTERS): Map<string, { tit
   for (;;) { // two that read alike keep their full names (a full name is never the other's own: it ends the loop)
     const alike = chosen.filter((r) => rows.some((o) => o !== r && shown(o) === shown(r)));
     if (!alike.length) break;
-    chosen = chosen.filter((r) => !alike.includes(r));
+    const apart = new Set(alike.map((r) => r.deviceId));
+    chosen = chosen.filter((r) => !apart.has(r.deviceId));
   }
   return new Map(rows.map((r) => [r.entityId, chosen.includes(r) ? { title: r.own!, device: r.device } : { title: r.name, device: null }]));
 }

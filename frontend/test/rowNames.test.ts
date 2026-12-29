@@ -2,6 +2,7 @@
 /* What a list row calls an entity (src/model/rowNames.ts, HA-211): its own name where the whole one is long or its device
  * has other rows, the device beside the state; two rows that would read alike keep their full names. */
 import { describe, expect, it } from "vitest";
+import { matches } from "../src/editor/Palette";
 import { nameParts, rowTitles } from "../src/model/rowNames";
 
 const hass = {
@@ -29,6 +30,20 @@ describe("a list row's name", () => {
     const alike = rowTitles([row("sensor.bed", "Workshop printer Bed temperature"), row("sensor.oven_bed", "Cellar oven Bed temperature"), row("sensor.nozzle", "Workshop printer Nozzle temperature")]);
     expect(alike.get("sensor.bed")!.title).toBe("Workshop printer Bed temperature");
     expect(alike.get("sensor.oven_bed")!.title).toBe("Cellar oven Bed temperature");
-    expect(alike.get("sensor.nozzle")!.title).toBe("Nozzle temperature");
+    expect(alike.get("sensor.nozzle")!.title).toBe("Workshop printer Nozzle temperature"); // one rule: the device's rows all keep theirs
+  });
+
+  it("does not change a row's name while the search narrows: it is given every row", () => {
+    const all = [row("sensor.nozzle", "Workshop printer Nozzle"), row("sensor.bed", "Workshop printer Bed")];
+    const whole = rowTitles(all).get("sensor.nozzle");
+    expect(whole).toEqual({ title: "Nozzle", device: "Workshop printer" });
+    expect(rowTitles(all).get("sensor.nozzle")).toEqual(whole);
+    expect(rowTitles(all.slice(0, 1)).get("sensor.nozzle")).toEqual({ title: "Workshop printer Nozzle", device: null }); // why the lists pass every row
+  });
+
+  it("is still found by the whole name, the device's name first", () => {
+    const item = { domain: "sensor", area: null, sub: "", ...row("sensor.nozzle", "Workshop printer Nozzle") };
+    expect(matches(item, "workshop printer nozzle", null)).toBe(true);
+    expect(matches(item, "printer", null)).toBe(true);
   });
 });

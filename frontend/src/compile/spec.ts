@@ -168,7 +168,7 @@ const cutOf = (name: string, lines: number, widthMm: number, dpi: number) => {
 /** spec.py `_own_names`: the names a page's tiles show where a tile's own name stands for its full one, and the title a
  * page without one is given (HA-211). A name a person typed stays; the tiles of one device on a page show their own
  * names when any of them is cut, a lone tile that is cut does; two that would read alike keep their full names. */
-function ownNames(page: Obj[], tiles: Tile[], ctx: Context, title: string | null): [Map<number, string>, string | null] {
+function ownNames(page: Obj[], tiles: Tile[], ctx: Context, title: string | null, header: string): [Map<number, string>, string | null] {
   const found = new Map<number, Entity>();
   page.forEach((t, k) => {
     if (t.entity && !t.name && !(t.tile && NO_ENTITY.includes(t.tile)) && !t.node) {
@@ -181,15 +181,18 @@ function ownNames(page: Obj[], tiles: Tile[], ctx: Context, title: string | null
   let chosen = new Map<number, string>();
   for (const [k, e] of found) if (byDevice.get(e.device_id ?? "")!.some((j) => tiles[j].cut)) chosen.set(k, ownOf(e)!);
   const label = (k: number): string => String(chosen.get(k) || page[k].name || (page[k].entity ? entityOf(ctx, page[k].entity).name : "")).toLowerCase();
-  for (;;) { // two that read alike keep their full names (a full name is never the other's own: it ends the loop)
+  for (;;) { // where own names would read alike every tile of those devices keeps its full name
     const alike = [...chosen.keys()].filter((k) => page.some((_, j) => j !== k && label(j) === label(k)));
     if (!alike.length) break;
-    chosen = new Map([...chosen].filter(([k]) => !alike.includes(k)));
+    const apart = new Set(alike.map((k) => found.get(k)!.device_id));
+    chosen = new Map([...chosen].filter(([k]) => !apart.has(found.get(k)!.device_id)));
   }
   const devices = new Set(page.map((t) => (t.entity ? entityOf(ctx, t.entity).device_id ?? null : null)));
-  const device = chosen.size ? found.get([...chosen.keys()][0])!.device ?? null : null;
   const one = devices.size === 1 && !devices.has(null) && page.every((t) => t.entity);
-  return [chosen, one && !title && device ? device : title];
+  const device = chosen.size && one ? found.get([...chosen.keys()][0])!.device ?? null : null;
+  const shown = title || (header === "title" ? device : null);
+  const standing = new Map([...chosen].filter(([k]) => shown && (found.get(k)!.device ?? "").toLowerCase().includes(shown.toLowerCase())));
+  return [standing, standing.size ? shown : title];
 }
 
 /** `_tile`, remembered per context: a tile's build depends only on these (and the entities, which the context holds);
@@ -989,7 +992,7 @@ export interface Screen {
 const partTitle = (title: string | null, part: number) => (!title ? String(part) : part === 1 ? title : `${title} (${part})`);
 export const pagesOf = (spec: Obj): Obj[] => spec.pages ?? [{ title: spec.title, tiles: spec.tiles ?? [] }];
 
-export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string | null = null, page = 0, colours: Obj | null = null, style: string | null = null, mode: string | null = null, titled = false): Screen {
+export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string | null = null, page = 0, colours: Obj | null = null, style: string | null = null, mode: string | null = null, titled = false, given?: (string | null)[]): Screen {
   const drawn: string = spec.look || style || styles.STANDARD;
   const hdr: Header = spec.header || HEADERS[0];
   titled = titled || pagesOf(spec).some((p) => !!p.title);
@@ -998,7 +1001,8 @@ export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string |
   const mdi = mdiCapable(d.caps);
   const budget = d.nodes - CHROME[hdr] - (drawn === styles.GLASS && !isPaper(d) ? styles.BACKDROP_NODES : 0);
   const room = base.room_mm;
-  const titles = pagesOf(spec).map((p) => p.title ?? null);
+  const typed = pagesOf(spec).map((p) => p.title ?? null);
+  const titles = given ? [...given] : [...typed];
   const lib = ctx.library !== null && D.library.CAPS.every((c) => d.caps.has(c)) && d.touch ? ctx.library : null;
   const components: Obj = { ...COMPONENTS };
   if (lib) for (const [k, c] of Object.entries(lib.components)) components[PREFIX + k] = c;
@@ -1027,7 +1031,7 @@ export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string |
     };
     const made = kind === "bedside" ? [] : cells.map((_: unknown, k: number) => build(k));
     if (made.length) { // a cut name is shown as the entity's own, the device's once as the page's title  @req HA-211
-      const [chosen, named] = ownNames(p.tiles, made, ctx, titles[pi]);
+      const [chosen, named] = ownNames(p.tiles, made, ctx, titles[pi], hdr);
       titles[pi] = named;
       for (const [k, name] of chosen) made[k] = build(k, name);
     }
@@ -1069,7 +1073,7 @@ export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string |
     if (kind === "sections") [ts, costs] = grouped(ts, costs, lay.heads, lay.names, grid.columns);
     built.push([titles[pi], ts, costs, kind]);
   }
-  if (hdr === "title" && !titled && titles.some((t) => t)) return compileSpec(spec, d, ctx, theme, page, colours, style, mode, true); // spec.py: a page was given a title
+  if (!given && hdr === "title" && titles.some((t) => t) && (!titled || titles.some((t, k) => t !== typed[k]))) return compileSpec(spec, d, ctx, theme, page, colours, style, mode, true, titles); // spec.py: a second pass that knows every page's title
   // A scrolling page is cut by the node budget alone: what the glass shows at once does not bound it.
   const paginateAll = (r: number, bud: number): [[string | null, Tile[], Layout][], Map<number, number>] => {
     const out: [string | null, Tile[], Layout][] = [];

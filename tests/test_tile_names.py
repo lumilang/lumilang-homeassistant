@@ -3,6 +3,7 @@ title (HA-211): the five tiles of one printer no longer all begin with the print
 
 from __future__ import annotations
 
+import dataclasses
 import math
 import re
 from typing import Any
@@ -65,8 +66,8 @@ def _names(screen: dict[str, Any]) -> list[str]:
     return [found[k] for k in sorted(found)]
 
 
-async def _compile(hass, pages: list[dict[str, Any]], display=NARROW, page: int = 0) -> dict[str, Any]:
-    spec = {"pages": pages}
+async def _compile(hass, pages: list[dict[str, Any]], display=NARROW, page: int = 0, **top: Any) -> dict[str, Any]:
+    spec = {"pages": pages, **top}
     ctx = await async_context(hass, spec)
     return compile_spec(spec, display, ctx, None, page)
 
@@ -77,7 +78,7 @@ def _printer(hass) -> None:
 
 async def test_tiles_of_one_device_show_their_own_names_and_the_device_is_the_title(hass) -> None:
     _printer(hass)
-    screen = await _compile(hass, [{"tiles": [{"entity": e} for e in OWN]}])
+    screen = await _compile(hass, [{"tiles": [{"entity": e} for e in OWN]}], header="title")
     assert _names(screen) == list(OWN.values())
     assert screen["titles"] == [PRINTER]
 
@@ -86,8 +87,11 @@ async def test_a_name_the_person_typed_wins_and_so_does_a_title(hass) -> None:
     _printer(hass)
     tiles = [{"entity": "sensor.nozzle", "name": "Hot end"}, {"entity": "sensor.bed"}, {"entity": "fan.part"}]
     screen = await _compile(hass, [{"title": "Corner", "tiles": tiles}])
-    assert _names(screen) == ["Hot end", "Bed temperature", "Part cooling fan"]
+    # the printer's name is not on the screen now, so the entities keep the whole name beside the one typed
+    assert _names(screen) == ["Hot end", f"{PRINTER} Bed temperature", f"{PRINTER} Part cooling fan"]
     assert screen["titles"] == ["Corner"]
+    title = await _compile(hass, [{"title": PRINTER, "tiles": tiles}])
+    assert _names(title) == ["Hot end", "Bed temperature", "Part cooling fan"]
 
 
 async def test_a_page_where_every_name_fits_is_as_it_was(hass) -> None:
@@ -97,12 +101,38 @@ async def test_a_page_where_every_name_fits_is_as_it_was(hass) -> None:
     assert screen["titles"] == [None]
 
 
-async def test_a_lone_cut_name_is_shown_as_its_own_and_a_foreign_tile_takes_no_title(hass) -> None:
+async def test_a_page_of_two_devices_has_no_title_and_so_keeps_the_whole_names(hass) -> None:
     _printer(hass)
     _device(hass, "Oven", ("sensor.oven", "Door"))
     screen = await _compile(hass, [{"tiles": [{"entity": "sensor.nozzle"}, {"entity": "sensor.oven"}]}])
-    assert _names(screen) == ["Nozzle temperature", "Oven Door"]
+    assert _names(screen) == [f"{PRINTER} Nozzle temperature", "Oven Door"]
     assert screen["titles"] == [None]
+
+
+async def test_the_short_name_is_used_only_where_the_device_name_stands_on_the_screen(hass) -> None:
+    _printer(hass)
+    for header in ("status", "none"):
+        screen = await _compile(hass, [{"tiles": [{"entity": e} for e in OWN]}], header=header)
+        assert _names(screen) == [f"{PRINTER} {own}" for own in OWN.values()], header
+        assert screen["titles"] == [None], header
+    screen = await _compile(hass, [{"tiles": [{"entity": e} for e in OWN]}], header="title")
+    assert _names(screen) == list(OWN.values())
+
+
+async def test_a_dashboard_card_keeps_the_whole_names(hass) -> None:
+    _printer(hass)
+    card = dataclasses.replace(NARROW, card="pages")
+    screen = await _compile(hass, [{"tiles": [{"entity": e} for e in OWN]}], card, header="title")
+    assert _names(screen) == [f"{PRINTER} {own}" for own in OWN.values()]
+    assert screen["titles"] == [None]
+
+
+async def test_a_page_tile_names_the_page_as_its_header_does(hass) -> None:
+    _printer(hass)
+    pages = [{"tiles": [{"tile": "page", "page": 2}]}, {"tiles": [{"entity": e} for e in OWN]}]
+    screen = await _compile(hass, pages, header="title")
+    assert PRINTER in _names(screen)
+    assert screen["titles"][1] == PRINTER
 
 
 async def test_two_devices_that_would_read_alike_keep_their_full_names(hass) -> None:
@@ -111,7 +141,7 @@ async def test_two_devices_that_would_read_alike_keep_their_full_names(hass) -> 
     tiles = [{"entity": "sensor.bed"}, {"entity": "sensor.oven"}, {"entity": "sensor.nozzle"}]
     screen = await _compile(hass, [{"tiles": tiles}])
     full = [f"{PRINTER} Bed temperature", "Cellar workshop oven Bed temperature"]
-    assert _names(screen) == [*full, "Nozzle temperature"]
+    assert _names(screen) == [*full, f"{PRINTER} Nozzle temperature"]  # one rule: the printer's tiles all keep theirs
     assert screen["titles"] == [None]
 
 

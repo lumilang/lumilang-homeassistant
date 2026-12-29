@@ -135,7 +135,7 @@ describe("marks in a scroller", () => {
       const d: any = { id: "k", name: "K", rev: 1, panels: [], board: "dlc35010r", layout: kind, pages: [{ tiles: ENTITIES.slice(0, 5).map((entity) => ({ entity })) }] };
       const { compiled } = compileDesign(d, b, info, { states } as any, 0, "dark");
       const laid = compiled.layout.find((l) => l.page === compiled.screen!.page)!;
-      const g = gridFor(b);
+      const g = gridFor(b, undefined, undefined, false);
       const spec: MarkSpec = { columns: g.columns, columnMm: g.columnMm, rows: g.rows, rowMm: g.rowMm, roomMm: g.roomMm, pxMm: 25.4 / b.dpi, free: false, focus: false, layout: kind, first: 0, n: 5, cells: true, selected: 0, severity: {}, moved: [], replacing: null, tags: { replace: "Replace" }, sizing: null, colours };
       const doc = compiled.screen!.document as Record<string, any>;
       const out = marked(doc, laid, spec, 0);

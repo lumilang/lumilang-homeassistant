@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { D } from "../src/compile/data";
 import { contextOf, type CompilerInfo } from "../src/compile/index";
 import { compileSpec, layoutOf } from "../src/compile/spec";
-import { gridFor, tileBox } from "../src/model/layout";
+import { gridFor, localCompile, tileBox, typedTitled } from "../src/model/layout";
 
 const fx = JSON.parse(readFileSync(join(__dirname, "../../tests/fixtures/browser_compiler.json"), "utf8"));
 const states = Object.fromEntries(fx.states.map((s: any) => [s.entity_id, s]));
@@ -57,5 +57,20 @@ describe("the editor's grid is the drawn screen's", () => {
         expect(seen).toBeGreaterThan(0);
       });
     }
+  }
+});
+
+describe("the editor's grid while the integration's answer is pending is the answer's grid (HA-212)", () => {
+  for (const [id, b] of Object.entries(boards)) {
+    it(`${id}: a typed title is known to the local compile, so the fields do not jump when the answer arrives`, () => {
+      const board = { ...b, id, name: id } as any, d = { ...b, caps: new Set<string>() };
+      const design = { id: "x", name: "x", rev: 1, panels: [], header: "title", pages: [{ title: "Workshop printer", tiles }] } as any;
+      expect(typedTitled(design)).toBe(true);
+      const local = localCompile(design, board);
+      const spec = { header: "title", pages: [{ title: "Workshop printer", tiles }] };
+      const answer = layoutOf(spec, compileSpec(spec, d, ctx), d, ctx, (e) => e in states);
+      expect(local.titled, id).toBe(!!answer.titled);
+      expect(local.rows_fit, id).toBe(answer.rows_fit);
+    });
   }
 });

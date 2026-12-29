@@ -96,7 +96,7 @@ export function Palette(p: PaletteProps) {
     if (scenes.length) groups.push({ key: "scenes", title: t("editor.group.scenes"), items: scenes });
     if (other.length) groups.push({ key: "other", title: t("editor.group.other"), items: other });
   }
-  const titles = useMemo(() => rowTitles(shown.map((i) => ({ deviceId: null, device: null, own: null, ...i }))), [shown]); // HA-211
+  const titles = useMemo(() => rowTitles(all.map((i) => ({ deviceId: null, device: null, own: null, ...i }))), [all]); // HA-211: from every row, so a name stays while the search narrows
   const firstKey = p.areaFirst && byArea.has(p.areaFirst) ? p.areaFirst : groups[0]?.key;
   const isOpen = (k: string) => (q.trim() ? true : open[k] ?? k === firstKey);
 

@@ -34,7 +34,7 @@ export function Picker({ anchor, onPick, onClose, domainFirst, fits, move, widge
     .filter((i) => matches(i, q.trim(), (i.area && hass.areas?.[i.area]?.name) || null) && (!fits || fits(i.entityId)))
     .sort((a, b) => (domainFirst ? Number(b.domain === domainFirst) - Number(a.domain === domainFirst) : 0))
     .slice(0, 60);
-  const titles = useMemo(() => rowTitles(list.map((i) => ({ deviceId: null, device: null, own: null, ...i }))), [list.map((i) => i.entityId).join()]); // HA-211
+  const titles = useMemo(() => rowTitles(all.map((i) => ({ deviceId: null, device: null, own: null, ...i }))), [all]); // HA-211: from every row, so a name stays while the search narrows
   useEffect(() => {
     input.current?.focus();
     const away = (e: PointerEvent) => { if (!e.composedPath().includes(pop.current!)) onClose(); };

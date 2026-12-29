@@ -535,7 +535,7 @@ def area_entities(hass: HomeAssistant, area_id: str) -> list[str]:
             continue
         st = hass.states.get(e.entity_id)
         name = (st and st.attributes.get("friendly_name")) or e.name or e.original_name or e.entity_id
-        found.append((ROOM_ORDER.index(e.domain), str(name).lower(), e.entity_id))
+        found.append((ROOM_ORDER.index(e.domain), str(name).casefold(), e.entity_id))
     return [entity_id for *_, entity_id in sorted(found)]
 
 
@@ -1027,14 +1027,16 @@ def _cut(name: str, lines: int, width_mm: float, dpi: int) -> bool:
 
 
 def _own_names(
-    page: list[dict[str, Any]], tiles_: list[Tile], ctx: Context, title: str | None
+    page: list[dict[str, Any]], tiles_: list[Tile], ctx: Context, title: str | None, header: str
 ) -> tuple[dict[int, str], str | None]:
     """The names a page's tiles show, where a tile's own name stands for its full one (HA-211): {the tile's place: its
     own name}, and the title a page that has none is given (the one device its tiles all belong to).
 
     A tile whose name the person typed keeps it. Of the others that have a device, the tiles of one device on a page
     show the entity's own name when any of them is cut (the part that tells them apart is the part cut), and a lone
-    tile that is cut does. Two tiles that would read alike keep their full names."""
+    tile that is cut does. Where own names would read alike, every tile of those devices keeps its full name. And the
+    own name is used only where the device's name stands on the screen: in the page's title, under the header
+    `title`; under any other header the full name stays."""
     found: dict[int, Entity] = {}
     for k, t in enumerate(page):
         typed = t.get("name") or t.get("node") or t.get("tile") in NO_ENTITY
@@ -1049,15 +1051,15 @@ def _own_names(
         t = page[k]
         return str(chosen.get(k) or t.get("name") or (ctx.entity(t["entity"]).name if t.get("entity") else "")).lower()
 
-    while True:  # two that read alike keep their full names (a full name is never the other's own: it ends the loop)
-        alike = {k for k in chosen if any(label(j) == label(k) for j in range(len(page)) if j != k)}
-        if not alike:
-            break
-        chosen = {k: v for k, v in chosen.items() if k not in alike}
+    while alike := {k for k in chosen if any(label(j) == label(k) for j in range(len(page)) if j != k)}:
+        apart = {found[k].device_id for k in alike}  # one rule per device: all its tiles use the full name
+        chosen = {k: v for k, v in chosen.items() if found[k].device_id not in apart}
     devices = {ctx.entity(t["entity"]).device_id if t.get("entity") else None for t in page}
-    device = found[next(iter(chosen))].device if chosen else None
     one = len(devices) == 1 and None not in devices and all(t.get("entity") for t in page)
-    return chosen, (device if one and not title and device else title)
+    device = found[next(iter(chosen))].device if chosen and one else None
+    shown = title or (device if header == "title" else None)
+    standing = {k: v for k, v in chosen.items() if shown and (found[k].device or "").lower() in shown.lower()}
+    return standing, shown if standing else title
 
 
 def _span(tile: Tile) -> int:
@@ -1433,6 +1435,7 @@ def compile_spec(
     style: str | None = None,
     mode: str | None = None,
     titled: bool = False,
+    given: list[str | None] | None = None,
 ) -> dict[str, Any]:
     """One page of a spec as a screen for `display`: document, bindings, state, actions, pages, tiles.
 
@@ -1466,7 +1469,8 @@ def compile_spec(
     walled = drawn == styles.GLASS and not display.paper  # e-paper has no backdrop
     budget = display.nodes - CHROME[header] - (styles.BACKDROP_NODES if walled else 0)
     room = base.room_mm
-    titles = [p.get("title") for p in _pages(spec)]
+    typed = [p.get("title") for p in _pages(spec)]
+    titles = list(given) if given else list(typed)  # `given`: a first pass's titles, the derived ones included
     # The `ha` library draws a tile only on a touch panel that announces what it needs (FMT-5).
     lib = ctx.library if ctx.library is not None and display.caps >= LIB_CAPS and display.touch else None
     components = COMPONENTS | ({LIB_PREFIX + k: c for k, c in lib.components.items()} if lib else {})
@@ -1516,7 +1520,7 @@ def compile_spec(
         if (
             made and not display.card
         ):  # a cut name shows as the entity's own, the device's once as the title  @req HA-211
-            chosen, titles[pi] = _own_names(p["tiles"], made, ctx, titles[pi])
+            chosen, titles[pi] = _own_names(p["tiles"], made, ctx, titles[pi], header)
             for k, name in chosen.items():
                 made[k] = build(k, name)
         for k, t in enumerate(p["tiles"]):
@@ -1564,8 +1568,9 @@ def compile_spec(
         built.append((titles[pi], tiles_, costs, kind))
 
     # A page was given a title (HA-211): the screen is compiled again, with its air in the grid (HA-212).
-    if header == "title" and not titled and any(titles):
-        return compile_spec(spec, display, ctx, theme, page, colours, design_page, style, mode, titled=True)
+    if given is None and header == "title" and any(titles) and (not titled or titles != typed):
+        # The second pass knows every page's title from the start, so a page tile names its page as the header does.
+        return compile_spec(spec, display, ctx, theme, page, colours, design_page, style, mode, True, list(titles))
 
     def paginate(room: float, budget: int) -> tuple[list[tuple[str | None, list[Tile], str]], dict[int, int]]:
         # Every glass pages by what it shows at once (a touch glass swipes), so the editor draws each screen. A

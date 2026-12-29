@@ -75,7 +75,7 @@ export function nativeApi(opts: Parameters<typeof mockApi>[0] = {}): Api {
       const laid = o?.preview && page != null ? c.layout.find((l) => l.page === page) : undefined;
       if (!laid) return c;
       const b = boardById(boards, board ?? design.board);
-      const g = gridFor(b, design.header);
+      const g = gridFor(b, design.header, undefined, false);
       const px = (m: Box) => ({ x: m.x * (b.w / g.wMm), y: m.y * (b.h / g.hMm), w: m.w * (b.w / g.wMm), h: m.h * (b.h / g.hMm) });
       const whole = px(tileBox(g, { col: 0, row: 0, span: g.columns, rows: g.rows }));
       // What the renderer lays out of marks.ts's overlay: the "+" cells in its grid.

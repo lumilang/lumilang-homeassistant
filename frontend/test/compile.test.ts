@@ -110,23 +110,43 @@ describe("a tile's name in the browser compiler (HA-211)", () => {
   const printer = ["sensor.printer_nozzle", "sensor.printer_bed", "sensor.printer_chamber", "fan.printer_part", "switch.printer_light"];
 
   it("shows the entity's own names where one device's tiles are cut, and the device's name as the page's title", () => {
-    const s = compileSpec({ pages: [{ tiles: printer.map((entity) => ({ entity })) }] }, glass, contextOf(info, states, registry));
+    const s = compileSpec({ header: "title", pages: [{ tiles: printer.map((entity) => ({ entity })) }] }, glass, contextOf(info, states, registry));
     expect(names(s.document)).toEqual(["Nozzle temperature", "Bed temperature", "Chamber temperature", "Part cooling fan", "Chamber light"]);
     expect(s.titles).toEqual(["Cellar workshop printer"]);
   });
 
-  it("keeps the full names without the registry, a typed name, and a typed title", () => {
+  it("keeps the full names without the registry, and a typed name; a typed title names the device only if it says it", () => {
     const plain = compileSpec({ pages: [{ tiles: printer.map((entity) => ({ entity })) }] }, glass, contextOf(info, states));
     expect(names(plain.document)[0]).toBe("Cellar workshop printer Nozzle temperature");
     expect(plain.titles).toEqual([null]);
-    const typed = compileSpec({ pages: [{ title: "Corner", tiles: [{ entity: printer[0], name: "Hot end" }, { entity: printer[1] }, { entity: printer[3] }] }] }, glass, contextOf(info, states, registry));
-    expect(names(typed.document)).toEqual(["Hot end", "Bed temperature", "Part cooling fan"]);
+    const tiles = [{ entity: printer[0], name: "Hot end" }, { entity: printer[1] }, { entity: printer[3] }];
+    const typed = compileSpec({ pages: [{ title: "Corner", tiles }] }, glass, contextOf(info, states, registry));
+    expect(names(typed.document)).toEqual(["Hot end", "Cellar workshop printer Bed temperature", "Cellar workshop printer Part cooling fan"]);
     expect(typed.titles).toEqual(["Corner"]);
+    const named = compileSpec({ pages: [{ title: "Cellar workshop printer", tiles }] }, glass, contextOf(info, states, registry));
+    expect(names(named.document)).toEqual(["Hot end", "Bed temperature", "Part cooling fan"]);
   });
 
-  it("keeps the full names of two devices whose own names read alike", () => {
+  it("keeps the full names of every tile of two devices whose own names read alike", () => {
     const s = compileSpec({ pages: [{ tiles: ["sensor.printer_bed", "sensor.oven_temperature", "sensor.printer_nozzle"].map((entity) => ({ entity })) }] }, glass, contextOf(info, states, registry));
-    expect(names(s.document)).toEqual(["Cellar workshop printer Bed temperature", "Oven Bed temperature", "Nozzle temperature"]);
+    expect(names(s.document)).toEqual(["Cellar workshop printer Bed temperature", "Oven Bed temperature", "Cellar workshop printer Nozzle temperature"]);
+  });
+
+  it("uses the short name only where the device's name stands on the screen: under the title header", () => {
+    for (const header of ["status", "none"]) {
+      const s = compileSpec({ header, pages: [{ tiles: printer.map((entity) => ({ entity })) }] }, glass, contextOf(info, states, registry));
+      expect(names(s.document)[0], header).toBe("Cellar workshop printer Nozzle temperature");
+      expect(s.titles, header).toEqual([null]);
+    }
+    const s = compileSpec({ header: "title", pages: [{ tiles: printer.map((entity) => ({ entity })) }] }, glass, contextOf(info, states, registry));
+    expect(names(s.document)[0]).toBe("Nozzle temperature");
+  });
+
+  it("names a page tile as the page's header does", () => {
+    const spec = { header: "title", pages: [{ tiles: [{ tile: "page", page: 2 }] }, { tiles: printer.map((entity) => ({ entity })) }] };
+    const s = compileSpec(spec, glass, contextOf(info, states, registry));
+    expect(names(s.document)).toContain("Cellar workshop printer");
+    expect(s.titles[1]).toBe("Cellar workshop printer");
   });
 
   it("a context is per registry: a device renamed in Home Assistant is read again", () => {
