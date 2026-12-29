@@ -409,7 +409,7 @@ def test_a_lamps_colour_is_the_themes_own_in_light_mode() -> None:
 
 
 async def test_quick_taps_on_a_cards_thermostat_make_one_call(home: HomeAssistant, hass_ws_client: Any) -> None:
-    """R-ha-defects (2): the card's + and - too: one call with the last value."""
+    """@req HA-181: the card's + and - too make one call with the last value."""
     looks = {"hvac_modes": ["heat", "off"], "min_temp": 7, "max_temp": 35, "supported_features": 1}
     home.states.async_set("climate.hall", "heat", {**looks, "friendly_name": "Hall", "temperature": 20})
     c, _doc, _state = await _opened(home, hass_ws_client, "heating", "climate.hall")

@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ## Unreleased
 
 ### Changed
+- A panel's last-heard time survives a restart of Home Assistant: the page no longer says *Nothing heard yet* for a panel heard minutes ago (HA-180).
+- Quick taps on a thermostat's + and - go to the device as one call with the last value, one at a time, on the panel and on the dashboard card (HA-181).
+- A name with a letter the panel's font lacks shows its plain letter (Łódź as Lódz, μg/m³ with the micro sign) instead of dropping it (HA-182).
+- The connect preview gives the digits of a drum or figure and a tile's note a sample too (HA-166).
 - What you design is now called a *design*: the sidebar entry and its page are *Designs*, and the strings follow in English and German. *Panel* is the hardware, *screen* its glass. Addresses, automations and the names of your designs stay (HA-165).
 - The *Panels* page is part of *Designs* (HA-162): panels waiting, added, not addable and not heard are under *Panels* there, with the listening time, version and *Diagnostics* at the foot. `/lumilang/panels` opens it.
 - The game on the *Design with AI (MCP)* page is now *Scarf Hare*: a tap jumps a snow hare over stumps, boulders and firs.

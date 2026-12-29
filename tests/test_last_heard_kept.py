@@ -1,4 +1,4 @@
-"""R-ha-defects (1): the time a panel was last heard from is kept over a restart of Home Assistant, and costs few writes."""
+"""@req HA-180: the last-heard time is kept over a restart and costs few writes."""
 
 from __future__ import annotations
 

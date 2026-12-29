@@ -455,7 +455,7 @@ def _folded(match: re.Match[str]) -> str:
     return "" if _NOT_FACE.fullmatch(base) else base
 
 
-def face(text: str) -> str:
+def face(text: str) -> str:  # @req HA-182
     """`text` as the text face can draw it: a letter it lacks as its plain form where there is one (ł as l), else
     without it (HA's `♥♥` would draw boxes)."""
     return _GAP_LEFT.sub("", _NOT_FACE.sub(_folded, text)).strip()

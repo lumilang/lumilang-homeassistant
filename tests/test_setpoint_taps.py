@@ -1,4 +1,4 @@
-"""R-ha-defects (2): several quick taps on a thermostat's + and - make one call with the last value, none is lost."""
+"""@req HA-181: quick taps on + and - make one call with the last value, none is lost."""
 
 from __future__ import annotations
 

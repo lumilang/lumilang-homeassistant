@@ -32,7 +32,7 @@ class _Held:
     stop: Callable[[], None]
 
 
-class Setpoints:
+class Setpoints:  # @req HA-181
     def __init__(self, hass: HomeAssistant) -> None:
         self._hass = hass
         self._held: dict[str, _Held] = {}  # by verb: the newest tap's call, waiting for the taps to stop

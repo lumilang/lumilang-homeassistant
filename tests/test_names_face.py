@@ -1,4 +1,4 @@
-"""R-ha-defects (4): a name with letters the panel's text face lacks keeps what the face can draw, not a hole."""
+"""@req HA-182: a name keeps the letters the text face can draw, not a hole."""
 
 from __future__ import annotations
 

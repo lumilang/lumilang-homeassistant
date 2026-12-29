@@ -65,7 +65,6 @@ from .calls import as_sequences
 from .const import (
     ALERT_LAYER,
     AWAY_AFTER,
-    SEEN_SAVE_EVERY,
     CONF_ANNOUNCE,
     CONF_DISPLAY,
     CONF_IDENTS,
@@ -97,6 +96,7 @@ from .const import (
     LEAD_FOR,
     PATCH_DEBOUNCE,
     REPORT_TIMEOUT,
+    SEEN_SAVE_EVERY,
     SLEEP_GRACE,
     SLEEP_GRACE_FACTOR,
     SLEEP_INTERVAL_MAX,
@@ -1258,9 +1258,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         # A release or a setpoint (#126): a value other than the entity's is a request, and may fail.
         value = leaf not in WAITED and asks_change(emit.get("value"), values.get(emit.get("from") or emit["v"]))
         waits = (
-            (
-                leaf in WAITED or value or data.get("entity_id", "").startswith("script.")
-            )  # a script's control runs it
+            (leaf in WAITED or value or data.get("entity_id", "").startswith("script."))  # a script's control runs it
             and "entity_id" in data
             and emit.get("from") != f"{tid}.sheet"  # the tap only opened its sheet (a lock's confirm): no call
             and busy_key(tid) in self._state
@@ -1679,7 +1677,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         await (self._store.async_save(data) if data else self._store.async_remove())
 
     @callback
-    def _save_data(self) -> dict[str, Any]:
+    def _save_data(self) -> dict[str, Any]:  # @req HA-180
         """What the store holds for this panel; also what the delayed save takes when its time comes."""
         self._seen_kept = False
         data = {**(self.screen or {}), **({"before_ai": self.before_ai} if self.before_ai is not None else {})}

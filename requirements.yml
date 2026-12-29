@@ -1060,6 +1060,30 @@ requirements:
     depends_on: [HA-80]
     text: requirements/HA-167.md
 
+  - id: HA-180
+    title: "A panel's last-heard time is kept over a restart of Home Assistant, written rarely"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-145]
+    text: requirements/HA-180.md
+
+  - id: HA-181
+    title: "A run of taps on a thermostat's + and - makes one call with the last value, never two in flight"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-145]
+    text: requirements/HA-181.md
+
+  - id: HA-182
+    title: "A name with letters the panel's text face lacks shows its plain letters, not a hole"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-145]
+    text: requirements/HA-182.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next
