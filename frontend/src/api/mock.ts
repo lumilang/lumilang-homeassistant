@@ -59,7 +59,7 @@ export function mockApi(opts: {
   const boards = opts.boards ?? FALLBACK_BOARDS;
   const panelSubs = new Set<(p: Panel[]) => void>();
   const designSubs = new Set<(d: Design[]) => void>();
-  let shared: HomeSettings = { ask: [], ai_url: "", agents: [], store_url: "", cloud_url: "https://cloud.example", studio: { allowed: false, domains: [], choices: ["light", "sensor"] }, assistant_links: 1, records: { sent: 2, undeleted: 0 } };
+  let shared: HomeSettings = { ask: [], ai_url: "", agents: [], store_url: "", cloud_url: "https://cloud.example", firmware_feed: true, studio: { allowed: false, domains: [], choices: ["light", "sensor"] }, assistant_links: 1, records: { sent: 2, undeleted: 0 } };
   let wake: PanelWake = { supported: true, sensors: [], delay: 2 };
   let look: PanelLook = { model: "auto", models: ["auto", "square480", "custom"], theme: "ha", themes: [{ value: "ha", label: null }, { value: "custom:mine", label: "Mine" }], look: "standard", looks: ["standard", "glass"], seed: null, optimise: true, shapes: ["rect", "round"], glass: { w: 480, h: 480, dpi: 170, nodes: 200, shape: "rect" } };
   const wait = <T>(v: T) => new Promise<T>((r) => setTimeout(() => r(v === undefined ? v : clone(v)), opts.delay ?? 0));

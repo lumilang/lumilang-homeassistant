@@ -858,6 +858,11 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if self._loaded and firmware.image_of(self.data) != self._managed_for:
             self.hass.async_create_task(self._async_send_managed(), eager_start=True)
 
+    async def async_firmware_changed(self) -> None:
+        """The firmware manifest changed: say again whether Home Assistant manages this panel's updates."""
+        self._managed_for = None
+        await self._async_send_managed()
+
     async def _async_send_managed(self) -> None:
         """The retained word that HA manages this panel's firmware, so it asks no store (firmware.py, OTA-24).
 

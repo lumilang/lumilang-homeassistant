@@ -857,6 +857,9 @@
     "firmware_none": {
       "message": "{panel}: no firmware update is offered: {why}."
     },
+    "firmware_download": {
+      "message": "{panel}: Home Assistant could not get the firmware: {why}. It keeps the firmware it runs."
+    },
     "firmware_no_url": {
       "message": "{panel}: Home Assistant has no address the panel can download the firmware from. Set one under Settings → System → Network."
     },

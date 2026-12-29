@@ -1819,6 +1819,11 @@
     "review": "machine",
     "by": "claude"
   },
+  "exceptions.firmware_download.message": {
+    "sha": "9993d1f563fc",
+    "review": "machine",
+    "by": "claude"
+  },
   "exceptions.firmware_no_url.message": {
     "sha": "22f0d2108d73",
     "review": "machine",

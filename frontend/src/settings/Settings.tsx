@@ -69,6 +69,9 @@ export function Settings() {
       {url("ai_url", "settings.ai", "settings.ai.help", "https://lumilang.ai/mcp/anonymous", <p class="fine">{t("settings.ai.agents", { agents: s.agents.join(", ") || "-" })}</p>)}
       {url("cloud_url", "settings.cloud", "settings.cloud.help", "https://cloud.example.ts.net")}
       {url("store_url", "settings.store", "settings.store.help", "https://store.example.ts.net")}
+      <Card title={t("settings.firmware")} help={t("settings.firmware.help")}>
+        <label class="row"><input type="checkbox" checked={s.firmware_feed} onChange={() => save({ firmware_feed: !s.firmware_feed })} />{t("settings.firmware.allow")}</label>
+      </Card>
       <Card title={t("settings.studio")} help={t("settings.studio.help")}>
         <label class="row"><input type="checkbox" checked={s.studio.allowed} onChange={() => save({ studio: { allowed: !s.studio.allowed, domains: s.studio.domains } })} />{t("settings.studio.allow")}</label>
         <div class="types" role="group" aria-label={t("settings.studio.types")}>

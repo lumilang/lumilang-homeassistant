@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+### Action required
+- Panel firmware updates through Home Assistant now work (HA-104). Until now no release carried firmware, so no panel was ever offered an update. Home Assistant now reads the signed manifest at `https://lumilang.ai/install/firmware/firmware.json` at start and once a day (switch off under *Designs → Settings → Panel firmware*) and fetches a panel's image only when you press *Install*. Panels told that Home Assistant manages their firmware stop looking for updates themselves, so press *Install* when an update shows, or switch the daily look off to leave them with their own store.
+
+### Changed
+- The update of a panel's firmware shows what changed and a link to it, says in its `note` why a panel has no offer (nothing fetched yet, no firmware for its chip, a panel on battery, another signing key, a newer build) and shows a failed download in words. The release job fails when the feed is unsigned or lacks an image, and a daily check does too.
+- Without internet, `python3 scripts/firmware_folder.py FOLDER` makes a folder to copy to `config/lumilang_firmware/`.
+
 ## 0.4.6 — 2026-12-29
 
 ### Changed

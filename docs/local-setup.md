@@ -13,6 +13,7 @@ you run an MQTT server of your own, you can connect a panel to that one by hand 
 |---|---|
 | Installing the integration (Marketplace, HACS or the zip) | the internet, once |
 | Flashing a panel with the install page | the internet, once: the page and the firmware come from the web |
+| Panel firmware updates through Home Assistant | the internet when Home Assistant looks for firmware (a signed file under 1 KB, once a day) and when you press *Install* (the image, 2.6 to 2.9 MB). Without internet, fill `config/lumilang_firmware/` by hand (below) |
 | The panel's very first start | nothing: without the internet it waits about 30 seconds for the clock, then makes its own key anyway. Firmware older than 2026-12-23 needs the internet once |
 | Everything after that: screens, taps, updates of what the panel shows | only your home network |
 
@@ -66,6 +67,21 @@ topics (`disp/<its id>/#`) if your server can limit it.
 - Tap a tile on the panel: the light (or switch) changes in Home Assistant. Change it in Home Assistant: the panel
   follows within a second.
 - *Designs → Panels → Diagnostics* lists `wslink: ws on` and the panel's id under `live`.
+
+## 5. Update a panel's firmware
+
+A panel with older firmware shows an update on its device in Home Assistant (*Firmware update*), with the new version
+and what changed. Press *Install*: Home Assistant fetches the image for the panel's chip from `lumilang.ai/install/firmware/`
+if it does not have it yet, hands it to the panel, shows the progress, and the panel restarts into it or goes back to the
+firmware it had. Home Assistant holds no key; the panel checks the signatures itself. A panel that is offline, one on battery
+that sleeps between wakes, a board the feed has no image for and a panel that already runs a newer build each say so in the
+update's `note` attribute, and a panel without an offer keeps following its own store.
+
+Without internet at the time you press: copy the signed `firmware.json` and the image files it names from
+`https://lumilang.ai/install/firmware/` to a folder on a computer with internet, run `python3 scripts/firmware_folder.py FOLDER`
+from this repository, and copy FOLDER to `config/lumilang_firmware/`. Home Assistant uses that folder as it is and never
+replaces it; delete its `bundle.json` to go back to the feed. To stop the daily look, switch off *Designs → Settings →
+Panel firmware*.
 
 ## When something goes wrong
 

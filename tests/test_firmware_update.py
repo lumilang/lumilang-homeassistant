@@ -1,5 +1,6 @@
 """A panel's firmware update entity against a fake panel: an install it takes, one it rolls back, one it refuses, the
-links that serve the bundle, and the retained word that HA manages the panel's firmware (OTA-24).
+links that serve the bundle, the retained word that HA manages the panel's firmware (OTA-24), and the feed at
+lumilang.ai/install/firmware/ the bundle comes from (HA-104).
 @req HA-104 @req OTA-24
 """
 
@@ -9,14 +10,14 @@ import asyncio
 import hashlib
 import json
 from pathlib import Path
-import sys
 from unittest.mock import AsyncMock
 
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.setup import async_setup_component
 import pytest
 
-from custom_components.lumilang import firmware
+from custom_components.lumilang import firmware, firmware_feed
+from custom_components.lumilang.const import CONF_FIRMWARE_FEED_OFF
 
 from .conftest import fire, published
 
@@ -31,32 +32,65 @@ def announce(announce) -> dict:
     return {**announce, "model": "esp32s3", "fw": OLD}
 
 
-@pytest.fixture
-def bundle_folder(tmp_path, monkeypatch):
-    """A bundle as firmware_pin.py fetches one: the signed manifest, its image, and their pins."""
-    manifest = (
+def signed(version: str = NEW, **more) -> bytes:
+    """A feed manifest as the install page publishes it: the JSON, then its signature line."""
+    return (
         json.dumps(
             {
-                "version": NEW,
+                "version": version,
                 "url": "panel-ota-esp32s3.bin",
                 "target": "esp32s3",
+                "notes": "built from 2222222",
                 "images": [
                     {"key": "release", "digest": RELEASE_KEY, "url": "panel-ota-esp32s3.bin"},
                     {"key": "dev", "digest": DEV_KEY, "url": "panel-ota-esp32s3-dev.bin"},
                 ],
                 "chips": {"esp32p4": {"version": "9.9.9", "url": "panel-ota-esp32p4.bin"}},
+                **more,
             },
             separators=(",", ":"),
         )
         + "\nsig 00ff\n"
-    )
-    files = {"firmware.json": manifest.encode(), "panel-ota-esp32s3.bin": IMAGE}
+    ).encode()
+
+
+def names(folder: Path) -> list[str]:
+    return sorted(p.name for p in folder.iterdir()) if folder.exists() else []
+
+
+def fill(folder: Path, files: dict[str, bytes], origin: str) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
     for name, data in files.items():
-        (tmp_path / name).write_bytes(data)
+        (folder / name).write_bytes(data)
     pins = {name: {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data)} for name, data in files.items()}
-    (tmp_path / "bundle.json").write_text(json.dumps({"origin": "https://example.invalid/", "files": pins}))
-    monkeypatch.setattr(firmware, "FOLDER", tmp_path)
-    return tmp_path
+    (folder / "bundle.json").write_text(json.dumps({"origin": origin, "files": pins}))
+
+
+@pytest.fixture
+def bundle_folder(hass):
+    """A bundle a person filled by hand: the signed manifest, its image, and their pins. The feed never replaces it."""
+    folder = Path(hass.config.path(firmware.FOLDER_NAME))
+    fill(folder, {"firmware.json": signed(), "panel-ota-esp32s3.bin": IMAGE}, "https://example.invalid/")
+    return folder
+
+
+@pytest.fixture
+def feed(hass, monkeypatch):
+    """The feed's files by name; a name not in it answers 404. `calls` lists what was asked."""
+    site: dict[str, bytes] = {"firmware.json": signed(), "panel-ota-esp32s3.bin": IMAGE}
+    calls: list[str] = []
+
+    async def get(_hass, name, limit):
+        calls.append(name)
+        if name not in site:
+            raise firmware_feed.FeedError(f"{firmware_feed.FEED}{name} answered 404")
+        if len(site[name]) > limit:
+            raise firmware_feed.FeedError(f"{name} is larger than any real one")
+        return site[name]
+
+    monkeypatch.setattr(firmware, "_get", get)
+    site["calls"] = calls  # type: ignore[assignment]
+    return site
 
 
 @pytest.fixture
@@ -190,18 +224,18 @@ async def test_a_bundle_that_differs_from_its_pin_offers_nothing(hass, mqtt_mock
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    assert hass.states.get(ENTITY) is None
+    assert hass.states.get(ENTITY).attributes["latest_version"] is None
+    assert "does not match its pin" in hass.states.get(ENTITY).attributes["note"]
 
 
-async def test_a_copy_without_firmware_has_no_update_entity_and_leaves_the_panel_its_store(
-    hass, mqtt_mock, entry, tmp_path, monkeypatch, caplog
-):
-    monkeypatch.setattr(firmware, "FOLDER", tmp_path)
+async def test_before_the_feed_was_read_a_panel_has_no_offer_and_keeps_its_store(hass, mqtt_mock, entry, caplog):
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     fire(hass, "up/health", health(OLD))
     await hass.async_block_till_done()
-    assert hass.states.get(ENTITY) is None
+    state = hass.states.get(ENTITY)
+    assert state.attributes["latest_version"] is None
+    assert "has not fetched the panel firmware yet" in state.attributes["note"]
     assert published(mqtt_mock, "dn/update") == [("", True)]
     assert "firmware updates are off" not in caplog.text
 
@@ -267,34 +301,207 @@ async def test_the_server_says_it_manages_only_a_panel_whose_chip_it_carries(has
 
 
 @pytest.fixture
-def pin_script(monkeypatch, tmp_path):
-    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "scripts"))
-    sys.modules.pop("firmware_pin", None)
-    import firmware_pin
-
-    monkeypatch.setattr(firmware_pin, "PIN", tmp_path / "pin.json")
-    return firmware_pin
-
-
-def test_a_pin_outlives_the_sites_next_publish(pin_script, monkeypatch, tmp_path, bundle_folder):
-    """The site keeps only its newest files: the pin names a release of this repository, never the site."""
-    site = {f"https://site.invalid/{p.name}": p.read_bytes() for p in bundle_folder.iterdir()}
-    site["https://site.invalid/panel-ota-esp32p4.bin"] = IMAGE
-    monkeypatch.setattr(pin_script, "download", site.__getitem__)
-    pin_script.update(tmp_path / "files", "https://site.invalid")
-    pin = json.loads(pin_script.PIN.read_text())
-    assert pin["origin"].startswith(pin_script.RELEASES) and pin["version"] == NEW
-
-    release = {pin["origin"] + p.name: p.read_bytes() for p in (tmp_path / "files").iterdir()}
-    monkeypatch.setattr(pin_script, "download", release.__getitem__)
-    pin_script.fetch(tmp_path / "shipped")
-    assert firmware.read_bundle(tmp_path / "shipped").versions == {"esp32s3": NEW, "esp32p4": "9.9.9"}
-
-    pin_script.PIN.write_text(json.dumps({**pin, "origin": "https://site.invalid/"}))
-    with pytest.raises(SystemExit, match="may drop these files"):
-        pin_script.fetch(tmp_path / "refused")
+async def bare_panel(hass, mqtt_mock, entry):
+    """A panel with older firmware and no firmware folder at all: the state of a new installation."""
+    await hass.config.async_update(internal_url="http://192.0.2.10:8123")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    fire(hass, "up/status", "online")
+    fire(hass, "up/health", {"version": OLD, "ota_key": RELEASE_KEY})
+    await hass.async_block_till_done()
+    return entry
 
 
-def test_a_release_without_a_pin_ships_no_firmware(pin_script, tmp_path):
-    assert pin_script.fetch(tmp_path / "shipped") == 0
-    assert not (tmp_path / "shipped").exists()
+async def test_a_new_installation_reads_the_feed_and_offers_the_panel_an_update(hass, mqtt_mock, bare_panel, feed):
+    assert hass.states.get(ENTITY).attributes["latest_version"] is None
+    assert await firmware.async_refresh(hass) is True
+    await hass.async_block_till_done()
+    state = hass.states.get(ENTITY)
+    assert state.state == "on" and state.attributes["latest_version"] == NEW
+    assert state.attributes["release_summary"] == "built from 2222222"
+    assert ("managed", True) in published(mqtt_mock, "dn/update"), "it now manages the panel's firmware"
+    assert feed["calls"] == ["firmware.json"], "only the manifest came: no image until a person presses install"
+    assert await firmware.async_refresh(hass) is False, "the same manifest changes nothing"
+
+
+async def test_pressing_install_fetches_the_image_of_the_panels_chip_and_serves_it(
+    hass, mqtt_mock, bare_panel, feed, hass_client_no_auth
+):
+    await firmware.async_refresh(hass)
+    await hass.async_block_till_done()
+    task, offer = await start_install(hass, mqtt_mock)
+    assert feed["calls"] == ["firmware.json", "panel-ota-esp32s3.bin"], "the esp32p4 image was not fetched"
+    client = await hass_client_no_auth()
+    path = offer.removeprefix("http://192.0.2.10:8123")
+    image = await client.get(path.replace("firmware.json", "panel-ota-esp32s3.bin"))
+    assert image.status == 200 and await image.read() == IMAGE
+    fire(hass, "up/health", health(NEW))
+    await asyncio.wait_for(task, 5)
+    folder = Path(hass.config.path(firmware.FOLDER_NAME))
+    assert names(folder) == ["bundle.json", "firmware.json", "panel-ota-esp32s3.bin"]
+    assert json.loads((folder / "bundle.json").read_text())["origin"] == firmware_feed.FEED
+    assert firmware.read_bundle(folder).versions == {"esp32s3": NEW, "esp32p4": "9.9.9"}
+
+
+async def test_an_image_the_feed_does_not_have_is_an_error_in_words_and_offers_nothing(
+    hass, mqtt_mock, bare_panel, feed
+):
+    await firmware.async_refresh(hass)
+    del feed["panel-ota-esp32s3.bin"]
+    with pytest.raises(
+        HomeAssistantError, match=r"could not get the firmware: .*answered 404.*keeps the firmware it runs"
+    ):
+        await hass.services.async_call("update", "install", {"entity_id": ENTITY}, blocking=True)
+    assert not [1 for _p, retain in published(mqtt_mock, "dn/update") if not retain], "no offer was made"
+
+
+@pytest.mark.parametrize(
+    ("image", "why"),
+    [(b"MZ" + bytes(100), "is not a panel image"), (bytes(9 * 1024 * 1024), "larger than any real one")],
+    ids=["not an image", "too large"],
+)
+async def test_a_file_that_is_no_panel_image_is_never_stored(hass, mqtt_mock, bare_panel, feed, image, why):
+    await firmware.async_refresh(hass)
+    feed["panel-ota-esp32s3.bin"] = image
+    with pytest.raises(HomeAssistantError, match=why):
+        await hass.services.async_call("update", "install", {"entity_id": ENTITY}, blocking=True)
+    assert "panel-ota-esp32s3.bin" not in names(Path(hass.config.path(firmware.FOLDER_NAME)))
+
+
+async def test_an_unsigned_manifest_is_not_kept(hass, mqtt_mock, bare_panel, feed):
+    feed["firmware.json"] = signed().partition(b"\nsig ")[0]
+    with pytest.raises(firmware_feed.FeedError, match="no signature"):
+        await firmware.async_refresh(hass)
+    assert names(Path(hass.config.path(firmware.FOLDER_NAME))) == []
+
+
+async def test_a_new_manifest_drops_the_old_images_so_none_is_served_under_the_wrong_version(
+    hass, mqtt_mock, bare_panel, feed
+):
+    await firmware.async_refresh(hass)
+    await firmware.async_fetch_images(hass, "esp32s3")
+    feed["firmware.json"] = signed("0.1.4+dddddddd.4444444")
+    assert await firmware.async_refresh(hass) is True
+    folder = Path(hass.config.path(firmware.FOLDER_NAME))
+    assert names(folder) == ["bundle.json", "firmware.json"]
+    assert (await firmware.async_bundle(hass)).versions["esp32s3"] == "0.1.4+dddddddd.4444444"
+
+
+async def test_a_folder_a_person_filled_is_never_replaced_by_the_feed(hass, mqtt_mock, bundle_folder, feed):
+    assert await firmware.async_refresh(hass) is False
+    assert feed["calls"] == []
+    assert (bundle_folder / "firmware.json").read_bytes() == signed()
+
+
+async def test_a_folder_without_the_image_names_what_is_missing_and_fetches_nothing(
+    hass, mqtt_mock, bundle_folder, feed, bare_panel
+):
+    (bundle_folder / "panel-ota-esp32s3.bin").unlink()
+    fill(bundle_folder, {"firmware.json": signed()}, "https://example.invalid/")
+    await firmware.async_bundle(hass)
+    with pytest.raises(HomeAssistantError, match=r"panel-ota-esp32s3\.bin is missing from the folder"):
+        await hass.services.async_call("update", "install", {"entity_id": ENTITY}, blocking=True)
+    assert feed["calls"] == []
+
+
+async def test_the_daily_look_runs_at_start_unless_a_person_switched_it_off(hass, mqtt_mock, entry, feed, monkeypatch):
+    monkeypatch.setattr(firmware, "CHECK_FEED", True)
+    from custom_components.lumilang.ai import SETTINGS
+
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    for _ in range(100):  # a background task: block_till_done does not wait for it
+        if feed["calls"]:
+            break
+        await asyncio.sleep(0.02)
+    assert feed["calls"] == ["firmware.json"], "a new installation looks once at start"
+
+    await hass.data[SETTINGS].async_set(**{CONF_FIRMWARE_FEED_OFF: True})
+    feed["calls"].clear()
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    async_fire_time_changed(hass, dt_util.utcnow() + firmware.CHECK_EVERY + timedelta(minutes=1))
+    await hass.async_block_till_done()
+    assert feed["calls"] == [], "switched off: no call"
+
+
+async def test_check_for_updates_looks_at_the_feed_even_when_the_daily_look_is_off(hass, mqtt_mock, bare_panel, feed):
+    from custom_components.lumilang.ai import SETTINGS
+
+    assert await async_setup_component(hass, "homeassistant", {})
+    await hass.data[SETTINGS].async_set(**{CONF_FIRMWARE_FEED_OFF: True})
+    await hass.services.async_call("homeassistant", "update_entity", {"entity_id": ENTITY}, blocking=True)
+    assert hass.states.get(ENTITY).attributes["latest_version"] == NEW
+
+
+@pytest.mark.parametrize(
+    ("change", "words"),
+    [
+        ({"model": "esp32c3"}, "no firmware for its chip (esp32c3)"),
+        ({"power": {"interval_s": 600}}, "sleeps between wakes"),
+    ],
+    ids=["a chip with no image", "a panel on battery"],
+)
+async def test_a_panel_without_an_offer_is_told_why_in_plain_words(
+    hass, mqtt_mock, bundle_folder, entry, change, words
+):
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    if "model" in change:
+        fire(hass, "up/announce", {**entry.data["announce"], **change})
+    else:
+        fire(hass, "up/power", change["power"])
+    fire(hass, "up/health", health(OLD))
+    await hass.async_block_till_done()
+    state = hass.states.get(ENTITY)
+    assert state.attributes["latest_version"] is None and words in state.attributes["note"]
+    with pytest.raises(HomeAssistantError, match="No update available"):  # Home Assistant itself refuses the press
+        await hass.services.async_call("update", "install", {"entity_id": ENTITY}, blocking=True)
+
+
+async def test_a_panel_that_runs_a_newer_build_than_the_feed_is_not_offered_the_older(hass, mqtt_mock, panel):
+    fire(hass, "up/health", health("0.2.0+eeeeeeee.5555555"))
+    await hass.async_block_till_done()
+    state = hass.states.get(ENTITY)
+    assert state.state == "off" and "newer build" in state.attributes["note"]
+
+
+async def test_the_feed_is_read_over_https_with_a_cap_and_its_failures_are_words(hass, aioclient_mock):
+    url = firmware_feed.FEED + "firmware.json"
+    aioclient_mock.get(url, content=signed())
+    assert await firmware._get(hass, "firmware.json", firmware_feed.MAX_MANIFEST) == signed()
+    aioclient_mock.get(firmware_feed.FEED + "gone.bin", status=404)
+    with pytest.raises(firmware_feed.FeedError, match="answered 404"):
+        await firmware._get(hass, "gone.bin", 10)
+    aioclient_mock.get(firmware_feed.FEED + "big.bin", content=bytes(100_000))
+    with pytest.raises(firmware_feed.FeedError, match="larger than any real one"):
+        await firmware._get(hass, "big.bin", 1000)
+    aioclient_mock.get(firmware_feed.FEED + "down.bin", exc=TimeoutError())
+    with pytest.raises(firmware_feed.FeedError, match="could not reach"):
+        await firmware._get(hass, "down.bin", 1000)
+
+
+def test_the_feed_module_reads_a_manifest_without_home_assistant():
+    manifest = firmware_feed.manifest_json(signed())
+    found = firmware_feed.offers(manifest)
+    assert found["esp32s3"].files == ("panel-ota-esp32s3.bin",)
+    assert found["esp32s3"].digests == {RELEASE_KEY}, "a development image is not offered"
+    assert found["esp32p4"].digests is None and found["esp32p4"].version == "9.9.9"
+    bad = {"target": "esp32s3", "version": "1", "url": "../etc/passwd"}
+    assert firmware_feed.offers(bad) == {}, "only a plain file beside the manifest"
+
+
+async def test_the_daily_look_is_a_setting_that_is_on_until_a_person_switches_it_off(hass, mqtt_mock, panel_ws):
+    from custom_components.lumilang.ai import SETTINGS
+
+    assert (await panel_ws("settings/get"))["result"]["firmware_feed"] is True
+    assert (await panel_ws("settings/set", firmware_feed=False))["result"]["firmware_feed"] is False
+    assert hass.data[SETTINGS].data[CONF_FIRMWARE_FEED_OFF] is True
+    assert (await panel_ws("settings/set", firmware_feed=True))["result"]["firmware_feed"] is True
+    assert CONF_FIRMWARE_FEED_OFF not in hass.data[SETTINGS].data

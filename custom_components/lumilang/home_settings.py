@@ -21,6 +21,7 @@ from .const import (
     CONF_ASK,
     CONF_CLOUD,
     CONF_DISPLAY,
+    CONF_FIRMWARE_FEED_OFF,
     CONF_LOOK,
     CONF_LUMILANG_MCP,
     CONF_OPTIMISE,
@@ -47,6 +48,7 @@ def _settings(hass: HomeAssistant) -> dict[str, Any]:
         "agents": agents_with_api(hass),
         "store_url": data.get(CONF_STORE) or "",
         "cloud_url": data.get(CONF_CLOUD) or "",
+        "firmware_feed": not data.get(CONF_FIRMWARE_FEED_OFF),  # the daily look at lumilang.ai for panel firmware
         "studio": {
             "allowed": studio.data["allowed"],
             "domains": (studio.data["consent"] or {}).get("domains", []),
@@ -71,6 +73,7 @@ async def ws_get(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         vol.Optional("ai_url"): URL,
         vol.Optional("store_url"): URL,
         vol.Optional("cloud_url"): URL,
+        vol.Optional("firmware_feed"): bool,
         vol.Optional("studio"): {vol.Required("allowed"): bool, vol.Required("domains"): [str]},
     }
 )
@@ -88,6 +91,8 @@ async def ws_set(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     for key, conf in (("ai_url", CONF_LUMILANG_MCP), ("store_url", CONF_STORE)):
         if key in msg:
             changes[conf] = (msg[key] or "").strip() or None
+    if "firmware_feed" in msg:
+        changes[CONF_FIRMWARE_FEED_OFF] = not msg["firmware_feed"]
     if "ask" in msg:
         changes[CONF_ASK] = asking.marks(hass, msg["ask"])
     if changes:

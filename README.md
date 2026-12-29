@@ -116,15 +116,20 @@ A tap on a panel acts at once: there is no list of allowed devices. What opens t
 
 ## What goes to the internet
 
-Nothing, until you choose it. With no account linked and no address set, the integration dials no LumiLang server;
-panels talk to Home Assistant, or to the broker you picked, on your home network. These are the ways out, each one yours to switch on:
+One thing goes out on its own, and you can switch it off: the daily look at the panel firmware feed (last item). Otherwise, with no account linked and no address set,
+the integration dials no LumiLang server; panels talk to Home Assistant, or to the broker you picked, on your home network. These are the ways out:
 - *Link a LumiLang account* (optional) contacts the account service at `https://lumilang.ai` once you submit its form,
   and then uses that account for the store, for sharing, for the assistant link and for recognising a board.
 - A store address, an assistant-link address, an AI-connection address (MCP) or an Identify address (YAML) that you type is dialled; left empty, the integration keeps its built-in
   list of designs and makes no connection. The assistant link is described in [docs/ai.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md).
 - Your own AI agent, if you add one, is the Home Assistant conversation agent you already chose, with its own terms.
-- Installing a board uses the page [lumilang.ai/install](https://lumilang.ai/install/) in your browser; the panel's
-  software comes inside this integration's download.
+- Installing a board uses the page [lumilang.ai/install](https://lumilang.ai/install/) in your browser.
+- *Panel firmware* (on by default): Home Assistant reads `https://lumilang.ai/install/firmware/firmware.json` (a signed file under 1 KB) at
+  start and once a day to tell you that a panel has newer firmware, and downloads the image for a panel's chip (2.6 to 2.9 MB)
+  only when you press *Install* on its update. It sends nothing about you or your home. Switch the daily look off under
+  *Designs → Settings → Panel firmware*; *Check for updates* then still looks when you ask. Without internet, put the
+  files in `config/lumilang_firmware/` yourself ([docs/local-setup.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/local-setup.md)).
+  The panel checks the signatures itself: Home Assistant holds no key.
 
 ## Read more
 

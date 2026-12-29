@@ -272,11 +272,12 @@ export interface HomeSettings {
   agents: string[];
   store_url: string;
   cloud_url: string;
+  firmware_feed: boolean;
   studio: { allowed: boolean; domains: string[]; choices: string[] };
   assistant_links: number;
   records: { sent: number; undeleted: number };
 }
-export type SettingsChanges = Partial<Pick<HomeSettings, "ask" | "ai_url" | "store_url" | "cloud_url">> & { studio?: { allowed: boolean; domains: string[] } };
+export type SettingsChanges = Partial<Pick<HomeSettings, "ask" | "ai_url" | "store_url" | "cloud_url" | "firmware_feed">> & { studio?: { allowed: boolean; domains: string[] } };
 
 export interface PanelGlass { w: number; h: number; dpi: number; nodes: number; shape: string }
 export interface PanelLookInput { model: string; theme: string; look: string; seed: string | null; optimise: boolean; glass?: PanelGlass }

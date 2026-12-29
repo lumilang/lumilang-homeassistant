@@ -1,15 +1,17 @@
-"""A panel's firmware as Home Assistant's update entity: the image the integration ships for its chip, installed on a
+"""A panel's firmware as Home Assistant's update entity: the image the feed offers for its chip, installed on a
 press (firmware.py). It never installs unasked: `auto_update` stays False, the update entity's default.
 @req OTA-24 @req HA-104
 """
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from homeassistant.components.update import UpdateDeviceClass, UpdateEntity, UpdateEntityFeature
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import LumiLangConfigEntry, firmware
@@ -17,6 +19,7 @@ from .const import CONF_TRANSPORT, TRANSPORT_VIRTUAL
 from .control import ensure_online
 from .entity import PanelEntity
 
+_LOGGER = logging.getLogger(__name__)
 PARALLEL_UPDATES = 1
 NOTES = "https://github.com/lumilang/lumilang-firmware/commit/"
 
@@ -27,8 +30,7 @@ async def async_setup_entry(
     if entry.data.get(CONF_TRANSPORT) == TRANSPORT_VIRTUAL:  # a browser tab runs no firmware
         return
     bundle = await firmware.async_bundle(hass)
-    if bundle.versions:  # a copy that ships no firmware has nothing to say about updates
-        async_add_entities([FirmwareUpdate(entry.runtime_data, "firmware", bundle)])
+    async_add_entities([FirmwareUpdate(entry.runtime_data, "firmware", bundle)])
 
 
 class FirmwareUpdate(PanelEntity, UpdateEntity):
@@ -41,6 +43,38 @@ class FirmwareUpdate(PanelEntity, UpdateEntity):
     def __init__(self, panel: Any, key: str, bundle: firmware.Bundle) -> None:
         super().__init__(panel, key)
         self.bundle = bundle
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(async_dispatcher_connect(self.hass, firmware.SIGNAL, self._feed_changed))
+
+    @callback
+    def _feed_changed(self) -> None:
+        self.async_write_ha_state()
+        self.hass.async_create_task(self.coordinator.async_firmware_changed())
+
+    async def async_update(self) -> None:
+        """Home Assistant's "check for updates": look at the feed now, switched off or not."""
+        try:
+            await firmware.async_refresh(self.hass)
+        except firmware.FeedError as err:
+            _LOGGER.warning("Panel firmware: the feed at %s says nothing usable: %s", firmware.FEED, err)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Why there is no offer, or that the panel runs more than the feed has, in plain words."""
+        data = self.coordinator.data
+        if (why := self.bundle.why_none(data)) is not None:
+            return {"note": f"No update is offered: {why}."}
+        installed, latest = self.installed_version, self.latest_version
+        if installed and latest and not self.version_is_newer(latest, installed) and installed != latest:
+            return {"note": "This panel runs a newer build than the feed offers; nothing to install."}
+        return {}
+
+    @property
+    def release_summary(self) -> str | None:
+        """What changed, in the manifest's words (a commit of the firmware)."""
+        return self.bundle.notes[:255] or None if self.latest_version else None
 
     @property
     def installed_version(self) -> str | None:

@@ -857,6 +857,9 @@
     "firmware_none": {
       "message": "{panel}: Es wird kein Firmware-Update angeboten: {why}."
     },
+    "firmware_download": {
+      "message": "{panel}: Home Assistant konnte die Firmware nicht laden: {why}. Die laufende Firmware bleibt."
+    },
     "firmware_no_url": {
       "message": "{panel}: Home Assistant hat keine Adresse, von der das Panel die Firmware laden kann. Lege eine unter Einstellungen → System → Netzwerk fest."
     },

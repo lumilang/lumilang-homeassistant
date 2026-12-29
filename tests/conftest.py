@@ -215,3 +215,9 @@ def panel_ws(hass, hass_ws_client):
 def instant_setpoints(monkeypatch):
     """A setpoint's call goes on the next tick, not after the quiet that gathers a run of taps."""
     monkeypatch.setattr("custom_components.lumilang.setpoints.SETPOINT_QUIET", 0.0)
+
+
+@pytest.fixture(autouse=True)
+def no_firmware_feed(monkeypatch):
+    """No test reaches lumilang.ai: the daily look at the firmware feed is off unless a test turns it on."""
+    monkeypatch.setattr("custom_components.lumilang.firmware.CHECK_FEED", False)

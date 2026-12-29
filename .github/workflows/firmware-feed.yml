@@ -1,0 +1,23 @@
+name: firmware feed
+# @req HA-104
+# The panel firmware Home Assistant offers comes from lumilang.ai/install/firmware/, read by the integration itself and
+# not shipped in the zip. Nothing in a release would show that the feed moved or went unsigned, so this reads it daily with
+# the integration's own parser and goes red when it is not signed or lacks an image for a chip (scripts/firmware_feed_check.py).
+# The release workflow runs the same check before it builds the zip.
+on:
+  schedule:
+    - cron: "41 5 * * *"
+  pull_request:
+    paths: [".github/workflows/firmware-feed.yml", "scripts/firmware_feed_check.py", "custom_components/lumilang/firmware_feed.py"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - run: python3 scripts/firmware_feed_check.py

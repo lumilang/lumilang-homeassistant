@@ -13,6 +13,7 @@ Panels. Betreibst du einen eigenen MQTT-Server, kannst du ein Panel stattdessen 
 |---|---|
 | Die Integration installieren (Marketplace, HACS oder das Zip) | das Internet, einmal |
 | Ein Panel mit der Installationsseite flashen | das Internet, einmal: Seite und Firmware kommen aus dem Netz |
+| Firmware-Updates der Panels über Home Assistant | das Internet, wenn Home Assistant nach Firmware sieht (eine signierte Datei unter 1 KB, einmal am Tag) und wenn du auf *Installieren* drückst (das Abbild, 2,6 bis 2,9 MB). Ohne Internet füllst du `config/lumilang_firmware/` von Hand (unten) |
 | Der allererste Start des Panels | nichts: ohne Internet wartet es etwa 30 Sekunden auf die Uhr und erzeugt dann trotzdem seinen eigenen Schlüssel. Firmware vor dem 23.12.2026 braucht einmal das Internet |
 | Alles danach: Bildschirme, Tippen, Änderungen an der Anzeige | nur dein Heimnetz |
 
@@ -82,6 +83,22 @@ das kann.
 - Tippe auf dem Panel auf eine Kachel: Das Licht (oder der Schalter) ändert sich in Home Assistant. Ändere es in Home
   Assistant: Das Panel folgt innerhalb einer Sekunde.
 - *Designs → Panels → Diagnose* nennt `wslink: ws on` und die Kennung des Panels unter `live`.
+
+## 5. Die Firmware eines Panels aktualisieren
+
+Ein Panel mit älterer Firmware zeigt am Gerät in Home Assistant ein Update (*Firmware-Update*) mit der neuen Version und dem,
+was sich geändert hat. Drücke *Installieren*: Home Assistant lädt das Abbild für den Chip des Panels von
+`lumilang.ai/install/firmware/`, falls es es noch nicht hat, gibt es dem Panel, zeigt den Fortschritt, und das Panel startet
+damit neu oder kehrt zur bisherigen Firmware zurück. Home Assistant hat keinen Schlüssel; das Panel prüft die Signaturen selbst.
+Ein Panel, das offline ist, eines mit Akku, das zwischen den Wachphasen schläft, ein Board ohne Abbild im Angebot und ein
+Panel, das schon einen neueren Stand hat, sagen das im Attribut `note` des Updates; ein Panel ohne Angebot folgt weiter seinem
+eigenen Store.
+
+Ohne Internet beim Drücken: Kopiere die signierte `firmware.json` und die Abbild-Dateien, die sie nennt, von
+`https://lumilang.ai/install/firmware/` auf einem Rechner mit Internet in einen Ordner, führe in diesem Repository
+`python3 scripts/firmware_folder.py ORDNER` aus und kopiere ORDNER nach `config/lumilang_firmware/`. Home Assistant nimmt
+diesen Ordner, wie er ist, und ersetzt ihn nie; lösche seine `bundle.json`, um wieder das Netz zu nutzen. Den täglichen Blick
+schaltest du unter *Designs → Einstellungen → Panel-Firmware* aus.
 
 ## Wenn etwas nicht klappt
 

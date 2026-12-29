@@ -665,7 +665,7 @@ requirements:
     text: requirements/HA-103.md
 
   - id: HA-104
-    title: "The integration ships panel firmware, and each panel's update entity installs it from Home Assistant"
+    title: "A panel with older firmware shows an update in Home Assistant, which fetches the signed firmware from lumilang.ai and installs it on a press"
     status: next
     kind: capability
     projects: [ha]

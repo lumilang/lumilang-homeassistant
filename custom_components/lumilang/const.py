@@ -96,6 +96,9 @@ CONF_WAKE_SENSORS: Final = "wake_sensors"  # presence or motion sensors that kee
 CONF_WAKE_DELAY: Final = "wake_off_delay"  # minutes the screen stays lit after the last of them stops
 CONF_ASK: Final = "ask_every_time"  # the entities a person marked so (asking.py): registry ids, or ids without one
 CONF_STORE: Final = "store_url"  # a LumiLang store the picker reads (HA-30); empty keeps the pinned list
+CONF_FIRMWARE_FEED_OFF: Final = (
+    "firmware_feed_off"  # True: no daily look at lumilang.ai/install/firmware/ (firmware.py)
+)
 CONF_CLOUD: Final = "cloud_url"  # the cloud an assistant link goes through (HA-80); empty: no link, no connection
 # The address the account link's form starts with. Nothing is dialled at it until a person submits the form.
 DEFAULT_CLOUD_URL: Final = "https://lumilang.ai"
