@@ -29,6 +29,7 @@ jobs:
         with:
           python-version: "3.13"
           requirements: harness/requirements.txt
+      - uses: ./.github/actions/frontend-build  # displays.js and editor.js are built, not committed
       - run: scripts/e2e.sh ${{ matrix.ha }} -- -s
         env:
           E2E_BACKEND: compose

@@ -2,6 +2,11 @@
 
 [Back to the README](../README.md)
 
+The Designs page (`custom_components/lumilang/frontend/displays.js`) and the code editor (`editor.js`) are built from
+`frontend/`, not committed: run `scripts/build_frontend.sh` once in a checkout (Node 20 or newer) and again after a change
+under `frontend/`; CI and the release workflow build them the same way. A folder copied from git without them still loads
+and logs that the Designs page is missing; `pytest` needs them (tests/test_frontend.py serves them).
+
 ```sh
 uv venv -p 3.14 && uv pip install -r tests/requirements/ha-2026.9.txt ruff==0.16.9
 pytest && ruff check . && ruff format --check .

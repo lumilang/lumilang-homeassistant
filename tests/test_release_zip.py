@@ -50,6 +50,24 @@ def test_every_file_goes_in_unchanged_the_vendored_renderer_and_library_too(tmp_
                 assert zipped == tree, name
 
 
+def test_a_tree_without_the_built_page_is_refused(tmp_path):
+    """displays.js and editor.js come from `scripts/build_frontend.sh`, not git: a zip of a tree that lacks them is no release."""
+    tree = tmp_path / "tree"
+    (tree / "scripts").mkdir(parents=True)
+    (tree / "custom_components/lumilang/frontend").mkdir(parents=True)
+    shutil.copy(SCRIPT, tree / "scripts" / SCRIPT.name)
+    (tree / "custom_components/lumilang/manifest.json").write_text(json.dumps({"version": "9.9.9"}))
+    (tree / "custom_components/lumilang/frontend/editor.js").write_text("// built")
+    for name in ("LICENSE", "NOTICE"):
+        (tree / name).write_text(name)
+    env = {"GITHUB_SHA": "0" * 40, "GITHUB_REF_NAME": "x", "PATH": "/usr/bin:/bin"}
+    run = lambda: subprocess.run([sys.executable, str(tree / "scripts" / SCRIPT.name), str(tmp_path / "x.zip")], capture_output=True, text=True, env=env)  # noqa: E731
+    refused = run()
+    assert refused.returncode != 0 and "frontend/displays.js is not built" in refused.stderr and "build_frontend.sh" in refused.stderr
+    (tree / "custom_components/lumilang/frontend/displays.js").write_text("// built")
+    assert run().returncode == 0
+
+
 def test_a_tag_that_is_not_the_manifest_version_is_refused(tmp_path):
     run = build(tmp_path / "x.zip", "--tag", "v0.0.0-not-this")
     assert run.returncode != 0 and f"v{VERSION}" in run.stderr and not (tmp_path / "x.zip").exists()

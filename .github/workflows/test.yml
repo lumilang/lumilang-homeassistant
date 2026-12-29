@@ -23,6 +23,8 @@ jobs:
     name: pytest (HA ${{ matrix.ha }})
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      # displays.js and editor.js are built, not committed (tests/test_frontend.py serves them).
+      - uses: ./.github/actions/frontend-build
       # Every package at the version this Home Assistant pins. To move one: edit both versions in tests/requirements/ha-<release>.in, then run the command at the top of its .txt.
       # The environment is built once a node and week (lumilang/.github actions/pyenv); equivalence and parity share the 3.14 one.
       - uses: lumilang/.github/actions/pyenv@5a7011e8d0c29d446c98316bd930885569cbb8fb # v1.1.0
@@ -234,5 +236,5 @@ jobs:
       - run: npm ci --include=dev
       - run: npm run check
       - run: npm test
-      # The shipped bundle is this tree's build: rebuild it and require no difference.
-      - run: npm run build && git diff --exit-code ../custom_components/lumilang/frontend/displays.js
+      # The page builds (the release zip and the other jobs build it the same way; nothing built is committed).
+      - run: npm run build

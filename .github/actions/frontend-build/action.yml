@@ -1,0 +1,12 @@
+name: Build the Displays page
+description: displays.js and editor.js are built from frontend/, not committed; this puts them where the integration and the release zip read them.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+      with:
+        node-version: "24"
+        cache: npm
+        cache-dependency-path: frontend/package-lock.json
+    - run: scripts/build_frontend.sh
+      shell: bash

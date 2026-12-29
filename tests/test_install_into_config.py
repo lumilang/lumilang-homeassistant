@@ -33,9 +33,32 @@ def test_installs_a_checkout_backs_up_the_old_copy_and_names_the_commit(tmp_path
     assert sorted(p.name for p in (tmp_path / "custom_components").iterdir()) == ["lumilang"]
 
 
+@pytest.mark.skipif(not shutil.which("git"), reason="needs git")
+def test_a_checkout_without_the_built_page_is_refused(tmp_path):
+    """The Designs page is built, not committed: a tree from git without it installs a Home Assistant with no page."""
+    tree, config = tmp_path / "tree", tmp_path / "config"
+    (tree / "custom_components/lumilang").mkdir(parents=True)
+    config.mkdir()
+    (tree / "custom_components/lumilang/manifest.json").write_text(json.dumps({"version": "9.9.9"}))
+    git = ["git", "-C", str(tree), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "add", "."], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "x", "--no-verify"], check=True)
+    run = subprocess.run([str(SCRIPT), str(tree), str(config)], capture_output=True, text=True)
+    assert run.returncode != 0 and "no built Designs page" in run.stderr and "build_frontend.sh" in run.stderr
+    assert not (config / "custom_components").exists()
+
+
 def test_a_missing_config_dir_is_refused(tmp_path):
     run = subprocess.run([str(SCRIPT), str(ROOT), str(tmp_path / "nope")], capture_output=True, text=True)
     assert run.returncode != 0 and "no config dir" in run.stderr
+
+
+def test_a_folder_from_git_has_no_page_to_read(tmp_path, monkeypatch):
+    monkeypatch.setattr(frontend, "HERE", tmp_path)
+    assert frontend._read_page() is None
+    (tmp_path / "displays.js").write_bytes(b"page")
+    assert frontend._read_page() == b"page"
 
 
 def test_about_reads_version_and_installed_commit(tmp_path, monkeypatch):

@@ -1,0 +1,99 @@
+"""The changelog is one small file per pull request, written into CHANGELOG.md by the release (scripts/changelog.py)."""  # @req HA-98
+
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+import shutil
+import subprocess
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("changelog_script", ROOT / "scripts/changelog.py")
+changelog = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(changelog)
+pytestmark = pytest.mark.skipif(not shutil.which("git"), reason="needs git")
+
+LOG = "# Changelog\n\nFormat: Keep a Changelog.\n\n## 0.1.0 — 2026-01-01\n\n### Added\n- first\n"
+
+
+def git(root: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.com", *args], check=True, capture_output=True)
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    (tmp_path / "custom_components/lumilang").mkdir(parents=True)
+    (tmp_path / "custom_components/lumilang/manifest.json").write_text('{"version": "0.2.0"}')
+    (tmp_path / "CHANGELOG.md").write_text(LOG)
+    (tmp_path / "changelog.d").mkdir()
+    (tmp_path / "changelog.d/README.md").write_text("how\n")
+    git(tmp_path, "init", "-q", "-b", "main")
+    git(tmp_path, "add", ".")
+    git(tmp_path, "commit", "-q", "-m", "base")
+    git(tmp_path, "checkout", "-q", "-b", "work")
+    return tmp_path
+
+
+def commit(root: Path, **files: str) -> None:
+    for name, text in files.items():
+        path = root / name.replace("__", "/")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    git(root, "add", ".")
+    git(root, "commit", "-q", "-m", "work")
+
+
+def test_a_visible_change_needs_its_file(repo, capsys):
+    commit(repo, custom_components__lumilang__x="x = 1\n")
+    assert changelog.check("main", repo) == 1
+    assert "adds no changelog.d/<slug>.<kind>.md" in capsys.readouterr().out
+    commit(repo, **{"changelog.d__tile-rename.changed.md": "- A tile is renamed on the glass.\n"})
+    assert changelog.check("main", repo) == 0
+
+
+def test_a_change_nobody_sees_needs_none_or_nothing(repo):
+    commit(repo, tests__test_x="x = 1\n")
+    assert changelog.check("main", repo) == 0
+
+
+def test_a_file_that_is_not_an_entry_is_refused(repo, capsys):
+    commit(repo, **{"changelog.d__Bad Name.md": "- x\n", "changelog.d__no-bullet.fixed.md": "x\n", "changelog.d__why.none.md": "a\nb\n"})
+    assert changelog.check("main", repo) == 1
+    out = capsys.readouterr().out
+    assert "Bad Name.md: the name is" in out and "no-bullet.fixed.md: starts with `- `" in out and "why.none.md: one line" in out
+
+
+def test_the_release_writes_the_files_in_order_and_removes_them(repo):
+    commit(
+        repo,
+        **{
+            "changelog.d__b-fix.fixed.md": "- Fixed b,\n  on two lines.\n",
+            "changelog.d__a-new.added.md": "- Added a.\n",
+            "changelog.d__c-new.added.md": "- Added c.\n",
+            "changelog.d__d-need.action-required.md": "- Do this first.\n",
+            "changelog.d__e-ci.none.md": "CI only\n",
+        },
+    )
+    assert changelog.release("0.2.0", "2026-02-02", repo) == 0
+    text = (repo / "CHANGELOG.md").read_text()
+    assert text.startswith("# Changelog\n\nFormat: Keep a Changelog.\n\n## 0.2.0 — 2026-02-02\n\n### Action required\n- Do this first.\n\n### Added\n- Added a.\n- Added c.\n\n### Fixed\n- Fixed b,\n  on two lines.\n\n## 0.1.0")
+    assert "CI only" not in text and sorted(p.name for p in (repo / "changelog.d").iterdir()) == ["README.md"]
+    assert changelog.check_release(repo) == 0  # the manifest says 0.2.0
+    commit(repo, **{"changelog.d__f.fixed.md": "- later\n"})
+    assert changelog.check_release(repo) == 1
+
+
+def test_the_release_pull_request_needs_no_file_of_its_own(repo):
+    commit(repo, **{"changelog.d__a.added.md": "- A.\n"})
+    git(repo, "checkout", "-q", "main")
+    git(repo, "merge", "-q", "work")
+    git(repo, "checkout", "-q", "-b", "release")
+    changelog.release("0.2.0", "2026-02-02", repo)
+    commit(repo, custom_components__lumilang__manifest_x="1")
+    assert changelog.check("main", repo) == 0
+
+
+def test_this_repository_holds_the_files_it_has_well_formed():
+    assert [f for path in changelog.fragments() for f in changelog.faults(path)] == []
