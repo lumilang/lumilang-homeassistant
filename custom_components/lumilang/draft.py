@@ -11,6 +11,7 @@ import asyncio
 from collections.abc import Callable, Iterator
 import contextlib
 from datetime import timedelta
+import inspect
 import json
 import logging
 import math
@@ -1190,18 +1191,30 @@ def agents(hass: HomeAssistant) -> dict[str, Any]:
     return {"agents": found, "preferred": preferred if preferred in ids else next(iter(ids), None)}
 
 
+SECRET = re.compile(r"(sk-[\w-]{6,}|Bearer\s+\S+|(?i:api[-_ ]?key|token|authorization)\W{0,3}[\w.-]{8,}|[A-Za-z0-9_-]{32,})")
+
+
+def _without_secrets(text: str) -> str:
+    """A provider's error text for the log: nothing that looks like a key or a token stays."""
+    return SECRET.sub("***", text)
+
+
 async def _ask(hass: HomeAssistant, agent: str, instructions: str, context: Any) -> dict[str, Any]:
     from homeassistant.components.ai_task import async_generate_data
 
+    # Home Assistant 2026.2.0, the oldest this integration runs on, takes no `context`: the call fails with a TypeError.
+    more = {"context": context} if "context" in inspect.signature(async_generate_data).parameters else {}
     try:
         async with asyncio.timeout(ANSWER_S):
             result = await async_generate_data(
-                hass, task_name="LumiLang screen", entity_id=agent, instructions=instructions, context=context
+                hass, task_name="LumiLang screen", entity_id=agent, instructions=instructions, **more
             )
     except TimeoutError as err:
         raise Failed("ai_slow") from err
     except HomeAssistantError as err:
-        raise Failed("ai_failed", reason=str(err)[:200]) from err
+        # The provider's own words (a status, an error body) are for the log; the person is told one sentence and a next step.
+        _LOGGER.warning("the AI %s did not answer: %s", agent, _without_secrets(str(err))[:300])
+        raise Failed("ai_failed") from err
     return answer_of(result.data)
 
 
