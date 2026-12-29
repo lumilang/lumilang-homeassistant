@@ -204,13 +204,15 @@ def _check_node(
     parts: bool,
     depth: int,
     component_root: bool = False,
+    drawn: bool = False,
 ) -> None:
+    """`drawn`: inside a `shapes` node, whose children are shapes (a path, a face), the renderer's to judge."""
     if depth > 32:
         raise LumiLangError(f"{path}: nested deeper than 32")
     if not isinstance(node, dict):
         raise LumiLangError(f"{path}: a node is an object")
     kind = node.get("type")
-    if kind not in NODE_TYPES and kind not in components and not parts:
+    if kind not in NODE_TYPES and kind not in components and not parts and not (drawn and isinstance(kind, str)):
         raise LumiLangError(f"{path}: unknown node type {kind!r}")
     nid = node.get("id")
     if (node.get("on") or node.get("drag")) and not isinstance(nid, str) and not component_root:
@@ -223,7 +225,8 @@ def _check_node(
     if not isinstance(children, list):
         raise LumiLangError(f"{path}.children: a list of nodes")
     for n, child in enumerate(children):
-        _check_node(child, f"{path}/children/{n}", ids, components, parts, depth + 1)
+        inner = drawn or kind == "shapes"
+        _check_node(child, f"{path}/children/{n}", ids, components, parts, depth + 1, drawn=inner)
 
 
 def _instances(doc: dict[str, Any]) -> list[tuple[str, Any, frozenset[str]]]:

@@ -171,3 +171,21 @@ describe("Use the suggestions (R106)", () => {
     await waitFor(() => expect(api.connectCheck.mock.calls.at(-1)[0].mapping.values).toEqual({ humidity: "sensor.humidity" }));
   });
 });
+
+describe("The preview before anything is connected (HA-162)", () => {
+  const unbound: ConnectCheck = {
+    needs: [{ key: "t", direction: "in", domain: "*", required: false, safety: false, picked: false, candidates: [], near: "Living room", degrees: true, control: "arc" }],
+    buttons: [], mapping: { values: {}, controls: {} }, values: {}, samples: { t: 22 }, findings: [], document: { root: {} }, source: "document", state: {}, text: "{}",
+  };
+
+  it("says the sample values as samples and names the value by the screen's words", async () => {
+    const api: any = { connectCheck: vi.fn(async () => unbound), connectScreen: vi.fn() };
+    const ctx: any = { api, t: translator("en"), toast: vi.fn(), hass: HASS, boards: [] };
+    render(<App.Provider value={ctx}><ConnectSheet source={{ panel_id: "disp-b2" }} panels={[PANEL]} onClose={() => {}} /></App.Provider>);
+    expect(await screen.findByText("Preview with sample values")).toBeTruthy();
+    expect(screen.getByRole("note").textContent).toContain("Living room temperature 22");
+    expect(screen.getByText("The preview shows a made-up 22.")).toBeTruthy();
+    expect(screen.getByText("Not connected yet: Living room temperature")).toBeTruthy();
+    expect(screen.queryByText("T", { selector: "b" })).toBeNull();
+  });
+});

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ConnectButton, ConnectCheck, ConnectControl, ConnectMapping, ConnectSource, ConnectValue, Panel, StorePort } from "../api/types";
 import { useApp } from "../context";
 import { thumbScale } from "../editor/Glass";
-import { boardById } from "../model/boards";
+import { boardById, onGlass } from "../model/boards";
 import { reachable } from "../model/panels";
 import { GlassShot, useShot } from "../setup/draw";
 import { snapshotsFor } from "../setup/Snapshots";
@@ -94,10 +94,15 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
   const newFile = pasted || (!source?.file && !panels.find((p) => p.panel_id === source?.panel_id)?.file);
   const errors = (check?.findings ?? []).filter((f) => f.level === "error");
   const target = panels.find((p) => p.panel_id === panel);
-  const glass = target?.board ? boardById(boards, target.board) : boards[0];
+  // The chosen panel's own glass, as it announced it: a panel whose board the catalogue lacks is never drawn as another.
+  const known = boardById(boards, target?.board);
+  const glass = known && target?.display?.w ? onGlass(known, target.display) : known;
   const snaps = useMemo(() => (glass ? snapshotsFor(api, glass) : null), [glass?.id]);
-  const state = { ...(check?.state ?? {}), ...(check?.values ?? {}) };
-  const drawn = useShot(snaps, JSON.stringify([check?.text ?? "", state]), async () => ({ screen: check ? { document: check.document as any, state, page: 0 } : null, crop: "glass" }), !!check);
+  // What nothing fills shows a made-up value here, said as one; a panel is never sent it (HA-162).
+  const samples = Object.fromEntries(Object.entries(check?.samples ?? {}).filter(([k]) => !(k in (check?.state ?? {})) && !(k in (check?.values ?? {}))));
+  const sampled = check?.needs.filter((n) => n.key in samples) ?? [];
+  const state = { ...samples, ...(check?.state ?? {}), ...(check?.values ?? {}) };
+  const drawn = useShot(snaps, JSON.stringify([glass?.id, check?.text ?? "", state]), async () => ({ screen: check ? { document: check.document as any, state, page: 0 } : null, crop: "glass" }), !!check);
   const blocked = !check || !panel || errors.length > 0 || busy || !api.connectScreen;
 
   const run = async () => {
@@ -116,7 +121,17 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
     } finally { setBusy(false); }
   };
 
-  const needTitle = (n: ConnectCheck["needs"][number]): string => n.name_hint || n.near || words(n.key);
+  /** A value by what a person sees on the screen: the words beside or inside it, never its bare key ("t"). */
+  const needTitle = (n: ConnectCheck["needs"][number]): string => {
+    if (n.name_hint) return n.name_hint;
+    if (n.degrees && /^t$|temp|target|setpoint/i.test(n.key)) return n.near ? t("connect.temperature_of", { name: n.near }) : t("connect.temperature");
+    if (n.near) return n.near;
+    if (n.key.length > 2) return words(n.key);
+    return t(n.control === "arc" ? "connect.value_dial" : n.control === "slider" ? "connect.value_slider" : "connect.value_screen");
+  };
+  /** "Living room temperature 22"; a list or a text is named without its made-up content. */
+  const sampleText = (n: ConnectCheck["needs"][number]): string =>
+    typeof samples[n.key] === "number" ? `${needTitle(n)} ${samples[n.key]}` : needTitle(n);
   const needRow = (n: ConnectCheck["needs"][number]) => {
     const spec = mapping?.values[n.key];
     const fit = fitText(spec);
@@ -128,6 +143,7 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
         {spec && <ReadPicker entity={entityOf(spec)} spec={spec} label={title} onChange={(v) => pickValue(n.key, v)} />}
         {spec && (fit || shows !== undefined) && <p class="muted" data-fit={n.key} style={{ margin: 0 }}>
           {[fit && t("connect.fit", { what: fit }), shows !== undefined && shows !== null && t("connect.shows", { what: String(shows) })].filter(Boolean).join(" · ")}</p>}
+        {typeof samples[n.key] === "number" && <p class="muted" data-sample={n.key} style={{ margin: 0 }}>{t("connect.sample_here", { what: String(samples[n.key]) })}</p>}
       </PortRow>
     );
   };
@@ -152,6 +168,9 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
       </div>
     );
   };
+
+  const sampleNames = [...new Set(sampled.map(sampleText))];
+  const previewName = t(sampled.length ? "connect.preview_samples" : "adopt.preview");
 
   return (
     <Dialog wide title={t("connect.title")} onClose={onClose}
@@ -220,10 +239,13 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
           </>}
           {note && (note.bad ? <div class="alert warn" role="status">{note.text}</div> : <p class="muted" role="status">{note.text}</p>)}
         </div>
-        <section class="adopt-preview" aria-label={t("adopt.preview")}>
-          <h3 class="sect">{t("adopt.preview")}</h3>
-          {check && glass && <div class="gl"><GlassShot board={glass} px={Math.min(1, 300 / glass.w) || thumbScale(glass)} drawn={drawn} label={t("adopt.preview")} /></div>}
-          <p class="muted">{t("connect.preview_note")}</p>
+        <section class="adopt-preview" aria-label={previewName}>
+          <h3 class="sect">{previewName}</h3>
+          {!!sampled.length && <p class="connect-samples" role="note">
+            <span class="chip warn">{t("connect.sample_chip")}</span> {t("connect.sample_note", { what: sampleNames.slice(0, 4).join(", ") + (sampleNames.length > 4 ? ", …" : "") })}</p>}
+          {/* the whole glass in the column, a tall or a round one too */}
+          {check && glass && <div class="gl"><GlassShot board={glass} px={thumbScale(glass, Math.min(300, (globalThis.innerWidth || 1024) - 64))} drawn={drawn} label={previewName} /></div>}
+          <p class="muted">{t(sampled.length && !Object.keys(check?.values ?? {}).length ? "connect.preview_taps" : "connect.preview_note")}</p>
         </section>
       </div>
     </Dialog>
