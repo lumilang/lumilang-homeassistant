@@ -209,3 +209,9 @@ def panel_ws(hass, hass_ws_client):
         return await client.receive_json()
 
     return call
+
+
+@pytest.fixture
+def instant_setpoints(monkeypatch):
+    """A setpoint's call goes on the next tick, not after the quiet that gathers a run of taps (test_setpoint_taps.py)."""
+    monkeypatch.setattr("custom_components.lumilang.setpoints.SETPOINT_QUIET", 0.0)

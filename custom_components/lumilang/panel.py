@@ -52,6 +52,7 @@ from . import (
     messages,
     pictures,
     repairs,
+    setpoints,
     stamps,
     styles,
     templates,
@@ -253,6 +254,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self.design_push: asyncio.Task[str | None] | None = None  # the last save of its design going out
         self._unsubs: list[Callable[[], None]] = []
         self.rotation = Rotation(self)
+        self.setpoints = setpoints.Setpoints(hass)  # a run of setpoint taps goes to the device once
         self.replies = control.Replies()  # control commands waiting for the panel's `@@` line
         self.update_steps: Callable[[str], None] | None = None  # a firmware install's ear for up/update
         self.firmware_refused: str | None = None  # the shipped version it called older than what it ran; kept
@@ -444,6 +446,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._recompiler.async_cancel()
         self.rotation.stop()
         self.cycle.stop()
+        self.setpoints.stop()
         if self.asks.up:
             self.asks.end()
             await self._logged(self.async_restore_glass())
@@ -1225,44 +1228,53 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             # Else the panel turned its page itself and did not say to which: nothing HA does may turn it again.
             return
         if script is not None:
-            agreed = self._runs[emit["v"]] if self._runs is not None else []
-            if any(controls.identity(self.hass, it["entity_id"]) != it for it in agreed):
-                _LOGGER.warning("%s: %s: not the device this screen was kept with", self.panel_id, emit["v"])
-                return
-            variables = {
-                "verb": emit["v"],
-                "value": emit.get("value"),
-                "from": emit.get("from"),
-                "doc": emit.get("doc"),
-                "panel_id": self.panel_id,
-                "device_id": self.device_id,
-                "state": dict(self._state),
-            }
-            context = Context()
-            tid, _, leaf = emit["v"].partition(".")
-            values = self._bindings.values if self._bindings else {}
-            # A release or a setpoint (#126): a value other than the entity's is a request, and may fail.
-            value = leaf not in WAITED and asks_change(emit.get("value"), values.get(emit.get("from") or emit["v"]))
-            waits = (
-                (
-                    leaf in WAITED or value or data.get("entity_id", "").startswith("script.")
-                )  # a script's control runs it
-                and "entity_id" in data
-                and emit.get("from") != f"{tid}.sheet"  # the tap only opened its sheet (a lock's confirm): no call
-                and busy_key(tid) in self._state
-                and WHILE_CAP in self.display.caps
-            )
-            if waits and data["entity_id"].startswith("lock.") and self._waits.pending(tid):
-                self._queue(self._tile_state(tid), True)  # a lock still moving takes no second tap, as in HA's own
-                return
-            if waits:
-                self._waits.start(tid, data["entity_id"], context, value)
-                self._lead_until = self.hass.loop.time() + LEAD_FOR
-            self.hass.async_create_task(self._run(script, variables, context, tid if waits else None), eager_start=True)
+            if setpoints.is_setpoint(emit["v"], emit.get("value")):  # a run of + and - taps: one call, the last value
+                self.setpoints.hold(emit["v"], functools.partial(self._start_emit, emit, script, data))
+            else:
+                self._start_emit(emit, script, data)
         elif name := self._controls.get(emit["v"]):
             control = controls.Control(self.asks.hass, name, self._agreed[name], self._shapes.get(emit["v"]))
             variables = {"verb": emit["v"], "value": emit.get("value")}
             self.hass.async_create_task(self._run(control, variables, Context(), None), eager_start=True)
+
+    def _start_emit(self, emit: dict[str, Any], script: Script, data: dict[str, Any]) -> asyncio.Task[None] | None:
+        """Run the script a tap names, once it is allowed to; the task, or None when nothing runs."""
+        agreed = self._runs[emit["v"]] if self._runs is not None else []
+        if any(controls.identity(self.hass, it["entity_id"]) != it for it in agreed):
+            _LOGGER.warning("%s: %s: not the device this screen was kept with", self.panel_id, emit["v"])
+            return
+        variables = {
+            "verb": emit["v"],
+            "value": emit.get("value"),
+            "from": emit.get("from"),
+            "doc": emit.get("doc"),
+            "panel_id": self.panel_id,
+            "device_id": self.device_id,
+            "state": dict(self._state),
+        }
+        context = Context()
+        tid, _, leaf = emit["v"].partition(".")
+        values = self._bindings.values if self._bindings else {}
+        # A release or a setpoint (#126): a value other than the entity's is a request, and may fail.
+        value = leaf not in WAITED and asks_change(emit.get("value"), values.get(emit.get("from") or emit["v"]))
+        waits = (
+            (
+                leaf in WAITED or value or data.get("entity_id", "").startswith("script.")
+            )  # a script's control runs it
+            and "entity_id" in data
+            and emit.get("from") != f"{tid}.sheet"  # the tap only opened its sheet (a lock's confirm): no call
+            and busy_key(tid) in self._state
+            and WHILE_CAP in self.display.caps
+        )
+        if waits and data["entity_id"].startswith("lock.") and self._waits.pending(tid):
+            self._queue(self._tile_state(tid), True)  # a lock still moving takes no second tap, as in HA's own
+            return
+        if waits:
+            self._waits.start(tid, data["entity_id"], context, value)
+            self._lead_until = self.hass.loop.time() + LEAD_FOR
+        return self.hass.async_create_task(
+            self._run(script, variables, context, tid if waits else None), eager_start=True
+        )
 
     async def _run(
         self, script: Script | controls.Control, variables: dict[str, Any], context: Context, waiting: str | None

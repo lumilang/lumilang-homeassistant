@@ -25,7 +25,7 @@ from homeassistant.helpers.template import Template
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import asking, energy_day, messages, theme as looks
+from . import asking, energy_day, messages, setpoints, theme as looks
 from .bindings import parse_bindings
 from .const import DOMAIN
 from .designs import DESIGNS
@@ -267,6 +267,7 @@ class CardSession(TrySession):
         self._again: Any = None
         self._running: set[asyncio.Task[None]] = set()
         self._runs: Counter[Any] = Counter()  # script -> its presses not over yet
+        self.setpoints = setpoints.Setpoints(hass)  # a run of setpoint taps goes to the device once
 
     # --- out ---------------------------------------------------------------------------
 
@@ -446,12 +447,14 @@ class CardSession(TrySession):
     def stop(self) -> None:
         """Nothing of the screen is sent, asked or pressed until it is shown again, nor of one still being compiled."""
         self.stopped = True
+        self.setpoints.stop()
         self._unfollow()
         self.asks.end()
         self._stop_screen()
 
     @callback
     def async_close(self) -> None:
+        self.setpoints.stop()
         self._unfollow()
         self.asks.end()
         super().async_close()
@@ -496,9 +499,16 @@ class CardSession(TrySession):
     def _act(self, verb: str, script: Any, variables: dict[str, Any]) -> None:
         if self.asks.up:  # a question stands: the press before this one is not over
             return
+        if setpoints.is_setpoint(verb, variables.get("value")):  # a run of + and - taps: one call, the last value
+            self.setpoints.hold(verb, lambda: self._launch(script, variables))
+        else:
+            self._launch(script, variables)
+
+    def _launch(self, script: Any, variables: dict[str, Any]) -> asyncio.Task[None]:
         task = self.hass.async_create_task(self._run(script, variables | {"panel_id": "card"}))
         self._running.add(task)
         task.add_done_callback(self._running.discard)
+        return task
 
     def name_of(self, entity_id: str) -> str:
         st = self.hass.states.get(entity_id)
