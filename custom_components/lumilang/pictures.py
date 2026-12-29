@@ -1,4 +1,6 @@
 """No picture of the house reaches an AI (HA-82): not a camera's image, nor an address or a token that leads to one.
+The one picture an AI is sent is the render of a screen it drew itself, for one call, on the person's own choice each
+time (HA-257, draft_look.py); a drawn screen holds no camera.
 
 A panel gets the picture (camera_feed.py); an AI may know that a camera is there, its name and its state. What goes to
 one passes here: `without` for an entity of the house list, `blanked` for everything else.

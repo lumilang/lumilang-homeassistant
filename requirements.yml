@@ -1225,6 +1225,14 @@ requirements:
     depends_on: [HA-60, HA-76, HA-131, HA-145, HA-200, HA-230]
     text: requirements/HA-240.md
 
+  - id: HA-257
+    title: "A screen the AI draws for a panel looks as good as one designed through the design tools"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-117, HA-174]
+    text: requirements/HA-257.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next

@@ -637,6 +637,12 @@
     "not_linked": {
       "message": "Es ist kein Konto verknüpft."
     },
+    "look_not_asked": {
+      "message": "Es wurde kein Bild angefragt."
+    },
+    "look_bad_picture": {
+      "message": "Das Bild ist kein Base64-Text."
+    },
     "panel_not_added": {
       "message": "{panel_id} ist nicht hinzugefügt. Füge es unter Designs → Panels hinzu."
     },
