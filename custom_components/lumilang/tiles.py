@@ -59,12 +59,12 @@ KINDS = (
     "lumilang",
     "energy",
     "energy_today",
+    "camera",
 )
 ALIASES = {
     "switch": "toggle",
     "scene": "button",
     "person": "sensor",
-    "camera": "sensor",
     "input_select": "select",
     "input_number": "number",
     "alarm_control_panel": "alarm",
@@ -107,6 +107,7 @@ OWN_KIND = {
     "alarm_control_panel": "alarm",
     "lock": "lock",
     "water_heater": "climate",
+    "camera": "camera",
 }
 # HA's state colours (docs/design/ha-look.md): a domain's state -> the token its icon circle wears.
 # A state not listed is inactive: `muted` on `surface-2`.
@@ -241,7 +242,7 @@ def default_size(kind: str, entity: Entity | None = None) -> str:
         return SIZES[sum(attrs.get(a) is not None and _supports(entity, bit) for a, bit in _COVER_ATTRS)]
     if entity is not None and kind in ("fan", "toggle") and _leveled(entity):
         return "2x1"
-    if kind in ("energy", "energy_today") or (
+    if kind in ("energy", "energy_today", "camera") or (
         kind == "sensor" and entity is not None and entity.domain in CARD_DOMAINS
     ):
         return "2x2"
@@ -309,7 +310,10 @@ class Build:
     page: bool = False  # alone on a glass wider than a round face (a focus page): a thermostat's page form, HA-46
     script: dict[str, Any] | None = None  # a script's own {service, fields} (calls.script_service), where HA has it
     dpi: int = 160
+    room_mm: float = 0.0  # a focus page: the height between its bands, which its one tile fills
     card: bool = False  # on a dashboard card (HA-110): Home Assistant asks what a panel's own sheet would
+    row_mm: float = 12.0  # the grid's row, and the gap between rows: what a picture's frame has to fill (HA-170)
+    gap_mm: float = 2.0
 
     def __post_init__(self) -> None:
         self.name = icons.face(self.name)
@@ -1513,25 +1517,76 @@ _AGENDA = {
 }
 
 
-def _art() -> dict[str, Any]:
+def _art(src: str = "art", on: str = "art_on", toned: bool = True, blank: bool = False) -> dict[str, Any]:
     """The chip, showing a player's cover in place of its glyph while it has one (`art_on`): HA's picture, fetched for
-    the panel at the chip's size (camera_feed.py), clipped to the circle. One widget more than the chip."""
-    chip = _chip()
+    the panel at the chip's size (camera_feed.py), clipped to the circle. One widget more than the chip. `blank`: an
+    empty link (the feed has no picture from the camera) shows the glyph too."""
+    chip = _chip(toned=toned)
     cover = {
         "type": "image",
-        "src": {"$": "art"},
+        "src": {"$": src},
         "alt": {
             "param": "name"
         },  # the placeholder draws it while the cover loads: the player's name, not an English word
         "fit": "cover",
         "radius": CLASSES["chip"]["border-radius"],
     }
-    cover |= {"width": "fill", "height": "fill", "hidden": "{art_on == 0}"}
-    glyph = {**chip["children"][0], "hidden": "{art_on == 1}"}
+    cover |= {
+        "width": "fill",
+        "height": "fill",
+        "hidden": f"{{{on} == 0 || {src} == ''}}" if blank else f"{{{on} == 0}}",
+    }
+    glyph = {**chip["children"][0], "hidden": f"{{{on} == 1 && {src} != ''}}" if blank else f"{{{on} == 1}}"}
     return {**chip, "children": [glyph, cover]}
 
 
+# A camera (HA-170): its picture in a frame over the name and the state, or, where there is no room for a frame, in the
+# chip's place; a tap opens it full screen. The frame shows the reason (`why`) while there is no picture (`pic_on` 0).
+def _camera_frame() -> dict[str, Any]:
+    picture = {
+        "type": "image",
+        "src": {"$": "pic"},
+        "alt": {"param": "name"},  # the placeholder draws it while the first frame loads: the camera's name
+        "fit": "cover",
+        "radius": RADIUS,
+        "width": "fill",
+        "height": "fill",
+        "hidden": "{pic_on == 0 || pic == ''}",  # no link: the feed has had no picture from the camera for a while
+    }
+    reason = {
+        "type": "col",
+        "width": "fill",
+        "height": "fill",
+        "align": "center",
+        "justify": "center",
+        "gap": "1mm",
+        "hidden": "{pic_on == 1 && pic != ''}",
+        "style": {"background-color": "surface-2", "border-radius": RADIUS},
+        "children": [
+            {"type": "label", "class": "glyph", "text": icons.glyph("camera")},
+            {"type": "label", "class": "state", "width": "fill", "text": "{why}", "text-align": "center"},
+        ],
+    }
+    return {"type": "col", "width": "fill", "height": "fill", "children": [picture, reason]}
+
+
+def _camera_wide() -> dict[str, Any]:
+    """The picture beside the name, as high as the row leaves it, with the reason's camera glyph in its place."""
+    frame = _camera_frame()
+    picture, reason = frame["children"]
+    return {**frame, "width": "16mm", "children": [picture, {**reason, "children": reason["children"][:1]}]}
+
+
 COMPONENTS: dict[str, dict[str, Any]] = {
+    "camera_card": {
+        "params": _NAMED,
+        "root": _tile(_camera_frame(), _texts(), tall=True, gap="1mm", on={"tap": _OPEN}),
+    },
+    "camera_chip": {
+        "params": _NAMED,
+        "root": _tile(_art("pic", "pic_on", toned=False, blank=True), _texts(), on={"tap": _OPEN}),
+    },
+    "camera_wide": {"params": _NAMED, "root": _tile(_camera_wide(), _texts(), on={"tap": _OPEN})},
     # Tappable: a tap asks for the opposite of `on` (the panel sends !checked as the value).
     "tile": {"params": _NAMED, "root": _tile(_chip(), _texts(), **_TAP)},
     "action": {"params": _NAMED, "root": _tile(_chip(toned=False), _texts(state=False), on={"tap": "tap"})},
@@ -1837,6 +1892,7 @@ for _name, _c in list(COMPONENTS.items()):
 BESIDE_MM = {"climate": 34.0, "media": 35.0, "vacuum": 35.0, "timer": 22.0}
 NAME_MIN_MM = 10.0  # beside its keys, a name narrower than this is cut to a letter or two: the tile goes plain
 CHIP_MM = float(CLASSES["chip"]["width"].removesuffix("mm"))
+TILE_PAD_MM = float(CLASSES["tile"]["padding"].removesuffix("mm"))
 # Two sliders can't sit beside a name: a blind keeps its feature row below it; nor can a week.
 _CARD = [n for n in ROWS if n.startswith("card_")]  # a dashboard card's features are always across it, never beside
 for _name in ("blind", "blind_pair", "week", "week_side", *_CARD):
@@ -2825,6 +2881,73 @@ def _cover(b: Build, mm: float) -> dict[str, Any]:
     }
 
 
+# --- a camera ------------------------------------------------------------------------------
+
+# s between a tile's pictures at the least: a glance, up to four on a page, and a battery camera wakes once for each
+CAMERA_PACE = 5.0
+CAMERA_FULL_PACE = (
+    1.0  # s, the full-screen picture: someone is watching it (the feed waits 4x a slow camera's own time)
+)
+CAMERA_LINE_PX = 18  # a `label` line: its 14 px font and the leading under it (inferred, as the fonts are the panel's)
+CAMERA_WIDE_MM = 16.0  # the picture beside the name on a 2x1 tile, 16:9 in the row's height
+
+
+def _camera_why(b: Build, sends: bool = False) -> str:
+    """The words for there being no picture: offline, or no such camera; empty while it has one. `sends`: also the
+    words for a camera that is there and sends nothing the feed can make a picture of, which the panel shows when
+    the camera's link is empty (camera_feed.async_bind)."""
+    e, texts = b.entity.entity_id, b.texts
+    rest = f"{{% else %}}{texts['no_picture_sent']}" if sends else ""
+    return (
+        f"{{% if is_state('{e}', 'unavailable') %}}{texts['no_picture_offline']}"
+        f"{{% elif states('{e}') == 'unknown' %}}{texts['no_picture_missing']}{rest}{{% endif %}}"
+    )
+
+
+def picture_box(b: Build, span: int, rows: int = 1) -> tuple[int, int]:
+    """The camera's picture in pixels, as the tile draws it: the feed answers at this box, so it is the node's size.
+
+    1x1 the chip; 2x1 a 16 mm picture beside the name; wider, the tile's inside less the name and the state."""
+    px = b.dpi / 25.4
+    pad = TILE_PAD_MM
+    if b.size == "1x1":
+        return round(CHIP_MM * px), round(CHIP_MM * px)
+    height = rows * b.row_mm + (rows - 1) * b.gap_mm if not b.room_mm else b.room_mm
+    if b.size == "2x1":
+        return round(CAMERA_WIDE_MM * px), round((height - 2 * pad) * px)
+    texts = 2 * CAMERA_LINE_PX + round(0.5 * px)  # the name over the state, with the gap between
+    return round((b.width_mm - 2 * pad) * px), max(1, round((height - 2 * pad) * px) - texts - round(1.0 * px))
+
+
+def camera(b: Build, span: int) -> Tile:
+    """A camera: its picture in the tile, kept to what a panel can carry, and the same picture full screen on a tap."""
+    e = b.entity.entity_id
+    rows = 1 if b.size != "2x2" else 3 if b.rows_fit >= 3 else 2
+    width, height = picture_box(b, span, rows)
+    gone = f"states('{e}') in ('unavailable', 'unknown')"
+    word = _jinja_map(b.state_labels, "s")
+    why = _camera_why(b)
+    bindings = {
+        b.key("pic"): {"camera": e, "width": width, "height": height, "fit": "cover", "pace": CAMERA_PACE},
+        # Not the camera's `entity_picture`: Home Assistant gives every camera one, so it says nothing about a picture.
+        b.key("pic_on"): {"template": f"{{{{ 0 if {gone} else 1 }}}}", "as": "number"},
+        b.key("why"): {"template": _camera_why(b, sends=True), "as": "string", "default": ""},
+        b.key("txt"): {
+            "template": f"{{% set s = states('{e}') %}}{{% if {gone} %}}{why}{{% else %}}{{{{ {word} }}}}{{% endif %}}",
+            "as": "string",
+        },
+    }
+    component = {"1x1": "camera_chip", "2x1": "camera_wide", "2x2": "camera_card"}[b.size]
+    tile = Tile(_instance(b, component), bindings, rows=rows)
+    if b.card:  # a dashboard card opens Home Assistant's own dialog
+        return tile
+    full = {"camera": e, "fit": "contain", "pace": CAMERA_FULL_PACE}  # no box: the panel's glass
+    picture = {"type": "image", "src": read(b.key("big")), "alt": b.name, "fit": "contain", "width": "fill"}
+    sheet = _sheet(b, b.name, {**picture, "height": "fill"}, anchor="fill")
+    sheet.bindings[b.key("big")] = full
+    return _add(tile, sheet)
+
+
 def media(b: Build, span: int) -> Tile:
     if not b.touch:
         return _add(Tile(_instance(b, "playing"), _now_playing(b) | _cover(b, CHIP_MM)), _tone(b))
@@ -3152,4 +3275,5 @@ BUILDERS: dict[str, Callable[[Build, int], Tile]] = {
     "clock": clock,
     "energy_today": energy_today,
     "page": page,
+    "camera": camera,
 }

@@ -88,5 +88,25 @@
   "t8.txt": "Cool · 25.1 °C",
   "t9.lvl": 70,
   "t9.txt": "Open · 70%"
+ },
+ "camera_tiles:dlc35010r": {
+  "t0.pic_on": 1,
+  "t0.txt": "idle",
+  "t0.why": "Camera sends no picture",
+  "t1.pic_on": 1,
+  "t1.txt": "idle",
+  "t1.why": "Camera sends no picture",
+  "t2.pic_on": 1,
+  "t2.txt": "idle",
+  "t2.why": "Camera sends no picture",
+  "t3.pic_on": 0,
+  "t3.txt": "Camera offline",
+  "t3.why": "Camera offline",
+  "t4.pic_on": 0,
+  "t4.txt": "Camera offline",
+  "t4.why": "Camera offline",
+  "t5.pic_on": 0,
+  "t5.txt": "Camera not found",
+  "t5.why": "Camera not found"
  }
 }
