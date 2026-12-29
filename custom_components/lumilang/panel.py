@@ -93,6 +93,7 @@ from .const import (
     IDENT_ID,
     IDENTS_KEPT,
     LEAD_FOR,
+    MAX_MESSAGE,
     PATCH_DEBOUNCE,
     REPORT_TIMEOUT,
     SLEEP_GRACE,
@@ -1295,6 +1296,19 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         """Publish under the panel's topic, kept for a live view the broker won't serve (virtual.py's mirror)."""
         if retain:
             self._unsent.pop(leaf, None)  # a newer payload: what failed before is not sent again
+        if (
+            leaf == DN_DOC and len(payload.encode()) > MAX_MESSAGE
+        ):  # HA-180: no queue holds it, and a retained copy would repeat
+            _LOGGER.warning(
+                "%s: a design of %s B is over the %s B a panel is sent",
+                self.panel_id,
+                len(payload.encode()),
+                MAX_MESSAGE,
+            )
+            repairs.async_screen_refused(
+                self.hass, self.config_entry.entry_id, self.config_entry.title, {"what": "design", "why": "too_large"}
+            )
+            return
         # An editor's preview or a question holds the glass: what is saved meanwhile goes out when it ends.
         if self.preview is None and not (self.asks.up and leaf in _GLASS):
             if self.sleeping and retain and leaf in (DN_DOC, DN_STATE):

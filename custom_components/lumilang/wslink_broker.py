@@ -34,7 +34,7 @@ from homeassistant.helpers.network import is_cloud_connection
 from homeassistant.helpers.storage import Store
 
 from . import mqtt_codec as codec
-from .const import DOMAIN, TOPIC_ROOT
+from .const import DOMAIN, MAX_MESSAGE, TOPIC_ROOT
 from .wslink import PATH, SERVER_HEADER, SUBPROTOCOL, Secrets
 
 _LOGGER = logging.getLogger(__name__)
@@ -118,6 +118,9 @@ class Connection:
 
     def send(self, data: bytes) -> None:
         if self.closed:
+            return
+        if len(data) > MAX_MESSAGE:  # one message no backlog could hold: the panel did nothing wrong, drop it
+            _LOGGER.warning("local broker: %s B for %s is over %s B; dropped", len(data), self.address, MAX_MESSAGE)
             return
         if self.queued + len(data) > MAX_QUEUED:
             _LOGGER.warning("local broker: %s is %s B behind; disconnected", self.address, MAX_QUEUED)
@@ -392,6 +395,9 @@ class Link:
 
     async def async_publish(self, topic: str, payload: bytes, retain: bool, qos: int) -> None:
         """HA tells a panel something (or its own listeners, as a broker would): live, and kept if retained."""
+        if len(payload) > MAX_MESSAGE:  # it would end each connection it reaches, and a retained one reaches every one
+            _LOGGER.warning("local broker: %s of %s B is over %s B; not sent", topic, len(payload), MAX_MESSAGE)
+            return
         if retain:
             if payload:
                 self.retained[topic] = (payload, min(qos, 1))

@@ -1075,3 +1075,19 @@ requirements:
     projects: [ha, plugins]
     depends_on: [PLG-95]
     text: requirements/PLG-99.md
+
+  - id: HA-180
+    title: "A design too large for a panel gives a repair that says so, and the panel stays connected to the local broker"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-107]
+    text: requirements/HA-180.md
+
+  - id: HA-181
+    title: "A screen file with a text, password or PIN field is accepted and sent to the panel"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-5]
+    text: requirements/HA-181.md
