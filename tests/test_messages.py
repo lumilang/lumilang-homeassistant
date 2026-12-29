@@ -21,7 +21,8 @@ JARGON = re.compile(r"\b[A-Z]{2,5}-\d+\b|#\d+\b|\b[a-z]+_[a-z_]+\(")
 READ = ("error", "abort", "exceptions", "issues")
 # hassfest's RE_URL (script/hassfest/translations.py), which CI alone runs: a URL goes in a placeholder.
 URL = re.compile(
-    r"((ftp|ftps|scp|http|https|mqtt|mqtts|socket|socks5)://|www\.)[a-z0-9]+([\-.][a-z0-9]+)*\.[a-z]{2,5}", re.IGNORECASE
+    r"((ftp|ftps|scp|http|https|mqtt|mqtts|socket|socks5)://|www\.)[a-z0-9]+([\-.][a-z0-9]+)*\.[a-z]{2,5}",
+    re.IGNORECASE,
 )
 
 
