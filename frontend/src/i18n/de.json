@@ -168,7 +168,7 @@
   "editor.mode": "Modus der Fläche",
   "editor.mode.edit": "Layout bearbeiten",
   "editor.mode.try": "Ausprobieren",
-  "editor.try.banner": "Ausprobieren: Alles auf dem Panel funktioniert, aber Aktionen an deinen Geräten werden nur angezeigt und nie ausgeführt.",
+  "editor.try.banner": "Ausprobieren: Aktionen an deinen Geräten werden nur angezeigt.",
   "editor.try.would_run": "Dieses Tippen würde {steps} ausführen.",
   "editor.hint.empty": "Ziehe Geräte hierher oder klicke auf ein Feld.",
   "editor.add_cell": "Hier ein Gerät hinzufügen",
@@ -784,7 +784,7 @@
   "ai.present": "Das Design hat jetzt diese Seiten, im selben JSON: {pages}. Ändere sie, wie die Person es wünscht, und behalte alles, was sie nicht erwähnt.",
   "ai.cancel": "Abbrechen",
   "ai.waiting": "Der Assistent wird gefragt, bisher {s} s. Abbrechen hört auf zu warten und verwirft seine Antwort; der Anbieter kann sie trotzdem fertig machen und berechnen.",
-  "ai.waiting_line": "Der Assistent wird gefragt… {s} s. Abbrechen verwirft seine Antwort.",
+  "ai.waiting_line": "Assistent wird gefragt… {s} s. Abbrechen verwirft die Antwort.",
   "ai.broken": "{name} ist eingerichtet, aber Home Assistant konnte sie nicht starten. Oft wurde der Schlüssel abgelehnt, oder der Anbieter ist nicht erreichbar.",
   "ai.open_integration": "{name} öffnen",
   "ai.guarded": "Schlösser, Alarmanlagen, Garagentore und Tore kommen ohne Antippen. Gib es ihnen selbst in den Einstellungen der Kachel.",
@@ -1658,5 +1658,5 @@
   "cai.ex.light_dark": "Zeig mir dieses Design in einer hellen und in einer dunklen Version.",
   "cai.more": "Weitere Aktionen",
   "cai.more_summary": "Assistent hinzufügen und Anfragen zum Kopieren",
-  "editor.try.skipped": "{n, plural, one {Die leere Seite wird ausgelassen, wie auf dem Panel.} other {# leere Seiten werden ausgelassen, wie auf dem Panel.}}"
+  "editor.try.skipped": "{n, plural, one {Leere Seite ausgelassen.} other {# leere Seiten ausgelassen.}}"
 }

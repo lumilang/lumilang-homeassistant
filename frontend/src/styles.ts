@@ -339,7 +339,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .savebar .btn { flex: none; }
 /* The bar for unsaved changes is one height, and the room it will take is kept while it is away: the glass neither shrinks nor moves when the first edit brings it. */
 .center.clean .stage { padding-bottom: calc(var(--pb) + var(--savebar)); }
-.savebar .msg.err { color: var(--error-color); }
+.savebar .msg.err { color: var(--error-color); white-space: normal; max-height: 100%; overflow-y: auto; line-height: 1.25; }
 .savebar .wcount { display: inline-flex; align-items: center; gap: 2px; margin-left: 8px; font-size: 12px; }
 .savebar .wcount svg { width: 14px; height: 14px; }
 .insp .wired { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; font-size: 13px; }

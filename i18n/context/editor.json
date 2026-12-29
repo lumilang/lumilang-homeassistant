@@ -101,7 +101,6 @@
     "layout.focus_kept": "In the layout select only for a display that chose this layout before it was withdrawn; it keeps working.",
     "setup.step.devices": "The setup step where the person adds devices and widgets (clock, energy flow) to the display.",
     "editor.screen_of": "Under the display in the editor: which screen of the display is shown. Pages are turned by dragging the display itself.",
-    "editor.empty_gone": "A toast when the person starts Try it: pages with nothing on them disappear, as on the panel; it has an Undo button.",
     "ai.add_provider": "A link in the Create it with AI sheet, beside the sentence that says no AI is set up; it opens Home Assistant's page to add the Anthropic integration in a new tab. Anthropic is a provider's name: keep it.",
     "ai.connect": "The primary button in the Create it with AI sheet when Home Assistant has no conversation agent; it opens the Connect an assistant dialog.",
     "ai.external": "A line above the button that opens the Connect an assistant dialog.",

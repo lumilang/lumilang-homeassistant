@@ -784,9 +784,10 @@
     "by": "legacy"
   },
   "editor.try.banner": {
-    "sha": "622ed59d58ec",
+    "sha": "3efd5e29ecfb",
     "review": "machine",
-    "by": "legacy"
+    "by": "claude-opus-5-6",
+    "date": "2026-12-29"
   },
   "editor.try.would_run": {
     "sha": "61032f90c13e",
@@ -7989,9 +7990,9 @@
     "date": "2026-12-29"
   },
   "editor.try.skipped": {
-    "sha": "f9364784e3c6",
+    "sha": "b4a4678ee6f7",
     "review": "machine",
-    "by": "claude-sonnet-5-5",
+    "by": "claude-opus-5-6",
     "date": "2026-12-29"
   },
   "change.failed.ai_gone": {
@@ -8008,5 +8009,11 @@
     "by": "claude-sonnet-5-5",
     "review": "machine",
     "sha": "bba07f142d84"
+  },
+  "ai.waiting_line": {
+    "sha": "8c283aa18166",
+    "review": "machine",
+    "by": "claude-opus-5-6",
+    "date": "2026-12-29"
   }
 }

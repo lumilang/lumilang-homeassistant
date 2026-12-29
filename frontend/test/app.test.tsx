@@ -965,7 +965,7 @@ describe("the editor", () => {
     render(<Harness api={mockApi({ designs: [d] })} hass={fakeHass()} start="/design/k1" />);
     await waitFor(() => expect(pageAt()).toBe("Page 1 of 3: Kitchen"));
     fireEvent.click(screen.getByRole("button", { name: "Try it" }));
-    expect(await screen.findByText(/The empty page is left out, as on the panel\./)).toBeTruthy();
+    expect(await screen.findByText(/The empty page is left out\./)).toBeTruthy();
     expect(screen.queryByText("An empty page was removed.")).toBeNull();
     expect(pageAt()).toBe("");   // the pager keeps its place, with no hidden text naming a page
     fireEvent.click(screen.getByRole("button", { name: "Edit layout" }));
@@ -1163,7 +1163,7 @@ describe("the editor", () => {
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
     await drawn(2);
     fireEvent.click(screen.getByRole("button", { name: /Try it/ }));
-    expect(await screen.findByText(/^Try it: everything on the panel works, but actions on your devices are only shown/)).toBeTruthy();
+    expect(await screen.findByText(/^Try it: actions on your devices are only shown, never run\./)).toBeTruthy();
     await waitFor(() => expect(tryIt).toHaveBeenCalledWith(expect.objectContaining({ board: "dlc35010r", page: 0 }), expect.anything()));
     // No hit targets and no HTML widgets in a session: the canvas is the panel's.
     await waitFor(() => expect(tiles()).toHaveLength(0));

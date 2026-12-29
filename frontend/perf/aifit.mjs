@@ -1,6 +1,6 @@
 /* HA-185 in headless Chromium: the AI's line, its add buttons and its answer have room in every state, and the glass
  * does not move between them. For each screen size, each language and each state (the line, a draft waiting, an
- * answer being waited for, an error, no AI set up, and the glass tried) it measures where the blocks stand and fails on
+ * answer being waited for, an error, no AI set up, and the glass tried, with an empty page too) it measures where the blocks stand and fails on
  * any two that overlap, on a button or message that is cut by its slot, on anything past the page, and on the glass
  * standing anywhere else than it stood with the line alone.
  *
@@ -27,7 +27,7 @@ const SIZES = [[1280, 860], [1280, 720], [1280, 640], [390, 844], [390, 640], [3
 // The least glass width (px, at rest) each screen may give: main's own width less what the AI strip may cost, so that the glass cannot shrink unnoticed again.
 // Measured 2026-12-29 on this harness (the kitchen design, 480x320): 577.1 at 1280x860 and 1280x720, 478.4 at 1280x640, 331.1 at 390x844 and 390x640, 303.4 at 360x640.
 const MIN_GLASS = { "1280x860": 570, "1280x720": 570, "1280x640": 470, "390x844": 325, "390x640": 325, "360x640": 295 };
-const STATES = ["line", "draft", "working", "error", "none", "try", "page", "tile"];
+const STATES = ["line", "draft", "working", "error", "none", "try", "tryempty", "page", "tile"];
 const SAY = { en: { send: "Send", try: "Try it", page: "Add page", wish: "the coffee machine" }, de: { send: "Senden", try: "Ausprobieren", page: "Seite hinzufügen", wish: "die Kaffeemaschine" } };
 const fails = [];
 const rect = async (loc) => (await loc.count()) ? loc.first().boundingBox() : null;
@@ -60,7 +60,8 @@ for (const lang of ["en", "de"]) for (const [w, h] of SIZES) {
     // Adding a page and picking a tile move nothing either (HA-240).
     if (state === "page") { await page.getByRole("button", { name: S.page, exact: true }).click(); await page.waitForTimeout(1200); }
     if (state === "tile") { await page.locator(".glass .tile.hit").first().click(); await page.waitForTimeout(800); }
-    if (state === "try") { await page.getByRole("button", { name: S.try }).click(); await page.waitForTimeout(1200); }
+    if (state === "tryempty") { await page.getByRole("button", { name: S.page, exact: true }).click(); await page.waitForTimeout(800); }
+    if (state === "try" || state === "tryempty") { await page.getByRole("button", { name: S.try }).click(); await page.waitForTimeout(1200); }
     const blocks = { glass: ".glass", slot: ".addslot", line: ".ailine", under: ".under" };
     const R = {};
     for (const [k, q] of Object.entries(blocks)) R[k] = await rect(page.locator(q));
@@ -76,6 +77,12 @@ for (const lang of ["en", "de"]) for (const [w, h] of SIZES) {
       for (const q of [".addrow:not(.unseen) .cell.more", ".addslot .alert"]) for (const el of await page.locator(q).all()) shown.push([q, await el.boundingBox()]);
       if (state === "draft" && !shown.some(([q]) => q === ".addslot .alert")) fail("the draft's bar is not shown");
       if (state === "error" && !shown.some(([q]) => q === ".addslot .alert")) fail("the error is not shown");
+      // Try it's note and the wait are read whole, in two lines at most: a finger has no tooltip.
+      if (state === "working" || state === "try" || state === "tryempty") {
+        const q = state === "working" ? ".addslot .alert .grow" : ".addslot .banner", said = page.locator(q);
+        if (!(await said.count())) fail(`${q} is not shown`);
+        else { const o = await said.first().evaluate((e) => [e.scrollHeight - e.clientHeight, e.textContent]); if (o[0] > 1) fail(`the words are cut by ${o[0]} px: ${o[1]}`); }
+      }
       for (const [q, b] of shown) if (b && !inside(b, R.slot)) fail(`${q} (${JSON.stringify(b)}) is cut by its slot (${JSON.stringify(R.slot)})`);
       for (let i = 0; i < shown.length; i++) for (let j = i + 1; j < shown.length; j++) if (hit(shown[i][1], shown[j][1])) fail(`${shown[i][0]} overlaps ${shown[j][0]}`);
       // the controls of the line itself

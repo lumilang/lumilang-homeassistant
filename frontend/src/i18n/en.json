@@ -168,7 +168,7 @@
   "editor.mode": "Canvas mode",
   "editor.mode.edit": "Edit layout",
   "editor.mode.try": "Try it",
-  "editor.try.banner": "Try it: everything on the panel works, but actions on your devices are only shown and never run.",
+  "editor.try.banner": "Try it: actions on your devices are only shown, never run.",
   "editor.try.would_run": "This tap would run {steps}.",
   "editor.hint.empty": "Drag devices here, or click a cell.",
   "editor.add_cell": "Add a device here",
@@ -784,7 +784,7 @@
   "ai.present": "The design has these pages now, as the same JSON: {pages}. Change them as the person asks and keep everything they did not mention.",
   "ai.cancel": "Cancel",
   "ai.waiting": "Asking the assistant, {s} s so far. Cancel stops waiting and throws its answer away; the provider may still finish and charge for it.",
-  "ai.waiting_line": "Asking the assistant… {s} s. Cancel throws its answer away.",
+  "ai.waiting_line": "Asking the assistant… {s} s. Cancel drops its answer.",
   "ai.broken": "{name} is set up, but Home Assistant could not start it. Often its key was refused, or the provider cannot be reached.",
   "ai.open_integration": "Open {name}",
   "ai.guarded": "Locks, alarms, garage doors and gates come without a tap. Give them one yourself in the tile's settings.",
@@ -1658,5 +1658,5 @@
   "cai.ex.light_dark": "Show me this design in a light and in a dark version.",
   "cai.more": "More actions",
   "cai.more_summary": "Add an assistant, and requests to copy",
-  "editor.try.skipped": "{n, plural, one {The empty page is left out, as on the panel.} other {# empty pages are left out, as on the panel.}}"
+  "editor.try.skipped": "{n, plural, one {The empty page is left out.} other {# empty pages are left out.}}"
 }
