@@ -380,7 +380,7 @@ def whole(answer: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(answer.get("size", ""), str):
         faults.append("size: small, medium or large")
     if faults:
-        raise Faults(faults[:12])
+        raise (Forbidden if any(forbidden) else Faults)(faults[:12])
     return answer
 
 
@@ -837,6 +837,7 @@ def build(hass: HomeAssistant, answer: dict[str, Any], allowed: set[str]) -> dic
     """The spec an answer draws; Faults with everything wrong in it at once."""
     whole(answer)
     faults: list[str] = []
+    forbidden: list[bool] = []  # an answer that draws what no drawing may is refused, not mended
     bindings: dict[str, Any] = {}
     actions: dict[str, Any] = {}
 
@@ -852,6 +853,7 @@ def build(hass: HomeAssistant, answer: dict[str, Any], allowed: set[str]) -> dic
             try:
                 make(name, value)
             except Faults as err:
+                forbidden.append(isinstance(err, Forbidden))
                 faults.extend(err.faults)
 
     def remembered(name: str, value: Any) -> None:
@@ -883,7 +885,7 @@ def build(hass: HomeAssistant, answer: dict[str, Any], allowed: set[str]) -> dic
         if root["type"] == "col":
             root["justify"] = "center"  # the card becomes as high as its content, so nothing is spread over it
     except Faults as err:
-        raise Faults([*faults, *err.faults]) from err
+        raise (Forbidden if isinstance(err, Forbidden) or any(forbidden) else Faults)([*faults, *err.faults]) from err
     lists = {
         n for n, b in bindings.items() if n in (answer.get("inputs") or {}) and "| list }}" in b.get("template", "")
     }
