@@ -203,6 +203,7 @@ define is left out, one of its own is sent as the theme gives it. `panels/list` 
 | `draft/agents` | | `{agents: [{id, name}], preferred}`: the AI Task entities that generate data |
 | `draft/make` | `wish`, `width`, `language`, `agent`, `draft` to change one or `ready` with `entities` and `grid_options` to start from a ready card, `faults: [{say, texts}]` for the one correction | a subscription: `{step}`, then `{made: {screen, title, note, rows, measured, uses, unshared, seconds, mended}}` or `{failed, with}`; unsubscribing stops it |
 | `draft/get` | `draft`, `back` | what `made` holds and `back`: whether there is an earlier step; going back to the ready card it was made from: `{ready: {ready, entities, grid_options}}`; `null` for a screen made otherwise |
+| `draft/page` | `draft` | a drawn screen as one page of a design (HA-174): `{page: {title, layout?, fill?, tiles}}`, each tile with `made: {draft, at}` so "Change with AI" can go on from it; `{faults}` where a device it needs is gone or no longer shared; `null` where there is no such screen |
 | `draft/connect` | `draft`, `old`, `new`: entities of one domain | as `draft/get` with `words_for` (the old device's name where the words do not hold it), or `{unfit: true}` |
 
 The card's configuration: `type: custom:lumilang-card` with `screen: <id>`, or `ready: lights | blinds | heating | music | room` and `entities: [...]`; `colours: own` keeps the screen's colours.

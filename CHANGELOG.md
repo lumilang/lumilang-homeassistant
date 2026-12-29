@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+### Added
+- A screen an AI drew for you and you kept can be added as a page of a design (⋮ menu), and *Change with AI* on that drawing redraws it from your wish as a draft you keep or undo. A design with an AI drawing is stored as format 4; every other design stays as before, so an older release still opens it (HA-174).
+
 ## 0.4.6 — 2026-12-29
 
 ### Changed

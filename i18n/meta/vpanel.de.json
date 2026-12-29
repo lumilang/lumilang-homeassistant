@@ -263,5 +263,15 @@
     "sha": "674fe2acd0d5",
     "review": "machine",
     "by": "claude-opus-5-5"
+  },
+  "ai_gone": {
+    "by": "claude-sonnet-5-5",
+    "review": "machine",
+    "sha": "16d711078cef"
+  },
+  "ai_unsafe": {
+    "by": "claude-sonnet-5-5",
+    "review": "machine",
+    "sha": "45ab26e3a620"
   }
 }

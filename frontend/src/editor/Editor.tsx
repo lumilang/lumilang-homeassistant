@@ -19,6 +19,8 @@ import { Menu } from "../ui/Menu";
 import { MenuButton } from "../ui/MenuButton";
 import { useSubscription } from "../util";
 import { AiSheet, withDraft } from "./AiSheet";
+import { ChangeWithAi, SavedScreens } from "./SavedScreens";
+import { changedPage, madeOf, withScreenPage } from "../model/screens";
 import { AssistHistory } from "./AssistHistory";
 import { LinkSheet } from "./LinkSheet";
 import { Canvas, type CanvasApi, type DropTarget } from "./Canvas";
@@ -157,6 +159,11 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const restoreRef = useRef<Draft | null>(null);
   restoreRef.current = restore;
   const [history, setHistory] = useState(false);
+  // A drawn screen added as a page (HA-174), and "Change with AI" on a drawing: its answer is in the design as a draft, as
+  // long as nothing else was changed, with Keep and Undo.
+  const [screensOpen, setScreensOpen] = useState(false);
+  const [changing, setChanging] = useState<{ draft: string; page: number; i: number } | null>(null);
+  const [drafted, setDrafted] = useState<string | null>(null);
   const [panels, setPanels] = useState<Panel[]>([]);
   const [compare, setCompare] = useState(false);
   const [sizing_, setSizeOpen] = useState(false);
@@ -1053,6 +1060,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         <Menu label={t("editor.more")} items={[
           { label: t("editor.compare"), icon: "compare", run: () => setCompare(true) },
           ...(haLook ? [{ label: glassLabel, icon: light ? "weather-night" : "white-balance-sunny", run: () => setGlass(light ? "dark" : "light") }] : []),
+          { label: t("screens.title"), icon: "creation", run: () => setScreensOpen(true) },
           ...(api.history ? [{ label: t("history.open"), icon: "history", run: () => setHistory(true) }] : []),
           { label: t("theme.title"), icon: "palette", run: () => setStudio(true) },
           ...(api.linkStatus ? [{ label: t("link.title"), icon: "account", run: () => setLink(true) }] : []),
@@ -1085,6 +1093,13 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             e.preventDefault();
             turn(e.key === "PageDown" ? 1 : -1);
           }}>
+          {drafted && ops.serialize(cur.current!) === drafted && (
+            <div class="alert" role="status" style={{ margin: "8px auto 0", maxWidth: "calc(100% - 16px)" }}>
+              <Icon name="creation" /><span>{t("change.drafted")}</span>
+              <button class="btn text" onClick={() => setDrafted(null)}>{t("change.keep")}</button>
+              <button class="btn text" onClick={() => { setDrafted(null); undo(); }}>{t("editor.undo")}</button>
+            </div>
+          )}
           <Canvas
             design={design}
             board={board}
@@ -1180,6 +1195,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             panels={panels}
             selected={selTile && sel != null ? { index: sel, tile: selTile, finding: findings.get(sel) ? { ...findings.get(sel)!, message: humanFinding(findings.get(sel)!) } : undefined } : null}
             onTile={(patch) => selPlace && edit((d) => ops.updateTile(d, selPlace, patch))}
+            onChangeAi={madeOf(selTile) && selPlace ? () => setChanging({ draft: madeOf(selTile)!, page: selPlace.page, i: selPlace.i }) : undefined}
             onChangeEntity={(anchor) => { if (sel == null) return; askWiring(); setPick({ anchor, replace: sel, domainFirst: selTile?.entity ? domainOf(selTile.entity) : undefined }); }}
             wired={sel != null ? (compiled.wiring ?? []).filter((w) => w.index === sel) : []}
             onRemove={() => sel != null && removeAt(sel)}
@@ -1311,6 +1327,18 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         const said = t(added ? "ai.added" : "ai.drafted");
         edit((d) => ({ ...d, pages: withDraft(d.pages, drafted, replace, hass.states) }), said);
         setPage(added ? design.pages.length : 0); setSub(0); setSel(null); toast(said);
+      }} />}
+      {screensOpen && <SavedScreens current={designId} onClose={() => setScreensOpen(false)} onAdd={(drawn, name) => {
+        const at = design.pages.some((p) => p.tiles.length) ? design.pages.length : 0;
+        const said = t("screens.added", { name });
+        edit((d) => ({ ...d, pages: withScreenPage(d.pages, drawn) }), said);
+        setPage(at); setSub(0); setSel(null); setScreensOpen(false); toast(said);
+      }} />}
+      {changing && <ChangeWithAi draft={changing.draft} board={board} onClose={() => setChanging(null)} onNew={() => { setChanging(null); setAi(true); }} onDraft={(drawn) => {
+        const next = { ...cur.current!, pages: changedPage(cur.current!.pages, changing.draft, drawn, changing.page, changing.i) };
+        edit(() => next, t("change.drafted"));
+        setSel(null); setDrafted(ops.serialize(next));
+        if (narrow) setMtab("screen");  // the draft's Keep and Undo are over the screen, not in the inspector
       }} />}
       {install && <InstallDialog onClose={() => setInstall(false)} />}
       <div class="sr" aria-live="polite">{live}</div>
