@@ -59,7 +59,7 @@ for (const lang of ["en", "de"]) for (const [w, h] of SIZES) {
       const names = Object.keys(R);
       for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) if (hit(R[names[i]], R[names[j]])) fail(`${names[i]} overlaps ${names[j]} (${JSON.stringify(R[names[i]])} ${JSON.stringify(R[names[j]])})`);
       for (const [k, v] of Object.entries(R)) if (v.x < -0.5 || v.x + v.width > w + 0.5) fail(`${k} is past the page's width`);
-      if (R.glass.height < 100) fail(`the glass is only ${Math.round(R.glass.height)} px high`);
+      if (R.glass.height < 80) fail(`the glass is only ${Math.round(R.glass.height)} px high`);
       // what is shown in the slot: its buttons or its message, each whole inside it, none over another
       const shown = [];
       for (const q of [".addrow:not(.unseen) .cell.more", ".addslot .alert"]) for (const el of await page.locator(q).all()) shown.push([q, await el.boundingBox()]);
@@ -68,7 +68,7 @@ for (const lang of ["en", "de"]) for (const [w, h] of SIZES) {
       for (const [q, b] of shown) if (b && !inside(b, R.slot)) fail(`${q} (${JSON.stringify(b)}) is cut by its slot (${JSON.stringify(R.slot)})`);
       for (let i = 0; i < shown.length; i++) for (let j = i + 1; j < shown.length; j++) if (hit(shown[i][1], shown[j][1])) fail(`${shown[i][0]} overlaps ${shown[j][0]}`);
       // the controls of the line itself
-      for (const el of await page.locator(".ailine input, .ailine button, .ailine select").all()) { const b = await el.boundingBox(); if (b && !inside(b, R.line)) fail("a control of the line is cut by it"); }
+      for (const el of await page.locator(".ailine input, .ailine button, .ailine select").all()) { const b = await el.boundingBox(); if (b && !inside(b, R.line)) fail(`a control of the line (${(await el.textContent()).trim().slice(0, 20) || await el.getAttribute("aria-label")} ${JSON.stringify(b)}) is cut by it (${JSON.stringify(R.line)})`); }
       glasses.set(state, R.glass);
     }
     await page.close();

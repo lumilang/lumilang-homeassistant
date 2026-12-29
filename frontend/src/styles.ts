@@ -328,7 +328,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .checks.err svg { color: var(--error-color); }
 .pg-at { font-size: 13px; color: var(--secondary-text-color); }
 .pg-nav { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; }
-.pg-nav .pg-at { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-nav .pg-at { width: 160px; text-align: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .icb.sm { width: 32px; height: 32px; }
 .banner { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 18px;
   padding: 6px 14px; font-size: 13px; display: flex; gap: 8px; align-items: center; box-shadow: var(--df-shadow); z-index: 3; white-space: nowrap; }
@@ -482,7 +482,7 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .addslot .alert { margin: 0; height: 40px; box-sizing: border-box; padding: 0 8px; align-items: center; overflow: auto; font-size: 13px; line-height: 1.25; }
 .addslot .alert .grow { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .addslot .alert .btn { min-height: 32px; padding: 0 12px; flex: none; }
-.ailine { display: grid; gap: 8px; width: min(100%, 640px); margin: 0 auto; padding: 4px 16px 6px; box-sizing: border-box; }
+.ailine { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: min(100%, 640px); margin: 0 auto; padding: 4px 16px 6px; box-sizing: border-box; }
 .ailine .row { display: flex; gap: 8px; align-items: center; }
 .ailine .row > svg { flex: none; color: var(--primary-color); width: 22px; }
 .ailine input[type="text"] { flex: 1; min-width: 0; height: 44px; border: 1px solid var(--divider-color); border-radius: 22px; padding: 0 16px; background: var(--card-background-color); color: var(--primary-text-color); font: inherit; }
@@ -493,6 +493,7 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .ailine .alert { padding: 0 4px 0 8px; }
 .ailine .own-ai > span, .ailine .alert > .grow { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ailine .own-ai .btn, .ailine .alert .btn { min-height: 32px; padding: 0 8px; flex: none; }
+.addslot .alert.warn .grow { display: block; overflow-y: auto; max-height: 100%; }
 .addslot .alert.draft { background: var(--df-sel); }
 .cell.more:hover { border-color: var(--primary-color); }
 .ghost { position: fixed; z-index: 50; pointer-events: none; background: var(--card-background-color); border: 2px solid var(--primary-color); border-radius: 12px; padding: 8px 12px; display: flex; align-items: center; gap: 10px; box-shadow: var(--df-shadow); font-weight: 500; opacity: .96; transform: translate(-50%, -120%); white-space: nowrap; }

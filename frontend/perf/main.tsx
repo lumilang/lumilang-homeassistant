@@ -53,6 +53,7 @@ const hass: any = {
   callWS: async (m: any) => {
     const ai = q.get("ai");
     if (ai && m.type === "conversation/agent/list") return { agents: ai === "none" ? [] : [{ id: "conversation.claude", name: "Claude" }] };
+    if (ai && m.type === "lumilang/draft/devices") return { devices: Object.entries(states).map(([entity, s]: [string, any]) => ({ entity, name: s.attributes.friendly_name ?? entity })) };
     if (ai && m.type === "conversation/process") {
       if (ai === "slow") return new Promise(() => {});
       if (ai === "error") throw { code: "home_assistant_error", message: "The assistant could not be reached just now, the service answered with a long explanation that goes on and on so that the line has to hold it." };

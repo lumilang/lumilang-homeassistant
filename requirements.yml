@@ -1081,12 +1081,20 @@ requirements:
     projects: [ha]
     text: requirements/HA-172.md
 
+  - id: HA-210
+    title: "\"Ask AI\" gives a design from a freshly added AI integration, with no setting in the assistant"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-172]
+    text: requirements/HA-210.md
+
   - id: HA-185
     title: "The AI assistant is present in the design editor: its own line, \"Add with AI\", and its answer as a draft"
     status: done
     kind: capability
     projects: [ha]
-    depends_on: [HA-172]
+    depends_on: [HA-172, HA-210]
     text: requirements/HA-185.md
 
   - id: PLG-97

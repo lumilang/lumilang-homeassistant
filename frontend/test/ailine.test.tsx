@@ -21,14 +21,16 @@ function Harness({ api, hass, start }: { api: Api; hass: any; start: string }) {
 }
 /** A Home Assistant with the agents given and every answer the one the test sets. */
 function home(agents: { id: string; name: string }[], answer: () => string, asked: any[] = []) {
-  return fakeHass({
+  const h: any = fakeHass({
     callWS: async (m: any): Promise<any> => {
       asked.push(m);
       if (m.type === "conversation/agent/list") return { agents };
+      if (m.type === "lumilang/draft/devices") return { devices: Object.keys(h.states).map((entity) => ({ entity, name: entity })) }; // what the person shares
       if (m.type === "conversation/process") return { response: { speech: { plain: { speech: answer() } } } };
       throw { code: "unknown_command", message: "Unknown command." };
     },
   });
+  return h;
 }
 const claude = [{ id: "conversation.claude", name: "Claude" }];
 const line = () => screen.getByLabelText("Tell the AI what to add") as HTMLInputElement;
@@ -99,7 +101,7 @@ describe("the AI line", () => {
     const asked: any[] = [];
     const api = { ...nativeApi({ designs: [kitchen] }), linkStatus: async () => ({}) } as unknown as Api;
     render(<Harness api={api} hass={home([{ id: "conversation.home_assistant", name: "Home Assistant" }], () => "", asked)} start="/design/k1" />);
-    expect(await screen.findByText(/No AI is set up in Home Assistant yet/)).toBeTruthy();
+    expect(await screen.findByText(/No AI yet\. Add your AI provider's integration under Settings → Devices & services/)).toBeTruthy();
     fireEvent.input(line(), { target: { value: "the blinds" } });
     expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(true);
     expect(line().value).toBe("the blinds"); // what was typed is kept
@@ -114,8 +116,9 @@ describe("the AI line", () => {
     await screen.findByRole("search", { name: "Ask the AI" });
     fireEvent.input(line(), { target: { value: "something odd" } });
     fireEvent.click(await screen.findByRole("button", { name: "Send" }));
-    expect(await screen.findByText(/The assistant answered without a draft/)).toBeTruthy();
+    expect(await screen.findByText(/did not come back with a design that uses your devices/)).toBeTruthy();
     expect(line().value).toBe("something odd");
+    expect(screen.queryByText(/I cannot do that/)).toBeNull(); // the raw answer is never printed
   });
 });
 
@@ -185,7 +188,7 @@ describe("your own assistant stays on offer (MCP)", () => {
   it("is there with no AI set up as before: the notice and its key, once", async () => {
     render(<Harness api={link(nativeApi({ designs: [kitchen] }))} hass={home([], () => "")} start="/design/k1" />);
     const form = await screen.findByRole("search", { name: "Ask the AI" });
-    expect(await within(form).findByText(/No AI is set up in Home Assistant yet/)).toBeTruthy();
+    expect(await within(form).findByText(/No AI yet\. Add your AI provider's integration under Settings → Devices & services/)).toBeTruthy();
     expect(within(form).queryByText("Prefer your own AI, such as Claude Code or ChatGPT?")).toBeNull(); // not twice
     fireEvent.click(await screen.findByRole("button", { name: "Ask AI" }));
     const sheet = await screen.findByRole("dialog", { name: "Ask AI" });
