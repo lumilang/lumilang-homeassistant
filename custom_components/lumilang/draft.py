@@ -11,6 +11,7 @@ import asyncio
 from collections.abc import Callable, Iterator
 import contextlib
 from datetime import timedelta
+import inspect
 import json
 import logging
 import math
@@ -33,7 +34,7 @@ import voluptuous as vol
 
 from . import assistant_document, icons, pictures
 from .const import DOMAIN
-from .designs import DESIGNS, renamed
+from .designs import DESIGNS, pages_of, renamed
 from .lumilang import LumiLangError, count_nodes, emit_verbs, state_keys
 from .spec import SPEC_SCHEMA, SpecError
 
@@ -192,6 +193,7 @@ FAULT = {
     vol.Optional("texts", default=list): vol.All([vol.All(str, vol.Length(max=400))], vol.Length(max=2)),
 }
 WISH = vol.All(str, vol.Strip, vol.Length(min=2, max=1000))
+DRAFT_ID = vol.Match(r"^d[0-9a-f]{16}$")  # what Drafts._new makes
 
 
 class Failed(Exception):
@@ -208,6 +210,10 @@ class Faults(Exception):
     def __init__(self, faults: list[str]) -> None:
         super().__init__("; ".join(faults))
         self.faults = faults
+
+
+class Forbidden(Faults):
+    """What no answer may draw (a key that unlocks, or opens a door, gate or garage): not mended, said to the person."""
 
 
 # --- what the AI is sent ------------------------------------------------------------------
@@ -396,10 +402,22 @@ def _entities(answer: dict[str, Any]) -> set[str]:
     return {e for e in named if isinstance(e, str)}
 
 
+OPENING = ("garage", "gate", "door")  # a cover that is a way into the home
+OPENS = ("open", "set_position")
+
+
+def _opens(state: State, do: str) -> bool:
+    """Whether this action would unlock a lock or open a door, gate or garage: no drawn screen has it, from whatever the
+    AI says or the person shares.  @req HA-174"""
+    if do == "unlock":
+        return True
+    return state.domain == "cover" and do in OPENS and state.attributes.get("device_class") in OPENING
+
+
 def _can(state: State, do: str) -> bool:
     """Whether this action exists for this entity, with what it supports."""
     d = DO[do]
-    if state.domain not in d.domains:
+    if state.domain not in d.domains or _opens(state, do):
         return False
     need = d.needs.get(state.domain, 0)
     if need and not int(state.attributes.get("supported_features") or 0) & need:
@@ -450,6 +468,10 @@ def _control(hass: HomeAssistant, verb: str, spec: Any, allowed: set[str]) -> di
     for e in ids:
         if e not in allowed or (state := hass.states.get(e)) is None:
             raise Faults([f"{where}: there is no entity {str(e)[:80]} in the data"])
+        if state.domain == "alarm_control_panel":  # never disarmed by a drawing, whatever verb it names
+            raise Forbidden([f"{where}: {e} is an alarm: a drawn screen never disarms it"])
+        if _opens(state, do):
+            raise Forbidden([f"{where}: {e} cannot {do}: a drawn screen never unlocks or opens a door, gate or garage"])
         if not _can(state, do):
             raise Faults(
                 [f"{where}: {e} cannot {do}; it can {', '.join(x for x in DO if _can(state, x)) or 'nothing'}"]
@@ -721,6 +743,8 @@ def _tiles(hass: HomeAssistant, root: dict[str, Any], allowed: set[str]) -> list
             raise Faults([f"root: there is no entity {e[:80]} in the data"])
         if (domain := split_entity_id(e)[0]) not in DEVICE:
             raise Faults([f"root: no device node for {domain}; draw it with the ordinary nodes"])
+        if domain == "cover" and hass.states.get(e).attributes.get("device_class") in OPENING:
+            raise Forbidden([f"root: {e[:80]} is a door, gate or garage: a drawn screen never opens it"])
         out.append({"entity": e, "size": DEVICE[domain][_device_size(domain, kid["size"])][0]})
     return out
 
@@ -815,6 +839,7 @@ def build(hass: HomeAssistant, answer: dict[str, Any], allowed: set[str]) -> dic
     """The spec an answer draws; Faults with everything wrong in it at once."""
     whole(answer)
     faults: list[str] = []
+    forbidden: list[bool] = []  # an answer that draws what no drawing may is refused, not mended
     bindings: dict[str, Any] = {}
     actions: dict[str, Any] = {}
 
@@ -830,6 +855,7 @@ def build(hass: HomeAssistant, answer: dict[str, Any], allowed: set[str]) -> dic
             try:
                 make(name, value)
             except Faults as err:
+                forbidden.append(isinstance(err, Forbidden))
                 faults.extend(err.faults)
 
     def remembered(name: str, value: Any) -> None:
@@ -861,7 +887,7 @@ def build(hass: HomeAssistant, answer: dict[str, Any], allowed: set[str]) -> dic
         if root["type"] == "col":
             root["justify"] = "center"  # the card becomes as high as its content, so nothing is spread over it
     except Faults as err:
-        raise Faults([*faults, *err.faults]) from err
+        raise (Forbidden if isinstance(err, Forbidden) or any(forbidden) else Faults)([*faults, *err.faults]) from err
     lists = {
         n for n, b in bindings.items() if n in (answer.get("inputs") or {}) and "| list }}" in b.get("template", "")
     }
@@ -883,7 +909,7 @@ def build(hass: HomeAssistant, answer: dict[str, Any], allowed: set[str]) -> dic
     except (LumiLangError, RecursionError, TypeError, ValueError, AttributeError) as err:
         faults.append(str(err)[:300])
     if faults:
-        raise Faults(faults[:12])
+        raise (Forbidden if any(forbidden) else Faults)(faults[:12])
     tile = {"tile": "lumilang", "node": root, "bindings": bindings, "actions": actions}
     page: dict[str, Any] = {"layout": "focus", "tiles": [tile]}
     if tiles:
@@ -918,8 +944,22 @@ class Drafts:
     async def async_get(self, draft_id: str) -> dict[str, Any] | None:
         await self._load()
         draft = self._drafts.get(draft_id)
-        # One that was kept is its screen's: once that is deleted, it is too.
-        return None if draft and draft.get("kept") and draft_id not in self.hass.data[DESIGNS] else draft
+        # One that was kept is its screen's: once that is deleted, it is too, unless a design has a page made from it.
+        gone = (
+            draft and draft.get("kept") and draft_id not in self.hass.data[DESIGNS] and draft_id not in self.pointed()
+        )
+        return None if gone else draft
+
+    def pointed(self) -> set[str]:
+        """The drawn screens a tile of a design says it came from: their history is what "Change with AI" goes on from,
+        so it stays as long as the design holds the page, whatever happens to the saved screen.  @req HA-174"""
+        return {
+            t["made"]["draft"]
+            for design in self.hass.data[DESIGNS].list()
+            for page in pages_of(design["spec"])
+            for t in page.get("tiles") or []
+            if isinstance(t, dict) and isinstance(t.get("made"), dict)
+        }
 
     async def async_put(
         self,
@@ -1020,10 +1060,11 @@ class Drafts:
             await designs.async_create({"name": title_of(answer), "spec": spec}, draft_id)
             self._drafts[draft_id]["kept"] = True
         old = (dt_util.utcnow() - timedelta(days=KEPT_DAYS)).isoformat()
+        pointed = self.pointed()
         self._drafts = {
             d: v
             for d, v in self._drafts.items()
-            if d in designs or (not v.get("kept") and (not whole or d in named or v["at"] > old))
+            if d in designs or d in pointed or (not v.get("kept") and (not whole or d in named or v["at"] > old))
         }
         self._store.async_delay_save(lambda: self._drafts, 1)
 
@@ -1215,10 +1256,12 @@ def agents(hass: HomeAssistant) -> dict[str, Any]:
 async def _ask(hass: HomeAssistant, agent: str, instructions: str, context: Any) -> dict[str, Any]:
     from homeassistant.components.ai_task import async_generate_data
 
+    # Home Assistant 2026.2.0, the oldest this integration runs on, takes no `context`: the call fails with a TypeError.
+    more = {"context": context} if "context" in inspect.signature(async_generate_data).parameters else {}
     try:
         async with asyncio.timeout(ANSWER_S):
             result = await async_generate_data(
-                hass, task_name="LumiLang screen", entity_id=agent, instructions=instructions, context=context
+                hass, task_name="LumiLang screen", entity_id=agent, instructions=instructions, **more
             )
     except TimeoutError as err:
         raise Failed("ai_slow") from err
@@ -1238,6 +1281,10 @@ async def async_make(hass: HomeAssistant, msg: dict[str, Any], context: Any, sai
         raise Failed("ai_none")
     began, again = time.monotonic(), bool(msg.get("faults"))
     draft = await drafts.async_get(msg["draft"]) if "draft" in msg else None
+    if (
+        "draft" in msg and draft is None
+    ):  # no history to go on from: drawing another screen would take the place of this
+        raise Failed("ai_gone")
     card = drafts.as_it_is(msg["draft"]) if draft else None
     faults = told(msg["faults"], card) if again else None
     ready = None
@@ -1278,6 +1325,9 @@ async def async_make(hass: HomeAssistant, msg: dict[str, Any], context: Any, sai
             spec = build(hass, answer, allowed | set(mine))
             rows = await async_rows(hass, spec)
             break
+        except Forbidden as err:
+            _LOGGER.debug("a drawn screen was refused: %s", err)
+            raise Failed("ai_unsafe") from err
         except Faults as err:
             _LOGGER.debug("a drawn screen has faults: %s", err)
             if faults:
@@ -1356,7 +1406,7 @@ def ws_devices(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
         vol.Required("width"): vol.All(int, vol.Range(min=200, max=2400)),
         vol.Optional("language", default="en"): vol.Match(r"^[A-Za-z-]{2,12}$"),
         vol.Optional("agent"): str,
-        vol.Exclusive("draft", "from"): vol.Match(r"^d[0-9a-f]{16}$"),
+        vol.Exclusive("draft", "from"): DRAFT_ID,
         vol.Exclusive("ready", "from"): vol.In(("lights", "blinds", "heating", "music", "room")),
         vol.Optional("entities", default=list): vol.All([vol.Match(r"^[a-z0-9_]+\.[a-z0-9_]+$")], vol.Length(max=12)),
         vol.Optional("grid_options"): {vol.In(("columns", "rows")): vol.Any(int, vol.In(("full", "auto")))},
@@ -1410,6 +1460,29 @@ async def ws_get(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     connection.send_result(msg["id"], shown)
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/draft/page", vol.Required("draft"): DRAFT_ID})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_page(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """A drawn screen as one page of a design: its tiles, each saying which drawn screen it came from, so the editor can
+    go on from it with "Change with AI". `null` where there is no such screen, `{faults}` where a device it needs is
+    gone or no longer shared. The tiles are what `build` made: bindings and actions this module wrote.  @req HA-174"""
+    drafts = hass.data[DRAFTS]
+    draft = await drafts.async_get(msg["draft"])
+    if draft is None:
+        connection.send_result(msg["id"], None)
+        return
+    try:
+        page = drafts.spec(draft)["pages"][0]
+    except Faults as err:
+        connection.send_result(msg["id"], {"faults": err.faults})
+        return
+    made = {"draft": msg["draft"], "at": draft["at"]}
+    step = draft["steps"][-1]
+    out = {"title": title_of(step["answer"]), **{k: v for k, v in page.items() if k != "tiles"}}
+    connection.send_result(msg["id"], {"page": out | {"tiles": [{**t, "made": made} for t in page["tiles"]]}})
+
+
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/draft/connect",
@@ -1461,7 +1534,7 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
 @callback
 def async_setup(hass: HomeAssistant) -> None:
     drafts = hass.data[DRAFTS] = Drafts(hass)
-    for command in (ws_agents, ws_devices, ws_make, ws_get, ws_connect):
+    for command in (ws_agents, ws_devices, ws_make, ws_get, ws_page, ws_connect):
         websocket_api.async_register_command(hass, command)
 
     @callback
