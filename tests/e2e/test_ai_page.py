@@ -201,7 +201,10 @@ def test_a_saved_ai_screen_is_a_page_changed_with_ai_and_shown_on_a_panel(stack,
 
         # Try it: the page is there to turn to.
         page.get_by_role("button", name="Try it").click()
-        page.get_by_text("Kitchen light").first.wait_for(timeout=30_000)
+        # Try it draws the page on the glass (pixels, no text); the pager above it is hidden then but still names
+        # the page.
+        page.locator(".glass canvas.render:not(.beneath)").wait_for(timeout=30_000)
+        page.locator(".pg-at", has_text="Kitchen light").wait_for(state="attached", timeout=30_000)
         _shot(page, "4-try")
         page.get_by_role("button", name="Edit layout").click()
 

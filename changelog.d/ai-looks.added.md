@@ -1,0 +1,1 @@
+- *Change with AI* can let the assistant look at a picture of its own screen, up to twice, and correct it: a box you tick, with its cost said; a look that could not happen says why next to the draft's Keep and Undo (HA-257).

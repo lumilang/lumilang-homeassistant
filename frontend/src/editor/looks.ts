@@ -2,15 +2,15 @@
  * hidden renderer at twice its size, with a strip under the glass that carries four letters the server chose. The AI
  * echoes them, which shows it read this picture and not a guess. Nothing leaves here but the PNG, and only when the
  * integration asked for it for a drawing the person asked to have looked at. */
-import type { Api, Board, Design, Page } from "../api/types";
+import type { Api, Board, Design, Header, Page } from "../api/types";
 import { drawOnBoard } from "../setup/Snapshots";
 
 /** px under the glass, as `draft_look.STRIP_PX`. */
 export const STRIP = 40;
 
 /** The page drawn whole on `board`'s glass at twice its size, the code under it, as base64 PNG; null where nothing can be drawn. */
-export async function pictureOf(api: Api, board: Board, page: Page, code: string): Promise<string | null> {
-  const design = { id: "look", name: "", board: board.id, rev: 0, pages: [page] } as Design;
+export async function pictureOf(api: Api, board: Board, page: Page, code: string, wears: { theme?: string; look?: string; header?: Header } = {}): Promise<string | null> {
+  const design = { id: "look", name: "", board: board.id, rev: 0, pages: [page], ...(wears.theme ? { theme: wears.theme } : {}), ...(wears.look ? { look: wears.look } : {}), ...(wears.header ? { header: wears.header } : {}) } as Design;
   const shot = await drawOnBoard(api, board, async () => (await api.compile(design, board.id, { page: 0, preview: true })).screen ?? null, { gone: false });
   if (!shot?.bitmap || typeof OffscreenCanvas === "undefined") return null;
   const w = board.w * 2, h = board.h * 2;

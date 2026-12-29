@@ -14,6 +14,7 @@ import base64
 import contextlib
 import copy
 from dataclasses import dataclass, field
+import json
 import logging
 import os
 from pathlib import Path
@@ -69,15 +70,19 @@ def looks(hass: HomeAssistant) -> Looks:
     return hass.data.setdefault(LOOKS, Looks())
 
 
-@callback
-def async_setup(hass: HomeAssistant) -> None:
-    websocket_api.async_register_command(hass, ws_look)
-    looks(hass)
-    # A picture left by a run that was stopped: removed when it is older than a call can take.
+def _remove_stale() -> None:
+    """A picture left by a run that was stopped: removed when it is older than a call can take."""
     for old in Path(tempfile.gettempdir()).glob(f"{FILE_PREFIX}*.png"):
         with contextlib.suppress(OSError):
             if time.time() - old.stat().st_mtime > STALE_S:
                 old.unlink()
+
+
+@callback
+def async_setup(hass: HomeAssistant) -> None:
+    websocket_api.async_register_command(hass, ws_look)
+    looks(hass)
+    hass.async_add_executor_job(_remove_stale)
 
 
 def picture_size(glass: dict[str, Any]) -> tuple[int, int]:
@@ -116,7 +121,6 @@ async def _picture(
     draft: str,
     n: int,
     code: str,
-    glass: dict[str, Any],
 ) -> tuple[bytes, list[dict[str, Any]]] | None:
     """Ask the editor that asked for the drawing for its picture; None where it does not answer or answers wrong."""
     state = looks(hass)
@@ -236,24 +240,25 @@ def changed_keys(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
     return sorted({words or emit for emit, words in pairs(after) - pairs(before)})[:4]
 
 
-def guide(glass: dict[str, Any], language: str) -> str:
+def _guide_text() -> str:
+    return Path(__file__).with_name("draft_look_guide.md").read_text("utf-8")
+
+
+def guide(text: str, glass: dict[str, Any], language: str) -> str:
     from .draft import _glass_text
 
-    text = (Path(__file__).with_name("draft_look_guide.md")).read_text("utf-8")
     return text.replace("GLASS", _glass_text(glass, language))
 
 
 def prompt(
-    glass: dict[str, Any], language: str, answer: dict[str, Any], findings: list[str], code: str, wish: str
+    text: str, glass: dict[str, Any], language: str, answer: dict[str, Any], findings: list[str], wish: str
 ) -> str:
-    import json
-
     from .draft import _data
 
     shown = {k: v for k, v in answer.items() if k in ("title", "note", "root", "inputs", "controls", "state")}
     return "\n\n".join(
         [
-            guide(glass, language),
+            guide(text, glass, language),
             _data("screen", shown),
             _data("findings", findings),
             f"The person's wish: {json.dumps(wish, ensure_ascii=False)}",
@@ -310,24 +315,34 @@ async def async_look(
     drafts = hass.data[d.DRAFTS]
     state = looks(hass)
     wish, language = msg["wish"], msg["language"]
-    shown, now, why, keys, rounds = answer, draft_id, "", [], 0
+    text = await hass.async_add_executor_job(_guide_text)
+    shown, now, why, keys, rounds, ended = answer, draft_id, "", [], 0, None
     began = time.monotonic()
+
+    def over_of(screen: dict[str, Any]) -> int:
+        try:
+            return d.overflow(d.build(hass, screen, allowed, glass=glass)["pages"][0]["tiles"][0]["node"], glass)
+        except (d.Faults, LookupError, TypeError):
+            return 0
+
     try:
         async with asyncio.timeout(TOTAL_S + PNG_S * ROUNDS):
             for n in range(1, ROUNDS + 1):
                 if time.monotonic() - began > TOTAL_S:
                     break
                 code = "".join(secrets.choice(CODE) for _ in range(4))
-                got = await _picture(hass, said, who, now, n, code, glass)
+                got = await _picture(hass, said, who, now, n, code)
                 if got is None or not png_checked(got[0], glass):
+                    ended = "picture"
                     break
                 rounds = n
-                findings = d.told(got[1], shown)
+                over = over_of(shown)  # a page that scrolls is told so, whatever the browser's own findings say
+                findings = d.told(got[1], shown) + ([d.fit_fault(over, glass)] if over else [])
                 async with Picture(hass, got[0]) as attachment:
                     reply = await d._ask(
                         hass,
                         agent,
-                        prompt(glass, language, shown, findings, code, wish),
+                        prompt(text, glass, language, shown, findings, wish),
                         context,
                         attachments=[attachment],
                         limit=CALL_S,
@@ -335,13 +350,16 @@ async def async_look(
                     )
                 if reply.get("code") != code:  # it did not read the picture: it cannot see, whatever it is called
                     state.blind.add(agent)
+                    ended = "no_pictures"
                     break
                 if reply.get("good") is True or "patch" not in reply:
                     break
                 try:
                     patched = apply_patch(shown, reply["patch"])
-                    spec = d.build(hass, patched, allowed, glass)
-                except (ValueError, d.Faults) as err:
+                    spec = d.build(hass, patched, allowed, glass=glass)
+                    if (after := d.overflow(spec["pages"][0]["tiles"][0]["node"], glass)) > over:
+                        raise ValueError(f"{after - over} px taller than before")
+                except (ValueError, LookupError, d.Faults) as err:
                     _LOGGER.debug("a change of a drawn screen was dropped: %s", err)
                     continue  # the screen stays as it was; nothing of why is told back
                 now = await drafts.async_put(now, wish, patched, spec=spec, glass=glass, replace=True)
@@ -349,8 +367,13 @@ async def async_look(
                 why = " ".join(str(reply.get("why") or "").split())[:WHY_MOST]
                 shown = patched
                 said({"improved": {"screen": now, "why": why, "keys": keys}})
-    except (TimeoutError, d.Failed) as err:
-        _LOGGER.debug("the AI's second look ended: %s", err)
+    except TimeoutError as err:
+        _LOGGER.debug("the AI's second look ended: %r", err)
+        ended = "slow"
+    except d.Failed as err:
+        _LOGGER.debug("the AI's second look ended: %s", err.key)
+        ended = "slow" if err.key == "ai_slow" else "failed"
     finally:
         state.pending.pop(now, None)
-    said({"looked": {"screen": now, "rounds": rounds, "improved": now != draft_id}})
+    done = {"screen": now, "rounds": rounds, "improved": now != draft_id}
+    said({"looked": done | ({"ended": ended} if ended else {})})

@@ -124,7 +124,7 @@ async def test_a_change_replaces_the_screen_and_a_step_back_leads_to_before_the_
     assert (
         len(steps) == 2 and steps[0] == home.data[draft.DRAFTS]._drafts[first]["steps"][0]
     )  # the machine's first answer is no step
-    key = tile_of(draft.build(home, steps[-1]["answer"], allowed(home), GLASS))["node"]["children"][1]
+    key = tile_of(draft.build(home, steps[-1]["answer"], allowed(home), glass=GLASS))["node"]["children"][1]
     assert key["children"][0]["text"] == "Switch"
     assert again[-1]["looked"] == {"screen": improved["screen"], "rounds": 2, "improved": True}
 
@@ -136,6 +136,20 @@ async def test_it_is_asked_for_a_look_only_on_the_say_so_and_for_a_page(looking,
         assert not any(e.get("step") == "looking" for e in said), kind
     said = await looking(Looker(drawn()), sees=False)  # an AI that takes no attachments
     assert not any(e.get("step") == "looking" for e in said)
+    assert next(e for e in said if "made" in e)["nolook"] == "no_pictures"  # and the person is told why
+    assert "nolook" not in next(e for e in await looking(Looker(drawn()), look=False) if "made" in e)
+    assert next(e for e in await looking(Looker(drawn()), glass=None) if "made" in e)["nolook"] == "no_glass"
+
+
+async def test_a_change_that_points_a_key_at_another_control_is_made_and_named(looking, home):  # noqa: F811
+    two = {"go": {"entity": "light.sofa", "do": "toggle"}, "other": {"entity": "light.sofa", "do": "toggle"}}
+    rewire = [{"op": "replace", "path": "/root/children/3/on/tap/emit", "value": "go"}]
+    key = {**KEY, "id": "k2", "on": {"tap": {"emit": "other"}}, "children": [{**LABEL, "text": "Other"}]}
+    both = drawn(controls=two)
+    third = {**key, "id": "k3", "on": {"tap": {"emit": "other"}}, "children": [{**LABEL, "text": "Third"}]}
+    both["root"]["children"] += [key, third]  # two keys press "other"; one of them is given "go"
+    said = await looking(Looker(both, change(rewire), good))
+    assert next(e["improved"] for e in said if "improved" in e)["keys"] == ["Third"]
 
 
 async def test_a_picture_of_what_the_person_did_not_share_is_never_made(looking, home, ws):  # noqa: F811
@@ -321,5 +335,34 @@ async def test_what_a_camera_holds_never_goes_beside_the_picture(looking, home):
     for attribute in ("entity_picture", "access_token"):  # and a drawing cannot read them in the first place
         with pytest.raises(draft.Faults, match="cannot be shown"):
             draft.build(
-                home, drawn(inputs={"level": {"entity": "camera.door", "attribute": attribute}}), allowed(home), GLASS
+                home,
+                drawn(inputs={"level": {"entity": "camera.door", "attribute": attribute}}),
+                allowed(home),
+                glass=GLASS,
             )
+
+
+async def test_a_page_that_scrolls_is_told_so_and_a_change_may_not_make_it_taller(looking, home):  # noqa: F811
+    from .test_draft_page import tall
+
+    grow = [{"op": "add", "path": "/root/children/-", "value": {**KEY, "id": "more", "children": [LABEL]}}]
+    shrink = [{"op": "replace", "path": f"/root/children/{i}/height", "value": 20} for i in range(1, 9)]
+    ai = Looker(tall(), tall(), change(grow), change(shrink))
+    said = await looking(ai)  # told to fit once, still too tall: it stands, and the look is told of it
+    assert "nothing scrolls. Make it fit" in ai.asked[1] and "px taller than the glass" in ai.asked[2]
+    assert [e["improved"]["why"] for e in said if "improved" in e] == ["the key says what it does"]  # only the shrink
+    kept = home.data[draft.DRAFTS]._drafts[said[-1]["looked"]["screen"]]["steps"][-1]["answer"]
+    assert kept["root"]["children"][1]["height"] == 20 and len(kept["root"]["children"]) == 9
+
+
+async def test_a_look_that_cannot_go_on_says_why(looking, home):  # noqa: F811
+    def boom(code):
+        raise draft.Failed("ai_failed", reason="wrong_file_type")
+
+    with patch.object(draft_look, "PNG_S", 0.05):
+        none = await looking(Looker(drawn()), picture=None)
+    assert none[-1]["looked"]["ended"] == "picture"
+    assert (await looking(Looker(drawn(), boom)))[-1]["looked"]["ended"] == "failed"  # the assistant's own refusal
+    assert "ended" not in (await looking(Looker(drawn(), good)))[-1]["looked"]  # a look that went well
+    ai = Looker(drawn(), lambda code: {"code": "ZZZZ", "good": True})
+    assert (await looking(ai))[-1]["looked"]["ended"] == "no_pictures"

@@ -3,16 +3,16 @@
  * never taken from the AI; nothing is sent before the person asks. */
 import { useEffect, useRef, useState } from "preact/hooks";
 import { pictureOf } from "./looks";
-import type { Board, Design, Page } from "../api/types";
+import type { Board, Design, Header, Page } from "../api/types";
 import { useApp } from "../context";
 import { isDrawnScreen } from "../model/screens";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 
 /** What the integration says went wrong, and what the person reads for it. */
-const FAILED = { ai_none: "change.failed.ai_none", ai_slow: "change.failed.ai_slow", ai_failed: "change.failed.ai_failed", ai_poor: "change.failed.ai_poor", ai_cannot: "change.failed.ai_cannot", ai_edited: "change.failed.ai_edited", ai_gone: "change.failed.ai_gone", ai_unsafe: "change.failed.ai_unsafe" } as const;
+const FAILED = { ai_none: "change.failed.ai_none", ai_slow: "change.failed.ai_slow", ai_failed: "change.failed.ai_failed", ai_cut_off: "change.failed.ai_cut_off", ai_poor: "change.failed.ai_poor", ai_cannot: "change.failed.ai_cannot", ai_edited: "change.failed.ai_edited", ai_gone: "change.failed.ai_gone", ai_unsafe: "change.failed.ai_unsafe" } as const;
+const NOLOOK = { no_glass: "change.nolook.no_glass", by_hand: "change.nolook.by_hand", slow: "change.nolook.slow", no_pictures: "change.nolook.no_pictures", picture: "change.nolook.picture", failed: "change.nolook.failed" } as const;
 const STEPS = { drawing: "change.step.drawing", correcting: "change.step.correcting", checking: "change.step.checking", looking: "change.step.looking" } as const;
-const LOOK_KEY = "lumilang.ai.look";
 
 interface Agents { agents: { id: string; name: string }[]; preferred: string }
 type Asked = { page: Page } | { faults: string[] } | null;
@@ -49,12 +49,14 @@ export function SavedScreens({ current, onAdd, onClose }: { current: string; onA
 
 /** One wish about a drawing an AI drew: the answer comes back as the screen's new page, for the editor to show as a
  * draft; nothing of the design is changed here. */
-export function ChangeWithAi({ draft, board, onDraft, onNew, onClose }: { draft: string; board: Board; onDraft: (page: Page) => void; /** The history is gone: the person may make a new one instead. */ onNew: () => void; onClose: () => void }) {
+export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: { draft: string; board: Board; /** How the design wears its screens, as the picture is drawn. */ wears?: { theme?: string; look?: string; header?: Header }; onDraft: (page: Page, told?: string) => void; /** The history is gone: the person may make a new one instead. */ onNew: () => void; onClose: () => void }) {
   const { t, hass, api } = useApp();
   const [known, setKnown] = useState<Agents | null>(null);
   const [agent, setAgent] = useState("");
-  /** Whether the assistant is also sent a picture of what it drew, to look at it again: the person's choice, kept in this browser. */
-  const [look, setLook] = useState(() => { try { return localStorage.getItem(LOOK_KEY) === "1"; } catch { return false; } });
+  /** Whether the assistant is also sent a picture of what it drew, to look at it again: the person's choice, made for each wish. */
+  const [look, setLook] = useState(false);
+  /** What is told after the drawing is handed over: a look that did not happen, or the keys it changed. */
+  const told = useRef("");
   const [round, setRound] = useState<{ round: number; of: number } | null>(null);
   const [improved, setImproved] = useState<string | null>(null);
   const latest = useRef<string | null>(null);
@@ -81,20 +83,21 @@ export function ChangeWithAi({ draft, board, onDraft, onNew, onClose }: { draft:
     try {
       const got = await hass.callWS<Asked>({ type: "lumilang/draft/page", draft: screenId });
       stop();
-      if (got && "page" in got) { onDraft(got.page); onClose(); } else setSaid(t("change.failed.ai_poor"));
+      if (got && "page" in got) { onDraft(got.page, told.current || undefined); onClose(); } else setSaid(t("change.failed.ai_poor"));
     } catch { fail("ai_failed", { reason: "" }); }
   };
   /** The server asked for a picture of the drawing: draw it and answer once; no answer is a look that does not happen. */
   const answerLook = async (asked: { draft: string; round: number; code: string }) => {
     try {
       const got = await hass.callWS<Asked>({ type: "lumilang/draft/page", draft: asked.draft });
-      const png = got && "page" in got ? await pictureOf(api, board, got.page, asked.code) : null;
+      const png = got && "page" in got ? await pictureOf(api, board, got.page, asked.code, wears) : null;
       if (png) await hass.callWS({ type: "lumilang/draft/look", draft: asked.draft, round: asked.round, png, findings: [] });
     } catch { /* the server waits a few seconds, then keeps the drawing as it is */ }
   };
   const ask = async () => {
     setSaid(null);
     setImproved(null);
+    told.current = "";
     setRound(null);
     latest.current = null;
     setStep("drawing");
@@ -105,16 +108,17 @@ export function ChangeWithAi({ draft, board, onDraft, onNew, onClose }: { draft:
         if (ev.step === "looking" && ev.look) { setStep("looking"); setRound({ round: ev.look.round, of: ev.look.of }); void answerLook(ev.look); return; }
         if (ev.step) return setStep(ev.step);
         if (ev.failed) { return latest.current ? finish(latest.current) : fail(ev.failed, ev.with ?? {}); }
-        if (ev.improved) { latest.current = ev.improved.screen; setImproved(ev.improved.why || ""); return; }
-        if (ev.looked) return finish(ev.looked.screen);
+        if (ev.improved) { latest.current = ev.improved.screen; setImproved(ev.improved.why || ""); told.current = ev.improved.keys?.length ? t("change.keys", { keys: ev.improved.keys.join(", ") }) : ""; return; }
+        if (ev.looked) { if (ev.looked.ended && !told.current) told.current = t(NOLOOK[ev.looked.ended as keyof typeof NOLOOK] ?? NOLOOK.failed); return finish(ev.looked.screen); }
         if (!ev.made) return;
+        if (ev.nolook) told.current = t(NOLOOK[ev.nolook as keyof typeof NOLOOK] ?? NOLOOK.no_pictures);
         if (ev.made.looks) { latest.current = ev.made.screen; return; }  // shown when the assistant has looked
         try {
           const got = await hass.callWS<Asked>({ type: "lumilang/draft/page", draft: ev.made.screen });
           stop();
-          if (got && "page" in got) { onDraft(got.page); onClose(); } else setSaid(t("change.failed.ai_poor"));
+          if (got && "page" in got) { onDraft(got.page, told.current || undefined); onClose(); } else setSaid(t("change.failed.ai_poor"));
         } catch { fail("ai_failed", { reason: "" }); }
-      }, { type: "lumilang/draft/make", wish: wish.trim(), width: Math.min(2400, Math.max(200, board.w)), glass: { w: board.w, h: board.h, dpi: board.dpi, shape: board.shape }, ...(look ? { look: true } : {}), language: hass.language ?? "en", agent, draft }, { resubscribe: false });
+      }, { type: "lumilang/draft/make", wish: wish.trim(), width: Math.min(2400, Math.max(200, board.w)), glass: { w: board.w, h: board.h, dpi: board.dpi, shape: board.shape, ...(wears?.header ? { header: wears.header } : {}) }, ...(look ? { look: true } : {}), language: hass.language ?? "en", agent, draft }, { resubscribe: false });
       off.current = () => { unsub().catch(() => {}); };
       if (mine.done) stop();  // the answer came before the subscription was ours to cancel
     } catch (e: any) { fail("ai_failed", { reason: e?.message ?? String(e) }); }
@@ -123,7 +127,7 @@ export function ChangeWithAi({ draft, board, onDraft, onNew, onClose }: { draft:
   const busy = step !== null;
   return (
     <Dialog title={t("change.title")} onClose={() => { stop(); onClose(); }} footer={<>
-      <button class="btn text" onClick={() => { stop(); onClose(); }}>{t("ai.later")}</button>
+      <button class="btn text" onClick={() => { stop(); onClose(); }}>{t(busy ? "ai.cancel" : "ai.later")}</button>
       {step === "looking" && latest.current && <button class="btn text" onClick={() => finish(latest.current!)}>{t("change.use")}</button>}
       {gone
         ? <button class="btn" onClick={onNew}><Icon name="creation" />{t("change.new")}</button>
@@ -145,10 +149,10 @@ export function ChangeWithAi({ draft, board, onDraft, onNew, onClose }: { draft:
             <textarea id="df-ch-text" rows={3} value={wish} placeholder={t("change.placeholder")} onInput={(e) => setWish((e.target as HTMLTextAreaElement).value)} />
           </div>
           <p class="fine">{t("change.guarded")}</p>
-          <label><input type="checkbox" checked={look} disabled={busy} onChange={(e) => { const on = (e.target as HTMLInputElement).checked; setLook(on); try { localStorage.setItem(LOOK_KEY, on ? "1" : "0"); } catch { /* kept for this visit only */ } }} /> {t("change.look")}</label>
+          <label><input type="checkbox" checked={look} disabled={busy} onChange={(e) => setLook((e.target as HTMLInputElement).checked)} /> {t("change.look")}</label>
           {look && <p class="fine">{t("change.look_note")}</p>}
           {step && <p class="fine" role="status">{step === "looking" && round ? t("change.step.looking", { n: round.round, of: round.of }) : t(STEPS[step as keyof typeof STEPS] ?? STEPS.drawing)}</p>}
-          {improved && <p class="fine" role="status">{t("change.improved", { why: improved })}</p>}
+          {improved && <p class="fine" role="status">{t("change.improved", { why: improved })}{told.current ? ` ${told.current}` : ""}</p>}
         </>
       )}
       {said && !gone && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span></div>}
