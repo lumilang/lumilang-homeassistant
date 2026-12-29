@@ -321,3 +321,17 @@ async def test_a_namespace_two_boards_announced_on_moves_nothing(hass, panel_ent
     )
     assert result["type"] is FlowResultType.FORM and result["step_id"] == "confirm", "a new panel, the user decides"
     assert panel_entry.unique_id == "disp-b2"
+
+
+async def test_without_the_page_the_setup_gives_no_link_to_it(hass, panel_entry):
+    """A copy taken from git has no Designs page: the links to it in the setup would answer 404."""
+    from custom_components.lumilang.const import PAGE_BUILT
+
+    hass.data[PAGE_BUILT] = False
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "virtual"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY and result["description"] == "virtual_no_page"
+    assert set(result["description_placeholders"]) == {"panel_id"}
+    menu = await hass.config_entries.options.async_init(panel_entry.entry_id)
+    assert menu["type"] is FlowResultType.MENU and menu["step_id"] == "init_no_page"
+    assert set(menu["description_placeholders"]) == {"device", "panel", "settings"}  # the text names only {device}

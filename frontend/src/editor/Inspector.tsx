@@ -234,7 +234,7 @@ export function Inspector(p: InspectorProps) {
           <div class="fld">
             <span class="lbl">{t("size.title")}</span>
             <div class="row wrap">
-              <span class="grow">{p.board.name} · {p.board.w} × {p.board.h}</span>
+              <span class="grow">{p.board.name.includes(`${p.board.w} × ${p.board.h}`) ? p.board.name : `${p.board.name} · ${p.board.w} × ${p.board.h}`}</span>
               <button class="btn out" id="df-d-board" onClick={p.onSize}>{t("size.change")}</button>
             </div>
           </div>

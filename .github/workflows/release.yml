@@ -7,7 +7,7 @@ on:
   push:
     tags: ["v*"]
   pull_request:
-    paths: [".github/workflows/release.yml", "scripts/release_zip.py", "scripts/install_into_config.sh", "hacs.json", "scripts/firmware_feed_check.py", "custom_components/lumilang/firmware_feed.py"]
+    paths: [".github/workflows/release.yml", ".github/actions/frontend-build/action.yml", "scripts/build_frontend.sh", "scripts/changelog.py", "frontend/package-lock.json", "scripts/release_zip.py", "scripts/install_into_config.sh", "hacs.json", "scripts/firmware_feed_check.py", "custom_components/lumilang/firmware_feed.py"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,6 +21,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      # displays.js and editor.js are built here, not committed: the zip carries them (release_zip.py refuses a zip without).
+      - uses: ./.github/actions/frontend-build
+      - name: The changelog has this version, and no entry is left in changelog.d
+        if: github.ref_type == 'tag'
+        run: python3 scripts/changelog.py check --release
       - name: Build lumilang.zip
         run: |
           # The zip carries no firmware (HA-104): Home Assistant fetches it from the feed. A release is built only
