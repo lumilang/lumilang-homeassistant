@@ -329,7 +329,7 @@ function buildTileNow(t: Obj, tid: string, grid: Grid, ctx: Context, titles: (st
   }
   const asked = big ? "2x2" : t.size || defaultSize(kind!, entity);
   let size = asked;
-  if (grid.focus && (kind === "climate" || kind === "media")) size = "2x2";
+  if (grid.focus && (kind === "climate" || kind === "media" || kind === "camera")) size = "2x2";
   if (grid.focus && KEYS.includes(kind!)) size = "1x1";
   const span = big || Math.min(parseInt(size[0], 10), grid.columns);
   const domain = entity.entity_id.split(".")[0];
@@ -337,7 +337,8 @@ function buildTileNow(t: Obj, tid: string, grid: Grid, ctx: Context, titles: (st
     tid, entity, size, name: face(t.name || entity.name),
     icon: (mdi ? pickMdi : pick)(t.icon || entity.icon, domain, entity.device_class),
     tap: get(t, "tap", "toggle"), touch, labels: labelsOf(ctx), temp_unit: ctx.temp_unit, texts: ctx.texts, opts: t, rows_fit: rowsFit,
-    script: ctx.scripts?.[entity.entity_id] ?? null, width_mm: gridWidth(grid, span), dpi, plain, page: grid.focus && grid.column_mm >= FOCUS_W,
+    script: ctx.scripts?.[entity.entity_id] ?? null, width_mm: gridWidth(grid, span), dpi,
+    room_mm: grid.focus ? grid.room_mm : 0, row_mm: grid.row_mm, gap_mm: GAP, plain, page: grid.focus && grid.column_mm >= FOCUS_W,
   };
   // spec.py `_tile`: an energy tile fills a focus page's room, and the room of a glass that shows one row (setup cards only).
   const fill = kind === "energy" && (grid.focus || rowsFit < 2) ? room : 0;
@@ -1190,12 +1191,19 @@ function placedOn(page: Screen["placed"][number], grid: Grid, where: [number, nu
 /** Python's truth: an empty list or mapping is false. */
 const truthy = (v: Json) => (Array.isArray(v) ? v.length > 0 : v && typeof v === "object" ? Object.keys(v).length > 0 : !!v);
 
+const CAMERA_SLOTS = 4; // websocket.py CAMERA_SLOTS: the pictures a panel loads at a time
+
 function hints(exists: (e: string) => boolean, tiles: Obj[], where: [number, number][]): Obj[] {
   const out: Obj[] = [];
+  const cameras: Record<number, number> = {}; // a page's camera tiles so far
   tiles.forEach((t, index) => {
     const at = { index, page: where[index][0] };
     const entity = t.entity;
     if (entity && !exists(entity)) out.push({ severity: "warning", code: "missing_entity", message: `${entity} does not exist`, ...at });
+    if (entity && String(entity).startsWith("camera.") && (t.tile == null || t.tile === "camera")) {
+      cameras[at.page] = (cameras[at.page] ?? 0) + 1;
+      if (cameras[at.page] > CAMERA_SLOTS) out.push({ severity: "warning", code: "camera_limit", message: `a panel loads ${CAMERA_SLOTS} pictures at a time: ${entity} may show none`, ...at });
+    }
     if (truthy(t.hold)) out.push({ severity: "info", code: "hold_pending", message: "a hold runs once the tile library (FMT-5) is in; taps work now", ...at });
     if (truthy(t.while)) out.push({ severity: "info", code: "while_pending", message: "looks show once panels run UI-66's `while`", ...at });
     const features = t.features;

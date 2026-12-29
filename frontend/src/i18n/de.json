@@ -486,6 +486,7 @@
   "finding.binding_missing_attribute": "{name} liest {attribute} von {entity}, das Home Assistant nicht meldet. Ersetze es.",
   "finding.binding_missing_action": "{name} führt {service} aus, das Home Assistant nicht hat. Ersetze es.",
   "finding.binding_unavailable": "{name} ist in Home Assistant gerade nicht verfügbar. Das Panel zeigt es als nicht verbunden.",
+  "finding.camera_limit": "Ein Panel lädt vier Bilder gleichzeitig, daher zeigt {name} womöglich keins. Lege höchstens vier Kameras auf eine Seite.",
   "finding.binding_override": "{name} ist von Hand verknüpft, daher wird es nur teilweise geprüft.",
   "finding.narrowed": "{name} wird auf diesem Panel als {size} gezeigt; seine weiteren Bedienelemente wandern in sein Blatt.",
   "finding.focus": "{name} wird auf diesem Panel als eine Kachel pro Bildschirm gezeigt.",

@@ -183,6 +183,9 @@ KIND_INPUTS: dict[str, tuple[Input, ...]] = {
     "media": (Input("play", ONOFF), Input("volume", NUMBER, "volume", "2x2")),
     "climate": (Input("setpoint", NUMBER, "setpoint"),),
     "weather": (Input("value", VALUE, "state"),),
+    "camera": (
+        Input("value", VALUE, "state"),
+    ),  # its picture is a feed's, not an input; the state reads whether it has one
     "select": (Input("option", OPTIONS, "option"),),
     "number": (Input("value", NUMBER, "value"),),
     "alarm": (Input("mode", OPTIONS, "arm"),),
