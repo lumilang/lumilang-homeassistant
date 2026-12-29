@@ -425,7 +425,9 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   // A drawing's readings are templates by design: that they are not checked is no news to the person (HA-171).
   const tilesNow = design?.pages.flatMap((p) => p.tiles) ?? [];
   const checked = (compiled?.findings ?? []).filter((f) => !(f.code === "binding_override" && f.index != null && isDrawing(tilesNow[f.index])));
-  const pictureFindings: Finding[] = pictureFaults.map((f) => ({ severity: "warning", code: "camera_no_picture", message: pictureWords(f, t) }));
+  // A camera the list already calls unavailable or missing explains a picture that did not load: it is not said twice.
+  const explained = new Set(checked.filter((f) => (f.code === "binding_unavailable" || f.code === "missing_entity") && f.index != null && String(tilesNow[f.index]?.entity ?? "").startsWith("camera.")).map((f) => f.index)).size;
+  const pictureFindings: Finding[] = pictureFaults.slice(explained).map((f) => ({ severity: "warning", code: "camera_no_picture", message: pictureWords(f, t) }));
   const allFindings = [...(offGlass ? [offGlass] : []), ...checked, ...pictureFindings];
   const warned = allFindings.filter((f) => f.severity !== "info");
   const warnKey = (f: Finding) => {

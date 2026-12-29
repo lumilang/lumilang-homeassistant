@@ -2,9 +2,9 @@
 
 What a panel is given is the link in its state: fetched here as the firmware's fetch does, it must be the scene as one
 LVGL frame the size of the box the tile draws. The browser's renderer (render.wasm and panel.js, which draw the
-editor's canvas, Try it and the browser panel) does not fetch a picture link yet, so what these show there is the
-tile's frame with the loading box: the screenshots go to $E2E_ARTIFACTS. The editor must not say "No issues" for a
-camera that has none.
+editor's canvas, Try it and the browser panel) fetches the same link through the page's own address: its canvas must
+come to hold the scene (pixels counted on the canvas) and, for a camera that cannot make a picture, say why. The
+screenshots go to $E2E_ARTIFACTS. The editor must not say "No issues" for a camera that has none.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import os
 from typing import Any
 from urllib.request import urlopen
 
-from playwright.sync_api import Page
+from playwright.sync_api import Locator, Page
 import pytest
 
 from .fixtures import wait_for
@@ -22,6 +22,26 @@ from .test_usability import _editor, _tile
 from .test_virtual import add_virtual
 from .test_virtual_panel import ChromePanel, chrome  # noqa: F401 - chrome is a fixture
 from .touch import tap
+
+# Distinct colours (4 bits a channel) on a canvas, sampled: the scene adds many to a frame of flat tiles and text.
+COLOURS = """(canvas) => {
+  const d = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data, seen = new Set();
+  for (let i = 0; i < d.length; i += 20) seen.add(((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4));
+  return seen.size;
+}"""
+PICTURED = 40  # colours a glass gains once a scene is on it
+
+
+def colours(canvas: Locator) -> int:
+    return canvas.evaluate(COLOURS)
+
+
+def gains_the_scene(canvas: Locator, what: str) -> int:
+    """The canvas as it is, then the same canvas once the camera's picture has drawn on it: how many colours it gained."""
+    before = colours(canvas)
+    wait_for(lambda: colours(canvas) > before + PICTURED, f"{what}: the camera's picture on the canvas", 60)
+    return colours(canvas) - before
+
 
 SCENE_COLOURS = 40  # distinct colours (the 565 words, 4 bits a channel) a generated scene has; a solid frame has one
 
@@ -107,3 +127,52 @@ def test_a_panel_is_given_the_cameras_picture_at_the_tiles_box(stack, ha, chrome
         wait_for(lambda: "t0.pic" not in p.state, "the camera's link gone from the panel's state", 30)
     finally:
         p.close()
+
+
+def test_the_editor_glass_draws_the_cameras_picture(stack, ha, chrome, cameras):  # noqa: F811
+    page = _editor(chrome, stack, cameras({"entity": "camera.fake_front_door"}))
+    try:
+        gained = gains_the_scene(page.locator(".glass canvas").first, "the editor")
+        keep(page, "camera-editor-picture.png")
+        assert gained > PICTURED
+    finally:
+        page.context.close()
+
+
+def test_try_it_draws_the_cameras_picture(stack, ha, chrome, cameras):  # noqa: F811
+    page = _editor(chrome, stack, cameras({"entity": "camera.fake_garden"}))
+    try:
+        page.get_by_role("button", name="Try it").click()
+        gains_the_scene(page.locator(".glass canvas").first, "Try it")
+        keep(page, "camera-try-picture.png")
+    finally:
+        page.context.close()
+
+
+def test_the_browser_panel_draws_the_cameras_picture(stack, ha, chrome):  # noqa: F811
+    p = ChromePanel(stack, ha, chrome)
+    try:
+        wait_for(lambda: p.page.locator("lumilang-panel canvas").count(), "the panel's glass", 60)
+        ha.call("lumilang.show", device_id=p.device_id, spec={"title": "Cameras", "tiles": [{"entity": "camera.fake_nursery"}]})
+        wait_for(lambda: "/api/lumilang/camera/" in str(p.state.get("t0.pic")), "a link in the panel's state", 30)
+        gains_the_scene(p.page.locator("lumilang-panel canvas").first, "the browser panel")
+        keep(p.page, "camera-browser-panel.png")
+    finally:
+        p.close()
+
+
+def test_a_camera_that_cannot_make_a_picture_says_why_in_the_editor(stack, ha, chrome, cameras):  # noqa: F811
+    ha.call("fake_camera.set", entity_id="camera.fake_slow", scenario="slow", delay=40)  # longer than the feed waits
+    try:
+        page = _editor(chrome, stack, cameras({"entity": "camera.fake_slow"}))
+        try:
+            wait_for(lambda: page.locator(".picture-fault").count(), "the reason on the glass", 90)
+            assert "No picture" in page.locator(".picture-fault").first.inner_text()
+            keep(page, "camera-editor-no-picture.png")
+            page.get_by_text("1 issue").click()
+            page.get_by_text("No picture").first.wait_for(timeout=10_000)
+            assert page.get_by_text("No issues").count() == 0
+        finally:
+            page.context.close()
+    finally:
+        ha.call("fake_camera.set", entity_id="camera.fake_slow", scenario="slow", delay=10)
