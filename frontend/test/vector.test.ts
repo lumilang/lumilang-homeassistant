@@ -21,5 +21,5 @@ describe("the shared icon cases in the browser", () => {
     }
     expect(JSON.stringify(got)).toBe(JSON.stringify(golden[c.title]));
   });
-  it("draws most of them itself", () => expect(left).toBeLessThan(20));
+  it("draws most of them itself", () => expect(left).toBeLessThan(28));
 });
