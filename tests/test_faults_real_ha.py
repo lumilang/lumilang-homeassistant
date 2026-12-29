@@ -1,0 +1,37 @@
+"""Faults found by using the integration in a real Home Assistant 2026.12 (R-ha-real-check). @req HA-240"""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+from custom_components.lumilang.spec import device_entry_ids, ours
+
+
+class _Device2612:
+    """A device as Home Assistant 2026.12 hands it out: reading the set it deprecated logs a warning."""
+
+    config_entry_id = "entry-a"
+
+    @property
+    def config_entries(self):
+        raise AssertionError("DeviceEntry.config_entries is deprecated")
+
+
+class _Device20262:
+    config_entries = {"entry-a", "entry-b"}
+
+
+def test_device_entries_read_without_the_deprecated_set():
+    assert device_entry_ids(_Device2612()) == {"entry-a"}
+    assert device_entry_ids(_Device20262()) == {"entry-a", "entry-b"}
+
+
+def test_ours_asks_the_entry_of_the_device():
+    asked = []
+    hass = SimpleNamespace(
+        config_entries=SimpleNamespace(
+            async_get_entry=lambda i: asked.append(i) or SimpleNamespace(domain="lumilang")
+        )
+    )
+    entity = SimpleNamespace(platform="other")
+    assert ours(hass, entity, _Device2612()) is True and asked == ["entry-a"]

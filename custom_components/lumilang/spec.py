@@ -495,8 +495,15 @@ def ours(hass: HomeAssistant, e: er.RegistryEntry, device: dr.DeviceEntry | None
     """A panel's own entity: this integration's, or on a device of one of its entries. Never a tile candidate."""
     if e.platform == DOMAIN:
         return True
-    entries = (hass.config_entries.async_get_entry(i) for i in device.config_entries) if device else ()
+    entries = (hass.config_entries.async_get_entry(i) for i in device_entry_ids(device)) if device else ()
     return any(c is not None and c.domain == DOMAIN for c in entries)
+
+
+def device_entry_ids(device: dr.DeviceEntry) -> set[str]:
+    """The config entries a device belongs to. Home Assistant 2026.9 keeps one (`config_entry_id`) and deprecates the set
+    (`config_entries`, a warning in the log from 2026.12, gone in 2027.10); 2026.2 has only the set."""
+    one = getattr(device, "config_entry_id", None)
+    return {one} if isinstance(one, str) else set(device.config_entries)
 
 
 def candidate(hass: HomeAssistant, e: er.RegistryEntry | None, device: dr.DeviceEntry | None = None) -> bool:
