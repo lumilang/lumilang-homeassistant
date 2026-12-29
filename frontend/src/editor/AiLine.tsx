@@ -43,7 +43,7 @@ export function AiLine({ name, board, drafted, unseen, onDraft, onKeep, onUndo, 
   const aside = unseen ? null : busy ? (
     <div class="alert" role="status">
       <Icon name="creation" />
-      <span class="grow">{t("ai.waiting", { s: waited })}</span>
+      <span class="grow" title={t("ai.waiting", { s: waited })}>{t("ai.waiting_line", { s: waited })}</span>
       <button type="button" class="btn out" onClick={cancel}>{t("ai.cancel")}</button>
     </div>
   ) : drafted ? (

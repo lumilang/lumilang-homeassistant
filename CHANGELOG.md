@@ -9,6 +9,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ### Changed
 - On a phone the browser panel's menu button no longer lies over the picture: the page's buttons sit in a strip above it, so a control in the top right corner can be tapped (HA-203).
 - A camera tile without a fixed size is now 2x2 instead of 1x1: existing camera tiles grow (HA-170).
+- A copy of the integration folder taken from git, which holds no built Designs page, now loads. Settings → Repairs says
+  the page is missing and to install a release (in English and German), the setup shows no link to it, and the repair
+  closes itself once the page is there. Installing through HACS or the release zip is unchanged.
 
 ### Added
 - The AI is in the design editor: a line under the design to tell it what to add, *Add with AI* beside *Add a device*
@@ -17,29 +20,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - A screen an AI drew for you and you kept can be added as a page of a design (menu), and *Change with AI* on that drawing redraws it from your wish as a draft you keep or undo. A design with such a page is stored as format 4; every other design stays as before, so an older release still opens it (HA-174).
 
 ### Fixed
-- The editor's layout follows the room the editor has, not the window's: with Home Assistant's sidebar open on a 1024 px window the glass and its keys were squeezed to 110 px; the tabs layout is used instead (HA-240).
-- The rows under the glass join on a low window, so the glass keeps its width; the add keys, Try it's note and the AI's answer share one strip, and the glass no longer shrinks or moves when the first edit brings the save bar (HA-240, HA-185).
 - A camera tile showed only its icon, its name and "idle" on a panel. It now asks for the camera's picture: a new one every 5 s while the screen is shown, a tap opens it full screen, and with no picture it says why (camera offline, not found, or sends no picture after two failed fetches; the picture is then asked for again after 30 s). Panels of several sizes showing one camera wake it once a pace, not once a size. The editor lists a fifth camera on a page, which a panel cannot load. The editor's canvas and Try it still show a box with the camera's name: their renderer does not fetch pictures yet (HA-170).
 - An AI-drawn dashboard card now works on every Home Assistant the integration runs on: before 2026.9.0, AI Task takes no `context` and every card draw ended in "did not turn out well". The call passes it only where the installed function takes it.
 - When the AI's provider refuses, is over its limits or cannot be reached, the card editor says one plain sentence with a next step, in German or English, instead of the provider's own error text; that text goes to the log, without any key or token.
 - *Ask AI* and the AI-drawn card: an answer cut off at the AI's token limit is asked once and says where to raise the limit (*Maximum tokens to return in response*, 30,000 is a good value); other errors of the AI are one plain sentence with a next step; a wish that yields nothing to draw is answered in the assistant's own words, or says that nothing was drawn. *Replace* sends the design's pages along, and Undo of the AI line's draft returns to the page you were on.
 - While *Ask AI* waits it shows the seconds and can be cancelled (the provider may still finish and charge the request); a set-up AI that Home Assistant could not start is named with a link.
 - *Settings → Design with Assist* says how to make an assistant (Settings → Voice assistants) that uses LumiLang's tools, as long as none does.
-
-### Fixed
-- The install dialog of a store design that names no ports says, when you chose a thermostat, that its number buttons may set that thermostat's temperature (HA-240).
-- A store design that names no ports (the Thermostat) put on a thermostat reads its temperature, not its mode, and its dial sets it; a store design's panel row no longer offers a Connect that answers with an error (HA-240).
-- A paste over 2 MB in *Connect a screen* says how large it is and the limit, not the validator's text with your paste in it (HA-145).
-- A start design that gives one tile the whole glass, such as the Thermostat, opens without a warning (HA-240).
-- A panel with no design and no room says it shows no design yet, not that it shows its room (HA-240).
-- The live view of a panel that is off says since when after a restart of Home Assistant, not "since ?" (HA-240).
-- *Off after* set at or below *Dim after* is refused with the reason; the panel had silently set *Dim after* to 0 (HA-131).
-- Notes on a card and on a panel's page sit under the glass and no longer cover its clock and first row (HA-240).
-- Home Assistant's log no longer warns about `DeviceEntry.config_entries` (HA-240).
-- Opening `/lumilang?panel=<id>` with a real panel's id no longer makes that id the browser's own (HA-240).
-- Small tiles on a coarse glass (480x320 at 96 dpi) no longer cut off a name or a date: they leave out the big value or the date (HA-240).
-- *Try it* shows its note whole and does not move the glass; it leaves an empty page out of the preview and no longer removes it from your design (HA-60, HA-240).
-- Picking a tile or adding a page no longer moves the glass and the page keys, and a tile held by a finger that drifts a little is picked up (HA-240).
 
 ## 0.4.6 — 2026-12-29
 

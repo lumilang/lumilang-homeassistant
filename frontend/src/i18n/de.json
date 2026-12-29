@@ -784,6 +784,7 @@
   "ai.present": "Das Design hat jetzt diese Seiten, im selben JSON: {pages}. Ändere sie, wie die Person es wünscht, und behalte alles, was sie nicht erwähnt.",
   "ai.cancel": "Abbrechen",
   "ai.waiting": "Der Assistent wird gefragt, bisher {s} s. Abbrechen hört auf zu warten und verwirft seine Antwort; der Anbieter kann sie trotzdem fertig machen und berechnen.",
+  "ai.waiting_line": "Der Assistent wird gefragt… {s} s. Abbrechen verwirft seine Antwort.",
   "ai.broken": "{name} ist eingerichtet, aber Home Assistant konnte sie nicht starten. Oft wurde der Schlüssel abgelehnt, oder der Anbieter ist nicht erreichbar.",
   "ai.open_integration": "{name} öffnen",
   "ai.guarded": "Schlösser, Alarmanlagen, Garagentore und Tore kommen ohne Antippen. Gib es ihnen selbst in den Einstellungen der Kachel.",

@@ -198,7 +198,8 @@
     "ai.present": "Part of the request sent to the assistant, not shown: tells it the design's present pages (JSON) so Replace changes them. Keep JSON words in English.",
     "ai.decline": "Part of the request sent to the assistant, not shown: lets it answer in one plain sentence instead of JSON when the wish is no screen or names a device that is not listed.",
     "ai.nothing_drawn": "Shown in the Ask AI sheet and the AI line when the assistant's answer is a design with no tile at all; nothing is offered.",
-    "change.failed.ai_cut_off": "Change with AI: the assistant's answer hit its token limit. Keep Maximum tokens to return in response / Maximalzahl Token in der Antwort as Home Assistant labels it, and 30,000."
+    "change.failed.ai_cut_off": "Change with AI: the assistant's answer hit its token limit. Keep Maximum tokens to return in response / Maximalzahl Token in der Antwort as Home Assistant labels it, and 30,000.",
+    "ai.waiting_line": "The line under the design while the assistant is asked, in the strip of the add keys, beside Cancel; {s} is the seconds so far. Short: it never makes the strip taller."
   },
   "placeholders": {
     "address": "the MCP server address, a web address (untranslated)",

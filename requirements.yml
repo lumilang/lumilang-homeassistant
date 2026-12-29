@@ -625,7 +625,7 @@ requirements:
     text: requirements/HA-97.md
 
   - id: HA-98
-    title: A release is one versioned zip that HACS and a manual install both take, holding the integration as it is checked in
+    title: A release is one versioned zip that HACS and a manual install both take, holding the integration as it is built from the checkout
     status: next
     kind: capability
     projects: [ha]

@@ -61,6 +61,7 @@
     "designs": "a list of design names",
     "device_id": "a device id",
     "docs": "a web address",
+    "releases_url": "the web address of the releases page; keep it inside the Markdown link.",
     "dpi": "dots per inch, a number",
     "entity": "an entity id such as light.kitchen",
     "error": "an error's own text (not translated)",

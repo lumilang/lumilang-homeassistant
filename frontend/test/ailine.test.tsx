@@ -106,6 +106,31 @@ describe("the AI line", () => {
     expect(replacing).toContain("light.kitchen_ceiling");
   });
 
+  it("shows the waiting words and Cancel in the strip of the add keys, the line itself unchanged, and Cancel stops the wait", async () => {
+    let release: () => void = () => {};
+    const slow = new Promise<void>((r) => { release = r; });
+    const h = home(claude, () => '{"tiles": ["switch.coffee"]}');
+    const call = h.callWS;
+    h.callWS = async (m: any) => { if (m.type === "conversation/process") await slow; return call(m); };
+    const api = { ...nativeApi({ designs: [kitchen] }), linkStatus: async () => ({}) } as unknown as Api;
+    render(<Harness api={api} hass={h} start="/design/k1" />);
+    await screen.findByRole("search", { name: "Ask the AI" });
+    const own = screen.getAllByRole("button", { name: "Connect it (MCP)" }).length;   // the line about one's own AI, and its key on a low window
+    expect(own).toBeGreaterThan(0);
+    fireEvent.input(line(), { target: { value: "the coffee machine" } });
+    await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByText(/Asking the assistant… \d+ s/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add a device" })).toBeNull();   // the waiting words stand in the add keys' place
+    expect(screen.getAllByRole("button", { name: "Connect it (MCP)" }).length).toBe(own);   // the line keeps its height
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByText(/Asking the assistant/)).toBeNull());
+    expect(screen.getByRole("button", { name: "Add a device" })).toBeTruthy();
+    release();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText(/The AI's draft, not saved yet/)).toBeNull();   // the late answer was thrown away
+  });
+
   it("never replaces the person's work and never gives a lock a tap, whatever the answer says", async () => {
     const api = nativeApi({ designs: [kitchen] });
     const hass = home(claude, () => '{"pages": [{"tiles": [{"entity": "lock.front_door", "tap": [{"action": "lock.unlock", "target": {"entity_id": "lock.front_door"}}]}]}]}');
