@@ -41,7 +41,11 @@ describe("the editor hands the design to the person's own AI", () => {
     api.assistGet = async () => ({ renderings: [{ board: "480x320", png: "AAAA" }] } as any);
     const design = (await api.listDesigns())[0];
     render(<Harness api={api} hass={fakeHass()} start={`/design/${design.id}`} />);
+    // The card is not on the editor's page: it opens as a sheet from the AI line, and the glass keeps its room.
+    expect(screen.queryByRole("region", { name: "Edit with your own AI" })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Your own AI (MCP)" }));
     const card = await screen.findByRole("region", { name: "Edit with your own AI" });
+    expect(document.querySelector(".handoff-slot")).toBeNull();
     await waitFor(() => expect(within(card).getByText(new RegExp(`^Edit the LumiLang design “${design.name}”`))).toBeTruthy());
     expect(within(card).getByText("Waiting for your AI. Start with this prompt:")).toBeTruthy();
     // A version of this design arrives while the editor is open: it shows on the card, with no reload.
@@ -53,8 +57,10 @@ describe("the editor hands the design to the person's own AI", () => {
     // ... and is for a version of another design.
     await pushVersions([{ ...entryOf("v2"), screen: { name: "Other", kind: "design", id: "k9", rev: 1 } }, entryOf("v1")]);
     expect(await screen.findByText("Your assistant drew a new version.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     expect(screen.queryByRole("dialog", { name: "Connect an assistant" })).toBeNull();
+    fireEvent.click(within(screen.getByRole("dialog")).getAllByRole("button", { name: "Close" })[0]); // the sheet closes; the menu entry opens it again
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Edit with your own AI" })).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     expect(screen.getByRole("menuitem", { name: "Edit with your own AI" })).toBeTruthy();
   });
 });

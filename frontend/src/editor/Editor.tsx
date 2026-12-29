@@ -19,6 +19,7 @@ import { Menu } from "../ui/Menu";
 import { MenuButton } from "../ui/MenuButton";
 import { useSubscription } from "../util";
 import { AiSheet, withDraft } from "./AiSheet";
+import { AI_LINE, AiLine } from "./AiLine";
 import { AssistHistory } from "./AssistHistory";
 import { AiHandoff } from "./AiHandoff";
 import { Canvas, type CanvasApi, type DropTarget } from "./Canvas";
@@ -94,6 +95,7 @@ const FINDING: Record<string, Key> = {
   // HA-11: a binding HA checked and found broken, in words.
   binding_mismatch: "finding.binding_mismatch", binding_missing: "finding.binding_missing",
   binding_unavailable: "finding.binding_unavailable", binding_override: "finding.binding_override",
+  camera_limit: "finding.camera_limit", // HA-170
   drawing_scroll: "finding.drawing_scroll", drawing_cut: "finding.drawing_cut",
 };
 
@@ -163,7 +165,9 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   // The person's own themes (themes/subscribe), and Themes open over the editor.
   const [themes, setThemes, themesRef] = useLive<CustomTheme[]>([]);
   const [studio, setStudio] = useState(false);
-  const handoff = useRef<HTMLDivElement>(null);
+  const [own, setOwn] = useState(false); // the sheet that hands the design to the person's own AI (HA-176)
+  // What the AI line last answered, as the design reads once it is in: the line asks to keep or undo while it still does.
+  const [drafted, setDrafted] = useState<string | null>(null);
   const [assist, setAssist] = useState(false);
   const [ai, setAi] = useState(() => { try { const on = sessionStorage.getItem(aiKey(designId)) === "1"; sessionStorage.removeItem(aiKey(designId)); return on; } catch { return false; } });
   // The edge of the glass a drag is held at (HA-60): after a moment there, the page turns under the tile.
@@ -989,15 +993,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   };
   keys.current = { undo, redo, save: () => dirty && doSave() };
   const panelNames = panels.filter((p) => design.panels.includes(p.panel_id)).map((p) => p.name);
-  // Handing the design to the person's own AI: the card is under the glass; the menu and the Ask AI sheet lead to it.
-  const showOwnAi = () => {
-    if (narrow) setMtab("screen");
-    setTimeout(() => {
-      const card = handoff.current;
-      card?.scrollIntoView?.({ block: "nearest" });
-      (card?.querySelector("button, summary") as HTMLElement | null)?.focus();
-    }, 0);
-  };
+  // Handing the design to the person's own AI: the card opens as a sheet on demand and never stands over or under the glass.
+  const showOwnAi = () => setOwn(true);
   // A save deploys whatever its warnings (HA-13): the button counts them, and its tooltip lists them.
   const saveLabel = panelNames.length === 1 ? t("save.updates_one", { panel: panelNames[0] }) : panelNames.length > 1 ? t("save.updates_n", { n: panelNames.length }) : t("save.save");
   const selTile = sel != null ? flat[sel] : undefined;
@@ -1093,6 +1090,18 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             e.preventDefault();
             turn(e.key === "PageDown" ? 1 : -1);
           }}>
+          <AiLine unseen={mode !== "edit"} name={design.name} board={board} drafted={drafted !== null && drafted === ops.serialize(design)}
+              onDraft={(pages) => {
+                const fn = (d: Design): Design => ({ ...d, pages: withDraft(d.pages, pages, false, hass.states) });
+                const added = design.pages.some((p) => p.tiles.length);
+                edit(fn, t(added ? "ai.added" : "ai.drafted"));
+                setDrafted(ops.serialize(fn(design)));
+                setPage(added ? design.pages.length : 0); setSub(0); setSel(null);
+              }}
+              onKeep={() => setDrafted(null)}
+              onUndo={() => { setDrafted(null); undo(); }}
+              onOwn={api.linkStatus ? showOwnAi : undefined}>
+            {(ai) => (<>
           <Canvas
             design={design}
             board={board}
@@ -1125,6 +1134,9 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             onTileKey={onTileKey}
             onCell={(at, anchor, cell) => setPick({ anchor, at: { page, i: at, cell: free ? cell : undefined } })}
             onMore={(anchor) => setPick({ anchor, at: { page, i: design.pages[page]?.tiles.length ?? 0 } })}
+            aside={ai.aside}
+            onAi={() => { if (narrow) setMtab("screen"); (root.current?.querySelector(`#${AI_LINE}`) as HTMLElement | null)?.focus(); }}
+            aiFirst={!design.pages.some((p) => p.tiles.length)}
             onNoTiles={setNoTiles}
             pan={mode === "edit" ? { prev: atScreen > 0, next: atScreen < screens.length - 1, turn } : null}
             edgeLit={edgeLit}
@@ -1134,19 +1146,16 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
               <button class="btn out" onClick={() => setMtab("tile")}><Icon name="pencil" />{t("editor.edit_tile", { name: nameOf(selTile) })}</button>
             </div>
           )}
-          {api.linkStatus && (
-            // In both modes: the glass must not move when Try it is pressed. Its room is capped so the glass keeps most of the column.
-            <div class="handoff-slot" ref={handoff}>
-              <AiHandoff design={{ id: design.id, name: design.name, rev: design.rev ?? null }} panels={panelNames} onVersions={() => setAssist(true)} />
-            </div>
-          )}
+              {ai.line}
+            </>)}
+          </AiLine>
           <div class="under">
             <div class="seg" role="group" aria-label={t("editor.mode")}>
               <button aria-pressed={mode === "edit"} onClick={() => setModeState("edit")}><Icon name="pencil" />{t("editor.mode.edit")}</button>
               <button aria-pressed={mode === "try"} onClick={startTry}><Icon name="gesture-tap" />{t("editor.mode.try")}</button>
             </div>
-            {mode === "edit" && (
-              <span class="pg-nav">
+            {(
+              <span class={`pg-nav${mode === "edit" ? "" : " unseen"}`} aria-hidden={mode === "edit" ? undefined : true} inert={mode === "edit" ? undefined : true}>
                 <button class="icb sm" aria-label={t("editor.screen_back")} title={t("editor.screen_back")} disabled={atScreen === 0} onClick={() => turn(-1)}><Icon name="chevron-left" /></button>
                 <span class="pg-at" role="status" title={t("editor.where.why")}>{where}</span>
                 <button class="icb sm" aria-label={t("editor.screen_on")} title={t("editor.screen_on")} disabled={atScreen >= screens.length - 2} onClick={() => turn(1)}><Icon name="chevron-right" /></button>
@@ -1318,6 +1327,11 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           onUse={(id, name) => { edit((d) => ops.patchDesign(d, { theme: lookOf(id) })); toast(t("theme.used", { name })); setStudio(false); }} />
       )}
       {assist && <AssistHistory board={board} panels={panels} onClose={() => setAssist(false)} />}
+      {own && api.linkStatus && (
+        <Dialog title={t("handoff.title")} onClose={() => setOwn(false)} footer={<button class="btn text" onClick={() => setOwn(false)}>{t("common.close")}</button>}>
+          <AiHandoff sheet design={{ id: design.id, name: design.name, rev: design.rev ?? null }} panels={panelNames} onVersions={() => { setOwn(false); setAssist(true); }} />
+        </Dialog>
+      )}
       {ai && <AiSheet name={design.name} board={board} filled={design.pages.some((p) => p.tiles.length)} onLink={api.linkStatus ? () => { setAi(false); showOwnAi(); } : undefined} onClose={() => setAi(false)} onDraft={(drafted, replace) => {
         // Added pages are shown at once: the first of them.
         const added = !replace && design.pages.some((p) => p.tiles.length);

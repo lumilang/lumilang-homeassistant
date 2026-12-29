@@ -159,7 +159,7 @@ function Details({ designId, onMade, made }: { designId: string; made: MadeLink 
  * page of versions has no use for it. `onPage`: the page "Design with AI (MCP)" carries the address and the per-assistant steps
  * below the card, so the card leaves them out and hands its link status up (`onStatus`) for the page's address.
  */
-export function AiHandoff({ design, panels, onVersions, onPage = false, onStatus }: { design: HandoffDesign; panels: string[]; onVersions?: () => void; onPage?: boolean; onStatus?: (s: LinkStatus) => void }) {
+export function AiHandoff({ design, panels, onVersions, onPage = false, sheet = false, onStatus }: { design: HandoffDesign; panels: string[]; onVersions?: () => void; onPage?: boolean; sheet?: boolean; onStatus?: (s: LinkStatus) => void }) {
   const { api, t, hass } = useApp();
   const [status, read] = useLink();
   useEffect(() => { if (status) onStatus?.(status); }, [status]);
@@ -307,9 +307,9 @@ export function AiHandoff({ design, panels, onVersions, onPage = false, onStatus
     );
   }
   return (
-    <section class={`card handoff ${phase}`} data-phase={phase} aria-label={t("handoff.title")}>
+    <section class={`${sheet ? "" : "card "}handoff ${phase}`} data-phase={phase} aria-label={t("handoff.title")}>
       <div class="handoff-head">
-        <h3 class="grow">{t("handoff.title")}</h3>
+        {sheet ? <span class="grow" /> : <h3 class="grow">{t("handoff.title")}</h3>}
         {panels.length > 1 && (
           <select aria-label={t("assist.panel")} value={panel ?? ""} onChange={(e) => setPanel((e.target as HTMLSelectElement).value)}>
             {panels.map((p) => <option value={p}>{p}</option>)}

@@ -1075,6 +1075,14 @@ requirements:
     depends_on: [HA-98, HA-118]
     text: requirements/HA-168.md
 
+  - id: HA-170
+    title: "A camera tile asks for the camera's picture on the panel, refreshes it while shown, opens it full screen and says why when it has none"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [PLG-95, PLG-98, HA-5, HA-82, HA-166]
+    text: requirements/HA-170.md
+
   - id: HA-171
     title: "A drawing in a design is a tile a person can work with, and is never cut"
     status: done
@@ -1104,6 +1112,14 @@ requirements:
     projects: [ha]
     depends_on: [HA-80, HA-105, HA-148]
     text: requirements/HA-176.md
+
+  - id: HA-185
+    title: "The AI assistant is present in the design editor: its own line, \"Add with AI\", and its answer as a draft"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-172, HA-210]
+    text: requirements/HA-185.md
 
   - id: HA-190
     title: "A design too large for a panel gives a repair that says so, and the panel stays connected to the local broker"
@@ -1144,6 +1160,15 @@ requirements:
     projects: [ha]
     depends_on: [HA-145]
     text: requirements/HA-202.md
+
+
+  - id: HA-203
+    title: "No button of the browser panel's page lies over its glass, so every control of the glass can be tapped"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-155]
+    text: requirements/HA-203.md
 
   - id: HA-210
     title: "\"Ask AI\" gives a design from a freshly added AI integration, with no setting in the assistant"

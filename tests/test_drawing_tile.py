@@ -9,6 +9,7 @@ import pytest
 from custom_components.lumilang import draft
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.spec import SpecError, compile_spec, drawn_size
+from custom_components.lumilang.write_out import needs_writing
 
 from .test_draft import answer, home, ws  # noqa: F401
 from .test_spec import CTX, SIZES, _node
@@ -168,3 +169,24 @@ def test_two_drawings_never_share_a_name_for_different_devices():
         )
     same = compile_spec({"tiles": [_bound("light.kitchen_ceiling")] * 2}, SIZES["480x320"], CTX)
     assert same["bindings"]["v"] == {"entity_id": "light.kitchen_ceiling"}
+
+
+async def test_the_editors_picture_of_a_gauge_has_its_scale(hass, ws, mqtt_mock):  # noqa: F811
+    """The renderer reads no `scale`: a panel gets the document written out, and so must the editor's glass."""
+    import json
+    from pathlib import Path
+
+    gauge = json.loads((Path(__file__).parent / "fixtures/write_out/scale-gauge.lumi.json").read_text())["root"]
+    client = await ws(hass)
+    await client.send_json_auto_id(
+        {
+            "type": f"{DOMAIN}/designs/compile",
+            "board": "dlc35010r",
+            "preview": True,
+            "design": {"name": "n", "pages": [{"tiles": [{"tile": "lumilang", "node": gauge}]}]},
+        }
+    )
+    reply = await client.receive_json()
+    assert reply["result"]["ok"], reply
+    assert needs_writing({"root": gauge})  # as drawn it holds a `scale`
+    assert not needs_writing(reply["result"]["screen"]["document"])  # as the editor's glass reads it, it is written out

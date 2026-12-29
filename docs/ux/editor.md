@@ -255,6 +255,9 @@ theme from one colour or one press of Random; changing single colours is there f
 
 ### Moving and resizing
 
+- **The AI line** (HA-185): under the design, always, with Send; *Add with AI* beside *Add a device* (first on an empty
+  design) takes the person to it. The answer is added as new pages, unsaved, with *Keep* and *Undo* in the line; with no
+  AI set up the line says how to get one. The device list has a *Cameras* group for cameras with no room.
 - **Ask AI** (HA-172): the button beside Undo/Redo opens the sheet of the person's own assistant; on a design with tiles
   it asks whether to add new pages (the default) or replace.
 - **A drawing** (an AI card's, `tile: lumilang`, HA-171) is a tile: selected, moved, named and removed. Its inspector
@@ -333,10 +336,11 @@ editor shows the same result it will compile. Features come from the entity.
 | lawn_mower | sensor | 1×1 | State card (2×2: state, battery, Start/pause/dock) | More info |
 | weather | weather | 2×1 | Forecast (2×2) | More info |
 | calendar | sensor | 2×2 | Agenda (2×2) | More info |
-| sensor, binary_sensor, person, camera | sensor | 1×1 | Trend (sensor with numbers, 2×1) · History (2×2) · Presence (person, 2×1) | More info |
+| sensor, binary_sensor, person | sensor | 1×1 | Trend (sensor with numbers, 2×1) · History (2×2) · Presence (person, 2×1) | More info |
 | sun | sensor | 2×2 | Sun arc (2×2) | More info |
 | todo | sensor | 1×1 | To-do list (2×2; a tap ticks the item) | More info |
-| sensor, binary_sensor, person, camera | sensor | 1×1 | Trend (sensor with numbers, 2×1) · History (2×2) | More info |
+| sensor, binary_sensor, person | sensor | 1×1 | Trend (sensor with numbers, 2×1) · History (2×2) | More info |
+| camera | camera | 2×2 | Picture (1×1, 2×1, 2×2) | Full screen |
 | none: HA's Energy dashboard | energy | 2×2, or 3×3 | Solar, grid, battery, home and the devices drawing the most, each with its power sensor in the Energy preferences | A circle's last 24 hours |
 | none: HA's Energy dashboard | energy_today | 2×2 | Import, solar, home and export in kWh since midnight (4 texts, a binding `{"energy": "zone.home", "part": "grid"}` each, read every 5 minutes; a dash where the preferences name no meter) | — |
 

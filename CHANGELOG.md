@@ -4,8 +4,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+### Changed
+- On a phone the browser panel's menu button no longer lies over the picture: the page's buttons sit in a strip above it, so a control in the top right corner can be tapped (HA-203).
+
 ### Added
-- *Edit with your own AI* (HA-176): under the design in the editor and at the head of *Design with AI (MCP)*, a card gives you the sentence to paste into your AI ("Edit the LumiLang design “abcd” for panel “Kitchen” for me"), with a Copy button, then says what Home Assistant can see of it: waiting, looking at your home, editing your design, a new version arrived, nothing heard. The AI's versions appear without reloading. *Keep as a design* saves the AI’s version as a design of its own next to the design and leaves the design as it is. A connection made with a picked list says it cannot open designs and asks before it is widened; connecting again makes the new connection before it ends the old one. The dialog *Connect an assistant* is gone; the trial link and what is shared are behind *Details* on the card. Connecting through your account no longer needs the design closed.
+- *Edit with your own AI* (HA-176): in the design editor the AI line has a *Your own AI* button beside *Send*, which opens the card as a sheet (the glass keeps its room); at the head of *Design with AI (MCP)* the card stands in the page. The card gives you the sentence to paste into your AI ("Edit the LumiLang design “abcd” for panel “Kitchen” for me"), with a Copy button, then says what Home Assistant can see of it: waiting, looking at your home, editing your design, a new version arrived, nothing heard. The AI's versions appear without reloading. *Keep as a design* saves the AI’s version as a design of its own next to the design and leaves the design as it is. A connection made with a picked list says it cannot open designs and asks before it is widened; connecting again makes the new connection before it ends the old one. The dialog *Connect an assistant* is gone; the trial link and what is shared are behind *Details* on the card. Connecting through your account no longer needs the design closed.
+- The AI is in the design editor: a line under the design to tell it what to add, *Add with AI* beside *Add a device*
+  (first on an empty design), and its answer as a draft to keep or undo. Without an AI set up it says how to get one
+  (HA-185).
+
+### Fixed
+- An AI-drawn dashboard card now works on every Home Assistant the integration runs on: before 2026.9.0, AI Task takes no `context` and every card draw ended in "did not turn out well". The call passes it only where the installed function takes it.
+- When the AI's provider refuses, is over its limits or cannot be reached, the card editor says one plain sentence with a next step, in German or English, instead of the provider's own error text; that text goes to the log, without any key or token.
+- A camera tile showed only its icon, its name and "idle" on a panel. It now asks for the camera's picture: a new one every 5 s while the screen is shown, a tap opens it full screen, and with no picture it says why (camera offline or not found). The editor lists a fifth camera on a page, which a panel cannot load. The editor's canvas and Try it still show a box with the camera's name: their renderer does not fetch pictures yet (HA-170).
 
 ## 0.4.6 — 2026-12-29
 
