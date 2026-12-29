@@ -154,6 +154,9 @@ def test_the_control_in_the_glass_top_right_corner_can_be_tapped(stack, ha, chro
     page = page_at(chrome, stack, panel_id, width, height)
     try:
         mirror = Mirror(stack, panel_id)
+        # Home Assistant's own launch screen covers the whole page while it fades out (class "removing", 250 ms) and
+        # takes a press that lands then: the glass never hears it, and only the release reaches it.
+        page.wait_for_selector("#ha-launch-screen", state="detached", timeout=60_000)
         measure(page)
         screen = page.locator("lumilang-panel")
         wait_for(lambda: mirror.doc.get("id"), "the screen on the panel", 60)
