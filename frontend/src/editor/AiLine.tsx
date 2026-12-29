@@ -63,7 +63,6 @@ export function AiLine({ name, board, drafted, unseen, onDraft, onKeep, onUndo, 
           <Icon name="send" />{busy ? t("ai.drafting") : t("ailine.send")}
         </button>
       </div>
-      {busy && <p class="fine" role="status">{t("ai.waiting", { s: waited })}</p>}
       {none && broken && (
         <div class="alert warn" role="status">
           <Icon name="alert-circle-outline" />
@@ -80,7 +79,9 @@ export function AiLine({ name, board, drafted, unseen, onDraft, onKeep, onUndo, 
           {onOwn && <button type="button" class="btn out" onClick={onOwn}>{t("ailine.own")}</button>}
         </div>
       )}
-      {!none && onOwn && <OwnAi onOpen={onOwn} />}
+      {/* While waiting, the waiting words take the room of the line about one's own AI: the glass must not move. */}
+      {!none && busy && <p class="muted own-ai" role="status"><span>{t("ai.waiting_line", { s: waited })}</span></p>}
+      {!none && !busy && onOwn && <OwnAi onOpen={onOwn} />}
     </form>
   );
   return <>{children({ line, aside })}</>;
