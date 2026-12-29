@@ -196,6 +196,8 @@ export interface Compiled {
   /** A touch glass that pages draws its dots under the grid: their strip, mm (`dots`), and whether it does. */
   dots?: number | null;
   dotted?: boolean;
+  /** A page of the screen has a title: the grid keeps air around it (HA-212). */
+  titled?: boolean;
   /** The sheets its tiles bring, over every page (the editor's own layout only). */
   sheets?: number;
   /** The rows the board shows below a title, and by tile index the sizes taller than that (rows each needs). */

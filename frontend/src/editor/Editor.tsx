@@ -482,6 +482,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const subs = pagesOf(compiled, design, page);
   const shownSub = Math.min(sub, subs.length - 1);
   const laid = subs[shownSub] ?? { page: 0, tiles: [] };
+  const titled = !!compiled.titled; // a page has a title: the grid keeps air around it (HA-212)
   // Every screen the glass turns through (HA-60), then the editor-only new page after the last (HA-3).
   const screens = [...design.pages.flatMap((_, i) => pagesOf(compiled, design, i).map((__, k) => ({ page: i, sub: k }))), { page: design.pages.length, sub: 0 }];
   const atScreen = Math.max(0, screens.findIndex((x) => x.page === Math.min(page, design.pages.length) && x.sub === (page >= design.pages.length ? 0 : shownSub)));
@@ -515,7 +516,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   };
   shownLaid.current = laid;
   // The glass as the page shown lays it out (an explicit focus is a one-column glass, a scroller a grid of one page).
-  const g = gridOfRows(gridFor(board, design.header, laid.layout), laid.rows);
+  const g = gridOfRows(gridFor(board, design.header, laid.layout, titled), laid.rows);
   // A grid page places its tiles in cells: a "+" or a drop gives the tile that cell (HA-50).
   const free = placesFreely(laid.layout, g.focus);
   freeRef.current = free;
@@ -853,7 +854,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const startResize = (index: number, e: PointerEvent, s: number) => {
     const start = tileSize(flat[index], hass.states[flat[index].entity ?? ""]);
     const [c0, r0] = sizeSpan(start);
-    const x0 = e.clientX, y0 = e.clientY, own = laid.rows ? gridFor(board, design.header) : sizes; // a filled screen's rows are as tall as its tiles leave them
+    const x0 = e.clientX, y0 = e.clientY, own = laid.rows ? gridFor(board, design.header, undefined, titled) : sizes; // a filled screen's rows are as tall as its tiles leave them
     let last = start;
     beginDrag(e, {
       immediate: true,

@@ -11,6 +11,8 @@ export const PAD = 2, GAP = 2, ROW_H = 12, TILE_MIN_W = 32, FOCUS_W = 24, MAX_CO
 /* spec.py BAND_INSET: above and below the dots' one line (mm); HEAD_FONTS: the header's font, the largest that fits. */
 export const BAND_INSET = D.spec.BAND_INSET as number;
 const HEAD_FONTS = D.spec.HEAD_FONTS as [string, number][];
+/* spec.py TITLE_AIRS: the room a page title is given around its line (mm), the most first (HA-212). */
+const TITLE_AIRS = D.spec.TITLE_AIRS as number[];
 /* A name on two lines of `label` (14 px) over a `caption` (12 px) state: spec.py NAME_TWO_LINES_PX, TILE_PAD. */
 export const TILE_PAD = 1.5, NAME_TWO_LINES_PX = 50;
 /* spec.py SECTION_H: a sections page's heading line (mm); GRID_ROWS: the most lines a panel's grid takes (lumilang/SPEC.md). */
@@ -47,9 +49,10 @@ export interface Grid {
  * The board's grid (spec.py `Grid.for_display`): rows of at least 12 mm share the room between the header's band (`header`
  * none: the glass's inset) and the dots' (a touch glass's, kept whether or not it pages), so a page's grid is the same
  * whatever it holds. `kind` focus: one tile as wide as the glass (`Grid.focused`); list: one column as wide as the grid's
- * columns together (`Grid.listed`); bedside: the padded glass, no bands. @req HA-50
+ * columns together (`Grid.listed`); bedside: the padded glass, no bands. `titled`: some page of the screen has a title,
+ * which then has air around it (`Grid.for_display`'s, HA-212). @req HA-50
  */
-export function gridFor(board: Board, header?: Header | null, kind?: Layout): Grid {
+export function gridFor(board: Board, header?: Header | null, kind?: Layout, titled = false): Grid {
   const [w, h] = mm(board);
   let pad = board.touch ? Math.max(PAD, EDGE_ZONE - TILE_PAD) : PAD;
   if (board.shape === "round") pad = (Math.min(w, h) - Math.min(w, h) / Math.SQRT2) / 2;
@@ -63,9 +66,12 @@ export function gridFor(board: Board, header?: Header | null, kind?: Layout): Gr
   const bottom = !bare && board.touch ? Math.max(pad, band) : pad;
   const rowsIn = (room: number) => (focus ? 1 : Math.max(1, Math.floor((room + GAP) / (ROW_H + GAP))));
   const rows = rowsIn(h - top - bottom);
-  for (const [, px] of headed ? HEAD_FONTS : []) {
-    const deep = Math.max(pad, line(board.dpi, px));
-    if (rowsIn(h - deep - bottom) === rows) { [top, headPx] = [deep, px]; break; }
+  const airs = titled && header === "title" ? TITLE_AIRS : [];
+  find: for (const air of headed ? [...airs, 0] : []) {
+    for (const [, px] of HEAD_FONTS) {
+      const deep = Math.max(pad, line(board.dpi, px) + air);
+      if (rowsIn(h - deep - bottom) === rows) { [top, headPx] = [deep, px]; break find; }
+    }
   }
   const room = h - top - bottom;
   const cell = (usable - GAP * (columns - 1)) / columns;

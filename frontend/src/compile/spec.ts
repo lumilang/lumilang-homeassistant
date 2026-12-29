@@ -972,6 +972,8 @@ export interface Screen {
   starts: number[];
   dots: number | null;
   titles: (string | null)[];
+  /** A page has a title, so the grid has air for it (spec.py `titled`, HA-212). */
+  titled: boolean;
   /** Each compiled page's layout, where any is not the glass's own. */
   layouts?: Layout[];
   /** The rows of each filled screen, by its number. */
@@ -1141,6 +1143,7 @@ export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string |
     starts: [...first.keys()].sort((a, b) => a - b).map((k) => first.get(k)!),
     dots: strip || null,
     titles: pages.map(([t]) => t),
+    titled,
     placed: laid.map(([, p, k]) => {
       const begins = k === "sections" ? starts(p, lay.heads) : new Set<Tile>();
       return p.map((t) => ({
@@ -1263,7 +1266,7 @@ export function layoutOf(spec: Obj, screen: Screen, d: Display, ctx: Context, ex
   const tall: Record<string, Record<string, number>> = {};
   tiles.forEach(([, , t], i) => { const x = sizeFits(t, d, ctx, spec.header); if (Object.keys(x).length) tall[String(i)] = x; });
   return {
-    verdict, columns: grid.columns, pages: screen.pages, dotted: screen.dots !== null,
+    verdict, columns: grid.columns, pages: screen.pages, dotted: screen.dots !== null, titled: screen.titled,
     rows_fit: grid.rows, tall, drawn, layout, findings,
   };
 }

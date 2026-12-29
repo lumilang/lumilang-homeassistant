@@ -535,6 +535,7 @@ def layout(screen: dict[str, Any], exists: Callable[[str], bool]) -> dict[str, A
         "columns": grid.columns,
         "pages": screen["pages"],
         "dotted": screen["dots"] is not None,
+        "titled": screen["titled"],
         "rows_fit": grid.rows,
         "tall": tall,
         "drawn": drawn,

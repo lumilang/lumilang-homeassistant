@@ -1691,6 +1691,7 @@ def compile_spec(
         "starts": [first[k] for k in sorted(first)],  # each spec page's first compiled page
         "dots": strip or None,
         "titles": [t for t, *_ in pages],
+        "titled": titled,  # a page has a title, so the grid has air for it (HA-212)
         "page_names": page_names([p.get("title") for p in _pages(spec)], ctx.texts.get("page") or TEXTS["page"]),
         # Every page's tiles in the order the panel lays them, for an editor's layout.
         "placed": [
