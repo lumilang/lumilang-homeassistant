@@ -4,41 +4,28 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
-## 0.4.6 — 2026-12-29
-
-### Changed
-- A panel's last-heard time survives a restart of Home Assistant: the page no longer says *Nothing heard yet* for a panel heard minutes ago (HA-200).
-- Quick taps on a thermostat's + and - go to the device at once for the first, then once with the last value, one at a time, on the panel and on the dashboard card (HA-201).
-- A name with a letter the panel's font lacks shows its plain letter (Łódź as Lódz, μg/m³ with the micro sign) instead of dropping it (HA-202).
-- The connect box measures a design without its white space, so a pretty-printed design under 256 KB compact (the website's house, 254,932 B compact) is accepted; a refusal says how large it is and the limit, and a paste over 2 MB is refused unread (HA-145).
-- The connect box says *design* where it said *screen* for the file (in English and German), and each refusal is said in your language with its numbers and what to do next, not as English text from the server (HA-145).
-- The connect preview gives the digits of a drum or figure and a tile's note a sample too (HA-166).
-- The integration is ready for the Marketplace catalog: its page shows the README's pictures and links, says what goes to the internet, and the manifest names a category and how panels connect (HA-168).
-- The dialog that finds no AI assistant says how to get one on Home Assistant 2026.12: add your provider's integration and its API key, with a button that adds the Anthropic integration (HA-231).
-
-### Added
-- *Design with AI (MCP)* says in every state what to do next (chat with your assistant; designs appear on the page), gives the steps to add the server to Claude, Claude Code, ChatGPT and GitHub Copilot from their own documentation, and offers requests to copy (HA-173). A version's actions are two buttons and a menu, and *Keep as a screen* is now *Keep as a design*.
-
-### Fixed
-- *Ask AI* in the editor gave "answered without a draft" with a freshly added AI integration (Anthropic, OpenAI, ...) unless you had also selected LumiLang's tools for it. The request now carries the devices you share with the assistant, so a design comes with nothing set up; an answer that names a device by its name is read, a faulty answer is tried once more, and a failure says in plain words what to do (share devices under *Settings* > *Voice assistants* > *Expose*) instead of showing the raw answer (HA-210).
-- A screen file with a text, password or PIN field (`input`) was refused as an unknown element type (HA-191).
-- A design over 448 KB (the local broker's queue less room for a reconnect) cut its panel off the local broker at every reconnect; it now gives a repair that names its size and the limit, in your language, and the panel stays connected. An editor's preview or a question that large says so too. Other brokers are not limited (HA-190).
-- Two waiting panels of one model without names had identical cards; each card now ends with the last four characters of its panel's id (HA-142).
-- The live view, the dashboard card and the pictures in the lists draw in the light or dark the panel actually wears, not always dark (HA-230).
-- An assistant that edits a design is no longer told that a reading tile is not linked, and the preview page no longer lists the design's own actions as controls that do nothing.
-
-## 0.4.5 — 2026-12-29
-
 ### Changed
 - On a phone the browser panel's menu button no longer lies over the picture: the page's buttons sit in a strip above it, so a control in the top right corner can be tapped (HA-203).
-- What you design is now called a *design*: the sidebar entry and its page are *Designs*, and the strings follow in English and German. *Panel* is the hardware, *screen* its glass. Addresses, automations and the names of your designs stay (HA-165).
-- The *Panels* page is part of *Designs* (HA-162): panels waiting, added, not addable and not heard are under *Panels* there, with the listening time, version and *Diagnostics* at the foot. `/lumilang/panels` opens it.
-- The game on the *Design with AI (MCP)* page is now *Scarf Hare*: a tap jumps a snow hare over stumps, boulders and firs.
 
 ### Added
 - The AI is in the design editor: a line under the design to tell it what to add, *Add with AI* beside *Add a device*
   (first on an empty design), and its answer as a draft to keep or undo. Without an AI set up it says how to get one
   (HA-185).
+
+### Fixed
+- *Ask AI* in the editor gave "answered without a draft" with a freshly added AI integration (Anthropic, OpenAI, ...) unless you had also selected LumiLang's tools for it. The request now carries the devices you share with the assistant, so a design comes with nothing set up; an answer that names a device by its name is read, a faulty answer is tried once more, and a failure says in plain words what to do (share devices under *Settings* > *Voice assistants* > *Expose*) instead of showing the raw answer (HA-210).
+- An AI-drawn dashboard card now works on every Home Assistant the integration runs on: before 2026.9.0, AI Task takes no `context` and every card draw ended in "did not turn out well". The call passes it only where the installed function takes it.
+- When the AI's provider refuses, is over its limits or cannot be reached, the card editor says one plain sentence with a next step, in German or English, instead of the provider's own error text; that text goes to the log, without any key or token.
+- A camera tile showed only its icon, its name and "idle" on a panel. It now asks for the camera's picture: a new one every 5 s while the screen is shown, a tap opens it full screen, and with no picture it says why (camera offline or not found). The editor lists a fifth camera on a page, which a panel cannot load. The editor's canvas and Try it still show a box with the camera's name: their renderer does not fetch pictures yet (HA-170).
+
+## 0.4.5 — 2026-12-29
+
+### Changed
+- What you design is now called a *design*: the sidebar entry and its page are *Designs*, and the strings follow in English and German. *Panel* is the hardware, *screen* its glass. Addresses, automations and the names of your designs stay (HA-165).
+- The *Panels* page is part of *Designs* (HA-162): panels waiting, added, not addable and not heard are under *Panels* there, with the listening time, version and *Diagnostics* at the foot. `/lumilang/panels` opens it.
+- The game on the *Design with AI (MCP)* page is now *Scarf Hare*: a tap jumps a snow hare over stumps, boulders and firs.
+
+### Added
 - *Designs* has *Design with AI (MCP)* at the top; its page says how to connect your assistant and what it can then do (HA-167).
 - *Designs* shows your LumiLang account at the top, beside the actions: connect it with one press, or see who is signed in and unlink (HA-163). *Store* sits in the page header, beside *Settings*.
 - The store has *Preview on*, to draw every design on one board (HA-164).
@@ -48,10 +35,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - Glass shows far fainter rings around its glows: a panel that draws fills gets soft, dithered light instead of small images scaled up (HA-159).
 
 ### Fixed
-- *Ask AI* in the editor gave "answered without a draft" with a freshly added AI integration (Anthropic, OpenAI, ...) unless you had also selected LumiLang's tools for it. The request now carries the devices you share with the assistant, so a design comes with nothing set up; an answer that names a device by its name is read, a faulty answer is tried once more, and a failure says in plain words what to do (share devices under *Settings* > *Voice assistants* > *Expose*) instead of showing the raw answer (HA-210).
-- An AI-drawn dashboard card now works on every Home Assistant the integration runs on: before 2026.9.0, AI Task takes no `context` and every card draw ended in "did not turn out well". The call passes it only where the installed function takes it.
-- When the AI's provider refuses, is over its limits or cannot be reached, the card editor says one plain sentence with a next step, in German or English, instead of the provider's own error text; that text goes to the log, without any key or token.
-- A camera tile showed only its icon, its name and "idle" on a panel. It now asks for the camera's picture: a new one every 5 s while the screen is shown, a tap opens it full screen, and with no picture it says why (camera offline or not found). The editor lists a fifth camera on a page, which a panel cannot load. The editor's canvas and Try it still show a box with the camera's name: their renderer does not fetch pictures yet (HA-170).
 - The store drew every design on your first panel's board, so colour designs came out black and white on a home with e-paper. Each is now drawn on a board it was made for.
 - The store's *Board* filter found nothing: it asked for a board's name where the store knows its size.
 - Two drawings in one design that used the same name for different devices showed and switched the wrong one; such a
