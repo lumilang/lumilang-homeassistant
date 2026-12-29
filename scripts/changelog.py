@@ -13,7 +13,7 @@ several; `none` holds one line saying why the change shows nothing to a person (
                                                       # the release pull request: files -> CHANGELOG.md, files removed
     python3 scripts/changelog.py check --release      # on a tag: manifest.json's version has a section, none left
     python3 scripts/changelog.py adopt --source REF --base REF --slug NAME
-                                                      # a branch's own CHANGELOG.md lines -> files (scripts/take_main_in.sh)
+                                                      # a branch's CHANGELOG.md lines -> files (take_main_in.sh)
 
 @req HA-98
 """

@@ -61,12 +61,10 @@ def test_a_tree_without_the_built_page_is_refused(tmp_path):
     for name in ("LICENSE", "NOTICE"):
         (tree / name).write_text(name)
     env = {"GITHUB_SHA": "0" * 40, "GITHUB_REF_NAME": "x", "PATH": "/usr/bin:/bin"}
-    run = lambda: subprocess.run(
-        [sys.executable, str(tree / "scripts" / SCRIPT.name), str(tmp_path / "x.zip")],
-        capture_output=True,
-        text=True,
-        env=env,
-    )
+    def run() -> subprocess.CompletedProcess:
+        command = [sys.executable, str(tree / "scripts" / SCRIPT.name), str(tmp_path / "x.zip")]
+        return subprocess.run(command, capture_output=True, text=True, env=env)
+
     refused = run()
     assert (
         refused.returncode != 0
