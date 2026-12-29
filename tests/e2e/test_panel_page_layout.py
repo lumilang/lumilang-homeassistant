@@ -157,7 +157,19 @@ def test_the_control_in_the_glass_top_right_corner_can_be_tapped(stack, ha, chro
         measure(page)
         screen = page.locator("lumilang-panel")
         wait_for(lambda: mirror.doc.get("id"), "the screen on the panel", 60)
-        frame = render(screen, ha, panel_id, mirror.doc, mirror.state, mirror.theme)
+
+        def compiled_for_the_glass() -> dict[str, Any] | None:
+            """The frame once the panel draws the screen Home Assistant compiled for this window's glass. A browser
+            panel is first sent the screen the broker retains, made for the glass the last window had; its own
+            announce then has Home Assistant compile and send another. A tap before that lands on a screen that is
+            replaced under the finger (and its place was worked out on the old one)."""
+            frame = render(screen, ha, panel_id, mirror.doc, mirror.state, mirror.theme)
+            shown = frame["widgets"]
+            head = next((w for w in shown if w["name"] == "head"), None)
+            fills = head and head["x"] >= 0 and head["w"] >= 0.9 * shown[0]["w"]  # an old glass's is off-centre or wider
+            return frame if frame["differ"] == 0 and fills else None
+
+        frame = wait_for(compiled_for_the_glass, "the screen compiled for this glass, drawn", 60)
         widget = next(w for w in frame["widgets"] if w["name"] == "t0.up")
         x, y, scale = frame["box"]
         top_right = (x + widget["cx"] * scale, y + widget["cy"] * scale)
