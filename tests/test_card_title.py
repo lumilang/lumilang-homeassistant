@@ -38,3 +38,15 @@ async def test_two_unnamed_panels_of_one_model_have_cards_with_their_own_mark(ha
 
 def test_a_named_panel_keeps_its_name():
     assert _card_title("Kitchen panel", ANNOUNCE) == "Kitchen panel"
+
+
+async def test_a_panel_found_on_the_lan_has_a_card_with_its_own_mark(hass, mqtt_mock):
+    titles = []
+    for panel_id in ("disp-aaaa1111", "disp-bbbb2222"):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": config_entries.SOURCE_INTEGRATION_DISCOVERY},
+            data={"lan": unnamed(panel_id)},
+        )
+        titles.append(hass.config_entries.flow.async_get(result["flow_id"])["context"]["title_placeholders"]["name"])
+    assert titles[0].endswith("(1111)") and titles[1].endswith("(2222)")

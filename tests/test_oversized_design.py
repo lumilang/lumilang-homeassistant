@@ -49,3 +49,15 @@ async def test_the_link_keeps_nothing_it_cannot_send(hass, mqtt_mock):
     link = wslink_broker.Link(hass, MagicMock())
     await link.async_publish("disp/p/dn/lumilang/doc", b"x" * (MAX_MESSAGE + 1), True, 1)
     assert link.retained == {}
+
+
+def test_a_design_at_the_limit_leaves_room_for_what_a_reconnect_sends_behind_it():
+    wire = Wire()
+    wire.send(b"x" * MAX_MESSAGE)
+    for size in (20_000, 8_000, 2_000):  # state, theme, an ack: the retained replay is one burst
+        wire.send(b"x" * size)
+    assert not wire.aborted and wire.queued == MAX_MESSAGE + 30_000
+
+
+def test_the_backlog_limit_keeps_the_headroom_above_the_largest_message():
+    assert wslink_broker.MAX_QUEUED >= MAX_MESSAGE + 64 * 1024

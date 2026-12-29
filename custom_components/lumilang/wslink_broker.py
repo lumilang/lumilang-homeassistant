@@ -43,7 +43,9 @@ MAX_GUEST_PACKET = 8 * 1024  # bytes of one from a guest: an announce is the lon
 MAX_LIVE = 64  # panels connected at once; the next gets "server unavailable"
 MAX_RETAINED = 32  # retained up/ topics one panel may hold; a further one is passed on live only, and logged
 MAX_RETAINED_BYTES = 256 * 1024  # bytes of those
-MAX_QUEUED = 256 * 1024  # bytes waiting to reach one panel; a panel that falls this far behind is disconnected
+# bytes waiting to reach one panel; a panel that falls this far behind is disconnected. It holds one largest design
+# and the state, theme and acks a reconnect sends behind it (the retained replay is a burst the broker makes).
+MAX_QUEUED = 512 * 1024
 MAX_SUBSCRIPTIONS = codec.MAX_FILTERS  # filters one connection holds; a SUBSCRIBE past them ends it
 WRITE_WITHIN = 10.0  # s one write to a panel may take before its connection is aborted
 CONNECT_MAX = 1024  # bytes of the first packet; a panel's CONNECT with its will is about 200
