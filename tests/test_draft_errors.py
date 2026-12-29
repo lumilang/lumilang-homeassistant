@@ -9,7 +9,7 @@ import pytest
 
 from custom_components.lumilang import draft
 
-from .test_draft import home  # noqa: F401 - a fixture: a made-up home with devices shared
+from .test_draft import home, ws  # noqa: F401 - fixtures: a made-up home with devices shared
 
 
 MADE_UP_KEY = "sk" + "-ant-" + "api03-AbCdEfGh0123456789"  # made up, written in two pieces so no secret scan reads it as a key
