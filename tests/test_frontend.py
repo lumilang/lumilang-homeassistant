@@ -225,6 +225,7 @@ async def test_a_copy_without_the_page_says_so_in_repairs_and_the_issue_closes_i
     issue = ir.async_get(hass).async_get_issue(DOMAIN, frontend.PAGE_ISSUE)
     assert issue and issue.severity is ir.IssueSeverity.ERROR and not issue.is_fixable
     assert issue.translation_key == "page_not_built" and hass.data[PAGE_BUILT] is False
+    assert issue.translation_placeholders == {"releases_url": frontend.RELEASES_URL}
     monkeypatch.setattr(frontend, "_read_page", lambda: b"page")  # the release installed, Home Assistant restarted
     await frontend.async_setup(hass)
     assert ir.async_get(hass).async_get_issue(DOMAIN, frontend.PAGE_ISSUE) is None and hass.data[PAGE_BUILT] is True
