@@ -51,6 +51,29 @@ async def test_a_name_the_language_keeps_is_another_name_everywhere(home):  # no
     assert "total_value" in node["bindings"] and "total" not in node["bindings"]
 
 
+def test_a_states_word_compared_with_the_plain_state_reads_the_plain_state():
+    # Three of 140 recorded answers, each a music screen: "Paused" while it plays, and a key that never says pause.
+    read = {"entity": "media_player.sofa", "attribute": "state_words"}
+    texts = ["{st=='playing'?'Playing':'Paused'}", "{'playing' != st ? 'st' : st}", "{st}", "{st=='Playing'}", "st"]
+    kids = [{"type": "label", "text": t} for t in texts]
+    made, faults = draft_read.put_right({"root": {"type": "col", "children": kids}, "inputs": {"st": read}})
+    assert [k["text"] for k in made["root"]["children"]] == [
+        "{st_plain=='playing'?'Playing':'Paused'}", "{'playing' != st_plain ? 'st' : st}", *texts[2:],
+    ]  # fmt: skip
+    assert made["inputs"] == {"st": read, "st_plain": {"entity": "media_player.sofa"}} and not faults
+    alone = {"root": {"type": "col", "children": kids[2:]}, "inputs": {"st": read}}
+    assert draft_read.put_right(alone)[0]["inputs"] == {"st": read}
+
+
+def test_an_icons_name_chosen_after_its_prefix_is_a_choice_of_whole_names():
+    given = ["mdi:{st=='playing'?'pause':'play'}", "mdi:play", "{a?'mdi:play':'mdi:pause'}", "/a/{b}.png"]
+    kids = [{"type": "image", "src": s} for s in given]
+    made, _ = draft_read.put_right({"root": {"type": "col", "children": kids}})
+    assert [k["src"] for k in made["root"]["children"]] == [
+        "{st=='playing'?'mdi:pause':'mdi:play'}", *given[1:],
+    ]  # fmt: skip
+
+
 def test_a_repeat_keeps_its_own_count_and_a_text_its_words():
     made, _ = draft_read.put_right(
         {

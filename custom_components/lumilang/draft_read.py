@@ -3,7 +3,7 @@ with its reason, so that the one second try mends the real fault.  @req HA-270""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 import json
 import re
 from typing import Any
@@ -15,6 +15,8 @@ GOES_ON = re.compile(r'[\s}]*(?=,\s*"(inputs|controls|state|note|title|size)"\s*
 OWN_NAMES = ("total", "i", "w", "h", "use")  # the language reads these itself: as a key they show another value
 WORD = re.compile(r"'(?:\\.|[^'\\])*'|[A-Za-z_][\w.]*")
 BRACES = re.compile(r"\{[^{}]*\}")
+ICON_CHOICE = re.compile(r"mdi:(\{[^{}]*\})")
+ICON_TEXT = re.compile(r"[=!<>]=?\s*'[^']*'|'[^']*'(?=\s*[=!<>])|'([a-z0-9-]+)'")
 PIXELS = re.compile(r"\s*(\d{1,4})(\.\d+)?\s*(px)?\s*")
 SIZES = ("width", "height", "gap", "padding", "margin", "border-radius", "border-width")  # px, written as a number
 PERCENT = re.compile(r"-?\d+(\.\d+)?\s*%")
@@ -83,6 +85,52 @@ def _own_names(answer: dict[str, Any]) -> dict[str, Any]:
         for w in held:
             answer[w] = {fresh if n == name else n: v for n, v in answer[w].items()}
     return answer
+
+
+# --- a state and its word, an icon's name ------------------------------------------------------------------------
+
+
+def _strings(node: Any, change: Callable[[str], str]) -> Any:
+    """`node` with each text in it that holds a value as `change` gives it."""
+    if isinstance(node, dict):
+        return {k: _strings(v, change) for k, v in node.items()}
+    if isinstance(node, list):
+        return [_strings(v, change) for v in node]
+    return change(node) if isinstance(node, str) and "{" in node else node
+
+
+def _plain_states(answer: dict[str, Any]) -> dict[str, Any]:
+    """A state's word ("Playing") compared with the plain state ('playing') is never equal: the plain one is read."""
+    inputs = answer.get("inputs")
+    if not isinstance(inputs, dict):
+        return answer
+    for name, read in list(inputs.items()):
+        if not (isinstance(read, dict) and read.get("attribute") == "state_words" and "entity" in read):
+            continue
+        plain = next(n for n in (f"{name}_{end}" for end in ("plain", *range(2, 99))) if n not in inputs)
+        key = re.escape(name)
+        held = re.compile(
+            rf"(?P<key>(?<![\w.]){key})(?=\s*[=!]=\s*'[a-z][a-z0-9_]*')"
+            rf"|(?P<said>'[a-z][a-z0-9_]*'\s*[=!]=\s*){key}(?![\w.])|'(?:\\.|[^'\\])*'"
+        )
+
+        def fresh(m: re.Match[str], plain: str = plain) -> str:
+            return plain if m["key"] else m["said"] + plain if m["said"] else m[0]
+
+        def value(text: str, held: re.Pattern[str] = held, fresh: Callable[..., str] = fresh) -> str:
+            return BRACES.sub(lambda m: held.sub(fresh, m[0]), text)
+
+        root = _strings(answer.get("root"), value)
+        if root != answer.get("root"):
+            answer = {**answer, "root": root, "inputs": {**answer["inputs"], plain: {"entity": read["entity"]}}}
+    return answer
+
+
+def _icon_named(text: str) -> str:
+    """`mdi:{on ? 'play' : 'pause'}` as the choice of whole names it means; a text compared with stays."""
+    if not (m := ICON_CHOICE.fullmatch(text)):
+        return text
+    return ICON_TEXT.sub(lambda t: f"'mdi:{t[1]}'" if t[1] else t[0], m[1])
 
 
 # --- places ------------------------------------------------------------------------------------------------------
@@ -166,7 +214,8 @@ def _placed(node: Any, room: tuple[float | None, float | None], drawn: bool, fau
 def put_right(answer: dict[str, Any], room: dict[str, Any] | None = None) -> tuple[dict[str, Any], list[str]]:
     """`answer` with what has one meaning put right, and what has not, said. `room`: what a page has of its glass."""
     faults: list[str] = []
-    answer = _own_names(answer)
+    answer = _plain_states(_own_names(answer))
+    answer = {**answer, "root": _strings(answer.get("root"), _icon_named)}
     if isinstance(root := answer.get("root"), dict):
         size = (room["w"], room["h"]) if room else (None, None)
         answer = {**answer, "root": _placed({**root, "width": "fill", "height": "fill"}, size, False, faults)}
