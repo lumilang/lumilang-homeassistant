@@ -260,6 +260,17 @@ class Entity:
     attributes: dict[str, Any] = field(default_factory=dict)
     state: str | None = None  # as HA has it now, where the compiler was given it
     state_names: dict[str, str] = field(default_factory=dict)  # HA's words for its own states (its translation_key)
+    device_id: str | None = None  # the device it belongs to, where it has one
+    device: str | None = None  # that device's name as a person sees it (name_by_user, else name)
+
+    @property
+    def own(self) -> str | None:
+        """The part of its name that is its own: what HA's friendly name says after the device's name ("Nozzle
+        temperature" of "Workshop printer Nozzle temperature"). None where it has no device, its name does not begin
+        with the device's, or nothing is left."""  # @req HA-211
+        if not self.device or not self.name.startswith(f"{self.device} "):
+            return None
+        return self.name[len(self.device) + 1 :].strip() or None
 
     @property
     def domain(self) -> str:
@@ -287,6 +298,7 @@ class Tile:
     size: str | None = None  # the size the spec asked for (or the entity's default), before a grid clamps it
     short: bool = False  # made smaller than asked: as asked it was taller than the glass shows at once
     fitted: str | None = None  # the size it's shown at when `short`
+    cut: bool = False  # its name is longer than the room it is given: the glass would end it in an ellipsis (HA-211)
 
 
 @dataclass
@@ -694,6 +706,9 @@ NAME_TWO_LINES_PX = 52
 # word measured with them is never wider than drawn, so a second name line is given only where no word breaks across it.
 LABEL_PX = 14
 GLYPH_EM = 0.62
+# The average advance of a name's letters as a share of the `label` size: what a name of this many letters takes, to
+# tell a name that is cut from one that is not (a name's widest word is GLYPH_EM's concern, not this one).
+NAME_EM = 0.5
 _TRANSPORT = _keys(_key("prev", "skip-back", "prev"), _key("pp", "{pp}", "pp"), _key("next", "skip-forward", "next"))
 _TAP = {"checked": _LIT, "on": {"tap": "tap"}}
 _STOP_MARK = {"type": "box", "width": "3mm", "height": "3mm"}  # the icon font has no stop sign: a square

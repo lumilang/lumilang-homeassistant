@@ -11,8 +11,8 @@ import { capitalize, format, get, has, type Json, type Obj } from "./py";
 import { grow, lone } from "./fill";
 import { calc, loneKey, pick as pickValue, read } from "./value";
 import {
-  ALIASES, BUILDERS, CHIP_MM, CLASSES, COMPONENTS, GLYPH_EM, LABEL_PX, NAME_TWO_LINES_PX, NO_ENTITY, PREFIX, ROUNDS, ROWS, SIZES, WAIT_KINDS, WHILE_CAP, WHILE_CLASSES,
-  barless, defaultKind, defaultSize, libraryTile, tile as makeTile, waited, type Build, type Entity, type Evaluate, type Tile,
+  ALIASES, BUILDERS, CHIP_MM, CLASSES, COMPONENTS, GLYPH_EM, LABEL_PX, NAME_EM, NAME_TWO_LINES_PX, NO_ENTITY, PREFIX, ROUNDS, ROWS, SIZES, WAIT_KINDS, WHILE_CAP, WHILE_CLASSES,
+  barless, defaultKind, defaultSize, libraryTile, ownOf, tile as makeTile, waited, type Build, type Entity, type Evaluate, type Tile,
 } from "./tiles";
 
 const S = D.spec;
@@ -89,7 +89,9 @@ const line = (dpi: number, px = CAPTION_PX) => Math.ceil(((px * 1.25) / dpi) * 2
 /** A grid of `columns` cells `column_mm` wide and nothing else: a round key's, a lead's (spec.py's defaults). */
 const plain = (columns: number, column_mm: number, pad_mm: number): Grid =>
   ({ columns, column_mm, pad_mm, focus: false, rows: 1, row_mm: ROW_H, top_mm: 0, bottom_mm: 0, room_mm: 0, px_mm: 0, head: "caption" });
-export function gridOf(d: Display, header?: Header | null): Grid {
+/** spec.py `TITLE_AIRS`: the room a page title is given around its line, mm, the most first. */
+const TITLE_AIRS = S.TITLE_AIRS as number[];
+export function gridOf(d: Display, header?: Header | null, titled = false): Grid {
   const [w, h] = mmOf(d);
   let pad = d.touch ? Math.max(PAD, EDGE_ZONE - TILE_PAD) : PAD;
   if (d.shape === "round") pad = (Math.min(w, h) - Math.min(w, h) / Math.SQRT2) / 2;
@@ -102,9 +104,13 @@ export function gridOf(d: Display, header?: Header | null): Grid {
   const bottom = d.touch ? Math.max(pad, band) : pad;
   const rowsIn = (room: number) => (focus ? 1 : Math.max(1, Math.floor((room + GAP) / (ROW_H + GAP))));
   const rows = rowsIn(h - top - bottom);
-  for (const [role, px] of headed ? HEAD_FONTS : []) {
-    const deep = Math.max(pad, line(d.dpi, px));
-    if (rowsIn(h - deep - bottom) === rows) { [top, head] = [deep, role]; break; }
+  // spec.py: a screen with a page title leaves air around the title's line, from what the rows leave over  @req HA-212.
+  const airs = titled && header === "title" ? TITLE_AIRS : [];
+  find: for (const air of headed ? [...airs, 0] : []) {
+    for (const [role, px] of HEAD_FONTS) {
+      const deep = Math.max(pad, line(d.dpi, px) + air);
+      if (rowsIn(h - deep - bottom) === rows) { [top, head] = [deep, role]; break find; }
+    }
   }
   const room = h - top - bottom;
   const row_mm = focus ? room : (room - GAP * (rows - 1)) / rows;
@@ -137,6 +143,60 @@ const twoLines = (rows: number, dpi: number, name = "", widthMm = Infinity) => {
   const widest = Math.max(0, ...name.split(/\s+/).map((word) => word.length)) * GLYPH_EM * LABEL_PX;
   return tall && widest <= linePx;
 };
+
+/** spec.py `_name_lines`: the lines the component of a node gives its name: the `max-lines` of its `name` label, or the
+ * `lines` it was asked for where that is a parameter (a reading's name is one line, beside its big value). */
+function nameLines(node: Obj): number {
+  const comp = get(COMPONENTS, node.type) ?? {};
+  const found: Json[] = [];
+  const walk = (n: Json): void => {
+    if (Array.isArray(n)) n.forEach(walk);
+    else if (n && typeof n === "object") {
+      if (n.class === "name" && n.type === "label") found.push(has(n, "max-lines") ? n["max-lines"] : 1);
+      Object.values(n).forEach(walk);
+    }
+  };
+  walk(comp.root);
+  let lines: Json = found.length ? found[0] : 1;
+  if (lines && typeof lines === "object" && !Array.isArray(lines)) lines = get(node, lines.param as string, get(comp.params ?? {}, lines.param as string, 1));
+  return typeof lines === "number" && Number.isInteger(lines) && lines > 0 ? lines : 1;
+}
+
+/** spec.py `_cut`: a name longer than the lines it is given beside the chip, which the glass would end in an ellipsis. */
+const cutOf = (name: string, lines: number, widthMm: number, dpi: number) => {
+  const linePx = ((widthMm - 2 * TILE_PAD - CHIP_MM - GAP) * dpi) / 25.4;
+  return [...name].length * NAME_EM * LABEL_PX > lines * linePx;
+};
+
+/** spec.py `_own_names`: the names a page's tiles show where a tile's own name stands for its full one, and the title a
+ * page without one is given (HA-211). A name a person typed stays; the tiles of one device on a page show their own
+ * names when any of them is cut, a lone tile that is cut does; two that would read alike keep their full names. */
+function ownNames(page: Obj[], tiles: Tile[], ctx: Context, title: string | null, header: string): [Map<number, string>, string | null] {
+  const found = new Map<number, Entity>();
+  page.forEach((t, k) => {
+    if (t.entity && !t.name && !(t.tile && NO_ENTITY.includes(t.tile)) && !t.node) {
+      const e = entityOf(ctx, t.entity);
+      if (ownOf(e)) found.set(k, e);
+    }
+  });
+  const byDevice = new Map<string, number[]>();
+  for (const [k, e] of found) byDevice.set(e.device_id ?? "", [...(byDevice.get(e.device_id ?? "") ?? []), k]);
+  let chosen = new Map<number, string>();
+  for (const [k, e] of found) if (byDevice.get(e.device_id ?? "")!.some((j) => tiles[j].cut)) chosen.set(k, ownOf(e)!);
+  const label = (k: number): string => String(chosen.get(k) || page[k].name || (page[k].entity ? entityOf(ctx, page[k].entity).name : "")).toLowerCase();
+  for (;;) { // where own names would read alike every tile of those devices keeps its full name
+    const alike = [...chosen.keys()].filter((k) => page.some((_, j) => j !== k && label(j) === label(k)));
+    if (!alike.length) break;
+    const apart = new Set(alike.map((k) => found.get(k)!.device_id));
+    chosen = new Map([...chosen].filter(([k]) => !apart.has(found.get(k)!.device_id)));
+  }
+  const devices = new Set(page.map((t) => (t.entity ? entityOf(ctx, t.entity).device_id ?? null : null)));
+  const one = devices.size === 1 && !devices.has(null) && page.every((t) => t.entity);
+  const device = chosen.size && one ? found.get([...chosen.keys()][0])!.device ?? null : null;
+  const shown = header === "title" ? title || device : null; // no other header draws a page's title, typed or not
+  const standing = new Map([...chosen].filter(([k]) => shown && shown.toLowerCase().includes((found.get(k)!.device ?? "").toLowerCase())));
+  return [standing, standing.size ? shown : title];
+}
 
 /** `_tile`, remembered per context: a tile's build depends only on these (and the entities, which the context holds);
  * nothing downstream writes to a built tile. */
@@ -316,6 +376,7 @@ function buildTileNow(t: Obj, tid: string, grid: Grid, ctx: Context, titles: (st
   if (span > 1) built.node.span = span;
   built.node.height = grid.focus ? "fill" : mm(fill || gridTall(grid, built.rows));
   if (has(get(COMPONENTS, built.node.type)?.params ?? {}, "lines") && twoLines(grid.focus ? 2 : built.rows, dpi, b.name, b.width_mm)) built.node.lines = 2; // a focus cell is the page's height
+  built.cut = cutOf(b.name, nameLines(built.node), b.width_mm ?? 0, dpi);
   if (lib.size && !grid.focus) libraryTile(kind!, b, built, lib);
   if (touch && WAIT_KINDS.includes(kind!) && !Array.isArray(b.tap)) built.state[`${b.tid}.busy`] = 0;
   built.size = asked;
@@ -929,6 +990,8 @@ export interface Screen {
   starts: number[];
   dots: number | null;
   titles: (string | null)[];
+  /** A page has a title, so the grid has air for it (spec.py `titled`, HA-212). */
+  titled: boolean;
   /** Each compiled page's layout, where any is not the glass's own. */
   layouts?: Layout[];
   /** The rows of each filled screen, by its number. */
@@ -944,15 +1007,17 @@ export interface Screen {
 const partTitle = (title: string | null, part: number) => (!title ? String(part) : part === 1 ? title : `${title} (${part})`);
 export const pagesOf = (spec: Obj): Obj[] => spec.pages ?? [{ title: spec.title, tiles: spec.tiles ?? [] }];
 
-export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string | null = null, page = 0, colours: Obj | null = null, style: string | null = null, mode: string | null = null): Screen {
+export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string | null = null, page = 0, colours: Obj | null = null, style: string | null = null, mode: string | null = null, titled = false, given?: (string | null)[]): Screen {
   const drawn: string = spec.look || style || styles.STANDARD;
   const hdr: Header = spec.header || HEADERS[0];
-  const base = gridOf(d, hdr);
+  titled = titled || pagesOf(spec).some((p) => !!p.title);
+  const base = gridOf(d, hdr, titled);
   const grids: Record<Layout, Grid> = { grid: base, scroll: base, carousel: base, focus: focused(base), hero: base, list: listed(base), split: base, sections: base, bedside: focused(base) };
   const mdi = mdiCapable(d.caps);
   const budget = d.nodes - CHROME[hdr] - (drawn === styles.GLASS && !isPaper(d) ? styles.BACKDROP_NODES : 0);
   const room = base.room_mm;
-  const titles = pagesOf(spec).map((p) => p.title ?? null);
+  const typed = pagesOf(spec).map((p) => p.title ?? null);
+  const titles = given ? [...given] : [...typed];
   const lib = ctx.library !== null && D.library.CAPS.every((c) => d.caps.has(c)) && d.touch ? ctx.library : null;
   const components: Obj = { ...COMPONENTS };
   if (lib) for (const [k, c] of Object.entries(lib.components)) components[PREFIX + k] = c;
@@ -963,18 +1028,33 @@ export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string |
   const bed = bedOf(d, base);
   const drawnLeast = new Map<Tile, { rows: number; span: number }>(), tooBig = new Map<Tile, "scroll" | "cut">();
   const lay: Lay = { leads: new Set(), heads: new Map(), names: {}, bed, captions: new Map(), ats: new Map(), cells: new Map(), grown: new Map(), filled: new Map(), header: hdr, round: d.shape === "round" };
-  for (const p of pagesOf(spec)) {
+  for (const [pi, p] of pagesOf(spec).entries()) {
     const picked = pickLayout(p.layout || spec.layout, base, d)[0], kind = picked === "grid" && lone(pagesOf(spec) as { tiles: unknown[] }[]) ? "focus" : picked;
     const grid = grids[kind];
     let ts: Tile[] = [], costs: [number, number][] = [];
-    for (const [k, t] of p.tiles.entries()) {
-      // spec.py: a split page's first tile is 2x2 on its half where that is two columns or more, else a 1x1 in its one.
+    // spec.py: a split page's first tile is 2x2 on its half where that is two columns or more, else a 1x1 in its one.
+    const cells = p.tiles.map((t: Obj, k: number) => {
       const lead = kind === "split" && k === 0;
       const big = kind === "hero" && k === 0 ? grid.columns : lead && leadOf(grid) > 1 ? leadOf(grid) : 0;
       const own = kind === "split" && k ? beside(grid) : lead ? { ...grid, columns: 1 } : grid;
+      return { lead, big, own, asked: lead && !big ? { ...t, size: "1x1" } : t };
+    });
+    const first = n;
+    const build = (k: number, name?: string): Tile => {
+      const { big, own, asked } = cells[k];
+      return buildTile(name ? { ...asked, name } : asked, `t${first + k}`, own, ctx, titles, d.touch, mdi, d.dpi, base.rows, libParams, big, false, base.room_mm);
+    };
+    const made = kind === "bedside" ? [] : cells.map((_: unknown, k: number) => build(k));
+    if (made.length) { // a cut name is shown as the entity's own, the device's once as the page's title  @req HA-211
+      const [chosen, named] = ownNames(p.tiles, made, ctx, titles[pi], hdr);
+      titles[pi] = named;
+      for (const [k, name] of chosen) made[k] = build(k, name);
+    }
+    for (const [k, t] of p.tiles.entries()) {
+      const { lead, own } = cells[k];
       let caption: Json = null, tl: Tile;
       if (kind === "bedside") [tl, caption] = roundKey(t, `t${n}`, bed, ctx, titles, d.touch, mdi, d.dpi);
-      else tl = buildTile(lead && !big ? { ...t, size: "1x1" } : t, `t${n}`, own, ctx, titles, d.touch, mdi, d.dpi, base.rows, libParams, big, false, base.room_mm);
+      else tl = made[k];
       if (!d.touch) tl = readOnly(tl);
       if (t.tile === "lumilang") {
         const [need, span, cut] = drawnCells(t.node, own, d.dpi);
@@ -1006,8 +1086,9 @@ export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string |
       costs.push([c, grid.focus ? 0 : poolCost(tl, components)]);
     }
     if (kind === "sections") [ts, costs] = grouped(ts, costs, lay.heads, lay.names, grid.columns);
-    built.push([p.title ?? null, ts, costs, kind]);
+    built.push([titles[pi], ts, costs, kind]);
   }
+  if (!given && hdr === "title" && titles.some((t) => t) && (!titled || titles.some((t, k) => t !== typed[k]))) return compileSpec(spec, d, ctx, theme, page, colours, style, mode, true, titles); // spec.py: a second pass that knows every page's title
   // A scrolling page is cut by the node budget alone: what the glass shows at once does not bound it.
   const paginateAll = (r: number, bud: number): [[string | null, Tile[], Layout][], Map<number, number>] => {
     const out: [string | null, Tile[], Layout][] = [];
@@ -1087,6 +1168,7 @@ export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string |
     starts: [...first.keys()].sort((a, b) => a - b).map((k) => first.get(k)!),
     dots: strip || null,
     titles: pages.map(([t]) => t),
+    titled,
     placed: laid.map(([, p, k]) => {
       const begins = k === "sections" ? starts(p, lay.heads) : new Set<Tile>();
       return p.map((t) => ({
@@ -1216,7 +1298,7 @@ export function layoutOf(spec: Obj, screen: Screen, d: Display, ctx: Context, ex
   const tall: Record<string, Record<string, number>> = {};
   tiles.forEach(([, , t], i) => { const x = sizeFits(t, d, ctx, spec.header); if (Object.keys(x).length) tall[String(i)] = x; });
   return {
-    verdict, columns: grid.columns, pages: screen.pages, dotted: screen.dots !== null,
+    verdict, columns: grid.columns, pages: screen.pages, dotted: screen.dots !== null, titled: screen.titled,
     rows_fit: grid.rows, tall, drawn, layout, findings,
   };
 }

@@ -81,8 +81,7 @@
     "supported_color_modes": [
      "color_temp"
     ],
-    "color_mode": "color_temp",
-    "icon": "mdi:ceiling-light-multiple"
+    "color_mode": "color_temp"
    }
   },
   {
@@ -92,8 +91,7 @@
     "friendly_name": "Counter strip",
     "supported_color_modes": [
      "hs"
-    ],
-    "icon": "mdi:countertop"
+    ]
    }
   },
   {
@@ -103,8 +101,7 @@
     "friendly_name": "Hall",
     "supported_color_modes": [
      "onoff"
-    ],
-    "icon": "mdi:coat-rack"
+    ]
    }
   },
   {
@@ -153,8 +150,7 @@
      "auto",
      "dry",
      "fan_only"
-    ],
-    "icon": "mdi:sofa-outline"
+    ]
    }
   },
   {
@@ -174,8 +170,7 @@
     "current_position": 40,
     "current_tilt_position": 20,
     "supported_features": 255,
-    "device_class": "shade",
-    "icon": "mdi:roller-shade"
+    "device_class": "shade"
    }
   },
   {
@@ -190,8 +185,7 @@
    "entity_id": "switch.coffee",
    "state": "off",
    "attributes": {
-    "friendly_name": "Coffee machine",
-    "icon": "mdi:coffee-maker"
+    "friendly_name": "Coffee machine"
    }
   },
   {
@@ -206,24 +200,21 @@
    "entity_id": "input_boolean.guests",
    "state": "off",
    "attributes": {
-    "friendly_name": "Guest mode",
-    "icon": "hass:account-multiple-plus"
+    "friendly_name": "Guest mode"
    }
   },
   {
    "entity_id": "script.good_morning",
    "state": "off",
    "attributes": {
-    "friendly_name": "Good morning",
-    "icon": "mdi:weather-sunset-up"
+    "friendly_name": "Good morning"
    }
   },
   {
    "entity_id": "scene.movie_night",
    "state": "2026-09-29T06:00:00+00:00",
    "attributes": {
-    "friendly_name": "Movie night",
-    "icon": "mdi:popcorn"
+    "friendly_name": "Movie night"
    }
   },
   {
@@ -245,8 +236,7 @@
    "entity_id": "fan.ceiling",
    "state": "off",
    "attributes": {
-    "friendly_name": "Ceiling fan",
-    "icon": "mdi:ceiling-fan"
+    "friendly_name": "Ceiling fan"
    }
   },
   {
@@ -256,8 +246,7 @@
     "friendly_name": "Living room TV",
     "media_title": "Night Drive",
     "media_artist": "Chromatics",
-    "volume_level": 0.35,
-    "icon": "mdi:television-classic"
+    "volume_level": 0.35
    }
   },
   {
@@ -305,8 +294,7 @@
    "attributes": {
     "friendly_name": "Humidity",
     "unit_of_measurement": "%",
-    "device_class": "humidity",
-    "icon": "phu:water"
+    "device_class": "humidity"
    }
   },
   {
@@ -315,8 +303,7 @@
    "attributes": {
     "friendly_name": "Power use",
     "unit_of_measurement": "W",
-    "device_class": "power",
-    "icon": "mdi:transmission-tower"
+    "device_class": "power"
    }
   },
   {
@@ -390,8 +377,7 @@
    "entity_id": "vacuum.robot",
    "state": "docked",
    "attributes": {
-    "friendly_name": "Robot",
-    "icon": "mdi:robot-vacuum-variant"
+    "friendly_name": "Robot"
    }
   },
   {
@@ -518,6 +504,221 @@
    "state": "unavailable",
    "attributes": {
     "friendly_name": "Yard"
+   }
+  },
+  {
+   "entity_id": "sensor.printer_nozzle",
+   "state": "218.4",
+   "attributes": {
+    "friendly_name": "Cellar workshop printer Nozzle temperature",
+    "unit_of_measurement": "°C",
+    "device_class": "temperature"
+   }
+  },
+  {
+   "entity_id": "sensor.printer_bed",
+   "state": "59.8",
+   "attributes": {
+    "friendly_name": "Cellar workshop printer Bed temperature",
+    "unit_of_measurement": "°C",
+    "device_class": "temperature"
+   }
+  },
+  {
+   "entity_id": "sensor.printer_chamber",
+   "state": "34.1",
+   "attributes": {
+    "friendly_name": "Cellar workshop printer Chamber temperature",
+    "unit_of_measurement": "°C",
+    "device_class": "temperature"
+   }
+  },
+  {
+   "entity_id": "fan.printer_part",
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Cellar workshop printer Part cooling fan",
+    "percentage": 70
+   }
+  },
+  {
+   "entity_id": "switch.printer_light",
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Cellar workshop printer Chamber light"
+   }
+  },
+  {
+   "entity_id": "sensor.oven_temperature",
+   "state": "180",
+   "attributes": {
+    "friendly_name": "Oven Bed temperature",
+    "unit_of_measurement": "°C",
+    "device_class": "temperature"
+   }
+  },
+  {
+   "entity_id": "sensor.shed_temp",
+   "state": "12",
+   "attributes": {
+    "friendly_name": "Shed thermometer",
+    "unit_of_measurement": "°C",
+    "device_class": "temperature"
+   }
+  },
+  {
+   "entity_id": "sensor.printer_free",
+   "state": "5",
+   "attributes": {
+    "friendly_name": "Printer without a device"
+   }
+  },
+  {
+   "entity_id": "light.kitchen_ceiling",
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Ceiling",
+    "brightness": 204,
+    "supported_color_modes": [
+     "color_temp"
+    ],
+    "color_mode": "color_temp",
+    "icon": "mdi:ceiling-light-multiple"
+   }
+  },
+  {
+   "entity_id": "light.kitchen_counter",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Counter strip",
+    "supported_color_modes": [
+     "hs"
+    ],
+    "icon": "mdi:countertop"
+   }
+  },
+  {
+   "entity_id": "light.hall",
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Hall",
+    "supported_color_modes": [
+     "onoff"
+    ],
+    "icon": "mdi:coat-rack"
+   }
+  },
+  {
+   "entity_id": "climate.living",
+   "state": "cool",
+   "attributes": {
+    "friendly_name": "Living room AC",
+    "temperature": 23.5,
+    "current_temperature": 25.1,
+    "min_temp": 16.0,
+    "max_temp": 30.0,
+    "target_temp_step": 0.5,
+    "hvac_modes": [
+     "off",
+     "heat",
+     "cool",
+     "heat_cool",
+     "auto",
+     "dry",
+     "fan_only"
+    ],
+    "icon": "mdi:sofa-outline"
+   }
+  },
+  {
+   "entity_id": "cover.shade",
+   "state": "open",
+   "attributes": {
+    "friendly_name": "Bedroom shade",
+    "current_position": 40,
+    "current_tilt_position": 20,
+    "supported_features": 255,
+    "device_class": "shade",
+    "icon": "mdi:roller-shade"
+   }
+  },
+  {
+   "entity_id": "switch.coffee",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Coffee machine",
+    "icon": "mdi:coffee-maker"
+   }
+  },
+  {
+   "entity_id": "input_boolean.guests",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Guest mode",
+    "icon": "hass:account-multiple-plus"
+   }
+  },
+  {
+   "entity_id": "script.good_morning",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Good morning",
+    "icon": "mdi:weather-sunset-up"
+   }
+  },
+  {
+   "entity_id": "scene.movie_night",
+   "state": "2026-09-29T06:00:00+00:00",
+   "attributes": {
+    "friendly_name": "Movie night",
+    "icon": "mdi:popcorn"
+   }
+  },
+  {
+   "entity_id": "fan.ceiling",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Ceiling fan",
+    "icon": "mdi:ceiling-fan"
+   }
+  },
+  {
+   "entity_id": "media_player.living_tv",
+   "state": "playing",
+   "attributes": {
+    "friendly_name": "Living room TV",
+    "media_title": "Night Drive",
+    "media_artist": "Chromatics",
+    "volume_level": 0.35,
+    "icon": "mdi:television-classic"
+   }
+  },
+  {
+   "entity_id": "sensor.humidity",
+   "state": "48",
+   "attributes": {
+    "friendly_name": "Humidity",
+    "unit_of_measurement": "%",
+    "device_class": "humidity",
+    "icon": "phu:water"
+   }
+  },
+  {
+   "entity_id": "sensor.power",
+   "state": "1234.5",
+   "attributes": {
+    "friendly_name": "Power use",
+    "unit_of_measurement": "W",
+    "device_class": "power",
+    "icon": "mdi:transmission-tower"
+   }
+  },
+  {
+   "entity_id": "vacuum.robot",
+   "state": "docked",
+   "attributes": {
+    "friendly_name": "Robot",
+    "icon": "mdi:robot-vacuum-variant"
    }
   }
  ],
@@ -3360,6 +3561,83 @@
     }
    ]
   },
+  "device_names": {
+   "name": "Device names",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "tiles": [
+      {
+       "entity": "sensor.printer_nozzle"
+      },
+      {
+       "entity": "sensor.printer_bed"
+      },
+      {
+       "entity": "sensor.printer_chamber"
+      },
+      {
+       "entity": "fan.printer_part"
+      },
+      {
+       "entity": "switch.printer_light"
+      }
+     ]
+    },
+    {
+     "title": "Garage",
+     "tiles": [
+      {
+       "entity": "sensor.printer_bed"
+      },
+      {
+       "entity": "sensor.oven_temperature"
+      },
+      {
+       "entity": "sensor.shed_temp"
+      }
+     ]
+    },
+    {
+     "tiles": [
+      {
+       "entity": "sensor.printer_nozzle",
+       "name": "Hot end"
+      },
+      {
+       "entity": "sensor.printer_bed"
+      },
+      {
+       "entity": "fan.printer_part"
+      }
+     ]
+    },
+    {
+     "tiles": [
+      {
+       "entity": "sensor.printer_chamber"
+      },
+      {
+       "entity": "sensor.oven_temperature"
+      },
+      {
+       "entity": "sensor.printer_free"
+      }
+     ]
+    },
+    {
+     "tiles": [
+      {
+       "entity": "sensor.printer_bed"
+      },
+      {
+       "entity": "sensor.oven_temperature"
+      }
+     ]
+    }
+   ],
+   "header": "title"
+  },
   "icons": {
    "name": "Icons",
    "title": "Icons",
@@ -3539,6 +3817,9 @@
   ],
   "camera_tiles": [
    "dark"
+  ],
+  "device_names": [
+   "dark"
   ]
  },
  "scripts": {
@@ -3603,6 +3884,40 @@
       }
      }
     }
+   }
+  }
+ },
+ "registry": {
+  "entities": {
+   "sensor.printer_nozzle": {
+    "device_id": "dev_printer"
+   },
+   "sensor.printer_bed": {
+    "device_id": "dev_printer"
+   },
+   "sensor.printer_chamber": {
+    "device_id": "dev_printer"
+   },
+   "fan.printer_part": {
+    "device_id": "dev_printer"
+   },
+   "switch.printer_light": {
+    "device_id": "dev_printer"
+   },
+   "sensor.oven_temperature": {
+    "device_id": "dev_oven"
+   }
+  },
+  "devices": {
+   "dev_printer": {
+    "id": "dev_printer",
+    "name": "Workshop printer (made-up)",
+    "name_by_user": "Cellar workshop printer"
+   },
+   "dev_oven": {
+    "id": "dev_oven",
+    "name": "Oven",
+    "name_by_user": null
    }
   }
  },

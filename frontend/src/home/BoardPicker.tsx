@@ -17,7 +17,7 @@ import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 
 export function boardFacts(b: Board, t: ReturnType<typeof useApp>["t"]): string[] {
-  const g = gridFor(b);
+  const g = gridFor(b, undefined, undefined, false);
   const [w, h] = mm(b);
   const cm = `${(w / 10).toFixed(1)} × ${(h / 10).toFixed(1)}`;
   return [
