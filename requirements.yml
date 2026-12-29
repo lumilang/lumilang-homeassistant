@@ -1193,6 +1193,14 @@ requirements:
     depends_on: [HA-172]
     text: requirements/HA-231.md
 
+  - id: HA-232
+    title: "The docs say how to set Sonnet or Opus with low effort and 30,000 output tokens, and what a drawn screen costs by key and by plan"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-231]
+    text: requirements/HA-232.md
+
   - id: HA-257
     title: "A screen the AI draws for a panel looks as good as one designed through the design tools"
     status: next
