@@ -211,7 +211,7 @@ def state_for(
     icons: dict[str, str],
     calendar_name: str,
 ) -> dict[str, Any]:
-    """The screen's whole state (27 keys) for the date `today`.
+    """The screen's whole state (26 keys) for the date `today`.
 
     `events` is a list of {"title", "start": "YYYY-MM-DD", "days": 1 or more}, or None when the calendar cannot be read;
     `icons` maps a keyword of a title to a picture name (bin, bundle, box, sack); `weather` is None or
