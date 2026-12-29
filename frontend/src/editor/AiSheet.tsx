@@ -6,7 +6,9 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { ActionSeq, Board, Page, Tile } from "../api/types";
 import { apiError } from "../api/ws";
 import { useApp } from "../context";
+import { nameParts } from "../model/rowNames";
 import { newTile } from "../model/tiles";
+import type { Hass } from "../hass";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 
@@ -93,6 +95,24 @@ export function withDraft(pages: Page[], draft: Page[], replace: boolean, states
     const { tap: _, hold: __, ...rest } = t;
     return { ...rest, ...own };
   }) }));
+}
+
+/** A new draft of one device (a design with no tile, no header chosen, every tile of the draft the one device's): the
+ * header shows the title, and the page is titled with the device's name unless its title already says it, so the tiles
+ * can drop the device's name from theirs (compile/spec.ts `ownNames`, HA-211). Never an existing design's. */
+export function headerForOneDevice(design: { header?: string | null; pages: Page[] }, draft: Page[], hass: Pick<Hass, "states" | "entities" | "devices">): { header: "title"; pages: Page[] } | null {
+  if (design.header || design.pages.some((p) => p.tiles.length) || draft.length !== 1) return null;
+  const tiles = draft[0].tiles, ids = new Set<string | null>(), names = new Set<string | null>();
+  for (const t of tiles) {
+    if (!t.entity) return null;
+    const a = (hass.states[t.entity]?.attributes ?? {}) as { friendly_name?: string };
+    const p = nameParts(hass, t.entity, a.friendly_name ?? t.entity);
+    ids.add(p.deviceId); names.add(p.device);
+  }
+  const device = [...names][0];
+  if (!tiles.length || ids.size !== 1 || ids.has(null) || !device) return null;
+  const title = draft[0].title;
+  return { header: "title", pages: [{ ...draft[0], title: title && title.toLowerCase().includes(device.toLowerCase()) ? title : device }] };
 }
 
 /** A device the person shares with the assistant (the backend's `draft/devices`): the only ones an answer may use. */

@@ -11,6 +11,8 @@ export const PAD = 2, GAP = 2, ROW_H = 12, TILE_MIN_W = 32, FOCUS_W = 24, MAX_CO
 /* spec.py BAND_INSET: above and below the dots' one line (mm); HEAD_FONTS: the header's font, the largest that fits. */
 export const BAND_INSET = D.spec.BAND_INSET as number;
 const HEAD_FONTS = D.spec.HEAD_FONTS as [string, number][];
+/* spec.py TITLE_AIRS: the room a page title is given around its line (mm), the most first (HA-212). */
+const TITLE_AIRS = D.spec.TITLE_AIRS as number[];
 /* A name on two lines of `label` (14 px) over a `caption` (12 px) state: spec.py NAME_TWO_LINES_PX, TILE_PAD. */
 export const TILE_PAD = 1.5, NAME_TWO_LINES_PX = 50;
 /* spec.py SECTION_H: a sections page's heading line (mm); GRID_ROWS: the most lines a panel's grid takes (lumilang/SPEC.md). */
@@ -47,9 +49,10 @@ export interface Grid {
  * The board's grid (spec.py `Grid.for_display`): rows of at least 12 mm share the room between the header's band (`header`
  * none: the glass's inset) and the dots' (a touch glass's, kept whether or not it pages), so a page's grid is the same
  * whatever it holds. `kind` focus: one tile as wide as the glass (`Grid.focused`); list: one column as wide as the grid's
- * columns together (`Grid.listed`); bedside: the padded glass, no bands. @req HA-50
+ * columns together (`Grid.listed`); bedside: the padded glass, no bands. `titled`: some page of the screen has a title,
+ * which then has air around it (`Grid.for_display`'s, HA-212). @req HA-50
  */
-export function gridFor(board: Board, header?: Header | null, kind?: Layout): Grid {
+export function gridFor(board: Board, header: Header | null | undefined, kind: Layout | undefined, titled: boolean): Grid {
   const [w, h] = mm(board);
   let pad = board.touch ? Math.max(PAD, EDGE_ZONE - TILE_PAD) : PAD;
   if (board.shape === "round") pad = (Math.min(w, h) - Math.min(w, h) / Math.SQRT2) / 2;
@@ -63,9 +66,12 @@ export function gridFor(board: Board, header?: Header | null, kind?: Layout): Gr
   const bottom = !bare && board.touch ? Math.max(pad, band) : pad;
   const rowsIn = (room: number) => (focus ? 1 : Math.max(1, Math.floor((room + GAP) / (ROW_H + GAP))));
   const rows = rowsIn(h - top - bottom);
-  for (const [, px] of headed ? HEAD_FONTS : []) {
-    const deep = Math.max(pad, line(board.dpi, px));
-    if (rowsIn(h - deep - bottom) === rows) { [top, headPx] = [deep, px]; break; }
+  const airs = titled && header === "title" ? TITLE_AIRS : [];
+  find: for (const air of headed ? [...airs, 0] : []) {
+    for (const [, px] of HEAD_FONTS) {
+      const deep = Math.max(pad, line(board.dpi, px) + air);
+      if (rowsIn(h - deep - bottom) === rows) { [top, headPx] = [deep, px]; break find; }
+    }
   }
   const room = h - top - bottom;
   const cell = (usable - GAP * (columns - 1)) / columns;
@@ -76,6 +82,9 @@ export function gridFor(board: Board, header?: Header | null, kind?: Layout): Gr
   const list = kind === "list" && !focus;
   return { columns: focus || list ? 1 : columns, rows, columnMm: list ? columns * cell + (columns - 1) * GAP : columnMm, rowMm, padMm: pad, topMm: top, bottomMm: bottom, headPx, roomMm: room, focus, wMm: w, hMm: h, dpi: board.dpi };
 }
+
+/** Whether a page of the design has a title a person typed: the grid keeps air around it (spec.py `titled`, HA-212). */
+export const typedTitled = (design: Pick<Design, "pages">): boolean => design.pages.some((p) => !!p.title);
 
 /** The grid of a filled screen: `rows` of them share the room (spec.py `_filled`). */
 export const gridOfRows = (g: Grid, rows?: number): Grid => (rows && !g.focus ? { ...g, rows, rowMm: (g.roomMm - GAP * (rows - 1)) / rows } : g);
@@ -96,7 +105,7 @@ export function tileBox(g: Grid, t: Pick<LaidTile, "col" | "row" | "span" | "row
 export type Why = "touch" | "round" | "narrow";
 
 /** spec.py `pick`: the layout a page gets on `board`, and why it is not the one asked for. */
-export function pickLayout(asked: Layout | undefined, board: Board, g = gridFor(board)): [Layout, Why | null] {
+export function pickLayout(asked: Layout | undefined, board: Board, g = gridFor(board, undefined, undefined, false)): [Layout, Why | null] {
   const scrolls = !!asked && SCROLLING.includes(asked);
   if (g.focus && asked !== "bedside") return ["focus", asked && asked !== "grid" && asked !== "focus" ? (board.shape === "round" ? "round" : "narrow") : null];
   if (scrolls && !board.touch) return ["grid", "touch"];
@@ -109,7 +118,7 @@ export const leadOf = (g: { columns: number; focus: boolean }) => (g.focus ? 0 :
 
 /** spec.py `Bed`'s keys: the round keys a bedside screen holds on `board` (HA-47). */
 export function bedKeys(board: Board): number {
-  const g = gridFor(board), [lo, hi] = D.spec.KEY_MM as [number, number], most = D.spec.BEDSIDE_KEYS as number;
+  const g = gridFor(board, undefined, undefined, false), [lo, hi] = D.spec.KEY_MM as [number, number], most = D.spec.BEDSIDE_KEYS as number;
   const w = g.wMm - 2 * g.padMm, h = g.hMm - 2 * g.padMm;
   const key = Math.max(lo, Math.min(hi, (w - 2 * GAP) / most, h * 0.3));
   return Math.max(1, Math.min(most, Math.floor((w + GAP) / (key + GAP))));
@@ -120,13 +129,13 @@ export const sectionOf = (entity?: string) => (D.spec.SECTIONS as Record<string,
 
 /** The layout each of `design`'s pages gets on `board`. */
 export function kindsOf(design: Design, board: Board): Layout[] {
-  const g = gridFor(board);
+  const g = gridFor(board, undefined, undefined, false);
   const kinds = design.pages.map((p) => pickLayout(p.layout ?? design.layout, board, g)[0]);
   return kinds[0] === "grid" && lone(design.pages) ? ["focus"] : kinds;
 }
 
 /** The grid that says which sizes a tile may have: the glass's own where a filled page's only tile is drawn as a focus. */
-export const sizesGrid = (design: Design, board: Board, g: Grid): Grid => (lone(design.pages) ? gridFor(board, design.header) : g);
+export const sizesGrid = (design: Design, board: Board, g: Grid): Grid => (lone(design.pages) ? gridFor(board, design.header, undefined, typedTitled(design)) : g);
 
 /** A screen's tiles by the cells they hold of their own: what a filled one grew over is free for another. */
 export const seated = (laid: LaidPage): LaidPage => ({ ...laid, tiles: laid.tiles.map((t) => (t.seat ? { ...t, span: t.seat[0], rows: t.seat[1] } : t)) });
@@ -288,14 +297,15 @@ function place(page: Piece[], g: Grid, kind: Layout = "grid"): LaidTile[] {
  * all there is without it: the same rules as spec.py, so every glass pages by what it shows at once.
  */
 export function localCompile(design: Design, board: Board, hass?: Hass): Compiled {
-  const g = gridFor(board, design.header);
+  const titled = typedTitled(design); // the titles a person typed: the answer of the integration may add one a device gives (HA-211)
+  const g = gridFor(board, design.header, undefined, titled);
   const room = g.roomMm;
   const fit = g.rows;
   const findings: Finding[] = [];
   const tall: Record<string, Partial<Record<Size, number>>> = {};
   const picks = design.pages.map((p) => pickLayout(p.layout ?? design.layout, board, g));
   const kinds = kindsOf(design, board);
-  const own = (k: Layout) => (k === "focus" || k === "list" || k === "bedside" ? gridFor(board, design.header, k) : g);
+  const own = (k: Layout) => (k === "focus" || k === "list" || k === "bedside" ? gridFor(board, design.header, k, titled) : g);
   picks.forEach(([to, why], pi) => {
     const asked = design.pages[pi].layout ?? design.layout;
     if (why) findings.push({ severity: "warning", code: "layout_fallback", page: pi, layout: asked ?? null, to, why, message: `${asked} is shown as ${to}: ${why}` });
@@ -365,7 +375,7 @@ export function localCompile(design: Design, board: Board, hass?: Hass): Compile
   });
   let verdict: Verdict = g.focus ? "focus" : layout.length > design.pages.length ? "split" : "fits";
   if (verdict === "fits" && kinds.some((k) => SCROLLING.includes(k))) verdict = "scrolls";
-  return { pages: layout.length, layout, findings, verdict, dots: strip || null, dotted: strip > 0, rows_fit: fit, tall, sheets: pieces.flat().reduce((n, p) => n + p.sheets, 0) };
+  return { pages: layout.length, layout, findings, verdict, dots: strip || null, dotted: strip > 0, titled, rows_fit: fit, tall, sheets: pieces.flat().reduce((n, p) => n + p.sheets, 0) };
 }
 
 /**
@@ -404,7 +414,7 @@ export function flowCells(laid: LaidPage, columns: number, rows: number): { col:
 export function lastScreenFull(compiled: Compiled, board: Board, header?: Header): boolean {
   const last = compiled.layout.at(-1);
   if (!last?.tiles.length || (last.layout && SCROLLING.includes(last.layout))) return false; // a scroller always has room
-  const g = gridFor(board, header);
+  const g = gridFor(board, header, undefined, !!compiled.titled);
   return g.focus || last.layout === "focus" || !freeCells(seated(last), g.columns, g.rows).length;
 }
 

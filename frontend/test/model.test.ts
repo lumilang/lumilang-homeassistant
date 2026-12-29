@@ -15,23 +15,23 @@ const design = (tiles: Design["pages"][0]["tiles"], board = "dlc35010r"): Design
 
 describe("grid (spec.py's)", () => {
   it("gives the boards editor.md's table says", () => {
-    const g24 = gridFor(B("esp32_2432s024")), g35 = gridFor(B("dlc35010r")), g7 = gridFor(B("esp32_8048s070c")), round = gridFor(B("gc9a01"));
+    const g24 = gridFor(B("esp32_2432s024"), undefined, undefined, false), g35 = gridFor(B("dlc35010r"), undefined, undefined, false), g7 = gridFor(B("esp32_8048s070c"), undefined, undefined, false), round = gridFor(B("gc9a01"), undefined, undefined, false);
     // The header and the dots sit in bands that take no row (HA-50): the 3.5" holds three.
     expect([g24.columns, g24.rows]).toEqual([1, 2]);
     expect([g35.columns, g35.rows]).toEqual([2, 3]);
     expect([g7.columns, g7.rows]).toEqual([4, 6]);
-    expect(gridFor(B("dlc35010r"), "none").rows).toBe(3);
+    expect(gridFor(B("dlc35010r"), "none", undefined, false).rows).toBe(3);
     expect(round.focus).toBe(true);
   });
   it("wraps a name to two lines only where one row holds them (spec.py `_two_lines`)", () => {
-    expect(nameLines(1, gridFor(B("esp32_8048s070c")))).toBe(1); // 9 mm at 133 dpi: 47 px, short of 50
-    expect(nameLines(2, gridFor(B("esp32_8048s070c")))).toBe(2);
-    expect(nameLines(1, gridFor(B("dlc35010r")))).toBe(2);
-    expect(nameLines(1, gridFor(B("esp32_2432s024")))).toBe(2);
+    expect(nameLines(1, gridFor(B("esp32_8048s070c"), undefined, undefined, false))).toBe(1); // 9 mm at 133 dpi: 47 px, short of 50
+    expect(nameLines(2, gridFor(B("esp32_8048s070c"), undefined, undefined, false))).toBe(2);
+    expect(nameLines(1, gridFor(B("dlc35010r"), undefined, undefined, false))).toBe(2);
+    expect(nameLines(1, gridFor(B("esp32_2432s024"), undefined, undefined, false))).toBe(2);
   });
   it("keeps every tile inside the glass", () => {
     for (const b of FALLBACK_BOARDS) {
-      const g = gridFor(b);
+      const g = gridFor(b, undefined, undefined, false);
       if (g.focus) continue;
       const box = tileBox(g, { col: g.columns - 1, row: g.rows - 1, span: 1, rows: 1 });
       expect(box.x + box.w).toBeLessThanOrEqual(g.wMm - g.padMm + 1e-6);
@@ -248,14 +248,14 @@ describe("paging in the editor (#61 review)", () => {
     expect(insertPosition({ page: 0, tiles: [] }, d, 0, { col: 0, row: 0 })).toBe(5); // an empty screen: at the end
   });
   it("says why a size is off: too wide, or taller than the board shows", () => {
-    const g35 = gridFor(B("dlc35010r")), g24 = gridFor(B("esp32_2432s024"));
+    const g35 = gridFor(B("dlc35010r"), undefined, undefined, false), g24 = gridFor(B("esp32_2432s024"), undefined, undefined, false);
     const c = { pages: 1, layout: [], findings: [], rows_fit: 2, tall: { "0": { "2x2": 3 } } };
     expect(sizeFits(c, g35, 0, "2x2")).toEqual({ ok: false, why: "tall", rows: 3, fit: 2 });
     expect(sizeFits(c, g35, 0, "2x1")).toEqual({ ok: true });
     expect(sizeFits(c, g24, 0, "2x1")).toEqual({ ok: false, why: "wide" });
   });
   it("keeps a touch glass's tiles past its edge swipe zone", () => {
-    for (const b of FALLBACK_BOARDS.filter((x) => x.touch && x.shape === "rect")) expect(gridFor(b).padMm + TILE_PAD).toBeGreaterThanOrEqual(EDGE_ZONE);
+    for (const b of FALLBACK_BOARDS.filter((x) => x.touch && x.shape === "rect")) expect(gridFor(b, undefined, undefined, false).padMm + TILE_PAD).toBeGreaterThanOrEqual(EDGE_ZONE);
   });
 });
 

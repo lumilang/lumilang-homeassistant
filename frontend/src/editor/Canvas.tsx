@@ -67,6 +67,8 @@ export interface CanvasProps {
   design: Design;
   board: Board;
   laid: LaidPage;
+  /** A page of the screen has a title: the grid keeps air around it (HA-212). Required: a grid of its own would lose it. */
+  titled: boolean;
   /** Every page the screen compiles to. */
   pages: number;
   /** The design page shown, and the flat index of its first tile. */
@@ -145,7 +147,7 @@ export function Canvas(p: CanvasProps) {
   }, []);
   const { layout: kind, rows: filled } = p.drawn?.laid ?? p.laid;
   const scrolls = !!kind && SCROLLING.includes(kind);
-  const g = gridOfRows(gridFor(p.board, p.design.header, kind), filled);
+  const g = gridOfRows(gridFor(p.board, p.design.header, kind, p.titled), filled);
   const free = placesFreely(kind, g.focus); // a grid page: any free cell is a place, its tiles keep their order
   const paper = isPaper(p.board);
   const fit = Math.min(fitScale(p.board, room.w, room.h), 14);
@@ -353,7 +355,7 @@ export function Canvas(p: CanvasProps) {
       {paper && !p.blank && (
         <label class="papertoggle"><input type="checkbox" checked={look} onChange={(e) => { const on = (e.currentTarget as HTMLInputElement).checked; setLook(on); keepPaperLook(on); }} />{t("editor.paper_look")}</label>
       )}
-      {p.mode === "try" && <div class="banner" role="status"><Icon name="gesture-tap" />{t("editor.try.banner")}</div>}
+      {p.mode === "try" && <div class="banner" role="status" title={t("editor.try.banner")}><Icon name="gesture-tap" /><span>{t("editor.try.banner")}</span></div>}
       {p.mode === "try" && ran && <div class="would-run" role="status" aria-live="polite">{t("editor.try.would_run", { steps: ran.join("; ") })}</div>}
       <Glass board={p.board} s={s} px={px ?? undefined} light={p.light || paper} mode={p.mode} glassRef={(el) => (glass.current = el)} onWheel={onWheel}
         caption={p.mode === "edit" && !pageTiles.length && (p.blank || shown) ? t(trailing ? "editor.page_new_hint" : "editor.hint.empty") : undefined}>
