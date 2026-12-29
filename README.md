@@ -70,10 +70,10 @@ rm lumilang.zip
    add it.
 2. It offers ways to add a panel. You can close it: a panel is added in the next part, and there is no broker to choose.
 
-**Displays** is now in the sidebar. *Displays → Panels* names the version you have at the bottom.
+**Designs** is now in the sidebar. *Designs → Panels* names the version you have at the bottom.
 
 ### 3. Add a panel
-Without a board: *Displays → Use this browser as a panel*. The tab is a panel for as long as it stays open.
+Without a board: *Designs → Use this browser as a panel*. The tab is a panel for as long as it stays open.
 
 With a board:
 1. Open [lumilang.ai/install](https://lumilang.ai/install/) in Chrome or Edge on a computer, plug the board in by USB
@@ -81,11 +81,11 @@ With a board:
 2. The panel looks for Home Assistant on your network and shows a six-digit code. If it lists your home first, tap it.
 3. In Home Assistant, *Settings → Devices & services* shows the new panel as a card. Press *Add*, enter the code and pick
    the panel's room. If the code was wrong or you closed the dialog, enter the one the panel shows now. It is also listed under
-   *Displays → Panels*, *Waiting to be added*.
-4. *Displays → Panels* shows it as **Online**, and it draws its first screen. Tap a tile: the device follows in Home
+   *Designs → Panels*, *Waiting to be added*.
+4. *Designs → Panels* shows it as **Online**, and it draws its first screen. Tap a tile: the device follows in Home
    Assistant, and a change in Home Assistant shows on the panel within a second or two.
 
-![Displays → Panels with a panel online](docs/images/panels-online.png)
+![Designs → Panels with a panel online](docs/images/panels-online.png)
 
 A separate broker for the panels: *Add integration → LumiLang → A panel on a LumiLang broker*,
 with an account that reads `disp/+/up/#` and `disp/+/dn/#` and writes `disp/+/dn/#`. More on brokers,
@@ -94,7 +94,7 @@ ports and what can go wrong: [docs/local-setup.md](docs/local-setup.md).
 ## The first screen
 
 A new panel shows its room's devices, a page per room, as tiles: lights and switches toggle with a tap, a thermostat
-or a blind opens a sheet with its controls. To make your own: *Displays → Add a display*, drag devices onto the panel,
+or a blind opens a sheet with its controls. To make your own: *Designs → Add a design*, drag devices onto the panel,
 save, then *Change design* on the panel.
 
 [![A panel showing its first screen](docs/images/first-screen.png)](https://lumilang.ai/home-assistant/)
@@ -109,7 +109,7 @@ A tap on a panel acts at once: there is no list of allowed devices. What opens t
 - The question ends after 20 seconds, when Home Assistant or the panel restarts, or when an alert comes. Nothing has run then, and the next tap asks again. One yes counts for that one panel, device and action, and nothing of it is stored.
 - Only a press on the panel's own glass counts. For 40 seconds after a touch sent to the panel from afar no press opens anything, and a panel that reaches Home Assistant from outside the home network, or through Home Assistant Cloud, opens nothing. If your panels use an MQTT server, its address has to be in the home network.
 - A blind, shutter, shade, curtain, awning or damper does not ask. A cover without a kind does, until you set *Show as* in its settings in Home Assistant.
-- A script, an automation, a scene, a group or a button asks when Home Assistant can see that it uses such a device. **Where it cannot see that, the tap acts at once**: a script that sends an event or a command, a sentence handed to Assist, or a plain switch wired to a gate. Mark such a device under *Displays → Settings → Ask every time*; the mark adds a question and never removes one. The same goes for an automation of your own that listens to a panel's `lumilang_emit` event or triggers: it is yours, and it is not asked about.
+- A script, an automation, a scene, a group or a button asks when Home Assistant can see that it uses such a device. **Where it cannot see that, the tap acts at once**: a script that sends an event or a command, a sentence handed to Assist, or a plain switch wired to a gate. Mark such a device under *Designs → Settings → Ask every time*; the mark adds a question and never removes one. The same goes for an automation of your own that listens to a panel's `lumilang_emit` event or triggers: it is yours, and it is not asked about.
 
 ## Read more
 
@@ -135,7 +135,7 @@ board, and a server such as **Home Assistant** sends it there together with the 
 |---|---|
 | [lumilang-engine](https://github.com/lumilang/lumilang-engine) | The LumiLang language, and the engine that draws it. |
 | [lumilang-tools](https://github.com/lumilang/lumilang-tools) | Checks and formats a document before a panel gets it. |
-| [lumilang-firmware](https://github.com/lumilang/lumilang-firmware) | Turns an ESP32 board with a display into a panel. |
+| [lumilang-firmware](https://github.com/lumilang/lumilang-firmware) | Turns an ESP32 board with a screen into a panel. |
 | **lumilang-homeassistant** (you are here) | Puts your Home Assistant devices on panels. |
 | [lumilang-interfaces](https://github.com/lumilang/lumilang-interfaces) | What the repositories agree on: requirements, ids, test vectors. |
 | [.github](https://github.com/lumilang/.github) | Shared workflows, the contributor agreement, the organisation page. |

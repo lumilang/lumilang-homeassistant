@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-The sidebar's **Displays** page (admins) lists designs and panels. A design is a screen made for a board, before any
+The sidebar's **Designs** page (admins) lists designs and panels. A design is a screen made for a board, before any
 panel exists: drag devices, scripts and scenes onto the panel, click a tile to set its size, what it shows, what a tap
 or hold does and how it looks, and *Try it* to use it as on a panel (what a tap would run on Home Assistant is named, not run). *Compare boards* shows it on every board; saving updates
 the panels that show it. The page's design is `docs/ux/`.
@@ -10,13 +10,13 @@ the panels that show it. The page's design is `docs/ux/`.
 A design is a name, the board it is laid out for (or none yet), its room, and pages of tiles; a tile may also carry
 `hold`, `features` (what a light shows) and `while` (looks, UI-66). Designs live in
 `.storage/lumilang.designs` and need no panel. A panel showing a design gets each save, and its *Active screen*
-select lists designs by name. A design's theme (and a panel's, on its page in Displays) is HA's (followed live),
+select lists designs by name. A design's theme (and a panel's, on its page in Designs) is HA's (followed live),
 light, dark, the panel's own, or a custom theme: *Themes* in the editor builds one from a single colour, a style
 (Hearth, Instrument, Lumen, Enamel, Signal, Lantern) and a brightness (dark, light, night, or a light and a dark
 variant that follow the sun, as HA's own mode does), or from **Random**; each colour can be changed, and the editor
 says which the panel would move for contrast and to what. The editor computes every message with lumilang-tools'
 `lumilang-theme` (vendored, pinned by `scripts/lumilang_theme.py`; a theme derived with an older pin is derived again when
-the Displays page loads), and the integration checks it against the panel's contract and sends it. A panel whose
+the Designs page loads), and the integration checks it against the panel's contract and sends it. A panel whose
 system names its own colour tokens (`contract.colors` in its `up/lumilang/theme` report, or `theme_contract.colors` in
 its announce) is sent exactly those; one that names none gets lumilang-theme's. Only colour panels show a theme's colours.
 
@@ -43,7 +43,7 @@ lumilang:
       light: {seed: "#c9743a", colors: {bg: "#fafafa"}}
 # or: lumilang: {themes: !include_dir_merge_named lumilang_themes}
 ```
-Until the editor has derived one (the first Displays page load after a change), a panel is sent its seed, mode and
+Until the editor has derived one (the first Designs page load after a change), a panel is sent its seed, mode and
 colours over the panel's own direction.
 
 ### Board names and the install page

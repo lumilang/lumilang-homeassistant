@@ -63,7 +63,7 @@ describe("history", () => {
   it("an older integration without history shows no History button", async () => {
     const { history: _h, ...api } = nativeApi({ designs: [kitchen] });
     render(<Harness api={api as Api} start="/design/k1" />);
-    await screen.findByLabelText("Rename display");
+    await screen.findByLabelText("Rename design");
     expect(screen.queryByRole("button", { name: "History" })).toBeNull();
   });
 });
@@ -92,7 +92,7 @@ describe("drafts", () => {
     localStorage.setItem(stashKey("k1"), JSON.stringify({ rev: 1, at: Date.now(), content: { name: "Kitchen", board: d.board, pages: [{ tiles: [] }] } }));
     await api.updateDesign("k1", 1, { ...d, name: "Kitchen wall" });
     render(<Harness api={api} start="/design/k1" />);
-    await screen.findByText(/made before this display was last saved/);
+    await screen.findByText(/made before this design was last saved/);
     fireEvent.click(screen.getByRole("button", { name: "Discard" }));
     await waitFor(() => expect(localStorage.getItem(stashKey("k1"))).toBeNull());
     expect(screen.queryByText(/made before this display/)).toBeNull();
@@ -109,7 +109,7 @@ describe("drafts", () => {
   });
 });
 
-describe("files and copies on the Displays page", () => {
+describe("files and copies on the Designs page", () => {
   it("names files after the display and displays after the file", () => {
     expect(fileName("Kitchen / wall", "k1")).toBe("Kitchen _ wall.yaml");
     expect(fileName("  ", "k1")).toBe("k1.yaml");
@@ -133,7 +133,7 @@ describe("files and copies on the Displays page", () => {
     const api = mockApi({ designs: [kitchen] });
     render(<Harness api={api} />);
     fireEvent.click(await screen.findByRole("button", { name: "Import from file" }));
-    const dlg = await screen.findByRole("dialog", { name: "Import a display from a file" });
+    const dlg = await screen.findByRole("dialog", { name: "Import a design from a file" });
     const input = within(dlg).getByLabelText("File") as HTMLInputElement;
     const bad = new File(["{nope"], "Broken.yaml", { type: "application/yaml" });
     Object.defineProperty(input, "files", { value: [bad], configurable: true });
@@ -143,7 +143,7 @@ describe("files and copies on the Displays page", () => {
     const good = new File([JSON.stringify({ tiles: [{ entity: "switch.coffee" }] })], "Porch.yaml");
     Object.defineProperty(input, "files", { value: [good], configurable: true });
     fireEvent.change(input);
-    expect((within(dlg).getByLabelText("Name of the new display") as HTMLInputElement).value).toBe("Porch");
+    expect((within(dlg).getByLabelText("Name of the new design") as HTMLInputElement).value).toBe("Porch");
     fireEvent.click(within(dlg).getByRole("button", { name: "Import" }));
     await screen.findByText("Imported “Porch”.");
     expect((await api.listDesigns()).map((d) => d.name)).toContain("Porch");

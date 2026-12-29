@@ -1,4 +1,4 @@
-# Usability tests of the Displays app and the editor
+# Usability tests of the Designs app and the editor
 
 A usability test asks whether a person gets a thing done, not whether the code does what it says.
 

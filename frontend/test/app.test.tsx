@@ -57,12 +57,12 @@ async function emptyDisplay() {
   fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
 }
 
-describe("Displays home", () => {
+describe("Designs home", () => {
   it("first run shows only the empty state, and Design a screen opens the board picker on the 3.5\"", async () => {
     render(<Harness api={mockApi()} hass={fakeHass()} />);
     expect(await screen.findByText("A screen for your wall")).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Displays", level: 2 })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Add a display/ }));
+    expect(screen.queryByRole("heading", { name: "Designs", level: 2 })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Add a design/ }));
     const picked = await screen.findByRole("radio", { checked: true });
     expect(picked.textContent).toContain("CrowPanel 3.5");
     // Largest glass first.
@@ -86,7 +86,7 @@ describe("Displays home", () => {
     await api.deleteDesign((await api.listDesigns())[0].id);
     cleanup();
     render(<Harness api={api} hass={fakeHass()} />);
-    expect(await screen.findByRole("button", { name: "Add a display" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Add a design" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open Clock (sample)" })).toBeNull();
     expect(await api.listDesigns()).toEqual([]);
   });
@@ -94,13 +94,13 @@ describe("Displays home", () => {
   it("a display name already taken is numbered as it is typed, and the display is made without an error (HA-56)", async () => {
     const api = mockApi({ designs: [{ ...kitchen, id: "k0", name: "Kitchen" }] });
     render(<Harness api={api} hass={fakeHass()} />);
-    fireEvent.click(await screen.findByRole("button", { name: /Add a display/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Add a design/ }));
     fireEvent.change(screen.getByLabelText("Room"), { target: { value: "kitchen" } });
     expect((screen.getByLabelText("Name") as HTMLInputElement).placeholder).toBe("Kitchen 2");
     fireEvent.input(screen.getByLabelText("Name"), { target: { value: "kitchen" } });
     expect(screen.getByRole("status").textContent).toBe("Taken: will be saved as “kitchen 2”");
     await emptyDisplay();
-    expect(((await screen.findByLabelText("Rename display")) as HTMLInputElement).value).toBe("kitchen 2");
+    expect(((await screen.findByLabelText("Rename design")) as HTMLInputElement).value).toBe("kitchen 2");
     expect(document.body.textContent).not.toMatch(/already called|exists already|taken/i);
     expect((await api.listDesigns()).map((d) => d.name).sort()).toEqual(["Kitchen", "kitchen 2"]);
   });
@@ -210,11 +210,11 @@ describe("Displays home", () => {
   it("starting a design opens its editor with the room's devices first", async () => {
     const api = mockApi();
     render(<Harness api={api} hass={fakeHass()} />);
-    fireEvent.click(await screen.findByRole("button", { name: /Add a display/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Add a design/ }));
     fireEvent.change(screen.getByLabelText("Room"), { target: { value: "kitchen" } });
     await emptyDisplay();
-    expect(await screen.findByLabelText("Rename display")).toBeTruthy();
-    expect((screen.getByLabelText("Rename display") as HTMLInputElement).value).toBe("Kitchen");
+    expect(await screen.findByLabelText("Rename design")).toBeTruthy();
+    expect((screen.getByLabelText("Rename design") as HTMLInputElement).value).toBe("Kitchen");
     const first = document.querySelector(".grp") as HTMLElement;
     expect(first.textContent).toContain("Kitchen");
     expect(first.dataset.open).toBe("true");
@@ -222,7 +222,7 @@ describe("Displays home", () => {
 
   it("speaks German", async () => {
     render(<Harness api={mockApi()} hass={fakeHass({ language: "de" })} />);
-    expect(await screen.findByRole("button", { name: /Display hinzufügen/ })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Design hinzufügen/ })).toBeTruthy();
   });
 });
 
@@ -493,9 +493,9 @@ describe("the editor", () => {
     });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
     expect(await screen.findByText("Online")).toBeTruthy(); // was "Offline" for every status but online
-    expect(screen.getByText("Needs attention: see Settings → Repairs · Shows another display now; ticking moves it here")).toBeTruthy();
+    expect(screen.getByText("Needs attention: see Settings → Repairs · Shows another design now; ticking moves it here")).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox", { name: /Hall panel/ }));
-    expect(await screen.findByText("Hall panel now shows this display instead of the one it showed.")).toBeTruthy();
+    expect(await screen.findByText("Hall panel now shows this design instead of the one it showed.")).toBeTruthy();
     await waitFor(async () => expect((await api.getDesign("k1")).panels).toEqual(["p2"]));
   });
 
@@ -639,7 +639,7 @@ describe("the editor", () => {
   it("renames a display as it is typed, and saves the new name", async () => {
     const api = nativeApi({ designs: [kitchen] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
-    const name = (await screen.findByLabelText("Rename display")) as HTMLInputElement;
+    const name = (await screen.findByLabelText("Rename design")) as HTMLInputElement;
     fireEvent.input(name, { target: { value: "Kitchen counter" } });
     expect(name.value).toBe("Kitchen counter"); // the typed text stays while it is typed
     fireEvent.change(name, { target: { value: "Kitchen counter" } });
@@ -666,7 +666,7 @@ describe("the editor", () => {
     fireEvent.click(screen.getByRole("button", { name: /Save/ }));
     expect(await screen.findByText("Changed in another window")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Take theirs" }));
-    await waitFor(() => expect((screen.getByLabelText("Rename display") as HTMLInputElement).value).toBe("Kitchen (other)"));
+    await waitFor(() => expect((screen.getByLabelText("Rename design") as HTMLInputElement).value).toBe("Kitchen (other)"));
     expect(screen.queryByRole("button", { name: /Save/ })).toBeNull();
     // Again, keeping mine.
     fireEvent.click(screen.getByRole("listitem", { name: /Counter strip/ }));
@@ -1005,17 +1005,17 @@ describe("the editor", () => {
   it("asks before leaving with unsaved changes, and not when nothing changed", async () => {
     const api = nativeApi({ designs: [kitchen] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Displays" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Designs" }));
     expect(await screen.findByRole("button", { name: "Open Kitchen" })).toBeTruthy();
     expect(screen.queryByText("Leave without saving?")).toBeNull();
     cleanup();
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
     fireEvent.click(await screen.findByRole("listitem", { name: /Counter strip/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Displays" }));
+    fireEvent.click(screen.getByRole("button", { name: "Designs" }));
     expect(await screen.findByText("Leave without saving?")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
     await waitFor(() => expect(screen.queryByText("Leave without saving?")).toBeNull());
-    expect(screen.getByLabelText("Rename display")).toBeTruthy();
+    expect(screen.getByLabelText("Rename design")).toBeTruthy();
   });
 
   it("asks before leaving when the edit is a field that commits as the back button takes the focus", async () => {
@@ -1026,7 +1026,7 @@ describe("the editor", () => {
     // One press, no render between: the field commits on blur, then the click lands (raw events, outside act).
     title.value = "Not saved";
     title.dispatchEvent(new Event("change", { bubbles: true }));
-    screen.getByRole("button", { name: "Displays" }).click();
+    screen.getByRole("button", { name: "Designs" }).click();
     expect(await screen.findByText("Leave without saving?")).toBeTruthy();
   });
 
@@ -1042,7 +1042,7 @@ describe("the editor", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Save/ }));
     await waitFor(() => expect(resolve).toBeTypeOf("function"));
     fireEvent.change(title(), { target: { value: "Not saved" } }); // an edit while the save is on its way
-    fireEvent.click(screen.getByRole("button", { name: "Displays" }));
+    fireEvent.click(screen.getByRole("button", { name: "Designs" }));
     fireEvent.click(await screen.findByRole("button", { name: "Leave" }));
     await waitFor(() => expect(document.getElementById("df-p-title")).toBeNull());
     await act(async () => { resolve(); await new Promise((r) => setTimeout(r, 50)); });
@@ -1057,7 +1057,7 @@ describe("the editor", () => {
     const checks = await screen.findByRole("button", { name: /1 issue/ });
     fireEvent.click(checks);
     const listed = () => [...document.querySelectorAll(".findings .finding")].map((f) => f.textContent ?? "");
-    expect(listed().some((f) => /^Kitchen panel has a 480 × 320 px screen, but this display is planned for the/.test(f))).toBe(true);
+    expect(listed().some((f) => /^Kitchen panel has a 480 × 320 px screen, but this design is planned for the/.test(f))).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Use the screen size of Kitchen panel" }));
     fireEvent.click(await screen.findByRole("button", { name: /Save/ }));
     await waitFor(async () => expect((await api.getDesign("k1")).board).toBe("dlc35010r"));
@@ -1281,7 +1281,7 @@ describe("the editor", () => {
 
   it("choosing a panel model shows no price while only some models have one", async () => {
     render(<Harness api={mockApi()} hass={fakeHass()} start="" />);
-    fireEvent.click((await screen.findAllByRole("button", { name: "Add a display" }))[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Add a design" }))[0]);
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getAllByRole("radio").length).toBeGreaterThan(3);
     expect(dialog.textContent).not.toMatch(/\$\d/);
@@ -1344,7 +1344,7 @@ describe("the editor", () => {
     await waitFor(async () => expect((await api.getDesign("k1")).pages[0].tiles[0].size).toBe("2x2"));
   });
 
-  it("lists waiting, connecting, blocked and gone panels; Add names it and moves it to Added", async () => {
+  it("lists waiting, connecting, blocked and gone panels under Designs; Add names it and moves it to the added ones", async () => {
     const found: FoundPanel[] = [
       { panel_id: "disp-a1", board: "dlc35010r", fw: "0.9.1", via: "ha_mqtt", state: "waiting", ignored: false, heard: true, last_seen: new Date().toISOString() },
       { panel_id: "old", board: "esp32_2432s024", via: "ha_mqtt", state: "blocked", reason: "no_remote", ignored: false, heard: true, last_seen: new Date().toISOString() },
@@ -1355,12 +1355,11 @@ describe("the editor", () => {
     const hass = fakeHass();
     const api = mockApi({ designs: [kitchen], found, hass: () => hass });
     render(<Harness api={api} hass={hass} />);
-    // Home lists the same pending panels as the Panels page, each with its Add (HA-55).
     expect(await screen.findByRole("button", { name: "Add disp-a1" })).toBeTruthy();
     expect(screen.getByText("Connecting…")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add lab-x" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Panels" }));
-    await screen.findByRole("heading", { name: "Waiting to be added" });
+    expect(screen.getByRole("heading", { name: "Can't be added" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Forget lab-x" })).toBeTruthy();
     expect(screen.getByText(/no lumilang-remote/)).toBeTruthy();
     expect(screen.getByText("Ignored")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add old" })).toBeNull();
@@ -1374,29 +1373,69 @@ describe("the editor", () => {
     expect(within(dialog).getByLabelText("Name").getAttribute("placeholder")).toBe("Kitchen panel");
     expect(dialog.textContent).toContain("The devices of Kitchen become its first screen."); // the panel's room by name (HA-152)
     fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
-    await screen.findByRole("heading", { name: "Added" });
-    expect(screen.getByText("Kitchen panel")).toBeTruthy();
+    await screen.findByRole("button", { name: "Kitchen panel" });
     expect(screen.queryByRole("button", { name: "Add disp-a1" })).toBeNull();
     expect(screen.getByText("Connecting…")).toBeTruthy();
   });
 
-  it("shows the added panels first and no empty waiting section (HA-134); a waiting one stands above them", async () => {
+  it("opens the old /panels address as Designs at its Panels section, with no empty waiting notice (HA-134, HA-162)", async () => {
     const hass = fakeHass();
     const panels: Panel[] = [{ panel_id: "disp-b2", name: "Bedroom", status: "online", board: null }];
-    const view = render(<Harness api={mockApi({ panels, hass: () => hass })} hass={hass} start="/panels" />);
-    await screen.findByRole("heading", { name: "Added" });
-    expect(screen.queryByRole("heading", { name: "Waiting to be added" })).toBeNull();
-    view.unmount();
-    const found: FoundPanel[] = [{ panel_id: "new-1", via: "ha_mqtt", state: "waiting", ignored: false, heard: true }];
-    render(<Harness api={mockApi({ panels, found, hass: () => hass })} hass={hass} start="/panels" />);
-    const waiting = await screen.findByRole("heading", { name: "Waiting to be added" });
-    expect(waiting.compareDocumentPosition(screen.getByRole("heading", { name: "Added" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    const paths: string[] = [];
+    function Old() {
+      const [path, setPath] = useState("/panels");
+      return <DisplaysApp hass={hass} api={mockApi({ panels, designs: [kitchen], hass: () => hass })} narrow={false} path={path} navigate={(p) => { paths.push(p); setPath(p); }} />;
+    }
+    render(<Old />);
+    expect(await screen.findByRole("button", { name: "Bedroom" })).toBeTruthy();
+    expect(paths).toEqual([""]);
+    await waitFor(() => expect(scrolled).toHaveBeenCalledOnce());
+    expect((scrolled.mock.contexts[0] as Element).textContent).toContain("Panels");
+    expect(screen.getByRole("heading", { level: 1, name: "Designs" })).toBeTruthy();
+    expect(document.querySelector(".empty-p")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Waiting/ })).toBeNull();
+  });
+
+  it("an added panel's row opens its device settings and offers Remove while it is not online (HA-162)", async () => {
+    const api = mockApi({ designs: [kitchen], panels: [{ ...panel, device_id: "dev1" }, { ...panel, panel_id: "p2", name: "Hall panel", device_id: "dev2", status: "unknown" }] });
+    const removePanel = vi.spyOn(api, "removePanel");
+    render(<Harness api={api} hass={fakeHass()} />);
+    await screen.findByRole("button", { name: "Hall panel" });
+    expect(screen.getAllByRole("link", { name: "Device settings" }).map((a) => a.getAttribute("href"))).toEqual(["/config/devices/device/dev1", "/config/devices/device/dev2"]);
+    expect(screen.queryByRole("button", { name: "Remove Kitchen panel" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Remove Hall panel" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(removePanel).toHaveBeenCalledWith("p2"));
+  });
+
+  it("offers Design with AI (MCP) once, in the row of actions left of Import, only where the integration connects assistants (HA-167)", async () => {
+    render(<Harness api={{ ...mockApi({ designs: [kitchen] }), linkStatus: async () => ({ address: "https://cloud.example/mcp", state: "online", assistants: [] }) as any }} hass={fakeHass()} />);
+    const button = await screen.findByRole("button", { name: "Design with AI (MCP)" });
+    expect(screen.getAllByRole("button", { name: "Design with AI (MCP)" })).toHaveLength(1);
+    expect(button.nextElementSibling?.textContent).toBe("Import from file");
+    expect(button.compareDocumentPosition(screen.getByRole("heading", { name: "Designs", level: 2 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(button);
+    expect(await screen.findByRole("heading", { name: "Design with AI (MCP)", level: 1 })).toBeTruthy();
+    cleanup();
+    render(<Harness api={{ ...mockApi({ designs: [kitchen] }), linkStatus: undefined }} hass={fakeHass()} />);
+    await screen.findByRole("heading", { name: "Designs", level: 2 });
+    expect(screen.queryByRole("button", { name: "Design with AI (MCP)" })).toBeNull();
+  });
+
+  it("shows blocked and gone panels under the first run's empty state too (HA-162)", async () => {
+    const found: FoundPanel[] = [{ panel_id: "lab-x", via: "ha_mqtt", state: "waiting", ignored: false, heard: false }];
+    render(<Harness api={mockApi({ found })} hass={fakeHass()} />);
+    expect(await screen.findByText("A screen for your wall")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Forget lab-x" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Diagnostics" })).toBeTruthy();
   });
 
   it("adds a panel by the code on its glass (SEC-36)", async () => {
     const api = mockApi({ found: [{ panel_id: "new-1", name: null, via: "ws", state: "waiting", ignored: false, heard: true, code: true }] });
     const addPanel = vi.spyOn(api, "addPanel");
-    render(<Harness api={api} hass={fakeHass()} start="/panels" />);
+    render(<Harness api={api} hass={fakeHass()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Add new-1" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Add new-1" }));
     const add = dialog.getByRole("button", { name: "Add" }) as HTMLButtonElement;
@@ -1417,7 +1456,7 @@ describe("the editor", () => {
   it("adds a panel over HTTPS unless the person picks HTTP, where both exist (SEC-37)", async () => {
     const api = mockApi({ found: [{ panel_id: "new-1", name: null, via: "ws", state: "waiting", ignored: false, heard: true, code: true, both: true }] });
     const addPanel = vi.spyOn(api, "addPanel");
-    render(<Harness api={api} hass={fakeHass()} start="/panels" />);
+    render(<Harness api={api} hass={fakeHass()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Add new-1" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Add new-1" }));
     const connection = dialog.getByLabelText("Connection") as HTMLSelectElement;
@@ -1430,33 +1469,50 @@ describe("the editor", () => {
 
   it("forgets every panel not heard from, after asking", async () => {
     const gone = (id: string): FoundPanel => ({ panel_id: id, via: "ha_mqtt", state: "waiting", ignored: false, heard: false });
-    render(<Harness api={mockApi({ found: [gone("lab-x"), gone("lab-y")] })} hass={fakeHass()} start="/panels" />);
+    render(<Harness api={mockApi({ found: [gone("lab-x"), gone("lab-y")] })} hass={fakeHass()} />);
     fireEvent.click(await screen.findByRole("button", { name: /Forget all \(2\)/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Forget" }));
     await waitFor(() => expect(screen.queryByText("lab-x")).toBeNull());
-    expect(screen.getByText(/hasn't heard from any panel/)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Forget all/ })).toBeNull());
   });
 
-  it("shows who is signed in and unlinks after asking; shows nothing without an account (HA-42)", async () => {
+  it("shows who is signed in and unlinks after asking, then invites to connect again (HA-42, HA-163)", async () => {
     const unlinkAccount = vi.fn(async () => {});
     const api = { ...mockApi(), account: async () => ({ entry_id: "e1", name: "Alex", state: "signed_in" as const }), unlinkAccount };
-    render(<Harness api={api} hass={fakeHass()} start="/panels" />);
+    render(<Harness api={api} hass={fakeHass()} />);
     expect(await screen.findByText("Signed in as Alex")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
-    await waitFor(() => expect(screen.getAllByRole("button", { name: "Unlink" })).toHaveLength(2));
-    fireEvent.click(screen.getAllByRole("button", { name: "Unlink" }).at(-1)!);
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Unlink" }));
     await waitFor(() => expect(screen.queryByText("Signed in as Alex")).toBeNull());
     expect(unlinkAccount).toHaveBeenCalledOnce();
-    cleanup();
-    render(<Harness api={{ ...mockApi(), account: async () => null }} hass={fakeHass()} start="/panels" />);
-    expect(await screen.findByText(/LumiLang 0\.2\.0/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Unlink" })).toBeNull();
+    expect(screen.getByRole("region", { name: "LumiLang account" }).textContent).toContain("Optional, for AI and store");
   });
 
-  it("Diagnostics names each check and its fix, from the Panels page's footer", async () => {
+  it("invites to connect the account with one press, and says who signed in (HA-163)", async () => {
+    let linked = false;
+    const account = async () => (linked ? { entry_id: "e1", name: "Alex", state: "signed_in" as const } : null);
+    const accountSignIn = vi.fn(async () => { linked = true; return { state: "done" as const }; });
+    vi.spyOn(window, "open").mockReturnValue(null);
+    render(<Harness api={{ ...mockApi(), account, accountSignIn }} hass={fakeHass()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Connect LumiLang account" }));
+    expect(await screen.findByText("Signed in as Alex")).toBeTruthy();
+    expect(accountSignIn).toHaveBeenCalledOnce();
+  });
+
+  it("offers a new sign-in when it has lapsed, and does not call an unconfirmed account signed in (HA-163)", async () => {
+    const lapsed = { ...mockApi(), account: async () => ({ entry_id: "e1", name: "Alex", state: "signed_out" as const }), accountSignIn: async () => ({ state: "done" as const }) };
+    render(<Harness api={lapsed} hass={fakeHass()} />);
+    expect(await screen.findByRole("button", { name: "Sign in again" })).toBeTruthy();
+    cleanup();
+    render(<Harness api={{ ...mockApi(), account: async () => ({ entry_id: "e1", name: "Alex", state: "unreachable" as const }) }} hass={fakeHass()} />);
+    expect(await screen.findByText(/not reachable/)).toBeTruthy();
+    expect(screen.queryByText("Signed in as Alex")).toBeNull();
+  });
+
+  it("Diagnostics names each check and its fix, from the foot of Designs", async () => {
     const base = mockApi({ panels: [panel] });
     const api = { ...base, diagnostics: async () => ({ ...(await base.diagnostics()), panels: [{ ...panel, screen: false, dn: "unreadable" as const }] }) };
-    render(<Harness api={api} hass={fakeHass()} start="/panels" />);
+    render(<Harness api={api} hass={fakeHass()} />);
     expect(await screen.findByText(/LumiLang 0\.2\.0/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Diagnostics" }));
     expect(await screen.findByText("Home Assistant's MQTT broker is connected.")).toBeTruthy();
@@ -1464,11 +1520,11 @@ describe("the editor", () => {
     expect(screen.getByText(/Grant Home Assistant's MQTT account read on disp\/\+\/dn\/#/)).toBeTruthy();
     expect(screen.getByText("Home Assistant hasn't sent Kitchen panel a screen.")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Download" }) as HTMLButtonElement).disabled).toBe(false);
-    // Each problem carries its one action, and the page says where it is (its back arrow goes to Panels).
+    // Each problem carries its one action, and the page says where it is (its back arrow goes to the Panels section).
     expect(screen.getAllByRole("link", { name: "Open live view" })[0].getAttribute("href")).toBe("?mirror=p1");
     expect(screen.getByRole("heading", { level: 1, name: "Diagnostics" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Panels" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Panels" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Designs" })).toBeTruthy();
   });
 
   it("Diagnostics deletes what this Home Assistant sent", async () => {
@@ -1480,7 +1536,7 @@ describe("the editor", () => {
       return { sent: 0, undeleted: 0, deleted, failed: 0 };
     });
     const api = { ...base, deleteSetupData, diagnostics: async () => ({ ...(await base.diagnostics()), setup_data: { sent, undeleted: 0 } }) };
-    render(<Harness api={api} hass={fakeHass()} start="/panels" />);
+    render(<Harness api={api} hass={fakeHass()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Diagnostics" }));
     expect(await screen.findByText(/This Home Assistant has sent 2 board identification records/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
@@ -1493,7 +1549,7 @@ describe("the editor", () => {
 
   it("says when an added panel was last heard from, not just offline", async () => {
     const quiet: Panel = { ...panel, status: "unknown", last_seen: "2026-10-01T09:30:00Z" };
-    render(<Harness api={mockApi({ panels: [quiet, { ...panel, panel_id: "p2", name: "New", status: "unknown" }] })} hass={fakeHass()} start="/panels" />);
+    render(<Harness api={mockApi({ panels: [quiet, { ...panel, panel_id: "p2", name: "New", status: "unknown" }] })} hass={fakeHass()} />);
     expect(await screen.findByText(/^Not heard from since /)).toBeTruthy();
     expect(screen.getByText("Not heard from yet")).toBeTruthy();
   });
@@ -1506,7 +1562,7 @@ describe("the editor", () => {
 
   it("names every toolbar button by what it does", async () => {
     render(<Harness api={nativeApi({ designs: [kitchen] })} hass={fakeHass()} start="/design/k1" />);
-    await screen.findByLabelText("Rename display");
+    await screen.findByLabelText("Rename design");
     for (const b of document.querySelectorAll<HTMLElement>(".top button, .top select, .top input")) {
       expect(b.getAttribute("aria-label"), b.outerHTML.slice(0, 80)).toBeTruthy();
       expect(b.getAttribute("title"), b.outerHTML.slice(0, 80)).toBeTruthy();
@@ -1518,7 +1574,7 @@ describe("the editor", () => {
 
   it("says the glass's size in the bar and changes size and type from there (HA-57)", async () => {
     render(<Harness api={nativeApi({ designs: [kitchen] })} hass={fakeHass()} start="/design/k1" />);
-    await screen.findByLabelText("Rename display");
+    await screen.findByLabelText("Rename design");
     fireEvent.click(screen.getByRole("button", { name: /^Screen size and type: \d+ × \d+$/ }));
     expect(await screen.findByRole("radiogroup", { name: "Screen size and type" })).toBeTruthy();
   });
@@ -1526,7 +1582,7 @@ describe("the editor", () => {
   it("chooses a layout for the screen or for one page, and names the ones this board can't show", async () => {
     const api = mockApi({ designs: [kitchen] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
-    await screen.findByLabelText("Rename display");
+    await screen.findByLabelText("Rename design");
     const top = document.querySelector<HTMLSelectElement>("#df-d-layout")!;
     expect([...top.options].map((o) => [o.value, o.textContent])).toEqual([["", "Grid, in pages"], ["scroll", "Scrolling grid"], ["carousel", "Carousel"], ["hero", "A large first tile above a grid"], ["list", "A scrolling list"], ["split", "A tall first tile beside a grid"], ["sections", "Sections with headings"], ["bedside", "A bedside clock over round keys"]]);
     fireEvent.change(top, { target: { value: "carousel" } });
@@ -1542,7 +1598,7 @@ describe("the editor", () => {
   it("keeps one tile at a time on a display that chose it, said as no longer offered, and offers it nowhere else (HA-58)", async () => {
     const api = mockApi({ designs: [{ ...kitchen, layout: "focus" }] });
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
-    await screen.findByLabelText("Rename display");
+    await screen.findByLabelText("Rename design");
     const top = document.querySelector<HTMLSelectElement>("#df-d-layout")!;
     expect(top.value).toBe("focus");
     expect(top.selectedOptions[0].textContent).toBe("One tile at a time (no longer offered)");
@@ -1553,7 +1609,7 @@ describe("the editor", () => {
 
   it("says so in the option and the checks when the glass can't show a layout as asked", async () => {
     render(<Harness api={mockApi({ designs: [{ ...kitchen, board: "gc9a01", layout: "scroll" }] })} hass={fakeHass()} start="/design/k1" />);
-    await screen.findByLabelText("Rename display");
+    await screen.findByLabelText("Rename design");
     const top = document.querySelector<HTMLSelectElement>("#df-d-layout")!;
     expect(top.selectedOptions[0].textContent).toBe("Scrolling grid (not on this panel)");
     fireEvent.click(document.querySelector(".checks")!);
@@ -1563,7 +1619,7 @@ describe("the editor", () => {
   it("says in the option that a board without touch shows a carousel as pages", async () => {
     const epd = { ...FALLBACK_BOARDS[0], id: "nm-epd-420", name: "NM-EPD-420", w: 400, h: 300, dpi: 119, color: "bwr", kind: "epaper" as const, touch: false };
     render(<Harness api={mockApi({ designs: [{ ...kitchen, board: "nm-epd-420", layout: "carousel" }], boards: [...FALLBACK_BOARDS, epd] })} hass={fakeHass()} start="/design/k1" />);
-    await screen.findByLabelText("Rename display");
+    await screen.findByLabelText("Rename design");
     await waitFor(() => expect(document.querySelector<HTMLSelectElement>("#df-d-layout")!.selectedOptions[0].textContent).toBe("Carousel (no touch here: shown as pages)"));
   });
 
