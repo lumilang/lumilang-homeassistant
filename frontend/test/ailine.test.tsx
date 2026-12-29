@@ -1,0 +1,226 @@
+/* The AI is present in the design editor (@req HA-185): its line under the design, "Add with AI" beside "Add a device"
+ * and first on an empty design, a way to get an AI where none is set up, the answer as a draft to keep or undo that never
+ * replaces and never opens the home, the Inspector's size said once, cameras found as cameras. */
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
+import { useState } from "preact/hooks";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DisplaysApp } from "../src/App";
+import type { Api, Design } from "../src/api/types";
+import { customId } from "../src/model/boards";
+import { fakeHass, nativeApi } from "./fixtures";
+
+const kitchen: Design = {
+  id: "k1", name: "Kitchen", board: "dlc35010r", area_id: "kitchen", rev: 1,
+  pages: [{ title: "Kitchen", tiles: [{ entity: "light.kitchen_ceiling" }] }], panels: [],
+};
+const empty: Design = { id: "e1", name: "Empty", board: "dlc35010r", rev: 1, pages: [{ tiles: [] }], panels: [] };
+
+function Harness({ api, hass, start }: { api: Api; hass: any; start: string }) {
+  const [path, setPath] = useState(start);
+  return <><DisplaysApp hass={hass} api={api} narrow={false} path={path} navigate={(p) => setPath(p)} /><output data-testid="path">{path}</output></>;
+}
+/** A Home Assistant with the agents given and every answer the one the test sets. */
+function home(agents: { id: string; name: string }[], answer: () => string, asked: any[] = []) {
+  const h: any = fakeHass({
+    callWS: async (m: any): Promise<any> => {
+      asked.push(m);
+      if (m.type === "conversation/agent/list") return { agents };
+      if (m.type === "lumilang/draft/devices") return { devices: Object.keys(h.states).map((entity) => ({ entity, name: entity })) }; // what the person shares
+      if (m.type === "conversation/process") return { response: { speech: { plain: { speech: answer() } } } };
+      throw { code: "unknown_command", message: "Unknown command." };
+    },
+  });
+  return h;
+}
+const claude = [{ id: "conversation.claude", name: "Claude" }];
+const line = () => screen.getByLabelText("Tell the AI what to add") as HTMLInputElement;
+const entities = (api: Api, id: string) => api.getDesign(id).then((d) => d.pages.map((p) => p.tiles.map((t) => t.entity)));
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])));
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+describe("the AI line", () => {
+  it("is always under the design, with a send key, in edit mode and not while trying it", async () => {
+    render(<Harness api={nativeApi({ designs: [kitchen] })} hass={home(claude, () => "")} start="/design/k1" />);
+    expect(await screen.findByRole("search", { name: "Ask the AI" })).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(true); // nothing typed
+    fireEvent.input(line(), { target: { value: "the blinds" } });
+    await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: /Try it/ }));
+    // Hidden, not gone: the glass must not move when Try it starts, or a tap lands beside the tile.
+    await waitFor(() => expect(screen.queryByRole("search", { name: "Ask the AI" })).toBeNull());
+    expect(document.querySelector(".ailine.unseen")).toBeTruthy();
+    expect(document.querySelector(".pg-nav.unseen")).toBeTruthy();
+  });
+
+  it("answers as a draft in the design, not saved, to keep or to undo, and adds pages after the person's own", async () => {
+    const api = nativeApi({ designs: [kitchen] });
+    const asked: any[] = [];
+    render(<Harness api={api} hass={home(claude, () => '{"tiles": ["switch.coffee"]}', asked)} start="/design/k1" />);
+    await screen.findByRole("search", { name: "Ask the AI" });
+    fireEvent.input(line(), { target: { value: "the coffee machine" } });
+    await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
+    expect(asked.some((m) => m.type === "conversation/process")).toBe(false); // nothing is sent before asking
+    const pageBefore = document.querySelector(".pg-at")?.textContent;
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    const status = await screen.findByText(/The AI's draft, not saved yet/);
+    expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling"]]); // not saved
+    expect(line().value).toBe(""); // the line is ready for the next
+    // Undo takes it back, and the line stops talking of a draft.
+    fireEvent.click(within(status.closest(".alert") as HTMLElement).getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(screen.queryByText(/The AI's draft, not saved yet/)).toBeNull());
+    expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
+    // The editor is back on the page the person was on, not on the page the draft had added.
+    expect(document.querySelector(".pg-at")?.textContent).toBe(pageBefore);
+    expect(screen.queryByText(/drop a device here/i)).toBeNull();
+    // Keep saves nothing by itself; Save then keeps the added page after the first.
+    fireEvent.input(line(), { target: { value: "the coffee machine" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(within((await screen.findByText(/The AI's draft, not saved yet/)).closest(".alert") as HTMLElement).getByRole("button", { name: "Keep" }));
+    await waitFor(() => expect(screen.queryByText(/The AI's draft, not saved yet/)).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(async () => expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling"], ["switch.coffee"]]));
+  });
+
+  it("sends the design's pages along when the person replaces them, and only then", async () => {
+    const asked: any[] = [];
+    const answers = [() => '{"tiles": ["switch.coffee"]}'];
+    render(<Harness api={nativeApi({ designs: [kitchen] })} hass={home(claude, () => answers[0](), asked)} start="/design/k1" />);
+    const ask = async (replace: boolean) => {
+      fireEvent.click(await screen.findByRole("button", { name: "Ask AI" }));
+      const sheet = await screen.findByRole("dialog", { name: "Ask AI" });
+      fireEvent.input(within(sheet).getByLabelText("What should it show?"), { target: { value: "make the lamp bigger" } });
+      fireEvent.click(within(sheet).getByRole("radio", { name: replace ? /Replace/ : /Add as new pages/ }));
+      await waitFor(() => expect((within(sheet).getByRole("button", { name: "Draft it" }) as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(within(sheet).getByRole("button", { name: "Draft it" }));
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Ask AI" })).toBeNull());
+      return asked.filter((m) => m.type === "conversation/process").at(-1).text as string;
+    };
+    expect(await ask(false)).not.toContain("The design has these pages now");
+    const replacing = await ask(true);
+    expect(replacing).toContain("The design has these pages now");
+    expect(replacing).toContain("light.kitchen_ceiling");
+  });
+
+  it("never replaces the person's work and never gives a lock a tap, whatever the answer says", async () => {
+    const api = nativeApi({ designs: [kitchen] });
+    const hass = home(claude, () => '{"pages": [{"tiles": [{"entity": "lock.front_door", "tap": [{"action": "lock.unlock", "target": {"entity_id": "lock.front_door"}}]}]}]}');
+    hass.states["lock.front_door"] = { entity_id: "lock.front_door", state: "locked", attributes: { friendly_name: "Front door" } } as any;
+    render(<Harness api={api} hass={hass} start="/design/k1" />);
+    await screen.findByRole("search", { name: "Ask the AI" });
+    fireEvent.input(line(), { target: { value: "the door" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+    await screen.findByText(/The AI's draft, not saved yet/);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(async () => expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling"], ["lock.front_door"]]));
+    const saved = await api.getDesign("k1");
+    expect(saved.pages[1].tiles[0]).toMatchObject({ tap: "none", hold: "none" });
+    expect(JSON.stringify(saved)).not.toContain("unlock");
+  });
+
+  it("stays with no AI set up, says how to get one in one step, and sends nothing", async () => {
+    const asked: any[] = [];
+    const api = { ...nativeApi({ designs: [kitchen] }), linkStatus: async () => ({}) } as unknown as Api;
+    render(<Harness api={api} hass={home([{ id: "conversation.home_assistant", name: "Home Assistant" }], () => "", asked)} start="/design/k1" />);
+    expect(await screen.findByText(/No AI yet: add your provider's integration under Settings → Devices & services/)).toBeTruthy();
+    // The way to get one is a link, the same as the sheet's (HA-231), wherever the notice stands.
+    expect((screen.getByRole("link", { name: "Add the Anthropic integration" }) as HTMLAnchorElement).getAttribute("href")).toBe("/config/integrations/dashboard/add?domain=anthropic");
+    fireEvent.input(line(), { target: { value: "the blinds" } });
+    expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(line().value).toBe("the blinds"); // what was typed is kept
+    fireEvent.click(screen.getByRole("button", { name: "Your own AI (MCP)" }));
+    // Leaving with the draft's unsaved edits asks first; with none it goes to the page of the person's own AI.
+    await waitFor(() => expect(screen.getByTestId("path").textContent).toBe("/ai"));
+    expect(asked.some((m) => m.type === "conversation/process")).toBe(false);
+  });
+
+  it("shows the assistant's own words when it declines, asks once, and keeps what was typed", async () => {
+    render(<Harness api={nativeApi({ designs: [kitchen] })} hass={home(claude, () => "I cannot do that.")} start="/design/k1" />);
+    await screen.findByRole("search", { name: "Ask the AI" });
+    fireEvent.input(line(), { target: { value: "something odd" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+    expect(await screen.findByText(/I cannot do that/)).toBeTruthy();   // its words, not JSON and not a design
+    expect(screen.queryByText(/did not come back with a design/)).toBeNull();
+    expect(line().value).toBe("something odd");
+  });
+});
+
+describe("Add with AI", () => {
+  it("stands beside Add a device and takes the person to the line", async () => {
+    render(<Harness api={nativeApi({ designs: [kitchen] })} hass={home(claude, () => "")} start="/design/k1" />);
+    const add = await screen.findByRole("button", { name: "Add with AI" });
+    const device = screen.getByTitle("Add a device to this page");
+    expect(add.parentElement).toBe(device.parentElement);
+    expect(device.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // after it
+    fireEvent.click(add);
+    expect(document.activeElement).toBe(line());
+  });
+
+  it("leads on an empty design", async () => {
+    render(<Harness api={nativeApi({ designs: [empty] })} hass={home(claude, () => "")} start="/design/e1" />);
+    const add = await screen.findByRole("button", { name: "Add with AI" });
+    const device = screen.getByTitle("Add a device to this page");
+    expect(add.compareDocumentPosition(device) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // before it
+    expect(add.className).toContain("first");
+  });
+});
+
+describe("the editor's other lines in the same picture", () => {
+  it("says the glass once: a custom size's name already holds it", async () => {
+    const custom: Design = { ...kitchen, id: "c1", board: customId({ w: 480, h: 480, dpi: 169, shape: "rect" }) };
+    render(<Harness api={nativeApi({ designs: [custom] })} hass={home(claude, () => "")} start="/design/c1" />);
+    const field = (await screen.findByText("Screen size and type")).parentElement!;
+    const text = field.querySelector(".grow")!.textContent!;
+    expect(text.match(/480 × 480/g)).toHaveLength(1);
+  });
+
+  it("lists cameras that belong to no room under Cameras, not under everything else", async () => {
+    const hass = home(claude, () => "");
+    hass.states["camera.nursery"] = { entity_id: "camera.nursery", state: "idle", attributes: { friendly_name: "Nursery" } } as any;
+    hass.states["sensor.loose"] = { entity_id: "sensor.loose", state: "1", attributes: { friendly_name: "Loose" } } as any;
+    render(<Harness api={nativeApi({ designs: [kitchen] })} hass={hass} start="/design/k1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "All" }));
+    const group = await screen.findByText("Cameras");
+    expect(group).toBeTruthy();
+    expect(within(group.closest("div,section,details") as HTMLElement).queryByText("Loose")).toBeNull();
+  });
+});
+
+describe("your own assistant stays on offer (MCP)", () => {
+  const link = (api: Api) => ({ ...api, linkStatus: async () => ({}) }) as unknown as Api;
+
+  it("is one quiet line in the sheet and under the line while Home Assistant has an AI, and opens the connect dialog", async () => {
+    render(<Harness api={link(nativeApi({ designs: [kitchen] }))} hass={home(claude, () => "")} start="/design/k1" />);
+    await screen.findByRole("search", { name: "Ask the AI" });
+    fireEvent.click(await screen.findByRole("button", { name: "Ask AI" }));
+    const sheet = await screen.findByRole("dialog", { name: "Ask AI" });
+    expect(within(sheet).getByText("Prefer your own AI, such as Claude Code or ChatGPT?")).toBeTruthy();
+    expect(within(sheet).queryByText(/No assistant of your own is set up/)).toBeNull(); // the wish stays the main path
+    expect(within(sheet).getByLabelText("What should it show?")).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Connect it (MCP)" }));
+    await screen.findByRole("dialog", { name: "Connect an assistant" });
+  });
+
+  it("is the line's own offer too, going to the page of the person's own AI", async () => {
+    render(<Harness api={link(nativeApi({ designs: [kitchen] }))} hass={home(claude, () => "")} start="/design/k1" />);
+    const form = await screen.findByRole("search", { name: "Ask the AI" });
+    fireEvent.click(within(form).getByRole("button", { name: "Connect it (MCP)" }));
+    await waitFor(() => expect(screen.getByTestId("path").textContent).toBe("/ai"));
+  });
+
+  it("is there with no AI set up as before: the notice and its key, once", async () => {
+    render(<Harness api={link(nativeApi({ designs: [kitchen] }))} hass={home([], () => "")} start="/design/k1" />);
+    const form = await screen.findByRole("search", { name: "Ask the AI" });
+    expect(await within(form).findByText(/No AI yet: add your provider's integration under Settings → Devices & services/)).toBeTruthy();
+    expect(within(form).queryByText("Prefer your own AI, such as Claude Code or ChatGPT?")).toBeNull(); // not twice
+    fireEvent.click(await screen.findByRole("button", { name: "Ask AI" }));
+    const sheet = await screen.findByRole("dialog", { name: "Ask AI" });
+    expect(await within(sheet).findByText(/Home Assistant has no AI assistant yet/)).toBeTruthy();
+    expect(within(form).getByRole("link", { name: "Add the Anthropic integration" }).getAttribute("href")).toBe("/config/integrations/dashboard/add?domain=anthropic");
+    expect(within(sheet).getByRole("link", { name: "Add the Anthropic integration" }).getAttribute("href")).toBe("/config/integrations/dashboard/add?domain=anthropic");
+    expect(within(sheet).queryByText("Prefer your own AI, such as Claude Code or ChatGPT?")).toBeNull();
+  });
+});
