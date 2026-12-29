@@ -6,6 +6,7 @@ import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { useSubscription } from "../util";
 import { InstallDialog } from "./InstallDialog";
+import { useScreenEditor } from "./ScreenEdit";
 import { ChangeDesign, PanelRow, ago, removable, when } from "./PanelRow";
 
 /** Displays → Panels (docs/user-journeys.md §3): every panel the broker shows, added or not, and what to do about each. */
@@ -23,9 +24,10 @@ export function Panels() {
   useEffect(() => { api.account?.().then(setAccount).catch(() => {}); }, [api]);
   useSubscription(() => api.subscribeFleet(setFleet), null, [api]);
   useSubscription(() => api.subscribeDesigns(setDesigns), null, [api]);
+  const editor = useScreenEditor(fleet?.panels ?? []);
   if (!fleet) return <div class="pad muted" aria-busy="true">{t("common.loading")}</div>;
 
-  const waiting = fleet.found.filter((f) => (f.state === "waiting" || f.state === "connecting") && f.heard);
+  const waiting = pending(fleet.found);
   const blocked = fleet.found.filter((f) => f.state === "blocked" && f.heard);
   const gone = fleet.found.filter((f) => !f.heard);
   const since = fleet.listening_since ? when(fleet.listening_since, lang) : "";
@@ -61,6 +63,7 @@ export function Panels() {
 
   return (
     <div class="pad">
+      {editor.sheet}
       {nothing && (
         <div class="alert" style={{ marginBottom: 24, alignItems: "center" }}>
           <Icon name="information-outline" />
@@ -68,20 +71,20 @@ export function Panels() {
           <button class="btn text" onClick={() => setInstall(true)}><Icon name="usb" />{t("home.install")}</button>
         </div>
       )}
-      <h2 class="sect">{t("panels.waiting")}</h2>
-      <div class="card plist" style={{ marginBottom: 32 }}>
-        {waiting.length === 0 && <div class="empty-p">{t("panels.waiting_none")}</div>}
-        {waiting.map((f) => (
-          <FoundRow f={f}>
-            {f.state === "connecting" ? <span class="muted" aria-busy="true">{t("panels.connecting")}</span> : <button class="btn" onClick={() => setAdding(f)} aria-label={t("panels.add_name", { name: f.name || f.panel_id })}>{t("panels.add")}</button>}
-          </FoundRow>
-        ))}
-      </div>
+      {(waiting.length > 0 || fleet.panels.length === 0) && (
+        <>
+          <h2 class="sect">{t("panels.waiting")}</h2>
+          <div class="card plist" style={{ marginBottom: 32 }}>
+            {waiting.length === 0 && <div class="empty-p">{t("panels.waiting_none")}</div>}
+            {waiting.map((f) => <PendingRow f={f} onAdd={() => setAdding(f)} />)}
+          </div>
+        </>
+      )}
       {fleet.panels.length > 0 && (
         <>
           <h2 class="sect">{t("panels.added")}</h2>
           <div class="card plist" style={{ marginBottom: 32 }}>
-            {fleet.panels.map((p) => <PanelRow p={p} designs={designs} onChange={() => setChange(p)} onRemove={removable(p) ? () => remove(p) : undefined} device />)}
+            {fleet.panels.map((p) => <PanelRow p={p} designs={designs} onChange={() => setChange(p)} onRemove={removable(p) ? () => remove(p) : undefined} onEdit={editor.canEdit(p.file) ? () => editor.edit(p.file!) : undefined}/>)}
           </div>
         </>
       )}
@@ -122,9 +125,22 @@ export function Panels() {
         </p>
       )}
       {adding && <AddDialog f={adding} onClose={() => setAdding(null)} />}
-      {change && <ChangeDesign panel={change} designs={designs} onClose={() => setChange(null)} />}
+      {change && <ChangeDesign panel={fleet.panels.find((p) => p.panel_id === change.panel_id) ?? change} designs={designs} onClose={() => setChange(null)} />}
       {install && <InstallDialog onClose={() => setInstall(false)} />}
     </div>
+  );
+}
+
+/** The panels the broker shows that wait to be added (or are being added): Home and this page list the same ones. */
+export const pending = (found: FoundPanel[]) => found.filter((f) => (f.state === "waiting" || f.state === "connecting") && f.heard);
+
+/** A pending panel's row with its Add button (or "connecting"), as Home and this page show it. */
+export function PendingRow({ f, onAdd }: { f: FoundPanel; onAdd: () => void }) {
+  const { t } = useApp();
+  return (
+    <FoundRow f={f}>
+      {f.state === "connecting" ? <span class="muted" aria-busy="true">{t("panels.connecting")}</span> : <button class="btn" onClick={onAdd} aria-label={t("panels.add_name", { name: f.name || f.panel_id })}>{t("panels.add")}</button>}
+    </FoundRow>
   );
 }
 
@@ -151,7 +167,7 @@ function FoundRow({ f, children }: { f: FoundPanel; children?: ComponentChildren
   );
 }
 
-function AddDialog({ f, onClose }: { f: FoundPanel; onClose: () => void }) {
+export function AddDialog({ f, onClose }: { f: FoundPanel; onClose: () => void }) {
   const { t, api, hass, toast } = useApp();
   const areas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
   const [name, setName] = useState(f.name ?? "");
@@ -214,7 +230,7 @@ function AddDialog({ f, onClose }: { f: FoundPanel; onClose: () => void }) {
           </select>
         </div>
       </div>
-      <p class="fine" style={{ margin: "4px 0 0" }}>{t("panels.name_hint")} {t("panels.add_fine")}</p>
+      <p class="fine" style={{ margin: "4px 0 0" }}>{t("panels.name_hint")} {area && hass.areas?.[area] ? t("panels.add_fine_named", { room: hass.areas[area].name }) : t("panels.add_fine")}</p>
       {err && <div class="alert err" role="alert" style={{ marginTop: 12 }}><Icon name="alert-circle-outline" />{t("panels.add_failed", { reason: err })}</div>}
     </Dialog>
   );

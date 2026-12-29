@@ -506,16 +506,12 @@ async def test_a_panel_with_its_own_contract_gets_its_tokens_only(hass, mqtt_moc
     assert panel_entry.runtime_data.theme_tokens == tuple(own)
 
 
-async def test_the_options_look_offers_custom_themes_and_the_panel_wears_one(hass, mqtt_mock, panel_entry):
+async def test_the_panel_page_offers_custom_themes_and_the_panel_wears_one(hass, mqtt_mock, panel_entry, panel_ws):
     made = await hass.data[THEMES].async_create(_theme())
-    result = await hass.config_entries.options.async_init(panel_entry.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "display"})
-    schema = result["data_schema"].schema
-    picker = next(v for k, v in schema.items() if str(k) == "theme")
-    assert {"value": f"custom:{made['id']}", "label": "Sunset"} in picker.config["options"]
-    await hass.config_entries.options.async_configure(
-        result["flow_id"], {"board": "auto", "theme": f"custom:{made['id']}"}
-    )
+    offered = (await panel_ws("panels/look", panel_id="disp-b2"))["result"]["themes"]
+    assert {"value": f"custom:{made['id']}", "label": "Sunset"} in offered
+    look = {"panel_id": "disp-b2", "model": "auto", "look": "standard", "seed": None, "optimise": True}
+    assert (await panel_ws("panels/set_look", **look, theme=f"custom:{made['id']}"))["success"]
     await hass.async_block_till_done()
     assert _sent(mqtt_mock)[-1] == DARK[0]["message"]
     with pytest.raises(ThemeInUse, match=panel_entry.title):

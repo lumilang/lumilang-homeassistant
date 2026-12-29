@@ -98,7 +98,7 @@ function ShowKept({ files }: { files: ClaimResult["files"] }) {
 }
 
 export function Claim({ source, onClose, onDone }: { source: ClaimSource; onClose: () => void; onDone?: () => void }) {
-  const { api, t, toast } = useApp();
+  const { api, t, toast, navigate } = useApp();
   const [review, setReview] = useState<ClaimReview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<"replace" | "new">("new");
@@ -150,6 +150,7 @@ export function Claim({ source, onClose, onDone }: { source: ClaimSource; onClos
         <>
           <p>{t("claim.saved", { n: done.files.length, folder: done.folder })}</p>
           <ul class="plain">{done.files.map((f) => <li><code>{f.file}</code></li>)}</ul>
+          <p>{t("claim.listed")} <button class="btn text" onClick={() => { onClose(); navigate(""); }}>{t("claim.show_list")}</button></p>
           <ShowKept files={done.files} />
           {done.handed_over === false && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("claim.not_told")}</span></div>}
           {done.undo.map((stem) => <button class="btn text" onClick={() => undo(stem)}>{t("claim.undo", { name: stem })}</button>)}

@@ -25,7 +25,7 @@ from homeassistant.core import Context, HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 
 from .asking import NESTED, named as entities_named
-from .bindings import SHORT, named_entity, short_name, short_names
+from .bindings import SHORT, Shape, named_entity, short_name, short_names, unit_of
 from .calls import TARGETS, as_sequences
 from .designs import renamed
 from .lumilang import _instances, _scoped, _walk
@@ -221,7 +221,20 @@ def described(state: State, names: bool = True) -> dict[str, Any]:
     every = [*PLAIN.get(state.domain, {}), *_ranges(state.domain), *_choices(state.domain)]
     lacks = [name for name in every if name not in has]
     choices = {n: list(_words(state, r))[::-1][:WORDS] for n, r in _choices(state.domain).items() if n in has}
-    return out | {"verb": name} | ({"lacks": lacks} if lacks else {}) | ({"choices": choices} if choices else {})
+    ranges = {n: span for n in has if (span := _span(state, n)) is not None}
+    extra = ({"choices": choices} if choices else {}) | ({"ranges": ranges} if ranges else {})
+    return out | {"verb": name} | ({"lacks": lacks} if lacks else {}) | extra
+
+
+def _span(state: State, control: str) -> list[Any] | None:
+    """A ranged control's [low, high] now, with its step where it has one (R77): what a screen's scale maps onto."""
+    if (r := _ranges(state.domain).get(control)) is None:
+        return None
+    lo, hi = _number(_bound(state, r.lo)), _number(_bound(state, r.hi))
+    if lo is None or hi is None:
+        return None
+    by = _number(_bound(state, _STEPS[control])) if control in _STEPS else None
+    return [lo, hi, by] if by else [lo, hi]
 
 
 @dataclass(frozen=True)
@@ -334,14 +347,22 @@ class Control:
     hass: HomeAssistant
     name: str
     agreed: dict[str, str]  # the device the person was shown for it (`identity`)
+    shape: Shape | None = None  # a connected button's value, from the screen's range and unit to the entity's (R77)
 
     async def async_run(self, variables: dict[str, Any], context: Context) -> None:
-        call = step(self.hass, self.name, variables.get("value"))
+        call = step(self.hass, self.name, self._value(variables.get("value")))
         if identity(self.hass, call["target"]["entity_id"]) != self.agreed:
             raise NoControl(f"{self.name}: not the device this screen was kept with; keep the screen again")
         domain, service = call["action"].split(".", 1)
         data = {**call["target"], **call.get("data", {})}  # every value literal: none is read as a template
         await self.hass.services.async_call(domain, service, data, blocking=True, context=context)
+
+    def _value(self, value: Any) -> Any:
+        if self.shape is None or (number := _number(value)) is None:
+            return value
+        found = find(self.hass, self.name)
+        r = found.range or _ranges(found.state.domain).get(found.control.removesuffix(UP).removesuffix(DOWN))
+        return self.shape.back(number, unit_of(self.hass, found.state, r.key if r else None))
 
 
 # --- a document's own names ------------------------------------------------------------------------

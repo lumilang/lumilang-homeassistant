@@ -6,6 +6,7 @@ import { leave, useApp } from "../context";
 import { friendlyName } from "../hass";
 import { InstallDialog } from "../home/InstallDialog";
 import type { Key } from "../i18n";
+import { tileKind } from "../setup/model";
 import { boardById, boardOfPanel, glassWords, panelsOffGlass, shownOn } from "../model/boards";
 import * as ops from "../model/design";
 import { freeName, isTaken } from "../model/names";
@@ -22,6 +23,7 @@ import { AssistHistory } from "./AssistHistory";
 import { LinkSheet } from "./LinkSheet";
 import { Canvas, type CanvasApi, type DropTarget } from "./Canvas";
 import { CompareSheet } from "./CompareSheet";
+import { SizeDialog } from "./SizeDialog";
 import { beginDrag } from "./drag";
 import { Inspector } from "./Inspector";
 import { Palette } from "./Palette";
@@ -38,7 +40,8 @@ import { byMode, idOf, lookOf, paired } from "../theme/custom";
 type SaveState = { s: "idle" } | { s: "saving" } | { s: "saved" } | { s: "error"; reason: string };
 /** A drag: what is dragged, the pointer, where it would land, and the tile drawn whole under the pointer (HA-61): a
  * picture of it cut from the glass (a palette row's: its size, with its name), `ox`/`oy` where the pointer holds it. */
-type Ghost = { url?: string; w: number; h: number; ox: number; oy: number };
+/** `k`: how much the picture was scaled down (fitGhost); aiming uses the tile's glass size, `w/k` × `h/k`. */
+type Ghost = { url?: string; w: number; h: number; ox: number; oy: number; k?: number };
 type Drag = { entity?: string; from?: number; x: number; y: number; target: DropTarget | null; ghost?: Ghost | null; landing?: Landing | null };
 /** A cell: [column, row] on a grid page, where a tile is placed (HA-50). */
 type Cell = [number, number];
@@ -92,6 +95,9 @@ const FINDING: Record<string, Key> = {
   binding_unavailable: "finding.binding_unavailable", binding_override: "finding.binding_override",
 };
 
+/** The largest drag picture, CSS px: a tile on a big glass still leaves the screen and its note in view. */
+const GHOST_MAX: [number, number] = [280, 160];
+
 export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => void }) {
   const app = useApp();
   const { api, t, hass, boards, navigate, toast, narrow } = app;
@@ -140,6 +146,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   // A resize drag: `size` the tile would take (the last the glass accepts), `want` the size under the pointer (maybe refused).
   const [sizing, setSizing] = useState<{ index: number; size: Size; want: Size } | null>(null);
   const [pick, setPick] = useState<Pick | null>(null);
+  const [clockGone, setClockGone] = useState(false);
   const [showFindings, setShowFindings] = useState(false);
   const [save, setSave] = useState<SaveState>({ s: "idle" });
   const [conflict, setConflict] = useState<Design | null>(null);
@@ -149,6 +156,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const [history, setHistory] = useState(false);
   const [panels, setPanels] = useState<Panel[]>([]);
   const [compare, setCompare] = useState(false);
+  const [sizing_, setSizeOpen] = useState(false);
   const [install, setInstall] = useState(false);
   // The person's own themes (themes/subscribe), and Themes open over the editor.
   const [themes, setThemes, themesRef] = useLive<CustomTheme[]>([]);
@@ -219,6 +227,15 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   useEffect(askWiring, [askWiring]);
 
   const dirty = !!design && ops.serialize(design) !== saved;
+  /** "Differs: 1 tile removed, display settings." for the offer to restore. */
+  const draftSummary = (d: Design, draft: ops.Content) => {
+    const x = ops.draftDiff(ops.content(d), draft);
+    const parts = [
+      x.added && t("editor.diff_added", { n: x.added }), x.removed && t("editor.diff_removed", { n: x.removed }),
+      x.changed && t("editor.diff_changed", { n: x.changed }), x.moved && t("editor.diff_moved"), x.settings && t("editor.diff_settings"),
+    ].filter(Boolean);
+    return t("editor.diff", { what: parts.join(", ") });
+  };
   // The tab's close asks too; leaving the page without asking (HA's sidebar) keeps the changes for the next open.
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
@@ -614,11 +631,13 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   /** `d` with the trailing new page (HA-3) made real when `pg` is it: a drop or a pick there starts a page. */
   const withPage = (d: Design, pg: number) => (pg >= d.pages.length ? ops.addPage(d, t("editor.page_n", { n: d.pages.length + 1 })) : d);
   const addAt = (entityId: string, at: { page: number; i: number; cell?: Cell }) => {
-    const tile = { ...newTile(entityId, hass.states[entityId]), ...(at.cell ? { at: at.cell } : {}) };
+    const kind = tileKind(entityId); // a widget (`tile:clock`) has no entity
+    const tile = { ...(kind ? { tile: kind } : newTile(entityId, hass.states[entityId])), ...(at.cell ? { at: at.cell } : {}) };
+    const label = kind ? t(`setup.tile.${kind}` as Key) : friendlyName(hass, entityId);
     const d = cur.current!;
     const i = Math.min(at.i, d.pages[at.page]?.tiles.length ?? 0);
     // On the page shown the view stays (HA-2); dropped on another page's tab or the trailing new page, it follows the tile.
-    edit((x) => ops.addTile(withPage(x, at.page), at.page, i, tile), t("editor.added", { name: friendlyName(hass, entityId) }),
+    edit((x) => ops.addTile(withPage(x, at.page), at.page, i, tile), t("editor.added", { name: label }),
       at.page !== pageRef.current ? (next) => flatIndex(next, at.page, 0) + i : undefined);
     select(flatIndex(d, at.page, 0) + i);
     if (narrow) setMtab("screen");
@@ -630,6 +649,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     const tile = flat[index];
     const name = nameOf(tile);
     edit((d) => ops.removeTile(d, at), t("editor.removed", { name }));
+    // The last clock gone while the header shows the time: the inspector says where that time comes from (HA-143).
+    setClockGone(tile.tile === "clock" && !flat.some((x, k) => k !== index && x.tile === "clock"));
     setSel(null);
     setKeyMove(null);
     // Undo this removal, whatever came after: put the tile back where it was (or at the end of what's left).
@@ -704,6 +725,11 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     const before = shownLaid.current, c = r && before ? ownCompile(r.design, 0) : null;
     return r && before && c ? landingOf(before, c.layout, r.index, from) : null;
   };
+  /** A ghost no bigger than GHOST_MAX: where one tile fills a page (bedside, one at a time) it would cover the screen. */
+  const fitGhost = (g: Ghost): Ghost => {
+    const k = Math.min(1, GHOST_MAX[0] / g.w, GHOST_MAX[1] / g.h);
+    return k === 1 ? g : { ...g, w: g.w * k, h: g.h * k, ox: g.ox * k, oy: g.oy * k, k };
+  };
   /** The dragged tile whole (HA-61): cut from the glass where the renderer drew it, or a palette row's at its size. */
   const ghostOf = (e: PointerEvent, what: { entity?: string; from?: number }): Ghost | null => {
     const sr = root.current?.getRootNode() as ShadowRoot | Document | undefined;
@@ -723,14 +749,14 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             url = out.toDataURL();
           }
         } catch { /* no picture: its name */ }
-        return { url, w: hr.width, h: hr.height, ox: e.clientX - hr.left, oy: e.clientY - hr.top };
+        return fitGhost({ url, w: hr.width, h: hr.height, ox: e.clientX - hr.left, oy: e.clientY - hr.top });
       }
     }
     if (!cell) return null;
     const size = what.entity ? newTile(what.entity, hass.states[what.entity]).size ?? "1x1" : "1x1";
     const [cols, rows] = sizeSpan(size);
     const w = cols * cell.w + (cols - 1) * cell.gap, h = rows * cell.h + (rows - 1) * cell.gap;
-    return { w, h, ox: Math.min(w / 2, cell.w / 2), oy: Math.min(h / 2, cell.h / 2) };
+    return fitGhost({ w, h, ox: Math.min(w / 2, cell.w / 2), oy: Math.min(h / 2, cell.h / 2) });
   };
 
   // Drags: from the palette (entity) or a tile (from); onto the glass (a place, a cell, or a tile to replace).
@@ -760,7 +786,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     const aim = (x: number, y: number): [number, number] => {
       const c = canvasApi.current?.cellPx();
       // The middle of its first cell, or of itself where it is smaller than a cell (a bedside key).
-      return ghost && c ? [x - ghost.ox + Math.min(ghost.w, c.w) / 2, y - ghost.oy + Math.min(ghost.h, c.h) / 2] : [x, y];
+      const k = ghost?.k ?? 1;
+      return ghost && c ? [x - ghost.ox / k + Math.min(ghost.w / k, c.w) / 2, y - ghost.oy / k + Math.min(ghost.h / k, c.h) / 2] : [x, y];
     };
     const steady = new Steady<DropTarget>((t) => JSON.stringify(t && [t.page, t.i, t.cell, t.over]));
     const held = (x: number, y: number) => {
@@ -1004,6 +1031,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); else if (e.key === "Escape") { setTyped(null); (e.target as HTMLInputElement).blur(); } }} />
           {typed?.trim() && isTaken(typed, others) && <span id="df-rename-hint" class="nm-hint" role="status">{t("names.will_be", { name: freeName(typed, others) })}</span>}
         </span>
+        {/* The glass's size and type, in words and one press from changing them. */}
+        <button class="btn text tb size-btn hide-narrow" title={t("size.title")} aria-label={t("size.button", { w: board.w, h: board.h })} onClick={() => setSizeOpen(true)}>
+          <Icon name="tablet-dashboard" /><span>{board.w} × {board.h}</span>
+        </button>
         <span class="grow" />
         {/* Undo, Redo and AI stay in view at every width; the rest is one ⋮ away, so the bar never runs off the screen.
             The board and the layout are the Screen inspector's (with the theme), not the bar's. */}
@@ -1029,7 +1060,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       {restore && (
         <div class="alert" role="status" style={{ margin: "8px 12px 0", alignItems: "center" }}>
           <Icon name="information-outline" />
-          <span class="grow">{t(restore.older ? "editor.draft_older" : "editor.draft", { time: restore.at ? new Date(restore.at).toLocaleString() : "?" })}</span>
+          <span class="grow">{t(restore.older ? "editor.draft_older" : "editor.draft", { time: restore.at ? new Date(restore.at).toLocaleString() : "?" })}{" "}{draftSummary(design, restore.content)}</span>
           <button class="btn text" onClick={() => { setRestore(null); writeDraft(design.id, null); }}>{t("save.discard")}</button>
           <button class="btn" onClick={() => { const c = restore.content; setRestore(null); edit((d) => ops.withContent(d, c)); }}>{t("editor.restore_do")}</button>
         </div>
@@ -1073,6 +1104,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             onSelect={(i) => { select(i); setKeyMove(null); }}
             onTileDown={(i, e) => startDrag(e, { from: i })}
             onHandleDown={startResize}
+            onRemove={removeAt}
             onTileKey={onTileKey}
             onCell={(at, anchor, cell) => setPick({ anchor, at: { page, i: at, cell: free ? cell : undefined } })}
             onMore={(anchor) => setPick({ anchor, at: { page, i: design.pages[page]?.tiles.length ?? 0 } })}
@@ -1143,7 +1175,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             wired={sel != null ? (compiled.wiring ?? []).filter((w) => w.index === sel) : []}
             onRemove={() => sel != null && removeAt(sel)}
             onDesign={(patch) => edit((d) => ops.patchDesign(d, patch))}
-            onBoard={(id) => { edit((d) => ops.patchDesign(d, { board: id })); setSub(0); }}
+            clockGone={clockGone && sel == null && !flat.some((x) => x.tile === "clock")}
+            onSize={() => setSizeOpen(true)}
             page={page}
             onPageLayout={(layout) => { edit((d) => ops.setPageLayout(d, page, layout)); setSub(0); }}
             onPageTitle={(title) => { if (title !== (design.pages[page]?.title ?? "")) edit((d) => ops.renamePage(d, page, title)); }}
@@ -1230,12 +1263,14 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           domainFirst={pick.domainFirst}
           fits={pick.replace != null && flat[pick.replace] ? (e) => mayReplace(wiring, flat[pick.replace!], e) : undefined}
           onClose={() => setPick(null)}
+          widgets={pick.replace == null}
           move={pick.at?.cell && sel != null && fromFlat(design, sel)?.page === pick.at.page ? {
             label: t("editor.move_here", { name: nameOf(flat[sel]) }),
             run: () => { moveTo(sel, { page: pick.at!.page, i: pick.at!.i, cell: pick.at!.cell }); setPick(null); },
           } : undefined}
           onPick={(entityId) => {
             if (pick.replace != null) {
+              if (tileKind(entityId)) return; // a widget never replaces a device tile's entity
               const at = fromFlat(cur.current!, pick.replace)!;
               edit((d) => ops.replaceEntity(d, at, entityId), t("editor.added", { name: friendlyName(hass, entityId) }));
             } else if (pick.at) addAt(entityId, pick.at);
@@ -1243,6 +1278,17 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           }}
         />
       )}
+      {sizing_ && <SizeDialog value={design.board} drawn={board} shownOn={panels.filter((p) => p.design_id === design.id).map((p) => p.name)}
+        onClose={() => setSizeOpen(false)}
+        onUse={(b) => { edit((d) => ops.patchDesign(d, { board: b })); setSub(0); setSizeOpen(false); }}
+        onCopy={async (b) => {
+          setSizeOpen(false);
+          try {
+            const made = await api.createDesign({ name: freeName(design.name, [design.name, ...others]), board: b, area_id: design.area_id });
+            await api.updateDesign(made.id, made.rev, { ...design, id: made.id, rev: made.rev, name: made.name, board: b, panels: [] });
+            navigate(`/design/${made.id}`);
+          } catch (e: any) { toast(t("common.error", { reason: e?.message ?? String(e) })); }
+        }} />}
       {compare && <CompareSheet design={design} page={page} onClose={() => setCompare(false)} onUse={(b) => { edit((d) => ops.patchDesign(d, { board: b })); setSub(0); setCompare(false); }} />}
       {studio && (
         <ThemeStudio design={design} board={board} page={want} themes={themes} panels={panels} openId={idOf(design.theme)} onClose={() => setStudio(false)}

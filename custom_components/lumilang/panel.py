@@ -16,8 +16,8 @@ import time
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EVENT_CORE_CONFIG_UPDATE, EVENT_THEMES_UPDATED
-from homeassistant.core import Context, Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.const import EVENT_CORE_CONFIG_UPDATE, EVENT_THEMES_UPDATED, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import Context, CoreState, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import (
     config_validation as cv,
@@ -42,6 +42,7 @@ import voluptuous as vol
 from . import (
     asking,
     assistant_document,
+    connect_hints,
     control,
     controls,
     display as displays,
@@ -58,7 +59,7 @@ from . import (
     timezone,
     weather_screen,
 )
-from .bindings import BindingSet, parse_bindings
+from .bindings import Binding, BindingSet, parse_bindings, shape_of
 from .calls import as_sequences
 from .const import (
     ALERT_LAYER,
@@ -86,6 +87,7 @@ from .const import (
     DN_UPDATE,
     DOC_SETTLE_S,
     DOMAIN,
+    EVENT_ASSISTANT_EMIT,
     EVENT_EMIT,
     HEALTH_STALE,
     IDENT_ID,
@@ -232,6 +234,10 @@ class PanelData:
     theme: dict[str, Any] | None = None  # the panel's up/lumilang/theme; None: never answered (before UI-61)
 
 
+# Who made a screen and what was agreed for it: kept with it wherever it is shown again.
+_KEPT_MARKS = ("unconfirmed", "assistant", "stopped", "controls", "runs")
+
+
 class DisplayPanel(DataUpdateCoordinator[PanelData]):
     """A panel on the broker; pushed, never polled."""
 
@@ -289,6 +295,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._actions: dict[str, Script] = {}
         self._controls: dict[str, str] = {}  # a kept screen's verbs that name a control the person agreed to
         self._agreed: dict[str, dict[str, str]] = {}  # those controls' devices, by name (controls.judged)
+        self._shapes: dict[str, Any] = {}  # a connected button's scale and unit, by verb (R77)
+        self.idle: set[str] = set()  # the verbs of the controls shown dimmed: a tap on one says why (HA-144)
         # The devices its design's own actions name, by verb (controls.judged_actions); None: no kept screen's.
         self._runs: dict[str, list[dict[str, str]]] | None = None
         self._operated: set[str] = set()  # the entities they named when it was shown: a short name dies with its entity
@@ -310,6 +318,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             None  # the mode the screen up was compiled for (a Glass page's cards are a mode's)
         )
         self._gone_unsub: Callable[[], None] | None = None
+        self._gone_drawn: dict[str, str] = {}  # the gone devices the document on the glass names
         self._loaded = False  # the store is read: a save before it would lose the screen
         self.presence: Any = None  # wake.PresenceWake, set at setup (HA-131)
         self._sleeper = False  # it has published up/power or said `sleeping`: it reads dn/lumilang/rev when it wakes
@@ -608,14 +617,20 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                         kept(t, Entity.of(state)) if isinstance(t, dict) and t.get("entity") == new else t
                         for t in page["tiles"]
                     ]
-            await self.async_show_spec(spec, screen.get("page", 0), previous=self.screen["document"], file=self.file)
+            await self.async_show_spec(
+                spec,
+                screen.get("page", 0),
+                previous=self.screen["document"],
+                file=self.file,
+                unconfirmed=self._unconfirmed,
+            )
         else:
             await self.async_show(
                 screen.get("source") or screen["document"],
                 screen["bindings"],
                 screen["state"],
                 screen["actions"],
-                extra={k: screen[k] for k in ("assistant", "stopped", "controls", "runs") if k in screen},
+                extra={k: screen[k] for k in _KEPT_MARKS if k in screen},
                 file=self.file,
             )
 
@@ -1153,6 +1168,10 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if emit.get("doc") == asking.DOC_ID:  # one that is over, or that a restart forgot: it runs nothing and goes
             self.hass.async_create_task(self._logged(self.async_restore_glass()), eager_start=True)
             return
+        if emit["v"] in self.idle and self.screen and emit.get("doc") == self.screen["document"].get("id"):
+            self.config_entry.async_create_background_task(
+                self.hass, self._logged(self.asks.async_notice("not_connected")), "lumilang notice"
+            )
         if emit["v"].startswith(SYSTEM_PREFIX):
             self.system_verbs_dropped += 1
             _LOGGER.warning(
@@ -1182,9 +1201,12 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 data[k] = emit[k]
         if script is not None and sends_code(script.sequence):  # the event and the entity's state reach the database
             data.pop("value", None)
-        self.hass.bus.async_fire(EVENT_EMIT, data)
-        for listener in list(self._emit_listeners):
-            listener(data)
+        if self._unconfirmed_tap(emit["v"]):
+            self.hass.bus.async_fire(EVENT_ASSISTANT_EMIT, data)
+        else:
+            self.hass.bus.async_fire(EVENT_EMIT, data)
+            for listener in list(self._emit_listeners):
+                listener(data)
         if emit["v"] in PAGE_VERBS and self.screen and self.screen.get("spec"):
             step = 1 if emit["v"] == "page.next" else -1
             page = (self.screen["page"] + step) % self.screen["pages"]
@@ -1231,7 +1253,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 self._lead_until = self.hass.loop.time() + LEAD_FOR
             self.hass.async_create_task(self._run(script, variables, context, tid if waits else None), eager_start=True)
         elif name := self._controls.get(emit["v"]):
-            control = controls.Control(self.asks.hass, name, self._agreed[name])
+            control = controls.Control(self.asks.hass, name, self._agreed[name], self._shapes.get(emit["v"]))
             variables = {"verb": emit["v"], "value": emit.get("value")}
             self.hass.async_create_task(self._run(control, variables, Context(), None), eager_start=True)
 
@@ -1445,6 +1467,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         design_page: int | None = None,
         automatic: bool = False,
         refresh: bool = False,
+        unconfirmed: bool = False,
     ) -> dict[str, Any] | None:
         """Compile a screen spec for this panel's glass and show one of its pages (`file`/`design`: what it is).
 
@@ -1458,6 +1481,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         extra = {"spec": spec, "page": screen["page"], "pages": screen["pages"], "tiles": screen["tiles"]}
         extra["starts"] = screen["starts"]
         extra["page_names"] = screen["page_names"]
+        if unconfirmed:
+            extra["unconfirmed"] = True  # an assistant's: every re-show of it passes this on (HA-147)
         if "local" in screen:
             extra["local"] = screen["local"]
         if why := screen.get("why"):
@@ -1563,7 +1588,13 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             return await self.async_show_design(screen["design"], screen.get("page", 0), wait, previous, automatic)
         if screen.get("spec"):
             return await self.async_show_spec(
-                screen["spec"], screen.get("page", 0), wait=wait, previous=previous, file=file, automatic=automatic
+                screen["spec"],
+                screen.get("page", 0),
+                wait=wait,
+                previous=previous,
+                file=file,
+                automatic=automatic,
+                unconfirmed=bool(screen.get("unconfirmed")),
             )
         if not screen.get("document"):
             await self.async_clear()
@@ -1583,7 +1614,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     ) -> dict[str, Any] | None:
         """Show `document`, a stored screen's own or the written-out one, with what is known of who made it."""
         file, bindings, actions = screen.get("file"), screen.get("bindings") or {}, screen.get("actions") or {}
-        marks = {k: screen[k] for k in ("assistant", "stopped", "store", "controls", "runs") if k in screen}
+        marks = {k: screen[k] for k in (*_KEPT_MARKS, "store") if k in screen}
         state = screen.get("state") or {}
         if file and "assistant" not in marks:  # stored before its origin was: an assistant's as likely as the person's
             own = {k: b for k, b in bindings.items() if not templated(b)}
@@ -1658,6 +1689,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 screen.spec, wait=wait, previous=previous, file=name, automatic=automatic, refresh=refresh
             )
         side = screen.sidecar or {}
+        inputs = (side.get("connect") or {}).get("inputs") or []
         return await self.async_show(
             screen.document,
             side.get("bindings"),
@@ -1670,11 +1702,115 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 "store": "store" in side,
                 "controls": (side.get("claim") or {}).get("controls"),
                 "runs": (side.get("claim") or {}).get("runs"),
+                "connect": (side.get("connect") or {}).get("controls"),
+                "unbound": sorted(set(inputs) - set(side.get("bindings") or {})),
             },
             file=name,
             automatic=automatic,
             refresh=refresh,
         )
+
+    @property
+    def unconfirmed(self) -> str | None:
+        """What a person confirms (HA-147): a digest of the unconfirmed screen that is up, so that a Keep meant for
+        another one does nothing; None: nothing to confirm."""
+        if not (screen := self.screen) or not screen.get("unconfirmed"):
+            return None
+        what = screen.get("spec") or [
+            screen.get("source") or screen["document"],
+            screen.get("actions"),
+            screen.get("state"),
+            screen.get("bindings"),
+        ]
+        return digest(json.dumps(what, sort_keys=True))
+
+    async def async_confirm(self, seen: str) -> None:
+        """The person keeps the screen they saw as their own. Only the admin's websocket command comes here: no
+        service, entity, assistant tool or relay call does."""
+        if seen != self.unconfirmed:
+            raise messages.error("screen_changed")
+        self.screen.pop("unconfirmed")
+        await self._async_save()
+        self.async_update_listeners()
+
+    @property
+    def _unconfirmed(self) -> bool:
+        return bool(self.screen and self.screen.get("unconfirmed"))
+
+    def _unconfirmed_tap(self, verb: str) -> bool:
+        """Whether a tap comes from a screen an assistant or the website drew and the person has not confirmed
+        (`unconfirmed`, HA-147): none of their automations hears it. The buttons of an alert or an identify that is up
+        are Home Assistant's, unless that screen could be the one tapped: it names the verb or takes one from state."""
+        from .identify import IDENTIFIES, VERB as IDENTIFY_VERB  # here: identify imports this module
+
+        screen = self.screen or {}
+        if not screen.get("unconfirmed"):
+            return False
+        identify = self.hass.data.get(IDENTIFIES, {}).get(self.panel_id)
+        layered = self.overlay.verbs() if self.overlay is not None else set()
+        if identify is not None and identify.up:
+            layered.add(IDENTIFY_VERB)
+        drawn = declared_verbs(screen["document"]) if verb in layered else None
+        return drawn is None or verb in drawn
+
+    @staticmethod
+    def _connected(screen: dict[str, Any]) -> bool:
+        """A screen connected to this home's devices, or a studio's whose buttons still wait."""
+        return isinstance(screen.get("connect"), dict) or "studio_mapping" in screen
+
+    def _starting(self) -> bool:
+        return self.hass.state in (CoreState.not_running, CoreState.starting)
+
+    def _gone(self, extra: dict[str, Any], bindings: list[Binding], texts: dict[str, str]) -> dict[str, str]:
+        """For each key of a connected screen whose device has nothing to show: the line that names it (HA-11)."""
+        if not self._connected(extra) or self._starting():
+            return {}  # while HA starts, other integrations have not brought their entities yet
+        out = {}
+        for b in bindings:
+            if not b.entity_id or b.as_type == "state":
+                continue
+            st = self.hass.states.get(b.entity_id)
+            if st is None:
+                out[b.key] = texts["not_found"]
+                continue
+            gone = (STATE_UNAVAILABLE,) if b.attribute else (STATE_UNAVAILABLE, STATE_UNKNOWN)
+            if st.state in gone and st.state not in (b.mapping or {}):
+                name = st.name.replace("{", "").replace("}", "")  # braces would read as a value of the screen
+                out[b.key] = f"{name}: {texts[st.state]}"
+        return out
+
+    def _marked(
+        self, doc: dict[str, Any], extra: dict[str, Any], acting: set[str], gone: dict[str, str]
+    ) -> tuple[dict[str, Any], set[str]]:
+        """A connected screen, or a studio's whose buttons still wait, with what does nothing dimmed, so that it shows
+        (HA-144, HA-145); and the verbs of those controls. Any other screen as it is."""
+        allowed = extra.get("connect")
+        if not self._connected(extra):
+            return doc, set()
+        live = {*PAGE_VERBS, *acting}
+        for verb, it in (allowed or {}).items():
+            entity = ".".join(it["control"].split(".", 2)[:2])
+            if self.hass.states.get(entity) is not None and controls.identity(self.hass, entity) == it["device"]:
+                live.add(verb)
+        return connect_hints.mark(doc, live, set(extra.get("unbound") or ()), gone)
+
+    def _connect(self, allowed: Any, file: str | None) -> dict[str, Any]:
+        """A connected screen's buttons the person allowed (R77): each verb runs its control, on the device it was
+        allowed with; one whose device changed or went away runs nothing and is raised as a repair. Their shapes."""
+        if not isinstance(allowed, dict):  # a screen never connected: an earlier one's stopped buttons are gone
+            repairs.async_buttons_stopped(self.hass, self.config_entry.entry_id, self.config_entry.title, file, [])
+            return {}
+        shapes, stopped = {}, []
+        for verb, it in allowed.items():
+            name, device = it["control"], it["device"]
+            entity = ".".join(name.split(".", 2)[:2])
+            if self.hass.states.get(entity) is None or controls.identity(self.hass, entity) != device:
+                stopped.append(verb)
+                continue
+            self._controls[verb], self._agreed = name, {**self._agreed, name: device}
+            shapes[verb] = shape_of(it)
+        repairs.async_buttons_stopped(self.hass, self.config_entry.entry_id, self.config_entry.title, file, stopped)
+        return shapes
 
     async def async_show_weather(self, entity_id: str) -> None:
         """Show the e-paper weather screen (HA-67) bound to a weather entity."""
@@ -1768,9 +1904,20 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             )
             self.hass.async_create_task(self._logged(job), eager_start=True)
 
+    async def _async_after_start(self, _hass: HomeAssistant) -> None:
+        await self._recompiler.async_call()
+
     async def _recompile_now(self) -> None:
         if self.screen and self.screen.get("spec"):
             await self.async_try_show_spec(self.screen["spec"], self.screen["page"])
+        # A connected screen names a device that is gone in its document: sent again when that changes.
+        elif (
+            self.screen
+            and self._connected(self.screen)
+            and self._bindings
+            and self._gone(self.screen, self._bindings.bindings, await async_texts(self.hass)) != self._gone_drawn
+        ):
+            self._reshow_document()
 
     async def async_try_show_spec(self, spec: dict[str, Any], page: int) -> None:
         """Show `spec` again (a new page, glass or state of HA), keeping its file link; failures are logged. HA's own
@@ -1783,6 +1930,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 file=self.file,
                 design=self.design,
                 automatic=True,
+                unconfirmed=self._unconfirmed,
             )
         )
 
@@ -1805,13 +1953,21 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             if self.screen.get("local"):
                 await self._async_turn(page)
                 return
-            await self.async_show_spec(spec, page, previous=previous, file=self.file, design=self.design)
+            await self.async_show_spec(
+                spec, page, previous=previous, file=self.file, design=self.design, unconfirmed=self._unconfirmed
+            )
             return
         if self.screen.get("local"):
             await self._async_turn(starts[int(target) % len(starts)])
             return
         await self.async_show_spec(
-            spec, 0, previous=previous, file=self.file, design=self.design, design_page=int(target) % len(starts)
+            spec,
+            0,
+            previous=previous,
+            file=self.file,
+            design=self.design,
+            design_page=int(target) % len(starts),
+            unconfirmed=self._unconfirmed,
         )
 
     @property
@@ -1916,6 +2072,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 f"the document holds old value forms at {left[0]}{more}: "
                 "write them as value strings (LumiLang's valuemigrate tool does)"
             )
+        if not (refresh or automatic):
+            self.asks.end_notice()
         shown, stands = self.screen, self._order.start(refresh or automatic)
         doc = await async_write_out(self.hass, source)
         if doc is not source:
@@ -1930,10 +2088,15 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             raise assistant_document.Refused(why)
         if WHILE_CAP in self.display.caps:
             doc = states_as_while(doc)
+        parsed = parse_bindings(self.hass, bindings or {})
+        texts = await async_texts(self.hass)
+        gone = self._gone(extra or {}, parsed, texts)
+        if not stands():
+            return None
+        doc, idle = self._marked(doc, extra or {}, set(actions or {}), gone)
         republish = republish and (previous != doc or self.screen is not shown)
         if spec := (extra or {}).get("spec"):  # its look goes with it, once it is known to go
             await self._async_send_theme(self._look_of(spec), self._style_of(spec))
-        parsed = parse_bindings(self.hass, bindings or {})
         acts = ACTIONS_SCHEMA(actions or {})
         verbs = declared_verbs(doc)
         glass = self._glass(doc)  # with an alert up, its layer goes on the new screen too (#32)
@@ -1956,12 +2119,15 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._controls = {verb: name for verb, name in named.items() if name in self._agreed}
         if refused := sorted(set(named.values()) - self._agreed.keys()):
             _LOGGER.warning("%s: controls nobody agreed to when the screen was kept: %s", self.panel_id, refused)
+        self._shapes = self._connect((extra or {}).get("connect"), file)
+        self.idle = idle - set(self._controls) - set(self._actions)
         self._operated = controls.entities(self.hass, self._controls)
         self._operated |= {it["entity_id"] for v in runs if self._runs for it in self._runs[v]}
         size = (self.display.w, self.display.h)
         self._bindings = BindingSet(self.hass, parsed, self._bound_changed, size)
         sends = not held_back and (republish or wait or (glass is not doc and not self._layered))
         self._state = {**(state or {}), **self._bindings.async_start(), **self._overlay_state(sends)}
+        self._gone_drawn = gone
         self.screen = {
             "document": doc,
             **({"source": source} if doc is not source else {}),
@@ -1981,6 +2147,10 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self.async_update_listeners()
         self._gone_unsub = async_track_state_change_event(self.hass, list(self.referenced()), self._on_state)
         self._check_missing()
+        if gone != self._gone(self.screen, parsed, texts):  # changed before the devices were listened to
+            self.hass.async_create_task(self._recompiler.async_call(), eager_start=True)
+        if self._starting() and self._connected(self.screen):  # what is gone is told once HA has started
+            async_at_started(self.hass, self._async_after_start)
         fut: asyncio.Future[dict[str, Any]] | None = None
         if wait and not self.sleeping:  # a sleeper answers when it wakes, not now
             fut = self.hass.loop.create_future()
@@ -2022,8 +2192,13 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
 
     @callback
     def _on_state(self, event: Event[EventStateChangedData]) -> None:
-        if event.data["new_state"] is None or event.data["old_state"] is None:
+        old, new = event.data["old_state"], event.data["new_state"]
+        if new is None or old is None:
             self._check_missing()
+        away = (None, STATE_UNAVAILABLE, STATE_UNKNOWN)
+        was, now = old and old.state, new and new.state
+        if self.screen and self._connected(self.screen) and was != now and (was in away or now in away):
+            self.hass.async_create_task(self._recompiler.async_call(), eager_start=True)
 
     def _stop_screen(self) -> None:
         if self._gone_unsub:
@@ -2040,6 +2215,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._rotate_unsub = None
         self._pending = {}
         self._actions, self._controls, self._agreed, self._operated = {}, {}, {}, set()
+        self._shapes = {}
         self._runs = None
         self._verbs = set()
         self._waits.stop()

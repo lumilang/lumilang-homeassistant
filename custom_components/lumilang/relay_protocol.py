@@ -25,10 +25,14 @@ EVENT_GRANT_ELSEWHERE, EVENT_GRANT_MOVED = "grant.elsewhere", "grant.moved"
 PAD_VERSIONS, PAD_PULL = "pad.versions", "pad.pull"  # catching up: nothing is snapshotted or deleted
 PAD_SUMMARY, PAD_DONE = "pad.summary", "pad.done"  # the claim
 BINDINGS_LIST, HISTORY_ADD = "bindings.list", "history.add"
-CLOUD_OPS = (BINDINGS_LIST, HISTORY_ADD)
+SCREENS_READ = "screens.read"  # the home's screens by name, and one of them (screen_read.py)
+CLOUD_OPS = (BINDINGS_LIST, HISTORY_ADD, SCREENS_READ)
 # The studio's way to a panel (HA-100; the hub's docs/relay-protocol.md 4a): asked by account, not by a link.
 PANELS_LIST, PANEL_SHOW, PANEL_CLEAR = "panels.list", "panel.show", "panel.clear"
-STUDIO_OPS = (PANELS_LIST, PANEL_SHOW, PANEL_CLEAR)
+# Proposed (R77), not yet in the hub's docs: the consented devices a screen may be bound to while it is designed, the
+# same list an assistant link's `bindings.list` answers. `panel.show` may carry a `mapping` HA keeps (studio.py).
+DEVICES_LIST = "devices.list"
+STUDIO_OPS = (PANELS_LIST, PANEL_SHOW, PANEL_CLEAR, DEVICES_LIST)
 SCREEN_GET = "screen.get"  # HA asks: the latest version of one of the account's screens
 EVENT_SCREEN_SAVED = "screen.saved"
 EVENT_LINK_USED = "link.used"

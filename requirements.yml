@@ -317,7 +317,7 @@ requirements:
     text: requirements/HA-52.md
 
   - id: HA-55
-    title: "The Displays home lists displays, one virtual display is there on the first open, and every design a person had is a display"
+    title: "The Displays home lists displays, one display is there on the first open, and every design a person had is a display"
     status: next
     kind: capability
     projects: [ha]
@@ -776,12 +776,248 @@ requirements:
     depends_on: [HA-17, HA-18, HA-33, HA-110]
     text: requirements/HA-117.md
 
+  - id: HA-118
+    title: "Home Assistant shows the LumiLang mark for the integration and for its Displays sidebar entry"
+    status: done
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-118.md
+
+  - id: HA-121
+    title: "Choosing what a panel shows says what each choice is, shows it on that panel's glass, and reports when the panel did not take it"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-55, HA-82]
+    text: requirements/HA-121.md
+
+  - id: HA-122
+    title: "In the editor a selected tile has a visible remove control, the layout is never folded away, and a widget is named as one"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-61]
+    text: requirements/HA-122.md
+
+  - id: HA-130
+    title: "The brightness slider offers only levels the panel shows"
+    status: next
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-130.md
+
   - id: HA-131
     title: "A person sets when a panel's screen dims and goes dark, switches it off, and lets presence keep it lit"
     status: next
     kind: capability
     projects: [ha]
     text: requirements/HA-131.md
+
+  - id: HA-132
+    title: "A widget tile in the editor offers only what that widget can do"
+    status: next
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-132.md
+
+  - id: HA-134
+    title: "The Panels page shows the added panels first, and a waiting notice only while a new panel waits"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-55]
+    text: requirements/HA-134.md
+
+  - id: HA-135
+    title: "Sending a screen to a browser panel that is open nowhere says so at once and offers to open it"
+    status: next
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-135.md
+
+  - id: HA-136
+    title: "An offered restore of unsaved editor changes says what differs, and is not offered again once answered"
+    status: next
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-136.md
+
+  - id: HA-137
+    title: "A size choice the layout does not allow is disabled, with the reason given once above the choices"
+    status: next
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-137.md
+
+  - id: HA-138
+    title: "A tile names a state with the words Home Assistant uses for the version it runs on"
+    status: next
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-138.md
+
+  - id: HA-139
+    title: "The test suite runs on the oldest Home Assistant the integration supports and on the newest one the test library supports"
+    status: next
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-139.md
+
+  - id: HA-140
+    title: "Every page that finds the account's sign-in lapsed offers to sign in again right there"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-42]
+    text: requirements/HA-140.md
+
+  - id: HA-141
+    title: "Linking the LumiLang account from Home Assistant's settings asks for no address unless the person picks another service"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-42]
+    text: requirements/HA-141.md
+
+  - id: HA-142
+    title: "Two waiting panels of one model can be told apart by their cards, and each is added at the first try"
+    status: open
+    kind: capability
+    projects: [ha]
+    depends_on: [SEC-36]
+    text: requirements/HA-142.md
+
+  - id: HA-143
+    title: "When the time stays at the top of a screen after its clock tiles are removed, the editor says it is the header and where it is turned off"
+    status: next
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-143.md
+
+  - id: HA-144
+    title: "Wherever Home Assistant shows a screen whose controls do not act, it says so, with the reason and what to do"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-81]
+    text: requirements/HA-144.md
+
+  - id: HA-145
+    title: "A screen made anywhere is connected to this home's devices in Home Assistant, and only the buttons the person allowed run"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-103]
+    text: requirements/HA-145.md
+
+  - id: HA-146
+    title: "A person connects their assistant without picking devices: it reads the whole home and every screen, and controls nothing"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-80]
+    text: requirements/HA-146.md
+
+  - id: HA-147
+    title: "A screen an assistant or the website drew is the person's own once they confirm it; until then its taps reach none of their automations"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-103, HA-146]
+    text: requirements/HA-147.md
+
+  - id: HA-148
+    title: "An assistant reads a screen of this home by its current name and its edit shows live with the screen's own values"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-145, HA-146]
+    text: requirements/HA-148.md
+
+  - id: HA-149
+    title: "An assistant can only ask for a save; a person confirms it in Home Assistant"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-82, HA-147]
+    text: requirements/HA-149.md
+
+  - id: HA-150
+    title: "A person changes a screen they imported: adds a device to it, or takes its clock away"
+    status: done
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-150.md
+
+  - id: HA-151
+    title: "A screen is imported and connected on a phone, by touch, with the on-screen keyboard open"
+    status: next
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-151.md
+
+  - id: HA-152
+    title: "The editor's room and a panel's room cannot be taken for each other"
+    status: next
+    kind: constraint
+    projects: [ha]
+    text: requirements/HA-152.md
+
+  - id: HA-153
+    title: "A panel's settings and what it shows are found from one place"
+    status: done
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-153.md
+
+  - id: HA-154
+    title: "A new display can be set up for a browser panel the person already has"
+    status: done
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-154.md
+
+  - id: HA-155
+    title: "A browser panel keeps one screen size whatever window shows it"
+    status: done
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-155.md
+
+  - id: HA-156
+    title: "A person has ready screens for the common places of a home to start from"
+    status: open
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-156.md
+
+  - id: HA-157
+    title: "What every panel of a home shares is set in one place"
+    status: done
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-157.md
+
+  - id: HA-158
+    title: "A panel has one page with what it shows and every setting of it"
+    status: done
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-158.md
+
+  - id: HA-159
+    title: "Glass's glows show no rings on a panel that draws soft lights"
+    status: open
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-159.md
+
+  - id: HA-160
+    title: "Nothing Home Assistant puts on a panel is pushed off its glass"
+    status: done
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-160.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"

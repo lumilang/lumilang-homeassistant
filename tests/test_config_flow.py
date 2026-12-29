@@ -227,27 +227,21 @@ async def test_options_screen(hass, mqtt_mock, panel_entry):
     assert json.loads(states[-1]) == {"t0.busy": 0, "t0.on": 1, "t0.tone": 1, "t0.txt": "50%", "t1.txt": "21.46 °C"}
 
 
-async def test_options_display_and_look(hass, mqtt_mock, panel_entry):
+async def test_the_panel_page_sets_its_model_and_look(hass, mqtt_mock, panel_entry, panel_ws):
     panel = panel_entry.runtime_data
     await panel.async_show_spec({"tiles": ["light.bed"]})
-    result = await hass.config_entries.options.async_init(panel_entry.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "display"})
-    assert result["description_placeholders"]["w"] == "480"
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"board": "custom", "theme": "panel"})
-    assert result["step_id"] == "custom"
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"w": 800, "h": 480, "dpi": 133, "shape": "rect", "nodes": 150}
-    )
-    assert result["type"] is FlowResultType.CREATE_ENTRY
+    look = {"panel_id": "disp-b2", "look": "standard", "seed": None, "optimise": True}
+    assert (await panel_ws("panels/look", panel_id="disp-b2"))["result"]["glass"]["w"] == 480
+    glass = {"w": 800, "h": 480, "dpi": 133, "shape": "rect", "nodes": 150}
+    assert (await panel_ws("panels/set_look", **look, model="custom", theme="panel", glass=glass))["success"]
     await hass.async_block_till_done()
     assert panel.display.w == 800 and panel_entry.options["theme"] == "panel"
     doc = json.loads(
         [c.args[1] for c in mqtt_mock.async_publish.call_args_list if c.args[0].endswith("dn/lumilang/doc")][-1]
     )
     assert doc["classes"]["tile"]["background-color"] == "surface-1"  # recompiled in the panel's look
-    result = await hass.config_entries.options.async_init(panel_entry.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "display"})
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"board": "auto", "theme": "ha_dark"})
+    assert (await panel_ws("panels/set_look", **look, model="auto", theme="ha_dark"))["success"]
+    await hass.async_block_till_done()
     assert panel_entry.options["display"] is None and panel.display.w == 480
 
 

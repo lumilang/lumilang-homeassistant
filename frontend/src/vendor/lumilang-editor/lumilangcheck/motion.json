@@ -1,0 +1,54 @@
+{
+  "_": "The design language's motion data. One file, two readers: lumilang/motion.py answers motion_for() on a host, and `python3 lumilang/motion.py header` turns the same numbers into panel/main/theme/lumilang_motion_data.h so panel/main/theme/lumilang_motion.c answers the same on the panel. A document says what a node is (a bound value, a conditional style, a flow, a first appearance) and the role's timing follows, per display class; the one number it may write is a binding's own `ease` (UI-49), a timing-function from `curves` and a duration of at most `ease_cap_ms`. lumilang/SPEC.md section 9.",
+  "version": 1,
+  "curves": ["linear", "ease-in", "ease-out", "ease-in-out", "step-end", "overshoot", "bounce"],
+  "roles": {
+    "_": "Derived from the node and the property that changed, never authored. value: a bound scalar moved (arc, scale needle, line needle, bar, slider, band). follow: value, once retargets arrive at a steady period (a seconds ring) - the sweep then lasts exactly one period so it never lags or overshoots. state: a conditional style flipping a paint property; transition's default when a document states no ms. press_down / press_up: the pressed state, TOUCH.md 6's 100 ms floor is the grade. reveal: an element's first appearance - opacity in and a small slide along the layout axis, staggered by its index among its siblings. history: a trend line steps, never eases.",
+    "value":      {"ms": 300, "curve": "ease-out"},
+    "follow":     {"curve": "linear", "cap_ms": 1000, "tolerance": 0.1},
+    "state":      {"ms": 180, "curve": "ease-out"},
+    "press_down": {"ms": 0,   "curve": "linear"},
+    "press_up":   {"ms": 120, "curve": "ease-out"},
+    "reveal":     {"ms": 300, "curve": "ease-out"},
+    "history":    {"ms": 0,   "curve": "step-end"}
+  },
+  "press_floor_ms": 100,
+  "reveal": {
+    "_": "The choreography of a screen appearing: element i starts stagger_ms * i after the first, capped so that everything has finished by total_ms - the last element is never left waiting on the rest. Opacity only: LVGL flags translate_x/y as a parent layout update, so a slide would cost a layout pass per frame (lv_style_properties.c).",
+    "stagger_ms": 40,
+    "total_ms": 600
+  },
+  "ambient": {
+    "_": "Kinds that never settle. flow: dots along a line path; loop_ms is one full loop at the bound magnitude's min and at its max - slower means less, and a magnitude of exactly zero draws a still track with nothing on it. The pair is the one Home Assistant's energy-distribution card and power-flow-card-plus both settle on (6 s at rest, 1 s at full); a loop short enough to read as a strobe is the thing it avoids.",
+    "flow": {"loop_ms": [6000, 1000]}
+  },
+  "transition_props": {
+    "_": "What `transition-property` may name: the style properties LVGL repaints without a layout pass (lv_style_properties.c: no LAYOUT_UPDATE flag). width, height, padding, gap and border-width relayout every frame and are out; arc-color and arc-width live on the indicator part and are out; the rest are one descriptor on the main part.",
+    "props": ["background-color", "background-opacity", "color", "opacity", "border-color", "border-radius", "stroke-color", "stroke-width"]
+  },
+  "classes": {
+    "_": "UI-11's four display classes. colour animates; grey, mono and palette are reflective or 1-bit panels where a refresh costs seconds (NM-EPD-420: 2873 ms BUSY measured), so every role snaps there, reveal draws settled on its first frame, and no ambient kind is drawn.",
+    "colour":  {"animate": true},
+    "grey":    {"animate": false},
+    "mono":    {"animate": false},
+    "palette": {"animate": false}
+  },
+  "transition_cap_ms": 1000,
+  "ease_cap_ms": 2000,
+  "while": {
+    "_": "What a `while` entry and an `on` motion may move, and what motion costs a screen (UI-66, SPEC.md section 9). Style properties LVGL redraws with no layout pass: translate_x/y are out (a parent layout update, a relayout per frame). `scale` and `rotate` on a node that is neither an image nor a shape draw it through a transform layer, and are warned; `opacity` draws no layer in LVGL 9.6 (only a transform or `opa_layered` does). `scale` is a percentage of both axes and `rotate` degrees, both about the node's centre; an image turns by lv_image's own rotation, a polygon or line through its points. There is no fixed count: a held look is a style value, and an animation slot lives only while a property moves. What bounds a screen is the motion that can run at once, estimated from `cost` - CPU per frame at the board's 33 ms cadence as a share of a 160 MHz core, and LVGL pool per layer - against `budget`, one per display class that animates. The turn figures are benchmarks/icon-spin-rotation.yml (display-fleet #1162): a 24 px glyph layer 5.08% and 8,216 B, a 24 px image by its own rotation 3.47% and no layer, a 48 px polygon by its points 6.33% and 152 B; a layer's cost scales with its area. `paint_pct`, a colour or opacity sweep on a small box with no layer, is an estimate, not a measurement. A glyph past `rotation_glyph_px` is warned: it goes soft.",
+    "props": ["background-color", "background-opacity", "color", "tint", "border-color", "border-radius", "opacity", "arc-color", "track-color", "rotate", "scale"],
+    "layer_props": ["rotate", "scale"],
+    "cost": {"layer_pct_24px": 5.08, "layer_bytes_24px": 8216, "image_turn_pct_24px": 3.47, "shape_turn_pct_48px": 6.33, "shape_turn_bytes": 152, "paint_pct": 0.5, "unknown_px": 24},
+    "layer": {
+      "_": "One transform layer (`scale` or `rotate` on a node that is neither an image nor a shape) is allocated whole from the pool whenever its node is drawn, held or moving: the box and `pad_px` a side at `bytes_px`, plus the software transform's scratch rows, `scratch_bytes_per_hres_px` times the panel's horizontal resolution. For a 24 px glyph at 480 px that is 8,464 B, and for a 48 px box 17,296 B, against the 8,216 and 17,048 B benchmarks/icon-spin-rotation.yml measured. tools/lumilangdump's `layer_bytes` is the same rule without the scratch.",
+      "pad_px": 5, "bytes_px": 4, "scratch_bytes_per_hres_px": 8, "hres_px": 480
+    },
+    "budget": {
+      "_": "`cpu_pct` and `layer_bytes` bound all the motion a screen can run at once. `layer_max_bytes` bounds one transform layer on its own: it is allocated whole beside the page's widgets from a `pool_bytes` pool, the largest free block beside the densest gallery pages measured 39 KB (display-fleet#1173), and the renderer keeps 8 KB of it back, so a larger layer may not fit and its node is drawn untransformed.",
+      "colour": {"cpu_pct": 40, "layer_bytes": 32768, "layer_max_bytes": 24576, "pool_bytes": 98304}
+    },
+    "rotation_glyph_px": 32,
+    "font_px": {"display": 62, "numeral": 44, "title": 22, "body": 17, "label": 14, "caption": 12, "icon": 24, "icon-fill": 24}
+  }
+}

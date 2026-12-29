@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "harness"))
 
 from ha import HA, HAError, wait_for  # noqa: E402,F401  (HAError for the soak)
+from lines import whole_lines  # noqa: E402
 from stack import Stack  # noqa: E402
 
 PANEL = "e2e-panel"
@@ -94,12 +95,12 @@ class Panel:
     def view(self) -> dict[str, Any]:
         """What the emulator draws from now: {"doc": its document's id, "view": its state with its own keys}."""
         self.log.flush()
-        seen = Path(self.log.name).read_text().count(" dump ")
+        seen = sum(" dump " in ln for ln in whole_lines(Path(self.log.name)))
         self.command("dump")
 
         def dumped() -> dict | None:
             self.log.flush()
-            lines = [ln for ln in Path(self.log.name).read_text().splitlines() if " dump " in ln]
+            lines = [ln for ln in whole_lines(Path(self.log.name)) if " dump " in ln]
             return json.loads(lines[-1].split(" dump ", 1)[1]) if len(lines) > seen else None
 
         return wait_for(dumped, "the emulator's dump", 10)
@@ -124,7 +125,7 @@ class Panel:
     def views(self) -> list[tuple[float, Any]]:
         """Each page the emulator drew, in order: (time.monotonic(), page), from its log."""
         self.log.flush()
-        lines = Path(self.log.name).read_text().splitlines()
+        lines = whole_lines(Path(self.log.name))
         return [(v["t"], v["page"]) for ln in lines if " view " in ln for v in [json.loads(ln.split(" view ", 1)[1])]]
 
     def accept_discovery(self, room: bool = False) -> str | None:

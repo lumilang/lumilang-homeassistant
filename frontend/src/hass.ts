@@ -16,6 +16,7 @@ export interface HassEntityEntry {
   area_id?: string | null;
   hidden?: boolean;
   entity_category?: string | null;
+  translation_key?: string | null;
   /** The integration that made it. */
   platform?: string;
 }
@@ -37,6 +38,8 @@ export interface Hass {
   connection: HassConnection;
   callWS<T>(msg: Record<string, unknown>): Promise<T>;
   callService?(domain: string, service: string, data?: Record<string, unknown>): Promise<unknown>;
+  /** The state as HA words it in the person's language (a select's option, translated). */
+  formatEntityState?(state: HassEntityState, value?: string): string;
   /** HA's: loads a category of an integration's translations, resolving to `localize` that includes them. */
   loadBackendTranslation?(category: string, integration?: string): Promise<(key: string, vars?: Record<string, unknown>) => string>;
 }
@@ -77,6 +80,12 @@ export function areaOf(hass: Hass, entityId: string): string | null {
   if (e.area_id) return e.area_id;
   const d = e.device_id ? hass.devices?.[e.device_id] : undefined;
   return d?.area_id ?? null;
+}
+
+/** The room an entity is in, by the name the person gave it. */
+export function roomOf(hass: Hass, entityId: string): string {
+  const id = areaOf(hass, entityId);
+  return (id && hass.areas?.[id]?.name) || "";
 }
 
 /** A time (and with `date`, the day) as Home Assistant shows it to this person: in their language, 24 h or 12 h as

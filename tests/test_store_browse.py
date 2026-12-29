@@ -108,6 +108,29 @@ async def test_an_unreachable_store_is_offline_not_an_error(hass, store_env):
     assert got["state"] == "offline" and got["items"] == []
 
 
+async def test_the_page_chooses_a_store_itself_lumilangs_or_a_typed_one(
+    hass, store_env, hass_ws_client, hass_read_only_access_token
+):
+    """The store page's own button and address field; the store is asked nothing until listed."""  # @req HA-30
+    from custom_components.lumilang.ai import SETTINGS
+    from custom_components.lumilang.const import CONF_STORE
+
+    await hass.data[SETTINGS].async_set(**{CONF_STORE: None})
+    assert (await store_env.ws("store/list"))["result"]["state"] == "off"
+    asked = len(store_env.fake.requests)
+    assert (await store_env.ws("store/use"))["success"]
+    assert hass.data[SETTINGS].data[CONF_STORE] == "https://lumilang.ai"
+    assert len(store_env.fake.requests) == asked  # choosing asks the store nothing
+    assert (await store_env.ws("store/use", url="lumilang.ai"))["error"]["code"] == "store_address_invalid"
+    assert hass.data[SETTINGS].data[CONF_STORE] == "https://lumilang.ai"  # a refused address changes nothing
+    assert (await store_env.ws("store/use", url=f" {store_env.base} "))["success"]
+    assert (await store_env.ws("store/list"))["result"]["state"] == "ok"
+    guest = await hass_ws_client(hass, hass_read_only_access_token)
+    await guest.send_json_auto_id({"type": "lumilang/store/use", "url": "https://elsewhere.test"})
+    assert (await guest.receive_json())["error"]["code"] == "unauthorized"
+    assert hass.data[SETTINGS].data[CONF_STORE] == store_env.base
+
+
 async def test_an_item_comes_with_versions_ratings_and_my_rating_when_linked(hass, store_env):
     got = (await store_env.ws("store/item", item=ITEM))["result"]
     assert got["account"] is False and got["mine"] is None

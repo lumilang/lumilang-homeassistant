@@ -451,3 +451,19 @@ async def test_blueprints_validate(hass, name, inputs):
     config = {"use_blueprint": {"path": path.name, "input": inputs}}
     substituted = models.BlueprintInputs(blueprint, config).async_substitute()
     assert await async_validate_config_item(hass, "blueprint_test", substituted)
+
+
+@pytest.mark.parametrize("board", ["dlc35010r", "esp32_8048s070c"])
+def test_long_words_leave_the_buttons_on_the_glass(board):  # @req HA-160
+    """The picture gives up height for a second line of title or text, or the words are cut to one line each."""
+    glass = displays.BOARDS[board]
+    short = {"title": "Door", "text": "07:42", "icon": "mdi:doorbell", "camera": "camera.door", "buttons": []}
+    long = {**short, "title": "Someone is waiting at the front door of the house " * 2, "text": "A parcel. " * 20}
+    _, height = alerts.picture_box(glass, short)
+    box = alerts.picture_box(glass, long)
+    assert box, "the picture is the point of a doorbell alert"
+    kids = _sheet(layer(long, glass, "OK"))["children"]
+    words = [k for k in kids if k["type"] == "label" and "max-lines" in k["style"]]
+    lines = [k["style"]["max-lines"] for k in words]
+    assert lines == [1, 1] or box[1] <= height - alerts.TITLE_PX - alerts.BODY_PX
+    assert lines != [1, 1] or words[0]["text-overflow"] == "ellipsis"

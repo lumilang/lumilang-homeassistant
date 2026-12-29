@@ -38,7 +38,7 @@ from homeassistant import config_entries
 from homeassistant.components import persistent_notification, websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.helpers.event import async_track_point_in_time
 from homeassistant.helpers.hassio import is_hassio
 from homeassistant.helpers.start import async_at_started
@@ -47,7 +47,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import fingerprint, messages, wslink
+from . import display as displays, fingerprint, messages, wslink
 from .const import (
     ANNOUNCE_SUB,
     CONF_LOGIN,
@@ -261,7 +261,15 @@ class Installs:
         claim = _b64(secrets.token_bytes(CLAIM_BYTES))
         panel_id = self._new_id()
         password = await state.secrets.async_mint(panel_id)
-        r = Reservation(panel_id, name or "Display", area_id, design_id, board, time.time(), claim_hash(claim))
+        r = Reservation(
+            panel_id,
+            name or await self._async_panel_name(area_id, board),
+            area_id,
+            design_id,
+            board,
+            time.time(),
+            claim_hash(claim),
+        )
         r.replaces, r.builtin = replace_panel_id, True
         self.reserved[panel_id] = r
         await self._async_save()
@@ -284,6 +292,14 @@ class Installs:
             "expires": int(r.expires),
             "broker": "builtin",
         }
+
+    async def _async_panel_name(self, area_id: str | None, board: Any) -> str:
+        """What a panel linked without a name is called: its room's panel, else its board's catalogue name."""
+        if area_id and (area := ar.async_get(self.hass).async_get_area(area_id)):
+            return await messages.async_text(self.hass, "panel_in_room", area=area.name)
+        if isinstance(board, str) and (known := fingerprint.ha_board(board)):
+            return displays.CATALOGUE[known].name
+        return await messages.async_text(self.hass, "panel_unnamed")
 
     def _board(self, board: Any) -> Any:
         """The board a link names: one the install list offers, else a glass or catalogue id as a design has."""

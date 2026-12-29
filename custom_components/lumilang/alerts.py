@@ -150,18 +150,31 @@ def full(glass: Display) -> bool:
 
 def picture_box(glass: Display, data: dict[str, Any]) -> tuple[int, int] | None:
     """The camera picture's size in pixels: as wide as the sheet's inside, at most 16:9, in the height the icon, the
-    title, a line of text and the buttons leave (the fonts are the panel's, about these pixels on every board). None:
+    title, the text and the buttons leave (the fonts are the panel's, about these pixels on every board). None:
     the glass has no room for one worth looking at (a round one), so the alert goes without it."""
+    return _fit(glass, data)[0]
+
+
+def _fit(glass: Display, data: dict[str, Any]) -> tuple[tuple[int, int] | None, bool]:
+    # @req HA-160
+    """(the picture's box, whether the title and the text keep to one line each): where their second lines would leave
+    the picture no room, they are cut short instead, else the buttons would be pushed off the glass."""
     if not data.get("camera") or glass.shape == "round":
-        return None
+        return None, False
     inset, gap = _inset(glass), _mm(glass, _gap(glass))
     width = (glass.w if full(glass) else round(glass.w * 0.8)) - 2 * inset - 2 * _mm(glass, 1)
-    parts = [ICON_PX] * bool(data.get("icon")) + [TITLE_PX] + [BODY_PX] * bool(data.get("text"))
+    words = [(data["title"], TITLE_PX)] + ([(data["text"], BODY_PX)] if data.get("text") else [])
+    parts = [ICON_PX] * bool(data.get("icon")) + [px for _, px in words]
     if glass.touch:
         parts.append(_mm(glass, 9))
     used = 2 * inset + 2 * _mm(glass, 1) + sum(parts) + gap * len(parts)
-    height = min(round(width * 9 / 16), glass.h - used - (0 if full(glass) else round(glass.h * 0.1)))
-    return (width, height) if height >= glass.h // 4 else None
+    room = glass.h - used - (0 if full(glass) else round(glass.h * 0.1))
+    # A character is about half its font's height wide.
+    more = sum(px for text, px in words if "\n" in text or len(text) * px // 2 > width)
+    for spare, short in ((room - more, False), (room, bool(more))):
+        if (height := min(round(width * 9 / 16), spare)) >= glass.h // 4:
+            return (width, height), short
+    return None, False
 
 
 def _gap(glass: Display) -> float:
@@ -182,18 +195,20 @@ def layer(data: dict[str, Any], glass: Display, ok: str) -> dict[str, Any]:
     gets no buttons (it goes after its timeout); one with touch always has a way to answer: its buttons, else OK."""
     hide = {"set": {LAYER: 0}}
     small = full(glass)
-    lines = 2 if small or data.get("camera") else 4
+    box, short = _fit(glass, data)
+    lines = 1 if short else 2 if small or data.get("camera") else 4
     kids: list[dict[str, Any]] = []
     if data.get("icon") and glass.shape != "round":  # a round glass needs its height for the words
         glyph = icons.pick(data["icon"], "")
         kids.append({"type": "label", "style": {"font": "icon", "color": "accent"}, "text": glyph})
-    title = {"font": "title", "color": "fg", "text-align": "center", "max-lines": 2}
+    title = {"font": "title", "color": "fg", "text-align": "center", "max-lines": 1 if short else 2}
     # The face has no emoji: they drew as boxes. Text past its lines ends in an ellipsis, never cut mid-line.
-    kids.append({"type": "label", "style": title, "width": "fill", "text": icons.face(data["title"])})
+    head = {"type": "label", "style": title, "width": "fill", "text": icons.face(data["title"])}
+    kids.append({**head, "text-overflow": "ellipsis"} if short else head)
     if text := icons.face(data.get("text") or ""):
         style = {"font": "body", "color": "muted", "text-align": "center", "max-lines": lines}
         kids.append({"type": "label", "style": style, "width": "fill", "text-overflow": "ellipsis", "text": text})
-    if box := picture_box(glass, data):
+    if box:
         w, h = box
         kids.append(
             {"type": "image", "src": {"$": PICTURE}, "alt": data["title"], "fit": "cover", "width": w, "height": h}
@@ -265,6 +280,12 @@ class Alert:
     @property
     def up(self) -> bool:
         return self.data is not None
+
+    def verbs(self) -> set[str]:
+        """What the buttons of the alert that is up emit; none while none is."""
+        if self.data is None:
+            return set()
+        return {VERB + b["action"] for b in self.data["buttons"]} or {DISMISSED}
 
     def glass(self, doc: dict[str, Any] | None) -> dict[str, Any]:
         """`doc` (None: the bare one) with the alert's layer, in the panel's look; SpecError when it has no room."""

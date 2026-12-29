@@ -237,7 +237,8 @@ class Panel:
         c.on_connect = self.on_connect
         c.on_message = self.on_message
         self.c = c
-        self.screen = Screen(self) if a.screen else None
+        self.screen_kind = getattr(a, "screen", None)
+        self.screen = Screen(self) if self.screen_kind else None
 
     def t(self, leaf: str) -> str:
         return f"disp/{self.id}/{leaf}"
@@ -536,7 +537,7 @@ class Screen:
 
     def health(self) -> dict:
         state = {"present": self.now_state(), "present_s": 0}
-        if self.panel.a.screen == "display":
+        if self.panel.screen_kind == "display":
             held = max(0, round(self.hold_until - time.monotonic()))
             state["timeouts"] = [self.dim_s, self.off_s, held]
         return state
@@ -556,7 +557,7 @@ class Screen:
         say = []
         if tag:
             say.append(f"@@BEGIN {tag[1:]}")
-        if words[:1] != ["DISPLAY"] or self.panel.a.screen != "display":
+        if words[:1] != ["DISPLAY"] or self.panel.screen_kind != "display":
             say.append(f"@@ERR unknown verb {words[0] if words else ''}")
         else:
             say.append(self.display(words[1:]))
@@ -604,7 +605,7 @@ def main() -> None:
         "--screen",
         choices=["state", "display"],
         help="report the screen's state in health (state: as every firmware since 2026-10-15); display: also its "
-        "timers, and answer DISPLAY on dn/ctrl as firmware with lumilang-firmware-next#163 does",
+        "timers, and answer DISPLAY on dn/ctrl as firmware with lumilang-firmware#6 does",
     )
     ap.add_argument("--latency", help="MIN:MAX ms each way through the broker, order kept (a slow Wi-Fi link)")
     Panel(ap.parse_args()).run()

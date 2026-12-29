@@ -109,6 +109,26 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .dnew:hover { background: var(--df-sel); }
 .plist .prow2 { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--divider-color); }
 .plist .prow2:first-child { border-top: 0; }
+.plink { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.plink:hover b, .plink:focus-visible b { text-decoration: underline; }
+.settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 640px; }
+.scard { padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.scard h2, .scard p { margin: 0; }
+.scard form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.scard form.row { display: flex; gap: 8px; }
+.scard .fld { margin: 0 0 8px; }
+.types { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.types > span { flex-basis: 100%; }
+.wrap { flex-wrap: wrap; }
+.scard .row .grow { min-width: 30%; }
+.scard .row select.inp { max-width: 60%; }
+.scard form > .btn { justify-self: start; }
+.top .toend { margin-left: auto; }
+.live { max-width: 420px; }
+.ptitle { margin: 0; font-size: 22px; font-weight: 400; }
+.plist .prow2:first-child { border-radius: var(--df-radius) var(--df-radius) 0 0; }
+.plist .prow2:last-child { border-radius: 0 0 var(--df-radius) var(--df-radius); }
+.plist .prow2:only-child { border-radius: var(--df-radius); }
 .plist label.prow { padding: 10px 16px; border-top: 1px solid var(--divider-color); margin: 0; }
 .plist label.prow:first-child { border-top: 0; }
 .pico { width: 40px; height: 40px; border-radius: 50%; background: var(--df-sel); color: var(--primary-color); display: grid; place-items: center; }
@@ -338,6 +358,7 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-
 .findings { display: grid; gap: 8px; }
 .finding { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--divider-color); cursor: pointer; text-align: left; background: none; width: 100%; }
 .finding:hover { background: var(--df-hover); }
+.finding .pthumb { flex: none; margin-left: auto; align-self: center; }
 .finding svg { width: 20px; height: 20px; flex: none; }
 .finding.error svg { color: var(--error-color); }
 .finding.warning svg { color: var(--warning-color); }
@@ -419,6 +440,9 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .stage.plain .tile.hit[aria-pressed="true"] { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .tile.hit:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .handle { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; cursor: nwse-resize; touch-action: none; z-index: 4; }
+/* The selected tile's remove control: on its top right corner, 32 px to see, 44 px to hit (TOUCH.md). */
+.tile-x { position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 6px; border: none; background: none; cursor: pointer; z-index: 5; }
+.tile-x svg { box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border-radius: 50%; background: var(--error-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); }
 .cell { position: absolute; border: 0; background: none; padding: 0; cursor: pointer; display: grid; place-items: center; color: var(--g-muted); }
 .cell:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .cell.blank { border: 1px dashed var(--g-edit); border-radius: 8px; }
@@ -508,19 +532,32 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 ul.plain { list-style: none; margin: 0; padding: 0; }
 .cai { max-width: 1280px; }
 .cai h3 { margin: 0 0 8px; font-size: 16px; font-weight: 500; }
-.cai-lead { margin: 0 0 24px; font-size: 16px; line-height: 1.55; max-width: 58ch; }
+.cai-lead { margin: 0 0 20px; font-size: 16px; line-height: 1.55; max-width: 58ch; }
 .cai-wait, .cai-split { display: grid; gap: 32px; align-items: start; }
 .cai-wait { grid-template-columns: minmax(320px, 1fr) minmax(0, 1.15fr); }
 .cai-split { grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 24px; }
-.cai-ol { list-style: none; counter-reset: cai; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
-.cai-step { counter-increment: cai; position: relative; padding: 0 0 24px 48px; }
-/* The rail joining the steps' numbers. */
-.cai-step:not(:last-child)::after { content: ""; position: absolute; left: 15px; top: 36px; bottom: 4px; width: 2px; border-radius: 1px; background: var(--divider-color); }
-.cai-step::before { content: counter(cai); position: absolute; left: 0; top: -4px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--df-sel); color: var(--primary-color); font-weight: 500; transition: background .25s, color .25s; }
-.cai-step.done::before { content: "✓"; background: var(--success-color); color: var(--text-primary-color); }
-.cai-step.done:not(:last-child)::after { background: color-mix(in srgb, var(--success-color) 55%, var(--divider-color)); }
-.cai-step p { margin: 0 0 10px; line-height: 1.5; }
+/* The store page before a store is chosen: one button, another address behind a fold. */
+.store-off { display: grid; gap: 12px; justify-items: start; max-width: 640px; }
+.store-off p { margin: 0; line-height: 1.5; }
+.store-off summary { cursor: pointer; color: var(--primary-color); font-size: 13px; font-weight: 500; padding: 2px 0; }
+.store-off details { width: 100%; }
+.store-address { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; margin-top: 8px; }
+.store-address label { grid-column: 1 / -1; font-size: 12px; color: var(--secondary-text-color); }
+.store-address input { height: 40px; padding: 0 12px; border: 1px solid var(--divider-color); border-radius: var(--df-radius); background: var(--card-background-color); color: inherit; font: inherit; }
+/* One path (sign in → connect → waiting → connected): the step to take now, done steps as one ticked line. */
+.link-path { display: grid; gap: 16px; }
+.link-now { display: grid; gap: 10px; justify-items: start; }
+.link-now p { margin: 0; line-height: 1.5; }
+.link-done { display: flex; align-items: center; gap: 8px; margin: 0; }
+.link-done .i { fill: var(--success-color); }
+.link-consent summary { cursor: pointer; font-size: 13px; line-height: 1.45; color: var(--secondary-text-color); }
+.link-change { color: var(--primary-color); font-weight: 500; white-space: nowrap; }
+.link-path .link-more > * + * { margin-top: 12px; }
+.link-path h4 { margin: 0 0 4px; font-size: 14px; font-weight: 500; }
+.cai-help summary, .cai-about summary { cursor: pointer; color: var(--primary-color); font-size: 13px; font-weight: 500; padding: 2px 0; }
+.cai-help[open] { width: 100%; }
+.cai-about { margin-top: 24px; }
+.cai-about p { line-height: 1.5; }
 .cai .link-panel .acts { display: flex; gap: 8px; margin: 4px 0 8px; }
 .cai .link-panel .btn:not(.text) { height: 40px; padding: 0 20px; }
 /* The MCP server address leads the page; a trial link's address stays the smaller one. */
@@ -564,6 +601,9 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .cai-status.connected .cai-dot { background: var(--success-color); animation: cai-pulse 1.6s ease-in-out infinite; }
 @keyframes cai-pulse { 0%, 100% { opacity: .3; transform: scale(.75); } 50% { opacity: 1; transform: scale(1); } }
 .cai-hint { margin: 0; font-size: 13px; text-align: center; }
+.cai-notes { display: grid; gap: 4px; }
+.cai-hint.warn { color: color-mix(in srgb, var(--warning-color) 70%, var(--primary-text-color)); }
+.cai-hint.warn p { margin: 0; }
 .cai-versions { padding: 16px 10px 12px; max-height: calc(100vh - 120px); overflow: auto; position: sticky; top: 16px; }
 .cai-vhead { display: flex; align-items: center; gap: 8px; padding: 0 6px 8px; }
 .cai-vhead .sect { margin: 0; }
@@ -598,6 +638,11 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .cai-found p + p { margin-top: 6px; }
 .cai-conn summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500; list-style: none; }
 .cai-conn summary::-webkit-details-marker { display: none; }
+.publish-shot { display: flex; justify-content: center; }
+.publish-texts li { margin: 10px 0; }
+.publish-texts input { width: 100%; margin-top: 4px; }
+.cai-conn summary { flex-wrap: wrap; }
+.cai-conn summary .grow { min-width: max-content; }
 .cai-conn[open] summary { margin-bottom: 12px; }
 .dnew .cai-sub { font-weight: 400; font-size: 13px; max-width: 24ch; text-align: center; }
 @media (max-width: 1000px) {
@@ -658,7 +703,8 @@ textarea.inp.code { font-size: 12.5px; }
 @media (max-width: 760px) { .adopt { grid-template-columns: 1fr; } }
 .port-row { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--divider-color); }
 .port-row select.inp { min-width: 0; }
-.port-row .port-filter { max-width: 160px; }
+.port-row .port-filter { max-width: 220px; }
+.connect-open { color: var(--warning-color); }
 .adopt-findings li, .doc-check li { padding: 3px 0; font-size: 13px; }
 .publish-target { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
 .publish-target .chk { align-items: center; }

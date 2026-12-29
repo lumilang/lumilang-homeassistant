@@ -27,9 +27,9 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import messages
+from . import display as displays, messages
 from .config_flow import SIDEBAR
-from .const import CONF_TRANSPORT, DOMAIN, TRANSPORT_VIRTUAL, WS_BUNDLE
+from .const import CONF_ASK_SIZE, CONF_DISPLAY, CONF_TRANSPORT, DOMAIN, TRANSPORT_VIRTUAL, WS_BUNDLE
 from .messages import send_translated
 from .virtual import BUS
 
@@ -63,6 +63,11 @@ def _read_about() -> dict[str, Any]:
     except OSError:
         sha = ref = None
     return {"version": version, "sha": sha, "ref": ref}
+
+
+def _card_files() -> bytes:
+    """What every page loads for the card, and what those files load by the same `?v=`."""
+    return b"".join((HERE / name).read_bytes() for name in ("lumilang.js", "card.js", "card-editor.js", "text.json"))
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/about"})
@@ -202,9 +207,14 @@ async def ws_bundle(hass: HomeAssistant, connection: websocket_api.ActiveConnect
         return
     panel = entry.runtime_data
     device = dr.async_get(hass).async_get(panel.device_id) if panel.device_id else None
+    kept = entry.options.get(CONF_DISPLAY) if entry.data.get(CONF_TRANSPORT) == TRANSPORT_VIRTUAL else None
     connection.send_result(
         msg["id"],
         {
+            # A browser panel's stored size (HA-154), as stored (not turned); None: it follows its window.
+            "size": displays.resolve({}, kept).as_dict() if kept else None,
+            "turns": bool(isinstance(kept, dict) and kept.get("turns")),
+            "ask_size": bool(entry.data.get(CONF_ASK_SIZE)),
             "url": url,
             "drawing_modes": hass.data[BUNDLES].has_drawing_modes,  # the page asks for no file the bundle lacks
             "fw": fw,
@@ -226,7 +236,7 @@ async def async_setup(hass: HomeAssistant) -> None:
     hass.data[BUNDLES] = Bundles(hass)
     hass.data[ABOUT] = await hass.async_add_executor_job(_read_about)
     websocket_api.async_register_command(hass, ws_about)
-    card = await hass.async_add_executor_job((HERE / "lumilang.js").read_bytes)
+    card = await hass.async_add_executor_job(_card_files)  # one version for all: each is served cached for a month
     page = await hass.async_add_executor_job((HERE / "displays.js").read_bytes)
     await hass.http.async_register_static_paths([StaticPathConfig(f"{STATIC}/frontend", str(HERE), True)])
     websocket_api.async_register_command(hass, ws_bundle)
@@ -239,6 +249,6 @@ async def async_setup(hass: HomeAssistant) -> None:
         webcomponent_name="lumilang-displays",
         module_url=f"{STATIC}/frontend/displays.js?v={_sha(page)[:12]}",
         sidebar_title="Displays",
-        sidebar_icon="mdi:tablet-dashboard",
+        sidebar_icon="lumilang:logo",  # lumilang.js registers the set; brand/ holds the integration's icon @req HA-118
         require_admin=False,  # a kiosk's non-admin user opens its virtual panel here; designing needs an admin
     )

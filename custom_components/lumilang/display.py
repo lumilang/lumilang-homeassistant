@@ -23,6 +23,7 @@ class Display:
     touch: bool = True
     color: str = "rgb565"
     caps: frozenset[str] = frozenset()  # up/announce's `caps` (display-fleet DEV-18); none announced is none
+    card: str = ""  # a dashboard card (HA-110), no panel's glass: "one" screen, or "pages" with the dots' band
 
     @property
     def paper(self) -> bool:
@@ -34,7 +35,8 @@ class Display:
         return self.w / self.dpi * 25.4, self.h / self.dpi * 25.4
 
     def as_dict(self) -> dict[str, Any]:
-        return {**asdict(self), "caps": sorted(self.caps)}
+        glass = {k: v for k, v in asdict(self).items() if k != "card"}  # never a board's: no board is a card
+        return {**glass, "caps": sorted(self.caps)}
 
 
 # TOUCH.md §13's panels by board id, and DEV-18's chip targets (what `model` says today).
@@ -81,6 +83,29 @@ CATALOGUE: dict[str, BoardInfo] = {
         experimental=True,
     ),
 }
+
+
+# The glass each size the MCP server offers is drawn on (lumilang-mcp vendor/lumilang/boards.json and its 1280x720, the
+# Tab5's): its renders before it named the density sent the size alone, and a size drawn at another density changes
+# every length in mm (R73: a 1280x720 screen came out at 160 dpi, its dial at 54 % of what the assistant saw). Frozen:
+# only entries filed before the server named the density need it; a new board's renders carry theirs in the name.
+MCP_GLASS: dict[str, tuple[int, str]] = {
+    "320x240": (167, "rect"),
+    "480x320": (165, "rect"),
+    "800x480": (133, "rect"),
+    "480x480": (170, "rect"),
+    "240x240": (188, "round"),
+    "466x466": (326, "round"),
+    "1280x720": (294, "rect"),
+}
+
+
+def drawn_name(named: Any) -> Any:
+    """A size the MCP server named alone ("1280x720") as the glass it drew it on ("1280x720@294"); anything else as
+    it is. @req HA-81"""
+    if not isinstance(named, str) or (glass := MCP_GLASS.get(named)) is None:
+        return named
+    return f"{named}@{glass[0]}{'-round' if glass[1] == 'round' else ''}"
 
 
 RECOMMENDED = "dlc35010r"  # the board a new design starts on: mid-sized, touch, cheap
@@ -137,6 +162,11 @@ def resolve(announce: dict[str, Any], override: str | dict[str, Any] | None = No
 def _glass(announce: dict[str, Any], override: str | dict[str, Any] | None) -> Display:
     """The options' override, else what the panel announces, else its board's or model's entry, else the bench."""
     if isinstance(override, dict) and (d := from_dict(override)):
+        # A device's own screen (HA-154): held upright, the browser announces it the other way round, which is the
+        # same screen turned, not another size.
+        shown = from_dict(announce.get("display"))
+        if override.get("turns") and shown and (shown.w, shown.h) == (d.h, d.w):
+            return replace(d, w=d.h, h=d.w)
         return d
     if isinstance(override, str) and override in BOARDS:
         return BOARDS[override]

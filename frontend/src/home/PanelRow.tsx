@@ -1,9 +1,15 @@
+import { FileThumb } from "./ScreenCards";
 import { useEffect, useState } from "preact/hooks";
-import type { Design, Panel, ScreenFile } from "../api/types";
+import { NoReport, type Design, type Panel, type ScreenFile, type Tile } from "../api/types";
 import { useApp } from "../context";
-import type { T } from "../i18n";
+import type { Key, T } from "../i18n";
+import { PROPOSED } from "../setup/model";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
+import { thumbScale } from "../editor/Glass";
+import { boardById, boardOfPanel } from "../model/boards";
+import { reachable } from "../model/panels";
+import { RenderedThumb, useDrawInfo } from "../setup/draw";
 
 /** "just now", "12 min ago", "at 14:02", or a date: when something was last heard. */
 export function ago(iso: string, t: T, lang?: string, now = Date.now()): string {
@@ -53,28 +59,45 @@ export function useIssueTitle(): (a: NonNullable<Panel["attention"]>[number]) =>
 }
 
 /** One added panel: status, what it shows, and its actions (Home and the Panels page). */
-export function PanelRow({ p, designs, onChange, onRemove, device }: { p: Panel; designs: Design[]; onChange: () => void; onRemove?: () => void; device?: boolean }) {
-  const { t, hass } = useApp();
+export function PanelRow({ p, designs, onChange, onRemove, onConnect, onEdit }: { p: Panel; designs: Design[]; onChange: () => void; onRemove?: () => void; onConnect?: () => void; onEdit?: () => void }) {
+  const { t, hass, api, toast, navigate } = useApp();
   const lang = hass.locale?.language ?? hass.language;
+  const [keeping, setKeeping] = useState(false);
+  const keep = async () => {
+    setKeeping(true);
+    try {
+      await api.keepScreen!(p.panel_id, p.unconfirmed!);
+    } catch (e: any) {
+      toast(t("common.error", { reason: e?.message ?? String(e) }));
+    }
+    setKeeping(false);
+  };
   const design = p.file ? screenName(p.file) : designs.find((d) => d.id === p.design_id)?.name;
   const why = useIssueTitle();
+  const room = p.area_id ? hass.areas?.[p.area_id]?.name : undefined;
   return (
     <div class="prow2">
       <span class="pico"><Icon name="tablet-dashboard" /></span>
       <span class="pmeta">
-        <b>{p.name}</b>
+        <button class="plink" onClick={() => navigate(`/panels/${encodeURIComponent(p.panel_id)}`)}><b>{p.name}</b></button>
         <span class="row">
           <span class={`dot ${p.status}`} aria-hidden="true" />
           <span>{statusLine(p, t, lang, why)}</span>
           <span aria-hidden="true">·</span>
-          <span>{design ? t("panel.shows", { design }) : t("panel.shows_room")}</span>
+          <span>{design ? t("panel.shows", { design }) : room ? t("panel.shows_room_named", { room }) : t("panel.shows_room")}</span>
         </span>
+        {p.unconfirmed && <span class="row warn" role="status">{t("panel.unconfirmed")}</span>}
+        {!!p.connect?.waiting && <span class="row warn" role="status">{t("connect.waiting", { n: p.connect.waiting })}</span>}
+        {!!p.connect?.idle && <span class="row warn" role="status">{t("connect.idle", { n: p.connect.idle })}</span>}
       </span>
       <span class="pacts">
         {p.status === "attention" && <a class="btn text" href="/config/repairs" target="_top">{t("panel.repairs")}</a>}
+        {p.unconfirmed && api.keepScreen && <button class="btn" disabled={keeping} onClick={keep}>{t("panel.keep_screen")}</button>}
+        {onConnect && p.connect && <button class={`btn ${p.connect.waiting ? "" : "text"}`} onClick={onConnect}>{t("connect.open")}</button>}
+        {onEdit && <button class="btn text" onClick={onEdit}>{t("screen.edit")}</button>}
         <button class="btn text" onClick={onChange}>{t("panel.change")}</button>
         <a class="btn text" href={`?mirror=${encodeURIComponent(p.panel_id)}`}>{t("panel.mirror")}</a>
-        {device && p.device_id && <a class="btn text" href={`/config/devices/device/${p.device_id}`} target="_top">{t("panels.device")}</a>}
+        {p.device_id && <a class="btn text" href={`/config/devices/device/${p.device_id}`} target="_top">{t("panels.device")}</a>}
         {onRemove && <button class="btn danger" onClick={onRemove} aria-label={t("panels.remove_name", { name: p.name })}>{t("panels.remove")}</button>}
       </span>
     </div>
@@ -89,42 +112,154 @@ const FROM = { assistant: "panel.pick_kept", store: "panel.pick_store", file: "p
 /** A panel may be removed while it isn't online; a browser's (virtual) panel always may (seen.py `removal_refusal`). */
 export const removable = (p: Panel) => Boolean(p.virtual) || p.status !== "online";
 
-/** Which design a panel shows: one of them, a screen file (one kept from an assistant), its room's devices, or (`onPick`) devices the user picks for it in a new one. */
-export function ChangeDesign({ panel, designs, onClose, onPick }: { panel: Panel; designs: Design[]; onClose: () => void; onPick?: () => void }) {
-  const { t, api, toast } = useApp();
+/** What a design holds, in words: its first few tiles by name (an entity's own name, a widget's kind). */
+export function contents(d: Design, t: T, hass: { states: Record<string, { attributes?: { friendly_name?: string } }> }): string {
+  const tiles = d.pages.flatMap((p) => p.tiles);
+  if (!tiles.length) return t("panel.pick_empty");
+  const widget = (k?: string) => k && (PROPOSED as readonly string[]).includes(k);
+  const name = (x: Tile) => x.name || (x.entity ? hass.states[x.entity]?.attributes?.friendly_name ?? x.entity : widget(x.tile) ? t(`setup.tile.${x.tile}` as Key) : x.tile ?? "?");
+  const shown = tiles.slice(0, 3).map(name).join(", ");
+  const more = tiles.length - 3;
+  return t(d.pages.length > 1 ? "panel.pick_holds_pages" : "panel.pick_holds", { list: more > 0 ? t("panel.pick_more", { list: shown, n: more }) : shown, pages: d.pages.length });
+}
+
+/**
+ * Which design a panel shows: its room's devices, one of the designs (each with its picture on this panel's glass and
+ * what it holds), a screen file (one kept from an assistant), or (`onPick`) devices the user picks for it in a new one.
+ * The dialog waits for the panel's own report and stays open with the reason where the panel did not take it.
+ */
+/** `onConnect`: open a screen file's Connect sheet (HA-145), also for one that no panel shows now. */
+export function ChangeDesign({ panel, designs, onClose, onPick, onConnect }: { panel: Panel; designs: Design[]; onClose: () => void; onPick?: () => void; onConnect?: (file: string) => void }) {
+  const { t, api, toast, hass, boards } = useApp();
+  const info = useDrawInfo(api);
   const title = t("panel.pick_title", { panel: panel.name });
   const [files, setFiles] = useState<ScreenFile[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [room, setRoom] = useState(panel.area_id ?? "");
   useEffect(() => { api.listScreens?.().then(setFiles).catch(() => {}); }, []);
-  const show = async (put: () => Promise<unknown>) => {
+  const areas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
+  const roomName = panel.area_id ? hass.areas?.[panel.area_id]?.name : undefined;
+  // The glass it draws on, else its board: a browser panel's stored size, a turned or overridden one.
+  const board = boardById(boards, panel.display?.w && panel.display.h ? boardOfPanel(panel, boards) : panel.board);
+  // Only a panel that is on can answer: one that is off gets the screen when it is back, without a wait that ends in "not confirmed".
+  const wait = panel.status === "online";
+  // A browser panel that is open nowhere has nobody to look at it: the dialog says so, offers to open it and stays.
+  const closed = !!panel.virtual && !reachable(panel);
+  const show = async (id: string, put: () => Promise<unknown>) => {
+    if (busy !== null) return;
+    setBusy(id);
+    setErr(null);
     try {
       await put();
-      onClose();
+      if (closed) setBusy(null);
+      else onClose();
     } catch (e: any) {
-      toast(t("common.error", { reason: e?.message ?? String(e) }));
+      if (e instanceof NoReport) {
+        toast(t("panel.pick_no_report", { panel: panel.name }));
+        onClose();
+      } else {
+        setErr(e?.message ?? String(e));
+        setBusy(null);
+      }
     }
   };
+  /** The room's devices; a panel without a room gets the one picked here first, on its device in Home Assistant. */
+  const showRoom = () => show("", async () => {
+    if (!panel.area_id && room && panel.device_id) await hass.callWS({ type: "config/device_registry/update", device_id: panel.device_id, area_id: room });
+    return api.unassign([panel.panel_id], wait);
+  });
   const design = panel.file ? null : panel.design_id ?? "";
+  const mark = (on: boolean, id: string) => <Icon name={busy === id ? "clock-outline" : on ? "check-circle" : "tablet-dashboard"} />;
   return (
     <Dialog title={title} onClose={onClose}>
-      <div class="findings" role="listbox" aria-label={title}>
-        {[{ id: "", name: t("panel.pick_room") }, ...designs].map((d) => (
-          <button class="finding" role="option" aria-selected={design === d.id} onClick={() => show(() => (d.id ? api.assign(d.id, [panel.panel_id]) : api.unassign([panel.panel_id])))}>
-            <Icon name={design === d.id ? "check-circle" : "tablet-dashboard"} />
-            <span>{d.name}</span>
+      <p class="muted" style={{ marginTop: 0 }}>{t("panel.pick_body", { panel: panel.name })}</p>
+      {closed && (
+        <div class="alert warn" role="status" style={{ marginBottom: 12, alignItems: "center" }}>
+          <Icon name="alert-circle-outline" />
+          <span class="grow">{t("panel.pick_closed", { panel: panel.name })}</span>
+          <a class="btn text" href={`?panel=${encodeURIComponent(panel.panel_id)}`} target="_blank" rel="noreferrer">{t("panel.open")}</a>
+        </div>
+      )}
+      {err && <div class="alert err" role="alert" style={{ marginBottom: 12 }}><Icon name="alert-circle-outline" /><span class="grow">{t("panel.pick_failed", { panel: panel.name, reason: err })}</span></div>}
+      <div class="findings" role="listbox" aria-label={title} aria-busy={busy !== null}>
+        {roomName || !panel.device_id ? (
+          <button class="finding" role="option" aria-selected={design === ""} onClick={showRoom}>
+            {mark(design === "", "")}
+            <span><span>{roomName ? t("panel.pick_room_named", { room: roomName }) : t("panel.pick_room")}</span>
+              <small class="fine" style={{ display: "block" }}>{t("panel.pick_room_hint")}</small></span>
+          </button>
+        ) : (
+          <div class="finding" role="option" aria-selected={design === ""}>
+            {mark(design === "", "")}
+            <span class="grow">
+              <span>{t("panel.pick_room")}</span>
+              <small class="fine" style={{ display: "block" }}>{t("panel.pick_room_none", { panel: panel.name })}</small>
+              <span class="row" style={{ gap: 8, marginTop: 6 }}>
+                <select aria-label={t("panels.room")} value={room} onChange={(e) => setRoom((e.target as HTMLSelectElement).value)}>
+                  <option value="">{t("board.room_none")}</option>
+                  {areas.map((a) => <option value={a.area_id}>{a.name}</option>)}
+                </select>
+                <button class="btn" disabled={!room || busy !== null} onClick={showRoom}>{t("panel.pick_room_show")}</button>
+              </span>
+            </span>
+          </div>
+        )}
+        {designs.map((d) => (
+          <button class="finding" role="option" aria-selected={design === d.id} onClick={() => show(d.id, () => api.assign(d.id, [panel.panel_id], wait))}>
+            {mark(design === d.id, d.id)}
+            <span class="grow"><span>{d.name}</span><small class="fine" style={{ display: "block" }}>{contents(d, t, hass)}</small></span>
+            {board && <span class="pthumb" aria-hidden="true"><RenderedThumb api={api} board={board} design={d} hass={hass} info={info} px={thumbScale(board, 96)} /></span>}
           </button>
         ))}
-        {files.map(({ file, origin }) => (
-          <button class="finding" role="option" aria-selected={panel.file === file} onClick={() => show(() => api.assignScreen!(file, [panel.panel_id]))}>
-            <Icon name={panel.file === file ? "check-circle" : "tablet-dashboard"} />
-            <span><span>{screenName(file)}</span><small class="fine" style={{ display: "block" }}>{t(FROM[origin])}</small></span>
-          </button>
-        ))}
+        {files.map(({ file, origin }) => {
+          const row = (
+            <button class="finding" role="option" aria-selected={panel.file === file} onClick={() => show(`file:${file}`, () => api.assignScreen!(file, [panel.panel_id], wait))}>
+              {mark(panel.file === file, `file:${file}`)}
+              <span class="grow"><span>{screenName(file)}</span><small class="fine" style={{ display: "block" }}>{t(FROM[origin])}</small></span>
+              {board && <span class="pthumb" aria-hidden="true"><FileThumb file={file} board={board} size={96} /></span>}
+            </button>
+          );
+          // A store design is mapped again on its own sheet (Re-map devices); any other file can be connected here.
+          return onConnect && origin !== "store" ? (
+            <div class="row" style={{ gap: 8 }}>{row}
+              <button class="btn text" aria-label={t("connect.open_file", { name: screenName(file) })} disabled={busy !== null} onClick={() => onConnect(file)}>{t("connect.open")}</button>
+            </div>
+          ) : row;
+        })}
         {onPick && (
           <button class="finding" role="option" aria-selected={false} onClick={onPick}>
             <Icon name="plus" />
-            <span><span>{t("panel.pick_devices")}</span><small class="fine" style={{ display: "block" }}>{t("panel.pick_devices_hint")}</small></span>
+            <span><span>{t("panel.pick_devices")}</span><small class="fine" style={{ display: "block" }}>{roomName ? t("panel.pick_devices_hint_named", { room: roomName }) : t("panel.pick_devices_hint")}</small></span>
           </button>
         )}
+      </div>
+    </Dialog>
+  );
+}
+
+/** Which panels show a screen file, from its card on Home. */
+export function ShowFileOnPanels({ file, panels, onPanels, onClose }: { file: string; panels: Panel[]; onPanels: (p: Panel[]) => void; onClose: () => void }) {
+  const { t, api, toast, hass } = useApp();
+  const lang = hass.locale?.language ?? hass.language;
+  const title = t("design.show_on_title", { name: screenName(file) });
+  return (
+    <Dialog title={title} onClose={onClose} footer={<button class="btn" onClick={onClose}>{t("common.close")}</button>}>
+      <div class="findings" role="listbox" aria-label={title} aria-multiselectable="true">
+        {panels.map((p) => (
+          <button class="finding" role="option" aria-selected={p.file === file} onClick={async () => {
+            try {
+              if (p.file === file) await api.unassign([p.panel_id]);
+              else onPanels(await api.assignScreen!(file, [p.panel_id]));
+              onPanels(await api.listPanels());
+            } catch (e: any) {
+              toast(t("common.error", { reason: e?.message ?? String(e) }));
+            }
+          }}>
+            <Icon name={p.file === file ? "check-circle" : "tablet-dashboard"} />
+            <span><span>{p.name}</span><small class="fine" style={{ display: "block" }}>{statusLine(p, t, lang)}</small></span>
+          </button>
+        ))}
       </div>
     </Dialog>
   );

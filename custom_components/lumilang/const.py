@@ -55,6 +55,7 @@ CONF_TRANSPORT: Final = "transport"
 CONF_BROKER: Final = "broker"
 CONF_TLS: Final = "tls"
 CONF_ANNOUNCE: Final = "announce"
+CONF_ASK_SIZE: Final = "ask_size"  # a browser panel added and not yet asked how big its screen is (HA-154)
 # The ident ids (display-fleet DEV-35) heard announcing on this entry's namespace: one is a board that can move.
 CONF_IDENTS: Final = "idents"
 IDENT_ID: Final = re.compile(r"[0-9a-f]{32}")
@@ -95,6 +96,8 @@ CONF_CLOUD: Final = "cloud_url"  # the cloud an assistant link goes through (HA-
 DEFAULT_CLOUD_URL: Final = "https://lumilang.ai"
 
 EVENT_EMIT: Final = "lumilang_emit"
+# A tap on a screen an assistant or the website drew that the person has not confirmed: their automations don't hear it.
+EVENT_ASSISTANT_EMIT: Final = "lumilang_assistant_emit"
 EVENT_ALERT_ENDED: Final = "lumilang_alert_ended"  # reason: ok, button2, timeout, replaced (alerts.py)
 # An alert's layer id, its nodes' id prefix, and the state key that shows it (alerts.py).
 ALERT_LAYER: Final = "df_alert"

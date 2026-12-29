@@ -1,6 +1,6 @@
 """The panel's screen from Home Assistant: its timers, on and off, and presence sensors that keep it lit. @req HA-131
 
-The firmware's `DISPLAY` control verb (lumilang-firmware-next UI-13) does the work: `ON <s>` lights the screen and
+The firmware's `DISPLAY` control verb (lumilang-firmware UI-13) does the work: `ON <s>` lights the screen and
 holds it lit that long, `OFF` darkens it until a touch, key or the panel's own sensor wakes it, `TIMEOUT <dim> <off>`
 sets its timers. A panel says it takes the verb by carrying `timeouts` in its health; one that does not is offered
 none of this.

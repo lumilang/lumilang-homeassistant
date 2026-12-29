@@ -117,6 +117,7 @@ MAPPING = {
     "shade": ("state-cover-active-color",),
 }
 TINTED = ("accent", "ok", "warn", "danger", "light", "heat", "cool", "water", "shade")
+_CHOICE = re.compile(r"(?<![=!]=)(?<![=!]= )'([a-z][a-z0-9-]*)'(?!\s*[=!]=)")  # a word a string chooses, not compares
 TINT_OPACITY = 20  # HA's icon circle: the mark at 20 % over the card
 _DEPTH = 8
 _VAR = re.compile(r"var\(\s*--([\w-]+)\s*(?:,\s*(.+))?\)", re.S)
@@ -280,16 +281,42 @@ def _wcag(a: str, b: str) -> float:
 _FLOORS = {"muted": ("surface-1", 60, 4.5), **{t: ("bg", 45, 3.0) for t in TINTED if t != "accent"}}
 
 
-def _legible(c: dict[str, str]) -> dict[str, str]:
-    """`c` with each colour of _FLOORS mixed toward `fg`, in twentieths, until it holds its floor on its ground."""
+MARK_CONTRAST = 1.6  # a coloured mark on a card: Home Assistant's own amber on white; the words beside it say the state
+
+
+def _legible(c: dict[str, str], marks: bool = False) -> dict[str, str]:
+    """`c` with each colour of _FLOORS mixed toward `fg`, in twentieths, until it holds its floor on its ground.
+    `marks`: what a card fills and draws with, in the theme's own colours where Home Assistant's cards wear them."""
     out = dict(c)
     for token, (ground, lc, ratio) in _FLOORS.items():
+        if marks and token != "muted":
+            lc, ratio = 0, MARK_CONTRAST
         base = out[token]
         for k in range(21):
             out[token] = _mix(c["fg"], base, k / 20)
             if abs(_apca(out[token], c[ground])) >= lc and _wcag(out[token], c[ground]) >= ratio:
                 break
     return out
+
+
+KEY_CONTRAST = 1.35  # a key against its card, at least; many themes leave less between their surfaces
+
+
+def keyed(msg: dict[str, Any]) -> dict[str, Any]:
+    """`msg` with keys that stand out from the card and whose text reads: the theme's own `surface-2` where it does
+    both, else the card's colour moved toward the text's, as little as it takes."""
+    c = msg["colors"]
+    ground, fg, key = c["surface-1"], c["fg"], c["surface-2"]
+    text = min(4.5, _wcag(fg, ground) * 0.75)  # a theme whose text is faint on its card cannot do better on a key
+    if _wcag(key, ground) < KEY_CONTRAST or _wcag(fg, key) < text:
+        steps = (_mix(fg, ground, k / 40) for k in range(1, 20))
+        key = next((v for v in steps if _wcag(v, ground) >= KEY_CONTRAST), key)
+    return {**msg, "card": True, "colors": {**c, "surface-2": key, "on-accent": on(msg["seed"])}}
+
+
+def on(ground: str) -> str:
+    """The text colour on `ground`: white as Home Assistant's, or dark where white would not read."""
+    return "#ffffff" if _wcag("#ffffff", ground) >= 3 else "#141414"
 
 
 def palette(look: str, msg: dict[str, Any] | None) -> dict[str, Any]:
@@ -306,7 +333,7 @@ def palette(look: str, msg: dict[str, Any] | None) -> dict[str, Any]:
         return {f"{t}_tint": {"background-color": t, "background-opacity": TINT_OPACITY} for t in TINTED}
     c = msg["colors"]
     surface_3 = _mix(c["fg"], c["surface-2"], 0.06)
-    out = _legible({**c, "accent": msg["seed"], "on-accent": "#ffffff", "surface-3": surface_3})
+    out = _legible({"on-accent": "#ffffff", **c, "accent": msg["seed"], "surface-3": surface_3}, bool(msg.get("card")))
     return {**out, **{f"{t}_tint": _mix(out[t], c["surface-1"], TINT_OPACITY / 100) for t in TINTED}}
 
 
@@ -317,11 +344,18 @@ _HAIRLINE = {name: {"border-width": 1, "border-color": "outline"} for name in ("
 def apply(doc: dict[str, Any], look: str, msg: dict[str, Any] | None = None) -> dict[str, Any]:
     """The document in `look`; `msg` puts its colours in as hex, for a panel that cannot take the message."""
     colours = palette(look, msg)
+    words = palette(look, {**msg, "card": False}) if msg and msg.get("card") else colours  # a text holds its floor
     classes = doc.get("classes") or {}
     if look in HA_LOOKS:
         for name, extra in _HAIRLINE.items():
             if name in classes:
                 classes[name] = {**classes[name], **extra}
+
+    def named(x: str, colours: dict[str, Any]) -> Any:
+        """A token's colour; in a choice, each token it names ("{on == 1 ? 'accent' : 'fg'}"), a tint left alone."""
+        if not x.startswith("{"):
+            return colours.get(x, x)
+        return _CHOICE.sub(lambda m: f"'{c}'" if isinstance(c := colours.get(m[1]), str) else m[0], x)
 
     def walk(v: Any) -> Any:
         if isinstance(v, list):
@@ -331,9 +365,8 @@ def apply(doc: dict[str, Any], look: str, msg: dict[str, Any] | None = None) -> 
         out: dict[str, Any] = {}
         for k, x in v.items():
             # `tone`: a library tile's colour parameter (FMT-5), a token like any colour key.
-            got = (
-                colours.get(x, x) if (k.endswith("color") or k in ("tint", "tone")) and isinstance(x, str) else walk(x)
-            )
+            coloured = (k.endswith("color") or k in ("tint", "tone")) and isinstance(x, str)
+            got = named(x, words if k == "color" else colours) if coloured else walk(x)
             if isinstance(got, dict) and isinstance(x, str):
                 out.update(got if k == "background-color" else {k: x})  # a tint: the mark, faded
             else:

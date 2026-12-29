@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { REMEMBERED } from "../route";
 import { useSubscription } from "../util";
-import type { Design, Panel } from "../api/types";
+import type { ConnectSource, Design, FoundPanel, Panel, ScreenFile } from "../api/types";
 import { useApp } from "../context";
 import { thumbBox, thumbScale } from "../editor/Glass";
 import { isPaper } from "../editor/paper";
@@ -17,9 +17,14 @@ import { AI } from "../setup/featured";
 import { designOf, styleFor, type Choice, type Start } from "../setup/model";
 import { aiKey } from "../editor/Editor";
 import { BoardPicker } from "./BoardPicker";
+import { contentsName, freeName } from "../model/names";
+import { ScreenCard } from "./ScreenCards";
 import { InstallDialog } from "./InstallDialog";
-import { ChangeDesign, PanelRow, ShowOnPanels } from "./PanelRow";
+import { ChangeDesign, PanelRow, ShowFileOnPanels, ShowOnPanels } from "./PanelRow";
+import { AddDialog, PendingRow, pending } from "./Panels";
 import { CopyLayoutDialog, ImportDialog, exportDesign } from "./DesignFiles";
+import { ConnectSheet } from "./ConnectSheet";
+import { useScreenEditor } from "./ScreenEdit";
 import { HomeUpdates } from "../store/HomeUpdates";
 
 /** What a design's layout depends on: its tiles, board, and the states of its entities (not the whole house). */
@@ -50,7 +55,9 @@ export function Home() {
   const info = useDrawInfo(api);
   const [designs, setDesigns] = useState<Design[] | null>(null);
   const [panels, setPanels] = useState<Panel[]>([]);
-  const [waiting, setWaiting] = useState(0);
+  // Panels that wait to be added: listed with the added ones, as the Panels page lists them.
+  const [waiting, setWaiting] = useState<FoundPanel[]>([]);
+  const [adding, setAdding] = useState<FoundPanel | null>(null);
   // Pinned store screens with a newer version: a row each with its chip, and a count on the Store button (HA-76).
   const [updates, setUpdates] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -61,10 +68,18 @@ export function Home() {
   const [change, setChange] = useState<Panel | null>(null);
   const [del, setDel] = useState<Design | null>(null);
   const [importing, setImporting] = useState(false);
+  const [connecting, setConnecting] = useState<ConnectSource | null | undefined>(undefined);
   const [copyInto, setCopyInto] = useState<Design | null>(null);
+  // Screens kept from an assistant, installed or written by hand: listed with the displays, so a save has a place to land.
+  const [files, setFiles] = useState<ScreenFile[]>([]);
+  const [showFile, setShowFile] = useState<string | null>(null);
   const [showOn, setShowOn] = useState<Design | null>(null);
+  const [revision, setRevision] = useState(0); // a saved screen's card is drawn again
 
-  const load = () => api.listDesigns().then(setDesigns).catch((e) => setError(e?.message ?? String(e)));
+  const editor = useScreenEditor(panels, () => { setRevision((n) => n + 1); loadFiles(); });
+  const loadFiles = () => api.listScreens?.().then(setFiles).catch(() => {});
+  useEffect(() => void loadFiles(), [api]);
+  const load = () => { loadFiles(); return api.listDesigns().then(setDesigns).catch((e) => setError(e?.message ?? String(e))); };
   useSubscription(() => api.subscribeDesigns(setDesigns), load, [api]);
   // The first open makes the first display (HA-55); the list shows once that is answered, so the empty state never
   // flashes before it. A release without `seed` lists as it is.
@@ -73,7 +88,7 @@ export function Home() {
   useEffect(() => { api.seed?.(styleFor(hass)).catch(() => null).finally(() => setSeeded(true)); }, [api]);
   useSubscription(() => api.subscribeFleet((f) => {
     setPanels(f.panels);
-    setWaiting(f.found.filter((x) => x.state === "waiting" && x.heard && !x.ignored).length);
+    setWaiting(pending(f.found));
   }), () => api.listPanels().then(setPanels).catch(() => {}), [api]);
   const fail = (e: any) => toast(t("common.error", { reason: e?.message ?? String(e) }));
   let remembered: string | null = null;
@@ -81,7 +96,8 @@ export function Home() {
 
   /** The design as the setup chose it: created, then saved with its choices, and opened. */
   const finish = async (c: Choice) => {
-    const d = await api.createDesign({ name: c.name, board: c.board, area_id: c.area_id });
+    const named = setup?.auto ? contentsName(t, c.picked) : "";
+    const d = await api.createDesign({ name: named ? freeName(named, designs!.map((x) => x.name)) : c.name, board: c.board, area_id: c.area_id });
     // The name as stored (a taken one numbered, HA-56): the save after it must not ask for the asked one again.
     const chosen = designOf({ ...c, name: d.name }, d, hass, boardById(boards, c.board));
     // Created already: a save that fails opens it as created, and says so, rather than offer to create it twice.
@@ -102,9 +118,7 @@ export function Home() {
   }
   if (!designs || !seeded) return <div class="pad muted" aria-busy="true">{t("common.loading")}</div>;
 
-  const firstRun = designs.length === 0 && panels.length === 0;
-  // A panel showing a display is on that display's card; the rest are listed apart (HA-55).
-  const unshown = panels.filter((p) => !designs.some((d) => d.id === p.design_id || d.panels.includes(p.panel_id)));
+  const firstRun = designs.length === 0 && files.length === 0 && panels.length === 0 && waiting.length === 0;
   return (
     <div class="pad">
       {api.kind === "mock" && <div class="alert" style={{ marginBottom: 16 }}><Icon name="information-outline" />{t("home.mock")}</div>}
@@ -113,13 +127,6 @@ export function Home() {
           <Icon name="tablet-dashboard" />
           <span class="grow">{t("home.remembered", { id: remembered })}</span>
           <a class="btn text" href={`?panel=${encodeURIComponent(remembered)}`}>{t("home.remembered_open")}</a>
-        </div>
-      )}
-      {waiting > 0 && (
-        <div class="alert warn" role="status" style={{ marginBottom: 16, alignItems: "center" }}>
-          <Icon name="tablet-dashboard" />
-          <span class="grow">{t("home.waiting", { n: waiting })}</span>
-          <button class="btn text" onClick={() => navigate("/panels")}>{t("home.waiting_review")}</button>
         </div>
       )}
       {firstRun ? (
@@ -144,6 +151,7 @@ export function Home() {
             {api.linkStatus && <button class="btn text" onClick={() => navigate("/ai")} title={t("cai.card")}><Icon name="robot-outline" />{t("cai.page")}</button>}
             {api.storeList && <button class="btn text" onClick={() => navigate("/store")} title={t("home.store.title")}><Icon name="cart-outline" />{t("home.store")}{updates > 0 && <span class="chip info">{updates}</span>}</button>}
             {api.importDesign && <button class="btn text" onClick={() => setImporting(true)}><Icon name="upload" />{t("design.import")}</button>}
+            {api.connectCheck && <button class="btn text" onClick={() => setConnecting(null)}><Icon name="link-variant" />{t("connect.paste_open")}</button>}
             <button class="btn" onClick={() => setPicker({})}><Icon name="plus" />{t("home.new")}</button>
           </div>
           <HomeUpdates panels={panels} onCount={setUpdates} />
@@ -154,27 +162,39 @@ export function Home() {
                 onExport={api.exportDesign ? () => exportDesign(api, d, t, toast) : undefined}
                 onCopyLayout={api.copyLayout ? () => setCopyInto(d) : undefined} />
             ))}
+            {files.map((f) => (
+              <ScreenCard key={`${f.file} ${revision}`} screen={f} panels={panels} info={info}
+                onEdit={editor.canEdit(f.file, files) ? () => editor.edit(f.file) : undefined}
+                onShowOn={panels.length && api.assignScreen ? () => setShowFile(f.file) : undefined}
+                onConnect={api.connectCheck && f.origin !== "store" ? () => setConnecting({ file: f.file, ...(panels.find((p) => p.file === f.file) ? { panel_id: panels.find((p) => p.file === f.file)!.panel_id } : {}) }) : undefined} />
+            ))}
           </div>
           <div class="row sect-head">
-            <h2 class="sect grow" style={{ margin: 0 }}>{t("home.unshown")}</h2>
+            <h2 class="sect grow" style={{ margin: 0 }}>{t("home.panels")}</h2>
             <a class="btn text" href="?device">{t("home.this_browser")}</a>
             <button class="btn text" onClick={() => setInstall(true)}><Icon name="usb" />{t("home.install")}</button>
             <button class="btn text" onClick={() => navigate("/panels")}><Icon name="tablet-dashboard" />{t("home.manage_panels")}</button>
           </div>
           <div class="card plist">
-            {unshown.length === 0 && <div class="empty-p">{panels.length ? t("home.all_shown") : t("home.no_panels")}</div>}
-            {unshown.map((p) => <PanelRow p={p} designs={designs} onChange={() => setChange(p)} />)}
+            {panels.length + waiting.length === 0 && <div class="empty-p">{t("home.no_panels")}</div>}
+            {waiting.map((f) => <PendingRow f={f} onAdd={() => setAdding(f)} />)}
+            {panels.map((p) => <PanelRow p={p} designs={designs} onChange={() => setChange(p)} onEdit={editor.canEdit(p.file, files) ? () => editor.edit(p.file!) : undefined} onConnect={api.connectCheck ? () => setConnecting({ panel_id: p.panel_id }) : undefined} />)}
           </div>
         </>
       )}
       {picker && <BoardPicker initial={Object.keys(picker).length ? picker : undefined} panels={panels} designs={designs} taken={designs.map((d) => d.name)} onClose={() => setPicker(null)} onNext={(s) => { setPicker(null); setSetup(s); }} />}
       {setup && <Setup start={setup} onClose={() => setSetup(null)} onBack={(s) => { setSetup(null); setPicker(s); }} onDone={finish} />}
       {install && <InstallDialog onClose={() => setInstall(false)} />}
-      {importing && <ImportDialog onClose={() => setImporting(false)} onDone={(d) => { setImporting(false); toast(t("design.imported", { name: d.name }), { label: t("design.open"), run: () => navigate(`/design/${d.id}`) }); }} />}
+      {adding && <AddDialog f={adding} onClose={() => setAdding(null)} />}
+      {importing && <ImportDialog onClose={() => setImporting(false)} onScreen={(document) => { setImporting(false); setConnecting({ document }); }} onDone={(d) => { setImporting(false); toast(t("design.imported", { name: d.name }), { label: t("design.open"), run: () => navigate(`/design/${d.id}`) }); }} />}
+      {connecting !== undefined && <ConnectSheet source={connecting} panels={panels} onClose={() => setConnecting(undefined)} onDone={load} />}
+      {editor.sheet}
       {copyInto && <CopyLayoutDialog design={copyInto} designs={designs} onClose={() => setCopyInto(null)} />}
       {showOn && <ShowOnPanels design={showOn} panels={panels} onClose={() => setShowOn(null)} />}
-      {change && <ChangeDesign panel={change} designs={designs} onClose={() => setChange(null)}
-        onPick={() => { setChange(null); setPicker({ panel_id: change.panel_id, area_id: change.area_id ?? null }); }} />}
+      {showFile && <ShowFileOnPanels file={showFile} panels={panels} onPanels={setPanels} onClose={() => setShowFile(null)} />}
+      {change && <ChangeDesign panel={panels.find((p) => p.panel_id === change.panel_id) ?? change} designs={designs} onClose={() => setChange(null)}
+        onPick={() => { setChange(null); setPicker({ panel_id: change.panel_id, area_id: change.area_id ?? null }); }}
+        onConnect={api.connectCheck ? (file) => { setChange(null); setConnecting({ file, panel_id: change.panel_id }); } : undefined} />}
       {del && (
         <Dialog title={t("design.delete_title", { name: del.name })} onClose={() => setDel(null)} footer={<>
           <button class="btn text" onClick={() => setDel(null)}>{t("common.cancel")}</button>
@@ -191,7 +211,8 @@ function DesignCard({ design: d, info, panels, onInstall, onShowOn, onDelete, on
   design: Design; info: CompilerInfo | null | undefined; panels: Panel[]; onInstall: () => void; onShowOn?: () => void; onDelete: () => void; onDuplicate: () => void; onExport?: () => void; onCopyLayout?: () => void;
 }) {
   const { t, hass, boards, navigate } = useApp();
-  const mine = panels.filter((p) => p.design_id === d.id || d.panels.includes(p.panel_id));
+  // What each panel shows now, from the live panel list: the design's own list lags after a panel is moved off it.
+  const mine = panels.filter((p) => p.design_id === d.id);
   const b = boardById(boards, d.board);
   const key = drawKey(d, hass);
   // A panel on another board shows the design reflowed: say so when that splits it into pages.

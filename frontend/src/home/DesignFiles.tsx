@@ -40,7 +40,16 @@ export async function exportDesign(api: Api, d: Design, t: T, toast: (m: string)
 }
 
 /** Pick a screen file, name the display it becomes, import; the reason stays in the dialog when it is refused. */
-export function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (d: Design) => void }) {
+/** Whether a file holds a LumiLang screen (`.lumi.json`, `.lumi.xml`, or one by another name), not a display's YAML. */
+export function isScreen(name: string, text: string): boolean {
+  if (/\.lumi\.(json|xml)$/i.test(name) || text.trimStart().startsWith("<")) return true;
+  try {
+    const d = JSON.parse(text);
+    return !!d && typeof d === "object" && ("lumilang" in d || "root" in d);
+  } catch { return false; }
+}
+
+export function ImportDialog({ onClose, onDone, onScreen }: { onClose: () => void; onDone: (d: Design) => void; onScreen?: (text: string) => void }) {
   const { api, t } = useApp();
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");
@@ -58,6 +67,8 @@ export function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone:
     setErr(null);
     try {
       const text = await file.text();
+      // A screen made elsewhere is no display file: it goes on to Connect a screen, the one way in for it.
+      if (onScreen && isScreen(file.name, text)) { onScreen(text); return; }
       onDone(await api.importDesign!(name.trim() || nameOfFile(file.name), text));
     } catch (e: any) {
       setErr(t("design.import_failed", { file: file.name, reason: e?.message ?? String(e) }));
@@ -74,10 +85,10 @@ export function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone:
       <p style={{ marginTop: 0 }}>{t("design.import_body")}</p>
       <div class="fld">
         <label for="df-imp-file">{t("design.import_file")}</label>
-        <input id="df-imp-file" type="file" accept=".yaml,.yml,.json,application/yaml,text/yaml,application/json"
+        <input id="df-imp-file" type="file" accept=".yaml,.yml,.json,.xml,application/yaml,text/yaml,application/json,text/xml"
           onChange={(e) => pick((e.target as HTMLInputElement).files?.[0] ?? null)} />
       </div>
-      {file && (
+      {file && !/\.lumi\.(json|xml)$/i.test(file.name) && (
         <div class="fld">
           <label for="df-imp-name">{t("design.import_name")}</label>
           <input id="df-imp-name" value={name} maxLength={60} onInput={(e) => setName((e.target as HTMLInputElement).value)} />

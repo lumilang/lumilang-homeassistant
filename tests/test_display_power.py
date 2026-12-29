@@ -14,10 +14,10 @@ from custom_components.lumilang.const import CONF_WAKE_DELAY, CONF_WAKE_SENSORS
 
 from .conftest import fire, published
 
-DISPLAY = "sensor.kitchen_panel_display"
+STATE = "sensor.kitchen_panel_screen_state"
 DIM = "number.kitchen_panel_dim_after"
 OFF = "number.kitchen_panel_off_after"
-SCREEN = "switch.kitchen_panel_display"
+SCREEN = "switch.kitchen_panel_screen_on"
 PRESENCE = "switch.kitchen_panel_wake_on_presence"
 OLD_HEALTH = {"version": "0.1.2", "up_ms": 5000, "present": "dim", "present_s": 4}  # released firmware: no DISPLAY
 NEW_HEALTH = {**OLD_HEALTH, "present": "active", "timeouts": [60, 180, 0]}
@@ -55,15 +55,14 @@ async def _answered(hass, mqtt_mock, call) -> None:
 
 async def test_released_firmware_gets_the_state_and_nothing_it_cannot_do(hass, mqtt_mock, panel_entry):
     await _health(hass, OLD_HEALTH)
-    assert hass.states.get(DISPLAY).state == "dimmed"
+    assert hass.states.get(STATE).state == "dimmed"
     for entity_id in (DIM, OFF, SCREEN, PRESENCE):
         assert hass.states.get(entity_id) is None, entity_id
-    assert "wake" not in (await hass.config_entries.options.async_init(panel_entry.entry_id))["menu_options"]
 
 
 async def test_a_panel_that_takes_display_gets_timers_and_a_switch(hass, mqtt_mock, panel_entry):
     await _health(hass, NEW_HEALTH)
-    assert hass.states.get(DISPLAY).state == "on"
+    assert hass.states.get(STATE).state == "on"
     assert hass.states.get(DIM).state == "1.0" and hass.states.get(OFF).state == "3.0"
     assert hass.states.get(SCREEN).state == "on" and hass.states.get(PRESENCE).state == "on"
     await _answered(
@@ -124,16 +123,18 @@ async def test_the_switch_pauses_presence_and_a_dead_sensor_holds_nothing(hass, 
     assert _lines(mqtt_mock) == [f"DISPLAY ON {wake.HOLD}"]  # someone is still there: held at once
 
 
-async def test_the_options_offer_motion_occupancy_and_presence_sensors(hass, mqtt_mock, panel_entry):
-    await _health(hass, NEW_HEALTH)
-    menu = await hass.config_entries.options.async_init(panel_entry.entry_id)
-    assert "wake" in menu["menu_options"]
-    form = await hass.config_entries.options.async_configure(menu["flow_id"], {"next_step_id": "wake"})
-    assert form["step_id"] == "wake"
-    done = await hass.config_entries.options.async_configure(
-        form["flow_id"], {CONF_WAKE_SENSORS: ["binary_sensor.hall"], CONF_WAKE_DELAY: 1.5}
-    )
+async def test_the_panel_page_keeps_the_sensors_and_the_off_delay(hass, mqtt_mock, panel_entry, panel_ws):
+    ids = {"panel_id": "disp-b2"}
+    await _health(hass, OLD_HEALTH)
+    assert (await panel_ws("panels/wake", **ids))["result"]["supported"] is False
+    fire(hass, "up/health", NEW_HEALTH)  # live: a broker sends the retained copy once
+    await hass.async_block_till_done()
+    assert (await panel_ws("panels/wake", **ids))["result"] == {"supported": True, "sensors": [], "delay": 2}
+    kept = {"sensors": ["binary_sensor.hall"], "delay": 1.5}
+    assert (await panel_ws("panels/set_wake", **ids, **kept))["success"]
     assert (
         panel_entry.options[CONF_WAKE_SENSORS] == ["binary_sensor.hall"] and panel_entry.options[CONF_WAKE_DELAY] == 1.5
     )
-    assert done["type"] == "create_entry"
+    assert (await panel_ws("panels/wake", **ids))["result"] == {"supported": True, **kept}
+    assert not (await panel_ws("panels/set_wake", **ids, sensors=["light.hall"], delay=2))["success"]
+    assert not (await panel_ws("panels/set_wake", **ids, sensors=[], delay=61))["success"]

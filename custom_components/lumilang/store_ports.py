@@ -26,6 +26,7 @@ MAX_CANDIDATES = 8
 KEY = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 DOMAIN_RE = re.compile(r"^(\*|[a-z_]{1,40})$")
 SERVICE = re.compile(r"^[a-z_]+\.[a-z_]+$")
+CONTROL = re.compile(r"^[a-z_]{1,40}$")
 AS = ("number", "string", "bool", "auto")
 # A port of one of these is never bound by itself (HA-30): it may only be chosen by hand.
 SAFETY_DOMAINS = (*SAFETY, "cover")
@@ -38,6 +39,10 @@ class PortsError(Exception):
     def __init__(self, code: str, path: str = "") -> None:
         super().__init__(f"{code}: {path}" if path else code)
         self.code, self.path = code, path
+
+
+def _number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
 def _str(v: Any, cap: int) -> str | None:
@@ -79,10 +84,22 @@ def parse_bindings_file(raw: Any) -> list[dict[str, Any]]:
             if p["as"] not in AS:
                 raise PortsError("bad_bindings", f"{at}/as")
             port["as"] = p["as"]
+        if p.get("range") is not None:  # the screen's own scale for the value (R77)
+            span = p["range"]
+            if not (isinstance(span, list) and len(span) == 2 and all(_number(x) for x in span) and span[0] != span[1]):
+                raise PortsError("bad_bindings", f"{at}/range")
+            port["range"] = [float(x) for x in span]
         if direction == "out":
-            if not isinstance(p.get("service"), str) or not SERVICE.match(p["service"]):
+            if p.get("control") is not None:  # the kind of control a connected button wants: `toggle`, `brightness`
+                if not isinstance(p["control"], str) or not CONTROL.match(p["control"]):
+                    raise PortsError("bad_bindings", f"{at}/control")
+                port["control"] = p["control"]
+            elif not isinstance(p.get("service"), str) or not SERVICE.match(p["service"]):
                 raise PortsError("bad_bindings", f"{at}/service")
-            port["service"] = p["service"]
+            if p.get("service") is not None:
+                if not isinstance(p["service"], str) or not SERVICE.match(p["service"]):
+                    raise PortsError("bad_bindings", f"{at}/service")
+                port["service"] = p["service"]
             port["required"] = False  # an output is installed unbound this round (PLAN §5.5)
         seen.add(p["key"])
         out.append(port)
@@ -295,12 +312,14 @@ def sidecar_bindings(
 
 
 def unmapped_state(sidecar: dict[str, Any], document: dict[str, Any]) -> dict[str, None]:
-    """What a panel is sent for the inputs of an installed store design that follow no entity: null, not the sample
-    its sidecar holds, and not nothing, for a panel keeps what it was last sent for a key left out."""  # @req HA-76
+    """What a panel is sent for the inputs of an installed store design or a connected screen that follow no entity:
+    null, not the sample its sidecar holds, and not nothing, for a panel keeps what it was last sent for a key left
+    out."""  # @req HA-76 @req HA-145
     ports = (sidecar.get("store") or {}).get("ports") or []
     keys = {port["key"] for port in ports if port["direction"] == "in"}
     if len(ports) == MAX_PORTS:  # a pin lists no more: the design may read others
         keys |= state_keys(document)
+    keys |= set((sidecar.get("connect") or {}).get("inputs") or [])
     return missing_inputs(document, keys, sidecar.get("bindings") or {})
 
 
@@ -310,7 +329,19 @@ def missing_inputs(document: dict[str, Any], keys: set[str], bindings: dict[str,
     return dict.fromkeys(sorted(keys - set(bindings) - {PAGE_KEY} - panel_only_keys(document)))
 
 
-PORT_FIELDS = ("key", "direction", "domain", "required", "device_class", "unit", "attribute", "as", "service")
+PORT_FIELDS = (
+    "key",
+    "direction",
+    "domain",
+    "required",
+    "device_class",
+    "unit",
+    "attribute",
+    "as",
+    "service",
+    "range",
+    "control",
+)
 
 
 def port_snapshot(ports: list[dict[str, Any]]) -> list[dict[str, Any]]:

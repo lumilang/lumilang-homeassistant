@@ -69,6 +69,8 @@ STORE_PIN = vol.Schema(
                     vol.Optional("attribute"): str,
                     vol.Optional("as"): str,
                     vol.Optional("service"): str,
+                    vol.Optional("range"): [vol.Coerce(float)],
+                    vol.Optional("control"): str,
                 }
             ],
             vol.Length(max=64),
@@ -93,9 +95,29 @@ CLAIM_PIN = vol.Schema(
     }
 )
 
+# A screen connected in Home Assistant (R77): the buttons the person allowed, each verb with its control, the device it
+# was allowed with, and how the screen's value meets the entity's. No other verb runs a control.
+CONNECT_PIN = vol.Schema(
+    {
+        vol.Required("at"): str,
+        # The values the screen needs: one that follows no device goes to a panel as missing, never as its sample.
+        vol.Optional("inputs", default=[]): [str],
+        vol.Optional("controls", default={}): {
+            str: {
+                vol.Required("control"): str,
+                vol.Required("device"): AGREED,
+                vol.Optional("scale"): vol.All([vol.Coerce(float)], vol.Length(min=4, max=4)),
+                vol.Optional("step"): vol.All(vol.Coerce(float), vol.Range(min=0, min_included=False)),
+                vol.Optional("unit"): str,
+            }
+        },
+    }
+)
+
 SIDECAR_SCHEMA = vol.Schema(
     {
         vol.Optional("store"): STORE_PIN,
+        vol.Optional("connect"): CONNECT_PIN,
         vol.Optional("claim"): CLAIM_PIN,
         vol.Optional("bindings", default={}): BINDINGS_SCHEMA,
         vol.Optional("actions", default={}): vol.All(dict, checked),

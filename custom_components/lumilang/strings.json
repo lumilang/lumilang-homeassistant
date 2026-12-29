@@ -133,17 +133,9 @@
     "step": {
       "init": {
         "title": "Panel",
+        "description": "Brightness, rotation, name and room are on [this panel's device page]({device}). Its model, its look and what it shows are [on its page in Displays]({panel}). What every panel shares is in [Displays → Settings]({settings}).",
         "menu_options": {
-          "screen": "Screen",
-          "display": "Panel model and look",
-          "ai": "Design with Assist (every panel)",
-          "store": "Read a store (every panel)",
-          "setup_data": "Delete what this Home Assistant sent",
-          "cloud": "Connect your own AI (every panel)",
-          "studio": "LumiLang studio (every panel)",
-          "identity": "Assistant identity (every panel)",
-          "ask": "Ask every time (every panel)",
-          "wake": "Screen energy saving and wake"
+          "screen": "Screen"
         }
       },
       "screen": {
@@ -169,131 +161,10 @@
           "title": "Shown at the top; leave empty for none.",
           "entity": "One entity to show."
         }
-      },
-      "display": {
-        "title": "Panel model and look",
-        "description": "Screens are laid out for {w}×{h} px at {dpi} dpi ({shape}).",
-        "data": {
-          "board": "Panel model",
-          "theme": "Look",
-          "look": "Widget style",
-          "seed": "Seed colour",
-          "optimise": "Optimise documents"
-        },
-        "data_description": {
-          "board": "Auto uses what the panel announces, else its model.",
-          "theme": "Follow Home Assistant's theme (its default dark theme first) and its changes, HA's built-in colours, the panel's own theme, or the panel's colours from one seed colour. The panel keeps every colour readable on its glass and follows its night mode.",
-          "look": "How every tile, sheet and alert is drawn: Standard, Material (tonal, rounded) or Glass (frosted cards over a soft backdrop). Material and Glass derive the colours of the look above in their own direction. A design that sets its own widget style keeps it.",
-          "seed": "The colour the panel derives its theme from, with the look \"Seed colour\".",
-          "optimise": "Send each screen through the document optimiser: the panel draws it identically from less memory. Turn off to send documents exactly as written (Diagnostics shows the bytes saved)."
-        }
-      },
-      "custom": {
-        "title": "Custom panel size",
-        "data": {
-          "w": "Width (px)",
-          "h": "Height (px)",
-          "dpi": "Dots per inch",
-          "shape": "Shape",
-          "nodes": "Widget budget"
-        },
-        "data_description": {
-          "nodes": "The most widgets one page may build; about 100 on an ESP32-C3, 200 with PSRAM.",
-          "w": "The screen's width in pixels.",
-          "h": "The screen's height in pixels.",
-          "dpi": "Pixels per inch of the screen; sets how big text and tiles are drawn.",
-          "shape": "A rectangular or round screen."
-        }
-      },
-      "ai": {
-        "title": "Design with Assist (every panel)",
-        "description": "Any Assist conversation agent with the LumiLang API enabled can design screens for your panels. This setting is shared by every panel. Without a LumiLang MCP server, designs are checked here but not rendered. Conversation agents with LumiLang turned on: {agents}. Turn it on in the agent's options, under Control Home Assistant.",
-        "data": {
-          "lumilang_mcp_url": "LumiLang MCP server"
-        },
-        "data_description": {
-          "lumilang_mcp_url": "Its address without an account, e.g. {example_url}; it checks designs fully and renders them."
-        }
-      },
-      "setup_data": {
-        "title": "Board identification records",
-        "description": "Identifying a board records the setup at the identification service for 90 days. This Home Assistant has {sent} such records; {undeleted} more wait to be deleted until the service answers. This is for this whole Home Assistant, not one panel.",
-        "data": {
-          "delete": "Delete what this Home Assistant sent"
-        },
-        "data_description": {
-          "delete": "Asks the identification service to delete every record this Home Assistant sent."
-        }
-      },
-      "setup_data_deleted": {
-        "title": "Records deleted",
-        "description": "{result}"
-      },
-      "store": {
-        "title": "Read a store (every panel)",
-        "description": "The setup's design cards can come from a LumiLang store you run, for example one on your Tailscale network. Leave it empty to keep the designs that ship with the integration. The store is only read: no entity, state or inventory is sent to it.",
-        "data": {
-          "store_url": "Store address"
-        },
-        "data_description": {
-          "store_url": "Its address, e.g. {example_url}; http or https only."
-        }
-      },
-      "cloud": {
-        "title": "Connect your own AI (every panel)",
-        "description": "An assistant such as Claude can edit a design through a temporary link. Home Assistant connects out to this cloud service, signed in with your linked account or, without one, as this installation (see Assistant identity); nothing connects in. Leave the address empty to switch this off.",
-        "data": {
-          "cloud_url": "Cloud address"
-        },
-        "data_description": {
-          "cloud_url": "Its address, e.g. {example_url}; https, or http only to this machine or your home network."
-        }
-      },
-      "identity": {
-        "title": "Assistant identity",
-        "description": "Without a linked account, Home Assistant signs in to the cloud as this installation: a random id and secret it made itself and keeps in its own storage. It is not your MAC address, Home Assistant's own id or anything about you; the cloud uses it only to keep your assistant links apart from other homes'. A copy of this Home Assistant restored from a backup makes itself a new one.\n\nSubmit to reset it: every open link ends ({count} now) and a new id and secret are made."
-      },
-      "studio": {
-        "title": "LumiLang studio (every panel)",
-        "description": "Lets the LumiLang studio of the linked account show its screens on these panels and read the values of the entity types you tick. Home Assistant fetches each screen itself and checks every value against this choice. Switching it off stops this at once; what a panel shows stays, and follows nothing.",
-        "data": {
-          "studio_allowed": "Allow the studio",
-          "studio_domains": "Entity types its screens may read"
-        },
-        "data_description": {
-          "studio_allowed": "Off: the studio's calls are refused and no panel follows a studio screen.",
-          "studio_domains": "Each value a studio screen reads must be an entity of these types; templates are never taken."
-        }
-      },
-      "ask": {
-        "title": "Ask every time (every panel)",
-        "description": "Locks, alarm systems, valves, garage doors, windows, doors and gates always ask on the panel before they move, and so does a cover whose kind Home Assistant does not know. Mark any other device here to be asked for it too, for example a switch that opens a gate. A script, an automation, a scene or a button asks when Home Assistant can see that it uses such a device. Where it cannot see that, the tap acts at once unless you mark it here.",
-        "data": {
-          "ask_every_time": "Also ask for"
-        },
-        "data_description": {
-          "ask_every_time": "Each tap on a panel that uses one of these asks for a confirmation on that panel first. Nothing here removes a question."
-        }
-      },
-      "wake": {
-        "title": "Screen energy saving and wake",
-        "description": "Pick presence or motion sensors that keep this panel's screen lit while they see someone. When the last one stops, the screen stays lit for the off delay, then dims and turns off on the panel's own timers (the Dim after and Off after settings on the device page). A sensor that is unavailable counts as nobody there, so a broken sensor never keeps the screen on. The Wake on presence switch pauses this, for example at night.",
-        "data": {
-          "wake_sensors": "Sensors",
-          "wake_off_delay": "Off delay"
-        },
-        "data_description": {
-          "wake_sensors": "Binary sensors of the kind motion, occupancy or presence.",
-          "wake_off_delay": "Minutes the screen stays lit after the last sensor stops."
-        }
       }
     },
     "error": {
-      "not_shown": "The screen could not be sent, so the panel keeps its current one. Check that the panel is online.",
-      "cloud_insecure": "Plain http only goes to this machine or your home network (a private address, localhost, a .local name or your Tailscale tailnet). Use https for a cloud on the internet."
-    },
-    "abort": {
-      "identity_reset": "The assistant identity is new and {count} open links ended. Make a new link to connect an assistant again."
+      "not_shown": "The screen could not be sent, so the panel keeps its current one. Check that the panel is online."
     }
   },
   "selector": {
@@ -442,8 +313,8 @@
       "battery_current": {
         "name": "Battery current{source}"
       },
-      "display": {
-        "name": "Display",
+      "screen_state": {
+        "name": "Screen state",
         "state": {
           "on": "On",
           "dimmed": "Dimmed",
@@ -532,8 +403,8 @@
       "wake_source": {
         "name": "Wake by {n}"
       },
-      "screen": {
-        "name": "Display"
+      "screen_power": {
+        "name": "Screen on"
       },
       "wake_on_presence": {
         "name": "Wake on presence"
@@ -742,6 +613,9 @@
     },
     "no_ai_change": {
       "message": "This panel has no AI change to revert."
+    },
+    "screen_changed": {
+      "message": "The panel shows another screen now. Look at it and keep it again."
     },
     "no_panel_ids": {
       "message": "No panel is set up as {ids}."
@@ -1036,6 +910,12 @@
     },
     "not_confirmed": {
       "message": "{service} was not confirmed on the panel, so nothing was run."
+    },
+    "store_address_invalid": {
+      "message": "This is not a web address. A store address starts with https:// (or http:// for one on your own network)."
+    },
+    "cloud_insecure": {
+      "message": "Plain http only goes to this machine or your home network (a private address, localhost, a .local name or your Tailscale tailnet). Use https for a cloud on the internet."
     }
   },
   "issues": {
@@ -1092,6 +972,10 @@
     "file_refused": {
       "title": "The screen {file} is no longer shown",
       "description": "**Why:** an AI assistant made this screen, and a picture on it could send what your devices report to an address outside your home. Home Assistant can't rule that out, so no panel shows the screen. Screens you made in the editor are not affected. Found: {error}\n\n**Fix:** make the screen again with icons instead of web pictures, then delete this file."
+    },
+    "buttons_stopped": {
+      "title": "Some buttons on {panel} no longer do anything",
+      "description": "**Why:** the device behind {buttons} on the screen {file} changed or is gone since you allowed these buttons, so they run nothing.\n\n**Fix:** open the screen in Displays, press Connect and allow the buttons again. This repair closes itself then."
     },
     "copy_stopped": {
       "title": "Buttons on {panel} no longer do anything",
@@ -1231,6 +1115,8 @@
       "open_lock": "Open",
       "cancel": "Cancel",
       "target": "Target",
+      "heats_to": "Heats to",
+      "cools_to": "Cools to",
       "disarm": "Disarm",
       "arm_home": "Home",
       "arm_away": "Away",
@@ -1289,13 +1175,17 @@
       "replaced": "{name} was replaced by the new board; its entities and automations carry on.",
       "fp_deleted": "{deleted} setup records this Home Assistant sent were deleted.",
       "fp_deleted_pending": "{deleted} setup records this Home Assistant sent were deleted; {failed} could not be reached yet and are deleted as soon as the service answers (Home Assistant tries every hour).",
-      "first_display": "Virtual display",
+      "first_display": "Clock (sample)",
       "panel_sized": "{model} {n}\"",
-      "panel_unnamed": "Display panel",
+      "panel_unnamed": "LumiLang panel",
+      "panel_in_room": "{area} panel",
       "panel_virtual": "Virtual panel",
       "pick_other": "Add something else, such as a virtual panel or an account.",
       "pick_entry": "{name} (id ending {id})",
       "pick_entry_sized": "{name}, {n}\" (id ending {id})",
+      "card_hidden": "Not visible to you",
+      "not_connected_head": "Not connected",
+      "not_connected": "Connect this button in Home Assistant: Displays, then Connect.",
       "ask_head": "Please confirm",
       "ask_cancel": "Cancel",
       "ask_close": "OK",
@@ -1313,7 +1203,9 @@
       "ask_position": "Set to {n}%",
       "ask_reaches": "Includes: {names}",
       "ask_remote": "Not now: this panel was operated from afar. Try again in a minute.",
-      "ask_outside": "This works only while the panel is in the home network."
+      "ask_outside": "This works only while the panel is in the home network.",
+      "save_asked_title": "Your assistant asks to save a screen",
+      "save_asked": "Your assistant asks to save its version as “{name}”. Nothing is saved until you confirm: [open LumiLang](/lumilang/ai)."
     }
   }
 }

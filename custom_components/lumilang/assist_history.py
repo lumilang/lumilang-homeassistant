@@ -20,6 +20,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
 from .const import DOMAIN
+from .display import drawn_name
 
 HISTORY: HassKey[AssistHistory] = HassKey(f"{DOMAIN}_assist_history")
 MAX_ENTRIES = 200  # a version without a picture is a few KB; the pictures are what MAX_BYTES bounds
@@ -30,7 +31,9 @@ MAX_GONE = 2000  # hashes of dropped and deleted versions remembered, so a catch
 def listed(entry: dict[str, Any]) -> dict[str, Any]:
     """An entry without its bulk (document, state, pictures): what the sidebar lists."""
     bulk = ("document", "state", "renderings")
-    return {k: v for k, v in entry.items() if k not in bulk} | {"pictures": len(entry["renderings"])}
+    # The glass it was drawn on, density included, so the page draws it the same (an older render named the size alone).
+    board = {"board": drawn_name(entry["board"])} if "board" in entry else {}
+    return {k: v for k, v in entry.items() if k not in bulk} | {"pictures": len(entry["renderings"])} | board
 
 
 def digest(document: Any) -> str:
@@ -92,13 +95,18 @@ class AssistHistory:
         when: str | None = None,
         edited: bool = False,
         source: dict[str, Any] | None = None,
+        screen: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Keep one version; the entry, dropping the oldest while over the caps (counted). The same document sent again
         for the link's newest entry, or a pad version the link has already, is no new version: its pictures fill that
         entry if it had none, else it stands (a picture for another board is an entry of its own).
         `when`: the time the version was made (a caught-up one is placed among the others by it); default now."""
         same = self._newest(link, digest(document)) or self._pad(link, pad_version)
-        if same is not None and (not renderings or not same["renderings"] or same["board"] == board):
+        if same is not None and (
+            not renderings or not same["renderings"] or drawn_name(same["board"]) == drawn_name(board)
+        ):
+            if screen and not same.get("screen"):
+                same["screen"] = screen
             if renderings and not same["renderings"]:
                 same.update(renderings=renderings, board=board, state=state, touch_errors=touch_errors, theme=theme)
                 same["pad_version"] = same.get("pad_version") or pad_version
@@ -121,6 +129,7 @@ class AssistHistory:
             "theme": theme,  # the theme message the cloud drew in (the home's look): Try it and Preview wear it
             "edited": edited,  # saved from the editor here (base_version: the version it was edited from)
             "source": source,  # {item, version} of a store version this came from (reuse), else None
+            **({"screen": screen} if screen else {}),  # the screen of this home this is an edit of (screen_read)
             "document": document,
             "renderings": renderings,
             "findings": findings,
@@ -162,6 +171,22 @@ class AssistHistory:
 
     def get(self, entry_id: str) -> dict[str, Any] | None:
         return next((e for e in self.entries if e["id"] == entry_id), None)
+
+    async def async_save_request(self, entry: dict[str, Any], name: str | None) -> None:
+        """`entry` waits for a person to save it (HA-149): the newest request of its connection is the only one. Nothing
+        is written here; only `claim/apply`, an administrator's own call, writes a screen."""
+        for other in self.entries:
+            if other["link"] == entry["link"]:
+                other.pop("save_request", None)
+        entry["save_request"] = {"name": name, "at": datetime.now(UTC).isoformat(timespec="seconds")}
+        await self._save()
+        self._changed()
+
+    async def async_save_answered(self, entry_id: str) -> None:
+        """The person saved the version, or said no."""
+        if (entry := self.get(entry_id)) is not None and entry.pop("save_request", None) is not None:
+            await self._save()
+            self._changed()
 
     async def async_delete(self, entry_id: str) -> bool:
         found = self.get(entry_id)

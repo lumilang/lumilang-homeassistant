@@ -4,16 +4,98 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
-### Action required
-- A cover without a kind now asks on the panel before it moves, because Home Assistant cannot tell a blind from a garage door. For a blind or a shutter, set *Show as* in the entity's settings.
+### Added
+- A panel whose firmware takes screen commands gets energy saving: *Dim after*, *Off after*, a *Screen on* switch and, on its page in *Displays*, motion or presence sensors that keep it lit, paused by *Wake on presence*. Every panel that reports its screen gets a *Screen state* sensor (HA-131).
+- Glass shows far fainter rings around its glows: a panel that draws fills gets soft, dithered light instead of small images scaled up (HA-159).
+
+### Fixed
+- A dashboard card mirroring a panel wider than the card cut off both sides; it now shows the whole picture, scaled down.
+- A camera alert with a long title or text pushed its buttons off a small panel.
+- A drawn tile (`tile: lumilang`) with more rows than the panel shows was cut off.
+- An alarm tile no longer shows "Changed by –" when Home Assistant names nobody.
+- An assistant was told a reading tile was not linked although it was (`t1.busy`).
+
+## 0.4.4 — 2026-12-28
+
+### Changed
+- Each panel has its own page in *Displays* (HA-158): a live view, what it shows with *Change…* and *Edit*, brightness, rotation and its other controls, model and look, name and room. The device page's *Visit* opens it. *Configure* keeps *Screen* and links to the page; *Panel model and look* moved there.
+- The settings for every panel moved from each panel's *Configure* to *Displays* → *Settings* (HA-157): ask every time, Design with Assist, your own AI, a store, the studio, the assistant identity and the board identification records. What you set stays.
+- A browser panel keeps one screen size (HA-155). A new one asks on first open and proposes the full screen of the device; a window of another size shows the screen scaled to fit instead of laying it out again. Browser panels you already have follow their window as before; choose *Screen size…* in the panel's ⋮ menu to fix a size.
+- *Add a display* offers your browser panels too.
 
 ### Added
+- A panel's device page and *Displays* point to each other: *Visit* on the device page opens the panel in *Displays*, each panel there has a *Device settings* link, and *Configure* says which settings are where.
+
+## 0.4.3 — 2026-12-28
+
+### Action required
+- A screen connected with *Allow and show* in 0.4.2 or earlier may show a wrong value (a lamp at half reading 1 %): connect it again.
+
+### Added
+- Screens you imported from a file or kept from your assistant can be edited: *Edit* on the display or the panel removes parts (the clock too), renames them, adds a device and opens the screen's code, with preview, undo and earlier versions. Only what you change is changed. Store designs are not edited this way.
+
+### Changed
+- The editor's *Room* field reads *Room for new devices*, and where a choice means a panel's own room it names that room.
+
+### Fixed
+- Pressing *Allow and show* right after choosing a device in *Connect a screen* saved the value unfitted, so a lamp at half read 1 %.
+- A connected screen names a device that is unavailable, unknown or gone ("Kitchen: Unavailable") and dims the bar that reads it.
+- The Panels page shows your panels first; the waiting section appears while a new panel waits.
+- *Change design* for a browser panel that is open nowhere says so and offers to open it.
+- The offer to restore unsaved changes says what differs.
+- A layout with one tile size says why once, above the sizes.
+
+## 0.4.2 — 2026-12-28
+
+### Action required
+- An assistant connected before this version keeps what you picked and cannot read your screens: revoke it and connect it again.
+- A tap on a screen the website or Assist puts on a panel fires `lumilang_assistant_emit` instead of `lumilang_emit` until you press *Keep* on its display or keep it as a screen. Screens already on a panel or saved before this version are not affected.
+
+### Added
+- Your assistant can open one of your screens by its name ("please edit screen abc") and each change shows as it lands, with your own values. It can ask to save; you confirm in Home Assistant.
+- Connecting an assistant through your account needs no picking: it reads your home and screens and controls nothing.
+- LumiLang screens as dashboard cards: *Add card* offers a ready card for a light, a cover, a thermostat or a player and for its room, drawn with your own devices, and *LumiLang card* under *By card* takes a sentence, a ready card or a screen of your own. A card takes your theme's colours, light or dark, and its controls work as Home Assistant's: a switch switches, a name opens the details, a blind's slider fills as the blind closes, a thermostat that keeps a range has keys for both ends. It acts with the rights of the person who presses it, never shows them a value they may not see, and asks by the same rules as a panel before a lock, a garage door, a gate, a door or a window moves. An action that names no device runs only for an administrator. A card needs no panel and no account.
+- Describe a card in a sentence, and the AI you set up in Home Assistant (AI Task) draws it. The AI gets the names, rooms, states and details of the devices you share with voice assistants, no tools, and can only choose actions from a fixed list. You see what the card uses before you save, change it with a further sentence and take steps back. A ready card changed by a sentence keeps its devices and their controls, and the first step back leads to it.
+- Editing an assistant's screen as text has a code editor: highlighting, completion and explanations of property names and values, and the checker's findings marked where they are. It works without internet and loads when first opened.
+
+### Changed
+- *Connect a screen*: the values come before the buttons, devices are grouped by room and found by name or room, what is still unconnected is named, and one press takes the suggestions whose unit or class fits.
+- *Share this version* shows the screen and one list of the texts and sample values in it, each of which you can change before sharing. Names of your devices, rooms and people are no longer detected: you check them yourself. Entity IDs, addresses, email addresses and long keys or tokens still have to be changed, also in the title, summary, tags and change note.
+- What your assistant draws is shown as it lands: from the list of displays its page opens by itself, elsewhere in *Displays* a note offers it, and a panel showing a version follows to the newer one.
+- A display's screen size and type can be changed: the editor's top bar shows the size; pick another panel or your own pixels, density and round. While a panel shows the display, you get a copy in the new size.
+- Screens kept from your assistant, installed ones and screen files are listed under *Displays* with their picture, and *Keep as a screen* links there.
+- New displays are named after their room or what is on them, not "Display"; the dialog for a panel says to pick a design from the list, with each one's picture.
+
+## 0.4.1 — 2026-12-27
+
+### Action required
+- A panel's *Brightness* now runs from 1 to 100, the levels the panel takes. An automation of your own that sets it to 0 stops at that step; use 1 for the darkest level. The *Motion wakes a panel* blueprint raises a saved 0 to 1 by itself.
+- A cover without a kind now asks on the panel before it moves, because Home Assistant cannot tell a blind from a garage door. For a blind or a shutter, set *Show as* in the entity's settings.
+- A screen from your own assistant that you kept before this version has to be kept again for its buttons to work.
+
+### Added
+- *Connect a screen*: a screen made elsewhere (on lumilang.ai, by an outside AI or by hand) is connected to your devices in Home Assistant. Only the buttons you allow run; if the device behind one changes or goes away, the button does nothing and a repair names it.
+- *Try it* on an assistant's screen shows your home's live values, and a tap on a connected control switches the device for real, as you; locks, garage doors and alarms ask first. It says which controls do nothing, and why.
+- *Connect a screen* takes a chosen file as well as pasted text, says how many of the screen's values and buttons are connected, and can connect any screen file again from *Change design*. A value left unconnected shows as missing on the panel, never as the author's sample.
+- A clock or energy widget offers only what it can do: nothing, or opening a page. The "+" on the screen offers the widgets. The *Header* setting stands next to *Layout*; after the last clock tile is removed, the editor says that the time at the top is the header and offers to hide it.
+- Home Assistant shows the LumiLang mark for the integration (from Home Assistant 2026.3) and for the *Displays* entry in the sidebar.
 - Locks, alarm systems, valves, garage doors, windows, doors and gates ask on the panel at every use, before anything moves. The question is Home Assistant's own, names the device and the action, ends after 20 seconds and is stored nowhere; no screen can answer it, whoever made it. A touch sent from afar and a panel outside the home network open nothing. A script, a scene or a button asks when Home Assistant can see that it uses such a device; where it cannot see that, the tap acts at once, unless you mark the device under *Configure → Ask every time*.
 - Screens your own assistant drew now work: once you keep one and put it on a panel, its buttons and sliders operate your blinds, lights, fans, heating, players, scenes and more, and sliders follow the device. The assistant only names what a button does; Home Assistant decides what that is, and shows you the list before you keep the screen, with what your own design's buttons on it do. The screen may do what is on that list and nothing else: what is missing at that moment is listed as not allowed and stays so until you keep the screen again. A lock or a garage door on such a screen asks on the panel at every use, like on any other; an assistant can only show an alarm system. A screen you kept before this version has to be kept again for its buttons to work.
 - After *Keep as a screen*, one press shows the screen on a panel. *Change design* lists kept screens and installed ones too.
 - An assistant is told which buttons would do nothing, so that it can repair them, and which panel sizes you have. A panel's name and room are shared only where you share names and rooms.
 
 ### Fixed
+- Choosing what a panel shows says what each choice holds, lets you give a panel without a room one, and says when the panel did not take it. In the editor a selected tile that is large enough has a remove button, and *Layout* is no longer folded away.
+- An assistant's screen is drawn at the size and density its render used, and the page says when your panel differs.
+- The browser panel turns pages with a sideways drag, with a mouse or a finger.
+- A button that is not connected, and a value nothing fills, are dimmed on the panel; a tap on such a button says that it is not connected, and the panel's row in *Displays* counts them.
+- In the editor's *Try it*, a sideways drag on a slider or an arc stays the control's; on a screen with pages it turned the page and could set the control to 0.
+- A document's components may nest 8 deep, be written out 2000 times and hold 200,000 values written out; a deeper or larger one is refused.
+- *Import from file* takes a screen (`.lumi.json`, `.lumi.xml`) and opens *Connect a screen* with it, instead of refusing it. The preview there follows the devices.
+- *Connect a screen*: every button lists all the devices that can run it, searchable, instead of the first 24; a value can read a light's brightness or a thermostat's target temperature; the search box no longer disappears while you type, which opened Home Assistant's command window; values and buttons are named by the words beside them on the screen; the button reads *Allow and show*, and once shown the sheet closes and says where.
+- *Sign in to LumiLang* signs in with one press: LumiLang's sign-in opens in a new tab and the page shows you signed in once you approve. It no longer goes through Home Assistant's integrations page, its confirmation, the *Add panel* menu and an address form. *Sign in again* works the same way.
+- The store page offers *Use the LumiLang store*, and another address right there, instead of a description of menus; no panel is needed first, and nothing is asked of a store before you choose it.
+- *Connect your own AI* shows one step at a time: sign in, connect, wait for your assistant, connected. What it sees is one line with the details on demand; the trial link, the claim link and the list of assistants are under *More options*. The steps for Claude follow its current menus (Settings → Plugins → Add custom connector).
 - Colours and fonts written directly on an element of a document are drawn; a panel ignored them.
 - A screen an assistant drew says *unavailable* for a device Home Assistant cannot reach; it could show such a blind as open.
 - *Connect my assistant* and *Make a trial link* wait for the list that shows your last choice. Pressed in the instant after you had unticked something, they could still share it. And what you unticked stays unticked when an assistant's first version arrives and the page changes.

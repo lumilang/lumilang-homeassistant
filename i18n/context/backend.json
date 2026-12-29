@@ -20,7 +20,6 @@
   },
   "keys": {
     "config.flow_title": "The discovered panel's name only; keep as is.",
-    "text.first_display": "The name of the display made on the first open of the Displays page: a virtual (browser-drawn) panel. Two or three words.",
     "config_panel.panel.date_format": "A strftime date format for the panel's clock (%a weekday, %b month, %-d day): reorder for the language, keep the % codes.",
     "config_panel.panel.decimal": {
       "note": "The decimal separator character only.",
@@ -43,14 +42,14 @@
     "entity.notify.alert.name": "The panel's notify entity: a message sent to it shows as an alert on the panel.",
     "config_panel.panel.identify_hint": "Under the panel's name while Identify flashes its whole screen; a tap anywhere closes it.",
     "exceptions.control_refused.message": "The panel refused a restart; {why} is the panel's own English sentence (e.g. its new firmware is still on probation).",
-    "options.step.identity.description": "Says exactly what the interim installation identity is (consent wording): keep every 'not' and the reset's consequence. Two paragraphs.",
-    "options.abort.identity_reset": "Shown after the reset in the Configure dialog.",
     "config_panel.panel.unavailable": "A tile's state line while Home Assistant reports the entity unavailable: Home Assistant's own word for it.",
     "config_panel.panel.unknown": "A tile's state line while Home Assistant reports the entity's state unknown: Home Assistant's own word for it.",
     "config_panel.panel.open_lock": "Key in a lock's confirm sheet: opens the door (HA's lock.open action), as HA's lock card names it.",
     "config_panel.panel.not_found": "A tile's state line when its entity does not exist in Home Assistant; Home Assistant's own words for a missing entity."
   },
   "placeholders": {
+    "device": "The path of this panel's device page in Home Assistant; keep it inside the Markdown link.",
+    "displays": "The path of this panel in the Displays app; keep it inside the Markdown link.",
     "area": "a room's name",
     "asked": "what was asked of the panel: a rotation such as 90° or a method such as cpu (not translated)",
     "broker": "an MQTT broker's name or address",
@@ -124,6 +123,8 @@
     "editor": "a web address inside Home Assistant: keep the link",
     "topic": "an MQTT topic (not translated)",
     "names": "a list of device names",
-    "service": "a Home Assistant action such as lock.unlock (not translated)"
+    "service": "a Home Assistant action such as lock.unlock (not translated)",
+    "buttons": "the names of buttons on a screen, comma separated (not translated)",
+    "settings": "A link to Displays → Settings."
   }
 }

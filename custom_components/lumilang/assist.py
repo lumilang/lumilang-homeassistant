@@ -1,10 +1,14 @@
 """An assistant's renders in the editor (HA-81): list, open, delete, Try it and Preview on a panel from an entry.
 
 TrySession and PreviewSession take a design and compile it. An entry is a finished LumiLang document, so these two
-override only the compile: the document goes out as it is, with the sample values the cloud sent and, for every key
-it binds that names an entity of this house, that entity's value as it changes (bindings.implied); a tap pages or is
-named, never run (an entry carries no actions). Try it wears the theme the cloud drew the entry in (the home's look);
-on an e-paper board the light theme a paper panel boots with. Nothing here writes a screen file or a design.
+override only the compile: the document goes out as it is; every key it binds that names an entity of this house shows
+that entity's value as it changes (bindings.implied), and only a key that names none shows the sample value the cloud
+sent, if any. Try it says which keys are live and which are not linked, and which controls act and why the others do
+not (`status`); a tap of a control that names a device runs it as the signed-in person, through Home Assistant's own
+service call and their permissions, and one of what opens the home (controls.safety_of) asks first (R73, R74). The
+assistant itself never runs anything. A preview on a panel still only names a tap. Try it wears the theme the cloud
+drew the entry in (the home's look); on an e-paper board the light theme a paper panel boots with. Nothing here writes
+a screen file or a design.
 """
 
 from __future__ import annotations
@@ -12,20 +16,25 @@ from __future__ import annotations
 from collections.abc import Callable
 import json
 import re
+import secrets
 from typing import Any
 
+from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.components import websocket_api
 from homeassistant.core import Context, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 import voluptuous as vol
 
-from . import assistant_document, catalog, controls, display as displays, messages, stamps, theme as looks
+from . import assistant_document, catalog, controls, display as displays, messages, screen_read, stamps, theme as looks
 from .assist_history import HISTORY, listed
 from .bindings import BindingSet, implied, numeric_keys, parse_bindings
 from .const import DOMAIN
 from .designs import board_display, board_ref
 from .lumilang import LumiLangError, parse_document, state_keys
 from .preview import PREVIEWS, PreviewSession, _panel, in_use
-from .websocket import BOARD, SESSION, TRIES, TrySession
+from .spec import PAGE_VERBS
+from .transport import read_message
+from .websocket import BOARD, SESSION, SYSTEM_PREFIX, TRIES, TrySession
 from .write_out import async_write_out
 
 T = f"{DOMAIN}/assist"
@@ -36,6 +45,7 @@ class _Document:
 
     document: dict[str, Any]
     entry_state: dict[str, Any]
+    screen_ref: dict[str, Any] | None = None
 
     async def async_show(self, page: int = 0, design_page: int | None = None) -> None:
         async with self._writing:
@@ -47,30 +57,157 @@ class _Document:
         self._stop_screen()
         self.page, self.pages, self.local, self.starts = 0, 1, False, [0]
         self._actions = {}
-        # The sample values win (the picture the cloud drew had them); every other key that names an entity follows it.
+        # Every key that names an entity of this house shows its value now (R73: the home's screen, not the assistant's
+        # sample); a sample value stands only for a key that names none. A camera's picture is live too.
         try:
             keys = state_keys(document)
         except (AttributeError, TypeError):  # a document the cloud drew but this Home Assistant cannot read
             keys = set()
-        # A camera's picture wins too: the cloud, which never has it, could only draw a stand-in.
+        source = await screen_read.source(self.hass, self.screen_ref)  # the edited screen's own
+        held = source["bindings"]
         follows = {**controls.shown_by(self.hass, document), **implied(self.hass, keys, numeric_keys(document))}
-        implied_here = parse_bindings(self.hass, follows)
-        live = [b for b in implied_here if b.camera or b.key not in self.entry_state]
+        follows |= {k: b for k, b in held.items() if k in keys}
+        live = parse_bindings(self.hass, follows)
         self._bindings = BindingSet(self.hass, live, self._bound_changed, (display.w, display.h))
-        self.state = {**self.entry_state, **self._bindings.async_start()}
+        self.state = {**source["state"], **self.entry_state, **self._bindings.async_start()}
+        self.written, self.live_keys = document, {b.key for b in live}
+        self.own_state: set[str] = set(source["state"])  # the edited screen's own fixed values: linked, not missing
+        self._emits = {e.verb: e for e in _emits_of(document)}
         drawn = getattr(self, "entry_theme", None)
         self._put(looks.message(None, "light") if display.paper else drawn, document)
 
 
+def _emits_of(document: dict[str, Any]) -> list[controls.Emit]:
+    try:
+        return controls.emits(document)
+    except (AttributeError, TypeError):
+        return []
+
+
 class DocumentTry(_Document, TrySession):
-    """Try it on an entry."""
+    """Try it on an entry: live values; a control that names a device acts as the person.  @req HA-81 HA-144"""
 
     def __init__(
-        self, hass: HomeAssistant, entry: dict[str, Any], ref: Any, send: Callable[[str, str], None], **kw: Any
+        self,
+        hass: HomeAssistant,
+        entry: dict[str, Any],
+        ref: Any,
+        send: Callable[[str, str], None],
+        tell: Callable[[dict[str, Any]], None] = lambda _event: None,
+        **kw: Any,
     ) -> None:
         super().__init__(hass, {}, ref, None, send, **kw)
         self.document, self.entry_state = entry["document"], entry.get("state") or {}
-        self.entry_theme = entry.get("theme")
+        self.entry_theme, self.screen_ref = entry.get("theme"), entry.get("screen")
+        self._tell = tell  # an event for the page: `status`, `ran`, `dead`, `ask`
+        self._asked: dict[str, dict[str, Any]] = {}  # token -> the call a question waits on
+
+    async def async_show(self, page: int = 0, design_page: int | None = None) -> None:
+        await super().async_show(page, design_page)
+        self._asked = {}  # a question asked on another page no longer stands
+        if not self.closed:
+            self._tell({"status": await self._status()})
+
+    async def _status(self) -> dict[str, Any]:
+        """What the page says beside the glass (R74): the keys shown live, those linked to nothing (with or without a
+        sample), and each control with whether a tap acts, asks first, or why it does nothing."""
+        keys = catalog.device_keys(self.written)
+        unbound = sorted(k for k in keys if k not in self.live_keys and k not in self.own_state)
+        out = []
+        for verb, e in sorted(self._emits.items()):
+            if verb in PAGE_VERBS:
+                continue
+            row: dict[str, Any] = {"verb": verb}
+            if not verb.strip():
+                row["why"] = (
+                    "A tap here names no action, so it does nothing. Ask the assistant to give it a device's control."
+                )
+                out.append(row)
+                continue
+            try:
+                call = controls.step(self.hass, e.name, 0 if e.valued else None)
+            except controls.NoControl as err:
+                row["why"] = str(err)
+            else:
+                entity_id = call["target"]["entity_id"]
+                st = self.hass.states.get(entity_id)
+                row["device"] = st.name if st else entity_id
+                if why := await self._may_not(entity_id):
+                    row["why"] = why
+                elif st is not None and controls.safety_of(entity_id, st.attributes.get("device_class")):
+                    row["asks"] = True
+            out.append(row)
+        return {
+            "live": sorted(self.live_keys),
+            "unbound": [{"key": k, "sample": k in self.entry_state} for k in unbound],
+            "controls": out,
+        }
+
+    async def _may_not(self, entity_id: str) -> str | None:
+        """Why the signed-in person may not control this entity, else None (Home Assistant's own permissions)."""
+        user = await self.hass.auth.async_get_user(self.context.user_id) if self.context.user_id else None
+        if user is None:
+            return "no signed-in person"
+        if not user.permissions.check_entity(entity_id, POLICY_CONTROL):
+            return f"{entity_id}: you may not control it in Home Assistant"
+        return None
+
+    async def _async_emit(self, payload: str) -> None:
+        """Page verbs as on a panel; a control that names a device runs (or asks first); any other tap says why it
+        does nothing."""
+        emit = read_message(payload)
+        verb = emit.get("v") if isinstance(emit, dict) else None
+        e = self._emits.get(verb) if isinstance(verb, str) else None
+        if e is None or verb in PAGE_VERBS:
+            if isinstance(verb, str) and verb not in PAGE_VERBS and not verb.startswith(SYSTEM_PREFIX):
+                self._dead(verb, f"{verb}: nothing in Home Assistant answers this control")
+            await super()._async_emit(payload)
+            return
+        try:
+            call = controls.step(self.hass, e.name, emit.get("value"))
+        except controls.NoControl as err:
+            self._dead(verb, str(err))
+            return
+        entity_id = call["target"]["entity_id"]
+        if why := await self._may_not(entity_id):
+            self._dead(verb, why)
+            return
+        st = self.hass.states.get(entity_id)
+        if st is not None and controls.safety_of(entity_id, st.attributes.get("device_class")):
+            token = secrets.token_hex(8)
+            self._asked = {token: call}  # only the newest question stands
+            self._later({"ask": {"token": token, "verb": verb, "device": st.name, "action": call["action"]}})
+            return
+        # After try_emit's answer, as a panel's tap does not wait for its action.
+        self.hass.loop.call_soon(lambda: self.hass.async_create_task(self._run(verb, call)))
+
+    async def async_confirm(self, token: str) -> bool:
+        """The person said yes to the question `token`: its call runs, once."""
+        call = self._asked.pop(token, None)
+        if call is None or self.closed:
+            return False
+        await self._run(None, call)
+        return True
+
+    async def _run(self, verb: str | None, call: dict[str, Any]) -> None:
+        domain, service = call["action"].split(".", 1)
+        entity_id = call["target"]["entity_id"]
+        st = self.hass.states.get(entity_id)
+        try:
+            await self.hass.services.async_call(
+                domain, service, {**call["target"], **call.get("data", {})}, blocking=True, context=self.context
+            )
+        except (HomeAssistantError, vol.Invalid) as err:
+            self._dead(verb or entity_id, f"{entity_id}: {err}")
+            return
+        self._tell({"ran": {"device": st.name if st else entity_id, "action": call["action"]}})
+
+    def _dead(self, verb: str, why: str) -> None:
+        self._later({"dead": {"verb": verb, "why": why}})
+
+    def _later(self, event: dict[str, Any]) -> None:
+        """After try_emit's answer, as a panel's tap does not wait."""
+        self.hass.loop.call_soon(self._tell, event)
 
 
 class DocumentPreview(_Document, PreviewSession):
@@ -86,7 +223,7 @@ class DocumentPreview(_Document, PreviewSession):
     ) -> None:
         super().__init__(hass, panel, notify, spec={}, ref=panel.display.as_dict(), area_id=None, context=context)
         self.document, self.entry_state = entry["document"], entry.get("state") or {}
-        self.entry_theme = entry.get("theme")
+        self.entry_theme, self.screen_ref = entry.get("theme"), entry.get("screen")
 
     async def async_show(self, page: int = 0, design_page: int | None = None) -> None:
         self._touch()
@@ -94,6 +231,7 @@ class DocumentPreview(_Document, PreviewSession):
 
 
 # A size the cloud drew that is no catalogue board (lumilang-mcp's custom board): "WxH", "WxH@dpi", "-round", "-i1".
+# A bare size the MCP server offers is first read as the glass it drew it on (display.drawn_name).
 _SIZE = re.compile(r"^([1-9]\d{0,4})x([1-9]\d{0,4})(?:@([1-9]\d{0,3}))?(-round)?(?:-(rgb565|i1|l8))?$")
 SIZE_DPI = 160  # the cloud's density for a size given without one
 
@@ -111,17 +249,23 @@ def size_ref(named: str) -> dict[str, Any] | None:
         return None
 
 
+def _glass_of(key: str) -> tuple[int, int, int, str, bool, str]:
+    d = displays.BOARDS[key]
+    return (d.w, d.h, d.dpi, d.shape, d.touch, d.color)
+
+
 def _ref_of(entry: dict[str, Any], board: str | None) -> Any:
     """The board to draw on: the one asked for, else the entry's own (the cloud names a catalogue board by its id, and
     any other size it drew by that size), else the catalogue's board of the entry's size, else the first."""
-    for named in (board, entry.get("board")):
+    for named in (board, displays.drawn_name(entry.get("board"))):
         if named:
             try:
                 return board_ref(named)
             except vol.Invalid:
                 pass
             if isinstance(named, str) and named not in displays.CATALOGUE and (glass := size_ref(named)):
-                return glass
+                same = (glass["w"], glass["h"], glass["dpi"], glass["shape"], glass["touch"], glass["color"])
+                return next((key for key in displays.CATALOGUE if _glass_of(key) == same), glass)
     for key, glass in displays.BOARDS.items():
         if key in displays.CATALOGUE and f"{glass.w}x{glass.h}" == entry.get("board"):
             return key
@@ -147,6 +291,7 @@ async def _shown(
         document = parse_document(entry["document"])
         written = await async_write_out(hass, document)
         bound = implied(hass, state_keys(written), numeric_keys(written))  # as the panel would be sent them
+        bound |= (await screen_read.source(hass, entry.get("screen")))["bindings"]
         side = {"state": entry.get("state") or {}, "bindings": bound}
         why = await hass.async_add_executor_job(assistant_document.refusal, written, side)
     except (LumiLangError, AttributeError, TypeError) as err:  # what cannot be read cannot be judged either
@@ -228,6 +373,7 @@ async def ws_try(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         context=connection.context(msg),
         send_error=callback(lambda text: send_event({"error": text})),
         send_note=callback(lambda lines: send_event({"would_run": lines})),
+        tell=callback(send_event),
     )
     key = (id(connection), msg.get("session") or msg["id"])
     if key in hass.data[TRIES]:
@@ -248,6 +394,22 @@ async def ws_try(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         await session.async_show()
     except LumiLangError as err:
         send_event({"error": str(err)})
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{T}/try_confirm", vol.Required("session"): SESSION, vol.Required("token"): str}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_try_confirm(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The person answered yes to what a tap on Try it asked (a lock, a garage door): it runs, once."""
+    session = hass.data[TRIES].get((id(connection), msg["session"]))
+    if not isinstance(session, DocumentTry) or not await session.async_confirm(msg["token"]):
+        messages.send_error(
+            connection, msg["id"], websocket_api.ERR_NOT_FOUND, "no_try_session", session=msg["session"]
+        )
+        return
+    connection.send_result(msg["id"])
 
 
 @websocket_api.websocket_command(
@@ -378,7 +540,17 @@ async def ws_save(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     connection.send_result(msg["id"], {"entry_id": saved["id"]})
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{T}/save_dismiss", vol.Required("entry_id"): str})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_save_dismiss(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The person answered an assistant's save request with no (HA-149)."""
+    await hass.data[HISTORY].async_save_answered(msg["entry_id"])
+    connection.send_result(msg["id"])
+
+
 @callback
 def async_setup(hass: HomeAssistant) -> None:
-    for command in (ws_list, ws_subscribe, ws_get, ws_delete, ws_try, ws_preview, ws_check, ws_save):
+    commands = (ws_list, ws_subscribe, ws_get, ws_delete, ws_try, ws_try_confirm, ws_preview, ws_check, ws_save)
+    for command in (*commands, ws_save_dismiss):
         websocket_api.async_register_command(hass, command)

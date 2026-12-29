@@ -137,15 +137,9 @@ def link_account(ha: HA, hub: Hub, who: Persona) -> None:
     )
 
 
-def allow(ha: HA, entry_id: str, allowed: bool) -> None:
-    """The admin's choice, through the options step a person uses (LumiLang studio, every panel)."""
-    flow = ha.rest("POST", "/api/config/config_entries/options/flow", {"handler": entry_id})
-    flow = ha.rest("POST", f"/api/config/config_entries/options/flow/{flow['flow_id']}", {"next_step_id": "studio"})
-    ha.rest(
-        "POST",
-        f"/api/config/config_entries/options/flow/{flow['flow_id']}",
-        {"studio_allowed": allowed, "studio_domains": ["input_number"]},
-    )
+def allow(ha: HA, allowed: bool) -> None:
+    """The admin's choice, as Displays → Settings makes it (LumiLang studio)."""
+    ha.ws(type="lumilang/settings/set", studio={"allowed": allowed, "domains": ["input_number"]})
 
 
 def main() -> None:
@@ -176,10 +170,7 @@ def main() -> None:
         extra = ("--display", "480x480@170", "--render-harness", a.render_harness, "--out", str(frames))
         emulator = Panel(stack, ha, a.out, PANEL, "Hall panel", extra)
         emulator.accept_discovery()
-        entry_id = emulator.entry_id
-        menu = ha.rest("POST", "/api/config/config_entries/options/flow", {"handler": entry_id})
-        ha.rest("POST", f"/api/config/config_entries/options/flow/{menu['flow_id']}", {"next_step_id": "cloud"})
-        ha.rest("POST", f"/api/config/config_entries/options/flow/{menu['flow_id']}", {"cloud_url": hub.url})
+        ha.ws(type="lumilang/settings/set", cloud_url=hub.url)
         anna, ben = PERSONAS["anna"], PERSONAS["ben"]
         link_account(ha, hub, anna)
         studio, other = Studio(hub, anna), Studio(hub, ben)
@@ -223,7 +214,7 @@ def main() -> None:
         )
 
         # 2: allowed; listed and shown
-        allow(ha, entry_id, True)
+        allow(ha, True)
         status, body = studio.api("GET", "/panels")
         step("lists the panel", status == 200 and body["homes"][0]["panels"][0]["id"] == PANEL, json.dumps(body))
         started = time.monotonic()
@@ -305,7 +296,7 @@ def main() -> None:
         )
 
         # 6: withdrawn
-        allow(ha, entry_id, False)
+        allow(ha, False)
         status, body = studio.api("POST", "/panels/show", {"home": home, "panel": PANEL, "screen": screen_id})
         rights = ha.ws(type="lumilang/studio")
         step(

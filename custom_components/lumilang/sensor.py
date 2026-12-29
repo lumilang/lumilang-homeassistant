@@ -25,7 +25,7 @@ from .readings import ReadingEntity, add_when_sent
 
 PARALLEL_UPDATES = 0
 RENDER_STATES = ["built", "refused"]
-DISPLAY_STATES = ["on", "dimmed", "off"]
+SCREEN_STATES = ["on", "dimmed", "off"]
 # A boot time that moved less than this is the same boot seen through message latency.
 BOOT_JITTER = timedelta(seconds=60)
 
@@ -80,13 +80,13 @@ async def async_setup_entry(
     added: set[str] = set()
 
     @callback
-    def add_display() -> None:  # @req HA-131: every panel since 2026-10-15 reports it in its health
-        if "display" not in added and wake.present(panel) is not None:
-            added.add("display")
-            async_add_entities([DisplaySensor(panel, "display")])
+    def add_screen_state() -> None:  # @req HA-131: every panel since 2026-10-15 reports it in its health
+        if "screen_state" not in added and wake.present(panel) is not None:
+            added.add("screen_state")
+            async_add_entities([ScreenStateSensor(panel, "screen_state")])
 
-    entry.async_on_unload(panel.async_add_listener(add_display))
-    add_display()
+    entry.async_on_unload(panel.async_add_listener(add_screen_state))
+    add_screen_state()
 
     @callback
     def add_woke_by() -> None:
@@ -199,11 +199,11 @@ class LastSeenSensor(PanelEntity, SensorEntity):
         return seen.replace(second=0, microsecond=0) if seen else None
 
 
-class DisplaySensor(PanelEntity, SensorEntity):
+class ScreenStateSensor(PanelEntity, SensorEntity):
     """Whether the panel's screen is on, dimmed or off (up/health `present`). @req HA-131"""
 
     _attr_device_class = SensorDeviceClass.ENUM
-    _attr_options = DISPLAY_STATES
+    _attr_options = SCREEN_STATES
 
     @property
     def native_value(self) -> str | None:

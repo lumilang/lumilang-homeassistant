@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 from pathlib import Path
 import re
 import secrets
@@ -64,8 +65,11 @@ def test_the_guides_commands_install_it(home, person, tmp_path):
     assert commands and RELEASE in commands[1], "the README's commands no longer download the newest release"
     german = (ROOT / "docs/local-setup.de.md").read_text().replace("\n  ", "\n")
     assert commands[1] in german, "the German guide gives other commands"
-    built = tmp_path / "lumilang.zip"
-    subprocess.run([sys.executable, str(ROOT / "scripts/release_zip.py"), str(built)], check=True)
+    if release := os.environ.get("FROM_ZERO_ZIP"):  # a published release's zip, for scripts/usability.py
+        built = Path(release)
+    else:
+        built = tmp_path / "lumilang.zip"
+        subprocess.run([sys.executable, str(ROOT / "scripts/release_zip.py"), str(built)], check=True)
     home.terminal(commands[1], built)
     home.restart_ha()
     person.adds_lumilang()
@@ -81,9 +85,8 @@ def test_the_first_page_opens(person):
 def test_the_store_offers_something_or_says_how(person):
     person.open("/lumilang")
     person.presses("Store")
-    person.sees("No store address is set|Search")
-    with known_fault("#36"):
-        assert "No store address is set" not in person.reads(), "the store is one line that names no address"
+    person.sees("Use the LumiLang store|Search")  # #36: one press chooses a store, here; nothing is asked of it before
+    assert "No store address is set" not in person.reads(), "the store is one line that names no address"
 
 
 def test_displays_survives_a_restart_before_the_first_panel(home, person):

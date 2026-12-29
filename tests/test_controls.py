@@ -285,7 +285,7 @@ async def test_a_kept_screen_runs_its_controls_on_a_panel_and_nothing_before(
     }
     document = screen(press("cover.window_blind.open"), press("scene.evening.activate", "c"), slider)
     entry = await entry_of(ws, cloud, document, state={"pos": 1})
-    assert entry["findings"] == []
+    assert [f["id"] for f in entry["findings"]] == ["unbound"]  # the slider's own key holds only its sample (R73)
     viewer = await hass_ws_client(hass)
     await ok(viewer, type=f"{DOMAIN}/assist/preview", entry_id=entry["entry_id"], panel_id="disp-b2")
     await tap(hass, "cover.window_blind.open")
@@ -796,7 +796,7 @@ async def test_a_row_and_a_component_take_their_verb_from_the_document(ws, hass,
         components={"own": own, "fixed": fixed},
     )
     entry = await entry_of(ws, cloud, document, state={"rows": ["scene.evening.activate"]})
-    assert entry["findings"] == []
+    assert [f["id"] for f in entry["findings"]] == ["unbound"]  # the rows are fixed data the cloud sent (R73)
     _, file = await keep(ws, entry["entry_id"])
     await panel_entry.runtime_data.async_show_file(file)
     for verb in ("light.sofa.toggle", "f.light.sofa.off", "scene.evening.activate", "light.sofa.on"):
@@ -1008,7 +1008,7 @@ async def test_a_short_name_does_not_leave_with_a_shared_screen(hass, home):
     assert [(p["from"], p["key"], p["domain"]) for p in ports] == [(f"{short}.brightness", "brightness", "light")]
     shared, _, _, leaks = store_publish.parametrize(hass, document, {}, ports)
     assert shared["root"]["children"][1]["value"] == {"$": "brightness"}
-    assert leaks == [{"path": "main.lumi.json#/root/children/0/on/tap", "why": "entity_id"}]
+    assert [(x["path"], x["why"]) for x in leaks] == [("main.lumi.json#/root/children/0/on/tap", "entity_id")]
 
 
 async def test_one_odd_entity_does_not_take_the_catalogue_down(hass, home):
@@ -1031,3 +1031,22 @@ async def test_a_kept_screen_is_listed_and_put_on_a_panel_in_one_step(
     guest = await hass_ws_client(hass, hass_read_only_access_token)
     for op, ask in (("list", {}), ("assign", {"file": file, "panel_ids": []})):
         assert (await call(guest, type=f"{DOMAIN}/screens/{op}", **ask))["error"]["code"] == "unauthorized"
+
+
+async def test_a_value_linked_to_no_device_is_a_finding_the_assistant_hears(hass, home):
+    """R73: the assistant is told which values on its screen name no device of this home (it would show only a
+    sample); an entity id, a key the panel writes itself and the page key are not."""
+    hass.states.async_set("light.lamp", "on")
+    document = {
+        "lumilang": 1,
+        "id": "u",
+        "root": {
+            "type": "col",
+            "children": [
+                {"type": "label", "text": "{kitchen_state} {light.lamp} {page}"},
+                {"type": "button", "id": "v", "text": "{view}", "on": {"tap": {"set": {"view": 1}}}},
+            ],
+        },
+    }
+    found = await catalog.findings(hass, catalog.normalise({}, {"light": 1}), document, handled={})
+    assert [(f["id"], f["message"].split(":")[0]) for f in found] == [("unbound", "kitchen_state")]

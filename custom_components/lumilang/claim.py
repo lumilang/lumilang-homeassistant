@@ -34,7 +34,7 @@ from homeassistant.util.hass_dict import HassKey
 from homeassistant.util.yaml import dump, parse_yaml
 import voluptuous as vol
 
-from . import assistant_document, catalog, controls, messages, pictures, relay_protocol as proto
+from . import assistant_document, catalog, controls, messages, pictures, relay_protocol as proto, screen_read
 from .account import AccountError, linked
 from .ai import SETTINGS
 from .assist_history import HISTORY
@@ -217,6 +217,7 @@ class Pad:
     # Per document, what was shown as working: its controls, and its design's own actions, each with its devices.
     agreed: list[dict[str, dict[str, str]]] = field(default_factory=list)
     runs: list[dict[str, list[dict[str, str]]]] = field(default_factory=list)
+    own: dict[str, Any] | None = None  # what Home Assistant holds for the screen an entry edits (screen_read.source)
 
 
 def _wanted(path: str) -> bool:
@@ -374,6 +375,7 @@ class Pending:
     pads: list[Pad]
     hub: Hub | None
     link_id: str | None
+    entry_id: str | None = None
     made: float = field(default_factory=time.monotonic)
 
 
@@ -420,13 +422,21 @@ class Claims:
             live = next((x for x in links.grants.values() if x.id[:8] == entry["link"]), None)
             origin = proto.origin_tag(live.origin["id"], live.origin["rev"]) if live and live.origin else None
             # An entry is a document alone: what the design it started from does goes with it, as a pad brings it back.
-            own, keys, verbs = await self._own(origin), state_keys(document), emit_verbs(document)
+            ref = entry.get("screen")  # the screen of this home it edits: its own bindings and actions go with it
+            held = None
+            if ref:
+                held = await screen_read.source(self.hass, ref)
+                held = SIDECAR_SCHEMA(held)
+                if ref["kind"] == screen_read.DESIGN:
+                    origin = proto.origin_tag(ref["id"], ref["rev"])
+            own = held or await self._own(origin)
+            keys, verbs = state_keys(document), emit_verbs(document)
             side = {
                 "bindings": {k: b for k, b in own["bindings"].items() if k in keys},
                 "actions": {v: a for v, a in own["actions"].items() if v in verbs},
-                "state": dict(state),
+                "state": {**(held["state"] if held else {}), **state},
             }
-            pads = [Pad("entry", "", origin, [("main", document)], side)]
+            pads = [Pad("entry", "", origin, [("main", document)], side, own=held)]
         elif link_id is not None:
             if link_id not in links.grants:
                 raise ClaimError("gone")
@@ -463,8 +473,9 @@ class Claims:
                 if why := await assistant_document.async_refusal(self.hass, doc, pad.sidecar):
                     pad.problems.append(f"{slug}: {why}")
         claim_id = uuid.uuid4().hex
-        self.pending[claim_id] = Pending(kind, pads, hub, link_id)
-        return await self._describe(claim_id, kind, pads, origin)
+        self.pending[claim_id] = Pending(kind, pads, hub, link_id, entry_id)
+        ref = self.hass.data[HISTORY].get(entry_id).get("screen") if entry_id else None
+        return await self._describe(claim_id, kind, pads, origin, ref)
 
     async def _own(self, origin: str | None) -> dict[str, Any]:
         """The bindings and actions Home Assistant compiles for the design a pad started from, none once it changed."""
@@ -474,7 +485,7 @@ class Claims:
     async def _keep_own(self, pad: Pad) -> None:
         """Drop from the pad what the cloud could have written: an action, or a template, that is not the one Home
         Assistant compiles for the design the pad started from."""
-        checked = await self._own(pad.origin)
+        checked = pad.own or await self._own(pad.origin)
         actions, bindings = pad.sidecar.get("actions") or {}, pad.sidecar.get("bindings") or {}
 
         def mine(kind: str, key: str, returned: Any) -> list[Any]:
@@ -492,7 +503,9 @@ class Claims:
             },
         }
 
-    async def _describe(self, claim_id: str, kind: str, pads: list[Pad], origin: str | None) -> dict[str, Any]:
+    async def _describe(
+        self, claim_id: str, kind: str, pads: list[Pad], origin: str | None, edits: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         domains, safety = catalog.counts(self.hass)
         everything = {"domains": sorted(domains), "names": True, "areas": True, "safety": sorted(safety), "exclude": []}
         ref = proto.origin_ref(origin or pads[0].origin)
@@ -503,14 +516,20 @@ class Claims:
                 current = await self.hass.data[ASSISTANTS].pad(design["id"])
             except RelayError:
                 current = None
-        name = _stem(design["name"]) if design else "assistant"
+        was = self.hass.data[FILES].screens.get(edits["id"]) if edits and edits["kind"] == screen_read.FILE else None
+        if was is not None and was.document is not None:  # a file is compared with itself as it is now
+            current = {"documents": [{"document": was.document}], "sidecar": was.sidecar}
+        name = _stem(design["name"]) if design else _stem(edits["name"]) if edits else "assistant"
         out = []
         for pad in pads:
             found: list[dict[str, str]] = []
             for slug, doc in pad.docs:
                 side = {key: pad.sidecar.get(key) for key in ("state", "bindings")}
                 side["handled"] = pad.sidecar.get("actions") or {}
-                found += [{**f, "page": slug} for f in await catalog.findings(self.hass, everything, doc, **side)]
+                held = {*(side["bindings"] or {}), *(side["state"] or {})}
+                found += [
+                    {**f, "page": slug} for f in await catalog.findings(self.hass, everything, doc, **side, bound=held)
+                ]
             diff = difference(self.hass, current, pad) if current is not None else None
             introduced = set(diff["entities_added"]) if diff else _ids(self.hass, [d for _, d in pad.docs])
             problem = {}
@@ -637,6 +656,8 @@ class Claims:
                 _LOGGER.info("claim hand-over: %s", err.code)
                 handed = False  # written here; the cloud's copy ends by itself
         del self.pending[claim_id]
+        if pending.entry_id:
+            await self.hass.data[HISTORY].async_save_answered(pending.entry_id)
         self.hass.data[ASSISTANTS].audit(f"Assistant work claimed as {len(writes)} screen file(s)")
         return {
             "files": [{"file": f"{s}{_DOC}", "sidecar": f"{s}{SIDECAR}", "stem": s} for s, _, _ in writes],

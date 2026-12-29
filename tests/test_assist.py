@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 import json
+from unittest.mock import MagicMock, PropertyMock, patch
 
 from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.lumilang.assist import _ref_of
-from custom_components.lumilang.assist_history import HISTORY
+from custom_components.lumilang.assist_history import HISTORY, listed
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.designs import DESIGNS
 from custom_components.lumilang.display import CATALOGUE
@@ -202,10 +204,104 @@ async def leaves_of(client, n: int) -> dict[str, str]:
     return leaves
 
 
+async def leaves_and_status(client) -> tuple[dict[str, str], dict]:
+    """A Try it's leaves up to its `status` event (R74), and that status."""
+    leaves, seen = {}, []
+    async with asyncio.timeout(10):
+        while "status" not in (event := (await client.receive_json())["event"]):
+            seen.append(event)
+            if "leaf" in event:
+                leaves[event["leaf"]] = event["payload"]
+    return leaves, event["status"]
+
+
+async def next_note(client, kind: str) -> dict:
+    async with asyncio.timeout(10):
+        while kind not in (event := (await client.receive_json())["event"]):
+            pass
+    return event[kind]
+
+
+CONTROLS = {
+    "lumilang": 1,
+    "id": "c",
+    "root": {
+        "type": "col",
+        "children": [
+            {"type": "button", "id": "a", "text": "{light.porch}", "on": {"tap": "light.porch.toggle"}},
+            {"type": "button", "id": "b", "text": "{lock.front}", "on": {"tap": "lock.front.unlock"}},
+            {"type": "button", "id": "c", "text": "x", "on": {"tap": "light.ghost.toggle"}},
+            {"type": "button", "id": "d", "text": "y", "on": {"tap": "made_up"}},
+            {"type": "button", "id": "e", "text": "z", "on": {"tap": ""}},
+            {"type": "label", "text": "{kitchen_state} {page}"},
+        ],
+    },
+}
+
+
+async def test_try_it_operates_the_home_as_the_person_and_says_why_a_control_does_not(
+    hass, mqtt_mock, panel_entry, hass_ws_client
+):
+    """R73/R74: on an entry's Try it a tap on a control that names a device runs Home Assistant's own service as the
+    signed-in person; a lock asks first and runs only on yes, once; a control that names nothing says why; the status
+    beside the glass lists every one of them and the key linked to nothing."""
+    hass.states.async_set("light.porch", "off")
+    hass.states.async_set("lock.front", "locked")
+    calls = []
+
+    async def record(call):
+        calls.append((call.domain, call.service, dict(call.data), call.context.user_id))
+
+    hass.services.async_register("light", "toggle", record)
+    hass.services.async_register("lock", "unlock", record)
+    entry = await hass.data[HISTORY].async_add("link1abc", CONTROLS, [], [], None, "480x320")
+    client = await hass_ws_client(hass)
+    assert (await call(client, type=f"{T}/try", entry_id=entry["id"], session="s1"))["success"]
+    _, status = await leaves_and_status(client)
+    by_verb = {c["verb"]: c for c in status["controls"]}
+    assert by_verb["light.porch.toggle"] == {"verb": "light.porch.toggle", "device": "porch"}
+    assert by_verb["lock.front.unlock"]["asks"] is True
+    assert "no such entity" in by_verb["light.ghost.toggle"]["why"] and "made_up" in by_verb["made_up"]["why"]
+    assert by_verb[""]["why"].startswith("A tap here names no action")
+    assert status["unbound"] == [{"key": "kitchen_state", "sample": False}]
+
+    async def tap(verb: str) -> None:
+        payload = json.dumps({"v": verb})
+        reply = await call(
+            client, type=f"{DOMAIN}/designs/try_emit", session="s1", leaf="up/lumilang/emit", payload=payload
+        )
+        assert reply["success"]
+
+    await tap("light.porch.toggle")
+    assert (await next_note(client, "ran"))["action"] == "light.toggle"
+    user = await hass.auth.async_get_users()
+    assert calls == [("light", "toggle", {"entity_id": "light.porch"}, calls[0][3])] and calls[0][3] is not None
+    assert calls[0][3] in {u.id for u in user}
+    await tap("lock.front.unlock")
+    asked = await next_note(client, "ask")
+    assert asked["action"] == "lock.unlock" and len(calls) == 1  # nothing runs before the yes
+    assert (await call(client, type=f"{T}/try_confirm", session="s1", token="wrong"))["error"]["code"] == "not_found"
+    assert (await call(client, type=f"{T}/try_confirm", session="s1", token=asked["token"]))["success"]
+    assert calls[-1][:3] == ("lock", "unlock", {"entity_id": "lock.front"})
+    assert (await call(client, type=f"{T}/try_confirm", session="s1", token=asked["token"]))["error"][
+        "code"
+    ] == "not_found"
+    await tap("light.ghost.toggle")
+    assert "no such entity" in (await next_note(client, "dead"))["why"]
+    await tap("made_up")
+    assert "made_up" in (await next_note(client, "dead"))["why"]
+    assert len(calls) == 2
+    refuse = MagicMock(check_entity=lambda entity_id, policy: entity_id != "light.porch")
+    with patch.object(type(user[0]), "permissions", new_callable=PropertyMock, return_value=refuse):
+        await tap("light.porch.toggle")
+        assert "may not control" in (await next_note(client, "dead"))["why"]
+    assert len(calls) == 2  # a person without the right runs nothing
+
+
 async def test_try_it_fills_the_keys_that_name_entities_and_follows_them(hass, mqtt_mock, panel_entry, hass_ws_client):
     """An assistant binds entity ids and sends no bindings: each such key reads its entity (on and off as 1 and 0
-    where it is read as a number, as a tile's), the cloud's sample values win, a key that names nothing keeps its
-    sample, and a change is patched."""
+    where it is read as a number, as a tile's), the home's value wins over the cloud's sample (R73), a key that names
+    nothing keeps its sample and is said to be linked to nothing, and a change is patched."""
     hass.states.async_set("sensor.outside_temperature", "12.5")
     hass.states.async_set("light.porch", "on", {"brightness": 180})
     hass.states.async_set("switch.fan", "on")
@@ -214,20 +310,22 @@ async def test_try_it_fills_the_keys_that_name_entities_and_follows_them(hass, m
     )
     client = await hass_ws_client(hass)
     assert (await call(client, type=f"{T}/try", entry_id=entry["id"], session="s1"))["success"]
-    leaves = await leaves_of(client, 4)
+    leaves, status = await leaves_and_status(client)
     assert leaves["dn/lumilang/theme"] == ""  # an LCD board: the renderer's own colours
     assert json.loads(leaves["dn/lumilang/state"]) == {
         "sensor.outside_temperature": 12.5,
         "light.porch": 1,
-        "light.porch.brightness": 200,
+        "light.porch.brightness": 180,  # the home's, not the sample's 200
         "lr_bri": 128,
         "switch.fan": "on",  # read as text: HA's word, not a number
     }
+    assert status["unbound"] == [{"key": "lr_bri", "sample": True}] and "light.porch.brightness" in status["live"]
     hass.states.async_set("light.porch", "off", {"brightness": 10})
     await hass.async_block_till_done()
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=5))
     event = (await client.receive_json())["event"]
-    assert event["leaf"] == "dn/lumilang/patch" and json.loads(event["payload"]) == {"light.porch": 0}
+    assert event["leaf"] == "dn/lumilang/patch"
+    assert json.loads(event["payload"]) == {"light.porch": 0, "light.porch.brightness": 10}
 
 
 LIGHT = {"seed": "#009ac7", "mode": "light", "colors": {"bg": "#fafafa", "surface-1": "#ffffff", "fg": "#212121"}}
@@ -244,6 +342,22 @@ async def test_try_it_wears_the_look_the_cloud_drew_in_on_the_size_it_drew(
     assert _ref_of(entry, None) == {"w": 1024, "h": 600, "dpi": 170, "shape": "rect", "touch": True, "color": "rgb565"}
     assert _ref_of({"board": "720x720-round"}, None)["shape"] == "round"
     assert _ref_of({"board": "720x720"}, None)["dpi"] == 160
+    # R73: a size the MCP server offers, named alone by an older render, is the glass it drew it on, not 160 dpi.
+    assert _ref_of({"board": "1280x720"}, None) == {
+        "w": 1280,
+        "h": 720,
+        "dpi": 294,
+        "shape": "rect",
+        "touch": True,
+        "color": "rgb565",
+    }
+    assert _ref_of({"board": "480x480"}, None)["dpi"] == 170
+    assert _ref_of({"board": "1280x720@294"}, None)["dpi"] == 294
+    assert _ref_of({"board": "480x320@165"}, None) == "dlc35010r"  # a catalogue board's glass keeps its id
+    assert _ref_of({"board": "240x240@188-round"}, None) == "gc9a01"
+    assert isinstance(_ref_of({"board": "400x300@119"}, None), dict)  # an LCD of the e-paper board's glass is not it
+    assert listed({**entry, "board": "1280x720"})["board"] == "1280x720@294"
+    assert listed(entry)["board"] == "1024x600@170"
     assert _ref_of({"board": "nope"}, None) == next(iter(CATALOGUE))
     client = await hass_ws_client(hass)
     assert (await call(client, type=f"{T}/try", entry_id=entry["id"]))["success"]

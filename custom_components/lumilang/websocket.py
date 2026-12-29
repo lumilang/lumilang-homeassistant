@@ -46,6 +46,7 @@ from .bindings import (
 )
 from .calls import script_service, scripts, service_fields
 from .const import (
+    CONF_DISPLAY,
     CONF_LOGIN,
     CONF_LUMILANG_MCP,
     CONF_TRANSPORT,
@@ -195,9 +196,14 @@ def _loaded(hass: HomeAssistant) -> list[Any]:
 
 
 def _view(hass: HomeAssistant, design: dict[str, Any]) -> dict[str, Any]:
-    out = view(design, [p.panel_id for p in _loaded(hass) if p.design == design["id"]])
+    out = view(design, showing(hass, design["id"]))
     health = hass.data.get(HEALTH)
     return out | {"broken": health.count(design["id"])} if health else out  # @req HA-11
+
+
+def showing(hass: HomeAssistant, design_id: str) -> list[str]:
+    """The panels that show a design now."""
+    return [p.panel_id for p in _loaded(hass) if p.design == design_id]
 
 
 def _changes(edited: dict[str, Any], current: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -301,15 +307,31 @@ def _panel_info(hass: HomeAssistant, panel: Any) -> dict[str, Any]:
         "design_id": panel.design,
         "screen": panel.current_screen,
         "file": panel.file,
+        "connect": _connect_state(panel),
+        "unconfirmed": panel.unconfirmed,  # what Keep confirms; None: the screen is the person's (HA-147)
         "board": announce.get("board") or announce.get("model"),
         "fw": announce.get("fw"),
         "virtual": panel.config_entry.data.get(CONF_TRANSPORT) == TRANSPORT_VIRTUAL,
+        # Whether the glass is one HA knows (stored or announced), not the fallback: a browser never opened has none.
+        "sized": bool(panel.config_entry.options.get(CONF_DISPLAY) or displays.from_dict(announce.get("display"))),
         # Deleting it removes its add-on login, which restarts the Mosquitto add-on (the built-in broker's does not).
         "broker_restart_on_delete": bool(panel.config_entry.data.get(CONF_LOGIN))
         and panel.config_entry.data.get(CONF_TRANSPORT) != TRANSPORT_WS,
         "display": panel.display.as_dict(),
         "theme_tokens": list(panel.theme_tokens),  # its own contract's colour tokens, else lumilang-theme's
     }
+
+
+def _connect_state(panel: Any) -> dict[str, int] | None:
+    """Whether Connect can bind what the panel shows to this home's devices (a screen file, or a screen the studio
+    sent), and how many buttons the studio proposed that wait for the person's allowance (R77); None otherwise."""
+    screen = panel.screen or {}
+    if screen.get("file"):
+        return {"waiting": 0, **({"idle": len(panel.idle)} if panel.idle else {})}
+    studio = screen.get("studio_mapping")
+    if isinstance(studio, dict):
+        return {"waiting": len(studio.get("controls") or {})}
+    return None
 
 
 def found(hass: HomeAssistant) -> dict[str, Any]:
@@ -329,6 +351,9 @@ def _board_of(design: dict[str, Any] | None, asked: Any) -> str | dict[str, Any]
     return board_ref(ref if ref is not None else displays.RECOMMENDED)
 
 
+CARD_NODES = 400
+
+
 async def async_compile(
     hass: HomeAssistant,
     spec: dict[str, Any],
@@ -338,6 +363,7 @@ async def async_compile(
     design_page: int | None = None,
     colours: dict[str, Any] | None = None,
     caps: frozenset[str] = frozenset(),
+    card: str = "",
 ) -> dict[str, Any]:
     """One page of a spec compiled for a board with no panel involved; `area_id` stands in for `area: this`.
     `caps` are what the reader of the document announces on top of the board's own (a catalogue board announces none).
@@ -348,6 +374,8 @@ async def async_compile(
     display = board_display(board_ref(ref))
     if caps:
         display = replace(display, caps=display.caps | caps)
+    if card:  # a dashboard card's glass, which a browser draws: no board's widget budget holds it  @req HA-110
+        display = replace(display, card=card, nodes=CARD_NODES)
     spec = SPEC_SCHEMA(spec)
     if spec.get("area") == AREA_THIS and area_id:
         spec = {**spec, "area": area_id}
@@ -1295,25 +1323,50 @@ async def ws_assign_screen(
     await _show_on(hass, connection, msg, lambda panel: panel.async_show_file(msg["file"], wait=msg["wait"]))
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/designs/unassign", vol.Required("panel_ids"): [str]})
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/designs/unassign",
+        vol.Required("panel_ids"): [str],
+        vol.Optional("wait", default=False): bool,
+    }
+)
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_unassign(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Panels go back to their room screen."""
+    """Panels go back to their room screen; `wait`: with what each reported, as `designs/assign` answers."""
     try:
         targets = _targets(hass, msg["panel_ids"])
     except HomeAssistantError as err:
         send_translated(connection, msg["id"], websocket_api.ERR_NOT_FOUND, err)
         return
     errors: dict[str, str] = {}
+    reports: dict[str, Any] = {}
     for panel in targets:
         try:
-            await panel.async_show_screen("room")
+            reports[panel.panel_id] = await panel.async_show_spec({"area": AREA_THIS}, wait=msg["wait"])
         except (SpecError, LumiLangError, vol.Invalid, HomeAssistantError) as err:
             errors[panel.panel_id] = str(err)
     async_panels_changed(hass)
     hass.data[HEALTH].async_schedule()
-    connection.send_result(msg["id"], {"panels": panels(hass), "errors": errors})
+    connection.send_result(msg["id"], {"panels": panels(hass), "errors": errors, "reports": reports})
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/panels/keep_screen", vol.Required("panel_id"): str, vol.Required("screen"): str}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_keep_screen(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The person confirms what an assistant or the website put on a panel; `screen`: the `unconfirmed` they were shown.
+    Answers the panels."""
+    try:
+        (panel,) = _targets(hass, [msg["panel_id"]])
+        await panel.async_confirm(msg["screen"])
+    except HomeAssistantError as err:
+        send_translated(connection, msg["id"], websocket_api.ERR_NOT_FOUND, err)
+        return
+    async_panels_changed(hass)
+    connection.send_result(msg["id"], {"panels": panels(hass)})
 
 
 # --- try it ---------------------------------------------------------------------------------
@@ -1425,6 +1478,7 @@ class TrySession:
         self.hass, self.spec, self.ref, self.area_id, self._send = hass, spec, ref, area_id, send
         self.context = context  # taps act as the editor's user, as its own actions would
         self.closed = False
+        self.stopped = False  # card.py: its screen was deleted, and may come back
         self.glass: str | None = None  # light or dark: the editor's pick, which a look worn in a mode follows
         self.caps: frozenset[str] = frozenset()  # the features the design's panel announces: drawn as it draws
         self.page = 0
@@ -1448,22 +1502,35 @@ class TrySession:
         gets a screen: theme, document, state."""
         # The editor's renderer takes no dn/lumilang/theme (a virtual panel's doesn't): the look's colours are in the
         # document too, as for any panel without the theme cap.
-        theme = None if board_display(board_ref(self.ref)).paper else _theme(self.hass, self.spec, self.glass)
-        screen = await async_compile(self.hass, self.spec, self.ref, page, self.area_id, design_page, theme, self.caps)
+        theme = None if board_display(board_ref(self.ref)).paper else self._look()
+        screen = await self._compiled(page, design_page, theme)
         async with self._writing:
             document = await async_write_out(self.hass, screen["document"])
-        if self.closed:  # the editor left while this compiled
+        if self.closed or self.stopped:  # the editor left while this compiled
             return
         display = board_display(board_ref(self.ref))
         self.stamped = stamps.STATE_STAMP_CAP in display.caps | self.caps  # drawn with the panel's caps, as compiled
         self._stop_screen()
         self.page, self.pages = screen["page"], screen["pages"]
         self.local, self.starts = bool(screen.get("local")), screen["starts"]
-        self._actions = action_scripts(self.hass, ACTIONS_SCHEMA(screen["actions"]), "try")
+        self._actions = action_scripts(self._acts_on, ACTIONS_SCHEMA(screen["actions"]), "try")
         parsed = parse_bindings(self.hass, screen["bindings"])
         self._bindings = BindingSet(self.hass, parsed, self._bound_changed, (display.w, display.h))
         self.state = {**screen["state"], **self._bindings.async_start()}
         self._put(theme, document)
+
+    @property
+    def _acts_on(self) -> HomeAssistant:
+        """Home Assistant to a tap's scripts: a card's checks each call first (card.py)."""
+        return self.hass
+
+    def _look(self) -> dict[str, Any] | None:
+        """The theme message the screen is drawn in."""
+        return _theme(self.hass, self.spec, self.glass)
+
+    async def _compiled(self, page: int, design_page: int | None, theme: dict[str, Any] | None) -> dict[str, Any]:
+        """The screen to show: card.py leaves out what its viewer may not see."""
+        return await async_compile(self.hass, self.spec, self.ref, page, self.area_id, design_page, theme, self.caps)
 
     def _put(self, theme: dict[str, Any] | None, document: dict[str, Any]) -> None:
         """Send a compiled screen: theme, document, state (preview.py sends less)."""
@@ -1564,8 +1631,11 @@ class TrySession:
             return
         variables = {"verb": verb, "value": emit.get("value"), "from": emit.get("from"), "doc": emit.get("doc")}
         variables |= {"state": dict(self.state), "panel_id": "try", "device_id": None}
-        # After try_emit's answer, as a panel's tap does not wait for its action.
-        self.hass.loop.call_soon(self._send_note, would_run(self.hass, steps, variables))
+        self._act(verb, script, variables)
+
+    def _act(self, verb: str, script: Any, variables: dict[str, Any]) -> None:
+        """The end of a tap: here its steps are named. After try_emit's answer, as a panel's tap does not wait."""
+        self.hass.loop.call_soon(self._send_note, would_run(self.hass, script.sequence, variables))
 
     def _dropped(self, verb: str) -> None:
         """A verb nothing here implements: dropped, counted and logged, never relayed."""
@@ -1720,6 +1790,7 @@ COMMANDS = (
     ws_panels_subscribe,
     ws_assign,
     ws_unassign,
+    ws_keep_screen,
     ws_screens,
     ws_assign_screen,
     ws_preview_bundle,

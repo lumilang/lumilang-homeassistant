@@ -258,6 +258,32 @@ export interface DesignHistory { versions: DesignVersion[]; kept: number; saves:
 /** unknown: not heard for 3 minutes after saying online (the broker kept its "online"), or not heard at all yet. */
 export type PanelStatus = "online" | "offline" | "attention" | "unknown";
 
+export interface HomeSettings {
+  ask: string[];
+  ai_url: string;
+  /** Conversation agents that have LumiLang turned on. */
+  agents: string[];
+  store_url: string;
+  cloud_url: string;
+  studio: { allowed: boolean; domains: string[]; choices: string[] };
+  assistant_links: number;
+  records: { sent: number; undeleted: number };
+}
+export type SettingsChanges = Partial<Pick<HomeSettings, "ask" | "ai_url" | "store_url" | "cloud_url">> & { studio?: { allowed: boolean; domains: string[] } };
+
+export interface PanelGlass { w: number; h: number; dpi: number; nodes: number; shape: string }
+export interface PanelLookInput { model: string; theme: string; look: string; seed: string | null; optimise: boolean; glass?: PanelGlass }
+export interface PanelLook extends Omit<PanelLookInput, "glass"> {
+  models: string[];
+  shapes: string[];
+  looks: string[];
+  /** `label` null: a built-in look, named by the integration's translations. */
+  themes: { value: string; label: string | null }[];
+  glass: PanelGlass;
+}
+
+export interface PanelWake { supported: boolean; sensors: string[]; delay: number }
+
 export interface Panel {
   panel_id: string;
   device_id?: string;
@@ -271,9 +297,15 @@ export interface Panel {
   screen?: string | null;
   /** The screen file it shows, where a file put its screen there. */
   file?: string | null;
+  /** What it shows can be connected to this home's devices; `waiting`: buttons the studio proposed, not yet allowed (R77). */
+  connect?: { waiting: number; idle?: number } | null;
+  /** An assistant or the website put this screen up and nobody kept it yet; what `keepScreen` is given (HA-147). */
+  unconfirmed?: string | null;
   board: string | null;
   fw?: string | null;
   virtual?: boolean;
+  /** HA knows its glass (stored or announced): false for a browser panel never opened (HA-154). */
+  sized?: boolean;
   /** Removing it revokes its broker login, which restarts the Mosquitto add-on. */
   broker_restart_on_delete?: boolean;
   /** The colour tokens it defines: its own theme contract's, else lumilang-theme's. */
@@ -282,6 +314,25 @@ export interface Panel {
   attention?: { issue_id: string; key: string | null; placeholders?: Record<string, string> }[];
   /** The glass it announced: its size, and the features (`caps`) a document for it may use. */
   display?: { w: number; h: number; dpi?: number; shape?: string; caps?: string[] } | null;
+}
+
+/** What was added to a screen being edited, and what fills it. */
+export interface ScreenAdded { values: Record<string, string>; controls: Record<string, string> }
+export type ScreenOp = { op: "remove"; path: string } | { op: "text"; path: string; text: string } | { op: "add"; entity_id: string };
+/** One part of a screen file, as the editor lists it. */
+export interface ScreenPart { path: string; depth: number; type: string; text: string | null; clock: boolean; devices: string[]; removable: boolean }
+export interface ScreenDraft {
+  text: string;
+  added: ScreenAdded;
+  parts: ScreenPart[];
+  /** Null, with `problem`, for a text a panel would not take. */
+  document: unknown | null;
+  state: Record<string, unknown>;
+  problem: string | null;
+  can_add?: boolean;
+  /** With an opened or saved file: what a save is checked against, and the versions to put back. */
+  base?: string;
+  versions?: { id: string; at: string }[];
 }
 
 /** A screen file a panel can show: kept from an assistant, installed from the store, or written by hand. */
@@ -325,6 +376,12 @@ export interface About {
 }
 
 /** lumilang/account (account.py, HA-42): the linked account, if any. */
+/** A sign-in started by the page: where to sign in while it waits, then done or failed with the flow's reason. */
+export type SignIn =
+  | { state: "waiting"; flow_id: string; url: string | null; code: string }
+  | { state: "done" }
+  | { state: "failed"; reason: string | null };
+
 export interface Account {
   entry_id: string;
   name: string | null;
@@ -332,7 +389,8 @@ export interface Account {
 }
 
 /** lumilang/link/* (link.py, HA-80): what an assistant link would share, and the links open now. */
-export interface LinkConsent { domains: string[]; names: boolean; areas: boolean; safety: string[]; exclude: string[] }
+/** `all`: everything is read and nothing picked (HA-146); it gives no control. */
+export interface LinkConsent { all?: boolean; domains: string[]; names: boolean; areas: boolean; safety: string[]; exclude: string[] }
 export interface LinkPreview {
   consent: LinkConsent;
   domains: { domain: string; count: number; ticked: boolean }[];
@@ -344,6 +402,10 @@ export interface LinkPreview {
 }
 /** lumilang/assist/list (assist.py, HA-81): one render an assistant made, without its bulk. */
 export interface AssistEntry {
+  /** The assistant asks the person to save this version (HA-149); `name`: under which screen name. */
+  save_request?: { name: string | null; at: string };
+  /** The screen of this home it is an edit of. */
+  screen?: { name: string };
   id: string;
   time: string;
   link: string;
@@ -517,7 +579,19 @@ export interface LivePreview {
 
 export interface TrySession {
   emit: (leaf: string, payload: string) => Promise<void>;
+  /** An entry's Try it (assist/try): yes to what a tap asked (`ask`), which then runs once. */
+  confirm?: (token: string) => Promise<void>;
   stop: () => void;
+}
+
+/** What an entry's Try it tells the page beside the glass (assist.py DocumentTry, R73/R74). */
+export const TRY_NOTES = ["status", "ran", "dead", "ask"] as const;
+export type TryNote = (typeof TRY_NOTES)[number];
+/** The keys shown live, those linked to no device, and each control: acts, asks first, or why it does nothing. */
+export interface TryStatus {
+  live: string[];
+  unbound: { key: string; sample: boolean }[];
+  controls: { verb: string; device?: string; asks?: boolean; why?: string }[];
 }
 
 /** The screen file a store install wrote and pinned (HA-76): which item and version, and the hash of the bytes. */
@@ -592,6 +666,20 @@ export type PortMapping = Record<string, string>;
 export interface AdoptFinding { port?: string; code: string; level: "error" | "warning"; detail?: { have?: string; want?: string } }
 export interface StoreCheck { ok: boolean; findings: AdoptFinding[] }
 export interface StoreUpdate { file: string; panel_ids: string[]; pin: StorePin; title?: string; mapping?: PortMapping; latest: { id: string; seq: number; label?: string; changelog?: string | null }; new_ports: string[] }
+/** A screen made anywhere, connected to this home's devices (R77, HA-145): a need's value is an entity id, entity.attribute,
+ * or one with the scale, step or unit that fits the device's number to the screen's. */
+export type ConnectValue = string | { entity_id: string; attribute?: string; scale?: number[]; step?: number; unit?: string };
+/** A button's control: `<entity>.<control>` (controls.py names), or one with the scale that runs the screen's range onto it. */
+export type ConnectControl = string | { control: string; scale?: number[]; step?: number; unit?: string };
+export interface ConnectMapping { values: Record<string, ConnectValue>; controls: Record<string, ConnectControl> }
+export interface ConnectNeed extends Omit<StorePort, "auto" | "direction"> { direction: "in"; range?: number[] | null; picked: boolean; near?: string }
+export interface ButtonCandidate { entity_id: string; name: string; state: string; safety: boolean; controls: string[]; score?: number }
+export interface ConnectButton { key: string; direction: "out"; domain: string; control?: string | null; name_hint?: string | null; range?: number[] | null; candidates: ButtonCandidate[]; type?: string; text?: string; near?: string }
+export interface ConnectCheck { needs: ConnectNeed[]; buttons: ConnectButton[]; mapping: ConnectMapping; values: Record<string, unknown>;
+  findings: { code: string; level: "error" | "warning"; detail?: string }[]; document: unknown; source: "needs" | "document"; state: Record<string, unknown>; text: string; kept?: boolean }
+/** Where the screen comes from: pasted text, a screen file, or what a panel shows now. */
+export interface ConnectSource { document?: string; file?: string; panel_id?: string }
+export interface ConnectResult { file: string; shown: boolean; online: boolean; problem: string | null; buttons: string[]; unmapped: string[] }
 export interface StoreRemap { file: string; findings: AdoptFinding[]; unmapped: string[] }
 export interface StoreRemoved { removed: string[]; panels: string[]; kept: string[] }
 /** One of the account's own store items (My shares). */
@@ -599,9 +687,13 @@ export interface StoreShare { id: string; title: string; visibility: PublishTarg
   submission: { id: string; target: "unlisted" | "public"; approve_url: string; expires_at: string | null } | null }
 /** A port as publishing proposes it: `from` is the key the document reads now (an entity id), `key` its shared name. */
 export interface PublishPort { from: string; key: string; domain: string; device_class?: string | null; unit?: string | null; attribute?: string | null; as?: string | null; name_hint: string; required: boolean }
-export interface PublishPreview { ports: PublishPort[]; document: unknown; bindings: { format: 1; ports: unknown[] }; state: Record<string, unknown>; leaks: { path: string; why: string }[] }
+export interface PublishPreview { ports: PublishPort[]; document: unknown; bindings: { format: 1; ports: unknown[] }; state: Record<string, unknown>; leaks: PublishLeak[]; texts: PublishText[] }
+/** A text or sample value that would leave, which the person may replace; `why` when it may not leave as it is. */
+export interface PublishText { path: string; value: string; why?: string; field?: string; node?: string; id?: string }
+/** Something that must not leave: where (`path`), and in words which node and property holds which text. */
+export interface PublishLeak { path: string; why: string; value?: string; field?: string; node?: string; id?: string }
 export type PublishTarget = "private" | "unlisted" | "public";
-export interface PublishInput { entry_id: string; title: string; summary: string; tags: string[]; license: string; changelog?: string; ports: PublishPort[]; target: PublishTarget }
+export interface PublishInput { entry_id: string; title: string; summary: string; tags: string[]; license: string; changelog?: string; ports: PublishPort[]; replacements?: Record<string, string>; target: PublishTarget }
 /** A gate line that keeps a link or listing back, in the store's own words. */
 export interface GateLine { id: string; status: string; what: string; fix: string }
 export interface PublishResult { item_id: string; version_id: string; seq: number; created: boolean; submission?: { id: string; approve_url: string; status: string } | null;
@@ -621,6 +713,8 @@ export interface Api {
   storeDocument?(version: string): Promise<unknown>;
   /** Show a store design on a panel as a screen file; its values stay empty until entities are mapped (HA-76); rejects with the reason as `code`. */
   storeInstall?(input: { item: string; version: string; panelId: string; name: string; mapping?: PortMapping }): Promise<StoreInstall>;
+  /** Read this store, LumiLang's (https://lumilang.ai) without an address; rejects `store_address_invalid`. */
+  storeUse?(url?: string): Promise<void>;
   /** The store page's list (store/list): searched, sorted, a page at a time; absent: an integration before it. */
   storeList?(query: StoreQuery): Promise<StorePage>;
   /** `share` is the token of the share link an unlisted design was opened or installed with. */
@@ -637,6 +731,16 @@ export interface Api {
   storeInstalled?(): Promise<StorePin[]>;
   /** Map an installed design's ports again (same version); rejects `mapping_invalid`, `not_store`. */
   storeRemap?(input: { file: string; mapping: PortMapping }): Promise<StoreRemap>;
+  /** The Connect sheet's rows for a screen; `propose` false once the person changed it (nothing left out comes back). */
+  connectCheck?(input: ConnectSource & { mapping?: ConnectMapping; propose?: boolean }): Promise<ConnectCheck>;
+  /** Save the screen with these devices, allow exactly `allow` (the mapping's buttons) and show it on `panel_id`. */
+  connectScreen?(input: ConnectSource & { panel_id: string; name?: string; mapping: ConnectMapping; allow: string[] }): Promise<ConnectResult>;
+  /** Open a screen file to edit it (no `text`), or make one change to the draft of it; nothing is written (HA-150). */
+  editScreen?(input: { file: string; text?: string; added?: ScreenAdded; op?: ScreenOp }): Promise<ScreenDraft>;
+  /** Write the draft; rejects with `changed` when the file is no longer the one opened (`base`). */
+  saveScreen?(input: { file: string; text: string; base: string; added: ScreenAdded }): Promise<ScreenDraft>;
+  /** Put an earlier version of the screen file back. */
+  restoreScreen?(file: string, version: string): Promise<ScreenDraft>;
   /** Delete an installed design's files; its panels go back to their room screen. */
   storeRemove?(file: string): Promise<StoreRemoved>;
   /** My shares: rejects `no_account`. */
@@ -648,7 +752,7 @@ export interface Api {
   assistSave?(input: { entry_id: string; document: unknown; state?: Record<string, unknown> }): Promise<string>;
   assistCheck?(input: { document: unknown; state?: Record<string, unknown> }): Promise<DocCheck>;
   /** What publishing this entry would send: ports proposed (or as edited in `ports`), the rewritten files, and leaks. */
-  assistPorts?(entryId: string, ports?: PublishPort[]): Promise<PublishPreview>;
+  assistPorts?(entryId: string, ports?: PublishPort[], replacements?: Record<string, string>): Promise<PublishPreview>;
   /** Rejects `no_account`, `leak` (message: the path), `store-limit`; a refused link or listing answers `gate`. */
   storePublish?(input: PublishInput): Promise<PublishResult>;
   /** An entry with its document and state (assist/get), for the editor. */
@@ -691,13 +795,16 @@ export interface Api {
    */
   compile(design: Design, board?: string, opts?: { page?: number; preview?: boolean; glass?: "light" | "dark"; caps?: string[] }): Promise<Compiled>;
   /** Each panel shows the design (compiled for its own glass) and follows its saves. */
-  assign(designId: string, panelIds: string[]): Promise<Panel[]>;
+  /** `wait`: until each panel reports; rejects with the panel's reason where it refused, NoReport where it said nothing. */
+  assign(designId: string, panelIds: string[], wait?: boolean): Promise<Panel[]>;
   /** The screen files a panel can show; absent: the integration predates it. */
   listScreens?(): Promise<ScreenFile[]>;
   /** Each panel shows the screen file and follows its saves; rejects with the reason where a panel can't. */
-  assignScreen?(file: string, panelIds: string[]): Promise<Panel[]>;
-  /** Each panel goes back to its room screen. */
-  unassign(panelIds: string[]): Promise<Panel[]>;
+  assignScreen?(file: string, panelIds: string[], wait?: boolean): Promise<Panel[]>;
+  /** Each panel goes back to its room screen; rejects with the reason where one can't (`wait` as for assign). */
+  unassign(panelIds: string[], wait?: boolean): Promise<Panel[]>;
+  /** The person keeps the unconfirmed screen they were shown as their own (HA-147). */
+  keepScreen?(panelId: string, screen: string): Promise<void>;
   listPanels(): Promise<Panel[]>;
   subscribePanels(cb: (panels: Panel[]) => void): Promise<() => void>;
   /** The added panels and the ones a broker shows that are not. */
@@ -709,6 +816,9 @@ export interface Api {
   account?(): Promise<Account | null>;
   /** Unlinks it, which revokes its grant. */
   unlinkAccount?(): Promise<void>;
+  /** One press signs in (HA-42): without `flowId` it starts the device grant and answers where to sign in; with it, it
+   * moves that sign-in on. Absent: the integration predates it. */
+  accountSignIn?(flowId?: string, cancel?: boolean): Promise<SignIn>;
   /** Connect an assistant (HA-80); absent: the integration predates it. */
   linkStatus?(): Promise<LinkStatus>;
   linkPreview?(designId: string | null, consent?: Partial<LinkConsent>): Promise<LinkPreview>;
@@ -726,6 +836,8 @@ export interface Api {
   /** Claim an assistant's work as a screen file pair (HA-82): review first, nothing is written by it. */
   claimReview?(source: ClaimSource): Promise<ClaimReview>;
   claimApply?(input: { claim_id: string; mode: "replace" | "new"; name?: string }): Promise<ClaimResult>;
+  /** The person answers an assistant's save request with no. */
+  assistSaveDismiss?(entryId: string): Promise<void>;
   claimUndo?(stem: string): Promise<void>;
   assistList?(): Promise<AssistEntry[]>;
   /** The entries as `assistList` gives them, now and after every change (a render landed, one was deleted); the unsubscribe. */
@@ -745,6 +857,17 @@ export interface Api {
   /** Removes an added panel with its device and entities (what the device page's Delete does); refused while a
    * physical panel is online. */
   removePanel(panelId: string): Promise<void>;
+  /** What every panel shares (Displays → Settings, HA-157). */
+  settings?(): Promise<HomeSettings>;
+  setSettings?(changes: SettingsChanges): Promise<HomeSettings>;
+  resetIdentity?(): Promise<{ ended: number }>;
+  deleteRecords?(): Promise<{ deleted: number; failed: number }>;
+  /** The model and look a panel's screens are compiled for (its page, HA-158). */
+  panelLook?(panelId: string): Promise<PanelLook>;
+  setPanelLook?(panelId: string, look: PanelLookInput): Promise<void>;
+  /** The presence sensors that keep a panel's screen lit (its page, HA-131); `supported` false: the panel cannot. */
+  panelWake?(panelId: string): Promise<PanelWake>;
+  setPanelWake?(panelId: string, sensors: string[], delay: number): Promise<void>;
   previewBundle(board: string): Promise<PreviewBundle>;
   /** What the editor's own compiler reads besides hass.states (designs/compiler); absent: every edit is compiled by the
    * integration. */
@@ -759,6 +882,22 @@ export interface Api {
   livePreview(input: { design: Design; panel_id: string; page: number; force?: boolean; mine?: boolean; handoff_from?: string; glass?: Glass }, onEvent: (e: PreviewEvent) => void): Promise<LivePreview>;
   /** onMessage gets the panel's dn/ leaves, `error`, and `would_run` (a JSON list): what a tap would have run on HA. */
   tryIt(input: { design: Design; board: string; page: number; caps?: string[] }, onMessage: (leaf: string, payload: string) => void): Promise<TrySession>;
+}
+
+/** A panel's answer to a screen it was sent (panel.py `async_show`): built, refused, or none in time. */
+export interface Report { t?: string; why?: string; delivery?: string }
+
+/** The screen went out, but the panel did not say within the wait that it took it. */
+export class NoReport extends Error {}
+
+/** The panels, unless one reported an error or refused the screen (thrown with its reason) or did not answer. */
+export function settled(panels: Panel[], reports: Record<string, Report | null>): Panel[] {
+  const all = Object.values(reports);
+  const bad = all.find((r) => r?.t === "error" || r?.t === "refused");
+  if (bad) throw new Error(bad.why ?? bad.t);
+  const late = all.find((r) => r?.t === "timeout");
+  if (late) throw new NoReport(late.why ?? "timeout");
+  return panels;
 }
 
 export class ApiError extends Error {

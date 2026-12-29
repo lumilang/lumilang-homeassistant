@@ -326,7 +326,7 @@
         }
        ],
        "gap": "2mm",
-       "hidden": "{lean > 0}",
+       "hidden": "{lean > 0 || by == '–'}",
        "type": "row",
        "width": "fill"
       },

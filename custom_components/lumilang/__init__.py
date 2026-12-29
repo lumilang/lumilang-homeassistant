@@ -27,19 +27,24 @@ from . import (
     account,
     alerts,
     calls,
+    card,
     checks,
     claim,
     cycle,
     discovery_lan,
+    draft,
     fingerprint,
     frontend,
     health,
+    home_settings,
     install,
     library,
     link,
     messages,
     preview,
     repairs,
+    screen_connect,
+    screen_edit,
     seen,
     store,
     store_browse,
@@ -226,11 +231,16 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.services.async_register(DOMAIN, SERVICE_RELOAD_THEMES, reload_themes)
     health.async_setup(hass)
     websocket.async_setup(hass)
+    home_settings.async_setup(hass)
+    card.async_setup(hass)
+    draft.async_setup(hass)
     account.async_setup(hass)
     await fingerprint.async_setup(hass, (config.get(DOMAIN) or {}).get("identify_url"))
     checks.async_setup(hass)
     store.async_setup(hass)
     store_install.async_setup(hass)
+    screen_connect.async_setup(hass)
+    screen_edit.async_setup(hass)
     store_browse.async_setup(hass)
     store_publish.async_setup(hass)
     store_shares.async_setup(hass)
@@ -426,6 +436,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: LumiLangConfigEntry) -> 
         model=announce.get("model"),
         name=entry.title,  # the Add step's name, else the announce's
         sw_version=announce.get("fw"),
+        # The device page's "Visit" leads to this panel in Displays (HA-153).
+        configuration_url=f"homeassistant://lumilang/panels/{entry.data[CONF_PANEL_ID]}",
     )
     panel.device_id = device.id
     try:

@@ -2,8 +2,9 @@ import type { CompilerInfo } from "../compile/index";
 import type { Hass, HassConnection } from "../hass";
 import { translator } from "../i18n";
 import { boardsIn, boardsOut } from "../model/boards";
+import { TRY_NOTES, type TryNote } from "./types";
 import type { Offer, Wiring } from "../model/wiring";
-import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenFile, type PreviewBundle, type SaveResult, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type DocCheck, type PublishPreview, type PublishResult } from "./types";
+import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenDraft, type ScreenFile, type PreviewBundle, type SaveResult, type SignIn, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type ConnectCheck, type ConnectResult, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type DocCheck, type PublishPreview, type PublishResult, type Report, settled } from "./types";
 
 const T = "lumilang/";
 
@@ -73,6 +74,7 @@ export function wsApi(hass: () => Hass): Api {
     store: () => call<StoreList>("designs/store"),
     storeDocument: async (version) => (await call<{ document: unknown }>("designs/store_document", { version })).document,
     storeInstall: ({ item, version, panelId, name, mapping }) => call<StoreInstall>("designs/store_install", { item, version, panel_id: panelId, name, ...(mapping ? { mapping } : {}) }),
+    storeUse: async (url) => void (await call("store/use", url ? { url } : {})),
     storeList: (query) => call<StorePage>("store/list", Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined && v !== "" && v !== false))),
     storeItem: (item, share) => call<StoreItemDetail>("store/item", { item, ...(share ? { share } : {}) }),
     storeRate: ({ item, stars, comment }) => call<MyRating>("store/rate", { item, stars, ...(comment ? { comment } : {}) }),
@@ -82,13 +84,18 @@ export function wsApi(hass: () => Hass): Api {
     storeUpdates: async () => (await call<{ updates: StoreUpdate[] }>("store/updates")).updates,
     storeInstalled: async () => (await call<{ installed: StorePin[] }>("store/installed")).installed,
     storeRemap: (input) => call<StoreRemap>("store/remap", input),
+    connectCheck: (input) => call<ConnectCheck>("screens/connect_check", { ...input }),
+    connectScreen: (input) => call<ConnectResult>("screens/connect", { ...input }),
+    editScreen: (input) => call<ScreenDraft>("screens/edit", { ...input }),
+    saveScreen: (input) => call<ScreenDraft>("screens/edit_save", { ...input }),
+    restoreScreen: (file, version) => call<ScreenDraft>("screens/edit_restore", { file, version }),
     storeRemove: (file) => call<StoreRemoved>("store/remove", { file }),
     storeShares: () => call<{ items: StoreShare[]; more: boolean }>("store/shares"),
     storeUnlist: async (item_id) => void (await call("store/unlist", { item_id })),
     storeOpenShare: async (url) => (await call<{ item: StoreItem }>("store/open_share", { url })).item,
     assistSave: async (input) => (await call<{ entry_id: string }>("assist/save", input)).entry_id,
     assistCheck: (input) => call<DocCheck>("assist/check", input),
-    assistPorts: (entry_id, ports) => call<PublishPreview>("assist/ports", { entry_id, ...(ports ? { ports } : {}) }),
+    assistPorts: (entry_id, ports, replacements) => call<PublishPreview>("assist/ports", { entry_id, ...(ports ? { ports } : {}), ...(replacements ? { replacements } : {}) }),
     storePublish: (input) => call<PublishResult>("store/publish", { ...input }),
     assistEntry: (entry_id) => call("assist/get", { entry_id }),
     createDesign: (input) => call<Design>("designs/create", input),
@@ -110,15 +117,22 @@ export function wsApi(hass: () => Hass): Api {
     duplicateTheme: (id) => call<CustomTheme>("themes/duplicate", { theme_id: id }),
     deleteTheme: async (id) => void (await call("themes/delete", { theme_id: id })),
     compile: (design, board, opts = {}) => call<Compiled>("designs/compile", { design, ...(board ? { board } : {}), ...opts }),
-    assign: async (design_id, panel_ids) => (await call<{ panels: Panel[] }>("designs/assign", { design_id, panel_ids })).panels,
-    listScreens: async () => (await call<{ screens: ScreenFile[] }>("screens/list")).screens,
-    assignScreen: async (file, panel_ids) => {
-      const { panels, reports } = await call<{ panels: Panel[]; reports: Record<string, { t?: string; why?: string } | null> }>("screens/assign", { file, panel_ids });
-      const failed = Object.values(reports).find((r) => r?.t === "error");
-      if (failed) throw new Error(failed.why);
-      return panels;
+    assign: async (design_id, panel_ids, wait) => {
+      const { panels, reports } = await call<{ panels: Panel[]; reports: Record<string, Report | null> }>("designs/assign", { design_id, panel_ids, ...(wait ? { wait } : {}) });
+      return settled(panels, reports);
     },
-    unassign: async (panel_ids) => (await call<{ panels: Panel[] }>("designs/unassign", { panel_ids })).panels,
+    listScreens: async () => (await call<{ screens: ScreenFile[] }>("screens/list")).screens,
+    assignScreen: async (file, panel_ids, wait) => {
+      const { panels, reports } = await call<{ panels: Panel[]; reports: Record<string, Report | null> }>("screens/assign", { file, panel_ids, ...(wait ? { wait } : {}) });
+      return settled(panels, reports);
+    },
+    keepScreen: async (panel_id, screen) => void (await call("panels/keep_screen", { panel_id, screen })),
+    unassign: async (panel_ids, wait) => {
+      const { panels, errors, reports } = await call<{ panels: Panel[]; errors?: Record<string, string>; reports?: Record<string, Report | null> }>("designs/unassign", { panel_ids, ...(wait ? { wait } : {}) });
+      const why = Object.values(errors ?? {})[0];
+      if (why) throw new Error(why);
+      return settled(panels, reports ?? {});
+    },
     listPanels: async () => (await call<{ panels: Panel[] }>("panels/list")).panels,
     subscribePanels: (cb) => subscribe<{ panels: Panel[] }>("panels/subscribe", (e) => cb(e.panels)),
     subscribeFleet: (cb) => subscribe<Fleet>("panels/subscribe", (e) => cb({ ...e, found: e.found ?? [] })),
@@ -126,6 +140,7 @@ export function wsApi(hass: () => Hass): Api {
     about: () => call<About>("about"),
     account: () => call<Account | null>("account"),
     unlinkAccount: async () => void (await call("account/unlink")),
+    accountSignIn: (flow_id, cancel) => call<SignIn>("account/sign_in", flow_id ? { flow_id, ...(cancel ? { cancel } : {}) } : {}),
     linkStatus: () => call<LinkStatus>("link/status"),
     linkPreview: (design_id, consent) => call<LinkPreview>("link/preview", { design_id, ...(consent ? { consent } : {}) }),
     linkCreate: (design_id, consent, accepted, how) => call("link/create", { design_id, consent, accepted, ...(how ?? {}) }),
@@ -135,6 +150,7 @@ export function wsApi(hass: () => Hass): Api {
     linkCatchUp: async (link_id) => (await call<{ added: number }>("link/catch_up", { link_id })).added,
     claimReview: (source) => call("claim/review", source),
     claimApply: (input) => call("claim/apply", input),
+    assistSaveDismiss: async (entry_id) => void (await call("assist/save_dismiss", { entry_id })),
     claimUndo: async (stem) => void (await call("claim/undo", { stem })),
     assistList: async () => (await call<{ entries: AssistEntry[] }>("assist/list")).entries,
     subscribeAssist: (cb) => subscribe<{ entries: AssistEntry[]; dropped?: number }>("assist/subscribe", (e) => cb(e.entries, e.dropped ?? 0)),
@@ -146,10 +162,12 @@ export function wsApi(hass: () => Hass): Api {
     },
     tryEntry: async (input, onMessage) => {
       const session = `en-${Date.now().toString(36)}-${(sessions++).toString(36)}`;
-      const unsub = await listen<{ leaf?: string; payload?: string; error?: string; would_run?: string[] }>(
+      const unsub = await listen<{ leaf?: string; payload?: string; error?: string; would_run?: string[] } & Partial<Record<TryNote, unknown>>>(
         (m) => {
+          const note = TRY_NOTES.find((k) => m[k] !== undefined);
           if (m.error) onMessage("error", m.error);
           else if (m.would_run) onMessage("would_run", JSON.stringify(m.would_run));
+          else if (note) onMessage(note, JSON.stringify(m[note]));
           else if (m.leaf != null && m.payload != null) onMessage(m.leaf, m.payload);
         },
         { type: T + "assist/try", session, ...input },
@@ -157,6 +175,7 @@ export function wsApi(hass: () => Hass): Api {
       );
       return {
         emit: (leaf, payload) => call<void>("designs/try_emit", { session, leaf, payload }),
+        confirm: (token: string) => call<void>("assist/try_confirm", { session, token }),
         stop: () => void unsub().catch(() => {}),
       };
     },
@@ -164,6 +183,14 @@ export function wsApi(hass: () => Hass): Api {
     deleteSetupData: () => call<SetupData>("setup_data/delete"),
     forgetPanels: async (panel_ids) => (await call<{ forgotten: string[] }>("panels/forget", { panel_ids })).forgotten,
     removePanel: async (panel_id) => { await call("panels/remove", { panel_id }); },
+    settings: () => call("settings/get"),
+    setSettings: (changes) => call("settings/set", changes),
+    resetIdentity: () => call("settings/reset_identity"),
+    deleteRecords: () => call("settings/delete_records"),
+    panelLook: (panel_id) => call("panels/look", { panel_id }),
+    setPanelLook: async (panel_id, look) => void (await call("panels/set_look", { panel_id, ...look })),
+    panelWake: (panel_id) => call("panels/wake", { panel_id }),
+    setPanelWake: async (panel_id, sensors, delay) => void (await call("panels/set_wake", { panel_id, sensors, delay })),
     previewBundle: (board) => call<PreviewBundle>("designs/preview_bundle", { board }),
     compiler: () => call<CompilerInfo>("designs/compiler"),
     wiring: async () => {

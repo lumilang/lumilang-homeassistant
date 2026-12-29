@@ -8,7 +8,7 @@ garage/door/gate cover) only as counts until ticked.
 
 from __future__ import annotations
 
-from collections.abc import Container
+from collections.abc import Container, Mapping
 import hashlib
 import json
 import re
@@ -18,22 +18,44 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 
 from . import assistant_document, controls, pictures
-from .bindings import SHORT, named_entity
+from .bindings import SHORT, implied, named_entity
 from .calls import async_problems, named_actions
 from .const import DOMAIN
 from .controls import SAFETY, safety_of
-from .lumilang import LumiLangError, parse_document
+from .lumilang import LumiLangError, parse_document, state_keys, written_keys
+from .spec import PAGE_KEY
+from .tiles import wait_keys
 
 SENSITIVE = ("person", "device_tracker", "camera")  # listed, but not ticked until the person does
 HIDDEN_ATTRS = ("friendly_name", "entity_picture", "access_token", "token", "password")
+# Where the home and its people are, by any name an integration gives it: no screen needs it.
+_PLACE = ("latitude", "longitude", "gps", "location", "address", "coordinates", "postal", "zip_code", "zip code")
+_PLACE += ("locality", "thoroughfare", "administrative area")
 MAX_VALUE = 200  # characters of a text value; longer ones and nested ones are left out
 MAX_EXCLUDED = 500
 _ID = re.compile(r"(?<![\w.])([a-z_]+)\.([a-z0-9_]+)(?!\w)")
 
 
+def _hidden(attr: str) -> bool:
+    name = attr.lower()
+    return name in HIDDEN_ATTRS or any(part in name for part in _PLACE)
+
+
+def secret_state(entity_id: str, attrs: Mapping[str, Any]) -> bool:
+    """Whether the state itself is not given out: a password field's text, or a sensor that says where somebody is."""
+    if attrs.get("mode") == "password":
+        return True
+    if not entity_id.startswith("sensor."):
+        return False
+    return "geocode" in entity_id or any(part in a.lower() for a in attrs for part in _PLACE)
+
+
 def normalise(raw: dict[str, Any] | None, domains: dict[str, int]) -> dict[str, Any]:
-    """The person's choice, complete: ticked domains (default every ordinary one), names, areas, safety, exclusions."""
+    """The person's choice, complete: ticked domains (default every ordinary one), names, areas, safety, exclusions.
+    `all` (HA-146): everything is read, devices added later too; it gives no control (claim.py decides that)."""
     raw = raw or {}
+    if raw.get("all") is True:
+        return {"all": True, "domains": sorted(domains), "names": True, "areas": True, "safety": [], "exclude": []}
     ordinary = [d for d in sorted(domains) if d not in SAFETY and d not in SENSITIVE]
     return {
         "domains": sorted({d for d in raw.get("domains", ordinary) if d in domains and d not in SAFETY}),
@@ -65,6 +87,9 @@ def shared(hass: HomeAssistant, consent: dict[str, Any]) -> dict[str, tuple[str,
     out: dict[str, tuple[str, Any]] = {}
     for entity_id, domain, device_class in _entities(hass):
         group = safety_of(entity_id, device_class)
+        if consent.get("all"):
+            out[entity_id] = (domain, device_class)
+            continue
         if entity_id in consent["exclude"] or (group and group not in consent["safety"]):
             continue
         if group or domain in consent["domains"]:
@@ -112,8 +137,8 @@ async def build(hass: HomeAssistant, consent: dict[str, Any], values: bool = Tru
             item["device_class"] = device_class
         if unit := attrs.get("unit_of_measurement"):
             item["unit"] = unit
-        item["attributes"] = sorted(a for a in attrs if a not in HIDDEN_ATTRS)
-        if values:
+        item["attributes"] = sorted(a for a in attrs if not _hidden(a))
+        if values and not secret_state(entity_id, attrs):
             item["state"] = state.state
             item["values"] = {a: attrs[a] for a in item["attributes"] if _value(attrs[a])}
         if isinstance(attrs.get("options"), list):
@@ -133,7 +158,7 @@ async def build(hass: HomeAssistant, consent: dict[str, Any], values: bool = Tru
         "entities": out_entities,
         "controls": {domain: controls.table(domain) for domain in sorted(operated)},
         "panels": panels(hass, consent),
-        "safety": {g: n for g, n in sorted(safety.items()) if g not in consent["safety"]},
+        "safety": {g: n for g, n in sorted(safety.items()) if g not in consent["safety"] and not consent.get("all")},
     }
 
 
@@ -160,11 +185,13 @@ async def findings(
     state: dict[str, Any] | None = None,
     bindings: dict[str, Any] | None = None,
     handled: Container[str] | None = None,
+    bound: Container[str] = (),
 ) -> list[dict[str, str]]:
     """What is wrong with a document as Home Assistant sees it: findings only, never a list of what HA has.
 
     An id not shared answers as an unknown one, so a check is no way to probe the house. `handled`: the verbs a kept
     screen's own actions answer, None where that is not known; any other control needs a name Home Assistant knows.
+    `bound`: keys a binding Home Assistant holds already fills.
     """
     out: list[dict[str, str]] = []
     try:
@@ -193,6 +220,35 @@ async def findings(
     for message in [*await async_problems(hass, known, document), *(m for found in lacking.values() for m in found)]:
         out.append(_finding("action", "/actions", message))
     out += [_finding("dead_control", _path_of(document, verb), why) for verb, why in dead]
+    out += [_finding("unbound", "", why) for why in _unbound(hass, document, domains, bound)]
+    return out
+
+
+def device_keys(document: dict[str, Any]) -> set[str]:
+    """The state keys that stand for a value of the home: not one the panel writes itself, the page, or a tile's
+    wait (waits.py: a tile with no wait leaves its `busy` unsent)."""
+    try:
+        return state_keys(document) - written_keys(document) - {PAGE_KEY} - set(wait_keys(document))
+    except (AttributeError, TypeError):
+        return set()
+
+
+def _unbound(
+    hass: HomeAssistant, document: dict[str, Any], domains: Container[str], held: Container[str] = ()
+) -> list[str]:
+    """What to say of each value the screen shows that names no device of this house (R73): it would show only a
+    sample, never the home's value. A key the panel writes itself, the page, and an entity id (judged above) are not."""
+    keys = device_keys(document)
+    bound = implied(hass, keys)
+    out = []
+    for key in sorted(k for k in keys - set(bound) if k not in held):
+        parts = key.split(".")
+        if len(parts) >= 2 and parts[0] in domains:
+            continue
+        out.append(
+            f"{key}: linked to no device of this home, so the screen shows a fixed or sample value here. Bind it to "
+            "an entity id from the list, or tell the person it stays fixed."
+        )
     return out
 
 

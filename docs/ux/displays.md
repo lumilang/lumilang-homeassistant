@@ -11,7 +11,7 @@ they disagree, this note holds.
 1. **Displays.** The home lists displays. A display is what the person designs and looks at: a name, a glass (a board
    of the catalogue, or a custom size and dpi), and its pages of widgets. It is virtual (drawn in the browser by the
    panel's own renderer) until a real panel shows it; the panels that show it are named on its card. On the first open
-   there is one, *Virtual display*, ready to edit. It can be deleted, and more added, as designs could.
+   there is one, *Clock (sample)*, ready to edit. It can be deleted, and more added, as designs could.
 2. **Add a display: which one?** Every glass of the catalogue as a card, each drawing the same sample screen at its
    true relative size, and *Custom*: width and height in pixels, dpi, round or not. A name field, optional: [Weiter]
    with it empty takes a name that is free.
@@ -141,7 +141,7 @@ turns to after the last.
 1. **A virtual display is a design, not a config entry.** No `TRANSPORT_VIRTUAL` entry, device or entity is made for
    it. A browser that should *be* a panel (`?panel=`) stays a panel added under *Panels*. Reason: an entry per display
    would add a device and six entity platforms per design and make deleting a display a config-entry removal.
-2. **Seed**: *Virtual display* / *Virtuelles Display*, recommended board, one page with a clock. Seeded once per store
+2. **Seed**: *Clock (sample)* / *Uhr (Beispiel)*, recommended board, one page with a clock. Seeded once per store
    (`seeded: true`), never on a store that has designs.
 3. **Numbering**: " 2", " 3"... after the name, cut to 60 characters, the same rule as themes and duplicates.
 4. **Custom glass**: touch on, colour RGB565, widget budget the default; shape rect or round. No custom `nodes`.
@@ -168,7 +168,7 @@ turns to after the last.
 | A design with a custom glass (`board` a dict, possible through the API) | Shown and edited as *Custom* | Frontend reads `Board` from the dict |
 | An editor stash (unsaved changes in the browser) | Offered again as before | Same key |
 | A design or page with `layout: focus` (one tile at a time, withdrawn as a choice) | Kept, compiling as before; its select shows "One tile at a time (no longer offered)" until another layout is picked | Spec unchanged; app test "keeps one tile at a time on a display that chose it" |
-| A store with no designs and never seeded | One *Virtual display* | `seeded` in the store (minor version 3); an older release reads and ignores it |
+| A store with no designs and never seeded | One *Clock (sample)* | `seeded` in the store (minor version 3); an older release reads and ignores it |
 
 ## Slices (each a draft PR in lumilang-ha with tests and screenshots)
 

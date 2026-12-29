@@ -1,7 +1,7 @@
 {
   "domain": "lumilang",
   "name": "LumiLang",
-  "after_dependencies": ["camera", "energy", "frontend", "hassio", "mqtt", "network", "panel_custom", "recorder", "zeroconf"],
+  "after_dependencies": ["ai_task", "camera", "energy", "frontend", "hassio", "lovelace", "mqtt", "network", "panel_custom", "recorder", "zeroconf"],
   "codeowners": ["@thomasnordquist"],
   "config_flow": true,
   "dependencies": ["file_upload", "http"],
@@ -11,5 +11,5 @@
   "issue_tracker": "https://github.com/lumilang/lumilang-homeassistant/issues",
   "mqtt": ["disp/+/up/announce"],
   "requirements": ["paho-mqtt>=2.1.0"],
-  "version": "0.4.0"
+  "version": "0.4.4"
 }

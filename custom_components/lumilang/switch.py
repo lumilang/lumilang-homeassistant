@@ -37,9 +37,9 @@ async def async_setup_entry(
 
     @callback
     def add_screen() -> None:  # @req HA-131: offered once the panel's health says it takes DISPLAY
-        if "screen" not in added and wake.supported(panel):
-            added.add("screen")
-            async_add_entities([ScreenSwitch(panel, "screen"), PresenceSwitch(panel, "wake_on_presence")])
+        if "screen_power" not in added and wake.supported(panel):
+            added.add("screen_power")
+            async_add_entities([ScreenSwitch(panel, "screen_power"), PresenceSwitch(panel, "wake_on_presence")])
 
     entry.async_on_unload(panel.async_add_listener(add_screen))
     add_screen()
@@ -97,7 +97,7 @@ class ScreenSwitch(PanelEntity, SwitchEntity):
 
 
 class PresenceSwitch(PanelEntity, SwitchEntity, RestoreEntity):
-    """Whether the sensors picked under Configure keep the screen lit; off lets an automation pause them. @req HA-131"""
+    """Whether the wake sensors keep the screen lit; off lets an automation pause them. @req HA-131"""
 
     _attr_entity_category = EntityCategory.CONFIG
 

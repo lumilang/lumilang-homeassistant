@@ -154,8 +154,10 @@ function buildTileNow(t: Obj, tid: string, grid: Grid, ctx: Context, titles: (st
   let kind: string | undefined = t.tile;
   if (kind === "lumilang") {
     // spec.py `_tile`: on a focus page a node that does not fill its cell sits in the middle, inside a round face.
-    const node = grid.focus ? { type: "col", align: "center", justify: "center", children: [{ ...t.node }] } : { ...t.node };
-    return makeTile(node, { ...(t.bindings || {}) });
+    const fills = t.node?.height === "fill" ? { width: "fill", height: "fill" } : {};
+    const node = grid.focus ? { type: "col", align: "center", justify: "center", ...fills, children: [{ ...t.node }] } : { ...t.node };
+    if (!grid.focus && (t.size || "1x1") !== "1x1") (node as Obj).span = Math.min(2, grid.columns);
+    return { ...makeTile(node, { ...(t.bindings || {}) }), rows: t.rows ?? 1 };
   }
   let entity: Entity;
   if (kind && NO_ENTITY.includes(kind)) {
@@ -936,7 +938,7 @@ export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string |
   }
   if ((why === null && pages.length > 1 ? laid : [laid[page]]).some(([, , k]) => k === "bedside")) document = bedded(document, bed);
   else if (shown.some((t) => t.node.type === "clock")) document = { ...document, globals: { ...S.CLOCK_GLOBALS } }; // its time is the panel's
-  document = styles.apply(document, drawn, mode || colours?.mode || "dark", looksWhile, isPaper(d));
+  document = styles.apply(document, drawn, mode || colours?.mode || "dark", looksWhile, isPaper(d), d.caps.has(styles.SOFT_CAP));
   if (mdi) document = asMdi(document);
   // A look's colours are a whole derived theme (styles.py): worn as a custom theme is, never as HA's own.
   document = looks.apply(document, drawn !== styles.STANDARD ? "panel" : spec.theme || theme || looks.DEFAULT_THEME, colours);

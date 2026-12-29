@@ -1,11 +1,25 @@
 /* LumiLang's browser panel: the sidebar page (/lumilang?panel=<id>) and the dashboard card.
  * panel.js, wasi.js and render.wasm come from HA at the firmware version it names (lumilang/virtual/bundle). */
+/* The LumiLang mark as an icon set, `lumilang:logo`, for the Displays sidebar entry (HA-118): every page loads this
+ * module without awaiting it, as for HACS's set: should the sidebar draw before it ran, the entry stays blank until the
+ * page is reloaded. The small mark (L and firefly) of lumilang/private-brand 0015. */
+const MARK = "M12 8H44V43C33.51 43 25 51.51 25 62C25 72.49 33.51 81 44 81C54.49 81 63 72.49 63 62H90V92H12Z"
+    + "M55 62C55 68.08 50.08 73 44 73C37.92 73 33 68.08 33 62C33 55.92 37.92 51 44 51C50.08 51 55 55.92 55 62Z";
+window.customIcons = window.customIcons || {};
+window.customIcons.lumilang = {
+    getIcon: async (name) => (name === "logo" ? { path: MARK, viewBox: "1 0 100 100" } : undefined),
+    getIconList: async () => [{ name: "logo", keywords: ["lumilang", "displays"] }],
+};
 const KEY = "lumilang_panel_id";
 const WS = { connect: "lumilang/virtual/connect", publish: "lumilang/virtual/publish",
-    mirror: "lumilang/virtual/mirror", bundle: "lumilang/virtual/bundle", resend: "lumilang/panels/resend" };
+    mirror: "lumilang/virtual/mirror", bundle: "lumilang/virtual/bundle", resend: "lumilang/panels/resend", size: "lumilang/virtual/size" };
 const FIRST_FRAME_MS = 10000;   // a live view with a screen to show and no frame by then says why it may be
 const PARK_MS = 5 * 60 * 1000;   // a panel whose card is gone stays running this long, for the card that comes back
 const TEXT = fetch(Object.assign(new URL("text.json", import.meta.url), { search: new URL(import.meta.url).search })).then((r) => r.json());   // the module's ?v=: HA serves this folder cached for a month
+const beside = (name) => Object.assign(new URL(name, import.meta.url), { search: new URL(import.meta.url).search }).href;
+let fit = null;   // card.js once loaded: a LumiLang screen as a card, and what suits a home (HA-110)
+const CARD = import(beside("card.js")).then((m) => (fit = m));
+CARD.catch(() => {});   // each user of it says so itself; without this the page logs it as lost
 const bundles = new Map();
 const gpus = new Map();
 const lists = new Map();
@@ -82,6 +96,7 @@ function relay(conn, id, type, session) {
                     session.status = ev.status;   // a live view's state (virtual.py mirror_status)
                     session.hold.status?.(ev.status);
                 } else {
+                    heard(session, ev.leaf.slice(3), ev.payload);
                     onMessage(ev.leaf.slice(3), ev.payload);
                 }
             }, { type, panel_id: id }, { resubscribe: false });
@@ -101,6 +116,77 @@ function relay(conn, id, type, session) {
     };
 }
 
+/* The document on the glass and the page it shows: what a swipe needs to know. */
+function heard(session, leaf, text) {
+    if (leaf !== "lumilang/doc" && leaf !== "lumilang/state" && leaf !== "lumilang/patch") return;
+    let v = null;
+    try { v = text ? JSON.parse(text) : null; } catch { return; }
+    const screen = session.screen ??= { doc: null, page: 0 };
+    if (leaf === "lumilang/doc") screen.doc = v;
+    else if (typeof v?.page === "number") screen.page = v.page;
+}
+
+/* A sideways drag turns the page of a screen that claims the swipe, as a panel's own system layer does: the renderer has
+ * none. Not from a control that takes the press, nor from a sideways scroller. A control answers a finger beyond its own
+ * box, so which it is comes from the renderer: the node its tree marks "pressed" once it has read the press. */
+const CLAIM_SHARE = 0.04, TURN_SHARE = 0.25, FLING_SHARE = 0.6;   // of the glass's width; the last one a second
+const READ_MS = 40;   // longer than the renderer's pointer read period (LVGL's 33 ms)
+
+export function swipeStart(session, nodes, w, x, y, at) {
+    const act = session?.screen?.doc?.on?.swipe;
+    if (!act?.left && !act?.right) return null;
+    const open = [];   // the boxes around the node: what is outside one is not there (a closed sheet's children)
+    const scrolls = nodes.some((n) => {
+        const d = n.depth ?? 1, up = open[d - 1] ?? [-Infinity, -Infinity, Infinity, Infinity];
+        const b = open[d] = [Math.max(up[0], n.x), Math.max(up[1], n.y), Math.min(up[2], n.x + n.w), Math.min(up[3], n.y + n.h)];
+        return d > 0 && n.type !== "label" && /x/.test(n.scroll ?? "") && x >= b[0] && x < b[2] && y >= b[1] && y < b[3];
+    });
+    return scrolls ? null : { x, y, at, w, claimed: false, dropped: false, control: undefined, read: 0 };
+}
+
+/* After each frame until it is known whether a control took the press: `ms` is that frame's. True once it is. */
+export function swipeRead(s, nodes, ms) {
+    if (!s || s.control !== undefined) return false;
+    const held = nodes.some((n) => n.state?.includes("pressed")
+        && (n.gesture === "exclude" || /^(slider|arc|toggle)$/.test(n.type ?? "")));
+    s.read += ms;
+    if (held || s.read >= READ_MS) s.control = held;
+    return s.control !== undefined;
+}
+
+/* True from the moment the drag is the page's: the document's press is over then. */
+export function swipeMove(s, x, y) {
+    if (!s || s.dropped) return false;
+    const dx = Math.abs(x - s.x), dy = Math.abs(y - s.y), claim = s.w * CLAIM_SHARE;
+    if (!s.claimed && dy >= claim && dy > dx) s.dropped = true;
+    else if (dx >= claim && dx > dy) s.claimed = true;
+    return s.claimed;
+}
+
+/* "left" or "right" where the released drag turns the page, else null. */
+export function swipeEnd(s, x, at) {
+    if (!s?.claimed) return null;
+    const dx = x - s.x, speed = (Math.abs(dx) / Math.max(at - s.at, 1)) * 1000;
+    if (Math.abs(dx) < s.w * TURN_SHARE && !(speed >= s.w * FLING_SHARE && Math.abs(dx) >= s.w * 2 * CLAIM_SHARE)) return null;
+    return dx < 0 ? "left" : "right";
+}
+
+/* The document's own swipe: the page it sets itself, shown at once, and its verb said, as a panel does both. */
+export function swipeTurn(session, panel, dir, emit) {
+    const screen = session.screen, act = screen.doc.on.swipe[dir];
+    const verb = typeof act === "string" ? act : act?.emit;
+    const m = /^\{floor\(page\) (>=|<=) (\d+) \? (\d+) : floor\(page\) [+-] 1\}$/.exec(act?.set?.page ?? "");
+    let said = {};
+    if (m) {
+        const k = Math.floor(screen.page);
+        const to = m[1] === ">=" ? (k >= +m[2] ? +m[3] : k + 1) : (k <= +m[2] ? +m[3] : k - 1);
+        screen.page = to;
+        panel.receive("lumilang/patch", JSON.stringify({ page: to }));
+        said = { from: "page", value: to };
+    }
+    if (typeof verb === "string") emit(JSON.stringify({ doc: screen.doc.id ?? "", v: verb, ...said }));
+}
+
 /* The zoom that shows a w x h screen in aw x ah px: a whole number where that wastes little room (crisp pixels), else
  * the exact fit. */
 const CRISP_MIN = 0.7;
@@ -110,6 +196,27 @@ export function fitScale(w, h, aw, ah) {
     const whole = Math.floor(s);
     return whole >= 1 && whole / s >= CRISP_MIN ? whole : s;
 }
+
+/* A browser panel's glass (HA-154): the stored size, a device's own screen turned as the device is held, else the
+ * window it is in. */
+export function glassFor(kept, turns, window_, portrait) {
+    if (!kept) return window_;
+    const swap = turns && portrait !== (kept.h > kept.w);
+    const glass = { w: swap ? kept.h : kept.w, h: swap ? kept.w : kept.h, dpi: kept.dpi, shape: kept.shape };
+    if (kept.color && kept.color !== "rgb565") glass.color = kept.color;
+    return glass;
+}
+
+/* The sizes the sheet proposes: this device's whole screen and this window, within what the renderer takes, their shape
+ * kept. */
+export const MOST_PX = 2400;
+export function sizeOf(w, h) {
+    const k = Math.min(1, MOST_PX / Math.max(w, h));
+    return { w: Math.max(120, Math.round(w * k)), h: Math.max(120, Math.round(h * k)) };
+}
+
+const portraitNow = () => window.screen.orientation?.type?.startsWith("portrait") ?? window.screen.height > window.screen.width;
+const NOTE_MS = 8000;   // how long "Shown at 80 %" stays
 
 const ICON = {
     back: "M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z",
@@ -140,7 +247,7 @@ class Screen extends HTMLElement {
                 border-bottom: 1px solid var(--divider-color, rgba(0,0,0,.12));
                 background: var(--app-header-background-color, var(--primary-background-color, #fafafa));
                 color: var(--app-header-text-color, var(--primary-text-color, #212121)); }
-            .bar[hidden], .alerts:empty, .detail[hidden], .intro[hidden], .menu[hidden], .kebab[hidden], .say:empty, .note:empty, .dev[hidden] { display: none; }
+            .bar[hidden], .alerts:empty, .detail[hidden], .intro[hidden], .menu[hidden], .kebab[hidden], .scaled[hidden], .size[hidden], .say:empty, .note:empty, .dev[hidden] { display: none; }
             .ttl { flex: 1; min-width: 0; margin: 0 8px; }
             h1 { margin: 0; font-size: 20px; font-weight: 400; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
             .sub { display: flex; align-items: center; gap: 6px; font-size: 12px; opacity: .75; min-height: 16px; }
@@ -193,6 +300,19 @@ class Screen extends HTMLElement {
             .menu { position: absolute; top: 52px; right: 8px; z-index: 3; min-width: 220px; padding: 8px 0; border-radius: 8px;
                 background: var(--card-background-color, #fff); color: var(--primary-text-color, #212121); box-shadow: 0 4px 16px rgba(0,0,0,.35); }
             .menu button { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; padding: 12px 16px; cursor: pointer; }
+            :host([kept]) .stage { overflow: hidden; }
+            .scaled { position: absolute; left: 8px; bottom: 8px; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px;
+                min-height: 36px; border-radius: 18px; background: rgba(0,0,0,.7); color: #fff; font-size: 13px; }
+            .scaled .btn { height: 28px; padding: 0 12px; }
+            .size { position: absolute; z-index: 4; left: 8px; right: 8px; bottom: 8px; max-width: 460px; max-height: calc(100% - 16px); overflow: auto;
+                margin: 0 auto; padding: 16px 20px; border-radius: 12px; background: var(--card-background-color, #fff);
+                color: var(--primary-text-color, #212121); box-shadow: 0 4px 24px rgba(0,0,0,.45); font-size: 14px; text-align: left; }
+            .size h2 { margin: 0 0 4px; font-size: 18px; font-weight: 500; }
+            .size p { margin: 0 0 8px; color: var(--secondary-text-color, #727272); }
+            .size label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
+            .size input[type="number"] { width: 84px; }
+            .size input[type="number"], .size select { font: inherit; min-height: 32px; max-width: 100%; }
+            .size .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
             @media (max-width: 600px) { .dev .lbl { display: none; } .dev { width: 40px; padding: 0; border-radius: 50%; } .intro { padding: 16px; } }
         </style>
         <header class="bar" hidden>
@@ -203,7 +323,7 @@ class Screen extends HTMLElement {
         </header>
         <div class="stage"><div class="say"></div><section class="intro" hidden></section><canvas hidden></canvas>
             <button class="icb kebab" type="button" aria-haspopup="menu" aria-expanded="false" hidden>${svg(ICON.dots)}</button>
-            <div class="menu" role="menu" hidden></div></div>
+            <div class="menu" role="menu" hidden></div><div class="scaled" hidden></div><section class="size" role="dialog" hidden></section></div>
         <div class="alerts" role="status"></div><div class="modes" hidden></div><div class="detail" hidden></div>
         <div class="note" role="status"></div>`;
         const $ = (q) => this.shadowRoot.querySelector(q);
@@ -218,6 +338,8 @@ class Screen extends HTMLElement {
         this._intro = $(".intro");
         this._kebab = $(".kebab");
         this._menu = $(".menu");
+        this._scaled = $(".scaled");
+        this._sheet = $(".size");
         $(".back").addEventListener("click", () => this._back());
         $(".info").addEventListener("click", () => this._toggleDetail());
         this._kebab.addEventListener("click", () => this._toggleMenu());
@@ -233,6 +355,19 @@ class Screen extends HTMLElement {
             if (e.type === "pointerdown") this._canvas.setPointerCapture(e.pointerId);   // the release comes here too
             const r = this._canvas.getBoundingClientRect();
             const at = [(e.clientX - r.left) * this._canvas.width / r.width, (e.clientY - r.top) * this._canvas.height / r.height];
+            if (e.type === "pointerdown") {
+                if (this._drag?.up) this._release();   // a release still waiting goes first
+                this._drag = swipeStart(this._session, this._panel.tree?.() ?? [], this._canvas.width, ...at, e.timeStamp);
+            } else if (this._drag) {
+                swipeMove(this._drag, ...at);
+                if (!down) {
+                    this._drag.up = { at, time: e.timeStamp, cancelled: e.type !== "pointerup" };
+                    // Not read yet: the release waits for the frame that says whose the press is.
+                    if (!this._drag.claimed || this._drag.control !== undefined) this._release();
+                    return;
+                }
+                if (this._drag.claimed && this._drag.control === false) return this._take();
+            }
             this._held = down ? at : null;
             this._panel.touch(...at, down);
         };
@@ -249,6 +384,11 @@ class Screen extends HTMLElement {
                 if (now && (now.w !== this._shown.w || now.h !== this._shown.h)) this._start();
             }, 500);
         });
+    }
+
+    _say_up(leaf, payload) {
+        const s = this._session;
+        s.conn.sendMessagePromise({ type: WS.publish, panel_id: s.id, leaf: `up/${leaf}`, payload, retain: false }).catch(() => {});
     }
 
     /* "live" (a live view as a page), "intro" (this browser is no panel yet), "panel" (it is one), or null (a dashboard card). */
@@ -347,18 +487,51 @@ class Screen extends HTMLElement {
 
     _menuItems() { return []; }
 
-    /* The glass at a whole-number zoom where that wastes little room, else fitted to the stage (live view only). */
+    /* The glass at a whole-number zoom where that wastes little room, else fitted to the stage: the live view, and a
+     * browser panel of a stored size (HA-154). A dashboard card only shrinks it to its width. */
     _fit() {
-        const c = this._canvas;
-        if (this.view !== "live" || c.hidden || !c.width) return;
+        const c = this._canvas, live = this.view === "live", kept = !this.mirrorOf && Boolean(this._info?.size);
+        this.toggleAttribute("kept", kept);
+        if (c.hidden || !c.width) return;
+        if (this.view === "panel" && !kept && !this._config?.fit) {   // fit: the panel's page in Displays (HA-158)
+            c.style.width = c.style.height = "";
+            this._shrunk(1);
+            return;
+        }
         const st = this._stage, cs = getComputedStyle(st);
         const aw = st.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
         const ah = st.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-        if (aw <= 0 || ah <= 0) return;
-        const k = fitScale(c.width, c.height, aw, ah);
+        if (aw <= 0 || (ah <= 0 && this.view)) return;
+        const k = this.view ? fitScale(c.width, c.height, aw, ah) : Math.min(1, aw / c.width);
         c.style.width = `${Math.round(c.width * k)}px`;
         c.style.height = `${Math.round(c.height * k)}px`;
         c.style.imageRendering = Number.isInteger(k) ? "pixelated" : "auto";
+        if (this.view === "panel") this._shrunk(k);
+    }
+
+    /* The note that the screen is shown at another size than it is, with the way to the whole screen. */
+    _shrunk(k) {
+        const percent = Math.round(k * 100);
+        if (percent === this._percent) return;
+        this._percent = percent;
+        clearTimeout(this._noteTimer);
+        this._scaled.hidden = percent === 100 || !this._strings;
+        if (this._scaled.hidden) return;
+        this._scaled.replaceChildren(Object.assign(document.createElement("span"), { textContent: this._str("size_shown", { percent }) }));
+        if (document.fullscreenEnabled && !document.fullscreenElement) {
+            const b = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: this._str("size_full") });
+            b.addEventListener("click", () => { this.requestFullscreen().catch(() => {}); this._scaled.hidden = true; });
+            this._scaled.append(b);
+        } else this._scaled.style.paddingRight = "12px";
+        this._noteTimer = setTimeout(() => { this._scaled.hidden = true; }, NOTE_MS);
+    }
+
+    /* The bars beside a screen of another shape take the colour of its corner. */
+    _bars(ctx) {
+        try {
+            const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+            if (a) this._stage.style.background = `rgb(${r}, ${g}, ${b})`;
+        } catch { /* a renderer that draws without a 2D context: the bars stay black */ }
     }
 
     set hass(hass) {
@@ -490,6 +663,9 @@ class Screen extends HTMLElement {
         cancelAnimationFrame(this._raf);
         clearTimeout(this._lateTimer);
         this._status = this._info = this._draw = null;
+        if (this._sheet) this._sheet.hidden = true;
+        if (this._scaled) this._scaled.hidden = true;
+        this._percent = undefined;
         this._late = false;
         if (this._note) this._note.textContent = "";
         this._alerts?.replaceChildren();
@@ -500,6 +676,35 @@ class Screen extends HTMLElement {
     }
 
     /* A hidden tab is a closed socket and the relay then says offline, as a board's will does; a card that goes parks its panel (PARK_MS). */
+    /* The press is taken from the document: off the glass, never a click. */
+    _take() {
+        if (!this._held) return;
+        this._held = null;
+        this._panel.touch(-1000, -1000, true);
+        this._panel.touch(-1000, -1000, false);
+    }
+
+    _release() {
+        const d = this._drag, up = d.up;
+        this._drag = null;
+        if (d.claimed && d.control === false) {
+            this._take();
+            const dir = !up.cancelled && swipeEnd(d, up.at[0], up.time);
+            if (dir) swipeTurn(this._session, this._panel, dir, (payload) => this._say_up("lumilang/emit", payload));
+            return;
+        }
+        this._held = null;
+        this._panel.touch(...up.at, false);
+    }
+
+    /* A frame of the panel is drawn: a drag still asking whose its press is, asks its tree. */
+    _framed(ms) {
+        const d = this._drag;
+        if (!d || !swipeRead(d, d.control === undefined ? this._panel.tree?.() ?? [] : [], ms)) return;
+        if (d.up) this._release();
+        else if (d.claimed && !d.control) this._take();
+    }
+
     async _start() {
         this._stop();
         const gen = this._gen, hass = this._hass, id = this.panelId;
@@ -524,6 +729,7 @@ class Screen extends HTMLElement {
             await new Promise(requestAnimationFrame);   // laid out, so size() measures the page
             if (gen !== this._gen) return;
             const display = this.mirrorOf ? info.display : this.size();
+            this._stage.style.background = "";
             const type = this.mirrorOf ? WS.mirror : WS.connect;
             const hold = { end: (why) => this._replaced(gen, why), status: this.mirrorOf ? (state) => { this._status = state; this._showStatus(gen); } : null };
             const key = JSON.stringify([type, id, info.fw, display, !!listModule]);
@@ -551,6 +757,7 @@ class Screen extends HTMLElement {
             }
             this._loop(panel, display, session.still);
             session.still = null;
+            if (info.ask_size && this.view === "panel") this._askSize();
         } catch (e) {
             if (gen !== this._gen) return;
             const retry = { key: "retry", run: () => this._start() };
@@ -611,11 +818,19 @@ class Screen extends HTMLElement {
             this._reveal(w, h);
             ctx.drawImage(still, 0, 0);
         }
+        this._drag = null;
+        let sampled = 0;
         const step = async (now) => {
             if (this._panel !== panel) return;
             try {
-                const f = await panel.frame(now - last);
+                if (this._info?.size && !this.mirrorOf && !this._canvas.hidden && now - sampled > 1000) {
+                    sampled = now;
+                    this._bars(ctx);
+                }
+                const ms = now - last;
+                const f = await panel.frame(ms);
                 last = now;
+                if (this._panel === panel) this._framed(ms);
                 if (f && this._panel === panel) {
                     if (this._canvas.hidden) this._reveal(w, h);
                     if (f.list && panel.paint) {
@@ -664,8 +879,82 @@ class LumiLangPanel extends Screen {
     }
 
     size() {
+        return glassFor(this._info?.size, this._info?.turns, this._window(), portraitNow());
+    }
+
+    _window() {
         const r = this._stage.getBoundingClientRect();
         return { w: Math.max(120, Math.floor(r.width)), h: Math.max(120, Math.floor(r.height)), dpi: 96, shape: "rect" };
+    }
+
+    /* How big this panel's screen is (HA-154): asked once of a new browser panel, and from its menu. The screen goes on
+     * running behind the sheet. `asked`: opened from the menu, so it can be closed without choosing. */
+    async _askSize(asked = false) {
+        const info = this._info, sheet = this._sheet, gen = this._gen, id = this.panelId;
+        if (!info || !sheet.hidden) return;
+        let others = [];
+        if (this._admin) {
+            try {
+                others = (await this._hass.callWS({ type: "lumilang/panels/list" })).panels.filter((p) => !p.virtual && p.sized && p.display);
+            } catch { /* the sheet offers the other choices */ }
+        }
+        if (gen !== this._gen || !sheet.hidden) return;
+        const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
+        const device = sizeOf(window.screen.width, window.screen.height), now = sizeOf(this._window().w, this._window().h);
+        const kept = info.size;
+        const chosen = !kept ? (info.ask_size ? "screen" : "follow") : info.turns ? "screen" : "custom";
+        const rows = [];
+        const choice = (value, text, ...more) => {
+            const radio = el("input", { type: "radio", name: "size", value, checked: value === chosen });
+            const label = el("label");
+            label.append(radio, el("span", { textContent: text }), ...more);
+            for (const field of more) field.addEventListener("focus", () => { radio.checked = true; });
+            rows.push(label);
+        };
+        choice("screen", this._str("size_screen", device));
+        choice("window", this._str("size_window", now));
+        let pick;
+        if (others.length) {
+            pick = el("select", { ariaLabel: this._str("size_panel") });
+            pick.append(...others.map((p, i) => el("option", { value: i, textContent: `${p.name} · ${p.display.w} × ${p.display.h}` })));
+            choice("panel", this._str("size_panel"), pick);
+        }
+        const num = (value, text) => el("input", { type: "number", min: 120, max: MOST_PX, value, ariaLabel: this._str(text), inputMode: "numeric" });
+        const w = num((kept ?? now).w, "size_width"), h = num((kept ?? now).h, "size_height");
+        choice("custom", this._str("size_custom"), w, el("span", { textContent: "×" }), h);
+        choice("follow", this._str("size_follow"));
+        const acts = el("div", { className: "acts" });
+        const use = el("button", { type: "button", className: "btn", textContent: this._str("size_use") });
+        if (asked) {
+            const cancel = el("button", { type: "button", className: "btn text", textContent: this._str("cancel") });
+            cancel.addEventListener("click", () => { sheet.hidden = true; });
+            acts.append(cancel);
+        }
+        acts.append(use);
+        const fail = el("p", { role: "alert" });
+        use.addEventListener("click", async () => {
+            const value = sheet.querySelector('input[name="size"]:checked')?.value;
+            let size = null;
+            if (value === "screen") size = { ...device, turns: true };
+            else if (value === "window") size = now;
+            else if (value === "panel") {
+                const { w, h, dpi, shape, color, nodes } = others[pick.value].display;
+                size = { w, h, dpi, shape, color, nodes };
+            } else if (value === "custom") size = { w: Math.round(Number(w.value)), h: Math.round(Number(h.value)) };
+            use.disabled = true;
+            try {
+                await this._hass.callWS({ type: WS.size, panel_id: id, size });
+                sheet.hidden = true;
+                this._start();
+            } catch (e) {
+                use.disabled = false;
+                fail.textContent = this._str("failed", { error: await this._why(e) });
+            }
+        });
+        const title = el("h2", { textContent: this._str("size_title") });
+        sheet.setAttribute("aria-label", title.textContent);
+        sheet.replaceChildren(title, el("p", { textContent: this._str("size_lead") }), ...rows, fail, acts);
+        sheet.hidden = false;
     }
 
     _back() { this._go("/lumilang"); }
@@ -696,6 +985,7 @@ class LumiLangPanel extends Screen {
         return [
             ...(this._admin && id ? [{ key: "open_device", run: () => this._leaveTo(`/config/devices/device/${id}`) }] : []),
             ...(this._admin ? [{ key: "open_displays", run: () => this._leaveTo("/lumilang/panels") }] : []),
+            ...(this._info ? [{ key: "size_menu", run: () => this._askSize(true) }] : []),
             { key: "exit_panel", run: () => this._leaveTo(null) },
             ...this._modeItems(),
         ];
@@ -760,11 +1050,76 @@ class LumiLangPanel extends Screen {
     }
 }
 
-/* The dashboard card: this browser as a panel (`panel_id`, else the one it remembers), or `mirror: <panel id>`. */
+/* The dashboard card: a screen (`screen`, or `ready` with its `entities`: card.js); or, as before, this browser as a
+ * panel (`panel_id`, else the one it remembers), or `mirror: <panel id>`. */
+const rowsOf = ({ ready, entities = [] }) => {
+    if (ready !== "room") return ({ lights: 2, blinds: 3, heating: 3, music: 3 }[ready] ?? 6) * (ready === "lights" || ready === "blinds" ? Math.min(3, entities.length || 1) : 1);
+    const lights = entities.filter((e) => e.startsWith("light.")).length;   // two to a row; anything else has a row of controls
+    return Math.max(2, Math.ceil(lights / 2) + 2 * (entities.length - lights));
+};
 class LumiLangCard extends Screen {
+    /* Home Assistant says after setConfig that the card stands in a grid, whose place decides its height. */
+    get layout() { return this._layout; }
+    set layout(v) { this._layout = v; this._view?.least(); }
+
     setConfig(config) {
+        const shows = Boolean(config?.screen || config?.ready);
+        if (this._config && shows !== this._shows) {   // a panel and a screen are two elements: Home Assistant makes this one anew
+            queueMicrotask(() => this.dispatchEvent(new CustomEvent("ll-rebuild", { bubbles: true, composed: true })));
+            return;
+        }
         this._config = config || {};
-        if (this._hass && this.isConnected) this._start();
+        if (!this._shows) { if (this._hass && this.isConnected) this._start(); return; }
+        this._mount();
+        this._view?.configure(this._config);
+    }
+
+    /* Whether this card shows a screen of its own, rather than being or mirroring a panel. */
+    get _shows() { return Boolean(this._config?.screen || this._config?.ready); }
+
+    async _mount() {
+        if (this._mounting) return;
+        this._mounting = true;
+        const [card, all] = await Promise.all([CARD.catch(() => null), TEXT]);
+        this._strings = all;
+        if (!card) { this._text("card_no_engine"); return; }   // the file did not arrive: a reload asks again
+        const { CardView } = card;
+        const box = document.createElement("div");
+        box.style.height = "100%";
+        this.shadowRoot.replaceChildren(Object.assign(document.createElement("style"), { textContent: ":host { display: block; height: 100%; }" }), box);
+        this._view = new CardView(this, box.attachShadow({ mode: "open" }), (key, vars) => this._str(key, vars));
+        this._view.configure(this._config);
+        if (this._hass) this._view.hass(this._hass);
+        if (this.isConnected) this._view.connect();
+    }
+
+    set hass(hass) {
+        if (!this._shows) { super.hass = hass; return; }
+        this._hass = hass;
+        this._view?.hass(hass);
+    }
+
+    get hass() { return this._hass; }
+
+    connectedCallback() { if (this._shows) this._view?.connect(); else super.connectedCallback(); }
+
+    disconnectedCallback() { if (this._shows) this._view?.disconnect(); else super.disconnectedCallback(); }
+
+    getGridOptions() { return this._shows ? { columns: 12, rows: rowsOf(this._config), min_columns: 6, min_rows: 2 } : {}; }
+
+    /* The engine's own account of what it drew, once it stands (the editor's check). */
+    async drawnTree(most) {
+        const until = performance.now() + most;
+        while (performance.now() < until) {
+            const v = this._view;
+            if (v?.panel && !v.canvas.hidden && v.draws > 3) {
+                await new Promise((r) => setTimeout(r, 300));
+                const tree = v.panel?.tree() ?? [];
+                if (tree.length) return tree; // empty: a neighbour's fault took the shared engine down; the next frame draws again
+            }
+            await new Promise((r) => setTimeout(r, 50));
+        }
+        throw new Error("not drawn");
     }
 
     get mirrorOf() { return this._config?.mirror || null; }
@@ -774,16 +1129,31 @@ class LumiLangCard extends Screen {
 
     get panelId() { return this.mirrorOf || this._config?.panel_id || localStorage.getItem(KEY); }
 
-    getCardSize() { return 6; }
+    getCardSize() { return this._shows ? rowsOf(this._config) : 6; }
 
     size() {
         const w = Math.max(120, Math.floor(this.getBoundingClientRect().width));
-        return { w, h: Math.round(w * 0.6), dpi: 96, shape: "rect" };
+        // A browser panel of a stored size keeps it in a card too: the card shows the panel, it is no size of its own.
+        return glassFor(this._info?.size, this._info?.turns, { w, h: Math.round(w * 0.6), dpi: 96, shape: "rect" }, portraitNow());
     }
 
     noPanel() { this._text("no_panel_card"); }
 
-    static getStubConfig() { return {}; }
+    /* A new card: the room this home has most to use in, else its lights. */
+    static async getStubConfig(hass) {
+        const { devicesFor } = await CARD, room = devicesFor(hass, "room");
+        const stub = room.length ? { ready: "room", entities: room } : { ready: "lights", entities: devicesFor(hass, "lights") };
+        LumiLangCard.offered = JSON.stringify(stub);   // nobody chose it: the editor starts with the choice
+        return stub;
+    }
+
+    static texts() { return TEXT; }
+
+    static async getConfigElement() {
+        const { defineEditor } = await import(beside("card-editor.js"));
+        defineEditor(await CARD, LumiLangCard);
+        return document.createElement("lumilang-card-editor");
+    }
 }
 
 /* HA's app can swap a scoped-registry polyfill in for window.customElements after this module ran: define in the
@@ -796,7 +1166,8 @@ class LumiLangCard extends Screen {
     TEXT.then((all) => {
         const lang = (document.documentElement.lang || "en").split("-")[0];
         window.customCards = window.customCards || [];
-        window.customCards.push({ type: "lumilang-card", name: "LumiLang",
-            description: (all[lang] || all.en).card_description });
+        const say = (key) => (all[lang] || all.en)[key] || all.en[key];
+        window.customCards.push({ type: "lumilang-card", name: say("card_name"), description: say("card_description"), preview: true,
+            getEntitySuggestion: (hass, id) => fit?.suggest(hass, id, "custom:lumilang-card", say) ?? null });
     });
 })();

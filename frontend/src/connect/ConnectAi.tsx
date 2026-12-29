@@ -7,11 +7,12 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AssistEntry, Board, LinkStatus, Panel } from "../api/types";
 import { useApp } from "../context";
+import { screenName } from "../home/PanelRow";
 import { formatTime } from "../hass";
 import { Claim } from "../editor/Claim";
 import { PublishSheet } from "../store/PublishSheet";
 import { DocEditor } from "./DocEditor";
-import { countsText, Picture, useShowOnPanel } from "../editor/AssistHistory";
+import { countsText, Picture, TryNotes, useShowOnPanel, useTryNotes } from "../editor/AssistHistory";
 import { Glass } from "../editor/Glass";
 import { LinkPanel, McpAddress, type Choice, type MadeLink } from "../editor/LinkSheet";
 import { PanelPreview, type LocalSession } from "../editor/PanelPreview";
@@ -37,7 +38,10 @@ export function sizeGlass(named: string): GlassSize | null {
 export function boardOf(entry: Pick<AssistEntry, "board"> | null, boards: Board[], fallback: Board): Board {
   const named = entry?.board;
   if (!named) return fallback;
-  const found = boards.find((b) => b.id === named) ?? boards.find((b) => `${b.w}x${b.h}` === named);
+  // Home Assistant names the glass it was drawn on, density included ("1280x720@294"): a catalogue board with that glass
+  // keeps its name, any other is drawn as a glass of its own at exactly that size and density (R73).
+  const found = boards.find((b) => b.id === named) ?? boards.find((b) => `${b.w}x${b.h}` === named)
+    ?? boards.find((b) => b.touch !== false && (b.color ?? "rgb565") === "rgb565" && `${b.w}x${b.h}@${b.dpi}${b.shape === "round" ? "-round" : ""}` === named);
   if (found) return found;
   const g = sizeGlass(named);
   return g ? customBoard(customId(g), g) : fallback;
@@ -151,6 +155,7 @@ export function ConnectAi() {
   // Following the newest: a new picture is shown as it lands, until the person picks an older one.
   const [follow, setFollow] = useState(true);
   const [fresh, setFresh] = useState<string | null>(null);
+  const [tryStatus, onNote] = useTryNotes();
   const seen = useRef<Set<string> | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const waitBoard = boardById(boards, recommended(productBoards(boards)));
@@ -161,11 +166,26 @@ export function ConnectAi() {
     if (seen.current && top && !seen.current.has(top)) {
       setFresh(top);
       toast(t(seen.current.size ? "cai.arrived" : "cai.first"));
-      if (follow) setSel(top);
+      if (follow) {
+        setSel(top);
+        // A panel that shows a version follows to the newer one.
+        if (onPanel.showing && !entries[0].errors) void onPanel.show(entries[0]); // one with errors is not sent unasked
+      }
     }
     seen.current = new Set(entries.map((e) => e.id));
     if (!sel || !entries.some((e) => e.id === sel)) setSel(top);
   }, [entries]);
+  // The prompt names a screen this home has, so that it can be pasted as it is.
+  const [mine, setMine] = useState<string | null>(null);
+  useEffect(() => {
+    let on = true;
+    Promise.all([api.listDesigns?.().catch(() => []), api.listScreens?.().catch(() => [])]).then(([designs, files]) => {
+      const name = designs?.[0]?.name ?? (files?.[0] && screenName(files[0].file));
+      if (on && name) setMine(name);
+    });
+    return () => { on = false; };
+  }, [api]);
+  const asked = entries?.find((e) => e.save_request) ?? null;
   const game = useMemo<LocalSession>(() => ({ name: "flappy", start: flappySession(waitBoard, { tap: t("cai.game.tap"), score: (n) => t("cai.game.score", { n }) }) }), [waitBoard.id, t]);
   const [emu, room] = useRoom();
   // The assistant just connected lives here, not in the card: the page turns from the steps to the versions when the
@@ -190,34 +210,28 @@ export function ConnectAi() {
   // other in the renderer's own colours.
   const glass = (session: LocalSession | { entry: string }, b: Board, px = fitScale(b, room.w, room.h)) => (
     <Glass board={b} s={mmScale(b, px)} px={px} mode="try" light={isPaper(b) || entry?.theme?.mode === "light"}>
-      <PanelPreview key={"start" in session ? session.name : session.entry} session={session} board={b} />
+      <PanelPreview key={"start" in session ? session.name : session.entry} session={session} board={b} onNote={"entry" in session ? (note, value, s) => onNote(session.entry, note, value, s) : undefined} />
       {isPaper(b) && paperLook() && <><div class="paper" aria-hidden="true" /><div class="ink" aria-hidden="true" /></>}
     </Glass>
   );
 
+  // The page's words for the path's states: where the address goes in each assistant, and what to ask once connected.
+  const where = <details class="cai-help"><summary>{t("path.where")}</summary><Clients /></details>;
+  const ask = <><p class="muted">{t("cai.step.ask_body")}</p><Prompt text={mine ? t("cai.prompt_edit", { name: mine }) : t("cai.prompt", { board: waitBoard.name })} /></>;
+  const path = (
+    <LinkPanel designId={null} howTo={false} path onStatus={setStatus} made={made} onMade={setMade} choice={choice} onChoice={setChoice}
+      waitingHelp={where} connectedHelp={waiting ? ask : null} />
+  );
+
   if (waiting) {
-    const done = (after: Phase[]) => (after.includes(phase) ? " done" : "");
     return (
       <div class="pad cai">
         {status && <div class="card cai-address"><McpAddress address={status.address} /></div>}
         <div class="cai-wait">
           <section class="cai-steps">
-            <p class="cai-lead">{t("cai.lead")}</p>
-            <ol class="cai-ol">
-              <li class={`cai-step${done(["connect", "connected"])}`}>
-                <h3>{t("cai.step.connect")}</h3>
-                <LinkPanel designId={null} howTo={false} compact onStatus={setStatus} made={made} onMade={setMade} choice={choice} onChoice={setChoice} />
-              </li>
-              <li class={`cai-step${done(["connected"])}`}>
-                <h3>{t("cai.step.add")}</h3>
-                <Clients />
-              </li>
-              <li class="cai-step">
-                <h3>{t("cai.step.ask")}</h3>
-                <p class="muted">{t("cai.step.ask_body")}</p>
-                <Prompt text={t("cai.prompt", { board: waitBoard.name })} />
-              </li>
-            </ol>
+            <p class="cai-lead">{t("cai.lead_short")}</p>
+            {path}
+            <details class="cai-about"><summary>{t("cai.about")}</summary><p class="muted">{t("cai.lead")}</p></details>
           </section>
           <section class="cai-emu" ref={emu} aria-label={t("cai.emulator")}>
             {glass(game, waitBoard)}
@@ -244,6 +258,14 @@ export function ConnectAi() {
   };
   return (
     <div class="pad cai">
+      {asked && (
+        <div class="alert cai-asked" role="alert">
+          <Icon name="content-save-outline" />
+          <span class="grow">{t("cai.asked", { n: n - entries.indexOf(asked), name: asked.save_request!.name ?? "?" })}</span>
+          <button class="btn" onClick={() => { pick(asked.id); setKeeping(asked.id); }}>{t("cai.asked_review")}</button>
+          {api.assistSaveDismiss && <button class="btn text" onClick={() => api.assistSaveDismiss!(asked.id).catch((e) => toast(e.message))}>{t("cai.asked_no")}</button>}
+        </div>
+      )}
       <div class="cai-split">
         <aside class="card cai-versions" aria-label={t("cai.versions")}>
           <div class="cai-vhead"><h2 class="sect">{t("cai.versions")}</h2><span class="chip">{n}</span></div>
@@ -289,7 +311,20 @@ export function ConnectAi() {
                 <button class="btn text" onClick={() => remove(entry)}><Icon name="delete-outline" />{t("assist.delete")}</button>
               </div>
               <div class={`cai-glass${entry.id === fresh ? " fresh" : ""}`} key={entry.id}>{glass({ entry: entry.id }, board)}</div>
-              <p class="muted cai-hint">{t("assist.try_note")}</p>
+              {api.assistPreview && (() => {
+                // A panel draws the screen on its own glass: where that differs from the one the assistant drew for, say so (R73).
+                const target = onPanel.real.find((p) => p.panel_id === (onPanel.panel || onPanel.real[0]?.panel_id));
+                const d = target?.display;
+                if (!d?.w || !d.h || (d.w === board.w && d.h === board.h && (d.dpi ?? board.dpi) === board.dpi && (d.shape === "round") === (board.shape === "round"))) return null;
+                const args = { panel: target!.name, panel_size: `${d.w} × ${d.h}`, drawn: `${board.w} × ${board.h}`, drawn_dpi: String(board.dpi) };
+                return <p class="muted cai-hint" role="note">{d.dpi ? t("cai.panel_glass", { ...args, dpi: String(d.dpi) }) : t("cai.panel_glass_nodpi", args)}</p>;
+              })()}
+              <TryNotes status={tryStatus?.entry === entry.id ? tryStatus.status : null} />
+              {onPanel.showing?.entry === entry.id && <p class="muted cai-hint" role="note">{t("assist.preview_note")}</p>}
+              {api.assistPreview && (() => {
+                const target = onPanel.real.find((p) => p.panel_id === (onPanel.panel || onPanel.real[0]?.panel_id));
+                return target && target.status === "offline" ? <p class="muted cai-hint" role="note">{t("assist.panel_offline", { panel: target.name })}</p> : null;
+              })()}
             </>
           )}
           <div class="cai-below">
@@ -311,14 +346,15 @@ export function ConnectAi() {
                 <Icon name="link-variant" /><span class="grow">{t("cai.connection")}</span>
                 <span class={`chip ${phase === "connected" ? "ok" : ""}`}>{phase === "connected" ? t("cai.live") : phase === "connect" ? t("cai.status.connect") : t("cai.none_connected")}</span>
               </summary>
-              <LinkPanel designId={null} compact onStatus={setStatus} made={made} onMade={setMade} choice={choice} onChoice={setChoice} />
+              {status && <McpAddress address={status.address} />}
+              {path}
             </details>
           </div>
         </section>
       </div>
       {keeping && <Claim source={{ entry_id: keeping }} onClose={() => setKeeping(null)} />}
-      {editing && <DocEditor entryId={editing} onClose={() => setEditing(null)} onSaved={(id) => { setEditing(null); setSel(id); setFollow(false); toast(t("cai.edit.saved")); }} />}
-      {sharing && <PublishSheet entryId={sharing} onClose={() => setSharing(null)} />}
+      {editing && <DocEditor entryId={editing} onClose={() => setEditing(null)} onSaved={(id) => { setEditing(null); setSel(id); setFollow(false); toast(t("cai.edit.saved"), api.claimReview ? { label: t("assist.keep"), run: () => setKeeping(id) } : undefined); }} />}
+      {sharing && <PublishSheet entryId={sharing} board={boardOf(entries.find((e) => e.id === sharing) ?? null, boards, waitBoard)} onClose={() => setSharing(null)} />}
     </div>
   );
 }

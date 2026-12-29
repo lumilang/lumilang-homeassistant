@@ -161,6 +161,8 @@ class ChromePanel(Mirror):
             d["id"] for d in ha.ws(type="config/device_registry/list") if self.entry_id in d["config_entries"]
         )
         super().__init__(stack, self.id)
+        # Answered before the page opens: a new panel's sheet would lie over what the tests tap (HA-155).
+        ha.ws(type="lumilang/virtual/size", panel_id=self.id, size=None)
         self.page = open_page(chrome, stack, f"/lumilang?panel={self.id}")
         self.screen = self.page.locator("lumilang-panel")
 
@@ -247,6 +249,17 @@ def test_a_mirror_card_shows_the_emulated_panels_screen(stack, ha, chrome, tmp_p
             "the mirror card equal to render.wasm's frame of the emulated panel's screen",
         )
         assert frame["code"] == 0
+        # On a phone the panel is wider than the card: the picture shrinks to it, whole.
+        page.set_viewport_size({"width": 360, "height": 780})
+        size = """c => {
+            const canvas = c.shadowRoot.querySelector('canvas'), v = canvas.getBoundingClientRect();
+            const h = c.getBoundingClientRect();
+            return {left: v.left - h.left, over: v.right - h.right, shown: v.width, panel: canvas.width};
+        }"""
+        wait_for(
+            lambda: (b := screen.evaluate(size))["panel"] > b["shown"] and b["left"] >= -0.5 and b["over"] <= 0.5,
+            "the whole panel inside a card narrower than it",
+        )
         page.context.close()
     finally:
         emulated.close()
