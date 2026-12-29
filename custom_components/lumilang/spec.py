@@ -130,6 +130,7 @@ CARDS = (
     "energy_today",
     "alarm_card",
     "alarm_card_code",
+    "camera_card",
     *(f"todo_{r}{t}" for r in (2, 5) for t in ("", "t")),
 )
 WHILE_CONDITIONS = ("state", "$", "expr")
@@ -201,7 +202,7 @@ KEYS = ("light", "toggle", "button")  # on a focus page, one key the size of the
 # group: one group three times as wide as tall, or, where that is larger, the hours over the minutes in two groups
 # 1.5 times as wide as tall. Under it, as many round keys as fit, at most BEDSIDE_KEYS.
 BEDSIDE_KEYS = 3
-READS = ("alarm", "sensor", "weather", "climate")  # a round key's line is their state; any other's, its name
+READS = ("alarm", "sensor", "weather", "climate", "camera")  # a round key's line is their state; any other's, its name
 KEY_MM = (7.0, 14.0)  # a round key's diameter, over TOUCH.md's floor; past the top it takes the time's room
 CLOCK_ASPECT, PAIR_ASPECT = 3, 1.5
 DIGITS = ("abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg", "abc", "abcdefg", "abcdfg", "g")  # 10: a dash
@@ -846,7 +847,7 @@ def _tile(
         kind = ALIASES.get(kind, kind)
         make = BUILDERS[kind]
     size = asked = "2x2" if big else tile.get("size") or default_size(kind, entity)
-    if grid.focus and kind in ("climate", "media"):
+    if grid.focus and kind in ("climate", "media", "camera"):
         size = "2x2"
     if grid.focus and kind in KEYS:
         size = "1x1"
@@ -871,6 +872,9 @@ def _tile(
         page=grid.focus and grid.column_mm >= FOCUS_W,
         script=ctx.scripts.get(entity.entity_id),
         dpi=dpi,
+        room_mm=grid.room_mm if grid.focus else 0.0,
+        row_mm=grid.row_mm,
+        gap_mm=GAP,
         card=card,
     )
     built = make(b, span)

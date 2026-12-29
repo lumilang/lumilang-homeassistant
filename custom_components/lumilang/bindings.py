@@ -640,7 +640,10 @@ class BindingSet:
             self.values.update(diff)
             self.on_change(diff)
 
-        self.values[b.key], stop = async_bind(self.hass, b.key, b.camera, box, b.fit, b.pace or 0.0, rotated)
+        faults = b.camera.startswith("camera.")  # a camera that sends nothing is told to its tile (HA-170)
+        self.values[b.key], stop = async_bind(
+            self.hass, b.key, b.camera, box, b.fit, b.pace or 0.0, rotated, fault=faults
+        )
         self._unsubs.append(stop)
 
     def _start_forecasts(self) -> None:
