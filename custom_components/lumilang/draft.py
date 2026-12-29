@@ -11,6 +11,7 @@ import asyncio
 from collections.abc import Callable, Iterator
 import contextlib
 from datetime import timedelta
+import inspect
 import json
 import logging
 import math
@@ -1194,10 +1195,12 @@ def agents(hass: HomeAssistant) -> dict[str, Any]:
 async def _ask(hass: HomeAssistant, agent: str, instructions: str, context: Any) -> dict[str, Any]:
     from homeassistant.components.ai_task import async_generate_data
 
+    # Home Assistant 2026.2.0, the oldest this integration runs on, takes no `context`: the call fails with a TypeError.
+    more = {"context": context} if "context" in inspect.signature(async_generate_data).parameters else {}
     try:
         async with asyncio.timeout(ANSWER_S):
             result = await async_generate_data(
-                hass, task_name="LumiLang screen", entity_id=agent, instructions=instructions, context=context
+                hass, task_name="LumiLang screen", entity_id=agent, instructions=instructions, **more
             )
     except TimeoutError as err:
         raise Failed("ai_slow") from err

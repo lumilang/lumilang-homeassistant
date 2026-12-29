@@ -3,6 +3,7 @@ design format that carries where a tile came from, and the answer that never ope
 
 import copy
 import json
+from unittest.mock import patch
 
 import pytest
 import voluptuous as vol
@@ -89,3 +90,16 @@ async def test_change_with_ai_goes_on_from_the_drawing_and_never_adds_what_opens
         with pytest.raises(draft.Failed) as err:
             await asking(Ai(answer(controls={"go": bad}), answer(controls={"go": bad})), "open it", draft=second)
         assert err.value.key == "ai_poor"
+
+
+async def test_the_ai_is_asked_on_a_home_assistant_whose_task_takes_no_context(hass):
+    """2026.2.0's async_generate_data has no `context`; passing it failed every wish on the oldest release we run on."""
+    seen = {}
+
+    async def oldest(hass, *, task_name, entity_id=None, instructions, structure=None, attachments=None, llm_api=None):
+        seen.update(entity_id=entity_id, instructions=instructions)
+        return type("Result", (), {"data": '{"title": "T", "note": "", "root": {"type": "col"}}'})()
+
+    with patch("homeassistant.components.ai_task.async_generate_data", oldest):
+        got = await draft._ask(hass, "ai_task.one", "draw", object())
+    assert got["title"] == "T" and seen == {"entity_id": "ai_task.one", "instructions": "draw"}
