@@ -21,11 +21,13 @@ from .values import NAME, lone_key, map_names, quote, quoted_names
 
 NATIVE = 24  # px: the panel's bitmaps
 VIEW = [0, 0, 24, 24]
+NONE = 99  # the number of no icon
 NAMES_MOST = 16  # what one value may choose between: every weather condition is 15
 # What the outlines of one document may take of the panel's heap, by its widgets: a 320x240 ESP32-C3 has about 100 KB
 # for a whole document, an S3 with PSRAM far more. An outline costs about `cost` (measured, docs/tiles.md).
 HEAP_MOST = {False: 24_000, True: 96_000}
 WRITTEN_MOST = 200  # characters of an expression written into another: the panel compiles one to 255 bytes at most
+EXPRESSION_MOST = 1024  # characters of a value worth reading: the panel compiles no longer one
 NAMED = re.compile(r"mdi:([a-z0-9-]+)")
 _TEXT = re.compile(r"'((?:[^'\\]|\\.)*)'")
 _MARK = re.compile(_TEXT.pattern + r"|[()?:]")
@@ -80,7 +82,7 @@ def chosen(value: str) -> set[str]:
 
 
 def picks(expression: str) -> tuple[list[str], str] | None:
-    """The names an expression chooses between, and the expression giving 1 for the first, 2 for the second, 0 for
+    """The names an expression chooses between, and the expression giving 1 for the first, 2 for the second, 99 for
     none: a group works out numbers, not texts. None where it can give a text that is no name written in it."""
     names: list[str] = []
     out, at = "", 0
@@ -93,7 +95,7 @@ def picks(expression: str) -> tuple[list[str], str] | None:
             return None
         if name and name[1] not in names:
             names.append(name[1])
-        out += expression[at : m.start()] + str(names.index(name[1]) + 1 if name else 0)
+        out += expression[at : m.start()] + str(names.index(name[1]) + 1 if name else NONE)
         at = m.end()
     return (names, out + expression[at:]) if names else None
 
@@ -123,13 +125,18 @@ def _operand(v: Any) -> str:
     return quote(str(v))
 
 
-def as_classes(value: str, tokens: dict[str, str]) -> str | None:
-    """An expression that picks between written colours, each as the class painting it (`tokens` gets them by name);
-    None for one that picks anything else. The checker takes such a pick as a class and refuses it as a colour."""
+def as_classes(value: str, tokens: dict[str, str], taken: Mapping[str, Any]) -> str | None:
+    """An expression that picks between written colours, each as the class painting it (`tokens` gets them by name, none
+    of `taken`); None for one that picks anything else. The checker takes such a pick as a class, not as a colour."""
     text = value.strip()
     if m := _TEXT.fullmatch(text):
-        name = ("icon_" + re.sub("[^a-z0-9]+", "_", m[1].lower()).strip("_"))[:24]
-        return f"'{name}'" if tokens.setdefault(name, m[1]) == m[1] else None
+        name = plain = ("icon_" + re.sub("[^a-z0-9]+", "_", m[1].lower()).strip("_"))[:20]
+        n = 1
+        while name in taken or tokens.get(name, m[1]) != m[1]:
+            n += 1
+            name = f"{plain}_{n}"
+        tokens[name] = m[1]
+        return f"'{name}'"
     depth, open_, marks = 0, 0, {}
     for m in _MARK.finditer(text):
         depth += {"(": 1, ")": -1}.get(m[0], 0)
@@ -138,11 +145,14 @@ def as_classes(value: str, tokens: dict[str, str]) -> str | None:
         if not depth and m[0] in "?:":
             marks.setdefault(m[0], m.start())
     if text[:1] == "(" and text[-1:] == ")" and not open_:
-        inner = as_classes(text[1:-1], tokens)
+        inner = as_classes(text[1:-1], tokens, taken)
         return inner and f"({inner})"
     if marks.keys() != {"?", ":"}:
         return None
-    a, b = as_classes(text[marks["?"] + 1 : marks[":"]], tokens), as_classes(text[marks[":"] + 1 :], tokens)
+    a, b = (
+        as_classes(text[marks["?"] + 1 : marks[":"]], tokens, taken),
+        as_classes(text[marks[":"] + 1 :], tokens, taken),
+    )
     return f"{text[: marks['?']].strip()} ? {a} : {b}" if a and b else None
 
 
@@ -184,8 +194,10 @@ class _Pass:
         if not isinstance(v, dict):
             return v
         if v.get("type") == "image":
-            return self.image(v, listed)
-        listed = listed or "each" in v  # the panel draws no group inside a list of its own
+            sized = self.sized(v)
+            out = self.image(sized, listed)
+            return v if out is sized else out
+        listed = listed or "each" in v or v.get("type") == "shapes"  # the panel takes no group in a list or a group
         kind, rows = v.get("type"), v.get("count")
         most, repeated = self.times, self.repeated
         self.repeated = repeated or kind == "repeat"
@@ -220,11 +232,20 @@ class _Pass:
             return True
         return (width, height) != (NATIVE, NATIVE) if image.get("fit") == "fill" else min(width, height) != NATIVE
 
+    def sized(self, node: dict[str, Any]) -> dict[str, Any]:
+        """The image with the size its classes state, the last one's first."""
+        named = node.get("class")
+        refs = named if isinstance(named, list) else [named] if named else []
+        if any(not isinstance(r, str) or "{" in r for r in refs):
+            return node
+        stated = {k: c[k] for r in refs if (c := self.classes.get(r)) for k in ("width", "height") if k in c}
+        return {**node, **{k: x for k, x in stated.items() if k not in node}} if stated.keys() - node.keys() else node
+
     def image(self, node: dict[str, Any], listed: bool) -> dict[str, Any]:
         src = node.get("src")
         if isinstance(src, dict) and isinstance(src.get("$"), str):
             src = "{" + src["$"] + "}"
-        if not isinstance(src, str):
+        if not isinstance(src, str) or len(src) > EXPRESSION_MOST:
             return node
         if m := NAMED.fullmatch(src):
             if not self.wanted([m[1]], node):
@@ -250,6 +271,9 @@ class _Pass:
         else:  # worked out once by the group; one in a repeat cannot read the row's names there, so each path does it
             value = f"({picked[1]})" if self.repeated else "icon"
             hidden = [f"{{{value} != {k}}}" for k in range(1, len(names) + 1)]
+            if value == "icon" and (last := re.search(r"(\d+)\)*$", picked[1])):
+                # Before a key's first value the number is 0: what the expression ends on is drawn, as an image is.
+                hidden[int(last[1]) - 1] = f"{{icon != 0 && icon != {last[1]}}}"
         group = None
         if not listed and len(names) <= NAMES_MOST and (key or not self.repeated or len(value) <= WRITTEN_MOST):
             group = self.group(node, [{"d": n, "hidden": h} for n, h in zip(names, hidden, strict=True)])
@@ -268,15 +292,18 @@ class _Pass:
     def group(self, node: dict[str, Any], paths: list[dict[str, Any]]) -> dict[str, Any] | None:
         """The image as a group of `paths`; None where a group cannot do what the image does."""
         style = node.get("style") if isinstance(node.get("style"), dict) else {}
-        if not node.keys() <= _TAKEN or not style.keys() <= {"tint", "opacity", "while"}:
+        if not node.keys() <= _TAKEN or not style.keys() <= {"tint", "opacity", "while"} or node.get("fit") == "cover":
             return None
         named = node.get("class")
         refs = named if isinstance(named, list) else [named] if named else []
         if any(not isinstance(r, str) for r in refs):
             return None
         worn = [c for r in refs for c in ([r] if "{" not in r else quoted_names(r)) if c]
-        if any(not (self.classes.get(c) or {}).keys() <= _PAINT for c in worn):
-            return None  # a class that sizes or animates the picture
+        known = _PAINT if any("{" in r for r in refs) else _PAINT | {"width", "height"}  # `sized` has read those
+        if any(not (self.classes.get(c) or {}).keys() <= known for c in worn):
+            return None  # a class that animates the picture, or sizes it by a value
+        if refs and not any(c in self.classes for c in worn):
+            return None  # a component's own class: what it paints is not read here
         if any("width" in w or "height" in w for w in (node.get("when") or {}).values() if isinstance(w, dict)):
             return None
         fill = node.get("tint", style.get("tint"))
@@ -307,19 +334,20 @@ class _Pass:
         if moves:
             out["style"] = {"while": moves}
         box: dict[str, Any] = {}
-        if width != height and node.get("fit") != "fill":  # as an image is contained, or covers
+        if width != height and node.get("fit") != "fill":  # as an image is contained
             w, h = _side(width, self.dpi), _side(height, self.dpi)
-            side = "max" if node.get("fit") == "cover" else "min"
             if w is not None and h is not None:
-                box = dict.fromkeys(("width", "height"), int((max if side == "max" else min)(w, h)))
+                box = dict.fromkeys(("width", "height"), int(min(w, h)))
             else:
-                out["binding"] = {"side": f"{{{side}(w, h)}}"}
+                out["binding"] = {"side": "{min(w, h)}"}
                 box = dict.fromkeys(("width", "height"), "{side}")
         paint: dict[str, Any] = {} if fill is None else {"fill-color": fill}
         if "opacity" in style:
             paint["opacity"] = style["opacity"]
         look: dict[str, Any] = {"class": named} if worn and fill is None else {}
-        picked = as_classes(fill[1:-1], self.colours) if isinstance(fill, str) and fill[:1] == "{" else None
+        picked = (
+            as_classes(fill[1:-1], self.colours, self.classes) if isinstance(fill, str) and fill[:1] == "{" else None
+        )
         if picked:
             del paint["fill-color"]
             look = {"class": ["{" + picked + "}"]}
@@ -402,6 +430,8 @@ def draw(
     keys = names_sent(bindings or {})
     if not keys and "mdi:" not in json.dumps(doc):
         return doc
+    if any(not isinstance(c, dict) or "root" not in c for c in (doc.get("components") or {}).values()):
+        return doc  # the panel refuses it: the checker's to say
     work = _Pass(doc, outlines, dpi, HEAP_MOST[many], near or {}, keys)
     out = {k: work.walk(v) if k in ("root", "layers") else v for k, v in doc.items()}
     if work.comps:

@@ -63,6 +63,7 @@ function types(v: Json, out = new Set<string>()): Set<string> {
  * name that gets no outline. */
 export function draw(doc: Obj, outlines: Record<string, string>, dpi: number, many: boolean, near: Record<string, string>): Obj {
   if (!JSON.stringify(doc).includes("mdi:")) return doc;
+  if (Object.values(doc.components || {}).some((c) => !isObj(c) || !has(c, "root"))) return doc; // the panel refuses it
   let left: number = many ? V.HEAP_MANY : V.HEAP_FEW, times = 1;
   const classes: Obj = doc.classes || {}, comps: Obj = doc.components || {}, made: Obj = {};
   const twins: Record<string, string> = Object.fromEntries(Object.keys(comps).map((n, k) => [n, `own_icon_${k}`]));
@@ -86,12 +87,14 @@ export function draw(doc: Obj, outlines: Record<string, string>, dpi: number, ma
   };
   const group = (node: Obj, d: Json): Obj | null => {
     const style: Obj = isObj(node.style) ? node.style : {};
-    if (Object.keys(node).some((k) => !TAKEN.has(k)) || Object.keys(style).some((k) => !["tint", "opacity", "while"].includes(k))) return null;
+    if (node.fit === "cover" || Object.keys(node).some((k) => !TAKEN.has(k)) || Object.keys(style).some((k) => !["tint", "opacity", "while"].includes(k))) return null;
     const refs: Json[] = Array.isArray(node.class) ? node.class : node.class ? [node.class] : [];
     if (refs.some((r) => typeof r !== "string")) return null;
     const worn = refs.flatMap((r: string) => (r.includes("{") ? quotedNames(r) : [r])).filter(Boolean);
+    const picked = refs.some((r: string) => r.includes("{"));
     const cls = (c: string): Obj => get(classes, c) || {};
-    if (worn.some((c) => Object.keys(cls(c)).some((k) => !PAINT.has(k)))) return null;
+    if (worn.some((c) => Object.keys(cls(c)).some((k) => !PAINT.has(k) && (picked || !["width", "height"].includes(k))))) return null;
+    if (refs.length && !worn.some((c) => has(classes, c))) return null;
     if (Object.values(node.when || {}).some((w) => isObj(w) && (has(w, "width") || has(w, "height")))) return null;
     let fill: Json = has(node, "tint") ? node.tint : get(style, "tint", null);
     if (fill === null && !worn.some((c) => has(cls(c), "tint"))) fill = "fg";
@@ -117,10 +120,10 @@ export function draw(doc: Obj, outlines: Record<string, string>, dpi: number, ma
     if (moves.length) out.style = { while: moves };
     let box: Obj = {};
     if (width !== height && node.fit !== "fill") {
-      const w = side(width, dpi), h = side(height, dpi), pick = node.fit === "cover" ? "max" : "min";
-      if (w !== null && h !== null) box = { width: Math.trunc(Math[pick](w, h)), height: Math.trunc(Math[pick](w, h)) };
+      const w = side(width, dpi), h = side(height, dpi);
+      if (w !== null && h !== null) box = { width: Math.trunc(Math.min(w, h)), height: Math.trunc(Math.min(w, h)) };
       else {
-        out.binding = { side: `{${pick}(w, h)}` };
+        out.binding = { side: "{min(w, h)}" };
         box = { width: "{side}", height: "{side}" };
       }
     }
@@ -130,6 +133,14 @@ export function draw(doc: Obj, outlines: Record<string, string>, dpi: number, ma
     if (fill === null) for (const c of worn) if (has(cls(c), "tint")) classes[c] = { ...classes[c], "fill-color": classes[c].tint };
     out.children = [{ type: "path", ...box, view: V.VIEW, ...look, ...(Object.keys(paint).length ? { style: paint } : {}), d }];
     return out;
+  };
+  const sized = (node: Obj): Obj => {
+    const refs: Json[] = Array.isArray(node.class) ? node.class : node.class ? [node.class] : [];
+    if (refs.some((r) => typeof r !== "string" || r.includes("{"))) return node;
+    const stated: Obj = {};
+    for (const r of refs) for (const k of ["width", "height"]) if (has(get(classes, r) || {}, k)) stated[k] = classes[r][k];
+    const missing = Object.entries(stated).filter(([k]) => !has(node, k));
+    return missing.length ? { ...node, ...Object.fromEntries(missing) } : node;
   };
   const image = (node: Obj, listed: boolean): Obj => {
     const src = isObj(node.src) && typeof node.src.$ === "string" ? `{${node.src.$}}` : node.src;
@@ -153,8 +164,11 @@ export function draw(doc: Obj, outlines: Record<string, string>, dpi: number, ma
   const walk = (v: Json, listed = false): Json => {
     if (Array.isArray(v)) return v.map((x) => walk(x, listed));
     if (!isObj(v)) return v;
-    if (v.type === "image") return image(v, listed);
-    const within = listed || has(v, "each"), most = times;
+    if (v.type === "image") {
+      const own = sized(v), out = image(own, listed);
+      return out === own ? v : out;
+    }
+    const within = listed || has(v, "each") || v.type === "shapes", most = times;
     if (v.type === "repeat" && Number.isInteger(v.count)) times *= Math.max(1, v.count);
     const out: Obj = {};
     for (const [k, x] of Object.entries(v)) out[k] = walk(x, within);

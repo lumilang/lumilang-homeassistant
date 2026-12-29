@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 import json
 import logging
+import os
 from pathlib import Path
 import re
 
@@ -153,19 +154,59 @@ def test_what_an_outline_cannot_carry_keeps_the_image(more):
 def test_an_icon_that_follows_a_value_is_one_path_a_name():
     src = "{sky == 'a' ? 'mdi:weather-sunny' : 'mdi:weather-rainy'}"
     out = draw({"type": "image", "src": src, "alt": "sky", "width": 48, "height": 48})["root"]
-    assert out["binding"] == {"icon": "{sky == 'a' ? 1 : 2}"}  # once, not once a path
+    assert out["binding"] == {"icon": "{sky == 'a' ? 1 : 2}"}  # once, not once a path; 0 before the key has a value
     assert [(p["d"], p["hidden"]) for p in out["children"]] == [
         (DRAWN["weather-sunny"], "{icon != 1}"),
-        (DRAWN["weather-rainy"], "{icon != 2}"),
+        (DRAWN["weather-rainy"], "{icon != 0 && icon != 2}"),
     ]
     same = {"type": "image", "src": src, "alt": "sky"}
     assert draw(same)["root"] == same  # both are the panel's own at 24 px
 
 
+def test_colours_an_expression_picks_get_free_class_names():
+    classes = {"icon_ok": {"fill-color": "danger"}}
+    pick = "{(a == 1) ? 'ok' : (b ? 'a-b' : 'a_b')}"
+    out = draw(icon("cactus", tint=pick), classes=classes)
+    path = out["root"]["children"][0]
+    assert path["class"] == ["{(a == 1) ? 'icon_ok_2' : (b ? 'icon_a_b' : 'icon_a_b_2')}"] and "style" not in path
+    colours = {n: c["fill-color"] for n, c in out["classes"].items()}
+    assert colours == {"icon_ok": "danger", "icon_ok_2": "ok", "icon_a_b": "a-b", "icon_a_b_2": "a_b"}
+    half = draw(icon("cactus", tint="{a ? 'ok' : tone}"))["root"]["children"][0]
+    assert half["style"] == {"fill-color": "{a ? 'ok' : tone}"}
+
+
+@pytest.mark.parametrize(
+    "text", ["{" + " " * 90_000, "{" + "(" * 90_000 + "'mdi:lock'", "{" + "'mdi:a' ? " * 9_000 + "}"]
+)
+def test_a_hostile_value_is_left_alone(text):
+    node = icon("lightbulb", width=60, height=60)
+    assert draw({**node, "src": text})["root"]["src"] == text
+    assert draw({**node, "tint": text})["root"]["type"] == "image"
+
+
+def test_a_component_without_a_root_is_left_to_the_checker():
+    node = icon("lightbulb", width=60, height=60)
+    assert draw(node, components={"tile": {"type": "box"}})["root"] == node
+
+
+def test_a_size_a_class_states_is_the_icons():
+    classes = {"big": {"tint": "ok", "width": 60, "height": 60}}
+    node = {k: v for k, v in icon("lightbulb").items() if k not in ("width", "height")} | {"class": "big"}
+    out = draw(node, classes=classes)["root"]
+    assert (out["type"], out["width"], out["height"]) == ("shapes", 60, 60)
+    assert draw({**node, "width": 24, "height": 24}, classes=classes)["root"]["type"] == "image"  # its own size wins
+
+
+def test_an_icon_in_a_list_or_a_drawing_stays_an_image():
+    node = icon("lightbulb", width=60, height=60)
+    for root in ({"type": "col", "each": "{rows}", "children": [node]}, {"type": "shapes", "children": [node]}):
+        assert draw(root)["root"] == root
+
+
 @pytest.mark.parametrize(
     ("expression", "want"),
     [
-        ("on ? 'mdi:lock' : ''", (["lock"], "on ? 1 : 0")),
+        ("on ? 'mdi:lock' : ''", (["lock"], "on ? 1 : 99")),
         (
             "s == 'mdi:x' ? 'mdi:lock' : ('b' == s ? 'mdi:cactus' : 'mdi:lock')",
             (["lock", "cactus"], "s == 'mdi:x' ? 1 : ('b' == s ? 2 : 1)"),
@@ -296,7 +337,7 @@ OTHERWISE = {
     "built-in in mm with no dpi: not known": "Home Assistant always knows a panel's dpi",
     "tint any other expression keeps the image": "a path's fill-color takes it: checker and renderer both",
     "style tint moves to the path": "a group's opacity does not reach its path in the renderer; the path states it",
-    "a class picked by the state: its tint is not known, the image stays": "the classes' tint paints the path",
+    "src pick of two names: two paths, the state shows one": "ours draws the else branch before the key has a value",
 }
 
 
@@ -329,3 +370,9 @@ def test_the_shared_cases(case):
         icon_, one = icon_["children"][0], one["children"][0]
     same = _drawn(icon_, 170, got.get("classes", {})) == _drawn(one, 170, (want or doc).get("classes", {}))
     assert same is (case["title"] not in OTHERWISE)
+    # What frontend/test/vector.test.ts holds the browser's port to: rewritten with GOLDEN=1.
+    golden = FILES.parent / "vector_golden.json"
+    if os.environ.get("GOLDEN"):
+        kept = json.loads(golden.read_text()) if golden.exists() else {}
+        golden.write_text(json.dumps(kept | {case["title"]: got}, ensure_ascii=False))
+    assert json.loads(golden.read_text())[case["title"]] == got
