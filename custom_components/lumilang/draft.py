@@ -1191,7 +1191,9 @@ def agents(hass: HomeAssistant) -> dict[str, Any]:
     return {"agents": found, "preferred": preferred if preferred in ids else next(iter(ids), None)}
 
 
-SECRET = re.compile(r"(sk-[\w-]{6,}|Bearer\s+\S+|(?i:api[-_ ]?key|token|authorization)\W{0,3}[\w.-]{8,}|[A-Za-z0-9_-]{32,})")
+SECRET = re.compile(
+    r"(sk-[\w-]{6,}|Bearer\s+\S+|(?i:api[-_ ]?key|token|authorization)\W{0,3}[\w.-]{8,}|[A-Za-z0-9_-]{32,})"
+)
 
 
 def _without_secrets(text: str) -> str:
@@ -1212,7 +1214,7 @@ async def _ask(hass: HomeAssistant, agent: str, instructions: str, context: Any)
     except TimeoutError as err:
         raise Failed("ai_slow") from err
     except HomeAssistantError as err:
-        # The provider's own words (a status, an error body) are for the log; the person is told one sentence and a next step.
+        # The provider's own words (a status, an error body) are for the log; the person gets one plain sentence.
         _LOGGER.warning("the AI %s did not answer: %s", agent, _without_secrets(str(err))[:300])
         raise Failed("ai_failed") from err
     return answer_of(result.data)
