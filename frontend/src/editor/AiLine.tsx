@@ -28,9 +28,9 @@ export function AiLine({ name, board, drafted, unseen, onDraft, onKeep, onUndo, 
   onOwn?: () => void;
 }) {
   const { t } = useApp();
-  const { agents, agent, setAgent } = useAgents();
+  const { agents, agent, setAgent, broken } = useAgents();
   const [text, setText] = useState("");
-  const { ask, busy, said, clear } = useAsk(name, board, agent);
+  const { ask, busy, said, waited, cancel, clear } = useAsk(name, board, agent);
   const input = useRef<HTMLInputElement>(null);
   const none = agents !== null && agents.length === 0;
   const send = async (e?: Event) => {
@@ -58,11 +58,20 @@ export function AiLine({ name, board, drafted, unseen, onDraft, onKeep, onUndo, 
             {agents.map((a) => <option value={a.id}>{a.name}</option>)}
           </select>
         )}
+        {busy && <button type="button" class="btn text" onClick={cancel}>{t("ai.cancel")}</button>}
         <button type="submit" class="btn" disabled={busy || none || !text.trim() || !agent}>
           <Icon name="send" />{busy ? t("ai.drafting") : t("ailine.send")}
         </button>
       </div>
-      {none && (
+      {busy && <p class="fine" role="status">{t("ai.waiting", { s: waited })}</p>}
+      {none && broken && (
+        <div class="alert warn" role="status">
+          <Icon name="alert-circle-outline" />
+          <span class="grow">{t("ai.broken", { name: broken.title })}</span>
+          <a class="btn text" href={`/config/integrations/integration/${broken.domain}`} target="_blank" rel="noopener">{t("ai.open_integration", { name: broken.title })}</a>
+        </div>
+      )}
+      {none && !broken && (
         <div class="alert" role="status">
           <Icon name="information-outline" />
           <span class="grow" title={t("ailine.none")}>{t("ailine.none")}</span>

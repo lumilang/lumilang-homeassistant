@@ -175,6 +175,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const [link, setLink] = useState(false);
   // What the AI line last answered, as the design reads once it is in: the line asks to keep or undo while it still does.
   const [drafted, setDrafted] = useState<string | null>(null);
+  const beforeDraft = useRef({ page: 0, pages: 1 });  // where the person was, and how many pages there were, before a draft was added
   const [assist, setAssist] = useState(false);
   const [ai, setAi] = useState(() => { try { const on = sessionStorage.getItem(aiKey(designId)) === "1"; sessionStorage.removeItem(aiKey(designId)); return on; } catch { return false; } });
   // The edge of the glass a drag is held at (HA-60): after a moment there, the page turns under the tile.
@@ -1100,12 +1101,13 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
               onDraft={(pages) => {
                 const fn = (d: Design): Design => ({ ...d, pages: withDraft(d.pages, pages, false, hass.states) });
                 const added = design.pages.some((p) => p.tiles.length);
+                beforeDraft.current = { page, pages: design.pages.length };
                 edit(fn, t(added ? "ai.added" : "ai.drafted"));
                 setDrafted(ops.serialize(fn(design)));
                 setPage(added ? design.pages.length : 0); setSub(0); setSel(null);
               }}
               onKeep={() => setDrafted(null)}
-              onUndo={() => { setDrafted(null); undo(); }}
+              onUndo={() => { setDrafted(null); undo(); setPage(Math.max(0, Math.min(beforeDraft.current.page, beforeDraft.current.pages - 1))); setSub(0); setSel(null); }}
               onOwn={api.linkStatus ? () => navigate("/ai") : undefined}>
             {(ai) => (<>
           {changeDrafted && ops.serialize(cur.current!) === changeDrafted && (
@@ -1342,7 +1344,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       )}
       {link && <LinkSheet designId={designId} onClose={() => setLink(false)} onHistory={() => { setLink(false); setAssist(true); }} />}
       {assist && <AssistHistory board={board} panels={panels} onClose={() => setAssist(false)} />}
-      {ai && <AiSheet name={design.name} board={board} filled={design.pages.some((p) => p.tiles.length)} onLink={api.linkStatus ? () => { setAi(false); setLink(true); } : undefined} onClose={() => setAi(false)} onDraft={(drafted, replace) => {
+      {ai && <AiSheet name={design.name} board={board} filled={design.pages.some((p) => p.tiles.length)} present={design.pages} onLink={api.linkStatus ? () => { setAi(false); setLink(true); } : undefined} onClose={() => setAi(false)} onDraft={(drafted, replace) => {
         // Added pages are shown at once: the first of them.
         const added = !replace && design.pages.some((p) => p.tiles.length);
         const said = t(added ? "ai.added" : "ai.drafted");

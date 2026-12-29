@@ -185,7 +185,20 @@
     "inspector.room": "The editor's choice of the display's own room: new devices for the display are taken from it. It is not the panel's room.",
     "panel.shows_room_named": "A panel's status line when it shows its own room's devices; {room} is the panel's room.",
     "panel.pick_devices_hint_named": "Under the entry that makes a new display for a panel; {room} is the panel's room.",
-    "panels.add_fine_named": "Under the fields that add a panel, once a room is picked; {room} is the panel's room."
+    "panels.add_fine_named": "Under the fields that add a panel, once a room is picked; {room} is the panel's room.",
+    "ai.cut_off": "Shown in the Ask AI sheet when the assistant's answer was cut off at its token limit. Keep Maximum tokens to return in response / Maximalzahl Token in der Antwort exactly as Home Assistant labels that setting, and the value 30,000.",
+    "ai.refused": "Shown in the Ask AI sheet when the assistant's provider refused or failed; one plain sentence with the next step.",
+    "ai.waiting": "Under the wish while the assistant is asked; {s} is the seconds so far.",
+    "settings.ai.assistant": "A line in Settings → Design with Assist while no assistant (Settings → Voice assistants) uses an agent that has LumiLang turned on. Settings → Voice assistants, Add assistant and Conversation agent are Home Assistant's own labels.",
+    "ai.too_big": "Shown in the Ask AI sheet when Replace is chosen but the design is too large to send along; nothing was asked. Replace and Add are the sheet's own choices.",
+    "ai.cancel": "Button in the Ask AI sheet and the AI line while the assistant is asked: stops waiting and throws the answer away.",
+    "ai.broken": "Shown in the Ask AI sheet and the AI line when an AI integration is set up but Home Assistant could not start it; {name} is the integration's name.",
+    "ai.open_integration": "A link beside that sentence that opens the integration's page in Home Assistant; {name} is its name.",
+    "ai.declined": "Shown when the assistant answered in plain words and no design; {said} is its own sentence, shown as it is.",
+    "ai.present": "Part of the request sent to the assistant, not shown: tells it the design's present pages (JSON) so Replace changes them. Keep JSON words in English.",
+    "ai.decline": "Part of the request sent to the assistant, not shown: lets it answer in one plain sentence instead of JSON when the wish is no screen or names a device that is not listed.",
+    "ai.nothing_drawn": "Shown in the Ask AI sheet and the AI line when the assistant's answer is a design with no tile at all; nothing is offered.",
+    "change.failed.ai_cut_off": "Change with AI: the assistant's answer hit its token limit. Keep Maximum tokens to return in response / Maximalzahl Token in der Antwort as Home Assistant labels it, and 30,000."
   },
   "placeholders": {
     "address": "the MCP server address, a web address (untranslated)",

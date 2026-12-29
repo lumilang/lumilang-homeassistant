@@ -64,6 +64,7 @@ describe("the AI line", () => {
     fireEvent.input(line(), { target: { value: "the coffee machine" } });
     await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
     expect(asked.some((m) => m.type === "conversation/process")).toBe(false); // nothing is sent before asking
+    const pageBefore = document.querySelector(".pg-at")?.textContent;
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     const status = await screen.findByText(/The AI's draft, not saved yet/);
     expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling"]]); // not saved
@@ -72,6 +73,9 @@ describe("the AI line", () => {
     fireEvent.click(within(status.closest(".alert") as HTMLElement).getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(screen.queryByText(/The AI's draft, not saved yet/)).toBeNull());
     expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
+    // The editor is back on the page the person was on, not on the page the draft had added.
+    expect(document.querySelector(".pg-at")?.textContent).toBe(pageBefore);
+    expect(screen.queryByText(/drop a device here/i)).toBeNull();
     // Keep saves nothing by itself; Save then keeps the added page after the first.
     fireEvent.input(line(), { target: { value: "the coffee machine" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
@@ -79,6 +83,26 @@ describe("the AI line", () => {
     await waitFor(() => expect(screen.queryByText(/The AI's draft, not saved yet/)).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(async () => expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling"], ["switch.coffee"]]));
+  });
+
+  it("sends the design's pages along when the person replaces them, and only then", async () => {
+    const asked: any[] = [];
+    const answers = [() => '{"tiles": ["switch.coffee"]}'];
+    render(<Harness api={nativeApi({ designs: [kitchen] })} hass={home(claude, () => answers[0](), asked)} start="/design/k1" />);
+    const ask = async (replace: boolean) => {
+      fireEvent.click(await screen.findByRole("button", { name: "Ask AI" }));
+      const sheet = await screen.findByRole("dialog", { name: "Ask AI" });
+      fireEvent.input(within(sheet).getByLabelText("What should it show?"), { target: { value: "make the lamp bigger" } });
+      fireEvent.click(within(sheet).getByRole("radio", { name: replace ? /Replace/ : /Add as new pages/ }));
+      await waitFor(() => expect((within(sheet).getByRole("button", { name: "Draft it" }) as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(within(sheet).getByRole("button", { name: "Draft it" }));
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Ask AI" })).toBeNull());
+      return asked.filter((m) => m.type === "conversation/process").at(-1).text as string;
+    };
+    expect(await ask(false)).not.toContain("The design has these pages now");
+    const replacing = await ask(true);
+    expect(replacing).toContain("The design has these pages now");
+    expect(replacing).toContain("light.kitchen_ceiling");
   });
 
   it("never replaces the person's work and never gives a lock a tap, whatever the answer says", async () => {
@@ -113,14 +137,14 @@ describe("the AI line", () => {
     expect(asked.some((m) => m.type === "conversation/process")).toBe(false);
   });
 
-  it("says what went wrong in words, and keeps what was typed", async () => {
+  it("shows the assistant's own words when it declines, asks once, and keeps what was typed", async () => {
     render(<Harness api={nativeApi({ designs: [kitchen] })} hass={home(claude, () => "I cannot do that.")} start="/design/k1" />);
     await screen.findByRole("search", { name: "Ask the AI" });
     fireEvent.input(line(), { target: { value: "something odd" } });
     fireEvent.click(await screen.findByRole("button", { name: "Send" }));
-    expect(await screen.findByText(/did not come back with a design that uses your devices/)).toBeTruthy();
+    expect(await screen.findByText(/I cannot do that/)).toBeTruthy();   // its words, not JSON and not a design
+    expect(screen.queryByText(/did not come back with a design/)).toBeNull();
     expect(line().value).toBe("something odd");
-    expect(screen.queryByText(/I cannot do that/)).toBeNull(); // the raw answer is never printed
   });
 });
 
