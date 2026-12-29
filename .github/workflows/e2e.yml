@@ -56,6 +56,7 @@ jobs:
       - if: steps.cache.outputs.cache-hit == 'true'
         run: docker load -i /tmp/e2e-images.tar && docker image inspect ${{ steps.images.outputs.refs }} > /dev/null
       # Home Assistant loads the integration from the release asset, unpacked by the install script, as a manual install does.
+      - uses: ./.github/actions/frontend-build
       - run: python scripts/release_zip.py "$RUNNER_TEMP/lumilang.zip"
       - run: scripts/e2e.sh ${{ matrix.ha }}
         env:
@@ -92,6 +93,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - *python
       - *chromium
+      - uses: ./.github/actions/frontend-build
       - run: scripts/from-zero.sh
         env:
           E2E_BACKEND: compose

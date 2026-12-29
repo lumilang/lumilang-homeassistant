@@ -5,7 +5,10 @@ from __future__ import annotations
 import re
 from typing import Final
 
+from homeassistant.util.hass_dict import HassKey
+
 DOMAIN: Final = "lumilang"
+PAGE_BUILT: HassKey[bool] = HassKey(f"{DOMAIN}_page_built")  # False in a copy taken from git: there is no displays.js
 CAMERA_PATH: Final = f"/api/{DOMAIN}/camera"  # a panel's links to a camera's picture (camera_feed.py)
 RENDER_PATH: Final = f"/api/{DOMAIN}/ai_render"  # an AI's own renders (ai.py), which its chat shows
 # The one free-form section of strings.json hassfest accepts: the glass's texts (`panel.*`) and the notifications'
