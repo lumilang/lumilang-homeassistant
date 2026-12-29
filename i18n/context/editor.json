@@ -183,6 +183,7 @@
     "panels.add_fine_named": "Under the fields that add a panel, once a room is picked; {room} is the panel's room."
   },
   "placeholders": {
+    "address": "the MCP server address, a web address (untranslated)",
     "field": "a property name of the screen's format (text, id, alt), untranslated",
     "node": "the element's type in the screen's format (label, button), untranslated",
     "where": "the sentence that says where the text is",
