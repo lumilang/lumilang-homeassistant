@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Design, Fleet, Panel, PanelLook } from "../api/types";
+import type { Design, Fleet, Panel, PanelLook, PanelWake } from "../api/types";
 import { useApp } from "../context";
 import type { Hass } from "../hass";
 import type { Key } from "../i18n";
@@ -50,6 +50,7 @@ export function PanelPage({ panelId }: { panelId: string }) {
         </div>
       </section>
       <Controls panel={p} />
+      <Wake panel={p} />
       <Look panel={p} />
       {p.device_id && <Place panel={p} />}
       {p.device_id && <p><a class="btn text" href={`/config/devices/device/${p.device_id}`} target="_top">{t("panels.device")}</a></p>}
@@ -88,7 +89,7 @@ function Controls({ panel }: { panel: Panel }) {
       toast(t("common.error", { reason: e?.message ?? String(e) }));
     }
   };
-  const groups: [Key, string[]][] = [["page.screen", ["rotation", "rotation_method", "page"]], ["page.light", ["brightness", "led"]], ["page.device", ["identify", "restart", "firmware", "revert_ai", "relay", "wake_source"]]];
+  const groups: [Key, string[]][] = [["page.screen", ["rotation", "rotation_method", "page"]], ["page.light", ["brightness", "led"]], ["page.energy", ["screen_power", "dim_after", "off_after", "wake_on_presence"]], ["page.device", ["identify", "restart", "firmware", "revert_ai", "relay", "wake_source"]]];
   return (
     <>
       {groups.map(([head, keys]) => {
@@ -113,6 +114,9 @@ function Control({ id, call }: { id: string; call: (domain: string, service: str
   const label = entity?.name || (full.startsWith(prefix) ? full.slice(prefix.length) : full);
   const off = state.state === "unavailable";
   const data = { entity_id: id };
+  if (domain === "number" && a.mode === "box") return (
+    <label class="row"><span class="grow">{label}</span><input class="inp" type="number" min={a.min} max={a.max} step={a.step} value={off ? "" : Number(state.state)} disabled={off} aria-label={label} onChange={(e) => call("number", "set_value", { ...data, value: Number((e.currentTarget as HTMLInputElement).value) })} /><output>{a.unit_of_measurement ?? ""}</output></label>
+  );
   if (domain === "number") return (
     <label class="row"><span class="grow">{label}</span><input type="range" min={a.min} max={a.max} step={a.step} value={Number(state.state)} disabled={off} aria-label={label} onChange={(e) => call("number", "set_value", { ...data, value: Number((e.currentTarget as HTMLInputElement).value) })} /><output>{off ? "-" : `${state.state}${a.unit_of_measurement ?? ""}`}</output></label>
   );
@@ -128,6 +132,37 @@ function Control({ id, call }: { id: string; call: (domain: string, service: str
       {state.state === "on" && <button class="btn" onClick={() => call("update", "install", data)}>{t("page.update")}</button>}</div>
   );
   return null;
+}
+
+/** The presence sensors that keep the screen lit (HA-131); nothing on a panel whose firmware cannot be told to. */
+function Wake({ panel }: { panel: Panel }) {
+  const { api, t, hass, toast } = useApp();
+  const [wake, setWake] = useState<PanelWake | null>(null);
+  useEffect(() => { api.panelWake?.(panel.panel_id).then(setWake).catch(() => {}); }, [panel.panel_id]);
+  if (!wake?.supported) return null;
+  const name = (id: string) => hass.states[id]?.attributes?.friendly_name ?? id;
+  const seeing = Object.keys(hass.states).filter((id) => id.startsWith("binary_sensor.") && ["motion", "occupancy", "presence"].includes(hass.states[id].attributes?.device_class));
+  const all = [...new Set([...seeing, ...wake.sensors])].sort((a, b) => name(a).localeCompare(name(b)));
+  const toggle = (id: string) => setWake({ ...wake, sensors: wake.sensors.includes(id) ? wake.sensors.filter((x) => x !== id) : [...wake.sensors, id] });
+  const save = async (e: Event) => {
+    e.preventDefault();
+    try {
+      await api.setPanelWake!(panel.panel_id, wake.sensors, wake.delay);
+      toast(t("settings.saved"));
+    } catch (e: any) {
+      toast(t("common.error", { reason: e?.message ?? String(e) }));
+    }
+  };
+  return (
+    <Card title={t("page.wake")} help={t("page.wake.help")}>
+      <form onSubmit={save}>
+        {!all.length && <p class="fine">{t("page.wake.none")}</p>}
+        {all.map((id) => <label class="row" key={id}><input type="checkbox" checked={wake.sensors.includes(id)} onChange={() => toggle(id)} />{name(id)}</label>)}
+        <div class="fld"><label>{t("page.wake.delay")}<input type="number" required min={0} max={60} step={0.5} value={wake.delay} aria-label={t("page.wake.delay")} onInput={(e) => setWake({ ...wake, delay: Number((e.currentTarget as HTMLInputElement).value) })} /></label></div>
+        <button class="btn" type="submit">{t("settings.save")}</button>
+      </form>
+    </Card>
+  );
 }
 
 /** The model and look screens are compiled for. */

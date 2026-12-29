@@ -219,13 +219,13 @@ describe("start from (HA-58)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     fireEvent.click(group("Start from").getByRole("radio", { name: "Create your own with AI" }));
     fireEvent.click(screen.getByRole("button", { name: "Finish" }));
-    const sheet = await screen.findByRole("dialog", { name: "Create it with AI" });
+    const sheet = await screen.findByRole("dialog", { name: "Ask AI" });
     expect(asked.some((m) => m.type === "conversation/process")).toBe(false);
     fireEvent.input(within(sheet).getByLabelText("What should it show?"), { target: { value: "the kitchen lights" } });
     // The key is off until the assistants are listed.
     await waitFor(() => expect((within(sheet).getByRole("button", { name: "Draft it" }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(within(sheet).getByRole("button", { name: "Draft it" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Create it with AI" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Ask AI" })).toBeNull());
     const process = asked.find((m) => m.type === "conversation/process");
     expect(process.agent_id).toBe("conversation.claude");
     expect(process.text).toContain("the kitchen lights");
