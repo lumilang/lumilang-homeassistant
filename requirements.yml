@@ -1005,6 +1005,13 @@ requirements:
     projects: [ha]
     text: requirements/HA-159.md
 
+  - id: HA-160
+    title: "Nothing Home Assistant puts on a panel is pushed off its glass"
+    status: done
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-160.md
+
   - id: HA-161
     title: "A board whose first install failed can be installed again"
     status: done

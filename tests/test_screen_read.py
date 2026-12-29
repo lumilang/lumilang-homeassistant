@@ -160,3 +160,15 @@ async def test_the_person_can_say_no(ws, hass, cloud, home):
     before = files(hass)
     await ok(ws, type=f"{A}/save_dismiss", entry_id=entry["id"])
     assert "save_request" not in entry and files(hass) == before
+
+
+async def test_a_reading_tile_is_not_called_unlinked(ws, hass, cloud, home):
+    """A tile that only reads (no tap, so no wait) still draws its component's `busy`: that is no device's value."""
+    hass.states.async_set("sensor.hall", "21.5", {"device_class": "temperature", "unit_of_measurement": "°C"})
+    spec = {"pages": [{"tiles": [{"entity": "sensor.hall"}, {"entity": "light.sofa"}]}]}
+    await hass.data[DESIGNS].async_create({"name": "Hall", "board": "dlc35010r", "spec": spec})
+    link = await connect(ws)
+    document = (await read(cloud, link, name="Hall"))["documents"][0]
+    assert "t0.busy" in state_keys(document)
+    added = await cloud.ask(proto.HISTORY_ADD, link_id=link, document=document, renderings=SHOT, save={})
+    assert [f["message"] for f in added["result"]["findings"] if f["id"] == "unbound"] == []

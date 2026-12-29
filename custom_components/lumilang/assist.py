@@ -30,9 +30,9 @@ from .assist_history import HISTORY, listed
 from .bindings import BindingSet, implied, numeric_keys, parse_bindings
 from .const import DOMAIN
 from .designs import board_display, board_ref
-from .lumilang import LumiLangError, parse_document, state_keys, written_keys
+from .lumilang import LumiLangError, parse_document, state_keys
 from .preview import PREVIEWS, PreviewSession, _panel, in_use
-from .spec import PAGE_KEY, PAGE_VERBS
+from .spec import PAGE_VERBS
 from .transport import read_message
 from .websocket import BOARD, SESSION, SYSTEM_PREFIX, TRIES, TrySession
 from .write_out import async_write_out
@@ -111,10 +111,7 @@ class DocumentTry(_Document, TrySession):
     async def _status(self) -> dict[str, Any]:
         """What the page says beside the glass (R74): the keys shown live, those linked to nothing (with or without a
         sample), and each control with whether a tap acts, asks first, or why it does nothing."""
-        try:
-            keys = state_keys(self.written) - written_keys(self.written) - {PAGE_KEY}
-        except (AttributeError, TypeError):
-            keys = set()
+        keys = catalog.device_keys(self.written)
         unbound = sorted(k for k in keys if k not in self.live_keys and k not in self.own_state)
         out = []
         for verb, e in sorted(self._emits.items()):
