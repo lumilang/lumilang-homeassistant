@@ -5,7 +5,7 @@ import { NoOutline } from "./icons";
 import { get, has, type Json, type Obj } from "./py";
 
 const V = D.vector, NATIVE: number = V.NATIVE;
-const SUBSET = new Set<string>(D.icons.MDI_SUBSET), PLACE = new Set<string>(V.PLACE), PAINT = new Set<string>(V.PAINT), TAKEN = new Set<string>(V.TAKEN);
+const SUBSET = new Set<string>(D.icons.MDI_SUBSET), PLACE = new Set<string>(V.PLACE), PAINT = new Set<string>(V.PAINT), TAKEN = new Set<string>(V.TAKEN), BACK = new Set<string>(V.BACK);
 const NAMED = /^mdi:([a-z0-9-]+)$/;
 
 const cost = (d: string): number => 430 + Math.floor((7 * d.length) / 5);
@@ -65,7 +65,8 @@ export function draw(doc: Obj, outlines: Record<string, string>, dpi: number, ma
   if (!JSON.stringify(doc).includes("mdi:")) return doc;
   if (Object.values(doc.components || {}).some((c) => !isObj(c) || !has(c, "root"))) return doc; // the panel refuses it
   let left: number = many ? V.HEAP_MANY : V.HEAP_FEW, times = 1;
-  const classes: Obj = doc.classes || {}, comps: Obj = doc.components || {}, made: Obj = {};
+  let classes: Obj = doc.classes || {};
+  const comps: Obj = doc.components || {}, made: Obj = {};
   const twins: Record<string, string> = Object.fromEntries(Object.keys(comps).map((n, k) => [n, `own_icon_${k}`]));
   const params = new Map<string, [string, Obj]>();
   for (const [n, c] of Object.entries(comps)) { const p = iconParam((c as Obj).root); if (p) params.set(n, p); }
@@ -87,13 +88,14 @@ export function draw(doc: Obj, outlines: Record<string, string>, dpi: number, ma
   };
   const group = (node: Obj, d: Json): Obj | null => {
     const style: Obj = isObj(node.style) ? node.style : {};
-    if (node.fit === "cover" || Object.keys(node).some((k) => !TAKEN.has(k)) || Object.keys(style).some((k) => !["tint", "opacity", "while"].includes(k))) return null;
+    const width = get(node, "width", NATIVE), height = get(node, "height", NATIVE);
+    if ((node.fit === "cover" && width !== height) || Object.keys(node).some((k) => !TAKEN.has(k)) || Object.keys(style).some((k) => !["tint", "opacity", "while"].includes(k) && !PLACE.has(k) && !BACK.has(k))) return null;
     const refs: Json[] = Array.isArray(node.class) ? node.class : node.class ? [node.class] : [];
     if (refs.some((r) => typeof r !== "string")) return null;
     const worn = refs.flatMap((r: string) => (r.includes("{") ? quotedNames(r) : [r])).filter(Boolean);
     const picked = refs.some((r: string) => r.includes("{"));
     const cls = (c: string): Obj => get(classes, c) || {};
-    if (worn.some((c) => Object.keys(cls(c)).some((k) => !PAINT.has(k) && (picked || !["width", "height"].includes(k))))) return null;
+    if (worn.some((c) => Object.keys(cls(c)).some((k) => !PAINT.has(k) && !BACK.has(k) && k !== "opacity" && (picked || !["width", "height"].includes(k))))) return null;
     if (refs.length && !worn.some((c) => has(classes, c))) return null;
     if (Object.values(node.when || {}).some((w) => isObj(w) && (has(w, "width") || has(w, "height")))) return null;
     let fill: Json = has(node, "tint") ? node.tint : get(style, "tint", null);
@@ -112,12 +114,15 @@ export function draw(doc: Obj, outlines: Record<string, string>, dpi: number, ma
     }
     // A pick between written colours is painted by classes: only a drawing has one, and those are the integration's.
     if (typeof fill === "string" && fill[0] === "{" && fill.includes("? '")) throw new NoOutline(fill);
-    const width = get(node, "width", NATIVE), height = get(node, "height", NATIVE);
     const out: Obj = { type: "shapes" };
-    for (const [k, x] of Object.entries(node)) if (PLACE.has(k)) out[k] = x;
+    for (const [k, x] of Object.entries(node)) if (PLACE.has(k) || BACK.has(k)) out[k] = x;
+    const backed = worn.some((c) => Object.keys(cls(c)).some((k) => BACK.has(k)));
+    if (backed) out.class = node.class;
     out.width = width;
     out.height = height;
     if (moves.length) out.style = { while: moves };
+    const placed = Object.fromEntries(Object.entries(style).filter(([k]) => PLACE.has(k) || BACK.has(k)));
+    if (Object.keys(placed).length) out.style = { ...placed, ...(out.style || {}) };
     let box: Obj = {};
     if (width !== height && node.fit !== "fill") {
       const w = side(width, dpi), h = side(height, dpi);
@@ -128,8 +133,11 @@ export function draw(doc: Obj, outlines: Record<string, string>, dpi: number, ma
       }
     }
     const paint: Obj = fill === null ? {} : { "fill-color": fill };
-    if (has(style, "opacity")) paint.opacity = style.opacity;
-    const look: Obj = worn.length && fill === null ? { class: node.class } : {};
+    for (const own of [node, style]) if (has(own, "opacity")) paint.opacity = own.opacity;
+    if (has(paint, "opacity") && (backed || [...Object.keys(node), ...Object.keys(style)].some((k) => BACK.has(k)))) out.style = { ...(out.style || {}), opacity: paint.opacity };
+    const dims = worn.some((c) => has(cls(c), "opacity"));
+    const look: Obj = worn.length && (fill === null || dims) ? { class: node.class } : {};
+    if (has(look, "class") && !Object.keys(box).length && worn.some((c) => has(cls(c), "width") || has(cls(c), "height"))) box = { width, height };
     if (fill === null) for (const c of worn) if (has(cls(c), "tint")) classes[c] = { ...classes[c], "fill-color": classes[c].tint };
     out.children = [{ type: "path", ...box, view: V.VIEW, ...look, ...(Object.keys(paint).length ? { style: paint } : {}), d }];
     return out;
@@ -165,8 +173,10 @@ export function draw(doc: Obj, outlines: Record<string, string>, dpi: number, ma
     if (Array.isArray(v)) return v.map((x) => walk(x, listed));
     if (!isObj(v)) return v;
     if (v.type === "image") {
-      const own = sized(v), out = image(own, listed);
-      return out === own ? v : out;
+      let own = sized(v), kept = v;
+      if (typeof v.src === "string" && v.src !== v.src.toLowerCase() && NAMED.test(v.src.toLowerCase())) own = kept = { ...own, src: v.src.toLowerCase() };
+      const out = image(own, listed);
+      return out === own ? kept : out;
     }
     const within = listed || has(v, "each") || v.type === "shapes", most = times;
     if (v.type === "repeat" && Number.isInteger(v.count)) times *= Math.max(1, v.count);
@@ -190,7 +200,11 @@ export function draw(doc: Obj, outlines: Record<string, string>, dpi: number, ma
     const own: Obj = {};
     for (const [n, c] of Object.entries(comps)) {
       times = count([out.root, out.layers], [n, twins[n]]);
+      const outer = classes, inner: Obj = (c as Obj).classes || {};
+      classes = { ...outer, ...inner };
       own[n] = { ...(c as Obj), root: walk((c as Obj).root) };
+      for (const [k, x] of Object.entries(classes)) (has(inner, k) ? inner : outer)[k] = x;
+      classes = outer;
     }
     const used = types([out.root, out.layers, Object.values(own).map((c: any) => c.root)]);
     out.components = { ...Object.fromEntries(Object.entries(own).filter(([n]) => !has(made, n) || used.has(n))), ...Object.fromEntries(Object.entries(made).map(([n, c]) => [twins[n], c])) };

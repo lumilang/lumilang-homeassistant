@@ -142,7 +142,7 @@ def test_a_colour_under_a_finger_stays_the_bitmaps():
     "more",
     [
         {"hit": "9mm"},
-        {"style": {"background-color": "surface-1"}},
+        {"style": {"padding": 4}},
         {"style": {"while": [{"state": "{off}", "opacity": 40}]}},
     ],
 )
@@ -187,6 +187,13 @@ def test_a_hostile_value_is_left_alone(text):
 def test_a_component_without_a_root_is_left_to_the_checker():
     node = icon("lightbulb", width=60, height=60)
     assert draw(node, components={"tile": {"type": "box"}})["root"] == node
+
+
+def test_a_background_goes_to_the_group_and_dims_with_it():
+    node = icon("cactus", style={"background-color": "surface-1", "opacity": 40})
+    out = draw(node)["root"]
+    assert out["style"] == {"background-color": "surface-1", "opacity": 40}
+    assert out["children"][0]["style"] == {"fill-color": "fg", "opacity": 40}
 
 
 def test_a_size_a_class_states_is_the_icons():
@@ -330,14 +337,17 @@ def test_every_fixture_is_an_icon_the_panel_lacks_or_resizes():
 
 # --- the rule every surface shares ---------------------------------------------------------------
 
-# lumilang-tools packages/lumilang-icons/vector_cases.json at b22f066a: one rule with the MCP server's and website's.
+# lumilang-tools packages/lumilang-icons/vector_cases.json at 7f6a175d: one rule with the MCP server's and website's.
 SHARED = json.loads((FILES.parent / "vector_cases.json").read_text())["cases"]
 # Where Home Assistant draws otherwise, and why.
 OTHERWISE = {
-    "built-in in mm with no dpi: not known": "Home Assistant always knows a panel's dpi",
-    "tint any other expression keeps the image": "a path's fill-color takes it: checker and renderer both",
-    "style tint moves to the path": "a group's opacity does not reach its path in the renderer; the path states it",
-    "src pick of two names: two paths, the state shows one": "ours draws the else branch before the key has a value",
+    "built-in, percentage: not known when compiling, the bitmap is letterboxed": "the group works its side out: sharp",
+    "built-in, fill on one side: the bitmap stays": "as above",
+    "not a built-in, a percentage: the side that is known on both, no squashing": "as above; the box keeps its place",
+    "not a built-in, percentage on both: 24 px": "as above",
+    "a side of 0 stays an image": "nothing shows either way, and the panel refuses the image",
+    "fit fill stays an image": "a path fills its box",
+    "fit cover stays an image": "a square box is covered as it is contained",
 }
 
 
@@ -346,17 +356,34 @@ def _drawn(node, dpi, classes):
     if node["type"] != "shapes":
         return None
     w, h = (vector_icons._side(node[k], dpi) for k in ("width", "height"))
+
+    def worn(named):
+        return {("fill-color" if k == "tint" else k): v for k, v in classes.get(named, {}).items()}
+
     paths = []
     for p in node["children"]:
         view = p["view"]  # theirs is as wide as the box, for a square of 24 units in its middle; ours a smaller path
-        side = p.get("width", w if w is None else round(min(w * 24 / view[2], h * 24 / view[3])))
-        style = {**({"fill-color": p["fill-color"]} if "fill-color" in p else {}), **p.get("style", {})}
+        side = (
+            vector_icons._side(p["width"], dpi)
+            if "width" in p
+            else w and h and round(min(w * 24 / view[2], h * 24 / view[3]))
+        )
         named = p.get("class")
-        pick = named[0] if isinstance(named, list) else None
-        if isinstance(named, str):
-            style["fill-color"] = classes[named].get("fill-color") or classes[named]["tint"]
-        paths.append((p["d"], side, style, pick, p.get("hidden")))
-    return node["width"], node["height"], node.get("id"), node.get("binding"), paths
+        pick = " ".join("'" + n + "'}" if "{" not in n else n for n in named) if isinstance(named, list) else None
+        look = worn(named) if isinstance(named, str) else {}
+        look |= {k: p[k] for k in ("fill-color", "opacity") if k in p} | p.get("style", {})
+        if pick:  # the classes it picks between, by what they paint
+            pick = re.sub(
+                r"'([^']*)'(?= *(?::|\)|\}))",
+                lambda m: repr([worn(m[1]).get(k) for k in ("fill-color", "opacity")]),
+                pick,
+            )
+        # Each number the group can give, and whether this path shows for it; 0 before its key has a value.
+        hidden = p.get("hidden", "{False}")[1:-1].replace("&&", "and")
+        shown = [n for n in range(len(node["children"]) + 1) if not eval(hidden, {"icon": n})]
+        paths.append((p["d"], side, {k: look[k] for k in ("fill-color", "opacity") if k in look}, pick, shown))
+    margin = [node.get(k, node.get("style", {}).get(k)) for k in ("margin", "background-color")]
+    return node["width"], node["height"], node.get("id"), node.get("binding"), margin, paths
 
 
 @pytest.mark.parametrize("case", SHARED, ids=[c["title"] for c in SHARED])
@@ -365,10 +392,13 @@ def test_the_shared_cases(case):
     want = doc if case.get("keep") else case.get("doc_out")
     known = json.loads((FILES.parent / "vector_outlines.json").read_text())
     got = vector_icons.draw(json.loads(json.dumps(doc)), known, case.get("dpi", 170), True)
-    icon_, one = got["root"][0], (want or doc)["root"][0]
-    if "each" in icon_:
-        icon_, one = icon_["children"][0], one["children"][0]
-    same = _drawn(icon_, 170, got.get("classes", {})) == _drawn(one, 170, (want or doc).get("classes", {}))
+    ours, theirs = got, want or doc
+    if "components" in doc:
+        ours, theirs = (d["components"]["tile"] for d in (ours, theirs))
+    a, b = (d["root"][0] if isinstance(d["root"], list) else d["root"] for d in (ours, theirs))
+    if a["type"] == "col" or (a["type"] == "shapes" and a["children"][0]["type"] != "path"):
+        a, b = a["children"][0], b["children"][0]
+    same = _drawn(a, 170, ours.get("classes", {})) == _drawn(b, 170, theirs.get("classes", {}))
     assert same is (case["title"] not in OTHERWISE)
     # What frontend/test/vector.test.ts holds the browser's port to: rewritten with GOLDEN=1.
     golden = FILES.parent / "vector_golden.json"

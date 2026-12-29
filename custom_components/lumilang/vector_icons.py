@@ -54,7 +54,25 @@ _PLACE = frozenset(
     ]
 )
 # What an outline carries over in another form, or has no use for; with any other key the image stays an image.
-_TAKEN = _PLACE | {"type", "src", "alt", "fit", "tint", "class", "style", "while", "checked", "width", "height"}
+_BACK = frozenset({"background-color", "border-radius"})  # painted behind the picture: the group's
+_TAKEN = (
+    _PLACE
+    | _BACK
+    | {
+        "type",
+        "src",
+        "alt",
+        "fit",
+        "tint",
+        "class",
+        "style",
+        "while",
+        "checked",
+        "width",
+        "height",
+        "opacity",
+    }
+)
 _PAINT = frozenset({"font", "color", "tint", "fill-color"})  # a class of these alone paints an outline too
 
 
@@ -65,7 +83,7 @@ def cost(d: str) -> int:
 
 def names_in(v: Any) -> set[str]:
     """Every `mdi:` name written anywhere in `v`, without the prefix."""
-    return set(NAMED.findall(json.dumps(v)))
+    return set(NAMED.findall(json.dumps(v).lower()))
 
 
 def sized(v: Any) -> set[str]:
@@ -195,6 +213,8 @@ class _Pass:
             return v
         if v.get("type") == "image":
             sized = self.sized(v)
+            if isinstance(src := v.get("src"), str) and src != src.lower() and NAMED.fullmatch(src.lower()):
+                sized = v = {**sized, "src": src.lower()}  # as Home Assistant reads it
             out = self.image(sized, listed)
             return v if out is sized else out
         listed = listed or "each" in v or v.get("type") == "shapes"  # the panel takes no group in a list or a group
@@ -256,7 +276,7 @@ class _Pass:
                 return group
             if near := self.builtin(m[1]):
                 return {**node, "src": f"mdi:{near}"}
-            return {"type": "box", **{k: x for k, x in node.items() if k in _PLACE}} | {
+            return {"type": "box", **{k: x for k, x in node.items() if k in _PLACE | _BACK}} | {
                 k: node.get(k, NATIVE) for k in ("width", "height")
             }
         if src[:1] != "{" or src[-1:] != "}":
@@ -292,14 +312,19 @@ class _Pass:
     def group(self, node: dict[str, Any], paths: list[dict[str, Any]]) -> dict[str, Any] | None:
         """The image as a group of `paths`; None where a group cannot do what the image does."""
         style = node.get("style") if isinstance(node.get("style"), dict) else {}
-        if not node.keys() <= _TAKEN or not style.keys() <= {"tint", "opacity", "while"} or node.get("fit") == "cover":
+        if not node.keys() <= _TAKEN or not style.keys() <= {"tint", "opacity", "while"} | _PLACE | _BACK:
+            return None
+        width, height = node.get("width", NATIVE), node.get("height", NATIVE)
+        if node.get("fit") == "cover" and width != height:
             return None
         named = node.get("class")
         refs = named if isinstance(named, list) else [named] if named else []
         if any(not isinstance(r, str) for r in refs):
             return None
         worn = [c for r in refs for c in ([r] if "{" not in r else quoted_names(r)) if c]
-        known = _PAINT if any("{" in r for r in refs) else _PAINT | {"width", "height"}  # `sized` has read those
+        known = _PAINT | _BACK | {"opacity"}
+        if not any("{" in r for r in refs):
+            known |= {"width", "height"}  # `sized` has read those
         if any(not (self.classes.get(c) or {}).keys() <= known for c in worn):
             return None  # a class that animates the picture, or sizes it by a value
         if refs and not any(c in self.classes for c in worn):
@@ -328,11 +353,15 @@ class _Pass:
                 fill = f"{{{_condition(state)} ? {_operand(entry['tint'])} : {_operand(fill)}}}"
         if len(str(fill)) > WRITTEN_MOST:
             return None
-        width, height = node.get("width", NATIVE), node.get("height", NATIVE)
-        out: dict[str, Any] = {"type": "shapes", **{k: x for k, x in node.items() if k in _PLACE}}
+        out: dict[str, Any] = {"type": "shapes", **{k: x for k, x in node.items() if k in _PLACE | _BACK}}
+        backed = any(_BACK & (self.classes.get(c) or {}).keys() for c in worn)
+        if backed:
+            out["class"] = named
         out |= {"width": width, "height": height}
         if moves:
             out["style"] = {"while": moves}
+        if placed := {k: x for k, x in style.items() if k in _PLACE | _BACK}:
+            out["style"] = {**placed, **out.get("style", {})}
         box: dict[str, Any] = {}
         if width != height and node.get("fit") != "fill":  # as an image is contained
             w, h = _side(width, self.dpi), _side(height, self.dpi)
@@ -342,15 +371,21 @@ class _Pass:
                 out["binding"] = {"side": "{min(w, h)}"}
                 box = dict.fromkeys(("width", "height"), "{side}")
         paint: dict[str, Any] = {} if fill is None else {"fill-color": fill}
-        if "opacity" in style:
-            paint["opacity"] = style["opacity"]
-        look: dict[str, Any] = {"class": named} if worn and fill is None else {}
+        for own in (node, style):
+            if "opacity" in own:
+                paint["opacity"] = own["opacity"]
+        if "opacity" in paint and (backed or _BACK & (node.keys() | style.keys())):
+            out["style"] = {**out.get("style", {}), "opacity": paint["opacity"]}  # the background's: no path has it so
+        dims = any("opacity" in (self.classes.get(c) or {}) for c in worn)
+        look: dict[str, Any] = {"class": named} if worn and (fill is None or dims) else {}
+        if look and not box and any({"width", "height"} & (self.classes.get(c) or {}).keys() for c in worn):
+            box = {"width": width, "height": height}  # the image's own size, not its class's
         picked = (
             as_classes(fill[1:-1], self.colours, self.classes) if isinstance(fill, str) and fill[:1] == "{" else None
         )
         if picked:
             del paint["fill-color"]
-            look = {"class": ["{" + picked + "}"]}
+            look = {"class": [*(refs if look else []), "{" + picked + "}"]}
         if fill is None:
             for c in worn:
                 if "tint" in self.classes[c]:
@@ -438,7 +473,12 @@ def draw(
         own = {}
         for n, c in work.comps.items():
             work.times = _count([out.get("root"), out.get("layers")], [n, work.twins[n]])
+            outer, inner = work.classes, c.get("classes") or {}
+            work.classes = {**outer, **inner}
             own[n] = {**c, "root": work.walk(c["root"])}
+            for k, x in work.classes.items():
+                (inner if k in inner else outer)[k] = x
+            work.classes = outer
         used = _types([out.get("root"), out.get("layers"), [c["root"] for c in own.values()]])
         out["components"] = {n: c for n, c in own.items() if n not in work.made or n in used}
         out["components"] |= {work.twins[n]: c for n, c in work.made.items()}
