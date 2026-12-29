@@ -702,7 +702,7 @@ def _length(value: Any, dpi: int) -> float | None:
 
 # The dimmed copy of a key that locks while a machine works (draft.py `_locked`) takes the live key's place and size, so
 # the two never take room together: only the live one counts.  @req HA-257
-LOCK_COPY = re.compile(r"\{\w+_works==0\}")
+LOCK_COPY = re.compile(r"\{(\(.*\) \|\| )?\w+_works==0\}")
 
 
 def _shown(node: Any, deep: int = 0) -> list[dict[str, Any]]:

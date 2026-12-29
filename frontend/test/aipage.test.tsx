@@ -71,7 +71,7 @@ describe("Change with AI", () => {
         if (m.type === "lumilang/draft/page") return { page };
         throw { code: "unknown_command" };
       },
-      connection: { subscribeMessage: async (cb: any, msg: any) => { sent.push(msg); queueMicrotask(async () => { for (const e of events) await cb(e); }); return unsub; } },
+      connection: { subscribeMessage: async (cb: any, msg: any) => { sent.push(msg); queueMicrotask(async () => { for (const e of events) { if (typeof e === "function") await e(); else await cb(e); } }); return unsub; } },
     } as any);
     const onDraft = vi.fn(), onClose = vi.fn(), onNew = vi.fn();
     render(<Ctx.Provider value={{ t: translator("en"), hass, boards: FALLBACK_BOARDS } as unknown as AppCtx}>
@@ -120,19 +120,64 @@ describe("Change with AI", () => {
     expect(onDraft.mock.calls[0][1]).toBe("The assistant did not look again: this assistant cannot read pictures.");
   });
 
-  it("says why a look that was asked for ended, and says nothing where it went well", async () => {
-    for (const [ended, said] of [["failed", "The assistant did not look again: it could not take the picture."], ["picture", "The assistant did not look again: the picture of the screen did not arrive in time."]] as const) {
+  it("says why a look that was asked for ended, each in its own words, and nothing where it went well", async () => {
+    const reasons: Record<string, string> = {
+      picture: "the picture of the screen did not arrive in time.",
+      picture_bad: "the picture of the screen was too large or not the size asked for.",
+      failed: "it could not be asked.",
+      cut_off: "its answer was cut off at its token limit.",
+      not_json: "The assistant looked, but its answer was not in the form asked for, so the screen is as it was drawn.",
+      no_code: "The assistant answered without the four letters under the picture, so it may not have seen it.",
+      wrong_code: "The assistant gave other letters than the picture shows, so it probably cannot read pictures.",
+      cannot: "The assistant said it cannot look at the picture.",
+      refused: "The assistant's changes could not be used (they added or changed what a key does, or made the screen taller), so it is as it was drawn.",
+      slow: "The assistant did not finish looking in time.",
+    };
+    const told = new Set<string>();
+    for (const [ended, said] of Object.entries(reasons)) {
       const { onDraft } = ask([{ made: { screen: NEXT, looks: true } }, { step: "looking", look: { draft: NEXT, round: 1, code: "ABCD", of: 2 } }, { looked: { screen: NEXT, rounds: 1, improved: false, ended } }]);
       fireEvent.click(await screen.findByLabelText("Let the assistant look at its own picture and correct it"));
       await wish("bigger");
       await waitFor(() => expect(onDraft).toHaveBeenCalledTimes(1));
-      expect(onDraft.mock.calls[0][1]).toBe(said);
+      const got = onDraft.mock.calls[0][1] as string;
+      expect(got.endsWith(said)).toBe(true);
+      told.add(got);
       cleanup();
     }
+    expect(told.size).toBe(Object.keys(reasons).length);  // no two reasons share a sentence
     const { onDraft } = ask([{ made: { screen: NEXT, looks: true } }, { looked: { screen: NEXT, rounds: 1, improved: false } }]);
     fireEvent.click(await screen.findByLabelText("Let the assistant look at its own picture and correct it"));
     await wish("bigger");
     await waitFor(() => expect(onDraft).toHaveBeenCalledWith(page, undefined));
+  });
+
+  it("says that a drawing which still scrolls does, with the drawing", async () => {
+    const { onDraft } = ask([{ made: { screen: NEXT, scrolls: 12 } }]);
+    await wish("bigger");
+    await waitFor(() => expect(onDraft).toHaveBeenCalledTimes(1));
+    expect(onDraft.mock.calls[0][1]).toBe("This screen is taller than the glass, so it scrolls.");
+  });
+
+  it("hands the drawing over once when Use it as it is is pressed just before the look ends", async () => {
+    const { onDraft, onClose } = ask([
+      { made: { screen: NEXT, looks: true } },
+      { step: "looking", look: { draft: NEXT, round: 1, code: "ABCD", of: 2 } },
+      async () => { fireEvent.click(await screen.findByRole("button", { name: "Use it as it is" })); },
+      { looked: { screen: NEXT, rounds: 1, improved: false } },
+    ]);
+    fireEvent.click(await screen.findByLabelText("Let the assistant look at its own picture and correct it"));
+    await wish("bigger");
+    await waitFor(() => expect(onDraft).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(onDraft).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("says that the names and values on the screen go to the AI provider with the picture", async () => {
+    ask([]);
+    fireEvent.click(await screen.findByLabelText("Let the assistant look at its own picture and correct it"));
+    expect(await screen.findByText(/names and values on the screen.*AI provider/)).toBeTruthy();
+    expect(screen.getByText(/at most four for one wish/)).toBeTruthy();
   });
 
   it("tells the server the header the design shows, which takes room from the drawing", async () => {

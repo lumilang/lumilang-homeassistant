@@ -11,7 +11,7 @@ import { Icon } from "../ui/Icon";
 
 /** What the integration says went wrong, and what the person reads for it. */
 const FAILED = { ai_none: "change.failed.ai_none", ai_slow: "change.failed.ai_slow", ai_failed: "change.failed.ai_failed", ai_cut_off: "change.failed.ai_cut_off", ai_poor: "change.failed.ai_poor", ai_cannot: "change.failed.ai_cannot", ai_edited: "change.failed.ai_edited", ai_gone: "change.failed.ai_gone", ai_unsafe: "change.failed.ai_unsafe" } as const;
-const NOLOOK = { no_glass: "change.nolook.no_glass", by_hand: "change.nolook.by_hand", slow: "change.nolook.slow", no_pictures: "change.nolook.no_pictures", picture: "change.nolook.picture", failed: "change.nolook.failed" } as const;
+const NOLOOK = { no_glass: "change.nolook.no_glass", by_hand: "change.nolook.by_hand", slow: "change.nolook.slow", no_pictures: "change.nolook.no_pictures", picture: "change.nolook.picture", picture_bad: "change.nolook.picture_bad", failed: "change.nolook.failed", cut_off: "change.nolook.cut_off", look_slow: "change.nolook.look_slow", not_json: "change.nolook.not_json", no_code: "change.nolook.no_code", wrong_code: "change.nolook.wrong_code", cannot: "change.nolook.cannot", refused: "change.nolook.refused" } as const;
 const STEPS = { drawing: "change.step.drawing", correcting: "change.step.correcting", checking: "change.step.checking", looking: "change.step.looking" } as const;
 
 interface Agents { agents: { id: string; name: string }[]; preferred: string }
@@ -57,6 +57,8 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
   const [look, setLook] = useState(false);
   /** What is told after the drawing is handed over: a look that did not happen, or the keys it changed. */
   const told = useRef("");
+  /** Whether the drawing handed over is still taller than the glass, so that it scrolls. */
+  const scrolls = useRef(false);
   const [round, setRound] = useState<{ round: number; of: number } | null>(null);
   const [improved, setImproved] = useState<string | null>(null);
   const latest = useRef<string | null>(null);
@@ -78,12 +80,15 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
     if (key === "ai_gone") setGone(true);
     setSaid(t(FAILED[key as keyof typeof FAILED] ?? FAILED.ai_poor, vars));
   };
+  const toldNow = () => [told.current, scrolls.current ? t("change.scrolls") : ""].filter(Boolean).join(" ") || undefined;
   /** The drawing as it is now, handed over as the draft; where the AI is still looking, what it has made so far. */
   const finish = async (screenId: string) => {
+    if (run.current?.done) return;  // handed over already: by the key "Use it as it is", or by the end of the look
+    run.current!.done = true;
     try {
       const got = await hass.callWS<Asked>({ type: "lumilang/draft/page", draft: screenId });
       stop();
-      if (got && "page" in got) { onDraft(got.page, told.current || undefined); onClose(); } else setSaid(t("change.failed.ai_poor"));
+      if (got && "page" in got) { onDraft(got.page, toldNow()); onClose(); } else setSaid(t("change.failed.ai_poor"));
     } catch { fail("ai_failed", { reason: "" }); }
   };
   /** The server asked for a picture of the drawing: draw it and answer once; no answer is a look that does not happen. */
@@ -98,6 +103,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
     setSaid(null);
     setImproved(null);
     told.current = "";
+    scrolls.current = false;
     setRound(null);
     latest.current = null;
     setStep("drawing");
@@ -109,14 +115,19 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
         if (ev.step) return setStep(ev.step);
         if (ev.failed) { return latest.current ? finish(latest.current) : fail(ev.failed, ev.with ?? {}); }
         if (ev.improved) { latest.current = ev.improved.screen; setImproved(ev.improved.why || ""); told.current = ev.improved.keys?.length ? t("change.keys", { keys: ev.improved.keys.join(", ") }) : ""; return; }
-        if (ev.looked) { if (ev.looked.ended && !told.current) told.current = t(NOLOOK[ev.looked.ended as keyof typeof NOLOOK] ?? NOLOOK.failed); return finish(ev.looked.screen); }
+        if (ev.looked) {
+          if (ev.looked.ended && !told.current) told.current = t(NOLOOK[(ev.looked.ended === "slow" ? "look_slow" : ev.looked.ended) as keyof typeof NOLOOK] ?? NOLOOK.failed);
+          scrolls.current = !!ev.looked.scrolls;
+          return finish(ev.looked.screen);
+        }
         if (!ev.made) return;
+        scrolls.current = !!ev.made.scrolls;
         if (ev.nolook) told.current = t(NOLOOK[ev.nolook as keyof typeof NOLOOK] ?? NOLOOK.no_pictures);
         if (ev.made.looks) { latest.current = ev.made.screen; return; }  // shown when the assistant has looked
         try {
           const got = await hass.callWS<Asked>({ type: "lumilang/draft/page", draft: ev.made.screen });
           stop();
-          if (got && "page" in got) { onDraft(got.page, told.current || undefined); onClose(); } else setSaid(t("change.failed.ai_poor"));
+          if (got && "page" in got) { onDraft(got.page, toldNow()); onClose(); } else setSaid(t("change.failed.ai_poor"));
         } catch { fail("ai_failed", { reason: "" }); }
       }, { type: "lumilang/draft/make", wish: wish.trim(), width: Math.min(2400, Math.max(200, board.w)), glass: { w: board.w, h: board.h, dpi: board.dpi, shape: board.shape, ...(wears?.header ? { header: wears.header } : {}) }, ...(look ? { look: true } : {}), language: hass.language ?? "en", agent, draft }, { resubscribe: false });
       off.current = () => { unsub().catch(() => {}); };

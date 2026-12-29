@@ -55,6 +55,8 @@ class Looker:
         reply = self.replies.pop(0)
         if callable(reply):
             reply = reply(self.code)
+        if isinstance(reply, str):  # a text that is no JSON, as a model may write it
+            return draft.answer_of(reply, wants)
         return draft.answer_of("Here: " + json.dumps(reply), wants)  # as a model's text comes, with words around it
 
     code = ""
@@ -109,7 +111,7 @@ async def test_a_good_drawing_is_looked_at_and_left_as_it_is(looking, home):  # 
     assert said[-1]["looked"] == {"screen": made["screen"], "rounds": 1, "improved": False}
     assert ai.attachments[0]["media_content_id"].startswith(f"media-source://{DOMAIN}/")
     assert ai.attachments[0]["media_content_type"] == "image/png"
-    assert "twice" in ai.asked[1] and "447 x 278" in ai.asked[1] and "Sofa lamp" in ai.asked[1]
+    assert "twice" in ai.asked[1] and "447 x 266" in ai.asked[1] and "Sofa lamp" in ai.asked[1]
 
 
 async def test_a_change_replaces_the_screen_and_a_step_back_leads_to_before_the_wish(looking, home):  # noqa: F811
@@ -171,13 +173,40 @@ async def test_a_picture_of_what_the_person_did_not_share_is_never_made(looking,
     assert ai.attachments == [] and "Behind the safe" not in "".join(ai.asked)
 
 
-async def test_an_ai_that_does_not_echo_the_code_cannot_see_and_is_not_asked_again(looking, home):  # noqa: F811
-    ai = Looker(drawn(), lambda code: {"code": "ZZZZ", "patch": patch_ops()})
-    said = await looking(ai)
-    assert not any("improved" in e for e in said) and said[-1]["looked"]["improved"] is False
-    assert "ai_task.one" in draft_look.looks(home).blind
+async def test_one_misread_code_is_a_slip_and_two_in_a_row_say_the_ai_does_not_see(looking, home):  # noqa: F811
+    wrong = lambda code: {"code": "ZZZZ", "good": True}  # noqa: E731
+    state = draft_look.looks(home)
+    said = await looking(Looker(drawn(), wrong))
+    assert said[-1]["looked"]["ended"] == "wrong_code" and "ai_task.one" not in state.blind
+    right = await looking(Looker(drawn(), good))  # it read the next picture: the slip is forgotten
+    assert "ended" not in right[-1]["looked"] and state.misses["ai_task.one"] == 0
+    await looking(Looker(drawn(), wrong))
+    await looking(Looker(drawn(), wrong))
+    assert "ai_task.one" in state.blind
     again = await looking(Looker(drawn()))
-    assert not any(e.get("step") == "looking" for e in again)  # no picture goes to an AI that did not read the first
+    assert not any(e.get("step") == "looking" for e in again)  # no picture goes to an AI that did not read two
+
+
+async def test_the_letters_may_be_written_as_the_strip_shows_them(looking, home):  # noqa: F811
+    spaced = lambda code: {"code": " ".join(code.lower()), "good": True}  # noqa: E731
+    assert "ended" not in (await looking(Looker(drawn(), spaced)))[-1]["looked"]
+
+
+async def test_a_look_that_adds_no_device_and_no_control_the_first_drawing_lacked(looking, home):  # noqa: F811
+    home.states.async_set("light.bath", "on", {"friendly_name": "Bath", "supported_color_modes": ["brightness"]})
+    async_expose_entity(home, "conversation", "light.bath", True)
+    device = {"type": "device", "entity": "light.bath", "size": "half"}
+    more = [{"op": "add", "path": "/root/children/-", "value": device}]
+    said = await looking(Looker(drawn(), change(more), change(more)))
+    assert not any("improved" in e for e in said)  # enforced on the result: the prompt is not what holds it
+    assert said[-1]["looked"]["ended"] == "refused"
+    new_key = {**KEY, "id": "k9", "on": {"tap": {"emit": "second"}}, "children": [{**LABEL, "text": "More"}]}
+    extra = [
+        {"op": "add", "path": "/root/children/-", "value": new_key},
+        {"op": "add", "path": "/controls/second", "value": {"entity": "light.sofa", "do": "turn_off"}},
+    ]
+    said = await looking(Looker(drawn(), change(extra), change(extra)))
+    assert not any("improved" in e for e in said)  # a verb the first drawing never pressed is a new control
 
 
 async def test_a_change_the_check_refuses_is_dropped_and_not_told_back(looking, home):  # noqa: F811
@@ -187,7 +216,7 @@ async def test_a_change_the_check_refuses_is_dropped_and_not_told_back(looking, 
     said = await looking(ai)
     made = next(e["made"] for e in said if "made" in e)
     assert not any("improved" in e for e in said)
-    assert said[-1]["looked"] == {"screen": made["screen"], "rounds": 2, "improved": False}
+    assert said[-1]["looked"] == {"screen": made["screen"], "rounds": 2, "improved": False, "ended": "refused"}
     assert "zzz_nowhere" not in ai.asked[2] and "turn_off" not in ai.asked[2]  # no reason is sent back to teach a retry
 
 
@@ -355,14 +384,51 @@ async def test_a_page_that_scrolls_is_told_so_and_a_change_may_not_make_it_talle
     assert kept["root"]["children"][1]["height"] == 20 and len(kept["root"]["children"]) == 9
 
 
-async def test_a_look_that_cannot_go_on_says_why(looking, home):  # noqa: F811
+async def test_a_look_never_ends_without_its_own_reason(looking, home):  # noqa: F811
     def boom(code):
-        raise draft.Failed("ai_failed", reason="wrong_file_type")
+        raise draft.Failed("ai_failed")
+
+    def cut(code):
+        raise draft.Failed("ai_cut_off")
+
+    def slow(code):
+        raise draft.Failed("ai_slow")
+
+    state = draft_look.looks(home)
+
+    async def ended(ai, **more):
+        state.blind.clear()  # two misread codes in a row would end the next look before it began
+        state.misses.clear()
+        return (await looking(ai, **more))[-1]["looked"].get("ended")
 
     with patch.object(draft_look, "PNG_S", 0.05):
-        none = await looking(Looker(drawn()), picture=None)
-    assert none[-1]["looked"]["ended"] == "picture"
-    assert (await looking(Looker(drawn(), boom)))[-1]["looked"]["ended"] == "failed"  # the assistant's own refusal
-    assert "ended" not in (await looking(Looker(drawn(), good)))[-1]["looked"]  # a look that went well
-    ai = Looker(drawn(), lambda code: {"code": "ZZZZ", "good": True})
-    assert (await looking(ai))[-1]["looked"]["ended"] == "no_pictures"
+        assert await ended(Looker(drawn()), picture=None) == "picture"
+    assert await ended(Looker(drawn()), picture=lambda: png(extra=draft_look.PNG_MOST)) == "picture_bad"
+    assert await ended(Looker(drawn()), picture=lambda: png(10, 10)) == "picture_bad"
+    assert await ended(Looker(drawn(), boom)) == "failed"
+    assert await ended(Looker(drawn(), cut)) == "cut_off"
+    assert await ended(Looker(drawn(), slow)) == "slow"
+    assert await ended(Looker(drawn(), good)) is None  # a look that went well
+    # an answer that is no JSON, empty or cut off, and one JSON without its letters, or with its own "cannot"
+    for text in ("I looked and it is fine.", "", '{"code": "AB', "None"):
+        assert await ended(Looker(drawn(), text)) == "not_json", text
+    assert await ended(Looker(drawn(), {"good": True})) == "no_code"
+    assert await ended(Looker(drawn(), {"patch": patch_ops()})) == "no_code"
+    assert await ended(Looker(drawn(), {"cannot": "no pictures"})) == "cannot"
+    assert await ended(Looker(drawn(), lambda code: {"code": "ZZZZ", "good": True})) == "wrong_code"
+    refused = [{"op": "replace", "path": "/root/children/1/on/tap/emit", "value": "zzz_nowhere"}]
+    assert await ended(Looker(drawn(), change(refused), change(refused))) == "refused"
+    assert await ended(Looker(drawn(), change(refused), good)) is None  # a refusal, then it was found good
+    assert await ended(Looker(drawn(), change(refused), change())) is None  # or improved by the second
+
+
+async def test_a_look_that_ends_late_in_the_total_time_says_so(looking, home):  # noqa: F811
+    with patch.object(draft_look, "TOTAL_S", -1):
+        assert (await looking(Looker(drawn())))[-1]["looked"]["ended"] == "slow"
+
+
+async def test_the_look_says_when_the_screen_it_leaves_still_scrolls(looking, home):  # noqa: F811
+    from .test_draft_page import tall
+
+    said = await looking(Looker(tall(), tall(), good))
+    assert said[-1]["looked"]["scrolls"] > 0 and next(e for e in said if "made" in e)["made"]["scrolls"] > 0
