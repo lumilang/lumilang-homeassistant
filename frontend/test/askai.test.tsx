@@ -7,7 +7,7 @@ import { useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DisplaysApp } from "../src/App";
 import type { Api, Page } from "../src/api/types";
-import { cutOff, draftOf, readDraft, requestOf, withDraft, type Device } from "../src/editor/AiSheet";
+import { cutOff, draftOf, wasWords, readDraft, requestOf, withDraft, type Device } from "../src/editor/AiSheet";
 import { forgetShots } from "../src/setup/Snapshots";
 import { fakeHass, nativeApi } from "./fixtures";
 
@@ -318,6 +318,47 @@ describe("Ask AI with the recorded answer, in the app", () => {
     const sheet = await open(async (m) => agent(m, recorded.devices, ["That is not a screen, so I drew nothing."], asked));
     const said = await within(sheet).findByText(/answered in words/);
     expect(said.textContent).toContain("That is not a screen, so I drew nothing.");
+    expect(asked).toHaveLength(1);
+  });
+
+  it("sends no second request when the person cancels while the first answer is on its way", async () => {
+    const asked: string[] = [];
+    let release: () => void = () => {};
+    const slow = new Promise<void>((r) => { release = r; });
+    const sheet = await open(async (m) => {
+      if (m.type === "conversation/process") { asked.push(m.text); await slow; return { response: { speech: { plain: { speech: '{"tiles": ["Nozzle"]}' } } } }; }   // faults: it would be asked again
+      return agent(m, recorded.devices, [], asked);
+    });
+    await within(sheet).findByText(/Asking the assistant/);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Cancel" }));
+    release();
+    await new Promise((r) => setTimeout(r, 80));
+    expect(asked).toHaveLength(1);
+  });
+
+  it("tells an intent error in Home Assistant's own words and not as a refused key", async () => {
+    const asked: string[] = [];
+    const sheet = await open(async (m) => {
+      if (m.type === "conversation/process") { asked.push(m.text); return { response: { response_type: "error", data: { code: "no_intent_match" }, speech: { plain: { speech: "Sorry, I couldn't understand that" } } } }; }
+      return agent(m, recorded.devices, [], asked);
+    });
+    const said = await within(sheet).findByText(/answered in words/);
+    expect(said.textContent).toContain("couldn't understand that");
+    expect(sheet.textContent).not.toContain("check its connection and key");
+    expect(asked).toHaveLength(1);
+  });
+
+  it("knows plain words from a spec that broke", () => {
+    // wasWords: a broken spec is no decline
+    expect(wasWords("That is not a screen.")).toBe(true);
+    for (const broken of ["```json\n[1]", "[ {pages", '"pages": [1', "- tiles", "pages: x"]) expect(wasWords(broken)).toBe(false);
+  });
+
+  it("offers no page without a tile: one sentence that nothing was drawn, and no second request", async () => {
+    const asked: string[] = [];
+    const sheet = await open(async (m) => agent(m, recorded.devices, ['{"pages": [{"title": "Tell me a joke", "tiles": []}]}'], asked));
+    expect(await within(sheet).findByText(/The assistant drew nothing/)).toBeTruthy();
+    expect(sheet.textContent).not.toContain("second try");
     expect(asked).toHaveLength(1);
   });
 });

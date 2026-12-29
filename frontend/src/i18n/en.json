@@ -776,6 +776,8 @@
   "ai.failed": "The assistant could not be asked: {reason}",
   "ai.cut_off": "The assistant's answer was cut off at its token limit, so there is no design. Raise “Maximum tokens to return in response” in the agent's settings (Settings → Devices & services; 30,000 is a good value), then ask again.",
   "ai.refused": "The assistant could not answer just now. Try again in a moment; if it keeps failing, check its connection and key under Settings → Devices & services.",
+  "ai.nothing_drawn": "The assistant drew nothing: its answer holds no device. Say which of your shared devices the screen should show, then ask again.",
+  "ai.too_big": "This design is too large to send along when you replace its pages, so nothing was asked. Choose “Add as new pages”, or remove a page first.",
   "ai.decline": "If the wish is no screen, or names a device that is not in the list, do not draw: answer in one plain sentence without JSON that says why, and that a device which is not listed has to be shared under Settings → Voice assistants → Expose.",
   "ai.declined": "The assistant answered in words, not with a design: “{said}” Say which screen you want and which of your shared devices it should show, then ask again.",
   "ai.present": "The design has these pages now, as the same JSON: {pages}. Change them as the person asks and keep everything they did not mention.",

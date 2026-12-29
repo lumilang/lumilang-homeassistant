@@ -118,8 +118,15 @@ export function cutOff(error: string): boolean {
   return /(output|response|max(imum)?)[ _-]?tokens?[ _-]?limit|max_tokens|ausgabe-?token|uitvoertokens/i.test(error);
 }
 
-export function readDraft(answer: string, states: Record<string, unknown>, devices?: Device[]): { pages: Page[] | null; faults: string[] } {
+/** An answer in plain words and no attempt at a design: no braces, and not the shapes a broken spec comes in. */
+export function wasWords(answer: string): boolean {
+  const a = answer.trim();
+  return !!a && !a.includes("{") && !/```|^\s*[[-]|"?(pages|tiles|entity|root)"?\s*:/m.test(a);
+}
+
+export function readDraft(answer: string, states: Record<string, unknown>, devices?: Device[]): { pages: Page[] | null; faults: string[]; empty?: boolean } {
   const faults: string[] = [];
+  let empty = false;  // a spec that holds no tile at all: the assistant drew nothing
   for (let i = answer.indexOf("{"); i >= 0; i = answer.indexOf("{", i + 1)) {
     for (let j = answer.lastIndexOf("}"); j > i; j = answer.lastIndexOf("}", j - 1)) {
       let spec: any;
@@ -141,8 +148,10 @@ export function readDraft(answer: string, states: Record<string, unknown>, devic
       const left = made.flatMap((p, i) => (p.tiles.length ? [i + 1] : []));
       const out = made.filter((p) => p.tiles.length).map((p) => ({ ...p, tiles: p.tiles.map((t) => movedHold(t, (n) => (left.indexOf(n) >= 0 ? left.indexOf(n) + 1 : undefined))) }));
       if (out.length) return { pages: out, faults };
+      if (pages.length && pages.every((p) => !Array.isArray(p?.tiles) || !p.tiles.length)) empty = true;
     }
   }
+  if (empty && !faults.length) return { pages: null, faults: [], empty: true };
   return { pages: null, faults: faults.length ? faults : ["the answer holds no JSON object with `pages` and tiles of the listed devices"] };
 }
 
@@ -196,44 +205,53 @@ export function useAsk(name: string, board: Board, agent: string) {
     const at = Date.now(), tick = setInterval(() => setWaited(Math.floor((Date.now() - at) / 1000)), 1000);
     return () => clearInterval(tick);
   }, [busy]);
+  const run = useRef(0);  // each question has a number; Cancel moves on, and the answer of an earlier number is thrown away
   const ask = async (what: string, present?: Page[]): Promise<Page[] | null> => {
-    setBusy(true);
+    const me = ++run.current, alive = () => live.current && run.current === me;
     setSaid(null);
+    // The design's pages go along on Replace; a design too large for that is said, not asked about unchanged.
+    if (present?.some((p) => p.tiles.length) && JSON.stringify(present).length > 6000) { setSaid(t("ai.too_big")); return null; }
+    setBusy(true);
     // "Replace": the design's own pages go along, so "make the thermostat bigger" changes what is there instead of drawing anew.
-    const now = present?.some((p) => p.tiles.length) && JSON.stringify(present).length <= 6000 ? ` ${t("ai.present", { pages: JSON.stringify(present) })}` : "";
+    const now = present?.some((p) => p.tiles.length) ? ` ${t("ai.present", { pages: JSON.stringify(present) })}` : "";
     const head = `${t("ai.prompt", { name, w: String(board.w), h: String(board.h), what: what.trim() })} ${EXAMPLE}${now} ${t("ai.decline")}`;
     const talk = async (devices: Device[], before?: { answer: string; faults: string[] }) => {
-      const r = await hass.callWS<{ response?: { response_type?: string; speech?: { plain?: { speech?: string } } } }>({ type: "conversation/process", text: requestOf(head, devices, before), agent_id: agent, language: hass.language });
+      const r = await hass.callWS<{ response?: { response_type?: string; data?: { code?: string }; speech?: { plain?: { speech?: string } } } }>({ type: "conversation/process", text: requestOf(head, devices, before), agent_id: agent, language: hass.language });
       const answer = r?.response?.speech?.plain?.speech ?? "";
       // Home Assistant's own error (a provider refusing, a token limit) is no answer: nothing to read, nothing to ask again.
-      if (r?.response?.response_type === "error") return { answer, failed: true, pages: null as Page[] | null, faults: [] as string[] };
-      return { answer, failed: false, ...readDraft(answer, hass.states, devices) };
+      if (r?.response?.response_type === "error") return { answer, failed: true, intent: r.response.data?.code, pages: null as Page[] | null, faults: [] as string[] };
+      return { answer, failed: false, intent: r?.response?.data?.code, ...readDraft(answer, hass.states, devices) };
     };
     try {
       const { devices } = await hass.callWS<{ devices: Device[] }>({ type: "lumilang/draft/devices", wish: what.trim() });
       if (!devices.length) { setSaid(t("ai.nothing_shared")); return null; }
       const first = await talk(devices);
-      // The assistant may decline: words and no JSON at all are its own answer (no retry, nothing to fix), shown as it is.
-      if (!first.failed && !first.answer.includes("{") && first.answer.trim()) { setSaid(t("ai.declined", { said: first.answer.trim().slice(0, 300) })); return null; }
-      if (first.failed) { setSaid(t(cutOff(first.answer) ? "ai.cut_off" : "ai.refused")); return null; }
+      if (!alive()) return null;
+      // The assistant may decline: words and no JSON at all are its own answer (no retry, nothing to fix), shown as it is;
+      // an answer that looks like a design that broke (a code fence, a list, quoted spec words) is no decline and is asked again.
+      if (!first.failed && wasWords(first.answer)) { setSaid(t("ai.declined", { said: first.answer.trim().slice(0, 300) })); return null; }
+      // Home Assistant's own error: a provider's failure says "check its key"; an intent error (not understood, no match) is its words.
+      if (first.failed) { setSaid(first.intent && first.intent !== "unknown" ? t("ai.declined", { said: first.answer.trim().slice(0, 300) }) : t(cutOff(first.answer) ? "ai.cut_off" : "ai.refused")); return null; }
+      if (first.empty) { setSaid(t("ai.nothing_drawn")); return null; }   // pages with no tile: no result, nothing to ask again
       let got = first;
-      if (!live.current) return null;   // cancelled while the first answer came: no second request
       if (!first.pages || first.faults.length) {
         // One more try, with what was wrong; a first draft that was only partly wrong stands if the second gets none.
         try { const again = await talk(devices, first); if (again.pages) got = again; else if (again.failed && !first.pages) { setSaid(t(cutOff(again.answer) ? "ai.cut_off" : "ai.refused")); return null; } } catch (e) { if (!first.pages) throw e; }
       }
-      if (!live.current) return null;
+      if (!alive()) return null;
       if (got.pages) return got.pages;
       setSaid(t("ai.no_draft"));
       return null;
     } catch (e) {
-      if (live.current) setSaid(t("ai.failed", { reason: (await apiError(hass, e)).message }));
+      if (alive()) setSaid(t("ai.failed", { reason: (await apiError(hass, e)).message }));
       return null;
     } finally {
-      if (live.current) setBusy(false);
+      if (alive()) setBusy(false);
     }
   };
-  return { ask, busy, said, waited, clear: () => setSaid(null) };
+  /** Stop waiting: the answer that comes later is thrown away (the provider may still finish it). */
+  const cancel = () => { run.current++; setBusy(false); };
+  return { ask, busy, said, waited, cancel, clear: () => setSaid(null) };
 }
 
 /** One quiet line: the person's own assistant (Claude Code, ChatGPT) through MCP, offered whether or not Home Assistant

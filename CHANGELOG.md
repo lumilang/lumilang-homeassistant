@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ## Unreleased
 
 ### Changed
+- Existing camera tiles without a fixed size grow from 1x1 to 2x2 (the camera of 0.4.7).
 - On a phone the browser panel's menu button no longer lies over the picture: the page's buttons sit in a strip above it, so a control in the top right corner can be tapped (HA-203).
 
 ### Added

@@ -776,6 +776,8 @@
   "ai.failed": "Der Assistent konnte nicht gefragt werden: {reason}",
   "ai.cut_off": "Die Antwort des Assistenten wurde an seiner Token-Grenze abgeschnitten, deshalb gibt es kein Design. Erhöhe „Maximalzahl Token in der Antwort“ in den Einstellungen des Agenten (Einstellungen → Geräte & Dienste; 30.000 ist ein guter Wert) und frage dann noch einmal.",
   "ai.refused": "Der Assistent konnte gerade nicht antworten. Versuche es gleich noch einmal; wenn es weiter scheitert, prüfe seine Verbindung und seinen Schlüssel unter Einstellungen → Geräte & Dienste.",
+  "ai.nothing_drawn": "Der Assistent hat nichts gezeichnet: Seine Antwort enthält kein Gerät. Sag, welche deiner geteilten Geräte der Bildschirm zeigen soll, und frage dann noch einmal.",
+  "ai.too_big": "Dieses Design ist zu groß, um es beim Ersetzen der Seiten mitzuschicken, deshalb wurde nichts gefragt. Wähle „Als neue Seiten hinzufügen“ oder entferne zuerst eine Seite.",
   "ai.decline": "Ist der Wunsch kein Bildschirm oder nennt er ein Gerät, das nicht in der Liste steht, zeichne nichts: antworte in einem schlichten Satz ohne JSON, der sagt warum, und dass ein Gerät, das nicht in der Liste steht, unter Einstellungen → Sprachassistenten → Verfügbarkeit geteilt werden muss.",
   "ai.declined": "Der Assistent hat mit Worten geantwortet, nicht mit einem Design: „{said}“ Sag, welchen Bildschirm du willst und welche deiner geteilten Geräte er zeigen soll, und frage dann noch einmal.",
   "ai.present": "Das Design hat jetzt diese Seiten, im selben JSON: {pages}. Ändere sie, wie die Person es wünscht, und behalte alles, was sie nicht erwähnt.",

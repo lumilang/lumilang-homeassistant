@@ -64,6 +64,7 @@ describe("the AI line", () => {
     fireEvent.input(line(), { target: { value: "the coffee machine" } });
     await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
     expect(asked.some((m) => m.type === "conversation/process")).toBe(false); // nothing is sent before asking
+    const pageBefore = document.querySelector(".pg-at")?.textContent;
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     const status = await screen.findByText(/The AI's draft, not saved yet/);
     expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling"]]); // not saved
@@ -73,7 +74,7 @@ describe("the AI line", () => {
     await waitFor(() => expect(screen.queryByText(/The AI's draft, not saved yet/)).toBeNull());
     expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
     // The editor is back on the page the person was on, not on the page the draft had added.
-    expect(document.querySelector(".pg-at")?.textContent).not.toMatch(/New page/);
+    expect(document.querySelector(".pg-at")?.textContent).toBe(pageBefore);
     expect(screen.queryByText(/drop a device here/i)).toBeNull();
     // Keep saves nothing by itself; Save then keeps the added page after the first.
     fireEvent.input(line(), { target: { value: "the coffee machine" } });
