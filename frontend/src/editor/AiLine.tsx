@@ -57,7 +57,7 @@ export function AiLine({ name, board, drafted, unseen, onDraft, onKeep, onUndo, 
             {agents.map((a) => <option value={a.id}>{a.name}</option>)}
           </select>
         )}
-        <button type="submit" class="btn" disabled={busy || none || !text.trim() || !agent}>
+        <button type="submit" class="btn" aria-label={t("ailine.send")} disabled={busy || none || !text.trim() || !agent}>
           <Icon name="send" /><span class="send-t">{busy ? t("ai.drafting") : t("ailine.send")}</span>
         </button>
         {none && (

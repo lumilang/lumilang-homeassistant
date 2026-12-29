@@ -1,4 +1,4 @@
-/* Handing a design to the person's own AI (HA-176): one card, in the design editor under the glass and at the head of the
+/* Handing a design to the person's own AI (HA-176): one card, in a sheet the design editor's AI line opens and at the head of the
  * page "Design with AI (MCP)". It gives the start prompt ("Edit the LumiLang design 'abcd' for panel X for me") with a
  * Copy button, then says what Home Assistant itself can see of the assistant, and nothing more: that it connected, that
  * it asked about the home, that it read this design, that a version of it arrived. It never says the assistant is

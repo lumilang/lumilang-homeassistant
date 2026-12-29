@@ -1,4 +1,4 @@
-/* The card that hands a design to the person's own AI is in the design editor under the glass, and the old dialog
+/* The card that hands a design to the person's own AI is a sheet the design editor's AI line opens, and the old dialog
  * "Connect an assistant" is gone (HA-176). */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
 import { useState } from "preact/hooks";
@@ -31,7 +31,7 @@ describe("the editor hands the design to the person's own AI", () => {
   });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-  it("shows the card with the prompt under the glass, and its menu entry leads to it; no dialog is left", async () => {
+  it("opens the card with the prompt in a sheet from the AI line, and its menu entry opens it again; the old dialog is gone", async () => {
     const api = nativeApi({ designs: [kitchen] });
     const listeners = new Set<(e: AssistEntry[], d: number) => void>(); // the app's arrival note and the card both listen
     const pushVersions = (e: AssistEntry[]) => act(() => listeners.forEach((cb) => cb(e, 0)));
