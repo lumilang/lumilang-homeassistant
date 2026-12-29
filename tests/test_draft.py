@@ -641,7 +641,7 @@ async def test_the_guide_says_how_a_range_is_drawn():
 # --- what holds Home Assistant up ---------------------------------------------------------------
 
 
-@pytest.mark.parametrize("values", [6, 9, 40])
+@pytest.mark.parametrize("values", [6, 9, 30])  # 30: the most of these a value has room for
 async def test_naming_a_fault_takes_no_time(home, asking, values):
     """The AI's own text is compared with the drawn one on the event loop: six values in it took 3 s."""
     drawn = "strong wind from the west " * 16  # the spaces fit between any two values, the end does not

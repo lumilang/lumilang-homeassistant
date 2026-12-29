@@ -1912,6 +1912,25 @@ def _shell(
     return doc
 
 
+GROUND = ("background-color", "gradient-to", "gradient-via", "gradient-via-at", "gradient-direction", "gradient-shape")
+FRAME = ("border-radius", "border-width", "opacity", "background-opacity", "fill-pattern")
+
+
+def _grounded(content: list[dict[str, Any]], lay: Lay) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """A page that is one drawing with a ground of its own: the drawing without it, and the ground for the whole glass,
+    which it then reaches to the edge instead of ending in a black frame. The drawing keeps its room. None for a page
+    with a header, whose text is read on the theme's ground, and for a drawing whose ground has a shape.  @req HA-270"""
+    kids = content[0].get("children") if len(content) == 1 and lay.header == "none" else None
+    look = (
+        kids[0].get("style") if isinstance(kids, list) and len(kids) == 1 and kids[0].get("height") == "fill" else None
+    )
+    colour = look.get("background-color") if isinstance(look, dict) else None
+    if kids is None or not isinstance(colour, str) or "{" in colour or any(f in look for f in FRAME):
+        return content, None
+    drawing = {**kids[0], "style": {k: v for k, v in look.items() if k not in GROUND}}
+    return [{**content[0], "children": [drawing]}], {k: look[k] for k in GROUND if k in look}
+
+
 def _timed(doc: dict[str, Any], lay: Lay) -> dict[str, Any]:
     """A document whose header shows the panel's time: the globals it reads."""
     return {**doc, "globals": dict(CLOCK_GLOBALS)} if lay.header == "status" else doc
@@ -1940,8 +1959,14 @@ def _document(
     swipe = pages > 1 and touch
     if kind == "bedside":
         return _shell(doc_id, content, tiles, grid, touch, False, swipe, looks_while, lib, banded=False)
+    ground = None
+    if grid.focus and pages == 1:
+        content, ground = _grounded(content, lay)
     children = [_head(grid, lay, [title], False), *content, _foot(grid, _dots(pages, page) if dotted else None)]
-    return _timed(_shell(doc_id, children, tiles, grid, touch, dotted, swipe, looks_while, lib), lay)
+    doc = _shell(doc_id, children, tiles, grid, touch, dotted, swipe, looks_while, lib)
+    if ground:
+        doc["root"]["style"] = ground
+    return _timed(doc, lay)
 
 
 def pushed(page: int, before: Any) -> float:

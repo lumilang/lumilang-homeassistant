@@ -2,7 +2,7 @@
  * screen's tiles come from its own checked answer, and an answer's bindings and actions are written by the integration,
  * never taken from the AI; nothing is sent before the person asks. */
 import { useEffect, useRef, useState } from "preact/hooks";
-import { pictureOf } from "./looks";
+import { faultsIn, pictureOf } from "./looks";
 import type { Board, Design, Header, Page } from "../api/types";
 import { useApp } from "../context";
 import { isDrawnScreen } from "../model/screens";
@@ -94,13 +94,15 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
       if (png) await hass.callWS({ type: "lumilang/draft/look", draft: asked.draft, round: asked.round, png, findings: [] });
     } catch { /* the server waits a few seconds, then keeps the drawing as it is */ }
   };
-  const ask = async () => {
+  /** One ask. `mend`: a drawing that is there already and what the engine measured wrong in it, for the one time it is mended. */
+  const ask = async (mend?: { screen: string; wish: string; faults: { say: string; texts: string[] }[] }) => {
     setSaid(null);
     setImproved(null);
     told.current = "";
     setRound(null);
-    latest.current = null;
-    setStep("drawing");
+    latest.current = mend?.screen ?? null;  // a mending that fails leaves the drawing it was to mend
+    setStep(mend ? "correcting" : "drawing");
+    const asked = mend?.wish ?? wish.trim();
     const mine: { done?: boolean } = (run.current = {});
     try {
       const unsub = await hass.connection.subscribeMessage<any>(async (ev) => {
@@ -115,10 +117,14 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
         if (ev.made.looks) { latest.current = ev.made.screen; return; }  // shown when the assistant has looked
         try {
           const got = await hass.callWS<Asked>({ type: "lumilang/draft/page", draft: ev.made.screen });
+          // Measured on this glass before the person sees it, and mended once: not where it was mended already.
+          const faults = got && "page" in got && !mend && !ev.made.mended ? await faultsIn(api, board, got.page, wears) : [];
+          if (mine.done) return;
           stop();
+          if (faults.length) return void ask({ screen: ev.made.screen, wish: asked, faults });
           if (got && "page" in got) { onDraft(got.page, told.current || undefined); onClose(); } else setSaid(t("change.failed.ai_poor"));
         } catch { fail("ai_failed", { reason: "" }); }
-      }, { type: "lumilang/draft/make", wish: wish.trim(), width: Math.min(2400, Math.max(200, board.w)), glass: { w: board.w, h: board.h, dpi: board.dpi, shape: board.shape, ...(wears?.header ? { header: wears.header } : {}) }, ...(look ? { look: true } : {}), language: hass.language ?? "en", agent, draft }, { resubscribe: false });
+      }, { type: "lumilang/draft/make", wish: asked, width: Math.min(2400, Math.max(200, board.w)), glass: { w: board.w, h: board.h, dpi: board.dpi, shape: board.shape, ...(wears?.header ? { header: wears.header } : {}) }, ...(look ? { look: true } : {}), language: hass.language ?? "en", agent, draft: mend?.screen ?? draft, ...(mend ? { faults: mend.faults } : {}) }, { resubscribe: false });
       off.current = () => { unsub().catch(() => {}); };
       if (mine.done) stop();  // the answer came before the subscription was ours to cancel
     } catch (e: any) { fail("ai_failed", { reason: e?.message ?? String(e) }); }
@@ -131,7 +137,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
       {step === "looking" && latest.current && <button class="btn text" onClick={() => finish(latest.current!)}>{t("change.use")}</button>}
       {gone
         ? <button class="btn" onClick={onNew}><Icon name="creation" />{t("change.new")}</button>
-        : <button class="btn" disabled={busy || none || wish.trim().length < 2 || !agent} onClick={ask}>{busy ? t("change.working") : t("change.ask")}</button>}
+        : <button class="btn" disabled={busy || none || wish.trim().length < 2 || !agent} onClick={() => ask()}>{busy ? t("change.working") : t("change.ask")}</button>}
     </>}>
       <p class="muted" style={{ marginTop: 0 }}>{t("change.body")}</p>
       {gone ? <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("change.failed.ai_gone")}</span></div> : none ? <div class="alert" role="status"><Icon name="information-outline" /><span>{t("change.no_agent")}</span></div> : (

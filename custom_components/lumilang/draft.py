@@ -33,7 +33,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import assistant_document, draft_look, icons, pictures
+from . import assistant_document, draft_look, draft_read, icons, pictures
 from .const import DOMAIN
 from .designs import DESIGNS, pages_of, renamed
 from .display import Display
@@ -385,7 +385,8 @@ def prompt(
         parts.append(_data("card", card))
     if faults:
         parts.append(_data("faults", faults))
-        parts.append("The card above was your answer and has these faults. Answer with the whole object, mended.")
+        whose = "The card above was your answer and has" if card else "Your answer had"
+        parts.append(f"{whose} these faults. Answer with the whole object, mended.")
     parts.append(f"The person's wish: {json.dumps(wish, ensure_ascii=False)}")
     return "\n\n".join(parts)
 
@@ -400,11 +401,12 @@ def answer_of(text: Any, wants: tuple[str, ...] = ("root", "cannot")) -> dict[st
     text = str(text)
     if len(text) > ANSWER_MOST:
         raise Faults([f"the answer is longer than {ANSWER_MOST} characters"])
-    decoder, at = json.JSONDecoder(), text.find("{")
+    at, broken = text.find("{"), None
     while at >= 0:
         try:
-            found, _end = decoder.raw_decode(text, at)
-        except ValueError:
+            found, _end = draft_read.object_at(text, at)
+        except json.JSONDecodeError as err:
+            broken = broken or err  # the outermost object's: where its JSON goes wrong
             at = text.find("{", at + 1)
             continue
         except RecursionError:
@@ -412,7 +414,8 @@ def answer_of(text: Any, wants: tuple[str, ...] = ("root", "cannot")) -> dict[st
         if isinstance(found, dict) and any(k in found for k in wants):
             return found
         at = text.find("{", at + 1)
-    raise Faults([f"the answer is not one whole JSON object with `{wants[0]}`"])
+    where = f": {broken.msg} after {broken.doc[max(0, broken.pos - 40) : broken.pos]!r}" if broken else ""
+    raise Faults([f"the answer is not one whole JSON object with `{wants[0]}`{where}"])
 
 
 def _listed(value: Any) -> list[Any]:
@@ -517,6 +520,27 @@ def _can(state: State, do: str) -> bool:
     return not d.choices or bool(state.attributes.get(d.choices))
 
 
+MOMENT = re.compile(r"\d{4}-\d\d-\d\d([T ]\d\d:\d\d.*)?")
+CLOCK = re.compile(r"\d\d:\d\d:\d\d")
+WORDS = "state_words"  # the state as Home Assistant says it, in the home's language: "Partly cloudy"
+
+
+def _moment(hass: HomeAssistant, value: str, now: Any, timed: bool = False) -> dict[str, Any] | None:
+    """The binding of a value that is a moment (`now`), as a person says it: "13:30", with the day before it when that is
+    not today ("30 Dec 13:30"), a whole day without a time; None for any other value.  @req HA-270"""
+    if CLOCK.fullmatch(str(now)):
+        return {"template": f"{{% set v = {value} | string %}}{{{{ v[:5] if v[2:3] == ':' else '{UNKNOWN}' }}}}"}
+    if not timed and not MOMENT.fullmatch(str(now)):
+        return None
+    day = "t.day ~ ' ' ~ t.strftime('%b')" if hass.config.language.startswith("en") else "t.day ~ '.' ~ t.month ~ '.'"
+    today = "'' if t.date() == now().date() else " + day + " ~ ' '"
+    return {
+        "template": f"{{% set v = {value} | string %}}{{% set t = as_datetime(v, none) %}}"
+        f"{{% if t is none %}}{UNKNOWN}{{% elif v | length < 11 %}}{{{{ {day} }}}}"
+        f"{{% else %}}{{% set t = as_local(t) %}}{{{{ ({today}) ~ t.strftime('%H:%M') }}}}{{% endif %}}"
+    }
+
+
 def _input(hass: HomeAssistant, name: str, spec: Any, allowed: set[str]) -> dict[str, Any]:
     """The binding of one input, written here from what the answer names."""
     if not isinstance(spec, dict) or not isinstance(spec.get("entity"), str):
@@ -525,7 +549,10 @@ def _input(hass: HomeAssistant, name: str, spec: Any, allowed: set[str]) -> dict
     if e not in allowed or (state := hass.states.get(e)) is None:
         raise Faults([f"inputs.{name}: there is no entity {str(e)[:80]} in the data"])
     if attribute is None or attribute == "state":
-        return {"entity_id": e, "default": UNKNOWN}
+        timed = state.attributes.get("device_class") == "timestamp"
+        return _moment(hass, f"states('{e}')", state.state, timed) or {"entity_id": e, "default": UNKNOWN}
+    if attribute == WORDS and WORDS not in state.attributes:
+        return {"template": f"{{{{ state_translated('{e}') if has_value('{e}') else '{UNKNOWN}' }}}}"}
     if not isinstance(attribute, str):
         raise Faults([f"inputs.{name}: `attribute` is one name"])
     if template := PERCENT.get((state.domain, attribute)):
@@ -534,7 +561,9 @@ def _input(hass: HomeAssistant, name: str, spec: Any, allowed: set[str]) -> dict
         raise Faults([f"inputs.{name}: {e} has no attribute {str(attribute)[:60]}"])
     if attribute in ("entity_picture", "access_token"):
         raise Faults([f"inputs.{name}: {attribute} cannot be shown"])
-    if not isinstance(state.attributes[attribute], (list, tuple)):
+    if not isinstance(now := state.attributes[attribute], (list, tuple)):
+        if moment := _moment(hass, f"state_attr('{e}', '{attribute}')", now):
+            return moment
         return {"entity_id": e, "attribute": attribute, "default": UNKNOWN}
     count, field = spec.get("count", 8), spec.get("field")
     if not isinstance(count, int) or not 1 <= count <= 32:
@@ -1042,7 +1071,8 @@ def _locked(
                 kids.append(walk(kid))
                 continue
             idle = f"({own[1:-1]}) || {key}==1" if isinstance(own, str) and own.startswith("{") else f"{key}==1"
-            kids += [{**kid, "hidden": f"{{{idle}}}"}, {**plain(kid), "opacity": 40, "hidden": f"{{{key}==0}}"}]
+            busy = f"({own[1:-1]}) || {key}==0" if isinstance(own, str) and own.startswith("{") else f"{key}==0"
+            kids += [{**kid, "hidden": f"{{{idle}}}"}, {**plain(kid), "opacity": 40, "hidden": f"{{{busy}}}"}]
         return {**node, "children": kids}
 
     return walk(root) if works else root
@@ -1071,8 +1101,7 @@ def _build(
     hass: HomeAssistant, answer: dict[str, Any], allowed: set[str], glass: dict[str, Any] | None, fit: bool
 ) -> dict[str, Any]:
     """The spec an answer draws; Faults with everything wrong in it at once."""
-    whole(answer)
-    faults: list[str] = []
+    answer, faults = draft_read.put_right(whole(answer), glass_room(glass) if glass else None)
     forbidden: list[bool] = []  # an answer that draws what no drawing may is refused, not mended
     bindings: dict[str, Any] = {}
     actions: dict[str, Any] = {}
@@ -1136,6 +1165,7 @@ def _build(
         bindings[f"{name}_count"] = {"template": bindings[name]["template"].replace("| list }}", "| list | count }}")}
     document = {"lumilang": 1, "id": "card", "root": root}
     try:
+        faults += draft_read.too_long(root)
         if count_nodes(root, {}) > NODES:
             faults.append(f"root: at most {NODES} nodes")
         if missing := sorted(state_keys(document) - set(bindings)):

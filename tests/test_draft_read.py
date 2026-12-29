@@ -1,0 +1,174 @@
+"""An answer is read as it was meant: what has one meaning is put right, what has not is said with its reason, and a
+drawing's own ground is the whole glass's.  @req HA-270"""
+
+import json
+
+import pytest
+
+from custom_components.lumilang import draft, draft_read, spec
+from custom_components.lumilang.values import texts_named
+from homeassistant.setup import async_setup_component
+
+from .test_draft import KEY, LABEL, Ai, allowed, answer, asking, home, tile_of, ws  # noqa: F401
+from .test_draft_page import TAB
+
+WHOLE = {"title": "Sofa", "root": {"type": "col", "children": [LABEL]}, "inputs": {"level": {"entity": "light.sofa"}}}
+
+
+def test_one_closing_brace_too_many_loses_nothing_of_the_answer():
+    # What Haiku wrote in 27 of 199 recorded answers: the object ends after `root`, and `inputs` follow it.
+    text = json.dumps(WHOLE)
+    broken = text.replace('}, "inputs"', '}}, "inputs"', 1)
+    assert broken != text
+    assert draft.answer_of(broken) == WHOLE
+    assert draft.answer_of(broken.replace('}}, "inputs"', '}}}, "inputs"', 1)) == WHOLE
+    assert draft.answer_of(f"Here it is:\n```json\n{broken}\n```") == WHOLE
+    assert draft.answer_of(text) == WHOLE
+
+
+def test_an_answer_that_is_no_object_says_where_it_goes_wrong():
+    text = json.dumps(WHOLE).replace('"inputs": ', '"inputs" ')
+    with pytest.raises(draft.Faults) as err:
+        draft.answer_of(text)
+    assert "not one whole JSON object with `root`: Expecting ':' delimiter after" in str(err.value)
+    assert '"inputs"' in str(err.value)
+
+
+async def test_the_second_ask_names_a_card_only_where_there_is_one(home):  # noqa: F811
+    lone = draft.prompt("GUIDE", home, "lamp", 400, "en", faults=["x"])
+    assert "Your answer had these faults" in lone and "card above" not in lone
+    assert "The card above was your answer and has these faults" in draft.prompt(
+        "GUIDE", home, "lamp", 400, "en", answer(), ["x"]
+    )
+
+
+async def test_a_name_the_language_keeps_is_another_name_everywhere(home):  # noqa: F811
+    read = {**LABEL, "text": "Layer {level} of {total}"}
+    given = answer(children=[read, KEY], inputs={**answer()["inputs"], "total": {"entity": "light.sofa"}})
+    node = tile_of(draft.build(home, given, allowed(home), glass=TAB))
+    assert node["node"]["children"][0]["text"] == "Layer {level} of {total_value}"
+    assert "total_value" in node["bindings"] and "total" not in node["bindings"]
+
+
+def test_a_repeat_keeps_its_own_count_and_a_text_its_words():
+    made, _ = draft_read.put_right(
+        {
+            "root": {
+                "type": "box",
+                "children": [
+                    {"type": "repeat", "count": 4, "children": [{"type": "box", "width": "{i/total*100*1%}"}]},
+                    {"type": "label", "text": "{total=='total'?'total':total} total"},
+                    {"type": "box", "bind": {"$": "total"}, "on": {"tap": {"set": {"total": "{total+1}"}}}},
+                ],
+            },
+            "state": {"total": 3, "total_value": 1},
+        }
+    )
+    repeat, label, box = made["root"]["children"]
+    assert repeat["children"][0]["width"] == "{i/total*100*1%}"
+    assert label["text"] == "{total_now=='total'?'total':total_now} total"
+    assert box["bind"] == {"$": "total_now"} and box["on"] == {"tap": {"set": {"total_now": "{total_now+1}"}}}
+    assert made["state"] == {"total_now": 3, "total_value": 1}
+
+
+def test_a_place_with_a_percent_sign_is_that_percent():
+    root = {"type": "box", "children": [{**LABEL, "at": ["20.7%", "6.8 %"]}, {**LABEL, "at": [5, "{level}"]}]}
+    made, faults = draft_read.put_right({"root": root})
+    assert [k["at"] for k in made["root"]["children"]] == [[20.7, 6.8], [5, "{level}"]] and not faults
+
+
+def test_an_anchor_outside_a_drawn_group_is_reckoned_into_the_place_or_said():
+    kids = [
+        {**LABEL, "at": [26, 9], "anchor": [100, 50]},
+        {"type": "row", "at": [29, 65], "anchor": [0, 50], "width": "40%", "height": 60, "children": []},
+        {"type": "box", "at": [0, 50], "anchor": [0, 50], "width": 77, "height": 44, "children": []},
+        {"type": "shapes", "at": [50, 50], "width": "100%", "height": "100%",
+         "children": [{**LABEL, "at": [5, 5], "anchor": [0, 0]}]},
+    ]  # fmt: skip
+    made, faults = draft_read.put_right({"root": {"type": "box", "children": kids}}, draft.glass_room(TAB))
+    text, row, box, group = made["root"]["children"]
+    assert "anchor" not in text and text["at"] == [14, 9] and text["width"] == "24%" and text["text-align"] == "end"
+    assert row["at"] == [49, 65] and box["at"] == [round(77 / 773 * 50, 2), 50] and not faults
+    assert group["children"][0]["anchor"] == [0, 0]  # there it is what the engine reads
+    loose = {"type": "row", "at": [29, 65], "anchor": [0, 50], "children": []}
+    _, faults = draft_read.put_right({"root": {"type": "box", "children": [loose]}})
+    assert len(faults) == 1 and "`anchor`, which only a child of `shapes` has" in faults[0]
+
+
+async def test_a_value_past_what_the_panel_reads_is_refused_with_its_reason(home):  # noqa: F811
+    choice = lambda n: "{" + "".join(f"level=='a{i}'?'b{i}':" for i in range(n)) + "''}"  # noqa: E731
+    assert texts_named(choice(4)) == (1, 10) and texts_named("{level}") == (1, 1) and texts_named("a {level}") == (1, 2)
+    draft.build(home, answer(children=[{**LABEL, "text": choice(5)}, KEY]), allowed(home))  # 12: the most it reads
+    with pytest.raises(draft.Faults) as err:
+        draft.build(home, answer(children=[{**LABEL, "text": choice(6)}, KEY]), allowed(home))
+    assert "names 14 texts and keys, and the panel reads 12: use `state_words`" in str(err.value)
+
+
+async def test_a_moment_is_said_as_a_person_says_it(home, freezer):  # noqa: F811
+    from custom_components.lumilang.bindings import async_values, parse_bindings
+
+    await home.config.async_set_time_zone("Europe/Berlin")
+    freezer.move_to("2026-12-29T10:00:00+00:00")
+    home.states.async_set(
+        "calendar.room",
+        "on",
+        {"start_time": "2026-12-29 13:30:00", "end_time": "2026-12-30 09:05:00", "day": "2026-12-31"},
+    )
+    home.states.async_set("sensor.next", "2026-12-29T11:15:00+00:00", {"device_class": "timestamp"})
+    home.states.async_set("sensor.later", "unavailable", {"device_class": "timestamp"})
+    home.states.async_set("input_datetime.wake", "07:00:00", {"has_time": True})
+    may = {*allowed(home), "calendar.room", "sensor.next", "sensor.later", "input_datetime.wake"}
+    specs = {
+        "start": {"entity": "calendar.room", "attribute": "start_time"},
+        "end": {"entity": "calendar.room", "attribute": "end_time"},
+        "day": {"entity": "calendar.room", "attribute": "day"},
+        "next": {"entity": "sensor.next"},
+        "later": {"entity": "sensor.later"},
+        "wake": {"entity": "input_datetime.wake"},
+    }
+    said = lambda: async_values(  # noqa: E731
+        home, parse_bindings(home, {n: draft._input(home, n, s, may) for n, s in specs.items()})
+    )
+    assert said() == {
+        "start": "13:30", "end": "30 Dec 09:05", "day": "31 Dec", "next": "12:15", "later": "–", "wake": "07:00"
+    }  # fmt: skip
+    home.config.language = "de"
+    assert (said()["end"], said()["day"]) == ("30.12. 09:05", "31.12.")
+
+
+async def test_a_state_is_readable_as_a_word(home):  # noqa: F811
+    from custom_components.lumilang.bindings import async_values, parse_bindings
+
+    assert await async_setup_component(home, "weather", {})
+    await home.async_block_till_done()
+    home.states.async_set("weather.home", "partlycloudy", {})
+    word = {"entity": "weather.home", "attribute": "state_words"}
+    got = draft._input(home, "sky", word, {"weather.home"})
+    assert async_values(home, parse_bindings(home, {"sky": got})) == {"sky": "Partly cloudy"}
+    home.states.async_set("weather.home", "unavailable", {})
+    assert async_values(home, parse_bindings(home, {"sky": got})) == {"sky": "–"}
+
+
+SKY = {
+    "type": "box", "width": "fill", "height": "fill",
+    "style": {"background-color": "#123456", "gradient-to": "#345678"}, "children": [LABEL],
+}  # fmt: skip
+
+
+def test_a_ground_of_the_drawings_own_is_the_whole_glass():
+    looks = {"background-color": "#123456", "gradient-to": "#345678"}
+    grounded = lambda node, header="none": spec._grounded(  # noqa: E731
+        [{"type": "col", "children": [node]}], spec.Lay(header=header)
+    )
+    content, ground = grounded(SKY)
+    assert ground == looks and content[0]["children"][0]["style"] == {}  # painted once, on the glass
+    assert SKY["style"] == looks  # the answer itself is not touched
+    for node, header in (
+        (SKY, "status"),  # the time is read on the theme's ground
+        ({**SKY, "style": {**looks, "border-radius": 12}}, "none"),  # a card, not a ground
+        ({**SKY, "style": {"background-color": "{on==1?'accent':'bg'}"}}, "none"),
+        ({**SKY, "height": 100}, "none"),
+        ({**SKY, "style": {"color": "fg"}}, "none"),
+    ):
+        content, ground = grounded(node, header)
+        assert ground is None and content[0]["children"][0] is node

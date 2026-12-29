@@ -837,13 +837,27 @@ function shell(docId: string, children: Obj[], tiles: Tile[], grid: Grid, touch:
 /** spec.py `_timed`: a document whose header shows the panel's time, with the globals it reads. */
 const timed = (doc: Obj, lay: Lay): Obj => (lay.header === "status" ? { ...doc, globals: { ...S.CLOCK_GLOBALS } } : doc);
 
+const GROUND = ["background-color", "gradient-to", "gradient-via", "gradient-via-at", "gradient-direction", "gradient-shape"];
+const FRAME = ["border-radius", "border-width", "opacity", "background-opacity", "fill-pattern"];
+/** spec.py `_grounded`: a page that is one drawing with a ground of its own: the drawing without it, and the ground for the whole glass.  @req HA-270 */
+function grounded(c: Obj[], lay: Lay): [Obj[], Obj | null] {
+  const kids = c.length === 1 && lay.header === "none" ? c[0].children : null;
+  const drawn = Array.isArray(kids) && kids.length === 1 && kids[0].height === "fill" ? kids[0] : null, look = drawn?.style, colour = look?.["background-color"];
+  if (typeof colour !== "string" || colour.includes("{") || FRAME.some((k) => k in look)) return [c, null];
+  const style = Object.fromEntries(Object.entries(look).filter(([k]) => !GROUND.includes(k)));
+  return [[{ ...c[0], children: [{ ...drawn, style }] }], Object.fromEntries(GROUND.filter((k) => k in look).map((k) => [k, look[k]]))];
+}
+
 function documentOf(docId: string, title: string | null, tiles: Tile[], grid: Grid, kind: Layout, pages: number, empty: string, touch: boolean, page: number | null, looksWhile: boolean, lib: [Obj, Obj], lay: Lay = NO_LAY): Obj {
-  const c = content(tiles, grid, kind, empty, "grid", lay);
+  let c = content(tiles, grid, kind, empty, "grid", lay), ground: Obj | null = null;
   const dotted = page !== null && pages > 1;
   const swipe = pages > 1 && touch; // a carousel's too: its strip's drag starts inside the glass
   if (kind === "bedside") return shell(docId, c, tiles, grid, touch, false, swipe, looksWhile, lib, false);
+  if (grid.focus && pages === 1) [c, ground] = grounded(c, lay);
   const children = [head(grid, lay, [title], false), ...c, foot(grid, dotted ? dots(pages, page!) : null)];
-  return timed(shell(docId, children, tiles, grid, touch, dotted, swipe, looksWhile, lib), lay);
+  const doc = shell(docId, children, tiles, grid, touch, dotted, swipe, looksWhile, lib);
+  if (ground) doc.root.style = ground;
+  return timed(doc, lay);
 }
 
 /** spec.py `_paged_document`: every page in one document, the page shown a local state key. */

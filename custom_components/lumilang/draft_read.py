@@ -1,0 +1,190 @@
+"""An AI's answer read as it was meant: slips with exactly one meaning are put right, what cannot be put right is named
+with its reason, so that the one second try mends the real fault.  @req HA-270"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+import json
+import re
+from typing import Any
+
+from .values import texts_named
+
+PLACES = 3  # in an answer where closing braces too many are dropped
+GOES_ON = re.compile(r'[\s}]*(?=,\s*"(inputs|controls|state|note|title|size)"\s*:)')
+OWN_NAMES = ("total", "i", "w", "h", "use")  # the language reads these itself: as a key they show another value
+WORD = re.compile(r"'(?:\\.|[^'\\])*'|[A-Za-z_][\w.]*")
+BRACES = re.compile(r"\{[^{}]*\}")
+PERCENT = re.compile(r"-?\d+(\.\d+)?\s*%")
+SHARE = re.compile(r"(\d+(?:\.\d+)?)%")
+VALUE_BYTES, VALUE_KEYS, VALUE_TEXTS = 255, 8, 12  # what the panel reads of one value (its VALUE_LIMITS)
+
+
+def object_at(text: str, at: int) -> tuple[Any, int]:
+    """The JSON value that starts at `at` and where it ends; ValueError where there is none. An object that ends while
+    another of the answer's keys follows had one closing brace too many: it is dropped, and the rest is read with it."""
+    decoder = json.JSONDecoder()
+    found, end = decoder.raw_decode(text, at)
+    for _ in range(PLACES):
+        if not isinstance(found, dict) or not (more := GOES_ON.match(text, end)):
+            break
+        text = text[: end - 1] + text[more.end() :]
+        found, end = decoder.raw_decode(text, at)
+    return found, end
+
+
+def _dicts(node: Any, drawn: bool = False) -> Iterator[tuple[dict[str, Any], bool]]:
+    """Each object of a drawing, and whether it stands in a `shapes` group."""
+    if isinstance(node, dict):
+        yield node, drawn
+        for value in node.values():
+            yield from _dicts(value, drawn or node.get("type") == "shapes")
+    elif isinstance(node, list):
+        for value in node:
+            yield from _dicts(value, drawn)
+
+
+# --- names the language keeps for itself -------------------------------------------------------------------------
+
+
+def _renamed(node: Any, name: str, fresh: str, counted: bool = False) -> Any:
+    """`node` where the key `name` is read as `fresh`. Inside a `repeat`, `total` and `i` are that repeat's own, and
+    `w` and `h` a group's inside `shapes`: there they stay."""
+    if isinstance(node, list):
+        return [_renamed(v, name, fresh, counted) for v in node]
+    if isinstance(node, dict):
+        own = ("i", "total") if node.get("type") == "repeat" else ("w", "h") if node.get("type") == "shapes" else ()
+        out = {}
+        for k, v in node.items():
+            inside = counted or (k == "children" and name in own)
+            if k == "$" and v == name:
+                out[k] = fresh
+            elif k == "set" and isinstance(v, dict):
+                out[k] = {fresh if n == name else n: _renamed(x, name, fresh, counted) for n, x in v.items()}
+            else:
+                out[k] = _renamed(v, name, fresh, inside)
+        return out
+    if isinstance(node, str) and not counted and "{" in node:
+        word = lambda m: fresh if m[0] == name else m[0]  # noqa: E731
+        return BRACES.sub(lambda m: WORD.sub(word, m[0]), node)
+    return node
+
+
+def _own_names(answer: dict[str, Any]) -> dict[str, Any]:
+    for name in OWN_NAMES:
+        held = [w for w in ("inputs", "state") if isinstance(answer.get(w), dict) and name in answer[w]]
+        if not held:
+            continue
+        taken = {n for w in ("inputs", "state") if isinstance(answer.get(w), dict) for n in answer[w]}
+        fresh = next(n for n in (f"{name}_{end}" for end in ("value", "now", *range(2, 99))) if n not in taken)
+        answer = {**answer, "root": _renamed(answer.get("root"), name, fresh)}
+        for w in held:
+            answer[w] = {fresh if n == name else n: v for n, v in answer[w].items()}
+    return answer
+
+
+# --- places ------------------------------------------------------------------------------------------------------
+
+
+def _side(node: dict[str, Any], key: str, room: float | None) -> float | None:
+    """How much of its box a node takes along one side, in percent; None where that is not written."""
+    size = node.get(key)
+    if isinstance(size, (int, float)) and not isinstance(size, bool) and room:
+        return size / room * 100
+    if isinstance(size, str) and (share := SHARE.fullmatch(size)):
+        return float(share[1])
+    return 100.0 if size == "fill" else None
+
+
+def _percent(value: Any) -> Any:
+    """A place is a percent already: `"20.7%"` is 20.7."""
+    return float(value.rstrip("% ")) if isinstance(value, str) and PERCENT.fullmatch(value.strip()) else value
+
+
+def _anchored(node: dict[str, Any], room: tuple[float | None, float | None]) -> dict[str, Any] | str:
+    """A node outside a `shapes` group with an `anchor`, which only a drawn shape has: the place its centre comes to
+    when it stands as the anchor says; a text that starts or ends there gets the room up to the edge. A sentence where
+    its size is not written, so where it stands cannot be reckoned."""
+    out = {k: v for k, v in node.items() if k != "anchor"}
+    anchor, at = node["anchor"], node.get("at")
+    number = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)  # noqa: E731
+    pair = lambda v: isinstance(v, list) and len(v) == 2 and all(map(number, v))  # noqa: E731
+    if not pair(anchor) or not pair(at):
+        return out
+    place = list(at)
+    for k, side in enumerate(("width", "height")):
+        if anchor[k] == 50:
+            continue
+        takes = _side(node, side, room[k])
+        if takes is None and node.get("type") == "label" and k == 1:
+            continue  # half a line's height: not worth a second try
+        if takes is None and node.get("type") == "label" and anchor[k] in (0, 100):
+            free = max(1.0, 98 - at[k] if anchor[k] == 0 else at[k] - 2)
+            out |= {"width": f"{round(free, 2):g}%", "text-align": "start" if anchor[k] == 0 else "end"}
+            takes = free
+        if takes is None:
+            return (
+                f"a {node.get('type')} at {at} has an `anchor`, which only a child of `shapes` has: write `at` as its "
+                f"centre, or give it a `{side}`"
+            )
+        place[k] = round(at[k] + (50 - anchor[k]) / 100 * takes, 2)
+    return out | {"at": place}
+
+
+def _placed(node: Any, room: tuple[float | None, float | None], drawn: bool, faults: list[str]) -> Any:
+    if isinstance(node, list):
+        return [_placed(v, room, drawn, faults) for v in node]
+    if not isinstance(node, dict):
+        return node
+    if isinstance(at := node.get("at"), list):
+        node = {**node, "at": [_percent(v) for v in at]}
+    if "anchor" in node and "type" in node and not drawn:
+        made = _anchored(node, room)
+        if isinstance(made, str):
+            faults.append(made)
+        else:
+            node = made
+    if not isinstance(node.get("children"), list):
+        return node
+    inner = tuple(
+        None if r is None or (part := _side(node, s, r)) is None else r * part / 100
+        for s, r in zip(("width", "height"), room, strict=True)
+    )
+    kids = _placed(node["children"], inner, drawn or node.get("type") == "shapes", faults)  # type: ignore[arg-type]
+    return {**node, "children": kids}
+
+
+def put_right(answer: dict[str, Any], room: dict[str, Any] | None = None) -> tuple[dict[str, Any], list[str]]:
+    """`answer` with what has one meaning put right, and what has not, said. `room`: what a page has of its glass."""
+    faults: list[str] = []
+    answer = _own_names(answer)
+    if isinstance(root := answer.get("root"), dict):
+        size = (room["w"], room["h"]) if room else (None, None)
+        answer = {**answer, "root": _placed({**root, "width": "fill", "height": "fill"}, size, False, faults)}
+    return answer, faults
+
+
+# --- what the panel reads of one value ----------------------------------------------------------------------------
+
+
+def too_long(root: Any) -> list[str]:
+    """Each value past what the panel reads of one: it would show the expression itself, or nothing."""
+    out: list[str] = []
+    for node, _drawn in _dicts(root):
+        for key, value in node.items():
+            if not isinstance(value, str) or "{" not in value:
+                continue
+            keys, texts = texts_named(value)
+            why = (
+                f"names {texts} texts and keys, and the panel reads {VALUE_TEXTS}: use `state_words`, which is the "
+                "state as a word, or keep the few choices that matter here"
+                if texts > VALUE_TEXTS
+                else f"reads {keys} keys, and the panel reads {VALUE_KEYS}: split it over two labels"
+                if keys > VALUE_KEYS
+                else f"is {len(value.encode())} bytes long, and the panel reads {VALUE_BYTES}: shorten it"
+                if len(value.encode()) > VALUE_BYTES
+                else None
+            )
+            if why:
+                out.append(f"`{key}` {value[:60]!r} {why}")
+    return out[:6]
