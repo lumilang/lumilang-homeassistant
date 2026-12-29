@@ -9,7 +9,7 @@ import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 
 /** What the integration says went wrong, and what the person reads for it. */
-const FAILED = { ai_none: "change.failed.ai_none", ai_slow: "change.failed.ai_slow", ai_failed: "change.failed.ai_failed", ai_poor: "change.failed.ai_poor", ai_cannot: "change.failed.ai_cannot", ai_edited: "change.failed.ai_edited" } as const;
+const FAILED = { ai_none: "change.failed.ai_none", ai_slow: "change.failed.ai_slow", ai_failed: "change.failed.ai_failed", ai_poor: "change.failed.ai_poor", ai_cannot: "change.failed.ai_cannot", ai_edited: "change.failed.ai_edited", ai_gone: "change.failed.ai_gone", ai_unsafe: "change.failed.ai_unsafe" } as const;
 const STEPS = { drawing: "change.step.drawing", correcting: "change.step.correcting", checking: "change.step.checking" } as const;
 
 interface Agents { agents: { id: string; name: string }[]; preferred: string }
@@ -47,22 +47,26 @@ export function SavedScreens({ current, onAdd, onClose }: { current: string; onA
 
 /** One wish about a drawing an AI drew: the answer comes back as the screen's new page, for the editor to show as a
  * draft; nothing of the design is changed here. */
-export function ChangeWithAi({ draft, board, onDraft, onClose }: { draft: string; board: Board; onDraft: (page: Page) => void; onClose: () => void }) {
+export function ChangeWithAi({ draft, board, onDraft, onNew, onClose }: { draft: string; board: Board; onDraft: (page: Page) => void; /** The history is gone: the person may make a new one instead. */ onNew: () => void; onClose: () => void }) {
   const { t, hass } = useApp();
   const [known, setKnown] = useState<Agents | null>(null);
   const [agent, setAgent] = useState("");
   const [wish, setWish] = useState("");
   const [step, setStep] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
+  const [gone, setGone] = useState(false);
   const off = useRef<(() => void) | null>(null);
   const run = useRef<{ done?: boolean } | null>(null);
   useEffect(() => {
+    // Whether the drawing's history is still there, before the person writes a wish it could not be changed by.
+    hass.callWS<Asked>({ type: "lumilang/draft/page", draft }).then((got) => { if (got === null) setGone(true); }).catch(() => {});
     hass.callWS<Agents>({ type: "lumilang/draft/agents" }).then((a) => { setKnown(a); setAgent(a.preferred); }).catch(() => setKnown({ agents: [], preferred: "" }));
     return () => off.current?.();
   }, []);
   const stop = () => { if (run.current) run.current.done = true; off.current?.(); off.current = null; setStep(null); };
   const fail = (key: string, vars: Record<string, string | number> = {}) => {
     stop();
+    if (key === "ai_gone") setGone(true);
     setSaid(t(FAILED[key as keyof typeof FAILED] ?? FAILED.ai_poor, vars));
   };
   const ask = async () => {
@@ -90,10 +94,12 @@ export function ChangeWithAi({ draft, board, onDraft, onClose }: { draft: string
   return (
     <Dialog title={t("change.title")} onClose={() => { stop(); onClose(); }} footer={<>
       <button class="btn text" onClick={() => { stop(); onClose(); }}>{t("ai.later")}</button>
-      <button class="btn" disabled={busy || none || wish.trim().length < 2 || !agent} onClick={ask}>{busy ? t("change.working") : t("change.ask")}</button>
+      {gone
+        ? <button class="btn" onClick={onNew}><Icon name="creation" />{t("change.new")}</button>
+        : <button class="btn" disabled={busy || none || wish.trim().length < 2 || !agent} onClick={ask}>{busy ? t("change.working") : t("change.ask")}</button>}
     </>}>
       <p class="muted" style={{ marginTop: 0 }}>{t("change.body")}</p>
-      {none ? <div class="alert" role="status"><Icon name="information-outline" /><span>{t("change.no_agent")}</span></div> : (
+      {gone ? <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("change.failed.ai_gone")}</span></div> : none ? <div class="alert" role="status"><Icon name="information-outline" /><span>{t("change.no_agent")}</span></div> : (
         <>
           {known && known.agents.length > 1 && (
             <div class="fld">
@@ -111,7 +117,7 @@ export function ChangeWithAi({ draft, board, onDraft, onClose }: { draft: string
           {step && <p class="fine" role="status">{t(STEPS[step as keyof typeof STEPS] ?? STEPS.drawing)}</p>}
         </>
       )}
-      {said && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span></div>}
+      {said && !gone && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span></div>}
     </Dialog>
   );
 }

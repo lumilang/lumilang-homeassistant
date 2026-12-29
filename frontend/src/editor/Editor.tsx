@@ -161,7 +161,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   // A drawn screen added as a page (HA-174), and "Change with AI" on a drawing: its answer is in the design as a draft, as
   // long as nothing else was changed, with Keep and Undo.
   const [screensOpen, setScreensOpen] = useState(false);
-  const [changing, setChanging] = useState<string | null>(null);
+  const [changing, setChanging] = useState<{ draft: string; page: number; i: number } | null>(null);
   const [drafted, setDrafted] = useState<string | null>(null);
   const [panels, setPanels] = useState<Panel[]>([]);
   const [compare, setCompare] = useState(false);
@@ -1194,7 +1194,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             panels={panels}
             selected={selTile && sel != null ? { index: sel, tile: selTile, finding: findings.get(sel) ? { ...findings.get(sel)!, message: humanFinding(findings.get(sel)!) } : undefined } : null}
             onTile={(patch) => selPlace && edit((d) => ops.updateTile(d, selPlace, patch))}
-            onChangeAi={madeOf(selTile) ? () => setChanging(madeOf(selTile)!) : undefined}
+            onChangeAi={madeOf(selTile) && selPlace ? () => setChanging({ draft: madeOf(selTile)!, page: selPlace.page, i: selPlace.i }) : undefined}
             onChangeEntity={(anchor) => { if (sel == null) return; askWiring(); setPick({ anchor, replace: sel, domainFirst: selTile?.entity ? domainOf(selTile.entity) : undefined }); }}
             wired={sel != null ? (compiled.wiring ?? []).filter((w) => w.index === sel) : []}
             onRemove={() => sel != null && removeAt(sel)}
@@ -1333,9 +1333,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         edit((d) => ({ ...d, pages: withScreenPage(d.pages, drawn) }), said);
         setPage(at); setSub(0); setSel(null); setScreensOpen(false); toast(said);
       }} />}
-      {changing && <ChangeWithAi draft={changing} board={board} onClose={() => setChanging(null)} onDraft={(drawn) => {
-        const from = changing;
-        const next = { ...cur.current!, pages: changedPage(cur.current!.pages, from, drawn) };
+      {changing && <ChangeWithAi draft={changing.draft} board={board} onClose={() => setChanging(null)} onNew={() => { setChanging(null); setAi(true); }} onDraft={(drawn) => {
+        const next = { ...cur.current!, pages: changedPage(cur.current!.pages, changing.draft, drawn, changing.page, changing.i) };
         edit(() => next, t("change.drafted"));
         setSel(null); setDrafted(ops.serialize(next));
       }} />}

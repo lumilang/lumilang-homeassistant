@@ -7925,5 +7925,20 @@
     "review": "machine",
     "by": "claude-sonnet-5-5",
     "date": "2026-12-29"
+  },
+  "change.failed.ai_gone": {
+    "by": "claude-sonnet-5-5",
+    "review": "machine",
+    "sha": "57bad779f12b"
+  },
+  "change.failed.ai_unsafe": {
+    "by": "claude-sonnet-5-5",
+    "review": "machine",
+    "sha": "7961bda45ddc"
+  },
+  "change.new": {
+    "by": "claude-sonnet-5-5",
+    "review": "machine",
+    "sha": "bba07f142d84"
   }
 }

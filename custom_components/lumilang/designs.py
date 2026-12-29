@@ -41,8 +41,10 @@ STORE_MINOR = 3
 # A design's own format, migrated forward step by step on load (MIGRATIONS; display-fleet HA-10). 1: no `format`
 # key, tiles by entity id; 2: a tile's entity also by its registry unique id (`uid`); 3: a raw LumiLang tile's node
 # holds value strings, not the old read forms (legacy.py); 4: a drawing may say which AI-drawn screen it came from
-# (`made`), which "Change with AI" goes on from. No stored design has one before, so nothing is rewritten.
+# (`made`), which "Change with AI" goes on from. Only a design that holds such a tile is stored as 4: every other stays
+# at 3, so a release that knows only 3 still opens it.  @req HA-174
 FORMAT = 4
+BASE_FORMAT = 3
 MAX_NAME = 60
 RESERVED = ("room", "configured")  # the names of a panel's built-in screens
 FIELDS = ("name", "board", "area_id", "spec")
@@ -269,8 +271,8 @@ class DesignStore:
             design_id = f"d{secrets.token_hex(4)}"
         self._designs[design_id] = {
             "id": design_id,
-            "format": FORMAT,
             **valid,
+            "format": format_of(valid["spec"]),
             "rev": 1,
             "created": now,
             "updated": now,
@@ -295,7 +297,13 @@ class DesignStore:
         now = dt_util.utcnow().isoformat()
         if design_id not in self._history:
             self._record(current)  # saved before there was a history: the version this save replaces is the first
-        self._designs[design_id] = {**current, **valid, "rev": current["rev"] + 1, "updated": now}
+        self._designs[design_id] = {
+            **current,
+            **valid,
+            "format": format_of(valid["spec"]),
+            "rev": current["rev"] + 1,
+            "updated": now,
+        }
         self._record(self._designs[design_id])
         await self._async_changed({design_id}, delay=True)
         return self.get(design_id) or {}
@@ -482,6 +490,12 @@ def _to_4(design: dict[str, Any], uid_of: Callable, resolve: Callable) -> None:
     """Format 3 to 4: a tile may carry `made`; no design has one, so there is nothing to change."""
 
 
+def format_of(spec: dict[str, Any]) -> int:
+    """The format a design with this spec is stored in: 4 where a tile says which AI-drawn screen it came from, else 3."""
+    made = any("made" in t for p in pages_of(spec) for t in p.get("tiles") or [] if isinstance(t, dict))
+    return FORMAT if made else BASE_FORMAT
+
+
 # A design of format n is taken to n + 1 by MIGRATIONS[n], in place.
 MIGRATIONS: dict[int, Callable[[dict[str, Any], Callable, Callable], None]] = {1: _to_2, 2: _to_3, 3: _to_4}
 
@@ -490,7 +504,7 @@ def migrate(design: dict[str, Any], uid_of: Callable, resolve: Callable) -> dict
     """A stored design taken to FORMAT, a step at a time (display-fleet HA-10), its tiles bound; in place."""
     if design.get("format", 1) > FORMAT:
         raise DesignError("design_newer", name=design.get("name"), format=design["format"])
-    while (n := design.get("format", 1)) < FORMAT:
+    while (n := design.get("format", 1)) < format_of(design["spec"]):
         MIGRATIONS[n](design, uid_of, resolve)
         design["format"] = n + 1
     bind(design["spec"], uid_of, resolve)

@@ -36,11 +36,24 @@ describe("the pages", () => {
       { tiles: [lamp, drawing(DRAWN, { name: "Dial", size: "2x1", at: [1, 0] }), { entity: "switch.coffee" }, drawing(DRAWN)] },
     ];
     const next: Page = { title: "Bigger", tiles: [drawing(NEXT, { rows: 4 }), { entity: "light.kitchen_counter", made: { draft: NEXT } }] };
-    const got = changedPage(pages, DRAWN, next);
+    const got = changedPage(pages, DRAWN, next, 1, 1);
     expect(got[0]).toBe(pages[0]);
     expect(got[1].tiles.map((t) => t.entity ?? t.made?.draft)).toEqual(["light.kitchen_ceiling", NEXT, "light.kitchen_counter", "switch.coffee"]);
     expect(got[1].tiles[1]).toMatchObject({ name: "Dial", size: "2x1", at: [1, 0], rows: 4 });
-    expect(changedPage(pages, "d" + "c".repeat(16), next)).toBe(pages);
+    expect(changedPage(pages, "d" + "c".repeat(16), next, 1, 1)).toBe(pages);
+    expect(changedPage(pages, DRAWN, next, 1, 0)).toBe(pages);  // the selection is not a drawing of that screen
+  });
+
+  it("changes the page the person selected when the same saved screen was added twice", () => {
+    const twice: Page[] = [{ tiles: [lamp] }, { title: "Sofa", tiles: [drawing(DRAWN, { name: "Two" })] }, { title: "Sofa", tiles: [drawing(DRAWN, { name: "Three" })] }];
+    const next: Page = { title: "Bigger", tiles: [drawing(NEXT)] };
+    const got = changedPage(twice, DRAWN, next, 2, 0);
+    expect(got[1]).toBe(twice[1]);  // page 2 stays as it was
+    expect(got[2].tiles.map((t) => t.made?.draft)).toEqual([NEXT]);
+    expect(got[2].tiles[0].name).toBe("Three");
+    // two copies on one page: only the selected one changes
+    const same: Page[] = [{ tiles: [drawing(DRAWN, { made: { draft: DRAWN, at: "a" } }), lamp, drawing(DRAWN, { made: { draft: DRAWN, at: "b" } })] }];
+    expect(changedPage(same, DRAWN, next, 0, 2)[0].tiles.map((t) => t.entity ?? t.made?.draft)).toEqual([DRAWN, "light.kitchen_ceiling", NEXT]);
   });
 });
 
@@ -61,11 +74,11 @@ describe("Change with AI", () => {
       },
       connection: { subscribeMessage: async (cb: any, msg: any) => { sent.push(msg); queueMicrotask(async () => { for (const e of events) await cb(e); }); return unsub; } },
     } as any);
-    const onDraft = vi.fn(), onClose = vi.fn();
+    const onDraft = vi.fn(), onClose = vi.fn(), onNew = vi.fn();
     render(<Ctx.Provider value={{ t: translator("en"), hass, boards: FALLBACK_BOARDS } as unknown as AppCtx}>
-      <ChangeWithAi draft={DRAWN} board={board} onDraft={onDraft} onClose={onClose} />
+      <ChangeWithAi draft={DRAWN} board={board} onDraft={onDraft} onNew={onNew} onClose={onClose} />
     </Ctx.Provider>);
-    return { sent, unsub, onDraft, onClose };
+    return { sent, unsub, onDraft, onClose, onNew };
   }
   const wish = async (text: string) => {
     const box = await screen.findByLabelText("What should change?");
@@ -88,6 +101,32 @@ describe("Change with AI", () => {
     const { onDraft } = ask([{ failed: "ai_poor", with: {} }]);
     await wish("bigger");
     expect(await screen.findByText(/did not make a drawing that could be used/)).toBeTruthy();
+    expect(onDraft).not.toHaveBeenCalled();
+  });
+
+  it("says a wish for what a drawing never does, in a few words", async () => {
+    const { onDraft } = ask([{ failed: "ai_unsafe", with: {} }]);
+    await wish("unlock the front door");
+    expect(await screen.findByText(/never unlocks or opens a door, gate or garage/)).toBeTruthy();
+    expect(onDraft).not.toHaveBeenCalled();
+  });
+
+  it("where the drawing's history is gone, says so before a wish is written and offers a new one", async () => {
+    const { sent, onDraft, onNew } = ask([], (m) => (m.type === "lumilang/draft/page" ? null : undefined));
+    expect(await screen.findByText(/is gone, so the AI has nothing to go on from. Nothing was changed/)).toBeTruthy();
+    expect(screen.queryByLabelText("What should change?")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Make a new one with AI" }));
+    expect(onNew).toHaveBeenCalled();
+    expect(sent).toEqual([]);
+    expect(onDraft).not.toHaveBeenCalled();
+  });
+
+  it("says the same when the history went while the wish was written", async () => {
+    const { onDraft, onNew } = ask([{ failed: "ai_gone", with: {} }]);
+    await wish("bigger");
+    expect(await screen.findByText(/is gone, so the AI has nothing to go on from/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Make a new one with AI" }));
+    expect(onNew).toHaveBeenCalled();
     expect(onDraft).not.toHaveBeenCalled();
   });
 

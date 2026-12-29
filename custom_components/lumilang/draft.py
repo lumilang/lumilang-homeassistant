@@ -34,7 +34,7 @@ import voluptuous as vol
 
 from . import assistant_document, icons, pictures
 from .const import DOMAIN
-from .designs import DESIGNS, renamed
+from .designs import DESIGNS, pages_of, renamed
 from .lumilang import LumiLangError, count_nodes, emit_verbs, state_keys
 from .spec import SPEC_SCHEMA, SpecError
 
@@ -210,6 +210,10 @@ class Faults(Exception):
     def __init__(self, faults: list[str]) -> None:
         super().__init__("; ".join(faults))
         self.faults = faults
+
+
+class Forbidden(Faults):
+    """What no answer may draw (a key that unlocks, or opens a door, gate or garage): not mended, said to the person."""
 
 
 # --- what the AI is sent ------------------------------------------------------------------
@@ -398,10 +402,22 @@ def _entities(answer: dict[str, Any]) -> set[str]:
     return {e for e in named if isinstance(e, str)}
 
 
+OPENING = ("garage", "gate", "door")  # a cover that is a way into the home
+OPENS = ("open", "set_position")
+
+
+def _opens(state: State, do: str) -> bool:
+    """Whether this action would unlock a lock or open a door, gate or garage: no drawn screen has it, from whatever the
+    AI says or the person shares.  @req HA-174"""
+    if do == "unlock":
+        return True
+    return state.domain == "cover" and do in OPENS and state.attributes.get("device_class") in OPENING
+
+
 def _can(state: State, do: str) -> bool:
     """Whether this action exists for this entity, with what it supports."""
     d = DO[do]
-    if state.domain not in d.domains:
+    if state.domain not in d.domains or _opens(state, do):
         return False
     need = d.needs.get(state.domain, 0)
     if need and not int(state.attributes.get("supported_features") or 0) & need:
@@ -452,6 +468,8 @@ def _control(hass: HomeAssistant, verb: str, spec: Any, allowed: set[str]) -> di
     for e in ids:
         if e not in allowed or (state := hass.states.get(e)) is None:
             raise Faults([f"{where}: there is no entity {str(e)[:80]} in the data"])
+        if _opens(state, do):
+            raise Forbidden([f"{where}: {e} cannot {do}: a drawn screen never unlocks or opens a door, gate or garage"])
         if not _can(state, do):
             raise Faults(
                 [f"{where}: {e} cannot {do}; it can {', '.join(x for x in DO if _can(state, x)) or 'nothing'}"]
@@ -723,6 +741,8 @@ def _tiles(hass: HomeAssistant, root: dict[str, Any], allowed: set[str]) -> list
             raise Faults([f"root: there is no entity {e[:80]} in the data"])
         if (domain := split_entity_id(e)[0]) not in DEVICE:
             raise Faults([f"root: no device node for {domain}; draw it with the ordinary nodes"])
+        if domain == "cover" and hass.states[e].attributes.get("device_class") in OPENING:
+            raise Forbidden([f"root: {e[:80]} is a door, gate or garage: a drawn screen never opens it"])
         out.append({"entity": e, "size": DEVICE[domain][_device_size(domain, kid["size"])][0]})
     return out
 
@@ -920,8 +940,20 @@ class Drafts:
     async def async_get(self, draft_id: str) -> dict[str, Any] | None:
         await self._load()
         draft = self._drafts.get(draft_id)
-        # One that was kept is its screen's: once that is deleted, it is too.
-        return None if draft and draft.get("kept") and draft_id not in self.hass.data[DESIGNS] else draft
+        # One that was kept is its screen's: once that is deleted, it is too, unless a design has a page made from it.
+        gone = draft and draft.get("kept") and draft_id not in self.hass.data[DESIGNS] and draft_id not in self.pointed()
+        return None if gone else draft
+
+    def pointed(self) -> set[str]:
+        """The drawn screens a tile of a design says it came from: their history is what "Change with AI" goes on from,
+        so it stays as long as the design holds the page, whatever happens to the saved screen.  @req HA-174"""
+        return {
+            t["made"]["draft"]
+            for design in self.hass.data[DESIGNS].list()
+            for page in pages_of(design["spec"])
+            for t in page.get("tiles") or []
+            if isinstance(t, dict) and isinstance(t.get("made"), dict)
+        }
 
     async def async_put(
         self,
@@ -1022,10 +1054,11 @@ class Drafts:
             await designs.async_create({"name": title_of(answer), "spec": spec}, draft_id)
             self._drafts[draft_id]["kept"] = True
         old = (dt_util.utcnow() - timedelta(days=KEPT_DAYS)).isoformat()
+        pointed = self.pointed()
         self._drafts = {
             d: v
             for d, v in self._drafts.items()
-            if d in designs or (not v.get("kept") and (not whole or d in named or v["at"] > old))
+            if d in designs or d in pointed or (not v.get("kept") and (not whole or d in named or v["at"] > old))
         }
         self._store.async_delay_save(lambda: self._drafts, 1)
 
@@ -1242,6 +1275,8 @@ async def async_make(hass: HomeAssistant, msg: dict[str, Any], context: Any, sai
         raise Failed("ai_none")
     began, again = time.monotonic(), bool(msg.get("faults"))
     draft = await drafts.async_get(msg["draft"]) if "draft" in msg else None
+    if "draft" in msg and draft is None:  # no history to go on from: drawing another screen would take the place of this
+        raise Failed("ai_gone")
     card = drafts.as_it_is(msg["draft"]) if draft else None
     faults = told(msg["faults"], card) if again else None
     ready = None
@@ -1282,6 +1317,9 @@ async def async_make(hass: HomeAssistant, msg: dict[str, Any], context: Any, sai
             spec = build(hass, answer, allowed | set(mine))
             rows = await async_rows(hass, spec)
             break
+        except Forbidden as err:
+            _LOGGER.debug("a drawn screen was refused: %s", err)
+            raise Failed("ai_unsafe") from err
         except Faults as err:
             _LOGGER.debug("a drawn screen has faults: %s", err)
             if faults:
