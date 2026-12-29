@@ -788,7 +788,7 @@
   "ai.add": "Als neue Seiten hinzufügen",
   "ai.into": "Wohin damit?",
   "ai.added": "Die Seiten des Assistenten stehen hinter deinen. Rückgängig nimmt sie zurück.",
-  "ai.prompt": "Entwirf einen Bildschirm für das LumiLang-Design „{name}“ ({w}×{h} px). Er soll zeigen: {what}. Benutze nur die unten aufgeführten Geräte, jedes mit genau seiner entity-ID. Antworte nur mit einer JSON-Spezifikation wie dieser:",
+  "ai.prompt": "Entwirf einen Bildschirm für das LumiLang-Design „{name}“ ({w}×{h} px). Er soll zeigen: {what}. Benutze nur die unten aufgeführten Geräte, jedes mit genau seiner entity-ID. Give each tile a short \"name\" (1 to 3 words). A good name tells this tile from every other tile on the page (several devices of one kind: add the word that sets them apart, such as the room), says what the value is, and repeats neither the page title nor the device's name. Never a state (\"On\"), and no unit, room or state the devices do not carry. Antworte nur mit einer JSON-Spezifikation wie dieser:",
   "layout.focus_kept": "Eine Kachel pro Bildschirm (nicht mehr angeboten)",
   "setup.swipe_hint": "Die Vorschau des Panels: wische oder nutze die Pfeiltasten, um seine anderen Bildschirme zu sehen",
   "setup.screen_of": "Bildschirm {n} von {of} · {page}",

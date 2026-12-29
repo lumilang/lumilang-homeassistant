@@ -1823,4 +1823,19 @@ describe("a name is changed where it stands (HA-213)", () => {
     fireEvent.click(tiles()[1]);
     await waitFor(() => expect(offered()).toHaveLength(0));
   }, 30000);
+
+  it("a name the AI gave a tile is a tile name the person renames with the same field", async () => {
+    const { readDraft } = await import("../src/editor/AiSheet");
+    const answer = JSON.stringify({ pages: [{ title: "Kitchen", tiles: [{ entity: "light.kitchen_ceiling", name: "Ceiling" }, { entity: "sensor.printer_nozzle", name: "Nozzle" }] }] });
+    const drafted = readDraft(answer, printer.states, [{ entity: "light.kitchen_ceiling", name: "Ceiling" }, { entity: "sensor.printer_nozzle", name: "Workshop printer Nozzle temperature" }]).pages!;
+    expect(drafted[0].tiles.map((t) => t.name)).toEqual(["Ceiling", "Nozzle"]);
+    render(<Harness api={nativeApi({ designs: [{ ...titled, pages: drafted }] })} hass={printer} start="/design/k1" />);
+    await drawn(2);
+    await select(1);
+    fireEvent.keyDown(tiles()[1], { key: "F2" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
+    expect((document.querySelector(".inline-name") as HTMLInputElement).value).toBe("Nozzle");
+    typeIn("Hot end", "Enter");
+    await waitFor(() => expect(field().value).toBe("Hot end"));
+  }, 30000);
 });
