@@ -61,14 +61,11 @@ no keepalive). Dropping the copy removed its licence notice with it.
 
 ## Open findings
 
-The `hacs` job in `.github/workflows/validate.yml` is blocking and ignores exactly the checks below; drop each from its
-`ignore` when its cause goes. The `hassfest` job is blocking and a required check of `main` (2026-10-11); `hacs` becomes
-one once this change is on `main`.
+The `hacs` job in `.github/workflows/validate.yml` is blocking and ignores nothing (HA-168): the catalog's review runs the same
+action and takes no ignored check. The `hassfest` job is blocking and a required check of `main` (2026-10-11).
 
-HACS (`hacs/action`, category integration):
-
-- `topics`: set in the repository's settings; ignored until a run shows HACS accepts them.
-- `brands`: no `custom_components/lumilang/brand/icon.png` and the domain is not in the brands repository. Needs a real icon.
+None open for HACS (`hacs/action`, category integration): brand images come from `custom_components/lumilang/brand/`
+(Home Assistant 2026.3 and newer, and the catalog's brands check) and the repository's topics are set.
 
 Decisions this release waits on (#247):
 
