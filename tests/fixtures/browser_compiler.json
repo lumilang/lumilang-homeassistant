@@ -490,6 +490,21 @@
     "friendly_name": "Mower",
     "supported_features": 7
    }
+  },
+  {
+   "entity_id": "camera.front_door",
+   "state": "idle",
+   "attributes": {
+    "friendly_name": "Front door",
+    "entity_picture": "/api/camera_proxy/camera.front_door"
+   }
+  },
+  {
+   "entity_id": "camera.yard",
+   "state": "unavailable",
+   "attributes": {
+    "friendly_name": "Yard"
+   }
   }
  ],
  "designs": {
@@ -3296,6 +3311,40 @@
      ]
     }
    ]
+  },
+  "camera_tiles": {
+   "name": "Cameras",
+   "title": "Cameras",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "Cameras",
+     "tiles": [
+      {
+       "entity": "camera.front_door"
+      },
+      {
+       "entity": "camera.front_door",
+       "size": "2x1"
+      },
+      {
+       "entity": "camera.front_door",
+       "size": "1x1"
+      },
+      {
+       "entity": "camera.yard"
+      },
+      {
+       "entity": "camera.yard",
+       "size": "1x1"
+      },
+      {
+       "entity": "camera.gone",
+       "size": "2x1"
+      }
+     ]
+    }
+   ]
   }
  },
  "glasses": {
@@ -3418,6 +3467,9 @@
   "history_charts_glass": [
    "dark",
    "light"
+  ],
+  "camera_tiles": [
+   "dark"
   ]
  },
  "scripts": {
