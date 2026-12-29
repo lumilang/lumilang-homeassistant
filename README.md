@@ -117,10 +117,10 @@ A tap on a panel acts at once: there is no list of allowed devices. What opens t
 ## What goes to the internet
 
 Nothing, until you choose it. With no account linked and no address set, the integration dials no LumiLang server;
-panels talk to Home Assistant, or to the broker you picked, on your home network. These are the only ways out, each one yours to switch on:
+panels talk to Home Assistant, or to the broker you picked, on your home network. These are the ways out, each one yours to switch on:
 - *Link a LumiLang account* (optional) contacts the account service at `https://lumilang.ai` once you submit its form,
-  and then uses that account for the store and for sharing.
-- A store address or an assistant-link address you type is dialled; left empty, the integration keeps its built-in
+  and then uses that account for the store, for sharing, for the assistant link and for recognising a board.
+- A store address, an assistant-link address, an AI-connection address (MCP) or an Identify address (YAML) that you type is dialled; left empty, the integration keeps its built-in
   list of designs and makes no connection. The assistant link is described in [docs/ai.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md).
 - Your own AI agent, if you add one, is the Home Assistant conversation agent you already chose, with its own terms.
 - Installing a board uses the page [lumilang.ai/install](https://lumilang.ai/install/) in your browser; the panel's
