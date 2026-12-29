@@ -21,6 +21,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - Glass shows far fainter rings around its glows: a panel that draws fills gets soft, dithered light instead of small images scaled up (HA-159).
 
 ### Fixed
+- An AI-drawn dashboard card now works on every Home Assistant the integration runs on: before 2026.9.0, AI Task takes no `context` and every card draw ended in "did not turn out well". The call passes it only where the installed function takes it.
+- When the AI's provider refuses, is over its limits or cannot be reached, the card editor says one plain sentence with a next step, in German or English, instead of the provider's own error text; that text goes to the log, without any key or token.
 - The store drew every design on your first panel's board, so colour designs came out black and white on a home with e-paper. Each is now drawn on a board it was made for.
 - The store's *Board* filter found nothing: it asked for a board's name where the store knows its size.
 - Two drawings in one design that used the same name for different devices showed and switched the wrong one; such a
