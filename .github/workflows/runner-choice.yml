@@ -6,6 +6,10 @@ on:
   pull_request:
   merge_group:  # the required checks report in the merge queue
 permissions: {contents: read}
+# A newer push to a pull request cancels its older runs; main, merge queue, schedule and dispatch runs each get their own group and are never cancelled.
+concurrency:
+  group: runner-choice-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   runner-choice:
     uses: lumilang/.github/.github/workflows/runner-choice.yml@b255d9260d85d1af1fe207400bd811e76e019f3f # v1.2.0
