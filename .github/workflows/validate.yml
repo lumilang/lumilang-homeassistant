@@ -21,8 +21,8 @@ jobs:
       # The action has no release tags; this is master's commit of 2026-10-08.
       - uses: home-assistant/actions/hassfest@06749dd8c0b54f350bc69c8752456cee498808a3
   # HACS's repository checks; the action's image is ghcr.io/hacs/action:main, so the checks move without this file.
-  # Blocking. `ignore` holds exactly the checks this repository cannot pass yet (docs/DEPENDENCIES.md "Open findings"):
-  # brands (a real icon in home-assistant/brands) and topics (checked against the repository's settings).
+  # Blocking, and with no `ignore`: the Marketplace catalog (hacs/default) takes a repository only when this action passes
+  # without one (HA-168). Brand images are read from custom_components/lumilang/brand; topics from the repository's settings.
   hacs:
     runs-on: *runner
     timeout-minutes: 10
@@ -39,7 +39,6 @@ jobs:
         with: &hacs-with
           category: integration
           comment: "false"
-          ignore: "brands topics"
       - if: steps.first.outcome == 'failure'
         run: sleep 60
       - if: steps.first.outcome == 'failure'
