@@ -140,6 +140,24 @@ async def test_the_lock_follows_the_device_and_asks_nothing_of_the_answer(printe
     assert "home_works" not in tile_of(_built(printer, "home"))["bindings"]  # a device not shared tells nothing
 
 
+async def test_a_screen_drawn_while_the_printer_is_idle_still_locks_when_a_print_starts(printer):
+    printer.states.async_set("sensor.printer_status", "idle", {"friendly_name": "Printer status"})  # no `options`
+    assert "home_works" in tile_of(_built(printer, "home"))["bindings"]
+
+
+async def test_a_key_drawn_away_for_good_is_left_alone(printer):
+    keys, controls = _keys("home")
+    keys[0]["hidden"] = True
+    given = answer(inputs={}, controls=controls, children=keys)
+    kids = tile_of(draft.build(printer, given, allowed(printer), DLC))["node"]["children"]
+    assert [k.get("hidden") for k in kids if k.get("id") == "home"] == [True]
+
+
+def test_a_title_keeps_a_word_that_ends_at_the_limit():
+    word = "x" * (draft.TITLE_MOST - 5)
+    assert draft.title_of({"title": f"{word} four more"}) == f"{word} four"
+
+
 async def test_a_button_of_no_device_is_not_locked(home):  # noqa: F811
     home.states.async_set("button.lone", "unknown", {"friendly_name": "Lone"})
     async_expose_entity(home, "conversation", "button.lone", True)
@@ -156,7 +174,7 @@ async def test_a_text_that_holds_a_template_is_refused_and_a_plain_bar_is_not(ho
     for text in ("{{ states('sensor.x') }}", "{% if a %}x{% endif %}", "now states('light.sofa')", "{level | round} %"):
         with pytest.raises(draft.Faults, match="holds a template"):
             draft.build(home, answer(children=[{**LABEL, "text": text}, KEY]), allowed(home), DLC)
-    for text in ("Mon | Tue", "{level>5||level<1?'a':'b'}"):
+    for text in ("Mon | Tue", "{level>5||level<1?'a':'b'}", "United states (US) map"):
         draft.build(home, answer(children=[{**LABEL, "text": text}, KEY]), allowed(home), DLC)
 
 
