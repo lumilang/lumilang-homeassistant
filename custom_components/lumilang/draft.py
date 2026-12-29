@@ -1013,15 +1013,18 @@ def _working(hass: HomeAssistant, entity: str, allowed: set[str]) -> str | None:
         if e == entity or e not in allowed or state is None:
             continue
         options = [str(o).lower() for o in state.attributes.get("options") or ()]
+        # "running" is a machine's work only where it also rests (a state besides the working ones): a server or a
+        # pump whose normal state is "running" would otherwise have its keys locked for good.
+        words = WORKING if {*options} - WORKING or state.state.lower() not in WORKING else WORKING - {"running"}
         if state.domain == "binary_sensor" and state.attributes.get("device_class") in ("running", "moving"):
             tests.append(f"is_state('{e}', 'on')")
         elif state.domain in ("sensor", "vacuum") and (
-            state.state.lower() in WORKING
-            or WORKING & {*options}
+            state.state.lower() in words
+            or words & {*options}
             or state.domain == "vacuum"
             or STATUS.search(f"{e} {state.name}")  # a status sensor of an idle machine: it may work when drawn later
         ):
-            tests.append(f"states('{e}') | lower in {sorted(WORKING)!r}")
+            tests.append(f"states('{e}') | lower in {sorted(words)!r}")
     return " or ".join(tests) or None
 
 
