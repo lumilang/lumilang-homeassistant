@@ -36,6 +36,7 @@ from . import assistant_document, draft_look, icons, pictures
 from .const import DOMAIN
 from .designs import DESIGNS, pages_of, renamed
 from .display import Display
+from .instructions import without_stamp
 from .lumilang import LumiLangError, count_nodes, emit_verbs, state_keys
 from .spec import SPEC_SCHEMA, Grid, SpecError
 
@@ -312,7 +313,7 @@ def _data(tag: str, value: Any) -> str:
 
 def glass_room(glass: dict[str, Any]) -> dict[str, Any]:
     """What a page's drawing has of the glass: the area inside the panel's own edge and dots band, in px and mm, and
-    what 7, 9, 10 and 2 mm are in px there. The same Grid as the panel lays its screens out with."""
+    what 6.5, 9 and 10 mm are in px there. The same Grid as the panel lays its screens out with."""
     display = Display(glass["w"], glass["h"], glass["dpi"], glass.get("shape", "rect"))
     grid = Grid.for_display(display, "none").focused()
     mm_w, mm_h = grid.width(grid.columns), grid.room_mm
@@ -320,7 +321,7 @@ def glass_room(glass: dict[str, Any]) -> dict[str, Any]:
     area = lambda mm: math.floor(mm * glass["dpi"] / 25.4 + 1e-6)  # noqa: E731  the room never a pixel over
     return {
         "w": area(mm_w), "h": area(mm_h), "mm_w": round(mm_w, 1), "mm_h": round(mm_h, 1), "dpi": glass["dpi"],
-        "round": glass.get("shape") == "round", "touch": {mm: px(mm) for mm in (7, 9, 10, 2)},
+        "round": glass.get("shape") == "round", "touch": {mm: px(mm) for mm in (6.5, 9, 10)},
     }  # fmt: skip
 
 
@@ -335,8 +336,8 @@ def _glass_text(glass: dict[str, Any], language: str) -> str:
     return (
         f"The drawing area is {room['w']} x {room['h']} px ({room['mm_w']} x {room['mm_h']} mm) at {room['dpi']} dpi "
         f"(1 mm = {room['dpi'] / 25.4:.1f} px). `root` is that area: x runs 0 to {room['w'] - 1}, y 0 to "
-        f"{room['h'] - 1}, and the drawing fills it.{shape} Touch: 7 mm = {t[7]} px, 9 mm = {t[9]} px, "
-        f"10 mm = {t[10]} px, 2 mm = {t[2]} px. Words on it are in the language `{language}`."
+        f"{room['h'] - 1}, and the drawing fills it.{shape} Touch: 6.5 mm = {t[6.5]} px, 9 mm = {t[9]} px, "
+        f"10 mm = {t[10]} px. Words on it are in the language `{language}`."
     )
 
 
@@ -609,7 +610,7 @@ class Reads(NamedTuple):
 
     shut: frozenset[str]  # a blind's position: filled as it closes
     steps: dict[str, float]  # an input a slider moves, and by what: a finger leaves it between two steps
-    slider: int = SLIDER_PX  # a slider's height: 7 mm of the glass a page is drawn for
+    slider: int = SLIDER_PX  # a slider's height: 6.5 mm of the glass a page is drawn for
     faces: bool = False  # a page keeps the large faces, which the panel draws; a card turns them into the title's
 
 
@@ -1014,7 +1015,7 @@ def build(
         gap = root.get("gap") if isinstance(root.get("gap"), int) else 8
         reads = Reads(shut, _steps(root))
         if glass:
-            reads = reads._replace(slider=glass_room(glass)["touch"][7], faces=True)
+            reads = reads._replace(slider=glass_room(glass)["touch"][6.5], faces=True)
             root = _locked(hass, root, answer, allowed, bindings)
         root = _drawn({**root, "width": "fill", "height": "fill"}, reads)
         for kid in root.get("children") or [] if root["type"] == "row" else []:
@@ -1440,7 +1441,7 @@ async def async_make(
     glass = msg.get("glass")  # a page of that panel's glass; without it, a dashboard card
     name = "draft_page_guide.md" if glass else "draft_guide.md"
     guide = await hass.async_add_executor_job(Path(__file__).with_name(name).read_text, "utf-8")
-    guide = guide.replace("SYMBOLS", " ".join(sorted(icons.MDI_SUBSET)))
+    guide = without_stamp(guide).replace("{{ICONS}}", " ".join(sorted(icons.MDI_SUBSET)))
     known = agents(hass)
     agent = msg.get("agent") or known["preferred"]
     if agent not in [a["id"] for a in known["agents"]]:

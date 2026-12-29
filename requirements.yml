@@ -1185,6 +1185,14 @@ requirements:
     depends_on: [HA-117, HA-174]
     text: requirements/HA-257.md
 
+  - id: HA-270
+    title: "What the AI is told is one generated text shared with the website and the MCP server, one touch floor, the safety line in every text"
+    status: next
+    kind: constraint
+    projects: [ha, lumilang]
+    depends_on: [HA-257]
+    text: requirements/HA-270.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next

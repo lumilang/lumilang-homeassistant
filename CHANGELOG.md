@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ## Unreleased
 
 ### Changed
+- The AI that draws a screen for you, in the editor, on a dashboard card or through Assist, is now told the same things as the AI on the website and the one a person connects over MCP: one touch size (6.5 mm), a free look with no house style, and a line that an answer never adds unlocking, disarming or opening a garage, a door or a cover on its own. A key is now 6.5 mm high on your panel's glass, not 7 mm (HA-270).
 - *Change with AI* on a page draws for your panel's own size (inside its edge and dots), uses the large faces and 7 mm keys of that panel, keeps the look to your wish, and locks a key that moves a printer or similar while it works (HA-257).
 
 ### Added

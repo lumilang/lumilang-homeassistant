@@ -1,0 +1,57 @@
+"""What the AI is told here is generated (lumilang/private-mcp `instructions/`): the three texts are whole and stamped, one core, the request quotes the
+numbers the text names, and the safety line is in every one."""
+
+from pathlib import Path
+
+from custom_components.lumilang import draft, icons
+from custom_components.lumilang.instructions import read_guide, stamp_of, text_hash, without_stamp
+
+HERE = Path(__file__).parent.parent / "custom_components" / "lumilang"
+TEXTS = {"ha-page": "draft_page_guide.md", "ha-card": "draft_guide.md", "ha-assist": "assist_guide.md"}
+SAFETY = "never by itself adds unlocking, disarming, or opening a garage door, a door or a cover"
+
+
+def test_each_text_is_stamped_with_its_surface_and_the_hash_of_what_follows():
+    stamps = {}
+    for surface, name in TEXTS.items():
+        text = (HERE / name).read_text("utf-8")
+        found = stamp_of(text)
+        assert found is not None, name
+        version, said, core, digest = found
+        assert said == surface and digest == text_hash(text), name
+        stamps[surface] = (version, core)
+    assert len({v for v, _ in stamps.values()}) == 1 and len({c for _, c in stamps.values()}) == 1  # one version, one core
+
+
+def test_the_stamp_is_not_sent_and_the_icon_list_is_filled():
+    for name in ("draft_page_guide.md", "draft_guide.md"):
+        sent = without_stamp((HERE / name).read_text("utf-8")).replace("{{ICONS}}", " ".join(sorted(icons.MDI_SUBSET)))
+        assert "lumilang-instructions" not in sent and "{{" not in sent and "SYMBOLS" not in sent, name
+    assert "lumilang-instructions" not in read_guide("assist_guide.md")
+
+
+def test_the_safety_line_is_in_every_text_and_a_page_says_what_the_integration_does_about_it():
+    for name in TEXTS.values():
+        assert SAFETY in (HERE / name).read_text("utf-8"), name
+    page = (HERE / "draft_page_guide.md").read_text("utf-8")
+    assert "unlocks a lock, disarms an alarm or opens a door, gate or garage, whatever the wish says" in page
+    assert "lock, unlock" not in page and "lock unlock" not in page  # a verb the code would remove is not taught
+
+
+def test_one_touch_floor_the_request_gives_the_numbers_the_page_names():
+    page = (HERE / "draft_page_guide.md").read_text("utf-8")
+    assert "what 6.5, 9 and 10 mm are in px" in page
+    room = draft.glass_room({"w": 800, "h": 480, "dpi": 133})
+    assert set(room["touch"]) == {6.5, 9, 10}
+    text = draft._glass_text({"w": 800, "h": 480, "dpi": 133}, "en")
+    assert f"6.5 mm = {room['touch'][6.5]} px" in text and "2 mm" not in text
+    for name in TEXTS.values():
+        assert "7 mm" not in (HERE / name).read_text("utf-8"), name
+
+
+def test_a_card_uses_pixels_and_a_page_mm_and_the_faces_are_the_one_table():
+    page, card = (HERE / "draft_page_guide.md").read_text("utf-8"), (HERE / "draft_guide.md").read_text("utf-8")
+    assert "42 px" in card and "42 px" not in page
+    for text in (page, card):
+        assert text.count("Faces (line height px; px per character)") == 1
+        assert "about 7 px wide" not in text and "no house style" in text

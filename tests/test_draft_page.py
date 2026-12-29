@@ -23,16 +23,16 @@ HERE = Path(draft.__file__).parent
 def test_the_room_is_the_one_the_panel_lays_a_page_out_in():
     room = draft.glass_room(DLC)
     assert (room["w"], room["h"], room["mm_w"], room["mm_h"]) == (447, 278, 68.9, 42.9)  # edge and dots' band kept
-    assert room["touch"] == {7: 46, 9: 59, 10: 65, 2: 13}  # a touch size is never a pixel short
+    assert room["touch"] == {6.5: 43, 9: 59, 10: 65}  # a touch size is never a pixel short
     wide = draft.glass_room(TAB)
-    assert (wide["w"], wide["h"], wide["touch"][7]) == (773, 443, 37)  # 7 mm of another density
+    assert (wide["w"], wide["h"], wide["touch"][6.5]) == (773, 443, 35)  # 6.5 mm of another density
     cut = draft.glass_room(ROUND)
     assert cut["round"] and cut["w"] == cut["h"] < 466 * 0.71  # the square inside the circle
 
 
 async def test_the_request_names_the_room_in_px_and_mm_for_that_panel(home):  # noqa: F811
     text = draft.prompt("GUIDE", home, "lamp", 400, "de", glass=TAB)
-    assert "773 x 443 px (147.8 x 84.8 mm) at 133 dpi" in text and "7 mm = 37 px" in text and "`de`" in text
+    assert "773 x 443 px (147.8 x 84.8 mm) at 133 dpi" in text and "6.5 mm = 35 px" in text and "`de`" in text
     assert "The card is" not in text
     assert "The card is 400 px wide" in draft.prompt("GUIDE", home, "lamp", 400, "de")  # a card says what it said
 
@@ -45,11 +45,12 @@ async def test_a_page_is_asked_with_the_page_guide_and_a_card_with_the_card_guid
 
     page, card = await sees(glass=DLC), await sees()
     assert "drawing area is 447 x 278 px" in page and "The card is 400 px wide" in card
-    assert page.startswith("You draw one screen") and card.startswith("You make one card")
+    assert page.startswith("# How to make a screen (style)") and card.startswith("# How to make a screen (style)")
+    assert "Here: a page, the whole glass of one panel" in page and "Here: a card on a Home Assistant dashboard" in card
 
 
 def test_the_page_guide_leaves_the_look_to_the_wish_and_the_locks_to_the_code():
-    guide = (HERE / "draft_page_guide.md").read_text()
+    guide = (HERE / "draft_page_guide.md").read_text()  # generated: lumilang/private-mcp instructions/
     assert '"border-radius":12' not in guide and "surface-1` card with one" not in guide  # no recipe to copy
     assert 'hidden":"{busy}"' not in guide and "{!busy}" not in guide  # the code locks, the answer need not
     assert "2 to 4 words" in guide and "camera" not in guide  # a drawing has no camera input here
@@ -64,12 +65,12 @@ async def test_a_page_keeps_the_faces_the_panel_draws_and_a_card_does_not(home):
     assert face(draft.build(home, given, allowed(home))) == "title"
 
 
-async def test_a_slider_is_7_mm_high_on_the_glass_it_is_drawn_for(home):  # noqa: F811
+async def test_a_slider_is_6_5_mm_high_on_the_glass_it_is_drawn_for(home):  # noqa: F811
     slider = {"type": "slider", "id": "s", "bind": {"$": "level", "min": 0, "max": 100}, "on": {"change": "go"}}
     given = answer(children=[LABEL, slider], controls={"go": {"entity": "light.sofa", "do": "set_brightness"}})
     height = lambda spec: tile_of(spec)["node"]["children"][1]["height"]  # noqa: E731
-    assert height(draft.build(home, given, allowed(home), TAB)) == 37
-    assert height(draft.build(home, given, allowed(home), DLC)) == 46
+    assert height(draft.build(home, given, allowed(home), TAB)) == 35
+    assert height(draft.build(home, given, allowed(home), DLC)) == 43
     assert height(draft.build(home, given, allowed(home))) == draft.SLIDER_PX
 
 
