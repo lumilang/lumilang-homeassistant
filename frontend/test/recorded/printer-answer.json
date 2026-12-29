@@ -1,0 +1,40 @@
+{
+  "note": "Recorded 2026-12-29: LumiLang 0.4.4 asked Anthropic claude-haiku-5-5 through Home Assistant 2026.12.4 (agent with the Assist API only) for a screen for the wish below. `answer` is its reply as received; `devices` are the devices shared with the assistant then, with made-up states.",
+  "wish": "I have a 3d printer, build a screen for it",
+  "answer": "{\"pages\": [{\"title\": \"I have a 3d printer\", \"tiles\": [{\"entity\": \"K2Pro-8588 Nozzle temperature\", \"size\": \"1x1\"}, {\"entity\": \"K2Pro-8588 Bed temperature\", \"size\": \"1x1\"}, {\"entity\": \"K2Pro-8588 Chamber temperature\", \"size\": \"1x1\"}, {\"entity\": \"K2Pro-8588 Part cooling fan\", \"size\": \"1x1\"}, {\"entity\": \"K2Pro-8588 Chamber light\", \"size\": \"1x1\"}]}]}",
+  "devices": [
+    {
+      "entity": "sensor.k2pro_8588_nozzle_temperature",
+      "name": "K2Pro-8588 Nozzle temperature",
+      "unit": "°C",
+      "state": "215.0"
+    },
+    {
+      "entity": "sensor.k2pro_8588_bed_temperature",
+      "name": "K2Pro-8588 Bed temperature",
+      "unit": "°C",
+      "state": "60.0"
+    },
+    {
+      "entity": "sensor.k2pro_8588_chamber_temperature",
+      "name": "K2Pro-8588 Chamber temperature",
+      "unit": "°C",
+      "state": "38.0"
+    },
+    {
+      "entity": "switch.k2pro_8588_chamber_light",
+      "name": "K2Pro-8588 Chamber light",
+      "state": "on"
+    },
+    {
+      "entity": "fan.k2pro_8588_part_cooling_fan",
+      "name": "K2Pro-8588 Part cooling fan",
+      "state": "off"
+    },
+    {
+      "entity": "light.kitchen_light",
+      "name": "Home lights Kitchen light",
+      "state": "off"
+    }
+  ]
+}
