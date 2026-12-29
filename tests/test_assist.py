@@ -371,3 +371,36 @@ async def test_try_it_on_e_paper_wears_the_light_theme(hass, mqtt_mock, panel_en
     assert (await call(client, type=f"{T}/try", entry_id=entry["id"]))["success"]
     theme = json.loads((await leaves_of(client, 3))["dn/lumilang/theme"])
     assert theme["mode"] == "light"
+
+
+async def test_try_it_does_not_call_the_edited_designs_own_actions_dead(hass, mqtt_mock, panel_entry, hass_ws_client):
+    """R101: an edit of a design keeps the design's own actions (they go with it when it is kept): the status beside the
+    glass does not list them as controls that do nothing, and a tap says why it does nothing in the preview."""
+    document = {
+        "lumilang": 1,
+        "id": "own",
+        "root": {
+            "type": "col",
+            "children": [
+                {"type": "button", "id": "a", "text": "Unlock", "on": {"tap": "t1.unlock"}},
+                {"type": "button", "id": "b", "text": "Made up", "on": {"tap": "made_up"}},
+            ],
+        },
+    }
+    held = {"bindings": {}, "state": {}, "actions": {"t1.unlock": {"action": "lock.unlock"}}}
+
+    async def given(*_args, **_kwargs):
+        return held
+
+    entry = await hass.data[HISTORY].async_add("link1abc", document, [], [], None, "480x320")
+    client = await hass_ws_client(hass)
+    with patch("custom_components.lumilang.assist.screen_read.source", new=given):
+        assert (await call(client, type=f"{T}/try", entry_id=entry["id"], session="s1"))["success"]
+        _, status = await leaves_and_status(client)
+        assert [c["verb"] for c in status["controls"]] == ["made_up"] and status["kept"] == ["t1.unlock"]
+        payload = json.dumps({"v": "t1.unlock"})
+        reply = await call(
+            client, type=f"{DOMAIN}/designs/try_emit", session="s1", leaf="up/lumilang/emit", payload=payload
+        )
+        assert reply["success"]
+        assert "kept" in (await next_note(client, "dead"))["why"]

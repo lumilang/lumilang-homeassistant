@@ -13,6 +13,7 @@ from .values import keys_in
 ROWS = 3
 MOST = 255
 _HOLDER = re.compile(r"\{(?:\\.|[^{}\\])*\}")
+_DIGITS = {"drum": ("shows",), "figure": ("v",)}  # nodes that show a number in a field other than `text`
 _UNITS = (("°F", 70), ("°", 21.5), ("%", 60))
 
 
@@ -64,6 +65,7 @@ def samples(document: dict[str, Any]) -> dict[str, Any]:
     united: dict[str, Any] = {}
     flags: set[str] = set()
     shown: dict[str, Any] = {}
+    digits: set[str] = set()
 
     for prefix, tree, params in _instances(document):
 
@@ -73,7 +75,13 @@ def samples(document: dict[str, Any]) -> dict[str, Any]:
                     return None
                 return _scoped(prefix, name)
 
-            text = node.get("text")
+            for field in _DIGITS.get(node.get("type"), ()):  # a drum's or a figure's number
+                digit = node.get(field)
+                for name in keys_in(digit) if isinstance(digit, str) else ():
+                    if key := key_of(name):
+                        shown.setdefault(key, None)
+                        digits.add(key)
+            text = node.get("text") if isinstance(node.get("text"), str) else node.get("note")  # a tile's note too
             for holder in _HOLDER.finditer(text) if isinstance(text, str) else ():
                 after = text[holder.end() :].lstrip()
                 for name in keys_in(holder[0]):
@@ -132,6 +140,8 @@ def samples(document: dict[str, Any]) -> dict[str, Any]:
             out[key] = united[key]
         elif key in flags:
             out[key] = 1
+        elif key in digits:
+            out[key] = 20
         else:
             out[key] = 20 if key in numeric else _words(key)
     return out

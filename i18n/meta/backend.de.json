@@ -2811,5 +2811,77 @@
     "sha": "532d77765bc3",
     "review": "machine",
     "by": "claude"
+  },
+  "exceptions.connect_pasted_big.message": {
+    "sha": "584f37ea6bc5",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "exceptions.connect_too_big.message": {
+    "sha": "0cadcbc5ecb2",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "exceptions.connect_not_json.message": {
+    "sha": "8e763cf2258c",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "exceptions.connect_no_design.message": {
+    "sha": "41c950d33a27",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "exceptions.connect_store_design.message": {
+    "sha": "2d7e4879c0cb",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "exceptions.connect_no_panel.message": {
+    "sha": "4ea1cf47c3d3",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "exceptions.connect_name_taken.message": {
+    "sha": "73605e2c18d3",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "exceptions.connect_bad_document.message": {
+    "sha": "7f464f8710cc",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "exceptions.connect_bad_needs.message": {
+    "sha": "425233729062",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "exceptions.connect_bad_mapping.message": {
+    "sha": "158e2ab6b5f6",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "issues.design_too_large.title": {
+    "sha": "2cdc7b51e962",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "issues.design_too_large.description": {
+    "sha": "221303faf992",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
   }
 }
