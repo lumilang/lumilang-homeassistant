@@ -627,6 +627,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const undo = () => step(hist.current.undo(cur.current!));
   const redo = () => step(hist.current.redo(cur.current!));
   const selPlace = sel != null ? fromFlat(design, sel) : null;
+  const [renameNow, setRenameNow] = useState<{ index: number; n: number } | null>(null); // the phone's Rename key (HA-213)
   const [offer, setOffer] = useState<number | null>(null); // the tile just added: its name is offered for a change (HA-213)
   const select = (index: number | null, focus = false) => {
     setSel(index);
@@ -1123,6 +1124,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             onPageTitle={(title) => edit((d) => ops.renamePage(d, page, title))}
             pageTitle={design.pages[page]?.title ?? ""}
             offer={offer}
+            renameNow={renameNow}
             onTileKey={onTileKey}
             onCell={(at, anchor, cell) => setPick({ anchor, at: { page, i: at, cell: free ? cell : undefined } })}
             onMore={(anchor) => setPick({ anchor, at: { page, i: design.pages[page]?.tiles.length ?? 0 } })}
@@ -1131,8 +1133,9 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             edgeLit={edgeLit}
           />
           {narrow && selTile && mode === "edit" && (
-            <div style={{ textAlign: "center", paddingBottom: 6 }}>
-              <button class="btn out" onClick={() => setMtab("tile")}><Icon name="pencil" />{t("editor.edit_tile", { name: nameOf(selTile) })}</button>
+            <div class="selkeys" style={{ display: "flex", justifyContent: "center", gap: 8, paddingBottom: 6 }}>
+              <button class="btn out" aria-label={t("editor.rename_tile", { name: nameOf(selTile) })} onClick={() => setRenameNow((r) => ({ index: sel!, n: (r?.n ?? 0) + 1 }))}><Icon name="pencil" />{t("editor.rename_offer")}</button>
+              <button class="btn out" aria-label={t("editor.edit_tile", { name: nameOf(selTile) })} onClick={() => setMtab("tile")}>{t("editor.edit_short")}</button>
             </div>
           )}
           <div class="under">

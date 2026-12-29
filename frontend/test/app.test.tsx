@@ -1690,11 +1690,11 @@ describe("a name is changed where it stands (HA-213)", () => {
     fireEvent.keyDown(input, { key });
   };
 
-  it("a second tap on the selected tile edits its name there: Enter keeps it, and the side panel shows it", async () => {
+  it("F2 on the selected tile edits its name there: Enter keeps it, and the side panel shows it", async () => {
     await open();
     await select(0);
     expect(document.querySelector(".inline-name")).toBeNull();
-    fireEvent.click(tiles()[0]);
+    fireEvent.keyDown(tiles()[0], { key: "F2" });
     await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
     typeIn("Ceiling light", "Enter");
     await waitFor(() => expect(field().value).toBe("Ceiling light"));
@@ -1704,7 +1704,7 @@ describe("a name is changed where it stands (HA-213)", () => {
   it("Escape throws the edit away, and an empty field goes back to the generated name", async () => {
     await open();
     await select(0);
-    fireEvent.click(tiles()[0]);
+    fireEvent.keyDown(tiles()[0], { key: "F2" });
     await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
     typeIn("Nope", "Escape");
     await waitFor(() => expect(document.querySelector(".inline-name")).toBeNull());
@@ -1730,7 +1730,7 @@ describe("a name is changed where it stands (HA-213)", () => {
   it("keeping the generated name unchanged makes no typed name of it", async () => {
     await open();
     await select(1);
-    fireEvent.click(tiles()[1]);
+    fireEvent.keyDown(tiles()[1], { key: "F2" });
     await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
     fireEvent.keyDown(document.querySelector(".inline-name")!, { key: "Enter" });
     await waitFor(() => expect(document.querySelector(".inline-name")).toBeNull());
@@ -1739,11 +1739,18 @@ describe("a name is changed where it stands (HA-213)", () => {
 
   it("the page title has a pencil on the header's band and is edited there", async () => {
     await open();
-    fireEvent.click(document.querySelector(".band-pen")!);
+    fireEvent.keyDown(tiles()[0], { key: "F2" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
+    fireEvent.keyDown(document.querySelector(".inline-name")!, { key: "Escape" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeNull());
+    await waitFor(() => expect(document.querySelector(".band-pen")).toBeTruthy());
+    fireEvent.click(document.querySelector(".band-pen")!); // behind the title's text
     await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
     expect((document.querySelector(".inline-name") as HTMLInputElement).value).toBe("Kitchen");
     typeIn("Hob corner", "Enter");
-    await waitFor(() => expect((document.querySelector("#df-p-title") as HTMLInputElement).value).toBe("Hob corner"));
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeNull());
+    fireEvent.click(document.querySelector(".band-pen")!);
+    await waitFor(() => expect((document.querySelector(".inline-name") as HTMLInputElement)?.value).toBe("Hob corner"));
   }, 30000);
 
   it("the side panel offers the short and the full name, one tap each, where they differ", async () => {
@@ -1767,5 +1774,19 @@ describe("a name is changed where it stands (HA-213)", () => {
     view.unmount();
     await open();
     expect(document.querySelector(".inline-name")).toBeNull();
+  }, 30000);
+
+  it("the selected tile's name is marked as editable where the renderer drew it, and a click on it edits there", async () => {
+    await open();
+    expect(document.querySelector(".name-hit:not(.title)")).toBeNull(); // nothing is marked until a tile is selected
+    await select(0);
+    await waitFor(() => expect(document.querySelector(".name-hit:not(.title)")).toBeTruthy());
+    const mark = document.querySelector(".name-hit:not(.title)") as HTMLElement;
+    expect(mark.querySelector("span")).toBeTruthy(); // the dotted line
+    fireEvent.click(mark);
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
+    const input = document.querySelector(".inline-name") as HTMLInputElement;
+    expect(input.value).toBe("Ceiling"); // the text that stands there, to be changed
+    expect(input.style.width).not.toBe(""); // where the name stands, over the tile
   }, 30000);
 });

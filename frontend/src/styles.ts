@@ -75,7 +75,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .dot.unknown { background: none; box-shadow: inset 0 0 0 2px var(--disabled-text-color); }
 .fld { display: grid; gap: 4px; margin-bottom: 12px; }
 .fld label, .fld .lbl { font-size: 12px; color: var(--secondary-text-color); }
-.fld input:not([type="radio"]):not([type="checkbox"]), .fld select, .inp { height: 40px; border: 1px solid var(--divider-color); border-radius: 6px; background: var(--card-background-color);
+.fld input:not([type="radio"]):not([type="checkbox"]), .fld select, .inp { box-sizing: border-box; min-width: 0; height: 40px; border: 1px solid var(--divider-color); border-radius: 6px; background: var(--card-background-color);
   color: var(--primary-text-color); padding: 0 10px; font: inherit; width: 100%; }
 .fld input:not([type="radio"]):not([type="checkbox"]):focus, .fld select:focus, .inp:focus { border-color: var(--primary-color); outline: none; box-shadow: 0 0 0 1px var(--primary-color); }
 .row { display: flex; align-items: center; gap: 8px; }
@@ -352,7 +352,8 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .dev .ei { width: 40px; height: 40px; }
 .dev .t { min-width: 0; flex: 1; }
 .dev .t div { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dev .t small { color: var(--secondary-text-color); font-size: 12px; }
+.dev .t small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--secondary-text-color); font-size: 12px; }
+.dev .btn { flex: none; }
 .sizes { display: flex; gap: 8px; }
 .sizes.wrap { flex-wrap: wrap; }
 .sizes.wrap button { flex: 1 0 72px; min-height: 44px; }
@@ -431,7 +432,7 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .tile { position: absolute; background: var(--g-card); border: 1px solid var(--g-line); display: flex; flex-direction: column; justify-content: center; overflow: hidden;
   transition: transform .12s ease-out, background-color .12s, left .2s ease-out, top .2s ease-out, width .2s ease-out, height .2s ease-out; }
 /* Over the panel's own glass the outlines jump with it, as its frame does: never between two layouts (HA-1). */
-.tile.hit { transition: transform .12s ease-out, background-color .12s; }
+.tile.hit { transition: transform .12s ease-out, background-color .12s; overflow: visible; } /* its controls stand on its upper edge, half outside (HA-213) */
 .tile .hd { display: flex; align-items: center; min-width: 0; }
 .tile .ic { border-radius: 50%; display: grid; place-items: center; background: var(--g-s2); color: var(--g-muted); flex: none; transition: background-color .18s, color .18s; }
 .tile .ic.on { background: var(--df-t); color: var(--g-bg); }
@@ -464,14 +465,17 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .tile.hit:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .handle { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; cursor: nwse-resize; touch-action: none; z-index: 4; }
 /* The selected tile's remove control: on its top right corner, 32 px to see, 44 px to hit (TOUCH.md). */
-.tile-x { position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 6px; border: none; background: none; cursor: pointer; z-index: 5; }
+.tile-x { position: absolute; top: -24px; right: 0; width: 44px; height: 44px; padding: 6px; border: none; background: none; cursor: pointer; z-index: 5; }
 .name-choices { display: grid; gap: 4px; min-width: 0; }
-.name-choices .btn { max-width: 100%; justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tile-pen { position: absolute; top: 0; right: 44px; min-width: 44px; height: 44px; padding: 6px; border: none; background: none; cursor: pointer; z-index: 5; display: flex; align-items: center; gap: 6px; }
+.name-choices .btn { min-width: 0; max-width: 100%; justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile-pen { position: absolute; top: -24px; right: 44px; min-width: 44px; height: 44px; padding: 6px; border: none; background: none; cursor: pointer; z-index: 5; display: flex; align-items: center; gap: 6px; }
 .tile-pen svg { box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border-radius: 50%; background: var(--primary-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); flex: none; }
 .tile-pen.offer span { padding: 4px 10px; border-radius: 16px; background: var(--primary-color); color: var(--text-primary-color); font-size: 13px; white-space: nowrap; box-shadow: var(--df-shadow); }
-.band-pen { position: absolute; width: 44px; height: 44px; padding: 6px; border: none; background: none; cursor: pointer; z-index: 5; }
-.band-pen svg { box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border-radius: 50%; background: var(--primary-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); }
+.band-pen { position: absolute; z-index: 5; width: 28px; height: 28px; padding: 2px; border: none; background: none; cursor: pointer; z-index: 5; }
+.band-pen svg { box-sizing: border-box; width: 24px; height: 24px; padding: 4px; border-radius: 50%; background: var(--primary-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); }
+.name-hit { position: absolute; z-index: 4; display: flex; align-items: center; padding: 0 4px; border: none; background: none; cursor: text; }
+.name-hit span { display: block; box-sizing: border-box; border-bottom: 2px dotted var(--primary-color); }
+.name-hit:hover span, .name-hit:focus-visible span { background: color-mix(in srgb, var(--primary-color) 18%, transparent); }
 .inline-name { position: absolute; box-sizing: border-box; z-index: 6; padding: 0 10px; font: inherit; font-size: 16px; color: var(--primary-text-color); background: var(--card-background-color); border: 2px solid var(--primary-color); border-radius: 8px; box-shadow: var(--df-shadow); }
 .tile-x svg { box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border-radius: 50%; background: var(--error-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); }
 .cell { position: absolute; border: 0; background: none; padding: 0; cursor: pointer; display: grid; place-items: center; color: var(--g-muted); }

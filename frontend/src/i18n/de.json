@@ -355,6 +355,7 @@
   "inspector.too_tall": "Braucht {rows} Zeilen; dieses Panel zeigt {fit}",
   "editor.moved_up": "Von weiter hinten vorgezogen, um eine Lücke zu füllen; das spart eine Seite",
   "inspector.name": "Name",
+  "editor.edit_short": "Bearbeiten",
   "inspector.name_full": "Voller Name",
   "inspector.name_short": "Kurzname",
   "inspector.name_choose": "Namen zur Auswahl",

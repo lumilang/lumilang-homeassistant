@@ -144,6 +144,7 @@ const twoLines = (rows: number, dpi: number, name = "", widthMm = Infinity) => {
 /** spec.py `_name_lines`: the lines the component of a node gives its name: the `max-lines` of its `name` label, or the
  * `lines` it was asked for where that is a parameter (a reading's name is one line, beside its big value). */
 function nameLines(node: Obj): number {
+  if (node.type === "reading" || node.type === "reading_toned") return 1; // spec.py READING_TYPES: its second line is the short name's room
   const comp = get(COMPONENTS, node.type) ?? {};
   const found: Json[] = [];
   const walk = (n: Json): void => {

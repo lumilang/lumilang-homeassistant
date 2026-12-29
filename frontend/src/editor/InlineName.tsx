@@ -25,7 +25,7 @@ export function typedName(text: string, generated: string): string | undefined {
 export function InlineName(p: InlineNameProps) {
   const field = useRef<HTMLInputElement>(null);
   const over = useRef(false);
-  useEffect(() => { field.current?.focus(); field.current?.select(); }, []);
+  useEffect(() => { field.current?.focus({ preventScroll: true }); field.current?.select(); }, []);
   const finish = (v: string | null) => { if (over.current) return; over.current = true; p.onDone(v); };
   return (
     <input ref={field} class="inline-name" value={p.value} placeholder={p.placeholder} aria-label={p.label} enterkeyhint="done" maxLength={80}

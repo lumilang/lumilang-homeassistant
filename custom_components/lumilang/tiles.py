@@ -579,10 +579,13 @@ def _chip(icon: Any = None, toned: bool = True, opens: bool = False) -> dict[str
     }
 
 
-def _texts(state: bool = True, top: Any = None, bottom: Any = None, reading: bool = False) -> dict[str, Any]:
+def _texts(
+    state: bool = True, top: Any = None, bottom: Any = None, reading: bool = False, wraps: bool = False
+) -> dict[str, Any]:
     """The name over the state; `reading`: the state is a value that leads the tile, one line of `title`."""
-    # A name or a track title takes `lines` (2 where the tile holds them); a reading's name one, beside its big value.
-    lines = 1 if reading else {"param": "lines"}
+    # A name or a track title takes `lines` (2 where the tile holds them); a reading's name one, beside its big value,
+    # unless it `wraps`: a sensor's tile gives a cut name its second line before it ends in an ellipsis  @req HA-211
+    lines = {"param": "lines"} if wraps or not reading else 1
     kids = [
         {
             "type": "label",
@@ -1687,8 +1690,8 @@ COMPONENTS: dict[str, dict[str, Any]] = {
         "root": _featured(_chip(), _keys(_key("pp", "{pp}", "pp"), _key("cancel", "x", "cancel"))),
     },
     # A value that leads the tile: a sensor's, the weather's temperature (its name and sky above), the time.
-    "reading": {"params": _NAMED, "root": _tile(_chip(toned=False), _texts(reading=True))},
-    "reading_toned": {"params": _NAMED, "root": _tile(_chip(), _texts(reading=True))},
+    "reading": {"params": _NAMED, "root": _tile(_chip(toned=False), _texts(reading=True, wraps=True))},
+    "reading_toned": {"params": _NAMED, "root": _tile(_chip(), _texts(reading=True, wraps=True))},
     "weather": {
         "params": _NAMED,
         "root": _tile(_chip(icon="{sky}", toned=False), _texts(top=_TITLE, reading=True)),

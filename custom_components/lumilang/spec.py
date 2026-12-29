@@ -995,9 +995,19 @@ def _two_lines(rows: int, dpi: int, name: str = "", width_mm: float = math.inf) 
     return tall and widest <= line_px
 
 
+READING_TYPES = (
+    "reading",
+    "reading_toned",
+)  # tiles.py: a sensor's tile, whose name wraps only to be read in full (HA-211)
+
+
 def _name_lines(node: dict[str, Any]) -> int:
     """The lines the component of `node` gives its name: the `max-lines` of its `name` label, or the `lines` it was
     asked for where that is a parameter (a reading's name is one line, beside its big value)."""  # @req HA-211
+    if (
+        node.get("type") in READING_TYPES
+    ):  # its second line is the room a short name wraps in, not one the whole name takes
+        return 1
     comp = COMPONENTS.get(node.get("type")) or {}
     found: list[Any] = []
 
