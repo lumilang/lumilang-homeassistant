@@ -65,7 +65,8 @@ async def test_a_calendar_screen_takes_its_slot_and_is_read_again_at_each_one(
     await _turn_to(hass, clock, "2026-10-17T12:15:00+00:00")  # an odd slot: the calendar
     state = _state(panel)
     assert panel.screen["document"]["id"] == "hero_calendar" and len(calls) == 1
-    assert (state["cal"], state["h_name"], state["h_date"], state["h_t"][0]) == ("Familie", "Grünabfälle", "19.10.", 1)
+    shown = (state["cal"], state["h_name"], state["h_date"], state["h_t"][0])
+    assert shown == ("Familie", "Grünabfälle", "19.10.", 1)
     assert (state["w_temp"], state["l_top"][0]) == ("11°", "Restmüll")
     events.append(_event("Zahnarzt", "2026-10-18T09:00:00+02:00", "2026-10-18T10:00:00+02:00"))  # added in the calendar
     await _turn_to(hass, clock, "2026-10-17T12:30:00+00:00")
@@ -93,6 +94,7 @@ async def test_an_unavailable_calendar_says_so_and_nothing_is_invented(hass, mqt
     await _cycle(hass, panel_entry, [_steps()[1]])
     state = _state(panel_entry.runtime_data)
     assert state["h_name"] == "Kalender nicht erreichbar" and state["l_on"] == [0] * 4 and not calls
+    assert (state["h_t1"], state["h_t2"]) == tuple(state["h_t"])  # the old keys go along here too
 
 
 async def test_a_missing_weather_entity_reads_wetter_fehlt(hass, mqtt_mock, panel_entry, clock, family):
