@@ -1147,7 +1147,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
               // Kept in Try it too, out of sight, so the row and the glass above it stay where they are (HA-240).
               <span class="pg-nav" style={mode === "edit" ? undefined : { visibility: "hidden" }} aria-hidden={mode === "edit" ? undefined : "true"} {...(mode === "edit" ? {} : { inert: true })}>
                 <button class="icb sm" aria-label={t("editor.screen_back")} title={t("editor.screen_back")} disabled={atScreen === 0} onClick={() => turn(-1)}><Icon name="chevron-left" /></button>
-                <span class="pg-at" role="status" title={t("editor.where.why")}>{where}</span>
+                <span class="pg-at" role="status" title={t("editor.where.why")}>{mode === "edit" ? where : ""}</span>
                 <button class="icb sm" aria-label={t("editor.screen_on")} title={t("editor.screen_on")} disabled={atScreen >= screens.length - 2} onClick={() => turn(1)}><Icon name="chevron-right" /></button>
                 <button class="btn text" onClick={addPageHere}><Icon name="plus" />{t("editor.add_page")}</button>
               </span>

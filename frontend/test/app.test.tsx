@@ -950,6 +950,7 @@ describe("the editor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try it" }));
     expect(await screen.findByText(/The empty page is left out, as on the panel\./)).toBeTruthy();
     expect(screen.queryByText("An empty page was removed.")).toBeNull();
+    expect(pageAt()).toBe("");   // the pager keeps its place, with no hidden text naming a page
     fireEvent.click(screen.getByRole("button", { name: "Edit layout" }));
     await waitFor(() => expect((document.querySelector("section.center") as HTMLElement).dataset.pages).toBe("3"));
     expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();   // nothing was changed
