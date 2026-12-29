@@ -1,5 +1,5 @@
-"""@req HA-117 HA-185 What the card editor is told when the AI cannot answer, and the call to Home Assistant's AI Task that
-did not survive its oldest version (draft.py `_ask`)."""
+"""@req HA-117 HA-185 What the card editor is told when the AI cannot answer, and the call to Home Assistant's AI Task
+that did not survive its oldest version (draft.py `_ask`)."""
 
 import json
 from pathlib import Path
