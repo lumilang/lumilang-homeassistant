@@ -14,9 +14,9 @@ Geprüft in Home Assistant 2026.12.4 mit der Anthropic-Integration (Namen wie in
 
 1. Öffne *Einstellungen → Geräte & Dienste → Integration hinzufügen*, suche **Anthropic** und wähle es.
 2. Füge den API-Schlüssel aus der Konsole des Anbieters ein und bestätige mit der Schaltfläche unten im Dialog.
-3. Home Assistant legt von selbst einen Konversations-Agenten (*Claude conversation*) und einen KI-Task
+3. Home Assistant legt von selbst einen Konversationsagenten (*Claude conversation*) und einen KI-Task
    (*Claude AI Task*) an, beide mit *Claude Haiku 5.5*. Für den Editor brauchst du unter *Sprachassistenten* nichts.
-4. **KI fragen** im Editor nutzt den Konversations-Agenten, den du wählst. Er kann nur Entitäten nutzen, die für
+4. **KI fragen** im Editor nutzt den Konversationsagenten, den du wählst. Er kann nur Entitäten nutzen, die für
    Assistenten freigegeben sind (*Einstellungen → Sprachassistenten → Freigeben*): Lampen und Schalter sind
    standardmäßig freigegeben, Helfer wie *input_boolean* nicht.
 
@@ -70,7 +70,7 @@ KI-Tasks) und dann **Machen**.
 ![Der Karten-Editor](images/ai-opus/de-7-card.png)
 
 Für den Chat mit Assist füge einen Assistenten hinzu (*Einstellungen → Sprachassistenten → Assistent hinzufügen*), wähle
-den Agenten unter *Konversations-Agent*, kreuze in den Einstellungen des Agenten unter *KI-Tools* **LumiLang** an, öffne
+den Agenten unter *Konversationsagent*, kreuze in den Einstellungen des Agenten unter *KI-Tools* **LumiLang** an, öffne
 Assist (die Sprechblasen-Schaltfläche oder die Taste `a`) und wähle oben den Assistenten. Für Bilder trage dort unter
 *Designs → Einstellungen → Design mit Assist* einen LumiLang-MCP-Server ein, etwa `https://lumilang.ai/mcp/anonymous`;
 das ist eine Einstellung für alle Panels.

@@ -1162,7 +1162,7 @@ requirements:
     text: requirements/HA-231.md
 
   - id: HA-232
-    title: "The docs say how to set Opus with low effort and 30,000 output tokens, and what a design costs by key and by plan"
+    title: "The docs say how to set Sonnet or Opus with low effort and 30,000 output tokens, and what a drawn screen costs by key and by plan"
     status: done
     kind: capability
     projects: [ha]

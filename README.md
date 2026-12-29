@@ -135,7 +135,7 @@ panels talk to Home Assistant, or to the broker you picked, on your home network
 | See what each kind of device does on a tile | [docs/tiles.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/tiles.md) |
 | Make your own screens and themes | [docs/designs.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/designs.md) |
 | Send screens and alerts from automations | [docs/automations.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/automations.md) |
-| Let your own AI design a screen, with Claude Opus or your own plan | [docs/ai.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md) ([Deutsch](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.de.md)) |
+| Let your own AI design a screen, with Claude Sonnet or Opus, or your own plan | [docs/ai.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md) ([Deutsch](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.de.md)) |
 | Link a LumiLang account | [docs/account.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/account.md) |
 | Build a panel of your own: topics and virtual panels | [docs/protocol.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/protocol.md), [docs/api.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/api.md) |
 | Work on the integration and run its tests | [docs/development.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/development.md) |
