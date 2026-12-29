@@ -3,6 +3,8 @@ design format that carries where a tile came from, and the answer that never ope
 
 import copy
 import json
+import sys
+import types
 from unittest.mock import patch
 
 import pytest
@@ -100,6 +102,8 @@ async def test_the_ai_is_asked_on_a_home_assistant_whose_task_takes_no_context(h
         seen.update(entity_id=entity_id, instructions=instructions)
         return type("Result", (), {"data": '{"title": "T", "note": "", "root": {"type": "col"}}'})()
 
-    with patch("homeassistant.components.ai_task.async_generate_data", oldest):
+    # The component itself is not importable in every test environment (it needs the speech libraries).
+    fake = types.SimpleNamespace(async_generate_data=oldest)
+    with patch.dict(sys.modules, {"homeassistant.components.ai_task": fake}):
         got = await draft._ask(hass, "ai_task.one", "draw", object())
     assert got["title"] == "T" and seen == {"entity_id": "ai_task.one", "instructions": "draw"}
