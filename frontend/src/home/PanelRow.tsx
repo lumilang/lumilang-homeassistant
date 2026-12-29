@@ -117,7 +117,7 @@ export function contents(d: Design, t: T, hass: { states: Record<string, { attri
   const tiles = d.pages.flatMap((p) => p.tiles);
   if (!tiles.length) return t("panel.pick_empty");
   const widget = (k?: string) => k && (PROPOSED as readonly string[]).includes(k);
-  const name = (x: Tile) => x.name || (x.entity ? hass.states[x.entity]?.attributes?.friendly_name ?? x.entity : widget(x.tile) ? t(`setup.tile.${x.tile}` as Key) : x.tile ?? "?");
+  const name = (x: Tile) => x.name || (x.entity ? hass.states[x.entity]?.attributes?.friendly_name ?? x.entity : widget(x.tile) ? t(`setup.tile.${x.tile}` as Key) : x.tile === "lumilang" ? t("drawing.name") : x.tile ?? "?");
   const shown = tiles.slice(0, 3).map(name).join(", ");
   const more = tiles.length - 3;
   return t(d.pages.length > 1 ? "panel.pick_holds_pages" : "panel.pick_holds", { list: more > 0 ? t("panel.pick_more", { list: shown, n: more }) : shown, pages: d.pages.length });

@@ -1,0 +1,140 @@
+"""The panel's screen from Home Assistant: state, timers, on/off, and presence sensors that keep it lit. @req HA-131"""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import timedelta
+
+from homeassistant.util import dt as dt_util
+import pytest
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+from custom_components.lumilang import control, wake
+from custom_components.lumilang.const import CONF_WAKE_DELAY, CONF_WAKE_SENSORS
+
+from .conftest import fire, published
+
+STATE = "sensor.kitchen_panel_screen_state"
+DIM = "number.kitchen_panel_dim_after"
+OFF = "number.kitchen_panel_off_after"
+SCREEN = "switch.kitchen_panel_screen_on"
+PRESENCE = "switch.kitchen_panel_wake_on_presence"
+OLD_HEALTH = {"version": "0.1.2", "up_ms": 5000, "present": "dim", "present_s": 4}  # released firmware: no DISPLAY
+NEW_HEALTH = {**OLD_HEALTH, "present": "active", "timeouts": [60, 180, 0]}
+
+
+@pytest.fixture(autouse=True)
+def quick_answers(monkeypatch):
+    monkeypatch.setattr(control, "ANSWER_WITHIN", 0.05)
+
+
+async def _health(hass, health) -> None:
+    fire(hass, "up/health", health, retain=True)
+    await hass.async_block_till_done()
+
+
+def _lines(mqtt_mock) -> list[str]:
+    """The DISPLAY lines sent, without their #tag."""
+    return [line.split(" ", 1)[1] for line, _retain in published(mqtt_mock, "dn/ctrl") if " DISPLAY" in line]
+
+
+async def _answered(hass, mqtt_mock, call) -> None:
+    """Run a service call and answer its DISPLAY line as the firmware does."""
+    task = hass.async_create_task(call)
+    for _ in range(50):
+        await asyncio.sleep(0)
+        sent = [line for line, _r in published(mqtt_mock, "dn/ctrl") if " DISPLAY" in line]
+        if sent:
+            break
+    tag = sent[-1].split(" ")[0][1:]
+    fire(hass, "up/ctrl", f"@@BEGIN {tag}")
+    fire(hass, "up/ctrl", '@@DISPLAY {"state":"off","dim_s":60,"off_s":180,"held_s":0,"result":"ok"}')
+    fire(hass, "up/ctrl", f"@@DONE {tag}")
+    await task
+
+
+async def test_released_firmware_gets_the_state_and_nothing_it_cannot_do(hass, mqtt_mock, panel_entry):
+    await _health(hass, OLD_HEALTH)
+    assert hass.states.get(STATE).state == "dimmed"
+    for entity_id in (DIM, OFF, SCREEN, PRESENCE):
+        assert hass.states.get(entity_id) is None, entity_id
+
+
+async def test_a_panel_that_takes_display_gets_timers_and_a_switch(hass, mqtt_mock, panel_entry):
+    await _health(hass, NEW_HEALTH)
+    assert hass.states.get(STATE).state == "on"
+    assert hass.states.get(DIM).state == "1.0" and hass.states.get(OFF).state == "3.0"
+    assert hass.states.get(SCREEN).state == "on" and hass.states.get(PRESENCE).state == "on"
+    await _answered(
+        hass, mqtt_mock, hass.services.async_call("number", "set_value", {"entity_id": OFF, "value": 10}, blocking=True)
+    )
+    assert _lines(mqtt_mock)[-1] == "DISPLAY TIMEOUT 60 600"  # the other timer kept
+    await _answered(
+        hass, mqtt_mock, hass.services.async_call("switch", "turn_off", {"entity_id": SCREEN}, blocking=True)
+    )
+    assert _lines(mqtt_mock)[-1] == "DISPLAY OFF"
+    await _answered(
+        hass, mqtt_mock, hass.services.async_call("switch", "turn_on", {"entity_id": SCREEN}, blocking=True)
+    )
+    assert _lines(mqtt_mock)[-1] == "DISPLAY ON 0"
+    assert all(retain is False for line, retain in published(mqtt_mock, "dn/ctrl"))
+
+
+async def test_presence_holds_the_screen_and_lets_go_after_the_delay(hass, mqtt_mock, panel_entry):
+    await _health(hass, NEW_HEALTH)
+    hass.states.async_set("binary_sensor.hall", "off", {"device_class": "motion"})
+    hass.states.async_set("binary_sensor.desk", "off", {"device_class": "occupancy"})
+    hass.config_entries.async_update_entry(
+        panel_entry, options={CONF_WAKE_SENSORS: ["binary_sensor.hall", "binary_sensor.desk"], CONF_WAKE_DELAY: 3}
+    )
+    await hass.async_block_till_done()
+    assert _lines(mqtt_mock) == []  # nobody there: nothing sent
+    hass.states.async_set("binary_sensor.hall", "on", {"device_class": "motion"})
+    await hass.async_block_till_done()
+    assert _lines(mqtt_mock) == [f"DISPLAY ON {wake.HOLD}"]
+    hass.states.async_set("binary_sensor.desk", "on", {"device_class": "occupancy"})
+    await hass.async_block_till_done()
+    assert len(_lines(mqtt_mock)) == 1  # a second sensor while one holds sends nothing more
+    async_fire_time_changed(hass, dt_util.utcnow() + wake.RENEW + timedelta(seconds=1))
+    await hass.async_block_till_done()
+    assert _lines(mqtt_mock)[-1] == f"DISPLAY ON {wake.HOLD}" and len(_lines(mqtt_mock)) == 2  # renewed
+    hass.states.async_set("binary_sensor.hall", "off", {"device_class": "motion"})
+    hass.states.async_set("binary_sensor.desk", "unavailable")  # never taken for presence
+    await hass.async_block_till_done()
+    assert _lines(mqtt_mock)[-1] == "DISPLAY ON 180"  # the 3-minute off delay, then the panel's timers
+    sent = len(_lines(mqtt_mock))
+    async_fire_time_changed(hass, dt_util.utcnow() + 3 * wake.RENEW)
+    await hass.async_block_till_done()
+    assert len(_lines(mqtt_mock)) == sent  # no more renewals
+
+
+async def test_the_switch_pauses_presence_and_a_dead_sensor_holds_nothing(hass, mqtt_mock, panel_entry):
+    await _health(hass, NEW_HEALTH)
+    hass.states.async_set("binary_sensor.hall", "unavailable")
+    hass.config_entries.async_update_entry(panel_entry, options={CONF_WAKE_SENSORS: ["binary_sensor.hall"]})
+    await hass.async_block_till_done()
+    assert _lines(mqtt_mock) == []
+    await hass.services.async_call("switch", "turn_off", {"entity_id": PRESENCE}, blocking=True)
+    hass.states.async_set("binary_sensor.hall", "on")
+    await hass.async_block_till_done()
+    assert _lines(mqtt_mock) == [] and hass.states.get(PRESENCE).state == "off"
+    await hass.services.async_call("switch", "turn_on", {"entity_id": PRESENCE}, blocking=True)
+    await hass.async_block_till_done()
+    assert _lines(mqtt_mock) == [f"DISPLAY ON {wake.HOLD}"]  # someone is still there: held at once
+
+
+async def test_the_panel_page_keeps_the_sensors_and_the_off_delay(hass, mqtt_mock, panel_entry, panel_ws):
+    ids = {"panel_id": "disp-b2"}
+    await _health(hass, OLD_HEALTH)
+    assert (await panel_ws("panels/wake", **ids))["result"]["supported"] is False
+    fire(hass, "up/health", NEW_HEALTH)  # live: a broker sends the retained copy once
+    await hass.async_block_till_done()
+    assert (await panel_ws("panels/wake", **ids))["result"] == {"supported": True, "sensors": [], "delay": 2}
+    kept = {"sensors": ["binary_sensor.hall"], "delay": 1.5}
+    assert (await panel_ws("panels/set_wake", **ids, **kept))["success"]
+    assert (
+        panel_entry.options[CONF_WAKE_SENSORS] == ["binary_sensor.hall"] and panel_entry.options[CONF_WAKE_DELAY] == 1.5
+    )
+    assert (await panel_ws("panels/wake", **ids))["result"] == {"supported": True, **kept}
+    assert not (await panel_ws("panels/set_wake", **ids, sensors=["light.hall"], delay=2))["success"]
+    assert not (await panel_ws("panels/set_wake", **ids, sensors=[], delay=61))["success"]

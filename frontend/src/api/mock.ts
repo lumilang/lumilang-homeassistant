@@ -8,7 +8,7 @@ import { D } from "../compile/data";
 import { domainOf, offersOf, tileSize, unmetInputs, type KindInput } from "../model/tiles";
 import { kindOf } from "../model/wiring";
 import { mockStoreApi } from "./mockStore";
-import { ApiError, type Api, type Board, type CustomTheme, type Design, type Finding, type Fleet, type FoundPanel, type Panel, type SetupData, type HomeSettings, type PanelLook } from "./types";
+import { ApiError, type Api, type Board, type CustomTheme, type Design, type Finding, type Fleet, type FoundPanel, type Panel, type SetupData, type HomeSettings, type PanelLook, type PanelWake } from "./types";
 
 /** wiring.py `check`'s mismatches, as designs/compile reports them: each drawn input of a tile its entity doesn't offer. */
 export function mismatches(design: Design, hass?: Hass): Finding[] {
@@ -60,6 +60,7 @@ export function mockApi(opts: {
   const panelSubs = new Set<(p: Panel[]) => void>();
   const designSubs = new Set<(d: Design[]) => void>();
   let shared: HomeSettings = { ask: [], ai_url: "", agents: [], store_url: "", cloud_url: "https://cloud.example", studio: { allowed: false, domains: [], choices: ["light", "sensor"] }, assistant_links: 1, records: { sent: 2, undeleted: 0 } };
+  let wake: PanelWake = { supported: true, sensors: [], delay: 2 };
   let look: PanelLook = { model: "auto", models: ["auto", "square480", "custom"], theme: "ha", themes: [{ value: "ha", label: null }, { value: "custom:mine", label: "Mine" }], look: "standard", looks: ["standard", "glass"], seed: null, optimise: true, shapes: ["rect", "round"], glass: { w: 480, h: 480, dpi: 170, nodes: 200, shape: "rect" } };
   const wait = <T>(v: T) => new Promise<T>((r) => setTimeout(() => r(v === undefined ? v : clone(v)), opts.delay ?? 0));
   const changed = () => {
@@ -298,6 +299,8 @@ export function mockApi(opts: {
     },
     resetIdentity: async () => { const ended = shared.assistant_links; shared = { ...shared, assistant_links: 0 }; return wait({ ended }); },
     deleteRecords: async () => { const deleted = shared.records.sent; shared = { ...shared, records: { sent: 0, undeleted: 0 } }; return wait({ deleted, failed: 0 }); },
+    panelWake: () => wait(wake),
+    setPanelWake: async (_id, sensors, delay) => { wake = { ...wake, sensors, delay }; },
     panelLook: () => wait(look),
     setPanelLook: async (_id, next) => { const { glass, ...rest } = next; look = { ...look, ...rest, glass: glass ?? look.glass }; },
     removePanel: async (id) => {

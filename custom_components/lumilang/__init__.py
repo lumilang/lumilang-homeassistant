@@ -52,6 +52,7 @@ from . import (
     store_publish,
     store_shares,
     virtual,
+    wake,
     websocket,
     wslink,
 )
@@ -445,12 +446,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: LumiLangConfigEntry) -> 
         await _release(hass, entry, transport)
         raise ConfigEntryNotReady(str(err)) from err
     entry.runtime_data = panel
+    panel.presence = wake.PresenceWake(hass, panel)  # @req HA-131
     await alerts.async_resume(hass, panel)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     if CONF_AREA in entry.data:
         # After the platforms: an area set first would prefix the new entity ids with it.
         await _first_screen(hass, entry, device)
     entry.async_on_unload(entry.add_update_listener(_options_updated))
+    panel.presence.async_start()
+    entry.async_on_unload(panel.presence.async_stop)
     websocket.async_panels_changed(hass)
     return True
 
@@ -472,6 +476,7 @@ async def _first_screen(hass: HomeAssistant, entry: LumiLangConfigEntry, device:
 
 async def _options_updated(hass: HomeAssistant, entry: LumiLangConfigEntry) -> None:
     await entry.runtime_data.async_options_updated()
+    entry.runtime_data.presence.async_start()  # the sensors or the delay may have changed
 
 
 async def _release(hass: HomeAssistant, entry: ConfigEntry, transport: Any) -> None:

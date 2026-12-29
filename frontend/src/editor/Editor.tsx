@@ -18,7 +18,7 @@ import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
 import { MenuButton } from "../ui/MenuButton";
 import { useSubscription } from "../util";
-import { AiSheet } from "./AiSheet";
+import { AiSheet, withDraft } from "./AiSheet";
 import { AssistHistory } from "./AssistHistory";
 import { LinkSheet } from "./LinkSheet";
 import { Canvas, type CanvasApi, type DropTarget } from "./Canvas";
@@ -28,6 +28,7 @@ import { beginDrag } from "./drag";
 import { Inspector } from "./Inspector";
 import { Palette } from "./Palette";
 import type { MarkSpec } from "./marks";
+import { isDrawing } from "../model/drawing";
 import { mayReplace, mismatchOf, type Wiring } from "../model/wiring";
 import { dropInCell, landingOf, type Landing } from "../model/drop";
 import { holdMargin, Steady } from "../model/steady";
@@ -93,6 +94,7 @@ const FINDING: Record<string, Key> = {
   // HA-11: a binding HA checked and found broken, in words.
   binding_mismatch: "finding.binding_mismatch", binding_missing: "finding.binding_missing",
   binding_unavailable: "finding.binding_unavailable", binding_override: "finding.binding_override",
+  drawing_scroll: "finding.drawing_scroll", drawing_cut: "finding.drawing_cut",
 };
 
 /** The largest drag picture, CSS px: a tile on a big glass still leaves the screen and its note in view. */
@@ -416,7 +418,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const offGlass: Finding | null = elsewhere.length
     ? { severity: "warning", code: "glass_mismatch", message: t("finding.glass_mismatch", { panel: elsewhere[0].name, glass: glassWords(elsewhere[0].display!, t("finding.glass_round")), model: planned.name }) }
     : null;
-  const allFindings = [...(offGlass ? [offGlass] : []), ...(compiled?.findings ?? [])];
+  // A drawing's readings are templates by design: that they are not checked is no news to the person (HA-171).
+  const tilesNow = design?.pages.flatMap((p) => p.tiles) ?? [];
+  const checked = (compiled?.findings ?? []).filter((f) => !(f.code === "binding_override" && f.index != null && isDrawing(tilesNow[f.index])));
+  const allFindings = [...(offGlass ? [offGlass] : []), ...checked];
   const warned = allFindings.filter((f) => f.severity !== "info");
   const warnKey = (f: Finding) => {
     const flat = design?.pages.flatMap((p) => p.tiles) ?? [];
@@ -516,10 +521,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   freeRef.current = free;
   const findings = new Map<number, Finding>();
   const sev = { error: 3, warning: 2, info: 1 } as const;
-  for (const f of compiled.findings) if (f.index != null && (!findings.has(f.index) || sev[f.severity] > sev[findings.get(f.index)!.severity])) findings.set(f.index, f);
+  for (const f of checked) if (f.index != null && (!findings.has(f.index) || sev[f.severity] > sev[findings.get(f.index)!.severity])) findings.set(f.index, f);
   const errors = allFindings.filter((f) => f.severity === "error");
   const issues = warned;
-  const nameOf = (tile?: Tile) => tile?.name || (tile?.entity ? friendlyName(hass, tile.entity) : tile?.tile ?? "");
+  const nameOf = (tile?: Tile) => tile?.name || (tile?.entity ? friendlyName(hass, tile.entity) : isDrawing(tile) ? t("drawing.name") : tile?.tile ?? "");
   const humanFinding = (f: Finding): string => {
     const tile = f.index != null ? flat[f.index] : undefined;
     if (f.code === "missing_entity") return t("finding.missing_entity", { entity: tile?.entity ?? f.message });
@@ -704,7 +709,9 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     if (target.cell && freeRef.current && base && subRef.current === 0) {
       const cell = target.cell.split(",").map(Number) as Cell;
       const size = tile ? tile.size ?? "1x1" : tileSize(d.pages[moving!.page].tiles[moving!.i], hass.states[d.pages[moving!.page].tiles[moving!.i].entity ?? ""]);
-      return dropInCell(withTarget, base, tile ? { tile } : { from: what.from! }, target.page, cell, sizeSpan(size));
+      const held = tile ? undefined : base.tiles.find((x) => x.index === what.from);
+      const span: [number, number] = held && isDrawing(d.pages[moving!.page].tiles[moving!.i]) ? [held.span, held.rows] : sizeSpan(size); // a drawing's cells are its own
+      return dropInCell(withTarget, base, tile ? { tile } : { from: what.from! }, target.page, cell, span);
     }
     if (tile) {
       const i = Math.min(target.i, withTarget.pages[target.page].tiles.length);
@@ -887,6 +894,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     const [w, h] = sizeSpan(size);
     if (e.shiftKey && e.key.startsWith("Arrow")) {
       e.preventDefault();
+      if (isDrawing(flat[index])) return; // its size is chosen in the inspector (HA-171)
       const next = e.key === "ArrowRight" ? sizeFrom(2, h) : e.key === "ArrowLeft" ? sizeFrom(1, 1) : e.key === "ArrowDown" ? sizeFrom(2, 2) : sizeFrom(w, 1);
       if (fits(index, next)) resize(index, next);
       return;
@@ -1040,7 +1048,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             The board and the layout are the Screen inspector's (with the theme), not the bar's. */}
         <button class="icb" aria-label={t("editor.undo")} title={t("editor.undo_key")} disabled={!hist.current.canUndo} onClick={undo}><Icon name="undo" /></button>
         <button class="icb" aria-label={t("editor.redo")} title={t("editor.redo_key")} disabled={!hist.current.canRedo} onClick={redo}><Icon name="redo" /></button>
-        <button class="icb" aria-label={t("ai.title")} title={t("ai.title")} onClick={() => setAi(true)}><Icon name="creation" /></button>
+        <button class="btn text tb" aria-label={t("ai.title")} title={t("ai.title")} onClick={() => setAi(true)}><Icon name="creation" /><span>{t("ai.title")}</span></button>
         <Menu label={t("editor.more")} items={[
           { label: t("editor.compare"), icon: "compare", run: () => setCompare(true) },
           ...(haLook ? [{ label: glassLabel, icon: light ? "weather-night" : "white-balance-sunny", run: () => setGlass(light ? "dark" : "light") }] : []),
@@ -1296,7 +1304,13 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       )}
       {link && <LinkSheet designId={designId} onClose={() => setLink(false)} onHistory={() => { setLink(false); setAssist(true); }} />}
       {assist && <AssistHistory board={board} panels={panels} onClose={() => setAssist(false)} />}
-      {ai && <AiSheet name={design.name} board={board} onLink={api.linkStatus ? () => { setAi(false); setLink(true); } : undefined} onClose={() => setAi(false)} onDraft={(pages) => { edit((d) => ({ ...d, pages }), t("ai.drafted")); setPage(0); setSub(0); setSel(null); toast(t("ai.drafted")); }} />}
+      {ai && <AiSheet name={design.name} board={board} filled={design.pages.some((p) => p.tiles.length)} onLink={api.linkStatus ? () => { setAi(false); setLink(true); } : undefined} onClose={() => setAi(false)} onDraft={(drafted, replace) => {
+        // Added pages are shown at once: the first of them.
+        const added = !replace && design.pages.some((p) => p.tiles.length);
+        const said = t(added ? "ai.added" : "ai.drafted");
+        edit((d) => ({ ...d, pages: withDraft(d.pages, drafted, replace, hass.states) }), said);
+        setPage(added ? design.pages.length : 0); setSub(0); setSel(null); toast(said);
+      }} />}
       {install && <InstallDialog onClose={() => setInstall(false)} />}
       <div class="sr" aria-live="polite">{live}</div>
     </div>
