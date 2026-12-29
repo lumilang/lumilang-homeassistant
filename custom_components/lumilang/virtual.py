@@ -17,6 +17,7 @@ from __future__ import annotations
 from collections.abc import Callable
 import contextlib
 from dataclasses import dataclass
+from datetime import timedelta
 import json
 from typing import Any
 
@@ -24,13 +25,13 @@ from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 from paho.mqtt.client import topic_matches_sub
 import voluptuous as vol
 
-from . import display as displays, messages, stamps
+from . import display as displays, messages, stamps, theme as looks
 from .at_home import request_in_home
 from .config_flow import BOARDS, VIRTUAL_ID, parse_announce
 from .const import (
@@ -38,6 +39,7 @@ from .const import (
     CONF_DISPLAY,
     CONF_TRANSPORT,
     DN_PATCH,
+    DN_THEME,
     DOMAIN,
     TOPIC_ROOT,
     TRANSPORT_VIRTUAL,
@@ -61,6 +63,7 @@ WS_RESEND = f"{DOMAIN}/panels/resend"
 WS_SIZE = f"{DOMAIN}/virtual/size"
 PIXELS = vol.All(vol.Coerce(int), vol.Range(min=64, max=4096))  # as Configure's custom size takes them
 ERR_NOT_ADDED, ERR_NOT_LOADED = "not_added", "not_loaded"
+THEME_ASK = 30.0  # s between the asks a live view makes of the panel's theme (a pick on the glass is never reported)
 MIRROR_GRACE = 3.0  # s for the broker's retained dn/ to arrive before the view falls back to what HA sent
 ERR_ADMIN_ONLY, ERR_NOT_YOURS = "virtual_admin_only", "virtual_not_yours"  # translation keys of the refusals
 UP_LEAF = vol.In((UP_ANNOUNCE, UP_STATUS, UP_HEALTH, UP_BRIGHTNESS, UP_EMIT, UP_REPORT, UP_THEME))
@@ -313,17 +316,21 @@ def ws_size(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg
 def mirror_status(panel: Any, source: str = "broker") -> dict[str, Any]:
     """What a live view says until, and besides, what the panel draws (docs/user-journeys.md §6)."""
     health = panel.data.health if isinstance(panel.data.health, dict) else {}
+    report = panel.data.theme if isinstance(panel.data.theme, dict) else None
     return {
         "online": panel.data.online,
         "since": panel.online_since.isoformat() if panel.online_since else None,
         "screen": panel.screen is not None,
         "source": source,  # "integration": the broker didn't serve dn/, so this is what HA sent
         "app": health.get("fg"),  # the app in front, when the firmware says (else None)
+        # The theme the panel says it wears (`hearth-light`); None: it has not said, so the view's colours are a guess.
+        "theme": report.get("theme") if report and looks.worn_mode(report) else None,
     }
 
 
 @websocket_api.websocket_command({vol.Required("type"): WS_MIRROR, vol.Required("panel_id"): PANEL_ID})
 @websocket_api.async_response
+# @req HA-173
 async def ws_mirror(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Watch a configured panel's `dn/` messages, glass or virtual, with `{status}` events; publishes nothing.
 
@@ -349,15 +356,45 @@ async def ws_mirror(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     panel = entry.runtime_data
     stream = _Stream(connection, msg["id"])
     heard, source, unsubs = [False], ["broker"], []
+    sent_theme: list[dict[str, Any] | None] = [None]  # what HA last sent the panel as its theme
+    shown_theme: list[str | None] = [None]  # the theme text the view was last given
+
+    @callback
+    def theme_out() -> None:
+        """The view wears the mode the panel says it wears, not only what HA sent: its own look sends no message, and a
+        pick on the glass beats the server's. Until the panel has said, the view gets what HA sent, as it came."""
+        text = json.dumps(looks.worn(sent_theme[0], panel.data.theme), separators=(",", ":"))
+        if text != shown_theme[0]:
+            shown_theme[0] = text
+            stream.forward(panel.topic(DN_THEME), text, True)
+
+    @callback
+    def relay(topic: str, payload: str, retain: bool) -> None:
+        if topic != panel.topic(DN_THEME):
+            stream.forward(topic, payload, retain)
+            return
+        try:
+            parsed = json.loads(payload) if payload else None
+        except ValueError:
+            parsed = None
+        sent_theme[0] = parsed if isinstance(parsed, dict) else None
+        if looks.worn_mode(panel.data.theme) is None:
+            if payload != shown_theme[0]:  # asked again, not said anew
+                shown_theme[0] = payload
+                stream.forward(topic, payload, retain)
+        else:
+            theme_out()
 
     @callback
     def forward(topic: str, payload: str, retain: bool) -> None:
-        heard[0] = True
-        stream.forward(topic, payload, retain)
+        heard[0] = heard[0] or topic != panel.topic(DN_THEME)  # the view's own ask for the theme is echoed back
+        relay(topic, payload, retain)
 
     @callback
     def status() -> None:
         stream.send({"status": mirror_status(panel, source[0])})
+        if looks.worn_mode(panel.data.theme) is not None:
+            theme_out()  # the panel answered, or answered again: the view follows
 
     @callback
     def fall_back(_now: Any) -> None:
@@ -366,8 +403,8 @@ async def ws_mirror(hass: HomeAssistant, connection: websocket_api.ActiveConnect
         source[0] = "integration"
         status()
         for leaf, payload in panel.sent.items():
-            stream.forward(panel.topic(leaf), payload, True)
-        unsubs.append(panel.async_add_sent_listener(lambda leaf, p, r: stream.forward(panel.topic(leaf), p, r)))
+            relay(panel.topic(leaf), payload, True)
+        unsubs.append(panel.async_add_sent_listener(lambda leaf, p, r: relay(panel.topic(leaf), p, r)))
 
     @callback
     def turned(_topic: str, payload: str, retain: bool) -> None:
@@ -392,6 +429,20 @@ async def ws_mirror(hass: HomeAssistant, connection: websocket_api.ActiveConnect
         return
     unsubs.append(panel.async_add_listener(status))
     unsubs.append(async_call_later(hass, MIRROR_GRACE, fall_back))
+
+    @callback
+    def ask_theme(_now: Any = None) -> None:
+        """A pick of light or dark on the glass (UI-194) is not reported: the theme HA last sent is sent again, which
+        the panel answers with what it wears now (`up/lumilang/theme`). Nothing on the glass changes with it."""
+        if panel.data.online is not False:
+            hass.async_create_task(send_theme(), eager_start=True)
+
+    async def send_theme() -> None:
+        with contextlib.suppress(HomeAssistantError):
+            await panel.async_send(DN_THEME, panel.theme_sent or "", retain=True)
+
+    ask_theme()
+    unsubs.append(async_track_time_interval(hass, ask_theme, timedelta(seconds=THEME_ASK)))
 
     @callback
     def release() -> None:

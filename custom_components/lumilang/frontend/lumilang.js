@@ -612,6 +612,7 @@ class Screen extends HTMLElement {
         if (s.source === "integration") notes.push(this._str("note_integration", { id }));
         if (s.online === false) notes.push(this._str("note_offline", { since: this._when(s.since) }));
         if (s.app && s.app !== "lumilang-remote") notes.push(this._str("note_other_app", { app: s.app }));
+        if (s.theme === null && s.screen) notes.push(this._str("note_theme_unknown"));
         if (this._info?.board_fw) notes.push(this._str("note_other_fw", { fw: this._info.fw, board: this._info.board_fw }));
         if (this.view === "live") {
             // Notes sit in alerts under the glass; which renderer drew it is behind the info button.
@@ -621,6 +622,7 @@ class Screen extends HTMLElement {
                 if (s.source === "integration") alerts.push(["warn", this._str("note_integration", { id })]);
                 if (s.online === false) alerts.push(["warn", this._str("note_offline", { since: this._when(s.since) })]);
                 if (s.app && s.app !== "lumilang-remote") alerts.push(["info", this._str("note_other_app", { app: s.app })]);
+                if (s.theme === null && s.screen) alerts.push(["info", this._str("note_theme_unknown")]);
             }
             this._alerts.replaceChildren(...alerts.map(([kind, text]) => {
                 const el = document.createElement("div");

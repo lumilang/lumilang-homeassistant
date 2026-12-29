@@ -64,6 +64,30 @@ def for_panel(msg: dict[str, Any] | None, tokens: tuple[str, ...]) -> dict[str, 
     return {**msg, "colors": {k: v for k, v in msg["colors"].items() if k in tokens}}
 
 
+def worn_mode(report: dict[str, Any] | None) -> str | None:
+    """The mode a panel says it wears now: its `up/lumilang/theme` answer names the theme as `<direction>-<mode>`
+    (`hearth-light`); None when it has not answered, answered an error, or names no mode."""
+    if not isinstance(report, dict) or report.get("error"):
+        return None
+    name = str(report.get("theme") or "")
+    return next((m for m in MODES if name.endswith(f"-{m}")), None)
+
+
+def worn(sent: dict[str, Any] | None, report: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The theme message a live view draws to match the glass: what HA sent the panel, with the mode the panel says it
+    wears (its own look has no message at all, and a person's pick on the glass beats the server's `mode`). A server's
+    `colors` hold only while the glass wears the mode the server named (the panel's `ignored` says so too)."""
+    mode = worn_mode(report)
+    if mode is None:
+        return sent
+    out = dict(sent or {})
+    named = out.get("mode")
+    out["mode"] = mode
+    if "colors" in out and (named not in (None, mode) or (report or {}).get("ignored")):
+        del out["colors"]
+    return out
+
+
 # HA's frontend built-ins (color.globals.ts), by variable name; alpha colours composited on the card.
 _BUILTIN = {
     "primary-color": "#009ac7",
