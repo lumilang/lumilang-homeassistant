@@ -312,6 +312,14 @@
       },
       "battery_current": {
         "name": "Battery current{source}"
+      },
+      "screen_state": {
+        "name": "Screen state",
+        "state": {
+          "on": "On",
+          "dimmed": "Dimmed",
+          "off": "Off"
+        }
       }
     },
     "event": {
@@ -334,6 +342,12 @@
     "number": {
       "brightness": {
         "name": "Brightness"
+      },
+      "dim_after": {
+        "name": "Dim after"
+      },
+      "off_after": {
+        "name": "Off after"
       }
     },
     "select": {
@@ -388,6 +402,12 @@
       },
       "wake_source": {
         "name": "Wake by {n}"
+      },
+      "screen_power": {
+        "name": "Screen on"
+      },
+      "wake_on_presence": {
+        "name": "Wake on presence"
       }
     },
     "update": {

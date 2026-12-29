@@ -137,6 +137,25 @@ describe("Designs home", () => {
     await waitFor(async () => expect((await api.panelLook!("p2")).model).toBe("square480"));
   });
 
+  it("a panel's page keeps its wake sensors, takes its timers as typed, and offers neither to a panel that cannot (HA-131)", async () => {
+    const api = mockApi({ panels: [{ ...panel, panel_id: "p2", name: "Hall panel", device_id: "dev2" }] });
+    const hass = fakeHass();
+    hass.entities = { ...hass.entities, "number.hall_off": { entity_id: "number.hall_off", platform: "lumilang", device_id: "dev2", translation_key: "off_after" } } as typeof hass.entities;
+    hass.states["number.hall_off"] = { entity_id: "number.hall_off", state: "3", attributes: { friendly_name: "Off after", min: 0, max: 1440, mode: "box" } } as never;
+    hass.states["binary_sensor.hall"] = { entity_id: "binary_sensor.hall", state: "off", attributes: { friendly_name: "Hall motion", device_class: "motion" } } as never;
+    render(<Harness api={api} hass={hass} start="/panels/p2" />);
+    fireEvent.change(await screen.findByRole("spinbutton", { name: "Off after" }), { target: { value: "10" } });
+    expect(hass.calls).toContainEqual(["number", "set_value", { entity_id: "number.hall_off", value: 10 }]);
+    const card = await screen.findByRole("region", { name: "Wake on presence" });
+    fireEvent.click(within(card).getByLabelText("Hall motion"));
+    fireEvent.click(within(card).getByRole("button", { name: "Save" }));
+    await waitFor(async () => expect((await api.panelWake!("p2")).sensors).toEqual(["binary_sensor.hall"]));
+    cleanup();
+    render(<Harness api={{ ...api, panelWake: async () => ({ supported: false, sensors: [], delay: 2 }) }} hass={hass} start="/panels/p2" />);
+    await screen.findByRole("region", { name: "Model and look" });
+    expect(screen.queryByRole("region", { name: "Wake on presence" })).toBeNull();
+  });
+
   it("Settings keeps what every panel shares, each card on its own (HA-157)", async () => {
     const api = mockApi();
     const hass = fakeHass(), shown = render(<Harness api={api} hass={hass} />);

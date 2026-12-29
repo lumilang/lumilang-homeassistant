@@ -8,6 +8,7 @@
     "board.": "The dialog that picks which panel hardware a new design is for.",
     "setup.": "The three-step setup of a new screen (board, layout and style, devices), each step drawn on a preview of the panel.",
     "editor.": "The screen editor: the panel's glass, page tabs, the palette of devices, checks and Try it.",
+    "drawing.": "The editor's side panel for a drawing (a tile an AI or a person drew, with its own layout, no single device): a few words each.",
     "inspector.": "The editor's side panel for the selected tile or the whole design: labels of fields, a few words each.",
     "theme.": "The theme studio, where a user builds colour themes for panels from one colour.",
     "theme.token.": "A colour role's name in a theme, shown as a swatch label.",
@@ -182,6 +183,7 @@
     "panels.add_fine_named": "Under the fields that add a panel, once a room is picked; {room} is the panel's room."
   },
   "placeholders": {
+    "address": "the MCP server address, a web address (untranslated)",
     "field": "a property name of the screen's format (text, id, alt), untranslated",
     "node": "the element's type in the screen's format (label, button), untranslated",
     "where": "the sentence that says where the text is",

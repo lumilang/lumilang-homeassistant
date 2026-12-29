@@ -11,7 +11,9 @@ import type { Remix } from "./remix";
 import { STANDARD } from "../compile/styles";
 
 /** The board step's answers; `panel_id`, the user's own panel the display goes on at Finish (none: a model only). */
-export interface Start { name: string; board: string; area_id: string | null; panel_id?: string | null; auto?: boolean }
+export interface Start { name: string; board: string; area_id: string | null; panel_id?: string | null; auto?: boolean;
+  /** "Design with AI" was pressed at the board step (HA-172). */
+  ai?: boolean }
 
 /** What the setup has chosen: the board step's answers, a layout, a style (a look: spec.py's or `custom:<id>`), the
  * devices in the order they were added, and the style's colours remixed into a theme (made on Finish, worn instead). */

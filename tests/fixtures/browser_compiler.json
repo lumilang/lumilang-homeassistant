@@ -508,6 +508,179 @@
   }
  ],
  "designs": {
+  "drawings": {
+   "name": "Drawings",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "Grid",
+     "tiles": [
+      {
+       "tile": "lumilang",
+       "name": "Dial",
+       "node": {
+        "type": "col",
+        "width": "fill",
+        "height": "fill",
+        "align": "start",
+        "justify": "center",
+        "children": [
+         {
+          "type": "label",
+          "text": "Sofa lamp",
+          "style": {
+           "font": "title"
+          }
+         },
+         {
+          "type": "arc",
+          "width": 120,
+          "height": 120,
+          "value": 50
+         },
+         {
+          "type": "label",
+          "text": "50 %"
+         },
+         {
+          "type": "row",
+          "height": 44,
+          "width": "fill",
+          "children": []
+         }
+        ]
+       }
+      },
+      {
+       "entity": "light.kitchen_ceiling"
+      },
+      {
+       "tile": "lumilang",
+       "size": "2x1",
+       "node": {
+        "type": "row",
+        "id": "keys",
+        "columns": 2,
+        "gap": "2mm",
+        "padding": 4,
+        "children": [
+         {
+          "type": "box",
+          "width": 160,
+          "height": 40
+         },
+         {
+          "type": "repeat",
+          "count": 3,
+          "children": [
+           {
+            "type": "slider"
+           }
+          ]
+         },
+         {
+          "type": "toggle",
+          "hidden": true
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "Tall",
+     "tiles": [
+      {
+       "tile": "lumilang",
+       "node": {
+        "type": "col",
+        "children": [
+         {
+          "type": "spacer",
+          "height": 600
+         },
+         {
+          "type": "label",
+          "text": "Sofa lamp",
+          "style": {
+           "font": "title"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "One",
+     "layout": "focus",
+     "tiles": [
+      {
+       "tile": "lumilang",
+       "node": {
+        "type": "col",
+        "width": "fill",
+        "height": "fill",
+        "align": "start",
+        "justify": "center",
+        "children": [
+         {
+          "type": "label",
+          "text": "Sofa lamp",
+          "style": {
+           "font": "title"
+          }
+         },
+         {
+          "type": "arc",
+          "width": 120,
+          "height": 120,
+          "value": 50
+         },
+         {
+          "type": "label",
+          "text": "50 %"
+         },
+         {
+          "type": "row",
+          "height": 44,
+          "width": "fill",
+          "children": []
+         }
+        ],
+        "id": "dial"
+       }
+      }
+     ]
+    },
+    {
+     "title": "Own",
+     "layout": "scroll",
+     "tiles": [
+      {
+       "tile": "lumilang",
+       "rows": 1,
+       "node": {
+        "type": "box",
+        "children": [
+         {
+          "type": "spacer",
+          "height": 600
+         },
+         {
+          "type": "label",
+          "text": "Sofa lamp",
+          "style": {
+           "font": "title"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
   "kitchen": {
    "name": "Kitchen",
    "title": "Kitchen",

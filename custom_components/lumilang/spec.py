@@ -672,6 +672,123 @@ def _slug(text: str | None) -> str:
     return re.sub(r"[^a-z0-9]+", "_", (text or "").lower()).strip("_")[:24] or "screen"
 
 
+# A drawn tile's least size on the glass, px at any density (its parts are px): a line of each font role, a widget's own
+# height and the panel's gap between children, as the pinned renderer lays them out.  @req HA-171
+DRAWN_LINE = {"caption": 15, "label": 16, "body": 20, "title": 26, "numeral": 46, "display": 63, "icon": 23}
+DRAWN_HIGH = {"slider": 14, "bar": 14, "toggle": 28}
+DRAWN_GAP = 11
+ROWS_DRAWN = 12  # the most rows a drawn tile takes (TILE_SCHEMA `rows`)
+DRAWN_MOST, DRAWN_DEEP, DRAWN_FAR = 512, 40, 100_000.0  # parts of one node, nodes deep and px it is reckoned with
+
+
+def _length(value: Any, dpi: int) -> float | None:
+    """A length a node writes: px as a number, or "7mm"; None for `fill`, `%` and `hug`."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        px = value
+    elif isinstance(value, str) and value.endswith("mm"):
+        try:
+            px = float(value[:-2]) * dpi / 25.4
+        except ValueError:
+            return None
+    else:
+        return None
+    return float(min(max(px, 0), DRAWN_FAR)) if px == px else None  # not NaN
+
+
+def _shown(node: Any, deep: int = 0) -> list[dict[str, Any]]:
+    """A node's children that take room, a `repeat`'s written out: at most DRAWN_MOST, each the node itself again,
+    never a copy. A document is not trusted: repeats in repeats would otherwise be billions of entries."""
+    out: list[dict[str, Any]] = []
+    kids = node.get("children")
+    for kid in kids if isinstance(kids, list) else []:
+        if len(out) >= DRAWN_MOST:
+            break
+        if not isinstance(kid, dict) or kid.get("hidden") is True:
+            continue
+        if kid.get("type") != "repeat":
+            out.append(kid)
+        elif deep < DRAWN_DEEP and (inner := _shown(kid, deep + 1)):
+            count = kid.get("count")
+            times = count if isinstance(count, int) else 1
+            out += inner * max(0, min(times, 64, DRAWN_MOST // len(inner) + 1))
+    return out[:DRAWN_MOST]
+
+
+def drawn_size(node: dict[str, Any], dpi: int, deep: int = 0) -> tuple[float, float]:
+    """The width and height below which a drawn node's parts are cut, px: fixed sizes, lines of text and gaps (what
+    fills or ellipsizes takes none)."""  # @req HA-171
+    if deep > DRAWN_DEEP:
+        return 0.0, 0.0
+    kids = _shown(node, deep)
+    of: dict[int, tuple[float, float]] = {}  # each distinct child once, however often a repeat shows it
+    for kid in kids:
+        if id(kid) not in of:
+            of[id(kid)] = drawn_size(kid, dpi, deep + 1)
+    sizes = [of[id(kid)] for kid in kids]
+    gap = _length(node.get("gap"), dpi)
+    gap = DRAWN_GAP if gap is None else gap
+    wide = [w for w, _ in sizes]
+    high = [h for _, h in sizes]
+    kind, columns = node.get("type"), node.get("columns")
+    if not kids:
+        style = node.get("style") if isinstance(node.get("style"), dict) else {}
+        font = style.get("font") or node.get("font")
+        w = 0.0
+        h = float(DRAWN_LINE.get(str(font), 20) if kind == "label" else DRAWN_HIGH.get(str(kind), 0))
+    elif kind == "row" and isinstance(columns, int) and columns > 0:
+        lines = [sizes[i : i + columns] for i in range(0, len(sizes), columns)]
+        w = max(sum(x for x, _ in line) + gap * (len(line) - 1) for line in lines)
+        h = sum(max(y for _, y in line) for line in lines) + gap * (len(lines) - 1)
+    elif kind == "row":
+        w, h = sum(wide) + gap * (len(kids) - 1), max(high)
+    elif kind == "col":
+        w, h = max(wide), sum(high) + gap * (len(kids) - 1)
+    else:
+        w, h = max(wide), max(high)
+    pad = _length(node.get("padding"), dpi) or 0.0
+    w, h = w + 2 * pad, h + 2 * pad
+    own_w, own_h = _length(node.get("width"), dpi), _length(node.get("height"), dpi)
+    w = w if own_w is None else own_w
+    h = h if own_h is None else own_h
+    w, h = max(w, _length(node.get("min-width"), dpi) or 0.0), max(h, _length(node.get("min-height"), dpi) or 0.0)
+    return min(w, DRAWN_FAR), min(h, DRAWN_FAR)
+
+
+def drawn_cells(node: dict[str, Any], grid: Grid, dpi: int) -> tuple[int, int, bool]:
+    """The rows and columns of `grid` a drawn node needs, and whether even the whole glass is too small for it (rows
+    then past the grid's)."""  # @req HA-171
+    w, h = drawn_size(node, dpi)
+    ppm = dpi / 25.4
+    span = 1 if grid.columns < 2 or w <= grid.column_mm * ppm else 2
+    rows = 1
+    while rows < ROWS_DRAWN and h > grid.tall(rows) * ppm:
+        rows += 1
+    return rows, span, rows > grid.rows or w > (span * grid.column_mm + (span - 1) * GAP) * ppm
+
+
+def _apart(tiles: list[Tile]) -> None:
+    """Refuse two tiles that use one name for different things. A screen has one value per key and one action list per
+    verb, so the later drawing's would take the earlier's place: its value shown, and a tap acting on its device."""
+    for what, of in (("value", lambda t: t.bindings), ("action", lambda t: t.actions)):
+        seen: dict[str, Any] = {}
+        for tile in tiles:
+            for name, said in of(tile).items():
+                if seen.setdefault(name, said) != said:  # @req HA-171
+                    raise SpecError(
+                        f'two drawings use the {what} name "{name}" for different things; put them in separate designs'
+                    )
+
+
+def _scrolled(node: dict[str, Any], high: float) -> None:
+    """A drawing taller than the whole glass keeps its height and is swiped up to, in place."""  # @req HA-171
+    inner = {"type": "col", "width": "fill", "height": math.ceil(high), "gap": 0, "children": node["children"]}
+    if node.get("type") == "col":  # its own layout goes in with its parts
+        inner |= {k: node[k] for k in ("align", "gap", "padding") if k in node}
+    else:
+        inner["children"] = [{k: v for k, v in node.items() if k not in ("id", "span")}]
+    node.update(type="col", scroll="y", justify="start", children=[inner])
+
+
 def _tile(
     tile: dict[str, Any],
     tid: str,
@@ -696,7 +813,11 @@ def _tile(
         if grid.focus:  # the page is its cell: a node that does not fill it sits in the middle, inside a round face
             fills = {"width": "fill", "height": "fill"} if node.get("height") == "fill" else {}
             node = {"type": "col", "align": "center", "justify": "center", **fills, "children": [node]}
-        elif tile.get("size", "1x1") != "1x1":
+        elif "id" in node:  # its own name stays, inside the tile's
+            node = {"type": "col", "width": "fill", "height": "fill", "gap": 0, "children": [node]}
+        node["id"] = tid  # the tile the editor selects and moves  @req HA-171
+        wide = tile.get("size", "1x1") != "1x1" or drawn_cells(tile["node"], grid, dpi)[1] > 1
+        if wide and not grid.focus:
             node["span"] = min(2, grid.columns)
         return Tile(node, dict(tile.get("bindings") or {}), dict(tile.get("actions") or {}), rows=tile.get("rows", 1))
     if kind in NO_ENTITY:
@@ -1269,6 +1390,8 @@ def compile_spec(
     index: dict[int, int] = {}  # id(Tile) -> the tile's place in the spec's flat order
     built: list[tuple[str | None, list[Tile], list[int], str]] = []
     lay = Lay(bed=(bed := Bed.for_display(display, base)), header=header, round=display.shape == "round")
+    drawn_least: dict[int, dict[str, int]] = {}  # id(Tile) -> a drawing's least cells
+    too_big: dict[int, str] = {}  # id(Tile) -> "scroll" or "cut": bigger than the whole glass
     for p in _pages(spec):
         kind = pick(p.get("layout") or spec.get("layout"), base, display)[0]
         if kind == "grid" and _lone(spec) and not display.card:  # a card is as low as its tile needs
@@ -1303,8 +1426,17 @@ def compile_spec(
                 )
             if not display.touch:
                 tile = _read_only(tile)
-            if t.get("tile") == "lumilang" and kind not in SCROLLING:  # nothing scrolls: at most the glass's rows
-                tile.rows = min(tile.rows, own.rows)  # @req HA-160
+            if t.get("tile") == "lumilang":
+                need, span, cut = drawn_cells(t["node"], own, display.dpi)
+                if not display.card and kind != "bedside":  # a card is Home Assistant's to size
+                    drawn_least[id(tile)] = {"rows": need, "span": span}
+                    tile.rows = max(tile.rows, need)  # never cut  @req HA-171
+                    if cut:
+                        too_big[id(tile)] = "scroll" if display.touch and need > own.rows else "cut"
+                        if too_big[id(tile)] == "scroll":
+                            _scrolled(tile.node, drawn_size(t["node"], display.dpi)[1])
+                if kind not in SCROLLING:  # nothing scrolls: at most the glass's rows
+                    tile.rows = min(tile.rows, own.rows)  # @req HA-160
             if kind == "bedside":
                 lay.captions[id(tile)] = caption
             if lead:
@@ -1426,6 +1558,7 @@ def compile_spec(
     # A look's colours are a whole derived theme (styles.py): worn as a custom theme is, never as HA's own.
     worn = "panel" if drawn != styles.STANDARD else spec.get("theme") or theme or looks.DEFAULT_THEME
     document = looks.apply(document, worn, colours)
+    _apart(every)
     bindings: dict[str, Any] = {}
     actions: dict[str, Any] = {}
     state: dict[str, Any] = {PAGE_KEY: page} if why is None and len(pages) > 1 else {}
@@ -1467,6 +1600,8 @@ def compile_spec(
                 }
                 | ({"short": True, "fitted": t.fitted} if t.short else {})
                 | ({"lead": True} if id(t) in lay.leads else {})
+                | ({"drawn": drawn_least[id(t)]} if id(t) in drawn_least else {})
+                | ({"too_big": too_big[id(t)]} if id(t) in too_big else {})
                 | ({"section": True} if id(t) in begins else {})
                 | ({"seat": [min(_span(t), base.columns), t.rows]} if id(t) in lay.grown else {})
                 | (dict(zip(("col", "row"), lay.cells[id(t)], strict=True)) if k == "grid" else {})
