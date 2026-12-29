@@ -64,6 +64,7 @@ from .calls import as_sequences
 from .const import (
     ALERT_LAYER,
     AWAY_AFTER,
+    SEEN_SAVE_EVERY,
     CONF_ANNOUNCE,
     CONF_DISPLAY,
     CONF_IDENTS,
@@ -260,7 +261,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._status: str | None = None  # up/status as last said
         self._has_health = False  # it publishes up/health, so a silence longer than HEALTH_STALE means it is gone
         self._listening_since = dt_util.utcnow()
-        self._heard_at: float | None = None  # loop time of the last live message; timers run on it
+        self._heard_at: float | None = None  # loop time of the last live message of this run; timers run on it
+        self._seen_kept = False  # the last live message is not in the store yet, and a save of it is waiting
         self._listening_at = 0.0
         self._stale_unsub: Callable[[], None] | None = None
         self._away_unsub: Callable[[], None] | None = None
@@ -412,6 +414,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if self.data.battery is None and (self.data.power is None or self.interval) and isinstance(battery, dict):
             self.data.battery = battery
         self._sent_doc = stored.pop("sent_doc", None)
+        if self.data.last_seen is None and isinstance(kept_seen := stored.pop("last_seen", None), str):
+            self.data.last_seen = dt_util.parse_datetime(kept_seen)  # when it was last heard, before this start
         self.firmware_refused = stored.pop("firmware_refused", None)
         kept = stored.pop("wake_off", [])
         self.data.wake_off = [name for name in kept if isinstance(name, str) and WAKE_ID.fullmatch(name)]
@@ -639,6 +643,9 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         handler(payload, retained)
         if not retained:
             self.data.last_seen, self._heard_at = dt_util.utcnow(), self.hass.loop.time()
+            if not self._seen_kept:  # one write for any number of messages: the store takes the latest at its time
+                self._seen_kept = True
+                self._store.async_delay_save(self._save_data, SEEN_SAVE_EVERY)
         self._settle()
 
     @callback
@@ -660,7 +667,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         elif quiet_in <= 0:
             online = None if self._status == "online" else False  # an "online" the broker kept for a gone panel
         else:
-            online = True if self._status == "online" or self.data.last_seen else None
+            online = True if self._status == "online" or self._heard_at is not None else None
         if (self._has_health or asleep) and self._status != "offline" and quiet_in > 0:
             self._stale_unsub = async_call_later(self.hass, quiet_in, self._settle)
         if online != self.data.online:
@@ -693,7 +700,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         """When the sleeper wakes next on HA's clock (the panel's own drifts), from its last live message."""
         if self.interval is None:
             return None
-        return (self.data.last_seen or self._listening_since) + timedelta(seconds=self.interval)
+        live = self.data.last_seen if self._heard_at is not None else None  # not the one kept from before the start
+        return (live or self._listening_since) + timedelta(seconds=self.interval)
 
     def _quiet_limit(self) -> float:
         """How long a sleeper may be silent before its wake is missed: 1.5 intervals and a minute."""
@@ -1655,6 +1663,13 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         return report
 
     async def _async_save(self) -> None:
+        data = self._save_data()
+        await (self._store.async_save(data) if data else self._store.async_remove())
+
+    @callback
+    def _save_data(self) -> dict[str, Any]:
+        """What the store holds for this panel; also what the delayed save takes when its time comes."""
+        self._seen_kept = False
         data = {**(self.screen or {}), **({"before_ai": self.before_ai} if self.before_ai is not None else {})}
         if self.alert_kept is not None:
             data["alert"] = self.alert_kept
@@ -1674,7 +1689,9 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 data["sent_doc"] = self._sent_doc
             if self.data.theme is not None:  # it takes the theme message: a restart compiles for tokens at once
                 data["theme"], data["theme_fw"] = self.data.theme, self.data.announce.get("fw")
-        await (self._store.async_save(data) if data else self._store.async_remove())
+        if self.data.last_seen:
+            data["last_seen"] = self.data.last_seen.isoformat()
+        return data
 
     async def async_show_file(
         self, name: str, wait: bool = False, previous: Any = None, automatic: bool = False, refresh: bool = False

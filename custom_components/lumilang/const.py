@@ -135,3 +135,4 @@ LEAD_FOR: Final = 3.5  # after a tap: the longest timeout and a margin
 # this many seconds is what "online" means.
 HEALTH_STALE: Final = 180
 AWAY_AFTER: Final = 3600  # s not online before a repair says so
+SEEN_SAVE_EVERY: Final = 600  # s the store waits to write a panel's last-heard time: it is kept over a restart
