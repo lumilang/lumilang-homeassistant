@@ -11,6 +11,7 @@ from collections.abc import Iterator
 import json
 import os
 from pathlib import Path
+import re
 import time
 
 import pytest
@@ -281,18 +282,30 @@ def _words(language: str) -> dict[str, str]:
     return json.loads((Path(__file__).parents[2] / "frontend" / "src" / "i18n" / f"{language}.json").read_text("utf-8"))
 
 
+def _select_drawing(page, words: dict[str, str]) -> None:
+    """The first tile of the page shown, and the editor's panel for it (a phone's has it behind a button)."""
+    page.locator(".glass .tile.hit").first.click()
+    button = page.get_by_role("button", name=words["change.title"])
+    if not button.count():
+        page.get_by_role("button", name=re.compile(".*".join(map(re.escape, words["editor.edit_tile"].split("{name}"))))).click()
+    button.first.wait_for()
+
+
+def _turn(page, words: dict[str, str], pages: int = 1) -> None:
+    for _ in range(pages):
+        page.get_by_role("button", name=words["editor.screen_on"]).click()
+        time.sleep(0.5)
+
+
 def _age(stack, ha, keep_only: set[str] | None = None, drop: set[str] = frozenset()) -> None:
-    """The week that passed: every draft written a long time ago (and `drop` gone), through a restart of Home Assistant,
+    """The week that passed: every draft written a long time ago through a restart of Home Assistant,
     then a dashboard saved, which is what makes the integration sweep its drafts. HA writes its stores a moment after a
     change, so the file is edited once it is quiet."""
     time.sleep(3)
     data = json.loads(stack.read(DRAFTS))
     drafts = data["data"]
-    for draft_id in list(drafts):
-        if draft_id in drop:
-            del drafts[draft_id]
-        else:
-            drafts[draft_id]["at"] = LONG_AGO
+    for draft in drafts.values():
+        draft["at"] = LONG_AGO
     stack.put(DRAFTS, json.dumps(data))
     stack.restart_ha()
     ha.ws(type="lovelace/config/save", config={"views": [{"title": "Home", "cards": []}]})
@@ -336,6 +349,7 @@ def test_the_page_can_be_changed_after_the_week_a_draft_is_kept_and_after_its_sa
     page = _home(chrome, stack, f"/lumilang/design/{mine}")
     try:
         page.locator(".glass .tile.hit").first.wait_for(timeout=60_000)
+        _turn(page, _words("en"))
         agent.answers(SECOND)
         _change(page, "Make the level smaller")
         page.get_by_text("The AI's change is in the design as a draft").wait_for(timeout=60_000)
@@ -351,6 +365,7 @@ def test_the_page_can_be_changed_after_the_week_a_draft_is_kept_and_after_its_sa
         current = _stored(ha, mine)["pages"][1]["tiles"][0]["made"]["draft"]
         page.reload()
         page.locator(".glass .tile.hit").first.wait_for(timeout=60_000)
+        _turn(page, _words("en"))
         agent.answers(SECOND)
         _change(page, "Make it red")
         page.get_by_text("The AI's change is in the design as a draft").wait_for(timeout=60_000)
@@ -393,7 +408,7 @@ def test_a_drawing_whose_history_is_gone_says_so_and_changes_nothing(stack, ha, 
     page.set_default_timeout(20_000)
     try:
         page.locator(".glass .tile.hit").first.wait_for(timeout=60_000)
-        page.locator(".glass .tile.hit").first.click()
+        _select_drawing(page, words)
         page.get_by_role("button", name=words["change.title"]).first.click()
         dialog = page.get_by_role("dialog")
         dialog.get_by_text(words["change.failed.ai_gone"]).wait_for(timeout=30_000)
@@ -423,10 +438,10 @@ def test_pictures_of_the_added_page_and_its_draft(stack, ha, agent, saved, mine,
         time.sleep(1.5)
         _shot(page, f"added-{language}-{view['width']}")
         agent.answers(SECOND)
-        page.locator(".glass .tile.hit").first.click()
+        _select_drawing(page, words)
         page.get_by_role("button", name=words["change.title"]).first.click()
         page.get_by_label(words["change.what"]).fill("Make the level big and add On and Off keys")
-        page.get_by_role("button", name=words["change.ask"]).click()
+        page.get_by_role("button", name=words["change.ask"], exact=True).click()
         page.get_by_role("button", name=words["change.keep"]).wait_for(timeout=60_000)
         time.sleep(2)
         _shot(page, f"draft-{language}-{view['width']}")
