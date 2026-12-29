@@ -422,7 +422,7 @@ export function Canvas(p: CanvasProps) {
         </div>
       )}
       {p.aside}
-      {p.mode === "try" && (() => { const said = `${t("editor.try.banner")}${p.skipped ? ` ${t("editor.try.skipped", { n: p.skipped })}` : ""}`; return <div class="banner" role="status" title={said}><Icon name="gesture-tap" /><span>{said}</span></div>; })()}
+      {p.mode === "try" && (() => { const said = [t("editor.try.banner"), p.skipped ? t("editor.try.skipped", { n: p.skipped }) : ""].filter(Boolean).join(" "); return <div class="banner" role="status" title={said}><Icon name="gesture-tap" /><span>{said}</span></div>; })()}
     </div>
     </>
   );
