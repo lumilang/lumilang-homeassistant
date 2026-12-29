@@ -172,7 +172,7 @@ describe("Use the suggestions (R106)", () => {
   });
 });
 
-describe("The preview before anything is connected (HA-162)", () => {
+describe("The preview before anything is connected (HA-166)", () => {
   const unbound: ConnectCheck = {
     needs: [{ key: "t", direction: "in", domain: "*", required: false, safety: false, picked: false, candidates: [], near: "Living room", degrees: true, control: "arc" }],
     buttons: [], mapping: { values: {}, controls: {} }, values: {}, samples: { t: 22 }, findings: [], document: { root: {} }, source: "document", state: {}, text: "{}",

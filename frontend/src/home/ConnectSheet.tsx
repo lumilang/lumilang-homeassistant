@@ -98,7 +98,7 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
   const known = boardById(boards, target?.board);
   const glass = known && target?.display?.w ? onGlass(known, target.display) : known;
   const snaps = useMemo(() => (glass ? snapshotsFor(api, glass) : null), [glass?.id]);
-  // What nothing fills shows a made-up value here, said as one; a panel is never sent it (HA-162).
+  // What nothing fills shows a made-up value here, said as one; a panel is never sent it (HA-166).
   const samples = Object.fromEntries(Object.entries(check?.samples ?? {}).filter(([k]) => !(k in (check?.state ?? {})) && !(k in (check?.values ?? {}))));
   const sampled = check?.needs.filter((n) => n.key in samples) ?? [];
   const state = { ...samples, ...(check?.state ?? {}), ...(check?.values ?? {}) };

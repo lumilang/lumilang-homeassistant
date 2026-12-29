@@ -674,7 +674,7 @@ export interface ConnectNeed extends Omit<StorePort, "auto" | "direction"> { dir
 export interface ButtonCandidate { entity_id: string; name: string; state: string; safety: boolean; controls: string[]; score?: number }
 export interface ConnectButton { key: string; direction: "out"; domain: string; control?: string | null; name_hint?: string | null; range?: number[] | null; candidates: ButtonCandidate[]; type?: string; text?: string; near?: string }
 export interface ConnectCheck { needs: ConnectNeed[]; buttons: ConnectButton[]; mapping: ConnectMapping; values: Record<string, unknown>;
-  /** Made-up values for what nothing fills: the preview alone shows them (HA-162). */
+  /** Made-up values for what nothing fills: the preview alone shows them (HA-166). */
   samples?: Record<string, unknown>;
   findings: { code: string; level: "error" | "warning"; detail?: string }[]; document: unknown; source: "needs" | "document"; state: Record<string, unknown>; text: string; kept?: boolean }
 /** Where the screen comes from: pasted text, a screen file, or what a panel shows now. */

@@ -1,6 +1,6 @@
 """Made-up values for the Connect sheet's preview, for what no device fills yet: without one a dial stands at its start
 and its number is empty, so the screen does not look as it will. Only the preview reads them; a panel never gets one.
-@req HA-162"""
+@req HA-166"""
 
 from __future__ import annotations
 
