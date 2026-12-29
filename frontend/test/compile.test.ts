@@ -43,6 +43,18 @@ describe("the browser compiler", () => {
     });
   }
 
+  it("leaves the big value and the date out of a one-row tile on a coarse glass, as the integration does (HA-240)", () => {
+    const hum = { entity_id: "sensor.hum", state: "54", attributes: { friendly_name: "Outside Humidity", unit_of_measurement: "%" } };
+    const all = { ...states, "sensor.hum": hum };
+    const spec = { pages: [{ tiles: [{ tile: "clock" }, { entity: "sensor.hum" }] }] };
+    const types = (dpi: number) => {
+      const s = compileSpec(spec, { ...D.boards.dlc35010r, w: 480, h: 320, dpi, caps: new Set<string>() }, contextOf(info, all));
+      return JSON.stringify(s.document).match(/"type":"(clock_time|clock|readout|reading)"/g)!.map((m) => m.slice(8, -1));
+    };
+    expect(types(96)).toEqual(["clock_time", "readout"]);
+    expect(types(165)).toEqual(["clock", "reading"]);
+  });
+
   it("leaves a room screen and a raw LumiLang tile to the integration", () => {
     const b = board("dlc35010r") as any;
     const room = { id: "r", name: "Room", rev: 1, panels: [], board: "dlc35010r", area_id: "kitchen", area: "kitchen", pages: [] };

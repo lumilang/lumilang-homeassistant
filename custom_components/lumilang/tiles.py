@@ -690,6 +690,11 @@ NAME_TWO_LINES_PX = 52
 # word measured with them is never wider than drawn, so a second name line is given only where no word breaks across it.
 LABEL_PX = 14
 GLYPH_EM = 0.62
+# A one-row tile's room inside its padding (spec.ROW_H less twice TILE_PAD; tests/test_faults_real_ha.py holds them equal), and
+# what a name over a big value needs of it: a `label` line, the 0.5 mm, a `title` line. A glass of fewer dots per inch than
+# that fits leaves the big value out (the tile reads as its name over its state), and the clock its date.
+ROW_INNER_MM = 9.0
+READING_PX = 44
 _TRANSPORT = _keys(_key("prev", "skip-back", "prev"), _key("pp", "{pp}", "pp"), _key("next", "skip-forward", "next"))
 _TAP = {"checked": _LIT, "on": {"tap": "tap"}}
 _STOP_MARK = {"type": "box", "width": "3mm", "height": "3mm"}  # the icon font has no stop sign: a square
@@ -1792,6 +1797,22 @@ COMPONENTS: dict[str, dict[str, Any]] = {
             gap="1mm",
         ),
     },
+    "clock_time": {
+        "params": _NAMED,
+        "root": _tile(
+            _chip(toned=False),
+            {
+                "type": "col",
+                "width": "fill",
+                "justify": "center",
+                "gap": "0.5mm",
+                "children": [
+                    {**_HHMM, "hidden": "{g.time.valid == 0}"},
+                    {"type": "label", "class": "big", "width": "fill", "text": "--:--", "hidden": _SYNCED},
+                ],
+            },
+        ),
+    },
     "clock": {
         "params": _NAMED,
         "root": _tile(
@@ -2457,6 +2478,12 @@ def _reading(b: Build) -> dict[str, Any]:
     return _state_text(b)
 
 
+def _big_fits(b: Build) -> bool:
+    """Whether the tile holds a name over a big value (or a time over its date): two rows high, or one on a glass of
+    dots enough for them (HA-240: at 96 dpi the name's top and the date's foot were cut off)."""
+    return int(b.size[-1]) > 1 or ROW_INNER_MM * b.dpi / 25.4 >= READING_PX
+
+
 def sensor(b: Build, span: int) -> Tile:
     e = b.entity
     bindings = {b.key("txt"): _reading(b)}
@@ -2482,7 +2509,7 @@ def sensor(b: Build, span: int) -> Tile:
     if _numeric(e):
         if e.domain in TONE:
             return _add(Tile(_instance(b, "reading_toned"), bindings), _tone(b))
-        return Tile(_instance(b, "reading"), bindings)
+        return Tile(_instance(b, "reading" if _big_fits(b) else "readout"), bindings)
     if e.domain in TONE:
         return _add(Tile(_instance(b, "info"), bindings), _tone(b))
     return Tile(_instance(b, "readout"), bindings)
@@ -2998,7 +3025,10 @@ def date_template(fmt: str, weekdays: str, months: str) -> str:
 
 
 def clock(b: Build, span: int) -> Tile:
-    """The time is the panel's own (_HHMM); the date a template, sent only when the day turns over."""
+    """The time is the panel's own (_HHMM); the date a template, sent only when the day turns over. A one-row tile on a glass
+    too coarse for both shows the time alone (HA-240)."""
+    if not _big_fits(b):
+        return Tile(_instance(b, "clock_time"))
     date = date_template(b.texts["date_format"], b.texts["weekdays"], b.texts["months"])
     return Tile(_instance(b, "clock"), {b.key("txt"): {"template": date}})
 
