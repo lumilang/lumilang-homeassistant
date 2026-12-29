@@ -711,3 +711,27 @@ async def test_a_sliders_value_is_said_in_its_steps(home):
     known = "(level=='–'?'–':round(level))"  # a value not known stays a dash, never "0 %"
     assert label["text"] == f"{{on=='on'?'On':'Off'}} · {{{known}}} % {{on=='on'?{known}:0}}"
     assert rail["style"]["background-color"] == "accent_tint"  # not a key's grey
+
+
+async def test_the_editors_ai_is_told_of_the_shared_devices_and_no_others(home, ws):
+    """HA-210: no tool is needed, the request carries them; a device not shared is not among them."""
+    home.states.async_set("sensor.cold", "-3.5", {"friendly_name": "Freezer", "unit_of_measurement": "°C"})
+    async_expose_entity(home, "conversation", "sensor.cold", True)
+    client = await ws()
+    await client.send_json_auto_id({"type": f"{DOMAIN}/draft/devices", "wish": "the freezer"})
+    got = (await client.receive_json())["result"]["devices"]
+    by_id = {d["entity"]: d for d in got}
+    assert set(by_id) == {"light.sofa", "climate.bath", "sensor.bus", "sensor.cold"}
+    assert got[0]["entity"] == "sensor.cold"  # nearest to the wish first
+    assert by_id["sensor.cold"] == {"entity": "sensor.cold", "name": "Freezer", "state": "-3.5", "unit": "°C"}
+    assert "cover.garage" not in by_id and "lock.front" not in by_id
+    assert all(set(d) <= {"entity", "name", "room", "state", "unit"} for d in got)
+
+
+async def test_nothing_shared_is_an_empty_list(hass, ws):
+    assert await async_setup_component(hass, "homeassistant", {})
+    hass.states.async_set("light.a", "on", {"friendly_name": "A"})
+    async_expose_entity(hass, "conversation", "light.a", False)
+    client = await ws()
+    await client.send_json_auto_id({"type": f"{DOMAIN}/draft/devices"})
+    assert (await client.receive_json())["result"] == {"devices": []}

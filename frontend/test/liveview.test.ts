@@ -87,4 +87,14 @@ describe("the live view", () => {
     await vi.waitFor(() => expect(m.note()).toContain("doesn't let Home Assistant read disp/disp-b2/dn/#"));
     expect(m.note()).toContain("firmware 0.0.9 isn't published");
   });
+
+  it("says the colours may differ when the panel has not said whether it is light or dark", async () => {
+    const m = mirror(async () => info);
+    await m.connected();
+    m.send({ status: { online: true, screen: true, source: "broker", theme: null } });
+    m.send({ leaf: "dn/lumilang/doc", payload: "{}" });
+    await vi.waitFor(() => expect(m.note()).toContain("doesn't say whether it is light or dark"));
+    m.send({ status: { online: true, screen: true, source: "broker", theme: "hearth-light" } });
+    await vi.waitFor(() => expect(m.note()).not.toContain("light or dark"));
+  });
 });

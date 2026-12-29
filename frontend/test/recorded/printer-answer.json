@@ -1,0 +1,40 @@
+{
+  "note": "Recorded 2026-12-29: LumiLang 0.4.4 asked Anthropic claude-haiku-5-5 through Home Assistant 2026.12.4 (agent with the Assist API only) for a screen for the wish below. `answer` is its reply as received, except that the device name and ids were replaced by the made-up \"Workshop printer\" (workshop_printer_*) before the file was kept; `devices` are the devices shared with the assistant then, with the same made-up names and made-up states.",
+  "wish": "I have a 3d printer, build a screen for it",
+  "answer": "{\"pages\": [{\"title\": \"I have a 3d printer\", \"tiles\": [{\"entity\": \"Workshop printer Nozzle temperature\", \"size\": \"1x1\"}, {\"entity\": \"Workshop printer Bed temperature\", \"size\": \"1x1\"}, {\"entity\": \"Workshop printer Chamber temperature\", \"size\": \"1x1\"}, {\"entity\": \"Workshop printer Part cooling fan\", \"size\": \"1x1\"}, {\"entity\": \"Workshop printer Chamber light\", \"size\": \"1x1\"}]}]}",
+  "devices": [
+    {
+      "entity": "sensor.workshop_printer_nozzle_temperature",
+      "name": "Workshop printer Nozzle temperature",
+      "unit": "°C",
+      "state": "215.0"
+    },
+    {
+      "entity": "sensor.workshop_printer_bed_temperature",
+      "name": "Workshop printer Bed temperature",
+      "unit": "°C",
+      "state": "60.0"
+    },
+    {
+      "entity": "sensor.workshop_printer_chamber_temperature",
+      "name": "Workshop printer Chamber temperature",
+      "unit": "°C",
+      "state": "38.0"
+    },
+    {
+      "entity": "switch.workshop_printer_chamber_light",
+      "name": "Workshop printer Chamber light",
+      "state": "on"
+    },
+    {
+      "entity": "fan.workshop_printer_part_cooling_fan",
+      "name": "Workshop printer Part cooling fan",
+      "state": "off"
+    },
+    {
+      "entity": "light.kitchen_light",
+      "name": "Home lights Kitchen light",
+      "state": "off"
+    }
+  ]
+}

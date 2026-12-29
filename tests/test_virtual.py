@@ -243,7 +243,7 @@ async def test_a_mirror_receives_and_cannot_publish(hass, mqtt_mock, panel_entry
     assert (await call(client, type=WS_MIRROR, panel_id="disp-b2"))["success"]
     async_fire_mqtt_message(hass, "disp/disp-b2/dn/lumilang/state", '{"a":1}')
     assert await events(client, 2) == [
-        {"status": {"online": None, "since": None, "screen": False, "source": "broker", "app": None}},
+        {"status": {"online": None, "since": None, "screen": False, "source": "broker", "app": None, "theme": None}},
         {"leaf": "dn/lumilang/state", "payload": '{"a":1}', "retain": False},
     ]
     reply = await publish(client, "up/lumilang/emit", {"v": "x"}, panel_id="disp-b2")
@@ -261,9 +261,10 @@ async def test_a_mirror_the_broker_serves_nothing_shows_what_ha_sent(hass, mqtt_
     assert (await call(client, type=WS_MIRROR, panel_id="disp-b2"))["success"]
     assert (await events(client, 1))[0]["status"]["screen"] is True
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=MIRROR_GRACE + 1))
-    got = [(await client.receive_json())["event"] for _ in range(4)]
+    # The theme went already: the view's own ask for it is echoed by this mock broker; it is not sent twice.
+    got = [(await client.receive_json())["event"] for _ in range(3)]
     assert got[0]["status"]["source"] == "integration"
-    assert {e["leaf"] for e in got[1:]} == {"dn/lumilang/doc", "dn/lumilang/state", "dn/lumilang/theme"}
+    assert {e["leaf"] for e in got[1:]} == {"dn/lumilang/doc", "dn/lumilang/state"}
     await panel.async_patch({"x": 1})
     assert (await client.receive_json())["event"]["leaf"] in ("dn/lumilang/patch", "dn/lumilang/state")
 

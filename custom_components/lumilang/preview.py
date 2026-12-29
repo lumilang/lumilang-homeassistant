@@ -61,6 +61,8 @@ class PreviewSession(TrySession):
     @callback
     def _publish(self, leaf: str, payload: str) -> None:
         if not self.closed and leaf != DN_THEME:  # a built-in look stays the panel's (the colours are in the doc)
+            if leaf == DN_DOC and self.panel.design_too_large(payload):  # the person is told, as for a saved design
+                return
             self.hass.async_create_task(self.panel.transport.async_publish(self.panel.topic(leaf), payload))
 
     def _put(self, theme: dict[str, Any] | None, document: dict[str, Any]) -> None:
