@@ -39,7 +39,7 @@ Ausgabe-Tokens an; ist *Empfohlene Modelleinstellungen* an, lässt sich davon ni
 mit. Braucht eine Antwort mehr, bricht Home Assistant mit „Claude hat das Limit für die Anzahl der Ausgabe-Token
 erreicht, bevor die Antwort abgeschlossen werden konnte.“ ab. Lege einen zweiten Agenten nur für LumiLang an und lass
 den ersten, wie er ist: Opus kostet pro Token etwa das 40-Fache von Haiku (Listenpreise, 4 $ gegen 0,10 $ Eingabe); behalte den günstigen Standard für Sprachsteuerung und den Alltags-Chat. Alle Namen unten stehen so in der deutschen Oberfläche von Home Assistant 2026.12.4, wie die Bilder sie zeigen; die Bilder
-stammen aus einem echten Durchlauf mit erfundenen Geräten. Die beiden Fehlertexte von Home Assistant weiter unten sind nach der Übersetzung zitiert und wurden auf dem Bildschirm nicht gesehen.
+stammen aus einem echten Durchlauf mit erfundenen Geräten. Die deutschen Fehlertexte von Home Assistant (hier und weiter unten) sind nach der Übersetzung zitiert und wurden auf dem Bildschirm nicht gesehen.
 
 1. Öffne *Einstellungen → Geräte & Dienste* und die Kachel **Anthropic**.
    ![Die Anthropic-Seite](images/ai-opus/de-1-anthropic.png)
