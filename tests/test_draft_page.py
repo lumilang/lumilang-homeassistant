@@ -1,0 +1,186 @@
+"""A screen the AI draws for a panel's glass looks as good as a designed one: the room it is told of, its own faces, the
+locks and checks in code, short names.  @req HA-232"""
+
+from pathlib import Path
+from unittest.mock import patch
+
+from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
+from homeassistant.helpers import device_registry as dr, entity_registry as er
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.lumilang import draft
+from custom_components.lumilang.const import DOMAIN
+
+from .test_draft import KEY, LABEL, Ai, allowed, answer, asking, home, tile_of, ws  # noqa: F401
+
+DLC = {"w": 480, "h": 320, "dpi": 165}
+TAB = {"w": 800, "h": 480, "dpi": 133}
+ROUND = {"w": 466, "h": 466, "dpi": 326, "shape": "round"}
+HERE = Path(draft.__file__).parent
+
+
+def test_the_room_is_the_one_the_panel_lays_a_page_out_in():
+    room = draft.glass_room(DLC)
+    assert (room["w"], room["h"], room["mm_w"], room["mm_h"]) == (447, 278, 68.9, 42.9)  # edge and dots' band kept
+    assert room["touch"] == {7: 46, 9: 59, 10: 65, 2: 13}  # a touch size is never a pixel short
+    wide = draft.glass_room(TAB)
+    assert (wide["w"], wide["h"], wide["touch"][7]) == (773, 443, 37)  # 7 mm of another density
+    cut = draft.glass_room(ROUND)
+    assert cut["round"] and cut["w"] == cut["h"] < 466 * 0.71  # the square inside the circle
+
+
+async def test_the_request_names_the_room_in_px_and_mm_for_that_panel(home):  # noqa: F811
+    text = draft.prompt("GUIDE", home, "lamp", 400, "de", glass=TAB)
+    assert "773 x 443 px (147.8 x 84.8 mm) at 133 dpi" in text and "7 mm = 37 px" in text and "`de`" in text
+    assert "The card is" not in text
+    assert "The card is 400 px wide" in draft.prompt("GUIDE", home, "lamp", 400, "de")  # a card says what it said
+
+
+async def test_a_page_is_asked_with_the_page_guide_and_a_card_with_the_card_guide(asking):  # noqa: F811
+    async def sees(**more):
+        ai = Ai(answer())
+        await asking(ai, **more)
+        return ai.asked[0]
+
+    page, card = await sees(glass=DLC), await sees()
+    assert "drawing area is 447 x 278 px" in page and "The card is 400 px wide" in card
+    assert page.startswith("You draw one screen") and card.startswith("You make one card")
+
+
+def test_the_page_guide_leaves_the_look_to_the_wish_and_the_locks_to_the_code():
+    guide = (HERE / "draft_page_guide.md").read_text()
+    assert '"border-radius":12' not in guide and "surface-1` card with one" not in guide  # no recipe to copy
+    assert 'hidden":"{busy}"' not in guide and "{!busy}" not in guide  # the code locks, the answer need not
+    assert "2 to 4 words" in guide and "camera" not in guide  # a drawing has no camera input here
+    assert len(guide.encode()) < 15_000
+
+
+async def test_a_page_keeps_the_faces_the_panel_draws_and_a_card_does_not(home):  # noqa: F811
+    big = {**LABEL, "font": "numeral", "text": "{level} %"}
+    given = answer(children=[big, KEY])
+    face = lambda spec: tile_of(spec)["node"]["children"][0]["style"]["font"]  # noqa: E731
+    assert face(draft.build(home, given, allowed(home), DLC)) == "numeral"
+    assert face(draft.build(home, given, allowed(home))) == "title"
+
+
+async def test_a_slider_is_7_mm_high_on_the_glass_it_is_drawn_for(home):  # noqa: F811
+    slider = {"type": "slider", "id": "s", "bind": {"$": "level", "min": 0, "max": 100}, "on": {"change": "go"}}
+    given = answer(children=[LABEL, slider], controls={"go": {"entity": "light.sofa", "do": "set_brightness"}})
+    height = lambda spec: tile_of(spec)["node"]["children"][1]["height"]  # noqa: E731
+    assert height(draft.build(home, given, allowed(home), TAB)) == 37
+    assert height(draft.build(home, given, allowed(home), DLC)) == 46
+    assert height(draft.build(home, given, allowed(home))) == draft.SLIDER_PX
+
+
+@pytest.fixture
+async def printer(home):  # noqa: F811
+    """A printer that is one device: a status that says it prints, buttons that move it and one that stops it."""
+    entry = MockConfigEntry(domain="test_printer")
+    entry.add_to_hass(home)
+    device = dr.async_get(home).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={("test_printer", "1")}, name="Printer"
+    )
+    states = {
+        "sensor.printer_status": ("printing", {"friendly_name": "Printer status", "options": ["idle", "printing"]}),
+        "sensor.printer_nozzle": ("212", {"friendly_name": "Printer nozzle"}),
+        "button.printer_home": ("unknown", {"friendly_name": "Printer home"}),
+        "button.printer_x_plus": ("unknown", {"friendly_name": "Printer x plus"}),
+        "button.printer_stop": ("unknown", {"friendly_name": "Printer stop"}),
+    }
+    for entity in states:  # registered before it has a state, or Home Assistant takes its id as another's
+        domain, _, name = entity.partition(".")
+        er.async_get(home).async_get_or_create(
+            domain, "test_printer", name, suggested_object_id=name, config_entry=entry, device_id=device.id
+        )
+    for entity, (state, attributes) in states.items():
+        home.states.async_set(entity, state, attributes)
+        async_expose_entity(home, "conversation", entity, True)
+    return home
+
+
+def _keys(*names):
+    return [{**KEY, "id": n, "on": {"tap": {"emit": n}}, "children": [{**LABEL, "text": n}]} for n in names], {
+        n: {"entity": f"button.printer_{n}", "do": "press"} for n in names
+    }
+
+
+def _built(printer, *names, glass=DLC, **more):
+    keys, controls = _keys(*names)
+    given = answer(inputs={}, controls=controls, children=keys, **more)
+    return draft.build(printer, given, allowed(printer), glass)
+
+
+async def test_a_key_that_moves_a_printer_is_drawn_locked_while_it_prints(printer):
+    spec = _built(printer, "home", "stop")
+    tile = tile_of(spec)
+    kids = tile["node"]["children"]
+    live, dim = (
+        [k for k in kids if k.get("hidden") == "{home_works==1}"],
+        [k for k in kids if k.get("hidden") == "{home_works==0}"],
+    )
+    assert len(live) == len(dim) == 1 and live[0]["on"] == {"tap": {"emit": "home"}}
+    assert "on" not in dim[0] and "id" not in dim[0] and dim[0]["style"]["opacity"] == 40  # it cannot be pressed
+    assert tile["bindings"]["home_works"] == {
+        "template": "{{ 1 if states('sensor.printer_status') | lower in ['cleaning', 'closing', 'homing', 'moving', "
+        "'opening', 'printing', 'returning', 'running'] else 0 }}"
+    }
+    stop = [k for k in kids if k.get("id") == "stop"]
+    assert len(stop) == 1 and "hidden" not in stop[0]  # stop and pause stay live
+    assert "stop_works" not in tile["bindings"]
+
+
+async def test_the_lock_follows_the_device_and_asks_nothing_of_the_answer(printer):
+    printer.states.async_set(
+        "sensor.printer_status", "idle", {"friendly_name": "Printer status", "options": ["idle", "printing"]}
+    )
+    spec = _built(printer, "home")  # it still gets its twin: the live key is shown while the state is idle
+    assert "home_works" in tile_of(spec)["bindings"]
+    async_expose_entity(printer, "conversation", "sensor.printer_status", False)
+    assert "home_works" not in tile_of(_built(printer, "home"))["bindings"]  # a device not shared tells nothing
+
+
+async def test_a_button_of_no_device_is_not_locked(home):  # noqa: F811
+    home.states.async_set("button.lone", "unknown", {"friendly_name": "Lone"})
+    async_expose_entity(home, "conversation", "button.lone", True)
+    keys, _ = _keys("lone")
+    given = answer(inputs={}, controls={"lone": {"entity": "button.lone", "do": "press"}}, children=keys)
+    assert all("hidden" not in k for k in tile_of(draft.build(home, given, allowed(home), DLC))["node"]["children"])
+
+
+async def test_a_card_is_not_locked_by_this_code(printer):
+    assert "home_works" not in tile_of(_built(printer, "home", glass=None))["bindings"]
+
+
+async def test_a_text_that_holds_a_template_is_refused_and_a_plain_bar_is_not(home):  # noqa: F811
+    for text in ("{{ states('sensor.x') }}", "{% if a %}x{% endif %}", "now states('light.sofa')", "{level | round} %"):
+        with pytest.raises(draft.Faults, match="holds a template"):
+            draft.build(home, answer(children=[{**LABEL, "text": text}, KEY]), allowed(home), DLC)
+    for text in ("Mon | Tue", "{level>5||level<1?'a':'b'}"):
+        draft.build(home, answer(children=[{**LABEL, "text": text}, KEY]), allowed(home), DLC)
+
+
+def test_a_screen_name_is_kept_to_a_few_words():
+    assert draft.title_of({"title": "Living room lights and heating and music"}) == "Living room lights and heating"
+    assert draft.title_of({"title": "Bedtime"}) == "Bedtime" and draft.title_of({}) == "Screen"
+    assert draft.title_of({"title": "x" * 60}) == "x" * draft.TITLE_MOST
+
+
+async def test_the_glass_is_kept_with_the_draft_and_a_rebuild_uses_it(home, asking):  # noqa: F811
+    said = await asking(Ai(answer(children=[{**LABEL, "font": "numeral"}, KEY])), glass=TAB)
+    drafts = home.hass.data[draft.DRAFTS] if hasattr(home, "hass") else home.data[draft.DRAFTS]
+    stored = drafts._drafts[said[-1]["made"]["screen"]]
+    assert stored["steps"][-1]["glass"] == TAB
+    stored["steps"][-1]["spec"] = None  # a draft kept without its judged spec is built again, for the same glass
+    assert tile_of(drafts.spec(stored))["node"]["children"][0]["style"]["font"] == "numeral"
+
+
+async def test_the_command_takes_a_glass_and_refuses_one_that_is_none(home, ws):  # noqa: F811
+    client = await ws()
+    with patch.object(draft, "async_make") as make:
+        for glass, ok in ((TAB, True), ({"w": 10, "h": 320, "dpi": 165}, False), ({**DLC, "shape": "star"}, False)):
+            await client.send_json_auto_id(
+                {"type": f"{DOMAIN}/draft/make", "wish": "lamp", "width": 400, "glass": glass}
+            )
+            assert (await client.receive_json())["success"] is ok
+    assert make.call_count <= 1

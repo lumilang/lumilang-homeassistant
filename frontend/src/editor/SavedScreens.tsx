@@ -84,7 +84,7 @@ export function ChangeWithAi({ draft, board, onDraft, onNew, onClose }: { draft:
           stop();
           if (got && "page" in got) { onDraft(got.page); onClose(); } else setSaid(t("change.failed.ai_poor"));
         } catch { fail("ai_failed", { reason: "" }); }
-      }, { type: "lumilang/draft/make", wish: wish.trim(), width: Math.min(2400, Math.max(200, board.w)), language: hass.language ?? "en", agent, draft }, { resubscribe: false });
+      }, { type: "lumilang/draft/make", wish: wish.trim(), width: Math.min(2400, Math.max(200, board.w)), glass: { w: board.w, h: board.h, dpi: board.dpi, shape: board.shape }, language: hass.language ?? "en", agent, draft }, { resubscribe: false });
       off.current = () => { unsub().catch(() => {}); };
       if (mine.done) stop();  // the answer came before the subscription was ours to cancel
     } catch (e: any) { fail("ai_failed", { reason: e?.message ?? String(e) }); }

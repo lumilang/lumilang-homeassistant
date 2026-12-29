@@ -89,7 +89,7 @@ describe("Change with AI", () => {
     const { sent, unsub, onDraft, onClose } = ask([{ step: "drawing" }, { step: "checking" }, { made: { screen: NEXT } }]);
     await wish("  bigger temperature ");
     await waitFor(() => expect(onDraft).toHaveBeenCalledWith(page));
-    expect(sent).toEqual([{ type: "lumilang/draft/make", wish: "bigger temperature", width: board.w, language: "de", agent: "ai_task.one", draft: DRAWN }]);
+    expect(sent).toEqual([{ type: "lumilang/draft/make", wish: "bigger temperature", width: board.w, glass: { w: board.w, h: board.h, dpi: board.dpi, shape: board.shape }, language: "de", agent: "ai_task.one", draft: DRAWN }]);
     expect(onClose).toHaveBeenCalled();
     expect(unsub).toHaveBeenCalled();
   });
