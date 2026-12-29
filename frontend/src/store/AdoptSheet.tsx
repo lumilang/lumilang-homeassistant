@@ -8,7 +8,6 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { ApiError, type AdoptFinding, type Board, type Panel, type PortMapping, type StoreCheck, type StoreItem, type StorePort, type StorePorts } from "../api/types";
 import { useApp } from "../context";
 import { boardById } from "../model/boards";
-import { snapshotsFor, type Snapshots } from "../setup/Snapshots";
 import { Dialog } from "../ui/Dialog";
 import { liveValue, PortRow } from "./PortRow";
 import { reachable } from "../model/panels";
@@ -43,7 +42,7 @@ export function defaultPanel(panels: Panel[], installedOn: string[] = []): strin
   return where ?? panels.find(reachable)?.panel_id ?? "";
 }
 
-export function AdoptSheet({ item, mode, panels, snaps, board, onClose, onDone }: { item: StoreItem; mode: AdoptMode; panels: Panel[]; snaps: Snapshots | null; board: Board; onClose: () => void; onDone: () => void }) {
+export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { item: StoreItem; mode: AdoptMode; panels: Panel[]; board: Board; onClose: () => void; onDone: () => void }) {
   const { t, api, hass, boards } = useApp();
   const update = mode === "update", remap = mode === "remap";
   const pin = item.installed;
@@ -102,7 +101,6 @@ export function AdoptSheet({ item, mode, panels, snaps, board, onClose, onDone }
   const blocked = !ports || (!remap && !panel) || missing || errors.length > 0 || (check !== null && !check.ok);
   const target = panels.find((p) => p.panel_id === panel);
   const glass = target?.board ? boardById(boards, target.board) : board;
-  const own = useMemo(() => (glass.id === board.id && snaps ? snaps : snapshotsFor(api, glass)), [glass.id, snaps]);
   // In update mode a port is asked when it is new or changed, has no entity while required, or has an error; the
   // earlier choices stay folded away (still there to change).
   const asked = (p: StorePort) => !update || (fresh ?? []).includes(p.key) || (p.required && !mapping[p.key]) || errors.some((f) => f.port === p.key);
@@ -185,7 +183,7 @@ export function AdoptSheet({ item, mode, panels, snaps, board, onClose, onDone }
         </div>
         <section class="adopt-preview" aria-label={t("adopt.preview")}>
           <h3 class="sect">{t("adopt.preview")}</h3>
-          {ports && <StorePreview entry={item} version={version} board={glass} snaps={own} state={state} px={Math.min(1, 300 / glass.w)} />}
+          {ports && <StorePreview key={glass.id} entry={item} version={version} board={glass} state={state} px={Math.min(1, 300 / glass.w)} />}
         </section>
       </div>
     </Dialog>

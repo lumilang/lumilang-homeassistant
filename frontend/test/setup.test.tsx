@@ -42,7 +42,7 @@ const checked = (group: string) => within(screen.getByRole("radiogroup", { name:
 /** From the home through the board step (on `board`, in `room`) to the layout and style step. */
 async function toLook(api: Api, opts: { board?: string; room?: string; name?: string; hass?: any } = {}) {
   const r = render(<Harness api={api} hass={opts.hass ?? fakeHass()} />);
-  fireEvent.click(await screen.findByRole("button", { name: /Add a display/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /Add a design/ }));
   if (opts.board) fireEvent.click(document.querySelector(`[data-board="${opts.board}"]`)!);
   if (opts.room) fireEvent.change(screen.getByLabelText("Room"), { target: { value: opts.room } });
   if (opts.name) fireEvent.input(screen.getByLabelText("Name"), { target: { value: opts.name } });
@@ -366,10 +366,10 @@ describe("the setup's one warm renderer (HA-48)", () => {
 
   it("runs one renderer at a time: another board's setup stops the one the Displays page started", async () => {
     render(<Harness api={nativeApi()} hass={fakeHass()} />);
-    await screen.findByRole("button", { name: /Add a display/ });
+    await screen.findByRole("button", { name: /Add a design/ });
     await waitFor(() => expect(bundle.started.filter((s: { id: string }) => s.id === "setup-previews")).toHaveLength(1));
     const closed = bundle.closed.length; // the renderer an earlier test left running, closed as this page's started
-    fireEvent.click(screen.getByRole("button", { name: /Add a display/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Add a design/ }));
     fireEvent.click(document.querySelector('[data-board="esp32_8048s070c"]')!);
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     await screen.findByRole("radiogroup", { name: "Layout" });
@@ -411,7 +411,7 @@ describe("the setup rules of 2026-10-05", () => {
     const api = nativeApi();
     const hass = fakeHass({ states: { "light.only": { entity_id: "light.only", state: "on", attributes: { friendly_name: "Only lamp" } } } as any, entities: {} as any });
     render(<Harness api={api} hass={hass} />);
-    fireEvent.click(await screen.findByRole("button", { name: /Add a display/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Add a design/ }));
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(await screen.findByText("Drawn with a demo home, as Home Assistant has few devices yet. Add your own in the next step.")).toBeTruthy();
     await allDrawn();
@@ -422,9 +422,9 @@ describe("the setup rules of 2026-10-05", () => {
 
   it("starts the panel's renderer as the Displays page opens, before any setup, and the setup uses that one", async () => {
     render(<Harness api={nativeApi()} hass={fakeHass()} />);
-    await screen.findByRole("button", { name: /Add a display/ });
+    await screen.findByRole("button", { name: /Add a design/ });
     await waitFor(() => expect(bundle.started.filter((s: { id: string }) => s.id === "setup-previews")).toHaveLength(1));
-    fireEvent.click(screen.getByRole("button", { name: /Add a display/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Add a design/ }));
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     await screen.findByRole("radiogroup", { name: "Layout" });
     await allDrawn();

@@ -8,7 +8,6 @@ import { preloadRenderer } from "./editor/PanelPreview";
 import type { Hass } from "./hass";
 import { Diagnostics } from "./home/Diagnostics";
 import { Home } from "./home/Home";
-import { Panels } from "./home/Panels";
 import { PanelPage } from "./home/PanelPage";
 import { Settings } from "./settings/Settings";
 import { translator } from "./i18n";
@@ -79,8 +78,14 @@ export function DisplaysApp(p: AppProps) {
     ctx.toast(t("cai.arrived_elsewhere"), { label: t("cai.watch"), run: () => ctx.navigate("/ai") });
   });
   const m = /^\/design\/([^/]+)/.exec(p.path);
-  // One list of displays (HA-55); the panels' page (adoption, the broker, diagnostics) is one link away, not a tab.
-  const panelsPage = p.path.startsWith("/panels") || p.path.startsWith("/diagnostics");
+  // /panels was a page of its own: Designs holds it now (HA-162), so its address leads to the Panels section there.
+  const oldPanels = /^\/panels\/?$/.test(p.path);
+  const [toPanels, setToPanels] = useState(oldPanels);
+  useEffect(() => {
+    if (!oldPanels) return;
+    setToPanels(true);
+    p.navigate("", { replace: true });
+  }, [oldPanels]);
   // Connect your own AI: a page of its own, beside the editor rather than inside it.
   const aiPage = p.path.startsWith("/ai");
   // The store: browse, rate, adopt (HA-30); an older integration without store/list has no such page.
@@ -97,11 +102,11 @@ export function DisplaysApp(p: AppProps) {
           <>
             <div class="top">
               <MenuButton onMenu={p.onMenu} />
-              {(panelsPage || aiPage || storePage || settingsPage) && <button class="icb" aria-label={diagPage ? t("home.panels") : t("home.back")} title={diagPage ? t("home.panels") : t("home.back")} onClick={() => ctx.navigate(diagPage ? "/panels" : "")}><Icon name="arrow-left" /></button>}
-              <h1 class={aiPage ? "wrap" : undefined}>{storePage ? t("store.page.title") : aiPage ? t("cai.page") : diagPage ? t("diag.title") : settingsPage ? t("settings.title") : panelId ? t("page.title") : panelsPage ? t("home.panels") : t("sidebar")}</h1>
-              {!panelsPage && !aiPage && !storePage && !settingsPage && !panelId && p.api.settings && <button class="btn text toend" onClick={() => ctx.navigate("/settings")}>{t("settings.title")}</button>}
+              {(panelId || diagPage || aiPage || storePage || settingsPage) && <button class="icb" aria-label={diagPage ? t("home.panels") : t("home.back")} title={diagPage ? t("home.panels") : t("home.back")} onClick={() => ctx.navigate(diagPage ? "/panels" : "")}><Icon name="arrow-left" /></button>}
+              <h1 class={aiPage ? "wrap" : undefined}>{storePage ? t("store.page.title") : aiPage ? t("cai.page") : diagPage ? t("diag.title") : settingsPage ? t("settings.title") : panelId ? t("page.title") : t("sidebar")}</h1>
+              {!diagPage && !aiPage && !storePage && !settingsPage && !panelId && p.api.settings && <button class="btn text toend" onClick={() => ctx.navigate("/settings")}>{t("settings.title")}</button>}
             </div>
-            <div class="content">{storePage ? <StorePage /> : aiPage ? <ConnectAi /> : diagPage ? <Diagnostics /> : settingsPage ? <Settings /> : panelId ? <PanelPage key={panelId} panelId={decodeURIComponent(panelId)} /> : panelsPage ? <Panels /> : <Home />}</div>
+            <div class="content">{storePage ? <StorePage /> : aiPage ? <ConnectAi /> : diagPage ? <Diagnostics /> : settingsPage ? <Settings /> : panelId ? <PanelPage key={panelId} panelId={decodeURIComponent(panelId)} /> : <Home toPanels={toPanels} onAtPanels={() => setToPanels(false)} />}</div>
           </>
         )}
       </div>

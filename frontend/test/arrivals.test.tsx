@@ -28,7 +28,7 @@ describe("what the assistant draws", () => {
       return <DisplaysApp hass={fakeHass()} api={api} narrow={false} path={path} navigate={(p) => { went.push(p); setPath(p); }} />;
     }
     render(<Page />);
-    await screen.findByText("Add a display");
+    await screen.findByText("Add a design");
     await act(async () => push([entry("n1")]));
     expect(went).toEqual(["/ai"]);
   });

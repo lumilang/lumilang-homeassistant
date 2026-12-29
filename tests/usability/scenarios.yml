@@ -1,11 +1,11 @@
-# Every usability scenario of the Displays app and the editor: README.md explains the fields. Its story is in
+# Every usability scenario of the Designs app and the editor: README.md explains the fields. Its story is in
 # stories.yml, its results are in results.yml. `python3 scripts/usability.py check` fails on a broken link.
 scenarios:
   - id: S0
     story: US-01
     title: "Install LumiLang by hand in an empty Home Assistant"
     steps: ["Run the commands of the README, section \"Without the Marketplace\", in the terminal", "Restart Home Assistant", "Settings, Devices & services, Add integration, LumiLang"]
-    expected: "Displays is in the sidebar and its first page opens"
+    expected: "Designs is in the sidebar and its first page opens"
     requirements: [HA-106, HA-98]
     run: browser
     tests:
@@ -15,7 +15,7 @@ scenarios:
   - id: S0b
     story: US-01
     title: "See which version I installed"
-    steps: ["Open Displays, then Manage panels, and read the foot of the page"]
+    steps: ["Open Designs, and read the foot of the page"]
     expected: "It names the version of the release that was installed"
     requirements: [HA-98]
     run: browser
@@ -45,7 +45,7 @@ scenarios:
   - id: S1
     story: US-02
     title: "Find my panel and see what it shows"
-    steps: ["Open Displays in Home Assistant"]
+    steps: ["Open Designs in Home Assistant"]
     expected: "The panel is listed with its state and the screen it shows"
     requirements: [HA-55]
     run: browser
@@ -55,7 +55,7 @@ scenarios:
   - id: S2
     story: US-03
     title: "Put a screen file of my own on the panel"
-    steps: ["In Displays, press Import from file", "Choose the screen file and press Import", "Connect it (S3, S4) and press Allow and show"]
+    steps: ["In Designs, press Import from file", "Choose the screen file and press Import", "Connect it (S3, S4) and press Allow and show"]
     expected: "Import opens Connect a screen, and the panel draws the screen"
     requirements: [HA-145]
     run: browser
@@ -158,7 +158,7 @@ scenarios:
   - id: S10
     story: US-06
     title: "Set up a new display for the panel I have"
-    steps: ["Press Add a display", "Pick my panel, go through the steps, press Finish"]
+    steps: ["Press Add a design", "Pick my panel, go through the steps, press Finish"]
     expected: "My panel is offered first and shows the new display"
     requirements: [HA-57]
     run: browser
@@ -278,12 +278,12 @@ scenarios:
   - id: E1
     story: US-02
     title: "The Panels page shows my panels first"
-    steps: ["Open Displays, then Manage panels, with one panel added and none waiting"]
+    steps: ["Open Designs with one panel added and none waiting"]
     expected: "Added panels come first and no empty waiting section stands above them"
     requirements: [HA-134]
     run: browser
     tests:
-      - tests/e2e/test_usability.py::test_e01_the_panels_page_shows_added_panels_first
+      - tests/e2e/test_usability.py::test_e01_the_old_panels_address_shows_the_added_panels_under_panels
 
   - id: E2
     story: US-09
@@ -344,8 +344,8 @@ scenarios:
 
   - id: E8
     story: US-03
-    title: "A screen file is listed under Displays"
-    steps: ["Connect a screen file and go to Displays"]
+    title: "A screen file is listed under Designs"
+    steps: ["Connect a screen file and go to Designs"]
     expected: "It has its own card"
     requirements: [HA-82, HA-145]
     run: browser
@@ -374,7 +374,7 @@ scenarios:
   - id: E11
     story: US-02
     title: "The first display's name"
-    steps: ["Open Displays on a new installation"]
+    steps: ["Open Designs on a new installation"]
     expected: "The seeded display is not mistaken for a browser panel"
     requirements: [HA-55]
     run: fresh-eyes
@@ -383,7 +383,7 @@ scenarios:
   - id: E12
     story: US-06
     title: "Set up a new display for my browser panel"
-    steps: ["With a browser panel added, press Add a display"]
+    steps: ["With a browser panel added, press Add a design"]
     expected: "The browser panel is offered to pick, as any panel is"
     requirements: [HA-154]
     run: browser
@@ -392,7 +392,7 @@ scenarios:
 
   - id: E13
     story: US-12
-    title: "From the panel's device page to its page in Displays, and back"
+    title: "From the panel's device page to its page in Designs, and back"
     steps: ["On the panel's device page press Visit", "On the panel's page press Device settings"]
     expected: "Visit opens that panel's page, and the page leads back to the device page"
     requirements: [HA-153]
@@ -413,7 +413,7 @@ scenarios:
   - id: E15
     story: US-12
     title: "Set what every panel shares"
-    steps: ["In Displays press Settings", "Give a store address and save", "Open Displays again"]
+    steps: ["In Designs press Settings", "Give a store address and save", "Open Designs again"]
     expected: "The address is there; no panel had to be picked"
     requirements: [HA-157]
     run: browser
@@ -423,7 +423,7 @@ scenarios:
   - id: E16
     story: US-12
     title: "Everything about one panel on its page"
-    steps: ["In Displays press the panel's name", "Look for its picture, controls, model and look", "Change its room"]
+    steps: ["In Designs press the panel's name", "Look for its picture, controls, model and look", "Change its room"]
     expected: "They are there; the device page shows the new room"
     requirements: [HA-158]
     run: browser

@@ -52,7 +52,7 @@ def panels(home):
 @pytest.fixture
 def running(person) -> None:
     """LumiLang set up, whatever the test before did to it."""
-    if not person.in_sidebar("Displays"):
+    if not person.in_sidebar("Designs"):
         person.adds_lumilang()
 
 
@@ -73,7 +73,7 @@ def test_the_guides_commands_install_it(home, person, tmp_path):
     home.terminal(commands[1], built)
     home.restart_ha()
     person.adds_lumilang()
-    assert person.in_sidebar("Displays")
+    assert person.in_sidebar("Designs")
 
 
 def test_the_first_page_opens(person):
@@ -91,8 +91,8 @@ def test_the_store_offers_something_or_says_how(person):
 
 def test_displays_survives_a_restart_before_the_first_panel(home, person):
     home.restart_ha()
-    there = person.in_sidebar("Displays")
-    assert there, "Displays is gone, and the panels' broker with it"
+    there = person.in_sidebar("Designs")
+    assert there, "Designs is gone, and the panels' broker with it"
 
 
 # --- a panel that shows a code --------------------------------------------------------------------------------------
@@ -154,7 +154,6 @@ def test_an_added_panel_comes_back_after_a_restart(home, person):
 def test_a_panel_that_does_not_prove_its_link_is_shown_with_a_reason(home, person, panels):
     panels(LINKED, "--client-id", LINKED, "--claim", "x" * 43, name="Linked panel", login=link_login(home)[0])
     person.open(PANELS)
-    person.sees("Waiting to be added")
     person.sees("Linked panel|" + LINKED, 15)
 
 

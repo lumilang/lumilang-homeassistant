@@ -46,7 +46,7 @@ def _expose(ha, entity_id: str, exposed: bool) -> None:
 
 
 def _set_mcp(ha, panel, url: str | None) -> None:
-    """The LumiLang MCP server, set in Displays → Settings, for every panel."""
+    """The LumiLang MCP server, set in Designs → Settings, for every panel."""
     ha.ws(type="lumilang/settings/set", ai_url=url or "")
 
 

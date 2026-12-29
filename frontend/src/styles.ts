@@ -1,4 +1,4 @@
-/* The Displays panel's styles: HA's CSS variables only (docs/ux/look.md), so it follows the user's theme and dark mode.
+/* The Designs page's styles: HA's CSS variables only (docs/ux/look.md), so it follows the user's theme and dark mode.
  * The glass is the panel's own look, not HA's, so it is mixed from black and white rather than taken from the theme. */
 export const css = `
 :host([mode="light"]) { color-scheme: light; }
@@ -131,6 +131,12 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .plist .prow2:only-child { border-radius: var(--df-radius); }
 .plist label.prow { padding: 10px 16px; border-top: 1px solid var(--divider-color); margin: 0; }
 .plist label.prow:first-child { border-top: 0; }
+.account { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; padding: 12px 16px; margin-bottom: 20px; }
+.account.invite { border-color: var(--primary-color); }
+.account.lapsed { border-color: var(--warning-color); }
+.account .sign-in { min-width: 0; }
+.plist + .sect, .plist + .sect-head { margin-top: 24px; }
+.foot { flex-wrap: wrap; gap: 8px; margin-top: 24px; }
 .pico { width: 40px; height: 40px; border-radius: 50%; background: var(--df-sel); color: var(--primary-color); display: grid; place-items: center; }
 .pmeta { display: grid; gap: 2px; min-width: 0; }
 .pmeta b { font-weight: 500; }
@@ -147,7 +153,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .check.ok svg { fill: var(--success-color); }
 .check.warn svg { fill: var(--warning-color); }
 .check.err svg { fill: var(--error-color); }
-@media (max-width: 600px) { .plist .prow2 { grid-template-columns: auto 1fr; } .plist .pacts { grid-column: 2; justify-content: flex-start; } }
+@media (max-width: 600px) { .account { grid-template-columns: auto 1fr; } .account > :nth-child(3) { grid-column: 2; justify-self: start; } .plist .prow2 { grid-template-columns: auto 1fr; } .plist .pacts { grid-column: 2; justify-content: flex-start; } }
 .menu-pop { position: fixed; z-index: 40; min-width: 180px; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 8px; box-shadow: var(--df-shadow); padding: 6px 0; }
 .menu-pop button { display: flex; width: 100%; align-items: center; gap: 12px; border: 0; background: none; padding: 10px 16px; cursor: pointer; text-align: left; }
 .menu-pop button:hover, .menu-pop button:focus-visible { background: var(--df-hover); outline: none; }

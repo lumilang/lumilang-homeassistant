@@ -1,8 +1,9 @@
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/preact";
 import { useState } from "preact/hooks";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "../src/api/types";
+import { ApiError, type Board } from "../src/api/types";
 import { StorePreview } from "../src/store/StoreCard";
+import { boardSizes, glassFor } from "../src/store/glass";
 import { StorePage } from "../src/store/StorePage";
 import { FALLBACK_BOARDS } from "../src/model/boards";
 import { wsApi } from "../src/api/ws";
@@ -169,5 +170,49 @@ describe("the store page", () => {
     expect(screen.queryByText(/This design cannot be shown/)).toBeNull();
     await act(async () => fail.v2(new ApiError("yanked", "yanked")));
     expect(await screen.findByText(/This design cannot be shown: the store withdrew this version/)).toBeTruthy();
+  });
+});
+
+describe("the glass a store design is previewed on (HA-164)", () => {
+  const EPD: Board = { id: "nm-epd-420", name: 'NM-EPD-420 4.2" e-paper', w: 400, h: 300, dpi: 119, shape: "rect", touch: false, color: "bwr", kind: "epaper", nodes: 100, product: true };
+  const all = [...FALLBACK_BOARDS, EPD];
+  const of = (boards: string[], tags: string[] = [], panels = [EPD]) => glassFor({ boards, tags }, all, panels);
+
+  it("is one the design names, in colour for a colour design, whatever the home's first panel is", () => {
+    expect(of(["320x240", "480x320"], ["colour"]).id).toBe("dlc35010r");
+    expect(of(["320x240"], ["colour"]).id).toBe("esp32_2432s024");
+    expect(of(["400x300"], ["epaper", "colour"]).id).toBe("nm-epd-420");
+    expect(of([], ["colour"]).id).toBe("dlc35010r");
+  });
+
+  it("is a panel of the home where one suits, and an e-paper one for an e-paper design", () => {
+    expect(of(["320x240", "800x480"], ["colour"], [FALLBACK_BOARDS[0]]).id).toBe(FALLBACK_BOARDS[0].id);
+    expect(of([], ["epaper"]).id).toBe("nm-epd-420");
+  });
+
+  it("is a glass of the design's own size where no board has it", () => {
+    const made = of(["400x400"], ["colour"]);
+    expect([made.w, made.h, made.color]).toEqual([400, 400, "rgb565"]);
+  });
+
+  it("is the picked one for every card once one is picked under Preview on", async () => {
+    inView();
+    const { api } = mountWith(<StorePage />);
+    const drawnOn = vi.spyOn(api, "previewBundle");
+    await screen.findByText("Weather (e-paper)");
+    await waitFor(() => expect(drawnOn.mock.calls.map(([b]) => b)).toContain("esp32_2432s024"));
+    drawnOn.mockClear();
+    fireEvent.change(screen.getByLabelText("Preview on"), { target: { value: "gc9a01" } });
+    await waitFor(() => expect(drawnOn).toHaveBeenCalledWith("gc9a01"));
+    expect(drawnOn.mock.calls.every(([b]) => b === "gc9a01")).toBe(true);
+  });
+
+  it("filters by glass size, which is what the store records", async () => {
+    const { api } = mountWith(<StorePage />);
+    const list = vi.spyOn(api, "storeList");
+    await screen.findByText("Weather (e-paper)");
+    fireEvent.change(screen.getByLabelText("Board"), { target: { value: "480x320" } });
+    await waitFor(() => expect(list).toHaveBeenCalledWith(expect.objectContaining({ board: "480x320" })));
+    expect(boardSizes(FALLBACK_BOARDS, [], [{ boards: ["dlc35010r", "480x320"] }])).toEqual([{ value: "480x320", label: '480 × 320 · Elecrow CrowPanel 3.5"' }]);
   });
 });

@@ -4,10 +4,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+### Changed
+- What you design is now called a *design*: the sidebar entry and its page are *Designs*, and the strings follow in English and German. *Panel* is the hardware, *screen* its glass. Addresses, automations and the names of your designs stay (HA-165).
+- The *Panels* page is part of *Designs* (HA-162): panels waiting, added, not addable and not heard are under *Panels* there, with the listening time, version and *Diagnostics* at the foot. `/lumilang/panels` opens it.
+
 ### Added
+- *Designs* shows your LumiLang account at the top: connect it with one press, or see who is signed in and unlink (HA-163).
+- The store has *Preview on*, to draw every design on one board (HA-164).
 - Glass shows far fainter rings around its glows: a panel that draws fills gets soft, dithered light instead of small images scaled up (HA-159).
 
 ### Fixed
+- The store drew every design on your first panel's board, so colour designs came out black and white on a home with e-paper. Each is now drawn on a board it was made for.
+- The store's *Board* filter found nothing: it asked for a board's name where the store knows its size.
 - A dashboard card mirroring a panel wider than the card cut off both sides; it now shows the whole picture, scaled down.
 - A camera alert with a long title or text pushed its buttons off a small panel.
 - A drawn tile (`tile: lumilang`) with more rows than the panel shows was cut off.

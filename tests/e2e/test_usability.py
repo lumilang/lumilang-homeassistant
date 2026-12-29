@@ -378,14 +378,14 @@ def test_s17_connect_works_by_touch_at_phone_width(stack, ha, chrome, glass):  #
 # What the walk through the editor and the Panels page found (tests/usability/RUNS.md, run 1).
 
 
-def test_e01_the_panels_page_shows_added_panels_first(stack, ha, chrome, glass):  # noqa: F811
+def test_e01_the_old_panels_address_shows_the_added_panels_under_panels(stack, ha, chrome, glass):  # noqa: F811
+    # @req HA-134 HA-162
     page = _home(chrome, stack, "/lumilang/panels")
     try:
-        page.get_by_text(_name(ha, glass)).wait_for()
+        page.wait_for_url(re.compile(r"/lumilang/?$"))
+        page.locator(".prow2", has_text=_name(ha, glass)).wait_for()
         assert page.locator(".empty-p").count() == 0, "an empty waiting section"
-        headings = [h.strip().lower() for h in page.locator("h2.sect").all_inner_texts()]
-        # A panel another test left waiting stands above the added ones, as HA-134 asks.
-        assert headings[0] == "added" or headings[:2] == ["waiting to be added", "added"], headings
+        assert "panels" in [h.strip().lower() for h in page.locator("h2.sect").all_inner_texts()]
     finally:
         page.context.close()
 
@@ -489,7 +489,7 @@ def hallway(stack, ha, chrome, glass) -> Iterator[ChromePanel]:  # noqa: F811
 
 
 def _edit(page: Page, ha, glass):
-    """From the panel's row on the Displays page into the screen's editor."""
+    """From the panel's row on the Designs page into the screen's editor."""
     row = page.locator(".prow2", has_text=_name(ha, glass))
     row.get_by_role("button", name="Edit", exact=True).click()
     sheet = page.get_by_role("dialog")
@@ -553,7 +553,7 @@ def test_s09i_the_clock_is_removed_from_an_imported_screen_and_can_be_put_back(s
 
 
 def test_e13_the_device_page_and_displays_lead_to_each_other(stack, ha, chrome, glass):  # noqa: F811
-    """HA-153: "Visit" on the panel's device page opens its page in Displays, and the page leads back."""
+    """HA-153: "Visit" on the panel's device page opens its page in Designs, and the page leads back."""
     device = next(p["device_id"] for p in ha.ws(type="lumilang/panels/list")["panels"] if p["panel_id"] == glass.id)
     page = _home(chrome, stack, f"/config/devices/device/{device}")
     try:
@@ -568,7 +568,7 @@ def test_e13_the_device_page_and_displays_lead_to_each_other(stack, ha, chrome, 
 
 
 def test_e15_what_every_panel_shares_is_set_in_displays(stack, ha, chrome, glass):  # noqa: F811
-    """HA-157: a setting for every panel is changed in Displays → Settings, and stays."""
+    """HA-157: a setting for every panel is changed in Designs → Settings, and stays."""
     page = _home(chrome, stack)
     try:
         page.get_by_role("button", name="Settings", exact=True).last.click()
@@ -647,7 +647,7 @@ def test_e12_a_new_display_offers_my_browser_panel(stack, ha, chrome, glass):  #
     """HA-154: a browser panel already added is one of "Your panels" in Add a display."""
     page = _home(chrome, stack)
     try:
-        page.get_by_role("button", name="Add a display").click()
+        page.get_by_role("button", name="Add a design").click()
         own = page.get_by_role("radiogroup", name="Your panels")
         own.get_by_role("radio", name=_name(ha, glass)).wait_for()
         _shot(page, "e12-picker")

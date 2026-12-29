@@ -3,14 +3,13 @@
 import { useEffect, useState } from "preact/hooks";
 import { ApiError, type Board, type Panel, type StoreItem, type StorePin } from "../api/types";
 import { useApp } from "../context";
-import type { Snapshots } from "../setup/Snapshots";
 import { AdoptSheet, type AdoptMode } from "./AdoptSheet";
 import { ItemSheet } from "./ItemSheet";
 import { itemOfPin } from "./HomeUpdates";
 import { refusal } from "./RatingInput";
 import { versionOf } from "./StoreCard";
 
-export function Installed({ panels, board, snaps, again, onChange }: { panels: Panel[]; board: Board; snaps: Snapshots | null; again: number; onChange: () => void }) {
+export function Installed({ panels, board, again, onChange }: { panels: Panel[]; board: Board; again: number; onChange: () => void }) {
   const { t, api, toast, confirm } = useApp();
   const [pins, setPins] = useState<StorePin[]>([]);
   const [remap, setRemap] = useState<StorePin | null>(null);
@@ -51,8 +50,8 @@ export function Installed({ panels, board, snaps, again, onChange }: { panels: P
         ))}
       </ul>
       {details && <ItemSheet itemId={details.item} share={details.share} onClose={() => setDetails(null)} onAdopt={(item, mode) => { setDetails(null); setAdopt({ item, mode }); }} onRemoved={onChange} />}
-      {adopt && <AdoptSheet item={adopt.item} mode={adopt.mode} panels={panels} snaps={snaps} board={board} onClose={() => setAdopt(null)} onDone={onChange} />}
-      {remap && <AdoptSheet item={itemOfPin(remap)} mode="remap" panels={panels} snaps={snaps} board={board} onClose={() => setRemap(null)} onDone={onChange} />}
+      {adopt && <AdoptSheet item={adopt.item} mode={adopt.mode} panels={panels} board={board} onClose={() => setAdopt(null)} onDone={onChange} />}
+      {remap && <AdoptSheet item={itemOfPin(remap)} mode="remap" panels={panels} board={board} onClose={() => setRemap(null)} onDone={onChange} />}
     </section>
   );
 }
