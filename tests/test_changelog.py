@@ -245,3 +245,8 @@ def test_take_main_in_refuses_a_dirty_tree_and_leaves_a_source_conflict_to_the_p
     assert stopped.returncode == 2 and "src.txt" in stopped.stderr and "resolve them" in stopped.stderr
     assert (feature / "changelog.d/tile-names.added.md").exists()  # what could be done is done; the merge stays open
     assert run(feature, "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode == 0
+
+
+def test_a_release_that_bumps_the_version_may_write_the_changelog_itself(repo):
+    commit(repo, **{"CHANGELOG.md": LOG + "- hand written\n", "custom_components__lumilang__manifest.json": '{"version": "0.3.0"}'})
+    assert changelog.check("main", repo) == 0

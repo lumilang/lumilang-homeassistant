@@ -187,7 +187,9 @@ def check(base: str, root: Path = ROOT) -> int:
         p for status, p in changed if status == "A" and p.startswith(f"{FRAGMENTS}/") and not p.endswith("README.md")
     ]
     removed = [p for status, p in changed if status == "D" and p.startswith(f"{FRAGMENTS}/")]
-    released = bool(removed)  # the release pull request removes the files it writes into CHANGELOG.md
+    bumped = any(p == "custom_components/lumilang/manifest.json" for _, p in changed)
+    # the release pull request removes the files it writes into CHANGELOG.md, or (the first one) bumps the version beside it
+    released = bool(removed) or (bumped and any(p == "CHANGELOG.md" for _, p in changed))
     if any(p == "CHANGELOG.md" for _, p in changed) and not released:
         bad.append(f"CHANGELOG.md is written by the release from {FRAGMENTS}/; add a file there instead of editing it")
     if visible and not added and not released:
