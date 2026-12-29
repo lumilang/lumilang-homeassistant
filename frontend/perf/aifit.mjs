@@ -74,7 +74,8 @@ for (const lang of ["en", "de"]) for (const [w, h] of SIZES) {
     await page.close();
   }
   const ref = glasses.get("line");
-  for (const [state, g] of glasses) if (ref && (Math.abs(g.x - ref.x) > 0.5 || Math.abs(g.y - ref.y) > 0.5 || Math.abs(g.width - ref.width) > 0.5 || Math.abs(g.height - ref.height) > 0.5))
+  // The notice that no AI is set up is as high as its words need (they are never cut) and stands for the whole visit.
+for (const [state, g] of glasses) if (ref && state !== "none" && (Math.abs(g.x - ref.x) > 0.5 || Math.abs(g.y - ref.y) > 0.5 || Math.abs(g.width - ref.width) > 0.5 || Math.abs(g.height - ref.height) > 0.5))
     fails.push(`${lang} ${w}x${h}: the glass moves from the line (${JSON.stringify(ref)}) to ${state} (${JSON.stringify(g)})`);
 }
 await browser.close(); server.close();

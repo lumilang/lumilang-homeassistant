@@ -305,7 +305,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .prow .t div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .prow .t small { color: var(--secondary-text-color); font-size: 12px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .prow .onp { font-size: 11px; color: var(--primary-color); white-space: nowrap; }
-.center { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--df-canvas); }
+.center { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; background: var(--df-canvas); }
 .edbar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--divider-color); background: var(--primary-background-color); flex-wrap: wrap; }
 .nm-in { font-size: 16px; font-weight: 500; padding: 4px 8px; border-radius: 6px; border: 1px solid transparent; background: none; max-width: 220px; color: var(--primary-text-color); font-family: inherit; }
 .nm-in:hover { border-color: var(--divider-color); }
@@ -313,7 +313,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .nm-wrap { position: relative; display: inline-flex; }
 .nm-hint { position: absolute; top: 100%; left: 8px; z-index: 5; white-space: nowrap; font-size: 12px; padding: 2px 6px; border-radius: 4px; background: var(--card-background-color); color: var(--warning-color); box-shadow: var(--df-shadow); }
 .sel-board, .sel-layout { height: 36px; border-radius: 18px; border: 1px solid var(--divider-color); background: var(--card-background-color); padding: 0 12px; font: inherit; color: var(--primary-text-color); max-width: 240px; }
-.stage { flex: 1; display: grid; place-items: safe center; padding: 24px; min-height: 0; overflow: auto; position: relative; }
+.stage { flex: 1; display: grid; place-items: safe center; padding: 24px; min-height: 150px; overflow: auto; position: relative; }
 .under { display: flex; align-items: center; gap: 12px; justify-content: center; padding: 8px 16px 14px; flex-wrap: wrap; }
 .seg { display: inline-flex; border: 1px solid var(--divider-color); border-radius: 18px; overflow: hidden; background: var(--card-background-color); }
 .seg button { border: 0; background: none; height: 34px; padding: 0 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; color: var(--secondary-text-color); font-weight: 500; }
@@ -327,8 +327,8 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .checks.bad svg { color: var(--warning-color); }
 .checks.err svg { color: var(--error-color); }
 .pg-at { font-size: 13px; color: var(--secondary-text-color); }
-.pg-nav { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; }
-.pg-nav .pg-at { width: 160px; text-align: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-nav { display: inline-flex; align-items: center; justify-content: center; gap: 2px; max-width: 100%; order: 9; flex: 1 0 100%; } /* a row of its own: its label never changes how the rest wraps, so the glass stays put when a page is added */
+.pg-nav .pg-at { min-width: 0; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .icb.sm { width: 32px; height: 32px; }
 .banner { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 18px;
   padding: 6px 14px; font-size: 13px; display: flex; gap: 8px; align-items: center; box-shadow: var(--df-shadow); z-index: 3; white-space: nowrap; }
@@ -489,9 +489,10 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .ailine input[type="text"]:focus { border-color: var(--primary-color); outline: none; box-shadow: 0 0 0 1px var(--primary-color); }
 .ailine select { max-width: 30%; height: 44px; }
 .ailine .btn { min-height: 44px; flex: none; }
-.ailine .own-ai, .ailine .alert { margin: 0; height: 36px; box-sizing: border-box; padding: 0 4px 0 0; font-size: 13px; line-height: 1.25; display: flex; align-items: center; gap: 0 6px; overflow: hidden; }
-.ailine .alert { padding: 0 4px 0 8px; }
-.ailine .own-ai > span, .ailine .alert > .grow { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ailine .own-ai, .ailine .alert { margin: 0; min-height: 36px; height: 36px; box-sizing: border-box; padding: 0 4px 0 0; font-size: 13px; line-height: 1.25; display: flex; align-items: center; gap: 0 6px; overflow: hidden; }
+.ailine .alert { padding: 4px 4px 4px 8px; height: auto; overflow: visible; } /* the notice that no AI is set up: its words are never cut; it stands for the whole visit, so nothing moves under it */
+.ailine .own-ai > span { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ailine .alert > .grow { flex: 1; min-width: 0; }
 .ailine .own-ai .btn, .ailine .alert .btn { min-height: 32px; padding: 0 8px; flex: none; }
 .addslot .alert.warn .grow { display: block; overflow-y: auto; max-height: 100%; }
 .addslot .alert.draft { background: var(--df-sel); }

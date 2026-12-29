@@ -101,11 +101,11 @@ describe("the AI line", () => {
     const asked: any[] = [];
     const api = { ...nativeApi({ designs: [kitchen] }), linkStatus: async () => ({}) } as unknown as Api;
     render(<Harness api={api} hass={home([{ id: "conversation.home_assistant", name: "Home Assistant" }], () => "", asked)} start="/design/k1" />);
-    expect(await screen.findByText(/No AI yet\. Add your AI provider's integration under Settings → Devices & services/)).toBeTruthy();
+    expect(await screen.findByText(/No AI yet: add your provider's integration under Settings → Devices & services/)).toBeTruthy();
     fireEvent.input(line(), { target: { value: "the blinds" } });
     expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(true);
     expect(line().value).toBe("the blinds"); // what was typed is kept
-    fireEvent.click(screen.getByRole("button", { name: "Use my own assistant (MCP)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Your own AI (MCP)" }));
     // Leaving with the draft's unsaved edits asks first; with none it goes to the page of the person's own AI.
     await waitFor(() => expect(screen.getByTestId("path").textContent).toBe("/ai"));
     expect(asked.some((m) => m.type === "conversation/process")).toBe(false);
@@ -188,7 +188,7 @@ describe("your own assistant stays on offer (MCP)", () => {
   it("is there with no AI set up as before: the notice and its key, once", async () => {
     render(<Harness api={link(nativeApi({ designs: [kitchen] }))} hass={home([], () => "")} start="/design/k1" />);
     const form = await screen.findByRole("search", { name: "Ask the AI" });
-    expect(await within(form).findByText(/No AI yet\. Add your AI provider's integration under Settings → Devices & services/)).toBeTruthy();
+    expect(await within(form).findByText(/No AI yet: add your provider's integration under Settings → Devices & services/)).toBeTruthy();
     expect(within(form).queryByText("Prefer your own AI, such as Claude Code or ChatGPT?")).toBeNull(); // not twice
     fireEvent.click(await screen.findByRole("button", { name: "Ask AI" }));
     const sheet = await screen.findByRole("dialog", { name: "Ask AI" });
