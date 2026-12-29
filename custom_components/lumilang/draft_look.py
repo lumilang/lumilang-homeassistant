@@ -1,5 +1,5 @@
-"""The AI looks at its own picture (HA-240): after a screen is drawn for a panel's glass, the editor draws it, the person's
-AI is asked once or twice whether it is good or what to change, and each valid change replaces the screen.
+"""The AI looks at its own picture (HA-240): after a screen is drawn for a panel's glass, the editor draws it, the
+person's AI is asked once or twice whether it is good or what to change, and each valid change replaces the screen.
 
 Nothing is sent before the person asks, and a picture only on their say-so, each time. The picture is a rendering of
 a screen that holds no camera (a drawing has no camera input) and no device the person does not share with the AI; it is
@@ -28,6 +28,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
+from . import messages
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -141,7 +142,9 @@ async def _picture(
             [
                 {
                     vol.Required("say"): vol.All(str, vol.Length(max=300)),
-                    vol.Optional("texts", default=list): vol.All([vol.All(str, vol.Length(max=400))], vol.Length(max=2)),
+                    vol.Optional("texts", default=list): vol.All(
+                        [vol.All(str, vol.Length(max=400))], vol.Length(max=2)
+                    ),
                 }
             ],
             vol.Length(max=FINDINGS_MOST),
@@ -161,12 +164,12 @@ def ws_look(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg
         or asked.user != user
         or asked.connection != id(connection)
     ):
-        connection.send_error(msg["id"], "not_asked", "no picture was asked for")
+        messages.send_error(connection, msg["id"], "not_asked", "look_not_asked")
         return
     try:
         data = base64.b64decode(msg["png"], validate=True)
     except ValueError:
-        connection.send_error(msg["id"], "invalid_format", "the picture is not base64")
+        messages.send_error(connection, msg["id"], "invalid_format", "look_bad_picture")
         return
     asked.future.set_result((data, msg["findings"]))
     connection.send_result(msg["id"])

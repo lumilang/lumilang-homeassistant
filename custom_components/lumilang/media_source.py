@@ -1,8 +1,8 @@
 """The picture of a drawn screen, handed to the person's AI for one call (HA-240).
 
 A media source is how Home Assistant's AI Task takes an attachment. This one is not browsable, serves nothing over HTTP
-and knows only the pictures `draft_look` made a moment ago, each under a random 24-byte id; the file is the integration's,
-private to its user, and gone when the call ends.
+and knows only the pictures `draft_look` made a moment ago, each under a random 24-byte id; the file is the
+integration's, private to its user, and gone when the call ends.
 """  # @req HA-240
 
 from __future__ import annotations

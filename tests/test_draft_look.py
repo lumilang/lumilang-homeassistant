@@ -1,5 +1,5 @@
-"""The AI looks at its own picture after it draws (HA-240): who is asked for the picture, what the picture and the answer
-may be, and that a refused change leaves the screen as it was.  @req HA-240"""
+"""The AI looks at its own picture after it draws (HA-240): who is asked for the picture, what the picture and the
+answer may be, and that a refused change leaves the screen as it was.  @req HA-240"""
 
 import base64
 import copy
@@ -24,11 +24,15 @@ WHO = (1, "user-1")
 
 def png(w=2 * 480, h=2 * 320 + draft_look.STRIP_PX, extra=64):
     """The first bytes of a PNG: all the server reads of it is the signature and the size."""
-    return draft_look.PNG_SIGNATURE + b"\x00\x00\x00\x0dIHDR" + w.to_bytes(4, "big") + h.to_bytes(4, "big") + bytes(extra)
+    return (
+        draft_look.PNG_SIGNATURE + b"\x00\x00\x00\x0dIHDR" + w.to_bytes(4, "big") + h.to_bytes(4, "big") + bytes(extra)
+    )
 
 
 def drawn(**more):
-    return answer(children=[{**LABEL, "text": "Sofa lamp {level} %"}, {**KEY, "children": [{**LABEL, "text": "Toggle"}]}], **more)
+    return answer(
+        children=[{**LABEL, "text": "Sofa lamp {level} %"}, {**KEY, "children": [{**LABEL, "text": "Toggle"}]}], **more
+    )
 
 
 class Looker:
@@ -38,7 +42,9 @@ class Looker:
         self.replies, self.asked, self.attachments, self.picture = list(replies), [], [], picture
         self.seen: list[dict] = []
 
-    async def __call__(self, hass, agent, instructions, context, attachments=None, limit=None, wants=("root", "cannot")):
+    async def __call__(
+        self, hass, agent, instructions, context, attachments=None, limit=None, wants=("root", "cannot")
+    ):
         self.asked.append(instructions)
         if not attachments:
             return draft.answer_of(self.replies.pop(0))
@@ -115,7 +121,9 @@ async def test_a_change_replaces_the_screen_and_a_step_back_leads_to_before_the_
     assert improved["screen"] != made["screen"] and improved["why"] == "the key says what it does"
     assert improved["keys"] == ["Switch"]  # the pressed thing that now reads another way is told
     steps = home.data[draft.DRAFTS]._drafts[improved["screen"]]["steps"]
-    assert len(steps) == 2 and steps[0] == home.data[draft.DRAFTS]._drafts[first]["steps"][0]  # the machine's first answer is no step
+    assert (
+        len(steps) == 2 and steps[0] == home.data[draft.DRAFTS]._drafts[first]["steps"][0]
+    )  # the machine's first answer is no step
     key = tile_of(draft.build(home, steps[-1]["answer"], allowed(home), GLASS))["node"]["children"][1]
     assert key["children"][0]["text"] == "Switch"
     assert again[-1]["looked"] == {"screen": improved["screen"], "rounds": 2, "improved": True}
@@ -131,12 +139,16 @@ async def test_it_is_asked_for_a_look_only_on_the_say_so_and_for_a_page(looking,
 
 
 async def test_a_picture_of_what_the_person_did_not_share_is_never_made(looking, home, ws):  # noqa: F811
-    first = (await looking(Looker(drawn(), good)))
+    first = await looking(Looker(drawn(), good))
     screen = next(e["made"]["screen"] for e in first if "made" in e)
-    home.states.async_set("light.safe", "on", {"friendly_name": "Behind the safe", "supported_color_modes": ["brightness"]})
+    home.states.async_set(
+        "light.safe", "on", {"friendly_name": "Behind the safe", "supported_color_modes": ["brightness"]}
+    )
     async_expose_entity(home, "conversation", "light.safe", False)  # connected by hand, not shared with the AI
     client = await ws()
-    await client.send_json_auto_id({"type": f"{DOMAIN}/draft/connect", "draft": screen, "old": "light.sofa", "new": "light.safe"})
+    await client.send_json_auto_id(
+        {"type": f"{DOMAIN}/draft/connect", "draft": screen, "old": "light.sofa", "new": "light.safe"}
+    )
     assert (await client.receive_json())["success"]
     mine = next(d for d, v in home.data[draft.DRAFTS]._drafts.items() if len(v["steps"]) == 2)
     ai = Looker(json.loads(json.dumps(drawn()).replace("light.sofa", "light.own_device_1")), good)
@@ -195,7 +207,16 @@ def test_a_patch_reaches_the_drawing_the_title_and_the_note_only():
     assert len(out["root"]["children"]) == 3
     out = draft_look.apply_patch(given, [{"op": "remove", "path": "/root/children/0"}])
     assert len(out["root"]["children"]) == 1
-    for path in ("/inputs/level", "/controls/go/do", "/state", "/by_hand", "/root/../inputs", "/root/children/9/x", "title", ""):
+    for path in (
+        "/inputs/level",
+        "/controls/go/do",
+        "/state",
+        "/by_hand",
+        "/root/../inputs",
+        "/root/children/9/x",
+        "title",
+        "",
+    ):
         with pytest.raises(ValueError):
             draft_look.apply_patch(given, [{"op": "replace", "path": path, "value": 1}])
     for ops in ([], "x", [{"op": "move", "path": "/title"}], [{"op": "replace", "path": "/title"}], patch_ops() * 25):
@@ -222,7 +243,13 @@ async def test_only_the_connection_that_asked_for_a_picture_can_answer_and_only_
         sent[client] += 1
         mid = sent[client]
         await client.send_json_auto_id(
-            {"type": f"{DOMAIN}/draft/look", "draft": draft_id, "round": 1, "png": base64.b64encode(png()).decode(), **more}
+            {
+                "type": f"{DOMAIN}/draft/look",
+                "draft": draft_id,
+                "round": 1,
+                "png": base64.b64encode(png()).decode(),
+                **more,
+            }
         )
         while (got := await client.receive_json())["id"] != mid or got["type"] != "result":
             events.append(got)  # the events of the drawing come between
@@ -276,14 +303,23 @@ async def test_what_a_camera_holds_never_goes_beside_the_picture(looking, home):
     home.states.async_set(
         "camera.door",
         "idle",
-        {"friendly_name": "Door camera", "entity_picture": "/api/camera_proxy/camera.door?token=SECRETTOKEN", "access_token": "SECRETTOKEN"},
+        {
+            "friendly_name": "Door camera",
+            "entity_picture": "/api/camera_proxy/camera.door?token=SECRETTOKEN",
+            "access_token": "SECRETTOKEN",
+        },
     )
     async_expose_entity(home, "conversation", "camera.door", True)
     ai = Looker(
-        drawn(inputs={"level": {"entity": "light.sofa", "attribute": "brightness_pct"}, "cam": {"entity": "camera.door"}}), good
+        drawn(
+            inputs={"level": {"entity": "light.sofa", "attribute": "brightness_pct"}, "cam": {"entity": "camera.door"}}
+        ),
+        good,
     )
     await looking(ai)
     assert ai.attachments and "SECRETTOKEN" not in "".join(ai.asked) and "camera_proxy" not in "".join(ai.asked)
     for attribute in ("entity_picture", "access_token"):  # and a drawing cannot read them in the first place
         with pytest.raises(draft.Faults, match="cannot be shown"):
-            draft.build(home, drawn(inputs={"level": {"entity": "camera.door", "attribute": attribute}}), allowed(home), GLASS)
+            draft.build(
+                home, drawn(inputs={"level": {"entity": "camera.door", "attribute": attribute}}), allowed(home), GLASS
+            )
