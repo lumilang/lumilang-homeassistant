@@ -50,7 +50,7 @@ describe("the browser's compile is designs/compile's", () => {
           const entityOnly = Object.fromEntries(Object.entries(got.bindings).filter(([, b]: any) => !("template" in b) && !("camera" in b)));
           expect(valuesOf(entityOnly, {}, states as any), `${where}, page ${page}: values`).toEqual(want.values);
           if (page === 0) {
-            const { findings, ...layout } = layoutOf(spec, got, d, ctx, (e) => e in states);
+            const { findings, ...layout } = layoutOf(spec, got, d, ctx, (e) => e in states, (e) => (states as any)[e]?.state === "unavailable");
             const { findings: wantFindings, ...wantLayout } = run.answer;
             expect(layout, `${where}: layout`).toEqual(wantLayout);
             expect(findings, `${where}: findings`).toEqual(wantFindings);

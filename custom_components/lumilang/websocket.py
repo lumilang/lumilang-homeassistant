@@ -445,7 +445,11 @@ async def async_layout(
     """Every compiled page's tiles placed on the board's grid, the screen of `page`, the verdict and findings, and
     each binding's type check (`wiring`)."""
     screen = await async_compile(hass, spec, ref, page, area_id, colours=colours, caps=caps)
-    out = layout(screen, lambda entity: hass.states.get(entity) is not None)
+    out = layout(
+        screen,
+        lambda entity: hass.states.get(entity) is not None,
+        lambda entity: (st := hass.states.get(entity)) is not None and st.state == "unavailable",
+    )
     # every binding type-checked; what isn't ok is a warning, never a refusal (HA-13).  @req HA-5
     pages = pages_of(screen["full"])
     out["wiring"] = check(pages, await async_world(hass, len(pages)))
@@ -464,8 +468,11 @@ def _dead(dead: list[dict[str, str]]) -> list[dict[str, Any]]:
     return out
 
 
-def layout(screen: dict[str, Any], exists: Callable[[str], bool]) -> dict[str, Any]:
-    """async_layout's answer from a compiled screen (async_compile's); `exists` says whether HA has an entity.
+def layout(
+    screen: dict[str, Any], exists: Callable[[str], bool], offline: Callable[[str], bool] = lambda _e: False
+) -> dict[str, Any]:
+    """async_layout's answer from a compiled screen (async_compile's); `exists` says whether HA has an entity,
+    `offline` whether it is there and unavailable.
 
     Pure, so the editor's own compiler (frontend/src/compile) is checked against it: scripts/browser_compiler.py."""
     full, grid = screen["full"], screen["grid"]
@@ -486,7 +493,7 @@ def layout(screen: dict[str, Any], exists: Callable[[str], bool]) -> dict[str, A
             layout[-1]["layout"] = kinds[n]
         if n in screen.get("filled", {}):
             layout[-1]["rows"] = screen["filled"][n]
-    findings = _hints(exists, [t for *_, t in tiles], where) + _layouts(screen)
+    findings = _hints(exists, [t for *_, t in tiles], where, offline) + _layouts(screen)
     for t in (t for p in layout for t in p["tiles"]):
         if t.get("short"):  # as asked it's taller than the glass shows at once
             asked, fitted = t["size"], t["fitted"]
@@ -557,16 +564,31 @@ def _layouts(screen: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
+CAMERA_SLOTS = 4  # the pictures a panel loads at a time (lumilang_remote.c's fetch slots)
+
+
 def _hints(
-    exists: Callable[[str], bool], tiles: list[dict[str, Any]], where: list[tuple[int, int]]
+    exists: Callable[[str], bool],
+    tiles: list[dict[str, Any]],
+    where: list[tuple[int, int]],
+    offline: Callable[[str], bool] = lambda _e: False,
 ) -> list[dict[str, Any]]:
     """What the editor should say about each tile beyond whether it compiles, by the tile's flat index."""
     out: list[dict[str, Any]] = []
+    cameras: dict[int, int] = {}  # a page's camera tiles so far  @req HA-170
     for index, tile in enumerate(tiles):
         at = {"index": index, "page": where[index][0]}
         entity = tile.get("entity")
         if entity and not exists(entity):
             out.append({"severity": "warning", "code": "missing_entity", "message": f"{entity} does not exist", **at})
+        if entity and entity.startswith("camera.") and tile.get("tile") in (None, "camera"):
+            if exists(entity) and offline(entity):
+                msg = f"{entity} is offline: its tile has no picture"
+                out.append({"severity": "warning", "code": "camera_offline", "message": msg, **at})
+            cameras[at["page"]] = cameras.get(at["page"], 0) + 1
+            if cameras[at["page"]] > CAMERA_SLOTS:
+                msg = f"a panel loads {CAMERA_SLOTS} pictures at a time: {entity} may show none"
+                out.append({"severity": "warning", "code": "camera_limit", "message": msg, **at})
         if tile.get("hold"):
             msg = "a hold runs once the tile library (FMT-5) is in; taps work now"
             out.append({"severity": "info", "code": "hold_pending", "message": msg, **at})
@@ -1047,6 +1069,49 @@ async def ws_compile(hass: HomeAssistant, connection: websocket_api.ActiveConnec
             checked_by = "lumilang-mcp"
     ok = not any(f["severity"] == "error" for f in result["findings"])
     connection.send_result(msg["id"], {"ok": ok, "checked_by": checked_by, "board": ref, **result})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/designs/pictures",
+        vol.Exclusive("design_id", "what"): str,
+        vol.Exclusive("design", "what"): EDITED,
+        vol.Optional("board"): BOARD,
+        vol.Optional("page", default=0): vol.All(int, vol.Range(min=0)),
+        vol.Optional("area_id"): str,
+        # The editor's page: a link for a browser is made on the address it loaded from, which it can reach.
+        vol.Optional("origin"): vol.Match(r"^https?://[A-Za-z0-9.\-\[\]:]+$"),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_pictures(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Events `{values}`: the links of the camera pictures a page of the design draws, now and at each rotation, for
+    the editor's canvas, which draws a document and its values and holds no link of its own (HA-170). They end with
+    the subscription; only the admin who asked has them."""
+    try:
+        design, spec = _spec_from(hass, msg)
+        ref = _board_of(design, msg.get("board"))
+    except (DesignError, vol.Invalid) as err:
+        _design_error(connection, msg["id"], err)
+        return
+    try:
+        screen = await async_compile(hass, spec, ref, msg["page"], msg.get("area_id") or (design or {}).get("area_id"))
+    except (SpecError, LumiLangError, vol.Invalid) as err:
+        send_translated(connection, msg["id"], ERR_INVALID_DESIGN, err)
+        return
+    cameras = {k: b for k, b in screen["bindings"].items() if isinstance(b, dict) and "camera" in b}
+    display = board_display(board_ref(ref))
+
+    @callback
+    def send(values: dict[str, Any]) -> None:
+        connection.send_message(websocket_api.event_message(msg["id"], {"values": values}))
+
+    bindings = BindingSet(hass, parse_bindings(hass, cameras), send, (display.w, display.h), msg.get("origin"))
+    connection.subscriptions[msg["id"]] = bindings.async_stop
+    connection.send_result(msg["id"])
+    if cameras:
+        send(bindings.async_start())
 
 
 # --- wiring ---------------------------------------------------------------------------------
@@ -1783,6 +1848,7 @@ COMMANDS = (
     ws_copy_layout,
     ws_subscribe,
     ws_compile,
+    ws_pictures,
     ws_boards,
     ws_palette,
     ws_wire,

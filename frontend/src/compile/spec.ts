@@ -995,12 +995,20 @@ function placedOn(page: Screen["placed"][number], grid: Grid, where: [number, nu
 /** Python's truth: an empty list or mapping is false. */
 const truthy = (v: Json) => (Array.isArray(v) ? v.length > 0 : v && typeof v === "object" ? Object.keys(v).length > 0 : !!v);
 
-function hints(exists: (e: string) => boolean, tiles: Obj[], where: [number, number][]): Obj[] {
+const CAMERA_SLOTS = 4; // websocket.py CAMERA_SLOTS: the pictures a panel loads at a time
+
+function hints(exists: (e: string) => boolean, tiles: Obj[], where: [number, number][], offline: (e: string) => boolean): Obj[] {
   const out: Obj[] = [];
+  const cameras: Record<number, number> = {}; // a page's camera tiles so far
   tiles.forEach((t, index) => {
     const at = { index, page: where[index][0] };
     const entity = t.entity;
     if (entity && !exists(entity)) out.push({ severity: "warning", code: "missing_entity", message: `${entity} does not exist`, ...at });
+    if (entity && String(entity).startsWith("camera.") && (t.tile == null || t.tile === "camera")) {
+      if (exists(entity) && offline(entity)) out.push({ severity: "warning", code: "camera_offline", message: `${entity} is offline: its tile has no picture`, ...at });
+      cameras[at.page] = (cameras[at.page] ?? 0) + 1;
+      if (cameras[at.page] > CAMERA_SLOTS) out.push({ severity: "warning", code: "camera_limit", message: `a panel loads ${CAMERA_SLOTS} pictures at a time: ${entity} may show none`, ...at });
+    }
     if (truthy(t.hold)) out.push({ severity: "info", code: "hold_pending", message: "a hold runs once the tile library (FMT-5) is in; taps work now", ...at });
     if (truthy(t.while)) out.push({ severity: "info", code: "while_pending", message: "looks show once panels run UI-66's `while`", ...at });
     const features = t.features;
@@ -1038,7 +1046,7 @@ function layoutFindings(spec: Obj, screen: Screen, grid: Grid, d: Display): Obj[
 }
 
 /** websocket.py `layout` (designs/compile's answer) for a screen compiled from `spec`; the screen stays whole. */
-export function layoutOf(spec: Obj, screen: Screen, d: Display, ctx: Context, exists: (e: string) => boolean) {
+export function layoutOf(spec: Obj, screen: Screen, d: Display, ctx: Context, exists: (e: string) => boolean, offline: (e: string) => boolean = () => false) {
   const grid = gridOf(d, spec.header);
   const tiles: [number, number, Obj][] = [];
   pagesOf(spec).forEach((p, pi) => p.tiles.forEach((t: Json, i: number) => tiles.push([pi, i, typeof t === "object" ? t : { entity: t }])));
@@ -1049,7 +1057,7 @@ export function layoutOf(spec: Obj, screen: Screen, d: Display, ctx: Context, ex
     for (const t of placed) t.entity = tiles[t.index][2].entity ?? null;
     return { page: n, title: screen.titles[n], tiles: placed, ...(screen.layouts ? { layout: kinds[n] } : {}), ...(screen.filled?.[n] ? { rows: screen.filled[n] } : {}) };
   });
-  const findings = [...hints(exists, tiles.map(([, , t]) => t), where), ...layoutFindings(spec, screen, grid, d)];
+  const findings = [...hints(exists, tiles.map(([, , t]) => t), where, offline), ...layoutFindings(spec, screen, grid, d)];
   for (const t of layout.flatMap((p) => p.tiles)) {
     if (t.short) {
       const asked = t.size, fitted = t.fitted;

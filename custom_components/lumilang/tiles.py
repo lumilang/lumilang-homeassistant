@@ -1573,7 +1573,10 @@ def _camera_wide() -> dict[str, Any]:
 
 
 COMPONENTS: dict[str, dict[str, Any]] = {
-    "camera_card": {"params": _NAMED, "root": _tile(_camera_frame(), _texts(), tall=True, gap="1mm", on={"tap": _OPEN})},
+    "camera_card": {
+        "params": _NAMED,
+        "root": _tile(_camera_frame(), _texts(), tall=True, gap="1mm", on={"tap": _OPEN}),
+    },
     "camera_chip": {"params": _NAMED, "root": _tile(_art("pic", "pic_on"), _texts(), on={"tap": _OPEN})},
     "camera_wide": {"params": _NAMED, "root": _tile(_camera_wide(), _texts(), on={"tap": _OPEN})},
     # Tappable: a tap asks for the opposite of `on` (the panel sends !checked as the value).
@@ -2872,8 +2875,11 @@ def _cover(b: Build, mm: float) -> dict[str, Any]:
 
 # --- a camera ------------------------------------------------------------------------------
 
-CAMERA_PACE = 5.0  # s between a tile's pictures at the least: a glance, up to four on a page, one wake-up each for a battery camera
-CAMERA_FULL_PACE = 1.0  # s, the full-screen picture: someone is watching it (the feed waits 4x a slow camera's own time)
+# s between a tile's pictures at the least: a glance, up to four on a page, and a battery camera wakes once for each
+CAMERA_PACE = 5.0
+CAMERA_FULL_PACE = (
+    1.0  # s, the full-screen picture: someone is watching it (the feed waits 4x a slow camera's own time)
+)
 CAMERA_LINE_PX = 18  # a `label` line: its 14 px font and the leading under it (inferred, as the fonts are the panel's)
 CAMERA_WIDE_MM = 16.0  # the picture beside the name on a 2x1 tile, 16:9 in the row's height
 

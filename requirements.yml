@@ -1060,6 +1060,14 @@ requirements:
     depends_on: [HA-80]
     text: requirements/HA-167.md
 
+  - id: HA-170
+    title: "A camera tile shows the camera's picture in the editor, in Try it and on the panel, refreshes it while shown, opens it full screen and says why when it has none"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [PLG-95, PLG-98, HA-5, HA-82, HA-166]
+    text: requirements/HA-170.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next

@@ -266,7 +266,7 @@ def cases() -> dict[str, list[dict[str, Any]]]:
                 while page < pages:
                     screen = specs.compile_spec(full, display, ctx, None, page, colours)
                     screen |= {"full": full, "grid": specs.Grid.for_display(display), "ctx": ctx, "display": display}
-                    answer = layout(screen, lambda e: e in states)
+                    answer = layout(screen, lambda e: e in states, lambda e: states[e]["state"] == "unavailable")
                     answer["screen"]["values"] = _values(answer["screen"], states)
                     screens.append(answer.pop("screen"))
                     pages = answer["pages"]
