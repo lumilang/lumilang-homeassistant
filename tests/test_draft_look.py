@@ -335,7 +335,10 @@ async def test_what_a_camera_holds_never_goes_beside_the_picture(looking, home):
     for attribute in ("entity_picture", "access_token"):  # and a drawing cannot read them in the first place
         with pytest.raises(draft.Faults, match="cannot be shown"):
             draft.build(
-                home, drawn(inputs={"level": {"entity": "camera.door", "attribute": attribute}}), allowed(home), glass=GLASS
+                home,
+                drawn(inputs={"level": {"entity": "camera.door", "attribute": attribute}}),
+                allowed(home),
+                glass=GLASS,
             )
 
 

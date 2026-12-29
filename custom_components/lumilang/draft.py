@@ -1618,7 +1618,9 @@ async def async_make(
             answer = shown({k: v for k, v in whole(answer).items() if k != "by_hand"})
             answer |= {"by_hand": mine} if mine else {}
             said({"step": "checking"})
-            spec = build(hass, answer, allowed | set(mine), _held(card), glass=glass, fit=not faults)  # once told, it stands
+            spec = build(
+                hass, answer, allowed | set(mine), _held(card), glass=glass, fit=not faults
+            )  # once told, it stands
             rows = await async_rows(hass, spec)
             break
         except Forbidden as err:
@@ -1847,7 +1849,11 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     mine = [e for e in answer.get("by_hand", []) if e != old]
     try:
         spec = build(
-            hass, answer, {s.entity_id for s in shared(hass)} | {*mine, new}, _held(step["answer"]), glass=step.get("glass")
+            hass,
+            answer,
+            {s.entity_id for s in shared(hass)} | {*mine, new},
+            _held(step["answer"]),
+            glass=step.get("glass"),
         )
         rows = await async_rows(hass, spec)
     except Faults:

@@ -169,7 +169,9 @@ async def test_a_button_of_no_device_is_not_locked(home):  # noqa: F811
     async_expose_entity(home, "conversation", "button.lone", True)
     keys, _ = _keys("lone")
     given = answer(inputs={}, controls={"lone": {"entity": "button.lone", "do": "press"}}, children=keys)
-    assert all("hidden" not in k for k in tile_of(draft.build(home, given, allowed(home), glass=DLC))["node"]["children"])
+    assert all(
+        "hidden" not in k for k in tile_of(draft.build(home, given, allowed(home), glass=DLC))["node"]["children"]
+    )
 
 
 async def test_a_card_is_not_locked_by_this_code(printer):
@@ -219,7 +221,9 @@ async def test_a_bar_written_with_its_percent_outside_the_braces_still_fills(hom
         "width": "{clamp(level,0,100)*1%}",
         "height": "50%",
     }  # a right one, and a plain share, stay as written
-    kids = tile_of(draft.build(home, answer(children=[whole, LABEL, KEY]), allowed(home), glass=DLC))["node"]["children"]
+    kids = tile_of(draft.build(home, answer(children=[whole, LABEL, KEY]), allowed(home), glass=DLC))["node"][
+        "children"
+    ]
     assert kids[0]["width"] == "{clamp(level,0,100)*1%}" and kids[0]["height"] == "50%"
 
 
@@ -275,6 +279,8 @@ async def test_a_locked_key_takes_the_room_of_one_key_not_two(printer):
     keys, controls = _keys("home", "x_plus", "stop")  # two keys are drawn twice (live and dimmed); stop stays one
     text = {**LABEL, "text": "Printer"}
     given = answer(inputs={}, controls=controls, children=[text, text, text, *keys])
-    spec = draft.build(printer, given, allowed(printer), glass=DLC, fit=True)  # about 230 px as one each; 320 if all counted
+    spec = draft.build(
+        printer, given, allowed(printer), glass=DLC, fit=True
+    )  # about 230 px as one each; 320 if all counted
     node = tile_of(spec)["node"]
     assert len(node["children"]) == 8 and draft.overflow(node, DLC) == 0
