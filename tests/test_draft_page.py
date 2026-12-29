@@ -155,7 +155,7 @@ async def test_a_key_drawn_away_for_good_is_left_alone(printer):
     keys, controls = _keys("home")
     keys[0]["hidden"] = True
     given = answer(inputs={}, controls=controls, children=keys)
-    kids = tile_of(draft.build(printer, given, allowed(printer), DLC))["node"]["children"]
+    kids = tile_of(draft.build(printer, given, allowed(printer), glass=DLC))["node"]["children"]
     assert [k.get("hidden") for k in kids if k.get("id") == "home"] == [True]
 
 
@@ -232,8 +232,8 @@ def test_only_a_page_asked_to_fit_refuses_a_drawing_taller_than_its_glass(home):
     assert draft.build(home, tall(), allowed(home), glass=DLC)  # a stored drawing is rebuilt as it was accepted
     refused = r"the drawing is \d+ px taller than the glass \(278 px high\); nothing scrolls"
     with pytest.raises(draft.Faults, match=refused):
-        draft.build(home, tall(), allowed(home), DLC, fit=True)
-    assert draft.build(home, answer(), allowed(home), DLC, fit=True)  # a short one fits
+        draft.build(home, tall(), allowed(home), glass=DLC, fit=True)
+    assert draft.build(home, answer(), allowed(home), glass=DLC, fit=True)  # a short one fits
     assert draft.build(home, tall(), allowed(home), glass=None, fit=True)  # a card is not a page of a glass
     assert draft.build(home, tall(5), allowed(home), glass=TAB, fit=True)  # five keys fit a taller glass
 
@@ -275,6 +275,6 @@ async def test_a_locked_key_takes_the_room_of_one_key_not_two(printer):
     keys, controls = _keys("home", "x_plus", "stop")  # two keys are drawn twice (live and dimmed); stop stays one
     text = {**LABEL, "text": "Printer"}
     given = answer(inputs={}, controls=controls, children=[text, text, text, *keys])
-    spec = draft.build(printer, given, allowed(printer), DLC, fit=True)  # about 230 px as one each; 320 if all counted
+    spec = draft.build(printer, given, allowed(printer), glass=DLC, fit=True)  # about 230 px as one each; 320 if all counted
     node = tile_of(spec)["node"]
     assert len(node["children"]) == 8 and draft.overflow(node, DLC) == 0
