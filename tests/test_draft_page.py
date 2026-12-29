@@ -66,7 +66,7 @@ async def test_a_page_keeps_the_faces_the_panel_draws_and_a_card_does_not(home):
     big = {**LABEL, "font": "numeral", "text": "{level} %"}
     given = answer(children=[big, KEY])
     face = lambda spec: tile_of(spec)["node"]["children"][0]["style"]["font"]  # noqa: E731
-    assert face(draft.build(home, given, allowed(home), DLC)) == "numeral"
+    assert face(draft.build(home, given, allowed(home), glass=DLC)) == "numeral"
     assert face(draft.build(home, given, allowed(home))) == "title"
 
 
@@ -74,8 +74,8 @@ async def test_a_slider_is_7_mm_high_on_the_glass_it_is_drawn_for(home):  # noqa
     slider = {"type": "slider", "id": "s", "bind": {"$": "level", "min": 0, "max": 100}, "on": {"change": "go"}}
     given = answer(children=[LABEL, slider], controls={"go": {"entity": "light.sofa", "do": "set_brightness"}})
     height = lambda spec: tile_of(spec)["node"]["children"][1]["height"]  # noqa: E731
-    assert height(draft.build(home, given, allowed(home), TAB)) == 37
-    assert height(draft.build(home, given, allowed(home), DLC)) == 46
+    assert height(draft.build(home, given, allowed(home), glass=TAB)) == 37
+    assert height(draft.build(home, given, allowed(home), glass=DLC)) == 46
     assert height(draft.build(home, given, allowed(home))) == draft.SLIDER_PX
 
 
@@ -169,7 +169,7 @@ async def test_a_button_of_no_device_is_not_locked(home):  # noqa: F811
     async_expose_entity(home, "conversation", "button.lone", True)
     keys, _ = _keys("lone")
     given = answer(inputs={}, controls={"lone": {"entity": "button.lone", "do": "press"}}, children=keys)
-    assert all("hidden" not in k for k in tile_of(draft.build(home, given, allowed(home), DLC))["node"]["children"])
+    assert all("hidden" not in k for k in tile_of(draft.build(home, given, allowed(home), glass=DLC))["node"]["children"])
 
 
 async def test_a_card_is_not_locked_by_this_code(printer):
@@ -179,9 +179,9 @@ async def test_a_card_is_not_locked_by_this_code(printer):
 async def test_a_text_that_holds_a_template_is_refused_and_a_plain_bar_is_not(home):  # noqa: F811
     for text in ("{{ states('sensor.x') }}", "{% if a %}x{% endif %}", "now states('light.sofa')", "{level | round} %"):
         with pytest.raises(draft.Faults, match="holds a template"):
-            draft.build(home, answer(children=[{**LABEL, "text": text}, KEY]), allowed(home), DLC)
+            draft.build(home, answer(children=[{**LABEL, "text": text}, KEY]), allowed(home), glass=DLC)
     for text in ("Mon | Tue", "{level>5||level<1?'a':'b'}", "United states (US) map"):
-        draft.build(home, answer(children=[{**LABEL, "text": text}, KEY]), allowed(home), DLC)
+        draft.build(home, answer(children=[{**LABEL, "text": text}, KEY]), allowed(home), glass=DLC)
 
 
 def test_a_screen_name_is_kept_to_a_few_words():
@@ -212,14 +212,14 @@ async def test_the_command_takes_a_glass_and_refuses_one_that_is_none(home, ws):
 
 async def test_a_bar_written_with_its_percent_outside_the_braces_still_fills(home):  # noqa: F811
     bar = {"type": "box", "width": "{clamp(level,0,100)}%", "height": 12, "background-color": "accent"}
-    node = tile_of(draft.build(home, answer(children=[bar, LABEL, KEY]), allowed(home), DLC))["node"]
+    node = tile_of(draft.build(home, answer(children=[bar, LABEL, KEY]), allowed(home), glass=DLC))["node"]
     assert node["children"][0]["width"] == "{(clamp(level,0,100))*1%}"
     whole = {
         **bar,
         "width": "{clamp(level,0,100)*1%}",
         "height": "50%",
     }  # a right one, and a plain share, stay as written
-    kids = tile_of(draft.build(home, answer(children=[whole, LABEL, KEY]), allowed(home), DLC))["node"]["children"]
+    kids = tile_of(draft.build(home, answer(children=[whole, LABEL, KEY]), allowed(home), glass=DLC))["node"]["children"]
     assert kids[0]["width"] == "{clamp(level,0,100)*1%}" and kids[0]["height"] == "50%"
 
 
@@ -229,7 +229,7 @@ def tall(n=8):
 
 
 def test_only_a_page_asked_to_fit_refuses_a_drawing_taller_than_its_glass(home):  # noqa: F811
-    assert draft.build(home, tall(), allowed(home), DLC)  # a stored drawing is rebuilt as it was accepted
+    assert draft.build(home, tall(), allowed(home), glass=DLC)  # a stored drawing is rebuilt as it was accepted
     refused = r"the drawing is \d+ px taller than the glass \(278 px high\); nothing scrolls"
     with pytest.raises(draft.Faults, match=refused):
         draft.build(home, tall(), allowed(home), DLC, fit=True)
@@ -265,7 +265,7 @@ async def test_a_bar_that_takes_the_max_of_three_values_is_mended_where_a_text_m
     width = "{clamp(level/max(level,50,1)*100,0,100)}%"
     bar = {"type": "box", "width": width, "height": 12, "background-color": "accent"}
     text = {**LABEL, "text": "{min(level,100,200)} %", "hidden": "{max(level,1,2)>5}"}
-    spec = draft.build(home, answer(children=[bar, text, KEY]), allowed(home), DLC)
+    spec = draft.build(home, answer(children=[bar, text, KEY]), allowed(home), glass=DLC)
     kids = tile_of(spec)["node"]["children"]
     assert kids[0]["width"] == "{(clamp(level/max(max(level, 50), 1)*100,0,100))*1%}"  # and its percent put inside
     assert kids[1]["text"] == "{min(min(level, 100), 200)} %" and kids[1]["hidden"] == "{max(max(level, 1), 2)>5}"
