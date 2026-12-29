@@ -480,6 +480,7 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .tile-x { position: absolute; top: -24px; right: 0; width: 44px; height: 44px; padding: 6px; border: none; background: none; cursor: pointer; z-index: 5; }
 .name-choices { display: grid; gap: 4px; min-width: 0; }
 .name-choices .btn { min-width: 0; max-width: 100%; height: auto; min-height: 36px; justify-content: flex-start; text-align: left; }
+.name-choices .btn, .name-choices .btn span { white-space: normal; }
 .name-choices .btn span { min-width: 0; overflow-wrap: anywhere; }
 .tile-pen { position: absolute; top: -24px; right: 44px; min-width: 44px; height: 44px; padding: 6px; border: none; background: none; cursor: pointer; z-index: 5; display: flex; align-items: center; gap: 6px; }
 .tile-pen svg { box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border-radius: 50%; background: var(--primary-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); flex: none; }
