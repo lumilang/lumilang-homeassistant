@@ -21,6 +21,7 @@ import { useSubscription } from "../util";
 import { AiSheet, headerForOneDevice, withDraft } from "./AiSheet";
 import { AI_LINE, AiLine } from "./AiLine";
 import { ChangeWithAi, SavedScreens } from "./SavedScreens";
+import { DraftNote } from "./DraftNote";
 import { changedPage, madeOf, withScreenPage } from "../model/screens";
 import { AssistHistory } from "./AssistHistory";
 import { LinkSheet } from "./LinkSheet";
@@ -1114,11 +1115,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
               onOwn={api.linkStatus ? () => navigate("/ai") : undefined}>
             {(ai) => (<>
           {changeDrafted && ops.serialize(cur.current!) === changeDrafted && (
-            <div class="alert" role="status" style={{ margin: "8px auto 0", maxWidth: "calc(100% - 16px)" }}>
-              <Icon name="creation" /><span>{t("change.drafted")}{draftedTold ? ` ${draftedTold}` : ""}</span>
-              <button class="btn text" onClick={() => setChangeDrafted(null)}>{t("change.keep")}</button>
-              <button class="btn text" onClick={() => { setChangeDrafted(null); undo(); }}>{t("editor.undo")}</button>
-            </div>
+            <DraftNote said={`${t("change.drafted")}${draftedTold ? ` ${draftedTold}` : ""}`} keep={t("change.keep")} undo={t("editor.undo")} onKeep={() => setChangeDrafted(null)} onUndo={() => { setChangeDrafted(null); undo(); }} />
           )}
           <Canvas
             design={design}
