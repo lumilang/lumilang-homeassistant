@@ -302,7 +302,7 @@ def _panel_info(hass: HomeAssistant, panel: Any) -> dict[str, Any]:
         "area_id": device.area_id if device else None,
         "status": _status(hass, panel),
         "attention": _attention(hass, panel),
-        "since": panel.online_since.isoformat() if panel.online_since else None,
+        "since": since.isoformat() if (since := panel.status_since) else None,
         "last_seen": panel.data.last_seen.isoformat() if panel.data.last_seen else None,
         "design_id": panel.design,
         "screen": panel.current_screen,
