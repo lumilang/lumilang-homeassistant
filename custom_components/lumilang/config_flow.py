@@ -208,6 +208,12 @@ async def _async_label(hass: HomeAssistant, announce: dict[str, Any]) -> str:
     return model or await messages.async_text(hass, "panel_unnamed")
 
 
+def _card_title(label: str, announce: dict[str, Any]) -> str:
+    """A waiting panel's card: its label, and the end of its id when it has no name of its own (HA-142), so two panels
+    of one model are told apart on the card as in the pick list."""
+    return label if announce.get("name") else f"{label} ({announce['id'][-4:]})"
+
+
 async def _async_entry_label(hass: HomeAssistant, announce: dict[str, Any]) -> str:
     """A pick list line: what the panel is called, its glass size when it says one, and the end of its id."""
     glass = displays.from_dict(announce.get("display"))
@@ -324,7 +330,9 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
         await self._async_announced(announce, TRANSPORT_WS, None)
         if self._again is not None:
             self._label = self._again.title
-        self.context["title_placeholders"] = {"name": self._label}
+        self.context["title_placeholders"] = {
+            "name": self._label if self._again is not None else _card_title(self._label, announce)
+        }
         return await (self.async_step_join() if self._again is None else self.async_step_join_again())
 
     async def async_step_join_again(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -392,7 +400,7 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
         if announce["id"] in _held_by_predecessor(self.hass):  # two integrations would drive one screen
             return self.async_abort(reason="held_by_predecessor")
         await self._async_announced(announce, transport, broker)
-        self.context["title_placeholders"] = {"name": self._label}
+        self.context["title_placeholders"] = {"name": _card_title(self._label, announce)}
         installs = self.hass.data.get(INSTALLS_KEY)
         if installs and (installs.is_reserved(announce["id"]) or installs.is_reserved(announce.get("account"))):
             # From an install link: it adopts itself when its live, claimed announce comes (install.py).

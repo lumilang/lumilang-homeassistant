@@ -34,7 +34,7 @@ from homeassistant.helpers.network import is_cloud_connection
 from homeassistant.helpers.storage import Store
 
 from . import mqtt_codec as codec
-from .const import DOMAIN, TOPIC_ROOT
+from .const import DOMAIN, MAX_MESSAGE, TOPIC_ROOT
 from .wslink import PATH, SERVER_HEADER, SUBPROTOCOL, Secrets
 
 _LOGGER = logging.getLogger(__name__)
@@ -43,7 +43,9 @@ MAX_GUEST_PACKET = 8 * 1024  # bytes of one from a guest: an announce is the lon
 MAX_LIVE = 64  # panels connected at once; the next gets "server unavailable"
 MAX_RETAINED = 32  # retained up/ topics one panel may hold; a further one is passed on live only, and logged
 MAX_RETAINED_BYTES = 256 * 1024  # bytes of those
-MAX_QUEUED = 256 * 1024  # bytes waiting to reach one panel; a panel that falls this far behind is disconnected
+# bytes waiting to reach one panel; a panel that falls this far behind is disconnected. It holds one largest design
+# and the state, theme and acks a reconnect sends behind it (the retained replay is a burst the broker makes).
+MAX_QUEUED = 512 * 1024
 MAX_SUBSCRIPTIONS = codec.MAX_FILTERS  # filters one connection holds; a SUBSCRIBE past them ends it
 WRITE_WITHIN = 10.0  # s one write to a panel may take before its connection is aborted
 CONNECT_MAX = 1024  # bytes of the first packet; a panel's CONNECT with its will is about 200
@@ -118,6 +120,9 @@ class Connection:
 
     def send(self, data: bytes) -> None:
         if self.closed:
+            return
+        if len(data) > MAX_MESSAGE:  # one message no backlog could hold: the panel did nothing wrong, drop it
+            _LOGGER.warning("local broker: %s B for %s is over %s B; dropped", len(data), self.address, MAX_MESSAGE)
             return
         if self.queued + len(data) > MAX_QUEUED:
             _LOGGER.warning("local broker: %s is %s B behind; disconnected", self.address, MAX_QUEUED)
@@ -392,6 +397,9 @@ class Link:
 
     async def async_publish(self, topic: str, payload: bytes, retain: bool, qos: int) -> None:
         """HA tells a panel something (or its own listeners, as a broker would): live, and kept if retained."""
+        if len(payload) > MAX_MESSAGE:  # it would end each connection it reaches, and a retained one reaches every one
+            _LOGGER.warning("local broker: %s of %s B is over %s B; not sent", topic, len(payload), MAX_MESSAGE)
+            return
         if retain:
             if payload:
                 self.retained[topic] = (payload, min(qos, 1))

@@ -916,6 +916,36 @@
     },
     "cloud_insecure": {
       "message": "Plain http only goes to this machine or your home network (a private address, localhost, a .local name or your Tailscale tailnet). Use https for a cloud on the internet."
+    },
+    "connect_pasted_big": {
+      "message": "{kb} KB were pasted; the most Home Assistant reads is {limit} KB. Paste only the content of one design file."
+    },
+    "connect_too_big": {
+      "message": "The design is {kb} KB without white space; the limit is {limit} KB. Remove what the design does not need, or split it into two designs."
+    },
+    "connect_not_json": {
+      "message": "This is not valid JSON (line {line}, column {col}). Copy the whole design file, from the first opening to the last closing curly bracket, and paste it again."
+    },
+    "connect_no_design": {
+      "message": "The panel shows no design that can be connected. Show a design on the panel first, then connect it."
+    },
+    "connect_store_design": {
+      "message": "A design from the store is connected with its Re-map devices button. Use that button instead."
+    },
+    "connect_no_panel": {
+      "message": "Panel {panel} is not available. Choose another panel in the list."
+    },
+    "connect_name_taken": {
+      "message": "A file named {name} already exists. Give the design another file name."
+    },
+    "connect_bad_document": {
+      "message": "The design is not valid: {reason}. Correct that in the file, or ask your assistant to, and paste it again."
+    },
+    "connect_bad_needs": {
+      "message": "The list of what the design needs is not valid: {reason}. Correct it in the file and paste it again."
+    },
+    "connect_bad_mapping": {
+      "message": "The devices cannot be connected like this: {reason}. Choose the devices once more in the sheet."
     }
   },
   "issues": {
@@ -1088,6 +1118,10 @@
     "no_panel_address": {
       "title": "Panels have no address to reach Home Assistant at",
       "description": "**Why:** Home Assistant has no address on your home network, so nothing is announced and a panel cannot be told where to sign in.\n\n**Fix:** open Settings → System → Network and enable the adapter that carries your home network. This repair closes itself once an address is there."
+    },
+    "design_too_large": {
+      "title": "{panel} was not sent its design: it is too large",
+      "description": "**Why:** the design is {size} KB, and the link to {panel} carries at most {limit} KB at once. Home Assistant did not send it, so {panel} keeps showing its previous design.\n\n**Fix:** choose a smaller design under [Designs → Panels](/lumilang/panels) → *Change design*. This repair closes itself when a design that fits is sent."
     }
   },
   "device_automation": {

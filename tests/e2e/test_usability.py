@@ -86,7 +86,7 @@ def connected(stack, ha, chrome, glass) -> Iterator[ChromePanel]:  # noqa: F811
         page.get_by_role("button", name="Import from file").click()
         page.locator("#df-imp-file").set_input_files(str(SCREEN))
         page.get_by_role("button", name="Import", exact=True).click()
-        page.get_by_role("dialog").get_by_text("What the screen needs").wait_for()
+        page.get_by_role("dialog").get_by_text("What the design needs").wait_for()
         _connect(page, ha, glass, VALUES, BUTTONS)
         wait_for(lambda: glass.doc.get("id") == "lounge", "the lounge screen on the panel", 30)
         wait_for(lambda: glass.state.get("lamp_level") is not None, "its values")
@@ -128,7 +128,7 @@ def test_s02_s03_an_imported_file_shows_my_devices_numbers(connected):
 def test_s04_the_button_lists_hold_every_device_that_can_run_them(stack, ha, chrome, connected):  # noqa: F811
     page = _home(chrome, stack)
     try:
-        page.get_by_role("button", name="Connect a screen").click()
+        page.get_by_role("button", name="Connect a design").click()
         sheet = page.get_by_role("dialog")
         sheet.locator("textarea").fill(SCREEN.read_text())
         options = sheet.locator('[data-button="coffee.toggle"] select option')
@@ -206,7 +206,7 @@ def test_s07_connecting_again_moves_a_button_to_the_new_device(stack, ha, chrome
     try:
         page.locator(".prow2", has_text=_name(ha, connected)).get_by_role("button", name="Change design").click()
         page.get_by_role("button", name="Connect lounge").click()
-        page.get_by_role("dialog").get_by_text("What the screen needs").wait_for()
+        page.get_by_role("dialog").get_by_text("What the design needs").wait_for()
         _connect(page, ha, connected, {}, {"coffee.toggle": "input_boolean.hall.toggle"})
     finally:
         page.context.close()
@@ -224,10 +224,10 @@ def test_s03_a_press_right_after_choosing_still_fits_the_value(stack, ha, chrome
     ha.call("light.turn_on", entity_id="light.kitchen", brightness=128)
     page = _home(chrome, stack)
     try:
-        page.get_by_role("button", name="Connect a screen").click()
+        page.get_by_role("button", name="Connect a design").click()
         sheet = page.get_by_role("dialog")
         sheet.locator("textarea").fill(SCREEN.read_text())
-        sheet.get_by_text("What the screen needs").wait_for()
+        sheet.get_by_text("What the design needs").wait_for()
         sheet.locator("input[maxlength='80']").fill("hasty")
         _connect(page, ha, connected, VALUES, BUTTONS, look=False)
         wait_for(lambda: connected.state.get("lamp_level") is not None, "the screen's values")
@@ -360,7 +360,7 @@ def test_s17_connect_works_by_touch_at_phone_width(stack, ha, chrome, glass):  #
     page.set_default_timeout(20_000)
     try:
         page.goto(stack.url + "/lumilang")
-        page.get_by_role("button", name="Connect a screen").tap()
+        page.get_by_role("button", name="Connect a design").tap()
         sheet = page.get_by_role("dialog")
         sheet.locator("textarea").fill(SCREEN.read_text().replace('"lounge"', '"phone"'))
         search = sheet.locator('[data-button="coffee.toggle"] input[type=search]')
@@ -480,7 +480,7 @@ def hallway(stack, ha, chrome, glass) -> Iterator[ChromePanel]:  # noqa: F811
         page.get_by_role("button", name="Import from file").click()
         page.locator("#df-imp-file").set_input_files(str(HALLWAY))
         page.get_by_role("button", name="Import", exact=True).click()
-        page.get_by_role("dialog").get_by_text("What the screen needs").wait_for()
+        page.get_by_role("dialog").get_by_text("What the design needs").wait_for()
         _connect(page, ha, glass, {}, {"coffee.toggle": "switch.coffee.toggle"})
         wait_for(lambda: glass.doc.get("id") == "hallway", "the hallway screen on the panel", 30)
     finally:

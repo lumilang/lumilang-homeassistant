@@ -41,7 +41,7 @@ function mount(review: ClaimReview, extra: Record<string, unknown> = {}) {
   return api;
 }
 
-describe("Keep as a screen (HA-82)", () => {
+describe("Keep as a design (HA-82)", () => {
   it("shows the differences, the entities the assistant added and the values that need an entity", async () => {
     const api = mount(REVIEW);
     await screen.findByText(/can no longer be edited in the tile editor/);
@@ -64,7 +64,7 @@ describe("Keep as a screen (HA-82)", () => {
     await screen.findByText(/can no longer be edited/);
     expect(screen.queryByLabelText(/Replace/)).toBeNull();
     fireEvent.input(screen.getByLabelText("Name of the screen file"), { target: { value: "hall" } });
-    fireEvent.click(screen.getAllByText("Keep as a screen").find((e) => e.tagName === "BUTTON")!);
+    fireEvent.click(screen.getAllByText("Keep as a design").find((e) => e.tagName === "BUTTON")!);
     await screen.findByText(/1 screen file saved in lumilang\/screens/);
     expect(api.claimApply).toHaveBeenCalledWith({ claim_id: "c1", mode: "new", name: "hall" });
   });
@@ -72,7 +72,7 @@ describe("Keep as a screen (HA-82)", () => {
   it("replaces an earlier claim and offers undo", async () => {
     const api = mount({ ...REVIEW, existing: ["kitchen"] }, { claimApply: vi.fn(async () => ({ files: [{ file: "kitchen.lumi.json", sidecar: "kitchen.lumi.yaml", stem: "kitchen" }], folder: "f", undo: ["kitchen"], handed_over: false })) });
     await screen.findByText(/Replace kitchen; the old copy is kept for undo/);
-    fireEvent.click(screen.getAllByText("Keep as a screen").find((e) => e.tagName === "BUTTON")!);
+    fireEvent.click(screen.getAllByText("Keep as a design").find((e) => e.tagName === "BUTTON")!);
     await screen.findByText(/the cloud could not be told/);
     expect(api.claimApply).toHaveBeenCalledWith({ claim_id: "c1", mode: "replace" });
     fireEvent.click(screen.getByText("Undo: bring back the old kitchen"));
@@ -82,7 +82,7 @@ describe("Keep as a screen (HA-82)", () => {
   it("cannot be kept while a file is damaged, and shows a refusal", async () => {
     mount({ ...REVIEW, blocked: true, pads: [{ ...REVIEW.pads[0], problems: ["state/sidecar.json"] }] });
     await screen.findByText(/These files cannot be used: state\/sidecar.json/);
-    expect((screen.getAllByText("Keep as a screen").find((e) => e.tagName === "BUTTON") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getAllByText("Keep as a design").find((e) => e.tagName === "BUTTON") as HTMLButtonElement).disabled).toBe(true);
     cleanup();
     mount(REVIEW, { claimReview: vi.fn(async () => { throw new Error("This claim link is unknown, expired, or already used."); }) });
     await screen.findByText(/unknown, expired, or already used/);
@@ -118,7 +118,7 @@ describe("Keep as a screen (HA-82)", () => {
       assignScreen: vi.fn(async () => panels.map((p) => (p.panel_id === "b" ? { ...p, file: "kitchen.lumi.json" } : p))),
     });
     await screen.findByText(/open, position/);
-    fireEvent.click(screen.getAllByText("Keep as a screen").find((e) => e.tagName === "BUTTON")!);
+    fireEvent.click(screen.getAllByText("Keep as a design").find((e) => e.tagName === "BUTTON")!);
     await screen.findByText("Show kitchen on a panel now:");
     expect(api.assignScreen).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("Bath"));

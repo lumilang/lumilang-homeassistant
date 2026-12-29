@@ -28,7 +28,7 @@ later release.
 You pick which devices a screen shows; the panel draws them, follows their states as they change, and a tap on the panel
 switches the light, opens the blind or sets the thermostat in Home Assistant. Swipe for more pages.
 
-(Auf Deutsch: [docs/local-setup.de.md](docs/local-setup.de.md).)
+(Auf Deutsch: [docs/local-setup.de.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/local-setup.de.md).)
 
 ## What you need
 
@@ -39,6 +39,7 @@ switches the light, opens the blind or sets the thermostat in Home Assistant. Sw
 
 ## Install
 
+<!-- ha-marketplace:exclude-start -->
 ### 1. Get LumiLang into Home Assistant
 **Home Assistant 2026.11 or newer** has a Marketplace. It asks once for a GitHub account, which is free.
 1. *Settings → Marketplace*. The first time, tick *I understand the risks and agree*.
@@ -65,14 +66,16 @@ unzip -o lumilang.zip -d custom_components/lumilang
 rm lumilang.zip
 ```
 
-### 2. Set it up
+<!-- ha-marketplace:exclude-end -->
+
+### Set it up
 1. *Settings → Devices & services → Add integration*, search for **LumiLang** and choose it. A restart alone does not
    add it.
 2. It offers ways to add a panel. You can close it: a panel is added in the next part, and there is no broker to choose.
 
 **Designs** is now in the sidebar. *Designs → Panels* names the version you have at the bottom.
 
-### 3. Add a panel
+### Add a panel
 Without a board: *Designs → Use this browser as a panel*. The tab is a panel for as long as it stays open.
 
 With a board:
@@ -85,11 +88,11 @@ With a board:
 4. *Designs → Panels* shows it as **Online**, and it draws its first screen. Tap a tile: the device follows in Home
    Assistant, and a change in Home Assistant shows on the panel within a second or two.
 
-![Designs → Panels with a panel online](docs/images/panels-online.png)
+![Designs → Panels with a panel online](https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/panels-online.png)
 
 A separate broker for the panels: *Add integration → LumiLang → A panel on a LumiLang broker*,
 with an account that reads `disp/+/up/#` and `disp/+/dn/#` and writes `disp/+/dn/#`. More on brokers,
-ports and what can go wrong: [docs/local-setup.md](docs/local-setup.md).
+ports and what can go wrong: [docs/local-setup.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/local-setup.md).
 
 ## The first screen
 
@@ -97,10 +100,10 @@ A new panel shows its room's devices, a page per room, as tiles: lights and swit
 or a blind opens a sheet with its controls. To make your own: *Designs → Add a design*, drag devices onto the panel,
 save, then *Change design* on the panel.
 
-[![A panel showing its first screen](docs/images/first-screen.png)](https://lumilang.ai/home-assistant/)
+[![A panel showing its first screen](https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/first-screen.png)](https://lumilang.ai/home-assistant/)
 
-What each kind of device can do on a tile: [docs/tiles.md](docs/tiles.md). Five screens to start from, for the
-living room, the front door, the morning, energy and the climate: [docs/screens](docs/screens/README.md).
+What each kind of device can do on a tile: [docs/tiles.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/tiles.md). Five screens to start from, for the
+living room, the front door, the morning, energy and the climate: [docs/screens](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/screens/README.md).
 
 ## What asks before it acts
 
@@ -111,20 +114,32 @@ A tap on a panel acts at once: there is no list of allowed devices. What opens t
 - A blind, shutter, shade, curtain, awning or damper does not ask. A cover without a kind does, until you set *Show as* in its settings in Home Assistant.
 - A script, an automation, a scene, a group or a button asks when Home Assistant can see that it uses such a device. **Where it cannot see that, the tap acts at once**: a script that sends an event or a command, a sentence handed to Assist, or a plain switch wired to a gate. Mark such a device under *Designs → Settings → Ask every time*; the mark adds a question and never removes one. The same goes for an automation of your own that listens to a panel's `lumilang_emit` event or triggers: it is yours, and it is not asked about.
 
+## What goes to the internet
+
+Nothing, until you choose it. With no account linked and no address set, the integration dials no LumiLang server;
+panels talk to Home Assistant, or to the broker you picked, on your home network. These are the ways out, each one yours to switch on:
+- *Link a LumiLang account* (optional) contacts the account service at `https://lumilang.ai` once you submit its form,
+  and then uses that account for the store, for sharing, for the assistant link and for recognising a board.
+- A store address, an assistant-link address, an AI-connection address (MCP) or an Identify address (YAML) that you type is dialled; left empty, the integration keeps its built-in
+  list of designs and makes no connection. The assistant link is described in [docs/ai.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md).
+- Your own AI agent, if you add one, is the Home Assistant conversation agent you already chose, with its own terms.
+- Installing a board uses the page [lumilang.ai/install](https://lumilang.ai/install/) in your browser; the panel's
+  software comes inside this integration's download.
+
 ## Read more
 
 | To | Read |
 |---|---|
-| Fix a panel that is offline or shows old states, or remove the integration | [docs/troubleshooting.md](docs/troubleshooting.md) |
-| Set up brokers, HTTPS and a home without internet | [docs/local-setup.md](docs/local-setup.md) ([Deutsch](docs/local-setup.de.md)) |
-| See what each kind of device does on a tile | [docs/tiles.md](docs/tiles.md) |
-| Make your own screens and themes | [docs/designs.md](docs/designs.md) |
-| Send screens and alerts from automations | [docs/automations.md](docs/automations.md) |
-| Let your own AI design a screen | [docs/ai.md](docs/ai.md) ([Deutsch](docs/ai.de.md)) |
-| Link a LumiLang account | [docs/account.md](docs/account.md) |
-| Build a panel of your own: topics and virtual panels | [docs/protocol.md](docs/protocol.md), [docs/api.md](docs/api.md) |
-| Work on the integration and run its tests | [docs/development.md](docs/development.md) |
-| See what changed in each version | [CHANGELOG.md](CHANGELOG.md) |
+| Fix a panel that is offline or shows old states, or remove the integration | [docs/troubleshooting.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/troubleshooting.md) |
+| Set up brokers, HTTPS and a home without internet | [docs/local-setup.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/local-setup.md) ([Deutsch](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/local-setup.de.md)) |
+| See what each kind of device does on a tile | [docs/tiles.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/tiles.md) |
+| Make your own screens and themes | [docs/designs.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/designs.md) |
+| Send screens and alerts from automations | [docs/automations.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/automations.md) |
+| Let your own AI design a screen, with Claude Opus or your own plan | [docs/ai.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md) ([Deutsch](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.de.md)) |
+| Link a LumiLang account | [docs/account.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/account.md) |
+| Build a panel of your own: topics and virtual panels | [docs/protocol.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/protocol.md), [docs/api.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/api.md) |
+| Work on the integration and run its tests | [docs/development.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/development.md) |
+| See what changed in each version | [CHANGELOG.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/CHANGELOG.md) |
 
 ## The LumiLang family
 
@@ -142,6 +157,6 @@ board, and a server such as **Home Assistant** sends it there together with the 
 
 ## Contributing and licence
 
-Pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md). Report a security problem as [SECURITY.md](SECURITY.md) says.
+Pull requests are welcome, see [CONTRIBUTING.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/CONTRIBUTING.md). Report a security problem as [SECURITY.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/SECURITY.md) says.
 
-AGPL-3.0-only, see [LICENSE](LICENSE). [NOTICE](NOTICE) lists third-party parts. The licence does not grant the LumiLang name or logo.
+AGPL-3.0-only, see [LICENSE](https://github.com/lumilang/lumilang-homeassistant/blob/main/LICENSE). [NOTICE](https://github.com/lumilang/lumilang-homeassistant/blob/main/NOTICE) lists third-party parts. The licence does not grant the LumiLang name or logo.
