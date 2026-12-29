@@ -741,7 +741,7 @@ def _tiles(hass: HomeAssistant, root: dict[str, Any], allowed: set[str]) -> list
             raise Faults([f"root: there is no entity {e[:80]} in the data"])
         if (domain := split_entity_id(e)[0]) not in DEVICE:
             raise Faults([f"root: no device node for {domain}; draw it with the ordinary nodes"])
-        if domain == "cover" and hass.states[e].attributes.get("device_class") in OPENING:
+        if domain == "cover" and hass.states.get(e).attributes.get("device_class") in OPENING:
             raise Forbidden([f"root: {e[:80]} is a door, gate or garage: a drawn screen never opens it"])
         out.append({"entity": e, "size": DEVICE[domain][_device_size(domain, kid["size"])][0]})
     return out
