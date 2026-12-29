@@ -505,6 +505,8 @@ class Asks:
         cancel = async_call_later(self._real, ASK_FOR, callback(lambda _now: self.end()))
         try:
             shown = json.dumps(document(words, panel.display, question.token), separators=(",", ":"))
+            if panel.design_too_large(shown):  # a question too long for the link is never shown: it asks nothing
+                return False
             await panel.transport.async_publish(panel.topic(DN_DOC), shown, retain=False)
             return await question.answer
         finally:  # Home Assistant's stop ends here too: it cancels every script that runs

@@ -5,6 +5,7 @@ import { ConnectAi, boardOf, fitScale, phaseOf } from "../src/connect/ConnectAi"
 import { fresh, scarfHareSession, stateOf, stepWorld, tap } from "../src/connect/scarfHare";
 import scene from "../src/connect/scarf-hare.lumi.json";
 import { App } from "../src/context";
+import de from "../src/i18n/de.json";
 import { translator } from "../src/i18n";
 import { FALLBACK_BOARDS } from "../src/model/boards";
 
@@ -42,7 +43,7 @@ describe("Connect your own AI", () => {
     const signIn = await screen.findByText("Sign in and connect");
     // Not signed in: the one action on the page is signing in; connecting and the help per assistant come later.
     expect(screen.queryByText("Connect my assistant")).toBeNull();
-    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.getAllByRole("tab").length).toBe(5); // the steps for each assistant are in the open (HA-173)
     expect(screen.queryByText("Ask it for a screen")).toBeNull();
     const more = screen.getByText("More options").closest("details")!;
     expect(more.open).toBe(false);
@@ -71,14 +72,13 @@ describe("Connect your own AI", () => {
     expect(await screen.findByText(/Add the address above to your assistant and sign in there with the same account. Until/)).toBeTruthy();
     expect(screen.queryByText("Connect my assistant")).toBeNull();
     expect(screen.getByText("Cancel")).toBeTruthy();
-    fireEvent.click(screen.getByText("Where does the address go?"));
-    expect(screen.getByRole("tabpanel").textContent).toMatch(/^Claude: Settings → Plugins → at the bottom/);
+    expect(screen.getByRole("tabpanel").textContent).toMatch(/^Open claude\.ai\/customize\/connectors/);
     fireEvent.click(screen.getByRole("tab", { name: "ChatGPT" }));
-    expect(screen.getByRole("tabpanel").textContent).toMatch(/^ChatGPT: turn on developer mode/);
+    expect(screen.getByRole("tabpanel").textContent).toMatch(/^Open chatgpt\.com\/plugins/);
     cleanup();
     mount(status({ signed_in: signed, account_state: "signed_in", assistants: [link({ kind: "account", name: "Claude", first_seen: Date.now() / 1000 })] }));
     expect(await screen.findByText("Connected with Claude.")).toBeTruthy();
-    expect(screen.getByText(/Ask your assistant to change one of your screens/)).toBeTruthy();  // what to ask, only now
+    expect(screen.getByText(/Your assistant is connected\. Chat with it/)).toBeTruthy();
     expect(screen.queryByText(/Add the address above/)).toBeNull();
     expect(api).toBeTruthy();
   });
@@ -88,7 +88,7 @@ describe("Connect your own AI", () => {
     const address = await screen.findByLabelText("MCP server address");
     const after = (el: Element) => address.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING;
     // How to connect and what the assistant can then do are said in the open (HA-167).
-    for (const words of ["How to connect", "What it can then do", /add a custom connector with the address/, "Nothing is saved until you say so."]) expect(after(screen.getByText(words))).toBeTruthy();
+    for (const words of ["How to connect", "What it can then do", /add a custom connector with the address shown here/, "Nothing is saved until you say so."]) expect(after(screen.getByText(words))).toBeTruthy();
     expect(after(screen.getByText("Sign in and connect"))).toBeTruthy();
     expect(after(document.querySelector(".cai-emu")!)).toBeTruthy();
     expect(screen.getAllByLabelText("MCP server address").length).toBe(1);
@@ -100,8 +100,7 @@ describe("Connect your own AI", () => {
     fireEvent.click(screen.getByText("Make a trial link"));
     await waitFor(() => expect(api.linkCreate).toHaveBeenCalledWith(null, expect.objectContaining({ domains: ["light"] }), "s", { kind: "trial" }));
     expect(((await screen.findByLabelText("Your trial link")) as HTMLInputElement).value).toBe(TRIAL);
-    fireEvent.click(screen.getByText("Where does the address go?"));
-    expect(screen.getByRole("tabpanel").textContent).toMatch(/^Claude: Settings → Plugins → at the bottom/);
+    expect(screen.getByRole("tabpanel").textContent).toMatch(/^Open claude\.ai\/customize\/connectors/);
   });
 
   it("calls a trial link connected only once an assistant has used it", async () => {
@@ -111,7 +110,7 @@ describe("Connect your own AI", () => {
     fireEvent.click(screen.getByText("Make a trial link"));
     await screen.findByLabelText("Your trial link");
     expect(screen.queryByText(/is connected|Connected with/)).toBeNull();
-    expect(screen.getByText("Where does the address go?")).toBeTruthy();
+    expect(screen.getByText("Add LumiLang to your assistant")).toBeTruthy();
     api.linkStatus.mockResolvedValue(status({ assistants: [link({ first_seen: Date.now() / 1000, name: "Claude" })] }));
     cleanup();
     mount(status({ assistants: [link({ first_seen: Date.now() / 1000, name: "Claude" })] }));
@@ -158,7 +157,7 @@ describe("Connect your own AI", () => {
   it("names one of this home's screens in the prompt, so it can be pasted as it is (HA-148)", async () => {
     const shown = status({ signed_in: { entry_id: "e", name: "Ada", state: "signed_in" }, assistants: [link({ kind: "account", name: "Claude", first_seen: 1 })] });
     mount(shown, FALLBACK_BOARDS, { listDesigns: vi.fn(async () => [{ id: "d", name: "abc" }]), listScreens: vi.fn(async () => []) });
-    expect(await screen.findByText("Please edit screen “abc” for me.")).toBeTruthy();
+    expect(await screen.findByText("Please edit my design “abc” for me.")).toBeTruthy();
   });
 
   it("shows an assistant's save request, opens the review, and takes a no (HA-149)", async () => {
@@ -219,7 +218,7 @@ describe("Connect your own AI", () => {
     await screen.findAllByText("Version 1");
     expect(screen.queryByText(/no longer listed/)).toBeNull();
     push([entry({ id: "a" })], 3);
-    expect((await screen.findByRole("note")).textContent).toBe("3 older versions are no longer listed: Home Assistant keeps the newest 200 versions, at most 8 MB");
+    expect((await screen.findByText(/older versions are no longer listed/)).textContent).toBe("3 older versions are no longer listed: Home Assistant keeps the newest 200 versions, at most 8 MB");
   });
 
   it("says when the panel a screen would be shown on draws it on another glass than the assistant drew for (R73)", async () => {
@@ -230,12 +229,12 @@ describe("Connect your own AI", () => {
       push([entry({ board: "1280x720@294" })]);
       await screen.findAllByText("Version 1");
       await waitFor(() => expect(document.querySelector(".cai-bar")).toBeTruthy());
-      expect(!!screen.queryByText(/Tab5 draws this screen on its own glass, 1280 × 720 at 160 dpi\. The assistant drew it for 1280 × 720 at 294 dpi/)).toBe(shown);
+      expect(!!screen.queryByText(/Tab5 draws this design on its own glass, 1280 × 720 at 160 dpi\. The assistant drew it for 1280 × 720 at 294 dpi/)).toBe(shown);
       cleanup();
     }
     const { push } = mount(status(), FALLBACK_BOARDS, { assistPreview: vi.fn(), subscribePanels: vi.fn(async (cb: (p: unknown[]) => void) => { cb([{ panel_id: "p1", name: "Tab5", status: "online", display: { w: 800, h: 480 } }]); return () => {}; }) });
     push([entry({ board: "1280x720@294" })]);
-    expect(await screen.findByText("Tab5 draws this screen on its own glass, 800 × 480. The assistant drew it for 1280 × 720 at 294 dpi, so sizes on that panel differ from this picture.")).toBeTruthy();
+    expect(await screen.findByText("Tab5 draws this design on its own glass, 800 × 480. The assistant drew it for 1280 × 720 at 294 dpi, so sizes on that panel differ from this picture.")).toBeTruthy();
   });
 
   it("says beside the glass what is live, what is linked to nothing and why a control does not act, and asks before a lock (R73, R74)", async () => {
@@ -312,6 +311,125 @@ describe("Connect your own AI", () => {
     push([entry({ id: "l", board: "480x320" }), entry({ id: "p", board: "nm-epd-420" })]);
     await waitFor(() => expect(document.querySelector(".cai-glass .glass")!.classList.contains("light")).toBe(false));
     expect(document.querySelector(".cai-glass .glass .paper")).toBeNull();
+  });
+});
+
+describe("what to do next, in every state (HA-173)", () => {
+  const SERVER = "https://mcp.example/mcp";
+  const connected = { first_seen: Date.now() / 1000, name: "Claude" };
+
+  it("says in each of the four states to chat with the assistant and that the designs appear on this page (HA-173)", async () => {
+    mount();
+    expect(await screen.findByText(/Add the LumiLang MCP server to your assistant once, then chat with it: ask for a design and it appears on this page/)).toBeTruthy();
+    cleanup();
+    mount(status({ assistants: [link({ kind: "account" })] }));
+    expect(await screen.findByText(/linked but has not connected yet\. Open a chat with it and ask for a design; it appears on this page/)).toBeTruthy();
+    cleanup();
+    mount(status({ assistants: [link({ kind: "account", ...connected })] }));
+    expect(await screen.findByText(/Your assistant is connected\. Chat with it and ask for a design; it appears on this page/)).toBeTruthy();
+    cleanup();
+    const { push } = mount(status({ assistants: [link({ kind: "account", ...connected })] }));
+    await screen.findByText(/Your assistant is connected/);
+    push([entry({ id: "a" })]);
+    expect(await screen.findByText(/Keep chatting with your assistant: each new design or change it makes is added to the list here, without reloading/)).toBeTruthy();
+    expect(screen.getByText("Design by chatting.")).toBeTruthy(); // the same lead, above the versions
+  });
+
+  it("gives each named assistant the steps and the link of its own documentation, with this page's address, and claims none works (HA-173)", async () => {
+    mount(status({ assistants: [link({ kind: "account", ...connected })] }));
+    await screen.findByText("Add LumiLang to your assistant");
+    const hosts: Record<string, string> = { Claude: "support.claude.com", "Claude Code": "code.claude.com", ChatGPT: "developers.openai.com", "GitHub Copilot": "code.visualstudio.com" };
+    expect(screen.getAllByRole("tab").map((x) => x.textContent)).toEqual(["Claude", "Claude Code", "ChatGPT", "GitHub Copilot", "Other"]);
+    for (const [name, host] of Object.entries(hosts)) {
+      fireEvent.click(screen.getByRole("tab", { name }));
+      const panel = screen.getByRole("tabpanel");
+      expect(panel.querySelectorAll("ol li").length).toBeGreaterThan(1);
+      const doc = panel.querySelector("a.cai-doc") as HTMLAnchorElement;
+      expect(new URL(doc.href).host).toBe(host); // the assistant's own documentation, not a third party
+      expect(doc.rel).toContain("noopener");
+      expect(doc.textContent).toBe(`${name}: official instructions`);
+    }
+    fireEvent.click(screen.getByRole("tab", { name: "Claude Code" }));
+    expect(screen.getByRole("tabpanel").textContent).toContain(`claude mcp add --transport http lumilang ${SERVER}`);
+    fireEvent.click(screen.getByRole("tab", { name: "ChatGPT" }));
+    expect(screen.getByRole("tabpanel").textContent).toContain(`${SERVER} as the Server URL`);
+    fireEvent.click(screen.getByRole("tab", { name: "GitHub Copilot" }));
+    expect(screen.getByRole("tabpanel").textContent).toContain(`enter ${SERVER}`);
+    fireEvent.click(screen.getByRole("tab", { name: "Other" }));
+    expect(screen.getByRole("tabpanel").querySelector("a")).toBeNull();
+    // Without a real connection tested, the page says "supports MCP" and never that an assistant works.
+    expect(document.body.textContent).toMatch(/Any assistant that supports MCP can connect/);
+    expect(document.body.textContent).not.toMatch(/works with|tested with|compatible with|certified/i);
+  });
+
+  it("has the same steps once versions are there, in a card that is closed until it is wanted (HA-173)", async () => {
+    const { push } = mount();
+    await screen.findByText("Add LumiLang to your assistant");
+    push([entry({ id: "a" })]);
+    await screen.findByText("Versions");
+    const card = screen.getByText("Add an assistant, and requests to copy").closest("details")!;
+    expect(card.open).toBe(false);
+    expect(card.contains(screen.getByText("Add LumiLang to your assistant"))).toBe(true);
+    expect(card.contains(screen.getByText("Things to ask"))).toBe(true);
+    fireEvent.click(screen.getByRole("tab", { name: "Claude Code" }));
+    expect(screen.getByRole("tabpanel").textContent).toContain(`claude mcp add --transport http lumilang ${SERVER}`);
+  });
+
+  it("offers requests that copy as they are written, one of them naming a design of this home (HA-173)", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    mount(status(), FALLBACK_BOARDS, { listDesigns: vi.fn(async () => [{ id: "d", name: "abc" }]), listScreens: vi.fn(async () => []) });
+    await screen.findByText("Things to ask");
+    const list = document.querySelector(".cai-asks")!;
+    expect([...list.querySelectorAll("q")].map((q) => q.textContent)).toEqual(expect.arrayContaining([
+      expect.stringMatching(/^Design a home screen for my .+ with the living room lights and the outside temperature\.$/),
+      "Make the clock bigger, and the numbers easy to read from across the room.",
+      "Please edit my design “abc” for me.",
+    ]));
+    const row = [...list.querySelectorAll(".cai-prompt")].find((r) => r.textContent!.includes("clock bigger"))!;
+    fireEvent.click(row.querySelector("button")!);
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("Make the clock bigger, and the numbers easy to read from across the room."));
+    expect(row.querySelector("button")!.textContent).toBe("Copied");
+  });
+
+  it("adds a design the assistant makes to the list as it arrives, with no reload and no new request for the list (HA-173)", async () => {
+    const { api, push } = mount();
+    await screen.findByText("Add LumiLang to your assistant");
+    push([entry({ id: "a" })]);
+    await screen.findByText("Versions");
+    expect(document.querySelectorAll(".cai-ver").length).toBe(1);
+    push([entry({ id: "b" }), entry({ id: "a" })]);
+    await waitFor(() => expect(document.querySelectorAll(".cai-ver").length).toBe(2));
+    expect(document.querySelector(".cai-ver.on")?.getAttribute("data-id")).toBe("b"); // and the newest is the one shown
+    expect(api.subscribeAssist).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the actions of a version to two buttons and a menu, so a narrow row never ends in a lone button (HA-173)", async () => {
+    const panels = [{ panel_id: "p1", name: "Tab5", status: "online", display: { w: 1280, h: 720, dpi: 294 } }];
+    const { push } = mount(status(), FALLBACK_BOARDS, {
+      assistPreview: vi.fn(), assistSave: vi.fn(), storePublish: vi.fn(), claimReview: vi.fn(),
+      subscribePanels: vi.fn(async (cb: (p: unknown[]) => void) => { cb(panels); return () => {}; }),
+    });
+    push([entry({ id: "a" })]);
+    await waitFor(() => expect(document.querySelector(".cai-bar")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Show on a panel")).toBeTruthy());
+    const acts = [...document.querySelectorAll(".cai-acts > *")];
+    expect(acts.map((e) => e.textContent)).toEqual(["Show on a panel", "Keep as a design…"]);
+    expect(document.querySelectorAll(".cai-bar > .btn").length).toBe(0); // "Go to newest" shows only after an older one was picked
+    fireEvent.click(screen.getByLabelText("More actions"));
+    expect(screen.getAllByRole("menuitem").map((e) => e.textContent)).toEqual(["Edit", "Share…", "Delete"]);
+  });
+
+  it("names a design a design in German on this page, never a Bildschirm or a Display (HA-173)", () => {
+    const own = Object.entries(de as Record<string, string>).filter(([k]) => /^(cai\.(start|go|ex|more|prompt|panel_glass)|assist\.keep$|claim\.(title|keep)$)/.test(k));
+    expect(own.length).toBeGreaterThan(40);
+    for (const [k, v] of own) {
+      if (k.startsWith("cai.prompt") && k !== "cai.prompt_edit") continue; // "Startbildschirm": what the glass shows
+      if (k.startsWith("cai.panel_glass")) { expect(v).toContain("Design"); continue; } // the glass itself is the Bildschirm
+      expect([k, /Bildschirm|Display|Entwurf/.test(v)]).toEqual([k, false]);
+    }
+    expect(de["assist.keep"]).toBe("Als Design behalten…");
+    expect(de["cai.prompt_edit"]).toBe("Bitte bearbeite mein Design „{name}“ für mich.");
   });
 });
 

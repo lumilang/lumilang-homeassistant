@@ -82,7 +82,7 @@ class ScreenSwitch(PanelEntity, SwitchEntity):
 
     @property
     def available(self) -> bool:
-        return super().available and wake.present(self.coordinator) is not None
+        return super().available and wake.supported(self.coordinator)  # firmware without DISPLAY: unavailable
 
     @property
     def is_on(self) -> bool | None:
@@ -100,6 +100,10 @@ class PresenceSwitch(PanelEntity, SwitchEntity, RestoreEntity):
     """Whether the wake sensors keep the screen lit; off lets an automation pause them. @req HA-131"""
 
     _attr_entity_category = EntityCategory.CONFIG
+
+    @property
+    def available(self) -> bool:
+        return super().available and wake.supported(self.coordinator)  # the holds need DISPLAY
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()

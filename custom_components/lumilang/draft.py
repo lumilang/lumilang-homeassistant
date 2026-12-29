@@ -43,6 +43,7 @@ _LOGGER = logging.getLogger(__name__)
 AI_TASK = "ai_task"
 ASSISTANT = "conversation"
 FULL, MOST = 60, 400  # entities sent with their attributes, and by name only
+OFFERED = 300  # devices the editor's AI is told of, the nearest to the wish first
 STEPS_BACK = 20
 KEPT_DAYS = 7  # a draft no dashboard names
 NODES = 300
@@ -239,8 +240,8 @@ def _short(value: Any, depth: int = 0) -> Any:
     return value if isinstance(value, (int, float, bool)) or value is None else str(value)[:80]
 
 
-def home(hass: HomeAssistant, wish: str, used: set[str]) -> dict[str, Any]:
-    """The house as the AI reads it: the entities nearest to the wish in full, the others by name."""
+def _nearest(hass: HomeAssistant, wish: str, used: set[str]) -> list[tuple[State, str | None]]:
+    """What is shared, the entities nearest to the wish first (those a card already uses before the rest)."""
     words = {w.lower() for w in WORD.findall(wish)}
     rows = []
     for s in shared(hass):
@@ -248,8 +249,29 @@ def home(hass: HomeAssistant, wish: str, used: set[str]) -> dict[str, Any]:
         named = " ".join((s.name, room or "", s.entity_id, str(s.attributes.get("device_class", "")))).lower()
         rows.append((s.entity_id not in used, -sum(w in named for w in words), s.entity_id, s, room))
     rows.sort(key=lambda r: r[:3])
+    return [(s, room) for *_order, s, room in rows]
+
+
+def offered(hass: HomeAssistant, wish: str) -> list[dict[str, Any]]:
+    """The devices the person shares with the assistant, as the editor's AI reads them (id, name, room, state, unit).
+
+    @req HA-210
+    """
+    out = []
+    for s, room in _nearest(hass, wish, set())[:OFFERED]:
+        row: dict[str, Any] = {"entity": s.entity_id, "name": s.name[:80], "state": s.state[:40]}
+        if room:
+            row["room"] = room[:60]
+        if unit := s.attributes.get("unit_of_measurement"):
+            row["unit"] = str(unit)[:12]
+        out.append(row)
+    return out
+
+
+def home(hass: HomeAssistant, wish: str, used: set[str]) -> dict[str, Any]:
+    """The house as the AI reads it: the entities nearest to the wish in full, the others by name."""
     full, brief = [], []
-    for *_order, s, room in rows[:MOST]:
+    for s, room in _nearest(hass, wish, used)[:MOST]:
         item: dict[str, Any] = {"entity": s.entity_id, "name": s.name, "room": room, "state": s.state[:80]}
         if len(full) >= FULL:
             brief.append(pictures.without({k: item[k] for k in ("entity", "name", "room")}, s.domain))
@@ -1320,6 +1342,19 @@ def ws_agents(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
 
 @websocket_api.websocket_command(
     {
+        vol.Required("type"): f"{DOMAIN}/draft/devices",
+        vol.Optional("wish", default=""): vol.All(str, vol.Length(max=1000)),
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_devices(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The devices the person shares with the assistant (what an AI may be told of and a design may use)."""
+    connection.send_result(msg["id"], {"devices": offered(hass, msg["wish"])})
+
+
+@websocket_api.websocket_command(
+    {
         vol.Required("type"): f"{DOMAIN}/draft/make",
         vol.Required("wish"): WISH,
         vol.Required("width"): vol.All(int, vol.Range(min=200, max=2400)),
@@ -1453,7 +1488,7 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
 @callback
 def async_setup(hass: HomeAssistant) -> None:
     drafts = hass.data[DRAFTS] = Drafts(hass)
-    for command in (ws_agents, ws_make, ws_get, ws_page, ws_connect):
+    for command in (ws_agents, ws_devices, ws_make, ws_get, ws_page, ws_connect):
         websocket_api.async_register_command(hass, command)
 
     @callback

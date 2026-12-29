@@ -52,6 +52,7 @@ from . import (
     messages,
     pictures,
     repairs,
+    setpoints,
     stamps,
     styles,
     templates,
@@ -95,6 +96,7 @@ from .const import (
     LEAD_FOR,
     PATCH_DEBOUNCE,
     REPORT_TIMEOUT,
+    SEEN_SAVE_EVERY,
     SLEEP_GRACE,
     SLEEP_GRACE_FACTOR,
     SLEEP_INTERVAL_MAX,
@@ -252,6 +254,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self.design_push: asyncio.Task[str | None] | None = None  # the last save of its design going out
         self._unsubs: list[Callable[[], None]] = []
         self.rotation = Rotation(self)
+        self.setpoints = setpoints.Setpoints(hass)  # a run of setpoint taps goes to the device once
         self.replies = control.Replies()  # control commands waiting for the panel's `@@` line
         self.update_steps: Callable[[str], None] | None = None  # a firmware install's ear for up/update
         self.firmware_refused: str | None = None  # the shipped version it called older than what it ran; kept
@@ -260,7 +263,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._status: str | None = None  # up/status as last said
         self._has_health = False  # it publishes up/health, so a silence longer than HEALTH_STALE means it is gone
         self._listening_since = dt_util.utcnow()
-        self._heard_at: float | None = None  # loop time of the last live message; timers run on it
+        self._heard_at: float | None = None  # loop time of the last live message of this run; timers run on it
+        self._seen_kept = False  # the last live message is not in the store yet, and a save of it is waiting
         self._listening_at = 0.0
         self._stale_unsub: Callable[[], None] | None = None
         self._away_unsub: Callable[[], None] | None = None
@@ -413,6 +417,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if self.data.battery is None and (self.data.power is None or self.interval) and isinstance(battery, dict):
             self.data.battery = battery
         self._sent_doc = stored.pop("sent_doc", None)
+        if self.data.last_seen is None and isinstance(kept_seen := stored.pop("last_seen", None), str):
+            self.data.last_seen = dt_util.parse_datetime(kept_seen)  # when it was last heard, before this start
         self.firmware_refused = stored.pop("firmware_refused", None)
         kept = stored.pop("wake_off", [])
         self.data.wake_off = [name for name in kept if isinstance(name, str) and WAKE_ID.fullmatch(name)]
@@ -441,6 +447,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._recompiler.async_cancel()
         self.rotation.stop()
         self.cycle.stop()
+        self.setpoints.flush()  # a tap held for its run goes before the panel is let go
         if self.asks.up:
             self.asks.end()
             await self._logged(self.async_restore_glass())
@@ -640,6 +647,9 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         handler(payload, retained)
         if not retained:
             self.data.last_seen, self._heard_at = dt_util.utcnow(), self.hass.loop.time()
+            if not self._seen_kept:  # one write for any number of messages: the store takes the latest at its time
+                self._seen_kept = True
+                self._store.async_delay_save(self._save_data, SEEN_SAVE_EVERY)
         self._settle()
 
     @callback
@@ -661,7 +671,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         elif quiet_in <= 0:
             online = None if self._status == "online" else False  # an "online" the broker kept for a gone panel
         else:
-            online = True if self._status == "online" or self.data.last_seen else None
+            online = True if self._status == "online" or self._heard_at is not None else None
         if (self._has_health or asleep) and self._status != "offline" and quiet_in > 0:
             self._stale_unsub = async_call_later(self.hass, quiet_in, self._settle)
         if online != self.data.online:
@@ -694,7 +704,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         """When the sleeper wakes next on HA's clock (the panel's own drifts), from its last live message."""
         if self.interval is None:
             return None
-        return (self.data.last_seen or self._listening_since) + timedelta(seconds=self.interval)
+        live = self.data.last_seen if self._heard_at is not None else None  # not the one kept from before the start
+        return (live or self._listening_since) + timedelta(seconds=self.interval)
 
     def _quiet_limit(self) -> float:
         """How long a sleeper may be silent before its wake is missed: 1.5 intervals and a minute."""
@@ -1218,44 +1229,53 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             # Else the panel turned its page itself and did not say to which: nothing HA does may turn it again.
             return
         if script is not None:
-            agreed = self._runs[emit["v"]] if self._runs is not None else []
-            if any(controls.identity(self.hass, it["entity_id"]) != it for it in agreed):
-                _LOGGER.warning("%s: %s: not the device this screen was kept with", self.panel_id, emit["v"])
-                return
-            variables = {
-                "verb": emit["v"],
-                "value": emit.get("value"),
-                "from": emit.get("from"),
-                "doc": emit.get("doc"),
-                "panel_id": self.panel_id,
-                "device_id": self.device_id,
-                "state": dict(self._state),
-            }
-            context = Context()
-            tid, _, leaf = emit["v"].partition(".")
-            values = self._bindings.values if self._bindings else {}
-            # A release or a setpoint (#126): a value other than the entity's is a request, and may fail.
-            value = leaf not in WAITED and asks_change(emit.get("value"), values.get(emit.get("from") or emit["v"]))
-            waits = (
-                (
-                    leaf in WAITED or value or data.get("entity_id", "").startswith("script.")
-                )  # a script's control runs it
-                and "entity_id" in data
-                and emit.get("from") != f"{tid}.sheet"  # the tap only opened its sheet (a lock's confirm): no call
-                and busy_key(tid) in self._state
-                and WHILE_CAP in self.display.caps
-            )
-            if waits and data["entity_id"].startswith("lock.") and self._waits.pending(tid):
-                self._queue(self._tile_state(tid), True)  # a lock still moving takes no second tap, as in HA's own
-                return
-            if waits:
-                self._waits.start(tid, data["entity_id"], context, value)
-                self._lead_until = self.hass.loop.time() + LEAD_FOR
-            self.hass.async_create_task(self._run(script, variables, context, tid if waits else None), eager_start=True)
+            if setpoints.is_setpoint(
+                emit["v"], emit.get("value")
+            ):  # a run of + and - taps: the first at once, then the last
+                self.setpoints.hold(emit["v"], functools.partial(self._start_emit, emit, script, data))
+            else:
+                self._start_emit(emit, script, data)
         elif name := self._controls.get(emit["v"]):
             control = controls.Control(self.asks.hass, name, self._agreed[name], self._shapes.get(emit["v"]))
             variables = {"verb": emit["v"], "value": emit.get("value")}
             self.hass.async_create_task(self._run(control, variables, Context(), None), eager_start=True)
+
+    def _start_emit(self, emit: dict[str, Any], script: Script, data: dict[str, Any]) -> asyncio.Task[None] | None:
+        """Run the script a tap names, once it is allowed to; the task, or None when nothing runs."""
+        agreed = self._runs[emit["v"]] if self._runs is not None else []
+        if any(controls.identity(self.hass, it["entity_id"]) != it for it in agreed):
+            _LOGGER.warning("%s: %s: not the device this screen was kept with", self.panel_id, emit["v"])
+            return
+        variables = {
+            "verb": emit["v"],
+            "value": emit.get("value"),
+            "from": emit.get("from"),
+            "doc": emit.get("doc"),
+            "panel_id": self.panel_id,
+            "device_id": self.device_id,
+            "state": dict(self._state),
+        }
+        context = Context()
+        tid, _, leaf = emit["v"].partition(".")
+        values = self._bindings.values if self._bindings else {}
+        # A release or a setpoint (#126): a value other than the entity's is a request, and may fail.
+        value = leaf not in WAITED and asks_change(emit.get("value"), values.get(emit.get("from") or emit["v"]))
+        waits = (
+            (leaf in WAITED or value or data.get("entity_id", "").startswith("script."))  # a script's control runs it
+            and "entity_id" in data
+            and emit.get("from") != f"{tid}.sheet"  # the tap only opened its sheet (a lock's confirm): no call
+            and busy_key(tid) in self._state
+            and WHILE_CAP in self.display.caps
+        )
+        if waits and data["entity_id"].startswith("lock.") and self._waits.pending(tid):
+            self._queue(self._tile_state(tid), True)  # a lock still moving takes no second tap, as in HA's own
+            return
+        if waits:
+            self._waits.start(tid, data["entity_id"], context, value)
+            self._lead_until = self.hass.loop.time() + LEAD_FOR
+        return self.hass.async_create_task(
+            self._run(script, variables, context, tid if waits else None), eager_start=True
+        )
 
     async def _run(
         self, script: Script | controls.Control, variables: dict[str, Any], context: Context, waiting: str | None
@@ -1292,10 +1312,28 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
 
     # --- what HA sends -------------------------------------------------------
 
+    @callback
+    def design_too_large(self, payload: str) -> bool:  # @req HA-190
+        """The design is more than this panel's link carries at once: said in a repair, with its size and the limit, and
+        not sent. Only a transport with a limit (the local broker's queue) refuses; others carry what is sent."""
+        limit = getattr(self.transport, "max_message", None)
+        size = len(payload.encode())
+        if limit is None or size <= limit:
+            return False
+        _LOGGER.warning(
+            "%s: a design of %s B is over the %s B this panel's link carries: not sent", self.panel_id, size, limit
+        )
+        repairs.async_design_too_large(self.hass, self.config_entry.entry_id, self.config_entry.title, size, limit)
+        return True
+
     async def async_send(self, leaf: str, payload: str, retain: bool = False, qos: int = 1) -> None:
         """Publish under the panel's topic, kept for a live view the broker won't serve (virtual.py's mirror)."""
         if retain:
             self._unsent.pop(leaf, None)  # a newer payload: what failed before is not sent again
+        if leaf == DN_DOC:
+            if self.design_too_large(payload):  # HA-190: no queue holds it, and a retained copy would repeat
+                return
+            repairs.async_design_fits(self.hass, self.config_entry.entry_id)  # one that goes out ends the repair
         # An editor's preview or a question holds the glass: what is saved meanwhile goes out when it ends.
         if self.preview is None and not (self.asks.up and leaf in _GLASS):
             if self.sleeping and retain and leaf in (DN_DOC, DN_STATE):
@@ -1656,6 +1694,13 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         return report
 
     async def _async_save(self) -> None:
+        data = self._save_data()
+        await (self._store.async_save(data) if data else self._store.async_remove())
+
+    @callback
+    def _save_data(self) -> dict[str, Any]:  # @req HA-200
+        """What the store holds for this panel; also what the delayed save takes when its time comes."""
+        self._seen_kept = False
         data = {**(self.screen or {}), **({"before_ai": self.before_ai} if self.before_ai is not None else {})}
         if self.alert_kept is not None:
             data["alert"] = self.alert_kept
@@ -1675,7 +1720,9 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 data["sent_doc"] = self._sent_doc
             if self.data.theme is not None:  # it takes the theme message: a restart compiles for tokens at once
                 data["theme"], data["theme_fw"] = self.data.theme, self.data.announce.get("fw")
-        await (self._store.async_save(data) if data else self._store.async_remove())
+        if self.data.last_seen:
+            data["last_seen"] = self.data.last_seen.isoformat()
+        return data
 
     async def async_show_file(
         self, name: str, wait: bool = False, previous: Any = None, automatic: bool = False, refresh: bool = False
