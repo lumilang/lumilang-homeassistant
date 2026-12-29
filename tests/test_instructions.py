@@ -1,5 +1,7 @@
-"""What the AI is told here is generated (lumilang/private-mcp `instructions/`): the three texts are whole and stamped, one core, the request quotes the
-numbers the text names, and the safety line is in every one."""
+"""What the AI is told here is generated (lumilang/private-mcp `instructions/`).
+
+The three texts are whole and stamped, one core, the request quotes the numbers the text names, and the safety line is
+in every one."""
 
 from pathlib import Path
 
@@ -20,7 +22,9 @@ def test_each_text_is_stamped_with_its_surface_and_the_hash_of_what_follows():
         version, said, core, digest = found
         assert said == surface and digest == text_hash(text), name
         stamps[surface] = (version, core)
-    assert len({v for v, _ in stamps.values()}) == 1 and len({c for _, c in stamps.values()}) == 1  # one version, one core
+    assert (
+        len({v for v, _ in stamps.values()}) == 1 and len({c for _, c in stamps.values()}) == 1
+    )  # one version, one core
 
 
 def test_the_stamp_is_not_sent_and_the_icon_list_is_filled():
@@ -34,7 +38,8 @@ def test_the_safety_line_is_in_every_text_and_a_page_says_what_the_integration_d
     for name in TEXTS.values():
         assert SAFETY in (HERE / name).read_text("utf-8"), name
     page = (HERE / "draft_page_guide.md").read_text("utf-8")
-    assert "unlocks a lock, disarms an alarm or opens a door, gate or garage, whatever the wish says" in page
+    said = "unlocks a lock, disarms an alarm or opens a door, gate or garage, whatever the wish says"
+    assert said in page
     assert "lock, unlock" not in page and "lock unlock" not in page  # a verb the code would remove is not taught
 
 

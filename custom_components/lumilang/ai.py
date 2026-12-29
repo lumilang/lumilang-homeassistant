@@ -86,7 +86,8 @@ PLAIN_ATTRIBUTES = frozenset(
     | {"unit_of_measurement", "state_class", "restored", "editable", "id"}
 )
 
-PROMPT = read_guide("assist_guide.md")  # generated from the one source of what the AI is told (see instructions.py); never edited here
+# Generated from the one source of what the AI is told (see instructions.py); never edited here.
+PROMPT = read_guide("assist_guide.md")
 
 PANEL = {vol.Required("panel", description="The panel's id, from list_panels"): str}
 SCREEN = {

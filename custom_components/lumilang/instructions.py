@@ -1,7 +1,8 @@
 """What the AI is told: the generated texts of lumilang/private-mcp (`instructions/`), kept here as they were made.
 
-`draft_page_guide.md` (a page), `draft_guide.md` (a dashboard card) and `assist_guide.md` (Assist) are generated: never edited here. Each starts with a
-stamp line, `<!-- lumilang-instructions <version> <surface> core:<hash> text:<hash> -->`, which is kept for the trail and never sent."""
+`draft_page_guide.md` (a page), `draft_guide.md` (a dashboard card) and `assist_guide.md` (Assist) are generated:
+never edited here. Each starts with a stamp line (version, surface, core hash and text hash in an HTML comment),
+which is kept for the trail and never sent."""
 
 from __future__ import annotations
 
