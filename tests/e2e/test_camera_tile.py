@@ -23,24 +23,32 @@ from .test_virtual import add_virtual
 from .test_virtual_panel import ChromePanel, chrome  # noqa: F401 - chrome is a fixture
 from .touch import tap
 
-# Distinct colours (4 bits a channel) on a canvas, sampled: the scene adds many to a frame of flat tiles and text.
-COLOURS = """(canvas) => {
-  const d = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data, seen = new Set();
-  for (let i = 0; i < d.length; i += 20) seen.add(((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4));
+# Distinct colours (4 bits a channel) in the middle of a canvas, where the one tile on the glass keeps its picture: a
+# generated scene holds dozens, the tile's flat frame and its text a handful.
+COLOURS = """(canvas, [fx, fy, fw, fh]) => {
+  const w = canvas.width, h = canvas.height;
+  const d = canvas.getContext("2d").getImageData(Math.floor(w * fx), Math.floor(h * fy), Math.floor(w * fw), Math.floor(h * fh)).data, seen = new Set();
+  for (let i = 0; i < d.length; i += 12) seen.add(((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4));
   return seen.size;
 }"""
-PICTURED = 40  # colours a glass gains once a scene is on it
+PICTURED = 25  # colours in that middle once a scene is on it
 
 
-def colours(canvas: Locator) -> int:
-    return canvas.evaluate(COLOURS)
+MIDDLE = (0.2, 0.25, 0.6, 0.35)  # a canvas the glass fills; the tile is in its middle
+CORNER = (0.0, 0.05, 0.35, 0.4)  # the browser panel's page: the first tile is at its top left
 
 
-def gains_the_scene(canvas: Locator, what: str) -> int:
-    """The canvas as it is, then the same canvas once the camera's picture has drawn on it: how many colours it gained."""
-    before = colours(canvas)
-    wait_for(lambda: colours(canvas) > before + PICTURED, f"{what}: the camera's picture on the canvas", 60)
-    return colours(canvas) - before
+def colours(canvas: Locator, where: tuple[float, float, float, float] = MIDDLE) -> int:
+    return canvas.evaluate(COLOURS, list(where))
+
+
+def shows_the_scene(canvas: Locator, what: str, where: tuple[float, float, float, float] = MIDDLE) -> int:
+    """Wait until that part of the canvas holds a scene's colours; how many it holds."""
+    try:
+        wait_for(lambda: colours(canvas, where) > PICTURED, f"{what}: the camera's picture on the canvas", 60)
+    except TimeoutError as err:
+        raise TimeoutError(f"{err} ({colours(canvas, where)} colours there)") from err
+    return colours(canvas, where)
 
 
 SCENE_COLOURS = 40  # distinct colours (the 565 words, 4 bits a channel) a generated scene has; a solid frame has one
@@ -132,9 +140,11 @@ def test_a_panel_is_given_the_cameras_picture_at_the_tiles_box(stack, ha, chrome
 def test_the_editor_glass_draws_the_cameras_picture(stack, ha, chrome, cameras):  # noqa: F811
     page = _editor(chrome, stack, cameras({"entity": "camera.fake_front_door"}))
     try:
-        gained = gains_the_scene(page.locator(".glass canvas").first, "the editor")
-        keep(page, "camera-editor-picture.png")
-        assert gained > PICTURED
+        try:
+            seen = shows_the_scene(page.locator(".glass canvas").first, "the editor")
+        finally:
+            keep(page, "camera-editor-picture.png")
+        assert seen > PICTURED
     finally:
         page.context.close()
 
@@ -143,7 +153,7 @@ def test_try_it_draws_the_cameras_picture(stack, ha, chrome, cameras):  # noqa: 
     page = _editor(chrome, stack, cameras({"entity": "camera.fake_garden"}))
     try:
         page.get_by_role("button", name="Try it").click()
-        gains_the_scene(page.locator(".glass canvas").first, "Try it")
+        shows_the_scene(page.locator(".glass canvas").first, "Try it")
         keep(page, "camera-try-picture.png")
     finally:
         page.context.close()
@@ -153,10 +163,12 @@ def test_the_browser_panel_draws_the_cameras_picture(stack, ha, chrome):  # noqa
     p = ChromePanel(stack, ha, chrome)
     try:
         wait_for(lambda: p.page.locator("lumilang-panel canvas").count(), "the panel's glass", 60)
-        ha.call("lumilang.show", device_id=p.device_id, spec={"title": "Cameras", "tiles": [{"entity": "camera.fake_nursery"}]})
+        ha.call("lumilang.show", device_id=p.device_id, spec={"title": "Cameras", "tiles": [{"entity": "camera.fake_front_door"}]})
         wait_for(lambda: "/api/lumilang/camera/" in str(p.state.get("t0.pic")), "a link in the panel's state", 30)
-        gains_the_scene(p.page.locator("lumilang-panel canvas").first, "the browser panel")
-        keep(p.page, "camera-browser-panel.png")
+        try:
+            shows_the_scene(p.page.locator("lumilang-panel canvas").first, "the browser panel", CORNER)
+        finally:
+            keep(p.page, "camera-browser-panel.png")
     finally:
         p.close()
 
