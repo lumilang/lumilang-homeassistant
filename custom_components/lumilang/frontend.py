@@ -34,7 +34,7 @@ from .messages import send_translated
 from .virtual import BUS
 
 VIRTUAL_FW = "0.1.3+9d93c0eb.22ecc5f"  # the shipped bundle.json names it (vp_pin_check.py)
-VIRTUAL_SHA256 = "3b7e858bd43b588343cd9354a87cd8d942e681cbed4d71a7bd9e899987382695"
+VIRTUAL_SHA256 = "f8daecbd91a7a3128172586e732d49c9527179dde07ee7719732e3c1dd49a5dc"
 TGZ = Path(__file__).parent / "vendor" / "virtual-panel.tgz"
 FW = re.compile(r"[0-9A-Za-z][0-9A-Za-z.+-]{0,30}")  # mkwebsim.py's, never "." or "..": a board's fw names a folder
 FILES = ("render.wasm", "wasi.js", "panel.js", "bundle.json", "LICENSES")
