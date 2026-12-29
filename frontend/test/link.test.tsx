@@ -423,7 +423,7 @@ describe("Create it with AI without an agent (HA-58)", () => {
   it("keeps its explanation and offers the link sheet, which creates nothing itself", async () => {
     const onLink = vi.fn();
     ask([], onLink);
-    await screen.findByText(/No assistant of your own is set up/);
+    await screen.findByText(/Home Assistant has no AI assistant yet/);
     fireEvent.click(screen.getByText("Connect an external assistant"));
     expect(onLink).toHaveBeenCalledTimes(1);
   });
@@ -434,7 +434,7 @@ describe("Create it with AI without an agent (HA-58)", () => {
     expect(screen.queryByText("Connect an external assistant")).toBeNull();
     cleanup();
     ask([]);
-    await screen.findByText(/No assistant of your own is set up/);
+    await screen.findByText(/Home Assistant has no AI assistant yet/);
     expect(screen.queryByText("Connect an external assistant")).toBeNull();
   });
 });

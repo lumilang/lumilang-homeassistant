@@ -28,7 +28,11 @@ QUIET_WAIT = 135  # s: QUIET_AFTER_S (120) and the card's clock tick (5)
 @pytest.fixture(scope="module")
 def hub(stack, ha, glass) -> Iterator[Any]:  # noqa: F811 - `glass`: the first panel is what loads the integration
     if stack.backend != "native":  # the stand-in hub is on the host: a container's 127.0.0.1 is not it
-        pytest.skip("the stand-in hub is reached on the host: run with E2E_BACKEND=native")
+        pytest.skip(
+            "skipped in CI on purpose: the stand-in hub runs on the host, which a container's 127.0.0.1 is not, and the "
+            "quiet state is waited for in real time (135 s), which the 10-minute e2e job has no room for. "
+            "Run it for the head you merge, with E2E_BACKEND=native in a lab (requirements/HA-176.md)"
+        )
     pytest.importorskip(
         "aiohttp", reason="the stand-in hub needs aiohttp, which the pinned e2e requirements do not carry"
     )
@@ -129,20 +133,20 @@ def test_a_design_is_handed_to_the_persons_own_ai_and_its_work_shows_live(stack,
     assert ha.ws(type="lumilang/designs/get", design_id=design_id)["rev"] == before["rev"]
 
     # 8. Keep: the review the person confirms, a screen file next to the design, the design as it was
-    card.get_by_role("button", name="Keep as a screen").click()
+    card.get_by_role("button", name="Keep as a design").click()
     dialog = page.get_by_role("dialog")
     dialog.wait_for()
     page.wait_for_timeout(800)  # the dialog fades in
     if SHOTS:
         page.screenshot(path=str(SHOTS / "08-keep-review.png"))
-    dialog.locator("button.btn", has_text="Keep as a screen").last.click()
+    dialog.locator("button.btn", has_text="Keep as a design").last.click()
     wait_for(
         lambda: dialog.get_by_text(re.compile("screen file.* saved")).count() or None, "the claim to be applied", 30
     )
     dialog.locator("button.btn.text", has_text="Close").click()
     after = ha.ws(type="lumilang/designs/get", design_id=design_id)
     assert (after["rev"], after["pages"]) == (before["rev"], before["pages"])
-    assert "Kept as a screen. Your design is unchanged." in card.inner_text()
+    assert "Kept as a design of its own. Your design is unchanged." in card.inner_text()
     shot(page, "09-kept")
     page.context.close()
 

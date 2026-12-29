@@ -669,6 +669,20 @@ def test_what_nothing_fills_gets_a_sample_for_the_preview():  # @req HA-166
     }
 
 
+def test_digits_and_a_tiles_note_get_a_sample_too():  # @req HA-166, R-ha-defects (3)
+    """The marble thermostat's drum, the aquarium's figure and a tile's note show a value: empty before this."""
+    page = {
+        "type": "col",
+        "children": [
+            {"type": "drum", "id": "ten", "shows": "{room}", "place": 10},
+            {"type": "figure", "id": "f", "v": "{round(temp*10)}", "dot": 1},
+            {"type": "tile", "id": "fan", "name": "Fan", "note": "{fan_state}"},
+            {"type": "box", "hidden": "{sun > 3}"},
+        ],
+    }
+    assert screen_samples.samples({"root": page}) == {"room": 20, "temp": 20, "fan_state": "Fan state"}
+
+
 def test_a_screen_with_drawn_shapes_is_read():  # @req HA-166
     shapes = {"type": "shapes", "children": [{"type": "path", "view": [0, 0, 10, 10], "d": "M0 0L9 9Z"}]}
     screen_connect.read(json.dumps({"lumilang": 1, "id": "a", "root": shapes}))
@@ -684,3 +698,53 @@ async def test_the_sheet_offers_samples_and_names_a_value_by_the_screens_words(h
     picked = {"values": {"t": "climate.bedroom"}, "controls": {}}
     got = (await ws(client, "connect_check", document=json.dumps(DIAL), panel_id="disp-b2", mapping=picked))["result"]
     assert got["samples"] == {}, "a connected value shows its own"
+
+
+def _big(labels: int) -> dict:
+    kids = [{"type": "label", "id": f"l{n}", "text": f"Row number {n}"} for n in range(labels)]
+    return {"lumilang": 1, "id": "big", "root": {"type": "col", "children": kids}}
+
+
+def test_a_design_is_measured_without_its_white_space():  # @req HA-145, R-ha-defects (3)
+    """The website's house is 254,932 B compact and 459,253 B pretty-printed: both are the same design."""
+    document = _big(4500)
+    compact = len(json.dumps(document, separators=(",", ":")).encode())
+    pretty = json.dumps(document, indent=2)
+    assert compact < screen_connect.MAX_TEXT < len(pretty.encode()), "a case the old check refused"
+    read, _ports, _source = screen_connect.read(pretty)
+    assert read["id"] == "big"
+
+
+def test_a_design_too_large_without_white_space_says_how_large_and_the_limit():  # @req HA-145
+    text = json.dumps(_big(9000), indent=2)
+    with pytest.raises(screen_connect.ConnectError) as err:
+        screen_connect.read(text)
+    assert err.value.code == "bad_document"
+    assert "KB without white space, the limit is 256 KB" in err.value.detail and err.value.detail[0].isdigit()
+
+
+def test_a_huge_paste_is_refused_before_it_is_parsed():  # @req HA-145
+    with pytest.raises(screen_connect.ConnectError) as err:
+        screen_connect.read(" " * (screen_connect.MAX_PASTE + 1))
+    assert "KB pasted, the most read is 2048 KB" in err.value.detail
+
+
+async def test_a_refusal_is_sent_as_a_key_with_its_numbers_for_the_page_to_say(hass, client):  # @req HA-145
+    """R-ha-defects: the page words it in the person's language (German too) from the key, not from English text."""
+    text = json.dumps(_big(9000), indent=2)
+    got = await ws(client, "connect_check", document=text)
+    error = got["error"]
+    assert error["code"] == "bad_document" and error["translation_key"] == "connect_too_big"
+    assert error["translation_placeholders"]["limit"] == "256" and int(error["translation_placeholders"]["kb"]) > 256
+    for lang, word in (
+        ("en", "Remove what the design does not need"),
+        ("de", "Entferne, was das Design nicht braucht"),
+    ):
+        said = json.loads((Path(screen_connect.__file__).parent / "translations" / f"{lang}.json").read_text("utf-8"))
+        assert word in said["exceptions"]["connect_too_big"]["message"]
+    bad = await ws(client, "connect_check", document='{"lumilang": 1,\n "id": }')
+    assert bad["error"]["translation_key"] == "connect_not_json"
+    assert bad["error"]["translation_placeholders"] == {"line": "2", "col": "8"}
+    gone = await ws(client, "connect_check", panel_id="nobody")
+    assert gone["error"]["translation_key"] == "connect_no_panel"
+    assert gone["error"]["translation_placeholders"] == {"panel": "nobody"}

@@ -20,6 +20,7 @@ from . import pictures
 from .designs import DESIGNS
 from .display import CATALOGUE
 from .files import FILES, templated
+from .lumilang import state_keys
 
 MAX_DOCUMENT = 200 * 1024  # characters of the documents of one answer: the relay's frame and the assistant's context
 MAX_LISTED = 200
@@ -122,6 +123,21 @@ def _ref(hass: HomeAssistant, row: dict[str, Any]) -> dict[str, Any]:
     return ref
 
 
+def _declared(state: dict[str, Any], documents: list[dict[str, Any]]) -> dict[str, Any]:
+    """`state` with the marks a document draws but no device sets (a tile's `busy`, a sheet's `sheet`) declared as 0, so
+    a check that insists every key it reads is declared does not refuse the screen as read."""
+    declared = dict(state)
+    for document in documents:
+        try:
+            keys = state_keys(document)
+        except (AttributeError, TypeError):  # a document this Home Assistant cannot read keeps what it was given
+            continue
+        for key in sorted(keys):
+            if key.endswith((".busy", ".sheet")):
+                declared.setdefault(key, 0)
+    return declared
+
+
 async def read(hass: HomeAssistant, name: str | None) -> tuple[dict[str, Any], dict[str, Any] | None]:
     """(the answer to `screens.read`, what was read, for the edits that follow; None when no one screen was)."""
     listed = [{k: r[k] for k in ("name", "kind", "panels")} for r in screens(hass)]
@@ -150,8 +166,11 @@ async def read(hass: HomeAssistant, name: str | None) -> tuple[dict[str, Any], d
         side = screen.sidecar or {}
         documents, bindings, state = [screen.document], side.get("bindings") or {}, side.get("state") or {}
     answer["documents"] = [pictures.blanked(d) for d in documents]
-    answer["state"] = pictures.blanked(state)
+    answer["state"] = _declared(pictures.blanked(state), documents)
     answer["shows"] = {k: e for k, b in bindings.items() if (e := _plain(b))}
+    # A key Home Assistant fills from a template (a sensor's reading, formatted for its unit) is linked as well: its key
+    # is named so an assistant does not call the tile unlinked, and the template stays here.
+    answer["formatted"] = sorted(k for k, b in bindings.items() if templated(b))
     if len(json.dumps(answer)) > MAX_DOCUMENT:
         return {**{k: row[k] for k in ("name", "kind", "panels")}, "problem": "screen_too_large"}, None
     return answer, _ref(hass, row)

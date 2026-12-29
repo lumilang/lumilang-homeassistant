@@ -4,13 +4,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+## 0.4.5 — 2026-12-29
+
 ### Changed
+- A panel's last-heard time survives a restart of Home Assistant: the page no longer says *Nothing heard yet* for a panel heard minutes ago (HA-200).
+- Quick taps on a thermostat's + and - go to the device at once for the first, then once with the last value, one at a time, on the panel and on the dashboard card (HA-201).
+- A name with a letter the panel's font lacks shows its plain letter (Łódź as Lódz, μg/m³ with the micro sign) instead of dropping it (HA-202).
+- The connect box measures a design without its white space, so a pretty-printed design under 256 KB compact (the website's house, 254,932 B compact) is accepted; a refusal says how large it is and the limit, and a paste over 2 MB is refused unread (HA-145).
+- The connect box says *design* where it said *screen* for the file (in English and German), and each refusal is said in your language with its numbers and what to do next, not as English text from the server (HA-145).
+- The connect preview gives the digits of a drum or figure and a tile's note a sample too (HA-166).
 - What you design is now called a *design*: the sidebar entry and its page are *Designs*, and the strings follow in English and German. *Panel* is the hardware, *screen* its glass. Addresses, automations and the names of your designs stay (HA-165).
 - The *Panels* page is part of *Designs* (HA-162): panels waiting, added, not addable and not heard are under *Panels* there, with the listening time, version and *Diagnostics* at the foot. `/lumilang/panels` opens it.
 - The game on the *Design with AI (MCP)* page is now *Scarf Hare*: a tap jumps a snow hare over stumps, boulders and firs.
 
 ### Added
-- *Edit with your own AI* (HA-176): under the design in the editor and at the head of *Design with AI (MCP)*, a card gives you the sentence to paste into your AI ("Edit the LumiLang design “abcd” for panel “Kitchen” for me"), with a Copy button, then says what Home Assistant can see of it: waiting, looking at your home, editing your design, a new version arrived, nothing heard. The AI's versions appear without reloading. *Keep as a screen* puts a screen next to the design and leaves the design as it is. The dialog *Connect an assistant* is gone; the trial link and what is shared are behind *Details* on the card. Connecting through your account no longer needs the design closed.
+- *Edit with your own AI* (HA-176): under the design in the editor and at the head of *Design with AI (MCP)*, a card gives you the sentence to paste into your AI ("Edit the LumiLang design “abcd” for panel “Kitchen” for me"), with a Copy button, then says what Home Assistant can see of it: waiting, looking at your home, editing your design, a new version arrived, nothing heard. The AI's versions appear without reloading. *Keep as a design* saves the AI’s version as a design of its own next to the design and leaves the design as it is. A connection made with a picked list says it cannot open designs and asks before it is widened; connecting again makes the new connection before it ends the old one. The dialog *Connect an assistant* is gone; the trial link and what is shared are behind *Details* on the card. Connecting through your account no longer needs the design closed.
+- *Design with AI (MCP)* says in every state what to do next (chat with your assistant; designs appear on the page), gives the steps to add the server to Claude, Claude Code, ChatGPT and GitHub Copilot from their own documentation, and offers requests to copy (HA-173). A version's actions are two buttons and a menu, and *Keep as a screen* is now *Keep as a design*.
 - *Designs* has *Design with AI (MCP)* at the top; its page says how to connect your assistant and what it can then do (HA-167).
 - *Designs* shows your LumiLang account at the top, beside the actions: connect it with one press, or see who is signed in and unlink (HA-163). *Store* sits in the page header, beside *Settings*.
 - The store has *Preview on*, to draw every design on one board (HA-164).
@@ -20,6 +29,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - Glass shows far fainter rings around its glows: a panel that draws fills gets soft, dithered light instead of small images scaled up (HA-159).
 
 ### Fixed
+- *Ask AI* in the editor gave "answered without a draft" with a freshly added AI integration (Anthropic, OpenAI, ...) unless you had also selected LumiLang's tools for it. The request now carries the devices you share with the assistant, so a design comes with nothing set up; an answer that names a device by its name is read, a faulty answer is tried once more, and a failure says in plain words what to do (share devices under *Settings* > *Voice assistants* > *Expose*) instead of showing the raw answer (HA-210).
 - The store drew every design on your first panel's board, so colour designs came out black and white on a home with e-paper. Each is now drawn on a board it was made for.
 - The store's *Board* filter found nothing: it asked for a board's name where the store knows its size.
 - Two drawings in one design that used the same name for different devices showed and switched the wrong one; such a
@@ -34,6 +44,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - An assistant was told a reading tile was not linked although it was (`t1.busy`).
 - Connecting a screen: the preview draws on the chosen panel's own screen size, shows marked sample values for what is not connected yet instead of an empty number and a dial at its start, and names each value by the words on the screen (HA-166).
 - A screen with drawn shapes, such as lumilang.ai's thermostat and room screens, was refused with "unknown node type 'path'".
+- A screen file with a text, password or PIN field (`input`) was refused as an unknown element type (HA-191).
+- A design over 448 KB (the local broker's queue less room for a reconnect) cut its panel off the local broker at every reconnect; it now gives a repair that names its size and the limit, in your language, and the panel stays connected. An editor's preview or a question that large says so too. Other brokers are not limited (HA-190).
+- Two waiting panels of one model without names had identical cards; each card now ends with the last four characters of its panel's id (HA-142).
 
 ## 0.4.4 — 2026-12-28
 

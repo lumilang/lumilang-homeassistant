@@ -88,10 +88,17 @@ describe("the card", () => {
     await waitFor(() => expect(phase()).toBe("never"));
     expect(document.querySelector("#df-handoff-prompt")).toBeNull();
     expect(screen.getByText("Connect your AI once. This card then gives you a prompt to paste.")).toBeTruthy();
-    await link(status({ assistants: [reader({ ops: 1 })] }));
+    await link(status({ assistants: [reader({ ops: 0 })] }));
     expect(phase()).toBe("waiting");
     expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Edit the LumiLang design “abcd” for panel “Kitchen” for me. Use the LumiLang connector.");
     expect(screen.getByText("Waiting for your AI. Start with this prompt:")).toBeTruthy();
+  });
+
+  it("counts the call that took the connection: the status that says it was taken may already carry its call", async () => {
+    const { link } = mount(status({ assistants: [reader({ first_seen: null, ops: 0, expires_at: Date.now() / 1000 + 600 })] }));
+    await waitFor(() => expect(phase()).toBe("never"));
+    await link(status({ assistants: [reader({ ops: 1, last_used: Date.now() / 1000, editing: { name: "abcd", kind: "design", id: "d1" }, editing_op: 1 })] }));
+    expect(phase()).toBe("editing");
   });
 
   it("copies the prompt with its button", async () => {
@@ -116,7 +123,7 @@ describe("the card", () => {
   it("puts the id in the prompt and a warning on the card when a screen file or another design has the same name", async () => {
     mount(status({ assistants: [reader()] }), { extra: { listScreens: vi.fn(async () => [{ file: "ABCD.lumi.json", origin: "assistant" }]) } });
     await waitFor(() => expect(document.querySelector("#df-handoff-prompt")!.textContent).toContain("(id d1)"));
-    expect(screen.getByText(/Another design or screen is also called “abcd”/)).toBeTruthy();
+    expect(screen.getByText(/Another design is also called “abcd”/)).toBeTruthy();
     cleanup();
     mount(status({ assistants: [reader()] }), { designs: [{ id: "d1", name: "abcd" }, { id: "d9", name: "ABCD " }] });
     await waitFor(() => expect(document.querySelector("#df-handoff-prompt")!.textContent).toContain("(id d1)"));
@@ -166,10 +173,11 @@ describe("the card", () => {
     await versions([entry({ id: "mine" }), entry({ id: "other", screen: { name: "zzz", kind: "design", id: "d7", rev: 1 } })]);
     expect(phase()).toBe("version");
     expect(screen.getByText("Version 1 from your AI.")).toBeTruthy();
-    expect(screen.getByText(/Your design stays as it is\. Keeping puts a screen next to it/)).toBeTruthy();
+    expect(document.querySelector(".handoff-version b")!.parentElement!.textContent).toMatch(/Version 1 · .+ · /);
+    expect(screen.getByText(/Your design stays as it is\. Keeping saves the AI’s version as a design of its own/)).toBeTruthy();
     await waitFor(() => expect(api.assistGet).toHaveBeenCalledWith("mine"));
     // Keep opens the review of the claim; nothing is written by the card itself.
-    fireEvent.click(screen.getByText("Keep as a screen"));
+    fireEvent.click(screen.getByText("Keep as a design"));
     await waitFor(() => expect(api.claimReview).toHaveBeenCalledWith({ entry_id: "mine" }));
   });
 
@@ -199,12 +207,33 @@ describe("the card", () => {
     expect(buttons.slice(0, 2)).toEqual(["Keep mine", "Keep the AI’s version anyway"]);
   });
 
-  it("asks to connect again for a connection made with a picked list, which cannot open designs", async () => {
+  it("asks before it widens a connection made with a picked list, makes the new one first and then ends the old one", async () => {
     const { api } = mount(status({ assistants: [reader({ all: false })] }));
-    fireEvent.click(await screen.findByText("Connect again"));
-    await waitFor(() => expect(api.linkCreate).toHaveBeenCalled());
-    expect(api.linkRevoke).toHaveBeenCalledWith("l1");
+    const order: string[] = [];
+    api.linkCreate.mockImplementation(async () => { order.push("create"); return { link_id: "l2", kind: "account", url: "u", expires_at: null }; });
+    api.linkRevoke.mockImplementation(async () => { order.push("revoke"); });
+    await screen.findByText(/a picked list cannot open designs/);
+    expect(api.linkCreate).not.toHaveBeenCalled(); // nothing is widened until the person says so
+    fireEvent.click(screen.getByText("Connect again"));
+    await waitFor(() => expect(api.linkRevoke).toHaveBeenCalledWith("l1"));
+    expect(order).toEqual(["create", "revoke"]);
     expect(api.linkCreate.mock.calls[0][0]).toBeNull();
+  });
+
+  it("says so when connecting again fails, and leaves the old connection as it was", async () => {
+    const { api } = mount(status({ assistants: [reader({ all: false })] }));
+    api.linkCreate.mockRejectedValue(new Error("hub down"));
+    fireEvent.click(await screen.findByText("Connect again"));
+    expect(await screen.findByText("Could not connect again: hub down. Your connection is as it was.")).toBeTruthy();
+    expect(api.linkRevoke).not.toHaveBeenCalled();
+  });
+
+  it("keeps a picked list picked when the person says so", async () => {
+    const { api } = mount(status({ assistants: [reader({ all: false })] }));
+    fireEvent.click(await screen.findByText("Keep my picked list"));
+    expect(screen.getByText(/Left as it is/)).toBeTruthy();
+    expect(api.linkCreate).not.toHaveBeenCalled();
+    expect(api.linkRevoke).not.toHaveBeenCalled();
   });
 
   it("reads the status once where the integration has no subscription", async () => {

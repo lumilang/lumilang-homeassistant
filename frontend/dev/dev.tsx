@@ -113,12 +113,17 @@ if (q.has("ai")) {
   let made: { at: number; expires_at: number; kind: "trial" | "account" } | null = null;
   let signedIn = q.get("account") === "in", signAt = 0;
   const waitMs = Number(q.get("wait") ?? 8) * 1000;
+  // window.__assistants(list) pushes that list as the connections (link/subscribe, as the card learns of each call); null goes back to the link made here.
+  let pushed: any[] | null = null;
+  const watchers = new Set<(s: any) => void>();
+  api.subscribeLink = async (cb) => { watchers.add(cb); cb(await api.linkStatus!()); return () => watchers.delete(cb); };
+  Object.assign(window, { __assistants: (list: any[] | null) => { pushed = list; void api.linkStatus!().then((st) => watchers.forEach((cb) => cb(st))); } });
   api.linkStatus = async () => ({ address: "https://lumilang.ai/mcp", state: "online",
     signed_in: signedIn ? { entry_id: "acc", name: "Alex", state: "signed_in" as const } : null,
     ...(q.has("account") ? { account_state: signedIn ? ("signed_in" as const) : null } : {}),
-    assistants: made ? [{ id: "l1", kind: made.kind, expires_at: made.expires_at,
+    assistants: pushed ?? (made ? [{ id: "l1", kind: made.kind, expires_at: made.expires_at,
       first_seen: Date.now() - made.at > (made.kind === "account" ? waitMs : 3000) ? made.at / 1000 + 3 : null, last_used: null, shares: 21,
-      name: made.kind === "account" && Date.now() - made.at > waitMs ? "Claude" : null, carried: false, others: 0, ops: 0, missed: 0, pad_gone: false }] : [],
+      name: made.kind === "account" && Date.now() - made.at > waitMs ? "Claude" : null, carried: false, others: 0, ops: 0, missed: 0, pad_gone: false }] : []),
     identity: { kind: "installation", made_at: Date.now() / 1000, used: true, renewed: null } } as any);
   if (q.has("account")) {
     const pending = { state: "waiting" as const, flow_id: "f1", url: `${location.origin}/?device`, code: "WDJB-MJHT" };
@@ -145,6 +150,8 @@ if (q.has("ai")) {
   api.subscribeAssist = async (cb) => { const send = (e: AssistEntry[]) => cb(e, 0); subs.add(send); send(listed()); return () => subs.delete(send); };
   api.assistList = async () => listed();
   api.assistGet = async (id) => { const e = entries.find((x) => x.id === id); return { renderings: e?.png ? [{ board: e.board ?? "480x320", png: e.png }] : [] }; };
+  api.claimReview = () => new Promise(() => {}); // "Keep as a design…" is offered; pressing it only waits
+  api.assistPreview = async () => ({ stop() {} }); // "Show on a panel" is offered where there is a panel
   api.assistDelete = async (id) => { entries = entries.filter((e) => e.id !== id); changed(); };
   api.tryEntry = async (input, onMessage) => {
     const e = entries.find((x) => x.id === input.entry_id)!;
@@ -156,10 +163,10 @@ if (q.has("ai")) {
     return { emit: async () => {}, stop() {} };
   };
   Object.assign(window, {
-    __draw: (document: unknown, state: Record<string, unknown> = {}, png: string | null = null, findings: AssistEntry["findings"] = [], board = "480x320") => {
+    __draw: (document: unknown, state: Record<string, unknown> = {}, png: string | null = null, findings: AssistEntry["findings"] = [], board = "480x320", screen?: AssistEntry["screen"]) => {
       const id = Math.random().toString(36).slice(2);
       entries = [{ id, time: new Date().toISOString(), link: "l1", board, errors: findings.filter((f) => f.severity === "error").length,
-        warnings: findings.filter((f) => f.severity === "warning").length, touch_errors: 0, findings, pictures: png ? 1 : 0, caught_up: !png, document, state, png }, ...entries];
+        warnings: findings.filter((f) => f.severity === "warning").length, touch_errors: 0, findings, pictures: png ? 1 : 0, caught_up: !png, document, state, png, ...(screen ? { screen } : {}) }, ...entries];
       changed();
     },
     __forget: () => { entries = []; changed(); },

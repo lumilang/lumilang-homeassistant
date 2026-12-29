@@ -11,5 +11,5 @@
   "issue_tracker": "https://github.com/lumilang/lumilang-homeassistant/issues",
   "mqtt": ["disp/+/up/announce"],
   "requirements": ["paho-mqtt>=2.1.0"],
-  "version": "0.4.4"
+  "version": "0.4.5"
 }

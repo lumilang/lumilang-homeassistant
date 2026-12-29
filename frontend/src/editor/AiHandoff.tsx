@@ -156,11 +156,13 @@ function Details({ designId, onMade, made }: { designId: string; made: MadeLink 
 /**
  * The card. `panels`: the names of the panels the design is assigned to (a choice where there are several; the prompt
  * leaves the panel out where there is none). `onVersions`: opens the list of every version (the editor's dialog); the
- * page of versions has no use for it.
+ * page of versions has no use for it. `onPage`: the page "Design with AI (MCP)" carries the address and the per-assistant steps
+ * below the card, so the card leaves them out and hands its link status up (`onStatus`) for the page's address.
  */
-export function AiHandoff({ design, panels, onVersions }: { design: HandoffDesign; panels: string[]; onVersions?: () => void }) {
+export function AiHandoff({ design, panels, onVersions, onPage = false, onStatus }: { design: HandoffDesign; panels: string[]; onVersions?: () => void; onPage?: boolean; onStatus?: (s: LinkStatus) => void }) {
   const { api, t, hass } = useApp();
   const [status, read] = useLink();
+  useEffect(() => { if (status) onStatus?.(status); }, [status]);
   const { entries, arrived } = useVersions();
   const [panel, setPanel] = useState<string | null>(panels[0] ?? null);
   useEffect(() => { if (!panel || !panels.includes(panel)) setPanel(panels[0] ?? null); }, [panels.join("\n")]);
@@ -187,8 +189,12 @@ export function AiHandoff({ design, panels, onVersions }: { design: HandoffDesig
   const mine = entries ? versionsOf(entries, design) : [];
   const fresh = mine.find((e) => arrived.has(e.id) && !gone.has(e.id)) ?? null;
   const ready = !!status?.assistants.some(reads);
+  // A connection this card saw waiting and then taken has no call before the prompt: the call that took it, and every one
+  // after, count (its `ops` may already be 1 in the same push that says it was taken). Any other starts from its calls now.
+  const waited = useRef<Set<string>>(new Set());
+  useEffect(() => { for (const a of status?.assistants ?? []) if (a.kind === "account" && a.first_seen === null) waited.current.add(a.id); }, [status]);
   useEffect(() => {
-    if (ready && !base) setBase(Object.fromEntries(status!.assistants.filter(reads).map((a) => [a.id, a.ops])));
+    if (ready && !base) setBase(Object.fromEntries(status!.assistants.filter(reads).map((a) => [a.id, waited.current.has(a.id) ? 0 : a.ops])));
   }, [ready]);
   useEffect(() => { if (status?.assistants.some((a) => a.kind === "account" && a.first_seen === null)) setWasWaiting(true); else if (ready) setWasWaiting(false); }, [status]);
   const waitingOnClock = ready && !!base && !fresh;
@@ -196,13 +202,30 @@ export function AiHandoff({ design, panels, onVersions }: { design: HandoffDesig
   const phase = phaseOf({ status, design, base: ready ? base : null, fresh, now });
   const text = promptOf(t, design, panel, twice);
   const diverged = !!fresh && fresh.screen?.rev !== undefined && design.rev !== null && design.rev > fresh.screen.rev;
+  // A connection made with a picked list cannot open designs (HA-146): to open them it must read everything, which is wider
+  // than what the person picked. So the person says yes first; the new connection is made before the old one is ended, and
+  // a failure leaves the old one as it was and says so.
+  const [leftAlone, setLeftAlone] = useState(false);
+  const [reconnectNote, setReconnectNote] = useState<string | null>(null);
+  const [connected, setConnected] = useState(false); // the new connection exists: pressing again would make a second
   const reconnect = async () => {
+    const old = status?.assistants.filter((x) => x.kind === "account" && x.all === false) ?? [];
+    setReconnectNote(null);
     try {
       const all = await api.linkPreview!(null, { all: true });
-      for (const a of status?.assistants.filter((x) => x.kind === "account" && x.all === false) ?? []) await api.linkRevoke!(a.id);
       await api.linkCreate!(null, all.consent, all.sha, {});
+      setConnected(true);
+    } catch (e) {
+      setReconnectNote(t("handoff.reconnect_failed", { reason: (e as Error)?.message || String(e) }));
       read();
-    } catch { read(); }
+      return;
+    }
+    try {
+      for (const a of old) await api.linkRevoke!(a.id);
+    } catch (e) {
+      setReconnectNote(t("handoff.reconnect_old", { reason: (e as Error)?.message || String(e) }));
+    }
+    read();
   };
   const number = fresh ? mine.length - mine.indexOf(fresh) : 0;
   const when = fresh ? formatTime(hass, Date.parse(fresh.time)) : "";
@@ -216,15 +239,23 @@ export function AiHandoff({ design, panels, onVersions }: { design: HandoffDesig
       <>
         <p>{t(phase === "signed_out" ? "handoff.first_signed_out" : "handoff.first_never")}</p>
         {wasWaiting && phase === "never" && !status?.assistants.some((a) => a.kind === "account") && <p role="status">{t("handoff.wait_ended")}</p>}
-        <LinkPanel designId={null} howTo={false} path addressBelow made={made} onMade={setMade} waitingHelp={<><McpAddress address={status?.address ?? ""} /><ul class="plain"><li>{t("link.add.claude")}</li><li>{t("link.add.chatgpt")}</li><li>{t("link.add.other")}</li></ul></>} />
+        <LinkPanel designId={null} howTo={false} path addressBelow made={made} onMade={setMade} waitingHelp={onPage ? undefined : <><McpAddress address={status?.address ?? ""} /><ul class="plain"><li>{t("link.add.claude")}</li><li>{t("link.add.chatgpt")}</li><li>{t("link.add.other")}</li></ul></>} />
       </>
     );
   } else if (phase === "reconnect") {
-    body = (
-      <div class="alert warn" role="status">
-        <Icon name="alert-circle-outline" /><span class="grow">{t("handoff.reconnect")}</span>
-        <button class="btn" onClick={reconnect}>{t("handoff.reconnect_do")}</button>
-      </div>
+    body = leftAlone ? <p class="muted" role="status">{t("handoff.reconnect_left")}</p> : (
+      <>
+        <div class="alert warn" role="status">
+          <Icon name="alert-circle-outline" /><span class="grow">{t("handoff.reconnect")}</span>
+        </div>
+        {!connected && (
+          <div class="acts">
+            <button class="btn" onClick={reconnect}>{t("handoff.reconnect_do")}</button>
+            <button class="btn out" onClick={() => setLeftAlone(true)}>{t("handoff.reconnect_keep")}</button>
+          </div>
+        )}
+        {reconnectNote && <p class="muted" role="alert">{reconnectNote}</p>}
+      </>
     );
   } else {
     body = (
@@ -244,7 +275,7 @@ export function AiHandoff({ design, panels, onVersions }: { design: HandoffDesig
           <div class="handoff-version">
             <div class="handoff-pic"><Picture entry={fresh} /></div>
             <div class="grow">
-              <p><b>{t("handoff.version_line", { n: number, time: when })}</b> {countsText(fresh, t)}</p>
+              <p><b>{t("handoff.version_line", { n: number, time: when })}</b> · {countsText(fresh, t)}</p>
               <p class="muted">{t("handoff.working")}</p>
               {diverged && (
                 <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("handoff.diverged")} {t("handoff.diverged_loss")}</span></div>
@@ -300,7 +331,7 @@ export function AiHandoff({ design, panels, onVersions }: { design: HandoffDesig
 
 /** The page's head: the person picks the design (and, in the card, the panel), no longer the first design of the list.
  * Nothing shows where there is no design yet: the page then leads with how to ask for a first one. */
-export function AiHandoffPick() {
+export function AiHandoffPick({ onPage = false, onStatus }: { onPage?: boolean; onStatus?: (s: LinkStatus) => void }) {
   const { api } = useApp();
   const [designs, setDesigns] = useState<Design[] | null>(null);
   const [panels, setPanels] = useState<Panel[]>([]);
@@ -325,7 +356,7 @@ export function AiHandoffPick() {
           </select>
         </div>
       )}
-      <AiHandoff key={design.id} design={{ id: design.id, name: design.name, rev: design.rev ?? null }} panels={panels.filter((p) => design.panels.includes(p.panel_id)).map((p) => p.name)} />
+      <AiHandoff key={design.id} onPage={onPage} onStatus={onStatus} design={{ id: design.id, name: design.name, rev: design.rev ?? null }} panels={panels.filter((p) => design.panels.includes(p.panel_id)).map((p) => p.name)} />
     </div>
   );
 }

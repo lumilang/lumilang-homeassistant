@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 import json
 from typing import Any
 
@@ -10,11 +11,12 @@ from homeassistant.auth.models import Group, User
 from homeassistant.auth.permissions import PolicyPermissions
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import async_mock_service
+from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
 
 from custom_components.lumilang import asking, card, theme, tiles
-from custom_components.lumilang.const import DOMAIN
+from custom_components.lumilang.const import DOMAIN, SETPOINT_QUIET
 from custom_components.lumilang.designs import DESIGNS
 
 GLASS = {"w": 360, "h": 182}  # three of Home Assistant's rows, less the card's frame
@@ -290,6 +292,7 @@ async def test_a_thermostat_shows_no_made_up_target(home: HomeAssistant, hass_ws
     assert patch["t0.one"] == 1 and patch["t0.sp"] == 20.5
 
 
+@pytest.mark.usefixtures("instant_setpoints")
 async def test_a_thermostat_with_two_targets_has_keys_for_both(home: HomeAssistant, hass_ws_client: Any) -> None:
     """One that keeps a range is as easy to change as one with a single target."""
     looks = {"hvac_modes": ["heat_cool", "off"], "min_temp": 7, "max_temp": 35, "supported_features": 442}
@@ -403,3 +406,18 @@ def test_a_lamps_colour_is_the_themes_own_in_light_mode() -> None:
     node = {"type": "label", "style": {"color": "light", "background-color": "light"}}
     style = theme.apply({"root": node}, "ha", look)["root"]["style"]
     assert style["background-color"] == "#ffc107" and theme._wcag(style["color"], "#ffffff") >= 3
+
+
+async def test_quick_taps_on_a_cards_thermostat_make_two_calls(home: HomeAssistant, hass_ws_client: Any) -> None:
+    """@req HA-201: the card's + and - too make two calls, the last with the last value."""
+    looks = {"hvac_modes": ["heat", "off"], "min_temp": 7, "max_temp": 35, "supported_features": 1}
+    home.states.async_set("climate.hall", "heat", {**looks, "friendly_name": "Hall", "temperature": 20})
+    c, _doc, _state = await _opened(home, hass_ws_client, "heating", "climate.hall")
+    sent = async_mock_service(home, "climate", "set_temperature")
+    for value in (20.5, 21, 21.5):
+        await c.press("t0.sp", value=value)
+    await home.async_block_till_done()
+    assert [s.data["temperature"] for s in sent] == [20.5]  # the first at once
+    async_fire_time_changed(home, dt_util.utcnow() + timedelta(seconds=SETPOINT_QUIET + 0.1))
+    await home.async_block_till_done()
+    assert [s.data["temperature"] for s in sent] == [20.5, 21.5]

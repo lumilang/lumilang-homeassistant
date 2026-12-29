@@ -210,6 +210,7 @@ describe("start from (HA-58)", () => {
       callWS: async (m: any): Promise<any> => {
         asked.push(m);
         if (m.type === "conversation/agent/list") return { agents: [{ id: "conversation.home_assistant", name: "Home Assistant" }, { id: "conversation.claude", name: "Claude" }] };
+        if (m.type === "lumilang/draft/devices") return { devices: [{ entity: "light.kitchen_ceiling", name: "Ceiling" }] };
         if (m.type === "conversation/process") return { response: { speech: { plain: { speech: 'Here: {"pages": [{"title": "Kitchen", "tiles": [{"entity": "light.kitchen_ceiling", "size": "2x1"}, "light.nope"]}]}' } } } };
         throw { code: "unknown_command", message: "Unknown command." };
       },
@@ -241,7 +242,7 @@ describe("start from (HA-58)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     fireEvent.click(group("Start from").getByRole("radio", { name: "Create your own with AI" }));
     fireEvent.click(screen.getByRole("button", { name: "Finish" }));
-    expect(await screen.findByText(/No assistant of your own is set up/)).toBeTruthy();
+    expect(await screen.findByText(/Home Assistant has no AI assistant yet/)).toBeTruthy();
     expect((await api.listDesigns()).length).toBe(1);
   });
 });

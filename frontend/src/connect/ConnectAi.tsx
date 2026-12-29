@@ -16,10 +16,12 @@ import { countsText, Picture, TryNotes, useShowOnPanel, useTryNotes } from "../e
 import { Glass } from "../editor/Glass";
 import { AiHandoffPick } from "../editor/AiHandoff";
 import { LinkPanel, McpAddress, type Choice, type MadeLink } from "../editor/LinkSheet";
+import { Examples, Lead, Setup } from "./GettingStarted";
 import { PanelPreview, type LocalSession } from "../editor/PanelPreview";
 import { isPaper, mmScale, naturalScale, paperLook } from "../editor/paper";
 import { boardById, customBoard, customId, productBoards, recommended, type Glass as GlassSize } from "../model/boards";
 import { Icon } from "../ui/Icon";
+import { Menu, type MenuItem } from "../ui/Menu";
 import { scarfHareSession } from "./scarfHare";
 
 /** How often an older integration's list (no `subscribeAssist`) and the link's connection are asked again. */
@@ -218,18 +220,16 @@ export function ConnectAi() {
     </Glass>
   );
 
-  // The page's words for the path's states: where the address goes in each assistant, and what to ask once connected.
-  const where = <details class="cai-help"><summary>{t("path.where")}</summary><Clients /></details>;
-  const ask = <><p class="muted">{t("cai.step.ask_body")}</p><Prompt text={mine ? t("cai.prompt_edit", { name: mine }) : t("cai.prompt", { board: waitBoard.name })} /></>;
+  // The path: sign in, connect, wait, connected. What to do next, in every state, is the lead above and the steps and requests below.
   const path = (
-    <LinkPanel designId={null} howTo={false} path onStatus={setStatus} made={made} onMade={setMade} choice={choice} onChoice={setChoice}
-      waitingHelp={where} connectedHelp={waiting ? ask : null} />
+    <LinkPanel designId={null} howTo={false} path onStatus={setStatus} made={made} onMade={setMade} choice={choice} onChoice={setChoice} />
   );
 
   if (waiting) {
     return (
       <div class="pad cai">
-        <AiHandoffPick />
+        {/* One lead: the card where the home has a design (it says where the AI is and what to paste), else the line. */}
+        {hasDesign ? <AiHandoffPick onPage onStatus={setStatus} /> : <Lead phase={phase} versions={0} />}
         {status && <div class="card cai-address"><McpAddress address={status.address} /></div>}
         <div class="cai-wait">
           <section class="cai-steps">
@@ -238,7 +238,9 @@ export function ConnectAi() {
             <ol class="cai-how">{(["account", "address", "ask"] as const).map((k) => <li>{t(`cai.how.${k}`)}</li>)}</ol>
             <h2 class="cai-h">{t("cai.can")}</h2>
             <ul class="cai-how">{(["design", "home", "show", "keep"] as const).map((k) => <li>{t(`cai.can.${k}`)}</li>)}</ul>
+            <Setup address={status?.address ?? null} />
             {hasDesign ? null : path /* the card at the head has the same path */}
+            <Examples board={waitBoard.name} mine={hasDesign ? null : mine /* the card has the request to edit a design */} />
           </section>
           <section class="cai-emu" ref={emu} aria-label={t("cai.emulator")}>
             {glass(game, waitBoard)}
@@ -263,9 +265,16 @@ export function ConnectAi() {
     if (!(await confirm({ title: t("assist.delete_title"), body: t("assist.delete_body"), ok: t("assist.delete"), cancel: t("common.cancel"), danger: true }))) return;
     try { await api.assistDelete!(e.id); } catch (err: any) { toast(err.message); }
   };
+  const showable = !!api.assistPreview && onPanel.real.length > 0;
+  // What is rare or final sits in the menu: the visible actions are the two a person comes for, so no row ends in one lone button.
+  const more: MenuItem[] = [
+    ...(api.assistSave && entry ? [{ label: t("cai.edit"), icon: "pencil", run: () => setEditing(entry.id) }] : []),
+    ...(api.storePublish && entry ? [{ label: t("cai.share"), icon: "upload", run: () => setSharing(entry.id) }] : []),
+    ...(entry ? [{ label: t("assist.delete"), icon: "delete-outline", danger: true, run: () => void remove(entry) }] : []),
+  ];
   return (
     <div class="pad cai">
-      <AiHandoffPick />
+      {hasDesign && <AiHandoffPick onPage onStatus={setStatus} />}
       {asked && (
         <div class="alert cai-asked" role="alert">
           <Icon name="content-save-outline" />
@@ -274,6 +283,7 @@ export function ConnectAi() {
           {api.assistSaveDismiss && <button class="btn text" onClick={() => api.assistSaveDismiss!(asked.id).catch((e) => toast(e.message))}>{t("cai.asked_no")}</button>}
         </div>
       )}
+      {!hasDesign && <Lead phase={phase} versions={n} />}
       <div class="cai-split">
         <aside class="card cai-versions" aria-label={t("cai.versions")}>
           <div class="cai-vhead"><h2 class="sect">{t("cai.versions")}</h2><span class="chip">{n}</span></div>
@@ -307,17 +317,19 @@ export function ConnectAi() {
               <div class="cai-bar">
                 <h2 class="grow">{t("cai.version", { n: n - index })}<span class="muted"> · {formatTime(hass, entry.time)}</span></h2>
                 {!follow && <button class="btn text" onClick={() => pick(entries[0].id)}><Icon name="arrow-up" />{t("cai.to_newest")}</button>}
-                {api.assistPreview && onPanel.real.length > 0 && (
-                  <>
-                    {onPanel.picker}
-                    <button class="btn text" onClick={() => onPanel.show(entry)}><Icon name="tablet-dashboard" />{onPanel.showing?.entry === entry.id ? t("assist.showing") : t("assist.show")}</button>
-                  </>
-                )}
-                {api.assistSave && <button class="btn text" onClick={() => setEditing(entry.id)}><Icon name="pencil" />{t("cai.edit")}</button>}
-                {api.storePublish && <button class="btn text" onClick={() => setSharing(entry.id)}><Icon name="upload" />{t("cai.share")}</button>}
-                {api.claimReview && <button class="btn text" onClick={() => setKeeping(entry.id)}><Icon name="content-save-outline" />{t("assist.keep")}</button>}
-                <button class="btn text" onClick={() => remove(entry)}><Icon name="delete-outline" />{t("assist.delete")}</button>
+                {more.length > 0 && <Menu class="more" label={t("cai.more")} items={more} />}
               </div>
+              {(showable || api.claimReview) && (
+                <div class="cai-acts">
+                  {showable && (
+                    <>
+                      {onPanel.picker}
+                      <button class="btn out" onClick={() => onPanel.show(entry)}><Icon name="tablet-dashboard" />{onPanel.showing?.entry === entry.id ? t("assist.showing") : t("assist.show")}</button>
+                    </>
+                  )}
+                  {api.claimReview && <button class="btn" onClick={() => setKeeping(entry.id)}><Icon name="content-save-outline" />{t("assist.keep")}</button>}
+                </div>
+              )}
               <div class={`cai-glass${entry.id === fresh ? " fresh" : ""}`} key={entry.id}>{glass({ entry: entry.id }, board)}</div>
               {api.assistPreview && (() => {
                 // A panel draws the screen on its own glass: where that differs from the one the assistant drew for, say so (R73).
@@ -349,6 +361,11 @@ export function ConnectAi() {
                 {!entry.pictures && <p class="muted">{t("cai.no_picture_tip")}</p>}
               </section>
             )}
+            <details class="card cai-conn cai-more">
+              <summary><Icon name="robot-outline" /><span class="grow">{t("cai.more_summary")}</span></summary>
+              <Setup address={status?.address ?? null} />
+              <Examples board={board.name} mine={hasDesign ? null : mine} />
+            </details>
             <details class="card cai-conn" open={connOpen ?? phase === "start"} onToggle={(e) => setConnOpen((e.currentTarget as HTMLDetailsElement).open)}>
               <summary>
                 <Icon name="link-variant" /><span class="grow">{t("cai.connection")}</span>
@@ -371,36 +388,4 @@ export function ConnectAi() {
 function editedFrom(e: AssistEntry, entries: AssistEntry[], t: ReturnType<typeof useApp>["t"]): string {
   const at = entries.findIndex((x) => x.version === e.base_version);
   return at >= 0 ? t("cai.edit.edited_from", { n: entries.length - at }) : t("cai.edit.edited");
-}
-
-/** Where the address goes, per assistant, in that assistant's own words: one at a time, chosen by tabs. */
-function Clients() {
-  const { t } = useApp();
-  const kinds = ["claude", "chatgpt", "other"] as const;
-  const [kind, setKind] = useState<(typeof kinds)[number]>("claude");
-  return (
-    <div class="cai-clients">
-      <div class="seg" role="tablist">
-        {kinds.map((k) => (
-          <button role="tab" aria-selected={kind === k} class={kind === k ? "on" : ""} onClick={() => setKind(k)}>{t(`cai.client.${k}`)}</button>
-        ))}
-      </div>
-      <p role="tabpanel">{t(`link.add.${kind}`)}</p>
-    </div>
-  );
-}
-
-/** A prompt to start with, and its Copy button. */
-function Prompt({ text }: { text: string }) {
-  const { t } = useApp();
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* the text is there to select */ }
-  };
-  return (
-    <div class="cai-prompt">
-      <q>{text}</q>
-      <button class="btn text" onClick={copy}><Icon name={copied ? "check" : "content-copy"} />{copied ? t("link.copied") : t("cai.copy_prompt")}</button>
-    </div>
-  );
 }
