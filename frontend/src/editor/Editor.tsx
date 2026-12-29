@@ -1185,7 +1185,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             {(
               <span class={`pg-nav${mode === "edit" ? "" : " unseen"}`} aria-hidden={mode === "edit" ? undefined : true} inert={mode === "edit" ? undefined : true}>
                 <button class="icb sm" aria-label={t("editor.screen_back")} title={t("editor.screen_back")} disabled={atScreen === 0} onClick={() => turn(-1)}><Icon name="chevron-left" /></button>
-                <span class="pg-at" role="status" title={t("editor.where.why")}>{mode === "edit" ? where : ""}</span>
+                <span class="pg-at" role="status" title={t("editor.where.why")}>{where}</span>
                 <button class="icb sm" aria-label={t("editor.screen_on")} title={t("editor.screen_on")} disabled={atScreen >= screens.length - 2} onClick={() => turn(1)}><Icon name="chevron-right" /></button>
                 <button class="btn text" onClick={addPageHere} aria-label={t("editor.add_page")} title={t("editor.add_page")}><Icon name="plus" /><span class="lbl">{t("editor.add_page")}</span></button>
               </span>
