@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+## 0.4.5 — 2026-12-29
+
 ### Changed
 - A panel's last-heard time survives a restart of Home Assistant: the page no longer says *Nothing heard yet* for a panel heard minutes ago (HA-200).
 - Quick taps on a thermostat's + and - go to the device at once for the first, then once with the last value, one at a time, on the panel and on the dashboard card (HA-201).
