@@ -152,8 +152,10 @@ def test_an_icon_that_follows_a_value_is_one_path_a_name():
     ("expression", "want"),
     [
         ("on ? 'mdi:lock' : ''", (["lock"], "on ? 1 : 0")),
-        ("s == 'mdi:x' ? 'mdi:lock' : ('b' == s ? 'mdi:cactus' : 'mdi:lock')",
-         (["lock", "cactus"], "s == 'mdi:x' ? 1 : ('b' == s ? 2 : 1)")),
+        (
+            "s == 'mdi:x' ? 'mdi:lock' : ('b' == s ? 'mdi:cactus' : 'mdi:lock')",
+            (["lock", "cactus"], "s == 'mdi:x' ? 1 : ('b' == s ? 2 : 1)"),
+        ),
         ("on ? 'mdi:lock' : 'mdi:{name}'", None),  # any name at all
         ("on ? 'mdi:lock' : 'https://a.b/c.png'", None),
         ("on", None),
@@ -177,7 +179,7 @@ def test_a_repeats_rows_read_their_own_value():
 def test_a_key_is_drawn_as_what_its_binding_maps_to():
     node = {"type": "image", "src": {"$": "sky"}, "alt": "sky", "width": 48, "height": 48}
     sky = {"entity_id": "weather.home", "map": {"sunny": "mdi:weather-sunny"}, "default": "mdi:cactus"}
-    out = vector_icons.draw({"root": node}, DRAWN, 167, True, bindings={"sky": sky})["root"]
+    out = vector_icons.draw({"root": node}, DRAWN, 167, True, bindings={"sky": sky, "on": "light.sofa"})["root"]
     assert [p["hidden"] for p in out["children"]] == ["{sky != 'mdi:cactus'}", "{sky != 'mdi:weather-sunny'}"]
     assert draw(node)["root"] == node  # nothing says what it can be
 

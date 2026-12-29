@@ -343,7 +343,9 @@ def names_sent(bindings: Mapping[str, Any]) -> dict[str, set[str]]:
     """The names each state key can be sent, where its binding maps HA's values to them (a weather tile's sky)."""
     out = {}
     for key, b in bindings.items():
-        values = [*b["map"].values(), b.get("default")] if isinstance(b.get("map"), dict) else []
+        values = (
+            [*b["map"].values(), b.get("default")] if isinstance(b, dict) and isinstance(b.get("map"), dict) else []
+        )
         names = {m[1] for v in values if isinstance(v, str) and (m := NAMED.fullmatch(v))}
         if names:
             out[key] = names
