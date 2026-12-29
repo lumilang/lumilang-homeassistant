@@ -99,8 +99,9 @@ from .designs import DESIGNS, DesignStore
 from .files import FILES, ScreenFiles
 from .install import INSTALLS
 from .lumilang import LumiLangError, parse_document
+from .outlines import async_outlines
 from .panel import DisplayPanel
-from .spec import AREA_THIS, SPEC_SCHEMA, SpecError
+from .spec import AREA_THIS, SIZED_ICONS, SPEC_SCHEMA, SpecError
 from .studio import STUDIO
 from .themes import CONFIG_THEMES, THEMES, ThemeStore
 from .transport import BrokerConfig, HaMqttTransport, WsTransport, async_fleet_transport, async_release_fleet
@@ -229,6 +230,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         hass.data[THEMES].async_set_yaml((conf.get(DOMAIN) or {}).get("themes") or {})
 
     hass.services.async_register(DOMAIN, SERVICE_RELOAD_THEMES, reload_themes)
+    await async_outlines(hass, SIZED_ICONS)  # every screen asks for these: held before the first one
     health.async_setup(hass)
     websocket.async_setup(hass)
     home_settings.async_setup(hass)
