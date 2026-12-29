@@ -174,11 +174,6 @@
     "review": "machine",
     "by": "legacy"
   },
-  "panel.shows_room": {
-    "sha": "912f42f0c6dd",
-    "review": "machine",
-    "by": "legacy"
-  },
   "panel.shows_room_named": {
     "sha": "f271d79e6656",
     "review": "machine",
@@ -7792,6 +7787,12 @@
   },
   "cai.prompt_edit": {
     "sha": "492fc070ff60",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "panel.shows_none": {
+    "sha": "9883ac10ffd9",
     "review": "machine",
     "by": "claude-sonnet-5-5",
     "date": "2026-12-29"

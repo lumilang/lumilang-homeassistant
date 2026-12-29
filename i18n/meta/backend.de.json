@@ -2883,5 +2883,11 @@
     "review": "machine",
     "by": "claude-sonnet-5-5",
     "date": "2026-12-29"
+  },
+  "exceptions.timers_overlap.message": {
+    "sha": "46062fa3ea30",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
   }
 }
