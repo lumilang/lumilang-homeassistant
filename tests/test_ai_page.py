@@ -80,7 +80,7 @@ def test_every_older_design_is_taken_to_format_3_and_one_with_an_ai_drawing_to_4
         migrate(design, {}.get, lambda _d, _u: None)
         assert design["format"] == 4 and design["spec"]["pages"][0]["tiles"][0]["made"] == drawn["made"]
     newer = {"name": "K", "format": FORMAT + 1, "spec": {"tiles": []}}
-    with pytest.raises(Exception, match="design_newer"):
+    with pytest.raises(Exception, match="newer release"):
         migrate(newer, {}.get, lambda _d, _u: None)
 
 

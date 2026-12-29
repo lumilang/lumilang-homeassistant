@@ -907,7 +907,7 @@ def build(hass: HomeAssistant, answer: dict[str, Any], allowed: set[str]) -> dic
     except (LumiLangError, RecursionError, TypeError, ValueError, AttributeError) as err:
         faults.append(str(err)[:300])
     if faults:
-        raise Faults(faults[:12])
+        raise (Forbidden if any(forbidden) else Faults)(faults[:12])
     tile = {"tile": "lumilang", "node": root, "bindings": bindings, "actions": actions}
     page: dict[str, Any] = {"layout": "focus", "tiles": [tile]}
     if tiles:
