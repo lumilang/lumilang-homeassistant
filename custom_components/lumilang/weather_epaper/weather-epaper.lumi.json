@@ -22,7 +22,6 @@
     "word": { "font": "title" },
     "small": { "font": "label" },
     "tick": { "font": "body" },
-    "dayname": { "font": "body", "when": { "wide": { "font": "title" } } },
     "cell": { "width": "fill", "text-align": "center" },
     "sq": { "background-color": "fg" },
     "paper_sq": { "background-color": "bg" },
@@ -793,7 +792,7 @@
                 "id": "days_row",
                 "width": "62.5mm",
                 "height": 18,
-                "when": { "wide": { "width": "135mm", "height": 22 } },
+                "when": { "wide": { "width": "135mm", "height": 22, "hidden": true } },
                 "children": [
                   {
                     "type": "repeat",
@@ -802,13 +801,37 @@
                     "children": [
                       {
                         "type": "label",
-                        "class": "dayname",
+                        "class": "tick",
                         "at": { "x": "{(i + 0.5) * 20}", "y": 50 },
                         "text": "{t}"
                       }
                     ]
                   }
-                ]
+                ],
+                "hidden": false
+              },
+              {
+                "type": "shapes",
+                "id": "days_wide",
+                "width": "62.5mm",
+                "height": 22,
+                "when": { "wide": { "width": "135mm", "height": 22, "hidden": false } },
+                "children": [
+                  {
+                    "type": "repeat",
+                    "count": 5,
+                    "binding": { "t": { "$": "days" } },
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": "word",
+                        "at": { "x": "{(i + 0.5) * 20}", "y": 50 },
+                        "text": "{t}"
+                      }
+                    ]
+                  }
+                ],
+                "hidden": true
               },
               {
                 "type": "row",
@@ -828,13 +851,13 @@
                         "width": "8mm",
                         "height": "8mm",
                         "margin-left": "2.25mm",
-                        "margin-right": "2.25mm",
+                        "margin-right": "2.2mm",
                         "when": {
                           "wide": {
                             "width": "26mm",
                             "height": "26mm",
-                            "margin-left": "0.5mm",
-                            "margin-right": "0.5mm"
+                            "margin-left": "0.4mm",
+                            "margin-right": "0.4mm"
                           }
                         },
                         "children": [

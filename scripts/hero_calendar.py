@@ -26,9 +26,9 @@ TARGETS = {
     "hero-calendar.lumi.json": ROOT / "custom_components/lumilang/hero_calendar",
 }
 # The pin: display-fleet's commit and each file's sha256 there. Written by --from; edit nothing here by hand.
-COMMIT = "1643a5be0e874326d45355cd4277d217d601e0b0"
+COMMIT = "8a3e276048c675a5a20c8d02550b6fae607da4b6"
 SHA256 = {
-    "hero-calendar.lumi.json": "fae90047f10c79e50a0a278956050d9c01be8cd54db2da030b598162ba34ead8",
+    "hero-calendar.lumi.json": "55ce6e376b006fe7ac06c0e3d811d29a787684872f72f76345b9c723624ef19c",
 }
 
 
