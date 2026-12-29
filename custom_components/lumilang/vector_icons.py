@@ -185,7 +185,6 @@ class _Pass:
         keys: Mapping[str, set[str]],
     ):
         self.outlines, self.dpi, self.left, self.near, self.keys = outlines, dpi, most, near, keys
-        self.repeated = False
         self.classes = doc.get("classes") or {}
         self.comps: dict[str, Any] = doc.get("components") or {}
         self.colours: dict[str, str] = {}  # the classes that paint an outline, by name (as_classes)
@@ -219,12 +218,11 @@ class _Pass:
             return v if out is sized else out
         listed = listed or "each" in v or v.get("type") == "shapes"  # the panel takes no group in a list or a group
         kind, rows = v.get("type"), v.get("count")
-        most, repeated = self.times, self.repeated
-        self.repeated = repeated or kind == "repeat"
+        most = self.times
         if kind == "repeat" and isinstance(rows, int):
             self.times *= max(1, rows)
         out = {k: self.walk(x, listed) for k, x in v.items()}
-        self.times, self.repeated = most, repeated
+        self.times = most
         if isinstance(kind, str) and kind in self.icon_params:
             return self.instance(out, kind, *self.icon_params[kind])
         return out
@@ -288,20 +286,15 @@ class _Pass:
             return node if key or not self.wanted(chosen(src), node) else {**node, "src": map_names(src, self._mapped)}
         if picked is None:
             hidden = ["{" + key + " != " + quote(f"mdi:{n}") + "}" for n in names]
-        else:  # worked out once by the group; one in a repeat cannot read the row's names there, so each path does it
-            value = f"({picked[1]})" if self.repeated else "icon"
+        else:  # by each path, as the image reads it: a key with no value yet counts as 0 or no text. A group's binding
+            value = f"({picked[1]})"  # would stay unset until every key it reads has one, and show the wrong name.
             hidden = [f"{{{value} != {k}}}" for k in range(1, len(names) + 1)]
-            if value == "icon" and (last := re.search(r"(\d+)\)*$", picked[1])):
-                # Before a key's first value the number is 0: what the expression ends on is drawn, as an image is.
-                hidden[int(last[1]) - 1] = f"{{icon != 0 && icon != {last[1]}}}"
         group = None
-        if not listed and len(names) <= NAMES_MOST and (key or not self.repeated or len(value) <= WRITTEN_MOST):
+        if not listed and len(names) <= NAMES_MOST and (key or len(value) <= WRITTEN_MOST):
             group = self.group(node, [{"d": n, "hidden": h} for n, h in zip(names, hidden, strict=True)])
         if group is not None and (found := self.take(names)):
             for path in group["children"]:
                 path["d"] = found[path["d"]]
-            if picked and not self.repeated:
-                group["binding"] = {**group.get("binding", {}), "icon": "{" + picked[1] + "}"}
             return group
         return node if key else {**node, "src": map_names(src, self._mapped)}
 
@@ -363,7 +356,8 @@ class _Pass:
         if placed := {k: x for k, x in style.items() if k in _PLACE | _BACK}:
             out["style"] = {**placed, **out.get("style", {})}
         box: dict[str, Any] = {}
-        if width != height and node.get("fit") != "fill":  # as an image is contained
+        shared = isinstance(width, str) and (width == "fill" or width.endswith("%"))  # of two sides that may differ
+        if (width != height or shared) and node.get("fit") != "fill":  # as an image is contained
             w, h = _side(width, self.dpi), _side(height, self.dpi)
             if w is not None and h is not None:
                 box = dict.fromkeys(("width", "height"), int(min(w, h)))

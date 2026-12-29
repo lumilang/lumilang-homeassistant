@@ -154,10 +154,10 @@ def test_what_an_outline_cannot_carry_keeps_the_image(more):
 def test_an_icon_that_follows_a_value_is_one_path_a_name():
     src = "{sky == 'a' ? 'mdi:weather-sunny' : 'mdi:weather-rainy'}"
     out = draw({"type": "image", "src": src, "alt": "sky", "width": 48, "height": 48})["root"]
-    assert out["binding"] == {"icon": "{sky == 'a' ? 1 : 2}"}  # once, not once a path; 0 before the key has a value
+    assert "binding" not in out  # it would be unset until the key has a value, and the image reads the key as no text
     assert [(p["d"], p["hidden"]) for p in out["children"]] == [
-        (DRAWN["weather-sunny"], "{icon != 1}"),
-        (DRAWN["weather-rainy"], "{icon != 0 && icon != 2}"),
+        (DRAWN["weather-sunny"], "{(sky == 'a' ? 1 : 2) != 1}"),
+        (DRAWN["weather-rainy"], "{(sky == 'a' ? 1 : 2) != 2}"),
     ]
     same = {"type": "image", "src": src, "alt": "sky"}
     assert draw(same)["root"] == same  # both are the panel's own at 24 px
@@ -194,6 +194,11 @@ def test_a_background_goes_to_the_group_and_dims_with_it():
     out = draw(node)["root"]
     assert out["style"] == {"background-color": "surface-1", "opacity": 40}
     assert out["children"][0]["style"] == {"fill-color": "fg", "opacity": 40}
+
+
+def test_a_box_of_two_percentages_is_not_a_square():
+    out = draw(icon("cactus", width="100%", height="100%"))["root"]
+    assert out["binding"] == {"side": "{min(w, h)}"} and out["children"][0]["width"] == "{side}"
 
 
 def test_a_size_a_class_states_is_the_icons():
@@ -337,18 +342,49 @@ def test_every_fixture_is_an_icon_the_panel_lacks_or_resizes():
 
 # --- the rule every surface shares ---------------------------------------------------------------
 
-# lumilang-tools packages/lumilang-icons/vector_cases.json at 7f6a175d: one rule with the MCP server's and website's.
+# lumilang-tools packages/lumilang-icons/vector_cases.json at ec55d926: one rule with the MCP server's and website's.
 SHARED = json.loads((FILES.parent / "vector_cases.json").read_text())["cases"]
 # Where Home Assistant draws otherwise, and why.
 OTHERWISE = {
-    "built-in, percentage: not known when compiling, the bitmap is letterboxed": "the group works its side out: sharp",
-    "built-in, fill on one side: the bitmap stays": "as above",
-    "not a built-in, a percentage: the side that is known on both, no squashing": "as above; the box keeps its place",
-    "not a built-in, percentage on both: 24 px": "as above",
     "a side of 0 stays an image": "nothing shows either way, and the panel refuses the image",
     "fit fill stays an image": "a path fills its box",
     "fit cover stays an image": "a square box is covered as it is contained",
 }
+
+
+class Unset(int):
+    """A key with no value yet, as the panel reads it: 0, or no text."""
+
+    __hash__ = int.__hash__
+
+    def __eq__(self, other):
+        return other in ("", 0)
+
+    def __ne__(self, other):
+        return other not in ("", 0)
+
+
+class Keys(dict):
+    """Every key of a document with one value."""
+
+    def __init__(self, value):
+        self.value = value
+
+    def __missing__(self, _):
+        return self.value
+
+
+WORDS = ("home", "away")
+VALUES = (Unset(0), 0, 1, 7, *WORDS)
+
+
+def _python(text):
+    """A condition of a document as Python: `a ? b : c`, `!`, `&&`, `||`, no brackets inside texts."""
+    while m := re.search(r"\(([^()]*)\)", text):  # innermost first, kept out of the way by square ones
+        text = text[: m.start()] + "[" + _python(m[1]) + "][0]" + text[m.end() :]
+    if m := re.search(r"(.*?)\?(.*?):(.*)", text):
+        return f"({_python(m[2])} if {_python(m[1])} else {_python(m[3])})".replace("(", "[").replace(")", "][0]")
+    return re.sub(r"!(?!=)", " not ", text).replace("&&", " and ").replace("||", " or ").strip()
 
 
 def _drawn(node, dpi, classes):
@@ -361,10 +397,11 @@ def _drawn(node, dpi, classes):
         return {("fill-color" if k == "tint" else k): v for k, v in classes.get(named, {}).items()}
 
     paths = []
+    text = "'" in json.dumps([p.get("hidden") for p in node["children"]])  # a condition on words
     for p in node["children"]:
         view = p["view"]  # theirs is as wide as the box, for a square of 24 units in its middle; ours a smaller path
         side = (
-            vector_icons._side(p["width"], dpi)
+            (p["width"] if p["width"] == "{side}" else vector_icons._side(p["width"], dpi))
             if "width" in p
             else w and h and round(min(w * 24 / view[2], h * 24 / view[3]))
         )
@@ -378,9 +415,7 @@ def _drawn(node, dpi, classes):
                 lambda m: repr([worn(m[1]).get(k) for k in ("fill-color", "opacity")]),
                 pick,
             )
-        # Each number the group can give, and whether this path shows for it; 0 before its key has a value.
-        hidden = p.get("hidden", "{False}")[1:-1].replace("&&", "and")
-        shown = [n for n in range(len(node["children"]) + 1) if not eval(hidden, {"icon": n})]
+        shown = [not eval(_python(p.get("hidden", "{0}")[1:-1]), {}, Keys(v)) for v in VALUES if text or v not in WORDS]
         paths.append((p["d"], side, {k: look[k] for k in ("fill-color", "opacity") if k in look}, pick, shown))
     margin = [node.get(k, node.get("style", {}).get(k)) for k in ("margin", "background-color")]
     return node["width"], node["height"], node.get("id"), node.get("binding"), margin, paths

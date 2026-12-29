@@ -267,7 +267,7 @@
    "unknown_nearest_first": null
   },
   {
-   "title": "built-in, percentage: not known when compiling, the bitmap is letterboxed",
+   "title": "built-in, percentage: not known when compiling, a path as large as the smaller side of the box, as the panel computes it",
    "doc": {
     "root": [
      {
@@ -283,25 +283,36 @@
    "doc_out": {
     "root": [
      {
-      "type": "image",
-      "src": "mdi:fan",
-      "alt": "x",
+      "type": "shapes",
       "width": "100%",
-      "height": "100%"
+      "height": "100%",
+      "binding": {
+       "side": "{min(w, h)}"
+      },
+      "children": [
+       {
+        "type": "path",
+        "d": "M12 11C11.448 11 11 11.448 11 12 11 12.552 11.448 13 12 13 12.552 13 13 12.552 13 12 13 11.448 12.552 11 12 11M12.5 2C17 2 17.11 5.57 14.75 6.75 13.76 7.24 13.32 8.29 13.13 9.22 13.61 9.42 14.03 9.73 14.35 10.13 18.05 8.13 22.03 8.92 22.03 12.5 22.03 17 18.46 17.1 17.28 14.73 16.78 13.74 15.72 13.3 14.79 13.11 14.59 13.59 14.28 14 13.88 14.34 15.87 18.03 15.08 22 11.5 22 7 22 6.91 18.42 9.27 17.24 10.25 16.75 10.69 15.71 10.89 14.79 10.4 14.59 9.97 14.27 9.65 13.87 5.96 15.85 2 15.07 2 11.5 2 7 5.56 6.89 6.74 9.26 7.24 10.25 8.29 10.68 9.22 10.87 9.41 10.39 9.73 9.97 10.14 9.65 8.15 5.96 8.94 2 12.5 2Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg",
+        "width": "{side}",
+        "height": "{side}"
+       }
+      ]
      }
     ]
    },
-   "fixes": 0,
-   "kept": [
-    {
-     "pointer": "/root/0",
-     "reason": "its size is not known when compiling, and the bitmap is letterboxed"
-    }
-   ],
+   "fixes": 1,
+   "kept": [],
    "unknown_nearest_first": null
   },
   {
-   "title": "built-in, fill on one side: the bitmap stays",
+   "title": "built-in, fill on one side: a path on the smaller side of the box",
    "doc": {
     "root": [
      {
@@ -317,25 +328,36 @@
    "doc_out": {
     "root": [
      {
-      "type": "image",
-      "src": "mdi:lock",
-      "alt": "x",
+      "type": "shapes",
       "width": "fill",
-      "height": "8mm"
+      "height": "8mm",
+      "binding": {
+       "side": "{min(w, h)}"
+      },
+      "children": [
+       {
+        "type": "path",
+        "d": "M12 17C13.105 17 14 16.105 14 15 14 13.89 13.1 13 12 13 10.895 13 10 13.895 10 15 10 16.105 10.895 17 12 17M18 8C19.105 8 20 8.895 20 10L20 20C20 21.105 19.105 22 18 22L6 22C4.895 22 4 21.105 4 20L4 10C4 8.89 4.9 8 6 8L7 8 7 6C7 3.239 9.239 1 12 1 14.761 1 17 3.239 17 6L17 8 18 8M12 3C10.343 3 9 4.343 9 6L9 8 15 8 15 6C15 4.343 13.657 3 12 3Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg",
+        "width": "{side}",
+        "height": "{side}"
+       }
+      ]
      }
     ]
    },
-   "fixes": 0,
-   "kept": [
-    {
-     "pointer": "/root/0",
-     "reason": "its size is not known when compiling, and the bitmap is letterboxed"
-    }
-   ],
+   "fixes": 1,
+   "kept": [],
    "unknown_nearest_first": null
   },
   {
-   "title": "built-in in mm with no dpi: not known, the bitmap stays",
+   "title": "built-in in mm with no dpi: the box is not known, a path on its smaller side",
    "doc": {
     "root": [
      {
@@ -364,7 +386,7 @@
    "unknown_nearest_first": null
   },
   {
-   "title": "not a built-in, a percentage: the side that is known on both, no squashing",
+   "title": "not a built-in, fill on one side: the path takes the smaller side of the box, no squashing",
    "doc": {
     "root": [
      {
@@ -381,8 +403,11 @@
     "root": [
      {
       "type": "shapes",
-      "width": "9mm",
+      "width": "fill",
       "height": "9mm",
+      "binding": {
+       "side": "{min(w, h)}"
+      },
       "children": [
        {
         "type": "path",
@@ -393,7 +418,9 @@
          24,
          24
         ],
-        "fill-color": "fg"
+        "fill-color": "fg",
+        "width": "{side}",
+        "height": "{side}"
        }
       ]
      }
@@ -404,7 +431,7 @@
    "unknown_nearest_first": null
   },
   {
-   "title": "not a built-in, percentage on both: 24 px",
+   "title": "not a built-in, percentage on both: the smaller side of the box",
    "doc": {
     "root": [
      {
@@ -421,8 +448,11 @@
     "root": [
      {
       "type": "shapes",
-      "width": 24,
-      "height": 24,
+      "width": "100%",
+      "height": "100%",
+      "binding": {
+       "side": "{min(w, h)}"
+      },
       "children": [
        {
         "type": "path",
@@ -433,7 +463,9 @@
          24,
          24
         ],
-        "fill-color": "fg"
+        "fill-color": "fg",
+        "width": "{side}",
+        "height": "{side}"
        }
       ]
      }
@@ -887,9 +919,6 @@
       "type": "shapes",
       "width": "6mm",
       "height": "6mm",
-      "binding": {
-       "icon": "{lock == 1 ? 1 : 2}"
-      },
       "children": [
        {
         "type": "path",
@@ -901,7 +930,7 @@
          24
         ],
         "fill-color": "fg",
-        "hidden": "{icon != 1}"
+        "hidden": "{!(lock == 1)}"
        },
        {
         "type": "path",
@@ -913,7 +942,7 @@
          24
         ],
         "fill-color": "fg",
-        "hidden": "{icon == 1}"
+        "hidden": "{(lock == 1)}"
        }
       ]
      }
@@ -943,9 +972,6 @@
       "type": "shapes",
       "width": "6mm",
       "height": "6mm",
-      "binding": {
-       "icon": "{on == 1 ? 1 : 2}"
-      },
       "children": [
        {
         "type": "path",
@@ -957,7 +983,7 @@
          24
         ],
         "fill-color": "fg",
-        "hidden": "{icon != 1}"
+        "hidden": "{!(on == 1)}"
        },
        {
         "type": "path",
@@ -969,7 +995,7 @@
          24
         ],
         "fill-color": "fg",
-        "hidden": "{icon == 1}"
+        "hidden": "{(on == 1)}"
        }
       ]
      }
@@ -999,9 +1025,6 @@
       "type": "shapes",
       "width": "6mm",
       "height": "6mm",
-      "binding": {
-       "icon": "{a == 1 ? 1 : b == 1 ? 2 : 3}"
-      },
       "children": [
        {
         "type": "path",
@@ -1013,7 +1036,7 @@
          24
         ],
         "fill-color": "fg",
-        "hidden": "{icon != 1}"
+        "hidden": "{!(a == 1)}"
        },
        {
         "type": "path",
@@ -1025,7 +1048,7 @@
          24
         ],
         "fill-color": "fg",
-        "hidden": "{icon != 2}"
+        "hidden": "{(a == 1) || !(b == 1)}"
        },
        {
         "type": "path",
@@ -1037,7 +1060,7 @@
          24
         ],
         "fill-color": "fg",
-        "hidden": "{icon >= 1 && icon < 3}"
+        "hidden": "{(a == 1) || (b == 1)}"
        }
       ]
      }
@@ -2264,9 +2287,6 @@
       "type": "shapes",
       "width": "6mm",
       "height": "6mm",
-      "binding": {
-       "icon": "{s == 'home' ? 1 : 2}"
-      },
       "children": [
        {
         "type": "path",
@@ -2278,7 +2298,7 @@
          24
         ],
         "fill-color": "fg",
-        "hidden": "{icon != 1}"
+        "hidden": "{!(s == 'home')}"
        },
        {
         "type": "path",
@@ -2290,7 +2310,7 @@
          24
         ],
         "fill-color": "fg",
-        "hidden": "{icon == 1}"
+        "hidden": "{(s == 'home')}"
        }
       ]
      }
@@ -2682,6 +2702,525 @@
       ]
      }
     ]
+   },
+   "fixes": 1,
+   "kept": [],
+   "unknown_nearest_first": null
+  },
+  {
+   "title": "the icon states its tint and a picked class has an opacity: the path is dimmed by the pick",
+   "doc": {
+    "classes": {
+     "dim": {
+      "opacity": 40
+     }
+    },
+    "root": [
+     {
+      "type": "image",
+      "src": "mdi:rocket",
+      "alt": "x",
+      "width": "6mm",
+      "height": "6mm",
+      "tint": "warn",
+      "class": [
+       "{on == 0 ? 'dim' : ''}"
+      ]
+     }
+    ]
+   },
+   "dpi": 170,
+   "doc_out": {
+    "classes": {
+     "dim": {
+      "opacity": 40
+     },
+     "icon_o": {
+      "opacity": 40
+     }
+    },
+    "root": [
+     {
+      "type": "shapes",
+      "class": [
+       "{on == 0 ? 'dim' : ''}"
+      ],
+      "width": "6mm",
+      "height": "6mm",
+      "children": [
+       {
+        "type": "path",
+        "d": "M20 22L16.14 20.45C16.84 18.92 17.34 17.34 17.65 15.73L20 22M7.86 20.45L4 22 6.35 15.73C6.66 17.34 7.16 18.92 7.86 20.45M12 2C12 2 17 4 17 12 17 15.1 16.25 17.75 15.33 19.83 15 20.55 14.29 21 13.5 21L10.5 21C9.71 21 9 20.55 8.67 19.83 7.76 17.75 7 15.1 7 12 7 4 12 2 12 2M12 12C13.1 12 14 11.1 14 10 14 8.9 13.1 8 12 8 10.9 8 10 8.9 10 10 10 11.1 10.9 12 12 12Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "warn",
+        "class": [
+         "{on == 0 ? 'icon_o' : ''}"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "fixes": 1,
+   "kept": [],
+   "unknown_nearest_first": null
+  },
+  {
+   "title": "a src pick with a fill side: one group has both the side and the icon",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "{on == 1 ? 'mdi:lock' : 'mdi:rocket'}",
+      "alt": "x",
+      "width": "fill",
+      "height": "10mm"
+     }
+    ]
+   },
+   "dpi": 170,
+   "doc_out": {
+    "root": [
+     {
+      "type": "shapes",
+      "width": "fill",
+      "height": "10mm",
+      "binding": {
+       "side": "{min(w, h)}"
+      },
+      "children": [
+       {
+        "type": "path",
+        "d": "M12 17C13.105 17 14 16.105 14 15 14 13.89 13.1 13 12 13 10.895 13 10 13.895 10 15 10 16.105 10.895 17 12 17M18 8C19.105 8 20 8.895 20 10L20 20C20 21.105 19.105 22 18 22L6 22C4.895 22 4 21.105 4 20L4 10C4 8.89 4.9 8 6 8L7 8 7 6C7 3.239 9.239 1 12 1 14.761 1 17 3.239 17 6L17 8 18 8M12 3C10.343 3 9 4.343 9 6L9 8 15 8 15 6C15 4.343 13.657 3 12 3Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg",
+        "width": "{side}",
+        "height": "{side}",
+        "hidden": "{!(on == 1)}"
+       },
+       {
+        "type": "path",
+        "d": "M20 22L16.14 20.45C16.84 18.92 17.34 17.34 17.65 15.73L20 22M7.86 20.45L4 22 6.35 15.73C6.66 17.34 7.16 18.92 7.86 20.45M12 2C12 2 17 4 17 12 17 15.1 16.25 17.75 15.33 19.83 15 20.55 14.29 21 13.5 21L10.5 21C9.71 21 9 20.55 8.67 19.83 7.76 17.75 7 15.1 7 12 7 4 12 2 12 2M12 12C13.1 12 14 11.1 14 10 14 8.9 13.1 8 12 8 10.9 8 10 8.9 10 10 10 11.1 10.9 12 12 12Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg",
+        "width": "{side}",
+        "height": "{side}",
+        "hidden": "{(on == 1)}"
+       }
+      ]
+     }
+    ]
+   },
+   "fixes": 1,
+   "kept": [],
+   "unknown_nearest_first": null
+  },
+  {
+   "title": "src pick, a condition that is true while the key has no value (`on == 0`): the path of the first name reads it itself",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "{on == 0 ? 'mdi:lock' : 'mdi:rocket'}",
+      "alt": "x",
+      "width": "6mm",
+      "height": "6mm"
+     }
+    ]
+   },
+   "dpi": 170,
+   "doc_out": {
+    "root": [
+     {
+      "type": "shapes",
+      "width": "6mm",
+      "height": "6mm",
+      "children": [
+       {
+        "type": "path",
+        "d": "M12 17C13.105 17 14 16.105 14 15 14 13.89 13.1 13 12 13 10.895 13 10 13.895 10 15 10 16.105 10.895 17 12 17M18 8C19.105 8 20 8.895 20 10L20 20C20 21.105 19.105 22 18 22L6 22C4.895 22 4 21.105 4 20L4 10C4 8.89 4.9 8 6 8L7 8 7 6C7 3.239 9.239 1 12 1 14.761 1 17 3.239 17 6L17 8 18 8M12 3C10.343 3 9 4.343 9 6L9 8 15 8 15 6C15 4.343 13.657 3 12 3Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg",
+        "hidden": "{!(on == 0)}"
+       },
+       {
+        "type": "path",
+        "d": "M20 22L16.14 20.45C16.84 18.92 17.34 17.34 17.65 15.73L20 22M7.86 20.45L4 22 6.35 15.73C6.66 17.34 7.16 18.92 7.86 20.45M12 2C12 2 17 4 17 12 17 15.1 16.25 17.75 15.33 19.83 15 20.55 14.29 21 13.5 21L10.5 21C9.71 21 9 20.55 8.67 19.83 7.76 17.75 7 15.1 7 12 7 4 12 2 12 2M12 12C13.1 12 14 11.1 14 10 14 8.9 13.1 8 12 8 10.9 8 10 8.9 10 10 10 11.1 10.9 12 12 12Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg",
+        "hidden": "{(on == 0)}"
+       }
+      ]
+     }
+    ]
+   },
+   "fixes": 1,
+   "kept": [],
+   "unknown_nearest_first": null
+  },
+  {
+   "title": "src pick `on != 1`",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "{on != 1 ? 'mdi:lock' : 'mdi:rocket'}",
+      "alt": "x",
+      "width": "6mm",
+      "height": "6mm"
+     }
+    ]
+   },
+   "dpi": 170,
+   "doc_out": {
+    "root": [
+     {
+      "type": "shapes",
+      "width": "6mm",
+      "height": "6mm",
+      "children": [
+       {
+        "type": "path",
+        "d": "M12 17C13.105 17 14 16.105 14 15 14 13.89 13.1 13 12 13 10.895 13 10 13.895 10 15 10 16.105 10.895 17 12 17M18 8C19.105 8 20 8.895 20 10L20 20C20 21.105 19.105 22 18 22L6 22C4.895 22 4 21.105 4 20L4 10C4 8.89 4.9 8 6 8L7 8 7 6C7 3.239 9.239 1 12 1 14.761 1 17 3.239 17 6L17 8 18 8M12 3C10.343 3 9 4.343 9 6L9 8 15 8 15 6C15 4.343 13.657 3 12 3Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg",
+        "hidden": "{!(on != 1)}"
+       },
+       {
+        "type": "path",
+        "d": "M20 22L16.14 20.45C16.84 18.92 17.34 17.34 17.65 15.73L20 22M7.86 20.45L4 22 6.35 15.73C6.66 17.34 7.16 18.92 7.86 20.45M12 2C12 2 17 4 17 12 17 15.1 16.25 17.75 15.33 19.83 15 20.55 14.29 21 13.5 21L10.5 21C9.71 21 9 20.55 8.67 19.83 7.76 17.75 7 15.1 7 12 7 4 12 2 12 2M12 12C13.1 12 14 11.1 14 10 14 8.9 13.1 8 12 8 10.9 8 10 8.9 10 10 10 11.1 10.9 12 12 12Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg",
+        "hidden": "{(on != 1)}"
+       }
+      ]
+     }
+    ]
+   },
+   "fixes": 1,
+   "kept": [],
+   "unknown_nearest_first": null
+  },
+  {
+   "title": "src pick `!on`",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "{!on ? 'mdi:lock' : 'mdi:rocket'}",
+      "alt": "x",
+      "width": "6mm",
+      "height": "6mm"
+     }
+    ]
+   },
+   "dpi": 170,
+   "doc_out": {
+    "root": [
+     {
+      "type": "shapes",
+      "width": "6mm",
+      "height": "6mm",
+      "children": [
+       {
+        "type": "path",
+        "d": "M12 17C13.105 17 14 16.105 14 15 14 13.89 13.1 13 12 13 10.895 13 10 13.895 10 15 10 16.105 10.895 17 12 17M18 8C19.105 8 20 8.895 20 10L20 20C20 21.105 19.105 22 18 22L6 22C4.895 22 4 21.105 4 20L4 10C4 8.89 4.9 8 6 8L7 8 7 6C7 3.239 9.239 1 12 1 14.761 1 17 3.239 17 6L17 8 18 8M12 3C10.343 3 9 4.343 9 6L9 8 15 8 15 6C15 4.343 13.657 3 12 3Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg",
+        "hidden": "{!(!on)}"
+       },
+       {
+        "type": "path",
+        "d": "M20 22L16.14 20.45C16.84 18.92 17.34 17.34 17.65 15.73L20 22M7.86 20.45L4 22 6.35 15.73C6.66 17.34 7.16 18.92 7.86 20.45M12 2C12 2 17 4 17 12 17 15.1 16.25 17.75 15.33 19.83 15 20.55 14.29 21 13.5 21L10.5 21C9.71 21 9 20.55 8.67 19.83 7.76 17.75 7 15.1 7 12 7 4 12 2 12 2M12 12C13.1 12 14 11.1 14 10 14 8.9 13.1 8 12 8 10.9 8 10 8.9 10 10 10 11.1 10.9 12 12 12Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg",
+        "hidden": "{(!on)}"
+       }
+      ]
+     }
+    ]
+   },
+   "fixes": 1,
+   "kept": [],
+   "unknown_nearest_first": null
+  },
+  {
+   "title": "src pick `t < 5`",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "{t < 5 ? 'mdi:lock' : 'mdi:rocket'}",
+      "alt": "x",
+      "width": "6mm",
+      "height": "6mm"
+     }
+    ]
+   },
+   "dpi": 170,
+   "doc_out": {
+    "root": [
+     {
+      "type": "shapes",
+      "width": "6mm",
+      "height": "6mm",
+      "children": [
+       {
+        "type": "path",
+        "d": "M12 17C13.105 17 14 16.105 14 15 14 13.89 13.1 13 12 13 10.895 13 10 13.895 10 15 10 16.105 10.895 17 12 17M18 8C19.105 8 20 8.895 20 10L20 20C20 21.105 19.105 22 18 22L6 22C4.895 22 4 21.105 4 20L4 10C4 8.89 4.9 8 6 8L7 8 7 6C7 3.239 9.239 1 12 1 14.761 1 17 3.239 17 6L17 8 18 8M12 3C10.343 3 9 4.343 9 6L9 8 15 8 15 6C15 4.343 13.657 3 12 3Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg",
+        "hidden": "{!(t < 5)}"
+       },
+       {
+        "type": "path",
+        "d": "M20 22L16.14 20.45C16.84 18.92 17.34 17.34 17.65 15.73L20 22M7.86 20.45L4 22 6.35 15.73C6.66 17.34 7.16 18.92 7.86 20.45M12 2C12 2 17 4 17 12 17 15.1 16.25 17.75 15.33 19.83 15 20.55 14.29 21 13.5 21L10.5 21C9.71 21 9 20.55 8.67 19.83 7.76 17.75 7 15.1 7 12 7 4 12 2 12 2M12 12C13.1 12 14 11.1 14 10 14 8.9 13.1 8 12 8 10.9 8 10 8.9 10 10 10 11.1 10.9 12 12 12Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg",
+        "hidden": "{(t < 5)}"
+       }
+      ]
+     }
+    ]
+   },
+   "fixes": 1,
+   "kept": [],
+   "unknown_nearest_first": null
+  },
+  {
+   "title": "src pick on text, `s != 'home'`",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "{s != 'home' ? 'mdi:lock' : 'mdi:rocket'}",
+      "alt": "x",
+      "width": "6mm",
+      "height": "6mm"
+     }
+    ]
+   },
+   "dpi": 170,
+   "doc_out": {
+    "root": [
+     {
+      "type": "shapes",
+      "width": "6mm",
+      "height": "6mm",
+      "children": [
+       {
+        "type": "path",
+        "d": "M12 17C13.105 17 14 16.105 14 15 14 13.89 13.1 13 12 13 10.895 13 10 13.895 10 15 10 16.105 10.895 17 12 17M18 8C19.105 8 20 8.895 20 10L20 20C20 21.105 19.105 22 18 22L6 22C4.895 22 4 21.105 4 20L4 10C4 8.89 4.9 8 6 8L7 8 7 6C7 3.239 9.239 1 12 1 14.761 1 17 3.239 17 6L17 8 18 8M12 3C10.343 3 9 4.343 9 6L9 8 15 8 15 6C15 4.343 13.657 3 12 3Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg",
+        "hidden": "{!(s != 'home')}"
+       },
+       {
+        "type": "path",
+        "d": "M20 22L16.14 20.45C16.84 18.92 17.34 17.34 17.65 15.73L20 22M7.86 20.45L4 22 6.35 15.73C6.66 17.34 7.16 18.92 7.86 20.45M12 2C12 2 17 4 17 12 17 15.1 16.25 17.75 15.33 19.83 15 20.55 14.29 21 13.5 21L10.5 21C9.71 21 9 20.55 8.67 19.83 7.76 17.75 7 15.1 7 12 7 4 12 2 12 2M12 12C13.1 12 14 11.1 14 10 14 8.9 13.1 8 12 8 10.9 8 10 8.9 10 10 10 11.1 10.9 12 12 12Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg",
+        "hidden": "{(s != 'home')}"
+       }
+      ]
+     }
+    ]
+   },
+   "fixes": 1,
+   "kept": [],
+   "unknown_nearest_first": null
+  },
+  {
+   "title": "src pick of three names with conditions that hold while a key has no value",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "{a == 0 ? 'mdi:lock' : b != 1 ? 'mdi:rocket' : 'mdi:cat'}",
+      "alt": "x",
+      "width": "6mm",
+      "height": "6mm"
+     }
+    ]
+   },
+   "dpi": 170,
+   "doc_out": {
+    "root": [
+     {
+      "type": "shapes",
+      "width": "6mm",
+      "height": "6mm",
+      "children": [
+       {
+        "type": "path",
+        "d": "M12 17C13.105 17 14 16.105 14 15 14 13.89 13.1 13 12 13 10.895 13 10 13.895 10 15 10 16.105 10.895 17 12 17M18 8C19.105 8 20 8.895 20 10L20 20C20 21.105 19.105 22 18 22L6 22C4.895 22 4 21.105 4 20L4 10C4 8.89 4.9 8 6 8L7 8 7 6C7 3.239 9.239 1 12 1 14.761 1 17 3.239 17 6L17 8 18 8M12 3C10.343 3 9 4.343 9 6L9 8 15 8 15 6C15 4.343 13.657 3 12 3Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg",
+        "hidden": "{!(a == 0)}"
+       },
+       {
+        "type": "path",
+        "d": "M20 22L16.14 20.45C16.84 18.92 17.34 17.34 17.65 15.73L20 22M7.86 20.45L4 22 6.35 15.73C6.66 17.34 7.16 18.92 7.86 20.45M12 2C12 2 17 4 17 12 17 15.1 16.25 17.75 15.33 19.83 15 20.55 14.29 21 13.5 21L10.5 21C9.71 21 9 20.55 8.67 19.83 7.76 17.75 7 15.1 7 12 7 4 12 2 12 2M12 12C13.1 12 14 11.1 14 10 14 8.9 13.1 8 12 8 10.9 8 10 8.9 10 10 10 11.1 10.9 12 12 12Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg",
+        "hidden": "{(a == 0) || !(b != 1)}"
+       },
+       {
+        "type": "path",
+        "d": "M12 8L10.67 8.09C9.81 7.07 7.4 4.5 5 4.5 5 4.5 3.03 7.46 4.96 11.41 4.41 12.24 4.07 12.67 4 13.66L2.07 13.95 2.28 14.93 4.04 14.67 4.18 15.38 2.61 16.32 3.08 17.21 4.53 16.32C5.68 18.76 8.59 20 12 20 15.41 20 18.32 18.76 19.47 16.32L20.92 17.21 21.39 16.32 19.82 15.38 19.96 14.67 21.72 14.93 21.93 13.95 20 13.66C19.93 12.67 19.59 12.24 19.04 11.41 20.97 7.46 19 4.5 19 4.5 16.6 4.5 14.19 7.07 13.33 8.09L12 8M9 11C9.552 11 10 11.448 10 12 10 12.552 9.552 13 9 13 8.448 13 8 12.552 8 12 8 11.448 8.448 11 9 11M15 11C15.552 11 16 11.448 16 12 16 12.552 15.552 13 15 13 14.448 13 14 12.552 14 12 14 11.448 14.448 11 15 11M11 14L13 14 12.3 15.39C12.5 16.03 13.06 16.5 13.75 16.5 14.578 16.5 15.25 15.828 15.25 15L15.75 15C15.75 16.105 14.855 17 13.75 17 13 17 12.35 16.59 12 16L12 16 12 16C11.65 16.59 11 17 10.25 17 9.145 17 8.25 16.105 8.25 15L8.75 15C8.75 15.828 9.422 16.5 10.25 16.5 10.94 16.5 11.5 16.03 11.7 15.39L11 14Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "fill-color": "fg",
+        "hidden": "{(a == 0) || (b != 1)}"
+       }
+      ]
+     }
+    ]
+   },
+   "fixes": 1,
+   "kept": [],
+   "unknown_nearest_first": null
+  },
+  {
+   "title": "src pick with a tint picked the same way: both read the key alike",
+   "doc": {
+    "root": [
+     {
+      "type": "image",
+      "src": "{on == 0 ? 'mdi:lock' : 'mdi:rocket'}",
+      "alt": "x",
+      "width": "6mm",
+      "height": "6mm",
+      "tint": "{on == 0 ? 'ok' : 'danger'}"
+     }
+    ]
+   },
+   "dpi": 170,
+   "doc_out": {
+    "root": [
+     {
+      "type": "shapes",
+      "width": "6mm",
+      "height": "6mm",
+      "children": [
+       {
+        "type": "path",
+        "d": "M12 17C13.105 17 14 16.105 14 15 14 13.89 13.1 13 12 13 10.895 13 10 13.895 10 15 10 16.105 10.895 17 12 17M18 8C19.105 8 20 8.895 20 10L20 20C20 21.105 19.105 22 18 22L6 22C4.895 22 4 21.105 4 20L4 10C4 8.89 4.9 8 6 8L7 8 7 6C7 3.239 9.239 1 12 1 14.761 1 17 3.239 17 6L17 8 18 8M12 3C10.343 3 9 4.343 9 6L9 8 15 8 15 6C15 4.343 13.657 3 12 3Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "class": [
+         "{on == 0 ? 'icon_t' : 'icon_t1'}"
+        ],
+        "hidden": "{!(on == 0)}"
+       },
+       {
+        "type": "path",
+        "d": "M20 22L16.14 20.45C16.84 18.92 17.34 17.34 17.65 15.73L20 22M7.86 20.45L4 22 6.35 15.73C6.66 17.34 7.16 18.92 7.86 20.45M12 2C12 2 17 4 17 12 17 15.1 16.25 17.75 15.33 19.83 15 20.55 14.29 21 13.5 21L10.5 21C9.71 21 9 20.55 8.67 19.83 7.76 17.75 7 15.1 7 12 7 4 12 2 12 2M12 12C13.1 12 14 11.1 14 10 14 8.9 13.1 8 12 8 10.9 8 10 8.9 10 10 10 11.1 10.9 12 12 12Z",
+        "view": [
+         0,
+         0,
+         24,
+         24
+        ],
+        "class": [
+         "{on == 0 ? 'icon_t' : 'icon_t1'}"
+        ],
+        "hidden": "{(on == 0)}"
+       }
+      ]
+     }
+    ],
+    "classes": {
+     "icon_t": {
+      "fill-color": "ok"
+     },
+     "icon_t1": {
+      "fill-color": "danger"
+     }
+    }
    },
    "fixes": 1,
    "kept": [],

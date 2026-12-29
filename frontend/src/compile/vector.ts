@@ -124,7 +124,8 @@ export function draw(doc: Obj, outlines: Record<string, string>, dpi: number, ma
     const placed = Object.fromEntries(Object.entries(style).filter(([k]) => PLACE.has(k) || BACK.has(k)));
     if (Object.keys(placed).length) out.style = { ...placed, ...(out.style || {}) };
     let box: Obj = {};
-    if (width !== height && node.fit !== "fill") {
+    const shared = typeof width === "string" && (width === "fill" || width.endsWith("%"));
+    if ((width !== height || shared) && node.fit !== "fill") {
       const w = side(width, dpi), h = side(height, dpi);
       if (w !== null && h !== null) box = { width: Math.trunc(Math.min(w, h)), height: Math.trunc(Math.min(w, h)) };
       else {
