@@ -10,6 +10,7 @@ import { useApp } from "../context";
 import type { Key } from "../i18n";
 import type { Content } from "../model/design";
 import { friendlyName } from "../hass";
+import { nameParts } from "../model/rowNames";
 import { statusLine, useIssueTitle } from "../home/PanelRow";
 import { gridFor, typedTitled, sizeFits, sizesGrid, type Grid } from "../model/layout";
 import { defaultLooks, domainOf, features, newTile, sizeSpan, tileSize, tone } from "../model/tiles";
@@ -352,6 +353,9 @@ export function Inspector(p: InspectorProps) {
   // A widget (clock, energy) has no entity: its kind's name, never "missing".
   const widget = !tile.entity && tile.tile && WIDGET_NAMES.includes(tile.tile) ? tile.tile : null;
   const name = tile.entity ? friendlyName(hass, tile.entity) : widget ? t(`setup.tile.${widget}` as Key) : tile.tile ?? "";
+  // The sensible names, one tap each, where the short and the whole differ (HA-213). A tapped one is a name the person chose.
+  const parts = tile.entity ? nameParts(hass, tile.entity, name) : null;
+  const choices = parts?.own && parts.own !== name ? [{ key: "short", text: parts.own }, { key: "full", text: name }] as const : [];
   const pageTitles = p.design.pages.map((pg) => pg.title ?? "");
   const bigger = (need: Size) => sizeSpan(need)[0] > sizeSpan(size)[0] || sizeSpan(need)[1] > sizeSpan(size)[1];
   // A feature the tile is too small for is unticked: it doesn't show. Ticking it grows the tile to what it needs.
@@ -399,6 +403,14 @@ export function Inspector(p: InspectorProps) {
       <div class="fld">
         <label for="df-t-name" class="sr">{t("inspector.name")}</label>
         <input id="df-t-name" value={tile.name ?? ""} placeholder={name} onChange={(e) => p.onTile({ name: (e.target as HTMLInputElement).value.trim() || undefined })} />
+        {choices.length > 0 && (
+          <div class="name-choices" role="group" aria-label={t("inspector.name_choose")}>
+            {choices.map((c) => (
+              <button type="button" class={`btn text${tile.name === c.text ? " on" : ""}`} aria-pressed={tile.name === c.text} title={c.text}
+                onClick={() => p.onTile({ name: c.text })}>{t(`inspector.name_${c.key}` as Key)}: {c.text}</button>
+            ))}
+          </div>
+        )}
       </div>
       <div class="fld">
         <label for="df-t-icon">{t("inspector.icon")}</label>

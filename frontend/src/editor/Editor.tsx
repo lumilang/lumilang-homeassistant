@@ -627,8 +627,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const undo = () => step(hist.current.undo(cur.current!));
   const redo = () => step(hist.current.redo(cur.current!));
   const selPlace = sel != null ? fromFlat(design, sel) : null;
+  const [offer, setOffer] = useState<number | null>(null); // the tile just added: its name is offered for a change (HA-213)
   const select = (index: number | null, focus = false) => {
     setSel(index);
+    setOffer((o) => (o === index ? o : null));
     if (!focus) setKeyMove(null); // only the keyboard picks a tile up
     if (index != null) setFocusIdx(index);
     focusTile.current = focus;
@@ -646,6 +648,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     edit((x) => ops.addTile(withPage(x, at.page), at.page, i, tile), t("editor.added", { name: label }),
       at.page !== pageRef.current ? (next) => flatIndex(next, at.page, 0) + i : undefined);
     select(flatIndex(d, at.page, 0) + i);
+    setOffer(flatIndex(d, at.page, 0) + i);
     if (narrow) setMtab("screen");
   };
   const append = (entityId: string) => addAt(entityId, { page, i: cur.current!.pages[page]?.tiles.length ?? 0 });
@@ -845,6 +848,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         const where = c && on ? designPageOf(c, r.design, on.page) : null;
         if (where) { setPage(where.page); setSub(where.sub); }
         select(r.index, true);
+        if (what.entity) setOffer(r.index);
         if (what.entity && narrow) setMtab("screen");
       },
     });
@@ -1115,6 +1119,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             onTileDown={(i, e) => startDrag(e, { from: i })}
             onHandleDown={startResize}
             onRemove={removeAt}
+            onName={(i, name) => { const at = fromFlat(cur.current!, i); if (at) edit((d) => ops.updateTile(d, at, { name })); }}
+            onPageTitle={(title) => edit((d) => ops.renamePage(d, page, title))}
+            pageTitle={design.pages[page]?.title ?? ""}
+            offer={offer}
             onTileKey={onTileKey}
             onCell={(at, anchor, cell) => setPick({ anchor, at: { page, i: at, cell: free ? cell : undefined } })}
             onMore={(anchor) => setPick({ anchor, at: { page, i: design.pages[page]?.tiles.length ?? 0 } })}

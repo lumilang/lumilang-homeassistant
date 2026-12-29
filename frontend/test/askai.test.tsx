@@ -190,6 +190,28 @@ describe("an answer that names devices by their names (the recorded real answer 
   });
 });
 
+describe("the names an answer gives its tiles (HA-213)", () => {
+  const answer = (tiles: object[], title = "Printer") => JSON.stringify({ pages: [{ title, tiles }] });
+  const names = (text: string) => readDraft(text, printerStates, recorded.devices).pages![0].tiles.map((t) => t.name);
+  const [a, b, c] = recorded.devices.map((d) => d.entity);
+
+  it("keeps a short name in the person's language and leaves a tile without one to the compiler's rule", () => {
+    expect(names(answer([{ entity: a, name: "Düse" }, { entity: b }]))).toEqual(["Düse", undefined]);
+  });
+
+  it("drops the names that two tiles share for different devices, and one that repeats the page's title", () => {
+    expect(names(answer([{ entity: a, name: "Temperature" }, { entity: b, name: "temperature " }, { entity: c, name: "Chamber" }]))).toEqual([undefined, undefined, "Chamber"]);
+    expect(names(answer([{ entity: a, name: "printer" }, { entity: b, name: "Bed" }]))).toEqual([undefined, "Bed"]);
+  });
+
+  it("keeps a name that is already set when the draft replaces, names a tile that had none, and adds the names of an added draft", () => {
+    const draft = readDraft(answer([{ entity: a, name: "Nozzle" }, { entity: b, name: "Bed" }]), printerStates, recorded.devices).pages!;
+    const had: any = [{ tiles: [{ entity: a, name: "Hot end" }, { entity: b }] }];
+    expect(withDraft(had, draft, true).flatMap((p) => p.tiles).map((t) => t.name)).toEqual(["Hot end", "Bed"]);
+    expect(withDraft(had, draft, false).flatMap((p) => p.tiles).map((t) => t.name)).toEqual(["Hot end", undefined, "Nozzle", "Bed"]);
+  });
+});
+
 describe("a new draft of one device shows its name once as the title (HA-211)", () => {
   const ids = recorded.devices.map((d) => d.entity);
   const hass = {

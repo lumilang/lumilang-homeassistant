@@ -465,6 +465,14 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .handle { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; cursor: nwse-resize; touch-action: none; z-index: 4; }
 /* The selected tile's remove control: on its top right corner, 32 px to see, 44 px to hit (TOUCH.md). */
 .tile-x { position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 6px; border: none; background: none; cursor: pointer; z-index: 5; }
+.name-choices { display: grid; gap: 4px; min-width: 0; }
+.name-choices .btn { max-width: 100%; justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile-pen { position: absolute; top: 0; right: 44px; min-width: 44px; height: 44px; padding: 6px; border: none; background: none; cursor: pointer; z-index: 5; display: flex; align-items: center; gap: 6px; }
+.tile-pen svg { box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border-radius: 50%; background: var(--primary-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); flex: none; }
+.tile-pen.offer span { padding: 4px 10px; border-radius: 16px; background: var(--primary-color); color: var(--text-primary-color); font-size: 13px; white-space: nowrap; box-shadow: var(--df-shadow); }
+.band-pen { position: absolute; width: 44px; height: 44px; padding: 6px; border: none; background: none; cursor: pointer; z-index: 5; }
+.band-pen svg { box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border-radius: 50%; background: var(--primary-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); }
+.inline-name { position: absolute; box-sizing: border-box; z-index: 6; padding: 0 10px; font: inherit; font-size: 16px; color: var(--primary-text-color); background: var(--card-background-color); border: 2px solid var(--primary-color); border-radius: 8px; box-shadow: var(--df-shadow); }
 .tile-x svg { box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border-radius: 50%; background: var(--error-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); }
 .cell { position: absolute; border: 0; background: none; padding: 0; cursor: pointer; display: grid; place-items: center; color: var(--g-muted); }
 .cell:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }

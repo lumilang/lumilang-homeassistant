@@ -13,6 +13,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
   device's name beside the state. A page tile names its page as the page's header does.
 - A page title no longer touches the first row of tiles and the top edge of the glass (HA-212). Where the rows leave
   room it has air around it, so a design with page titles looks slightly different after the update. The rows stay.
+- A tile's name and the page title can be changed on the glass (HA-213): tap the selected tile again (or its pencil, or
+  press F2), type, Enter. Escape throws the edit away, and an empty name brings the generated one back. A tile you
+  just added offers "Rename". The side panel shows the short and the full name as one tap each.
 - In *Try it* the hint over the design wraps inside the editor instead of being cut at both sides.
 
 ## 0.4.6 — 2026-12-29

@@ -31,6 +31,10 @@ export interface HitTileProps {
   /** Takes the selected tile off the page: a visible control, so removing needs no key (Delete does the same). */
   onRemove?: () => void;
   removeLabel?: string;
+  /** Edits the selected tile's name where it stands (HA-213); `offered`: just added, the control says so in words. */
+  onRename?: () => void;
+  renameLabel?: string;
+  offered?: string;
   /** The pointer or keyboard focus is over the tile (or left it). */
   onHover: (on: boolean, keyboard: boolean) => void;
 }
@@ -62,6 +66,10 @@ export function HitTile(p: HitTileProps) {
       {/* Only on a tile roomy enough that a tap in its middle stays clear of it: a browser moves a finger's tap onto a
           button near it, so on a small key (a bedside one) a tap to select would remove. On a short tile it would cover the grip.
           There, Delete and the inspector's Remove. */}
+      {p.selected && p.onRename && (box.w * s >= REMOVE_MIN || box.h * s >= REMOVE_MIN) && box.h * s >= REMOVE_CLEAR_H && (
+        <button class={p.offered ? "tile-pen offer" : "tile-pen"} type="button" aria-label={p.renameLabel} title={p.renameLabel}
+          onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); p.onRename!(); }}><Icon name="pencil" />{p.offered && <span>{p.offered}</span>}</button>
+      )}
       {p.selected && p.onRemove && (box.w * s >= REMOVE_MIN || box.h * s >= REMOVE_MIN) && box.h * s >= REMOVE_CLEAR_H && (
         <button class="tile-x" type="button" aria-label={p.removeLabel} title={p.removeLabel}
           onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); p.onRemove!(); }}><Icon name="delete-outline" /></button>

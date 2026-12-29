@@ -7,6 +7,7 @@ import type { ActionSeq, Board, Page, Tile } from "../api/types";
 import { apiError } from "../api/ws";
 import { useApp } from "../context";
 import { nameParts } from "../model/rowNames";
+import { tidyNames } from "./draftNames";
 import { newTile } from "../model/tiles";
 import type { Hass } from "../hass";
 import { Dialog } from "../ui/Dialog";
@@ -155,7 +156,7 @@ export function readDraft(answer: string, states: Record<string, unknown>, devic
       // A page without a known device is left out; a hold's page follows the pages that are left.
       const left = made.flatMap((p, i) => (p.tiles.length ? [i + 1] : []));
       const out = made.filter((p) => p.tiles.length).map((p) => ({ ...p, tiles: p.tiles.map((t) => movedHold(t, (n) => (left.indexOf(n) >= 0 ? left.indexOf(n) + 1 : undefined))) }));
-      if (out.length) return { pages: out, faults };
+      if (out.length) return { pages: tidyNames(out), faults };
     }
   }
   return { pages: null, faults: faults.length ? faults : ["the answer holds no JSON object with `pages` and tiles of the listed devices"] };
