@@ -83,6 +83,14 @@ def test_a_place_with_a_percent_sign_is_that_percent():
     assert [k["at"] for k in made["root"]["children"]] == [[20.7, 6.8], [5, "{level}"]] and not faults
 
 
+def test_a_size_written_as_a_text_is_that_many_pixels():
+    root = {"type": "col", "gap": "12", "children": [{"type": "row", "height": "150", "width": "80px"}, LABEL]}
+    made, _ = draft_read.put_right({"root": root})
+    assert made["root"]["gap"] == 12 and made["root"]["children"][0] == {"type": "row", "height": 150, "width": 80}
+    kept = {"type": "box", "width": "50%", "height": "7mm", "padding": "2mm"}
+    assert draft_read.put_right({"root": {**root, "children": [kept]}})[0]["root"]["children"] == [kept]
+
+
 def test_a_bar_shows_the_value_it_was_bound_to():
     level = {"$": "level", "min": 0, "max": 100}
     kids = [{"type": "bar", "bind": level}, {"type": "slider", "bind": level}]

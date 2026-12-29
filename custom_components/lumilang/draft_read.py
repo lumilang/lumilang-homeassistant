@@ -15,6 +15,8 @@ GOES_ON = re.compile(r'[\s}]*(?=,\s*"(inputs|controls|state|note|title|size)"\s*
 OWN_NAMES = ("total", "i", "w", "h", "use")  # the language reads these itself: as a key they show another value
 WORD = re.compile(r"'(?:\\.|[^'\\])*'|[A-Za-z_][\w.]*")
 BRACES = re.compile(r"\{[^{}]*\}")
+PIXELS = re.compile(r"\s*(\d{1,4})(\.\d+)?\s*(px)?\s*")
+SIZES = ("width", "height", "gap", "padding", "margin", "border-radius", "border-width")  # px, written as a number
 PERCENT = re.compile(r"-?\d+(\.\d+)?\s*%")
 SHARE = re.compile(r"(\d+(?:\.\d+)?)%")
 VALUE_BYTES, VALUE_KEYS, VALUE_TEXTS = 255, 8, 12  # what the panel reads of one value (its VALUE_LIMITS)
@@ -138,6 +140,9 @@ def _placed(node: Any, room: tuple[float | None, float | None], drawn: bool, fau
         return node
     if isinstance(at := node.get("at"), list):
         node = {**node, "at": [_percent(v) for v in at]}
+    for key in SIZES:  # "150" is 150 px: as a text it drew nothing, and the page was blank
+        if isinstance(size := node.get(key), str) and (px := PIXELS.fullmatch(size)):
+            node = {**node, key: int(px[1])}
     if node.get("type") == "bar" and "bind" in node:  # nothing is set on a bar: it shows a value, and drew empty
         node = {"value": node["bind"], **{k: v for k, v in node.items() if k != "bind"}}
     if "anchor" in node and "type" in node and not drawn:
