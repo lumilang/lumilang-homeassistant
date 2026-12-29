@@ -347,7 +347,7 @@ describe("the waiting game", () => {
     vi.advanceTimersByTime(200);
     expect(sent.at(-1)![0]).toBe("dn/lumilang/patch");
     expect(JSON.parse(sent.at(-1)![1]).show_hint).toBe(1);
-    await s.emit("up/lumilang/emit", JSON.stringify({ doc: "scarf-hare", v: "jump" }));
+    await s.emit("up/lumilang/emit", JSON.stringify({ doc: "scarf_hare", v: "jump" }));
     vi.advanceTimersByTime(80);
     const after = JSON.parse(sent.at(-1)![1]);
     expect(after.show_hint).toBe(0);
