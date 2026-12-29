@@ -467,14 +467,16 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 /* The selected tile's remove control: on its top right corner, 32 px to see, 44 px to hit (TOUCH.md). */
 .tile-x { position: absolute; top: -24px; right: 0; width: 44px; height: 44px; padding: 6px; border: none; background: none; cursor: pointer; z-index: 5; }
 .name-choices { display: grid; gap: 4px; min-width: 0; }
-.name-choices .btn { min-width: 0; max-width: 100%; justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name-choices .btn { min-width: 0; max-width: 100%; height: auto; min-height: 36px; justify-content: flex-start; text-align: left; }
+.name-choices .btn span { min-width: 0; overflow-wrap: anywhere; }
 .tile-pen { position: absolute; top: -24px; right: 44px; min-width: 44px; height: 44px; padding: 6px; border: none; background: none; cursor: pointer; z-index: 5; display: flex; align-items: center; gap: 6px; }
 .tile-pen svg { box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border-radius: 50%; background: var(--primary-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); flex: none; }
 .tile-pen.offer span { padding: 4px 10px; border-radius: 16px; background: var(--primary-color); color: var(--text-primary-color); font-size: 13px; white-space: nowrap; box-shadow: var(--df-shadow); }
 .band-pen { position: absolute; z-index: 5; width: 28px; height: 28px; padding: 2px; border: none; background: none; cursor: pointer; z-index: 5; }
 .band-pen svg { box-sizing: border-box; width: 24px; height: 24px; padding: 4px; border-radius: 50%; background: var(--primary-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); }
 .name-hit { position: absolute; z-index: 4; display: flex; align-items: center; padding: 0 4px; border: none; background: none; cursor: text; }
-.name-hit span { display: block; box-sizing: border-box; border-bottom: 2px dotted var(--primary-color); }
+.name-hit span { display: block; box-sizing: border-box; margin-bottom: -4px; border-bottom: 2px dotted var(--primary-color); }
+.stage.small .name-hit span { border-bottom: none; } /* on a small glass the line would run through the letters */
 .name-hit:hover span, .name-hit:focus-visible span { background: color-mix(in srgb, var(--primary-color) 18%, transparent); }
 .inline-name { position: absolute; box-sizing: border-box; z-index: 6; padding: 0 10px; font: inherit; font-size: 16px; color: var(--primary-text-color); background: var(--card-background-color); border: 2px solid var(--primary-color); border-radius: 8px; box-shadow: var(--df-shadow); }
 .tile-x svg { box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border-radius: 50%; background: var(--error-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); }

@@ -16,6 +16,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - A tile's name and the page title can be changed on the glass (HA-213): tap the selected tile again (or its pencil, or
   press F2), type, Enter. Escape throws the edit away, and an empty name brings the generated one back. A tile you
   just added offers "Rename". The side panel shows the short and the full name as one tap each.
+- A sensor's name may now take two lines where its tile holds them, instead of ending in "…" (HA-211). Existing
+  designs with long sensor names can look different after the update.
 - In *Try it* the hint over the design wraps inside the editor instead of being cut at both sides.
 
 ## 0.4.6 — 2026-12-29

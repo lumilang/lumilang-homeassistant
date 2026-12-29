@@ -372,7 +372,7 @@ export function Canvas(p: CanvasProps) {
   const plain = (shown?.level ?? 0) >= LEVELS;
 
   return (
-    <div class={`stage${plain ? " plain" : ""}${p.edgeLit ? ` edge${p.edgeLit < 0 ? "-l" : "-r"}` : ""}`} data-marks={shown?.level} ref={stage} onPointerDown={(e) => { if (e.target === e.currentTarget) p.onSelect(null); }}
+    <div class={`stage${g.wMm * s < 420 ? " small" : ""}${plain ? " plain" : ""}${p.edgeLit ? ` edge${p.edgeLit < 0 ? "-l" : "-r"}` : ""}`} data-marks={shown?.level} ref={stage} onPointerDown={(e) => { if (e.target === e.currentTarget) p.onSelect(null); }}
       onPointerDownCapture={blankDown} onPointerMove={blankMove} onPointerUp={blankUp} onPointerCancel={() => (blankStroke.current = null)}>
       {paper && !p.blank && (
         <label class="papertoggle"><input type="checkbox" checked={look} onChange={(e) => { const on = (e.currentTarget as HTMLInputElement).checked; setLook(on); keepPaperLook(on); }} />{t("editor.paper_look")}</label>

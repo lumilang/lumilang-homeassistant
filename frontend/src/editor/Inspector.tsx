@@ -407,7 +407,7 @@ export function Inspector(p: InspectorProps) {
           <div class="name-choices" role="group" aria-label={t("inspector.name_choose")}>
             {choices.map((c) => (
               <button type="button" class={`btn text${tile.name === c.text ? " on" : ""}`} aria-pressed={tile.name === c.text} title={c.text}
-                onClick={() => p.onTile({ name: c.text })}>{t(`inspector.name_${c.key}` as Key)}: {c.text}</button>
+                onClick={() => p.onTile({ name: c.text })}><span>{t(`inspector.name_${c.key}` as Key)}: {c.text}</span></button>
             ))}
           </div>
         )}
