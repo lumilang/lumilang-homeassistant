@@ -59,7 +59,7 @@ describe("the prompt", () => {
 });
 
 /** A card with pushes the test controls: `link` and `versions` deliver what Home Assistant would push. */
-function mount(first: LinkStatus, opts: { panels?: string[]; designs?: Partial<Design>[]; entries?: AssistEntry[]; lang?: string; design?: HandoffDesign; extra?: Record<string, unknown> } = {}) {
+function mount(first: LinkStatus, opts: { panels?: string[]; designs?: Partial<Design>[]; entries?: AssistEntry[]; lang?: string; states?: Record<string, any>; design?: HandoffDesign; extra?: Record<string, unknown> } = {}) {
   let link: (s: LinkStatus) => void = () => {};
   let versions: (e: AssistEntry[]) => void = () => {};
   const api: any = {
@@ -74,7 +74,7 @@ function mount(first: LinkStatus, opts: { panels?: string[]; designs?: Partial<D
     claimReview: vi.fn(async () => new Promise(() => {})),
     ...opts.extra,
   };
-  const ctx: any = { api, t: translator(opts.lang ?? "en"), toast: vi.fn(), confirm: vi.fn(), boards: [], navigate: vi.fn(), hass: { locale: { language: "en" } } };
+  const ctx: any = { api, t: translator(opts.lang ?? "en"), toast: vi.fn(), confirm: vi.fn(), boards: [], navigate: vi.fn(), hass: { locale: { language: opts.lang ?? "en" }, language: opts.lang ?? "en", states: opts.states ?? {} } };
   render(<App.Provider value={ctx}><AiHandoff design={opts.design ?? DESIGN} panels={opts.panels ?? ["Kitchen"]} onVersions={() => {}} /></App.Provider>);
   return { api, link: (s: LinkStatus) => act(() => link(s)), versions: (e: AssistEntry[]) => act(() => versions(e)), ctx };
 }
@@ -86,12 +86,31 @@ describe("the card", () => {
   it("shows the setup and no prompt until an assistant has connected, then the prompt by itself", async () => {
     const { link } = mount(status({ assistants: [reader({ first_seen: null, ops: 0, expires_at: Date.now() / 1000 + 600 })] }));
     await waitFor(() => expect(phase()).toBe("never"));
-    expect(document.querySelector("#df-handoff-prompt")).toBeNull();
-    expect(screen.getByText("Connect your AI once. This card then gives you a prompt to paste.")).toBeTruthy();
+    // The prompt is there from the start, after the steps that come first: connect here, add LumiLang with the address, paste.
+    expect(document.querySelector("#df-handoff-prompt")!.textContent).toContain("Edit the LumiLang design “abcd”");
+    expect(screen.getByText("Connected here. Your AI is waiting to be asked.")).toBeTruthy(); // step 1 done, step 2 is the next
+    expect(screen.getByText("Add LumiLang to your AI with this address.")).toBeTruthy();
+    expect(screen.getByText("Do step 1 first.")).toBeTruthy();
+    expect(document.querySelector(".handoff-steps li.next .n")!.textContent).toBe("2");
     await link(status({ assistants: [reader({ ops: 0 })] }));
     expect(phase()).toBe("waiting");
     expect(document.querySelector("#df-handoff-prompt")!.textContent).toBe("Edit the LumiLang design “abcd” for panel “Kitchen” for me. Use the LumiLang connector.");
     expect(screen.getByText("Waiting for your AI. Start with this prompt:")).toBeTruthy();
+  });
+
+  it("shows the way as three steps before anything is connected: step 1 next, the prompt and an example with real devices, the guide link", async () => {
+    mount(status({ assistants: [] }), { states: { "light.sofa": { entity_id: "light.sofa", state: "on", attributes: { friendly_name: "Sofa lamp" } }, "sensor.out": { entity_id: "sensor.out", state: "4", attributes: { friendly_name: "Outside temperature", device_class: "temperature" } } }, design: { ...DESIGN, entities: ["light.sofa"] } });
+    await waitFor(() => expect(phase()).toBe("never"));
+    expect(screen.getByText("Connect your AI here.")).toBeTruthy();
+    expect(document.querySelector(".handoff-steps li.next .n")!.textContent).toBe("1");
+    expect(document.querySelectorAll(".handoff-steps > li").length).toBe(3);
+    expect(document.querySelector("#df-handoff-example")!.textContent).toBe("Edit the LumiLang design “abcd” for panel “Kitchen” for me. Use the LumiLang connector. Make “Sofa lamp” bigger and add “Outside temperature”."); // devices of this design and home, none invented
+    const guide = screen.getByRole("link", { name: /Step by step with pictures/ }) as HTMLAnchorElement;
+    expect(guide.getAttribute("href")).toBe("https://lumilang.ai/home-assistant/ai/");
+    expect(guide.getAttribute("target")).toBe("_blank");
+    cleanup();
+    mount(status({ assistants: [] }), { lang: "de" });
+    expect((await screen.findByRole("link", { name: /Schritt für Schritt mit Bildern/ })).getAttribute("href")).toBe("https://lumilang.ai/de/home-assistant/ai/");
   });
 
   it("counts the call that took the connection: the status that says it was taken may already carry its call", async () => {

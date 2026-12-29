@@ -1329,7 +1329,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       {assist && <AssistHistory board={board} panels={panels} onClose={() => setAssist(false)} />}
       {own && api.linkStatus && (
         <Dialog title={t("handoff.title")} onClose={() => setOwn(false)} footer={<button class="btn text" onClick={() => setOwn(false)}>{t("common.close")}</button>}>
-          <AiHandoff sheet design={{ id: design.id, name: design.name, rev: design.rev ?? null }} panels={panelNames} onVersions={() => { setOwn(false); setAssist(true); }} />
+          <AiHandoff sheet design={{ id: design.id, name: design.name, rev: design.rev ?? null, entities: design.pages.flatMap((p) => p.tiles.flatMap((x) => (x.entity ? [x.entity] : []))) }} panels={panelNames} onVersions={() => { setOwn(false); setAssist(true); }} />
         </Dialog>
       )}
       {ai && <AiSheet name={design.name} board={board} filled={design.pages.some((p) => p.tiles.length)} onLink={api.linkStatus ? () => { setAi(false); showOwnAi(); } : undefined} onClose={() => setAi(false)} onDraft={(drafted, replace) => {

@@ -7880,18 +7880,6 @@
     "by": "claude-sonnet-5-5",
     "date": "2026-12-29"
   },
-  "handoff.first_signed_out": {
-    "sha": "0dc4ad715fcd",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-12-29"
-  },
-  "handoff.first_never": {
-    "sha": "3161461bc08d",
-    "review": "machine",
-    "by": "claude-sonnet-5-5",
-    "date": "2026-12-29"
-  },
   "handoff.wait_ended": {
     "sha": "2d3b734c1963",
     "review": "machine",
@@ -8110,6 +8098,72 @@
   },
   "ailine.add_ai": {
     "sha": "56757306043d",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "handoff.step1": {
+    "sha": "c0a713ff8347",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "handoff.step1_signin": {
+    "sha": "63684d7e73dc",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "handoff.step1_done": {
+    "sha": "bfcb2d918e9e",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "handoff.step2": {
+    "sha": "f1b7476c4eeb",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "handoff.step2_below": {
+    "sha": "3c5570cbc422",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "handoff.step3": {
+    "sha": "6ad591f5c370",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "handoff.step3_first": {
+    "sha": "826db576c149",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "handoff.example_lead": {
+    "sha": "cf8dbb5e4477",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "handoff.wish": {
+    "sha": "8cf15a6d0e00",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "handoff.wish_one": {
+    "sha": "d7d5b9cd2278",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "handoff.guide": {
+    "sha": "db1b38c17e7b",
     "review": "machine",
     "by": "claude-sonnet-5-5",
     "date": "2026-12-29"

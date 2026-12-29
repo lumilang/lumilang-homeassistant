@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Assistant, AssistEntry, Design, LinkStatus, Panel } from "../api/types";
 import { useApp } from "../context";
-import { formatTime } from "../hass";
+import { formatTime, friendlyName, type Hass } from "../hass";
 import type { T } from "../i18n";
 import { screenName } from "../home/PanelRow";
 import { Icon } from "../ui/Icon";
@@ -24,7 +24,18 @@ export const QUIET_AFTER_S = 120;
 const TICK_MS = 5000;
 
 /** The design the card is about: `rev` is the saved revision, null for one the integration does not number. */
-export interface HandoffDesign { id: string; name: string; rev: number | null }
+export interface HandoffDesign { id: string; name: string; rev: number | null;
+  /** The entity ids on the design's tiles, in order: the example wish names real devices of it, never invented ones. */
+  entities?: string[] }
+
+/** The devices an example wish names: the first one the design shows, and a temperature (else any) sensor of the home it does not show yet. */
+export function wishDevices(hass: Hass, entities: string[] | undefined): { a: string; b: string | null } | null {
+  const first = entities?.find((e) => hass.states[e]);
+  if (!first) return null;
+  const sensors = Object.keys(hass.states).filter((e) => e.startsWith("sensor.") && !entities!.includes(e));
+  const temp = sensors.find((e) => hass.states[e].attributes?.device_class === "temperature") ?? sensors[0];
+  return { a: friendlyName(hass, first), b: temp ? friendlyName(hass, temp) : null };
+}
 
 export type Phase = "loading" | "signed_out" | "never" | "waiting" | "home" | "editing" | "version" | "quiet" | "reconnect";
 
@@ -114,7 +125,7 @@ function useVersions(): { entries: AssistEntry[] | null; arrived: Set<string> } 
 }
 
 /** The prompt, one line of context and its Copy button. */
-function Prompt({ text }: { text: string }) {
+function Prompt({ text, id = "df-handoff-prompt" }: { text: string; id?: string }) {
   const { t } = useApp();
   const [copied, setCopied] = useState(false);
   const [manual, setManual] = useState(false);
@@ -134,7 +145,7 @@ function Prompt({ text }: { text: string }) {
   };
   return (
     <div class="handoff-prompt">
-      <q ref={box} id="df-handoff-prompt">{text}</q>
+      <q ref={box} id={id}>{text}</q>
       <button class="btn" onClick={copy}><Icon name={copied ? "check" : "content-copy"} />{copied ? t("link.copied") : t("handoff.copy")}</button>
       {manual && <p class="muted" role="status">{t("link.copy_manual")}</p>}
     </div>
@@ -229,18 +240,48 @@ export function AiHandoff({ design, panels, onVersions, onPage = false, sheet = 
   };
   const number = fresh ? mine.length - mine.indexOf(fresh) : 0;
   const when = fresh ? formatTime(hass, Date.parse(fresh.time)) : "";
-  const prompt = <Prompt text={text} />;
+  // The prompt is there in every state, so a person sees what they will say; one example shows what a wish can be.
+  const wish = hass ? wishDevices(hass, design.entities) : null;
+  const example = wish ? `${text} ${wish.b ? t("handoff.wish", { a: wish.a, b: wish.b }) : t("handoff.wish_one", { a: wish.a })}` : null;
+  const prompts = (
+    <>
+      <Prompt text={text} />
+      {example && <><p class="muted">{t("handoff.example_lead")}</p><Prompt text={example} id="df-handoff-example" /></>}
+    </>
+  );
+  const prompt = prompts;
+  const guide = `https://lumilang.ai/${(hass?.language ?? "en").startsWith("de") ? "de/" : ""}home-assistant/ai/`;
+  const connectedHere = !!status?.assistants.some((a) => a.kind === "account" && a.first_seen === null);
   const setup = phase === "signed_out" || phase === "never"; // the path has its own consent line and More options
   let body;
   if (phase === "loading") body = <p class="muted" aria-busy="true">{t("common.loading")}</p>;
   else if (phase === "signed_out" || phase === "never") {
-    // One next step: sign in, connect, wait; the prompt comes by itself when an assistant has taken the connection.
+    // The whole way, in the order it is done: connect here, add LumiLang in the assistant, paste the prompt (which may be copied now).
     body = (
-      <>
-        <p>{t(phase === "signed_out" ? "handoff.first_signed_out" : "handoff.first_never")}</p>
-        {wasWaiting && phase === "never" && !status?.assistants.some((a) => a.kind === "account") && <p role="status">{t("handoff.wait_ended")}</p>}
-        <LinkPanel designId={null} howTo={false} path addressBelow made={made} onMade={setMade} waitingHelp={onPage ? undefined : <><McpAddress address={status?.address ?? ""} /><ul class="plain"><li>{t("link.add.claude")}</li><li>{t("link.add.chatgpt")}</li><li>{t("link.add.other")}</li></ul></>} />
-      </>
+      <ol class="handoff-steps">
+        <li class={connectedHere ? "done" : "next"}>
+          <span class="n" aria-hidden="true">{connectedHere ? <Icon name="check" /> : "1"}</span>
+          <div>
+            <p><b>{t(connectedHere ? "handoff.step1_done" : phase === "signed_out" ? "handoff.step1_signin" : "handoff.step1")}</b></p>
+            {wasWaiting && phase === "never" && !status?.assistants.some((a) => a.kind === "account") && <p role="status">{t("handoff.wait_ended")}</p>}
+            <LinkPanel designId={null} howTo={false} path addressBelow made={made} onMade={setMade} />
+          </div>
+        </li>
+        <li class={connectedHere ? "next" : ""}>
+          <span class="n" aria-hidden="true">2</span>
+          <div>
+            <p><b>{t(onPage ? "handoff.step2_below" : "handoff.step2")}</b></p>
+            {!onPage && <McpAddress address={status?.address ?? ""} />}
+          </div>
+        </li>
+        <li>
+          <span class="n" aria-hidden="true">3</span>
+          <div>
+            <p><b>{t("handoff.step3")}</b> <span class="muted">{t("handoff.step3_first")}</span></p>
+            {prompts}
+          </div>
+        </li>
+      </ol>
     );
   } else if (phase === "reconnect") {
     body = leftAlone ? <p class="muted" role="status">{t("handoff.reconnect_left")}</p> : (
@@ -300,22 +341,21 @@ export function AiHandoff({ design, panels, onVersions, onPage = false, sheet = 
         )}
         {phase !== "version" && kept && <p class="muted" role="status">{t("handoff.kept")}</p>}
         {phase !== "version" && dismissed && !kept && <p class="muted" role="status">{t("handoff.dismissed")}</p>}
-        {phase !== "editing" && phase !== "version" && phase !== "waiting" && prompt}
-        {phase === "waiting" && prompt}
+        {phase !== "editing" && phase !== "version" && prompt}
         {twice && <p class="muted" role="note">{t("handoff.twice", { name: design.name })}</p>}
       </>
     );
   }
   return (
     <section class={`${sheet ? "" : "card "}handoff ${phase}`} data-phase={phase} aria-label={t("handoff.title")}>
-      <div class="handoff-head">
+      {!(sheet && panels.length <= 1) && <div class="handoff-head">
         {sheet ? <span class="grow" /> : <h3 class="grow">{t("handoff.title")}</h3>}
         {panels.length > 1 && (
           <select aria-label={t("assist.panel")} value={panel ?? ""} onChange={(e) => setPanel((e.target as HTMLSelectElement).value)}>
             {panels.map((p) => <option value={p}>{p}</option>)}
           </select>
         )}
-      </div>
+      </div>}
       <p class="muted">{panel ? t("handoff.target", { name: design.name, panel }) : t("handoff.target_nopanel", { name: design.name })}</p>
       {body}
       {!setup && (
@@ -324,6 +364,7 @@ export function AiHandoff({ design, panels, onVersions, onPage = false, sheet = 
           <Details designId={design.id} made={made} onMade={setMade} />
         </>
       )}
+      {phase !== "loading" && <p class="handoff-guide"><a href={guide} target="_blank" rel="noopener noreferrer">{t("handoff.guide")}<Icon name="open-in-new" /></a></p>}
       {keeping && <Claim source={{ entry_id: keeping }} onClose={() => setKeeping(null)} onDone={() => { setGone((g) => new Set([...g, keeping])); setKept(keeping); setDismissed(false); }} />}
     </section>
   );
@@ -356,7 +397,7 @@ export function AiHandoffPick({ onPage = false, onStatus }: { onPage?: boolean; 
           </select>
         </div>
       )}
-      <AiHandoff key={design.id} onPage={onPage} onStatus={onStatus} design={{ id: design.id, name: design.name, rev: design.rev ?? null }} panels={panels.filter((p) => design.panels.includes(p.panel_id)).map((p) => p.name)} />
+      <AiHandoff key={design.id} onPage={onPage} onStatus={onStatus} design={{ id: design.id, name: design.name, rev: design.rev ?? null, entities: (design.pages ?? []).flatMap((p) => (p.tiles ?? []).flatMap((x) => (x.entity ? [x.entity] : []))) }} panels={panels.filter((p) => design.panels.includes(p.panel_id)).map((p) => p.name)} />
     </div>
   );
 }

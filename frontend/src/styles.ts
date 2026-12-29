@@ -679,6 +679,21 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .handoff-version > .grow { flex: 1 1 200px; }
 @media (max-width: 600px) { .handoff-pic { flex: 1 1 100%; } .handoff-pic .assist-pic { width: min(100%, 240px); max-width: none; } }
 .handoff .acts { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.handoff-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.handoff-steps > li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: start; }
+.handoff-steps .n { width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; background: var(--df-hover); color: var(--secondary-text-color); }
+.handoff-steps .n .i { width: 16px; height: 16px; fill: currentColor; }
+.handoff-steps .next .n { background: var(--primary-color); color: var(--text-primary-color); }
+.handoff-steps .done .n { background: var(--success-color); color: var(--text-primary-color); }
+.handoff-steps .done > div > p:first-child { color: var(--secondary-text-color); }
+.handoff-steps p { margin: 0 0 4px; }
+.handoff-steps .handoff-prompt { margin: 4px 0; }
+/* The step's own line says what the address is: the field keeps only the address and its key, one row (a phone has no room for more). */
+.handoff-steps .link-address, .handoff .handoff-steps .link-address { grid-template-columns: minmax(0, 1fr) auto; }
+.handoff-steps .link-address > label, .handoff-steps .link-address > p:not([role="status"]) { display: none; }
+.handoff-guide { font-size: 13px; }
+.handoff-guide a { color: var(--primary-color); display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
+.handoff-guide a .i { width: 14px; height: 14px; fill: currentColor; }
 .handoff-consent { font-size: 12px; }
 .handoff ul.plain { margin: 4px 0; padding: 0; }
 .handoff ul.plain li { margin: 6px 0; }
