@@ -30,6 +30,12 @@ def test_the_room_is_the_one_the_panel_lays_a_page_out_in():
     assert cut["round"] and cut["w"] == cut["h"] < 466 * 0.71  # the square inside the circle
 
 
+def test_a_design_with_a_header_leaves_its_pages_less_room():
+    plain, headed = draft.glass_room(DLC), draft.glass_room({**DLC, "header": "status"})
+    assert plain["h"] == 278 and headed["h"] < plain["h"] and headed["w"] == plain["w"]  # the strip over the grid
+    assert draft.glass_room({**DLC, "header": "none"}) == plain
+
+
 async def test_the_request_names_the_room_in_px_and_mm_for_that_panel(home):  # noqa: F811
     text = draft.prompt("GUIDE", home, "lamp", 400, "de", glass=TAB)
     assert "773 x 443 px (147.8 x 84.8 mm) at 133 dpi" in text and "7 mm = 37 px" in text and "`de`" in text
@@ -215,3 +221,60 @@ async def test_a_bar_written_with_its_percent_outside_the_braces_still_fills(hom
     }  # a right one, and a plain share, stay as written
     kids = tile_of(draft.build(home, answer(children=[whole, LABEL, KEY]), allowed(home), DLC))["node"]["children"]
     assert kids[0]["width"] == "{clamp(level,0,100)*1%}" and kids[0]["height"] == "50%"
+
+
+def tall(n=8):
+    keys = [{**KEY, "id": f"k{i}", "children": [{**LABEL, "text": f"Key {i}"}]} for i in range(n)]
+    return answer(children=[LABEL, *keys])
+
+
+def test_only_a_page_asked_to_fit_refuses_a_drawing_taller_than_its_glass(home):  # noqa: F811
+    assert draft.build(home, tall(), allowed(home), DLC)  # a stored drawing is rebuilt as it was accepted
+    refused = r"the drawing is \d+ px taller than the glass \(278 px high\); nothing scrolls"
+    with pytest.raises(draft.Faults, match=refused):
+        draft.build(home, tall(), allowed(home), DLC, fit=True)
+    assert draft.build(home, answer(), allowed(home), DLC, fit=True)  # a short one fits
+    assert draft.build(home, tall(), allowed(home), None, fit=True)  # a card is not a page of a glass
+    assert draft.build(home, tall(5), allowed(home), TAB, fit=True)  # five keys fit a taller glass
+
+
+async def test_a_page_taller_than_its_glass_is_sent_back_once_to_fit(asking):  # noqa: F811
+    ai = Ai(tall(), answer())
+    said = await asking(ai, glass=DLC)
+    assert len(ai.asked) == 2 and "nothing scrolls. Make it fit" in ai.asked[1] and "Make it fit" not in ai.asked[0]
+    assert next(e for e in said if "made" in e)["made"]["mended"] is True
+
+
+async def test_a_page_still_too_tall_after_it_was_told_is_kept_as_drawn(asking):  # noqa: F811
+    ai = Ai(tall(), tall(9))
+    said = await asking(ai, glass=DLC)
+    assert len(ai.asked) == 2 and next(e for e in said if "made" in e)["made"]["mended"] is True  # not refused for that
+
+
+def test_a_max_or_min_of_three_values_is_written_as_pairs():
+    assert draft._fold("max(solar,house,1)") == "max(max(solar, house), 1)"
+    assert (
+        draft._fold("clamp(a/min(b,max(c,d,e),f)*100,0,100)") == "clamp(a/min(min(b, max(max(c, d), e)), f)*100,0,100)"
+    )
+    for fine in ("max(a,b)", "min(a, max(b, c))", "maxx(1,2,3)", "fixed(max(a,b),1)", "max(a,b,"):
+        assert draft._fold(fine) == fine  # two values, another name, or not closed: as written
+
+
+async def test_a_bar_that_takes_the_max_of_three_values_is_mended_where_a_text_may_hold_it_too(home):  # noqa: F811
+    # The engine's max takes two: a bar written `max(solar, house, 1)` drew empty in a real browser, and checked clean.
+    width = "{clamp(level/max(level,50,1)*100,0,100)}%"
+    bar = {"type": "box", "width": width, "height": 12, "background-color": "accent"}
+    text = {**LABEL, "text": "{min(level,100,200)} %", "hidden": "{max(level,1,2)>5}"}
+    spec = draft.build(home, answer(children=[bar, text, KEY]), allowed(home), DLC)
+    kids = tile_of(spec)["node"]["children"]
+    assert kids[0]["width"] == "{(clamp(level/max(max(level, 50), 1)*100,0,100))*1%}"  # and its percent put inside
+    assert kids[1]["text"] == "{min(min(level, 100), 200)} %" and kids[1]["hidden"] == "{max(max(level, 1), 2)>5}"
+
+
+async def test_a_locked_key_takes_the_room_of_one_key_not_two(printer):
+    keys, controls = _keys("home", "x_plus", "stop")  # two keys are drawn twice (live and dimmed); stop stays one
+    text = {**LABEL, "text": "Printer"}
+    given = answer(inputs={}, controls=controls, children=[text, text, text, *keys])
+    spec = draft.build(printer, given, allowed(printer), DLC, fit=True)  # about 230 px as one each; 320 if all counted
+    node = tile_of(spec)["node"]
+    assert len(node["children"]) == 8 and draft.overflow(node, DLC) == 0

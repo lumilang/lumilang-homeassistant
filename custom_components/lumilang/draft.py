@@ -37,7 +37,7 @@ from .const import DOMAIN
 from .designs import DESIGNS, pages_of, renamed
 from .display import Display
 from .lumilang import LumiLangError, count_nodes, emit_verbs, state_keys
-from .spec import SPEC_SCHEMA, Grid, SpecError
+from .spec import HEADERS, SPEC_SCHEMA, Grid, SpecError, drawn_size
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -65,12 +65,14 @@ GLASS = {
     vol.Required("h"): vol.All(int, vol.Range(min=120, max=2400)),
     vol.Required("dpi"): vol.All(int, vol.Range(min=60, max=500)),
     vol.Optional("shape", default="rect"): vol.In(("rect", "round")),
+    vol.Optional("header"): vol.In(HEADERS),  # the design's header takes room from every page of it
 }
 # A drawing that moves a machine while it works wrecks the work: a key that presses such a device is drawn locked.
 WORKING = frozenset({"printing", "running", "cleaning", "returning", "opening", "closing", "moving", "homing"})
 STATUS = re.compile(r"status|state|stage|phase|job", re.I)
 STAYS_LIVE = re.compile(r"stop|pause|resume|continue|cancel|abort|emergency|light|lamp|speed|fan", re.I)
 PERCENT_OF = re.compile(r"\{([^{}]+)\}\s*%")  # a share written with its % outside the braces
+PAIR_FN = re.compile(r"\b(max|min)\s*\(")  # the language's max and min take two values
 PIPE = re.compile(r"(?<!\|)\|(?!\|)")  # a filter; `||` is the language's own or
 RAW_TEXT = re.compile(r"""\{\{|\{%|\bstates\s*\(\s*['"]""")  # a states('x') call; "United states (US)" is a text
 LOOK = re.compile(r"color|font|opacity|letter-spacing|(background|border|gradient|shadow|fill|stroke|arc)-[a-z-]+")
@@ -315,7 +317,7 @@ def glass_room(glass: dict[str, Any]) -> dict[str, Any]:
     """What a page's drawing has of the glass: the area inside the panel's own edge and dots band, in px and mm, and
     what 7, 9, 10 and 2 mm are in px there. The same Grid as the panel lays its screens out with."""
     display = Display(glass["w"], glass["h"], glass["dpi"], glass.get("shape", "rect"))
-    grid = Grid.for_display(display, "none").focused()
+    grid = Grid.for_display(display, glass.get("header", "none")).focused()
     mm_w, mm_h = grid.width(grid.columns), grid.room_mm
     px = lambda mm: math.ceil(mm * glass["dpi"] / 25.4 - 1e-6)  # noqa: E731  a touch size is never a pixel short
     area = lambda mm: math.floor(mm * glass["dpi"] / 25.4 + 1e-6)  # noqa: E731  the room never a pixel over
@@ -323,6 +325,22 @@ def glass_room(glass: dict[str, Any]) -> dict[str, Any]:
         "w": area(mm_w), "h": area(mm_h), "mm_w": round(mm_w, 1), "mm_h": round(mm_h, 1), "dpi": glass["dpi"],
         "round": glass.get("shape") == "round", "touch": {mm: px(mm) for mm in (7, 9, 10, 2)},
     }  # fmt: skip
+
+
+def overflow(root: Any, glass: dict[str, Any]) -> int:
+    """The px by which a page's drawing is taller than its glass (the sizes it fixes, its gaps and its text lines); 0
+    where it fits. A page that is taller scrolls, and a drawing is made to be seen whole.  @req HA-257"""
+    if not isinstance(root, dict):
+        return 0
+    return max(0, math.ceil(drawn_size(root, glass["dpi"])[1] - glass_room(glass)["h"]))
+
+
+def fit_fault(over: int, glass: dict[str, Any]) -> str:
+    """What the AI is told of a drawing that is too tall, in the form of its other faults."""
+    return (
+        f"root: the drawing is {over} px taller than the glass ({glass_room(glass)['h']} px high); nothing scrolls. "
+        "Make it fit: fewer parts, smaller heights and gaps, shorter words"
+    )
 
 
 def _glass_text(glass: dict[str, Any], language: str) -> str:
@@ -741,6 +759,43 @@ def _arc(node: dict[str, Any]) -> dict[str, Any]:
     }  # fmt: skip
 
 
+def _fold(expr: str) -> str:
+    """`max(a, b, c)` as `max(max(a, b), c)`, likewise `min`: the language's two-value functions are called with three
+    by models, and a bar whose width reads `max(solar, house, 1)` draws empty, with no word of why.  @req HA-257"""
+    out, at = [], 0
+    while found := PAIR_FN.search(expr, at):
+        out.append(expr[at : found.start()])
+        depth, end, args, begin = 1, found.end(), [], found.end()
+        while end < len(expr) and depth:
+            depth += (expr[end] in "([") - (expr[end] in ")]")
+            if expr[end] == "," and depth == 1:
+                args.append(expr[begin:end])
+                begin = end + 1
+            end += 1
+        if depth:  # not closed: left as it is
+            out.append(expr[found.start() :])
+            return "".join(out)
+        args = [_fold(a) for a in [*args, expr[begin : end - 1]]]
+        if len(args) > 2:
+            args = [a.strip() for a in args]
+            folded = args[0]
+            for a in args[1:]:
+                folded = f"{found[1]}({folded}, {a})"
+            out.append(folded)
+        else:
+            out.append(f"{found[1]}({','.join(args)})")
+        at = end
+    return "".join(out) + expr[at:]
+
+
+def _folded(value: Any) -> Any:
+    if isinstance(value, str):
+        return re.sub(r"\{([^{}]*)\}", lambda m: "{" + _fold(m[1]) + "}", value) if PAIR_FN.search(value) else value
+    if isinstance(value, dict):
+        return {k: _folded(v) for k, v in value.items()}
+    return [_folded(v) for v in value] if isinstance(value, list) else value
+
+
 def _drawn(node: Any, reads: Reads) -> Any:
     """The answer's nodes with each slider in the house's form, and each look where a document holds it (`style`)."""
     if isinstance(node, list):
@@ -761,6 +816,7 @@ def _drawn(node: Any, reads: Reads) -> Any:
     given = node.get("style") if isinstance(node.get("style"), dict) else {}
     style = {**given, **{k: v for k, v in node.items() if LOOK.fullmatch(k)}}
     out = {k: _drawn(v, reads) for k, v in node.items() if k != "style" and not LOOK.fullmatch(k)}
+    out, style = _folded(out), _folded(style)
     for side in (
         "width",
         "height",
@@ -973,9 +1029,14 @@ def _locked(
 
 
 def build(
-    hass: HomeAssistant, answer: dict[str, Any], allowed: set[str], glass: dict[str, Any] | None = None
+    hass: HomeAssistant,
+    answer: dict[str, Any],
+    allowed: set[str],
+    glass: dict[str, Any] | None = None,
+    fit: bool = False,
 ) -> dict[str, Any]:
-    """The spec an answer draws; Faults with everything wrong in it at once. `glass`: it is a page of that panel."""
+    """The spec an answer draws; Faults with everything wrong in it at once. `glass`: it is a page of that panel;
+    `fit`: and a drawing taller than the glass is a fault, the AI is asked to make it fit."""
     whole(answer)
     faults: list[str] = []
     forbidden: list[bool] = []  # an answer that draws what no drawing may is refused, not mended
@@ -1031,6 +1092,8 @@ def build(
             root["justify"] = "center"  # the card becomes as high as its content, so nothing is spread over it
     except Faults as err:
         raise (Forbidden if isinstance(err, Forbidden) or any(forbidden) else Faults)([*faults, *err.faults]) from err
+    if glass and fit and not tiles and (over := overflow(root, glass)):
+        faults.append(fit_fault(over, glass))
     lists = {
         n for n, b in bindings.items() if n in (answer.get("inputs") or {}) and "| list }}" in b.get("template", "")
     }
@@ -1474,7 +1537,7 @@ async def async_make(hass: HomeAssistant, msg: dict[str, Any], context: Any, sai
             answer = shown({k: v for k, v in whole(answer).items() if k != "by_hand"})
             answer |= {"by_hand": mine} if mine else {}
             said({"step": "checking"})
-            spec = build(hass, answer, allowed | set(mine), glass)
+            spec = build(hass, answer, allowed | set(mine), glass, fit=not faults)  # once told, what it draws stands
             rows = await async_rows(hass, spec)
             break
         except Forbidden as err:
