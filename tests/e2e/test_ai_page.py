@@ -206,7 +206,7 @@ def test_a_saved_ai_screen_is_a_page_changed_with_ai_and_shown_on_a_panel(stack,
         # Change with AI: the answer is a draft; Undo takes it back and the stored design is the old one.
         agent.answers(SECOND)
         _change(page, "Make the level big and add On and Off keys")
-        page.get_by_text("The AI's change is in the design as a draft").wait_for(timeout=60_000)
+        page.get_by_text("The AI's change is in the design as a draft").first.wait_for(timeout=60_000)
         time.sleep(2)
         _shot(page, "5-draft")
         asked = agent.asked()
@@ -220,7 +220,7 @@ def test_a_saved_ai_screen_is_a_page_changed_with_ai_and_shown_on_a_panel(stack,
         # Again, and kept.
         agent.answers(SECOND)
         _change(page, "Make the level big and add On and Off keys")
-        page.get_by_text("The AI's change is in the design as a draft").wait_for(timeout=60_000)
+        page.get_by_text("The AI's change is in the design as a draft").first.wait_for(timeout=60_000)
         page.get_by_role("button", name="Keep").click()
         page.get_by_role("button", name="Save").click()
         kept = wait_for(
@@ -287,7 +287,8 @@ def _select_drawing(page, words: dict[str, str]) -> None:
     page.locator(".glass .tile.hit").first.click()
     button = page.get_by_role("button", name=words["change.title"])
     if not button.count():
-        page.get_by_role("button", name=re.compile(".*".join(map(re.escape, words["editor.edit_tile"].split("{name}"))))).click()
+        pattern = ".*".join(map(re.escape, words["editor.edit_tile"].split("{name}")))
+        page.locator("button.btn.out").filter(has_text=re.compile(pattern)).click()
     button.first.wait_for()
 
 
@@ -325,7 +326,7 @@ def test_the_page_can_be_changed_after_the_week_a_draft_is_kept_and_after_its_sa
         _add(page)
         agent.answers(SECOND)
         _change(page, "Make the level big and add On and Off keys")
-        page.get_by_text("The AI's change is in the design as a draft").wait_for(timeout=60_000)
+        page.get_by_text("The AI's change is in the design as a draft").first.wait_for(timeout=60_000)
         page.get_by_role("button", name="Keep").click()
         page.get_by_role("button", name="Save").click()
         pointed = wait_for(
@@ -352,7 +353,7 @@ def test_the_page_can_be_changed_after_the_week_a_draft_is_kept_and_after_its_sa
         _turn(page, _words("en"))
         agent.answers(SECOND)
         _change(page, "Make the level smaller")
-        page.get_by_text("The AI's change is in the design as a draft").wait_for(timeout=60_000)
+        page.get_by_text("The AI's change is in the design as a draft").first.wait_for(timeout=60_000)
         assert "Level" in agent.asked()[0] and "Make the level smaller" in agent.asked()[0]
         page.get_by_role("button", name="Keep").click()
         page.get_by_role("button", name="Save").click()
@@ -368,7 +369,7 @@ def test_the_page_can_be_changed_after_the_week_a_draft_is_kept_and_after_its_sa
         _turn(page, _words("en"))
         agent.answers(SECOND)
         _change(page, "Make it red")
-        page.get_by_text("The AI's change is in the design as a draft").wait_for(timeout=60_000)
+        page.get_by_text("The AI's change is in the design as a draft").first.wait_for(timeout=60_000)
         assert "Make it red" in agent.asked()[0] and current in _drafts_now(stack)
     finally:
         page.context.close()
@@ -382,7 +383,7 @@ def test_the_same_saved_screen_twice_changes_only_the_page_that_is_selected(stac
         _add(page)  # the same screen again: page 3
         agent.answers(SECOND)
         _change(page, "Make the level big and add On and Off keys")  # on the page just added: page 3
-        page.get_by_text("The AI's change is in the design as a draft").wait_for(timeout=60_000)
+        page.get_by_text("The AI's change is in the design as a draft").first.wait_for(timeout=60_000)
         page.get_by_role("button", name="Keep").click()
         page.get_by_role("button", name="Save").click()
         got = wait_for(lambda: (d := _stored(ha, mine)) and len(d["pages"]) == 3 and d, "three pages saved", 20)
