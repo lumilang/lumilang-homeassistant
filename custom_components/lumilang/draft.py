@@ -468,6 +468,8 @@ def _control(hass: HomeAssistant, verb: str, spec: Any, allowed: set[str]) -> di
     for e in ids:
         if e not in allowed or (state := hass.states.get(e)) is None:
             raise Faults([f"{where}: there is no entity {str(e)[:80]} in the data"])
+        if state.domain == "alarm_control_panel":  # never disarmed by a drawing, whatever verb it names
+            raise Forbidden([f"{where}: {e} is an alarm: a drawn screen never disarms it"])
         if _opens(state, do):
             raise Forbidden([f"{where}: {e} cannot {do}: a drawn screen never unlocks or opens a door, gate or garage"])
         if not _can(state, do):

@@ -167,6 +167,12 @@ async def test_a_wish_that_unlocks_or_opens_is_refused_at_once_and_says_so(home,
         with pytest.raises(draft.Failed) as err:
             await asking(ai, "open it", draft=screen)
         assert err.value.key == "ai_unsafe" and len(ai.asked) == 1  # not sent back for a second try
+    st("alarm_control_panel.house", "armed_away", {"friendly_name": "House alarm"})
+    async_expose_entity(home, "conversation", "alarm_control_panel.house", True)
+    with pytest.raises(draft.Failed) as err:
+        disarm = {"go": {"entity": "alarm_control_panel.house", "do": "toggle"}}
+        await asking(Ai(answer(controls=disarm)), "disarm", draft=screen)
+    assert err.value.key == "ai_unsafe"
     ok = await asking(
         Ai(answer(controls={"go": {"entity": "cover.blind", "do": "open"}})), "open the blind", draft=screen
     )
