@@ -916,6 +916,36 @@
     },
     "cloud_insecure": {
       "message": "Unverschlüsseltes http geht nur an diesen Rechner oder dein Heimnetz (private Adresse, localhost, ein .local-Name oder dein Tailscale-Tailnet). Nutze https für eine Cloud im Internet."
+    },
+    "connect_pasted_big": {
+      "message": "Es wurden {kb} KB eingefügt; Home Assistant liest höchstens {limit} KB. Füge nur den Inhalt einer einzelnen Designdatei ein."
+    },
+    "connect_too_big": {
+      "message": "Das Design hat ohne Leerraum {kb} KB; erlaubt sind {limit} KB. Entferne, was das Design nicht braucht, oder teile es in zwei Designs."
+    },
+    "connect_not_json": {
+      "message": "Das ist kein gültiges JSON (Zeile {line}, Spalte {col}). Kopiere die ganze Designdatei, von der ersten öffnenden bis zur letzten schließenden geschweiften Klammer, und füge sie erneut ein."
+    },
+    "connect_no_design": {
+      "message": "Das Panel zeigt kein Design, das sich verbinden lässt. Zeige zuerst ein Design auf dem Panel und verbinde es dann."
+    },
+    "connect_store_design": {
+      "message": "Ein Design aus dem Store verbindest du mit seiner Schaltfläche „Geräte neu zuordnen“. Nimm stattdessen diese."
+    },
+    "connect_no_panel": {
+      "message": "Das Panel {panel} ist nicht verfügbar. Wähle in der Liste ein anderes Panel."
+    },
+    "connect_name_taken": {
+      "message": "Eine Datei namens {name} gibt es schon. Gib dem Design einen anderen Dateinamen."
+    },
+    "connect_bad_document": {
+      "message": "Das Design ist ungültig: {reason}. Korrigiere das in der Datei, oder bitte deinen Assistenten darum, und füge es erneut ein."
+    },
+    "connect_bad_needs": {
+      "message": "Die Liste dessen, was das Design braucht, ist ungültig: {reason}. Korrigiere sie in der Datei und füge sie erneut ein."
+    },
+    "connect_bad_mapping": {
+      "message": "Die Geräte lassen sich so nicht verbinden: {reason}. Wähle die Geräte im Blatt noch einmal."
     }
   },
   "issues": {

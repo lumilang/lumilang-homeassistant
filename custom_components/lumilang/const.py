@@ -132,8 +132,13 @@ BUSY_AFTER: Final = 0.15
 FAILED_FOR: Final = 1.5
 ANSWER_TIMEOUT: Final = 2.0
 ANSWER_TIMEOUTS: Final = {"lock": 3.0}
+SETPOINT_QUIET: Final = (
+    1.0  # s of quiet that ends a run of setpoint taps: then the newest goes (HA's own card: 1000 ms)
+)
+SETPOINT_MAX: Final = 4.0  # s the first of a run of taps may be held, whatever follows
 LEAD_FOR: Final = 3.5  # after a tap: the longest timeout and a margin
 # Without an up/status topic (no last will yet), a live health publish within
 # this many seconds is what "online" means.
 HEALTH_STALE: Final = 180
 AWAY_AFTER: Final = 3600  # s not online before a repair says so
+SEEN_SAVE_EVERY: Final = 600  # s the store waits to write a panel's last-heard time: it is kept over a restart

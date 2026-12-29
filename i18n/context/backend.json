@@ -125,6 +125,10 @@
     "names": "a list of device names",
     "service": "a Home Assistant action such as lock.unlock (not translated)",
     "buttons": "the names of buttons on a screen, comma separated (not translated)",
-    "settings": "A link to Designs → Settings."
+    "settings": "A link to Designs → Settings.",
+    "kb": "a number of kilobytes",
+    "limit": "a number of kilobytes",
+    "line": "a line number",
+    "col": "a column number"
   }
 }
