@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ## 0.4.5 — 2026-12-29
 
 ### Changed
+- The integration is ready for the Marketplace catalog: its page shows the README's pictures and links, says what goes to the internet, and the manifest names a category and how panels connect (HA-168).
 - What you design is now called a *design*: the sidebar entry and its page are *Designs*, and the strings follow in English and German. *Panel* is the hardware, *screen* its glass. Addresses, automations and the names of your designs stay (HA-165).
 - The *Panels* page is part of *Designs* (HA-162): panels waiting, added, not addable and not heard are under *Panels* there, with the listening time, version and *Diagnostics* at the foot. `/lumilang/panels` opens it.
 - The game on the *Design with AI (MCP)* page is now *Scarf Hare*: a tap jumps a snow hare over stumps, boulders and firs.
