@@ -11,11 +11,11 @@ import os
 from pathlib import Path
 import re
 import time
+from typing import Any
 
 from playwright.sync_api import Page
 import pytest
 
-from .fake_hub import Hub
 from .fixtures import wait_for
 from .test_usability import DESK, PHONE, _home, design, glass  # noqa: F401 - fixtures
 from .test_virtual_panel import chrome, open_page  # noqa: F401 - a fixture
@@ -26,7 +26,14 @@ QUIET_WAIT = 135  # s: QUIET_AFTER_S (120) and the card's clock tick (5)
 
 
 @pytest.fixture(scope="module")
-def hub(ha, glass) -> Iterator[Hub]:  # noqa: F811 - `glass`: the first panel is what loads the integration
+def hub(stack, ha, glass) -> Iterator[Any]:  # noqa: F811 - `glass`: the first panel is what loads the integration
+    if stack.backend != "native":  # the stand-in hub is on the host: a container's 127.0.0.1 is not it
+        pytest.skip("the stand-in hub is reached on the host: run with E2E_BACKEND=native")
+    pytest.importorskip(
+        "aiohttp", reason="the stand-in hub needs aiohttp, which the pinned e2e requirements do not carry"
+    )
+    from .fake_hub import Hub
+
     h = Hub().start()
     ha.ws(type="lumilang/settings/set", cloud_url=h.url)
     try:
