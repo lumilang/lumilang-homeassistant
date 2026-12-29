@@ -271,7 +271,7 @@ export function AiHandoff({ design, panels, onVersions }: { design: HandoffDesig
         {phase !== "version" && dismissed && !kept && <p class="muted" role="status">{t("handoff.dismissed")}</p>}
         {phase !== "editing" && phase !== "version" && phase !== "waiting" && prompt}
         {phase === "waiting" && prompt}
-        {twice && <p class="muted" role="note"><Icon name="information-outline" /> {t("handoff.twice", { name: design.name })}</p>}
+        {twice && <p class="muted" role="note">{t("handoff.twice", { name: design.name })}</p>}
       </>
     );
   }

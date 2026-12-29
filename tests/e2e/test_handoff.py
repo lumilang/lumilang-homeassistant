@@ -19,7 +19,7 @@ import pytest
 from .fake_hub import Hub
 from .fixtures import wait_for
 from .test_usability import DESK, PHONE, _home, design, glass  # noqa: F401 - fixtures
-from .test_virtual_panel import chrome  # noqa: F401 - a fixture
+from .test_virtual_panel import chrome, open_page  # noqa: F401 - a fixture
 
 SHOTS = Path(os.environ["HANDOFF_SHOTS"]) if os.environ.get("HANDOFF_SHOTS") else None
 PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg=="
@@ -122,11 +122,12 @@ def test_a_design_is_handed_to_the_persons_own_ai_and_its_work_shows_live(stack,
     card.get_by_role("button", name="Keep as a screen").click()
     dialog = page.get_by_role("dialog")
     dialog.wait_for()
+    page.wait_for_timeout(800)  # the dialog fades in
     if SHOTS:
         page.screenshot(path=str(SHOTS / "08-keep-review.png"))
-    dialog.get_by_role("button", name=re.compile("^Keep")).last.click()
+    dialog.locator("button.btn", has_text="Keep as a screen").last.click()
     wait_for(lambda: dialog.get_by_text(re.compile("screen file.* saved")).count() or None, "the claim to be applied", 30)
-    dialog.get_by_role("button", name="Close").click()
+    dialog.locator("button.btn.text", has_text="Close").click()
     after = ha.ws(type="lumilang/designs/get", design_id=design_id)
     assert (after["rev"], after["pages"]) == (before["rev"], before["pages"])
     assert "Kept as a screen. Your design is unchanged." in card.inner_text()
@@ -145,4 +146,21 @@ def test_the_page_design_with_ai_starts_with_the_card_and_a_choice_of_design(sta
     shot(page, "10-page-design-with-ai", card_only=False)
     page.set_viewport_size(PHONE)
     shot(page, "11-page-phone", card_only=False)
+    page.context.close()
+
+
+def test_the_card_speaks_german_with_design_panel_and_screen(stack, ha, chrome, hub, glass, design):  # noqa: F811
+    """The assistant of the first test is still connected, so the card shows the prompt at once, as on every later visit."""
+    design_id = design("Abcd de", [{"entity": "light.kitchen"}])
+    ha.ws(type="lumilang/designs/assign", design_id=design_id, panel_ids=[glass.id])
+    panel_name = next(p["name"] for p in ha.ws(type="lumilang/panels/list")["panels"] if p["panel_id"] == glass.id)
+    page = open_page(chrome, stack, f"/lumilang/design/{design_id}", language="de")
+    page.set_viewport_size(DESK)
+    page.locator(".handoff").first.wait_for(timeout=60_000)
+    until_phase(page, "waiting")
+    prompt = page.locator("#df-handoff-prompt").inner_text()
+    assert prompt == f"Bearbeite für mich das LumiLang-Design „Abcd de“ für das Panel „{panel_name}“. Nutze dafür den LumiLang-Konnektor."
+    text = page.locator(".handoff").first.inner_text()
+    assert "Warte auf deine KI. Starte mit diesem Prompt:" in text and "Display" not in text
+    shot(page, "12-german")
     page.context.close()
