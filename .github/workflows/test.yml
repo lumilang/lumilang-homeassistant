@@ -220,6 +220,16 @@ jobs:
       - *restore
       - if: needs.lumilang.result == 'success'
         run: python3 scripts/lib_pin_check.py "$RUNNER_TEMP/lumilang"
+  # A change a person can see comes with its changelog entry, a file in changelog.d (scripts/changelog.py). A pull request only.
+  changelog:
+    if: github.event_name == 'pull_request'
+    runs-on: *runner
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+      - run: python3 scripts/changelog.py check --base "origin/$GITHUB_BASE_REF"
   frontend:
     runs-on: *runner
     timeout-minutes: 5
