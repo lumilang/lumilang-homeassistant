@@ -1,4 +1,4 @@
-"""HA-180: a design over what a panel's queue can hold is refused with a repair, and the panel stays connected."""
+"""HA-190: a design over what a panel's queue can hold is refused with a repair, and the panel stays connected."""
 
 from __future__ import annotations
 

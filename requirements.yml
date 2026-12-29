@@ -1060,21 +1060,21 @@ requirements:
     depends_on: [HA-80]
     text: requirements/HA-167.md
 
-  - id: HA-180
+  - id: HA-190
     title: "A design too large for a panel gives a repair that says so, and the panel stays connected to the local broker"
     status: next
     kind: capability
     projects: [ha]
     depends_on: [HA-107]
-    text: requirements/HA-180.md
+    text: requirements/HA-190.md
 
-  - id: HA-181
+  - id: HA-191
     title: "A screen file with a text, password or PIN field is accepted and sent to the panel"
     status: next
     kind: capability
     projects: [ha]
     depends_on: [HA-5]
-    text: requirements/HA-181.md
+    text: requirements/HA-191.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"

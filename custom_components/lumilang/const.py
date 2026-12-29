@@ -35,7 +35,7 @@ UP_FINGERPRINT: Final = "up/fingerprint"  # the board's fingerprint record v1, r
 DN_OUT: Final = "dn/out"  # dn/out/<name>: one output's command, never retained
 DN_DOC: Final = "dn/lumilang/doc"
 # Bytes of one message the local broker queues for a panel: under its 256 KiB backlog limit, so a design this large is
-# refused with a repair (HA-180) and never reaches a connection that would end on it.
+# refused with a repair (HA-190) and never reaches a connection that would end on it.
 MAX_MESSAGE: Final = 240 * 1024
 DN_STATE: Final = "dn/lumilang/state"
 DN_PATCH: Final = "dn/lumilang/patch"

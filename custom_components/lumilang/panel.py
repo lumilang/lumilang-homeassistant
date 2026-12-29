@@ -1298,7 +1298,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._unsent.pop(leaf, None)  # a newer payload: what failed before is not sent again
         if (
             leaf == DN_DOC and len(payload.encode()) > MAX_MESSAGE
-        ):  # HA-180: no queue holds it, and a retained copy would repeat
+        ):  # HA-190: no queue holds it, and a retained copy would repeat
             _LOGGER.warning(
                 "%s: a design of %s B is over the %s B a panel is sent",
                 self.panel_id,

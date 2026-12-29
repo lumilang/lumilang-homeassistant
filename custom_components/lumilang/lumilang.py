@@ -36,7 +36,7 @@ NODE_TYPES = frozenset(
         "polygon",
         "repeat",
         "shapes",
-        "input",  # a text, password or PIN field (HA-181)
+        "input",  # a text, password or PIN field (HA-191)
     }
 )
 SWIPES = frozenset({"left", "right", "up"})
