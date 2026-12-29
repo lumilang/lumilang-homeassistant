@@ -29,8 +29,8 @@ QUIET_WAIT = 135  # s: QUIET_AFTER_S (120) and the card's clock tick (5)
 def hub(stack, ha, glass) -> Iterator[Any]:  # noqa: F811 - `glass`: the first panel is what loads the integration
     if stack.backend != "native":  # the stand-in hub is on the host: a container's 127.0.0.1 is not it
         pytest.skip(
-            "skipped in CI on purpose: the stand-in hub runs on the host, which a container's 127.0.0.1 is not, and the "
-            "quiet state is waited for in real time (135 s), which the 10-minute e2e job has no room for. "
+            "skipped in CI on purpose: the stand-in hub runs on the host, which a container's 127.0.0.1 is not, "
+            "and the quiet state is waited for in real time (135 s), which the 10-minute e2e job has no room for. "
             "Run it for the head you merge, with E2E_BACKEND=native in a lab (requirements/HA-176.md)"
         )
     pytest.importorskip(
