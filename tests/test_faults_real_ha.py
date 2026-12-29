@@ -50,7 +50,7 @@ def test_a_one_row_reading_and_clock_that_do_not_fit_the_glass_leave_out_what_do
     """At 96 dpi a one-row tile holds 34 px: the big value under a name, and the date under the time, were cut off."""
     from custom_components.lumilang import tiles
 
-    for dpi, reading, clock in ((96, "readout", "clock_time"), (123, "readout", "clock_time"), (125, "reading", "clock"), (165, "reading", "clock")):
+    for dpi, reading, clock in ((96, "readout", "clock_time"), (100, "readout", "clock_time"), (104, "reading", "clock"), (165, "reading", "clock")):
         humidity = tiles.sensor(_build("sensor.humidity", dpi, unit_of_measurement="%"), 1)
         assert humidity.node["type"] == reading, dpi
         assert tiles.clock(_build("", dpi), 1).node["type"] == clock, dpi

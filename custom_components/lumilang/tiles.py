@@ -691,10 +691,11 @@ NAME_TWO_LINES_PX = 52
 LABEL_PX = 14
 GLYPH_EM = 0.62
 # A one-row tile's room inside its padding (spec.ROW_H less twice TILE_PAD; tests/test_faults_real_ha.py holds them equal), and
-# what a name over a big value needs of it: a `label` line, the 0.5 mm, a `title` line. A glass of fewer dots per inch than
-# that fits leaves the big value out (the tile reads as its name over its state), and the clock its date.
+# what a name over a big value (the time over its date) needs of it, measured in the editor's preview: at 96 dpi the 34 px
+# clip the name's top and the date's foot by about 3 px, at 104 dpi (36.9 px) both stand whole. A glass of fewer dots per
+# inch leaves the big value out (the tile reads as its name over its state) and the clock its date.
 ROW_INNER_MM = 9.0
-READING_PX = 44
+READING_PX = 36
 _TRANSPORT = _keys(_key("prev", "skip-back", "prev"), _key("pp", "{pp}", "pp"), _key("next", "skip-forward", "next"))
 _TAP = {"checked": _LIT, "on": {"tap": "tap"}}
 _STOP_MARK = {"type": "box", "width": "3mm", "height": "3mm"}  # the icon font has no stop sign: a square
