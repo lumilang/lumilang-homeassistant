@@ -1,5 +1,7 @@
 # Design screens with your own AI
 
+<!-- @req HA-231 HA-232 -->
+
 [Back to the README](../README.md)
 
 To use your own AI you need an AI provider's integration in Home Assistant and the API key you get from the provider.
@@ -31,6 +33,52 @@ Other providers, read from the source of Home Assistant 2026.12.4 (not run here)
 Gemini** take an API key and add a conversation agent and an AI task by themselves (and speech services); **Ollama**
 takes the address of your Ollama server (and a key, if it has one), and you then use *Add conversation agent* on its
 page to choose a model.
+
+## Choose the model: Opus, low effort, 30,000 output tokens
+
+Out of the box (Home Assistant 2026.12.4) the Anthropic integration uses *Claude Haiku 5.5*, effort *low* and at most
+3,000 output tokens, and with *Recommended model settings* on you cannot change any of them. A design is long: in our
+45 test runs (Claude Code, no HA) a design used 856 to 19,984 output tokens including thinking, median 4,038, and 29 of
+the 45 used more than 3,000. The limit counts thinking too. At the limit Home Assistant stops with "Claude reached the
+output token limit before completing the response." and the design is lost. To use Opus with low effort and room for
+30,000 output tokens:
+
+1. *Settings → Devices & services → Anthropic*. Beside *Claude conversation* open the cogwheel and choose *Reconfigure*.
+   (*Create it with AI* in the editor asks this agent. Do the same for *Claude AI Task* if you want AI-drawn dashboard
+   cards to use it too.)
+2. Switch **Recommended model settings** off. Under **Model** pick **Claude Opus 5.5** (a newer Opus in the list works
+   the same; the field also takes a model name you type). Submit.
+3. On the next page, *Model-specific options*, set **Maximum tokens to return in response** to `30000`. Leave *Thinking
+   type* on *Adaptive*. Set **Effort** to **Low**. Submit.
+
+If you see the limit message, raise the number; the model's own ceiling is the top of that field. Steps read from the
+source of Home Assistant 2026.12.4 (`anthropic/const.py`, `config_flow.py`, `entity.py`), not clicked through in a real
+Home Assistant with a key; the labels are Home Assistant's English ones.
+
+## What a design costs
+
+With an API key the provider bills every request. Anthropic's list prices (platform.claude.com/docs/en/about-claude/pricing,
+read 2026-12-29), per million tokens, input / output: Haiku 5.5 $0.10 / $0.50, Sonnet 5.5 $2 / $10, Opus 5.5 $4 / $20.
+One request through Home Assistant, by our measured tokens (input 13,072, 9,617 and 9,617; output 8,021, 2,784 and an
+assumed 3,000 for Opus at low effort; the measured ones came through Claude Code and so include its ~3,300 tokens of
+system text):
+
+| Model | one design with an API key | designs a month before Claude Pro ($20) is cheaper |
+|---|---|---|
+| Haiku 5.5 | about $0.005 | about 3,800 |
+| Sonnet 5.5 | about $0.047 | about 425 |
+| Opus 5.5, low effort | about $0.10 | about 200 |
+
+Through a Claude plan and LumiLang's MCP server (*Connect your AI to Home Assistant* on lumilang.ai) nothing is billed
+per design: the plan's fee covers it, within its usage limits (Anthropic publishes no token counts for them). The
+assistant works in several steps (guide, check, render, fix), so the same design is worth more in API prices there:
+three real Opus 5.5 designs at low effort in Claude Code against the public LumiLang MCP server cost $0.35, $0.22 and
+$0.23 at list prices (mean $0.27; 121,070 to 228,615 tokens read or written as input, 3,101 to 4,486 output; Sonnet 5.5 one
+design $0.19, Haiku 5.5 $0.016). So a plan is **not** cheaper than an API key for a light or regular user: 5 designs a
+month cost about $0.50 with Opus and a key, and the plan costs $20. It is free to you if you pay for the plan anyway, and
+it is the cheaper way once you make more than about 200 Opus designs a month (Pro). For a plan to be worth 20 times its fee
+in API prices you need about 1,500 such Opus designs a month on Pro ($400), about 7,500 on Max ($2,000); whether the usage
+limits allow that is not published, so we do not promise it. Prices change; check the page.
 
 Then ask, e.g. "make the kitchen panel a screen with the four lights" or "show my energy flow on the living room
 panel". Your key stays in that integration; LumiLang stores none.

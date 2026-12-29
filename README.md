@@ -120,7 +120,7 @@ A tap on a panel acts at once: there is no list of allowed devices. What opens t
 | See what each kind of device does on a tile | [docs/tiles.md](docs/tiles.md) |
 | Make your own screens and themes | [docs/designs.md](docs/designs.md) |
 | Send screens and alerts from automations | [docs/automations.md](docs/automations.md) |
-| Let your own AI design a screen | [docs/ai.md](docs/ai.md) |
+| Let your own AI design a screen | [docs/ai.md](docs/ai.md) ([Deutsch](docs/ai.de.md)) |
 | Link a LumiLang account | [docs/account.md](docs/account.md) |
 | Build a panel of your own: topics and virtual panels | [docs/protocol.md](docs/protocol.md), [docs/api.md](docs/api.md) |
 | Work on the integration and run its tests | [docs/development.md](docs/development.md) |
