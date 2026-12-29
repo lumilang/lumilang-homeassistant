@@ -130,7 +130,7 @@ Notes over the glass, once it draws:
 - *This panel's software doesn't say whether it is light or dark*: the colours may differ from the panel's.
 
 The view wears the light or dark the panel says it wears (`up/lumilang/theme`), whatever look sends it, also after a
-pick in the panel's settings; while it is open it asks the panel every 30 s (HA-173).
+pick in the panel's settings; while it is open it asks the panel every 30 s (HA-230).
 
 ## 7. Edit a screen
 

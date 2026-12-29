@@ -330,7 +330,7 @@ def mirror_status(panel: Any, source: str = "broker") -> dict[str, Any]:
 
 @websocket_api.websocket_command({vol.Required("type"): WS_MIRROR, vol.Required("panel_id"): PANEL_ID})
 @websocket_api.async_response
-# @req HA-173
+# @req HA-230
 async def ws_mirror(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Watch a configured panel's `dn/` messages, glass or virtual, with `{status}` events; publishes nothing.
 

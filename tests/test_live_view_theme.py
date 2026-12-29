@@ -1,4 +1,4 @@
-"""The live view draws the theme the panel wears, whatever look sends it (HA-173).
+"""The live view draws the theme the panel wears, whatever look sends it (HA-230).
 
 The view's renderer is the panel's own software: it starts dark and takes a `dn/lumilang/theme` as the glass does. A
 panel in its own look is sent no theme, a person can pick Light or Dark on the glass (UI-194), and a pair follows the
