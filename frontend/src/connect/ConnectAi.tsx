@@ -14,6 +14,7 @@ import { PublishSheet } from "../store/PublishSheet";
 import { DocEditor } from "./DocEditor";
 import { countsText, Picture, TryNotes, useShowOnPanel, useTryNotes } from "../editor/AssistHistory";
 import { Glass } from "../editor/Glass";
+import { AiHandoffPick } from "../editor/AiHandoff";
 import { LinkPanel, McpAddress, type Choice, type MadeLink } from "../editor/LinkSheet";
 import { PanelPreview, type LocalSession } from "../editor/PanelPreview";
 import { isPaper, mmScale, naturalScale, paperLook } from "../editor/paper";
@@ -177,11 +178,13 @@ export function ConnectAi() {
   }, [entries]);
   // The prompt names a screen this home has, so that it can be pasted as it is.
   const [mine, setMine] = useState<string | null>(null);
+  const [hasDesign, setHasDesign] = useState(false);
   useEffect(() => {
     let on = true;
     Promise.all([api.listDesigns?.().catch(() => []), api.listScreens?.().catch(() => [])]).then(([designs, files]) => {
       const name = designs?.[0]?.name ?? (files?.[0] && screenName(files[0].file));
       if (on && name) setMine(name);
+      if (on) setHasDesign(!!designs?.length);
     });
     return () => { on = false; };
   }, [api]);
@@ -226,6 +229,7 @@ export function ConnectAi() {
   if (waiting) {
     return (
       <div class="pad cai">
+        <AiHandoffPick />
         {status && <div class="card cai-address"><McpAddress address={status.address} /></div>}
         <div class="cai-wait">
           <section class="cai-steps">
@@ -234,7 +238,7 @@ export function ConnectAi() {
             <ol class="cai-how">{(["account", "address", "ask"] as const).map((k) => <li>{t(`cai.how.${k}`)}</li>)}</ol>
             <h2 class="cai-h">{t("cai.can")}</h2>
             <ul class="cai-how">{(["design", "home", "show", "keep"] as const).map((k) => <li>{t(`cai.can.${k}`)}</li>)}</ul>
-            {path}
+            {hasDesign ? null : path /* the card at the head has the same path */}
           </section>
           <section class="cai-emu" ref={emu} aria-label={t("cai.emulator")}>
             {glass(game, waitBoard)}
@@ -261,6 +265,7 @@ export function ConnectAi() {
   };
   return (
     <div class="pad cai">
+      <AiHandoffPick />
       {asked && (
         <div class="alert cai-asked" role="alert">
           <Icon name="content-save-outline" />

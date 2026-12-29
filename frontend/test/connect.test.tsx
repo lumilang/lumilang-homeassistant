@@ -155,10 +155,10 @@ describe("Connect your own AI", () => {
     expect(api.linkCreate.mock.calls[0].slice(1, 3)).toEqual([{ ...usual, safety: [] }, "locks: 0"]);
   });
 
-  it("names one of this home's screens in the prompt, so it can be pasted as it is (HA-148)", async () => {
+  it("names one of this home's designs in the card's prompt, so it can be pasted as it is (HA-148, HA-176)", async () => {
     const shown = status({ signed_in: { entry_id: "e", name: "Ada", state: "signed_in" }, assistants: [link({ kind: "account", name: "Claude", first_seen: 1 })] });
     mount(shown, FALLBACK_BOARDS, { listDesigns: vi.fn(async () => [{ id: "d", name: "abc" }]), listScreens: vi.fn(async () => []) });
-    expect(await screen.findByText("Please edit screen “abc” for me.")).toBeTruthy();
+    expect(await screen.findByText("Edit the LumiLang design “abc” for me. Use the LumiLang connector.")).toBeTruthy();
   });
 
   it("shows an assistant's save request, opens the review, and takes a no (HA-149)", async () => {

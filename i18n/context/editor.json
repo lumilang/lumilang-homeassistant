@@ -55,7 +55,8 @@
     "connect.attr.": "Which number of a device a value on the screen reads: a short noun.",
     "size.": "The dialog that changes a display's screen size and type.",
     "settings.": "The Designs page's Settings: what every panel of the home shares.",
-    "page.": "A panel's own page in Designs: live view and its settings."
+    "page.": "A panel's own page in Designs: live view and its settings.",
+    "handoff.": "The card that hands a design to the person's own AI: the prompt to paste, what Home Assistant can see of the AI (connected, looking at the home, editing, a new version, nothing heard), and what keeping a version does. Never claims the AI is finished or thinking."
   },
   "keys": {
     "adopt.port.no_room": "Group heading in a device list for devices that are in no room.",
@@ -180,7 +181,9 @@
     "inspector.room": "The editor's choice of the display's own room: new devices for the display are taken from it. It is not the panel's room.",
     "panel.shows_room_named": "A panel's status line when it shows its own room's devices; {room} is the panel's room.",
     "panel.pick_devices_hint_named": "Under the entry that makes a new display for a panel; {room} is the panel's room.",
-    "panels.add_fine_named": "Under the fields that add a panel, once a room is picked; {room} is the panel's room."
+    "panels.add_fine_named": "Under the fields that add a panel, once a room is picked; {room} is the panel's room.",
+    "path.waiting_below": "Like path.waiting, for a page where the address is shown under the sentence, not above it.",
+    "path.waiting_open_below": "Like path.waiting_open, with the address under the sentence."
   },
   "placeholders": {
     "field": "a property name of the screen's format (text, id, alt), untranslated",

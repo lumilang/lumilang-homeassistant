@@ -411,8 +411,8 @@ export interface LinkPreview {
 export interface AssistEntry {
   /** The assistant asks the person to save this version (HA-149); `name`: under which screen name. */
   save_request?: { name: string | null; at: string };
-  /** The screen of this home it is an edit of. */
-  screen?: { name: string };
+  /** The screen of this home it is an edit of; `id` and `rev` (a design's) tell which design and from which revision. */
+  screen?: { name: string; kind?: "design" | "file"; id?: string; rev?: number };
   id: string;
   time: string;
   link: string;
@@ -505,6 +505,12 @@ export interface Assistant {
   ops: number;
   missed: number;
   pad_gone: boolean;
+  /** It reads everything and nothing is picked: the only connection `screens.read` answers (HA-146). false: connect again. */
+  all?: boolean;
+  /** The screen its last `screens.read` named, and the number of its calls (`ops`) at that moment: which design it is
+   * editing, and that the call was this one's (HA-176). */
+  editing?: { name: string; kind: "design" | "file"; id: string; rev?: number } | null;
+  editing_op?: number | null;
 }
 
 /** A connection that reads nothing: one being ended until the cloud confirms it, or one the cloud lists and Home
@@ -830,6 +836,9 @@ export interface Api {
   accountSignIn?(flowId?: string, cancel?: boolean): Promise<SignIn>;
   /** Connect an assistant (HA-80); absent: the integration predates it. */
   linkStatus?(): Promise<LinkStatus>;
+  /** `linkStatus`'s answer now and after every change of it (an assistant's call, a connection made, taken or ended),
+   * by push (HA-176); absent: the integration predates it and the card reads `linkStatus` once. */
+  subscribeLink?(cb: (status: LinkStatus) => void): Promise<() => void>;
   linkPreview?(designId: string | null, consent?: Partial<LinkConsent>): Promise<LinkPreview>;
   /** Connect one assistant. A trial link's `url` carries its secret and this answer is the only time it is shown; an
    * account assistant's `url` is the shared MCP server address, and `expires_at` the end of its wait for the assistant.

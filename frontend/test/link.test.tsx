@@ -4,7 +4,7 @@ import type { Assistant, LinkPreview, LinkStatus } from "../src/api/types";
 import { App } from "../src/context";
 import { AiSheet } from "../src/editor/AiSheet";
 import { formatTime } from "../src/hass";
-import { LinkPanel, LinkSheet } from "../src/editor/LinkSheet";
+import { LinkPanel } from "../src/editor/LinkSheet";
 import { SIGN_IN_POLL_MS } from "../src/editor/SignIn";
 import { translator } from "../src/i18n";
 
@@ -41,7 +41,7 @@ function mount(s: LinkStatus, extra: Record<string, unknown> = {}, lang = "en", 
     ...extra,
   };
   const ctx: any = { api, t: translator(lang as "en"), toast: vi.fn() };
-  render(<App.Provider value={ctx}>{page ? <LinkPanel designId={null} howTo={false} compact /> : <LinkSheet designId="d1" onClose={() => {}} onHistory={() => {}} />}</App.Provider>);
+  render(<App.Provider value={ctx}>{page ? <LinkPanel designId={null} howTo={false} compact /> : <LinkPanel designId="d1" />}</App.Provider>);
   return api;
 }
 
@@ -68,7 +68,7 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     await screen.findByText(/Light \(3\)/);
     expect((screen.getByText("Connect my assistant").closest("button") as HTMLButtonElement).disabled).toBe(false);
     // Before it is pressed the page says what happens: ten minutes, the same account, the first one.
-    expect(screen.getByText(/It reads your home and your screens\. It never controls anything/)).toBeTruthy();
+    expect(screen.getByText(/Your AI reads your home and your designs. It never controls anything/)).toBeTruthy();
     expect(screen.getByText(/your assistant has 10 minutes to sign in with the same account/)).toBeTruthy();
     fireEvent.click(screen.getByText("Connect my assistant"));
     // Nothing is picked for a connection through the account: it reads everything and controls nothing (HA-146).
@@ -93,13 +93,17 @@ describe("One MCP server address, two ways in (HA-80)", () => {
     await waitFor(() => expect(api.linkCreate).toHaveBeenCalledWith(null, PREVIEW.consent, "abc", { kind: "account" }));
   });
 
-  it("hands a design over by trial link only, and says so where Connect would be", async () => {
-    mount(status({ signed_in: SIGNED_IN, account_state: "signed_in" }));
-    await screen.findByText(/This design is handed over with a trial link/);
-    expect(screen.queryByText("Connect my assistant")).toBeNull();
-    expect(screen.getByText("Try it without an account").closest("details")!.open).toBe(true);
-    fireEvent.click(screen.getByLabelText("Start with an empty page"));
-    expect(await screen.findByText("Connect my assistant")).toBeTruthy();
+  it("connects through the account with a design open, without sending the design, and says it is sent only by a trial link (HA-105, HA-176)", async () => {
+    const api = mount(status({ signed_in: SIGNED_IN, account_state: "signed_in" }));
+    const connect = await screen.findByText("Connect my assistant");
+    // The design's words sit inside the trial section: they are about the trial route alone.
+    const trial = screen.getByText("Try it without an account").closest("details")!;
+    expect(trial.contains(screen.getByLabelText("Edit this design with an assistant"))).toBe(true);
+    expect(trial.contains(screen.getByText(/This design is sent to the assistant service/))).toBe(true);
+    await screen.findByText(/Light \(3\)/);
+    fireEvent.click(connect);
+    await waitFor(() => expect(api.linkCreate).toHaveBeenCalled());
+    expect(api.linkCreate.mock.calls[0][0]).toBeNull(); // the account route carries no design
   });
 
   it("offers no Connect for a sign-in that ended or is not confirmed, and says which", async () => {

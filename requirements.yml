@@ -1081,6 +1081,14 @@ requirements:
     projects: [ha]
     text: requirements/HA-172.md
 
+  - id: HA-176
+    title: "A person hands a design to their own AI with a prompt to paste, sees what Home Assistant can tell of it, and sees its versions arrive"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-80, HA-105, HA-148]
+    text: requirements/HA-176.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next

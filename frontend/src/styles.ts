@@ -609,6 +609,25 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .cai-clients p { margin: 0; line-height: 1.5; }
 .cai-prompt { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--df-radius); background: var(--df-hover); border-left: 3px solid var(--primary-color); }
 .cai-prompt q { flex: 1 1 260px; font-style: italic; line-height: 1.45; }
+.handoff { padding: 12px 14px; display: grid; gap: 8px; margin: 10px 0; }
+.handoff p { margin: 0; line-height: 1.45; }
+.handoff-head { display: flex; align-items: center; gap: 8px; }
+.handoff-head h3 { margin: 0; font-size: 16px; font-weight: 500; }
+.handoff-prompt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: var(--df-radius); background: var(--df-hover); border-left: 3px solid var(--primary-color); }
+.handoff-prompt q { flex: 1 1 240px; line-height: 1.45; }
+.handoff-state { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.handoff-state .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--disabled-text-color); flex: none; }
+.handoff-state.editing .dot, .handoff-state.version .dot, .handoff-state.home .dot { background: var(--success-color); }
+.handoff-state.quiet .dot { background: var(--warning-color); }
+.handoff-version { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.handoff-pic { flex: 0 0 140px; }
+.handoff-pic .assist-pic { max-width: 140px; border-radius: 6px; }
+.handoff .acts { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.handoff-consent { font-size: 12px; }
+.handoff ul.plain { margin: 4px 0; padding: 0; }
+.handoff ul.plain li { margin: 6px 0; }
+.handoff-details > summary { cursor: pointer; color: var(--primary-color); font-size: 13px; }
+.handoff-pick { display: grid; gap: 8px; }
 .cai-emu { display: grid; justify-items: center; gap: 10px; position: sticky; top: 16px; min-width: 0; }
 .cai-split .cai-emu { justify-items: stretch; position: static; }
 .cai-glass { justify-self: center; }

@@ -131,6 +131,11 @@ async def test_an_edit_shows_the_homes_values_and_waits_for_the_persons_yes(
     await hass.data[DESIGNS].async_update(design["id"], {**kept, "name": kept["name"], "title": "New"}, kept["rev"])
     again = await read(cloud, link, name="living room")
     assert again["problem"] == "screen_ambiguous" and [s["kind"] for s in again["screens"]] == ["file", "design"]
+    # @req HA-176 Planted: the ids left out of the answer. Watched: two rows of one name and nothing to tell them by;
+    # the prompt of the card that hands a design over carries the id, which the assistant can read by.
+    by_id = {s["kind"]: s["id"] for s in again["screens"]}
+    assert by_id["design"] == design["id"] and by_id["file"].startswith("living-room")
+    assert (await read(cloud, link, name=design["id"]))["kind"] == "design"
 
 
 async def test_a_kept_screen_is_edited_in_place(ws, hass, cloud, home):

@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - The game on the *Design with AI (MCP)* page is now *Scarf Hare*: a tap jumps a snow hare over stumps, boulders and firs.
 
 ### Added
+- *Edit with your own AI* (HA-176): under the design in the editor and at the head of *Design with AI (MCP)*, a card gives you the sentence to paste into your AI ("Edit the LumiLang design “abcd” for panel “Kitchen” for me"), with a Copy button, then says what Home Assistant can see of it: waiting, looking at your home, editing your design, a new version arrived, nothing heard. The AI's versions appear without reloading. *Keep as a screen* puts a screen next to the design and leaves the design as it is. The dialog *Connect an assistant* is gone; the trial link and what is shared are behind *Details* on the card. Connecting through your account no longer needs the design closed.
 - *Designs* has *Design with AI (MCP)* at the top; its page says how to connect your assistant and what it can then do (HA-167).
 - *Designs* shows your LumiLang account at the top, beside the actions: connect it with one press, or see who is signed in and unlink (HA-163). *Store* sits in the page header, beside *Settings*.
 - The store has *Preview on*, to draw every design on one board (HA-164).

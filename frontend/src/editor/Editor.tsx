@@ -20,7 +20,7 @@ import { MenuButton } from "../ui/MenuButton";
 import { useSubscription } from "../util";
 import { AiSheet, withDraft } from "./AiSheet";
 import { AssistHistory } from "./AssistHistory";
-import { LinkSheet } from "./LinkSheet";
+import { AiHandoff } from "./AiHandoff";
 import { Canvas, type CanvasApi, type DropTarget } from "./Canvas";
 import { CompareSheet } from "./CompareSheet";
 import { SizeDialog } from "./SizeDialog";
@@ -163,7 +163,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   // The person's own themes (themes/subscribe), and Themes open over the editor.
   const [themes, setThemes, themesRef] = useLive<CustomTheme[]>([]);
   const [studio, setStudio] = useState(false);
-  const [link, setLink] = useState(false);
+  const handoff = useRef<HTMLDivElement>(null);
   const [assist, setAssist] = useState(false);
   const [ai, setAi] = useState(() => { try { const on = sessionStorage.getItem(aiKey(designId)) === "1"; sessionStorage.removeItem(aiKey(designId)); return on; } catch { return false; } });
   // The edge of the glass a drag is held at (HA-60): after a moment there, the page turns under the tile.
@@ -989,6 +989,16 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   };
   keys.current = { undo, redo, save: () => dirty && doSave() };
   const panelNames = panels.filter((p) => design.panels.includes(p.panel_id)).map((p) => p.name);
+  // Handing the design to the person's own AI: the card is under the glass; the menu and the Ask AI sheet lead to it.
+  const showOwnAi = () => {
+    if (mode !== "edit") setModeState("edit");
+    if (narrow) setMtab("screen");
+    setTimeout(() => {
+      const card = handoff.current;
+      card?.scrollIntoView?.({ block: "nearest" });
+      (card?.querySelector("button, summary") as HTMLElement | null)?.focus();
+    }, 0);
+  };
   // A save deploys whatever its warnings (HA-13): the button counts them, and its tooltip lists them.
   const saveLabel = panelNames.length === 1 ? t("save.updates_one", { panel: panelNames[0] }) : panelNames.length > 1 ? t("save.updates_n", { n: panelNames.length }) : t("save.save");
   const selTile = sel != null ? flat[sel] : undefined;
@@ -1054,7 +1064,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           ...(haLook ? [{ label: glassLabel, icon: light ? "weather-night" : "white-balance-sunny", run: () => setGlass(light ? "dark" : "light") }] : []),
           ...(api.history ? [{ label: t("history.open"), icon: "history", run: () => setHistory(true) }] : []),
           { label: t("theme.title"), icon: "palette", run: () => setStudio(true) },
-          ...(api.linkStatus ? [{ label: t("link.title"), icon: "account", run: () => setLink(true) }] : []),
+          ...(api.linkStatus ? [{ label: t("handoff.title"), icon: "account", run: () => showOwnAi() }] : []),
           { label: t("home.install"), icon: "usb", run: () => setInstall(true) },
         ]} />
       </div>
@@ -1123,6 +1133,11 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           {narrow && selTile && mode === "edit" && (
             <div style={{ textAlign: "center", paddingBottom: 6 }}>
               <button class="btn out" onClick={() => setMtab("tile")}><Icon name="pencil" />{t("editor.edit_tile", { name: nameOf(selTile) })}</button>
+            </div>
+          )}
+          {mode === "edit" && api.linkStatus && (
+            <div class="handoff-slot" ref={handoff}>
+              <AiHandoff design={{ id: design.id, name: design.name, rev: design.rev ?? null }} panels={panelNames} onVersions={() => setAssist(true)} />
             </div>
           )}
           <div class="under">
@@ -1302,9 +1317,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         <ThemeStudio design={design} board={board} page={want} themes={themes} panels={panels} openId={idOf(design.theme)} onClose={() => setStudio(false)}
           onUse={(id, name) => { edit((d) => ops.patchDesign(d, { theme: lookOf(id) })); toast(t("theme.used", { name })); setStudio(false); }} />
       )}
-      {link && <LinkSheet designId={designId} onClose={() => setLink(false)} onHistory={() => { setLink(false); setAssist(true); }} />}
       {assist && <AssistHistory board={board} panels={panels} onClose={() => setAssist(false)} />}
-      {ai && <AiSheet name={design.name} board={board} filled={design.pages.some((p) => p.tiles.length)} onLink={api.linkStatus ? () => { setAi(false); setLink(true); } : undefined} onClose={() => setAi(false)} onDraft={(drafted, replace) => {
+      {ai && <AiSheet name={design.name} board={board} filled={design.pages.some((p) => p.tiles.length)} onLink={api.linkStatus ? () => { setAi(false); showOwnAi(); } : undefined} onClose={() => setAi(false)} onDraft={(drafted, replace) => {
         // Added pages are shown at once: the first of them.
         const added = !replace && design.pages.some((p) => p.tiles.length);
         const said = t(added ? "ai.added" : "ai.drafted");
