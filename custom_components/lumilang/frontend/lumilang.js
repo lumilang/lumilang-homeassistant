@@ -296,7 +296,7 @@ class Screen extends HTMLElement {
             .intro .acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
             .intro .alert { margin-top: 16px; }
             /* The page's own controls sit in a strip above the glass, never over it (R-ha-defects): on a phone the menu button
-             * lay over the picture's top right corner and covered a control there. The strip is there only while it holds one. */
+             * lay over the picture's top right corner and covered a control there. The strip is there only while it holds one. @req HA-203 */
             .tools { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; min-height: 44px; padding: 2px 8px; }
             .tools:not(:has(> :not([hidden]))) { display: none; }
             .kebab { margin-left: auto; background: rgba(0,0,0,.45); color: #fff; opacity: .6; transition: opacity .2s; }

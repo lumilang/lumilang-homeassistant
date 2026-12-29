@@ -1153,6 +1153,14 @@ requirements:
     depends_on: [HA-145]
     text: requirements/HA-202.md
 
+  - id: HA-203
+    title: "No button of the browser panel's page lies over its glass, so every control of the glass can be tapped"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-155]
+    text: requirements/HA-203.md
+
   - id: HA-210
     title: "\"Ask AI\" gives a design from a freshly added AI integration, with no setting in the assistant"
     status: done
@@ -1176,14 +1184,6 @@ requirements:
     projects: [ha]
     depends_on: [HA-172]
     text: requirements/HA-231.md
-
-  - id: HA-203
-    title: "No button of the browser panel's page lies over its glass, so every control of the glass can be tapped"
-    status: done
-    kind: capability
-    projects: [ha]
-    depends_on: [HA-155]
-    text: requirements/HA-203.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
