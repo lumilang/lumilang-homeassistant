@@ -52,7 +52,7 @@ const cardThumb = () => ((globalThis.innerWidth || 1024) < 600 ? thumbBox() : 24
 const lightGlass = (d: Design, board: ReturnType<typeof boardById>): boolean => d.theme === "ha_light" || isPaper(board);
 
 /** The Designs page. `toPanels`: opened as /panels (a repair's link, a bookmark), so it starts at the Panels section. */
-export function Home({ toPanels, onAtPanels }: { toPanels?: boolean; onAtPanels?: () => void } = {}) {
+export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; onAtPanels?: () => void; onUpdates?: (count: number) => void } = {}) {
   const { api, t, navigate, toast, hass, boards } = useApp();
   const info = useDrawInfo(api);
   const [designs, setDesigns] = useState<Design[] | null>(null);
@@ -64,7 +64,6 @@ export function Home({ toPanels, onAtPanels }: { toPanels?: boolean; onAtPanels?
   const remove = useRemovePanel();
   const [adding, setAdding] = useState<FoundPanel | null>(null);
   // Pinned store screens with a newer version: a row each with its chip, and a count on the Store button (HA-76).
-  const [updates, setUpdates] = useState(0);
   const [error, setError] = useState<string | null>(null);
   // The setup (HA-48): the board picker, then its own steps; what the board step answered, kept for Back.
   const [picker, setPicker] = useState<Partial<Start> | null>(null);
@@ -142,12 +141,19 @@ export function Home({ toPanels, onAtPanels }: { toPanels?: boolean; onAtPanels?
           <a class="btn text" href={`?panel=${encodeURIComponent(remembered)}`}>{t("home.remembered_open")}</a>
         </div>
       )}
-      {api.linkStatus && (
-        <div class="ai-top">
-          <button class="btn big" onClick={() => navigate("/ai")} title={t("cai.card")}><Icon name="robot-outline" />{t("cai.page")}</button>
+      {/* One row of actions, the account's note beside them where there is room (HA-163, HA-167). The store is in the
+          page's header, beside Settings. */}
+      <div class="topwrap">
+        <div class="topbar">
+          <AccountCard />
+          <div class="topacts">
+            {api.linkStatus && <button class="btn out" onClick={() => navigate("/ai")} title={t("cai.card")}><Icon name="robot-outline" />{t("cai.page")}</button>}
+            {!firstRun && api.importDesign && <button class="btn out" onClick={() => setImporting(true)}><Icon name="upload" />{t("design.import")}</button>}
+            {!firstRun && api.connectCheck && <button class="btn out" onClick={() => setConnecting(null)}><Icon name="link-variant" />{t("connect.paste_open")}</button>}
+            {!firstRun && <button class="btn" onClick={() => setPicker({})}><Icon name="plus" />{t("home.new")}</button>}
+          </div>
         </div>
-      )}
-      <AccountCard />
+      </div>
       {firstRun ? (
         <div class="card hero">
           <div>
@@ -156,22 +162,14 @@ export function Home({ toPanels, onAtPanels }: { toPanels?: boolean; onAtPanels?
             <div class="acts">
               <button class="btn big" onClick={() => setPicker({})}><Icon name="view-grid-plus" />{t("home.empty.design")}</button>
               <button class="btn out big" onClick={() => setInstall(true)}><Icon name="usb" />{t("home.empty.have")}</button>
-              {api.storeList && <button class="btn out big" onClick={() => navigate("/store")} title={t("home.store.title")}><Icon name="cart-outline" />{t("home.store")}</button>}
             </div>
           </div>
           <HeroArt />
         </div>
       ) : (
         <>
-          {/* Add a display sits in the section's header, as HA's lists put theirs: the cards are only displays. */}
-          <div class="row sect-head">
-            <h2 class="sect grow" style={{ margin: 0 }}>{t("home.displays")}</h2>
-            {api.storeList && <button class="btn text" onClick={() => navigate("/store")} title={t("home.store.title")}><Icon name="cart-outline" />{t("home.store")}{updates > 0 && <span class="chip info">{updates}</span>}</button>}
-            {api.importDesign && <button class="btn text" onClick={() => setImporting(true)}><Icon name="upload" />{t("design.import")}</button>}
-            {api.connectCheck && <button class="btn text" onClick={() => setConnecting(null)}><Icon name="link-variant" />{t("connect.paste_open")}</button>}
-            <button class="btn" onClick={() => setPicker({})}><Icon name="plus" />{t("home.new")}</button>
-          </div>
-          <HomeUpdates panels={panels} onCount={setUpdates} />
+          <h2 class="sect">{t("home.displays")}</h2>
+          <HomeUpdates panels={panels} onCount={onUpdates} />
           <div class="grid-d">
             {designs.map((d) => (
               <DesignCard design={d} info={info} panels={panels} onInstall={() => setInstall(true)} onShowOn={panels.length ? () => setShowOn(d) : undefined} onDelete={() => setDel(d)}

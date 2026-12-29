@@ -11,7 +11,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ### Added
 - *Designs* has *Design with AI (MCP)* at the top; its page says how to connect your assistant and what it can then do (HA-167).
-- *Designs* shows your LumiLang account at the top: connect it with one press, or see who is signed in and unlink (HA-163).
+- *Designs* shows your LumiLang account at the top, beside the actions: connect it with one press, or see who is signed in and unlink (HA-163). *Store* sits in the page header, beside *Settings*.
 - The store has *Preview on*, to draw every design on one board (HA-164).
 - Glass shows far fainter rings around its glows: a panel that draws fills gets soft, dithered light instead of small images scaled up (HA-159).
 

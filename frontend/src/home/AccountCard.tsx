@@ -1,11 +1,10 @@
-/* The LumiLang account at the top of Designs (HA-42): an invitation to connect while none is linked, who is signed in
+/* The LumiLang account beside the actions at the top of Designs (HA-42): an invitation to connect while none is linked, who is signed in
  * once one is, with Unlink, and a new sign-in when it has lapsed. An integration without the command shows nothing.
  * @req HA-42 HA-163 */
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Account } from "../api/types";
 import { useApp } from "../context";
 import { SignInButton } from "../editor/SignIn";
-import { Icon } from "../ui/Icon";
 
 /** ms before an account the service has not confirmed yet is asked again, this many times. */
 export const ASK_AGAIN_MS = 3000, ASK_AGAIN = 3;
@@ -37,28 +36,18 @@ export function AccountCard() {
   const name = account?.name ?? "?";
   if (!account) {
     return (
-      <section class="card account invite" aria-label={t("account.title")}>
-        <span class="pico"><Icon name="account" /></span>
-        <span class="pmeta">
-          <b>{t("account.title")}</b>
-          <span class="muted">{t("account.why")}</span>
-        </span>
+      <section class="account" aria-label={t("account.title")}>
+        <span>{t("account.why")}</span>
         {api.accountSignIn && <SignInButton label={t("account.connect")} onDone={signedIn} />}
       </section>
     );
   }
   const lapsed = account.state === "signed_out";
   return (
-    <section class={`card account${lapsed ? " lapsed" : ""}`} aria-label={t("account.title")}>
-      <span class="pico"><Icon name={lapsed ? "alert-circle-outline" : "account"} /></span>
-      <span class="pmeta">
-        <b>{t("account.title")}</b>
-        <span class="muted" role="status">{lapsed ? t("account.lapsed") : account.state === "unreachable" ? t("account.unreachable", { name }) : t("panels.signed_in", { name })}</span>
-      </span>
-      <span class="pacts">
-        {lapsed && api.accountSignIn && <SignInButton label={t("link.sign_in_again")} onDone={signedIn} />}
-        {api.unlinkAccount && <button class="btn text" onClick={unlink}>{t("panels.unlink")}</button>}
-      </span>
+    <section class="account" aria-label={t("account.title")}>
+      <span role="status">{lapsed ? t("account.lapsed") : account.state === "unreachable" ? t("account.unreachable", { name }) : t("panels.signed_in", { name })}</span>
+      {lapsed && api.accountSignIn && <SignInButton label={t("link.sign_in_again")} onDone={signedIn} />}
+      {api.unlinkAccount && <button class="btn text" onClick={unlink}>{t("panels.unlink")}</button>}
     </section>
   );
 }

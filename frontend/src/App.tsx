@@ -33,6 +33,8 @@ export interface AppProps {
 export function DisplaysApp(p: AppProps) {
   const t = useMemo(() => translator(p.hass.locale?.language ?? p.hass.language), [p.hass.locale?.language, p.hass.language]);
   const [boards, setBoards] = useState<Board[]>(FALLBACK_BOARDS);
+  // How many store designs have an update: the home counts them, the header's Store button says it.
+  const [updates, setUpdates] = useState(0);
   const [toastMsg, setToast] = useState<{ message: string; action?: { label: string; run: () => void } } | null>(null);
   const [ask, setAsk] = useState<(Confirm & { done: (ok: boolean) => void }) | null>(null);
   useThemeUpkeep(p.api);
@@ -108,9 +110,14 @@ export function DisplaysApp(p: AppProps) {
               <MenuButton onMenu={p.onMenu} />
               {(panelId || diagPage || aiPage || storePage || settingsPage) && <button class="icb" aria-label={diagPage ? t("home.panels") : t("home.back")} title={diagPage ? t("home.panels") : t("home.back")} onClick={() => ctx.navigate(diagPage ? "/panels" : "")}><Icon name="arrow-left" /></button>}
               <h1 class={aiPage ? "wrap" : undefined}>{storePage ? t("store.page.title") : aiPage ? t("cai.page") : diagPage ? t("diag.title") : settingsPage ? t("settings.title") : panelId ? t("page.title") : t("sidebar")}</h1>
-              {!diagPage && !aiPage && !storePage && !settingsPage && !panelId && p.api.settings && <button class="btn text toend" onClick={() => ctx.navigate("/settings")}>{t("settings.title")}</button>}
+              {!diagPage && !aiPage && !storePage && !settingsPage && !panelId && (
+                <span class="toend">
+                  {p.api.storeList && <button class="btn text" onClick={() => ctx.navigate("/store")} title={t("home.store.title")}><Icon name="cart-outline" />{t("home.store")}{updates > 0 && <span class="chip info">{updates}</span>}</button>}
+                  {p.api.settings && <button class="btn text" onClick={() => ctx.navigate("/settings")}>{t("settings.title")}</button>}
+                </span>
+              )}
             </div>
-            <div class="content">{storePage ? <StorePage /> : aiPage ? <ConnectAi /> : diagPage ? <Diagnostics /> : settingsPage ? <Settings /> : panelId ? <PanelPage key={panelId} panelId={decodeURIComponent(panelId)} /> : <Home toPanels={toPanels} onAtPanels={() => setToPanels(false)} />}</div>
+            <div class="content">{storePage ? <StorePage /> : aiPage ? <ConnectAi /> : diagPage ? <Diagnostics /> : settingsPage ? <Settings /> : panelId ? <PanelPage key={panelId} panelId={decodeURIComponent(panelId)} /> : <Home toPanels={toPanels} onAtPanels={() => setToPanels(false)} onUpdates={setUpdates} />}</div>
           </>
         )}
       </div>

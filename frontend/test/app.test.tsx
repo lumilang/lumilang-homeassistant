@@ -1410,10 +1410,11 @@ describe("the editor", () => {
     await waitFor(() => expect(removePanel).toHaveBeenCalledWith("p2"));
   });
 
-  it("offers Design with AI (MCP) once, above everything else, only where the integration connects assistants (HA-167)", async () => {
+  it("offers Design with AI (MCP) once, in the row of actions left of Import, only where the integration connects assistants (HA-167)", async () => {
     render(<Harness api={{ ...mockApi({ designs: [kitchen] }), linkStatus: async () => ({ address: "https://cloud.example/mcp", state: "online", assistants: [] }) as any }} hass={fakeHass()} />);
     const button = await screen.findByRole("button", { name: "Design with AI (MCP)" });
     expect(screen.getAllByRole("button", { name: "Design with AI (MCP)" })).toHaveLength(1);
+    expect(button.nextElementSibling?.textContent).toBe("Import from file");
     expect(button.compareDocumentPosition(screen.getByRole("heading", { name: "Designs", level: 2 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(button);
     expect(await screen.findByRole("heading", { name: "Design with AI (MCP)", level: 1 })).toBeTruthy();
@@ -1484,7 +1485,7 @@ describe("the editor", () => {
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Unlink" }));
     await waitFor(() => expect(screen.queryByText("Signed in as Alex")).toBeNull());
     expect(unlinkAccount).toHaveBeenCalledOnce();
-    expect(screen.getByRole("region", { name: "LumiLang account" }).textContent).toContain("Panels work without it.");
+    expect(screen.getByRole("region", { name: "LumiLang account" }).textContent).toContain("Optional, for AI and store");
   });
 
   it("invites to connect the account with one press, and says who signed in (HA-163)", async () => {
@@ -1504,7 +1505,7 @@ describe("the editor", () => {
     expect(await screen.findByRole("button", { name: "Sign in again" })).toBeTruthy();
     cleanup();
     render(<Harness api={{ ...mockApi(), account: async () => ({ entry_id: "e1", name: "Alex", state: "unreachable" as const }) }} hass={fakeHass()} />);
-    expect(await screen.findByText(/can't be reached/)).toBeTruthy();
+    expect(await screen.findByText(/not reachable/)).toBeTruthy();
     expect(screen.queryByText("Signed in as Alex")).toBeNull();
   });
 

@@ -1,6 +1,6 @@
 /* `npm run dev` and the screenshots: the panel on the test house with the mock API.
  * URL: ?dark, ?lang=de, ?seed (two designs, two panels, panels waiting), #/design/<id>, #/panels.
- * ?account=in|none|lapsed: the account card; ?epaper: the home's first panel is an e-paper one. */
+ * ?account=in|none|lapsed: the account note; ?connect: the home offers Connect a screen; ?epaper: the home's first panel is an e-paper one. */
 import { render } from "preact";
 import { DisplaysApp } from "../src/App";
 import { mismatches, mockApi } from "../src/api/mock";
@@ -42,6 +42,7 @@ const api = mockApi({
   ] : [],
 });
 
+if (q.has("connect")) api.connectCheck = async () => { throw new Error("not in the mock"); };
 const account = q.get("account");
 if (account) {
   api.account = async () => (account === "none" ? null : { entry_id: "acc", name: "Alex", state: account === "lapsed" ? "signed_out" : "signed_in" });

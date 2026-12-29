@@ -92,7 +92,6 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .hero .acts { display: flex; gap: 8px; flex-wrap: wrap; }
 /* Cards of one width, each the whole glass scaled to fit (thumbScale), two to a row on a phone. */
 .sect-head { gap: 8px; margin: 4px 0 12px; flex-wrap: wrap; }
-.ai-top { display: flex; justify-content: flex-end; margin-bottom: 16px; }
 .grid-d { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, calc(50% - 6px)), 1fr)); align-items: start; gap: 12px; margin-bottom: 28px; }
 .grid-d > .dcard, .grid-d > .dnew { min-width: 0; }
 .dcard { overflow: hidden; display: flex; flex-direction: column; text-align: left; padding: 0; position: relative; transition: border-color .15s, box-shadow .15s; }
@@ -105,7 +104,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .dmeta .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .dmeta b { font-size: 16px; font-weight: 500; }
 .dcard .more { position: absolute; right: 4px; top: 4px; background: color-mix(in srgb, var(--card-background-color) 85%, transparent); }
-@media (max-width: 600px) { .dmeta { padding: 8px 10px 10px; } .dmeta b { font-size: 14px; } .sect-head > h2 { flex-basis: 100%; } .ai-top .btn { flex: 1; justify-content: center; } }
+@media (max-width: 600px) { .dmeta { padding: 8px 10px 10px; } .dmeta b { font-size: 14px; } .sect-head > h2 { flex-basis: 100%; } }
 .dnew { border-style: dashed; display: grid; place-items: center; align-content: center; min-height: 250px; color: var(--primary-color); font-weight: 500; gap: 8px; background: none; cursor: pointer; }
 .dnew:hover { background: var(--df-sel); }
 .plist .prow2 { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--divider-color); }
@@ -124,7 +123,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .scard .row .grow { min-width: 30%; }
 .scard .row select.inp { max-width: 60%; }
 .scard form > .btn { justify-self: start; }
-.top .toend { margin-left: auto; }
+.top .toend { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .live { max-width: 420px; }
 .ptitle { margin: 0; font-size: 22px; font-weight: 400; }
 .plist .prow2:first-child { border-radius: var(--df-radius) var(--df-radius) 0 0; }
@@ -132,10 +131,22 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .plist .prow2:only-child { border-radius: var(--df-radius); }
 .plist label.prow { padding: 10px 16px; border-top: 1px solid var(--divider-color); margin: 0; }
 .plist label.prow:first-child { border-top: 0; }
-.account { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; padding: 12px 16px; margin-bottom: 20px; }
-.account.invite { border-color: var(--primary-color); }
-.account.lapsed { border-color: var(--warning-color); }
-.account .sign-in { min-width: 0; }
+/* The home's top row: the account's note, then the actions. Sized by the panel's own width, which HA's sidebar narrows. */
+.topwrap { container-type: inline-size; margin-bottom: 20px; }
+.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.topacts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.topacts .btn { justify-content: center; white-space: nowrap; }
+/* Two short lines, as tall as a button: what the account is, and what one can do about it. */
+.account { display: flex; flex: 1 1 190px; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: center; font-size: 13px; line-height: 18px; color: var(--secondary-text-color); }
+.account .btn { height: 18px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--primary-color); font-size: 13px; white-space: nowrap; }
+.account .btn:hover { text-decoration: underline; }
+.account .btn svg { display: none; }
+.account:has(.sign-in .alert) { flex-basis: 100%; }
+@container (max-width: 880px) {
+  .topacts { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .topacts .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@container (max-width: 440px) { .topacts { grid-template-columns: 1fr; } }
 .plist + .sect, .plist + .sect-head { margin-top: 24px; }
 .foot { flex-wrap: wrap; gap: 8px; margin-top: 24px; }
 .pico { width: 40px; height: 40px; border-radius: 50%; background: var(--df-sel); color: var(--primary-color); display: grid; place-items: center; }
@@ -154,7 +165,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .check.ok svg { fill: var(--success-color); }
 .check.warn svg { fill: var(--warning-color); }
 .check.err svg { fill: var(--error-color); }
-@media (max-width: 600px) { .account { grid-template-columns: auto 1fr; } .account > :nth-child(3) { grid-column: 2; justify-self: start; } .plist .prow2 { grid-template-columns: auto 1fr; } .plist .pacts { grid-column: 2; justify-content: flex-start; } }
+@media (max-width: 600px) { .plist .prow2 { grid-template-columns: auto 1fr; } .plist .pacts { grid-column: 2; justify-content: flex-start; } }
 .menu-pop { position: fixed; z-index: 40; min-width: 180px; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 8px; box-shadow: var(--df-shadow); padding: 6px 0; }
 .menu-pop button { display: flex; width: 100%; align-items: center; gap: 12px; border: 0; background: none; padding: 10px 16px; cursor: pointer; text-align: left; }
 .menu-pop button:hover, .menu-pop button:focus-visible { background: var(--df-hover); outline: none; }
@@ -720,7 +731,7 @@ textarea.inp.code { font-size: 12.5px; }
 .adopt-earlier > summary { cursor: pointer; color: var(--secondary-text-color); }
 .my-shares { margin-top: 24px; }
 .share-row { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--divider-color); }
-.home-updates { margin-bottom: 16px; }
+.home-updates { display: grid; gap: 8px; margin-bottom: 16px; padding: 10px 16px; }
 .publish-ports { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }
 .publish-ports th { text-align: left; font-weight: 500; color: var(--secondary-text-color); padding: 4px; }
 .publish-ports td { padding: 4px; }
