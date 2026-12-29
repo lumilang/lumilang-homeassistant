@@ -1067,6 +1067,14 @@ requirements:
     depends_on: [HA-80]
     text: requirements/HA-167.md
 
+  - id: HA-168
+    title: "The repository meets every rule of the Marketplace catalog, so a pull request to hacs/default can be opened with nothing left to fix"
+    status: next
+    kind: constraint
+    projects: [ha]
+    depends_on: [HA-98, HA-118]
+    text: requirements/HA-168.md
+
   - id: HA-170
     title: "A camera tile asks for the camera's picture on the panel, refreshes it while shown, opens it full screen and says why when it has none"
     status: next
