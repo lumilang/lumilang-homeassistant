@@ -1,4 +1,5 @@
-"""The settings pages of Displays: what every panel shares, and one panel's model and look (HA-157, HA-158).
+"""The settings pages of Displays: what every panel shares, and one panel's model, look and wake sensors
+(HA-157, HA-158, HA-131).
 
 Both were steps of each panel's Configure dialog; they keep the same stores (ai.Settings, the entry's options)."""
 
@@ -9,9 +10,10 @@ from typing import Any
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
 import voluptuous as vol
 
-from . import asking, catalog, display as displays, fingerprint, messages, relay, styles, theme as looks, themes
+from . import asking, catalog, display as displays, fingerprint, messages, relay, styles, theme as looks, themes, wake
 from .ai import SETTINGS, agents_with_api
 from .const import (
     BOARD_AUTO,
@@ -25,6 +27,8 @@ from .const import (
     CONF_SEED,
     CONF_STORE,
     CONF_THEME,
+    CONF_WAKE_DELAY,
+    CONF_WAKE_SENSORS,
     DOMAIN,
 )
 from .link import ASSISTANTS
@@ -197,6 +201,45 @@ async def ws_set_look(hass: HomeAssistant, connection: websocket_api.ActiveConne
     connection.send_result(msg["id"])
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/panels/wake", vol.Required("panel_id"): str})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_wake(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    if (found := _panel(hass, msg["panel_id"])) is None:
+        messages.send_error(connection, msg["id"], "no_panel_ids", "no_panel_ids", ids=msg["panel_id"])
+        return
+    entry, panel = found
+    connection.send_result(
+        msg["id"],
+        {
+            "supported": wake.supported(panel),
+            "sensors": entry.options.get(CONF_WAKE_SENSORS, []),
+            "delay": entry.options.get(CONF_WAKE_DELAY, wake.DELAY_DEFAULT),
+        },
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/panels/set_wake",
+        vol.Required("panel_id"): str,
+        vol.Required("sensors"): [cv.entity_domain("binary_sensor")],
+        vol.Required("delay"): vol.All(vol.Coerce(float), vol.Range(min=0, max=60)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_set_wake(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The sensors that keep a panel's screen lit, and how long it stays lit after them."""  # @req HA-131
+    if (found := _panel(hass, msg["panel_id"])) is None:
+        messages.send_error(connection, msg["id"], "no_panel_ids", "no_panel_ids", ids=msg["panel_id"])
+        return
+    entry = found[0]
+    changes = {CONF_WAKE_SENSORS: msg["sensors"], CONF_WAKE_DELAY: msg["delay"]}
+    hass.config_entries.async_update_entry(entry, options={**entry.options, **changes})
+    connection.send_result(msg["id"])
+
+
 def async_setup(hass: HomeAssistant) -> None:
-    for command in (ws_get, ws_set, ws_reset_identity, ws_delete_records, ws_look, ws_set_look):
+    for command in (ws_get, ws_set, ws_reset_identity, ws_delete_records, ws_look, ws_set_look, ws_wake, ws_set_wake):
         websocket_api.async_register_command(hass, command)

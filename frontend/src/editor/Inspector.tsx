@@ -16,6 +16,8 @@ import { defaultLooks, domainOf, features, newTile, sizeSpan, tileSize, tone } f
 import { EntityIcon, Icon } from "../ui/Icon";
 import type { Obj } from "../compile/py";
 import { toneVar } from "./Glass";
+import { isDrawing } from "../model/drawing";
+import { DrawingInspector } from "./Drawing";
 import { LayoutSelect } from "./LayoutSelect";
 import { ScriptControl } from "./ScriptControl";
 import type { Wired } from "../model/wiring";
@@ -325,6 +327,8 @@ export function Inspector(p: InspectorProps) {
     );
   }
   const { tile } = p.selected;
+  if (isDrawing(tile)) return <DrawingInspector tile={tile} index={p.selected.index} finding={p.selected.finding} compiled={p.compiled}
+    grid={sizesGrid(p.design, p.board, g)} onTile={p.onTile} onRemove={p.onRemove} />;
   const st = tile.entity ? hass.states[tile.entity] : undefined;
   const d = tile.entity ? domainOf(tile.entity) : "";
   const rec = tile.entity ? newTile(tile.entity, st).size! : "1x1"; // the size the palette and the setup give it

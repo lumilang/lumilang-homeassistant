@@ -2771,5 +2771,45 @@
     "sha": "21cf1a53fe9a",
     "review": "machine",
     "by": "claude"
+  },
+  "entity.sensor.screen_state.name": {
+    "sha": "ed5493f1e481",
+    "review": "machine",
+    "by": "claude"
+  },
+  "entity.sensor.screen_state.state.on": {
+    "sha": "130011756125",
+    "review": "machine",
+    "by": "claude"
+  },
+  "entity.sensor.screen_state.state.dimmed": {
+    "sha": "4ddaab2594c5",
+    "review": "machine",
+    "by": "claude"
+  },
+  "entity.sensor.screen_state.state.off": {
+    "sha": "ca7981b46ecf",
+    "review": "machine",
+    "by": "claude"
+  },
+  "entity.number.dim_after.name": {
+    "sha": "e6725c3c0e93",
+    "review": "machine",
+    "by": "claude"
+  },
+  "entity.number.off_after.name": {
+    "sha": "b8efcb873ef6",
+    "review": "machine",
+    "by": "claude"
+  },
+  "entity.switch.screen_power.name": {
+    "sha": "d04cc77cbbf8",
+    "review": "machine",
+    "by": "claude"
+  },
+  "entity.switch.wake_on_presence.name": {
+    "sha": "532d77765bc3",
+    "review": "machine",
+    "by": "claude"
   }
 }

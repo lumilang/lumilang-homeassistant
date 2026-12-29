@@ -18,11 +18,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - *Designs* has *Design with AI (MCP)* at the top; its page says how to connect your assistant and what it can then do (HA-167).
 - *Designs* shows your LumiLang account at the top, beside the actions: connect it with one press, or see who is signed in and unlink (HA-163). *Store* sits in the page header, beside *Settings*.
 - The store has *Preview on*, to draw every design on one board (HA-164).
+- The editor's AI is called *Ask AI*, and *Design with AI* is offered at the first step of a new design. Its draft is
+  now added as new pages instead of replacing yours (replacing is a choice), and keeps names, icons and actions (HA-172).
+- A panel whose firmware takes screen commands gets energy saving: *Dim after*, *Off after*, a *Screen on* switch and, on its page in *Displays*, motion or presence sensors that keep it lit, paused by *Wake on presence*. Every panel that reports its screen gets a *Screen state* sensor (HA-131).
 - Glass shows far fainter rings around its glows: a panel that draws fills gets soft, dithered light instead of small images scaled up (HA-159).
 
 ### Fixed
 - The store drew every design on your first panel's board, so colour designs came out black and white on a home with e-paper. Each is now drawn on a board it was made for.
 - The store's *Board* filter found nothing: it asked for a board's name where the store knows its size.
+- Two drawings in one design that used the same name for different devices showed and switched the wrong one; such a
+  design is now refused with that reason.
+- In the editor a drawing (an AI card's, `tile: lumilang`) could not be selected or moved, and was cut off beside other
+  tiles. It is now a tile like any other: select, move, name and remove it; it takes the rows and columns it needs,
+  and one taller than the panel's screen is swiped to (HA-171).
 - A dashboard card mirroring a panel wider than the card cut off both sides; it now shows the whole picture, scaled down.
 - A camera alert with a long title or text pushed its buttons off a small panel.
 - A drawn tile (`tile: lumilang`) with more rows than the panel shows was cut off.

@@ -506,6 +506,21 @@ def layout(screen: dict[str, Any], exists: Callable[[str], bool]) -> dict[str, A
                 {"severity": "warning", "code": "narrowed", "index": t["index"], "page": t["page"], "columns": n}
                 | {"message": message}
             )
+    drawn = {}  # for the drawing's size picker: the least rows and columns it is drawn whole in  @req HA-171
+    for p, page_placed in enumerate(screen["placed"]):
+        for t in page_placed:
+            if least := t.get("drawn"):
+                drawn[t["index"]] = least
+            if how := t.get("too_big"):
+                message = (
+                    "this drawing is taller than the screen: swipe it to see the rest"
+                    if how == "scroll"
+                    else "this drawing is bigger than the screen: part of it is cut off"
+                )
+                findings.append(
+                    {"severity": "warning", "code": f"drawing_{how}", "index": t["index"], "page": p}
+                    | {"message": message}
+                )
     verdict = "focus" if grid.focus else "split" if screen["pages"] > max(1, len(pages_of(full))) else "fits"
     if verdict == "fits" and any(k in SCROLLING for k in kinds):
         verdict = "scrolls"
@@ -522,6 +537,7 @@ def layout(screen: dict[str, Any], exists: Callable[[str], bool]) -> dict[str, A
         "dotted": screen["dots"] is not None,
         "rows_fit": grid.rows,
         "tall": tall,
+        "drawn": drawn,
         "layout": layout,
         "findings": findings,
         "screen": {k: screen[k] for k in ("document", "state", "bindings", "actions", "page", "tiles")},

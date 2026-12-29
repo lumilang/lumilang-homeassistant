@@ -255,6 +255,10 @@ theme from one colour or one press of Random; changing single colours is there f
 
 ### Moving and resizing
 
+- **Ask AI** (HA-172): the button beside Undo/Redo opens the sheet of the person's own assistant; on a design with tiles
+  it asks whether to add new pages (the default) or replace.
+- **A drawing** (an AI card's, `tile: lumilang`, HA-171) is a tile: selected, moved, named and removed. Its inspector
+  offers width and height, never below what it needs to be whole, and lists the devices it uses; its parts are not edited.
 - **Drag a tile** by its body in Edit layout (HA-61): it is drawn whole, at its size on the glass, under
   the pointer where it was picked up, and kept inside the page; it is aimed by its first cell, not the pointer. While
   it is held over a place that place is marked (the cell, the tile or the bar) and the other tiles stay put: the screen

@@ -14,6 +14,7 @@ import { freeName } from "../model/names";
 import { STEP_COUNT } from "../setup/Setup";
 import { styleFor, type Start } from "../setup/model";
 import { Dialog } from "../ui/Dialog";
+import { Icon } from "../ui/Icon";
 
 export function boardFacts(b: Board, t: ReturnType<typeof useApp>["t"]): string[] {
   const g = gridFor(b);
@@ -87,7 +88,7 @@ export function BoardPicker({ onClose, onNext, initial, taken = [], panels = [],
   const glassAt = pick === CUSTOM ? custom : list.find((b) => b.id === pick) ?? custom;
   const fallback = freeName((area && hass.areas?.[area]?.name) || t("board.name_default", { size: inches(glassAt).toFixed(1) }), taken);
   const saved = name.trim() ? freeName(name, taken) : fallback;
-  const next = () => onNext({ name: saved, board: pick === CUSTOM ? custom.id : pick, area_id: area, panel_id: panelId, auto: !name.trim() && !area });
+  const next = (ai?: boolean) => onNext({ name: saved, board: pick === CUSTOM ? custom.id : pick, area_id: area, panel_id: panelId, auto: !name.trim() && !area, ...(ai === true ? { ai } : {}) });
   const pickModel = (id: string) => { setPick(id); setPanelId(null); };
   const pickPanel = (pn: Panel) => { setPanelId(pn.panel_id); setPick(boardOf(pn) ?? pick); };
   const ids = [...list.map((b) => b.id), CUSTOM];
@@ -117,7 +118,9 @@ export function BoardPicker({ onClose, onNext, initial, taken = [], panels = [],
         <>
           <button class="btn text" onClick={onClose}>{t("common.cancel")}</button>
           <span class="grow" />
-          <button class="btn" disabled={!pick} onClick={next}>{t("setup.next")}</button>
+          {/* The other way to make it, offered beside Next: the design is made and the editor's AI sheet opens (HA-172). */}
+          <button class="btn out" disabled={!pick} onClick={() => next(true)}><Icon name="creation" />{t("ai.design")}</button>
+          <button class="btn" disabled={!pick} onClick={() => next()}>{t("setup.next")}</button>
         </>
       }
     >
@@ -161,7 +164,7 @@ export function BoardPicker({ onClose, onNext, initial, taken = [], panels = [],
       <p class="muted" style={{ margin: "0 0 12px" }}>{t(own.length ? "board.models_body" : "board.body")}</p>
       <div class="bgrid thumbs" role="radiogroup" aria-label={t("board.title")} onKeyDown={key}>
         {list.map((b) => (
-          <button class="bcard" role="radio" data-board={b.id} aria-checked={!panelId && pick === b.id} autoFocus={!panelId && pick === b.id} tabIndex={pick === b.id ? 0 : -1} onClick={() => pickModel(b.id)} onDblClick={next}>
+          <button class="bcard" role="radio" data-board={b.id} aria-checked={!panelId && pick === b.id} autoFocus={!panelId && pick === b.id} tabIndex={pick === b.id ? 0 : -1} onClick={() => pickModel(b.id)} onDblClick={() => next()}>
             <span class="gl"><Sample board={b} info={info} /></span>
             <h4>{b.name}</h4>
             <span class="spec">{boardFacts(b, t).map((f) => <span>{f}</span>)}</span>
