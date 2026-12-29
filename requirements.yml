@@ -1097,6 +1097,14 @@ requirements:
     depends_on: [HA-80, HA-167]
     text: requirements/HA-173.md
 
+  - id: HA-185
+    title: "The AI assistant is present in the design editor: its own line, \"Add with AI\", and its answer as a draft"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-172, HA-210]
+    text: requirements/HA-185.md
+
   - id: HA-190
     title: "A design too large for a panel gives a repair that says so, and the panel stays connected to the local broker"
     status: next
