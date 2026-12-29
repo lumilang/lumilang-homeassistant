@@ -875,7 +875,9 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         if self.config_entry.data.get(CONF_TRANSPORT) in (TRANSPORT_FLEET, TRANSPORT_VIRTUAL):
             return
         bundle = await firmware.async_bundle(self.hass)
-        word = firmware.MANAGED if bundle.version_for(self.data) else ""
+        word = bundle.word(self.data, firmware.feed_on(self.hass))
+        if word is None:  # the feed has not answered yet in this run: the word the broker holds stays as it is
+            return
         try:
             await self.async_send(DN_UPDATE, word, retain=True)  # sent again when the broker missed or lost it
         except HomeAssistantError as err:

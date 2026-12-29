@@ -127,7 +127,8 @@ the integration dials no LumiLang server; panels talk to Home Assistant, or to t
 - *Panel firmware* (on by default): Home Assistant reads `https://lumilang.ai/install/firmware/firmware.json` (a signed file of about 1 KB) at
   start and once a day to tell you that a panel has newer firmware, and downloads the image for a panel's chip (2.6 to 2.9 MB)
   only when you press *Install* on its update. It sends nothing about you or your home. Switch the daily look off under
-  *Designs → Settings → Panel firmware*; *Check for updates* then still looks when you ask. Without internet, put the
+  *Designs → Settings → Panel firmware*; *Check for updates* then still looks when you ask, and the panels follow their own store again (as they do when
+  lumilang.ai cannot be reached). Without internet, put the
   files in `config/lumilang_firmware/` yourself ([docs/local-setup.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/local-setup.md)).
   The panel checks the signatures itself: Home Assistant holds no key, so it only checks that the file carries a
   signature line and that an image has the shape of one (and the panel refuses a forged or damaged one).

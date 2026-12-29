@@ -39,7 +39,7 @@ from homeassistant.helpers.network import NoURLAvailableError
 
 from . import messages
 from .camera_feed import base_url
-from .const import CONF_FIRMWARE_FEED_OFF, DN_UPDATE, DOMAIN
+from .const import CONF_FIRMWARE_FEED, DN_UPDATE, DOMAIN, FIRMWARE_FEED_BY_DEFAULT
 from .firmware_feed import (
     FEED,
     MANIFEST,
@@ -48,6 +48,7 @@ from .firmware_feed import (
     FeedError,
     Offer,
     check_image,
+    file_name,
     manifest_json,
     offers,
 )
@@ -62,7 +63,8 @@ CHECK_EVERY = timedelta(days=1)  # the manifest is about 1 KB
 CHECK_FEED = True  # the tests turn the daily check off; they have no network
 SIGNAL = f"{DOMAIN}_firmware_changed"  # the manifest changed: update entities and the managed word look again
 PATH = f"/api/{DOMAIN}/firmware"
-MANAGED = "managed"  # the retained dn/update: HA manages the panel, which asks no store; cleared on removal
+DIRECT = "This panel gets its updates directly from lumilang.ai."  # no offer: its images carry no signature entry
+MANAGED = "managed"  # the retained dn/update: HA manages the panel, which asks no store; "" gives it back
 TOKEN_SECONDS = 15 * 60  # a link outlives the download and the restart, not the day
 INSTALL_SECONDS = 20 * 60  # download, restart and the image keeping itself; its probation deadline is 10 min
 # Its words for an image built before one it ran, whatever the versions say (panel_ota.c, the build floor).
@@ -84,6 +86,8 @@ class Bundle:
     pins: dict[str, str] = field(default_factory=dict)  # file name → the SHA-256 bundle.json pins
     damaged: bool = False  # a file differs from its pin
     feed_error: str | None = None  # why the last look at the feed failed, None after one that worked
+    looked: bool = False  # a look at the feed worked since Home Assistant started (or since the look was switched on)
+    damaged_names: list[str] = field(default_factory=list)  # the files that differ from their pin
     links: dict[str, float] = field(default_factory=dict)  # token → monotonic expiry
 
     @property
@@ -105,6 +109,8 @@ class Bundle:
             return "it has not said which chip it runs yet"
         if offer is None:
             return f"there is no firmware for its chip ({chip}) in this release of the feed"
+        if offer.digests is None:  # the feed names no signed image for this chip: a panel refuses every offer then
+            return DIRECT
         if not key:
             return "it has not said which signing key it checks yet"
         if offer.digests is not None and key not in offer.digests:
@@ -119,6 +125,22 @@ class Bundle:
         if self.why_none(data) is not None:
             return None
         return self.versions[image_of(data)[0]]
+
+    def word(self, data: PanelData, feed_on: bool) -> str | None:
+        """The retained word for this panel's dn/update: MANAGED while Home Assistant really can offer its chip an
+        update, "" (its own store again) in every other case, None while it cannot be said yet.
+
+        A bundle the feed filled is a promise only while the daily look is on and its last look worked: a switched-off
+        look, a feed that cannot be reached and a list read in an earlier run keep no panel from its own store. One a
+        person filled by hand needs no feed."""
+        if self.version_for(data) is None:
+            return ""
+        if self.origin == FEED:
+            if not feed_on or self.feed_error:
+                return ""
+            if not self.looked:
+                return None
+        return MANAGED
 
     def busy(self) -> bool:
         """A panel holds a live link: the files it may be downloading must stay where they are."""
@@ -157,8 +179,9 @@ def read_bundle(folder: Path) -> Bundle:
     """The bundle in `folder`, its files checked against bundle.json; one that does not match offers nothing."""
     bundle = Bundle()
     pins_path = folder / "bundle.json"
-    if not pins_path.is_file():
+    if not pins_path.is_file():  # an empty folder is the feed's to fill; a person's files in it are never touched
         bundle.problem = "Home Assistant has not fetched the panel firmware yet"
+        bundle.origin = FEED
         return bundle
     try:
         pinned = json.loads(pins_path.read_text("utf-8"))
@@ -167,11 +190,16 @@ def read_bundle(folder: Path) -> Bundle:
         for name, pin in pins.items():
             path = folder / name
             if "/" in name or not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != pin["sha256"]:
-                bundle.problem = f"{name} does not match its pin"
-                bundle.damaged = True
-                return bundle
+                bundle.damaged_names.append(name)
+                continue
             bundle.files[name] = path
             bundle.pins[name] = pin["sha256"]
+        if bundle.damaged_names:
+            bundle.problem = f"{bundle.damaged_names[0]} does not match its pin"
+            bundle.damaged = True
+            bundle.files.clear()
+            bundle.pins.clear()
+            return bundle
         manifest = manifest_json((folder / MANIFEST).read_bytes())
     except (OSError, ValueError, KeyError, TypeError, AttributeError, FeedError) as err:
         bundle.problem = f"the bundle cannot be read: {err}"
@@ -224,9 +252,10 @@ async def async_bundle(hass: HomeAssistant, *, reread: bool = False) -> Bundle:
         bundle: Bundle | None = data.get("firmware")
         if bundle is None or bundle.stamp != stamp or reread:
             fresh = await hass.async_add_executor_job(read_bundle, folder)
-            if fresh.damaged and fresh.origin == FEED:  # what the feed fetched is fetched again, not offered as it is
-                _LOGGER.warning("Panel firmware: %s; dropping the fetched images to fetch them again", fresh.problem)
-                await hass.async_add_executor_job(_drop_images, folder)
+            if fresh.damaged and fresh.origin == FEED and not (bundle and bundle.busy()):
+                # what the feed fetched is fetched again, not offered as it is; never a file a panel may be downloading
+                _LOGGER.warning("Panel firmware: %s; dropping that file to fetch it again", fresh.problem)
+                await hass.async_add_executor_job(_drop_files, folder, fresh.damaged_names)
                 fresh = await hass.async_add_executor_job(read_bundle, folder)
             fresh.stamp = await hass.async_add_executor_job(_stamp, folder)
             if fresh.problem and stamp is not None:
@@ -236,9 +265,38 @@ async def async_bundle(hass: HomeAssistant, *, reread: bool = False) -> Bundle:
                 hass.http.register_view(FirmwareView(bundle))
                 _start_feed(hass)
             else:
-                fresh.links, fresh.feed_error = bundle.links, bundle.feed_error
+                fresh.links, fresh.feed_error, fresh.looked = bundle.links, bundle.feed_error, bundle.looked
                 bundle.__dict__.update(fresh.__dict__)
         return bundle
+
+
+def feed_on(hass: HomeAssistant) -> bool:
+    """Whether the daily look at the feed is on: a person's choice in Settings, else FIRMWARE_FEED_BY_DEFAULT."""
+    from .ai import SETTINGS
+
+    settings = hass.data.get(SETTINGS)
+    choice = settings.data.get(CONF_FIRMWARE_FEED) if settings is not None else None
+    return (choice or ("on" if FIRMWARE_FEED_BY_DEFAULT else "off")) == "on"
+
+
+async def async_feed_choice_changed(hass: HomeAssistant) -> None:
+    """The daily look was switched on or off: every panel hears at once whether it is managed again, and a look that
+    was off has a list gone stale, so it is looked at again before any panel is told it is managed."""
+    bundle: Bundle | None = hass.data.get(DOMAIN, {}).get("firmware")
+    if bundle is None:
+        return
+    if feed_on(hass):
+        bundle.looked = False
+        if CHECK_FEED:
+            hass.async_create_background_task(_look_logged(hass), "lumilang firmware feed")
+    async_dispatcher_send(hass, SIGNAL)
+
+
+async def _look_logged(hass: HomeAssistant) -> None:
+    try:
+        await async_refresh(hass)
+    except FeedError as err:
+        _LOGGER.warning("Panel firmware: the feed at %s says nothing usable: %s", FEED, err)
 
 
 def _start_feed(hass: HomeAssistant) -> None:
@@ -250,13 +308,9 @@ def _start_feed(hass: HomeAssistant) -> None:
     async def tick(_now: Any = None) -> None:
         from .ai import SETTINGS
 
-        settings = hass.data.get(SETTINGS)
-        if settings is None or settings.data.get(CONF_FIRMWARE_FEED_OFF):
+        if hass.data.get(SETTINGS) is None or not feed_on(hass):
             return
-        try:
-            await async_refresh(hass)
-        except FeedError as err:
-            _LOGGER.warning("Panel firmware: the feed at %s says nothing usable: %s", FEED, err)
+        await _look_logged(hass)
 
     hass.async_create_background_task(tick(), "lumilang firmware feed")
     stop = async_track_time_interval(hass, tick, CHECK_EVERY, cancel_on_shutdown=True)
@@ -282,23 +336,26 @@ async def _get(hass: HomeAssistant, name: str, limit: int) -> bytes:
         raise FeedError(f"Home Assistant could not reach {FEED}: {err or 'timed out'}") from err
 
 
-def _drop_images(folder: Path) -> None:
-    """Forget every fetched image, and pin only the manifest, so the next press fetches the image again.
+def _drop_files(folder: Path, names: list[str] | set[str]) -> None:
+    """Forget these fetched files, and pin the rest, so the next press fetches them again; nothing else goes.
 
-    A manifest that is itself damaged goes too: the next look at the feed fetches it again."""
-    for image in folder.glob("*.bin"):
-        image.unlink()
+    A manifest that is itself damaged goes too, and with it bundle.json: the next look at the feed fetches it again."""
+    plain = {n for n in names if n == MANIFEST or file_name(n)}
     manifest = folder / MANIFEST
     try:
         manifest_json(manifest.read_bytes())
         pinned = json.loads((folder / "bundle.json").read_text("utf-8"))
+        if len(plain) < len(set(names)) or MANIFEST in plain:
+            raise ValueError("the manifest or the bundle is not as Home Assistant wrote it")
         if pinned["files"][MANIFEST]["sha256"] != hashlib.sha256(manifest.read_bytes()).hexdigest():
             raise ValueError("the manifest differs from its pin")
     except (OSError, ValueError, KeyError, TypeError, FeedError):
+        for name in (plain - {MANIFEST}) | _pinned_images(folder):
+            (folder / name).unlink(missing_ok=True)
         manifest.unlink(missing_ok=True)
         (folder / "bundle.json").unlink(missing_ok=True)
         return
-    _write(folder, {}, replace_all=True)
+    _write(folder, {}, replace_all=False, drop=plain)
 
 
 def _put(folder: Path, name: str, data: bytes) -> None:
@@ -311,16 +368,25 @@ def _put(folder: Path, name: str, data: bytes) -> None:
         part.unlink(missing_ok=True)
 
 
-def _write(folder: Path, files: dict[str, bytes], *, replace_all: bool) -> None:
+def _pinned_images(folder: Path) -> set[str]:
+    """The images bundle.json pins and the folder holds: what Home Assistant fetched. Any other file is a person's."""
+    try:
+        pinned = json.loads((folder / "bundle.json").read_text("utf-8"))["files"]
+        return {n for n in pinned if file_name(n) and (folder / n).is_file()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return set()
+
+
+def _write(folder: Path, files: dict[str, bytes], *, replace_all: bool, drop: set[str] | frozenset[str] = frozenset()) -> None:
     """Put `files` in the folder, then bundle.json last, so a half-written bundle never reads as a whole one.
 
-    `replace_all`: a new manifest was fetched, so the images of the old one go; each is fetched again when wanted."""
+    `replace_all`: a new manifest was fetched, so the images of the old one go; each is fetched again when wanted.
+    `drop`: these fetched files go. Only a file bundle.json pins is ever deleted: the rest of the folder is a person's."""
     folder.mkdir(parents=True, exist_ok=True)
-    images = {p.name for p in folder.glob("*.bin")}
-    if replace_all:
-        for stale in images:
-            (folder / stale).unlink()
-        images = set()
+    images = _pinned_images(folder)
+    for stale in images if replace_all else images & set(drop):
+        (folder / stale).unlink()
+    images = set() if replace_all else images - set(drop)
     keep = images | ({MANIFEST} if (folder / MANIFEST).is_file() else set())
     for name, data in files.items():
         _put(folder, name, data)
@@ -349,10 +415,11 @@ async def _look(hass: HomeAssistant, bundle: Bundle) -> bool:
     A bundle a person filled by hand (its origin is not the feed) is left alone, and so is one a panel may be
     downloading from: the old images go with an old manifest, and a link's file must not vanish under it. An image of
     another build under a new manifest's version would be a lie the panel must catch."""
-    if bundle.origin not in (None, FEED) or bundle.busy():
+    if bundle.origin != FEED or bundle.busy():
         return False
     raw = await _get(hass, MANIFEST, MAX_MANIFEST)
     manifest_json(raw)
+    bundle.looked = True
     have = bundle.files.get(MANIFEST)
     if have is not None and await hass.async_add_executor_job(have.read_bytes) == raw:
         return False
@@ -363,66 +430,97 @@ async def _look(hass: HomeAssistant, bundle: Bundle) -> bool:
 
 
 async def async_refresh(hass: HomeAssistant) -> bool:
-    """Look at the feed (`_look`); a failure is kept on the bundle, to say why a panel has no offer."""
+    """Look at the feed (`_look`); a failure is kept on the bundle, to say why a panel has no offer. Whether the look
+    worked or not, a change in what Home Assistant can promise is said to every panel."""
     data = hass.data.setdefault(DOMAIN, {})
     bundle = await async_bundle(hass)
     async with data.setdefault("firmware_writing", asyncio.Lock()):
+        before = (bundle.looked, bundle.feed_error)
         try:
             changed = await _look(hass, bundle)
         except FeedError as err:
             bundle.feed_error = str(err)
+            if before != (bundle.looked, bundle.feed_error):
+                async_dispatcher_send(hass, SIGNAL)
             raise
         bundle.feed_error = None
+        if not changed and before != (bundle.looked, None):
+            async_dispatcher_send(hass, SIGNAL)
         return changed
 
 
 async def async_fetch_images(hass: HomeAssistant, chip: str) -> Bundle:
-    """The files the manifest names for `chip` that are not in the folder yet, fetched; the bundle after.
+    """The files the manifest names for `chip` that are not in the folder yet, fetched; the bundle after."""
+    data = hass.data.setdefault(DOMAIN, {})
+    async with data.setdefault("firmware_writing", asyncio.Lock()):
+        return await _fetch_locked(hass, chip)
+
+
+async def async_prepare(hass: HomeAssistant, chip: str) -> tuple[Bundle, str]:
+    """`async_fetch_images`, and the install link minted before the lock is let go: no look at the feed and no other
+    press may replace the image between its fetch and the panel's download."""
+    data = hass.data.setdefault(DOMAIN, {})
+    async with data.setdefault("firmware_writing", asyncio.Lock()):
+        bundle = await _fetch_locked(hass, chip)
+        return bundle, bundle.mint()
+
+
+def _read(path: Path | None) -> bytes:
+    return path.read_bytes() if path is not None else b""
+
+
+async def _fetch_locked(hass: HomeAssistant, chip: str) -> Bundle:
+    """The files for `chip`, fetched where they are not in the folder; holds `firmware_writing`.
 
     The manifest is read again first, so a release published since the last daily look is offered whole, not as its
     new image under the old manifest; an image whose bytes differ from its pin is fetched again."""
     bundle = await async_bundle(hass)
-    data = hass.data.setdefault(DOMAIN, {})
-    async with data.setdefault("firmware_writing", asyncio.Lock()):
-        if bundle.origin == FEED:
-            try:
-                await _look(hass, bundle)
-            except FeedError as err:
-                _LOGGER.warning("Panel firmware: the feed at %s says nothing usable: %s", FEED, err)
-        folder = folder_of(hass)
-        offer = bundle.offers.get(chip)
-        wanted = list(offer.files) if offer else []
-        bad = await hass.async_add_executor_job(_changed, folder, bundle.pins, wanted)
-        missing = [name for name in wanted if name not in bundle.files or name in bad]
-        if not missing:
-            return bundle
-        if bundle.origin != FEED:
-            raise FeedError(f"{', '.join(missing)} is missing from the folder {folder}")
-        manifest = bundle.files[MANIFEST].read_bytes() if MANIFEST in bundle.files else b""
-        for name in missing:
-            image = await _get(hass, name, MAX_IMAGE)
-            check_image(name, image)
-            await _store(hass, {name: image}, replace_all=False)
-        if manifest and (raw := await _get(hass, MANIFEST, MAX_MANIFEST)) != manifest:  # a release came meanwhile
-            manifest_json(raw)
-            if not bundle.busy():
-                await _store(hass, {MANIFEST: raw}, replace_all=True)
-                await async_bundle(hass, reread=True)
-                async_dispatcher_send(hass, SIGNAL)
-            raise FeedError("a new release was published while the image came; press install again")
+    if bundle.origin == FEED:
+        try:
+            await _look(hass, bundle)
+        except FeedError as err:
+            _LOGGER.warning("Panel firmware: the feed at %s says nothing usable: %s", FEED, err)
+    folder = folder_of(hass)
+    offer = bundle.offers.get(chip)
+    wanted = list(offer.files) if offer else []
+    bad, foreign = await hass.async_add_executor_job(_inspect, folder, bundle.pins, wanted)
+    missing = [name for name in wanted if name not in bundle.files or name in bad]
+    if not missing:
+        return bundle
+    if bundle.origin != FEED:
+        raise FeedError(f"{', '.join(missing)} is missing from the folder {folder}")
+    if foreign:
+        raise FeedError(f"{', '.join(sorted(foreign))} is in the folder {folder} but is not a file Home Assistant "
+                        "fetched; move it away or give it another name, and press again")
+    manifest = await hass.async_add_executor_job(_read, bundle.files.get(MANIFEST))
+    for name in missing:
+        image = await _get(hass, name, MAX_IMAGE)
+        check_image(name, image)
+        await _store(hass, {name: image}, replace_all=False)
+    if manifest and (raw := await _get(hass, MANIFEST, MAX_MANIFEST)) != manifest:  # a release came meanwhile
+        manifest_json(raw)
+        if not bundle.busy():
+            await _store(hass, {MANIFEST: raw}, replace_all=True)
+            await async_bundle(hass, reread=True)
+            async_dispatcher_send(hass, SIGNAL)
+        raise FeedError("a new release was published while the image came; press install again")
     return await async_bundle(hass, reread=True)
 
 
-def _changed(folder: Path, pins: dict[str, str], names: list[str]) -> set[str]:
-    """The files among `names` whose bytes are not the ones bundle.json pins now: damaged since they were read."""
-    out = set()
+def _inspect(folder: Path, pins: dict[str, str], names: list[str]) -> tuple[set[str], set[str]]:
+    """Among `names`: the files whose bytes are not the ones bundle.json pins now (damaged since they were read), and
+    the files that exist without a pin (a person's: never overwritten)."""
+    bad, foreign = set(), set()
     for name in names:
         try:
-            if name in pins and hashlib.sha256((folder / name).read_bytes()).hexdigest() != pins[name]:
-                out.add(name)
+            if name in pins:
+                if hashlib.sha256((folder / name).read_bytes()).hexdigest() != pins[name]:
+                    bad.add(name)
+            elif (folder / name).exists():
+                foreign.add(name)
         except OSError:
-            out.add(name)
-    return out
+            bad.add(name)
+    return bad, foreign
 
 
 class Install:
@@ -469,22 +567,24 @@ class Install:
 async def async_install(hass: HomeAssistant, panel: DisplayPanel, progress: Callable[[int | None], None]) -> None:
     """Offer the bundle's image for this panel's chip and wait for the outcome; raises with the panel's reason."""
     title = panel.config_entry.title
+    chip = str(image_of(panel.data)[0])
     bundle = await async_bundle(hass)
     version = bundle.version_for(panel.data)
     if version is None:
         raise messages.error("firmware_none", panel=title, why=bundle.why_none(panel.data) or "nothing to install")
     try:  # the entity shows "installing" while the image comes from the feed
-        bundle = await async_fetch_images(hass, str(image_of(panel.data)[0]))
+        bundle, token = await async_prepare(hass, chip)
     except FeedError as err:
         raise messages.error("firmware_download", panel=title, why=err) from err
     version = bundle.version_for(panel.data)  # the manifest may have changed while the image came
     if version is None:
+        bundle.revoke(token)
         raise messages.error("firmware_none", panel=title, why=bundle.why_none(panel.data) or "nothing to install")
     try:
         origin = base_url(hass)
     except NoURLAvailableError as err:
+        bundle.revoke(token)
         raise messages.error("firmware_no_url", panel=title) from err
-    token = bundle.mint()
     install = Install(panel, version, progress)
     panel.update_steps = install.heard_step
     unlisten = panel.async_add_listener(install.heard_panel)
@@ -501,12 +601,22 @@ async def async_install(hass: HomeAssistant, panel: DisplayPanel, progress: Call
         progress(None)
     if why in OLDER:
         await panel.async_refused_firmware(version)
-    if (
-        why is not None and "damaged" in why and bundle.origin == FEED
-    ):  # the stored image is not the one it was signed as
-        await hass.async_add_executor_job(_drop_images, folder_of(hass))
-        await async_bundle(hass, reread=True)
-        async_dispatcher_send(hass, SIGNAL)
-        why = f"{why} (Home Assistant dropped its copy and fetches the image again at the next press)"
+    if why is not None and "damaged" in why and bundle.origin == FEED:  # the stored image is not the one it was signed as
+        why = f"{why} ({await _drop_chip(hass, chip)})"
     if why is not None:
-        raise messages.error("firmware_refused", panel=title, version=version, why=why)
+        raise messages.error("firmware_refused", panel=panel.config_entry.title, version=version, why=why)
+
+
+async def _drop_chip(hass: HomeAssistant, chip: str) -> str:
+    """Forget this chip's fetched files so the next press fetches them again; no other chip's file, nothing while a
+    panel may be downloading, and only under the writing lock. Says what it did, in words for a person."""
+    data = hass.data.setdefault(DOMAIN, {})
+    async with data.setdefault("firmware_writing", asyncio.Lock()):
+        bundle = await async_bundle(hass)
+        if bundle.busy():
+            return "another panel is downloading from Home Assistant, so it keeps its copy for now"
+        offer = bundle.offers.get(chip)
+        await hass.async_add_executor_job(_drop_files, folder_of(hass), list(offer.files) if offer else [])
+        await async_bundle(hass, reread=True)
+    async_dispatcher_send(hass, SIGNAL)
+    return "Home Assistant dropped its copy and fetches the image again at the next press"

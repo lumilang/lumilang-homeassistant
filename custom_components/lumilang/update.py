@@ -65,7 +65,7 @@ class FirmwareUpdate(PanelEntity, UpdateEntity):
         """Why there is no offer, or that the panel runs more than the feed has, in plain words."""
         data = self.coordinator.data
         if (why := self.bundle.why_none(data)) is not None:
-            return {"note": f"No update is offered: {why}."}
+            return {"note": why if why == firmware.DIRECT else f"No update is offered: {why}."}
         installed, latest = self.installed_version, self.latest_version
         if installed and latest and not self.version_is_newer(latest, installed) and installed != latest:
             return {"note": "This panel runs a newer build than the feed offers; nothing to install."}

@@ -13,7 +13,19 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 import voluptuous as vol
 
-from . import asking, catalog, display as displays, fingerprint, messages, relay, styles, theme as looks, themes, wake
+from . import (
+    asking,
+    catalog,
+    display as displays,
+    fingerprint,
+    firmware,
+    messages,
+    relay,
+    styles,
+    theme as looks,
+    themes,
+    wake,
+)
 from .ai import SETTINGS, agents_with_api
 from .const import (
     BOARD_AUTO,
@@ -21,7 +33,7 @@ from .const import (
     CONF_ASK,
     CONF_CLOUD,
     CONF_DISPLAY,
-    CONF_FIRMWARE_FEED_OFF,
+    CONF_FIRMWARE_FEED,
     CONF_LOOK,
     CONF_LUMILANG_MCP,
     CONF_OPTIMISE,
@@ -48,7 +60,7 @@ def _settings(hass: HomeAssistant) -> dict[str, Any]:
         "agents": agents_with_api(hass),
         "store_url": data.get(CONF_STORE) or "",
         "cloud_url": data.get(CONF_CLOUD) or "",
-        "firmware_feed": not data.get(CONF_FIRMWARE_FEED_OFF),  # the daily look at lumilang.ai for panel firmware
+        "firmware_feed": firmware.feed_on(hass),  # the daily look at lumilang.ai for panel firmware
         "studio": {
             "allowed": studio.data["allowed"],
             "domains": (studio.data["consent"] or {}).get("domains", []),
@@ -92,11 +104,13 @@ async def ws_set(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         if key in msg:
             changes[conf] = (msg[key] or "").strip() or None
     if "firmware_feed" in msg:
-        changes[CONF_FIRMWARE_FEED_OFF] = not msg["firmware_feed"]
+        changes[CONF_FIRMWARE_FEED] = "on" if msg["firmware_feed"] else "off"
     if "ask" in msg:
         changes[CONF_ASK] = asking.marks(hass, msg["ask"])
     if changes:
         await hass.data[SETTINGS].async_set(**changes)
+    if CONF_FIRMWARE_FEED in changes:
+        await firmware.async_feed_choice_changed(hass)
     if CONF_CLOUD in changes:
         hass.data[STUDIO].redial()  # a linked account's socket goes to the new address
     if "studio" in msg:

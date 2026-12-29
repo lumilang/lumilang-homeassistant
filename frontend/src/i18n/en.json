@@ -1501,7 +1501,7 @@
   "settings.store": "Read a store",
   "settings.store.help": "A LumiLang store you run, for example {example}. Leave it empty to keep the designs that ship with the integration. The store is only read.",
   "settings.firmware": "Panel firmware",
-  "settings.firmware.help": "Home Assistant looks once a day at lumilang.ai/install/firmware/ (a signed file of about 1 KB) to tell you when a panel has a newer firmware, and fetches the firmware itself, 2.6 to 2.9 MB, only when you press install. Nothing else is sent. Switched off, panels still follow their own store, and Check for updates still looks.",
+  "settings.firmware.help": "Home Assistant looks once a day at lumilang.ai/install/firmware/ (a signed file of about 1 KB) to tell you when a panel has a newer firmware, and fetches the firmware itself, 2.6 to 2.9 MB, only when you press install. Nothing else is sent. While it is on and works, panels leave their updates to Home Assistant. Switched off, or when lumilang.ai cannot be reached, they follow their own store again, and Check for updates still looks.",
   "settings.firmware.allow": "Look for panel firmware once a day",
   "settings.studio": "LumiLang studio",
   "settings.studio.help": "Lets the studio of the linked account show its screens on these panels and read the values of the entity types you tick.",
