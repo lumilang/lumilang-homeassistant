@@ -1,4 +1,4 @@
-/* "Ask AI" (@req HA-172, HA-231): offered at the board step, added after the person's pages unless they say replace, and the
+/* "Ask AI" (@req HA-172): offered at the board step, added after the person's pages unless they say replace, and the
  * answer's names, icons and actions kept. */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -139,6 +139,7 @@ describe("Ask AI in the app", () => {
     await waitFor(async () => expect((await api.listDesigns()).at(-1)!.pages.map((p) => p.tiles.map((t) => t.entity))).toEqual([["light.kitchen_ceiling"], ["switch.coffee"]]));
   });
 
+  // @req HA-231
   it("with no assistant says how to get one as 2026.12 shows it, and opens the page to add Anthropic", async () => {
     const hass = fakeHass({
       callWS: async (m: any): Promise<any> => {
