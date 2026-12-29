@@ -1,4 +1,4 @@
-/* The picture an AI is asked to look at (@req HA-232): the drawn screen as the panel shows it, drawn by the editor's own
+/* The picture an AI is asked to look at (@req HA-240): the drawn screen as the panel shows it, drawn by the editor's own
  * hidden renderer at twice its size, with a strip under the glass that carries four letters the server chose. The AI
  * echoes them, which shows it read this picture and not a guess. Nothing leaves here but the PNG, and only when the
  * integration asked for it for a drawing the person asked to have looked at. */
