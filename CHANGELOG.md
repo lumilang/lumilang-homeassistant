@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+## 0.4.5 — 2026-12-29
+
 ### Changed
 - What you design is now called a *design*: the sidebar entry and its page are *Designs*, and the strings follow in English and German. *Panel* is the hardware, *screen* its glass. Addresses, automations and the names of your designs stay (HA-165).
 - The *Panels* page is part of *Designs* (HA-162): panels waiting, added, not addable and not heard are under *Panels* there, with the listening time, version and *Diagnostics* at the foot. `/lumilang/panels` opens it.
@@ -13,6 +15,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - The AI is in the design editor: a line under the design to tell it what to add, *Add with AI* beside *Add a device*
   (first on an empty design), and its answer as a draft to keep or undo. Without an AI set up it says how to get one
   (HA-185).
+- *Design with AI (MCP)* says in every state what to do next (chat with your assistant; designs appear on the page), gives the steps to add the server to Claude, Claude Code, ChatGPT and GitHub Copilot from their own documentation, and offers requests to copy (HA-173). A version's actions are two buttons and a menu, and *Keep as a screen* is now *Keep as a design*.
 - *Designs* has *Design with AI (MCP)* at the top; its page says how to connect your assistant and what it can then do (HA-167).
 - *Designs* shows your LumiLang account at the top, beside the actions: connect it with one press, or see who is signed in and unlink (HA-163). *Store* sits in the page header, beside *Settings*.
 - The store has *Preview on*, to draw every design on one board (HA-164).

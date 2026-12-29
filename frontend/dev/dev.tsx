@@ -145,6 +145,8 @@ if (q.has("ai")) {
   api.subscribeAssist = async (cb) => { const send = (e: AssistEntry[]) => cb(e, 0); subs.add(send); send(listed()); return () => subs.delete(send); };
   api.assistList = async () => listed();
   api.assistGet = async (id) => { const e = entries.find((x) => x.id === id); return { renderings: e?.png ? [{ board: e.board ?? "480x320", png: e.png }] : [] }; };
+  api.claimReview = () => new Promise(() => {}); // "Keep as a design…" is offered; pressing it only waits
+  api.assistPreview = async () => ({ stop() {} }); // "Show on a panel" is offered where there is a panel
   api.assistDelete = async (id) => { entries = entries.filter((e) => e.id !== id); changed(); };
   api.tryEntry = async (input, onMessage) => {
     const e = entries.find((x) => x.id === input.entry_id)!;

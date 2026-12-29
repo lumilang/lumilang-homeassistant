@@ -138,3 +138,14 @@ async def test_the_panel_page_keeps_the_sensors_and_the_off_delay(hass, mqtt_moc
     assert (await panel_ws("panels/wake", **ids))["result"] == {"supported": True, **kept}
     assert not (await panel_ws("panels/set_wake", **ids, sensors=["light.hall"], delay=2))["success"]
     assert not (await panel_ws("panels/set_wake", **ids, sensors=[], delay=61))["success"]
+
+
+async def test_firmware_that_loses_display_leaves_its_entities_unavailable_not_silent(hass, mqtt_mock, panel_entry):
+    await _health(hass, NEW_HEALTH)
+    for entity_id in (DIM, OFF, SCREEN, PRESENCE):
+        assert hass.states.get(entity_id).state != "unavailable", entity_id
+    fire(hass, "up/health", OLD_HEALTH)  # the panel went back to an image without DISPLAY
+    await hass.async_block_till_done()
+    for entity_id in (DIM, OFF, SCREEN, PRESENCE):
+        assert hass.states.get(entity_id).state == "unavailable", entity_id
+    assert hass.states.get(STATE).state == "dimmed"  # what every firmware reports stays
