@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
 from http import HTTPStatus
 import io
 import json
@@ -10,9 +9,7 @@ from time import monotonic
 from unittest.mock import patch
 
 from homeassistant.setup import async_setup_component
-from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.lumilang import camera_feed, display as displays
 from custom_components.lumilang.const import DOMAIN
@@ -101,7 +98,7 @@ def test_a_camera_tile_carries_no_address_and_no_token():
     assert "camera_proxy" not in text and "token" not in text.lower() and "access_token" not in text
 
 
-# --- the picture itself: a camera that returns a real JPEG, on every surface that draws a tile ---------------------
+# --- the picture itself: a camera that returns a real JPEG, as a panel is given it ---------------------
 
 
 @pytest.fixture
@@ -157,8 +154,10 @@ async def _events(ws, want: int) -> list[dict]:
     return [(await ws.receive_json())["event"] for _ in range(want)]
 
 
-async def test_try_it_draws_the_camera_picture(hass, hass_ws_client, hass_client_no_auth, camera):
-    """Requirement 1, Try it: the state a design is tried with holds a link, and the link is the camera's picture."""
+async def test_try_it_is_given_a_link_that_serves_the_camera_picture(hass, hass_ws_client, hass_client_no_auth, camera):
+    """The state Try it sends holds a link, and the link serves the camera's picture, in the box the tile draws.
+
+    (The browser's renderer does not fetch it yet: HA-170 not covered.)"""
     assert await async_setup_component(hass, DOMAIN, {})
     await hass.config.async_update(internal_url="https://ha.local:8123")
     hass.states.async_set("camera.door", "idle", {"friendly_name": "Door"})
@@ -176,64 +175,6 @@ async def test_try_it_draws_the_camera_picture(hass, hass_ws_client, hass_client
     )
     await _bars(await hass_client_no_auth(), state["t0.pic"], (bound["width"], bound["height"]))
     assert camera == ["camera.door"]
-
-
-async def test_the_editors_canvas_gets_the_picture_on_the_page_it_was_loaded_from(
-    hass, hass_ws_client, hass_client_no_auth, camera
-):
-    """Requirement 1, the editor: links on the browser's own address, new ones at each rotation."""
-    assert await async_setup_component(hass, DOMAIN, {})
-    await hass.config.async_update(internal_url="http://ha.local:8123")
-    hass.states.async_set("camera.door", "idle", {"friendly_name": "Door"})
-    ws = await hass_ws_client(hass)
-    design = {"pages": [{"tiles": [{"entity": "camera.door", "size": "2x1"}, {"entity": "camera.yard"}]}]}
-    msg = {
-        "type": f"{DOMAIN}/designs/pictures",
-        "design": design,
-        "board": "dlc35010r",
-        "origin": "https://ha.example:8123",
-    }
-    await ws.send_json_auto_id(msg)
-    sub = (reply := await ws.receive_json())["id"]
-    assert reply["success"]
-    first = (await _events(ws, 1))[0]["values"]
-    keys = {"t0.pic", "t0.big", "t1.pic", "t1.big"}  # the full-screen picture's link too: made, and asked for by no one
-    assert set(first) == keys and all(
-        v.startswith("https://ha.example:8123" + camera_feed.PATH + "/") for v in first.values()
-    )
-    client = await hass_client_no_auth()
-    assert (await client.get(_path(first["t0.pic"]))).status == HTTPStatus.OK
-    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=camera_feed.ROTATE_SECONDS + 1))
-    await hass.async_block_till_done()
-    again = await _events(ws, 4)
-    assert {k for e in again for k in e["values"]} == keys
-    assert all(v != first[k] for e in again for k, v in e["values"].items())
-    await ws.send_json_auto_id({"type": "unsubscribe_events", "subscription": sub})
-    assert (await ws.receive_json())["success"]
-    await hass.async_block_till_done()
-    assert (await client.get(_path(first["t0.pic"]))).status in (
-        HTTPStatus.OK,
-        HTTPStatus.GONE,
-    )  # the older link lives out its 90 s
-    last = next(e["values"]["t0.pic"] for e in again if "t0.pic" in e["values"])
-    assert (await client.get(_path(last))).status == HTTPStatus.GONE  # the newest ended with the subscription
-
-
-async def test_the_editors_canvas_refuses_a_non_admin_and_a_bad_origin(
-    hass, hass_ws_client, hass_read_only_access_token
-):
-    assert await async_setup_component(hass, DOMAIN, {})
-    design = {"pages": [{"tiles": [{"entity": "camera.door"}]}]}
-    reader = await hass_ws_client(hass, hass_read_only_access_token)
-    await reader.send_json_auto_id({"type": f"{DOMAIN}/designs/pictures", "design": design, "board": "dlc35010r"})
-    refused = await reader.receive_json()
-    assert not refused["success"] and refused["error"]["code"] == "unauthorized"
-    ws = await hass_ws_client(hass)
-    for origin in ("javascript:alert(1)", "https://x/y", "https://a b"):
-        await ws.send_json_auto_id(
-            {"type": f"{DOMAIN}/designs/pictures", "design": design, "board": "dlc35010r", "origin": origin}
-        )
-        assert not (await ws.receive_json())["success"]
 
 
 async def test_the_panel_asks_for_the_picture_of_the_screen_it_shows_only(
@@ -286,21 +227,21 @@ async def test_a_design_with_no_camera_on_it_has_no_link_for_one(hass, mqtt_mock
 # --- the editor does not say "no problems" about a tile with no picture ---------------------------------------------
 
 
-def test_an_offline_camera_and_a_fifth_camera_are_findings():
+def test_a_fifth_camera_on_a_page_is_a_finding():
     from custom_components.lumilang.websocket import _hints
 
     tiles = [{"entity": f"camera.c{n}"} for n in range(5)] + [{"entity": "camera.c0", "tile": "sensor"}]
-    where = [(0, n) for n in range(6)]
-    found = _hints(lambda e: e != "camera.c1", tiles, where, lambda e: e == "camera.c2")
+    found = _hints(lambda e: e != "camera.c1", tiles, [(0, n) for n in range(6)])
     by = {(f["code"], f["index"]) for f in found}
-    assert ("camera_offline", 2) in by and ("camera_limit", 4) in by
-    assert ("missing_entity", 1) in by and ("camera_offline", 1) not in by  # missing says so already
+    assert ("camera_limit", 4) in by and ("missing_entity", 1) in by
     assert not any(i == 5 and c.startswith("camera") for c, i in by)  # asked for as a sensor: no picture to lack
     assert not any(c == "camera_limit" and i < 4 for c, i in by)
     assert all(f["severity"] == "warning" for f in found if f["code"].startswith("camera"))
 
 
-async def test_the_compile_the_editor_asks_for_finds_an_offline_camera(hass, hass_ws_client):
+async def test_the_compile_the_editor_asks_for_says_why_an_offline_camera_has_no_picture(hass, hass_ws_client):
+    """Requirement 4: the tile says why, and the editor does not call the design problem-free: the wiring check that
+    names an unavailable entity (HA-11) covers the camera tile as it does any other."""
     assert await async_setup_component(hass, DOMAIN, {})
     hass.states.async_set("camera.door", "unavailable", {"friendly_name": "Door"})
     hass.states.async_set("camera.yard", "idle", {"friendly_name": "Yard"})
@@ -310,12 +251,12 @@ async def test_the_compile_the_editor_asks_for_finds_an_offline_camera(hass, has
         {"type": f"{DOMAIN}/designs/compile", "design": design, "board": "dlc35010r", "preview": True}
     )
     got = (await ws.receive_json())["result"]
-    camera_findings = [f for f in got["findings"] if f["code"].startswith("camera")]
-    assert [(f["code"], f["index"]) for f in camera_findings] == [("camera_offline", 0)]
+    assert [(f["code"], f["index"]) for f in got["findings"] if f.get("index") == 0] == [("binding_unavailable", 0)]
+    assert not [f for f in got["findings"] if f.get("index") == 1]
     values = got["screen"]["values"]
     assert (values["t0.pic_on"], values["t0.why"], values["t0.txt"]) == (0, "Camera offline", "Camera offline")
     assert (values["t1.pic_on"], values["t1.why"]) == (1, "")
-    assert "t1.pic" not in values  # a link is not made for a one-off compile: the picture subscription does
+    assert "t1.pic" not in values  # a link is made for a panel that shows the screen, not for a one-off compile
 
 
 def test_every_camera_tile_size_has_a_component_and_the_picture_node_reads_its_binding():

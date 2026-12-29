@@ -89,7 +89,7 @@ export function compileDesign(design: Design, board: Board, info: CompilerInfo, 
   const styled = isPaper(board) ? null : styledFor(info.themes, spec.theme, spec.look, glass, sun);
   const theme = isPaper(board) ? null : styled ? { ...styled.message, colors: styled.shown } : looks.themeFor(info.themes, spec.theme, glass, sun);
   const screen = compileSpec(spec, d, ctx, null, page, theme);
-  const answer = layoutOf(spec, screen, d, ctx, (e) => e in states, (e) => states[e]?.state === "unavailable");
+  const answer = layoutOf(spec, screen, d, ctx, (e) => e in states);
   const values = valuesOf(screen.bindings, screen.evaluate, states, known);
   const compiled = {
     ok: !answer.findings.some((f) => f.severity === "error"),

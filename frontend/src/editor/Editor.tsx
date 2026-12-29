@@ -27,7 +27,6 @@ import { SizeDialog } from "./SizeDialog";
 import { beginDrag } from "./drag";
 import { Inspector } from "./Inspector";
 import { Palette } from "./Palette";
-import { usePictures } from "./usePictures";
 import type { MarkSpec } from "./marks";
 import { mayReplace, mismatchOf, type Wiring } from "../model/wiring";
 import { dropInCell, landingOf, type Landing } from "../model/drop";
@@ -94,7 +93,7 @@ const FINDING: Record<string, Key> = {
   // HA-11: a binding HA checked and found broken, in words.
   binding_mismatch: "finding.binding_mismatch", binding_missing: "finding.binding_missing",
   binding_unavailable: "finding.binding_unavailable", binding_override: "finding.binding_override",
-  camera_offline: "finding.camera_offline", camera_limit: "finding.camera_limit", // HA-170
+  camera_limit: "finding.camera_limit", // HA-170
 };
 
 /** The largest drag picture, CSS px: a tile on a big glass still leaves the screen and its note in view. */
@@ -472,8 +471,6 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     );
   }
   const onPanel = useLivePreview(design, page, panels, (design && haLookOf(design) && glass) || undefined);
-  // HA-170: the camera pictures of the screen shown, as links for this browser.
-  const withPictures = usePictures(api, design, board.id, compiled?.screen?.page ?? page, (compiled?.screen as { bindings?: Record<string, unknown> } | null | undefined)?.bindings);
   if (!design || !compiled) return <div class="pad muted" aria-busy="true">{t("common.loading")}</div>;
 
   const flat = design.pages.flatMap((p) => p.tiles);
@@ -551,9 +548,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const sizes = sizesGrid(design, board, g);
   const fits = (index: number, s: Size) => sizeFits(compiled, sizes, index, s).ok;
   const good = lastGood?.board === design.board ? lastGood.c : null;
-  const shown = trailing && trail ? { screen: trail.screen, laid: trail.laid }
+  const drawn = trailing && trail ? { screen: trail.screen, laid: trail.laid }
     : good?.screen ? { screen: good.screen, laid: good.layout.find((l) => l.page === good.screen!.page) ?? { page: good.screen.page, tiles: [] } } : null;
-  const drawn = shown && { ...shown, screen: withPictures(shown.screen) };
   const moved = movedUp(compiled);
   // A resize drag's preview: where the tile and its neighbours land, and the words for it (or why the glass refuses the size).
   const sizingMark = ((): MarkSpec["sizing"] => {

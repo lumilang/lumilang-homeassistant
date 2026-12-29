@@ -116,7 +116,6 @@ export function wsApi(hass: () => Hass): Api {
     styledWanted: async () => (await call<{ keys: string[] }>("themes/styled_wanted")).keys,
     duplicateTheme: (id) => call<CustomTheme>("themes/duplicate", { theme_id: id }),
     deleteTheme: async (id) => void (await call("themes/delete", { theme_id: id })),
-    subscribePictures: ({ design, board, page, origin }, cb) => subscribe<{ values: Record<string, unknown> }>("designs/pictures", (e) => cb(e.values), { design, board, page, origin }),
     compile: (design, board, opts = {}) => call<Compiled>("designs/compile", { design, ...(board ? { board } : {}), ...opts }),
     assign: async (design_id, panel_ids, wait) => {
       const { panels, reports } = await call<{ panels: Panel[]; reports: Record<string, Report | null> }>("designs/assign", { design_id, panel_ids, ...(wait ? { wait } : {}) });

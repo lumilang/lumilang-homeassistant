@@ -16,7 +16,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - Glass shows far fainter rings around its glows: a panel that draws fills gets soft, dithered light instead of small images scaled up (HA-159).
 
 ### Fixed
-- A camera tile showed only its name and "idle". It now shows the camera's picture, in the editor, in Try it and on the panel, refreshed every 5 s while the screen is shown; a tap opens it full screen. With no picture it says why (camera offline or not found), and the editor lists an offline camera and a fifth camera on a page, which a panel cannot load (HA-170).
+- A camera tile showed only its icon, its name and "idle" on a panel. It now asks for the camera's picture: a new one every 5 s while the screen is shown, a tap opens it full screen, and with no picture it says why (camera offline or not found). The editor lists a fifth camera on a page, which a panel cannot load. The editor's canvas and Try it still show a box with the camera's name: their renderer does not fetch pictures yet (HA-170).
 - The store drew every design on your first panel's board, so colour designs came out black and white on a home with e-paper. Each is now drawn on a board it was made for.
 - The store's *Board* filter found nothing: it asked for a board's name where the store knows its size.
 - A dashboard card mirroring a panel wider than the card cut off both sides; it now shows the whole picture, scaled down.

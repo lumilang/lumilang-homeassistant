@@ -411,13 +411,9 @@ def async_feed(hass: HomeAssistant) -> CameraFeed:
     return data["camera"]
 
 
-def _address(hass: HomeAssistant, token: str | None, origin: str | None = None) -> str | None:
-    """The link for `token`: on Home Assistant's own address for a panel, or on `origin`, the editor's page's, for
-    the person's browser (it may not reach the panel's address, or refuse it as mixed content)."""
+def _address(hass: HomeAssistant, token: str | None) -> str | None:
     if token is None:
         return None
-    if origin is not None:
-        return f"{origin}{PATH}/{token}"
     try:
         base = base_url(hass)
     except NoURLAvailableError:
@@ -447,7 +443,6 @@ def async_bind(
     fit: str,
     pace: float,
     on_rotate: Callable[[dict[str, Any]], None],
-    origin: str | None = None,
 ) -> tuple[str | None, Callable[[], None]]:
     """The link for `key` now, and the call that ends it; every ROTATE_SECONDS `on_rotate({key: link})`."""
     feed = async_feed(hass)
@@ -458,7 +453,7 @@ def async_bind(
     def rotate(_now: Any) -> None:
         tokens.append(feed.link(entity_id, box, fit, pace, sizes))
         del tokens[:-2]  # the one before still lives out its time
-        on_rotate({key: _address(hass, tokens[-1], origin)})
+        on_rotate({key: _address(hass, tokens[-1])})
 
     unsubscribe = async_track_time_interval(hass, rotate, timedelta(seconds=ROTATE_SECONDS))
 
@@ -469,4 +464,4 @@ def async_bind(
             if token is not None:
                 feed.end(token)
 
-    return _address(hass, tokens[0], origin), stop
+    return _address(hass, tokens[0]), stop

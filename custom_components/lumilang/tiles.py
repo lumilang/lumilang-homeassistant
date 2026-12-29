@@ -1517,10 +1517,10 @@ _AGENDA = {
 }
 
 
-def _art(src: str = "art", on: str = "art_on") -> dict[str, Any]:
+def _art(src: str = "art", on: str = "art_on", toned: bool = True) -> dict[str, Any]:
     """The chip, showing a player's cover in place of its glyph while it has one (`art_on`): HA's picture, fetched for
     the panel at the chip's size (camera_feed.py), clipped to the circle. One widget more than the chip."""
-    chip = _chip()
+    chip = _chip(toned=toned)
     cover = {
         "type": "image",
         "src": {"$": src},
@@ -1577,7 +1577,7 @@ COMPONENTS: dict[str, dict[str, Any]] = {
         "params": _NAMED,
         "root": _tile(_camera_frame(), _texts(), tall=True, gap="1mm", on={"tap": _OPEN}),
     },
-    "camera_chip": {"params": _NAMED, "root": _tile(_art("pic", "pic_on"), _texts(), on={"tap": _OPEN})},
+    "camera_chip": {"params": _NAMED, "root": _tile(_art("pic", "pic_on", toned=False), _texts(), on={"tap": _OPEN})},
     "camera_wide": {"params": _NAMED, "root": _tile(_camera_wide(), _texts(), on={"tap": _OPEN})},
     # Tappable: a tap asks for the opposite of `on` (the panel sends !checked as the value).
     "tile": {"params": _NAMED, "root": _tile(_chip(), _texts(), **_TAP)},

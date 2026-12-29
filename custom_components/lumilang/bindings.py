@@ -572,11 +572,9 @@ class BindingSet:
         bindings: list[Binding],
         on_change: Callable[[dict[str, Any]], None],
         glass: tuple[int, int] = (0, 0),
-        origin: str | None = None,
     ) -> None:
         self.hass = hass
         self.glass = glass
-        self.origin = origin  # the editor's page: a camera's link is made for its browser, not for a panel
         self.bindings = bindings
         self.on_change = on_change
         self.values: dict[str, Any] = {}
@@ -642,9 +640,7 @@ class BindingSet:
             self.values.update(diff)
             self.on_change(diff)
 
-        self.values[b.key], stop = async_bind(
-            self.hass, b.key, b.camera, box, b.fit, b.pace or 0.0, rotated, self.origin
-        )
+        self.values[b.key], stop = async_bind(self.hass, b.key, b.camera, box, b.fit, b.pace or 0.0, rotated)
         self._unsubs.append(stop)
 
     def _start_forecasts(self) -> None:

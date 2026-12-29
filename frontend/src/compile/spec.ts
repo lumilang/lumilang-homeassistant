@@ -997,7 +997,7 @@ const truthy = (v: Json) => (Array.isArray(v) ? v.length > 0 : v && typeof v ===
 
 const CAMERA_SLOTS = 4; // websocket.py CAMERA_SLOTS: the pictures a panel loads at a time
 
-function hints(exists: (e: string) => boolean, tiles: Obj[], where: [number, number][], offline: (e: string) => boolean): Obj[] {
+function hints(exists: (e: string) => boolean, tiles: Obj[], where: [number, number][]): Obj[] {
   const out: Obj[] = [];
   const cameras: Record<number, number> = {}; // a page's camera tiles so far
   tiles.forEach((t, index) => {
@@ -1005,7 +1005,6 @@ function hints(exists: (e: string) => boolean, tiles: Obj[], where: [number, num
     const entity = t.entity;
     if (entity && !exists(entity)) out.push({ severity: "warning", code: "missing_entity", message: `${entity} does not exist`, ...at });
     if (entity && String(entity).startsWith("camera.") && (t.tile == null || t.tile === "camera")) {
-      if (exists(entity) && offline(entity)) out.push({ severity: "warning", code: "camera_offline", message: `${entity} is offline: its tile has no picture`, ...at });
       cameras[at.page] = (cameras[at.page] ?? 0) + 1;
       if (cameras[at.page] > CAMERA_SLOTS) out.push({ severity: "warning", code: "camera_limit", message: `a panel loads ${CAMERA_SLOTS} pictures at a time: ${entity} may show none`, ...at });
     }
@@ -1046,7 +1045,7 @@ function layoutFindings(spec: Obj, screen: Screen, grid: Grid, d: Display): Obj[
 }
 
 /** websocket.py `layout` (designs/compile's answer) for a screen compiled from `spec`; the screen stays whole. */
-export function layoutOf(spec: Obj, screen: Screen, d: Display, ctx: Context, exists: (e: string) => boolean, offline: (e: string) => boolean = () => false) {
+export function layoutOf(spec: Obj, screen: Screen, d: Display, ctx: Context, exists: (e: string) => boolean) {
   const grid = gridOf(d, spec.header);
   const tiles: [number, number, Obj][] = [];
   pagesOf(spec).forEach((p, pi) => p.tiles.forEach((t: Json, i: number) => tiles.push([pi, i, typeof t === "object" ? t : { entity: t }])));
@@ -1057,7 +1056,7 @@ export function layoutOf(spec: Obj, screen: Screen, d: Display, ctx: Context, ex
     for (const t of placed) t.entity = tiles[t.index][2].entity ?? null;
     return { page: n, title: screen.titles[n], tiles: placed, ...(screen.layouts ? { layout: kinds[n] } : {}), ...(screen.filled?.[n] ? { rows: screen.filled[n] } : {}) };
   });
-  const findings = [...hints(exists, tiles.map(([, , t]) => t), where, offline), ...layoutFindings(spec, screen, grid, d)];
+  const findings = [...hints(exists, tiles.map(([, , t]) => t), where), ...layoutFindings(spec, screen, grid, d)];
   for (const t of layout.flatMap((p) => p.tiles)) {
     if (t.short) {
       const asked = t.size, fitted = t.fitted;
