@@ -97,18 +97,20 @@ export function useInView(ref: RefObject<Element>): boolean {
  * view. undefined while drawing; null where there is no drawing (the renderer couldn't be had, or drew no such tile),
  * with the `error` that `make` or the renderer threw for this key.
  */
-export function useShot(snaps: Snapshots | null, key: string, make: () => Promise<{ screen: Screen | null; crop: Crop }>, visible: boolean): Drawn {
+export function useShot(snaps: Snapshots | null, key: string, make: () => Promise<{ screen: Screen | null; crop: Crop }>, visible: boolean, queue?: { api: Api; board: Board }): Drawn {
   const [shot, setShot] = useState<{ key: string; s: Shot | null; error?: unknown } | null>(null);
   // Asked in the render that changed it, not a frame later: a colour picked is on the page by the next frame (S8).
   useLayoutEffect(() => {
-    if (!snaps || !visible || shot?.key === key) return;
+    if ((!snaps && !queue) || !visible || shot?.key === key) return;
     const signal: Signal = { gone: false };
+    // `queue`: a whole glass on a board of the card's own, one renderer after another (drawOnBoard); what it shows is
+    // still asked for at once.
     make()
-      .then(({ screen, crop }) => (screen ? snaps.draw(screen, crop, signal) : null))
+      .then(({ screen, crop }) => (!screen ? null : snaps ? snaps.draw(screen, crop, signal) : drawOnBoard(queue!.api, queue!.board, async () => screen, signal)))
       .then((s) => { if (!signal.gone) setShot({ key, s }); })
       .catch((error) => { if (!signal.gone) setShot({ key, s: null, error }); });
-    return () => snaps.forget(signal);
-  }, [snaps, key, visible]);
+    return () => { if (snaps) snaps.forget(signal); else signal.gone = true; };
+  }, [snaps, queue?.board.id, key, visible]);
   // The last drawing stays up while the next is drawn: no blank frame between two choices.
   const fresh = shot?.key === key;
   return { shot: shot ? shot.s : undefined, fresh, error: fresh ? shot?.error : undefined };

@@ -54,7 +54,7 @@ for (const board of catalogue) {
   const errs = [];
   try {
     await page.goto(`${ORIGIN}/?store=1`);
-    await page.locator(S(".hero .acts .btn.big")).filter({ hasText: /^Add a display$/ }).click();
+    await page.locator(S(".hero .acts .btn.big")).filter({ hasText: /^Add a design$/ }).click();
     await page.locator(S(`[data-board="${board.id}"]`)).click();
     await page.locator(S("#df-name")).fill(`Place ${board.id}`);
     // No empty-design exit on the display step any more (HA-57): Next, Skip the layout, then Finish with no widgets.

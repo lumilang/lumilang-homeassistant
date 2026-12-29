@@ -1,5 +1,6 @@
 /* `npm run dev` and the screenshots: the panel on the test house with the mock API.
- * URL: ?dark, ?lang=de, ?seed (two designs, two panels, panels waiting), #/design/<id>, #/panels. */
+ * URL: ?dark, ?lang=de, ?seed (two designs, two panels, panels waiting), #/design/<id>, #/panels.
+ * ?account=in|none|lapsed: the account note; ?connect: the home offers Connect a screen; ?epaper: the home's first panel is an e-paper one. */
 import { render } from "preact";
 import { DisplaysApp } from "../src/App";
 import { mismatches, mockApi } from "../src/api/mock";
@@ -31,15 +32,23 @@ const api = mockApi({
           { entity: "lock.front_door" }, { entity: "alarm_control_panel.home" }, { entity: "light.hallway_old" }] }] },
       ]
     : [],
-  panels: seed ? [{ panel_id: "p1", name: "Kitchen panel", area_id: "kitchen", status: "online", board: "dlc35010r", design_id: "kitchen" },
-    { panel_id: "p2", name: "Hallway panel", area_id: "hallway", status: "offline", since: new Date(Date.now() - 3.6e6).toISOString(), last_seen: new Date(Date.now() - 3.6e6).toISOString(), board: "esp32_2432s024", design_id: null },
-    { panel_id: "p3", name: "Bedroom panel", area_id: "bedroom", status: "unknown", last_seen: new Date(Date.now() - 7.2e6).toISOString(), board: "dlc35010r", design_id: null }] : [],
+  panels: seed ? [{ panel_id: "p1", device_id: "d1", name: "Kitchen panel", area_id: "kitchen", status: "online", board: q.has("epaper") ? EPD.id : "dlc35010r", design_id: "kitchen" },
+    { panel_id: "p2", device_id: "d2", name: "Hallway panel", area_id: "hallway", status: "offline", since: new Date(Date.now() - 3.6e6).toISOString(), last_seen: new Date(Date.now() - 3.6e6).toISOString(), board: "esp32_2432s024", design_id: null },
+    { panel_id: "p3", device_id: "d3", name: "Bedroom panel", area_id: "bedroom", status: "unknown", last_seen: new Date(Date.now() - 7.2e6).toISOString(), board: "dlc35010r", design_id: null }] : [],
   found: seed ? [
     { panel_id: "dfp_3be0a1c2", board: "esp32_8048s070c", fw: "0.1.4", via: "ha_mqtt", state: "waiting", ignored: false, heard: true, last_seen: new Date(Date.now() - 4e4).toISOString() },
     { panel_id: "disp-c3", board: "esp32_2432s024", fw: "0.0.9", via: "ha_mqtt", state: "blocked", reason: "no_remote", ignored: false, heard: true, last_seen: new Date(Date.now() - 2e5).toISOString() },
     ...["lab-dispsettings2", "lab-newcomer", "ha-demo"].map((panel_id) => ({ panel_id, board: "dlc35010r", fw: "0.1.2", via: "ha_mqtt", state: "waiting" as const, ignored: false, heard: false })),
   ] : [],
 });
+
+if (q.has("connect")) api.connectCheck = async () => { throw new Error("not in the mock"); };
+const account = q.get("account");
+if (account) {
+  api.account = async () => (account === "none" ? null : { entry_id: "acc", name: "Alex", state: account === "lapsed" ? "signed_out" : "signed_in" });
+  api.accountSignIn = async () => ({ state: "done" });
+  api.unlinkAccount = async () => {};
+}
 
 if (seed) {
   // The seed's Diagnostics shows each kind of finding: the hallway panel gets no screen and a broker that won't serve dn/.

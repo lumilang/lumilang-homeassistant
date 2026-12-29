@@ -28,8 +28,8 @@ describe("the adopt sheet's panel", () => {
   it("starts on a panel that is online, not the first in the list", async () => {
     mountWith(<StorePage />, { panels: [LAB, VIRTUAL] });
     await openItem("Room climate");
-    fireEvent.click(screen.getByRole("button", { name: "Use on a display…" }));
-    await screen.findByRole("dialog", { name: "Use “Room climate” on a display" });
+    fireEvent.click(screen.getByRole("button", { name: "Use on a panel…" }));
+    await screen.findByRole("dialog", { name: "Use “Room climate” on a panel" });
     expect(panelSelect().value).toBe("v1");
     expect([...panelSelect().options].map((o) => o.textContent)).toEqual(["Lab board (offline)", "Virtual panel"]);
   });
@@ -40,8 +40,8 @@ describe("the adopt sheet's panel", () => {
     expect(reachable({ status: "offline" })).toBe(false);
     mountWith(<StorePage />, { panels: [LAB, ATTENTION] });
     await openItem("Room climate");
-    fireEvent.click(screen.getByRole("button", { name: "Use on a display…" }));
-    await screen.findByRole("dialog", { name: "Use “Room climate” on a display" });
+    fireEvent.click(screen.getByRole("button", { name: "Use on a panel…" }));
+    await screen.findByRole("dialog", { name: "Use “Room climate” on a panel" });
     expect(panelSelect().value).toBe("p-attn");
     expect([...panelSelect().options].map((o) => o.textContent)).toEqual(["Lab board (offline)", "Hall panel"]);
   });
@@ -49,10 +49,10 @@ describe("the adopt sheet's panel", () => {
   it("with no panel online, chooses none: the person picks, and Install waits for it", async () => {
     mountWith(<StorePage />, { panels: [LAB] });
     await openItem("Room climate");
-    fireEvent.click(screen.getByRole("button", { name: "Use on a display…" }));
-    await screen.findByRole("dialog", { name: "Use “Room climate” on a display" });
+    fireEvent.click(screen.getByRole("button", { name: "Use on a panel…" }));
+    await screen.findByRole("dialog", { name: "Use “Room climate” on a panel" });
     expect(panelSelect().value).toBe("");
-    expect(screen.getByRole("option", { name: "Choose a display…" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Choose a panel…" })).toBeTruthy();
     await screen.findByText(/°C, the design expects °F/);
     expect((screen.getByRole("button", { name: "Install" }) as HTMLButtonElement).disabled).toBe(true);
   });
@@ -60,8 +60,8 @@ describe("the adopt sheet's panel", () => {
   it("says at an input without an entity that it stays empty on the panel, and what the preview shows for it (HA-76)", async () => {
     mountWith(<StorePage />, { panels: [VIRTUAL] });
     await openItem("Front door");
-    fireEvent.click(screen.getByRole("button", { name: "Use on a display…" }));
-    const sheet = within(await screen.findByRole("dialog", { name: "Use “Front door” on a display" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use on a panel…" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Use “Front door” on a panel" }));
     expect(await sheet.findByText("Optional: without an entity it stays empty on the panel. The preview shows the sample value disarmed.")).toBeTruthy();
     expect(sheet.queryByText(/shows the demo value/)).toBeNull();
   });
@@ -78,8 +78,8 @@ describe("the adopt sheet's panel", () => {
     const { api } = mountWith(<StorePage />, { panels: [LAB], shop: { online: false } });
     const install = vi.spyOn(api, "storeInstall");
     await openItem("Room climate");
-    fireEvent.click(screen.getByRole("button", { name: "Use on a display…" }));
-    await screen.findByRole("dialog", { name: "Use “Room climate” on a display" });
+    fireEvent.click(screen.getByRole("button", { name: "Use on a panel…" }));
+    await screen.findByRole("dialog", { name: "Use “Room climate” on a panel" });
     fireEvent.change(panelSelect(), { target: { value: "disp-a1" } });
     await waitFor(() => expect((screen.getByRole("button", { name: "Install" }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Install" }));
@@ -138,11 +138,11 @@ describe("an installed design", () => {
   });
 });
 
-describe("On your displays", () => {
+describe("On your panels", () => {
   it("lists every installed store design with its panels, and re-maps or removes one without a Store card", async () => {
     const { api, ctx } = mountWith(<StorePage />);
     const remove = vi.spyOn(api, "storeRemove");
-    const region = await screen.findByRole("region", { name: "On your displays" });
+    const region = await screen.findByRole("region", { name: "On your panels" });
     const row = await within(region).findByText("weather-e-paper.lumi.json");
     await waitFor(() => expect(row.closest("li")!.textContent).toContain("Shown on Kitchen panel"));
     fireEvent.click(within(region).getByRole("button", { name: "Re-map entities…" }));
@@ -151,7 +151,7 @@ describe("On your displays", () => {
     fireEvent.click(within(region).getByRole("button", { name: "Remove…" }));
     await waitFor(() => expect(remove).toHaveBeenCalledWith("weather-e-paper.lumi.json"));
     await waitFor(() => expect(ctx.toast).toHaveBeenCalledWith("Removed weather-e-paper.lumi.json. 1 panel went back to its room screen."));
-    await waitFor(() => expect(screen.queryByRole("region", { name: "On your displays" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("region", { name: "On your panels" })).toBeNull());
   });
 });
 
@@ -187,13 +187,13 @@ describe("My shares and share links", () => {
     expect(await screen.findByText("Something went wrong: that is not a share link")).toBeTruthy();
     fireEvent.input(field, { target: { value: "https://store.example/v1/s/Q2xhdWRlU2hhcmVUb2tlbjAx" } });
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
-    // The link opens the item sheet (details, ports, version); Use on a display goes on to the adopt sheet.
+    // The link opens the item sheet (details, ports, version); Use on a panel goes on to the adopt sheet.
     const sheet = await screen.findByRole("dialog", { name: "Room climate" });
     expect(within(sheet).getByText("Ports")).toBeTruthy();
     expect(sheet.querySelectorAll("[data-port]").length).toBeGreaterThan(0);
     expect(within(sheet).getByText("Versions")).toBeTruthy();
-    fireEvent.click(within(sheet).getByRole("button", { name: "Use on a display…" }));
-    expect(await screen.findByRole("dialog", { name: "Use “Room climate” on a display" })).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Use on a panel…" }));
+    expect(await screen.findByRole("dialog", { name: "Use “Room climate” on a panel" })).toBeTruthy();
   });
 
   it("rates a design from a share link only once it is installed", async () => {
@@ -208,11 +208,11 @@ describe("My shares and share links", () => {
     const { api } = mountWith(<StorePage />, { shop: { share: { [token]: id } } });
     const item = vi.spyOn(api, "storeItem");
     const first = await open();
-    expect(await within(first).findByText("Install this design on a display to rate it.")).toBeTruthy();
+    expect(await within(first).findByText("Install this design on a panel to rate it.")).toBeTruthy();
     expect(within(first).queryByRole("radiogroup")).toBeNull();
     expect(item).toHaveBeenCalledWith(id, token);
     cleanup();
-    // Installed from the link: On your displays has Details, and the sheet takes the rating.
+    // Installed from the link: On your panels has Details, and the sheet takes the rating.
     const pin = { item: id, version: "v", sha256: "a".repeat(64), file: "room.lumi.json", share: token, label: "1.0.0" };
     const base = mountWith(<StorePage />, { shop: { share: { [token]: id } } }).api;
     cleanup();

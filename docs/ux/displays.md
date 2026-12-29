@@ -1,4 +1,4 @@
-# Displays: one list, one way to add, pages on the glass
+# Designs: one list, one way to add, pages on the glass
 
 The split between designs and panels was confusing and is made simpler. This note
 states what changes, the requirements it adds to the register (`HA-55`..`HA-60`, `UI-98`; the register
@@ -8,11 +8,11 @@ they disagree, this note holds.
 
 ## What a person sees
 
-1. **Displays.** The home lists displays. A display is what the person designs and looks at: a name, a glass (a board
+1. **Designs.** The home lists designs. A design is what the person designs and looks at: a name, a glass (a board
    of the catalogue, or a custom size and dpi), and its pages of widgets. It is virtual (drawn in the browser by the
    panel's own renderer) until a real panel shows it; the panels that show it are named on its card. On the first open
    there is one, *Clock (sample)*, ready to edit. It can be deleted, and more added, as designs could.
-2. **Add a display: which one?** Every glass of the catalogue as a card, each drawing the same sample screen at its
+2. **Add a design: which one?** Every glass of the catalogue as a card, each drawing the same sample screen at its
    true relative size, and *Custom*: width and height in pixels, dpi, round or not. A name field, optional: [Weiter]
    with it empty takes a name that is free.
 3. **Layout.** First a few designs from the store, promoted (the 3D house among them), then *Create your own with AI*,
@@ -22,7 +22,7 @@ they disagree, this note holds.
    per room, as the compile flows them. Nothing is placed by hand here.
 5. **The editor's glass** is where everything else happens. Pages are no tabs: the glass is swiped (dragged) as a phone
    screen is, and a tile dragged against the glass's edge goes to the next page; an empty page disappears once the
-   display is previewed. Rearranging is drag and drop on the glass, the other tiles making room live.
+   design is previewed. Rearranging is drag and drop on the glass, the other tiles making room live.
 
 Reading of steps 4 and 7: widgets are *added* in the setup without placing them; *placing* is
 drag and drop on the editor's glass. The two never compete: the setup has no drag, the editor has no "add without
@@ -32,11 +32,11 @@ placing" except a tap on the palette, which appends.
 
 | Id | Title | Slice |
 |---|---|---|
-| HA-55 | The home lists displays, one virtual display is there on the first open, and every design a person had is a display | 1 |
-| HA-56 | A display's name is never refused for being taken: a default is free, a typed one shows what it will be saved as, and HA numbers it rather than fail | 1 |
-| HA-57 | Adding a display asks which glass, drawn at true relative size, or a custom size and dpi, and goes on without a name | 2 |
-| HA-58 | A new display's layout step offers promoted store designs, creating one with AI, and the built-in layouts, each drawn on the chosen glass | 2 |
-| HA-59 | A new display's widgets are added in the setup in order, without placing them | 3 |
+| HA-55 | The home lists designs, one virtual design is there on the first open, and every design a person had is a design | 1 |
+| HA-56 | A design's name is never refused for being taken: a default is free, a typed one shows what it will be saved as, and HA numbers it rather than fail | 1 |
+| HA-57 | Adding a design asks which glass, drawn at true relative size, or a custom size and dpi, and goes on without a name | 2 |
+| HA-58 | A new design's layout step offers promoted store designs, creating one with AI, and the built-in layouts, each drawn on the chosen glass | 2 |
+| HA-59 | A new design's widgets are added in the setup in order, without placing them | 3 |
 | HA-60 | Pages are the glass's, not Home Assistant's: no tabs, turned by dragging the glass, a tile dragged to the edge goes to the next page, an empty page goes on preview | 4 |
 | UI-98 | A paged screen turns by a sideways drag anywhere that follows the finger, and a control that owns the drag keeps it | 4 |
 | HA-61 | A tile dragged on the glass is drawn whole under the pointer and the other tiles make room live; it may land on cells it covers itself | 5 |
@@ -47,14 +47,14 @@ turns to after the last.
 
 ### HA-55 accepts
 
-- on a Home Assistant whose designs store has never been seeded, opening Displays shows exactly one display, *Virtual
-  display* (in HA's language), on the recommended board, with a clock on its first page; it is stored, so a reload
+- on a Home Assistant whose designs store has never been seeded, opening Designs shows exactly one design, *Virtual
+  design* (in HA's language), on the recommended board, with a clock on its first page; it is stored, so a reload
   shows the same one;
 - deleting it leaves none, and none is made again (the store remembers it seeded); a store that already has designs is
   never seeded;
-- every design stored before this release is listed as a display, unchanged (byte-equal `spec`), with the panels that
-  show it on its card; a panel that shows no display is listed under *Panels without a display*;
-- the home has no Designs/Panels split: one list of displays, and *Panels* (adoption, broker, diagnostics) one link
+- every design stored before this release is listed as a design, unchanged (byte-equal `spec`), with the panels that
+  show it on its card; a panel that shows no design is listed under *Panels without a design*;
+- the home has no Designs/Panels split: one page, the designs and below them *Panels* (adoption, broker; HA-162), diagnostics one link
   away.
 
 ### HA-56 accepts
@@ -65,15 +65,15 @@ turns to after the last.
 - `designs/update` with a taken name stores the numbered one the same way and says so in the answer (`renamed`);
 - every default name the frontend offers is free before it is sent; a typed name that is taken shows, as it is typed,
   "Will be saved as Name 2"; the editor's rename field does the same;
-- a test creates two displays with one name from the setup and finds both, the second numbered, with no error shown.
+- a test creates two designs with one name from the setup and finds both, the second numbered, with no error shown.
 
 ### HA-57 accepts
 
 - the glass step lists every catalogue board, each card drawing one sample screen at the boards' common millimetre
   scale, the recommended one chosen; and *Custom*, with width and height (64-4096 px), dpi (50-600) and round or
-  rectangular, drawn as it is typed; a custom display is stored with its glass (`board: {w, h, dpi, shape}`) and
+  rectangular, drawn as it is typed; a custom design is stored with its glass (`board: {w, h, dpi, shape}`) and
   compiles, previews and edits as a catalogue board does;
-- the name is optional: [Weiter] with it empty uses a free default (the room's name, else *Display*);
+- the name is optional: [Weiter] with it empty uses a free default (the room's name, else *Design*);
 - the step has no "empty design" exit of its own; the layout step's *Empty* is that.
 
 ### HA-58 accepts
@@ -81,11 +81,11 @@ turns to after the last.
 - the layout step shows, in this order: promoted store designs (at most three, the 3D house first), *Create your own
   with AI*, then every built-in layout but *one tile at a time* with its line, each drawn on the chosen glass by the
   panel's renderer; *one tile at a time* is offered nowhere (setup, the editor's layout and page selects), and a new
-  display starts on the grid, which a round or narrow glass shows one tile a screen by itself;
+  design starts on the grid, which a round or narrow glass shows one tile a screen by itself;
 - a promoted design is a pinned, offline copy shipped with the integration until the store's read API is served
-  (HA-30): picking it makes the display from it, nothing fetched;
-- *Create your own with AI* makes the display and opens the editor with its AI sheet; AI runs only when asked, through
-  the person's own conversation agent (HA-18); without one the sheet says how to add one, and the display stays.
+  (HA-30): picking it makes the design from it, nothing fetched;
+- *Create your own with AI* makes the design and opens the editor with its AI sheet; AI runs only when asked, through
+  the person's own conversation agent (HA-18); without one the sheet says how to add one, and the design stays.
 
 ### HA-59 accepts
 
@@ -138,9 +138,9 @@ turns to after the last.
 
 ## Decisions taken (defaults)
 
-1. **A virtual display is a design, not a config entry.** No `TRANSPORT_VIRTUAL` entry, device or entity is made for
-   it. A browser that should *be* a panel (`?panel=`) stays a panel added under *Panels*. Reason: an entry per display
-   would add a device and six entity platforms per design and make deleting a display a config-entry removal.
+1. **A virtual design is a design, not a config entry.** No `TRANSPORT_VIRTUAL` entry, device or entity is made for
+   it. A browser that should *be* a panel (`?panel=`) stays a panel added under *Panels*. Reason: an entry per design
+   would add a device and six entity platforms per design and make deleting a design a config-entry removal.
 2. **Seed**: *Clock (sample)* / *Uhr (Beispiel)*, recommended board, one page with a clock. Seeded once per store
    (`seeded: true`), never on a store that has designs.
 3. **Numbering**: " 2", " 3"... after the name, cut to 60 characters, the same rule as themes and duplicates.
@@ -148,7 +148,7 @@ turns to after the last.
 5. **Promoted designs**: the store has no public items yet (`store_search` answers none on 2026-10-08) and its read API
    is not served (HA-30), so the three promoted designs are pinned copies shipped with the integration, marked *From the
    store*. Binding a store design's placeholders to entities (HA-30) is not part of this.
-6. **AI entry**: makes the display and opens the editor's AI sheet (HA-17/18 proposals); no AI call before the person
+6. **AI entry**: makes the design and opens the editor's AI sheet (HA-17/18 proposals); no AI call before the person
    asks in it.
 7. **Pages**: emptied pages go only on entering Try it (when the preview opens), never on save or load.
 8. **Swipe arbitration**: as UI-98. In Edit layout, a press on a tile with a mouse is a tile drag; by touch a quick
@@ -160,19 +160,19 @@ turns to after the last.
 
 | What exists | What it becomes | How it is held |
 |---|---|---|
-| A design | A display, same id, name, board, spec, rev | No stored field changes; `test_designs` loads a 1.2 store and compares bytes |
-| A design on panels | A display whose card names those panels | `panels` as today (`screen["design"]`) |
-| A panel showing no design | Listed under *Panels without a display*, its room screen unchanged | Fleet list |
+| A design | A design, same id, name, board, spec, rev | No stored field changes; `test_designs` loads a 1.2 store and compares bytes |
+| A design on panels | A design whose card names those panels | `panels` as today (`screen["design"]`) |
+| A panel showing no design | Listed under *Panels without a design*, its room screen unchanged | Fleet list |
 | A design with several pages | The same pages, reached by swiping the glass; titles in *This page* | Data unchanged |
-| An empty page | Kept until the person previews that display; then removed with a toast and Undo | `ops.dropEmptyPages`, renumbering `hold`/page tiles |
+| An empty page | Kept until the person previews that design; then removed with a toast and Undo | `ops.dropEmptyPages`, renumbering `hold`/page tiles |
 | A design with a custom glass (`board` a dict, possible through the API) | Shown and edited as *Custom* | Frontend reads `Board` from the dict |
 | An editor stash (unsaved changes in the browser) | Offered again as before | Same key |
-| A design or page with `layout: focus` (one tile at a time, withdrawn as a choice) | Kept, compiling as before; its select shows "One tile at a time (no longer offered)" until another layout is picked | Spec unchanged; app test "keeps one tile at a time on a display that chose it" |
+| A design or page with `layout: focus` (one tile at a time, withdrawn as a choice) | Kept, compiling as before; its select shows "One tile at a time (no longer offered)" until another layout is picked | Spec unchanged; app test "keeps one tile at a time on a design that chose it" |
 | A store with no designs and never seeded | One *Clock (sample)* | `seeded` in the store (minor version 3); an older release reads and ignores it |
 
 ## Slices (each a draft PR in lumilang-ha with tests and screenshots)
 
-1. Data model, unique naming, the first-launch display, migration (HA-55, HA-56).
+1. Data model, unique naming, the first-launch design, migration (HA-55, HA-56).
 2. Add-display flow: glass picker with previews and custom size, optional name, layout step with promoted designs and
    the AI entry (HA-57, HA-58).
 3. Widgets step (HA-59).
