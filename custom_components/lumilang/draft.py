@@ -1220,6 +1220,16 @@ SECRET = re.compile(
 )
 
 
+def cut_off(err: Exception) -> bool:
+    """The provider stopped at its token limit: Home Assistant's own error for it carries a translation key of
+    `response_max_tokens` (Anthropic); another provider's says so in words."""
+    key = str(getattr(err, "translation_key", "") or "")
+    return "max_tokens" in key or "token_limit" in key or bool(CUT_OFF_WORDS.search(str(err)))
+
+
+CUT_OFF_WORDS = re.compile(r"token.{0,30}(limit|limiet|limite|límite|grens)|(limit|limiet|limite|límite).{0,30}token", re.IGNORECASE)
+
+
 def _without_secrets(text: str) -> str:
     """A provider's error text for the log: nothing that looks like a key or a token stays."""
     return SECRET.sub("***", text)
@@ -1240,7 +1250,7 @@ async def _ask(hass: HomeAssistant, agent: str, instructions: str, context: Any)
     except Exception as err:  # whatever the provider's integration raises, the person gets the same sentence
         # The provider's own words (a status, an error body) are for the log; the person gets one plain sentence.
         _LOGGER.warning("the AI %s did not answer: %s", agent, _without_secrets(str(err))[:300])
-        raise Failed("ai_failed") from err
+        raise Failed("ai_cut_off" if cut_off(err) else "ai_failed") from err
     return answer_of(result.data)
 
 

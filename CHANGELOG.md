@@ -13,6 +13,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
   (HA-185).
 
 ### Fixed
+- Ask AI and an AI-drawn card name an answer cut off at the AI's token limit and where to raise it (*Maximum tokens to
+  return in response*, 30,000 is a good value) instead of asking twice and blaming the devices; an AI's refusal is one plain
+  sentence. Cancel throws a late answer away and shows the wait; an AI integration that could not start is named with a link;
+  *Replace* sends the design along; the assistant may decline in words; Undo returns to the page you were on.
+- Settings → Design with Assist says how to make an assistant (Settings → Voice assistants) that uses LumiLang's tools, as
+  long as none does.
 - An AI-drawn dashboard card now works on every Home Assistant the integration runs on: before 2026.9.0, AI Task takes no `context` and every card draw ended in "did not turn out well". The call passes it only where the installed function takes it.
 - When the AI's provider refuses, is over its limits or cannot be reached, the card editor says one plain sentence with a next step, in German or English, instead of the provider's own error text; that text goes to the log, without any key or token.
 

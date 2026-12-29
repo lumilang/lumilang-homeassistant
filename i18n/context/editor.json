@@ -183,7 +183,11 @@
     "inspector.room": "The editor's choice of the display's own room: new devices for the display are taken from it. It is not the panel's room.",
     "panel.shows_room_named": "A panel's status line when it shows its own room's devices; {room} is the panel's room.",
     "panel.pick_devices_hint_named": "Under the entry that makes a new display for a panel; {room} is the panel's room.",
-    "panels.add_fine_named": "Under the fields that add a panel, once a room is picked; {room} is the panel's room."
+    "panels.add_fine_named": "Under the fields that add a panel, once a room is picked; {room} is the panel's room.",
+    "ai.cut_off": "Shown in the Ask AI sheet when the assistant's answer was cut off at its token limit. Keep Maximum tokens to return in response / Maximalzahl Token in der Antwort exactly as Home Assistant labels that setting, and the value 30,000.",
+    "ai.refused": "Shown in the Ask AI sheet when the assistant's provider refused or failed; one plain sentence with the next step.",
+    "ai.waiting": "Under the wish while the assistant is asked; {s} is the seconds so far.",
+    "settings.ai.assistant": "A line in Settings → Design with Assist while no assistant (Settings → Voice assistants) uses an agent that has LumiLang turned on. Settings → Voice assistants, Add assistant and Conversation agent are Home Assistant's own labels."
   },
   "placeholders": {
     "address": "the MCP server address, a web address (untranslated)",
@@ -308,6 +312,7 @@
     "sent": "How many records were sent.",
     "undeleted": "How many wait to be deleted.",
     "example": "An example web address.",
-    "agents": "Names of conversation agents."
+    "agents": "Names of conversation agents.",
+    "said": "the assistant's own words, as it wrote them (untranslated)"
   }
 }
