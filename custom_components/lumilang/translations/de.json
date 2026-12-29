@@ -1111,6 +1111,8 @@
       "decimal": ",",
       "not_connected": "Nicht verbunden",
       "not_found": "Entität nicht verfügbar",
+      "no_picture_offline": "Kamera offline",
+      "no_picture_missing": "Kamera nicht gefunden",
       "unavailable": "Nicht verfügbar",
       "unknown": "Unbekannt",
       "today": "Heute",

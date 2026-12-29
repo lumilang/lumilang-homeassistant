@@ -172,7 +172,7 @@ function buildTileNow(t: Obj, tid: string, grid: Grid, ctx: Context, titles: (st
   }
   const asked = big ? "2x2" : t.size || defaultSize(kind!, entity);
   let size = asked;
-  if (grid.focus && (kind === "climate" || kind === "media")) size = "2x2";
+  if (grid.focus && (kind === "climate" || kind === "media" || kind === "camera")) size = "2x2";
   if (grid.focus && KEYS.includes(kind!)) size = "1x1";
   const span = big || Math.min(parseInt(size[0], 10), grid.columns);
   const domain = entity.entity_id.split(".")[0];
@@ -180,7 +180,8 @@ function buildTileNow(t: Obj, tid: string, grid: Grid, ctx: Context, titles: (st
     tid, entity, size, name: face(t.name || entity.name),
     icon: (mdi ? pickMdi : pick)(t.icon || entity.icon, domain, entity.device_class),
     tap: get(t, "tap", "toggle"), touch, labels: labelsOf(ctx), temp_unit: ctx.temp_unit, texts: ctx.texts, opts: t, rows_fit: rowsFit,
-    script: ctx.scripts?.[entity.entity_id] ?? null, width_mm: gridWidth(grid, span), dpi, plain, page: grid.focus && grid.column_mm >= FOCUS_W,
+    script: ctx.scripts?.[entity.entity_id] ?? null, width_mm: gridWidth(grid, span), dpi,
+    room_mm: grid.focus ? grid.room_mm : 0, row_mm: grid.row_mm, gap_mm: GAP, plain, page: grid.focus && grid.column_mm >= FOCUS_W,
   };
   // spec.py `_tile`: an energy tile fills a focus page's room, and the room of a glass that shows one row (setup cards only).
   const fill = kind === "energy" && (grid.focus || rowsFit < 2) ? room : 0;

@@ -1,14 +1,30 @@
 {
  "actions": {},
  "bindings": {
+  "t0.big": {
+   "camera": "camera.door",
+   "fit": "contain",
+   "pace": 1.0
+  },
+  "t0.pic": {
+   "camera": "camera.door",
+   "fit": "cover",
+   "height": 202,
+   "pace": 5.0,
+   "width": 428
+  },
+  "t0.pic_on": {
+   "as": "number",
+   "template": "{{ 0 if states('camera.door') in ('unavailable', 'unknown') else 1 }}"
+  },
   "t0.txt": {
    "as": "string",
-   "default": "Entity not available",
-   "entity_id": "camera.door",
-   "map": {
-    "unavailable": "Unavailable",
-    "unknown": "Unknown"
-   }
+   "template": "{% set s = states('camera.door') %}{% if states('camera.door') in ('unavailable', 'unknown') %}{% if is_state('camera.door', 'unavailable') %}Camera offline{% elif states('camera.door') == 'unknown' %}Camera not found{% endif %}{% else %}{{ {}.get(s, s) }}{% endif %}"
+  },
+  "t0.why": {
+   "as": "string",
+   "default": "",
+   "template": "{% if is_state('camera.door', 'unavailable') %}Camera offline{% elif states('camera.door') == 'unknown' %}Camera not found{% endif %}"
   }
  },
  "document": {
@@ -163,33 +179,61 @@
    }
   },
   "components": {
-   "readout": {
+   "camera_card": {
     "params": {
      "icon": null,
      "lines": 1,
      "name": null
     },
     "root": {
-     "align": "center",
      "children": [
       {
-       "align": "center",
        "children": [
         {
-         "class": [
-          "glyph"
-         ],
-         "text": {
-          "param": "icon"
+         "alt": {
+          "$": "why"
          },
-         "type": "label"
+         "fit": "cover",
+         "height": "fill",
+         "hidden": "{pic_on == 0}",
+         "radius": "2.5mm",
+         "src": {
+          "$": "pic"
+         },
+         "type": "image",
+         "width": "fill"
+        },
+        {
+         "align": "center",
+         "children": [
+          {
+           "class": "glyph",
+           "text": "",
+           "type": "label"
+          },
+          {
+           "class": "state",
+           "text": "{why}",
+           "text-align": "center",
+           "type": "label",
+           "width": "fill"
+          }
+         ],
+         "gap": "1mm",
+         "height": "fill",
+         "hidden": "{pic_on == 1}",
+         "justify": "center",
+         "style": {
+          "background-color": "surface-2",
+          "border-radius": "2.5mm"
+         },
+         "type": "col",
+         "width": "fill"
         }
        ],
-       "class": [
-        "chip"
-       ],
-       "justify": "center",
-       "type": "col"
+       "height": "fill",
+       "type": "col",
+       "width": "fill"
       },
       {
        "children": [
@@ -219,8 +263,15 @@
       }
      ],
      "class": "tile",
-     "gap": "2mm",
-     "type": "row"
+     "gap": "1mm",
+     "on": {
+      "tap": {
+       "set": {
+        "sheet": 1
+       }
+      }
+     },
+     "type": "col"
     }
    }
   },
@@ -230,6 +281,63 @@
    "g.time.valid": 0
   },
   "id": "ha_screen",
+  "layers": [
+   {
+    "anchor": "fill",
+    "dismiss": "button",
+    "hidden": "{t0.sheet < 1}",
+    "id": "t0s",
+    "root": {
+     "children": [
+      {
+       "align": "center",
+       "children": [
+        {
+         "class": "name",
+         "text": "Door camera",
+         "type": "label",
+         "width": "fill"
+        },
+        {
+         "class": "feature",
+         "id": "t0s_x",
+         "on": {
+          "tap": {
+           "set": {
+            "t0.sheet": 0
+           }
+          }
+         },
+         "text": "",
+         "type": "button"
+        }
+       ],
+       "gap": "2mm",
+       "type": "row",
+       "width": "fill"
+      },
+      {
+       "alt": "Door camera",
+       "fit": "contain",
+       "height": "fill",
+       "src": {
+        "$": "t0.big"
+       },
+       "type": "image",
+       "width": "fill"
+      }
+     ],
+     "gap": "1mm",
+     "height": "fill",
+     "padding": "1.5mm",
+     "style": {
+      "background-color": "bg"
+     },
+     "type": "col",
+     "width": "fill"
+    }
+   }
+  ],
   "lumilang": 1,
   "root": {
    "align": "center",
@@ -281,16 +389,16 @@
      "children": [
       {
        "at": [
-        24.27,
-        15.04
+        50.0,
+        50.0
        ],
-       "height": "12.1mm",
+       "height": "40.9mm",
        "icon": "",
        "id": "t0",
        "lines": 2,
        "name": "Door camera",
-       "type": "readout",
-       "width": "33.2mm"
+       "type": "camera_card",
+       "width": "68.7mm"
       }
      ],
      "height": "fill",
@@ -314,5 +422,7 @@
    "width": "fill"
   }
  },
- "state": {}
+ "state": {
+  "t0.sheet": 0
+ }
 }
