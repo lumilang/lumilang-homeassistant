@@ -21,9 +21,12 @@ jobs:
     timeout-minutes: ${{ contains(fromJSON('["schedule","workflow_dispatch"]'), github.event_name) && 45 || 10 }}
     strategy:
       fail-fast: false
+      # HA-139: a pull request runs the minimum and the current release, the nightly run the previous one too (harness/stack.py
+      # MINIMUM, PREVIOUS, LATEST; tests/test_stack_images.py holds this list to it). The name carries no version but the
+      # minimum's: a month's release moves no job name. "e2e (HA 2026.9.4)" below stays until the required list names "e2e (current)".
       matrix:
-        ha: ["2026.2.0", "2026.9.4"]
-    name: e2e (HA ${{ matrix.ha }})
+        include: ${{ fromJSON(github.event_name == 'schedule' && '[{"ha":"2026.2.0","label":"HA 2026.2.0"},{"ha":"2026.9.4","label":"previous"},{"ha":"2026.12.4","label":"current"}]' || '[{"ha":"2026.2.0","label":"HA 2026.2.0"},{"ha":"2026.12.4","label":"current"}]') }}
+    name: e2e (${{ matrix.label }})
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       # Built once a node and week (lumilang/.github actions/pyenv).
@@ -69,6 +72,16 @@ jobs:
           name: e2e-logs-${{ matrix.ha }}
           retention-days: 3
           path: e2e-logs
+  # The required name "e2e (HA 2026.9.4)" reports the current release's result until the repository owner replaces it in the
+  # ruleset by "e2e (current)"; then this job goes. It runs on every event that runs e2e, a few seconds on a hosted runner.
+  e2e-required-name:
+    needs: e2e
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    name: e2e (HA 2026.9.4)
+    steps:
+      - run: test "${{ needs.e2e.result }}" = success
   # HA-106: from an empty Home Assistant to a panel with its first screen, as a stranger does it. Beside the jobs above, so
   # the run as a whole takes no longer.
   from-zero:
