@@ -9,6 +9,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - Quick taps on a thermostat's + and - go to the device at once for the first, then once with the last value, one at a time, on the panel and on the dashboard card (HA-201).
 - A name with a letter the panel's font lacks shows its plain letter (Łódź as Lódz, μg/m³ with the micro sign) instead of dropping it (HA-202).
 - The connect box measures a design without its white space, so a pretty-printed design under 256 KB compact (the website's house, 254,932 B compact) is accepted; a refusal says how large it is and the limit, and a paste over 2 MB is refused unread (HA-145).
+- The connect box says *design* where it said *screen* for the file (in English and German), and each refusal is said in your language with its numbers and what to do next, not as English text from the server (HA-145).
 - The connect preview gives the digits of a drum or figure and a tile's note a sample too (HA-166).
 - What you design is now called a *design*: the sidebar entry and its page are *Designs*, and the strings follow in English and German. *Panel* is the hardware, *screen* its glass. Addresses, automations and the names of your designs stay (HA-165).
 - The *Panels* page is part of *Designs* (HA-162): panels waiting, added, not addable and not heard are under *Panels* there, with the listening time, version and *Diagnostics* at the foot. `/lumilang/panels` opens it.

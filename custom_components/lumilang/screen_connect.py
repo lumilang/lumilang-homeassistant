@@ -22,7 +22,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import dump
 import voluptuous as vol
 
-from . import connect_hints, controls, screen_edit, screen_samples
+from . import connect_hints, controls, messages, screen_edit, screen_samples
 from .bindings import ON_OFF, TWO_STATE, async_values, numeric_keys, parse_bindings, shape_of, unit_converted, unit_of
 from .const import DOMAIN
 from .files import FILE_BROKEN, FILES, SIDECAR, SIDECAR_SCHEMA
@@ -41,29 +41,52 @@ VALUE_FIELDS = frozenset({"entity_id", "attribute", "scale", "step", "unit"})
 CONTROL_FIELDS = frozenset({"control", "scale", "step", "unit"})
 
 
+_REASON = {"no_panel": "panel", "name_taken": "name"}
+
+
 class ConnectError(Exception):
     """Why nothing was saved: bad_document (with where), bad_needs, no_panel, name_taken, bad_mapping (with why)."""
 
-    def __init__(self, code: str, detail: str = "") -> None:
+    def __init__(self, code: str, detail: str = "", key: str | None = None, **numbers: Any) -> None:
         super().__init__(f"{code}: {detail}" if detail else code)
         self.code, self.detail = code, detail
+        # The words come from strings.json `exceptions.<key>` in the person's language: a key of its own for what a
+        # person can hit (with its numbers), else the code's frame around the detail.
+        self.key = key or f"connect_{code}"
+        self.numbers = numbers or {_REASON.get(code, "reason"): detail}
 
 
 def read(text: str, state: dict[str, Any] | None = None) -> tuple[dict[str, Any], list[dict[str, Any]], str]:
     """(the document, its needs, where they came from: `needs` or `document`); ConnectError for one that does not
     parse, naming why and where."""
     if len(text) > MAX_PASTE:
-        raise ConnectError("bad_document", f"{len(text) // 1024} KB pasted, the most read is {MAX_PASTE // 1024} KB")
+        raise ConnectError(
+            "bad_document",
+            f"{len(text) // 1024} KB pasted, the most read is {MAX_PASTE // 1024} KB",
+            "connect_pasted_big",
+            kb=len(text) // 1024,
+            limit=MAX_PASTE // 1024,
+        )
     raw: Any = None
     size = len(text.encode())
     if not text.lstrip().startswith("<"):
         try:
             raw = json.loads(text)
+        except json.JSONDecodeError as err:
+            raise ConnectError(
+                "bad_document", f"not JSON: {err}", "connect_not_json", line=err.lineno, col=err.colno
+            ) from err
         except ValueError as err:
-            raise ConnectError("bad_document", f"not JSON: {err}") from err
+            raise ConnectError("bad_document", f"not JSON: {err}", "connect_not_json", line=1, col=1) from err
         size = len(json.dumps(raw, separators=(",", ":"), ensure_ascii=False).encode())  # the design, not its indents
     if size > MAX_TEXT:
-        raise ConnectError("bad_document", f"{size // 1024} KB without white space, the limit is {MAX_TEXT // 1024} KB")
+        raise ConnectError(
+            "bad_document",
+            f"{size // 1024} KB without white space, the limit is {MAX_TEXT // 1024} KB",
+            "connect_too_big",
+            kb=size // 1024,
+            limit=MAX_TEXT // 1024,
+        )
     try:
         document = parse_document(text)
     except LumiLangError as err:
@@ -443,7 +466,7 @@ async def async_source(
         return await async_source(hass, None, screen["file"], None)
     doc = screen.get("source") or screen.get("document")
     if not isinstance(doc, dict):
-        raise ConnectError("bad_document", "the panel shows no screen that can be connected")
+        raise ConnectError("bad_document", "the panel shows no design that can be connected", "connect_no_design")
     studio = screen.get("studio_mapping") or {}
     text = json.dumps({**doc, **({NEEDS: studio["needs"]} if studio.get("needs") else {})})
     return text, {"state": screen.get("state") or {}}, {k: studio.get(k) or {} for k in ("values", "controls")}
@@ -479,7 +502,7 @@ async def async_connect(
     """Write the screen file pair with the person's mapping and the buttons they allowed, then show it."""
     panel = _panel(hass, panel_id)
     if "store" in side:  # a store design is mapped again on its own sheet, against its pinned version
-        raise ConnectError("bad_document", "a store design: use its Re-map devices")
+        raise ConnectError("bad_document", "a store design: use its Re-map devices", "connect_store_design")
     document, ports, _ = read(text, state or side.get("state"))
     controls_asked = dict(mapping.get("controls") or {})
     if set(allow) != set(controls_asked):  # the person is shown each button, and allows exactly those
@@ -542,7 +565,7 @@ _SOURCE = {
 
 
 def _send(connection: websocket_api.ActiveConnection, msg_id: int, err: ConnectError) -> None:
-    connection.send_error(msg_id, err.code, err.detail or err.code)
+    messages.send_error(connection, msg_id, err.code, err.key, **err.numbers)
 
 
 @websocket_api.websocket_command(

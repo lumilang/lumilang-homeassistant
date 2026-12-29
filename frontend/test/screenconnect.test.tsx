@@ -74,7 +74,7 @@ describe("Connect a screen to this home's devices (HA-145)", () => {
     const ctx: any = { api, t: translator("en"), toast: vi.fn(), hass: HASS, boards: [] };
     render(<App.Provider value={ctx}><ConnectSheet source={null} panels={[PANEL]} onClose={() => {}} /></App.Provider>);
     const doc = '{"root": {"text": "{state.lamp_level}"}}';
-    const input = screen.getByLabelText(/Or choose a screen file/) as HTMLInputElement;
+    const input = screen.getByLabelText(/Or choose a design file/) as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File([doc], "lamp.lumi.json", { type: "application/json" })] } });
     await waitFor(() => expect(api.connectCheck).toHaveBeenCalled());
     expect(api.connectCheck.mock.calls[0][0]).toMatchObject({ document: doc, propose: true });

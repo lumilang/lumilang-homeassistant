@@ -727,3 +727,24 @@ def test_a_huge_paste_is_refused_before_it_is_parsed():  # @req HA-145
     with pytest.raises(screen_connect.ConnectError) as err:
         screen_connect.read(" " * (screen_connect.MAX_PASTE + 1))
     assert "KB pasted, the most read is 2048 KB" in err.value.detail
+
+
+async def test_a_refusal_is_sent_as_a_key_with_its_numbers_for_the_page_to_say(hass, client):  # @req HA-145
+    """R-ha-defects: the page words it in the person's language (German too) from the key, not from English text."""
+    text = json.dumps(_big(9000), indent=2)
+    got = await ws(client, "connect_check", document=text)
+    error = got["error"]
+    assert error["code"] == "bad_document" and error["translation_key"] == "connect_too_big"
+    assert error["translation_placeholders"]["limit"] == "256" and int(error["translation_placeholders"]["kb"]) > 256
+    for lang, word in (
+        ("en", "Remove what the design does not need"),
+        ("de", "Entferne, was das Design nicht braucht"),
+    ):
+        said = json.loads((Path(screen_connect.__file__).parent / "translations" / f"{lang}.json").read_text("utf-8"))
+        assert word in said["exceptions"]["connect_too_big"]["message"]
+    bad = await ws(client, "connect_check", document='{"lumilang": 1,\n "id": }')
+    assert bad["error"]["translation_key"] == "connect_not_json"
+    assert bad["error"]["translation_placeholders"] == {"line": "2", "col": "8"}
+    gone = await ws(client, "connect_check", panel_id="nobody")
+    assert gone["error"]["translation_key"] == "connect_no_panel"
+    assert gone["error"]["translation_placeholders"] == {"panel": "nobody"}
