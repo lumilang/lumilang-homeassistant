@@ -192,7 +192,9 @@ export function Canvas(p: CanvasProps) {
     : p.blank ? (trailing ? [{ col: 0, row: 0, b: tileBox(g, { col: 0, row: 0, span: 1, rows: 1 }) }] : [])
     : [...(shown?.cells ?? [])].map(([k, b]) => { const [col, row] = k.split(",").map(Number); return { col, row, b }; });
   // A page with no free cell still takes one more tile (it continues on the next screen): a "+" beside the glass.
-  const more = p.mode === "edit" && !!p.onMore && (!trailing || p.blank) && (p.blank || pageTiles.length > 0 || !!p.aiFirst);
+  // Kept (unseen) while the glass is tried, so that it does not move when Try it starts: a tap lands where the tile was.
+  const more = !!p.onMore && (!trailing || p.blank) && (p.blank || pageTiles.length > 0 || !!p.aiFirst);
+  const unseen = p.mode !== "edit";
   // A scroller has one "+", after its last tile.
   const insertOf = (cell: { col: number; row: number }) => (trailing ? 0 : scrolls ? pageLen : insertAt(laid, p.firstIndex, pageLen, cell));
   // Hit testing for drags: a free cell under the pointer, else the insertion point between tiles (order is what is
@@ -394,7 +396,7 @@ export function Canvas(p: CanvasProps) {
         })}
       </Glass>
       {more && (
-        <div class="addrow">
+        <div class={`addrow${unseen ? " unseen" : ""}`} aria-hidden={unseen || undefined} inert={unseen || undefined}>
           {p.aiFirst && p.onAi && <button class="cell more ai first" onClick={p.onAi}><Icon name="creation" /><span>{t("ailine.add")}</span></button>}
           <button class="cell more" title={t("editor.add_more")}
             onClick={(e) => p.onMore!((e.currentTarget as HTMLElement).getBoundingClientRect())}>

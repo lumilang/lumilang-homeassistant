@@ -471,6 +471,7 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .cell.more { position: static; border: 1px dashed var(--divider-color); min-height: 40px; padding: 0 16px 0 12px; border-radius: 20px; color: var(--primary-color); display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 14px; }
 .cell.more svg { width: 20px; }
 .cell.more.ai.first { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color); }
+.unseen { visibility: hidden; }
 .addrow { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; padding: 6px 12px 0; }
 .ailine { display: grid; gap: 8px; width: min(100%, 640px); margin: 0 auto; padding: 4px 16px 6px; box-sizing: border-box; }
 .ailine .row { display: flex; gap: 8px; align-items: center; }

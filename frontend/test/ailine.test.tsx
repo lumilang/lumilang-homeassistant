@@ -48,7 +48,10 @@ describe("the AI line", () => {
     fireEvent.input(line(), { target: { value: "the blinds" } });
     await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: /Try it/ }));
+    // Hidden, not gone: the glass must not move when Try it starts, or a tap lands beside the tile.
     await waitFor(() => expect(screen.queryByRole("search", { name: "Ask the AI" })).toBeNull());
+    expect(document.querySelector(".ailine.unseen")).toBeTruthy();
+    expect(document.querySelector(".pg-nav.unseen")).toBeTruthy();
   });
 
   it("answers as a draft in the design, not saved, to keep or to undo, and adds pages after the person's own", async () => {

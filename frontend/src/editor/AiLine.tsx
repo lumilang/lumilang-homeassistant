@@ -11,7 +11,9 @@ import { OwnAi, useAgents, useAsk } from "./AiSheet";
 export const AI_LINE = "df-ai-line";
 
 /** The line, its answer to keep or undo, and the way to an assistant where none is set up. */
-export function AiLine({ name, board, drafted, onDraft, onKeep, onUndo, onOwn }: {
+export function AiLine({ name, board, drafted, unseen, onDraft, onKeep, onUndo, onOwn }: {
+  /** The glass is being tried: the line keeps its room (so the glass does not move) but is not shown or reachable. */
+  unseen?: boolean;
   name: string;
   board: Board;
   /** The last answer is in the design and still unkept: the line says so, with its two choices. */
@@ -35,7 +37,7 @@ export function AiLine({ name, board, drafted, onDraft, onKeep, onUndo, onOwn }:
     if (pages) { setText(""); onDraft(pages); }
   };
   return (
-    <form class="ailine" role="search" aria-label={t("ailine.title")} onSubmit={send}>
+    <form class={`ailine${unseen ? " unseen" : ""}`} aria-hidden={unseen || undefined} inert={unseen || undefined} role="search" aria-label={t("ailine.title")} onSubmit={send}>
       {drafted && (
         <div class="alert draft" role="status">
           <Icon name="creation" />
