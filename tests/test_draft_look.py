@@ -270,3 +270,20 @@ async def test_the_media_source_hands_over_only_a_picture_made_for_a_call_and_br
         await media_source.async_resolve_media(home, item["media_content_id"], None)
     root = await media_source.async_browse_media(home, f"media-source://{DOMAIN}")
     assert root.children == [] and state.files == {}
+
+
+async def test_what_a_camera_holds_never_goes_beside_the_picture(looking, home):  # noqa: F811
+    home.states.async_set(
+        "camera.door",
+        "idle",
+        {"friendly_name": "Door camera", "entity_picture": "/api/camera_proxy/camera.door?token=SECRETTOKEN", "access_token": "SECRETTOKEN"},
+    )
+    async_expose_entity(home, "conversation", "camera.door", True)
+    ai = Looker(
+        drawn(inputs={"level": {"entity": "light.sofa", "attribute": "brightness_pct"}, "cam": {"entity": "camera.door"}}), good
+    )
+    await looking(ai)
+    assert ai.attachments and "SECRETTOKEN" not in "".join(ai.asked) and "camera_proxy" not in "".join(ai.asked)
+    for attribute in ("entity_picture", "access_token"):  # and a drawing cannot read them in the first place
+        with pytest.raises(draft.Faults, match="cannot be shown"):
+            draft.build(home, drawn(inputs={"level": {"entity": "camera.door", "attribute": attribute}}), allowed(home), GLASS)
