@@ -339,10 +339,11 @@ editor shows the same result it will compile. Features come from the entity.
 | lawn_mower | sensor | 1×1 | State card (2×2: state, battery, Start/pause/dock) | More info |
 | weather | weather | 2×1 | Forecast (2×2) | More info |
 | calendar | sensor | 2×2 | Agenda (2×2) | More info |
-| sensor, binary_sensor, person, camera | sensor | 1×1 | Trend (sensor with numbers, 2×1) · History (2×2) · Presence (person, 2×1) | More info |
+| sensor, binary_sensor, person | sensor | 1×1 | Trend (sensor with numbers, 2×1) · History (2×2) · Presence (person, 2×1) | More info |
 | sun | sensor | 2×2 | Sun arc (2×2) | More info |
 | todo | sensor | 1×1 | To-do list (2×2; a tap ticks the item) | More info |
-| sensor, binary_sensor, person, camera | sensor | 1×1 | Trend (sensor with numbers, 2×1) · History (2×2) | More info |
+| sensor, binary_sensor, person | sensor | 1×1 | Trend (sensor with numbers, 2×1) · History (2×2) | More info |
+| camera | camera | 2×2 | Picture (1×1, 2×1, 2×2) | Full screen |
 | none: HA's Energy dashboard | energy | 2×2, or 3×3 | Solar, grid, battery, home and the devices drawing the most, each with its power sensor in the Energy preferences | A circle's last 24 hours |
 | none: HA's Energy dashboard | energy_today | 2×2 | Import, solar, home and export in kWh since midnight (4 texts, a binding `{"energy": "zone.home", "part": "grid"}` each, read every 5 minutes; a dash where the preferences name no meter) | — |
 
