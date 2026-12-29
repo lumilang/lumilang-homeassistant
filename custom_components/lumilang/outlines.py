@@ -26,6 +26,7 @@ KEPT = 1024  # outlines held, about 0.5 KB each; past it the oldest go
 COMMANDS_MAX, BYTES_MAX = 255, 8192  # what the engine takes of one path (lumilang-engine SPEC.md, Path)
 _ARGS = {"m": 2, "l": 2, "h": 1, "v": 1, "c": 6, "s": 4, "q": 4, "t": 2, "a": 7, "z": 0}
 _NUMBER = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
+_FLAG = re.compile("[01]")
 _GAP = re.compile(r"[\s,]*")
 
 
@@ -40,11 +41,8 @@ def _commands(d: str) -> Iterable[tuple[str, list[float]]]:
         values: list[float] = []
         for k in range(_ARGS[letter.lower()]):
             at = _GAP.match(d, at).end()  # type: ignore[union-attr]
-            if letter in "aA" and k in (3, 4):
-                found = re.compile("[01]").match(d, at)
-            else:
-                found = _NUMBER.match(d, at)
-            if found is None:
+            flag = letter in "aA" and k in (3, 4)
+            if (found := (_FLAG if flag else _NUMBER).match(d, at)) is None:
                 raise ValueError(f"path data at {at}: no number")
             values.append(float(found[0]))
             at = found.end()
@@ -144,7 +142,7 @@ def _absolute(d: str) -> Iterable[tuple[str, list[float]]]:
 
 def outline(d: str) -> str:
     """SVG path data as a LumiLang path's `d` on the 24-unit view: absolute M, L, C and Z, three decimals, a letter
-    only where it changes (lumilang-tools' lumilang-icons writes the same). ValueError where it is none a panel draws."""
+    only where it changes (lumilang-tools' lumilang-icons writes the same). ValueError where no panel draws it."""
     out, last, count = "", "", 0
     for letter, values in _absolute(d):
         count += 1

@@ -1538,7 +1538,7 @@ def compile_spec(
     if len(pages) > 1:
         document, why = _all_pages(doc_id, laid, grids, display, empty, strip, looks_while, inline(shown), lay)
         if document and ctx.outlines:  # an outline is more values than the image it stands for
-            held = _outlined(as_mdi(deepcopy(document)) if mdi else deepcopy(document), spec, display, ctx)
+            held = _outlined(as_mdi(deepcopy(document)) if mdi else deepcopy(document), spec, display, ctx, shown)
             if (values := _values(held)) > (most := TREE_VALUES[display.nodes > 100]):
                 document, why = None, f"every page together is {values} values to hold parsed; the panel keeps {most}"
     if document is None:
@@ -1571,7 +1571,7 @@ def compile_spec(
     )
     if mdi:
         document = as_mdi(document)
-    document = _outlined(document, spec, display, ctx)
+    document = _outlined(document, spec, display, ctx, shown)
     # A look's colours are a whole derived theme (styles.py): worn as a custom theme is, never as HA's own.
     worn = "panel" if drawn != styles.STANDARD else spec.get("theme") or theme or looks.DEFAULT_THEME
     document = looks.apply(document, worn, colours)
@@ -1642,7 +1642,9 @@ def compile_spec(
     return screen
 
 
-def _outlined(document: dict[str, Any], spec: dict[str, Any], display: Display, ctx: Context) -> dict[str, Any]:
+def _outlined(
+    document: dict[str, Any], spec: dict[str, Any], display: Display, ctx: Context, shown: list[Tile]
+) -> dict[str, Any]:
     """`document` with its icons as outlines where the panel's bitmap is no match; one that finds no room is what its
     entity had before outlines were."""  # @req HA-280
     near = {}
@@ -1650,7 +1652,8 @@ def _outlined(document: dict[str, Any], spec: dict[str, Any], display: Display, 
         e = ctx.entity(t["entity"])
         icon = t.get("icon") or e.icon
         near[icons.mdi_name(icon)] = icons.pick_mdi(icon, e.domain, e.device_class).removeprefix("mdi:")
-    return vector_icons.draw(document, ctx.outlines, display.dpi, display.nodes > 100, near)
+    bindings = {k: b for t in shown for k, b in t.bindings.items()}
+    return vector_icons.draw(document, ctx.outlines, display.dpi, display.nodes > 100, near, bindings)
 
 
 def _all_pages(

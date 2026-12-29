@@ -70,7 +70,7 @@ async def test_only_the_parts_asked_for_are_read(hass, shipped, monkeypatch):
     real = Path.read_text
     monkeypatch.setattr(Path, "read_text", lambda p, *a, **k: read.append(p.name) or real(p, *a, **k))
     assert await shipped.async_get(hass, ["cactus", "no-such-name", "../secrets"]) == {"cactus": DRAWN["cactus"]}
-    assert read == ["iconMetadata.json", "first.json", "second.json"]
+    assert sorted(read) == ["first.json", "iconMetadata.json", "second.json"]
     assert await shipped.async_get(hass, ["cactus", "no-such-name"]) == {"cactus": DRAWN["cactus"]}
     assert len(read) == 3  # held
 
@@ -139,11 +139,47 @@ def test_a_colour_under_a_finger_stays_the_bitmaps():
 def test_an_icon_that_follows_a_value_is_one_path_a_name():
     src = "{sky == 'a' ? 'mdi:weather-sunny' : 'mdi:weather-rainy'}"
     out = draw({"type": "image", "src": src, "alt": "sky", "width": 48, "height": 48})["root"]
+    assert out["binding"] == {"icon": "{sky == 'a' ? 1 : 2}"}  # once, not once a path
     assert [(p["d"], p["hidden"]) for p in out["children"]] == [
-        (DRAWN[n], "{(" + src[1:-1] + f") != 'mdi:{n}'}}") for n in ("weather-rainy", "weather-sunny")
+        (DRAWN["weather-sunny"], "{icon != 1}"),
+        (DRAWN["weather-rainy"], "{icon != 2}"),
     ]
     same = {"type": "image", "src": src, "alt": "sky"}
     assert draw(same)["root"] == same  # both are the panel's own at 24 px
+
+
+@pytest.mark.parametrize(
+    ("expression", "want"),
+    [
+        ("on ? 'mdi:lock' : ''", (["lock"], "on ? 1 : 0")),
+        ("s == 'mdi:x' ? 'mdi:lock' : ('b' == s ? 'mdi:cactus' : 'mdi:lock')",
+         (["lock", "cactus"], "s == 'mdi:x' ? 1 : ('b' == s ? 2 : 1)")),
+        ("on ? 'mdi:lock' : 'mdi:{name}'", None),  # any name at all
+        ("on ? 'mdi:lock' : 'https://a.b/c.png'", None),
+        ("on", None),
+    ],
+)
+def test_the_names_an_expression_picks_between(expression, want):
+    assert vector_icons.picks(expression) == want
+
+
+def test_a_repeats_rows_read_their_own_value():
+    src = "{i == 1 ? 'mdi:cactus' : 'mdi:lock'}"
+    rows = {"type": "repeat", "count": 3, "children": [{"type": "image", "src": src, "alt": "x"}]}
+    group = draw(rows)["root"]["children"][0]
+    assert "binding" not in group
+    assert [p["hidden"] for p in group["children"]] == ["{(i == 1 ? 1 : 2) != 1}", "{(i == 1 ? 1 : 2) != 2}"]
+    long = "{" + "i == 1 ? 'mdi:cactus' : " * 20 + "'mdi:lock'}"
+    kept = draw({**rows, "children": [{"type": "image", "src": long, "alt": "x"}]}, near={"cactus": "power-socket"})
+    assert kept["root"]["children"][0]["src"] == long.replace("cactus", "power-socket")
+
+
+def test_a_key_is_drawn_as_what_its_binding_maps_to():
+    node = {"type": "image", "src": {"$": "sky"}, "alt": "sky", "width": 48, "height": 48}
+    sky = {"entity_id": "weather.home", "map": {"sunny": "mdi:weather-sunny"}, "default": "mdi:cactus"}
+    out = vector_icons.draw({"root": node}, DRAWN, 167, True, bindings={"sky": sky})["root"]
+    assert [p["hidden"] for p in out["children"]] == ["{sky != 'mdi:cactus'}", "{sky != 'mdi:weather-sunny'}"]
+    assert draw(node)["root"] == node  # nothing says what it can be
 
 
 def test_a_name_without_an_outline_is_the_nearest_or_an_empty_place():

@@ -3,7 +3,8 @@
 A panel holds MDI_SUBSET as 24 px bitmaps. One drawn at 24 px stays that bitmap, the cheapest and the sharpest there;
 at any other size, and for any other of the 7,447 names, the image becomes a `shapes` group of one `path`, the icon's
 outline on its 24-unit view, which the panel draws at the size of the box. `d` is a text no value can change, so an
-icon that follows a value is one path per name the value can be, all but one `hidden`. Where an outline is missing, or
+icon that follows a value is one path per name the value can be, all but one `hidden`: those its expression picks
+between, or its binding's `map` holds. Where an outline is missing, or
 the document already holds as many as its panel takes, the nearest built-in is drawn as before.
 
 frontend/src/compile/vector.ts is this in the browser, held to it by CI's parity job.  @req HA-280"""
@@ -16,7 +17,7 @@ import re
 from typing import Any
 
 from .icons import MDI_NEAR, MDI_SUBSET
-from .values import NAME, map_names, quote, quoted_names
+from .values import NAME, lone_key, map_names, quote, quoted_names
 
 NATIVE = 24  # px: the panel's bitmaps
 VIEW = [0, 0, 24, 24]
@@ -24,7 +25,9 @@ NAMES_MOST = 16  # what one value may choose between: every weather condition is
 # What the outlines of one document may take of the panel's heap, by its widgets: a 320x240 ESP32-C3 has about 100 KB
 # for a whole document, an S3 with PSRAM far more. An outline costs about `cost` (measured, docs/tiles.md).
 HEAP_MOST = {False: 24_000, True: 96_000}
+WRITTEN_MOST = 200  # characters of an expression written into another: the panel compiles one to 255 bytes at most
 NAMED = re.compile(r"mdi:([a-z0-9-]+)")
+_TEXT = re.compile(r"'((?:[^'\\]|\\.)*)'")
 # An image's keys a group has too; the rest are its picture's (`alt`, `fit`, `tint`, `src`) or its looks (below).
 _PLACE = frozenset(
     [
@@ -68,6 +71,30 @@ def sized(v: Any) -> set[str]:
     return set().union(*(sized(x) for x in v)) if isinstance(v, list) else set()
 
 
+def chosen(value: str) -> set[str]:
+    """The names quoted in a value string."""
+    return {n[4:] for n in quoted_names(value) if NAMED.fullmatch(n)}
+
+
+def picks(expression: str) -> tuple[list[str], str] | None:
+    """The names an expression chooses between, and the expression giving 1 for the first, 2 for the second, 0 for
+    none: a group works out numbers, not texts. None where it can give a text that is no name written in it."""
+    names: list[str] = []
+    out, at = "", 0
+    for m in _TEXT.finditer(expression):
+        before, after = expression[: m.start()].rstrip(), expression[m.end() :].lstrip()
+        if before[-1:] in ("=", "<", ">") or after[:2] in ("==", "!=", "<=", ">=") or after[:1] in ("<", ">"):
+            continue  # what a value is compared with
+        name = NAMED.fullmatch(m[1])
+        if before[-1:] not in ("?", ":", "(", "") or (m[1] and not name):
+            return None
+        if name and name[1] not in names:
+            names.append(name[1])
+        out += expression[at : m.start()] + str(names.index(name[1]) + 1 if name else 0)
+        at = m.end()
+    return (names, out + expression[at:]) if names else None
+
+
 def nearest(name: str) -> str | None:
     """The built-in for `name` where no outline is drawn: itself, or one that shows the same thing."""
     return name if name in MDI_SUBSET else MDI_NEAR.get(name)
@@ -94,8 +121,17 @@ def _operand(v: Any) -> str:
 
 
 class _Pass:
-    def __init__(self, doc: dict[str, Any], outlines: Mapping[str, str], dpi: int, most: int, near: Mapping[str, str]):
-        self.outlines, self.dpi, self.left, self.near = outlines, dpi, most, near
+    def __init__(
+        self,
+        doc: dict[str, Any],
+        outlines: Mapping[str, str],
+        dpi: int,
+        most: int,
+        near: Mapping[str, str],
+        keys: Mapping[str, set[str]],
+    ):
+        self.outlines, self.dpi, self.left, self.near, self.keys = outlines, dpi, most, near, keys
+        self.repeated = False
         self.classes = doc.get("classes") or {}
         self.comps: dict[str, Any] = doc.get("components") or {}
         self.made: dict[str, Any] = {}
@@ -123,11 +159,12 @@ class _Pass:
             return self.image(v, listed)
         listed = listed or "each" in v  # the panel draws no group inside a list of its own
         kind, rows = v.get("type"), v.get("count")
-        most = self.times
+        most, repeated = self.times, self.repeated
+        self.repeated = repeated or kind == "repeat"
         if kind == "repeat" and isinstance(rows, int):
             self.times *= max(1, rows)
         out = {k: self.walk(x, listed) for k, x in v.items()}
-        self.times = most
+        self.times, self.repeated = most, repeated
         if isinstance(kind, str) and kind in self.icon_params:
             return self.instance(out, kind, *self.icon_params[kind])
         return out
@@ -176,16 +213,26 @@ class _Pass:
             }
         if src[:1] != "{" or src[-1:] != "}":
             return node
-        names = sorted({n.removeprefix("mdi:") for n in quoted_names(src) if NAMED.fullmatch(n)})
+        key = lone_key(src)
+        picked = None if key else picks(src[1:-1])
+        names = sorted(self.keys.get(key, ())) if key else picked[0] if picked else []
         if not names or not self.wanted(names, node):
-            return node
-        paths = [{"d": n, "hidden": "{(" + src[1:-1] + ") != " + quote(f"mdi:{n}") + "}"} for n in names]
-        group = None if listed or len(names) > NAMES_MOST else self.group(node, paths)
+            return node if key or not self.wanted(chosen(src), node) else {**node, "src": map_names(src, self._mapped)}
+        if picked is None:
+            hidden = ["{" + key + " != " + quote(f"mdi:{n}") + "}" for n in names]
+        else:  # worked out once by the group; one in a repeat cannot read the row's names there, so each path does it
+            value = f"({picked[1]})" if self.repeated else "icon"
+            hidden = [f"{{{value} != {k}}}" for k in range(1, len(names) + 1)]
+        group = None
+        if not listed and len(names) <= NAMES_MOST and (key or not self.repeated or len(value) <= WRITTEN_MOST):
+            group = self.group(node, [{"d": n, "hidden": h} for n, h in zip(names, hidden, strict=True)])
         if group is not None and (found := self.take(names)):
             for path in group["children"]:
                 path["d"] = found[path["d"]]
+            if picked and not self.repeated:
+                group["binding"] = {**group.get("binding", {}), "icon": "{" + picked[1] + "}"}
             return group
-        return {**node, "src": map_names(src, self._mapped)}
+        return node if key else {**node, "src": map_names(src, self._mapped)}
 
     def _mapped(self, text: str) -> str:
         m = NAMED.fullmatch(text)
@@ -219,6 +266,8 @@ class _Pass:
                 if fill is None:
                     return None
                 fill = f"{{{_condition(state)} ? {_operand(entry['tint'])} : {_operand(fill)}}}"
+        if len(str(fill)) > WRITTEN_MOST:
+            return None
         width, height = node.get("width", NATIVE), node.get("height", NATIVE)
         out: dict[str, Any] = {"type": "shapes", **{k: x for k, x in node.items() if k in _PLACE}}
         out |= {"width": width, "height": height}
@@ -290,14 +339,31 @@ def _swap(v: Any, old: dict[str, Any], new: dict[str, Any]) -> Any:
     return [_swap(x, old, new) for x in v] if isinstance(v, list) else v
 
 
+def names_sent(bindings: Mapping[str, Any]) -> dict[str, set[str]]:
+    """The names each state key can be sent, where its binding maps HA's values to them (a weather tile's sky)."""
+    out = {}
+    for key, b in bindings.items():
+        values = [*b["map"].values(), b.get("default")] if isinstance(b.get("map"), dict) else []
+        names = {m[1] for v in values if isinstance(v, str) and (m := NAMED.fullmatch(v))}
+        if names:
+            out[key] = names
+    return out
+
+
 def draw(
-    doc: dict[str, Any], outlines: Mapping[str, str], dpi: int, many: bool, near: Mapping[str, str] | None = None
+    doc: dict[str, Any],
+    outlines: Mapping[str, str],
+    dpi: int,
+    many: bool,
+    near: Mapping[str, str] | None = None,
+    bindings: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """`doc` with its icons as the panel draws them best. `outlines` by name; `many`, a panel of over 100 widgets;
-    `near`, the built-in to draw for a name that gets no outline."""
-    if "mdi:" not in json.dumps(doc):
+    `near`, the built-in to draw for a name that gets no outline; `bindings`, those of the document's state keys."""
+    keys = names_sent(bindings or {})
+    if not keys and "mdi:" not in json.dumps(doc):
         return doc
-    work = _Pass(doc, outlines, dpi, HEAP_MOST[many], near or {})
+    work = _Pass(doc, outlines, dpi, HEAP_MOST[many], near or {}, keys)
     out = {k: work.walk(v) if k in ("root", "layers") else v for k, v in doc.items()}
     if work.comps:
         own = {}
