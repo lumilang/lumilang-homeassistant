@@ -1,0 +1,224 @@
+"""Any Material Design icon, at any size, as an outline from Home Assistant's own files (HA-280)."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+import json
+import logging
+from pathlib import Path
+import re
+
+import pytest
+from pytest_homeassistant_custom_component.common import async_mock_service
+
+from custom_components.lumilang import display as displays, draft, icons, vector_icons
+from custom_components.lumilang.outlines import OUTLINES, Outlines, outline
+from custom_components.lumilang.spec import SPEC_SCHEMA, Context, Entity, async_context, compile_spec
+from custom_components.lumilang.websocket import async_compile
+
+from .test_draft import KEY, LABEL, allowed, answer, home, tile_of, ws  # noqa: F401
+from .test_lib_pin import pinned
+
+FILES = Path(__file__).parent / "fixtures" / "mdi"  # cut from Home Assistant 2026.12's: two parts, 14 icons
+RAW = {k: v for part in ("first", "second") for k, v in json.loads((FILES / f"{part}.json").read_text()).items()}
+DRAWN = {name: outline(d) for name, d in RAW.items()}
+SMALL = displays.Display(320, 240, 167, caps=frozenset({"mdi", "tint_state", "while"}))
+LARGE = replace(SMALL, w=480, h=480, nodes=200)
+
+
+@pytest.fixture
+def shipped(hass):
+    """Home Assistant's icon files, as its frontend package has them."""
+    hass.data[OUTLINES] = Outlines(FILES)
+    return hass.data[OUTLINES]
+
+
+def draw(root, outlines=DRAWN, dpi=167, many=True, near=None, **doc):
+    return vector_icons.draw({"root": root, **doc}, outlines, dpi, many, near)
+
+
+def icon(name, **more):
+    return {"type": "image", "src": f"mdi:{name}", "alt": name, **more}
+
+
+# --- the outline ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("svg", "want"),
+    [
+        ("M1,2L3,4H5V6Z", "M1 2L3 4 5 4 5 6Z"),
+        ("m1 2 3 4h-1v1z", "M1 2L4 6 3 6 3 7Z"),
+        ("M0 0C1 1 2 2 3 3S5 5 6 6", "M0 0C1 1 2 2 3 3 4 4 5 5 6 6"),
+        ("M0 0Q3 3 6 0T12 0", "M0 0C2 2 4 2 6 0 8-2 10-2 12 0"),
+        ("M2 12A10 10 0 0112 2", "M2 12C2 6.477 6.477 2 12 2"),  # an arc's flags touch what follows
+        ("M1 1Zl2 2", "M1 1ZM1 1L3 3"),  # drawing on from a closed shape opens one there
+    ],
+)
+def test_path_data_becomes_an_outline(svg, want):
+    assert outline(svg) == want
+
+
+@pytest.mark.parametrize("svg", ["", "L", "M1", "nonsense", "M0 0" + "L1 1" * 255])
+def test_what_no_panel_draws_is_refused(svg):
+    with pytest.raises(ValueError):
+        outline(svg)
+
+
+async def test_only_the_parts_asked_for_are_read(hass, shipped, monkeypatch):
+    read: list[str] = []
+    real = Path.read_text
+    monkeypatch.setattr(Path, "read_text", lambda p, *a, **k: read.append(p.name) or real(p, *a, **k))
+    assert await shipped.async_get(hass, ["cactus", "no-such-name", "../secrets"]) == {"cactus": DRAWN["cactus"]}
+    assert read == ["iconMetadata.json", "first.json", "second.json"]
+    assert await shipped.async_get(hass, ["cactus", "no-such-name"]) == {"cactus": DRAWN["cactus"]}
+    assert len(read) == 3  # held
+
+
+async def test_without_the_files_the_nearest_built_in_is_drawn(hass, tmp_path, caplog):
+    hass.data[OUTLINES] = Outlines(tmp_path)
+    hass.states.async_set("light.sofa", "on", {"friendly_name": "Sofa", "icon": "mdi:desk-lamp"})
+    spec = SPEC_SCHEMA({"tiles": [{"entity": "light.sofa"}]})
+    with caplog.at_level(logging.WARNING):
+        ctx = await async_context(hass, spec)
+        await async_context(hass, spec)
+    assert ctx.outlines == {}
+    assert caplog.text.count("icon files cannot be read") == 1
+    text = json.dumps(compile_spec(spec, SMALL, ctx)["document"])
+    assert "mdi:ceiling-light" in text and '"path"' not in text
+
+
+# --- which one is drawn --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("node", "kept"),
+    [
+        (icon("lightbulb"), True),  # no size: the bitmap's own
+        (icon("lightbulb", width=24, height=24), True),
+        (icon("lightbulb", width=48, height=24), True),  # contained: drawn at 24
+        (icon("lightbulb", width=90, height=90, fit="none"), True),
+        (icon("lightbulb", width="3.65mm", height="3.65mm"), True),  # 24 px at 167 dpi
+        (icon("lightbulb", width=16, height=16), False),
+        (icon("lightbulb", width=90, height=90), False),
+        (icon("lightbulb", width="fill", height=90), False),
+        (icon("cactus"), False),
+        (icon("cactus", width=24, height=24), False),
+    ],
+)
+def test_a_bitmap_stays_only_at_its_own_size(node, kept):
+    out = draw(node)["root"]
+    assert (out == node) is kept
+    if not kept:
+        path = out["children"][0]
+        assert (out["type"], path["type"], path["d"]) == ("shapes", "path", DRAWN[node["src"][4:]])
+        assert out["width"] == node.get("width", 24)
+        assert "width" not in path or path["width"] != "fill"
+
+
+def test_a_box_that_is_not_square_contains_the_outline():
+    at = draw(icon("cactus", width=90, height=40))["root"]["children"][0]
+    assert (at["width"], at["height"]) == (40, 40)
+    out = draw(icon("cactus", width="fill", height=40))["root"]
+    assert out["binding"] == {"side": "{min(w, h)}"} and out["children"][0]["width"] == "{side}"
+
+
+def test_colour_opacity_and_state_colours_go_along():
+    looks = {"opacity": 50, "while": [{"state": "{lit}", "tint": "warn"}, {"state": "pressed", "scale": 90}]}
+    out = draw(icon("cactus", id="c", tint="muted", style=looks))["root"]
+    assert out["id"] == "c" and out["style"] == {"while": [{"state": "pressed", "scale": 90}]}
+    assert out["children"][0]["style"] == {"fill-color": "{lit ? 'warn' : 'muted'}", "opacity": 50}
+    assert draw(icon("cactus"))["root"]["children"][0]["style"] == {"fill-color": "fg"}
+
+
+def test_a_colour_under_a_finger_stays_the_bitmaps():
+    node = icon("lightbulb", width=48, height=48, style={"while": [{"state": "pressed", "tint": "accent"}]})
+    assert draw(node)["root"] == node
+
+
+def test_an_icon_that_follows_a_value_is_one_path_a_name():
+    src = "{sky == 'a' ? 'mdi:weather-sunny' : 'mdi:weather-rainy'}"
+    out = draw({"type": "image", "src": src, "alt": "sky", "width": 48, "height": 48})["root"]
+    assert [(p["d"], p["hidden"]) for p in out["children"]] == [
+        (DRAWN[n], "{(" + src[1:-1] + f") != 'mdi:{n}'}}") for n in ("weather-rainy", "weather-sunny")
+    ]
+    same = {"type": "image", "src": src, "alt": "sky"}
+    assert draw(same)["root"] == same  # both are the panel's own at 24 px
+
+
+def test_a_name_without_an_outline_is_the_nearest_or_an_empty_place():
+    assert draw(icon("lightbulb", width=90, height=90), {})["root"]["src"] == "mdi:lightbulb"
+    assert draw(icon("desk-lamp"), {})["root"]["src"] == "mdi:ceiling-light"
+    assert draw(icon("cactus"), {}, near={"cactus": "power-socket"})["root"]["src"] == "mdi:power-socket"
+    assert draw(icon("no-such", id="x", width=30, height=30), {})["root"] == {
+        "type": "box",
+        "id": "x",
+        "width": 30,
+        "height": 30,
+    }
+
+
+@pytest.mark.parametrize("many", [False, True])
+def test_a_page_that_would_not_fit_keeps_bitmaps(many):
+    row = {"type": "row", "children": [icon("weather-partly-cloudy", width=48, height=48) for _ in range(120)]}
+    kinds = [k["type"] for k in draw(row, many=many)["root"]["children"]]
+    drawn = kinds.index("image")
+    assert kinds == ["shapes"] * drawn + ["image"] * (120 - drawn)
+    spent = drawn * vector_icons.cost(DRAWN["weather-partly-cloudy"])
+    assert spent <= vector_icons.HEAP_MOST[many] < spent + vector_icons.cost(DRAWN["weather-partly-cloudy"])
+    rows = {"type": "repeat", "count": 120, "children": [icon("weather-partly-cloudy", width=48, height=48)]}
+    assert draw(rows, many=many)["root"]["children"][0]["type"] == "image"  # each row holds its own
+
+
+# --- a whole screen ------------------------------------------------------------------------------
+
+
+def screen(library, glass=LARGE, outlines=DRAWN, icon_="mdi:sofa-outline", **tile):
+    lamp = Entity("light.sofa", "Sofa", icon_, None, {"supported_color_modes": ["onoff"]})
+    ctx = Context({"light.sofa": lamp}, library=library, outlines=outlines)
+    return json.dumps(compile_spec({"tiles": [{"entity": "light.sofa", **tile}]}, glass, ctx)["document"])
+
+
+@pytest.mark.parametrize("library", [None, pinned()], ids=["own tiles", "library tiles"])
+def test_a_tile_wears_the_icon_set_in_home_assistant(library):
+    assert DRAWN["sofa-outline"] in screen(library)
+    assert DRAWN["sofa-outline"] in screen(library, icon_="hass:sofa-outline")
+    assert DRAWN["cactus"] in screen(library, icon="mdi:cactus")  # the tile's own goes first
+    assert "mdi:lightbulb" in screen(library, icon_="phu:sofa-outline")  # another set's: its domain's
+    assert "mdi:lightbulb" in screen(library, icon_="mdi:lightbulb")
+    assert '"path"' not in screen(library, icon_="mdi:lightbulb")
+    assert '"path"' not in screen(library, replace(LARGE, caps=frozenset()))  # a panel that draws no `mdi:`
+
+
+async def test_the_circled_weather_icon_is_sharp(hass, shipped):
+    """A drawing's large built-in, through the compile every panel and preview goes through."""
+    async_mock_service(hass, "light", "toggle")
+    big = {"type": "col", "children": [icon("weather-partly-cloudy", width=90, height=90, tint="accent")]}
+    spec = SPEC_SCHEMA({"tiles": [{"tile": "lumilang", "node": big}]})
+    board = {"w": 480, "h": 480, "dpi": 170, "caps": ["mdi", "tint_state"]}
+    text = json.dumps((await async_compile(hass, spec, board))["document"])
+    assert DRAWN["weather-partly-cloudy"] in text and "mdi:" not in text
+    told = json.dumps((await async_compile(hass, spec, board, named=True))["document"])
+    assert "mdi:weather-partly-cloudy" in told  # an assistant reads a name
+
+
+async def test_an_answers_symbol_is_kept_if_it_exists(hass, home, shipped):  # noqa: F811
+    given = answer(children=[icon("cactus"), icon("no-such-symbol"), LABEL, KEY])
+    await draft._async_symbols(hass, given)
+    node = tile_of(draft.build(hass, given, allowed(hass)))["node"]
+    assert [k["src"] for k in node["children"] if k["type"] == "image"] == ["mdi:cactus"]
+
+
+async def test_the_editor_is_sent_the_outlines_it_draws_with(hass, ws, hass_ws_client, shipped):  # noqa: F811
+    hass.states.async_set("light.sofa", "on", {"icon": "mdi:sofa-outline"})
+    client = await hass_ws_client()
+    await client.send_json_auto_id({"type": "lumilang/designs/compiler"})
+    sent = (await client.receive_json())["result"]["outlines"]
+    assert sent == {n: DRAWN[n] for n in ("arrow-down", "arrow-up", "sofa-outline")}
+    await client.send_json_auto_id({"type": "lumilang/designs/outlines", "names": ["cactus", "no-such-name"]})
+    assert (await client.receive_json())["result"] == {"cactus": DRAWN["cactus"]}
+
+
+def test_every_fixture_is_an_icon_the_panel_lacks_or_resizes():
+    assert set(DRAWN) - icons.MDI_SUBSET >= {"cactus", "sofa-outline", "washing-machine"}
+    assert all(re.fullmatch(r"[MLCZ0-9 .-]+", d) for d in DRAWN.values())

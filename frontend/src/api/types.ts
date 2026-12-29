@@ -885,6 +885,8 @@ export interface Api {
   /** What the editor's own compiler reads besides hass.states (designs/compiler); absent: every edit is compiled by the
    * integration. */
   compiler?(): Promise<CompilerInfo>;
+  /** The outlines of icons `compiler` did not send, by name without `mdi:` (HA-280). */
+  outlines?(names: string[]): Promise<Record<string, string>>;
   /** What tiles take and entities offer, to offer a tile only what fits it (HA-5); absent: nothing is narrowed. */
   wiring?(): Promise<Wiring>;
   /**

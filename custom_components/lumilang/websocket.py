@@ -87,11 +87,11 @@ from .spec import (
     AREA_THIS,
     FEATURES,
     HOLDS,
-    SIZED_ICONS,
     PAGE_KEY,
     PAGE_VERBS,
     ROOM_ORDER,
     SCROLLING,
+    SIZED_ICONS,
     SPEC_SCHEMA,
     SYSTEM_PREFIX,
     Grid,
@@ -1464,6 +1464,19 @@ async def ws_compiler(hass: HomeAssistant, connection: websocket_api.ActiveConne
     )
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/designs/outlines",
+        vol.Required("names"): vol.All([vol.All(str, vol.Length(max=80))], vol.Length(max=64)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_outlines(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The outlines of icons a person picks while editing, for the editor's own compiler."""  # @req HA-280
+    connection.send_result(msg["id"], await async_outlines(hass, msg["names"]))
+
+
 def _theme(hass: HomeAssistant, spec: dict[str, Any], glass: str | None = None) -> dict[str, Any] | None:
     """The `dn/lumilang/theme` a panel showing `spec` is sent; `glass` (light, dark) wears an HA look in that mode. A
     look
@@ -1833,6 +1846,7 @@ COMMANDS = (
     ws_assign_screen,
     ws_preview_bundle,
     ws_compiler,
+    ws_outlines,
     ws_try,
     ws_try_emit,
 )

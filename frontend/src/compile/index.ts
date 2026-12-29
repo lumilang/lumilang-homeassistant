@@ -3,6 +3,7 @@
  * stays the authority (saves, panels, live values); CI's parity job holds this to it. @req HA-1 */
 import type { Board, Compiled, Design } from "../api/types";
 import type { Hass } from "../hass";
+import { NoOutline } from "./icons";
 import * as looks from "./looks";
 import { isPaper } from "../editor/paper";
 import { styledFor } from "../theme/styled";
@@ -12,7 +13,7 @@ import type { Entity } from "./tiles";
 import type { EnergySetup } from "./energy";
 import { valuesOf } from "./values";
 
-export { SpecError };
+export { NoOutline, SpecError };
 
 /** designs/compiler's answer: what the compiler reads besides hass.states. */
 export interface CompilerInfo {

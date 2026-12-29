@@ -407,7 +407,7 @@ def _entities(answer: dict[str, Any]) -> set[str]:
 SHADES = ("awning", "blind", "curtain", "damper", "shade", "shutter")  # covers that are no way into the home
 OPENS = ("open", "set_position", "toggle")
 # What the drawing being changed already has, (entity, verb) and (entity, "device"): it stays; a new one is refused.
-NO_SYMBOL: ContextVar[frozenset[str]] = ContextVar("lumilang_no_symbol", default=frozenset())
+DRAWN: ContextVar[frozenset[str]] = ContextVar("lumilang_drawn", default=frozenset())  # _async_symbols
 KEPT: ContextVar[frozenset[tuple[str, str]]] = ContextVar("lumilang_kept", default=frozenset())
 
 
@@ -653,13 +653,12 @@ def _unknown_symbol(node: Any) -> bool:
     src = node.get("src") if isinstance(node, dict) and node.get("type") == "image" else None
     if not isinstance(src, str) or not src.startswith("mdi:"):
         return False
-    return src[4:] in NO_SYMBOL.get() and vector_icons.nearest(src[4:]) is None
+    return src[4:] not in DRAWN.get() and vector_icons.nearest(src[4:]) is None
 
 
 async def _async_symbols(hass: HomeAssistant, answer: dict[str, Any]) -> None:
-    """Look up the symbols an answer names before it is built: those Material Design has none of are left out."""
-    named = vector_icons.names_in(answer.get("root"))
-    NO_SYMBOL.set(frozenset(named - (await async_outlines(hass, named)).keys()))
+    """Look up the symbols an answer names before it is built, which leaves out those Material Design has none of."""
+    DRAWN.set(frozenset(await async_outlines(hass, vector_icons.names_in(answer.get("root")))))
 
 
 def _rows_there_are(node: Any, lists: set[str]) -> None:
@@ -1574,6 +1573,7 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     before = {**step["answer"], **parts}
     answer = reworded(before, was, name, others)
     mine = [e for e in answer.get("by_hand", []) if e != old]
+    await _async_symbols(hass, answer)
     try:
         spec = build(hass, answer, {s.entity_id for s in shared(hass)} | {*mine, new}, _held(step["answer"]))
         rows = await async_rows(hass, spec)

@@ -56,8 +56,8 @@ from .library import (
     async_load as async_load_library,
 )
 from .lumilang import count_nodes, dead_parts
-from .stamps import STATE_STAMP_CAP
 from .outlines import async_outlines
+from .stamps import STATE_STAMP_CAP
 from .tiles import (
     ALIASES,
     BESIDE_MM,

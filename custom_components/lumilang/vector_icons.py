@@ -16,7 +16,7 @@ import re
 from typing import Any
 
 from .icons import MDI_NEAR, MDI_SUBSET
-from .values import NAME, lone_key, map_names, quote, quoted_names
+from .values import NAME, map_names, quote, quoted_names
 
 NATIVE = 24  # px: the panel's bitmaps
 VIEW = [0, 0, 24, 24]
@@ -27,8 +27,25 @@ HEAP_MOST = {False: 24_000, True: 96_000}
 NAMED = re.compile(r"mdi:([a-z0-9-]+)")
 # An image's keys a group has too; the rest are its picture's (`alt`, `fit`, `tint`, `src`) or its looks (below).
 _PLACE = frozenset(
-    "id at grow hidden margin margin-bottom margin-left margin-right margin-top max-height max-width min-height"
-    " min-width note on span when".split()
+    [
+        "id",
+        "at",
+        "grow",
+        "hidden",
+        "margin",
+        "margin-bottom",
+        "margin-left",
+        "margin-right",
+        "margin-top",
+        "max-height",
+        "max-width",
+        "min-height",
+        "min-width",
+        "note",
+        "on",
+        "span",
+        "when",
+    ]
 )
 _PAINT = frozenset({"font", "color", "tint", "fill-color"})  # a class of these alone paints an outline too
 
