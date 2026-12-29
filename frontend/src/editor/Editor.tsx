@@ -998,19 +998,13 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   // Where the glass is among every screen (HA-60): no tabs; a line under the glass says it, the glass's dots show it.
   const where = whereOf(page, shownSub);
 
-  /** Try it: the display as a panel shows it, so a page with nothing on it goes, said with Undo (HA-60). */
+  /** Try it: the display as a panel shows it, so a page with nothing on it is not shown there; the design keeps it (HA-60, HA-240). */
   const startTry = () => {
-    const { design: next, removed } = ops.dropEmptyPages(cur.current!);
-    if (removed.length) {
-      const pg = pageRef.current >= cur.current!.pages.length ? next.pages.length - 1 : Math.max(0, pageRef.current - removed.filter((r) => r <= pageRef.current).length);
-      edit(() => next, t("editor.empty_gone", { n: removed.length }));
-      setPage(Math.min(pg, next.pages.length - 1));
-      setSub(0);
-      toast(t("editor.empty_gone", { n: removed.length }), { label: t("editor.undo"), run: () => { setModeState("edit"); keys.current.undo(); } });
-    } else if (pageRef.current >= cur.current!.pages.length) { setPage(cur.current!.pages.length - 1); setSub(0); }
+    if (pageRef.current >= cur.current!.pages.length) { setPage(cur.current!.pages.length - 1); setSub(0); }
     setModeState("try");
     setSel(null);
   };
+  const skipped = useMemo(() => (design ? ops.dropEmptyPages(design) : null), [design]);
   const checks = (
     <button class={`checks ${errors.length ? "err" : issues.length ? "bad" : "ok"}`} onClick={() => setShowFindings(!showFindings)} aria-expanded={showFindings}>
       <Icon name={issues.length ? "alert-circle-outline" : "check-circle"} />
@@ -1092,6 +1086,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             page={page}
             firstIndex={firstIndex}
             tryPage={tryPage}
+            tryDesign={skipped && skipped.removed.length ? skipped.design : undefined}
+            skipped={skipped?.removed.length ?? 0}
             onPage={followGlass}
             mode={mode}
             light={light}
@@ -1120,9 +1116,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             pan={mode === "edit" ? { prev: atScreen > 0, next: atScreen < screens.length - 1, turn } : null}
             edgeLit={edgeLit}
           />
-          {narrow && selTile && mode === "edit" && (
-            <div style={{ textAlign: "center", paddingBottom: 6 }}>
-              <button class="btn out" onClick={() => setMtab("tile")}><Icon name="pencil" />{t("editor.edit_tile", { name: nameOf(selTile) })}</button>
+          {narrow && mode === "edit" && (
+            // Its place is kept while no tile is picked: the glass and the keys under it do not move when one is (HA-240).
+            <div style={{ textAlign: "center", paddingBottom: 6, visibility: selTile ? "visible" : "hidden" }} aria-hidden={selTile ? undefined : "true"}>
+              <button class="btn out" tabIndex={selTile ? 0 : -1} disabled={!selTile} onClick={() => setMtab("tile")}><Icon name="pencil" />{t("editor.edit_tile", { name: selTile ? nameOf(selTile) : "…" })}</button>
             </div>
           )}
           <div class="under">
@@ -1130,8 +1127,9 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
               <button aria-pressed={mode === "edit"} onClick={() => setModeState("edit")}><Icon name="pencil" />{t("editor.mode.edit")}</button>
               <button aria-pressed={mode === "try"} onClick={startTry}><Icon name="gesture-tap" />{t("editor.mode.try")}</button>
             </div>
-            {mode === "edit" && (
-              <span class="pg-nav">
+            {(
+              // Kept in Try it too, out of sight, so the row and the glass above it stay where they are (HA-240).
+              <span class="pg-nav" style={mode === "edit" ? undefined : { visibility: "hidden" }} aria-hidden={mode === "edit" ? undefined : "true"} {...(mode === "edit" ? {} : { inert: true })}>
                 <button class="icb sm" aria-label={t("editor.screen_back")} title={t("editor.screen_back")} disabled={atScreen === 0} onClick={() => turn(-1)}><Icon name="chevron-left" /></button>
                 <span class="pg-at" role="status" title={t("editor.where.why")}>{where}</span>
                 <button class="icb sm" aria-label={t("editor.screen_on")} title={t("editor.screen_on")} disabled={atScreen >= screens.length - 2} onClick={() => turn(1)}><Icon name="chevron-right" /></button>
@@ -1205,6 +1203,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           </button>
         ))}
       </nav>
+      {!(dirty || save.s !== "idle") && <div class="savebar idle" aria-hidden="true" />}
       {(dirty || save.s !== "idle") && (
         <div class="savebar" role="region" aria-label={t("save.unsaved")}>
           <span class={`msg${save.s === "error" ? " err" : ""}`} role="status">

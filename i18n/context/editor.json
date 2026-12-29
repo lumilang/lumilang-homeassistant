@@ -214,7 +214,7 @@
     "list": "a list of names",
     "max": "a number",
     "min": "a number",
-    "n": "a number (plural messages pick their form by it)",
+    "n": "How many pages with nothing on them Try it leaves out",
     "name": "a design's, tile's, panel's or theme's name",
     "next": "a number",
     "now": "a version or value",

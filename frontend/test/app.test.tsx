@@ -943,16 +943,27 @@ describe("the editor", () => {
     await waitFor(() => expect(shown()).toContain(top));
   });
 
-  it("Try it removes the pages with nothing on them, says so with Undo, and Undo brings them back (HA-60)", async () => {
+  it("Try it leaves out the pages with nothing on them, says so, and removes none of the person's (HA-60, HA-240)", async () => {
     const d: Design = { ...kitchen, pages: [{ title: "Kitchen", tiles: [{ entity: "light.kitchen_ceiling", hold: { page: 3 } }] }, { title: "Spare", tiles: [] }, { title: "Hall", tiles: [{ entity: "lock.front_door" }] }] };
     render(<Harness api={mockApi({ designs: [d] })} hass={fakeHass()} start="/design/k1" />);
     await waitFor(() => expect(pageAt()).toBe("Page 1 of 3: Kitchen"));
     fireEvent.click(screen.getByRole("button", { name: "Try it" }));
-    const toast = await screen.findByText("An empty page was removed.");
+    expect(await screen.findByText(/The empty page is left out, as on the panel\./)).toBeTruthy();
+    expect(screen.queryByText("An empty page was removed.")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Edit layout" }));
-    await waitFor(() => expect((document.querySelector("section.center") as HTMLElement).dataset.pages).toBe("2"));
-    fireEvent.click(within(toast.parentElement!).getByRole("button", { name: "Undo" }));
     await waitFor(() => expect((document.querySelector("section.center") as HTMLElement).dataset.pages).toBe("3"));
+    expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();   // nothing was changed
+  });
+
+  it("keeps the places of the glass and the keys under it: a slot each for the save bar, the add-a-device key and Try it's note (HA-240)", async () => {
+    render(<Harness api={nativeApi({ designs: [kitchen] })} hass={fakeHass()} start="/design/k1" />);
+    await drawn(2);
+    expect(document.querySelector(".savebar.idle")).toBeTruthy();
+    expect(document.querySelector(".more-slot")).toBeTruthy();
+    expect(document.querySelector(".band")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add page" }));
+    await waitFor(() => expect(document.querySelector(".savebar:not(.idle)")).toBeTruthy());
+    expect(document.querySelectorAll(".savebar").length).toBe(1);
   });
 
   it("names, retitles and deletes the page shown in the inspector, not on a tab (HA-60)", async () => {

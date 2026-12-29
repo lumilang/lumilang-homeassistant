@@ -784,7 +784,6 @@
   "layout.focus_kept": "One tile at a time (no longer offered)",
   "setup.swipe_hint": "The panel's preview: swipe or use the arrow keys to see its other screens",
   "setup.screen_of": "Screen {n} of {of} · {page}",
-  "editor.empty_gone": "{n, plural, one {An empty page was removed.} other {# empty pages were removed.}}",
   "editor.page_deleted": "“{title}” was deleted.",
   "inspector.this_page": "This page ({n} of {of})",
   "inspector.page_title": "Page title",
@@ -1601,5 +1600,6 @@
   "cai.ex.heating": "Add a page for the heating with one big control for each room.",
   "cai.ex.light_dark": "Show me this design in a light and in a dark version.",
   "cai.more": "More actions",
-  "cai.more_summary": "Add an assistant, and requests to copy"
+  "cai.more_summary": "Add an assistant, and requests to copy",
+  "editor.try.skipped": "{n, plural, one {The empty page is left out, as on the panel.} other {# empty pages are left out, as on the panel.}}"
 }

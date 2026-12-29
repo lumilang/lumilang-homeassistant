@@ -326,13 +326,17 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .checks.ok svg { color: var(--success-color); }
 .checks.bad svg { color: var(--warning-color); }
 .checks.err svg { color: var(--error-color); }
-.pg-at { font-size: 13px; color: var(--secondary-text-color); }
+.pg-at { font-size: 13px; color: var(--secondary-text-color); display: inline-block; width: 10.5em; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pg-nav { display: inline-flex; align-items: center; gap: 2px; flex-wrap: wrap; }
 .icb.sm { width: 32px; height: 32px; }
-.banner { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 18px;
-  padding: 6px 14px; font-size: 13px; display: flex; gap: 8px; align-items: center; box-shadow: var(--df-shadow); z-index: 3; white-space: nowrap; }
+.band, .more-slot { display: flex; align-items: center; justify-content: center; }
+.band { min-height: 72px; }
+.more-slot { min-height: 40px; }
+.banner { background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 18px;
+  padding: 6px 14px; font-size: 13px; display: flex; gap: 8px; align-items: center; box-shadow: var(--df-shadow); z-index: 3; text-align: left; max-width: 100%; }
 .banner svg { width: 18px; height: 18px; color: var(--primary-color); }
 .savebar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--divider-color); background: var(--card-background-color); animation: rise .18s ease-out; flex-wrap: wrap; }
+.savebar.idle { height: 57px; padding: 0; visibility: hidden; animation: none; }
 .savebar .msg { flex: 1; color: var(--secondary-text-color); font-size: 13px; min-width: 140px; }
 .savebar .msg.err { color: var(--error-color); }
 .savebar .wcount { display: inline-flex; align-items: center; gap: 2px; margin-left: 8px; font-size: 12px; }

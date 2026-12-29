@@ -784,7 +784,6 @@
   "layout.focus_kept": "Eine Kachel pro Bildschirm (nicht mehr angeboten)",
   "setup.swipe_hint": "Die Vorschau des Panels: wische oder nutze die Pfeiltasten, um seine anderen Bildschirme zu sehen",
   "setup.screen_of": "Bildschirm {n} von {of} · {page}",
-  "editor.empty_gone": "{n, plural, one {Eine leere Seite wurde entfernt.} other {# leere Seiten wurden entfernt.}}",
   "editor.page_deleted": "„{title}“ wurde gelöscht.",
   "inspector.this_page": "Diese Seite ({n} von {of})",
   "inspector.page_title": "Seitentitel",
@@ -1601,5 +1600,6 @@
   "cai.ex.heating": "Füge eine Seite für die Heizung hinzu, mit einem großen Regler pro Raum.",
   "cai.ex.light_dark": "Zeig mir dieses Design in einer hellen und in einer dunklen Version.",
   "cai.more": "Weitere Aktionen",
-  "cai.more_summary": "Assistent hinzufügen und Anfragen zum Kopieren"
+  "cai.more_summary": "Assistent hinzufügen und Anfragen zum Kopieren",
+  "editor.try.skipped": "{n, plural, one {Die leere Seite wird ausgelassen, wie auf dem Panel.} other {# leere Seiten werden ausgelassen, wie auf dem Panel.}}"
 }

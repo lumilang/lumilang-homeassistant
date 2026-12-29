@@ -3763,11 +3763,6 @@
     "review": "machine",
     "by": "claude-opus-5-5"
   },
-  "editor.empty_gone": {
-    "sha": "889fe996dfc3",
-    "review": "machine",
-    "by": "claude-opus-5-5"
-  },
   "editor.page_deleted": {
     "sha": "2b6ba8e4b147",
     "review": "machine",
@@ -7793,6 +7788,12 @@
   },
   "panel.shows_none": {
     "sha": "9883ac10ffd9",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "editor.try.skipped": {
+    "sha": "f9364784e3c6",
     "review": "machine",
     "by": "claude-sonnet-5-5",
     "date": "2026-12-29"

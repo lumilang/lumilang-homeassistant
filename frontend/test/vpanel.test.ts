@@ -85,6 +85,17 @@ describe("the live view page", () => {
     expect(m.q(".detail").textContent).toContain("firmware 0.1.2+dev");
   });
 
+  it("puts a card's notes under the glass, never over its clock and first row (HA-240)", async () => {
+    const m = page({ mirror: "disp-b2" });
+    await m.connected();
+    m.send({ status: { online: false, since: "2026-10-02T06:00:00Z", screen: true, source: "broker", theme: null } });
+    const css = m.root.querySelector("style")!.textContent!;
+    const rule = css.match(/\n\s*\.note \{([^}]*)\}/)![1];
+    expect(rule).not.toMatch(/position:\s*(absolute|fixed)/);
+    const kids = [...m.root.children].filter((c) => c.tagName !== "STYLE");
+    expect(kids.indexOf(m.q(".note"))).toBeGreaterThan(kids.indexOf(m.q(".stage")));   // after the glass in the flow
+  });
+
   it("is still a bare card on a dashboard", async () => {
     const m = page({ mirror: "disp-b2" });
     await m.connected();
