@@ -1517,9 +1517,10 @@ _AGENDA = {
 }
 
 
-def _art(src: str = "art", on: str = "art_on", toned: bool = True) -> dict[str, Any]:
+def _art(src: str = "art", on: str = "art_on", toned: bool = True, blank: bool = False) -> dict[str, Any]:
     """The chip, showing a player's cover in place of its glyph while it has one (`art_on`): HA's picture, fetched for
-    the panel at the chip's size (camera_feed.py), clipped to the circle. One widget more than the chip."""
+    the panel at the chip's size (camera_feed.py), clipped to the circle. One widget more than the chip. `blank`: an
+    empty link (the feed has no picture from the camera) shows the glyph too."""
     chip = _chip(toned=toned)
     cover = {
         "type": "image",
@@ -1530,8 +1531,12 @@ def _art(src: str = "art", on: str = "art_on", toned: bool = True) -> dict[str, 
         "fit": "cover",
         "radius": CLASSES["chip"]["border-radius"],
     }
-    cover |= {"width": "fill", "height": "fill", "hidden": f"{{{on} == 0}}"}
-    glyph = {**chip["children"][0], "hidden": f"{{{on} == 1}}"}
+    cover |= {
+        "width": "fill",
+        "height": "fill",
+        "hidden": f"{{{on} == 0 || {src} == ''}}" if blank else f"{{{on} == 0}}",
+    }
+    glyph = {**chip["children"][0], "hidden": f"{{{on} == 1 && {src} != ''}}" if blank else f"{{{on} == 1}}"}
     return {**chip, "children": [glyph, cover]}
 
 
@@ -1546,7 +1551,7 @@ def _camera_frame() -> dict[str, Any]:
         "radius": RADIUS,
         "width": "fill",
         "height": "fill",
-        "hidden": "{pic_on == 0}",
+        "hidden": "{pic_on == 0 || pic == ''}",  # no link: the feed has had no picture from the camera for a while
     }
     reason = {
         "type": "col",
@@ -1555,7 +1560,7 @@ def _camera_frame() -> dict[str, Any]:
         "align": "center",
         "justify": "center",
         "gap": "1mm",
-        "hidden": "{pic_on == 1}",
+        "hidden": "{pic_on == 1 && pic != ''}",
         "style": {"background-color": "surface-2", "border-radius": RADIUS},
         "children": [
             {"type": "label", "class": "glyph", "text": icons.glyph("camera")},
@@ -1577,7 +1582,10 @@ COMPONENTS: dict[str, dict[str, Any]] = {
         "params": _NAMED,
         "root": _tile(_camera_frame(), _texts(), tall=True, gap="1mm", on={"tap": _OPEN}),
     },
-    "camera_chip": {"params": _NAMED, "root": _tile(_art("pic", "pic_on", toned=False), _texts(), on={"tap": _OPEN})},
+    "camera_chip": {
+        "params": _NAMED,
+        "root": _tile(_art("pic", "pic_on", toned=False, blank=True), _texts(), on={"tap": _OPEN}),
+    },
     "camera_wide": {"params": _NAMED, "root": _tile(_camera_wide(), _texts(), on={"tap": _OPEN})},
     # Tappable: a tap asks for the opposite of `on` (the panel sends !checked as the value).
     "tile": {"params": _NAMED, "root": _tile(_chip(), _texts(), **_TAP)},
@@ -2884,12 +2892,15 @@ CAMERA_LINE_PX = 18  # a `label` line: its 14 px font and the leading under it (
 CAMERA_WIDE_MM = 16.0  # the picture beside the name on a 2x1 tile, 16:9 in the row's height
 
 
-def _camera_why(b: Build) -> str:
-    """The words for there being no picture: offline, or no such camera; empty while it has one."""
+def _camera_why(b: Build, sends: bool = False) -> str:
+    """The words for there being no picture: offline, or no such camera; empty while it has one. `sends`: also the
+    words for a camera that is there and sends nothing the feed can make a picture of, which the panel shows when
+    the camera's link is empty (camera_feed.async_bind)."""
     e, texts = b.entity.entity_id, b.texts
+    rest = f"{{% else %}}{texts['no_picture_sent']}" if sends else ""
     return (
         f"{{% if is_state('{e}', 'unavailable') %}}{texts['no_picture_offline']}"
-        f"{{% elif states('{e}') == 'unknown' %}}{texts['no_picture_missing']}{{% endif %}}"
+        f"{{% elif states('{e}') == 'unknown' %}}{texts['no_picture_missing']}{rest}{{% endif %}}"
     )
 
 
@@ -2920,7 +2931,7 @@ def camera(b: Build, span: int) -> Tile:
         b.key("pic"): {"camera": e, "width": width, "height": height, "fit": "cover", "pace": CAMERA_PACE},
         # Not the camera's `entity_picture`: Home Assistant gives every camera one, so it says nothing about a picture.
         b.key("pic_on"): {"template": f"{{{{ 0 if {gone} else 1 }}}}", "as": "number"},
-        b.key("why"): {"template": why, "as": "string", "default": ""},
+        b.key("why"): {"template": _camera_why(b, sends=True), "as": "string", "default": ""},
         b.key("txt"): {
             "template": f"{{% set s = states('{e}') %}}{{% if {gone} %}}{why}{{% else %}}{{{{ {word} }}}}{{% endif %}}",
             "as": "string",

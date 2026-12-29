@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from http import HTTPStatus
 import io
 import json
@@ -9,7 +10,9 @@ from time import monotonic
 from unittest.mock import patch
 
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 import pytest
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.lumilang import camera_feed, display as displays
 from custom_components.lumilang.const import DOMAIN
@@ -63,7 +66,7 @@ def test_a_camera_tile_binds_the_picture_at_the_size_it_draws(board, size):
     node = next(n for n in _walk(screen["document"]["root"]) if n.get("id") == "t0")
     root = screen["document"]["components"][node["type"]]["root"]
     image = next(n for n in _walk(root) if n.get("type") == "image")
-    assert "pic" in str(image["src"]) and image["hidden"] == "{pic_on == 0}"
+    assert "pic" in str(image["src"]) and image["hidden"] == "{pic_on == 0 || pic == ''}"
     assert "t0.why" in screen["bindings"] and "t0.pic_on" in screen["bindings"]
 
 
@@ -167,7 +170,11 @@ async def test_try_it_is_given_a_link_that_serves_the_camera_picture(hass, hass_
     assert (await ws.receive_json())["success"]
     leaves = {e["leaf"]: e["payload"] for e in await _events(ws, 3)}
     state = json.loads(leaves["dn/lumilang/state"])
-    assert state["t0.pic_on"] == 1 and state["t0.why"] == "" and state["t0.pic"].startswith("https://ha.local:8123")
+    assert (
+        state["t0.pic_on"] == 1
+        and state["t0.why"] == "Camera sends no picture"
+        and state["t0.pic"].startswith("https://ha.local:8123")
+    )
     bound = next(
         b
         for k, b in compile_spec(spec_of(design), displays.BOARDS["dlc35010r"], CTX_CAM)["bindings"].items()
@@ -255,7 +262,10 @@ async def test_the_compile_the_editor_asks_for_says_why_an_offline_camera_has_no
     assert not [f for f in got["findings"] if f.get("index") == 1]
     values = got["screen"]["values"]
     assert (values["t0.pic_on"], values["t0.why"], values["t0.txt"]) == (0, "Camera offline", "Camera offline")
-    assert (values["t1.pic_on"], values["t1.why"]) == (1, "")
+    assert (values["t1.pic_on"], values["t1.why"]) == (
+        1,
+        "Camera sends no picture",
+    )  # shown only while its link is empty
     assert "t1.pic" not in values  # a link is made for a panel that shows the screen, not for a one-off compile
 
 
@@ -274,3 +284,37 @@ def test_the_first_four_pictures_on_a_page_are_the_panels_to_load():
     from custom_components.lumilang.websocket import CAMERA_SLOTS
 
     assert CAMERA_SLOTS == 4
+
+
+async def test_a_camera_that_sends_nothing_takes_the_picture_off_the_panels_tile(
+    hass, mqtt_mock, panel_entry, hass_client_no_auth
+):
+    """Requirement 4 for a camera that is there and gives no picture: the tile's link goes empty, which the document
+    answers with the reason; it comes back after FAULT_SECONDS so the panel asks again."""
+    await hass.config.async_update(internal_url="https://ha.local:8123")
+    hass.states.async_set("camera.door", "idle", {"friendly_name": "Door"})
+    made = await hass.data[DESIGNS].async_create(
+        {"name": "Door", "spec": {"pages": [{"tiles": [{"entity": "camera.door"}]}]}}
+    )
+    await panel_entry.runtime_data.async_show_design(made["id"])
+    await hass.async_block_till_done()
+    link = json.loads(published(mqtt_mock, "dn/lumilang/state")[-1][0])["t0.pic"]
+    client, feed = await hass_client_no_auth(), camera_feed.async_feed(hass)
+
+    async def nothing(*_args):
+        raise camera_feed.Refused("not an image")
+
+    mqtt_mock.async_publish.reset_mock()
+    with patch.object(camera_feed, "_snapshot", nothing):
+        for _ in range(camera_feed.FAULT_AFTER):
+            assert (await client.get(_path(link))).status == HTTPStatus.SERVICE_UNAVAILABLE
+            for slot in feed.slots.values():
+                slot.fetched = monotonic() - 100  # the failing source's wait is over
+    await hass.async_block_till_done()
+    for seconds in (5, 6):  # the debounced patch that carries it
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=seconds))
+        await hass.async_block_till_done()
+    sent = [
+        json.loads(p) for p, _ in published(mqtt_mock, "dn/lumilang/patch") + published(mqtt_mock, "dn/lumilang/state")
+    ]
+    assert any(m.get("t0.pic") == "" for m in sent), sent

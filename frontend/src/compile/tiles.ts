@@ -745,19 +745,20 @@ function camera(b: Build): Tile {
   const rows = b.size !== "2x2" ? 1 : b.rows_fit >= 3 ? 3 : 2;
   const [width, height] = pictureBox(b, rows);
   const gone = `states('${e}') in ('unavailable', 'unknown')`;
-  const why = `{% if is_state('${e}', 'unavailable') %}${b.texts.no_picture_offline}{% elif states('${e}') == 'unknown' %}${b.texts.no_picture_missing}{% endif %}`;
+  const whyIf = (rest: string) => `{% if is_state('${e}', 'unavailable') %}${b.texts.no_picture_offline}{% elif states('${e}') == 'unknown' %}${b.texts.no_picture_missing}${rest}{% endif %}`;
+  const why = whyIf("");
   const labels = stateLabels(b);
-  const whyOf = (s: Record<string, St>) => (stateOf(s, e) === "unavailable" ? b.texts.no_picture_offline : stateOf(s, e) === "unknown" ? b.texts.no_picture_missing : "");
+  const whyOf = (s: Record<string, St>, sends = false) => (stateOf(s, e) === "unavailable" ? b.texts.no_picture_offline : stateOf(s, e) === "unknown" ? b.texts.no_picture_missing : sends ? b.texts.no_picture_sent : "");
   const bindings: Obj = {
     [key(b, "pic")]: { camera: e, width, height, fit: "cover", pace: C.PACE },
     [key(b, "pic_on")]: { template: `{{ 0 if ${gone} else 1 }}`, as: "number" },
-    [key(b, "why")]: { template: why, as: "string", default: "" },
+    [key(b, "why")]: { template: whyIf(`{% else %}${b.texts.no_picture_sent}`), as: "string", default: "" },
     [key(b, "txt")]: { template: `{% set s = states('${e}') %}{% if ${gone} %}${why}{% else %}{{ ${jinjaMap(labels, "s")} }}{% endif %}`, as: "string" },
   };
   const gonef = (s: Record<string, St>) => ["unavailable", "unknown"].includes(stateOf(s, e));
   const evaluate: Record<string, Evaluate> = {
     [key(b, "pic_on")]: (s) => (gonef(s) ? "0" : "1"),
-    [key(b, "why")]: (s) => whyOf(s),
+    [key(b, "why")]: (s) => whyOf(s, true),
     [key(b, "txt")]: (s) => (gonef(s) ? whyOf(s) : mapped(labels, stateOf(s, e))),
   };
   const t = tile(instance(b, { "1x1": "camera_chip", "2x1": "camera_wide", "2x2": "camera_card" }[b.size]!), bindings, { rows, evaluate });
