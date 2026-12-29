@@ -480,6 +480,7 @@
   "finding.binding_missing_attribute": "{name} reads {attribute} of {entity}, which Home Assistant does not report. Replace it.",
   "finding.binding_missing_action": "{name} runs {service}, which Home Assistant does not have. Replace it.",
   "finding.binding_unavailable": "{name} is unavailable in Home Assistant right now. The panel shows it as not connected.",
+  "finding.camera_limit": "A panel loads four pictures at a time, so {name} may show none. Put at most four cameras on a page.",
   "finding.binding_override": "{name} is wired by hand, so only part of it is checked.",
   "finding.narrowed": "{name} is shown {size} on this panel; its extra controls move to its sheet.",
   "finding.focus": "{name} is shown one tile at a time on this panel.",

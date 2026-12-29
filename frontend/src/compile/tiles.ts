@@ -102,6 +102,10 @@ export interface Build {
   /** tiles.py Build.width_mm and .dpi: the tile's width and its glass's dots per inch. */
   width_mm?: number;
   dpi?: number;
+  /** tiles.py Build.room_mm, .row_mm, .gap_mm: a focus page's height between its bands; the grid's row and gap (HA-170). */
+  room_mm?: number;
+  row_mm?: number;
+  gap_mm?: number;
 }
 const key = (b: Build, n: string) => `${b.tid}.${n}`;
 const stateLabels = (b: Build) => b.labels(domainOf(b.entity), b.entity.device_class);
@@ -150,7 +154,7 @@ export function defaultSize(kind: string, entity: Entity | null): string {
   const attrs = entity ? entity.attributes : {};
   if (kind === "cover") return SIZES[T.COVER_RAILS.filter((r: Json[]) => attrs[r[0] as string] != null && supports(entity, r[3] as number)).length];
   if ((kind === "fan" || kind === "toggle") && leveledEntity(entity)) return "2x1";
-  if (kind === "sensor" && entity && T.CARD_DOMAINS.includes(domainOf(entity))) return "2x2";
+  if (kind === "camera" || (kind === "sensor" && entity && T.CARD_DOMAINS.includes(domainOf(entity)))) return "2x2";
   return ["climate", "media", "weather", "number", "vacuum", "timer"].includes(kind) ? "2x1" : "1x1";
 }
 
@@ -724,6 +728,45 @@ function artOf(b: Build, mm: number): { bindings: Obj; evaluate: Record<string, 
   };
 }
 
+/** tiles.py `picture_box`: the camera's picture in pixels, as the tile draws it (the feed answers at this box). */
+function pictureBox(b: Build, rows: number): [number, number] {
+  const C = T.CAMERA;
+  const px = (b.dpi ?? 160) / 25.4, pad: number = C.TILE_PAD_MM;
+  if (b.size === "1x1") return [round(T.CHIP_MM * px), round(T.CHIP_MM * px)];
+  const height = b.room_mm ? b.room_mm : rows * (b.row_mm ?? 12) + (rows - 1) * (b.gap_mm ?? 2);
+  if (b.size === "2x1") return [round(C.WIDE_MM * px), round((height - 2 * pad) * px)];
+  const texts = 2 * C.LINE_PX + round(0.5 * px);
+  return [round(((b.width_mm ?? 0) - 2 * pad) * px), Math.max(1, round((height - 2 * pad) * px) - texts - round(1.0 * px))];
+}
+
+/** tiles.py `camera`: its picture in the tile, kept to what a panel can carry, and the same full screen on a tap (HA-170). */
+function camera(b: Build): Tile {
+  const e = b.entity.entity_id, C = T.CAMERA;
+  const rows = b.size !== "2x2" ? 1 : b.rows_fit >= 3 ? 3 : 2;
+  const [width, height] = pictureBox(b, rows);
+  const gone = `states('${e}') in ('unavailable', 'unknown')`;
+  const whyIf = (rest: string) => `{% if is_state('${e}', 'unavailable') %}${b.texts.no_picture_offline}{% elif states('${e}') == 'unknown' %}${b.texts.no_picture_missing}${rest}{% endif %}`;
+  const why = whyIf("");
+  const labels = stateLabels(b);
+  const whyOf = (s: Record<string, St>, sends = false) => (stateOf(s, e) === "unavailable" ? b.texts.no_picture_offline : stateOf(s, e) === "unknown" ? b.texts.no_picture_missing : sends ? b.texts.no_picture_sent : "");
+  const bindings: Obj = {
+    [key(b, "pic")]: { camera: e, width, height, fit: "cover", pace: C.PACE },
+    [key(b, "pic_on")]: { template: `{{ 0 if ${gone} else 1 }}`, as: "number" },
+    [key(b, "why")]: { template: whyIf(`{% else %}${b.texts.no_picture_sent}`), as: "string", default: "" },
+    [key(b, "txt")]: { template: `{% set s = states('${e}') %}{% if ${gone} %}${why}{% else %}{{ ${jinjaMap(labels, "s")} }}{% endif %}`, as: "string" },
+  };
+  const gonef = (s: Record<string, St>) => ["unavailable", "unknown"].includes(stateOf(s, e));
+  const evaluate: Record<string, Evaluate> = {
+    [key(b, "pic_on")]: (s) => (gonef(s) ? "0" : "1"),
+    [key(b, "why")]: (s) => whyOf(s, true),
+    [key(b, "txt")]: (s) => (gonef(s) ? whyOf(s) : mapped(labels, stateOf(s, e))),
+  };
+  const t = tile(instance(b, { "1x1": "camera_chip", "2x1": "camera_wide", "2x2": "camera_card" }[b.size]!), bindings, { rows, evaluate });
+  const full = tile({}, { [key(b, "big")]: { camera: e, fit: "contain", pace: C.FULL_PACE } });
+  const picture = { type: "image", src: read(key(b, "big")), alt: b.name, fit: "contain", width: "fill", height: "fill" };
+  return add(t, sheet(b, b.name, [picture], "fill"), full);
+}
+
 function media(b: Build): Tile {
   const CHIP: number = T.CHIP_MM;
   if (!b.touch) {
@@ -985,6 +1028,6 @@ function weatherPage(b: Build, t: Tile, n: number): Tile {
 }
 
 export const BUILDERS: Record<string, (b: Build, span: number) => Tile> = {
-  light, toggle: leveled, button, sensor, climate, media, weather, select, number, cover, fan: leveled, vacuum, timer, alarm, lock, clock, page,
+  light, toggle: leveled, button, sensor, climate, media, weather, select, number, cover, fan: leveled, vacuum, timer, alarm, lock, clock, page, camera,
 };
 
