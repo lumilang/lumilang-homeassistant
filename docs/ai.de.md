@@ -26,22 +26,21 @@ seiner Seite ein Modell. (Aus dem Quelltext von Home Assistant 2026.12.4 gelesen
 
 ## 2. Das Modell wählen
 
-Der Standard-Agent von Home Assistant ist günstig, aber klein; für ein gutes Design legst du einen zweiten Agenten nur
-für LumiLang an, mit diesen drei Einstellungen:
+Der Standard-Agent von Home Assistant ist günstig, aber klein; für die besten Ergebnisse legst du einen zweiten
+Agenten nur für LumiLang an, mit diesen drei Einstellungen:
 
-- **Modell:** Claude Opus 5.5
+- **Modell:** Claude Sonnet 5.5 oder Claude Opus 5.5
 - **Aufwand:** Niedrig
 - **Maximalzahl Token in der Antwort:** 30000
 
-Opus liefert die schönsten Bildschirme und kostet mehr; für Kacheln reicht ein günstigeres Modell wie Sonnet oder
-Haiku. Lass den ersten Agenten für Sprachsteuerung und den Alltags-Chat, wie er ist.
+Lass den ersten Agenten für Sprachsteuerung und den Alltags-Chat, wie er ist. Die Bilder zeigen Opus.
 
 1. Öffne *Einstellungen → Geräte & Dienste* und die Kachel **Anthropic**.
    ![Die Anthropic-Seite](images/ai-opus/de-1-anthropic.png)
 2. Wähle **Konversationsagent hinzufügen**. Tippe unter **Name** `LumiLang designer`; **Anweisungen** bleibt. Nimm das
    Häkchen bei **Empfohlene Modelleinstellungen** weg.
    ![Der neue Agent](images/ai-opus/de-2-agent-form.png)
-3. Klicke das Feld **Modell**, tippe `opus` und wähle **Claude Opus 5.5**. Wähle **OK**.
+3. Klicke das Feld **Modell**, tippe `sonnet` oder `opus` und wähle **Claude Sonnet 5.5** oder **Claude Opus 5.5**. Wähle **OK**.
    ![Modell gewählt](images/ai-opus/de-3-model.png)
 4. Tippe auf *Modellspezifische Optionen* `30000` in das Feld rechts von **Maximalzahl Token in der Antwort**.
    **Aufwand** zeigt schon **Niedrig**; lass es. Wähle **OK**, dann **Fertigstellen**.
@@ -85,11 +84,9 @@ Tarif nicht aus; das nutzt den Schlüssel.
 
 ## 5. Was es kostet
 
-Mit einem Schlüssel kostet ein Design über *KI fragen* etwa 2 Cent und eine gezeichnete Karte etwa 4 Cent mit Opus 5.5,
-mit Haiku 5.5 unter einem Cent. Ein frei gestaltetes Design, das ein Assistent über MCP schreibt, kostet etwa 27 Cent,
-wenn die API dieselbe Arbeit berechnet. Mit einem Tarif, den du ohnehin zahlst, kostet es nichts extra, im Rahmen
-seiner Nutzungsgrenzen. Ein Tarif, den du nur dafür kaufst, lohnt sich ab etwa 75 solchen Designs im Monat (Pro,
-20 $). Preise vom 29.12.2026; sie ändern sich.
+Ein gezeichneter Bildschirm kostet mit einem API-Schlüssel etwa 10 bis 30 Cent, je nach Modell und Design. Über MCP mit
+einem KI-Abonnement, das du schon hast, kostet er weit weniger: Er zählt auf die Nutzungsgrenzen des Tarifs und bringt
+keine zusätzliche Rechnung. Preise vom 29.12.2026; sie ändern sich.
 
 ## 6. Wenn etwas schiefgeht
 
@@ -139,8 +136,7 @@ Cache-Schreiben, 20 $ Ausgabe je Million Tokens) und Haiku 5.5 (0,10 $, 0,125 $,
 Ein frei gestaltetes Design, das ein Assistent schreibt, ist länger: Drei echte Opus-5.5-Designs mit niedrigem Aufwand
 in Claude Code über den MCP-Server von LumiLang kosteten zu Listenpreisen 0,35 $, 0,22 $ und 0,23 $ (Mittel 0,27 $;
 121.070 bis 228.615 Eingabe-Tokens, 3.101 bis 4.486 Ausgabe); dort kann 3.000 abschneiden. Dieselbe Arbeit mit Sonnet 5.5
-(ein Design) kostete 0,19 $, mit Haiku 5.5 0,016 $. Die Schwelle des Tarifs ist 20 $ geteilt durch 0,27 $, etwa 75
-Designs. Für den Test des Limits war ein Agent auf 60 Tokens gestellt. Opus 5.5 kennt nur adaptives Denken, das Home
+(ein Design) kostete 0,19 $, mit Haiku 5.5 0,016 $. Für den Test des Limits war ein Agent auf 60 Tokens gestellt. Opus 5.5 kennt nur adaptives Denken, das Home
 Assistant selbst setzt; darum gibt es kein Feld dafür. Home Assistant 2026.2 wurde aus dem Quelltext gelesen, nicht
 ausgeführt; die Ablehnung von Opus 5.5 bei abgeschaltetem Denken war eine Testanfrage („thinking.type.disabled is not
 supported for this model“).

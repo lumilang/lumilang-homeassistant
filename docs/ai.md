@@ -27,22 +27,21 @@ choose a model. (Read from the source of Home Assistant 2026.12.4, not run.)
 
 ## 2. Choose the model
 
-Home Assistant's default agent is cheap but small, so a good design needs a second agent made only for LumiLang with
+Home Assistant's default agent is cheap but small, so for the best results make a second agent only for LumiLang with
 these three settings:
 
-- **Model:** Claude Opus 5.5
+- **Model:** Claude Sonnet 5.5 or Claude Opus 5.5
 - **Effort:** Low
 - **Maximum tokens to return in response:** 30000
 
-Opus gives the best-looking screens and costs more; a cheaper model such as Sonnet or Haiku is fine for tiles. Leave
-the first agent as it is for voice control and everyday chat.
+Leave the first agent as it is for voice control and everyday chat. The pictures show Opus.
 
 1. Open *Settings → Devices & services* and the tile **Anthropic**.
    ![The Anthropic page](images/ai-opus/en-1-anthropic.png)
 2. Press **Add conversation agent**. Under **Name** type `LumiLang designer`; leave **Instructions**. Untick
    **Recommended model settings**.
    ![The new agent](images/ai-opus/en-2-agent-form.png)
-3. Click the field **Model**, type `opus` and choose **Claude Opus 5.5**. Press **Submit**.
+3. Click the field **Model**, type `sonnet` or `opus` and choose **Claude Sonnet 5.5** or **Claude Opus 5.5**. Press **Submit**.
    ![Model chosen](images/ai-opus/en-3-model.png)
 4. On *Model-specific options* type `30000` into the box beside **Maximum tokens to return in response**. **Effort**
    already shows **Low**; leave it. Press **Submit**, then **Finish**.
@@ -84,10 +83,9 @@ and no API key is used. How to start: [Connect your AI to Home Assistant](https:
 
 ## 5. What it costs
 
-With a key, an *Ask AI* design costs about 2 cents and a drawn card about 4 cents with Opus 5.5, and under a cent with
-Haiku 5.5. A free-form design written by an assistant over MCP costs about 27 cents if the API bills the same work.
-With a plan you already pay for, it costs nothing extra, within the plan's usage limits. A plan bought only for this
-pays off from about 75 such designs a month (Pro, $20). Prices as of 2026-12-29; they change.
+A drawn screen costs about 10 to 30 cents with an API key, depending on the model and the design. Over MCP with an AI
+subscription you already have it costs far less: it counts against the plan's usage limits and brings no extra bill.
+Prices as of 2026-12-29; they change.
 
 ## 6. If something goes wrong
 
@@ -131,7 +129,7 @@ cache write, $20 output per million tokens) and Haiku 5.5 ($0.10, $0.125, $0.50)
 A free-form design written by an assistant is longer: three real Opus 5.5 designs at low effort in Claude Code through
 LumiLang's MCP server cost $0.35, $0.22 and $0.23 at list prices (mean $0.27; 121,070 to 228,615 input tokens, 3,101 to
 4,486 output), which is where 3,000 output tokens can cut. The same work on Sonnet 5.5 (one design) cost $0.19 and on
-Haiku 5.5 $0.016. The plan break-even is $20 divided by $0.27, about 75 designs. The limit test used an agent set to 60
+Haiku 5.5 $0.016. The limit test used an agent set to 60
 tokens. Versions: Opus 5.5 accepts only adaptive thinking, which Home Assistant sets, so there is no thinking field.
 Home Assistant 2026.2 was read from its source, not run; its refusal of Opus 5.5 with thinking disabled was one test
 request ("thinking.type.disabled is not supported for this model").
