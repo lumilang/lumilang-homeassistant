@@ -67,6 +67,8 @@ export interface CanvasProps {
   design: Design;
   board: Board;
   laid: LaidPage;
+  /** A page of the screen has a title: the grid keeps air around it (HA-212). Required: a grid of its own would lose it. */
+  titled: boolean;
   /** Every page the screen compiles to. */
   pages: number;
   /** The design page shown, and the flat index of its first tile. */
@@ -149,7 +151,7 @@ export function Canvas(p: CanvasProps) {
   }, []);
   const { layout: kind, rows: filled } = p.drawn?.laid ?? p.laid;
   const scrolls = !!kind && SCROLLING.includes(kind);
-  const g = gridOfRows(gridFor(p.board, p.design.header, kind), filled);
+  const g = gridOfRows(gridFor(p.board, p.design.header, kind, p.titled), filled);
   const free = placesFreely(kind, g.focus); // a grid page: any free cell is a place, its tiles keep their order
   const paper = isPaper(p.board);
   const fit = Math.min(fitScale(p.board, room.w, room.h), 14);

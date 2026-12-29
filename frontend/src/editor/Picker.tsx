@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useApp } from "../context";
 import { areaOf } from "../hass";
+import { rowTitles } from "../model/rowNames";
 import { domainOf, tone } from "../model/tiles";
 import { EntityIcon, Icon } from "../ui/Icon";
 import { toneVar } from "./Glass";
@@ -33,6 +34,7 @@ export function Picker({ anchor, onPick, onClose, domainFirst, fits, move, widge
     .filter((i) => matches(i, q.trim(), (i.area && hass.areas?.[i.area]?.name) || null) && (!fits || fits(i.entityId)))
     .sort((a, b) => (domainFirst ? Number(b.domain === domainFirst) - Number(a.domain === domainFirst) : 0))
     .slice(0, 60);
+  const titles = useMemo(() => rowTitles(all.map((i) => ({ deviceId: null, device: null, own: null, ...i }))), [all]); // HA-211: from every row, so a name stays while the search narrows
   useEffect(() => {
     input.current?.focus();
     const away = (e: PointerEvent) => { if (!e.composedPath().includes(pop.current!)) onClose(); };
@@ -67,12 +69,12 @@ export function Picker({ anchor, onPick, onClose, domainFirst, fits, move, widge
         {list.map((i, k) => {
           const st = hass.states[i.entityId];
           const tn = tone(st);
-          const area = areaOf(hass, i.entityId);
+          const area = areaOf(hass, i.entityId), shownAs = titles.get(i.entityId)!;
           return (
             <div id={`df-pick-${k}`} role="option" aria-selected={k === at} class="prow" style={k === at ? { background: "var(--df-hover)" } : undefined}
               onPointerDown={(e) => e.preventDefault()} onClick={() => onPick(i.entityId)} onPointerEnter={() => setAt(k)}>
               <span class={`ei${tn ? " on" : ""}`} style={{ ["--df-t" as any]: toneVar(tn) }}><EntityIcon hass={hass} entityId={i.entityId} /></span>
-              <span class="t"><div>{i.name}</div><small>{[area && hass.areas?.[area]?.name, i.sub].filter(Boolean).join(" · ")}</small></span>
+              <span class="t"><div>{shownAs.title}</div><small>{[shownAs.device, area && hass.areas?.[area]?.name, i.sub].filter(Boolean).join(" · ")}</small></span>
               {domainFirst && domainOf(i.entityId) === domainFirst && <span />}
             </div>
           );

@@ -92,7 +92,7 @@ export function DevicesStep({ board, choice, onChoice, snaps, compiler, themes }
   const isOpen = (k: string) => (q.trim() ? true : open[k] ?? (!many || (roomHas ? k === choice.area_id : false)));
   // A tile at its own pixels: the grid's cell is one column wide at 1x, a wider tile spans cells.
   const tileK = naturalScale();
-  const g = gridFor(board);
+  const g = gridFor(board, undefined, undefined, false);
   const cell = Math.max(104, Math.ceil(((g.columnMm * board.w) / g.wMm) * tileK));
   const pvw = frameSize(board, naturalScale())[0];
   // The page beside the catalogue is drawn light where the design wears a light look: an empty page is not black.

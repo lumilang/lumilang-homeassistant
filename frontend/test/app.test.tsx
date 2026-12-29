@@ -906,7 +906,7 @@ describe("the editor", () => {
 
   for (const board of FALLBACK_BOARDS) {
     it(`offers a trailing new page when the last screen is full, and a pick there starts a page (HA-3, ${board.id})`, async () => {
-      const g = gridFor(board);
+      const g = gridFor(board, undefined, undefined, false);
       const n = g.focus ? 1 : g.columns * g.rows; // exactly one full screen
       const full: Design = { id: "f1", name: "Full", board: board.id, rev: 1, panels: [], pages: [{ title: "Full", tiles: Array.from({ length: n }, () => ({ entity: "switch.coffee" })) }] };
       const api = nativeApi({ designs: [full] });

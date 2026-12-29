@@ -69,7 +69,7 @@ describe("landingOf", () => {
 
 describe("landingOf on the editor's own layout", () => {
   const board = FALLBACK_BOARDS.find((b) => b.id === "dlc35010r")!;
-  const n = gridFor(board).columns * gridFor(board).rows;
+  const n = gridFor(board, undefined, undefined, false).columns * gridFor(board, undefined, undefined, false).rows;
   const full = { ...d(n), board: board.id };
   it("a tile dropped first on a full screen pushes the last one on, and a tile dropped last goes on", () => {
     const before = localCompile(full, board).layout[0];

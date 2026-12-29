@@ -24,6 +24,7 @@ export const LABEL_PX: number = T.LABEL_PX;
 /** tiles.py `_big_fits`: two rows high, or one row on a glass of dots enough for a name over a big value (HA-240). */
 const bigFits = (b: Build): boolean => parseInt(b.size.slice(-1), 10) > 1 || ((T.ROW_INNER_MM as number) * (b.dpi ?? 160)) / 25.4 >= (T.READING_PX as number);
 export const GLYPH_EM: number = T.GLYPH_EM;
+export const NAME_EM: number = T.NAME_EM;
 export const CHIP_MM: number = T.CHIP_MM;
 export const WHILE_CAP: string = T.WHILE_CAP;
 export const WAIT_KINDS: string[] = T.WAIT_KINDS;
@@ -59,7 +60,16 @@ export interface Entity {
   icon?: string | null;
   device_class?: string | null;
   attributes: Obj;
+  /** The device it belongs to, and that device's name as a person sees it (name_by_user, else name). */
+  device_id?: string | null;
+  device?: string | null;
 }
+
+/** tiles.py `Entity.own`: the part of an entity's name that is its own, after the device's name (HA-211). */
+export const ownOf = (e: Entity): string | null => {
+  if (!e.device || !e.name.startsWith(`${e.device} `)) return null;
+  return e.name.slice(e.device.length + 1).trim() || null;
+};
 export const domainOf = (e: Entity) => e.entity_id.split(".")[0];
 
 /** A value from hass.states for a templated binding: what HA renders it to (values.ts). */
@@ -77,9 +87,11 @@ export interface Tile {
   size: string | null;
   short: boolean;
   fitted: string | null;
+  /** Its name is longer than the room it is given (spec.py `_cut`, HA-211). */
+  cut: boolean;
 }
 export const tile = (node: Obj, bindings: Obj = {}, o: Partial<Tile> = {}): Tile =>
-  ({ node, bindings, evaluate: {}, rows: 1, layers: [], state: {}, goto: null, size: null, short: false, fitted: null, ...o });
+  ({ node, bindings, evaluate: {}, rows: 1, layers: [], state: {}, goto: null, size: null, short: false, fitted: null, cut: false, ...o });
 
 /** One tile's inputs. */
 export interface Build {
