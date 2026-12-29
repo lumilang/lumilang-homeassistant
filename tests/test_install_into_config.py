@@ -103,8 +103,8 @@ def _fake_curl(tmp_path, *, release: bool):
     curl.write_text(
         "#!/bin/bash\nout=''; url=''\n"
         'while [ $# -gt 0 ]; do case "$1" in -o) out=$2; shift;; http*) url=$1;; esac; shift; done\n'
-        f'case "$url" in\n  */releases/download/*) {"cp " + str(served / "release.zip") + " \"$out\"" if release else "echo \"curl: (22) The requested URL returned error: 404\" >&2; exit 22"};;\n'
-        f'  */commits/*) cat {served / "sha"};;\n  */tarball/*) cat {served / "tree.tgz"};;\n  *) exit 22;;\nesac\n'
+        f'case "$url" in\n  */releases/download/*) {"cp " + str(served / "release.zip") + ' "$out"' if release else 'echo "curl: (22) The requested URL returned error: 404" >&2; exit 22'};;\n'
+        f"  */commits/*) cat {served / 'sha'};;\n  */tarball/*) cat {served / 'tree.tgz'};;\n  *) exit 22;;\nesac\n"
     )
     curl.chmod(0o755)
     return bin_dir
@@ -126,6 +126,8 @@ def test_a_ref_with_no_release_and_no_built_page_is_refused_with_a_way_out(tmp_p
     env = {"PATH": f"{_fake_curl(tmp_path, release=False)}:/usr/bin:/bin"}
     run = subprocess.run([str(SCRIPT), "some-branch", str(config)], capture_output=True, text=True, env=env)
     assert run.returncode == 1
-    assert "no built Designs page" in run.stderr and "no release zip for some-branch" in run.stderr and "404" in run.stderr
+    assert (
+        "no built Designs page" in run.stderr and "no release zip for some-branch" in run.stderr and "404" in run.stderr
+    )
     assert "download lumilang.zip" in run.stderr and "build_frontend.sh" in run.stderr
     assert not (config / "custom_components").exists()

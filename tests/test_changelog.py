@@ -146,9 +146,13 @@ def test_adopt_moves_a_branchs_unreleased_lines_into_files(repo, capsys):
     ).replace("- first\n", "- first\n- edited into a release\n")
     commit(repo, **{"CHANGELOG.md": mine})
     base = subprocess.run(["git", "-C", str(repo), "rev-parse", "main"], capture_output=True, text=True).stdout.strip()
-    base = subprocess.run(["git", "-C", str(repo), "merge-base", "main", "mine"], capture_output=True, text=True).stdout.strip()
+    base = subprocess.run(
+        ["git", "-C", str(repo), "merge-base", "main", "mine"], capture_output=True, text=True
+    ).stdout.strip()
     assert changelog.adopt("mine", base, "mine", repo) == 0
-    assert (repo / "changelog.d/mine.added.md").read_text() == "- A thing.\n  It goes on.\n\n  A second paragraph.\n- Another.\n"
+    assert (
+        repo / "changelog.d/mine.added.md"
+    ).read_text() == "- A thing.\n  It goes on.\n\n  A second paragraph.\n- Another.\n"
     assert (repo / "changelog.d/mine.fixed.md").read_text() == "- A fault.\n"
     assert [f for path in changelog.fragments(repo) for f in changelog.faults(path)] == []
     assert "not under Unreleased, left for you to place: - edited into a release" in capsys.readouterr().out
@@ -160,7 +164,13 @@ TAKE = ROOT / "scripts/take_main_in.sh"
 @pytest.fixture
 def clones(tmp_path):
     """origin (bare), a `main` clone for the work that lands, and a `feature` clone on a branch written before the files."""
-    env = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.test", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.test", "PATH": "/usr/bin:/bin"}
+    env = {
+        "GIT_AUTHOR_NAME": "t",
+        "GIT_AUTHOR_EMAIL": "t@example.test",
+        "GIT_COMMITTER_NAME": "t",
+        "GIT_COMMITTER_EMAIL": "t@example.test",
+        "PATH": "/usr/bin:/bin",
+    }
 
     def run(where, *args):
         return subprocess.run(["git", "-C", str(where), *args], capture_output=True, text=True, env=env)
@@ -173,7 +183,9 @@ def clones(tmp_path):
     page.mkdir(parents=True)
     (page / "displays.js").write_text("built 1\n")
     (landing / "src.txt").write_text("one\ntwo\nthree\n")
-    (landing / "CHANGELOG.md").write_text("# Changelog\n\nFormat.\n\n## Unreleased\n\n## 0.1.0 — 2026-01-01\n\n### Added\n- first\n")
+    (landing / "CHANGELOG.md").write_text(
+        "# Changelog\n\nFormat.\n\n## Unreleased\n\n## 0.1.0 — 2026-01-01\n\n### Added\n- first\n"
+    )
     run(landing, "add", "-A")
     run(landing, "commit", "-qm", "base")
     run(landing, "push", "-q", "origin", "main")

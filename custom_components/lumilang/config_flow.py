@@ -652,9 +652,7 @@ class LumiLangConfigFlow(ConfigFlow, domain=DOMAIN):
         await self._async_announced(announce, TRANSPORT_VIRTUAL, None)  # its label names the entry and the device
         self._extra = {CONF_ASK_SIZE: True}  # its first browser asks how big its screen is (HA-154)
         if not self.hass.data.get(PAGE_BUILT, True):  # a copy from git has no page behind the link
-            return self._create(
-                None, description="virtual_no_page", description_placeholders={"panel_id": panel_id}
-            )
+            return self._create(None, description="virtual_no_page", description_placeholders={"panel_id": panel_id})
         return self._create(None, description="virtual", description_placeholders={"link": _link(self.hass, panel_id)})
 
     async def async_step_esp(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -773,6 +771,8 @@ class PanelOptionsFlow(OptionsFlow):
             },
             menu_options=["screen"],
         )
+
+    async_step_init_no_page = async_step_init  # the same menu with its own text, for an installation without the page
 
     def _save(self, **changes: Any) -> ConfigFlowResult:
         return self.async_create_entry(data={**self.config_entry.options, **changes})

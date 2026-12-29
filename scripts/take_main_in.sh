@@ -16,7 +16,7 @@ if git merge-base --is-ancestor origin/main HEAD; then echo "already has main: n
 git merge --no-commit --no-ff origin/main > /dev/null 2>&1 || true
 git rev-parse -q --verify MERGE_HEAD > /dev/null || { echo "git could not start the merge of origin/main; nothing was changed. Run: git merge origin/main, read what it says, and resolve it by hand" >&2; exit 1; }
 git rm -q -f --ignore-unmatch custom_components/lumilang/frontend/displays.js custom_components/lumilang/frontend/editor.js
-python3 - "$mine" "$base" "$slug" <<'PY'
+PYTHONDONTWRITEBYTECODE=1 python3 - "$mine" "$base" "$slug" <<'PY'
 import importlib.util, sys
 spec = importlib.util.spec_from_file_location("changelog", "scripts/changelog.py")
 module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
