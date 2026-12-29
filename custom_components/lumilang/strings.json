@@ -637,6 +637,12 @@
     "not_linked": {
       "message": "No account is linked."
     },
+    "look_not_asked": {
+      "message": "No picture was asked for."
+    },
+    "look_bad_picture": {
+      "message": "The picture is not a base64 text."
+    },
     "panel_not_added": {
       "message": "{panel_id} is not added. Add it under Designs → Panels."
     },

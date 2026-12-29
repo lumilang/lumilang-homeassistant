@@ -722,6 +722,11 @@ def _length(value: Any, dpi: int) -> float | None:
     return float(min(max(px, 0), DRAWN_FAR)) if px == px else None  # not NaN
 
 
+# The dimmed copy of a key that locks while a machine works (draft.py `_locked`) takes the live key's place and size, so
+# the two never take room together: only the live one counts.  @req HA-257
+LOCK_COPY = re.compile(r"\{(\(.*\) \|\| )?\w+_works==0\}")
+
+
 def _shown(node: Any, deep: int = 0) -> list[dict[str, Any]]:
     """A node's children that take room, a `repeat`'s written out: at most DRAWN_MOST, each the node itself again,
     never a copy. A document is not trusted: repeats in repeats would otherwise be billions of entries."""
@@ -731,6 +736,8 @@ def _shown(node: Any, deep: int = 0) -> list[dict[str, Any]]:
         if len(out) >= DRAWN_MOST:
             break
         if not isinstance(kid, dict) or kid.get("hidden") is True:
+            continue
+        if isinstance(hid := kid.get("hidden"), str) and LOCK_COPY.fullmatch(hid):
             continue
         if kid.get("type") != "repeat":
             out.append(kid)
