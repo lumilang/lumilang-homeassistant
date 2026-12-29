@@ -6,11 +6,27 @@ which is kept for the trail and never sent."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 import hashlib
 from pathlib import Path
 import re
+import secrets
 
 STAMP = re.compile(r"\A<!-- lumilang-instructions (\S+) (\S+) core:([0-9a-f]{8}) text:([0-9a-f]{12}) -->\n")
+
+
+REQUEST = re.compile(r"\n*<!-- request\n(.*?)\n-->\n?", re.S)
+
+
+def request_of(text: str, pick: Callable[[int], int] = secrets.randbelow) -> tuple[str, str]:
+    """The guide without its request block, and the lines that end the request for a new page: how to weigh ideas, and a
+    start drawn by chance (which idea, how the parts weigh), so that one wish does not always become one screen."""
+    if not (found := REQUEST.search(text)):
+        return text, ""
+    lines = dict(line.split(": ", 1) for line in found[1].splitlines())
+    weights = lines["weight"].split(" | ")
+    start = lines["start"].format(idea=pick(4) + 1, weight=weights[pick(len(weights))])
+    return text[: found.start()] + "\n" + text[found.end() :], f"{lines['weigh']}\n{start}"
 
 
 def without_stamp(text: str) -> str:

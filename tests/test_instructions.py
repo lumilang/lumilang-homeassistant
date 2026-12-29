@@ -6,7 +6,9 @@ in every one."""
 from pathlib import Path
 
 from custom_components.lumilang import draft, icons
-from custom_components.lumilang.instructions import read_guide, stamp_of, text_hash, without_stamp
+from custom_components.lumilang.instructions import read_guide, request_of, stamp_of, text_hash, without_stamp
+
+from .test_draft import answer, home, ws  # noqa: F401
 
 HERE = Path(__file__).parent.parent / "custom_components" / "lumilang"
 TEXTS = {"ha-page": "draft_page_guide.md", "ha-card": "draft_guide.md", "ha-assist": "assist_guide.md"}
@@ -32,6 +34,23 @@ def test_the_stamp_is_not_sent_and_the_icon_list_is_filled():
         sent = without_stamp((HERE / name).read_text("utf-8")).replace("{{ICONS}}", " ".join(sorted(icons.MDI_SUBSET)))
         assert "lumilang-instructions" not in sent and "{{" not in sent and "SYMBOLS" not in sent, name
     assert "lumilang-instructions" not in read_guide("assist_guide.md")
+
+
+def test_the_lines_that_end_a_request_are_taken_out_of_the_guide_and_drawn_by_chance():
+    text = (HERE / "draft_page_guide.md").read_text("utf-8")
+    guide, first = request_of(text, lambda _: 0)
+    assert "<!--" not in guide.split("\n", 1)[1] and "{weight}" not in guide and "Plan briefly" not in guide
+    assert first.startswith("Plan briefly: ") and "idea 1; " in first and "{" not in first
+    assert request_of(text, lambda n: n - 1)[1] != first  # another start, so one wish is not always one screen
+    card = (HERE / "draft_guide.md").read_text("utf-8")
+    assert request_of(card) == (card, "")
+
+
+async def test_only_a_new_page_is_told_how_to_start(home):  # noqa: F811
+    asked = lambda *a, start="", **k: draft.prompt("GUIDE", home, "lamp", 400, "en", *a, start=start, **k)  # noqa: E731
+    assert asked(start="Plan briefly: x").endswith("Plan briefly: x")
+    for more in ({"card": answer()}, {"faults": ["x"]}):  # a change or a mending keeps the design there is
+        assert "Plan briefly" not in asked(start="Plan briefly: x", **more)
 
 
 def test_the_safety_line_is_in_every_text_and_a_page_says_what_the_integration_does_about_it():

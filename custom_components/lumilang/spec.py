@@ -1925,7 +1925,7 @@ def _grounded(content: list[dict[str, Any]], lay: Lay) -> tuple[list[dict[str, A
         kids[0].get("style") if isinstance(kids, list) and len(kids) == 1 and kids[0].get("height") == "fill" else None
     )
     colour = look.get("background-color") if isinstance(look, dict) else None
-    if kids is None or not isinstance(colour, str) or "{" in colour or any(f in look for f in FRAME):
+    if kids is None or not isinstance(colour, str) or any(f in look for f in FRAME):
         return content, None
     drawing = {**kids[0], "style": {k: v for k, v in look.items() if k not in GROUND}}
     return [{**content[0], "children": [drawing]}], {k: look[k] for k in GROUND if k in look}

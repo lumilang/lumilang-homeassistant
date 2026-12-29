@@ -138,6 +138,8 @@ def _placed(node: Any, room: tuple[float | None, float | None], drawn: bool, fau
         return node
     if isinstance(at := node.get("at"), list):
         node = {**node, "at": [_percent(v) for v in at]}
+    if node.get("type") == "bar" and "bind" in node:  # nothing is set on a bar: it shows a value, and drew empty
+        node = {"value": node["bind"], **{k: v for k, v in node.items() if k != "bind"}}
     if "anchor" in node and "type" in node and not drawn:
         made = _anchored(node, room)
         if isinstance(made, str):

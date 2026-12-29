@@ -60,7 +60,8 @@ def test_the_page_guide_leaves_the_look_to_the_wish_and_the_locks_to_the_code():
     assert '"border-radius":12' not in guide and "surface-1` card with one" not in guide  # no recipe to copy
     assert 'hidden":"{busy}"' not in guide and "{!busy}" not in guide  # the code locks, the answer need not
     assert "2 to 4 words" in guide and "camera" not in guide  # a drawing has no camera input here
-    assert len(guide.encode()) < 15_000
+    assert "Shapes: what is only looked at" in guide  # a page is told how to draw, as the website's AI is
+    assert len(guide.encode()) < 19_000  # the whole style and the drawing part; the card's text leaves them out
 
 
 async def test_a_page_keeps_the_faces_the_panel_draws_and_a_card_does_not(home):  # noqa: F811
@@ -158,6 +159,17 @@ async def test_a_key_drawn_away_for_good_is_left_alone(printer):
     given = answer(inputs={}, controls=controls, children=keys)
     kids = tile_of(draft.build(printer, given, allowed(printer), glass=DLC))["node"]["children"]
     assert [k.get("hidden") for k in kids if k.get("id") == "home"] == [True]
+
+
+async def test_a_locked_key_that_shows_only_sometimes_stays_hidden_while_the_printer_works(printer):
+    keys, controls = _keys("home")
+    keys[0]["hidden"] = "{tab!=1}"
+    given = answer(inputs={}, controls=controls, children=keys, state={"tab": 0})
+    kids = tile_of(draft.build(printer, given, allowed(printer), glass=DLC))["node"]["children"]
+    assert [k["hidden"] for k in kids if "hidden" in k] == [
+        "{(tab!=1) || home_works==1}",
+        "{(tab!=1) || home_works==0}",
+    ]
 
 
 def test_a_title_keeps_a_word_that_ends_at_the_limit():

@@ -843,7 +843,7 @@ const FRAME = ["border-radius", "border-width", "opacity", "background-opacity",
 function grounded(c: Obj[], lay: Lay): [Obj[], Obj | null] {
   const kids = c.length === 1 && lay.header === "none" ? c[0].children : null;
   const drawn = Array.isArray(kids) && kids.length === 1 && kids[0].height === "fill" ? kids[0] : null, look = drawn?.style, colour = look?.["background-color"];
-  if (typeof colour !== "string" || colour.includes("{") || FRAME.some((k) => k in look)) return [c, null];
+  if (typeof colour !== "string" || FRAME.some((k) => k in look)) return [c, null];
   const style = Object.fromEntries(Object.entries(look).filter(([k]) => !GROUND.includes(k)));
   return [[{ ...c[0], children: [{ ...drawn, style }] }], Object.fromEntries(GROUND.filter((k) => k in look).map((k) => [k, look[k]]))];
 }

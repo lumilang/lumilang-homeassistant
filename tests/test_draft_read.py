@@ -3,11 +3,11 @@ drawing's own ground is the whole glass's.  @req HA-270"""
 
 import json
 
+from homeassistant.setup import async_setup_component
 import pytest
 
 from custom_components.lumilang import draft, draft_read, spec
 from custom_components.lumilang.values import texts_named
-from homeassistant.setup import async_setup_component
 
 from .test_draft import KEY, LABEL, Ai, allowed, answer, asking, home, tile_of, ws  # noqa: F401
 from .test_draft_page import TAB
@@ -58,7 +58,11 @@ def test_a_repeat_keeps_its_own_count_and_a_text_its_words():
                 "children": [
                     {"type": "repeat", "count": 4, "children": [{"type": "box", "width": "{i/total*100*1%}"}]},
                     {"type": "label", "text": "{total=='total'?'total':total} total"},
-                    {"type": "box", "bind": {"$": "total"}, "on": {"tap": {"set": {"total": "{total+1}"}}}},
+                    {
+                        "type": "box",
+                        "bind": {"$": "total", "min": 0, "max": 9},
+                        "on": {"tap": {"set": {"total": "{total+1}"}}},
+                    },
                 ],
             },
             "state": {"total": 3, "total_value": 1},
@@ -67,7 +71,9 @@ def test_a_repeat_keeps_its_own_count_and_a_text_its_words():
     repeat, label, box = made["root"]["children"]
     assert repeat["children"][0]["width"] == "{i/total*100*1%}"
     assert label["text"] == "{total_now=='total'?'total':total_now} total"
-    assert box["bind"] == {"$": "total_now"} and box["on"] == {"tap": {"set": {"total_now": "{total_now+1}"}}}
+    assert box["bind"] == {"$": "total_now", "min": 0, "max": 9} and box["on"] == {
+        "tap": {"set": {"total_now": "{total_now+1}"}}
+    }
     assert made["state"] == {"total_now": 3, "total_value": 1}
 
 
@@ -75,6 +81,13 @@ def test_a_place_with_a_percent_sign_is_that_percent():
     root = {"type": "box", "children": [{**LABEL, "at": ["20.7%", "6.8 %"]}, {**LABEL, "at": [5, "{level}"]}]}
     made, faults = draft_read.put_right({"root": root})
     assert [k["at"] for k in made["root"]["children"]] == [[20.7, 6.8], [5, "{level}"]] and not faults
+
+
+def test_a_bar_shows_the_value_it_was_bound_to():
+    level = {"$": "level", "min": 0, "max": 100}
+    kids = [{"type": "bar", "bind": level}, {"type": "slider", "bind": level}]
+    made, faults = draft_read.put_right({"root": {"type": "col", "children": kids}})
+    assert made["root"]["children"] == [{"type": "bar", "value": level}, kids[1]] and not faults
 
 
 def test_an_anchor_outside_a_drawn_group_is_reckoned_into_the_place_or_said():
@@ -162,11 +175,12 @@ def test_a_ground_of_the_drawings_own_is_the_whole_glass():
     )
     content, ground = grounded(SKY)
     assert ground == looks and content[0]["children"][0]["style"] == {}  # painted once, on the glass
+    state = {"background-color": "{on==1?'#112233':'bg'}"}  # a ground that follows the house is the glass's too
+    assert grounded({**SKY, "style": state})[1] == state
     assert SKY["style"] == looks  # the answer itself is not touched
     for node, header in (
         (SKY, "status"),  # the time is read on the theme's ground
         ({**SKY, "style": {**looks, "border-radius": 12}}, "none"),  # a card, not a ground
-        ({**SKY, "style": {"background-color": "{on==1?'accent':'bg'}"}}, "none"),
         ({**SKY, "height": 100}, "none"),
         ({**SKY, "style": {"color": "fg"}}, "none"),
     ):

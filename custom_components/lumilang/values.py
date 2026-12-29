@@ -207,7 +207,7 @@ def quoted_names(value: str) -> list[str]:
 
 
 def texts_named(value: str) -> tuple[int, int]:
-    """How many keys a value reads and how many texts it names: its keys, each quoted text, and the value itself where it
+    """How many keys a value reads and how many texts it names: its keys, each quoted text, and the value itself if it
     is more than one brace. The panel has room for a few of each (its VALUE_LIMITS)."""
     found, texts = _read(value)
     keys = len({name for _, _, name in found})

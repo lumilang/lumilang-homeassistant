@@ -37,7 +37,7 @@ from . import assistant_document, draft_look, draft_read, icons, pictures
 from .const import DOMAIN
 from .designs import DESIGNS, pages_of, renamed
 from .display import Display
-from .instructions import without_stamp
+from .instructions import request_of, without_stamp
 from .lumilang import LumiLangError, count_nodes, emit_verbs, state_keys
 from .spec import HEADERS, SPEC_SCHEMA, Grid, SpecError, drawn_size
 
@@ -370,6 +370,7 @@ def prompt(
     card: dict[str, Any] | None = None,
     faults: list[str] | None = None,
     glass: dict[str, Any] | None = None,
+    start: str = "",
 ) -> str:
     used = _entities(card) if card else set()
     size = (
@@ -388,6 +389,8 @@ def prompt(
         whose = "The card above was your answer and has" if card else "Your answer had"
         parts.append(f"{whose} these faults. Answer with the whole object, mended.")
     parts.append(f"The person's wish: {json.dumps(wish, ensure_ascii=False)}")
+    if start and not card and not faults:  # a new page; a change or a mending keeps the design there is
+        parts.append(start)
     return "\n\n".join(parts)
 
 
@@ -526,7 +529,7 @@ WORDS = "state_words"  # the state as Home Assistant says it, in the home's lang
 
 
 def _moment(hass: HomeAssistant, value: str, now: Any, timed: bool = False) -> dict[str, Any] | None:
-    """The binding of a value that is a moment (`now`), as a person says it: "13:30", with the day before it when that is
+    """The binding of a value that is a moment (`now`), as a person says it: "13:30", with the day before it when it is
     not today ("30 Dec 13:30"), a whole day without a time; None for any other value.  @req HA-270"""
     if CLOCK.fullmatch(str(now)):
         return {"template": f"{{% set v = {value} | string %}}{{{{ v[:5] if v[2:3] == ':' else '{UNKNOWN}' }}}}"}
@@ -1601,6 +1604,7 @@ async def async_make(
     glass = msg.get("glass")  # a page of that panel's glass; without it, a dashboard card
     name = "draft_page_guide.md" if glass else "draft_guide.md"
     guide = await hass.async_add_executor_job(Path(__file__).with_name(name).read_text, "utf-8")
+    guide, start = request_of(guide)
     guide = without_stamp(guide).replace("{{ICONS}}", " ".join(sorted(icons.MDI_SUBSET)))
     known = agents(hass)
     agent = msg.get("agent") or known["preferred"]
@@ -1642,7 +1646,7 @@ async def async_make(
         try:
             sent = hidden({k: v for k, v in card.items() if k != "by_hand"}) if card else None
             wrong = [hidden({"text": f})["text"] for f in faults] if faults else None
-            asked = prompt(guide, hass, wish, msg["width"], language, sent, wrong, glass)
+            asked = prompt(guide, hass, wish, msg["width"], language, sent, wrong, glass, start)
             answer = await _ask(hass, agent, asked, context)
             if "cannot" in answer:
                 raise Failed("ai_cannot", said=str(answer["cannot"])[:300])
