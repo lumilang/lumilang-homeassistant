@@ -8,6 +8,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - The game under *Connect your own AI* is now *Scarf Hare*: a tap jumps a snow hare over stumps, boulders and firs.
 
 ### Added
+- The editor's AI is called *Ask AI*, and *Design with AI* is offered at the first step of a new design. Its draft is
+  now added as new pages instead of replacing yours (replacing is a choice), and keeps names, icons and actions (HA-172).
 - Glass shows far fainter rings around its glows: a panel that draws fills gets soft, dithered light instead of small images scaled up (HA-159).
 
 ### Fixed

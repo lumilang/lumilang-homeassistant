@@ -18,7 +18,7 @@ import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
 import { MenuButton } from "../ui/MenuButton";
 import { useSubscription } from "../util";
-import { AiSheet } from "./AiSheet";
+import { AiSheet, withDraft } from "./AiSheet";
 import { AssistHistory } from "./AssistHistory";
 import { LinkSheet } from "./LinkSheet";
 import { Canvas, type CanvasApi, type DropTarget } from "./Canvas";
@@ -1048,7 +1048,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             The board and the layout are the Screen inspector's (with the theme), not the bar's. */}
         <button class="icb" aria-label={t("editor.undo")} title={t("editor.undo_key")} disabled={!hist.current.canUndo} onClick={undo}><Icon name="undo" /></button>
         <button class="icb" aria-label={t("editor.redo")} title={t("editor.redo_key")} disabled={!hist.current.canRedo} onClick={redo}><Icon name="redo" /></button>
-        <button class="icb" aria-label={t("ai.title")} title={t("ai.title")} onClick={() => setAi(true)}><Icon name="creation" /></button>
+        <button class="btn text tb" aria-label={t("ai.title")} title={t("ai.title")} onClick={() => setAi(true)}><Icon name="creation" /><span>{t("ai.title")}</span></button>
         <Menu label={t("editor.more")} items={[
           { label: t("editor.compare"), icon: "compare", run: () => setCompare(true) },
           ...(haLook ? [{ label: glassLabel, icon: light ? "weather-night" : "white-balance-sunny", run: () => setGlass(light ? "dark" : "light") }] : []),
@@ -1304,7 +1304,13 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       )}
       {link && <LinkSheet designId={designId} onClose={() => setLink(false)} onHistory={() => { setLink(false); setAssist(true); }} />}
       {assist && <AssistHistory board={board} panels={panels} onClose={() => setAssist(false)} />}
-      {ai && <AiSheet name={design.name} board={board} onLink={api.linkStatus ? () => { setAi(false); setLink(true); } : undefined} onClose={() => setAi(false)} onDraft={(pages) => { edit((d) => ({ ...d, pages }), t("ai.drafted")); setPage(0); setSub(0); setSel(null); toast(t("ai.drafted")); }} />}
+      {ai && <AiSheet name={design.name} board={board} filled={design.pages.some((p) => p.tiles.length)} onLink={api.linkStatus ? () => { setAi(false); setLink(true); } : undefined} onClose={() => setAi(false)} onDraft={(drafted, replace) => {
+        // Added pages are shown at once: the first of them.
+        const added = !replace && design.pages.some((p) => p.tiles.length);
+        const said = t(added ? "ai.added" : "ai.drafted");
+        edit((d) => ({ ...d, pages: withDraft(d.pages, drafted, replace) }), said);
+        setPage(added ? design.pages.length : 0); setSub(0); setSel(null); toast(said);
+      }} />}
       {install && <InstallDialog onClose={() => setInstall(false)} />}
       <div class="sr" aria-live="polite">{live}</div>
     </div>

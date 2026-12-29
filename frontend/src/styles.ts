@@ -675,7 +675,8 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
   .hero { grid-template-columns: 1fr; padding: 24px; }
   .stage { padding: 12px; }
   .hide-narrow { display: none !important; }
-  .top .nm-in { max-width: 30vw; }
+  .top .nm-in { max-width: 30vw; width: 100%; min-width: 0; }
+  .top .nm-wrap { min-width: 0; }
   .top .sel-board, .top .sel-layout { max-width: 24vw; padding: 0 6px; }
   .top .btn.tb { padding: 0 8px; }
 }

@@ -3656,9 +3656,9 @@
     "by": "claude-opus-5-5"
   },
   "ai.title": {
-    "sha": "165cf9b9d73f",
+    "by": "claude-sonnet-5-6",
     "review": "machine",
-    "by": "claude-opus-5-5"
+    "sha": "ea9e45ac7083"
   },
   "ai.body": {
     "sha": "c7531400d024",
@@ -3723,9 +3723,34 @@
     "by": "claude-opus-5-5"
   },
   "ai.drafted": {
-    "sha": "d69a2ba46a0b",
+    "by": "claude-sonnet-5-6",
     "review": "machine",
-    "by": "claude-opus-5-5"
+    "sha": "4031b6d5e358"
+  },
+  "ai.design": {
+    "by": "claude-sonnet-5-6",
+    "review": "machine",
+    "sha": "f66b148c4052"
+  },
+  "ai.replace": {
+    "by": "claude-sonnet-5-6",
+    "review": "machine",
+    "sha": "b0ee34997da2"
+  },
+  "ai.add": {
+    "by": "claude-sonnet-5-6",
+    "review": "machine",
+    "sha": "19aa5c345139"
+  },
+  "ai.into": {
+    "by": "claude-sonnet-5-6",
+    "review": "machine",
+    "sha": "0725d8228689"
+  },
+  "ai.added": {
+    "by": "claude-sonnet-5-6",
+    "review": "machine",
+    "sha": "2b7d93c8d697"
   },
   "ai.prompt": {
     "sha": "c81c22a02ca9",
