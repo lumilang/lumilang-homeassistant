@@ -117,15 +117,16 @@ describe("the AI line", () => {
     await screen.findByRole("search", { name: "Ask the AI" });
     const own = screen.getAllByRole("button", { name: "Connect it (MCP)" }).length;   // the line about one's own AI, and its key on a low window
     expect(own).toBeGreaterThan(0);
+    const add = await screen.findByTitle("Add a device to this page");
     fireEvent.input(line(), { target: { value: "the coffee machine" } });
     await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByText(/Asking the assistant… \d+ s/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Add a device" })).toBeNull();   // the waiting words stand in the add keys' place
+    expect(add.parentElement!.getAttribute("aria-hidden")).toBe("true");   // the waiting words stand in the add keys' place
     expect(screen.getAllByRole("button", { name: "Connect it (MCP)" }).length).toBe(own);   // the line keeps its height
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByText(/Asking the assistant/)).toBeNull());
-    expect(screen.getByRole("button", { name: "Add a device" })).toBeTruthy();
+    expect(add.parentElement!.getAttribute("aria-hidden")).toBeNull();
     release();
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByText(/The AI's draft, not saved yet/)).toBeNull();   // the late answer was thrown away
