@@ -248,5 +248,6 @@ def test_take_main_in_refuses_a_dirty_tree_and_leaves_a_source_conflict_to_the_p
 
 
 def test_a_release_that_bumps_the_version_may_write_the_changelog_itself(repo):
-    commit(repo, **{"CHANGELOG.md": LOG + "- hand written\n", "custom_components__lumilang__manifest.json": '{"version": "0.3.0"}'})
+    manifest = "custom_components__lumilang__manifest.json"
+    commit(repo, **{"CHANGELOG.md": LOG + "- hand written\n", manifest: '{"version": "0.3.0"}'})
     assert changelog.check("main", repo) == 0
