@@ -9,7 +9,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ### Changed
 - The update of a panel's firmware shows what changed and a link to it, says in its `note` why a panel has no offer (nothing fetched yet, no firmware for its chip, a panel on battery, another signing key, a newer build) and shows a failed download in words. The release job fails when the feed is unsigned or lacks an image, and a daily check does too.
+- Pressing install reads the feed's manifest again first and fetches an image whole or not at all: a release published meanwhile is never stored under the old manifest, a look never removes an image a panel is downloading, an image that differs from its pin (or that the panel calls damaged) is fetched again, a redirect is not followed, a feed naming over 4 files for a chip or a name that is not a plain `.bin` is refused, and a panel with nothing fetched says why the last look failed.
 - Without internet, `python3 scripts/firmware_folder.py FOLDER` makes a folder to copy to `config/lumilang_firmware/`.
+
+### Added
+- A screen an AI drew for you and you kept can be added as a page of a design (⋮ menu), and *Change with AI* on that drawing redraws it from your wish as a draft you keep or undo. A design with an AI drawing is stored as format 4; every other design stays as before, so an older release still opens it (HA-174).
 
 ## 0.4.6 — 2026-12-29
 

@@ -13,7 +13,7 @@ you run an MQTT server of your own, you can connect a panel to that one by hand 
 |---|---|
 | Installing the integration (Marketplace, HACS or the zip) | the internet, once |
 | Flashing a panel with the install page | the internet, once: the page and the firmware come from the web |
-| Panel firmware updates through Home Assistant | the internet when Home Assistant looks for firmware (a signed file under 1 KB, once a day) and when you press *Install* (the image, 2.6 to 2.9 MB). Without internet, fill `config/lumilang_firmware/` by hand (below) |
+| Panel firmware updates through Home Assistant | the internet when Home Assistant looks for firmware (a signed file of about 1 KB, once a day) and when you press *Install* (the image, 2.6 to 2.9 MB). Without internet, fill `config/lumilang_firmware/` by hand (below) |
 | The panel's very first start | nothing: without the internet it waits about 30 seconds for the clock, then makes its own key anyway. Firmware older than 2026-12-23 needs the internet once |
 | Everything after that: screens, taps, updates of what the panel shows | only your home network |
 

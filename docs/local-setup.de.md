@@ -13,7 +13,7 @@ Panels. Betreibst du einen eigenen MQTT-Server, kannst du ein Panel stattdessen 
 |---|---|
 | Die Integration installieren (Marketplace, HACS oder das Zip) | das Internet, einmal |
 | Ein Panel mit der Installationsseite flashen | das Internet, einmal: Seite und Firmware kommen aus dem Netz |
-| Firmware-Updates der Panels über Home Assistant | das Internet, wenn Home Assistant nach Firmware sieht (eine signierte Datei unter 1 KB, einmal am Tag) und wenn du auf *Installieren* drückst (das Abbild, 2,6 bis 2,9 MB). Ohne Internet füllst du `config/lumilang_firmware/` von Hand (unten) |
+| Firmware-Updates der Panels über Home Assistant | das Internet, wenn Home Assistant nach Firmware sieht (eine signierte Datei von etwa 1 KB, einmal am Tag) und wenn du auf *Installieren* drückst (das Abbild, 2,6 bis 2,9 MB). Ohne Internet füllst du `config/lumilang_firmware/` von Hand (unten) |
 | Der allererste Start des Panels | nichts: ohne Internet wartet es etwa 30 Sekunden auf die Uhr und erzeugt dann trotzdem seinen eigenen Schlüssel. Firmware vor dem 23.12.2026 braucht einmal das Internet |
 | Alles danach: Bildschirme, Tippen, Änderungen an der Anzeige | nur dein Heimnetz |
 

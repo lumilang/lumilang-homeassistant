@@ -73,7 +73,7 @@ def main() -> int:
     for line in found:
         print(f"::error::{line}")
     if not found:
-        print(f"{base}: signed, with an image for each of {', '.join(CHIPS)}")
+        print(f"{base}: carries a signature line, with an image for each of {', '.join(CHIPS)}")
     return 1 if found else 0
 
 

@@ -72,6 +72,16 @@ def schema() -> dict:
                     "node": {"type": "object", "description": "tile: lumilang: a raw LumiLang node"},
                     "bindings": {"type": "object"},
                     "actions": {"type": "object"},
+                    "made": {
+                        "type": "object",
+                        "description": "a tile of a screen an AI drew: the drawn screen it came from (HA-174)",
+                        "required": ["draft"],
+                        "additionalProperties": False,
+                        "properties": {
+                            "draft": {"type": "string", "pattern": "^d[0-9a-f]{16}$"},
+                            "at": {"type": "string"},
+                        },
+                    },
                 },
             },
         ]
