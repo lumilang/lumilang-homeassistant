@@ -56,10 +56,9 @@ async def test_a_provider_error_is_one_sentence_and_the_log_holds_it_without_a_k
         raise draft.HomeAssistantError(f"Error code: 529 - {{'type': 'error', 'error': {{'type': 'overloaded_error'}}}} {MADE_UP_KEY}")
 
     known = {"agents": [{"id": "ai_task.one", "name": "One"}], "preferred": "ai_task.one"}
-    said = []
-    with ai_task(refused), patch.object(draft, "agents", return_value=known):
-        await draft.async_make(home, {"wish": "lamp by the sofa", "width": 400, "language": "en"}, None, said.append)
-    assert said[-1] == {"failed": "ai_failed", "with": {}}  # no reason travels to the card editor
+    with ai_task(refused), patch.object(draft, "agents", return_value=known), pytest.raises(draft.Failed) as told:
+        await draft.async_make(home, {"wish": "lamp by the sofa", "width": 400, "language": "en"}, None, lambda _e: None)
+    assert (told.value.key, told.value.placeholders) == ("ai_failed", {})  # no reason travels to the card editor
     assert "529" in caplog.text and "overloaded_error" in caplog.text  # the technical text is in the log
     assert MADE_UP_KEY not in caplog.text and "sk-ant" not in caplog.text
 
