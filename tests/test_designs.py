@@ -342,6 +342,20 @@ async def test_compile_on_a_board_with_no_touch(hass, ws):
     assert not broken["ok"] and broken["findings"][0]["code"] == "compile"
 
 
+async def test_a_start_design_that_gives_one_tile_the_whole_glass_opens_without_a_warning(hass, ws):  # @req HA-240
+    """The Thermostat start design is one 2x2 tile on a page of layout focus: it fills the glass, nothing is narrowed;
+    a round glass that makes a page of tiles one at a time, unasked, still says what it narrows."""
+    hass.states.async_set("climate.heatpump", "heat", {"friendly_name": "HeatPump", "hvac_modes": ["heat", "off"]})
+    tile = {"entity": "climate.heatpump", "size": "2x2"}
+
+    async def narrowed(board, **design):
+        result = await ok(ws, type=f"{T}/compile", design={"pages": [{"tiles": [tile]}], **design}, board=board)
+        return [f for f in result["findings"] if f["code"] == "narrowed"]
+
+    assert await narrowed("gc9a01") != []
+    assert await narrowed("gc9a01", layout="focus") == []
+
+
 async def test_compile_says_how_a_board_takes_a_design(hass, ws):
     tiles = [{"entity": "switch.fan", "size": "2x1"}, *[{"entity": "light.kitchen"}] * 30]
     small = await ok(ws, type=f"{T}/compile", design={"pages": [{"tiles": tiles}]}, board="esp32_2432s024")

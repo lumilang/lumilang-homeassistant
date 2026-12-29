@@ -499,8 +499,9 @@ def layout(screen: dict[str, Any], exists: Callable[[str], bool]) -> dict[str, A
                 {"severity": "warning", "code": "shortened", "index": t["index"], "page": t["page"]}
                 | {"size": asked, "fitted": fitted, "message": message}
             )
-        if int(t["size"][0]) > grid.columns:
-            n = grid.columns
+        spec_page = pages_of(full)[where[t["index"]][0]]
+        if int(t["size"][0]) > grid.columns and (spec_page.get("layout") or full.get("layout")) != "focus":
+            n = grid.columns  # a page the design itself gives one tile at a time (a start design's) narrows nothing
             message = f"shown {n} column{'s' if n > 1 else ''} wide on this board"
             findings.append(
                 {"severity": "warning", "code": "narrowed", "index": t["index"], "page": t["page"], "columns": n}
