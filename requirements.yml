@@ -1069,7 +1069,7 @@ requirements:
     text: requirements/HA-180.md
 
   - id: HA-181
-    title: "A run of taps on a thermostat's + and - makes one call with the last value, never two in flight"
+    title: "A run of taps on a thermostat's + and - goes at once, then once with the last value, never two in flight"
     status: done
     kind: capability
     projects: [ha]
