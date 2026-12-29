@@ -8,7 +8,7 @@
 # default ../private-server; or FFA_REF=<ref> to clone it, GITHUB_TOKEN for the private repo).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export HA_VERSION=${1:-${HA_VERSION:-2026.9.4}}
+export HA_VERSION=${1:-${HA_VERSION:-2026.12.4}}
 PY=${E2E_PYTHON:-python3}
 if [[ -n ${FFA_REF:-} ]]; then
   clone=$(mktemp -d)

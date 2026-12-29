@@ -86,12 +86,23 @@ async def test_tiles_of_one_device_show_their_own_names_and_the_device_is_the_ti
 async def test_a_name_the_person_typed_wins_and_so_does_a_title(hass) -> None:
     _printer(hass)
     tiles = [{"entity": "sensor.nozzle", "name": "Hot end"}, {"entity": "sensor.bed"}, {"entity": "fan.part"}]
-    screen = await _compile(hass, [{"title": "Corner", "tiles": tiles}])
+    screen = await _compile(hass, [{"title": "Corner", "tiles": tiles}], header="title")
     # the printer's name is not on the screen now, so the entities keep the whole name beside the one typed
     assert _names(screen) == ["Hot end", f"{PRINTER} Bed temperature", f"{PRINTER} Part cooling fan"]
     assert screen["titles"] == ["Corner"]
-    title = await _compile(hass, [{"title": PRINTER, "tiles": tiles}])
-    assert _names(title) == ["Hot end", "Bed temperature", "Part cooling fan"]
+    for typed in (PRINTER, f"{PRINTER}, cellar"):
+        title = await _compile(hass, [{"title": typed, "tiles": tiles}], header="title")
+        assert _names(title) == ["Hot end", "Bed temperature", "Part cooling fan"], typed
+    # a title that says only a part of the device's name does not say the device
+    part = await _compile(hass, [{"title": "Printer", "tiles": tiles}], header="title")
+    assert _names(part) == _names(screen)
+
+
+async def test_a_typed_title_no_header_draws_does_not_shorten_a_name(hass) -> None:
+    _printer(hass)
+    for header in ("status", "none"):
+        screen = await _compile(hass, [{"title": PRINTER, "tiles": [{"entity": e} for e in OWN]}], header=header)
+        assert _names(screen) == [f"{PRINTER} {own}" for own in OWN.values()], header
 
 
 async def test_a_page_where_every_name_fits_is_as_it_was(hass) -> None:

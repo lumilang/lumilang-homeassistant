@@ -12,11 +12,11 @@ export interface InlineNameProps {
   /** The generated name, shown when the field is empty. */
   placeholder: string;
   label: string;
-  /** `null`: thrown away; a string: kept (empty or equal to `generated`: the name goes back to the generated one). */
+  /** `null`: thrown away; a string: what the field holds, whole (empty: the name goes back to the generated one). */
   onDone: (value: string | null) => void;
 }
 
-/** What the tile is, for the offer to rename it: the entity (or the widget's kind), never its place in the design. */
+/** What the tile is, to know it again when its place may have changed: the entity (or the widget's kind). */
 export const offerKey = (t: { entity?: string; tile?: string }): string => t.entity ?? (t.tile ? `tile:${t.tile}` : "");
 
 export function InlineName(p: InlineNameProps) {
@@ -26,7 +26,7 @@ export function InlineName(p: InlineNameProps) {
   useEffect(() => { const f = field.current; if (!f) return; f.value = p.value; f.focus({ preventScroll: true }); f.select(); }, []);
   const finish = (v: string | null) => { if (over.current) return; over.current = true; p.onDone(v); };
   return (
-    <input ref={field} class="inline-name" placeholder={p.placeholder} aria-label={p.label} enterkeyhint="done" maxLength={80}
+    <input ref={field} class="inline-name" placeholder={p.placeholder} aria-label={p.label} enterkeyhint="done"
       style={{ left: p.box.left, top: p.box.top, width: p.box.width, height: p.box.height }}
       onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => {

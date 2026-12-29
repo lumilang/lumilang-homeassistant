@@ -19,6 +19,11 @@ EXCEPTIONS = json.loads((Path(__file__).parent / "message_exceptions.json").read
 SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z*`(])")
 JARGON = re.compile(r"\b[A-Z]{2,5}-\d+\b|#\d+\b|\b[a-z]+_[a-z_]+\(")
 READ = ("error", "abort", "exceptions", "issues")
+# hassfest's RE_URL (script/hassfest/translations.py), which CI alone runs: a URL goes in a placeholder.
+URL = re.compile(
+    r"((ftp|ftps|scp|http|https|mqtt|mqtts|socket|socks5)://|www\.)[a-z0-9]+([\-.][a-z0-9]+)*\.[a-z]{2,5}",
+    re.IGNORECASE,
+)
 
 
 def _words(text: str) -> int:
@@ -75,6 +80,12 @@ def test_the_check_fires():
         "config/abort/x": ["what and why over 25 words"],
         "issues/y/description": ["a repair with no **Fix:**", "names UI-2"],
     }
+
+
+def test_no_translation_holds_a_url():
+    for path in (ROOT / "strings.json", *sorted((ROOT / "translations").glob("*.json"))):
+        held = [k for k, text in _leaves(json.loads(path.read_text())).items() if URL.search(text)]
+        assert not held, f"{path.name}: {held}"
 
 
 def test_every_refusal_kind_has_its_repair_text():

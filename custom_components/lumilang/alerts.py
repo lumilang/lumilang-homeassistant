@@ -31,7 +31,7 @@ from .const import ALERT_LAYER as LAYER, ATTR_DEVICE_ID, DOMAIN, EVENT_ALERT_END
 from .display import Display
 from .lumilang import check_document
 from .panel import DisplayPanel
-from .spec import SpecError, async_texts
+from .spec import SpecError, async_texts, device_entry_ids
 from .tiles import SHEET_EDGE, SHEET_FILL
 from .values import check, cmp, pick
 
@@ -99,7 +99,7 @@ def _driven(entry: ConfigEntry) -> Any:
 def _panel_of(hass: HomeAssistant, device_id: str) -> DisplayPanel | None:
     device = dr.async_get(hass).async_get(device_id)
     for entry in hass.config_entries.async_loaded_entries(DOMAIN):
-        if device and entry.entry_id in device.config_entries and isinstance(_driven(entry), DisplayPanel):
+        if device and entry.entry_id in device_entry_ids(device) and isinstance(_driven(entry), DisplayPanel):
             return entry.runtime_data
     return None
 

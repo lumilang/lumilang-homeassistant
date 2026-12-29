@@ -21,8 +21,8 @@ import voluptuous as vol
 from custom_components.lumilang import websocket
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.designs import (
+    BASE_FORMAT,
     DESIGNS,
-    FORMAT,
     HISTORY_MAX,
     DesignConflict,
     DesignNotFound,
@@ -101,7 +101,7 @@ async def test_a_store_from_before_keeps_every_design_byte_for_byte_and_is_never
                                          "data": {"designs": {"d0000001": copy.deepcopy(design)}}}  # fmt: skip
     store = DesignStore(hass)
     await store.async_load()
-    assert store.get("d0000001") == {**design, "format": FORMAT}  # a format step on load, nothing else
+    assert store.get("d0000001") == {**design, "format": BASE_FORMAT}  # a format step on load, nothing else
     assert await store.async_seed() is None
     assert [d["id"] for d in store.list()] == ["d0000001"]
 
@@ -340,6 +340,20 @@ async def test_compile_on_a_board_with_no_touch(hass, ws):
     assert not _handlers(result["screen"]["document"]["root"])
     broken = await ok(ws, type=f"{T}/compile", design={"pages": [{"tiles": 3}]}, board="dlc35010r")
     assert not broken["ok"] and broken["findings"][0]["code"] == "compile"
+
+
+async def test_a_start_design_that_gives_one_tile_the_whole_glass_opens_without_a_warning(hass, ws):  # @req HA-240
+    """The Thermostat start design is one 2x2 tile on a page of layout focus: it fills the glass, nothing is narrowed;
+    a round glass that makes a page of tiles one at a time, unasked, still says what it narrows."""
+    hass.states.async_set("climate.heatpump", "heat", {"friendly_name": "HeatPump", "hvac_modes": ["heat", "off"]})
+    tile = {"entity": "climate.heatpump", "size": "2x2"}
+
+    async def narrowed(board, **design):
+        result = await ok(ws, type=f"{T}/compile", design={"pages": [{"tiles": [tile]}], **design}, board=board)
+        return [f for f in result["findings"] if f["code"] == "narrowed"]
+
+    assert await narrowed("gc9a01") != []
+    assert await narrowed("gc9a01", layout="focus") == []
 
 
 async def test_compile_says_how_a_board_takes_a_design(hass, ws):

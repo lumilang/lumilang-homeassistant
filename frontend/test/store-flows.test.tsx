@@ -309,3 +309,28 @@ describe("Home", () => {
     expect(screen.getByRole("dialog").textContent).toContain("Shown on Kitchen panel as weather-e-paper.lumi.json");
   });
 });
+
+describe("a design that names no ports, on a thermostat (HA-240)", () => {
+  const legacy = (auto: string | null) => async () => ({
+    source: "state_keys" as const,
+    ports: [{ key: "state", direction: "in" as const, domain: "*", safety: false, candidates: [], auto }],
+  });
+  const openAdopt = async () => {
+    await openItem("Room climate");
+    fireEvent.click(screen.getByRole("button", { name: "Use on a panel…" }));
+    await screen.findByRole("dialog", { name: "Use “Room climate” on a panel" });
+  };
+
+  it("says its number buttons may set the thermostat chosen", async () => {
+    mountWith(<StorePage />, { panels: [VIRTUAL], api: { storePorts: legacy("climate.living") } as any });
+    await openAdopt();
+    expect(await screen.findByText(/may set the temperature of the thermostat you chose/)).toBeTruthy();
+  });
+
+  it("says nothing of it for another kind of entity", async () => {
+    mountWith(<StorePage />, { panels: [VIRTUAL], api: { storePorts: legacy("sensor.outdoor_temperature") } as any });
+    await openAdopt();
+    await screen.findByText(/names no ports|Each is optional/);
+    expect(screen.queryByText(/may set the temperature of the thermostat you chose/)).toBeNull();
+  });
+});

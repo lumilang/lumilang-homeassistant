@@ -2883,5 +2883,47 @@
     "review": "machine",
     "by": "claude-sonnet-5-5",
     "date": "2026-12-29"
+  },
+  "exceptions.timers_overlap.message": {
+    "sha": "46062fa3ea30",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "config.create_entry.virtual_no_page": {
+    "sha": "9ef8c3a03bb5",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "options.step.init_no_page.title": {
+    "sha": "d0d91173008b",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "options.step.init_no_page.description": {
+    "sha": "b9b9527d4826",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "options.step.init_no_page.menu_options.screen": {
+    "sha": "6e56137e21d3",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "issues.page_not_built.title": {
+    "sha": "6f1e9ca16333",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
+  "issues.page_not_built.description": {
+    "sha": "94c1c547a2a1",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
   }
 }

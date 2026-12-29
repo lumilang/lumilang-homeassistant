@@ -191,8 +191,8 @@ function ownNames(page: Obj[], tiles: Tile[], ctx: Context, title: string | null
   const devices = new Set(page.map((t) => (t.entity ? entityOf(ctx, t.entity).device_id ?? null : null)));
   const one = devices.size === 1 && !devices.has(null) && page.every((t) => t.entity);
   const device = chosen.size && one ? found.get([...chosen.keys()][0])!.device ?? null : null;
-  const shown = title || (header === "title" ? device : null);
-  const standing = new Map([...chosen].filter(([k]) => shown && (found.get(k)!.device ?? "").toLowerCase().includes(shown.toLowerCase())));
+  const shown = header === "title" ? title || device : null; // no other header draws a page's title, typed or not
+  const standing = new Map([...chosen].filter(([k]) => shown && shown.toLowerCase().includes((found.get(k)!.device ?? "").toLowerCase())));
   return [standing, standing.size ? shown : title];
 }
 
@@ -1259,7 +1259,7 @@ export function layoutOf(spec: Obj, screen: Screen, d: Display, ctx: Context, ex
       const message = asked === fitted ? `shown ${fitted} with its feature beside its name on this board` : `shown ${fitted} on this board: ${asked} is taller than the screen`;
       findings.push({ severity: "warning", code: "shortened", index: t.index, page: t.page, size: asked, fitted, message });
     }
-    if (parseInt(t.size[0], 10) > grid.columns) {
+    if (parseInt(t.size[0], 10) > grid.columns && (pagesOf(spec)[where[t.index][0]].layout ?? spec.layout) !== "focus") {
       const n = grid.columns;
       findings.push({ severity: "warning", code: "narrowed", index: t.index, page: t.page, columns: n, message: `shown ${n} column${n > 1 ? "s" : ""} wide on this board` });
     }

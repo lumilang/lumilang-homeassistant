@@ -169,6 +169,23 @@ describe("Designs home", () => {
     await waitFor(async () => expect((await api.settings!()).ask).toEqual(["switch.coffee"]));
   });
 
+  it("Settings says how Assist gets LumiLang's tools while no assistant uses an agent that has them", async () => {
+    const api = mockApi();
+    const open = async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+      return screen.findByRole("region", { name: "Design with Assist" });
+    };
+    const first = render(<Harness api={api} hass={fakeHass()} />);
+    const section = await open();
+    const note = within(section).getByRole("note");
+    expect(note.textContent).toContain("Settings → Voice assistants → Add assistant");
+    expect(note.textContent).toContain("Conversation agent");
+    first.unmount();
+    api.settings = async () => ({ ...(await mockApi().settings!()), assistants: ["Claude"] });   // an assistant already uses such an agent
+    render(<Harness api={api} hass={fakeHass()} />);
+    expect(within(await open()).queryByRole("note")).toBeNull();
+  });
+
   it("I already have a panel opens the install dialog", async () => {
     render(<Harness api={mockApi()} hass={fakeHass()} />);
     fireEvent.click(await screen.findByRole("button", { name: /I already have a panel/ }));
@@ -943,16 +960,27 @@ describe("the editor", () => {
     await waitFor(() => expect(shown()).toContain(top));
   });
 
-  it("Try it removes the pages with nothing on them, says so with Undo, and Undo brings them back (HA-60)", async () => {
+  it("Try it leaves out the pages with nothing on them, says so, and removes none of the person's (HA-60, HA-240)", async () => {
     const d: Design = { ...kitchen, pages: [{ title: "Kitchen", tiles: [{ entity: "light.kitchen_ceiling", hold: { page: 3 } }] }, { title: "Spare", tiles: [] }, { title: "Hall", tiles: [{ entity: "lock.front_door" }] }] };
     render(<Harness api={mockApi({ designs: [d] })} hass={fakeHass()} start="/design/k1" />);
     await waitFor(() => expect(pageAt()).toBe("Page 1 of 3: Kitchen"));
     fireEvent.click(screen.getByRole("button", { name: "Try it" }));
-    const toast = await screen.findByText("An empty page was removed.");
+    expect(await screen.findByText(/The empty page is left out\./)).toBeTruthy();
+    expect(screen.queryByText("An empty page was removed.")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Edit layout" }));
-    await waitFor(() => expect((document.querySelector("section.center") as HTMLElement).dataset.pages).toBe("2"));
-    fireEvent.click(within(toast.parentElement!).getByRole("button", { name: "Undo" }));
     await waitFor(() => expect((document.querySelector("section.center") as HTMLElement).dataset.pages).toBe("3"));
+    expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();   // nothing was changed
+  });
+
+  it("keeps the places of the glass and the keys under it: the save bar's room, and one strip for the add keys, Try it's note and the AI's answer (HA-240)", async () => {
+    render(<Harness api={nativeApi({ designs: [kitchen] })} hass={fakeHass()} start="/design/k1" />);
+    await drawn(2);
+    expect(document.querySelector("section.center.clean")).toBeTruthy();   // the save bar's room is kept in the stage while it is away
+    expect(document.querySelector(".addslot")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add page" }));
+    await waitFor(() => expect(document.querySelector(".savebar")).toBeTruthy());
+    expect(document.querySelector("section.center.clean")).toBeNull();
+    expect(document.querySelectorAll(".savebar").length).toBe(1);
   });
 
   it("names, retitles and deletes the page shown in the inspector, not on a tab (HA-60)", async () => {
@@ -1134,7 +1162,7 @@ describe("the editor", () => {
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
     await drawn(2);
     fireEvent.click(screen.getByRole("button", { name: /Try it/ }));
-    expect(await screen.findByText(/^Try it: everything on the panel works, but actions on your devices are only shown/)).toBeTruthy();
+    expect(await screen.findByText(/^Try it: actions on your devices are only shown, never run\./)).toBeTruthy();
     await waitFor(() => expect(tryIt).toHaveBeenCalledWith(expect.objectContaining({ board: "dlc35010r", page: 0 }), expect.anything()));
     // No hit targets and no HTML widgets in a session: the canvas is the panel's.
     await waitFor(() => expect(tiles()).toHaveLength(0));
@@ -1588,7 +1616,7 @@ describe("the editor", () => {
     }
     // The rest is one ⋮ away, each named by what it does.
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
-    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["Compare panel models", "Preview in light mode", "History", "Themes", "Install a panel"]);
+    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["Compare panel models", "Preview in light mode", "Add a saved AI screen as a page", "History", "Themes", "Install a panel"]);
   });
 
   it("says the glass's size in the bar and changes size and type from there (HA-57)", async () => {

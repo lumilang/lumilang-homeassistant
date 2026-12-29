@@ -330,6 +330,11 @@ TILE_SCHEMA = vol.Any(
                 vol.Optional("rows"): vol.All(int, vol.Range(min=1, max=12)),  # a drawn tile's, beside others
                 vol.Optional("bindings"): dict,
                 vol.Optional("actions"): dict,
+                # A tile of a screen an AI drew: where it came from, for "Change with AI" (format 4).  @req HA-174
+                vol.Optional("made"): {
+                    vol.Required("draft"): vol.Match(r"^d[0-9a-f]{16}$"),
+                    vol.Optional("at"): cv.string,
+                },
                 vol.Optional("field"): cv.string,  # the script field its control drives  @req HA-25
                 vol.Optional("data"): dict,  # the script's other fields, as constants  @req HA-25
             }
@@ -511,8 +516,15 @@ def ours(hass: HomeAssistant, e: er.RegistryEntry, device: dr.DeviceEntry | None
     """A panel's own entity: this integration's, or on a device of one of its entries. Never a tile candidate."""
     if e.platform == DOMAIN:
         return True
-    entries = (hass.config_entries.async_get_entry(i) for i in device.config_entries) if device else ()
+    entries = (hass.config_entries.async_get_entry(i) for i in device_entry_ids(device)) if device else ()
     return any(c is not None and c.domain == DOMAIN for c in entries)
+
+
+def device_entry_ids(device: dr.DeviceEntry) -> set[str]:
+    """The config entries a device belongs to. Home Assistant 2026.9 keeps one (`config_entry_id`) and deprecates the
+    set (`config_entries`, a warning in the log from 2026.12, gone in 2027.10); 2026.2 has only the set."""
+    one = getattr(device, "config_entry_id", None)
+    return {one} if isinstance(one, str) else set(device.config_entries)
 
 
 def candidate(hass: HomeAssistant, e: er.RegistryEntry | None, device: dr.DeviceEntry | None = None) -> bool:
@@ -717,6 +729,11 @@ def _length(value: Any, dpi: int) -> float | None:
     return float(min(max(px, 0), DRAWN_FAR)) if px == px else None  # not NaN
 
 
+# The dimmed copy of a key that locks while a machine works (draft.py `_locked`) takes the live key's place and size, so
+# the two never take room together: only the live one counts.  @req HA-257
+LOCK_COPY = re.compile(r"\{(\(.*\) \|\| )?\w+_works==0\}")
+
+
 def _shown(node: Any, deep: int = 0) -> list[dict[str, Any]]:
     """A node's children that take room, a `repeat`'s written out: at most DRAWN_MOST, each the node itself again,
     never a copy. A document is not trusted: repeats in repeats would otherwise be billions of entries."""
@@ -726,6 +743,8 @@ def _shown(node: Any, deep: int = 0) -> list[dict[str, Any]]:
         if len(out) >= DRAWN_MOST:
             break
         if not isinstance(kid, dict) or kid.get("hidden") is True:
+            continue
+        if isinstance(hid := kid.get("hidden"), str) and LOCK_COPY.fullmatch(hid):
             continue
         if kid.get("type") != "repeat":
             out.append(kid)
@@ -1071,7 +1090,7 @@ def _own_names(
     devices = {ctx.entity(t["entity"]).device_id if t.get("entity") else None for t in page}
     one = len(devices) == 1 and None not in devices and all(t.get("entity") for t in page)
     device = found[next(iter(chosen))].device if chosen and one else None
-    shown = title or (device if header == "title" else None)
+    shown = (title or device) if header == "title" else None  # no other header draws a page's title, typed or not
     standing = {k: v for k, v in chosen.items() if shown and (found[k].device or "").lower() in shown.lower()}
     return standing, shown if standing else title
 

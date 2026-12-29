@@ -64,3 +64,18 @@ async def test_many_messages_make_few_writes(hass, panel_entry, monkeypatch):
     assert writes == []  # nothing yet: the store waits
     await tick(hass, SEEN_SAVE_EVERY + 1)
     assert len(writes) == 1 and writes[0]["data"]["last_seen"]
+
+
+async def test_an_offline_panel_after_a_restart_is_offline_since_its_last_heard_time(hass, panel_entry):  # @req HA-240
+    """The live view said "Offline since ?": `since` lived in memory only and the restart emptied it."""
+    from custom_components.lumilang import virtual, websocket
+
+    fire(hass, "up/health", {"version": "x", "up_ms": 5})
+    await hass.async_block_till_done()
+    heard = panel_entry.runtime_data.data.last_seen
+    await _restart(hass, panel_entry)
+    await tick(hass, HEALTH_STALE + 1)  # the panel is still off: nothing live since the start
+    panel = panel_entry.runtime_data
+    assert panel.data.online is not True and panel.data.last_seen == heard
+    assert virtual.mirror_status(panel)["since"] == heard.isoformat()
+    assert websocket._panel_info(hass, panel)["since"] == heard.isoformat()

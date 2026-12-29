@@ -1,4 +1,5 @@
 // @req HA-213
+import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { SCROLLING, type Board, type Design, type Finding, type LaidPage, type LaidTile, type Screen } from "../api/types";
 import { useApp } from "../context";
@@ -78,6 +79,10 @@ export interface CanvasProps {
   firstIndex: number;
   /** Try it: the compiled page its session starts on (a page the glass turned to itself is not one: the session goes on). */
   tryPage?: number;
+  /** Try it's design where it differs from `design`: without the pages with nothing on them, as a panel shows it (HA-240). */
+  tryDesign?: Design;
+  /** How many pages with nothing on them Try it leaves out. */
+  skipped?: number;
   /** The glass turned a page (its swipe, a step or a dot): the editor shows the page the glass does. */
   onPage?: (turn: PageTurn) => void;
   mode: "edit" | "try";
@@ -107,17 +112,22 @@ export interface CanvasProps {
   onHandleDown: (index: number, e: PointerEvent, s: number) => void;
   onRemove?: (index: number) => void;
   /** A tile's name typed on the glass (undefined: back to the generated one), and the page's title (HA-213). */
-  onName?: (index: number, name: string | undefined) => void;
+  onName?: (index: number, name: string | undefined, of: string) => void;
   onPageTitle?: (title: string) => void;
   /** The shown page's own title (typed; empty when it has none). */
   pageTitle?: string;
-  /** The tile just added: its rename control says so in words, and nothing opens by itself. */
-  offer?: string | null;
+  /** The tile just added (its place now): its rename control says so in words, and nothing opens by itself. */
+  offered?: number | null;
   /** The phone's Rename key: edit this tile's name now (`n` makes the same request a new one). */
   renameNow?: { index: number; n: number } | null;
   onTileKey: (index: number, e: KeyboardEvent) => void;
   /** A "+" cell: the position in the page's order a new tile takes, and the cell itself ([column, row]). */
   onCell: (at: number, anchor: DOMRect, cell: [number, number]) => void;
+  /** "Add with AI" beside "Add a device": it takes the person to the AI line; `aiFirst`: the design is empty, so it leads. */
+  /** The AI's draft, answer or error: shown in the add buttons' place, which keeps its height. */
+  aside?: ComponentChildren;
+  onAi?: () => void;
+  aiFirst?: boolean;
   /** A full page's "+" beside the glass: one more tile at the end of the page. */
   onMore?: (anchor: DOMRect) => void;
   /** The renderer drew tiles but its tree dump named none: nothing on the glass can be hit, and the editor says so. */
@@ -141,9 +151,14 @@ export function Canvas(p: CanvasProps) {
   useLayoutEffect(() => {
     const el = stage.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setRoom({ w: el.clientWidth - 48, h: el.clientHeight - 48 }));
+    // The room is what the stage's own padding leaves (less on a phone, where the glass is limited by the width).
+    const measure = () => {
+      const cs = getComputedStyle(el), pad = (a: string, b: string) => (parseFloat(a) || 24) + (parseFloat(b) || 24);
+      setRoom({ w: el.clientWidth - pad(cs.paddingLeft, cs.paddingRight), h: el.clientHeight - pad(cs.paddingTop, cs.paddingBottom) });
+    };
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
-    setRoom({ w: el.clientWidth - 48, h: el.clientHeight - 48 });
+    measure();
     return () => ro.disconnect();
   }, []);
   const { layout: kind, rows: filled } = p.drawn?.laid ?? p.laid;
@@ -204,7 +219,9 @@ export function Canvas(p: CanvasProps) {
     : p.blank ? (trailing ? [{ col: 0, row: 0, b: tileBox(g, { col: 0, row: 0, span: 1, rows: 1 }) }] : [])
     : [...(shown?.cells ?? [])].map(([k, b]) => { const [col, row] = k.split(",").map(Number); return { col, row, b }; });
   // A page with no free cell still takes one more tile (it continues on the next screen): a "+" beside the glass.
-  const more = p.mode === "edit" && !trailing && !cells.length && pageTiles.length > 0 && p.onMore;
+  // Kept (unseen) while the glass is tried, so that it does not move when Try it starts: a tap lands where the tile was.
+  const more = !!p.onMore && (!trailing || p.blank) && (p.blank || pageTiles.length > 0 || !!p.aiFirst);
+  const unseen = p.mode !== "edit";
   // A scroller has one "+", after its last tile.
   const insertOf = (cell: { col: number; row: number }) => (trailing ? 0 : scrolls ? pageLen : insertAt(laid, p.firstIndex, pageLen, cell));
   // Hit testing for drags: a free cell under the pointer, else the insertion point between tiles (order is what is
@@ -372,17 +389,17 @@ export function Canvas(p: CanvasProps) {
   const plain = (shown?.level ?? 0) >= LEVELS;
 
   return (
+    <>
     <div class={`stage${g.wMm * s < 420 ? " small" : ""}${plain ? " plain" : ""}${p.edgeLit ? ` edge${p.edgeLit < 0 ? "-l" : "-r"}` : ""}`} data-marks={shown?.level} ref={stage} onPointerDown={(e) => { if (e.target === e.currentTarget) p.onSelect(null); }}
       onPointerDownCapture={blankDown} onPointerMove={blankMove} onPointerUp={blankUp} onPointerCancel={() => (blankStroke.current = null)}>
       {paper && !p.blank && (
         <label class="papertoggle"><input type="checkbox" checked={look} onChange={(e) => { const on = (e.currentTarget as HTMLInputElement).checked; setLook(on); keepPaperLook(on); }} />{t("editor.paper_look")}</label>
       )}
-      {p.mode === "try" && <div class="banner" role="status" title={t("editor.try.banner")}><Icon name="gesture-tap" /><span>{t("editor.try.banner")}</span></div>}
       {p.mode === "try" && ran && <div class="would-run" role="status" aria-live="polite">{t("editor.try.would_run", { steps: ran.join("; ") })}</div>}
       <Glass board={p.board} s={s} px={px ?? undefined} light={p.light || paper} mode={p.mode} glassRef={(el) => (glass.current = el)} onWheel={onWheel}
         caption={p.mode === "edit" && !pageTiles.length && (p.blank || shown) ? t(trailing ? "editor.page_new_hint" : "editor.hint.empty") : undefined}>
         {!p.blank && (p.mode === "try"
-          ? <PanelPreview key="try" session={{ design: p.design, page: p.tryPage ?? 0 }} board={p.board} onWouldRun={wouldRun} onPage={p.onPage} />
+          ? <PanelPreview key="try" session={{ design: p.tryDesign ?? p.design, page: p.tryPage ?? 0 }} board={p.board} onWouldRun={wouldRun} onPage={p.onPage} />
           : <PanelPreview key="edit" board={p.board} screen={p.drawn?.screen} laid={p.drawn?.laid} marks={marks} onDrawn={onDrawn} control={setControl} onPage={p.onPage} scrolls={scrolls} pan={p.pan} />)}
         {paper && look && !p.blank && <><div class="paper" aria-hidden="true" /><div class="ink" aria-hidden="true" /></>}
         {p.mode === "edit" && placed.map(({ lt, b }) => {
@@ -417,7 +434,7 @@ export function Canvas(p: CanvasProps) {
               }}
               onRename={p.onName && !isDrawing(tile) ? () => setEditing({ tile: lt.index }) : undefined}
               renameLabel={t("editor.rename_tile", { name })}
-              offered={p.offer != null && p.offer === offerKey(tile) ? t("editor.rename_offer") : undefined}
+              offered={p.offered === lt.index ? t("editor.rename_offer") : undefined}
               onHandleDown={(e) => { e.stopPropagation(); p.onHandleDown(lt.index, e, s); }}
               onRemove={p.onRemove && (() => p.onRemove!(lt.index))}
               removeLabel={t("editor.remove_tile", { name })}
@@ -473,7 +490,7 @@ export function Canvas(p: CanvasProps) {
               // Empty: the generated name is back. Anything the person typed is kept as typed, even where it equals the generated
               // one: the name then stays when the generated one changes.
               const next = v.trim() || undefined;
-              if (next !== typed) p.onName?.(lt.index, next);
+              if (next !== typed) p.onName?.(lt.index, next, offerKey(flat[lt.index]));
             }} />;
         })()}
         {p.mode === "edit" && editing && "page" in editing && bandOn && (() => {
@@ -496,12 +513,23 @@ export function Canvas(p: CanvasProps) {
           );
         })}
       </Glass>
-      {more && (
-        <button class="cell more" title={t("editor.add_more")}
-          onClick={(e) => p.onMore!((e.currentTarget as HTMLElement).getBoundingClientRect())}>
-          <Icon name="plus" /><span>{t("editor.add_more_short")}</span>
-        </button>
-      )}
     </div>
+    {/* One slot of one height in every state, outside the glass's room: the add buttons, or the AI's draft, answer or
+        error in their place. What is shown changes; the glass does not move, and nothing is drawn over anything. */}
+    <div class="addslot">
+      {more && (
+        <div class={`addrow${unseen || p.aside ? " unseen" : ""}`} aria-hidden={unseen || !!p.aside || undefined} inert={unseen || !!p.aside || undefined}>
+          {p.aiFirst && p.onAi && <button class="cell more ai first" onClick={p.onAi}><Icon name="creation" /><span>{t("ailine.add")}</span></button>}
+          <button class="cell more" title={t("editor.add_more")}
+            onClick={(e) => p.onMore!((e.currentTarget as HTMLElement).getBoundingClientRect())}>
+            <Icon name="plus" /><span>{t("editor.add_more_short")}</span>
+          </button>
+          {!p.aiFirst && p.onAi && <button class="cell more ai" onClick={p.onAi}><Icon name="creation" /><span>{t("ailine.add")}</span></button>}
+        </div>
+      )}
+      {p.aside}
+      {p.mode === "try" && (() => { const said = [t("editor.try.banner"), p.skipped ? t("editor.try.skipped", { n: p.skipped }) : ""].filter(Boolean).join(" "); return <div class="banner" role="status" title={said}><Icon name="gesture-tap" /><span>{said}</span></div>; })()}
+    </div>
+    </>
   );
 }
