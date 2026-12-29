@@ -431,7 +431,7 @@ export function Canvas(p: CanvasProps) {
           if (!nb || !tile || isDrawing(tile) || !p.onName || !placed.some(({ lt }) => lt.index === p.selected)) return null;
           const text = shownName(p.selected), lineMm = (17 * 25.4) / p.board.dpi, lines = Math.max(1, Math.round(nb.h / lineMm));
           const w = Math.min(nb.w, Math.max(textMm(text.length, nb.h / lines * 1.2, lines), 4));
-          const hh = Math.max(nb.h * s, 32), idx = p.selected;
+          const hh = Math.max(nb.h * s, 44), idx = p.selected;
           return (
             <button type="button" class="name-hit" aria-label={t("editor.rename_tile", { name: text })} title={t("editor.rename_tile", { name: text })}
               style={{ left: nb.x * s - 4, top: nb.y * s + (nb.h * s - hh) / 2, width: Math.max(w * s, 44) + 8, height: hh }}

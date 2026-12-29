@@ -25,10 +25,11 @@ export function typedName(text: string, generated: string): string | undefined {
 export function InlineName(p: InlineNameProps) {
   const field = useRef<HTMLInputElement>(null);
   const over = useRef(false);
-  useEffect(() => { field.current?.focus({ preventScroll: true }); field.current?.select(); }, []);
+  // The text is set once, not on every render: a redraw of the glass must not put back what was typed.
+  useEffect(() => { const f = field.current; if (!f) return; f.value = p.value; f.focus({ preventScroll: true }); f.select(); }, []);
   const finish = (v: string | null) => { if (over.current) return; over.current = true; p.onDone(v); };
   return (
-    <input ref={field} class="inline-name" value={p.value} placeholder={p.placeholder} aria-label={p.label} enterkeyhint="done" maxLength={80}
+    <input ref={field} class="inline-name" placeholder={p.placeholder} aria-label={p.label} enterkeyhint="done" maxLength={80}
       style={{ left: p.box.left, top: p.box.top, width: p.box.width, height: p.box.height }}
       onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
