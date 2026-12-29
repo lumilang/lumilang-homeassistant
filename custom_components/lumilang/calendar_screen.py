@@ -151,7 +151,7 @@ def hero_for(
         "h_n1": days_off % 10,
         "h_n10": days_off // 10,
         "h_cnt": len(pictures),
-        "h_t": (pictures + [0])[:2],
+        "h_t": [*pictures, 0][:2],
         "h_wdl": WEEKDAY_LONG[hero_day.weekday()],
         "h_wds": WEEKDAY_SHORT[hero_day.weekday()],
         "h_date": short_date(hero_day),
