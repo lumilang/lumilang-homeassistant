@@ -640,6 +640,6 @@ async def test_a_disk_that_refuses_is_said_in_words_and_leaves_no_part_file(
         raise OSError(28, "No space left on device")
 
     monkeypatch.setattr(Path, "write_bytes", refuse)
-    with pytest.raises(firmware_feed.FeedError, match="could not write .*No space left"):
+    with pytest.raises(firmware_feed.FeedError, match=r"could not write .*No space left"):
         await firmware.async_refresh(hass)
     assert not [n for n in names(Path(hass.config.path(firmware.FOLDER_NAME))) if n.endswith(".part")]
