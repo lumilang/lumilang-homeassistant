@@ -1,4 +1,4 @@
-"""HA-139: the Home Assistant versions the workflows name are the ones harness/stack.py pins, and the freshness check judges them."""
+"""HA-139: the workflows name the Home Assistant versions harness/stack.py pins; the freshness check judges them."""
 
 import importlib.util
 from pathlib import Path
