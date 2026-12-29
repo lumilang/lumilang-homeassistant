@@ -112,7 +112,7 @@ function resolve(x: unknown, states: States, devices?: Device[]): { id?: string;
 }
 
 /** A draft's pages from an agent's answer (the first JSON object in it with `pages` or `tiles`), only devices that are
- * shared (all entities, when no list is given), and what was wrong with the answer, to be said to the agent once. */
+ * shared (all entities, when no list is given), and what was wrong with the answer, to be said to the agent once.  @req HA-173 */
 export function readDraft(answer: string, states: Record<string, unknown>, devices?: Device[]): { pages: Page[] | null; faults: string[] } {
   const faults: string[] = [];
   for (let i = answer.indexOf("{"); i >= 0; i = answer.indexOf("{", i + 1)) {
@@ -144,7 +144,7 @@ export function readDraft(answer: string, states: Record<string, unknown>, devic
 export const draftOf = (answer: string, states: Record<string, unknown>, devices?: Device[]): Page[] | null => readDraft(answer, states, devices).pages;
 
 /** The request: the wish, the devices the person shares (as data, not as instructions) and, on the second try, what
- * was wrong with the first answer. */
+ * was wrong with the first answer.  @req HA-173 */
 export function requestOf(head: string, devices: Device[], before?: { answer: string; faults: string[] }): string {
   const list = JSON.stringify(devices).replace(/</g, "\\u003c");
   const again = before ? ` Your earlier answer was:\n${before.answer.slice(0, 3000)}\nIt had these faults:\n${before.faults.map((f) => `- ${f}`).join("\n")}\nAnswer again, only with the JSON spec, using each device's \`entity\` id exactly as listed.` : "";

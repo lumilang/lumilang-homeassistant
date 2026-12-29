@@ -251,7 +251,10 @@ def _nearest(hass: HomeAssistant, wish: str, used: set[str]) -> list[tuple[State
 
 
 def offered(hass: HomeAssistant, wish: str) -> list[dict[str, Any]]:
-    """The devices the person shares with the assistant, as the editor's AI reads them: id, name, room, state, unit."""
+    """The devices the person shares with the assistant, as the editor's AI reads them (id, name, room, state, unit).
+
+    @req HA-173
+    """
     out = []
     for s, room in _nearest(hass, wish, set())[:OFFERED]:
         row: dict[str, Any] = {"entity": s.entity_id, "name": s.name[:80], "state": s.state[:40]}
