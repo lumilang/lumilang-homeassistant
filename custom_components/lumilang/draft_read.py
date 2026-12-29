@@ -142,7 +142,9 @@ def _placed(node: Any, room: tuple[float | None, float | None], drawn: bool, fau
         node = {**node, "at": [_percent(v) for v in at]}
     for key in SIZES:  # "150" is 150 px: as a text it drew nothing, and the page was blank
         if isinstance(size := node.get(key), str) and (px := PIXELS.fullmatch(size)):
-            node = {**node, key: int(px[1])}
+            size = float(px[1] + (px[2] or ""))
+        if isinstance(size, float) and 0 <= size < 9999:  # the panel takes whole px: 6.5 is 7, never a pixel short
+            node = {**node, key: int(size + 0.5)}
     if node.get("type") == "bar" and "bind" in node:  # nothing is set on a bar: it shows a value, and drew empty
         node = {"value": node["bind"], **{k: v for k, v in node.items() if k != "bind"}}
     if "anchor" in node and "type" in node and not drawn:

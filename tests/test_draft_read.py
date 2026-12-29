@@ -12,6 +12,7 @@ from custom_components.lumilang.values import texts_named
 from .test_draft import KEY, LABEL, Ai, allowed, answer, asking, home, tile_of, ws  # noqa: F401
 from .test_draft_page import TAB
 
+R12 = {"border-radius": 12}
 WHOLE = {"title": "Sofa", "root": {"type": "col", "children": [LABEL]}, "inputs": {"level": {"entity": "light.sofa"}}}
 
 
@@ -87,6 +88,9 @@ def test_a_size_written_as_a_text_is_that_many_pixels():
     root = {"type": "col", "gap": "12", "children": [{"type": "row", "height": "150", "width": "80px"}, LABEL]}
     made, _ = draft_read.put_right({"root": root})
     assert made["root"]["gap"] == 12 and made["root"]["children"][0] == {"type": "row", "height": 150, "width": 80}
+    part = {"root": {**root, "gap": "6.5", "padding": 6.5, "children": [{"type": "row", "height": "42.2px"}]}}
+    made = draft_read.put_right(part)[0]["root"]  # whole px, never a touch size a pixel short
+    assert (made["gap"], made["padding"], made["children"][0]["height"]) == (7, 7, 42)
     kept = {"type": "box", "width": "50%", "height": "7mm", "padding": "2mm"}
     assert draft_read.put_right({"root": {**root, "children": [kept]}})[0]["root"]["children"] == [kept]
 
@@ -155,6 +159,102 @@ async def test_a_moment_is_said_as_a_person_says_it(home, freezer):  # noqa: F81
     }  # fmt: skip
     home.config.language = "de"
     assert (said()["end"], said()["day"]) == ("30.12. 09:05", "31.12.")
+
+
+async def test_a_meeting_says_its_day_once_and_not_when_it_is_today(home, freezer):  # noqa: F811
+    from custom_components.lumilang.bindings import async_values, parse_bindings
+
+    await home.config.async_set_time_zone("Europe/Berlin")
+    times = {"start_time": "2026-12-30 13:30:00", "end_time": "2026-12-30 14:30:00"}
+    home.states.async_set("calendar.room", "on", times)
+    kids = [{**LABEL, "text": "{start} - {end}"}, KEY]
+    both = {
+        **answer()["inputs"],
+        "start": {"entity": "calendar.room", "attribute": "start_time"},
+        "end": {"entity": "calendar.room", "attribute": "end_time"},
+    }
+
+    def said(inputs):
+        node = tile_of(draft.build(home, answer(children=kids, inputs=inputs), {*allowed(home), "calendar.room"}))
+        values = async_values(home, parse_bindings(home, node["bindings"]))
+        return values["start"], values["end"]
+
+    freezer.move_to("2026-12-29T10:00:00+00:00")
+    assert said(both) == ("30 Dec 13:30", "14:30")
+    alone = {**both, "start": {"entity": "light.sofa"}}
+    assert said(alone)[1] == "30 Dec 14:30"  # nothing else says the day
+    freezer.move_to("2026-12-30T10:00:00+00:00")
+    assert said(both) == ("13:30", "14:30")
+    home.states.async_set("calendar.room", "on", {**times, "end_time": "2026-12-31 01:00:00"})
+    assert said(both) == ("13:30", "31 Dec 01:00")
+
+
+@pytest.mark.parametrize(
+    ("entity", "state", "attributes", "attribute"),
+    [
+        ("sensor.wash", "00:45:10", {"device_class": "duration"}, None),
+        ("sensor.wash", "00:45:10", {"unit_of_measurement": "h"}, None),
+        ("sensor.wash_time_remaining", "00:45:10", {}, None),
+        ("timer.eggs", "active", {"remaining": "00:45:10"}, "remaining"),
+        ("sensor.wash", "on", {"duration": "00:45:10"}, "duration"),
+    ],
+)
+async def test_how_long_something_takes_is_no_time_of_day(home, entity, state, attributes, attribute):  # noqa: F811
+    from custom_components.lumilang.bindings import async_values, parse_bindings
+
+    home.states.async_set(entity, state, attributes)
+    read = {"entity": entity, **({"attribute": attribute} if attribute else {})}
+    got = draft._input(home, "left", read, {entity})
+    assert async_values(home, parse_bindings(home, {"left": got})) == {"left": "00:45:10"}
+
+
+async def test_a_slider_has_the_colour_the_answer_names(home):  # noqa: F811
+    """All 66 sliders of 50 recorded answers named one, most a hex, and were drawn in the theme's blue."""
+    bind = {"$": "level", "min": 0, "max": 100}
+
+    def looks(**more):
+        slider = {"type": "slider", "id": "s", "bind": bind, "on": {"change": "go"}, **more}
+        given = answer(children=[slider], controls={"go": {"entity": "light.sofa", "do": "set_brightness"}})
+        track = tile_of(draft.build(home, given, allowed(home), glass=TAB))["node"]["children"][0]
+        filling = track["children"][0]
+        grip = filling["children"][0]["style"]["background-color"]
+        return track["style"], filling["style"]["background-color"], grip
+
+    assert looks() == ({"background-color": "accent_tint"} | R12, "accent", "surface-1")
+    assert looks(color="light") == ({"background-color": "light_tint"} | R12, "light", "surface-1")
+    amber = {"background-color": "#ffc465", "background-opacity": 20}
+    assert looks(color="#ffc465") == (amber | R12, "#ffc465", "#000000")
+    dark = looks(color="#4a1d7a", **{"background-color": "#120c08"})
+    assert dark == ({"background-color": "#120c08"} | R12, "#4a1d7a", "#ffffff")
+    picked = "{level > 0 ? '#ffc465' : 'muted'}"
+    assert looks(color=picked)[1] == picked
+    for wrong in ("amber", "{level}", "{level > 0 ? 'amber' : 'muted'}", "#ffc4", 7):
+        assert looks(color=wrong)[1] == "accent"
+
+
+async def test_a_ring_on_a_page_is_the_one_the_answer_draws(home):  # noqa: F811
+    own = {"arc-color": "#ff7a2e", "track-color": "#343b44", "arc-width": 22, "from": 270, "to": 270}
+    ring = {"type": "arc", "width": 212, "height": 212, "value": {"$": "level", "min": 0, "max": 100}, **own}
+    drawn = lambda glass: tile_of(draft.build(home, answer(children=[ring, KEY]), allowed(home), glass=glass))[  # noqa: E731
+        "node"
+    ]["children"][0]
+    page, card = drawn(TAB), drawn(None)
+    assert page["width"] == page["height"] == 212 and page["style"] == {**own, "arc-knob": False}
+    assert card["width"] == 120 and (card["style"]["arc-color"], card["style"]["arc-width"]) == ("#ff7a2e", 10)
+
+
+async def test_a_page_a_pixel_too_tall_is_made_to_fit_without_a_second_request(home, asking):  # noqa: F811
+    room = draft.glass_room(TAB)["h"]
+    rows = lambda high: [{"type": "box", "height": high, "children": []}, LABEL, KEY]  # noqa: E731
+    tall = lambda high: {**answer()["root"], "type": "col", "gap": 10, "padding": 12, "children": rows(high)}  # noqa: E731
+    over = lambda high: draft.overflow(tall(high), TAB)  # noqa: E731
+    high = next(h for h in range(100, room) if over(h) == 1)
+    ai = Ai({**answer(), "root": tall(high)})
+    said = await asking(ai, glass=TAB)
+    assert len(ai.asked) == 1 and "scrolls" not in said[-1]["made"] and not said[-1]["made"]["mended"]
+    ai = Ai(*[{**answer(), "root": tall(high + 40)}] * 2)  # more than its gaps hold: the AI is asked, as before
+    await asking(ai, glass=TAB)
+    assert len(ai.asked) == 2
 
 
 async def test_a_state_is_readable_as_a_word(home):  # noqa: F811

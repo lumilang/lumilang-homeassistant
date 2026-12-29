@@ -6,7 +6,7 @@ in every one."""
 from pathlib import Path
 import re
 
-from custom_components.lumilang import draft, icons
+from custom_components.lumilang import draft
 from custom_components.lumilang.instructions import read_guide, request_of, stamp_of, text_hash, without_stamp
 
 from .test_draft import answer, home, ws  # noqa: F401
@@ -30,10 +30,13 @@ def test_each_text_is_stamped_with_its_surface_and_the_hash_of_what_follows():
     )  # one version, one core
 
 
-def test_the_stamp_is_not_sent_and_the_icon_list_is_filled():
+def test_the_stamp_is_not_sent_and_no_slot_is_left():
     for name in ("draft_page_guide.md", "draft_guide.md"):
-        sent = without_stamp((HERE / name).read_text("utf-8")).replace("{{ICONS}}", " ".join(sorted(icons.MDI_SUBSET)))
-        assert "lumilang-instructions" not in sent and "{{" not in sent and "SYMBOLS" not in sent, name
+        sent = without_stamp((HERE / name).read_text("utf-8"))
+        assert "lumilang-instructions" not in sent and "{{" not in sent and "any Material Design Icons name" in sent, (
+            name
+        )
+        assert "leave a gap one can see, about 2 mm for a finger" in sent, name
     assert "lumilang-instructions" not in read_guide("assist_guide.md")
 
 

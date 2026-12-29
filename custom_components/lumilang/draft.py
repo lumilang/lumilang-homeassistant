@@ -39,7 +39,8 @@ from .designs import DESIGNS, pages_of, renamed
 from .display import Display
 from .instructions import request_of, without_stamp
 from .lumilang import LumiLangError, count_nodes, emit_verbs, state_keys
-from .spec import HEADERS, SPEC_SCHEMA, Grid, SpecError, drawn_size
+from .spec import HEADERS, PICKED, SPEC_SCHEMA, Grid, SpecError, _ink, _shown, drawn_size
+from .theme import TINT_OPACITY
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -81,6 +82,9 @@ RAW_TEXT = re.compile(r"""\{\{|\{%|\bstates\s*\(\s*['"]""")  # a states('x') cal
 LOOK = re.compile(r"color|font|opacity|letter-spacing|(background|border|gradient|shadow|fill|stroke|arc)-[a-z-]+")
 GLYPHS = str.maketrans({"\u2212": "\u2013", "\u2026": "...", "\u202f": " ", "\u00a0": " "})  # what the faces lack
 FILLS = ("accent", "light", "heat", "cool", "water", "shade", "ok", "warn", "danger")
+PAINTS = frozenset({*FILLS, "fg", "muted", "outline", "grass", "surface-1", "surface-2", "surface-3", "bg"})
+PAINTS |= {"on-accent", "accent-container", "on-accent-container"}
+HEX = re.compile(r"#[0-9a-fA-F]{6}")
 # Percentages an entity reports in another scale.
 PERCENT = {
     (
@@ -346,6 +350,22 @@ def spec_overflow(spec: dict[str, Any], glass: dict[str, Any]) -> int:
         return 0
 
 
+def tightened(answer: dict[str, Any], over: int) -> dict[str, Any] | None:
+    """`answer` with the few px it is too tall taken from its column's own gaps and edge, at most a quarter of each: a
+    drawing a pixel too tall is not worth a second request, and not a page that scrolls. None where that is not
+    enough.  @req HA-257"""
+    root = answer.get("root")
+    if not isinstance(root, dict) or root.get("type") != "col":
+        return None
+    gap, pad = (int(_px(root, k)) for k in ("gap", "padding"))
+    between = max(0, len(_shown(root)) - 1)
+    for cut in range(1, max(gap, pad) // 4 + 1):
+        less = {"gap": min(cut, gap // 4), "padding": min(cut, pad // 4)}
+        if less["gap"] * between + less["padding"] * 2 >= over:
+            return {**answer, "root": {**root, **{k: int(root[k]) - v for k, v in less.items() if v}}}
+    return None
+
+
 def fit_fault(over: int, glass: dict[str, Any]) -> str:
     """What the AI is told of a drawing that is too tall, in the form of its other faults."""
     return (
@@ -534,27 +554,63 @@ def _can(state: State, do: str) -> bool:
 
 MOMENT = re.compile(r"\d{4}-\d\d-\d\d([T ]\d\d:\d\d.*)?")
 CLOCK = re.compile(r"\d\d:\d\d:\d\d")
+LASTS = re.compile(r"duration|remaining|elapsed|left|runtime|uptime|countdown|position", re.I)
 WORDS = "state_words"  # the state as Home Assistant says it, in the home's language: "Partly cloudy"
 
 
-def _moment(hass: HomeAssistant, value: str, now: Any, timed: bool = False) -> dict[str, Any] | None:
+def _lasts(state: State, attribute: str | None) -> bool:
+    """Whether a value written hh:mm:ss is how long something takes and not a time of day: its seconds count."""
+    if attribute:
+        return bool(LASTS.search(attribute))
+    if state.domain in ("input_datetime", "time"):
+        return False
+    held = state.attributes
+    return (
+        state.domain == "timer"
+        or held.get("device_class") == "duration"
+        or bool(held.get("unit_of_measurement"))  # a time of day has none
+        or bool(LASTS.search(state.entity_id))
+    )
+
+
+def _start_of(state: State, attribute: str, inputs: Any) -> str | None:
+    """The attribute that holds the start of what ends at `attribute`, where the drawing reads that start too."""
+    start = re.sub("end", "start", attribute, count=1)
+    if start == attribute or start not in state.attributes:
+        return None
+    read = inputs.values() if isinstance(inputs, dict) else ()
+    mine = {"entity": state.entity_id, "attribute": start}
+    return start if any(isinstance(i, dict) and mine.items() <= i.items() for i in read) else None
+
+
+def _moment(
+    hass: HomeAssistant, value: str, now: Any, timed: bool = False, lasts: bool = False, start: str | None = None
+) -> dict[str, Any] | None:
     """The binding of a value that is a moment (`now`), as a person says it: "13:30", with the day before it when it is
-    not today ("30 Dec 13:30"), a whole day without a time; None for any other value.  @req HA-270"""
+    not today ("30 Dec 13:30") nor the day of its `start`, which has said it; a whole day without a time; None for any
+    other value, and for one that `lasts`.  @req HA-270"""
     if CLOCK.fullmatch(str(now)):
+        if lasts:
+            return None
         return {"template": f"{{% set v = {value} | string %}}{{{{ v[:5] if v[2:3] == ':' else '{UNKNOWN}' }}}}"}
     if not timed and not MOMENT.fullmatch(str(now)):
         return None
     day = "t.day ~ ' ' ~ t.strftime('%b')" if hass.config.language.startswith("en") else "t.day ~ '.' ~ t.month ~ '.'"
-    today = "'' if t.date() == now().date() else " + day + " ~ ' '"
+    said = "t.date() == now().date()"
+    begun = ""
+    if start:
+        begun = f"{{% set s = as_datetime({start} | string, none) %}}"
+        said += " or (s is not none and as_local(s).date() == t.date())"
+    today = f"'' if {said} else {day} ~ ' '"
     return {
-        "template": f"{{% set v = {value} | string %}}{{% set t = as_datetime(v, none) %}}"
+        "template": f"{{% set v = {value} | string %}}{{% set t = as_datetime(v, none) %}}{begun}"
         f"{{% if t is none %}}{UNKNOWN}{{% elif v | length < 11 %}}{{{{ {day} }}}}"
         f"{{% else %}}{{% set t = as_local(t) %}}{{{{ ({today}) ~ t.strftime('%H:%M') }}}}{{% endif %}}"
     }
 
 
-def _input(hass: HomeAssistant, name: str, spec: Any, allowed: set[str]) -> dict[str, Any]:
-    """The binding of one input, written here from what the answer names."""
+def _input(hass: HomeAssistant, name: str, spec: Any, allowed: set[str], inputs: Any = None) -> dict[str, Any]:
+    """The binding of one input, written here from what the answer names; `inputs` are all it names."""
     if not isinstance(spec, dict) or not isinstance(spec.get("entity"), str):
         raise Faults([f'inputs.{name}: write {{"entity": …}}'])
     e, attribute = spec["entity"], spec.get("attribute")
@@ -562,7 +618,8 @@ def _input(hass: HomeAssistant, name: str, spec: Any, allowed: set[str]) -> dict
         raise Faults([f"inputs.{name}: there is no entity {str(e)[:80]} in the data"])
     if attribute is None or attribute == "state":
         timed = state.attributes.get("device_class") == "timestamp"
-        return _moment(hass, f"states('{e}')", state.state, timed) or {"entity_id": e, "default": UNKNOWN}
+        moment = _moment(hass, f"states('{e}')", state.state, timed, _lasts(state, None))
+        return moment or {"entity_id": e, "default": UNKNOWN}
     if attribute == WORDS and WORDS not in state.attributes:
         return {"template": f"{{{{ state_translated('{e}') if has_value('{e}') else '{UNKNOWN}' }}}}"}
     if not isinstance(attribute, str):
@@ -574,7 +631,11 @@ def _input(hass: HomeAssistant, name: str, spec: Any, allowed: set[str]) -> dict
     if attribute in ("entity_picture", "access_token"):
         raise Faults([f"inputs.{name}: {attribute} cannot be shown"])
     if not isinstance(now := state.attributes[attribute], (list, tuple)):
-        if moment := _moment(hass, f"state_attr('{e}', '{attribute}')", now):
+        start = _start_of(state, attribute, inputs)
+        begun = f"state_attr('{e}', '{start}')" if start else None
+        if moment := _moment(
+            hass, f"state_attr('{e}', '{attribute}')", now, lasts=_lasts(state, attribute), start=begun
+        ):
             return moment
         return {"entity_id": e, "attribute": attribute, "default": UNKNOWN}
     count, field = spec.get("count", 8), spec.get("field")
@@ -718,15 +779,38 @@ SIDE_PX = 7  # a tile's own edge: what is drawn between devices lines up with th
 GRIP = {"type": "box", "width": 5, "height": 22, "border-radius": 2, "background-color": "surface-1"}
 
 
+def _paint(value: Any) -> str | None:
+    """The colour an answer names for a filling or its track: a token, a hex, or an expression that picks among those;
+    None where it names none the panel paints."""
+    good = lambda c: c in PAINTS or bool(HEX.fullmatch(c))  # noqa: E731
+    if not isinstance(value, str):
+        return None
+    if value.startswith("{"):
+        picked = [c for compared, c in PICKED.findall(value) if not compared]
+        return value if picked and all(map(good, picked)) else None
+    return value if good(value) else None
+
+
 def _slider(node: dict[str, Any], reads: Reads) -> dict[str, Any]:
     """A slider as Home Assistant draws one and the ready cards do: a wide track, filled from the left up to its grip.
     A blind's position (`shut`) is filled as far as the blind covers the window.
 
-    The language's own slider wears the engine's accent colour, which is not the page's."""
+    It wears the colour the answer names for it, a hex too, and the theme's accent only where it names none: the
+    language's own slider wears the engine's accent colour, which is not the page's.  @req HA-270"""
     key, lo, hi, step = _bound(node)
     on = node.get("on") if isinstance(node.get("on"), dict) else {}
     closes = key in reads.shut
-    colour = node["color"] if node.get("color") in FILLS else "accent"
+    colour = _paint(node.get("color")) or "accent"
+    own = colour not in FILLS
+    grip = {**GRIP, "background-color": (own and _ink({"background-color": colour})) or GRIP["background-color"]}
+    # The track is the filling's colour, pale, not a key's grey: beside one it would look like another key.
+    rail: dict[str, Any] = (
+        {"background-color": colour, "background-opacity": TINT_OPACITY}
+        if own
+        else {"background-color": f"{colour}_tint"}
+    )
+    if under := _paint(node.get("background-color")):
+        rail = {"background-color": under}
     share = f"({hi} - {key})" if closes else f"({key} - ({lo}))"
     least = f"{{{key} >= {hi}}}" if closes else f"{{{key} <= {lo}}}"
     track = {k: node[k] for k in ("id", "width", "at", "anchor", "hidden") if k in node}
@@ -737,7 +821,7 @@ def _slider(node: dict[str, Any], reads: Reads) -> dict[str, Any]:
         **track,
         "height": reads.slider,
         "border-radius": CORNER_PX,
-        "background-color": f"{colour}_tint",  # not a key's grey: beside one it would look like another key
+        **rail,
         "drag": {"x": {"set": key, "min": lo, "max": hi, "step": step, **({"direction": "to-left"} if closes else {})}},
         **({"on": {"drag-end": on["change"]}} if isinstance(on.get("change"), str) else {}),
         "children": [
@@ -752,7 +836,7 @@ def _slider(node: dict[str, Any], reads: Reads) -> dict[str, Any]:
                 "background-color": colour,
                 "while": [{"state": least, "background-opacity": 0}],
                 "children": [
-                    {**GRIP, "while": [{"state": least, "background-color": "muted"}]},
+                    {**grip, "while": [{"state": least, "background-color": "muted"}]},
                     {"type": "box"},
                 ],
             }
@@ -802,12 +886,17 @@ def _readable_when_chosen(node: dict[str, Any], out: dict[str, Any]) -> None:
             kid["style"] = {**kid.get("style", {}), "color": f"{{({chosen[0]}) ? 'on-accent' : 'fg'}}"}
 
 
-def _arc(node: dict[str, Any]) -> dict[str, Any]:
-    """A share of a whole as an open ring, its track in the keys' colour: the engine's own look is another."""
+def _arc(node: dict[str, Any], page: bool = False) -> dict[str, Any]:
+    """A share of a whole as an open ring, its track in the keys' colour: the engine's own look is another. It has the
+    colours the answer names; on a page of a panel, where it may be what the screen is about, its size and its course
+    too.  @req HA-270"""
     key, low, high, _step = _bound(node)
-    fill = node.get("color") if node.get("color") in FILLS else "accent"
+    given = {**(node["style"] if isinstance(node.get("style"), dict) else {}), **node}
+    fill = _paint(given.get("arc-color")) or _paint(given.get("color")) or "accent"
+    track = _paint(given.get("track-color")) or "surface-2"
     size = node.get("width")
-    size = size if isinstance(size, int) and 48 <= size <= 200 else 120
+    size = size if isinstance(size, int) and 48 <= size <= (2400 if page else 200) else 120
+    number = lambda k, most, default: v if page and type(v := given.get(k)) is int and 0 <= v <= most else default  # noqa: E731
     return {
         "type": "arc",
         **{k: node[k] for k in ("id", "at", "anchor", "hidden") if k in node},
@@ -815,7 +904,8 @@ def _arc(node: dict[str, Any]) -> dict[str, Any]:
         "height": size,
         "value": {"$": key, "min": low, "max": high},
         "style": {
-            "arc-width": 10, "arc-color": fill, "track-color": "surface-2", "arc-knob": False, "from": 135, "to": 45
+            "arc-width": number("arc-width", size // 2, 10), "arc-color": fill, "track-color": track,
+            "arc-knob": False, "from": number("from", 360, 135), "to": number("to", 360, 45),
         },
     }  # fmt: skip
 
@@ -871,7 +961,7 @@ def _drawn(node: Any, reads: Reads) -> Any:
         name = node["src"][4:]
         node = {**node, "src": f"mdi:{name if name in icons.MDI_SUBSET else icons.MDI_NEAR[name]}"}
     elif node.get("type") == "arc":
-        return _arc(node)
+        return _arc(node, reads.faces)
     if not isinstance(node.get("type"), str):
         return {k: _drawn(v, reads) for k, v in node.items()}
     given = node.get("style") if isinstance(node.get("style"), dict) else {}
@@ -1141,7 +1231,7 @@ def _build(
             raise Faults([f"state.{name}: a number, a short text or a list of them"])
         bindings[name] = {"template": f"{{{{ {json.dumps(value)} }}}}"}
 
-    each("inputs", lambda n, v: bindings.__setitem__(n, _input(hass, n, v, allowed)))
+    each("inputs", lambda n, v: bindings.__setitem__(n, _input(hass, n, v, allowed, answer.get("inputs"))))
     each("controls", lambda n, v: actions.__setitem__(n, [_control(hass, n, c, allowed) for c in _listed(v)[:8]]))
     each("state", remembered)
     root = answer.get("root")
@@ -1613,7 +1703,7 @@ async def async_make(
     name = "draft_page_guide.md" if glass else "draft_guide.md"
     guide = await hass.async_add_executor_job(Path(__file__).with_name(name).read_text, "utf-8")
     guide, start = request_of(guide)
-    guide = without_stamp(guide).replace("{{ICONS}}", " ".join(sorted(icons.MDI_SUBSET)))
+    guide = without_stamp(guide)
     known = agents(hass)
     agent = msg.get("agent") or known["preferred"]
     if agent not in [a["id"] for a in known["agents"]]:
@@ -1665,6 +1755,10 @@ async def async_make(
             spec = build(hass, answer, allowed | set(mine), _held(card), glass=glass)
             rows = await async_rows(hass, spec)
             over = spec_overflow(spec, glass) if glass else 0
+            if first is None and over and not faults and (closer := tightened(answer, over)):
+                fits = build(hass, closer, allowed | set(mine), _held(card), glass=glass)
+                if not spec_overflow(fits, glass):
+                    answer, spec, over = closer, fits, 0
             if first is None and over and not faults:
                 # Valid but taller than the glass: sent back once. It is kept until the second answer is better.
                 first, faults, card = (answer, spec, rows, over), [fit_fault(over, glass)], answer
