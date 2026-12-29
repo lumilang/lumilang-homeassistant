@@ -10,12 +10,10 @@ camera that has none.
 from __future__ import annotations
 
 from collections.abc import Iterator
-import io
 import os
 from typing import Any
 from urllib.request import urlopen
 
-from PIL import Image
 from playwright.sync_api import Page
 import pytest
 
@@ -84,14 +82,13 @@ def test_try_it_opens_the_camera_full_screen_on_a_tap(stack, ha, chrome, cameras
     try:
         page.get_by_role("button", name="Try it").click()
         page.wait_for_timeout(2000)
-        before = keep(page, "camera-try.png")
+        keep(page, "camera-try.png")
         glass = page.locator(".glass").first.bounding_box()  # the tile fills the page: its middle is on the tile
+        before_glass = page.screenshot(clip=glass)
         tap(page, glass["x"] + glass["width"] / 2, glass["y"] + glass["height"] / 2)
         page.wait_for_timeout(2000)
-        after = keep(page, "camera-try-full.png")
-        crop = (glass["x"], glass["y"], glass["x"] + glass["width"], glass["y"] + glass["height"])
-        was, now = (Image.open(io.BytesIO(s)).convert("RGB").crop(crop) for s in (before, after))
-        assert was.tobytes() != now.tobytes()  # the tile became the full-screen sheet: its close key and the name
+        keep(page, "camera-try-full.png")
+        assert page.screenshot(clip=glass) != before_glass  # the tile became the full-screen sheet: its close key
     finally:
         page.context.close()
 
