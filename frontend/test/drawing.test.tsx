@@ -1,4 +1,4 @@
-/* A drawing in the editor (HA-171): a name, sizes it is not cut in, removal, the devices it uses; no entity questions. */
+/* A drawing in the editor (@req HA-171): a name, sizes it is not cut in, removal, the devices it uses; no entity questions. */
 import { cleanup, fireEvent, render, screen } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Compiled, Design } from "../src/api/types";

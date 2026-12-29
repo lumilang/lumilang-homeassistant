@@ -1012,6 +1012,13 @@ requirements:
     projects: [ha]
     text: requirements/HA-160.md
 
+  - id: HA-171
+    title: "A drawing in a design is a tile a person can work with, and is never cut"
+    status: done
+    kind: capability
+    projects: [ha]
+    text: requirements/HA-171.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next

@@ -11,6 +11,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - Glass shows far fainter rings around its glows: a panel that draws fills gets soft, dithered light instead of small images scaled up (HA-159).
 
 ### Fixed
+- In the editor a drawing (an AI card's, `tile: lumilang`) could not be selected or moved, and was cut off beside other
+  tiles. It is now a tile like any other: select, move, name and remove it; it takes the rows and columns it needs,
+  and one taller than the panel's screen is swiped to (HA-171).
 - A dashboard card mirroring a panel wider than the card cut off both sides; it now shows the whole picture, scaled down.
 - A camera alert with a long title or text pushed its buttons off a small panel.
 - A drawn tile (`tile: lumilang`) with more rows than the panel shows was cut off.
