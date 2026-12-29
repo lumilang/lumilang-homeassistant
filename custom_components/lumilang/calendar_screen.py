@@ -344,4 +344,6 @@ async def async_build(
     )
     parsed = copy.deepcopy(document())
     parse_document(parsed)
-    return parsed, {}, state
+    # The pictures were `h_t1` and `h_t2` up to 0.4.7. A panel takes the state before the document, so for one release the old
+    # keys go along: a panel still holding the old design draws its pictures until the new document arrives. Remove with 0.6.
+    return parsed, {}, {**state, "h_t1": state["h_t"][0], "h_t2": state["h_t"][1]}

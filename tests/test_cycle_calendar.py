@@ -72,6 +72,8 @@ async def test_a_calendar_screen_takes_its_slot_and_is_read_again_at_each_one(
     assert panel.screen["document"]["id"] != "hero_calendar"
     await _turn_to(hass, clock, "2026-10-17T12:45:00+00:00")
     assert len(calls) == 2 and (_state(panel)["h_name"], _state(panel)["h_t"][0]) == ("Zahnarzt", 5)
+    # the 0.4.7 keys go along, so a panel still holding the old design draws its pictures until the new document arrives
+    assert (_state(panel)["h_t1"], _state(panel)["h_t2"]) == tuple(_state(panel)["h_t"])
 
 
 async def test_the_day_is_the_local_one_and_a_new_day_is_a_new_state(hass, mqtt_mock, panel_entry, clock, family):
