@@ -12,10 +12,10 @@ jobs cannot move past it.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 import re
 import sys
 import urllib.request
-from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 STABLE = re.compile(r"^(\d{4})\.(\d{1,2})\.(\d+)$")

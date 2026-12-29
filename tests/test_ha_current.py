@@ -22,7 +22,7 @@ def index(*versions):
 
 def test_the_pinned_versions_have_images():
     assert {stack.MINIMUM, stack.PREVIOUS, stack.LATEST} <= set(stack.HA_IMAGES)
-    assert stack.NEWEST == stack.LATEST and stack.NEWEST_IMAGE == stack.HA_IMAGES[stack.LATEST]
+    assert stack.NEWEST == stack.LATEST and stack.HA_IMAGES[stack.LATEST] == stack.NEWEST_IMAGE
 
 
 def test_the_workflows_run_the_pinned_versions():
