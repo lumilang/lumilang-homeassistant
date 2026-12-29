@@ -51,9 +51,9 @@
     "by": "legacy"
   },
   "open_panels": {
-    "sha": "29c07afa26ae",
+    "sha": "bed5c4bd596f",
     "review": "machine",
-    "by": "legacy"
+    "by": "claude"
   },
   "mirror_not_added": {
     "sha": "87d0c77be02c",
@@ -155,10 +155,9 @@
     "date": "2026-10-11"
   },
   "open_displays": {
-    "sha": "073c120f186b",
+    "sha": "2eb9444edaba",
     "review": "machine",
-    "by": "claude",
-    "date": "2026-10-11"
+    "by": "claude"
   },
   "exit_panel": {
     "sha": "2c37375f742b",
@@ -179,10 +178,9 @@
     "date": "2026-10-11"
   },
   "intro_lead": {
-    "sha": "ea5b3f0b33e6",
+    "sha": "1f4b29a92214",
     "review": "machine",
-    "by": "claude",
-    "date": "2026-10-11"
+    "by": "claude"
   },
   "intro_1": {
     "sha": "e90ee968126d",
@@ -191,10 +189,9 @@
     "date": "2026-10-11"
   },
   "intro_2": {
-    "sha": "35f6ed69a6aa",
+    "sha": "f27b62b5e948",
     "review": "machine",
-    "by": "claude",
-    "date": "2026-10-11"
+    "by": "claude"
   },
   "intro_3": {
     "sha": "04f468ba809c",

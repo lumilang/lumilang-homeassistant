@@ -12,15 +12,15 @@ export const versionOf = (p: { label?: string; seq?: number }) => p.label || `v$
 
 /** A version's document on `board`'s glass, drawn once in view; `state`: the values it shows (none: its own). A design
  * the integration would not give says why here, so an unreadable or withdrawn one is never a blank panel. */
-export function StorePreview({ entry, version, board, snaps, state, px }: { entry: Pick<StoreEntry, "title">; version: string; board: Board; snaps: Snapshots | null; state?: Record<string, unknown>; px?: number }) {
+export function StorePreview({ entry, version, board, snaps, state, px }: { entry: Pick<StoreEntry, "title">; version: string; board: Board; snaps?: Snapshots | null; state?: Record<string, unknown>; px?: number }) {
   const { t, api } = useApp();
   const ref = useRef<HTMLDivElement>(null);
   const visible = useInView(ref);
-  const key = state ? `${version}:${JSON.stringify(state)}` : version;
-  const drawn = useShot(snaps, key, async () => {
+  const key = `${board.id}:${state ? `${version}:${JSON.stringify(state)}` : version}`;
+  const drawn = useShot(snaps ?? null, key, async () => {
     const document = await api.storeDocument!(version);
     return { screen: { document, state: state ?? {}, page: 0 }, crop: "glass" };
-  }, visible);
+  }, visible, snaps === undefined ? { api, board } : undefined);
   return (
     <>
       <div class="gl" ref={ref}><GlassShot board={board} px={px ?? thumbScale(board)} drawn={drawn} label={entry.title} /></div>
@@ -49,13 +49,14 @@ export function portChips(item: Pick<StoreItem, "ports">): string[] {
   return [...n].map(([d, c]) => (c > 1 ? `${c} × ${d}` : d));
 }
 
-export function StoreCard({ item, board, panelBoards, snaps, onOpen, onUpdate }: { item: StoreItem; board: Board; panelBoards: Board[]; snaps: Snapshots | null; onOpen: () => void; onUpdate: () => void }) {
+export function StoreCard({ item, board, panelBoards, onOpen, onUpdate }: { item: StoreItem; board: Board; panelBoards: Board[]; onOpen: () => void; onUpdate: () => void }) {
   const { t } = useApp();
   const ok = fits(item, panelBoards);
   return (
     <div class="bcard store-card" role="group" aria-label={item.title} data-store={item.id}>
       <button type="button" class="plainbtn" onClick={onOpen} aria-label={t("store.open_item", { title: item.title })}>
-        <StorePreview entry={item} version={item.version} board={board} snaps={snaps} />
+        {/* Another board is another drawing: the last one is not shown in its bezel. */}
+        <StorePreview key={board.id} entry={item} version={item.version} board={board} />
       </button>
       <h4>{item.title}</h4>
       <span class="spec">{item.summary}</span>

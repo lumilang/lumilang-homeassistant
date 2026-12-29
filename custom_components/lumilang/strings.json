@@ -109,8 +109,8 @@
       "held_by_predecessor": "This panel is set up in an earlier integration that LumiLang replaces. Delete it there first, so only one integration drives it.",
       "moved": "This panel already has an entry. It now answers under its own id, and its entry, device and entities moved with it.",
       "awaiting_claim": "This panel was installed from an install link; it adds itself once it has proved that.",
-      "no_panels": "No panel is waiting to be added. Power the panel on, connect it to your Wi-Fi and wait until it shows six digits, or install a new one under Displays → Install a panel.",
-      "already_linked": "An account is already linked. Unlink it on the Displays page first.",
+      "no_panels": "No panel is waiting to be added. Power the panel on, connect it to your Wi-Fi and wait until it shows six digits, or install a new one under Designs → Install a panel.",
+      "already_linked": "An account is already linked. Unlink it on the Designs page first.",
       "link_denied": "The link was denied, so no account is linked. Start again for a new code.",
       "link_expired": "The code expired before it was approved. Start again for a new one.",
       "wrong_account": "That is a different account. Approve the code with the account that was linked, or unlink it first.",
@@ -133,7 +133,7 @@
     "step": {
       "init": {
         "title": "Panel",
-        "description": "Brightness, rotation, name and room are on [this panel's device page]({device}). Its model, its look and what it shows are [on its page in Displays]({panel}). What every panel shares is in [Displays → Settings]({settings}).",
+        "description": "Brightness, rotation, name and room are on [this panel's device page]({device}). Its model, its look and what it shows are [on its page in Designs]({panel}). What every panel shares is in [Designs → Settings]({settings}).",
         "menu_options": {
           "screen": "Screen"
         }
@@ -374,7 +374,7 @@
         "name": "Rotation method",
         "state": {
           "auto": "Automatic",
-          "controller": "Display controller",
+          "controller": "Screen controller",
           "cpu": "Processor",
           "ppa": "Hardware rotator"
         }
@@ -630,7 +630,7 @@
       "message": "No account is linked."
     },
     "panel_not_added": {
-      "message": "{panel_id} is not added. Add it under Displays → Panels."
+      "message": "{panel_id} is not added. Add it under Designs → Panels."
     },
     "panel_not_loaded": {
       "message": "{panel_id} is not set up: {reason}"
@@ -801,7 +801,7 @@
       "message": "“{name}” no longer keeps version {rev}: only its last 50 saves are kept."
     },
     "copy_layout_self": {
-      "message": "A display cannot copy the layout from itself: pick another display."
+      "message": "A design cannot copy the layout from itself: pick another design."
     },
     "panel_offline": {
       "message": "{panel} is offline, so it cannot be reached. Check its power and Wi-Fi, then try again."
@@ -873,7 +873,7 @@
       "message": "Home Assistant has no address a panel can reach, so an install link cannot be made. Settings → Repairs says why."
     },
     "install_needs_websocket": {
-      "message": "This app cannot connect to Home Assistant yet: it speaks plain MQTT, and panels sign in over a WebSocket. Update the app, or install a board from Displays → Install a panel."
+      "message": "This app cannot connect to Home Assistant yet: it speaks plain MQTT, and panels sign in over a WebSocket. Update the app, or install a board from Designs → Install a panel."
     },
     "pairing_code_wrong": {
       "message": "The code did not match. Check the panel and type the code it shows now: after three wrong ones it shows a new one."
@@ -959,7 +959,7 @@
     },
     "screen_refused": {
       "title": "{panel} refused its screen",
-      "description": "**Why:** {panel} refused its {what} and keeps showing its previous screen; it gave the reason `{why}`.\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This repair closes itself when the panel reports a screen built."
+      "description": "**Why:** {panel} refused its {what} and keeps showing its previous screen; it gave the reason `{why}`.\n\n**Fix:** choose a smaller or simpler screen under [Designs → Panels](/lumilang/panels) → *Change design*. This repair closes itself when the panel reports a screen built."
     },
     "ws_unavailable": {
       "title": "The WebSocket link is unavailable",
@@ -975,7 +975,7 @@
     },
     "buttons_stopped": {
       "title": "Some buttons on {panel} no longer do anything",
-      "description": "**Why:** the device behind {buttons} on the screen {file} changed or is gone since you allowed these buttons, so they run nothing.\n\n**Fix:** open the screen in Displays, press Connect and allow the buttons again. This repair closes itself then."
+      "description": "**Why:** the device behind {buttons} on the screen {file} changed or is gone since you allowed these buttons, so they run nothing.\n\n**Fix:** open the screen in Designs, press Connect and allow the buttons again. This repair closes itself then."
     },
     "copy_stopped": {
       "title": "Buttons on {panel} no longer do anything",
@@ -991,15 +991,15 @@
     },
     "panels_waiting": {
       "title": "Panels waiting to be added: {count}",
-      "description": "**Why:** they announced themselves on the broker, but Home Assistant does not run them until they are added.\n\n**Fix:** add or forget them under [Displays → Panels](/lumilang/panels)."
+      "description": "**Why:** they announced themselves on the broker, but Home Assistant does not run them until they are added.\n\n**Fix:** add or forget them under [Designs → Panels](/lumilang/panels)."
     },
     "panel_away": {
       "title": "{panel} has not been heard from since {since}",
-      "description": "**Why:** Home Assistant has not heard from {panel} for over an hour, so its screen is not kept up to date.\n\n**Fix:** check its power, its Wi-Fi and its broker ([Displays → Panels](/lumilang/panels) → *Diagnostics*). Retired it? Delete its device. This repair goes away when the panel is back."
+      "description": "**Why:** Home Assistant has not heard from {panel} for over an hour, so its screen is not kept up to date.\n\n**Fix:** check its power, its Wi-Fi and its broker ([Designs → Panels](/lumilang/panels) → *Diagnostics*). Retired it? Delete its device. This repair goes away when the panel is back."
     },
     "panel_away_never": {
       "title": "{panel} has not been heard from since Home Assistant started",
-      "description": "**Why:** Home Assistant has not heard from {panel} for over an hour, so its screen is not kept up to date.\n\n**Fix:** check its power, its Wi-Fi and its broker ([Displays → Panels](/lumilang/panels) → *Diagnostics*). Retired it? Delete its device. This repair goes away when the panel is back."
+      "description": "**Why:** Home Assistant has not heard from {panel} for over an hour, so its screen is not kept up to date.\n\n**Fix:** check its power, its Wi-Fi and its broker ([Designs → Panels](/lumilang/panels) → *Diagnostics*). Retired it? Delete its device. This repair goes away when the panel is back."
     },
     "bindings_broken": {
       "title": "Tiles to fix on {design}: {n}",
@@ -1051,11 +1051,11 @@
     },
     "screen_refused_limit": {
       "title": "{panel} refused a screen too large for it",
-      "description": "**Why:** the screen is larger or nests deeper than {panel} accepts, so it keeps its previous screen.\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This repair closes itself when the panel reports a screen built."
+      "description": "**Why:** the screen is larger or nests deeper than {panel} accepts, so it keeps its previous screen.\n\n**Fix:** choose a smaller or simpler screen under [Designs → Panels](/lumilang/panels) → *Change design*. This repair closes itself when the panel reports a screen built."
     },
     "screen_refused_memory": {
       "title": "{panel} has too little memory free for its screen",
-      "description": "**Why:** the screen needs more memory than {panel} has free, so it keeps its previous screen.\n\n**Fix:** choose a smaller or simpler screen under [Displays → Panels](/lumilang/panels) → *Change design*. This repair closes itself when the panel reports a screen built."
+      "description": "**Why:** the screen needs more memory than {panel} has free, so it keeps its previous screen.\n\n**Fix:** choose a smaller or simpler screen under [Designs → Panels](/lumilang/panels) → *Change design*. This repair closes itself when the panel reports a screen built."
     },
     "screen_refused_unreadable": {
       "title": "{panel} could not read its screen",
@@ -1083,7 +1083,7 @@
     },
     "local_broker_old_port": {
       "title": "These panels still use the old port: {panels}",
-      "description": "**Why:** LumiLang's broker used to listen on port {port} of its own. It stays open for the panels that were on it and for nothing else, and closes for good once the last one signs in over Home Assistant's own address. A panel that found Home Assistant on the network moves by itself; these were given the old address by an install link and keep it until their firmware can be told a new one: {panels}\n\n**Fix:** nothing is needed. To move a panel now, open Displays → Install a panel and install it again."
+      "description": "**Why:** LumiLang's broker used to listen on port {port} of its own. It stays open for the panels that were on it and for nothing else, and closes for good once the last one signs in over Home Assistant's own address. A panel that found Home Assistant on the network moves by itself; these were given the old address by an install link and keep it until their firmware can be told a new one: {panels}\n\n**Fix:** nothing is needed. To move a panel now, open Designs → Install a panel and install it again."
     },
     "no_panel_address": {
       "title": "Panels have no address to reach Home Assistant at",
@@ -1106,8 +1106,8 @@
   "config_panel": {
     "panel": {
       "empty": "Nothing to show yet",
-      "no_room": "Pick a room for this panel on its device page in Home Assistant, or a design under Displays.",
-      "empty_room": "{area} has no devices yet. Add some to the room in Home Assistant, or pick a design for this panel under Displays.",
+      "no_room": "Pick a room for this panel on its device page in Home Assistant, or a design under Designs.",
+      "empty_room": "{area} has no devices yet. Add some to the room in Home Assistant, or pick a design for this panel under Designs.",
       "position": "Position",
       "tilt": "Tilt",
       "unlock_ask": "Unlock {name}?",
@@ -1185,7 +1185,7 @@
       "pick_entry_sized": "{name}, {n}\" (id ending {id})",
       "card_hidden": "Not visible to you",
       "not_connected_head": "Not connected",
-      "not_connected": "Connect this button in Home Assistant: Displays, then Connect.",
+      "not_connected": "Connect this button in Home Assistant: Designs, then Connect.",
       "ask_head": "Please confirm",
       "ask_cancel": "Cancel",
       "ask_close": "OK",

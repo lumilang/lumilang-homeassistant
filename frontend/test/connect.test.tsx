@@ -87,7 +87,8 @@ describe("Connect your own AI", () => {
     mount();
     const address = await screen.findByLabelText("MCP server address");
     const after = (el: Element) => address.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING;
-    expect(after(screen.getByText(/Your own assistant changes your screens over MCP/))).toBeTruthy();
+    // How to connect and what the assistant can then do are said in the open (HA-167).
+    for (const words of ["How to connect", "What it can then do", /add a custom connector with the address/, "Nothing is saved until you say so."]) expect(after(screen.getByText(words))).toBeTruthy();
     expect(after(screen.getByText("Sign in and connect"))).toBeTruthy();
     expect(after(document.querySelector(".cai-emu")!)).toBeTruthy();
     expect(screen.getAllByLabelText("MCP server address").length).toBe(1);
