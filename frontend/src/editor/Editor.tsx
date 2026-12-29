@@ -991,7 +991,6 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const panelNames = panels.filter((p) => design.panels.includes(p.panel_id)).map((p) => p.name);
   // Handing the design to the person's own AI: the card is under the glass; the menu and the Ask AI sheet lead to it.
   const showOwnAi = () => {
-    if (mode !== "edit") setModeState("edit");
     if (narrow) setMtab("screen");
     setTimeout(() => {
       const card = handoff.current;
@@ -1135,7 +1134,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
               <button class="btn out" onClick={() => setMtab("tile")}><Icon name="pencil" />{t("editor.edit_tile", { name: nameOf(selTile) })}</button>
             </div>
           )}
-          {mode === "edit" && api.linkStatus && (
+          {api.linkStatus && (
+            // In both modes: the glass must not move when Try it is pressed. Its room is capped so the glass keeps most of the column.
             <div class="handoff-slot" ref={handoff}>
               <AiHandoff design={{ id: design.id, name: design.name, rev: design.rev ?? null }} panels={panelNames} onVersions={() => setAssist(true)} />
             </div>

@@ -609,6 +609,7 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .cai-clients p { margin: 0; line-height: 1.5; }
 .cai-prompt { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--df-radius); background: var(--df-hover); border-left: 3px solid var(--primary-color); }
 .cai-prompt q { flex: 1 1 260px; font-style: italic; line-height: 1.45; }
+.handoff-slot { flex: none; max-height: 45vh; overflow: auto; padding: 0 16px; }
 .handoff { padding: 12px 14px; display: grid; gap: 8px; margin: 10px 0; }
 .handoff p { margin: 0; line-height: 1.45; }
 .handoff-head { display: flex; align-items: center; gap: 8px; }
