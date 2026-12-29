@@ -1089,6 +1089,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             design={design}
             board={board}
             laid={laid}
+            titled={titled}
             pages={compiled?.pages ?? 1}
             page={page}
             firstIndex={firstIndex}

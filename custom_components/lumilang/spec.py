@@ -151,7 +151,8 @@ PAD, GAP, ROW_H = 2.0, 2.0, 12.0
 HEADERS = ("status", "title", "none")
 BAND_INSET = 0.75  # mm
 HEAD_FONTS = (("title", 22), ("body", 17))  # role, px
-TITLE_AIRS = (2 * 2.0, 2.0)  # mm: the room a page title is given around its line (half above, half below), the most first
+# mm: the room a page title is given around its line (half above, half below), the most first
+TITLE_AIRS = (2 * 2.0, 2.0)
 SCROLL_LANE = 2.5  # mm: a horizontal scroller's bar and its clearance (display-fleet lumilang_layout.inc apply_scroll)
 TILE_PAD = 1.5  # mm: the `tile` class's padding
 EDGE_ZONE = 4.0  # mm: a touch glass's edge swipe-in zone (TOUCH.md, UI-57); no slider starts inside it
@@ -1562,7 +1563,8 @@ def compile_spec(
             tiles_, costs = _grouped(tiles_, costs, lay, grid.columns)
         built.append((titles[pi], tiles_, costs, kind))
 
-    if header == "title" and not titled and any(titles):  # a page was given a title (HA-211): its air in the grid (HA-212)
+    # A page was given a title (HA-211): the screen is compiled again, with its air in the grid (HA-212).
+    if header == "title" and not titled and any(titles):
         return compile_spec(spec, display, ctx, theme, page, colours, design_page, style, mode, titled=True)
 
     def paginate(room: float, budget: int) -> tuple[list[tuple[str | None, list[Tile], str]], dict[int, int]]:

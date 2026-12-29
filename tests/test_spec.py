@@ -389,9 +389,9 @@ def test_the_header_is_the_time_the_title_or_nothing_and_takes_no_row(header):
     screen = compile_spec(spec, SIZES["480x320"], CTX)
     doc = screen["document"]
     head = _part(doc, "head")
-    grid = Grid.for_display(SIZES["480x320"], header, titled=header == "title")  # a title has air around it (HA-212)
+    grid = Grid.for_display(SIZES["480x320"], header, titled=header == "title")  # HA-212: air
     assert grid.rows == 3 and screen["pages"] == 2 and _part(doc, "dots")["children"]
-    # The time in `title`, the largest role that leaves the three rows; a title in `body`, which leaves room for its air.
+    # The time in `title`, the largest role that leaves the three rows; a title in `body`, with room for its air.
     assert head["height"] == spec_mod._mm(grid.top_mm)
     assert grid.head == {"none": "caption", "title": "body"}.get(header, "title")
     if header in ("status", None):
