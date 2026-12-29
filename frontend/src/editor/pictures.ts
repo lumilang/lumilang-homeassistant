@@ -24,10 +24,14 @@ export function pictureFaults(list: PictureState[]): PictureState[] {
   return list.filter((p) => p.state === "failed");
 }
 
+// The camera feed's own words (camera_feed.py Slot.error), in the person's.
+const REASONS: Record<string, string> = { "source timed out": "timed_out", "source unreachable": "unreachable", "not an image": "not_image", "too large": "too_large", "too many pixels": "too_many", truncated: "truncated" };
+const reasonWords = (reason: string, t: T) => (REASONS[reason] ? t(`picture.reason.${REASONS[reason]}` as Key) : reason);
+
 const CODES = ["source", "refused", "ended", "unreachable", "insecure", "format", "address", "many", "panel"];
 
 /** A failed picture in words: its code's text, with the reason the source gave where the text asks for it. */
 export function pictureWords(f: PictureState, t: T): string {
   const code = CODES.includes(f.code ?? "") ? f.code : "source";
-  return t(`picture.fault.${code}` as Key, { reason: f.reason ?? "" });
+  return t(`picture.fault.${code}` as Key, { reason: reasonWords(f.reason ?? "", t) });
 }

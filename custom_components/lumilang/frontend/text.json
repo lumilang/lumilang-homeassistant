@@ -185,7 +185,13 @@
     "note_picture_format": "No picture: the link did not serve a picture.",
     "note_picture_address": "No picture: the link is not one this page fetches.",
     "note_picture_many": "No picture: too many pictures on the glass at once.",
-    "note_picture_panel": "No picture: the renderer could not hold it."
+    "note_picture_panel": "No picture: the renderer could not hold it.",
+    "note_picture_reason_timed_out": "the camera took too long",
+    "note_picture_reason_unreachable": "the camera could not be reached",
+    "note_picture_reason_not_image": "it sent no picture Home Assistant reads",
+    "note_picture_reason_too_large": "its picture is too large",
+    "note_picture_reason_too_many": "its picture has too many pixels",
+    "note_picture_reason_truncated": "its picture was cut off"
   },
   "de": {
     "waiting": "Warte, bis Home Assistant diesem Panel seinen Bildschirm schickt …",
@@ -373,6 +379,12 @@
     "note_picture_format": "Kein Bild: Der Link lieferte kein Bild.",
     "note_picture_address": "Kein Bild: Diesen Link lädt diese Seite nicht.",
     "note_picture_many": "Kein Bild: Zu viele Bilder auf einmal auf dem Glas.",
-    "note_picture_panel": "Kein Bild: Der Renderer konnte es nicht halten."
+    "note_picture_panel": "Kein Bild: Der Renderer konnte es nicht halten.",
+    "note_picture_reason_timed_out": "die Kamera brauchte zu lange",
+    "note_picture_reason_unreachable": "die Kamera ist nicht erreichbar",
+    "note_picture_reason_not_image": "sie schickte kein Bild, das Home Assistant liest",
+    "note_picture_reason_too_large": "ihr Bild ist zu groß",
+    "note_picture_reason_too_many": "ihr Bild hat zu viele Pixel",
+    "note_picture_reason_truncated": "ihr Bild war abgeschnitten"
   }
 }

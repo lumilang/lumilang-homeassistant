@@ -615,6 +615,12 @@ class Screen extends HTMLElement {
     }
 
     /* A live view's state: why there is no glass yet, and notes over the glass once there is. */
+    /* The camera feed's own words (camera_feed.py), in the person's. */
+    _reason(text) {
+        const key = { "source timed out": "timed_out", "source unreachable": "unreachable", "not an image": "not_image", "too large": "too_large", "too many pixels": "too_many", truncated: "truncated" }[text];
+        return key ? this._str(`note_picture_reason_${key}`) : text;
+    }
+
     _showStatus(gen) {
         if (gen !== this._gen) return;
         const s = this._status || {}, id = this.panelId, retry = { key: "retry", run: () => this._start() };
@@ -624,7 +630,7 @@ class Screen extends HTMLElement {
         if (s.app && s.app !== "lumilang-remote") notes.push(this._str("note_other_app", { app: s.app }));
         if (s.theme === null && s.screen) notes.push(this._str("note_theme_unknown"));
         if (this._info?.board_fw) notes.push(this._str("note_other_fw", { fw: this._info.fw, board: this._info.board_fw }));
-        const pictures = this._canvas.hidden ? [] : (this._pictureFaults || []).map((f) => this._str(`note_picture_${f.code in PICTURE_CODES ? f.code : "source"}`, { reason: f.reason || "" }));   // a picture that did not load says why (HA-170)
+        const pictures = this._canvas.hidden ? [] : (this._pictureFaults || []).map((f) => this._str(`note_picture_${f.code in PICTURE_CODES ? f.code : "source"}`, { reason: this._reason(f.reason || "") }));   // a picture that did not load says why (HA-170)
         notes.push(...pictures);
         if (this.view === "live") {
             // Notes sit in alerts under the glass; which renderer drew it is behind the info button.
