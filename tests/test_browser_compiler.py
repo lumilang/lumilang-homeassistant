@@ -43,13 +43,9 @@ async def test_template_values_as_ha_renders_them(hass) -> None:
         hass.states.async_set(s["entity_id"], s["state"], s["attributes"])
     ctx = _context(fx, None)
     out: dict[str, dict[str, object]] = {}
-    for board, design in (
-        ("dlc35010r", "every_kind"),
-        ("esp32_8048s070c", "every_kind"),
-        ("dlc35010r", "camera_tiles"),
-    ):
+    for board in ("dlc35010r", "esp32_8048s070c"):
         display = displays.BOARDS[board]
-        full = specs.SPEC_SCHEMA(spec_of(fx["designs"][design]))
+        full = specs.SPEC_SCHEMA(spec_of(fx["designs"]["every_kind"]))
         page, pages, got = 0, 1, {}
         while page < pages:
             screen = specs.compile_spec(full, display, ctx, None, page)
@@ -60,7 +56,7 @@ async def test_template_values_as_ha_renders_them(hass) -> None:
             }
             got |= async_values(hass, parse_bindings(hass, templated))
             pages, page = screen["pages"], page + 1
-        out[board if design == "every_kind" else f"{design}:{board}"] = dict(sorted(got.items()))
+        out[board] = dict(sorted(got.items()))
     text = json.dumps(out, ensure_ascii=False, indent=1) + "\n"
     if os.environ.get("UPDATE_VALUES"):
         VALUES.write_text(text, "utf-8")

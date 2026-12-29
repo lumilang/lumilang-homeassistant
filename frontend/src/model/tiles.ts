@@ -13,7 +13,7 @@ const BUTTON = ["scene", "script", "button", "input_button"];
 const OWN: Record<string, string> = {
   light: "light", climate: "climate", weather: "weather", media_player: "media", select: "select", input_select: "select",
   number: "number", input_number: "number", cover: "cover", fan: "fan", vacuum: "vacuum", timer: "timer",
-  alarm_control_panel: "alarm", lock: "lock", camera: "camera",
+  alarm_control_panel: "alarm", lock: "lock",
 };
 const SENSORS = ["sensor", "binary_sensor", "person", "device_tracker", "camera", "weather"];
 
@@ -28,7 +28,6 @@ export function defaultSize(kind: string, st?: HassEntityState): Size {
   if (kind === "cover") return (["1x1", "2x1", "2x2"] as Size[])[["current_position", "current_tilt_position"].filter((k) => a[k] != null).length];
   if (kind === "fan" && "percentage" in a) return "2x1";
   if (kind === "sensor" && st && D.tiles.CARD_DOMAINS.includes(domainOf(st.entity_id))) return "2x2";
-  if (kind === "camera") return "2x2";
   return ["climate", "media", "weather", "number", "vacuum", "timer"].includes(kind) ? "2x1" : "1x1";
 }
 

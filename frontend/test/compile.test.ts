@@ -29,10 +29,9 @@ describe("the browser compiler", () => {
 
   for (const id of Object.keys(want)) {
     it(`reads every template as HA renders it, on ${id}`, () => {
-      const [design, boardId] = id.includes(":") ? id.split(":") : ["every_kind", id]; // "camera_tiles:dlc35010r": another design
-      const b = D.boards[boardId];
+      const b = D.boards[id];
       const d = { ...b, caps: new Set<string>() };
-      const spec = specOf(fx.designs[design]);
+      const spec = specOf(fx.designs.every_kind);
       const got: Record<string, unknown> = {};
       for (let page = 0, pages = 1; page < pages; page++) {
         const s = compileSpec(spec, d, contextOf(info, states), null, page);

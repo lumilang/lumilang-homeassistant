@@ -1075,14 +1075,6 @@ requirements:
     depends_on: [HA-98, HA-118]
     text: requirements/HA-168.md
 
-  - id: HA-170
-    title: "A camera tile asks for the camera's picture on the panel, refreshes it while shown, opens it full screen and says why when it has none"
-    status: next
-    kind: capability
-    projects: [ha]
-    depends_on: [PLG-95, PLG-98, HA-5, HA-82, HA-166]
-    text: requirements/HA-170.md
-
   - id: HA-171
     title: "A drawing in a design is a tile a person can work with, and is never cut"
     status: done

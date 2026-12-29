@@ -15,7 +15,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ### Fixed
 - An AI-drawn dashboard card now works on every Home Assistant the integration runs on: before 2026.9.0, AI Task takes no `context` and every card draw ended in "did not turn out well". The call passes it only where the installed function takes it.
 - When the AI's provider refuses, is over its limits or cannot be reached, the card editor says one plain sentence with a next step, in German or English, instead of the provider's own error text; that text goes to the log, without any key or token.
-- A camera tile showed only its icon, its name and "idle" on a panel. It now asks for the camera's picture: a new one every 5 s while the screen is shown, a tap opens it full screen, and with no picture it says why (camera offline or not found). The editor lists a fifth camera on a page, which a panel cannot load. The editor's canvas and Try it still show a box with the camera's name: their renderer does not fetch pictures yet (HA-170).
 
 ## 0.4.6 — 2026-12-29
 

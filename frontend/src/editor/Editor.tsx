@@ -95,7 +95,6 @@ const FINDING: Record<string, Key> = {
   // HA-11: a binding HA checked and found broken, in words.
   binding_mismatch: "finding.binding_mismatch", binding_missing: "finding.binding_missing",
   binding_unavailable: "finding.binding_unavailable", binding_override: "finding.binding_override",
-  camera_limit: "finding.camera_limit", // HA-170
   drawing_scroll: "finding.drawing_scroll", drawing_cut: "finding.drawing_cut",
 };
 
