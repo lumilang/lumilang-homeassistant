@@ -49,7 +49,19 @@ const hass: any = {
   locale: { language: q.get("lang") ?? "en" },
   themes: { themes: {}, default_theme: "default", default_dark_theme: null, darkMode: !q.has("light") },
   connection: { subscribeMessage: async () => async () => {} },
-  callWS: async () => { throw { code: "unknown_command", message: "Unknown command." }; },
+  // ?ai=ok|slow|error|none: the AI's line (perf/aifit.mjs): an assistant that answers with a draft, never answers, fails with a long message, or none set up.
+  callWS: async (m: any) => {
+    const ai = q.get("ai");
+    if (ai && m.type === "conversation/agent/list") return { agents: ai === "none" ? [] : [{ id: "conversation.claude", name: "Claude" }] };
+    if (ai && m.type === "lumilang/draft/devices") return { devices: Object.entries(states).map(([entity, s]: [string, any]) => ({ entity, name: s.attributes.friendly_name ?? entity })) };
+    if (ai && m.type === "conversation/process") {
+      if (ai === "slow") return new Promise(() => {});
+      if (ai === "error") throw { code: "home_assistant_error", message: "The assistant could not be reached just now, the service answered with a long explanation that goes on and on so that the line has to hold it." };
+      const id = Object.keys(states).find((k) => k.startsWith("switch.") || k.startsWith("fan.")) ?? Object.keys(states)[3];
+      return { response: { speech: { plain: { speech: JSON.stringify({ tiles: [id] }) } } } };
+    }
+    throw { code: "unknown_command", message: "Unknown command." };
+  },
   callService: async () => {},
 };
 // Loaded only for ?lib=1, so the other perf runs load what they always did.
@@ -94,6 +106,7 @@ void base.subscribeThemes((themes) => { info.themes = { ...info.themes, custom: 
 const api: Api = {
   ...base,
   kind: "ws",
+  linkStatus: async () => ({}) as never,
   createDesign: created,
   compile: async (d, board, opts = {}) => {
     const b = (await base.listBoards()).find((x) => x.id === (board ?? d.board))!;

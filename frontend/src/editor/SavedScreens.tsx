@@ -9,7 +9,7 @@ import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 
 /** What the integration says went wrong, and what the person reads for it. */
-const FAILED = { ai_none: "change.failed.ai_none", ai_slow: "change.failed.ai_slow", ai_failed: "change.failed.ai_failed", ai_poor: "change.failed.ai_poor", ai_cannot: "change.failed.ai_cannot", ai_edited: "change.failed.ai_edited", ai_gone: "change.failed.ai_gone", ai_unsafe: "change.failed.ai_unsafe" } as const;
+const FAILED = { ai_none: "change.failed.ai_none", ai_slow: "change.failed.ai_slow", ai_failed: "change.failed.ai_failed", ai_cut_off: "change.failed.ai_cut_off", ai_poor: "change.failed.ai_poor", ai_cannot: "change.failed.ai_cannot", ai_edited: "change.failed.ai_edited", ai_gone: "change.failed.ai_gone", ai_unsafe: "change.failed.ai_unsafe" } as const;
 const STEPS = { drawing: "change.step.drawing", correcting: "change.step.correcting", checking: "change.step.checking" } as const;
 
 interface Agents { agents: { id: string; name: string }[]; preferred: string }
@@ -93,7 +93,7 @@ export function ChangeWithAi({ draft, board, onDraft, onNew, onClose }: { draft:
   const busy = step !== null;
   return (
     <Dialog title={t("change.title")} onClose={() => { stop(); onClose(); }} footer={<>
-      <button class="btn text" onClick={() => { stop(); onClose(); }}>{t("ai.later")}</button>
+      <button class="btn text" onClick={() => { stop(); onClose(); }}>{t(busy ? "ai.cancel" : "ai.later")}</button>
       {gone
         ? <button class="btn" onClick={onNew}><Icon name="creation" />{t("change.new")}</button>
         : <button class="btn" disabled={busy || none || wish.trim().length < 2 || !agent} onClick={ask}>{busy ? t("change.working") : t("change.ask")}</button>}

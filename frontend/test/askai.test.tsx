@@ -7,7 +7,7 @@ import { useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DisplaysApp } from "../src/App";
 import type { Api, Page } from "../src/api/types";
-import { draftOf, readDraft, requestOf, withDraft, type Device } from "../src/editor/AiSheet";
+import { cutOff, draftOf, wasWords, readDraft, requestOf, withDraft, type Device } from "../src/editor/AiSheet";
 import { forgetShots } from "../src/setup/Snapshots";
 import { fakeHass, nativeApi } from "./fixtures";
 
@@ -250,5 +250,115 @@ describe("Ask AI with the recorded answer, in the app", () => {
     const sheet = await open(async (m) => agent(m, [], [], asked));
     expect(await within(sheet).findByText(/Voice assistants → Expose/)).toBeTruthy();
     expect(asked).toHaveLength(0);
+  });
+
+  const refusing = (speech: string, asked: string[]) => async (m: any) => {
+    if (m.type === "conversation/process") { asked.push(m.text); return { response: { response_type: "error", speech: { plain: { speech } } } }; }
+    return agent(m, recorded.devices, [], asked);
+  };
+
+  it("says the answer was cut off at the token limit, where to raise it, and asks once", async () => {
+    const asked: string[] = [];
+    const sheet = await open(refusing("Claude reached the output token limit before completing the response", asked));
+    const said = await within(sheet).findByText(/cut off at its token limit/);
+    expect(said.textContent).toContain("Maximum tokens to return in response");
+    expect(said.textContent).toContain("30,000");
+    expect(sheet.textContent).not.toContain("did not come back with a design");
+    expect(asked).toHaveLength(1);
+  });
+
+  it("says a provider's refusal in a plain sentence, without its body, and asks once", async () => {
+    const asked: string[] = [];
+    const sheet = await open(refusing("Anthropic API error: Error code: 529 - {'type': 'error'}", asked));
+    expect(await within(sheet).findByText(/could not answer just now/)).toBeTruthy();
+    expect(sheet.textContent).not.toContain("529");
+    expect(sheet.textContent).not.toContain("did not come back with a design");
+    expect(asked).toHaveLength(1);
+  });
+
+  it("knows Home Assistant's own words for the limit in its languages", () => {
+    for (const said of ["Claude reached the output token limit before completing the response.", "Claude hat das Limit für die Anzahl der Ausgabe-Token erreicht, bevor die Antwort abgeschlossen werden konnte.", "Claude heeft de limiet voor uitvoertokens bereikt voordat het antwoord klaar was."]) expect(cutOff(said)).toBe(true);
+    expect(cutOff("Anthropic API error: Error code: 529 - overloaded")).toBe(false);
+    for (const other of ["rate limit: 50,000 input tokens per minute", "the input token limit was exceeded", "Token-Limit pro Minute erreicht"]) expect(cutOff(other)).toBe(false);
+  });
+
+  it("stops waiting when the person cancels: the answer that comes back later is thrown away, and waiting says so", async () => {
+    const asked: string[] = [];
+    let release: () => void = () => {};
+    const slow = new Promise<void>((r) => { release = r; });
+    const sheet = await open(async (m) => {
+      if (m.type === "conversation/process") { asked.push(m.text); await slow; return { response: { speech: { plain: { speech: recorded.answer } } } }; }
+      return agent(m, recorded.devices, [], asked);
+    });
+    await within(sheet).findByText(/Asking the assistant/);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Ask AI" })).toBeNull());
+    release();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();   // no draft landed in the design
+    expect(asked).toHaveLength(1);
+  });
+
+  it("says that an AI integration that could not start is the reason, and leads to it", async () => {
+    render(<Harness api={nativeApi()} hass={fakeHass({ states: printerStates, callWS: async (m: any): Promise<any> => {
+      if (m.type === "conversation/agent/list") return { agents: [{ id: "conversation.home_assistant", name: "Home Assistant" }] };
+      if (m.type === "config_entries/get") return [{ domain: "anthropic", title: "Anthropic", state: "setup_error" }];
+      throw { code: "unknown_command", message: "Unknown command." };
+    } })} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Add a design/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Design with AI" }));
+    const sheet = await screen.findByRole("dialog", { name: "Ask AI" });
+    expect(await within(sheet).findByText(/Anthropic is set up, but Home Assistant could not start it/)).toBeTruthy();
+    expect(sheet.textContent).not.toContain("has no AI assistant yet");
+    expect((within(sheet).getByRole("link", { name: "Open Anthropic" }) as HTMLAnchorElement).getAttribute("href")).toBe("/config/integrations/integration/anthropic");
+  });
+
+  it("shows the assistant's own words when it declines a wish, and asks once", async () => {
+    const asked: string[] = [];
+    const sheet = await open(async (m) => agent(m, recorded.devices, ["That is not a screen, so I drew nothing."], asked));
+    const said = await within(sheet).findByText(/answered in words/);
+    expect(said.textContent).toContain("That is not a screen, so I drew nothing.");
+    expect(asked).toHaveLength(1);
+  });
+
+  it("sends no second request when the person cancels while the first answer is on its way", async () => {
+    const asked: string[] = [];
+    let release: () => void = () => {};
+    const slow = new Promise<void>((r) => { release = r; });
+    const sheet = await open(async (m) => {
+      if (m.type === "conversation/process") { asked.push(m.text); await slow; return { response: { speech: { plain: { speech: '{"tiles": ["Nozzle"]}' } } } }; }   // faults: it would be asked again
+      return agent(m, recorded.devices, [], asked);
+    });
+    await within(sheet).findByText(/Asking the assistant/);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Cancel" }));
+    release();
+    await new Promise((r) => setTimeout(r, 80));
+    expect(asked).toHaveLength(1);
+  });
+
+  it("tells an intent error in Home Assistant's own words and not as a refused key", async () => {
+    const asked: string[] = [];
+    const sheet = await open(async (m) => {
+      if (m.type === "conversation/process") { asked.push(m.text); return { response: { response_type: "error", data: { code: "no_intent_match" }, speech: { plain: { speech: "Sorry, I couldn't understand that" } } } }; }
+      return agent(m, recorded.devices, [], asked);
+    });
+    const said = await within(sheet).findByText(/answered in words/);
+    expect(said.textContent).toContain("couldn't understand that");
+    expect(sheet.textContent).not.toContain("check its connection and key");
+    expect(asked).toHaveLength(1);
+  });
+
+  it("knows plain words from a spec that broke", () => {
+    // wasWords: a broken spec is no decline
+    expect(wasWords("That is not a screen.")).toBe(true);
+    for (const broken of ["```json\n[1]", "[ {pages", '"pages": [1', "- tiles", "pages: x"]) expect(wasWords(broken)).toBe(false);
+  });
+
+  it("offers no page without a tile: one sentence that nothing was drawn, and no second request", async () => {
+    const asked: string[] = [];
+    const sheet = await open(async (m) => agent(m, recorded.devices, ['{"pages": [{"title": "Tell me a joke", "tiles": []}]}'], asked));
+    expect(await within(sheet).findByText(/The assistant drew nothing/)).toBeTruthy();
+    expect(sheet.textContent).not.toContain("second try");
+    expect(asked).toHaveLength(1);
   });
 });

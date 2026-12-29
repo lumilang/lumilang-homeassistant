@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable, Iterator
 import contextlib
+from contextvars import ContextVar
 from datetime import timedelta
 import inspect
 import json
@@ -472,16 +473,34 @@ def _entities(answer: dict[str, Any]) -> set[str]:
     return {e for e in named if isinstance(e, str)}
 
 
-OPENING = ("garage", "gate", "door")  # a cover that is a way into the home
-OPENS = ("open", "set_position")
+SHADES = ("awning", "blind", "curtain", "damper", "shade", "shutter")  # covers that are no way into the home
+OPENS = ("open", "set_position", "toggle")
+# What the drawing being changed already has, (entity, verb) and (entity, "device"): it stays; a new one is refused.
+KEPT: ContextVar[frozenset[tuple[str, str]]] = ContextVar("lumilang_kept", default=frozenset())
+
+
+def _way_in(state: State) -> bool:
+    """A valve, or a cover that is not a known shade kind (a garage door may have no device class): opening it can open
+    the home. The same as the editor's `opensHome`."""
+    return state.domain == "valve" or (state.domain == "cover" and state.attributes.get("device_class") not in SHADES)
+
+
+def _held(card: dict[str, Any] | None) -> frozenset[tuple[str, str]]:
+    """The openings a drawing already has: its controls' verbs and its device nodes."""
+    held: set[tuple[str, str]] = set()
+    for spec in ((card or {}).get("controls") or {}).values():
+        if isinstance(spec, dict):
+            held |= {(e, str(spec.get("do"))) for e in _listed(spec.get("entity")) if isinstance(e, str)}
+    held |= {(e, "device") for d in devices(card or {}) for e in _listed(d.get("entity")) if isinstance(e, str)}
+    return frozenset(held)
 
 
 def _opens(state: State, do: str) -> bool:
-    """Whether this action would unlock a lock or open a door, gate or garage: no drawn screen has it, from whatever the
-    AI says or the person shares.  @req HA-174"""
+    """Whether this action would unlock a lock or open a door, gate, garage or valve: no drawn screen has it, from
+    whatever the AI says or the person shares, unless the drawing already had it.  @req HA-174"""
     if do == "unlock":
         return True
-    return state.domain == "cover" and do in OPENS and state.attributes.get("device_class") in OPENING
+    return _way_in(state) and do in OPENS and (state.entity_id, do) not in KEPT.get()
 
 
 def _can(state: State, do: str) -> bool:
@@ -864,7 +883,7 @@ def _tiles(hass: HomeAssistant, root: dict[str, Any], allowed: set[str]) -> list
             raise Faults([f"root: there is no entity {e[:80]} in the data"])
         if (domain := split_entity_id(e)[0]) not in DEVICE:
             raise Faults([f"root: no device node for {domain}; draw it with the ordinary nodes"])
-        if domain == "cover" and hass.states.get(e).attributes.get("device_class") in OPENING:
+        if _way_in(hass.states.get(e)) and (e, "device") not in KEPT.get():
             raise Forbidden([f"root: {e[:80]} is a door, gate or garage: a drawn screen never opens it"])
         out.append({"entity": e, "size": DEVICE[domain][_device_size(domain, kid["size"])][0]})
     return out
@@ -1032,11 +1051,25 @@ def build(
     hass: HomeAssistant,
     answer: dict[str, Any],
     allowed: set[str],
+    kept: frozenset[tuple[str, str]] = frozenset(),
+    *,
     glass: dict[str, Any] | None = None,
     fit: bool = False,
 ) -> dict[str, Any]:
-    """The spec an answer draws; Faults with everything wrong in it at once. `glass`: it is a page of that panel;
-    `fit`: and a drawing taller than the glass is a fault, the AI is asked to make it fit."""
+    """The spec an answer draws; Faults with everything wrong in it at once. `kept` is what the drawing being changed
+    already opens: it stays. `glass`: it is a page of that panel; `fit`: and a drawing taller than the glass is a fault,
+    the AI is asked to make it fit."""
+    token = KEPT.set(kept)
+    try:
+        return _build(hass, answer, allowed, glass, fit)
+    finally:
+        KEPT.reset(token)
+
+
+def _build(
+    hass: HomeAssistant, answer: dict[str, Any], allowed: set[str], glass: dict[str, Any] | None, fit: bool
+) -> dict[str, Any]:
+    """The spec an answer draws; Faults with everything wrong in it at once."""
     whole(answer)
     faults: list[str] = []
     forbidden: list[bool] = []  # an answer that draws what no drawing may is refused, not mended
@@ -1220,7 +1253,7 @@ class Drafts:
         answer, spec, glass = (draft["steps"][-1].get(k) for k in ("answer", "spec", "glass"))
         allowed = {s.entity_id for s in shared(self.hass)} | set(answer.get("by_hand", []))
         if spec is None:
-            return build(self.hass, answer, allowed, glass)
+            return build(self.hass, answer, allowed, _held(answer), glass=glass)
         if lost := sorted(e for e in _entities(answer) if e not in allowed or self.hass.states.get(e) is None):
             raise Faults([f"there is no entity {e} in the data" for e in lost])
         return spec
@@ -1466,6 +1499,30 @@ def agents(hass: HomeAssistant) -> dict[str, Any]:
     return {"agents": found, "preferred": preferred if preferred in ids else next(iter(ids), None)}
 
 
+SECRET = re.compile(
+    r"(sk-[\w-]{6,}|(?i:bearer|basic)\s+\S+|"
+    r"(?i:api[-_ ]?key|access[-_ ]?token|token|authorization|secret|password)[\W]{0,8}[\w.+/=-]{8,}|"
+    r"[A-Za-z0-9_-]{32,})"
+)
+
+
+def cut_off(err: Exception) -> bool:
+    """The provider stopped at its token limit: Home Assistant's own error for it carries a translation key of
+    `response_max_tokens` (Anthropic); another provider's says so in words."""
+    key = str(getattr(err, "translation_key", "") or "")
+    return "max_tokens" in key or "token_limit" in key or bool(CUT_OFF_WORDS.search(str(err)))
+
+
+CUT_OFF_WORDS = re.compile(
+    r"(output|response|max(imum)?)[ _-]?tokens?[ _-]?limit|max_tokens|ausgabe-?token|uitvoertokens", re.IGNORECASE
+)
+
+
+def _without_secrets(text: str) -> str:
+    """A provider's error text for the log: nothing that looks like a key or a token stays."""
+    return SECRET.sub("***", text)
+
+
 async def _ask(hass: HomeAssistant, agent: str, instructions: str, context: Any) -> dict[str, Any]:
     from homeassistant.components.ai_task import async_generate_data
 
@@ -1478,8 +1535,10 @@ async def _ask(hass: HomeAssistant, agent: str, instructions: str, context: Any)
             )
     except TimeoutError as err:
         raise Failed("ai_slow") from err
-    except HomeAssistantError as err:
-        raise Failed("ai_failed", reason=str(err)[:200]) from err
+    except Exception as err:  # whatever the provider's integration raises, the person gets the same sentence
+        # The provider's own words (a status, an error body) are for the log; the person gets one plain sentence.
+        _LOGGER.warning("the AI %s did not answer: %s", agent, _without_secrets(str(err))[:300])
+        raise Failed("ai_cut_off" if cut_off(err) else "ai_failed") from err
     return answer_of(result.data)
 
 
@@ -1537,7 +1596,7 @@ async def async_make(hass: HomeAssistant, msg: dict[str, Any], context: Any, sai
             answer = shown({k: v for k, v in whole(answer).items() if k != "by_hand"})
             answer |= {"by_hand": mine} if mine else {}
             said({"step": "checking"})
-            spec = build(hass, answer, allowed | set(mine), glass, fit=not faults)  # once told, what it draws stands
+            spec = build(hass, answer, allowed | set(mine), _held(card), glass=glass, fit=not faults)  # once told, it stands
             rows = await async_rows(hass, spec)
             break
         except Forbidden as err:
@@ -1728,7 +1787,9 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     answer = reworded(before, was, name, others)
     mine = [e for e in answer.get("by_hand", []) if e != old]
     try:
-        spec = build(hass, answer, {s.entity_id for s in shared(hass)} | {*mine, new}, step.get("glass"))
+        spec = build(
+            hass, answer, {s.entity_id for s in shared(hass)} | {*mine, new}, _held(step["answer"]), glass=step.get("glass")
+        )
         rows = await async_rows(hass, spec)
     except Faults:
         connection.send_result(msg["id"], {"unfit": True})

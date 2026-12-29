@@ -114,7 +114,7 @@ def _keys(*names):
 def _built(printer, *names, glass=DLC, **more):
     keys, controls = _keys(*names)
     given = answer(inputs={}, controls=controls, children=keys, **more)
-    return draft.build(printer, given, allowed(printer), glass)
+    return draft.build(printer, given, allowed(printer), glass=glass)
 
 
 async def test_a_key_that_moves_a_printer_is_drawn_locked_while_it_prints(printer):
@@ -234,8 +234,8 @@ def test_only_a_page_asked_to_fit_refuses_a_drawing_taller_than_its_glass(home):
     with pytest.raises(draft.Faults, match=refused):
         draft.build(home, tall(), allowed(home), DLC, fit=True)
     assert draft.build(home, answer(), allowed(home), DLC, fit=True)  # a short one fits
-    assert draft.build(home, tall(), allowed(home), None, fit=True)  # a card is not a page of a glass
-    assert draft.build(home, tall(5), allowed(home), TAB, fit=True)  # five keys fit a taller glass
+    assert draft.build(home, tall(), allowed(home), glass=None, fit=True)  # a card is not a page of a glass
+    assert draft.build(home, tall(5), allowed(home), glass=TAB, fit=True)  # five keys fit a taller glass
 
 
 async def test_a_page_taller_than_its_glass_is_sent_back_once_to_fit(asking):  # noqa: F811
