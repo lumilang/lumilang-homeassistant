@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+### Changed
+- The game under *Connect your own AI* is now *Scarf Hare*: a tap jumps a snow hare over stumps, boulders and firs.
+
 ### Added
 - Glass shows far fainter rings around its glows: a panel that draws fills gets soft, dithered light instead of small images scaled up (HA-159).
 

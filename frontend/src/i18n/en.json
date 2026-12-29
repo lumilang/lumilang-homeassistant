@@ -887,7 +887,7 @@
   "cai.no_link": "No link open",
   "cai.keys": "Use the arrow keys to step through the versions.",
   "cai.dropped": "{n, plural, one {# older version is no longer listed: Home Assistant keeps the newest 200 versions, at most 8 MB} other {# older versions are no longer listed: Home Assistant keeps the newest 200 versions, at most 8 MB}}",
-  "cai.game.tap": "Tap to play",
+  "cai.game.tap": "Tap to jump",
   "cai.game.score": "Score {n}",
   "cai.findings": "What Home Assistant found",
   "cai.no_findings": "Home Assistant found nothing to fix in this version.",

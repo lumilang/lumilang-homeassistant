@@ -9,9 +9,9 @@ const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSy
 describe("look.md acceptance", () => {
   it("has no hex colours: every colour comes from an HA variable (or is mixed from them)", () => {
     // src/compile is the panel's compiler (theme.py's built-ins for a panel's document), src/vendor lumilang-theme's, and
-    // src/setup/remix.ts the seeds of the panel themes the setup's swatches make, src/connect/flappy.ts the waiting game's
+    // src/setup/remix.ts the seeds of the panel themes the setup's swatches make, src/connect/scarf-hare.lumi.json the waiting game's
     // own document (art, not a role: LumiLang's hex literal).
-    const panels = [...["compile", "vendor"].map((d) => join("src", d) + "/"), join("src", "setup", "remix.ts"), join("src", "connect", "flappy.ts")];
+    const panels = [...["compile", "vendor"].map((d) => join("src", d) + "/"), join("src", "setup", "remix.ts"), join("src", "connect", "scarf-hare.lumi.json")];
     for (const f of files(SRC).filter((x) => !panels.some((d) => x.includes(d)))) {
       const text = readFileSync(f, "utf-8");
       const hex = text.match(/#[0-9a-fA-F]{3,8}\b/g);
