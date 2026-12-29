@@ -69,7 +69,11 @@ export function boardById(all: Board[], id: string | null | undefined): Board {
  * catalogue board is the fallback for a design no panel shows. */
 export function shownOn(board: Board, panels: Panel[], designId: string | undefined): Board {
   const d = designId ? panels.find((p) => p.design_id === designId && p.display?.w && p.display.h)?.display : undefined;
-  if (!d) return board;
+  return d ? onGlass(board, d) : board;
+}
+
+/** `board` with the glass a panel announced: its own size, dpi and shape, under the board's name. */
+export function onGlass(board: Board, d: NonNullable<Panel["display"]>): Board {
   const caps = [...new Set([...(board.caps ?? []), ...(d.caps ?? [])])].sort();
   const shape = d.shape === "round" ? "round" : "rect";
   // The panel's own glass wins over the catalogue's (a 329 dpi panel of a 326 dpi model): the editor draws what it draws.

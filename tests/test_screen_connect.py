@@ -19,7 +19,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import async_capture_events, async_fire_time_changed
 import voluptuous as vol
 
-from custom_components.lumilang import connect_hints, controls, screen_connect, studio
+from custom_components.lumilang import connect_hints, controls, screen_connect, screen_samples, studio
 from custom_components.lumilang.bindings import BindingSet, Shape, async_values, parse_bindings, shape_of
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.files import SCREENS_DIR
@@ -628,3 +628,59 @@ def test_copies_of_a_dimmed_component_add_only_so_much():  # HA-145
     assert len(json.dumps(out)) < len(json.dumps(document)) + 2 * connect_hints.COPIES
     assert all(n["type"] == "keys" or n["type"] in out["components"] for n in out["root"]["children"])
     assert "b199.v19" in dead
+
+
+DIAL = {
+    "lumilang": 1,
+    "id": "living_room",
+    "root": {
+        "type": "arc",
+        "id": "dial",
+        "bind": {"$": "t", "min": 16, "max": 28, "step": 0.5},
+        "text": "{fixed(t, 1)}°",
+        "children": [{"type": "col", "children": [{"type": "label", "text": "Living room"}]}],
+    },
+}
+
+
+def test_what_nothing_fills_gets_a_sample_for_the_preview():  # @req HA-166
+    assert screen_samples.samples(DIAL) == {"t": 22}
+    level = {"type": "col", "children": [{"type": "box", "checked": "{lamp > 0}"}, {"type": "box", "checked": "{fan}"}]}
+    assert screen_samples.samples(level) == {"lamp": 20, "fan": 1}, "a level held against a bound is no on/off"
+    listed = {
+        "type": "col",
+        "children": [
+            {
+                "type": "col",
+                "id": "l",
+                "each": {"$": "rooms", "limit": 2},
+                "children": [{"type": "label", "text": "{.name}"}],
+            },
+            {"type": "repeat", "count": 3, "binding": {"kwh": {"$": "week"}}, "children": []},
+            {"type": "label", "text": "{hum} %"},
+            {"type": "label", "text": "{title}", "hidden": "{off}"},
+        ],
+    }
+    assert screen_samples.samples({"root": listed}) == {
+        "hum": 60,
+        "title": "Title",
+        "rooms": [{"name": "Name 1"}, {"name": "Name 2"}],
+        "week": [15, 30, 45],
+    }
+
+
+def test_a_screen_with_drawn_shapes_is_read():  # @req HA-166
+    shapes = {"type": "shapes", "children": [{"type": "path", "view": [0, 0, 10, 10], "d": "M0 0L9 9Z"}]}
+    screen_connect.read(json.dumps({"lumilang": 1, "id": "a", "root": shapes}))
+    with pytest.raises(screen_connect.ConnectError):
+        screen_connect.read(json.dumps({"lumilang": 1, "id": "a", "root": {"type": "path"}}))
+
+
+async def test_the_sheet_offers_samples_and_names_a_value_by_the_screens_words(hass, house, client):  # @req HA-166
+    got = (await ws(client, "connect_check", document=json.dumps(DIAL), panel_id="disp-b2"))["result"]
+    assert got["samples"] == {"t": 22} and got["values"] == {}, "a sample is no value: nothing sends it"
+    (need,) = got["needs"]
+    assert need["near"] == "Living room" and need["degrees"] is True and need["control"] == "arc"
+    picked = {"values": {"t": "climate.bedroom"}, "controls": {}}
+    got = (await ws(client, "connect_check", document=json.dumps(DIAL), panel_id="disp-b2", mapping=picked))["result"]
+    assert got["samples"] == {}, "a connected value shows its own"

@@ -22,7 +22,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import dump
 import voluptuous as vol
 
-from . import connect_hints, controls, screen_edit
+from . import connect_hints, controls, screen_edit, screen_samples
 from .bindings import ON_OFF, TWO_STATE, async_values, numeric_keys, parse_bindings, shape_of, unit_converted, unit_of
 from .const import DOMAIN
 from .files import FILE_BROKEN, FILES, SIDECAR, SIDECAR_SCHEMA
@@ -273,9 +273,17 @@ def check(
         key = port["key"]
         if key not in values and auto and propose:
             values[key] = _fitted(hass, port, auto, key in numeric)
-        near = key_hints.get(key, {}).get("near", "")
+        hint = key_hints.get(key, {})
+        words = {k: hint[k] for k in ("control", "degrees") if hint.get(k)}
         needs.append(
-            {**port, "safety": is_safety_port(port), "candidates": found, "picked": key in values, "near": near}
+            {
+                **port,
+                **words,
+                "safety": is_safety_port(port),
+                "candidates": found,
+                "picked": key in values,
+                "near": hint.get("near", ""),
+            }
         )
     picked = {e for e in map(_entity_of, values.values()) if e}
     for port in (p for p in ports if p["direction"] == "out"):
@@ -297,7 +305,16 @@ def check(
         shown = async_values(hass, bindings)
     except (vol.Invalid, ConnectError):
         shown = {}
-    return {"needs": needs, "buttons": found_buttons, "mapping": out_mapping, "values": shown, "findings": findings}
+    made_up = screen_samples.samples(document)
+    wanted = {p["key"] for p in ports if p["direction"] == "in"} - set(values)
+    return {
+        "needs": needs,
+        "buttons": found_buttons,
+        "mapping": out_mapping,
+        "values": shown,
+        "samples": {k: v for k, v in made_up.items() if k in wanted},
+        "findings": findings,
+    }
 
 
 def _findings(
