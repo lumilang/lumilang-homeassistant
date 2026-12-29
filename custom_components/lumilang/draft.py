@@ -1382,7 +1382,7 @@ async def ws_get(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 async def ws_page(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """A drawn screen as one page of a design: its tiles, each saying which drawn screen it came from, so the editor can
     go on from it with "Change with AI". `null` where there is no such screen, `{faults}` where a device it needs is
-    gone or no longer shared. The tiles are what `build` made: bindings and actions written by this module.  @req HA-174"""
+    gone or no longer shared. The tiles are what `build` made: bindings and actions this module wrote.  @req HA-174"""
     drafts = hass.data[DRAFTS]
     draft = await drafts.async_get(msg["draft"])
     if draft is None:
