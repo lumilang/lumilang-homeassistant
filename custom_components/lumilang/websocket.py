@@ -578,16 +578,25 @@ def _layouts(screen: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
+CAMERA_SLOTS = 4  # the pictures a panel loads at a time (lumilang_remote.c's fetch slots)
+
+
 def _hints(
     exists: Callable[[str], bool], tiles: list[dict[str, Any]], where: list[tuple[int, int]]
 ) -> list[dict[str, Any]]:
     """What the editor should say about each tile beyond whether it compiles, by the tile's flat index."""
     out: list[dict[str, Any]] = []
+    cameras: dict[int, int] = {}  # a page's camera tiles so far  @req HA-170
     for index, tile in enumerate(tiles):
         at = {"index": index, "page": where[index][0]}
         entity = tile.get("entity")
         if entity and not exists(entity):
             out.append({"severity": "warning", "code": "missing_entity", "message": f"{entity} does not exist", **at})
+        if entity and entity.startswith("camera.") and tile.get("tile") in (None, "camera"):
+            cameras[at["page"]] = cameras.get(at["page"], 0) + 1
+            if cameras[at["page"]] > CAMERA_SLOTS:
+                msg = f"a panel loads {CAMERA_SLOTS} pictures at a time: {entity} may show none"
+                out.append({"severity": "warning", "code": "camera_limit", "message": msg, **at})
         if tile.get("hold"):
             msg = "a hold runs once the tile library (FMT-5) is in; taps work now"
             out.append({"severity": "info", "code": "hold_pending", "message": msg, **at})
