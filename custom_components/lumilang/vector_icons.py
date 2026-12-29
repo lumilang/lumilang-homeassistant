@@ -134,7 +134,8 @@ class _Pass:
         self.repeated = False
         self.classes = doc.get("classes") or {}
         self.comps: dict[str, Any] = doc.get("components") or {}
-        self.made: dict[str, Any] = {}
+        self.made: dict[str, Any] = {}  # by component, the same one drawing an outline
+        self.twins = {n: f"own_icon_{k}" for k, n in enumerate(self.comps)}  # its name: the panel takes 24 characters
         self.times = 1  # how often what is being walked is on the page: a component's instances, a repeat's rows
         self.icon_params = {n: p for n, c in self.comps.items() if (p := _icon_param(c["root"]))}
 
@@ -176,10 +177,9 @@ class _Pass:
             return node
         group = self.group(image, [{"d": {"param": param}}])
         if group is not None and (found := self.take([m[1]])):
-            name = f"{kind}_path"
-            if name not in self.made:
-                self.made[name] = {**self.comps[kind], "root": _swap(self.comps[kind]["root"], image, group)}
-            return {**node, "type": name, param: found[m[1]]}
+            if kind not in self.made:
+                self.made[kind] = {**self.comps[kind], "root": _swap(self.comps[kind]["root"], image, group)}
+            return {**node, "type": self.twins[kind], param: found[m[1]]}
         return {**node, param: f"mdi:{self.builtin(m[1]) or 'information-outline'}"}
 
     def wanted(self, names: Any, image: dict[str, Any]) -> bool:
@@ -370,21 +370,21 @@ def draw(
     if work.comps:
         own = {}
         for n, c in work.comps.items():
-            work.times = _count(out.get("root"), n) + _count(out.get("layers"), n)
+            work.times = _count([out.get("root"), out.get("layers")], [n, work.twins[n]])
             own[n] = {**c, "root": work.walk(c["root"])}
         used = _types([out.get("root"), out.get("layers"), [c["root"] for c in own.values()]])
-        gone = {k.removesuffix("_path") for k in work.made}
-        out["components"] = {n: c for n, c in own.items() if n not in gone or n in used} | work.made
+        out["components"] = {n: c for n, c in own.items() if n not in work.made or n in used}
+        out["components"] |= {work.twins[n]: c for n, c in work.made.items()}
     return out
 
 
-def _count(v: Any, kind: str) -> int:
-    """How often `kind` (or its outlined twin) is placed in `v`, a repeat's rows each."""
+def _count(v: Any, kinds: list[str]) -> int:
+    """How often one of `kinds` is placed in `v`, a repeat's rows each."""
     if isinstance(v, dict):
-        own = sum(_count(x, kind) for x in v.values())
+        own = sum(_count(x, kinds) for x in v.values())
         rows = v.get("count") if v.get("type") == "repeat" else 1
-        return own * (rows if isinstance(rows, int) else 1) + (v.get("type") in (kind, f"{kind}_path"))
-    return sum(_count(x, kind) for x in v) if isinstance(v, list) else 0
+        return own * (rows if isinstance(rows, int) else 1) + (v.get("type") in kinds)
+    return sum(_count(x, kinds) for x in v) if isinstance(v, list) else 0
 
 
 def _types(v: Any) -> set[str]:

@@ -38,7 +38,7 @@ def draw(root, outlines=DRAWN, dpi=167, many=True, near=None, **doc):
 
 
 def icon(name, **more):
-    return {"type": "image", "src": f"mdi:{name}", "alt": name, **more}
+    return {"type": "image", "src": f"mdi:{name}", "alt": name} | more
 
 
 # --- the outline ---------------------------------------------------------------------------------
@@ -226,6 +226,17 @@ def test_a_tile_wears_the_icon_set_in_home_assistant(library):
     assert "mdi:lightbulb" in screen(library, icon_="mdi:lightbulb")
     assert '"path"' not in screen(library, icon_="mdi:lightbulb")
     assert '"path"' not in screen(library, replace(LARGE, caps=frozenset()))  # a panel that draws no `mdi:`
+
+
+def test_a_long_component_name_keeps_the_panels_24_characters():
+    name = "thermostat_more_round_xy"
+    part = {"params": {"icon": "mdi:lock"}, "root": {"type": "row", "children": [icon("x", src={"param": "icon"})]}}
+    placed = [{"type": name, "id": n, "icon": f"mdi:{n}"} for n in ("cactus", "lock")]
+    out = draw({"type": "row", "children": placed}, components={name: part})
+    assert all(re.fullmatch("[a-z][a-z0-9_]{0,23}", n) for n in out["components"])
+    kinds = {k["id"]: k["type"] for k in out["root"]["children"]}
+    assert kinds["lock"] == name and out["components"].keys() == set(kinds.values())
+    assert out["root"]["children"][0]["icon"] == DRAWN["cactus"]
 
 
 async def test_the_circled_weather_icon_is_sharp(hass, shipped):

@@ -44,11 +44,11 @@ function iconParam(root: Json): [string, Obj] | null {
 }
 const swap = (v: Json, old: Obj, now: Obj): Json =>
   v === old ? now : Array.isArray(v) ? v.map((x) => swap(x, old, now)) : isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swap(x, old, now)])) : v;
-function count(v: Json, kind: string): number {
-  if (Array.isArray(v)) return v.reduce((s: number, x) => s + count(x, kind), 0);
+function count(v: Json, kinds: string[]): number {
+  if (Array.isArray(v)) return v.reduce((s: number, x) => s + count(x, kinds), 0);
   if (!isObj(v)) return 0;
-  const own = Object.values(v).reduce((s: number, x) => s + count(x, kind), 0);
-  return own * (v.type === "repeat" && Number.isInteger(v.count) ? v.count : 1) + (v.type === kind || v.type === `${kind}_path` ? 1 : 0);
+  const own = Object.values(v).reduce((s: number, x) => s + count(x, kinds), 0);
+  return own * (v.type === "repeat" && Number.isInteger(v.count) ? v.count : 1) + (kinds.includes(v.type) ? 1 : 0);
 }
 function types(v: Json, out = new Set<string>()): Set<string> {
   if (Array.isArray(v)) v.forEach((x) => types(x, out));
@@ -65,6 +65,7 @@ export function draw(doc: Obj, outlines: Record<string, string>, dpi: number, ma
   if (!JSON.stringify(doc).includes("mdi:")) return doc;
   let left: number = many ? V.HEAP_MANY : V.HEAP_FEW, times = 1;
   const classes: Obj = doc.classes || {}, comps: Obj = doc.components || {}, made: Obj = {};
+  const twins: Record<string, string> = Object.fromEntries(Object.keys(comps).map((n, k) => [n, `own_icon_${k}`]));
   const params = new Map<string, [string, Obj]>();
   for (const [n, c] of Object.entries(comps)) { const p = iconParam((c as Obj).root); if (p) params.set(n, p); }
 
@@ -161,21 +162,19 @@ export function draw(doc: Obj, outlines: Record<string, string>, dpi: number, ma
     const g = group(picture, { param });
     const d = g && take(m[1]);
     if (!g || !d) return { ...out, [param]: `mdi:${builtin(m[1]) || "information-outline"}` };
-    const name = `${v.type}_path`;
-    if (!has(made, name)) made[name] = { ...comps[v.type], root: swap(comps[v.type].root, picture, g) };
-    return { ...out, type: name, [param]: d };
+    if (!has(made, v.type)) made[v.type] = { ...comps[v.type], root: swap(comps[v.type].root, picture, g) };
+    return { ...out, type: twins[v.type], [param]: d };
   };
   const out: Obj = {};
   for (const [k, v] of Object.entries(doc)) out[k] = k === "root" || k === "layers" ? walk(v) : v;
   if (Object.keys(comps).length) {
     const own: Obj = {};
     for (const [n, c] of Object.entries(comps)) {
-      times = count(out.root, n) + count(out.layers, n);
+      times = count([out.root, out.layers], [n, twins[n]]);
       own[n] = { ...(c as Obj), root: walk((c as Obj).root) };
     }
     const used = types([out.root, out.layers, Object.values(own).map((c: any) => c.root)]);
-    const gone = new Set(Object.keys(made).map((k) => k.replace(/_path$/, "")));
-    out.components = { ...Object.fromEntries(Object.entries(own).filter(([n]) => !gone.has(n) || used.has(n))), ...made };
+    out.components = { ...Object.fromEntries(Object.entries(own).filter(([n]) => !has(made, n) || used.has(n))), ...Object.fromEntries(Object.entries(made).map(([n, c]) => [twins[n], c])) };
   }
   return out;
 }
