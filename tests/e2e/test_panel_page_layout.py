@@ -37,7 +37,8 @@ MEASURE = """(host) => {
     const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
     const shown = (e) => e.getClientRects().length > 0 && !e.closest("[hidden]") && !e.closest(".size");
     return { glass: canvas && shown(canvas) ? box(canvas) : null,
-        buttons: [...root.querySelectorAll("button, a")].filter(shown).map((e) => ({ name: e.className || e.tagName, ...box(e) })) };
+        buttons: [...root.querySelectorAll("button, a")].filter(shown)
+            .map((e) => ({ name: e.className || e.tagName, ...box(e) })) };
 }"""
 
 
@@ -99,7 +100,7 @@ def vpanel(ha) -> Iterator[tuple[str, str]]:
 
 
 def measure(page: Page) -> dict[str, Any]:
-    """The glass's box and every visible button's, in the page's pixels (the panel element lies inside HA's shadow roots)."""
+    """The glass's box and every visible button's, in page pixels (the panel lies inside HA's shadow roots)."""
     host = page.locator("lumilang-panel")
     return wait_for(lambda: host.count() and (m := host.evaluate(MEASURE))["glass"] and m, "the glass drawn", 60)
 
