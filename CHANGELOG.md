@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+### Changed
+- The game under *Connect your own AI* is now *Scarf Hare*: a tap jumps a snow hare over stumps, boulders and firs.
+
 ### Added
 - A panel whose firmware takes screen commands gets energy saving: *Dim after*, *Off after*, a *Screen on* switch and, on its page in *Displays*, motion or presence sensors that keep it lit, paused by *Wake on presence*. Every panel that reports its screen gets a *Screen state* sensor (HA-131).
 - Glass shows far fainter rings around its glows: a panel that draws fills gets soft, dithered light instead of small images scaled up (HA-159).
