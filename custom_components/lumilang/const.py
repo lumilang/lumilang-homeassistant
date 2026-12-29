@@ -34,6 +34,11 @@ UP_POWER: Final = "up/power"  # retained: mode, interval_s, seq, wake (display-f
 UP_FINGERPRINT: Final = "up/fingerprint"  # the board's fingerprint record v1, retained; only cleared on forget
 DN_OUT: Final = "dn/out"  # dn/out/<name>: one output's command, never retained
 DN_DOC: Final = "dn/lumilang/doc"
+# Bytes of one message the local broker queues for a panel: the broker's 512 KiB backlog limit less 64 KiB for what a
+# reconnect sends behind a design (state, theme, acks). That is the real reason of the limit, so only the local broker's
+# transport applies it (HA-190); a design any other way in (the connect box and the store take 256 KiB) is far below it.
+# tests/test_oversized_design.py holds the headroom.
+MAX_MESSAGE: Final = 448 * 1024
 DN_STATE: Final = "dn/lumilang/state"
 DN_PATCH: Final = "dn/lumilang/patch"
 DN_BRIGHTNESS: Final = "dn/brightness"
@@ -132,8 +137,13 @@ BUSY_AFTER: Final = 0.15
 FAILED_FOR: Final = 1.5
 ANSWER_TIMEOUT: Final = 2.0
 ANSWER_TIMEOUTS: Final = {"lock": 3.0}
+SETPOINT_QUIET: Final = (
+    1.0  # s of quiet that ends a run of setpoint taps: then the newest goes (HA's own card: 1000 ms)
+)
+SETPOINT_MAX: Final = 4.0  # s the first of a run of taps may be held, whatever follows
 LEAD_FOR: Final = 3.5  # after a tap: the longest timeout and a margin
 # Without an up/status topic (no last will yet), a live health publish within
 # this many seconds is what "online" means.
 HEALTH_STALE: Final = 180
 AWAY_AFTER: Final = 3600  # s not online before a repair says so
+SEEN_SAVE_EVERY: Final = 600  # s the store waits to write a panel's last-heard time: it is kept over a restart
