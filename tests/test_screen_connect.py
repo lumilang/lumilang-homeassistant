@@ -669,6 +669,20 @@ def test_what_nothing_fills_gets_a_sample_for_the_preview():  # @req HA-166
     }
 
 
+def test_digits_and_a_tiles_note_get_a_sample_too():  # @req HA-166, R-ha-defects (3)
+    """The marble thermostat's drum, the aquarium's figure and a tile's note show a value: empty before this."""
+    page = {
+        "type": "col",
+        "children": [
+            {"type": "drum", "id": "ten", "shows": "{room}", "place": 10},
+            {"type": "figure", "id": "f", "v": "{round(temp*10)}", "dot": 1},
+            {"type": "tile", "id": "fan", "name": "Fan", "note": "{fan_state}"},
+            {"type": "box", "hidden": "{sun > 3}"},
+        ],
+    }
+    assert screen_samples.samples({"root": page}) == {"room": 20, "temp": 20, "fan_state": "Fan state"}
+
+
 def test_a_screen_with_drawn_shapes_is_read():  # @req HA-166
     shapes = {"type": "shapes", "children": [{"type": "path", "view": [0, 0, 10, 10], "d": "M0 0L9 9Z"}]}
     screen_connect.read(json.dumps({"lumilang": 1, "id": "a", "root": shapes}))
