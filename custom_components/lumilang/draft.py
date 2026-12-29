@@ -68,10 +68,11 @@ GLASS = {
 }
 # A drawing that moves a machine while it works wrecks the work: a key that presses such a device is drawn locked.
 WORKING = frozenset({"printing", "running", "cleaning", "returning", "opening", "closing", "moving", "homing"})
+STATUS = re.compile(r"status|state|stage|phase|job", re.I)
 STAYS_LIVE = re.compile(r"stop|pause|resume|continue|cancel|abort|emergency|light|lamp|speed|fan", re.I)
 PERCENT_OF = re.compile(r"\{([^{}]+)\}\s*%")  # a share written with its % outside the braces
 PIPE = re.compile(r"(?<!\|)\|(?!\|)")  # a filter; `||` is the language's own or
-RAW_TEXT = re.compile(r"\{\{|\{%|\bstates\s*\(")
+RAW_TEXT = re.compile(r"""\{\{|\{%|\bstates\s*\(\s*['"]""")  # a states('x') call; "United states (US)" is a text
 LOOK = re.compile(r"color|font|opacity|letter-spacing|(background|border|gradient|shadow|fill|stroke|arc)-[a-z-]+")
 GLYPHS = str.maketrans({"\u2212": "\u2013", "\u2026": "...", "\u202f": " ", "\u00a0": " "})  # what the faces lack
 FILLS = ("accent", "light", "heat", "cool", "water", "shade", "ok", "warn", "danger")
@@ -914,7 +915,10 @@ def _working(hass: HomeAssistant, entity: str, allowed: set[str]) -> str | None:
         if state.domain == "binary_sensor" and state.attributes.get("device_class") in ("running", "moving"):
             tests.append(f"is_state('{e}', 'on')")
         elif state.domain in ("sensor", "vacuum") and (
-            state.state.lower() in WORKING or WORKING & {*options} or state.domain == "vacuum"
+            state.state.lower() in WORKING
+            or WORKING & {*options}
+            or state.domain == "vacuum"
+            or STATUS.search(f"{e} {state.name}")  # a status sensor of an idle machine: it may work when drawn later
         ):
             tests.append(f"states('{e}') | lower in {sorted(WORKING)!r}")
     return " or ".join(tests) or None
@@ -958,6 +962,9 @@ def _locked(
                 kids.append(walk(kid))
                 continue
             own = kid.get("hidden")
+            if own is True:  # drawn away for good: nothing to lock
+                kids.append(walk(kid))
+                continue
             idle = f"({own[1:-1]}) || {key}==1" if isinstance(own, str) and own.startswith("{") else f"{key}==1"
             kids += [{**kid, "hidden": f"{{{idle}}}"}, {**plain(kid), "opacity": 40, "hidden": f"{{{key}==0}}"}]
         return {**node, "children": kids}
@@ -1255,7 +1262,8 @@ def _bare(tile: dict[str, Any]) -> dict[str, Any]:
 def title_of(answer: dict[str, Any]) -> str:
     title = " ".join(str(answer.get("title") or "").split())
     if len(title) > TITLE_MOST:  # the AI is asked for 2 to 4 words; a longer one is cut at a word, not in the middle
-        title = title[:TITLE_MOST].rpartition(" ")[0] or title[:TITLE_MOST]
+        fits = title[:TITLE_MOST]
+        title = fits if title[TITLE_MOST] == " " else fits.rpartition(" ")[0] or fits
     return title or "Screen"
 
 
