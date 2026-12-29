@@ -6705,6 +6705,61 @@
     "review": "machine",
     "by": "claude-sonnet-5-6"
   },
+  "connect.preview_note": {
+    "sha": "2e3783fe3ee9",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "connect.temperature": {
+    "sha": "b958ce8b871a",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "connect.temperature_of": {
+    "sha": "aefe3a147bcf",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "connect.value_dial": {
+    "sha": "12fb0083ab96",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "connect.value_slider": {
+    "sha": "9e3fb3e12567",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "connect.value_screen": {
+    "sha": "e571fa44cc21",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "connect.preview_samples": {
+    "sha": "96bcc648db9e",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "connect.sample_chip": {
+    "sha": "fdceb2178ba0",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "connect.sample_note": {
+    "sha": "b40819d9a851",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "connect.sample_here": {
+    "sha": "6a0683bdcb43",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
+  "connect.preview_taps": {
+    "sha": "58a67005adc2",
+    "review": "machine",
+    "by": "claude-sonnet-5-6"
+  },
   "connect.legacy": {
     "sha": "f90403eb2a5f",
     "review": "machine",

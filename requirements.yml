@@ -1019,6 +1019,14 @@ requirements:
     projects: [ha]
     text: requirements/HA-160.md
 
+  - id: HA-166
+    title: "A screen being connected previews as it will look: on the chosen panel's own glass, with marked sample values"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-145]
+    text: requirements/HA-166.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next
