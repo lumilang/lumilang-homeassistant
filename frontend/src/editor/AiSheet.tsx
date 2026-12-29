@@ -139,7 +139,7 @@ export function useAgents() {
   return { agents, agent, setAgent };
 }
 
-/** One wish to the agent: a draft's pages, or the words to tell the person. Nothing else is sent or kept. @req HA-173 */
+/** One wish to the agent: a draft's pages, or the words to tell the person. Nothing else is sent or kept. @req HA-185 */
 export function useAsk(name: string, board: Board, agent: string) {
   const { hass, t } = useApp();
   const [busy, setBusy] = useState(false);

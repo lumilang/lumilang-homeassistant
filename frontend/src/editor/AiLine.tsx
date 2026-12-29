@@ -1,7 +1,7 @@
 /* The AI's own line under the design: always there, with a send button; the answer comes back as a draft to keep or
  * undo. It adds pages and never replaces; the sheet behind "Ask AI" is where replacing is chosen. Without an AI set up
  * it stays and says how to get one. Room is left for handing the design to the person's own assistant (a notice that
- * names it beside the line), which is not built here.  @req HA-173 */
+ * names it beside the line), which is not built here.  @req HA-185 */
 import { useRef, useState } from "preact/hooks";
 import type { Board, Page } from "../api/types";
 import { useApp } from "../context";

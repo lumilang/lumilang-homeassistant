@@ -1037,7 +1037,7 @@ async def ws_compile(hass: HomeAssistant, connection: websocket_api.ActiveConnec
             )
             screen["theme"] = theme
             # The renderer reads no `scale`, `ticks` or `needle`, nor a library part: a panel gets the document written
-            # out, so the editor's picture of the glass does too (a gauge drawn with its scale).  @req HA-173
+            # out, so the editor's picture of the glass does too (a gauge drawn with its scale).  @req HA-185
             screen["document"] = await async_write_out(hass, screen["document"])
     except (SpecError, LumiLangError, vol.Invalid, WriteOutError) as err:
         finding = {"severity": "error", "code": "compile", "message": str(err)}

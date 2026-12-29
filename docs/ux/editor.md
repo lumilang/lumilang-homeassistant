@@ -255,7 +255,7 @@ theme from one colour or one press of Random; changing single colours is there f
 
 ### Moving and resizing
 
-- **The AI line** (HA-173): under the design, always, with Send; *Add with AI* beside *Add a device* (first on an empty
+- **The AI line** (HA-185): under the design, always, with Send; *Add with AI* beside *Add a device* (first on an empty
   design) takes the person to it. The answer is added as new pages, unsaved, with *Keep* and *Undo* in the line; with no
   AI set up the line says how to get one. The device list has a *Cameras* group for cameras with no room.
 - **Ask AI** (HA-172): the button beside Undo/Redo opens the sheet of the person's own assistant; on a design with tiles

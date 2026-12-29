@@ -1,4 +1,4 @@
-/* The AI is present in the design editor (@req HA-173): its line under the design, "Add with AI" beside "Add a device"
+/* The AI is present in the design editor (@req HA-185): its line under the design, "Add with AI" beside "Add a device"
  * and first on an empty design, a way to get an AI where none is set up, the answer as a draft to keep or undo that never
  * replaces and never opens the home, the Inspector's size said once, cameras found as cameras. */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
