@@ -497,7 +497,7 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
   :host { --savebar: 48px; }
   .savebar { padding: 0 12px; gap: 8px; }
   .savebar .btn { min-height: 36px; }
-  .ailine .own-ai { display: none; }
+  .ailine .own-ai { display: none !important; }
   .own-mini { display: inline-flex; width: 44px; height: 44px; flex: none; }
   .under { flex-wrap: nowrap; gap: 8px; padding: 4px 8px 6px; }
   .under .seg button { padding: 0 10px; }
@@ -506,7 +506,7 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
   .pg-nav .btn .lbl, .checks .lbl, .under .chk .lbl { display: none; }
   .pg-nav .btn.text { padding: 0 8px; min-width: 36px; }
 }
-@media (max-height: 780px) and (max-width: 700px) { .under { flex-wrap: wrap; } .pg-nav { flex: 1 0 100%; } .stage { padding: 8px 8px var(--pb); } }
+@media (max-height: 780px) and (max-width: 700px) { .under { flex-wrap: wrap; } .pg-nav { flex: 1 0 100%; order: 9; } .stage { padding: 8px 8px var(--pb); } }
 .addslot { display: grid; flex: none; height: 46px; box-sizing: border-box; padding: 6px 12px 0; }
 .addslot > * { grid-area: 1 / 1; min-width: 0; }
 .addrow { display: flex; gap: 8px; justify-content: center; }
