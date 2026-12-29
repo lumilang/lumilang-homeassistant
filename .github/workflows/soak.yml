@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ha: ["2026.2.0", "2026.9.4"]
+        ha: ["2026.2.0", "2026.9.4", "2026.12.4"]  # minimum, previous, current: harness/stack.py
     name: soak (HA ${{ matrix.ha }})
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
