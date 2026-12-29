@@ -33,13 +33,14 @@ interface Row extends NameParts {
 export function rowTitles(rows: Row[], letters = ROW_LETTERS): Map<string, { title: string; device: string | null }> {
   const sized = new Map<string, number>();
   for (const r of rows) if (r.deviceId) sized.set(r.deviceId, (sized.get(r.deviceId) ?? 0) + 1);
-  let chosen = rows.filter((r) => r.own && (r.name.length > letters || (sized.get(r.deviceId!) ?? 0) > 1));
-  const shown = (r: Row) => (chosen.includes(r) ? r.own! : r.name).toLowerCase();
-  for (;;) { // two that read alike keep their full names (a full name is never the other's own: it ends the loop)
-    const alike = chosen.filter((r) => rows.some((o) => o !== r && shown(o) === shown(r)));
-    if (!alike.length) break;
-    const apart = new Set(alike.map((r) => r.deviceId));
-    chosen = chosen.filter((r) => !apart.has(r.deviceId));
+  let chosen = new Set(rows.filter((r) => r.own && (r.name.length > letters || (sized.get(r.deviceId!) ?? 0) > 1)));
+  for (;;) { // where own names would read alike every row of those devices keeps its full name (linear per pass)
+    const count = new Map<string, number>();
+    for (const r of rows) { const k = (chosen.has(r) ? r.own! : r.name).toLowerCase(); count.set(k, (count.get(k) ?? 0) + 1); }
+    const apart = new Set<string | null>();
+    for (const r of chosen) if ((count.get(r.own!.toLowerCase()) ?? 0) > 1) apart.add(r.deviceId);
+    if (!apart.size) break;
+    chosen = new Set([...chosen].filter((r) => !apart.has(r.deviceId)));
   }
-  return new Map(rows.map((r) => [r.entityId, chosen.includes(r) ? { title: r.own!, device: r.device } : { title: r.name, device: null }]));
+  return new Map(rows.map((r) => [r.entityId, chosen.has(r) ? { title: r.own!, device: r.device } : { title: r.name, device: null }]));
 }

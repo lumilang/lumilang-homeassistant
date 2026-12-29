@@ -47,3 +47,13 @@ describe("a list row's name", () => {
     expect(matches(item, "printer", null)).toBe(true);
   });
 });
+
+describe("a long list of rows (HA-211)", () => {
+  it("is named in well under a second for 5,000 rows of 500 devices", () => {
+    const many = Array.from({ length: 5000 }, (_, k) => ({ entityId: `sensor.s${k}`, name: `Device ${k % 500} Reading ${k}`, deviceId: `d${k % 500}`, device: `Device ${k % 500}`, own: `Reading ${k}` }));
+    const t0 = Date.now();
+    const out = rowTitles(many);
+    expect(out.size).toBe(5000);
+    expect(Date.now() - t0).toBeLessThan(500);
+  });
+});
