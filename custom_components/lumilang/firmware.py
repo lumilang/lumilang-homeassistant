@@ -377,11 +377,13 @@ def _pinned_images(folder: Path) -> set[str]:
         return set()
 
 
-def _write(folder: Path, files: dict[str, bytes], *, replace_all: bool, drop: set[str] | frozenset[str] = frozenset()) -> None:
+def _write(
+    folder: Path, files: dict[str, bytes], *, replace_all: bool, drop: set[str] | frozenset[str] = frozenset()
+) -> None:
     """Put `files` in the folder, then bundle.json last, so a half-written bundle never reads as a whole one.
 
     `replace_all`: a new manifest was fetched, so the images of the old one go; each is fetched again when wanted.
-    `drop`: these fetched files go. Only a file bundle.json pins is ever deleted: the rest of the folder is a person's."""
+    `drop`: these fetched files go. Only what bundle.json pins is deleted; the rest of the folder is a person's."""
     folder.mkdir(parents=True, exist_ok=True)
     images = _pinned_images(folder)
     for stale in images if replace_all else images & set(drop):
@@ -490,8 +492,10 @@ async def _fetch_locked(hass: HomeAssistant, chip: str) -> Bundle:
     if bundle.origin != FEED:
         raise FeedError(f"{', '.join(missing)} is missing from the folder {folder}")
     if foreign:
-        raise FeedError(f"{', '.join(sorted(foreign))} is in the folder {folder} but is not a file Home Assistant "
-                        "fetched; move it away or give it another name, and press again")
+        raise FeedError(
+            f"{', '.join(sorted(foreign))} is in the folder {folder} but is not a file Home Assistant "
+            "fetched; move it away or give it another name, and press again"
+        )
     manifest = await hass.async_add_executor_job(_read, bundle.files.get(MANIFEST))
     for name in missing:
         image = await _get(hass, name, MAX_IMAGE)
@@ -601,7 +605,9 @@ async def async_install(hass: HomeAssistant, panel: DisplayPanel, progress: Call
         progress(None)
     if why in OLDER:
         await panel.async_refused_firmware(version)
-    if why is not None and "damaged" in why and bundle.origin == FEED:  # the stored image is not the one it was signed as
+    if (
+        why is not None and "damaged" in why and bundle.origin == FEED
+    ):  # the stored image is not the one it was signed as
         why = f"{why} ({await _drop_chip(hass, chip)})"
     if why is not None:
         raise messages.error("firmware_refused", panel=panel.config_entry.title, version=version, why=why)

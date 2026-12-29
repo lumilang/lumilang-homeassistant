@@ -846,10 +846,14 @@ async def test_no_step_of_an_install_touches_a_file_on_the_event_loop(hass, mqtt
 # --- a person's own files are theirs; the race before a link exists; the redirect really not followed ---------------
 
 
-async def test_a_bin_file_a_person_put_in_the_folder_before_any_bundle_is_kept(hass, mqtt_mock, bare_panel, feed):
-    folder = Path(hass.config.path(firmware.FOLDER_NAME))
+def put_own_file(folder: Path) -> None:
     folder.mkdir(parents=True)
     (folder / "my-own-build.bin").write_bytes(b"\xe9mine")
+
+
+async def test_a_bin_file_a_person_put_in_the_folder_before_any_bundle_is_kept(hass, mqtt_mock, bare_panel, feed):
+    folder = Path(hass.config.path(firmware.FOLDER_NAME))
+    put_own_file(folder)
     await firmware.async_refresh(hass)
     await firmware.async_fetch_images(hass, "esp32s3")
     feed["firmware.json"] = signed("0.1.4+dddddddd.4444444")
