@@ -43,7 +43,7 @@ No LumiLang account, no cloud service, no MQTT broker. An AI, if you use one, ru
     <img src="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/say-day-2.webp" width="412" alt="Or say what you want. The sentence 'The bedroom lights, the blind and the heating' is typed into the editor, an AI adds four tiles as a draft, shown here one after the other, and Keep is pressed."></picture></a>
 </p>
 
-<p align="center"><sub>This replay is edited. The AI's answer took 6 seconds and arrived in one piece: the wait is shortened, and the tiles are shown one by one.</sub></p>
+<p align="center"><sub>This replay is edited. The AI's answer took 6 seconds and arrived in one piece: typing and the wait are sped up, and the tiles are shown one by one.</sub></p>
 
 <p align="center">
   <a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/automations.md"><picture>
