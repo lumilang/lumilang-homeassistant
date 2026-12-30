@@ -1,4 +1,5 @@
 // lumilang.js's live view as a page, and this browser as a panel: their frame, strings and exits (docs/ux).
+import "../../custom_components/lumilang/frontend/picture_links.js"; // lumilang.js loads it by its address, which the test runner finds only once it knows the file
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import text from "../../custom_components/lumilang/frontend/text.json";
 
