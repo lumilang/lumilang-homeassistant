@@ -73,6 +73,8 @@ LOSSLESS_JPEG = re.compile(rb"\xff[\xc3\xc7\xcb\xcf]")
 JPEG_QUALITY = 75
 FORMAT_SECONDS = 60.0  # a format nobody asked for this long is no longer encoded
 SHAPE_SECONDS = 600.0  # a camera's proportions are read anew this often: a person may turn it or its picture
+SHAPE_SOON = 30.0  # ... and this soon after they were first read or changed, or could not be told
+SHAPE_DELAY = 2.5  # s after a picture: Home Assistant's stream gives the one just made again until its next keyframe
 SLOW_FACTOR = 4  # a picture whose fetch took t s is fetched at most every SLOW_FACTOR * t s
 FAILED_MAX_SECONDS = 60.0  # a source that keeps failing is tried after 2, 4, 8 ... s, at most this
 FAULT_AFTER = 2  # fetches failed in a row before a tile is told it has no picture (HA-170)
@@ -182,11 +184,11 @@ def _turned(source: Image.Image) -> bool:
     return source.getexif().get(ExifTags.Base.Orientation, 1) in (5, 6, 7, 8)
 
 
-def _shape(raw: bytes) -> tuple[int, int] | None:
-    """The size of `raw` as it is drawn; None where it is no picture. Blocking."""
+def _shape(raw: bytes) -> tuple[tuple[int, int], bool] | None:
+    """The size of `raw` and whether it is `_turned`; None where it is no picture. Blocking."""
     try:
         source = Image.open(io.BytesIO(raw), formats=SOURCE_FORMATS)
-        return source.size[::-1] if _turned(source) else source.size
+        return source.size, _turned(source)
     except (OSError, ValueError, Image.DecompressionBombError):  # `_picture` says what is wrong with it
         return None
 
@@ -354,6 +356,27 @@ class _Raw:
 
 
 @dataclass
+class _Shape:
+    """A camera's own size, as its pictures asked for without a size say; kept while nobody asks."""
+
+    size: tuple[int, int] = (0, 0)  # (0, 0): it gave none
+    turned: bool = False  # its pictures say they lie on their side, which a scaled one may no longer say
+    due: float = 0.0  # monotonic when it is read anew
+    doubts: int = 0  # smaller sizes read in a row
+
+    def learn(self, size: tuple[int, int], turned: bool, now: float) -> None:
+        """A smaller size is most likely a picture made for somebody else, which Home Assistant's stream gives again
+        until its next keyframe: believed the third time."""
+        if (size, turned) == (self.size, self.turned):
+            self.due, self.doubts = now + SHAPE_SECONDS, 0
+            return
+        smaller = size[0] * size[1] < self.size[0] * self.size[1]
+        self.due, self.doubts = now + SHAPE_SOON, self.doubts + 1 if smaller else 0
+        if not smaller or self.doubts == 3:
+            self.size, self.turned, self.doubts = size, turned, 0
+
+
+@dataclass
 class _Seen:
     """When a camera last gave a picture unlike the one before; kept while nobody asks, so a camera that stood still
     meanwhile is told at once."""
@@ -372,6 +395,8 @@ class _Seen:
             return
         # A size not asked before says nothing of a change; after a pause nobody watched, it starts over.
         if known is None and self.digests and watched:
+            if list(self.digests) == [(None, None)]:  # the camera's first picture was asked for without a size
+                self.since, self.wall = now, dt_util.utcnow()
             self.digests[box] = digest
             return
         if known is not None and watched and not self.broke:
@@ -393,7 +418,7 @@ class CameraFeed:
         self.raws: dict[str, _Raw] = {}
         self.gone: dict[str, float] = {}  # the cameras the log says are gone -> when last asked for (monotonic)
         self.seen: dict[str, _Seen] = {}
-        self.shapes: dict[str, tuple[tuple[int, int], float]] = {}  # a camera's own size, and when it was read
+        self.shapes: dict[str, _Shape] = {}
 
     def _prune(self, now: float) -> None:
         self.links = {token: link for token, link in self.links.items() if now < link.ends + GONE_SECONDS}
@@ -487,15 +512,35 @@ class CameraFeed:
 
     def _hint(self, slot: Slot) -> Hint:
         """The size to ask the source for: its own proportions, as small as every picture of it allows. Home Assistant's
-        stream and go2rtc squeeze a picture into the very size asked for, so none is asked for until they are known."""
+        stream and go2rtc squeeze a picture into the very size asked for, so the first is asked for without one."""
         others = (s for s in self.slots.values() if s.entity_id == slot.entity_id and s.formats)
         pictures = [slot, *others]
-        size, read = self.shapes.get(slot.entity_id, ((0, 0), 0.0))
-        if not all(size) or monotonic() - read >= SHAPE_SECONDS or any(p.fit == "none" for p in pictures):
+        shape = self.shapes.get(slot.entity_id)
+        if shape is None or shape.turned or any(p.fit == "none" for p in pictures):
             return None, None
-        sides = [(p.box[0] / size[0], p.box[1] / size[1], p.fit) for p in pictures]
+        if not all(shape.size):  # it gives no picture of its own size: a squeezed one is better than none
+            return max(p.box[0] for p in pictures), max(p.box[1] for p in pictures)
+        width, height = shape.size
+        sides = [(p.box[0] / width, p.box[1] / height, p.fit) for p in pictures]
         scale = max(min(w, h) if fit == "contain" else max(w, h) for w, h, fit in sides)
-        return (None, None) if scale >= 1 else (math.ceil(size[0] * scale), math.ceil(size[1] * scale))
+        return (None, None) if scale >= 1 else (math.ceil(width * scale), math.ceil(height * scale))
+
+    async def _learn(self, entity_id: str, data: bytes, asked: Hint = (None, None)) -> None:
+        """What a picture asked for without a size says of the camera; `asked`: the size of the one made before it."""
+        read, now = await self.hass.async_add_executor_job(_shape, data), monotonic()
+        shape = self.shapes.setdefault(entity_id, _Shape())
+        if read and read[0] == asked:  # that one, given again
+            shape.due = now + SHAPE_SOON
+        elif read:
+            shape.learn(*read, now)
+
+    async def _reread(self, entity_id: str, asked: Hint) -> None:
+        """The camera's proportions again, beside its pictures: one that fails or is late takes none of them away."""
+        await _sleep(SHAPE_DELAY)
+        try:
+            await self._learn(entity_id, await _snapshot(self.hass, entity_id), asked)
+        except Exception as err:  # whatever a camera's integration raises; the pictures tell of a fault
+            _LOGGER.debug("Camera %s: its proportions were not read: %s", entity_id, blanked(str(err)))
 
     async def _raw(self, slot: Slot) -> bytes:
         """The source's picture for `slot`: one already under way, or one taken less than the slot's pace ago, is
@@ -514,10 +559,16 @@ class CameraFeed:
                 now = monotonic()
                 seen = self.seen.setdefault(slot.entity_id, _Seen(now, dt_util.utcnow(), now))
                 seen.note(raw.asked, raw.data, now)
-                if raw.asked == (None, None) and (size := await self.hass.async_add_executor_job(_shape, raw.data)):
-                    self.shapes[slot.entity_id] = (size, now)
+                if raw.asked == (None, None):
+                    await self._learn(slot.entity_id, raw.data)
+                elif now >= (shape := self.shapes[slot.entity_id]).due:
+                    shape.due = now + SHAPE_SECONDS
+                    name = f"{DOMAIN} camera {slot.entity_id} proportions"
+                    self.hass.async_create_background_task(self._reread(slot.entity_id, raw.asked), name)
                 return raw.data
             except Exception:
+                if raw.asked == (None, None):
+                    self.shapes.setdefault(slot.entity_id, _Shape())
                 if seen := self.seen.get(slot.entity_id):
                     seen.broke = True
                 raise
