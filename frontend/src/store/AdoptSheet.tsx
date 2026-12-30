@@ -18,8 +18,9 @@ import { StorePreview, versionOf } from "./StoreCard";
 export const CHECK_MS = 250;
 
 /** A finding as one sentence. */
-export function findingText(t: ReturnType<typeof useApp>["t"], f: AdoptFinding): string {
-  const port = f.port ?? "";
+/** What the check found, with the device named as its row names it. */
+export function findingText(t: ReturnType<typeof useApp>["t"], f: AdoptFinding, ports: StorePort[] = []): string {
+  const port = ports.find((p) => p.key === f.port)?.name_hint || (f.port ?? "").replace(/_/g, " ");
   const d = { port, have: f.detail?.have ?? "", want: f.detail?.want ?? "" };
   switch (f.code) {
     case "missing_required": return t("adopt.err.missing_required", d);
@@ -188,7 +189,7 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
           {!!ports?.left_out && <p class="muted" role="note">{t("adopt.left_out", { n: ports.left_out })}</p>}
           {!!check?.findings.length && (
             <ul class="plain adopt-findings" aria-live="polite">
-              {check.findings.map((f) => <li><span class={`chip ${f.level === "error" ? "err" : "warn"}`}>{f.level === "error" ? "!" : "⚠"}</span> {findingText(t, f)}</li>)}
+              {check.findings.map((f) => <li><span class={`chip ${f.level === "error" ? "err" : "warn"}`}>{f.level === "error" ? "!" : "⚠"}</span> {findingText(t, f, ports?.ports)}</li>)}
             </ul>
           )}
           {note && (note.bad ? <div class="alert warn" role="status">{note.text}</div> : <p class="muted" role="status">{note.text}</p>)}

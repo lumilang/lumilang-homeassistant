@@ -861,6 +861,7 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .store-tags { margin: 4px 0 8px; gap: 6px; }
 .store-stats { font-size: 12.5px; }
 .store-stars { color: var(--primary-text-color); font-weight: 500; }
+ul.plain.store-versions { margin-bottom: 16px; }
 .store-versions li, .store-ratings li { padding: 6px 0; border-bottom: 1px solid var(--divider-color); }
 .store-hist { display: grid; gap: 2px; max-width: 320px; margin-bottom: 8px; font-size: 12px; }
 .store-hist .bar { flex: 1; height: 8px; border-radius: 4px; background: var(--df-hover); overflow: hidden; }
@@ -875,7 +876,7 @@ textarea.inp.code { font-size: 12.5px; }
 .adopt-preview .gl { display: grid; place-items: center; }
 @media (max-width: 760px) { .adopt { grid-template-columns: 1fr; } }
 .port-row { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--divider-color); }
-.port-row select.inp { min-width: 0; }
+.port-row select.inp { min-width: 0; flex: 1 1 220px; }
 .port-row .port-filter { max-width: 220px; }
 .connect-open { color: var(--warning-color); }
 .connect-samples { font-size: 13px; margin: 0 0 8px; overflow-wrap: anywhere; }
@@ -919,6 +920,7 @@ a.share-go { text-decoration: none; display: inline-flex; align-items: center; j
 .adopt-earlier { margin: 8px 0; }
 .adopt-earlier > summary { cursor: pointer; color: var(--secondary-text-color); }
 .my-shares { margin-top: 24px; }
+.share-row > .btn { justify-self: start; }
 .share-row { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--divider-color); }
 .home-updates { display: grid; gap: 8px; margin-bottom: 16px; padding: 10px 16px; }
 .publish-ports { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }

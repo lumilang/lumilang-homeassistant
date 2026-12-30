@@ -5726,6 +5726,10 @@
     "review": "machine",
     "by": "claude-opus-5-6"
   },
+  "shares.unlist_body": {
+    "sha": "fb09dd281efd",
+    "review": "machine"
+  },
   "shares.unlisted": {
     "sha": "48d0a11f1cd2",
     "review": "machine",
@@ -5760,6 +5764,10 @@
     "sha": "5fff97667d44",
     "review": "machine",
     "by": "claude-opus-5-5"
+  },
+  "share.stopped": {
+    "sha": "485227d9251b",
+    "review": "machine"
   },
   "share.open_go": {
     "sha": "ed077f3d8125",

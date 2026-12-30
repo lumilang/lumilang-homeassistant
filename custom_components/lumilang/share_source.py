@@ -344,6 +344,7 @@ def _sendable(hass: HomeAssistant, tile: dict[str, Any], left: list[str]) -> dic
 
 def word_for(domain: str, device_class: str | None) -> str:
     """A neutral name for a slot: "Light", "Temperature"; never the entity's own."""
+    device_class = "status" if device_class == "enum" else device_class  # one of a few words: "Enum" says nothing
     word = device_class if device_class and domain in ("sensor", "binary_sensor") else WORDS.get(domain, domain)
     return word.replace("_", " ").capitalize()[:60]
 

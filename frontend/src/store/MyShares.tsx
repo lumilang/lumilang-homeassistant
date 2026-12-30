@@ -22,7 +22,7 @@ export function MyShares() {
     try { await navigator.clipboard.writeText(url); toast(t("shares.copied")); } catch { /* the link stays selectable beside the button */ }
   };
   const unlist = async (s: StoreShare) => {
-    if (!(await confirm({ title: t("shares.unlist"), body: s.title, ok: t("shares.unlist"), cancel: t("common.cancel") }))) return;
+    if (!(await confirm({ title: t("shares.unlist"), body: t("shares.unlist_body", { title: s.title }), ok: t("shares.unlist"), cancel: t("common.cancel") }))) return;
     try {
       await api.storeUnlist!(s.id);
       toast(t("shares.unlisted", { title: s.title }));
@@ -80,7 +80,7 @@ export function OpenShare({ onClose, onOpen, start }: { start?: string; onClose:
     setBusy(true);
     setError(null);
     try { onOpen(await api.storeOpenShare!(url.trim())); } catch (e) {
-      setError(t("common.error", { reason: refusal(t, e instanceof ApiError ? e.code : "unknown") }));
+      setError(e instanceof ApiError && e.code === "stopped" ? t("share.stopped") : t("common.error", { reason: refusal(t, e instanceof ApiError ? e.code : "unknown") }));
     } finally { setBusy(false); }
   };
   useEffect(() => { if (start) void open(); }, []); // read from the clipboard: nothing left to press

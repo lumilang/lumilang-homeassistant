@@ -18,7 +18,7 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.loader import Integration, IntegrationNotFound, async_get_integration
+from homeassistant.loader import Integration, IntegrationNotFound, async_get_integration, async_get_loaded_integration
 import voluptuous as vol
 
 from .const import DOMAIN
@@ -128,10 +128,15 @@ async def async_works_with(hass: HomeAssistant, platforms: Iterable[str], most: 
 
 def shown(hass: HomeAssistant, raw: Any) -> list[dict[str, Any]]:
     """A store's list as a design's page shows it: each entry with whether this home has it already."""
-    return [
-        {**e, "here": e["domain"] in hass.config.components or bool(hass.config_entries.async_entries(e["domain"]))}
-        for e in clean(raw)
-    ]
+    entities = {e.platform for e in er.async_get(hass).entities.values()}
+
+    def here(domain: str) -> bool:
+        if hass.config_entries.async_entries(domain) or domain in entities:
+            return True
+        # one the person deleted stays loaded until the next restart; one that is only ever set up in YAML has no entry
+        return domain in hass.config.components and not async_get_loaded_integration(hass, domain).config_flow
+
+    return [{**e, "here": here(e["domain"])} for e in clean(raw)]
 
 
 @websocket_api.websocket_command(

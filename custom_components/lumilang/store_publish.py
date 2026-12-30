@@ -103,6 +103,7 @@ def _hint(domain: str, device_class: str | None, attribute: str | None) -> str:
     if attribute:
         return f"{domain.replace('_', ' ').capitalize()} {attribute.replace('_', ' ')}"[:80]
     word = NAME_WORD.get(domain, domain.replace("_", " "))
+    device_class = "status" if device_class == "enum" else device_class
     return (f"{device_class.replace('_', ' ').capitalize()} {word}" if device_class else word.capitalize())[:80]
 
 

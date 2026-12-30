@@ -12,9 +12,9 @@ import pytest
 
 from custom_components.lumilang.designs import DESIGNS
 from custom_components.lumilang.share_photos import MAX_BYTES, PATH
-from custom_components.lumilang.share_source import DESIGN_FILE, async_opened
+from custom_components.lumilang.share_source import DESIGN_FILE, async_opened, word_for
 from custom_components.lumilang.store import StoreError
-from custom_components.lumilang.works_with import clean, repository_of
+from custom_components.lumilang.works_with import clean, repository_of, shown
 
 from .fake_store import SHARE_TOKEN, SHARED_ITEM, SHARED_VERSION
 
@@ -303,3 +303,23 @@ def test_a_stores_list_is_taken_in_its_own_fields_only():
         {"domain": "hue", "name": "Hue", "custom": False},
         {"domain": "thing", "name": "Thing", "custom": True},
     ]
+
+
+async def test_already_there_means_set_up_here(hass, monkeypatch):
+    """@req HA-281: a deleted one is offered again; one without a set-up dialog counts while it is loaded."""
+
+    class Loaded:
+        def __init__(self, config_flow):
+            self.config_flow = config_flow
+
+    monkeypatch.setattr(
+        "custom_components.lumilang.works_with.async_get_loaded_integration", lambda _hass, d: Loaded(d == "moon")
+    )
+    hass.config.components.update({"moon", "command_line"})
+    works = [{"domain": d, "name": d, "custom": False} for d in ("moon", "command_line", "hue")]
+    assert {w["domain"]: w["here"] for w in shown(hass, works)} == {"moon": False, "command_line": True, "hue": False}
+
+
+def test_a_slot_for_one_of_a_few_words_is_named_status():
+    """@req HA-281"""
+    assert (word_for("sensor", "enum"), word_for("sensor", "temperature")) == ("Status", "Temperature")
