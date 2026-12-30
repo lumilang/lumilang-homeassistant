@@ -12,6 +12,7 @@ you run an MQTT server of your own, you can connect a panel to that one by hand 
 | Step | Needs |
 |---|---|
 | Installing the integration (Marketplace, HACS or the zip) | the internet, once |
+| The first start of Home Assistant after installing LumiLang, updating it from 0.4.8 or older, or updating Home Assistant itself | the internet: Home Assistant fetches a package LumiLang needs. Without it LumiLang does not load; restart Home Assistant once it is back online |
 | Flashing a panel with the install page | the internet, once: the page and the firmware come from the web |
 | The panel's very first start | nothing: without the internet it waits about 30 seconds for the clock, then makes its own key anyway. Firmware older than 2026-12-23 needs the internet once |
 | Everything after that: screens, taps, updates of what the panel shows | only your home network |

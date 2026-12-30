@@ -3,8 +3,7 @@ colours and fonts written on a node in its `style`.
 
 The panel's engine reads none of the four, and paint in `style` alone. That step is lumilang-tools' own
 (vendor/write-out.js, built from deps/lumilang.json by scripts/write_out_build.mjs, CI's library-pin job checks it), run
-in QuickJS. The package for that is installed the first time a document needs it, so a system it cannot be installed on
-loses these documents, with the reason, and nothing else. @req HA-101
+in QuickJS (the manifest's quickjs-ng). @req HA-101
 """
 
 from __future__ import annotations
@@ -19,7 +18,6 @@ import re
 from typing import Any
 
 from homeassistant.core import HomeAssistant
-from homeassistant.requirements import RequirementsNotFound, async_process_requirements
 from homeassistant.util.hass_dict import HassKey
 
 from .const import DOMAIN
@@ -27,7 +25,6 @@ from .library import LIB_HA_VERSION
 from .lumilang import LumiLangError, bound_components
 
 _LOGGER = logging.getLogger(__name__)
-REQUIREMENT = "quickjs-ng==0.18.0.2"
 VENDOR = Path(__file__).parent / "vendor"
 SCRIPT = VENDOR / "write-out.js"
 LIBRARIES = (VENDOR / "std-2.3.0.lib.json", VENDOR / f"ha-{LIB_HA_VERSION}.lib.json")
@@ -95,7 +92,7 @@ def painted(value: Any) -> bool:
 @lru_cache(maxsize=8)
 def written_text(text: str) -> str:
     """The document `text` written out, as JSON. In an executor: it takes a tenth of a second and more."""
-    import quickjs  # installed only once a document needs it
+    import quickjs  # loaded only once a document needs it
 
     libraries = [json.loads(path.read_text(encoding="utf-8")) for path in LIBRARIES]
     engine = quickjs.Context()  # one for each document: it belongs to its thread, and its memory goes with it
@@ -131,22 +128,19 @@ async def async_write_out(hass: HomeAssistant, document: dict[str, Any], strict:
 
 
 async def _async_written(hass: HomeAssistant, document: dict[str, Any]) -> dict[str, Any]:
-    try:
-        async with hass.data.setdefault(WRITING, asyncio.Lock()):  # one engine's memory at a time
-            await async_process_requirements(hass, DOMAIN, [REQUIREMENT])
-            text = json.dumps(document, separators=(",", ":"))
-            written = Written(json.loads(await hass.async_add_executor_job(written_text, text)))
+    async with hass.data.setdefault(WRITING, asyncio.Lock()):  # one engine's memory at a time
+        text = json.dumps(document, separators=(",", ":"))
         try:
-            # A library part becomes an instance, and one inside a component stands as often as the component: ten times
-            # what a file may hold.
-            bound_components(written, times=10)
-        except LumiLangError as err:
-            raise WriteOutError(str(err)) from err
-        return written
-    except (RequirementsNotFound, ImportError) as err:
-        raise WriteOutError(
-            f"{FAILED}: Home Assistant could not install {REQUIREMENT}. Check its internet connection and restart it"
-        ) from err
+            written = Written(json.loads(await hass.async_add_executor_job(written_text, text)))
+        except ImportError as err:  # not installed (`hass --skip-pip`) or not for this system
+            raise WriteOutError(f"{FAILED}: the package quickjs-ng cannot be loaded ({err})") from err
+    try:
+        # A library part becomes an instance, and one inside a component stands as often as the component: ten times
+        # what a file may hold.
+        bound_components(written, times=10)
+    except LumiLangError as err:
+        raise WriteOutError(str(err)) from err
+    return written
 
 
 async def async_readable(hass: HomeAssistant, document: dict[str, Any]) -> dict[str, Any]:
