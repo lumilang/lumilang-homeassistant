@@ -8,7 +8,7 @@ import json
 import re
 from typing import Any
 
-from .values import texts_named
+from .values import quote, texts_named
 
 PLACES = 3  # in an answer where closing braces too many are dropped
 GOES_ON = re.compile(r'[\s}]*(?=,\s*"(inputs|controls|state|note|title|size)"\s*:)')
@@ -32,8 +32,14 @@ def object_at(text: str, at: int) -> tuple[Any, int]:
     for _ in range(PLACES):
         if not isinstance(found, dict) or not (more := GOES_ON.match(text, end)):
             break
-        text = text[: end - 1] + text[more.end() :]
-        found, end = decoder.raw_decode(text, at)
+        longer = text[: end - 1] + text[more.end() :]
+        try:
+            found, end = decoder.raw_decode(longer, at)
+        except ValueError:
+            if "inputs" in found:  # words after a whole answer
+                break
+            raise
+        text = longer
     return found, end
 
 
@@ -74,7 +80,7 @@ def _renamed(node: Any, name: str, fresh: str, counted: bool = False) -> Any:
     return node
 
 
-def _own_names(answer: dict[str, Any]) -> dict[str, Any]:
+def own_names(answer: dict[str, Any]) -> dict[str, Any]:
     for name in OWN_NAMES:
         held = [w for w in ("inputs", "state") if isinstance(answer.get(w), dict) and name in answer[w]]
         if not held:
@@ -99,38 +105,42 @@ def _strings(node: Any, change: Callable[[str], str]) -> Any:
     return change(node) if isinstance(node, str) and "{" in node else node
 
 
-def _plain_states(answer: dict[str, Any]) -> dict[str, Any]:
-    """A state's word ("Playing") compared with the plain state ('playing') is never equal: the plain one is read."""
+Said = Callable[[str, str], str]  # an entity and a plain state of it: the word Home Assistant shows for that
+
+
+def _words_compared(answer: dict[str, Any], said: Said | None) -> dict[str, Any]:
+    """A state's word ("Playing") compared with the plain state ('playing') is never equal: it is compared with the
+    word for that state. A text that is no state of the entity stays: it may be the word itself."""
     inputs = answer.get("inputs")
-    if not isinstance(inputs, dict):
+    if said is None or not isinstance(inputs, dict):
         return answer
-    for name, read in list(inputs.items()):
-        if not (isinstance(read, dict) and read.get("attribute") == "state_words" and "entity" in read):
-            continue
-        plain = next(n for n in (f"{name}_{end}" for end in ("plain", *range(2, 99))) if n not in inputs)
-        key = re.escape(name)
-        held = re.compile(
-            rf"(?P<key>(?<![\w.]){key})(?=\s*[=!]=\s*'[a-z][a-z0-9_]*')"
-            rf"|(?P<said>'[a-z][a-z0-9_]*'\s*[=!]=\s*){key}(?![\w.])|'(?:\\.|[^'\\])*'"
-        )
+    words = {n: i["entity"] for n, i in inputs.items() if _word_of(i)}
+    if not words:
+        return answer
+    names = "|".join(map(re.escape, words))
+    held = re.compile(
+        rf"(?<![\w.])(?P<a>{names})(?P<b>\s*[=!]=\s*)'(?P<c>[a-z][a-z0-9_]*)'"
+        rf"|'(?P<d>[a-z][a-z0-9_]*)'(?P<e>\s*[=!]=\s*)(?P<f>{names})(?![\w.])|'(?:\\.|[^'\\])*'"
+    )
 
-        def fresh(m: re.Match[str], plain: str = plain) -> str:
-            return plain if m["key"] else m["said"] + plain if m["said"] else m[0]
+    def word(m: re.Match[str]) -> str:
+        if m["a"]:
+            return m["a"] + m["b"] + quote(said(words[m["a"]], m["c"]))
+        return quote(said(words[m["f"]], m["d"])) + m["e"] + m["f"] if m["f"] else m[0]
 
-        def value(text: str, held: re.Pattern[str] = held, fresh: Callable[..., str] = fresh) -> str:
-            return BRACES.sub(lambda m: held.sub(fresh, m[0]), text)
+    return {**answer, "root": _strings(answer.get("root"), lambda t: BRACES.sub(lambda m: held.sub(word, m[0]), t))}
 
-        root = _strings(answer.get("root"), value)
-        if root != answer.get("root"):
-            answer = {**answer, "root": root, "inputs": {**answer["inputs"], plain: {"entity": read["entity"]}}}
-    return answer
+
+def _word_of(read: Any) -> bool:
+    return isinstance(read, dict) and read.get("attribute") == "state_words" and isinstance(read.get("entity"), str)
 
 
 def _icon_named(text: str) -> str:
     """`mdi:{on ? 'play' : 'pause'}` as the choice of whole names it means; a text compared with stays."""
     if not (m := ICON_CHOICE.fullmatch(text)):
         return text
-    return ICON_TEXT.sub(lambda t: f"'mdi:{t[1]}'" if t[1] else t[0], m[1])
+    named = ICON_TEXT.sub(lambda t: f"'mdi:{t[1]}'" if t[1] else t[0], m[1])
+    return named if named != m[1] else text  # a name a value holds: nothing here says which
 
 
 # --- places ------------------------------------------------------------------------------------------------------
@@ -181,6 +191,18 @@ def _anchored(node: dict[str, Any], room: tuple[float | None, float | None]) -> 
     return out | {"at": place}
 
 
+def pixels(size: Any) -> Any:
+    """A size as the whole px the panel takes: "150" is 150 (as a text it drew nothing, and the page was blank), 6.5 is
+    7, never a pixel short, and a hair's line is a line. Any other size as it is."""
+    if isinstance(size, str) and (px := PIXELS.fullmatch(size)):
+        size = float(px[1] + (px[2] or ""))
+    return max(int(size + 0.5), int(size > 0)) if isinstance(size, float) and 0 <= size < 9999 else size
+
+
+def sized(node: dict[str, Any]) -> dict[str, Any]:
+    return node | {k: pixels(node[k]) for k in SIZES if k in node}
+
+
 def _placed(node: Any, room: tuple[float | None, float | None], drawn: bool, faults: list[str]) -> Any:
     if isinstance(node, list):
         return [_placed(v, room, drawn, faults) for v in node]
@@ -188,11 +210,7 @@ def _placed(node: Any, room: tuple[float | None, float | None], drawn: bool, fau
         return node
     if isinstance(at := node.get("at"), list):
         node = {**node, "at": [_percent(v) for v in at]}
-    for key in SIZES:  # "150" is 150 px: as a text it drew nothing, and the page was blank
-        if isinstance(size := node.get(key), str) and (px := PIXELS.fullmatch(size)):
-            size = float(px[1] + (px[2] or ""))
-        if isinstance(size, float) and 0 <= size < 9999:  # the panel takes whole px: 6.5 is 7, never a pixel short
-            node = {**node, key: int(size + 0.5)}
+    node = sized(node)
     if node.get("type") == "bar" and "bind" in node:  # nothing is set on a bar: it shows a value, and drew empty
         node = {"value": node["bind"], **{k: v for k, v in node.items() if k != "bind"}}
     if "anchor" in node and "type" in node and not drawn:
@@ -211,10 +229,13 @@ def _placed(node: Any, room: tuple[float | None, float | None], drawn: bool, fau
     return {**node, "children": kids}
 
 
-def put_right(answer: dict[str, Any], room: dict[str, Any] | None = None) -> tuple[dict[str, Any], list[str]]:
-    """`answer` with what has one meaning put right, and what has not, said. `room`: what a page has of its glass."""
+def put_right(
+    answer: dict[str, Any], room: dict[str, Any] | None = None, said: Said | None = None
+) -> tuple[dict[str, Any], list[str]]:
+    """`answer` with what has one meaning put right, and what has not, said. `room`: what a page has of its glass;
+    `said`: Home Assistant's word for a state."""
     faults: list[str] = []
-    answer = _plain_states(_own_names(answer))
+    answer = _words_compared(own_names(answer), said)
     answer = {**answer, "root": _strings(answer.get("root"), _icon_named)}
     if isinstance(root := answer.get("root"), dict):
         size = (room["w"], room["h"]) if room else (None, None)

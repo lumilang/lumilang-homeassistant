@@ -29,6 +29,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
+from homeassistant.helpers.translation import async_translate_state
 from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
@@ -84,6 +85,7 @@ GLYPHS = str.maketrans({"\u2212": "\u2013", "\u2026": "...", "\u202f": " ", "\u0
 FILLS = ("accent", "light", "heat", "cool", "water", "shade", "ok", "warn", "danger")
 PAINTS = frozenset({*FILLS, "fg", "muted", "outline", "grass", "surface-1", "surface-2", "surface-3", "bg"})
 PAINTS |= {"on-accent", "accent-container", "on-accent-container"}
+MILLIMETRES = re.compile(r"(\d{1,3}(?:\.\d+)?)mm")
 HEX = re.compile(r"#[0-9a-fA-F]{6}")
 # Percentages an entity reports in another scale.
 PERCENT = {
@@ -357,6 +359,7 @@ def tightened(answer: dict[str, Any], over: int) -> dict[str, Any] | None:
     root = answer.get("root")
     if not isinstance(root, dict) or root.get("type") != "col":
         return None
+    root = draft_read.sized(root)
     gap, pad = (int(_px(root, k)) for k in ("gap", "padding"))
     between = max(0, len(_shown(root)) - 1)
     for cut in range(1, max(gap, pad) // 4 + 1):
@@ -555,13 +558,22 @@ def _can(state: State, do: str) -> bool:
 MOMENT = re.compile(r"\d{4}-\d\d-\d\d([T ]\d\d:\d\d.*)?")
 CLOCK = re.compile(r"\d\d:\d\d:\d\d")
 LASTS = re.compile(r"duration|remaining|elapsed|left|runtime|uptime|countdown|position", re.I)
+# "cook_time", "total_time": how long; "end_time", "wake_up_time": when. A time of day cut from a length would be false.
+A_TIME = re.compile(r"_time(_|$)", re.I)
+WHEN = re.compile(
+    r"(^|[._])(start|end|begin|finish|next|last|wake|up|alarm|due|arrival|departure|open|opening|close|closing"
+    r"|sunrise|sunset|set|rise|bed|local|current|now)(ed|s)?_time",
+    re.I,
+)
+END = re.compile(r"(?<![a-z])end(?![a-z])")
 WORDS = "state_words"  # the state as Home Assistant says it, in the home's language: "Partly cloudy"
 
 
 def _lasts(state: State, attribute: str | None) -> bool:
     """Whether a value written hh:mm:ss is how long something takes and not a time of day: its seconds count."""
+    long = lambda name: bool(LASTS.search(name) or (A_TIME.search(name) and not WHEN.search(name)))  # noqa: E731
     if attribute:
-        return bool(LASTS.search(attribute))
+        return long(attribute)
     if state.domain in ("input_datetime", "time"):
         return False
     held = state.attributes
@@ -569,13 +581,13 @@ def _lasts(state: State, attribute: str | None) -> bool:
         state.domain == "timer"
         or held.get("device_class") == "duration"
         or bool(held.get("unit_of_measurement"))  # a time of day has none
-        or bool(LASTS.search(state.entity_id))
+        or long(state.entity_id)
     )
 
 
 def _start_of(state: State, attribute: str, inputs: Any) -> str | None:
     """The attribute that holds the start of what ends at `attribute`, where the drawing reads that start too."""
-    start = re.sub("end", "start", attribute, count=1)
+    start = END.sub("start", attribute, count=1)
     if start == attribute or start not in state.attributes:
         return None
     read = inputs.values() if isinstance(inputs, dict) else ()
@@ -610,7 +622,7 @@ def _moment(
 
 
 def _input(hass: HomeAssistant, name: str, spec: Any, allowed: set[str], inputs: Any = None) -> dict[str, Any]:
-    """The binding of one input, written here from what the answer names; `inputs` are all it names."""
+    """The binding of one input, written here from what the answer names; `inputs` are those its drawing shows."""
     if not isinstance(spec, dict) or not isinstance(spec.get("entity"), str):
         raise Faults([f'inputs.{name}: write {{"entity": …}}'])
     e, attribute = spec["entity"], spec.get("attribute")
@@ -751,6 +763,7 @@ class Reads(NamedTuple):
     shut: frozenset[str]  # a blind's position: filled as it closes
     steps: dict[str, float]  # an input a slider moves, and by what: a finger leaves it between two steps
     slider: int = SLIDER_PX  # a slider's height: TOUCH_MM of the glass a page is drawn for
+    mm: float = 0  # px, on a page's glass
     faces: bool = False  # a page keeps the large faces, which the panel draws; a card turns them into the title's
 
 
@@ -800,7 +813,8 @@ def _slider(node: dict[str, Any], reads: Reads) -> dict[str, Any]:
     key, lo, hi, step = _bound(node)
     on = node.get("on") if isinstance(node.get("on"), dict) else {}
     closes = key in reads.shut
-    colour = _paint(node.get("color")) or "accent"
+    given = {**(node["style"] if isinstance(node.get("style"), dict) else {}), **node}
+    colour = _paint(given.get("color")) or "accent"
     own = colour not in FILLS
     grip = {**GRIP, "background-color": (own and _ink({"background-color": colour})) or GRIP["background-color"]}
     # The track is the filling's colour, pale, not a key's grey: beside one it would look like another key.
@@ -809,7 +823,7 @@ def _slider(node: dict[str, Any], reads: Reads) -> dict[str, Any]:
         if own
         else {"background-color": f"{colour}_tint"}
     )
-    if under := _paint(node.get("background-color")):
+    if under := _paint(given.get("background-color")):
         rail = {"background-color": under}
     share = f"({hi} - {key})" if closes else f"({key} - ({lo}))"
     least = f"{{{key} >= {hi}}}" if closes else f"{{{key} <= {lo}}}"
@@ -886,7 +900,14 @@ def _readable_when_chosen(node: dict[str, Any], out: dict[str, Any]) -> None:
             kid["style"] = {**kid.get("style", {}), "color": f"{{({chosen[0]}) ? 'on-accent' : 'fg'}}"}
 
 
-def _arc(node: dict[str, Any], page: bool = False) -> dict[str, Any]:
+def _long(size: Any, mm: float) -> Any:
+    """A length in whole px, "30mm" on this glass too; a share of the box ("60%", "fill") as it is."""
+    if isinstance(size, str) and (m := MILLIMETRES.fullmatch(size)):
+        return int(float(m[1]) * mm + 0.5)
+    return draft_read.pixels(size)
+
+
+def _arc(node: dict[str, Any], page: bool = False, mm: float = 0) -> dict[str, Any]:
     """A share of a whole as an open ring, its track in the keys' colour: the engine's own look is another. It has the
     colours the answer names; on a page of a panel, where it may be what the screen is about, its size and its course
     too.  @req HA-270"""
@@ -894,17 +915,25 @@ def _arc(node: dict[str, Any], page: bool = False) -> dict[str, Any]:
     given = {**(node["style"] if isinstance(node.get("style"), dict) else {}), **node}
     fill = _paint(given.get("arc-color")) or _paint(given.get("color")) or "accent"
     track = _paint(given.get("track-color")) or "surface-2"
-    size = node.get("width")
-    size = size if isinstance(size, int) and 48 <= size <= (2400 if page else 200) else 120
-    number = lambda k, most, default: v if page and type(v := given.get(k)) is int and 0 <= v <= most else default  # noqa: E731
+    size = _long(node.get("width"), mm)
+    share = page and isinstance(size, str) and (size == "fill" or bool(draft_read.SHARE.fullmatch(size)))
+    size = size if share or (type(size) is int and 48 <= size <= (2400 if page else 200)) else 120
+    tall = _long(node.get("height"), mm) if share else size
+    if not (type(tall) is int or tall == "fill" or (isinstance(tall, str) and draft_read.SHARE.fullmatch(tall))):
+        tall = size
+
+    def number(key: str, most: int, default: int) -> int:
+        v = _long(given.get(key), mm)
+        return v if page and type(v) is int and 0 <= v <= most else default
+
     return {
         "type": "arc",
         **{k: node[k] for k in ("id", "at", "anchor", "hidden") if k in node},
         "width": size,
-        "height": size,
+        "height": tall,
         "value": {"$": key, "min": low, "max": high},
         "style": {
-            "arc-width": number("arc-width", size // 2, 10), "arc-color": fill, "track-color": track,
+            "arc-width": number("arc-width", 60 if share else size // 2, 10), "arc-color": fill, "track-color": track,
             "arc-knob": False, "from": number("from", 360, 135), "to": number("to", 360, 45),
         },
     }  # fmt: skip
@@ -961,7 +990,7 @@ def _drawn(node: Any, reads: Reads) -> Any:
         name = node["src"][4:]
         node = {**node, "src": f"mdi:{name if name in icons.MDI_SUBSET else icons.MDI_NEAR[name]}"}
     elif node.get("type") == "arc":
-        return _arc(node, reads.faces)
+        return _arc(node, reads.faces, reads.mm)
     if not isinstance(node.get("type"), str):
         return {k: _drawn(v, reads) for k, v in node.items()}
     given = node.get("style") if isinstance(node.get("style"), dict) else {}
@@ -1200,11 +1229,26 @@ def build(
         KEPT.reset(token)
 
 
+def _said(hass: HomeAssistant, entity_id: str, state: str) -> str:
+    """The word `state_words` shows for a state of this entity: what a template's state_translated gives."""
+    now, entry = hass.states.get(entity_id), er.async_get(hass).async_get(entity_id)
+    return async_translate_state(
+        hass,
+        state,
+        split_entity_id(entity_id)[0] if "." in entity_id else "",
+        entry and entry.platform,
+        entry and entry.translation_key,
+        now.attributes.get("device_class") if now else None,
+    )
+
+
 def _build(
     hass: HomeAssistant, answer: dict[str, Any], allowed: set[str], glass: dict[str, Any] | None
 ) -> dict[str, Any]:
     """The spec an answer draws; Faults with everything wrong in it at once."""
-    answer, faults = draft_read.put_right(whole(answer), glass_room(glass) if glass else None)
+    answer, faults = draft_read.put_right(
+        whole(answer), glass_room(glass) if glass else None, lambda e, state: _said(hass, e, state)
+    )
     forbidden: list[bool] = []  # an answer that draws what no drawing may is refused, not mended
     bindings: dict[str, Any] = {}
     actions: dict[str, Any] = {}
@@ -1231,7 +1275,9 @@ def _build(
             raise Faults([f"state.{name}: a number, a short text or a list of them"])
         bindings[name] = {"template": f"{{{{ {json.dumps(value)} }}}}"}
 
-    each("inputs", lambda n, v: bindings.__setitem__(n, _input(hass, n, v, allowed, answer.get("inputs"))))
+    words = set(re.findall(r"\w+", json.dumps(answer.get("root"))))
+    seen = {n: i for n, i in named.items() if n in words} if isinstance(named := answer.get("inputs"), dict) else {}
+    each("inputs", lambda n, v: bindings.__setitem__(n, _input(hass, n, v, allowed, seen)))
     each("controls", lambda n, v: actions.__setitem__(n, [_control(hass, n, c, allowed) for c in _listed(v)[:8]]))
     each("state", remembered)
     root = answer.get("root")
@@ -1248,7 +1294,7 @@ def _build(
         gap = root.get("gap") if isinstance(root.get("gap"), int) else 8
         reads = Reads(shut, _steps(root))
         if glass:
-            reads = reads._replace(slider=glass_room(glass)["touch"][TOUCH_MM], faces=True)
+            reads = reads._replace(slider=glass_room(glass)["touch"][TOUCH_MM], faces=True, mm=glass["dpi"] / 25.4)
             root = _locked(hass, root, answer, allowed, bindings)
         root = _drawn({**root, "width": "fill", "height": "fill"}, reads)
         for kid in root.get("children") or [] if root["type"] == "row" else []:
@@ -1751,11 +1797,12 @@ async def async_make(
                 raise Failed("ai_cannot", said=str(answer["cannot"])[:300])
             answer = shown({k: v for k, v in whole(answer).items() if k != "by_hand"})
             answer |= {"by_hand": mine} if mine else {}
+            answer = draft_read.own_names(answer)  # kept under the names its drawing has, for the next change
             said({"step": "checking"})
             spec = build(hass, answer, allowed | set(mine), _held(card), glass=glass)
             rows = await async_rows(hass, spec)
             over = spec_overflow(spec, glass) if glass else 0
-            if first is None and over and not faults and (closer := tightened(answer, over)):
+            if over and (closer := tightened(answer, over)):
                 fits = build(hass, closer, allowed | set(mine), _held(card), glass=glass)
                 if not spec_overflow(fits, glass):
                     answer, spec, over = closer, fits, 0
