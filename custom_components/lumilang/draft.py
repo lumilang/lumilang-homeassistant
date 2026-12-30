@@ -1258,13 +1258,25 @@ class Drafts:
         """Whether it was a screen until a change took its place: a dashboard still open on another device names it."""
         return self._drafts.get(draft_id, {}).get("kept") is False
 
+    def held(self, draft: dict[str, Any] | None, current: dict[str, Any] | None = None) -> frozenset[tuple[str, str]]:
+        """What the person had before a wish: a screen they kept, as it is now (`current`, with their own changes in the
+        editor), or the kept screen this draft changes. Never what the AI wrote since: it is the AI's to be checked.
+        A draft that changes no kept screen had nothing.  @req HA-174"""
+        if not draft:
+            return frozenset()
+        if draft.get("kept"):
+            return _held(current if current is not None else draft["steps"][-1].get("answer"))
+        old = self._drafts.get(draft.get("was") or "") or {}
+        steps = old.get("steps") or [{}]
+        return _held(steps[-1].get("answer"))
+
     def spec(self, draft: dict[str, Any]) -> dict[str, Any]:
         """What the newest step draws, as it was judged when it was made: a player that has stopped shows no title now
         and will again. What is gone or no longer shared is a fault."""
         answer, spec, glass = (draft["steps"][-1].get(k) for k in ("answer", "spec", "glass"))
         allowed = {s.entity_id for s in shared(self.hass)} | set(answer.get("by_hand", []))
         if spec is None:
-            return build(self.hass, answer, allowed, _held(answer), glass=glass)
+            return build(self.hass, answer, allowed, self.held(draft, answer), glass=glass)
         if lost := sorted(e for e in _entities(answer) if e not in allowed or self.hass.states.get(e) is None):
             raise Faults([f"there is no entity {e} in the data" for e in lost])
         return spec
@@ -1597,6 +1609,9 @@ async def async_make(
         ready = {k: msg[k] for k in ("ready", "entities", "grid_options") if k in msg}
         card = starter(hass, msg["ready"], msg["entities"])
     wish, language = msg["wish"], msg["language"]
+    # What the person had before this wish, once: every build of it, a corrected answer and the look included, is held
+    # to that and never to what the AI wrote in an answer that was sent back.
+    held = _held(card) if ready else drafts.held(draft, card)
     # A device the person connected by hand and does not share with the AI goes to it under another id and name.
     mine = list((card or {}).get("by_hand", []))
     secret = [e for e in mine if not async_should_expose(hass, ASSISTANT, e)]
@@ -1628,7 +1643,7 @@ async def async_make(
             answer = shown({k: v for k, v in whole(answer).items() if k != "by_hand"})
             answer |= {"by_hand": mine} if mine else {}
             said({"step": "checking"})
-            spec = build(hass, answer, allowed | set(mine), _held(card), glass=glass)
+            spec = build(hass, answer, allowed | set(mine), held, glass=glass)
             rows = await async_rows(hass, spec)
             over = spec_overflow(spec, glass) if glass else 0
             if first is None and over and not faults:
@@ -1694,6 +1709,7 @@ async def async_make(
             answer=answer,
             allowed=allowed,
             glass=glass,
+            held=held,
         )
 
 
@@ -1878,7 +1894,7 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
             hass,
             answer,
             {s.entity_id for s in shared(hass)} | {*mine, new},
-            _held(step["answer"]),
+            drafts.held(draft, step["answer"]),
             glass=step.get("glass"),
         )
         rows = await async_rows(hass, spec)

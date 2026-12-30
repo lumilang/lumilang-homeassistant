@@ -314,6 +314,7 @@ async def async_look(
     answer: dict[str, Any],
     allowed: set[str],
     glass: dict[str, Any],
+    held: frozenset[tuple[str, str]],
 ) -> None:
     """Up to ROUNDS times: the picture of the shown screen, the AI's answer, and a valid change replaces the screen.
     The last valid screen always stands: nothing here raises to the person, and a failure ends the looking."""
@@ -325,7 +326,7 @@ async def async_look(
     text = await hass.async_add_executor_job(_guide_text)
     shown, now, why, keys, rounds, ended = answer, draft_id, "", [], 0, None
     refused, settled = 0, False
-    held, known = d._held(answer), d._entities(answer)  # what the first drawing opens and names: no change adds to it
+    first, known = d._held(answer), d._entities(answer)  # what the first drawing opens and names: no change adds to it
     began = time.monotonic()
 
     def over_of(screen: dict[str, Any]) -> int:
@@ -375,7 +376,7 @@ async def async_look(
                 try:
                     patched = apply_patch(shown, reply["patch"])
                     spec = d.build(hass, patched, allowed, held, glass=glass)
-                    if d._entities(patched) - known or d._held(patched) - held:
+                    if d._entities(patched) - known or d._held(patched) - first:
                         raise ValueError("it adds a device or a control the first drawing did not have")
                     if (after := d.spec_overflow(spec, glass)) > over:
                         raise ValueError(f"{after - over} px taller than before")

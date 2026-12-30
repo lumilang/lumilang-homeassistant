@@ -67,3 +67,86 @@ def test_what_the_drawing_already_has_stays_and_only_a_new_opening_is_refused(co
     other = answer(controls={"go": {"entity": "cover.side", "do": "set_position", "to": 10}})
     with pytest.raises(draft.Forbidden):
         draft.build(covers, other, allowed, held)  # another verb of the same cover is new
+
+
+def _opening(name):
+    return {name: {"entity": "cover.side", "do": "open"}}
+
+
+async def test_a_corrected_drawing_is_held_to_what_the_person_had_before_the_wish(covers, asking):  # noqa: F811
+    """What the AI wrote in an answer that was sent back is not the person's: the second answer may not keep it."""
+    first = answer(controls=_opening("openSide"))  # sent back only for the capital letter in the name
+    ai = Ai(first, answer(controls=_opening("go")))
+    with pytest.raises(draft.Failed) as err:
+        await asking(ai, "lamp by the sofa")
+    assert err.value.key == "ai_unsafe" and len(ai.asked) == 2
+    for more in ({"glass": {"w": 800, "h": 480, "dpi": 133}}, {"glass": None}):
+        with pytest.raises(draft.Failed) as err:
+            await asking(Ai(first, answer(controls=_opening("go"))), "lamp by the sofa", **more)
+        assert err.value.key == "ai_unsafe"
+
+
+async def test_the_same_holds_over_a_second_wish_and_a_try_again(covers, asking):  # noqa: F811
+    screen = (await asking(Ai(answer())))[-1]["made"]["screen"]
+    with pytest.raises(draft.Failed) as err:  # a second wish on the draft
+        await asking(Ai(answer(controls=_opening("openSide")), answer(controls=_opening("go"))), "more", draft=screen)
+    assert err.value.key == "ai_unsafe"
+    with pytest.raises(draft.Failed) as err:  # and a try again with the faults the person was shown
+        await asking(
+            Ai(answer(controls=_opening("go"))), "more", draft=screen, faults=[{"say": "a text is cut", "texts": []}]
+        )
+    assert err.value.key == "ai_unsafe"
+
+
+async def test_a_draft_that_already_carries_an_opening_it_was_not_kept_with_holds_nothing(covers, asking):  # noqa: F811
+    """A draft made by an earlier release may carry such a key: it is the AI's, the person did not keep it."""
+    drafts = covers.data[draft.DRAFTS]
+    old = await drafts.async_put(None, "old", answer(controls=_opening("go")))
+    with pytest.raises(draft.Failed) as err:
+        await asking(Ai(answer(controls=_opening("go"))), "again", draft=old)
+    assert err.value.key == "ai_unsafe"
+    changed = await drafts.async_put(old, "wish", answer())  # a step that changes it: still no kept screen under it
+    with pytest.raises(draft.Failed):
+        await asking(Ai(answer(controls=_opening("go"))), "more", draft=changed)
+
+
+async def test_a_key_the_person_kept_stays_allowed_over_every_wish(covers, asking):  # noqa: F811
+    drafts = covers.data[draft.DRAFTS]
+    kept = await drafts.async_put(None, "mine", answer(controls=_opening("go")))
+    drafts._drafts[kept]["kept"] = True  # the person kept this screen
+    drafts.pointed = lambda: {kept}  # and a design names it
+    ok = await asking(Ai(answer(controls=_opening("go"))), "lamp", draft=kept)
+    changed = ok[-1]["made"]["screen"]
+    assert drafts._drafts[changed]["was"] == kept
+    again = await asking(Ai(answer(controls=_opening("go"))), "more", draft=changed)  # the change still rests on it
+    assert again[-1]["made"]["screen"] != changed
+    other = {"go": {"entity": "cover.side", "do": "set_position", "to": 10}}
+    with pytest.raises(draft.Failed):  # another verb of that cover was never theirs
+        await asking(Ai(answer(controls=other)), "more", draft=kept)
+
+
+def _faulty_first_answers():
+    many = answer(controls={**_opening("go"), **{f"a{i}": {"entity": "light.sofa", "do": "toggle"} for i in range(81)}})
+    no_type = {**answer(controls=_opening("go")), "root": {"children": answer()["root"]["children"]}}
+    return {
+        "a name with a capital": answer(controls=_opening("openSide")),
+        "more than 80 controls": many,
+        "no type": no_type,
+    }
+
+
+@pytest.mark.parametrize("kind", list(_faulty_first_answers()))
+async def test_no_kind_of_faulty_first_answer_makes_its_opening_the_persons(covers, asking, kind):  # noqa: F811
+    for more in ({"glass": {"w": 800, "h": 480, "dpi": 133}}, {}):
+        ai = Ai(_faulty_first_answers()[kind], answer(controls=_opening("go")))
+        with pytest.raises(draft.Failed) as err:
+            await asking(ai, "open the garage", **more)
+        assert err.value.key == "ai_unsafe"
+
+
+async def test_a_whole_device_in_a_sent_back_answer_is_not_the_persons_either(covers, asking):  # noqa: F811
+    child = {"type": "device", "entity": "cover.side", "size": "main"}
+    bad = answer(children=[child, {"type": "device", "entity": "light.sofa"}])  # sent back: a device with no size
+    with pytest.raises(draft.Failed) as err:
+        await asking(Ai(bad, answer(children=[child])), "with it")
+    assert err.value.key == "ai_unsafe"
