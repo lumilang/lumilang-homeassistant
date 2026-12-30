@@ -210,6 +210,8 @@ def _anchored(node: dict[str, Any], room: tuple[float | None, float | None]) -> 
         takes = _side(node, side, room[k])
         if takes is None and node.get("type") == "label" and k == 1:
             continue  # half a line's height: not worth a second try
+        if takes is None and number(node.get(side)):
+            continue  # its size is written and its box's is not: nothing to ask for, it stays where `at` says
         if takes is None and node.get("type") == "label" and anchor[k] in (0, 100):
             free = max(1.0, 98 - at[k] if anchor[k] == 0 else at[k] - 2)
             out |= {"width": f"{round(free, 2):g}%", "text-align": "start" if anchor[k] == 0 else "end"}
@@ -248,34 +250,44 @@ def _round(node: dict[str, Any], room: tuple[float | None, float | None]) -> dic
 Room = tuple[float | None, float | None]
 
 
-def _rooms(node: dict[str, Any], inner: tuple[float | None, ...]) -> Iterator[tuple[Any, Room]]:
+def _rooms(node: dict[str, Any], inner: Room) -> Iterator[tuple[Any, Room]]:
     """Each child and the px it has: what the edge leaves, and along a row or a column, for a child that fills it, its
-    part of what the others leave. None where a size among them is only known once it is drawn."""
+    part of what the others leave. None where a size among them is only known once it is drawn, or they do not fit."""
     node = sized(node)
     px = lambda v: v if isinstance(v, (int, float)) and not isinstance(v, bool) else None  # noqa: E731
-    pad, gap = px(node.get("padding", 0)), px(node.get("gap", 0))
-    room = [None if r is None or pad is None else max(0.0, r - 2 * pad) for r in inner]
+    pad, line, gap = (px(node.get(k, 0)) for k in ("padding", "border-width", "gap"))
+    room = [None if r is None or pad is None or line is None else max(0.0, r - 2 * (pad + line)) for r in inner]
     along = {"row": 0, "col": 1}.get(str(node.get("type")))
     kids = node["children"]
-    share = None
+    share, fits = None, True
     if along is not None:
         key, whole = ("width", "height")[along], room[along]
         flow = [k for k in kids if isinstance(k, dict) and "at" not in k]
         rest = [k for k in flow if k.get(key) != "fill"]
         takes = [None if (part := _side(sized(k), key, whole)) is None else part for k in rest]
-        if whole and gap is not None and len(rest) < len(flow) and None not in takes:
+        if whole and gap is not None:
             left = whole - gap * (len(flow) - 1) - sum(t for t in takes if t is not None) * whole / 100
-            share = max(0.0, left) / (len(flow) - len(rest))
+            fits = left >= 0
+            if fits and len(rest) < len(flow) and None not in takes:
+                share = left / (len(flow) - len(rest))
     for kid in kids:
         own = list(room)
-        if along is not None and isinstance(kid, dict) and "at" not in kid and kid.get(key) == "fill":
-            own[along] = share
+        if along is not None and isinstance(kid, dict) and "at" not in kid:
+            own[along] = share if kid.get(key) == "fill" else own[along] if fits else None
         yield kid, (own[0], own[1])
 
 
-def _placed(node: Any, room: tuple[float | None, float | None], drawn: bool, faults: list[str]) -> Any:
-    if isinstance(node, list):
-        return [_placed(v, room, drawn, faults) for v in node]
+def _within(node: dict[str, Any], room: Room) -> Room:
+    wide, high = (
+        None if r is None or (part := _side(node, s, r)) is None else r * part / 100
+        for s, r in zip(("width", "height"), room, strict=True)
+    )
+    return wide, high
+
+
+def _placed(node: Any, room: Room, near: Room, drawn: bool, faults: list[str]) -> Any:
+    """`room`: the px a node has, where they are certain, which is what a ring's size takes; `near`: about how many,
+    without its neighbours, which is enough for the place an `anchor` means."""
     if not isinstance(node, dict):
         return node
     if isinstance(at := node.get("at"), list):
@@ -286,19 +298,15 @@ def _placed(node: Any, room: tuple[float | None, float | None], drawn: bool, fau
     if node.get("type") == "bar" and "bind" in node:  # nothing is set on a bar: it shows a value, and drew empty
         node = {"value": node["bind"], **{k: v for k, v in node.items() if k != "bind"}}
     if "anchor" in node and "type" in node and not drawn:
-        made = _anchored(node, room)
+        made = _anchored(node, near)
         if isinstance(made, str):
             faults.append(made)
         else:
             node = made
     if not isinstance(node.get("children"), list):
         return node
-    inner = tuple(
-        None if r is None or (part := _side(node, s, r)) is None else r * part / 100
-        for s, r in zip(("width", "height"), room, strict=True)
-    )
-    inside = drawn or node.get("type") == "shapes"
-    kids = [_placed(k, room_of, inside, faults) for k, room_of in _rooms(node, inner)]
+    inside, about = drawn or node.get("type") == "shapes", _within(node, near)
+    kids = [_placed(k, own, about, inside, faults) for k, own in _rooms(node, _within(node, room))]
     return {**node, "children": kids}
 
 
@@ -312,7 +320,7 @@ def put_right(
     answer = {**answer, "root": _strings(answer.get("root"), _icon_named)}
     if isinstance(root := answer.get("root"), dict):
         size = (room["w"], room["h"]) if room else (None, None)
-        answer = {**answer, "root": _placed({**root, "width": "fill", "height": "fill"}, size, False, faults)}
+        answer = {**answer, "root": _placed({**root, "width": "fill", "height": "fill"}, size, size, False, faults)}
     return answer, faults
 
 

@@ -120,6 +120,8 @@ def test_a_ring_given_as_a_share_is_never_wider_than_what_its_box_has():
     assert ring_in(row(left, {**right, "width": 300}, gap=10, padding=20)) == (270, 270)
     assert ring_in({"type": "box", **fill, "padding": 20, "children": [ring(width="fill")]}) == (440, 440)
     assert ring_in({"type": "col", **fill, "gap": 10, "children": [ring(**fill), key]}) == (370, 370)
+    assert ring_in({"type": "box", **fill, "border-width": 20, "children": [ring(width="fill")]}) == (440, 440)
+    assert ring_in(row(ring(), ring())) == ("60%", None)  # two of them do not fit
     label = {"type": "label", "text": "Oven"}  # as high and wide as its text: only the panel knows
     assert ring_in({"type": "col", **fill, "children": [label, ring(**fill), key]}) == ("fill", "fill")
     assert ring_in(row(left, label)) == ("60%", None)  # and is drawn at the size it always had
@@ -208,6 +210,19 @@ def test_an_anchor_outside_a_drawn_group_is_reckoned_into_the_place_or_said():
     loose = {"type": "row", "at": [29, 65], "anchor": [0, 50], "children": []}
     _, faults = draft_read.put_right({"root": {"type": "box", "children": [loose]}})
     assert len(faults) == 1 and "`anchor`, which only a child of `shapes` has" in faults[0]
+
+
+@pytest.mark.parametrize("room", [{"width": "fill", "height": "fill"}, {"width": "fill", "padding": "4mm"}, {}])
+@pytest.mark.parametrize("around", ["col", "row", "box"])
+async def test_an_anchor_beside_what_only_the_panel_can_measure_is_built(home, room, around):  # noqa: F811
+    low = {"type": "box", "at": [10, 20], "anchor": [0, 0], "width": 100, "height": 60, "children": []}
+    title = {"type": "label", "text": "Boiler"}
+    kids = [title, {"type": "box", **room, "children": [low]}, KEY]
+    page = {"type": around, "gap": "2mm", "width": "fill", "height": "fill", "children": kids}
+    made, faults = draft_read.put_right({"root": page}, draft.glass_room(TAB))
+    kept = made["root"]["children"][1]["children"][0]
+    assert not faults and "anchor" not in kept and kept["at"][0] >= 10
+    draft.build(home, answer(children=kids), allowed(home), glass=TAB)
 
 
 async def test_a_value_past_what_the_panel_reads_is_refused_with_its_reason(home):  # noqa: F811
