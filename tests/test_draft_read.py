@@ -51,32 +51,51 @@ async def test_a_name_the_language_keeps_is_another_name_everywhere(home):  # no
     assert "total_value" in node["bindings"] and "total" not in node["bindings"]
 
 
-def test_a_states_word_is_compared_with_the_word_for_the_plain_state():
-    # Three of 140 recorded answers, each a music screen: "Paused" while it plays, and a key that never says pause.
-    read = {"entity": "media_player.sofa", "attribute": "state_words"}
-    texts = ["{st=='playing'?'Playing':'Paused'}", "{'playing' != st ? 'st' : st}"]
-    stay = ["{st}", "{st=='Playing'}", "st", "{st=='gra'}", "{other=='playing'}"]
-    given = {"root": {"type": "col", "children": [{"type": "label", "text": t} for t in [*texts, *stay]]}}
-    given["inputs"] = {"st": read, "other": {"entity": "media_player.sofa"}}
-    said = lambda entity, state: {"playing": "It's on"}.get(state, state)  # noqa: E731 - "gra" is the word itself
+PLAYER = {"entity": "media_player.sofa", "attribute": "state_words"}
+
+
+def said_in_french(entity, state):
+    return {"playing": "Lecture", "returning": "Retour à la station d'accueil"}.get(state, state)
+
+
+def states_read(texts, inputs, said=said_in_french, **more):
+    kids = [{"type": "label", "text": t} for t in texts]
+    given = {"root": {"type": "col", "children": kids}, "inputs": inputs, **more}
     made, faults = draft_read.put_right(given, None, said)
-    assert [k["text"] for k in made["root"]["children"]] == [
-        r"{st=='It\'s on'?'Playing':'Paused'}", r"{'It\'s on' != st ? 'st' : st}", *stay,
-    ]  # fmt: skip
-    assert made["inputs"] == given["inputs"] and not faults  # no name of its own: none too long, none taken
+    assert not faults and draft_read.put_right(made, None, said)[0] == made  # as it is kept, so it is read again
+    return [k["text"] for k in made["root"]["children"]], made["inputs"]
 
 
-async def test_the_word_compared_is_the_one_home_assistant_shows(home):  # noqa: F811
+def test_a_states_word_compared_with_the_plain_state_reads_the_plain_state():
+    # Three of 140 recorded answers, each a music screen: "Paused" while it plays, and a key that never says pause.
+    plain = {"entity": "media_player.sofa"}
+    texts = ["{st=='playing'?'Playing':'Paused'}", "{'playing' != st ? 'st' : 'no'}"]
+    assert states_read(texts, {"st": PLAYER}) == (texts, {"st": plain})  # its word is shown nowhere
+    both = [*texts, "{st}"]
+    fresh = ["{st_plain=='playing'?'Playing':'Paused'}", "{'playing' != st_plain ? 'st' : 'no'}", "{st}"]
+    assert states_read(both, {"st": PLAYER}) == (fresh, {"st": PLAYER, "st_plain": plain})
+    taken = states_read(both, {"st": PLAYER}, state={"st_plain": 1})
+    assert taken[0][0] == "{st_2=='playing'?'Playing':'Paused'}"
+    long = "living_room_media_player_state_1"
+    got = states_read([f"{{{long}=='playing'?1:0}}", f"{{{long}}}"], {long: PLAYER})[1]
+    assert all(len(n) <= 32 for n in got) and len(got) == 2
+    for stay in ("{st=='Lecture'}", "{st=='lecture'}", "st=='playing'", "{other=='playing'}"):
+        assert states_read([stay], {"st": PLAYER, "other": plain}) == ([stay], {"st": PLAYER, "other": plain})
+    full = "{st=='playing'?a+b+c+d+e+f+g:st}"  # 8 keys, all the panel reads
+    assert states_read([full], {"st": PLAYER})[0] == [full]
+
+
+async def test_the_plain_state_is_told_from_the_word_by_home_assistants_own(home, asking):  # noqa: F811
     assert await async_setup_component(home, "weather", {})
     await home.async_block_till_done()
     home.states.async_set("weather.home", "partlycloudy", {})
-    long = "the_weather_outside_as_a_word"
     given = answer(
-        children=[{**LABEL, "text": f"{{{long}=='partlycloudy'?'Dry':'Wet'}}"}, KEY],
-        inputs={**answer()["inputs"], long: {"entity": "weather.home", "attribute": "state_words"}},
+        children=[{**LABEL, "text": "{sky}: {sky=='partlycloudy'?'Dry':'Wet'}"}, KEY],
+        inputs={**answer()["inputs"], "sky": {"entity": "weather.home", "attribute": "state_words"}},
     )
     node = tile_of(draft.build(home, given, {*allowed(home), "weather.home"}, glass=TAB))
-    assert node["node"]["children"][0]["text"] == f"{{{long}=='Partly cloudy'?'Dry':'Wet'}}"
+    assert node["node"]["children"][0]["text"] == "{sky}: {sky_plain=='partlycloudy'?'Dry':'Wet'}"
+    assert node["bindings"]["sky_plain"] == {"entity_id": "weather.home", "default": "–"}
 
 
 def test_words_after_a_whole_answer_do_not_lose_it():
@@ -84,7 +103,14 @@ def test_words_after_a_whole_answer_do_not_lose_it():
 
 
 def test_an_icons_name_chosen_after_its_prefix_is_a_choice_of_whole_names():
-    given = ["mdi:{st=='playing'?'pause':'play'}", "mdi:play", "{a?'mdi:play':'mdi:pause'}", "/a/{b}.png", "mdi:{icon}"]
+    given = [
+        "mdi:{st=='playing'?'pause':'play'}",
+        "mdi:play",
+        "{a?'mdi:play':'mdi:pause'}",
+        "/a/{b}.png",
+        "mdi:{icon}",
+        "mdi:{a>0 ? icon : 'pause'}",
+    ]
     kids = [{"type": "image", "src": s} for s in given]
     made, _ = draft_read.put_right({"root": {"type": "col", "children": kids}})
     assert [k["src"] for k in made["root"]["children"]] == [
@@ -224,7 +250,7 @@ async def test_a_meeting_says_its_day_once_and_not_when_it_is_today(home, freeze
     assert said(both) == ("30 Dec 13:30", "14:30")
     alone = {**both, "start": {"entity": "light.sofa"}}
     assert said(alone)[1] == "30 Dec 14:30"  # nothing else says the day
-    kids[0] = {**LABEL, "text": "until {end}"}
+    kids[0] = {**LABEL, "text": "until {end}", "text-align": "start"}
     assert said(both)[1] == "30 Dec 14:30"  # the start is read, but not shown
     kids[0] = {**LABEL, "text": "{start} - {end}"}
     freezer.move_to("2026-12-30T10:00:00+00:00")
@@ -255,7 +281,7 @@ async def test_how_long_something_takes_is_no_time_of_day(home, entity, state, a
 
 
 async def test_a_time_of_day_stays_one(home):  # noqa: F811
-    for name in ("end_time", "next_start_time", "wake_up_time", "sunset_time", "at"):
+    for name in ("end_time", "next_start_time", "wake_up_time", "sunset_time", "next_dose_time", "pickup_time", "at"):
         home.states.async_set("sensor.day", "on", {name: "07:30:00"})
         got = draft._input(home, "t", {"entity": "sensor.day", "attribute": name}, {"sensor.day"})
         assert "v[:5]" in got["template"]
@@ -294,10 +320,15 @@ async def test_a_ring_on_a_page_is_the_one_the_answer_draws(home):  # noqa: F811
     ]["children"][0]
     page, card = drawn(TAB), drawn(None)
     assert page["width"] == page["height"] == 212 and page["style"] == {**own, "arc-knob": False}
-    for wide, high, px in (("30mm", None, 157), ("212", None, 212), ("60%", "40%", None), ("fill", None, None)):
+    room = draft.glass_room(TAB)
+    for wide, high, px in (
+        ("30mm", None, 157), ("212", None, 212), ("20%", None, int(room["w"] * 0.2)),
+        ("60%", "40%", int(room["h"] * 0.4)),
+        ("fill", None, int(room["h"])),
+    ):  # fmt: skip
         ring |= {"width": wide, "height": high, "arc-width": "22"}
         page = drawn(TAB)
-        assert (page["width"], page["height"]) == ((px, px) if px else (wide, high or wide))
+        assert (page["width"], page["height"]) == (px, px), wide  # a square: a ring in any other stands in its corner
         assert page["style"]["arc-width"] == 22
     assert card["width"] == 120 and (card["style"]["arc-color"], card["style"]["arc-width"]) == ("#ff7a2e", 10)
 

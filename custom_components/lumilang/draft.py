@@ -557,15 +557,16 @@ def _can(state: State, do: str) -> bool:
 
 MOMENT = re.compile(r"\d{4}-\d\d-\d\d([T ]\d\d:\d\d.*)?")
 CLOCK = re.compile(r"\d\d:\d\d:\d\d")
-LASTS = re.compile(r"duration|remaining|elapsed|left|runtime|uptime|countdown|position", re.I)
+LASTS = re.compile(r"duration|time_to_|remaining|elapsed|left|runtime|uptime|countdown|position", re.I)
 # "cook_time", "total_time": how long; "end_time", "wake_up_time": when. A time of day cut from a length would be false.
 A_TIME = re.compile(r"_time(_|$)", re.I)
 WHEN = re.compile(
     r"(^|[._])(start|end|begin|finish|next|last|wake|up|alarm|due|arrival|departure|open|opening|close|closing"
-    r"|sunrise|sunset|set|rise|bed|local|current|now)(ed|s)?_time",
+    r"|sunrise|sunset|set|rise|bed|local|current|now)(ed|s)?_time"
+    r"|(^|[._])(next|last|scheduled|planned|pickup|delivery|reminder)_(\w+_)?time",
     re.I,
 )
-END = re.compile(r"(?<![a-z])end(?![a-z])")
+END = re.compile(r"(?<![a-z])end(?=s?(?![a-z]))")
 WORDS = "state_words"  # the state as Home Assistant says it, in the home's language: "Partly cloudy"
 
 
@@ -901,7 +902,7 @@ def _readable_when_chosen(node: dict[str, Any], out: dict[str, Any]) -> None:
 
 
 def _long(size: Any, mm: float) -> Any:
-    """A length in whole px, "30mm" on this glass too; a share of the box ("60%", "fill") as it is."""
+    """A length in whole px, "30mm" on this glass too; any other as it is."""
     if isinstance(size, str) and (m := MILLIMETRES.fullmatch(size)):
         return int(float(m[1]) * mm + 0.5)
     return draft_read.pixels(size)
@@ -916,11 +917,7 @@ def _arc(node: dict[str, Any], page: bool = False, mm: float = 0) -> dict[str, A
     fill = _paint(given.get("arc-color")) or _paint(given.get("color")) or "accent"
     track = _paint(given.get("track-color")) or "surface-2"
     size = _long(node.get("width"), mm)
-    share = page and isinstance(size, str) and (size == "fill" or bool(draft_read.SHARE.fullmatch(size)))
-    size = size if share or (type(size) is int and 48 <= size <= (2400 if page else 200)) else 120
-    tall = _long(node.get("height"), mm) if share else size
-    if not (type(tall) is int or tall == "fill" or (isinstance(tall, str) and draft_read.SHARE.fullmatch(tall))):
-        tall = size
+    size = size if type(size) is int and 48 <= size <= (2400 if page else 200) else 120
 
     def number(key: str, most: int, default: int) -> int:
         v = _long(given.get(key), mm)
@@ -930,10 +927,10 @@ def _arc(node: dict[str, Any], page: bool = False, mm: float = 0) -> dict[str, A
         "type": "arc",
         **{k: node[k] for k in ("id", "at", "anchor", "hidden") if k in node},
         "width": size,
-        "height": tall,
+        "height": size,
         "value": {"$": key, "min": low, "max": high},
         "style": {
-            "arc-width": number("arc-width", 60 if share else size // 2, 10), "arc-color": fill, "track-color": track,
+            "arc-width": number("arc-width", size // 2, 10), "arc-color": fill, "track-color": track,
             "arc-knob": False, "from": number("from", 360, 135), "to": number("to", 360, 45),
         },
     }  # fmt: skip
@@ -1275,8 +1272,8 @@ def _build(
             raise Faults([f"state.{name}: a number, a short text or a list of them"])
         bindings[name] = {"template": f"{{{{ {json.dumps(value)} }}}}"}
 
-    words = set(re.findall(r"\w+", json.dumps(answer.get("root"))))
-    seen = {n: i for n, i in named.items() if n in words} if isinstance(named := answer.get("inputs"), dict) else {}
+    shown = draft_read.reads(answer.get("root"))
+    seen = {n: i for n, i in named.items() if n in shown} if isinstance(named := answer.get("inputs"), dict) else {}
     each("inputs", lambda n, v: bindings.__setitem__(n, _input(hass, n, v, allowed, seen)))
     each("controls", lambda n, v: actions.__setitem__(n, [_control(hass, n, c, allowed) for c in _listed(v)[:8]]))
     each("state", remembered)
@@ -1797,7 +1794,8 @@ async def async_make(
                 raise Failed("ai_cannot", said=str(answer["cannot"])[:300])
             answer = shown({k: v for k, v in whole(answer).items() if k != "by_hand"})
             answer |= {"by_hand": mine} if mine else {}
-            answer = draft_read.own_names(answer)  # kept under the names its drawing has, for the next change
+            # Kept with the names and inputs its drawing has, for the next change.
+            answer = draft_read.plain_states(draft_read.own_names(answer), lambda e, s: _said(hass, e, s))
             said({"step": "checking"})
             spec = build(hass, answer, allowed | set(mine), _held(card), glass=glass)
             rows = await async_rows(hass, spec)
