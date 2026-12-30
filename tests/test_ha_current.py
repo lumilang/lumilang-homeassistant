@@ -31,7 +31,8 @@ def test_the_workflows_run_the_pinned_versions():
     # Each version runs in two parts (tests/e2e/split.json): the version list is the versions in order, once each.
     assert list(dict.fromkeys(re.findall(r'"ha":"([^"]+)"', nightly))) == [stack.MINIMUM, stack.PREVIOUS, stack.LATEST]
     assert list(dict.fromkeys(re.findall(r'"ha":"([^"]+)"', pull))) == [stack.MINIMUM, stack.LATEST]
-    assert re.findall(r'"part":"([^"]+)"', pull) == ["a", "b"] * 2 and re.findall(r'"part":"([^"]+)"', nightly) == ["a", "b"] * 3
+    assert re.findall(r'"part":"([^"]+)"', pull) == ["a", "b"] * 2
+    assert re.findall(r'"part":"([^"]+)"', nightly) == ["a", "b"] * 3
     soak = (ROOT / ".github/workflows/soak.yml").read_text()
     assert f'ha: ["{stack.MINIMUM}", "{stack.PREVIOUS}", "{stack.LATEST}"]' in soak
     assert f"homeassistant=={stack.LATEST} " in (ROOT / ".github/workflows/store-e2e.yml").read_text()

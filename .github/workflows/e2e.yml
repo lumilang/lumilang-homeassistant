@@ -84,7 +84,7 @@ jobs:
   # owner replaces it in the ruleset by "e2e (current)"; then that job goes. A few seconds each on a hosted runner.
   e2e-minimum:
     needs: e2e
-    if: ${{ !cancelled() }}
+    if: ${{ always() }}  # a part that was cancelled or skipped is not a pass: the exact comparison below
     runs-on: ubuntu-latest
     timeout-minutes: 2
     name: e2e (HA 2026.2.0)
@@ -92,7 +92,7 @@ jobs:
       - run: test "${{ needs.e2e.result }}" = success
   e2e-current:
     needs: e2e
-    if: ${{ !cancelled() }}
+    if: ${{ always() }}  # a part that was cancelled or skipped is not a pass: the exact comparison below
     runs-on: ubuntu-latest
     timeout-minutes: 2
     name: e2e (current)
@@ -100,7 +100,7 @@ jobs:
       - run: test "${{ needs.e2e.result }}" = success
   e2e-required-name:
     needs: e2e
-    if: ${{ !cancelled() }}
+    if: ${{ always() }}  # a part that was cancelled or skipped is not a pass: the exact comparison below
     runs-on: ubuntu-latest
     timeout-minutes: 2
     name: e2e (HA 2026.9.4)

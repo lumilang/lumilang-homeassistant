@@ -9,10 +9,11 @@ SPLIT = json.loads((ROOT / "tests" / "e2e" / "split.json").read_text())
 
 
 def test_every_e2e_test_file_runs_in_exactly_one_part():
-    on_disk = sorted(f"tests/e2e/{p.name}" for p in (ROOT / "tests" / "e2e").rglob("test_*.py") if p.parent.name == "e2e")
-    assert not [p for p in (ROOT / "tests" / "e2e").rglob("test_*.py") if p.parent.name != "e2e"], "a test file in a subfolder"
+    found = sorted((ROOT / "tests" / "e2e").rglob("test_*.py"))
+    assert not [p for p in found if p.parent != ROOT / "tests" / "e2e"], "a test file in a subfolder"
+    on_disk = [f"tests/e2e/{p.name}" for p in found]
     listed = SPLIT["a"] + SPLIT["b"]
-    assert sorted(listed) == on_disk, "a test file is in neither part, in both, or no longer exists: update tests/e2e/split.json"
+    assert sorted(listed) == on_disk, "a test file is in neither part, in both or gone: update tests/e2e/split.json"
     assert set(SPLIT) == {"a", "b"} and SPLIT["a"] and SPLIT["b"]
 
 
