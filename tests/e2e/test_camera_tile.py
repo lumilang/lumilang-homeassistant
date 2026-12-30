@@ -163,7 +163,11 @@ def test_the_browser_panel_draws_the_cameras_picture(stack, ha, chrome):  # noqa
     p = ChromePanel(stack, ha, chrome)
     try:
         wait_for(lambda: p.page.locator("lumilang-panel canvas").count(), "the panel's glass", 60)
-        ha.call("lumilang.show", device_id=p.device_id, spec={"title": "Cameras", "tiles": [{"entity": "camera.fake_front_door"}]})
+        ha.call(
+            "lumilang.show",
+            device_id=p.device_id,
+            spec={"title": "Cameras", "tiles": [{"entity": "camera.fake_front_door"}]},
+        )
         wait_for(lambda: "/api/lumilang/camera/" in str(p.state.get("t0.pic")), "a link in the panel's state", 30)
         try:
             shows_the_scene(p.page.locator("lumilang-panel canvas").first, "the browser panel", CORNER)

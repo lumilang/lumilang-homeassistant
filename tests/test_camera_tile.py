@@ -335,7 +335,9 @@ async def test_the_editors_canvas_gets_a_link_now_and_at_each_rotation_and_none_
     assert reply["success"]
     first = (await _events(ws, 1))[0]["values"]
     keys = {"t0.pic", "t0.big", "t1.pic", "t1.big"}  # the full-screen picture's link too: made, and asked for by no one
-    assert set(first) == keys and all(v.startswith("http://ha.local:8123" + camera_feed.PATH + "/") for v in first.values())
+    assert set(first) == keys and all(
+        v.startswith("http://ha.local:8123" + camera_feed.PATH + "/") for v in first.values()
+    )
     client = await hass_client_no_auth()
     assert (await client.get(_path(first["t0.pic"]))).status == HTTPStatus.OK
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=camera_feed.ROTATE_SECONDS + 1))
@@ -375,6 +377,8 @@ async def test_the_design_the_editor_saves_and_compiles_holds_no_link(hass, hass
     hass.states.async_set("camera.door", "idle", {"friendly_name": "Door"})
     ws = await hass_ws_client(hass)
     design = {"pages": [{"tiles": [{"entity": "camera.door"}]}]}
-    await ws.send_json_auto_id({"type": f"{DOMAIN}/designs/compile", "design": design, "board": "dlc35010r", "preview": True})
+    await ws.send_json_auto_id(
+        {"type": f"{DOMAIN}/designs/compile", "design": design, "board": "dlc35010r", "preview": True}
+    )
     got = (await ws.receive_json())["result"]
     assert camera_feed.PATH not in json.dumps(got)
