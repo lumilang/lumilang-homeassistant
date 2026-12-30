@@ -185,7 +185,9 @@ async def test_a_change_goes_on_when_the_screen_it_came_from_is_gone(covers, ask
 
 async def test_a_step_back_after_saving_still_holds_what_that_step_was_built_with(covers, asking):  # noqa: F811
     drafts = covers.data[draft.DRAFTS]
-    first = await drafts.async_put(None, "mine", answer(controls=_opening("go")), held=frozenset({("cover.side", "open")}))
+    first = await drafts.async_put(
+        None, "mine", answer(controls=_opening("go")), held=frozenset({("cover.side", "open")})
+    )
     drafts._drafts[first]["kept"] = True
     drafts.pointed = lambda: {first}
     second = (await asking(Ai(answer()), "drop it", draft=first))[-1]["made"]["screen"]
@@ -224,7 +226,12 @@ async def test_a_ready_card_connects_another_lamp_as_before(covers, asking, ws):
     made = await asking(Ai(card), "more", ready="room", entities=["cover.side", "light.sofa"])
     client = await ws()
     await client.send_json_auto_id(
-        {"type": f"{DOMAIN}/draft/connect", "draft": made[-1]["made"]["screen"], "old": "light.sofa", "new": "light.other"}
+        {
+            "type": f"{DOMAIN}/draft/connect",
+            "draft": made[-1]["made"]["screen"],
+            "old": "light.sofa",
+            "new": "light.other",
+        }
     )
     reply = await client.receive_json()
     assert not (reply.get("result") or {}).get("unfit")

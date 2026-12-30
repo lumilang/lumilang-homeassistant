@@ -1224,9 +1224,9 @@ class Drafts:
         """The answer as the draft's newest state; `again`: it mends the last one instead of following it. `ready`: the
         card's configuration it started from, which is its first step. `spec`: what the answer built, judged then.
         `glass`: the panel it was drawn for, where it is a page's drawing. `replace`: it takes the last step's place, so
-        a step back leads to before the wish and not to the answer it improved. `held`: what the person had before the wish
-        this step was built with; it goes with the step, so a step back, a change that goes on from it and a kept
-        screen that is deleted later all leave it as it was."""
+        a step back leads to before the wish and not to the answer it improved. `held`: what the person had before
+        the wish this step was built with; it goes with the step, so a step back, a change that goes on from it and
+        a kept screen that is deleted later all leave it as it was."""
         await self._load()
         old = self._drafts.get(draft_id or "", {}).get("steps", []) or ([{"wish": "", "ready": ready}] if ready else [])
         before = old[:-1] if (again and len(old) > 1) or (replace and old and "answer" in old[-1]) else old
@@ -1266,8 +1266,8 @@ class Drafts:
     def held(self, draft: dict[str, Any] | None, current: dict[str, Any] | None = None) -> frozenset[tuple[str, str]]:
         """What the person had before a wish: a screen they kept, as it is now (`current`, with their own changes in the
         editor); else what the draft's newest step was built with; for a step of an earlier release, which stored none,
-        the kept screen the draft changes. Never what the AI wrote: it is the AI's to be checked, so a step of an earlier
-        release without a kept screen under it has nothing.  @req HA-174"""
+        the kept screen the draft changes. Never what the AI wrote: that is the AI's to be checked, so a step of an
+        earlier release without a kept screen under it has nothing.  @req HA-174"""
         if not draft:
             return frozenset()
         steps = draft.get("steps") or [{}]
