@@ -59,6 +59,13 @@ def test_map_and_default():
     assert convert(b, "on") == 1 and convert(b, "unknown") == -1 and convert(b, "dim") == "dim"
 
 
+@pytest.mark.parametrize(
+    "raw", ["http://a.example/x.png", " HTTPS://a.example/x", "//a.example/x.png", " //a.example/x"]
+)
+def test_a_map_passes_no_address_on(raw):  # @req HA-82
+    assert convert(Binding("k", mapping={"on": 1}, default=-1), raw) == -1
+
+
 async def test_binding_set_reports_only_changes(hass):
     hass.states.async_set("sensor.t", "20")
     changes = []

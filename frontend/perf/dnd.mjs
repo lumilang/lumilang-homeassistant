@@ -31,6 +31,7 @@ const check = async (name, fn) => {
 };
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.clock.setFixedTime(new Date("2026-01-05T10:00:00Z")); // the glass shows the time: a minute that turns between two looks changed its pixels
   await page.goto(`http://127.0.0.1:${server.address().port}/?design=kitchen`);
   await page.locator(S(".glass .tile.hit")).first().waitFor({ timeout: 60000 });
   await page.waitForTimeout(1200);

@@ -3,7 +3,7 @@
  * A document can come from the store, from an AI or from another person, and in a home an address alone can switch a
  * thing on. So Home Assistant's own cameras load by themselves, a link into the home once the person pressed for it,
  * and one to the person's own machine never. What a public name resolves to is not seen here. */
-const CAMERA = /^\/api\/lumilang\/camera\/[\w-]+$/;
+export const CAMERA = /^\/api\/lumilang\/camera\/[\w-]+$/;
 const HOME_NAME = /(^|\.)(local|lan|home|internal|intranet|intra|private|corp|localdomain|localnet|home\.arpa|fritz\.box|speedport\.ip)$/;
 const DESIGNS = 32;   // as many keep their presses
 export const PRUNE_MS = 4000;   // a link the glass has not asked for this long is not on it (an idle glass asks each second)
@@ -12,9 +12,24 @@ export const PRUNE_MS = 4000;   // a link the glass has not asked for this long 
  * the browser reaches and does not refuse as mixed content. The link to ask, or null for any other. */
 const cameraLink = (u) => (CAMERA.test(u.pathname) ? `${location.origin}${u.pathname}${u.search}` : null);
 
-/** An icon of the document's provider: `<provider><name>.a8` (wasi.js). A picture's link has its box in the query, or
- * behind the "#" of a link that holds one. */
-export const isIcon = (u) => u.pathname.endsWith(".a8") && !u.search && !u.href.includes("#");
+/** An icon of the document's provider: the renderer asks `<provider><name>.a8` (wasi.js), and a picture's link always with
+ * its box and `fmt=raw` at the end (pictures.js). */
+const isIcon = (url) => url.endsWith(".a8");
+
+/** Whether icons are asked from there: out on the internet, and an address as the format means it, a folder: no query and no "#". */
+const iconsFrom = (u) => /^https?:$/.test(u.protocol) && !u.search && !u.href.includes("#") && !u.href.includes("?") && reach(u) === "ask";
+
+/** Whether the document's icons come from an address this page does not ask: one in the home, or more than a folder. */
+export function iconsHeld(doc) {
+    try { return !iconsFrom(new URL(doc.icons.provider)); } catch { return false; }
+}
+
+/** The document as it is drawn where it is only looked at: no address is asked for its icons, and those built in stand for them. */
+export function withoutIconAddress(doc) {
+    if (!doc?.icons || !("provider" in doc.icons)) return doc;
+    const { provider: _, ...icons } = doc.icons;
+    return { ...doc, icons };
+}
 
 /** "ask", "press" (into the home) or "never" (this machine, link-local, not a host), by the host as the browser reads it. */
 export function reach(u) {
@@ -61,11 +76,15 @@ export function pictureGate(tell = (_links) => {}) {
         async fetch(url, init) {
             let u;
             try { u = new URL(url, location.href); } catch { throw new TypeError("not a link"); }
+            if (isIcon(url)) {
+                if (!iconsFrom(u)) throw new TypeError("not an address this page asks for icons");
+                return fetch(url, init);
+            }
             const camera = cameraLink(u);
             if (camera) return fetch(camera, init);
             const how = reach(u);
             if (how === "never") throw new TypeError("not a link this page asks");
-            if (how === "ask" || isIcon(u)) return fetch(url, init);
+            if (how === "ask") return fetch(url, init);
             const link = written(url);
             if (pressed.has(link)) return fetch(url, init);
             if (!left.has(link)) { waiting.set(link, Date.now()); prune(); }
@@ -103,5 +122,14 @@ export function heldNote(links, say, gate) {
     };
     const box = Object.assign(document.createElement("span"), { className: "held", textContent: say("note_picture_held", { address: links.map(asRead).join(", ") }) });
     box.append(" ", key("picture_load", gate.load), " ", key("picture_leave", gate.leave));
+    return box;
+}
+
+/** Said once where a document's icons are left out, with a key to close it. `live`: a panel shows the same, with its icons. */
+export function iconNote(say, live, close) {
+    const key = Object.assign(document.createElement("button"), { type: "button", className: "btn text", textContent: say("note_icons_ok") });
+    key.addEventListener("click", close);
+    const box = Object.assign(document.createElement("div"), { className: "held", textContent: say(live ? "note_icons_live" : "note_icons_held") });
+    box.append(" ", key);
     return box;
 }
