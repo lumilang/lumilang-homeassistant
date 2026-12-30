@@ -166,6 +166,7 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
           {error && <div class="alert err" role="alert">{t("common.error", { reason: error })}</div>}
           <h3 class="sect">{t("adopt.ports")}</h3>
           {ports?.source === "state_keys" && <p class="muted">{t("adopt.legacy")}</p>}
+          {ports?.source === "state_keys" && Object.values(mapping).some((e) => e?.startsWith("climate.")) && <p class="muted">{t("adopt.legacy_climate")}</p>}
           {ports && !ports.ports.length && <p class="muted">{t("adopt.no_ports")}</p>}
           {(!update || fresh !== null) && shown.map(row)}
           {(!update || fresh !== null) && !!kept.length && (

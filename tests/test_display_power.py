@@ -149,3 +149,34 @@ async def test_firmware_that_loses_display_leaves_its_entities_unavailable_not_s
     for entity_id in (DIM, OFF, SCREEN, PRESENCE):
         assert hass.states.get(entity_id).state == "unavailable", entity_id
     assert hass.states.get(STATE).state == "dimmed"  # what every firmware reports stays
+
+
+async def test_a_timer_that_would_make_the_panel_drop_its_dim_is_refused_in_words(
+    hass, mqtt_mock, panel_entry
+):  # @req HA-240
+    """The firmware lets off win where the two meet and sets dim to 0 (never): Off after set below Dim after silently
+    changed Dim after to 0. Now the setting says so and nothing is sent."""
+    from homeassistant.exceptions import ServiceValidationError
+    import pytest
+
+    await _health(hass, NEW_HEALTH)  # dim 1 min, off 3 min
+    sent = len(_lines(mqtt_mock))
+    for entity_id, value in ((OFF, 0.5), (OFF, 1), (DIM, 3), (DIM, 5)):
+        with pytest.raises(ServiceValidationError) as err:
+            await hass.services.async_call(
+                "number", "set_value", {"entity_id": entity_id, "value": value}, blocking=True
+            )
+        assert err.value.translation_key == "timers_overlap", (entity_id, value)
+    assert len(_lines(mqtt_mock)) == sent, "nothing is sent"
+    for entity_id, value, line in (
+        (OFF, 0, "DISPLAY TIMEOUT 60 0"),
+        (OFF, 2, "DISPLAY TIMEOUT 60 120"),
+        (DIM, 2.5, "DISPLAY TIMEOUT 150 180"),
+    ):
+        await _answered(
+            hass,
+            mqtt_mock,
+            hass.services.async_call("number", "set_value", {"entity_id": entity_id, "value": value}, blocking=True),
+        )
+        assert _lines(mqtt_mock)[-1] == line
+        await _health(hass, NEW_HEALTH)

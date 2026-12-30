@@ -5,7 +5,7 @@ import type { Hass } from "../hass";
 import type { Key } from "../i18n";
 import { Card } from "../settings/Settings";
 import { useSubscription } from "../util";
-import { ChangeDesign, screenName, statusLine, useIssueTitle } from "./PanelRow";
+import { ChangeDesign, screenName, shownLine, statusLine, useIssueTitle } from "./PanelRow";
 import { useScreenEditor } from "./ScreenEdit";
 
 /** A panel's page (HA-158): what it shows, live, and every setting of it. Brightness, rotation and the rest are the
@@ -40,7 +40,7 @@ export function PanelPage({ panelId }: { panelId: string }) {
           <span class={`dot ${p.status}`} aria-hidden="true" />
           <span>{statusLine(p, t, hass.locale?.language ?? hass.language, why)}</span>
           <span aria-hidden="true">·</span>
-          <span class="grow">{shows ? t("panel.shows", { design: shows }) : room ? t("panel.shows_room_named", { room }) : t("panel.shows_room")}</span>
+          <span class="grow">{shownLine(t, shows, room)}</span>
         </div>
         <Live panel={p} />
         <div class="row wrap">

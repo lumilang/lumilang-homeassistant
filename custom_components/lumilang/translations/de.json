@@ -960,6 +960,9 @@
     },
     "connect_bad_mapping": {
       "message": "Die Geräte lassen sich so nicht verbinden: {reason}. Wähle die Geräte im Blatt noch einmal."
+    },
+    "timers_overlap": {
+      "message": "Dimmen nach ({dim} Min.) muss kürzer sein als Ausschalten nach ({off} Min.): Das Panel schaltet den Bildschirm sonst zuerst aus und verwirft das Dimmen. Stelle Ausschalten nach auf 0 (nie) oder auf eine spätere Zeit."
     }
   },
   "issues": {

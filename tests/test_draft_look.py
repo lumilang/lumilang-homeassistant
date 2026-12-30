@@ -466,3 +466,16 @@ async def test_a_second_look_that_fails_after_a_first_change_still_says_so(looki
         said = await looking(Looker(drawn(), change(), second))
         looked = said[-1]["looked"]
         assert looked["improved"] is True and looked["ended"] in ("not_json", "refused")
+
+
+async def test_the_look_is_held_to_what_the_person_had_and_a_key_they_kept_stays(looking, home):  # noqa: F811
+    home.states.async_set("cover.side", "closed", {"friendly_name": "Side door", "supported_features": 15})
+    async_expose_entity(home, "conversation", "cover.side", True)
+    drafts = home.data[draft.DRAFTS]
+    mine = drawn(controls={"go": {"entity": "cover.side", "do": "open"}})
+    mine["root"]["children"][1]["on"] = {"tap": {"emit": "go"}}
+    kept = await drafts.async_put(None, "mine", mine)
+    drafts._drafts[kept]["kept"] = True
+    drafts.pointed = lambda: {kept}
+    said = await looking(Looker(mine, change(), good), draft=kept)
+    assert any("improved" in e for e in said)  # the key they kept is drawn again, and the look may reword it

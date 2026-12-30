@@ -322,6 +322,7 @@ async def async_look(
     answer: dict[str, Any],
     allowed: set[str],
     glass: dict[str, Any],
+    held: frozenset[tuple[str, str]],
 ) -> None:
     """Up to ROUNDS times: the picture of the shown screen, the AI's answer, and a valid change replaces the screen.
     The last valid screen always stands: nothing here raises to the person, and a failure ends the looking."""
@@ -333,7 +334,7 @@ async def async_look(
     text = await hass.async_add_executor_job(_guide_text)
     shown, now, why, keys, rounds, ended = answer, draft_id, "", [], 0, None
     refused, settled = False, False  # the last change was refused; the AI found nothing to change
-    held, known, presses = (
+    first, known, presses = (
         d._held(answer),
         d._entities(answer),
         press_count(answer),
@@ -387,7 +388,7 @@ async def async_look(
                 try:
                     patched = apply_patch(shown, reply["patch"])
                     spec = d.build(hass, patched, allowed, held, glass=glass)
-                    if d._entities(patched) - known or d._held(patched) - held:
+                    if d._entities(patched) - known or d._held(patched) - first:
                         raise ValueError("it adds a device or a control the first drawing did not have")
                     if press_count(patched) > presses:
                         raise ValueError("it adds a key, which could say something other than it does")
@@ -397,7 +398,7 @@ async def async_look(
                     _LOGGER.debug("a change of a drawn screen was dropped: %s", err)
                     refused = True
                     continue  # the screen stays as it was; nothing of why is told back to the AI
-                now = await drafts.async_put(now, wish, patched, spec=spec, glass=glass, replace=True)
+                now = await drafts.async_put(now, wish, patched, spec=spec, glass=glass, replace=True, held=held)
                 refused = False
                 keys = changed_keys(shown, patched)
                 why = " ".join(str(reply.get("why") or "").split())[:WHY_MOST]

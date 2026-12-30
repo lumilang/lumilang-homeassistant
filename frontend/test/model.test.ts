@@ -76,6 +76,12 @@ describe("local layout", () => {
     expect(c.pages).toBe(2);
     expect(c.findings).toContainEqual(expect.objectContaining({ code: "narrowed", index: 0, severity: "warning" }));
   });
+  it("opens a start design with no warning: its one tile fills the glass at the size the design gave it (HA-240)", () => {
+    const board = { ...B("dlc35010r"), id: "c480", w: 480, h: 480, dpi: 160 };
+    const d: Design = { ...design([{ entity: "climate.kitchen", size: "2x2" }], "c480"), layout: "focus" };
+    const c = localCompile(d, board, hass as any);
+    expect(c.findings.filter((f) => f.severity !== "info")).toEqual([]);
+  });
   it("finds the design page and continuation a page the glass turned to is", () => {
     const tiles = Array.from({ length: 7 }, () => ({ entity: "switch.coffee" }));
     const d: Design = { ...design(tiles), pages: [{ title: "A", tiles }, { title: "Empty", tiles: [] }, { title: "B", tiles: [{ entity: "light.hall" }] }] };

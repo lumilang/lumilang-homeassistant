@@ -76,6 +76,10 @@ export interface CanvasProps {
   firstIndex: number;
   /** Try it: the compiled page its session starts on (a page the glass turned to itself is not one: the session goes on). */
   tryPage?: number;
+  /** Try it's design where it differs from `design`: without the pages with nothing on them, as a panel shows it (HA-240). */
+  tryDesign?: Design;
+  /** How many pages with nothing on them Try it leaves out. */
+  skipped?: number;
   /** The glass turned a page (its swipe, a step or a dot): the editor shows the page the glass does. */
   onPage?: (turn: PageTurn) => void;
   mode: "edit" | "try";
@@ -355,12 +359,11 @@ export function Canvas(p: CanvasProps) {
       {paper && !p.blank && (
         <label class="papertoggle"><input type="checkbox" checked={look} onChange={(e) => { const on = (e.currentTarget as HTMLInputElement).checked; setLook(on); keepPaperLook(on); }} />{t("editor.paper_look")}</label>
       )}
-      {p.mode === "try" && <div class="banner" role="status" title={t("editor.try.banner")}><Icon name="gesture-tap" /><span>{t("editor.try.banner")}</span></div>}
       {p.mode === "try" && ran && <div class="would-run" role="status" aria-live="polite">{t("editor.try.would_run", { steps: ran.join("; ") })}</div>}
       <Glass board={p.board} s={s} px={px ?? undefined} light={p.light || paper} mode={p.mode} glassRef={(el) => (glass.current = el)} onWheel={onWheel}
         caption={p.mode === "edit" && !pageTiles.length && (p.blank || shown) ? t(trailing ? "editor.page_new_hint" : "editor.hint.empty") : undefined}>
         {!p.blank && (p.mode === "try"
-          ? <PanelPreview key="try" session={{ design: p.design, page: p.tryPage ?? 0 }} board={p.board} onWouldRun={wouldRun} onPage={p.onPage} />
+          ? <PanelPreview key="try" session={{ design: p.tryDesign ?? p.design, page: p.tryPage ?? 0 }} board={p.board} onWouldRun={wouldRun} onPage={p.onPage} />
           : <PanelPreview key="edit" board={p.board} screen={p.drawn?.screen} laid={p.drawn?.laid} marks={marks} onDrawn={onDrawn} control={setControl} onPage={p.onPage} scrolls={scrolls} pan={p.pan} />)}
         {paper && look && !p.blank && <><div class="paper" aria-hidden="true" /><div class="ink" aria-hidden="true" /></>}
         {p.mode === "edit" && placed.map(({ lt, b }) => {
@@ -421,6 +424,7 @@ export function Canvas(p: CanvasProps) {
         </div>
       )}
       {p.aside}
+      {p.mode === "try" && (() => { const said = [t("editor.try.banner"), p.skipped ? t("editor.try.skipped", { n: p.skipped }) : ""].filter(Boolean).join(" "); return <div class="banner" role="status" title={said}><Icon name="gesture-tap" /><span>{said}</span></div>; })()}
     </div>
     </>
   );
