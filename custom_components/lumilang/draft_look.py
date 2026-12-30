@@ -384,7 +384,7 @@ async def async_look(
                     _LOGGER.debug("a change of a drawn screen was dropped: %s", err)
                     refused += 1
                     continue  # the screen stays as it was; nothing of why is told back to the AI
-                now = await drafts.async_put(now, wish, patched, spec=spec, glass=glass, replace=True)
+                now = await drafts.async_put(now, wish, patched, spec=spec, glass=glass, replace=True, held=held)
                 keys = changed_keys(shown, patched)
                 why = " ".join(str(reply.get("why") or "").split())[:WHY_MOST]
                 shown = patched

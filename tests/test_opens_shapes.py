@@ -6,6 +6,7 @@ from homeassistant.components.homeassistant.exposed_entities import async_expose
 import pytest
 
 from custom_components.lumilang import draft
+from custom_components.lumilang.const import DOMAIN
 
 from .test_draft import Ai, answer, asking, home, ws  # noqa: F401
 
@@ -150,3 +151,80 @@ async def test_a_whole_device_in_a_sent_back_answer_is_not_the_persons_either(co
     with pytest.raises(draft.Failed) as err:
         await asking(Ai(bad, answer(children=[child])), "with it")
     assert err.value.key == "ai_unsafe"
+
+
+def _device_card():
+    return answer(children=[{"type": "device", "entity": "cover.side", "size": "main"}], inputs={}, controls={})
+
+
+@pytest.mark.parametrize("kind", ["blinds", "room"])
+async def test_what_a_ready_card_started_with_stays_over_the_next_wishes(covers, asking, kind):  # noqa: F811
+    drafts = covers.data[draft.DRAFTS]
+    first = await asking(Ai(_device_card()), "more", ready=kind, entities=["cover.side"])
+    sid = first[-1]["made"]["screen"]
+    second = await asking(Ai(_device_card()), "again", draft=sid)
+    await asking(Ai(_device_card()), "once more", draft=second[-1]["made"]["screen"])
+    redo = await asking(Ai(_device_card()), "x", draft=sid, faults=[{"say": "a text is cut", "texts": []}])
+    assert redo[-1]["made"]["screen"]
+    with pytest.raises(draft.Failed):  # what the card did not have is still refused
+        await asking(Ai(answer(controls=_opening("go"))), "more", draft=sid)
+    assert drafts._drafts[sid]["steps"][-1]["held"]
+
+
+async def test_a_change_goes_on_when_the_screen_it_came_from_is_gone(covers, asking):  # noqa: F811
+    drafts = covers.data[draft.DRAFTS]
+    kept = await drafts.async_put(None, "mine", answer(controls=_opening("go")), held=frozenset())
+    drafts._drafts[kept]["kept"] = True
+    drafts.pointed = lambda: {kept}
+    changed = (await asking(Ai(answer(controls=_opening("go"))), "lamp", draft=kept))[-1]["made"]["screen"]
+    del drafts._drafts[kept]  # the original is deleted, the page it made stays
+    await asking(Ai(answer(controls=_opening("go"))), "more", draft=changed)
+    drafts._drafts[changed]["steps"][-1]["spec"] = None  # and its build can be made again
+    assert drafts.spec(drafts._drafts[changed])
+
+
+async def test_a_step_back_after_saving_still_holds_what_that_step_was_built_with(covers, asking):  # noqa: F811
+    drafts = covers.data[draft.DRAFTS]
+    first = await drafts.async_put(None, "mine", answer(controls=_opening("go")), held=frozenset({("cover.side", "open")}))
+    drafts._drafts[first]["kept"] = True
+    drafts.pointed = lambda: {first}
+    second = (await asking(Ai(answer()), "drop it", draft=first))[-1]["made"]["screen"]
+    drafts._drafts[second]["kept"] = True  # saved
+    drafts.pointed = lambda: {first, second}
+    back = await drafts.async_back(second)
+    await asking(Ai(answer(controls=_opening("go"))), "more", draft=back)
+
+
+async def test_a_replaced_screen_still_holds_what_it_was_built_with(covers, asking):  # noqa: F811
+    drafts = covers.data[draft.DRAFTS]
+    first = await asking(Ai(_device_card()), "more", ready="blinds", entities=["cover.side"])
+    sid = first[-1]["made"]["screen"]
+    drafts._drafts[sid]["kept"] = False  # a later change took its place
+    await asking(Ai(_device_card()), "again", draft=sid)
+
+
+async def test_a_step_with_no_record_of_what_was_held_holds_nothing(covers, asking):  # noqa: F811
+    drafts = covers.data[draft.DRAFTS]
+    old = await drafts.async_put(None, "old", answer(controls=_opening("go")))  # a draft of an earlier release
+    assert drafts.held(drafts._drafts[old]) == frozenset()
+    with pytest.raises(draft.Failed):
+        await asking(Ai(answer(controls=_opening("go"))), "more", draft=old)
+
+
+async def test_a_ready_card_connects_another_lamp_as_before(covers, asking, ws):  # noqa: F811
+    covers.states.async_set("light.other", "on", {"friendly_name": "Other", "supported_color_modes": ["brightness"]})
+    card = answer(
+        children=[
+            {"type": "device", "entity": "cover.side", "size": "main"},
+            {"type": "device", "entity": "light.sofa", "size": "half"},
+        ],
+        inputs={},
+        controls={},
+    )
+    made = await asking(Ai(card), "more", ready="room", entities=["cover.side", "light.sofa"])
+    client = await ws()
+    await client.send_json_auto_id(
+        {"type": f"{DOMAIN}/draft/connect", "draft": made[-1]["made"]["screen"], "old": "light.sofa", "new": "light.other"}
+    )
+    reply = await client.receive_json()
+    assert not (reply.get("result") or {}).get("unfit")
