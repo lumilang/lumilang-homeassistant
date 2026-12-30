@@ -66,6 +66,31 @@ async def async_display(panel: DisplayPanel, args: str) -> str:
     return await control.async_command(panel, VERB, args)
 
 
+@callback
+def async_light(hass: HomeAssistant, panel: DisplayPanel, seconds: int) -> None:
+    """Light the screen and hold it lit `seconds` (0: no hold, the panel's own timers count from now). Nothing for a
+    panel that takes no DISPLAY or is offline; no answer is only logged."""
+    if supported(panel) and panel.data.online is not False:
+        hass.async_create_task(_async_light(panel, seconds), eager_start=True)
+
+
+async def _async_light(panel: DisplayPanel, seconds: int) -> None:
+    try:
+        await async_display(panel, f"ON {seconds}")
+    except HomeAssistantError as err:  # offline, refused, unanswered
+        _LOGGER.debug("%s: the screen was not lit: %s", panel.panel_id, err)
+
+
+@callback
+def async_shown(hass: HomeAssistant, panel: DisplayPanel) -> None:
+    """Somebody asked for what now is on the glass: light it, then the panel's own timers count. @req HA-283
+
+    `ON <s>` replaces the panel's hold, so a presence hold is asked for again, and an alert's is left alone."""
+    if panel.overlay is None:
+        presence = panel.presence
+        async_light(hass, panel, HOLD if presence and presence.enabled and presence.someone else 0)
+
+
 class PresenceWake:
     """The chosen sensors of one panel, and the holds they ask for."""
 
@@ -146,15 +171,7 @@ class PresenceWake:
             self._renew = None
 
     def _send(self, seconds: int) -> None:
-        if not supported(self.panel) or self.panel.data.online is False:
-            return
-        self.hass.async_create_task(self._async_send(seconds), eager_start=True)
-
-    async def _async_send(self, seconds: int) -> None:
-        try:
-            await async_display(self.panel, f"ON {seconds}")
-        except HomeAssistantError as err:  # offline, refused, unanswered: the next renewal tries again
-            _LOGGER.debug("%s: presence hold not taken: %s", self.panel.panel_id, err)
+        async_light(self.hass, self.panel, seconds)  # one not taken: the next renewal tries again
 
     @property
     def attributes(self) -> dict[str, Any]:
