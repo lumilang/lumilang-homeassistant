@@ -91,6 +91,8 @@ def data() -> dict[str, Any]:
             "CHIP_MM": tiles.CHIP_MM,
             "NAME_TWO_LINES_PX": tiles.NAME_TWO_LINES_PX,
             "LABEL_PX": tiles.LABEL_PX,
+            "ROW_INNER_MM": tiles.ROW_INNER_MM,
+            "READING_PX": tiles.READING_PX,
             "GLYPH_EM": tiles.GLYPH_EM,
             "NAME_EM": tiles.NAME_EM,
             "WEEK": tiles.WEEK,

@@ -77,3 +77,90 @@ async def test_a_newer_version_is_offered_with_the_ports_not_yet_mapped(hass, st
     assert _side(hass)["store"]["version"] == OLD_VERSION, "never applied by itself"
     listed = (await store_env.ws("store/list"))["result"]["items"][0]
     assert listed["installed"]["version"] == OLD_VERSION and listed["update"]["seq"] == 3
+
+
+THERMOSTAT = {
+    "lumilang": 1,
+    "id": "thermostat",
+    "root": {
+        "type": "row",
+        "width": "fill",
+        "height": "fill",
+        "children": [
+            {
+                "type": "box",
+                "id": "sp",
+                "width": "34mm",
+                "height": "34mm",
+                "drag": {"angle": {"set": "sp", "min": 16, "max": 30, "step": 0.5, "min-angle": 135, "max-angle": 45}},
+                "on": {"drag-end": "heat.setpoint"},
+                "children": [
+                    {
+                        "type": "arc",
+                        "id": "ring",
+                        "width": "fill",
+                        "height": "fill",
+                        "value": {"$": "sp", "min": 16, "max": 30},
+                    },
+                    {"type": "label", "id": "t", "text": "{has(sp) && sp == sp + 0 ? (fixed(sp, 1)) : '-'}"},
+                ],
+            }
+        ],
+    },
+}
+NO_PORTS = "99999999-9999-4999-8999-999999999999"
+
+
+async def test_a_design_without_ports_installed_on_a_thermostat_reads_its_setpoint_and_sets_it(
+    hass, store_env
+):  # @req HA-240
+    """The Thermostat design names no ports: its dial read the entity's state ("heat_cool") as the setpoint, a dash, and
+    nothing it did reached the device."""
+    hass.states.async_set(
+        "climate.hvac",
+        "heat_cool",
+        {
+            "temperature": 21,
+            "current_temperature": 22.5,
+            "min_temp": 7,
+            "max_temp": 35,
+            "target_temp_step": 0.5,
+            "supported_features": 1,
+        },
+    )
+    hass.services.async_register("climate", "set_temperature", lambda call: None)
+    store_env.fake.add_version(NO_PORTS, ITEM, THERMOSTAT, {"sp": 21.5}, None, seq=4)
+    got = (await _install(store_env, version=NO_PORTS, mapping={"sp": "climate.hvac"}))["result"]
+    assert got["shown"] is True and got["unmapped"] == []
+    side = _side(hass)
+    assert side["bindings"]["sp"] == {"entity_id": "climate.hvac", "attribute": "temperature"}
+    assert list(side["connect"]["controls"]) == ["heat.setpoint"]
+    assert side["connect"]["controls"]["heat.setpoint"]["control"] == "climate.hvac.temperature"
+    assert side["store"]["version"] == NO_PORTS, "still the store's design, pinned"
+
+
+async def test_a_store_design_on_a_panel_offers_no_connect_it_would_refuse(hass, store_env):  # @req HA-240
+    """Connect answered "a store design: use its Re-map devices": the panel's row showed the button the design's card
+    already hid."""
+    await _install(store_env, version=OLD_VERSION)
+    panels = (await store_env.ws("panels/list"))["result"]["panels"]
+    (kitchen,) = [p for p in panels if p["panel_id"] == "disp-b2"]
+    assert kitchen["file"] == "weather.lumi.json" and kitchen["connect"] is None
+
+
+async def test_a_heat_and_cool_thermostat_reads_its_low_setpoint_and_has_no_button_to_set_it(
+    hass, store_env
+):  # @req HA-240
+    hass.states.async_set(
+        "climate.ecobee",
+        "heat_cool",
+        {"target_temp_low": 21, "target_temp_high": 24, "current_temperature": 23, "supported_features": 2},
+    )
+    store_env.fake.add_version(NO_PORTS, ITEM, THERMOSTAT, {"sp": 21.5}, None, seq=4)
+    got = (await _install(store_env, version=NO_PORTS, mapping={"sp": "climate.ecobee"}))["result"]
+    assert got["shown"] is True
+    side = _side(hass)
+    assert (
+        side["bindings"]["sp"] == {"entity_id": "climate.ecobee", "attribute": "target_temp_low"}
+        and "connect" not in side
+    )

@@ -37,7 +37,7 @@ placing" except a tap on the palette, which appends.
 | HA-57 | Adding a design asks which glass, drawn at true relative size, or a custom size and dpi, and goes on without a name | 2 |
 | HA-58 | A new design's layout step offers promoted store designs, creating one with AI, and the built-in layouts, each drawn on the chosen glass | 2 |
 | HA-59 | A new design's widgets are added in the setup in order, without placing them | 3 |
-| HA-60 | Pages are the glass's, not Home Assistant's: no tabs, turned by dragging the glass, a tile dragged to the edge goes to the next page, an empty page goes on preview | 4 |
+| HA-60 | Pages are the glass's, not Home Assistant's: no tabs, turned by dragging the glass, a tile dragged to the edge goes to the next page, an empty page is left out of Try it | 4 |
 | UI-98 | A paged screen turns by a sideways drag anywhere that follows the finger, and a control that owns the drag keeps it | 4 |
 | HA-61 | A tile dragged on the glass is drawn whole under the pointer and the other tiles make room live; it may land on cells it covers itself | 5 |
 
@@ -164,7 +164,7 @@ turns to after the last.
 | A design on panels | A design whose card names those panels | `panels` as today (`screen["design"]`) |
 | A panel showing no design | Listed under *Panels without a design*, its room screen unchanged | Fleet list |
 | A design with several pages | The same pages, reached by swiping the glass; titles in *This page* | Data unchanged |
-| An empty page | Kept until the person previews that design; then removed with a toast and Undo | `ops.dropEmptyPages`, renumbering `hold`/page tiles |
+| An empty page | Kept in the design; Try it and the panel leave it out, and Try it's note says so | `ops.dropEmptyPages` on the copy that is tried |
 | A design with a custom glass (`board` a dict, possible through the API) | Shown and edited as *Custom* | Frontend reads `Board` from the dict |
 | An editor stash (unsaved changes in the browser) | Offered again as before | Same key |
 | A design or page with `layout: focus` (one tile at a time, withdrawn as a choice) | Kept, compiling as before; its select shows "One tile at a time (no longer offered)" until another layout is picked | Spec unchanged; app test "keeps one tile at a time on a design that chose it" |

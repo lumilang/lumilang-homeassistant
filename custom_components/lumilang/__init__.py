@@ -101,7 +101,7 @@ from .install import INSTALLS
 from .lumilang import LumiLangError, parse_document
 from .outlines import async_outlines
 from .panel import DisplayPanel
-from .spec import AREA_THIS, SIZED_ICONS, SPEC_SCHEMA, SpecError
+from .spec import AREA_THIS, SIZED_ICONS, SPEC_SCHEMA, SpecError, device_entry_ids
 from .studio import STUDIO
 from .themes import CONFIG_THEMES, THEMES, ThemeStore
 from .transport import BrokerConfig, HaMqttTransport, WsTransport, async_fleet_transport, async_release_fleet
@@ -183,7 +183,7 @@ def _panels(hass: HomeAssistant, device_ids: list[str]) -> list[DisplayPanel]:
             (
                 e
                 for e in hass.config_entries.async_loaded_entries(DOMAIN)
-                if device and e.entry_id in device.config_entries
+                if device and e.entry_id in device_entry_ids(device)
             ),
             None,
         )

@@ -319,7 +319,7 @@ def mirror_status(panel: Any, source: str = "broker") -> dict[str, Any]:
     report = panel.data.theme if isinstance(panel.data.theme, dict) else None
     return {
         "online": panel.data.online,
-        "since": panel.online_since.isoformat() if panel.online_since else None,
+        "since": since.isoformat() if (since := panel.status_since) else None,
         "screen": panel.screen is not None,
         "source": source,  # "integration": the broker didn't serve dn/, so this is what HA sent
         "app": health.get("fg"),  # the app in front, when the firmware says (else None)

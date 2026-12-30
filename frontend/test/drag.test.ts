@@ -27,6 +27,20 @@ describe("drag", () => {
     expect(consumeClickSuppression()).toBe(true);
     expect(consumeClickSuppression()).toBe(false);
   });
+  it("a finger that drifts a little while it holds still picks the tile up (HA-240)", () => {
+    // Android's own touch slop is 8 dp and its long press 400 ms (AOSP ViewConfiguration): a press of 0.4 s drifts about that far.
+    vi.useFakeTimers();
+    const el = document.createElement("div");
+    const started = vi.fn(), moved = vi.fn();
+    beginDrag(down(el, "touch"), { onStart: started, onMove: moved, onEnd() {} });
+    window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 9, clientX: 7, clientY: 5 })); // 8.6 px from where it went down
+    vi.advanceTimersByTime(400);
+    expect(started).toHaveBeenCalled();
+    window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 9, clientX: 60, clientY: 5 }));
+    expect(moved).toHaveBeenCalledWith(60, 5);
+    window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 9, clientX: 60, clientY: 5 }));
+    vi.useRealTimers();
+  });
   it("a finger moves a grip at once, and a tile only after a long-press", () => {
     const el = document.createElement("div");
     const grip = vi.fn(), tile = vi.fn();

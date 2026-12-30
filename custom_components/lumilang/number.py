@@ -5,9 +5,11 @@ from __future__ import annotations
 from homeassistant.components.number import NumberDeviceClass, NumberEntity, NumberMode
 from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import LumiLangConfigEntry, wake
+from .const import DOMAIN
 from .entity import PanelEntity
 
 PARALLEL_UPDATES = 1
@@ -78,4 +80,10 @@ class ScreenTimer(PanelEntity, NumberEntity):
         dim, off = wake.timeouts(self.coordinator) or (0, 0)
         seconds = round(value * 60)
         dim, off = (seconds, off) if self.which == 0 else (dim, seconds)
+        if dim and off and dim >= off:  # the panel lets off win and sets dim to 0 (never), silently: say so instead
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="timers_overlap",
+                translation_placeholders={"dim": f"{dim / 60:g}", "off": f"{off / 60:g}"},
+            )
         await wake.async_display(self.coordinator, f"TIMEOUT {dim} {off}")

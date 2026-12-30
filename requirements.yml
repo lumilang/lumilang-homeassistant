@@ -357,7 +357,7 @@ requirements:
     text: requirements/HA-59.md
 
   - id: HA-60
-    title: "Pages belong to the glass, not to Home Assistant's navigation: no tabs, turned by dragging the glass, and an empty page goes on preview"
+    title: "Pages belong to the glass, not to Home Assistant's navigation: no tabs, turned by dragging the glass, and an empty page is left out of Try it"
     status: next
     kind: capability
     projects: [ha]
@@ -1216,6 +1216,14 @@ requirements:
     projects: [ha]
     depends_on: [HA-231]
     text: requirements/HA-232.md
+
+  - id: HA-240
+    title: "Faults found by using the integration in a real Home Assistant 2026.12 are fixed, each with a test that shows it"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-60, HA-76, HA-131, HA-145, HA-200, HA-230]
+    text: requirements/HA-240.md
 
   - id: HA-257
     title: "A screen the AI draws for a panel looks as good as one designed through the design tools"
