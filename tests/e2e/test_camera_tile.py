@@ -188,3 +188,22 @@ def test_a_camera_that_cannot_make_a_picture_says_why_in_the_editor(stack, ha, c
             page.context.close()
     finally:
         ha.call("fake_camera.set", entity_id="camera.fake_slow", scenario="slow", delay=10)
+
+
+def test_an_offline_camera_does_not_hide_why_another_has_no_picture(stack, ha, chrome, cameras):  # noqa: F811
+    ha.call("fake_camera.set", entity_id="camera.fake_slow", scenario="slow", delay=40)
+    try:
+        tiles = [{"entity": "camera.fake_slow", "size": "2x1"}, {"entity": "camera.fake_unavailable", "size": "2x1"}]
+        page = _editor(chrome, stack, cameras(*tiles))
+        try:
+            glass = page.locator(".picture-fault").first
+            wait_for(lambda: glass.count() and "took too long" in glass.inner_text(), "the slow camera's reason", 90)
+            keep(page, "camera-two.png")
+            page.get_by_text("2 issues").click(timeout=10_000)  # one for each camera
+            page.get_by_text("is unavailable in Home Assistant right now").first.wait_for(timeout=10_000)
+            wait_for(lambda: page.get_by_text("the camera took too long").count() >= 2, "it in the list too", 10)
+            keep(page, "camera-two-issues.png")
+        finally:
+            page.context.close()
+    finally:
+        ha.call("fake_camera.set", entity_id="camera.fake_slow", scenario="slow", delay=10)

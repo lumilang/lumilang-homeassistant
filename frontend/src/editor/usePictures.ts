@@ -6,9 +6,9 @@ import type { Api, Design, Screen } from "../api/types";
  * link of its own: while the shown screen binds a camera, the integration makes links for it and sends a new one at
  * each rotation; the renderer's page fetches them through its own address (pictures.ts). `overlay` puts them into the screen
  * the canvas draws; it returns the same object while neither the screen nor a link changed, so the canvas is not
- * redrawn for nothing.
+ * redrawn for nothing. `refused` is told why no link came at all, and null when that is over.
  */
-export function usePictures(api: Api, design: Design | null, board: string | undefined, page: number, bindings: Record<string, unknown> | undefined) {
+export function usePictures(api: Api, design: Design | null, board: string | undefined, page: number, bindings: Record<string, unknown> | undefined, refused?: (why: string | null) => void) {
   const cameras = useMemo(
     () => Object.entries(bindings ?? {}).filter(([, b]) => !!b && typeof b === "object" && "camera" in (b as object)),
     [bindings],
@@ -18,6 +18,7 @@ export function usePictures(api: Api, design: Design | null, board: string | und
   const latest = useRef(design);
   latest.current = design;
   useEffect(() => {
+    refused?.(null);
     if (!want || !board || !api.subscribePictures || !latest.current) return;
     let off: (() => void) | null = null;
     let gone = false;
@@ -25,7 +26,7 @@ export function usePictures(api: Api, design: Design | null, board: string | und
       .subscribePictures({ design: latest.current, board, page }, (values) =>
         setGot((p) => ({ want, values: { ...(p.want === want ? p.values : {}), ...values } })),
       )
-      .then((stop) => (gone ? stop() : (off = stop)), () => {});
+      .then((stop) => (gone ? stop() : (off = stop)), (err: unknown) => { if (!gone) refused?.(err instanceof Error ? err.message : String((err as { message?: unknown } | null)?.message ?? err)); });
     return () => {
       gone = true;
       off?.();

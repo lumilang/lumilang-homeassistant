@@ -34,6 +34,12 @@ export function pictureFaults(list: PictureState[]): PictureState[] {
   return list.filter((p) => p.state === "failed");
 }
 
+/** The faults the checks do not explain already: for each of the `offline` cameras of the page (the list calls them
+ * unavailable or missing) one picture that could not be reached. A picture that failed for another reason always stays. */
+export function unexplained(faults: PictureState[], offline: number): PictureState[] {
+  return faults.filter((f) => f.reason !== "source unreachable" || offline-- <= 0);
+}
+
 // The camera feed's own words (camera_feed.py Slot.error), in the person's.
 const REASONS: Record<string, string> = { "source timed out": "timed_out", "source unreachable": "unreachable", "not an image": "not_image", "too large": "too_large", "too many pixels": "too_many", truncated: "truncated" };
 const reasonWords = (reason: string, t: T) => (REASONS[reason] ? t(`picture.reason.${REASONS[reason]}` as Key) : reason);

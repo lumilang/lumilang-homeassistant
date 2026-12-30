@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { pictureFaults, pictureFetch, pictureWords, previewFetch } from "../src/editor/pictures";
+import { pictureFaults, pictureFetch, pictureWords, previewFetch, unexplained } from "../src/editor/pictures";
 import { translator } from "../src/i18n";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -38,5 +38,16 @@ describe("the pictures the renderer's page fetches (HA-170)", () => {
     expect(pictureWords(failed, translator("en"))).toBe("No picture: the camera could not make one (the camera took too long).");
     expect(pictureWords(failed, translator("de"))).toBe("Kein Bild: Die Kamera konnte keins liefern (die Kamera brauchte zu lange).");
     expect(pictureWords({ slot: 1, state: "failed", code: "nonsense", reason: "odd" }, translator("en"))).toContain("odd");
+  });
+});
+
+describe("the faults the checks do not explain", () => {
+  const slow = { slot: 0, state: "failed" as const, code: "source", reason: "source timed out" };
+  const gone = (slot: number) => ({ slot, state: "failed" as const, code: "source", reason: "source unreachable" });
+  it("an offline camera explains one picture that could not be reached, and never another camera's reason", () => {
+    expect(unexplained([slow, gone(1)], 1)).toEqual([slow]);
+    expect(unexplained([slow], 1)).toEqual([slow]);
+    expect(unexplained([gone(0), gone(1)], 1)).toEqual([gone(1)]);
+    expect(unexplained([gone(0)], 0)).toEqual([gone(0)]);
   });
 });

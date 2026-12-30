@@ -10,10 +10,10 @@ const SCREEN: Screen = { document: {}, state: { "t0.pic_on": 1 }, values: { "t0.
 const BINDINGS = { "t0.pic": { camera: "camera.door", width: 100, height: 60, fit: "cover", pace: 5 }, "t0.txt": { template: "{{ 1 }}" } };
 
 /** The hook as the editor uses it: what it asked for, and the screen it hands the canvas. */
-function mount(api: any, bindings: Record<string, unknown> | undefined, page = 0) {
+function mount(api: any, bindings: Record<string, unknown> | undefined, page = 0, refused?: (why: string | null) => void) {
   const seen: { overlay?: (s: Screen) => Screen } = {};
   const Probe = ({ b }: { b: Record<string, unknown> | undefined }) => {
-    seen.overlay = usePictures(api, DESIGN, "dlc35010r", page, b);
+    seen.overlay = usePictures(api, DESIGN, "dlc35010r", page, b, refused);
     return null;
   };
   const r = render(<Probe b={bindings} />);
@@ -52,5 +52,14 @@ describe("the editor's canvas draws the camera picture (HA-170)", () => {
     const { seen } = mount({}, BINDINGS);
     await new Promise((r) => setTimeout(r, 20));
     expect(seen.overlay!(SCREEN)).toBe(SCREEN);
+  });
+
+  it("says why Home Assistant gave no link, and takes it back once nothing is asked for", async () => {
+    const said: (string | null)[] = [];
+    const api = { subscribePictures: vi.fn(async () => { throw new Error("Unauthorized"); }) };
+    const { rerender } = mount(api, BINDINGS, 0, (why) => said.push(why));
+    await waitFor(() => expect(said.at(-1)).toBe("Unauthorized"));
+    rerender({ "t0.txt": { template: "{{ 1 }}" } });
+    await waitFor(() => expect(said.at(-1)).toBeNull());
   });
 });

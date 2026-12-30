@@ -31,7 +31,7 @@ import { beginDrag } from "./drag";
 import { Inspector } from "./Inspector";
 import { Palette } from "./Palette";
 import { usePictures } from "./usePictures";
-import { pictureWords, type PictureState } from "./pictures";
+import { pictureWords, unexplained, type PictureState } from "./pictures";
 import type { MarkSpec } from "./marks";
 import { isDrawing } from "../model/drawing";
 import { mayReplace, mismatchOf, type Wiring } from "../model/wiring";
@@ -191,6 +191,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const freeRef = useRef(false);
   const [live, setLive] = useState("");
   const canvasApi = useRef<CanvasApi | null>(null);
+  const [pictureRefused, setPictureRefused] = useState<string | null>(null); // Home Assistant gave no link for the cameras, and why
   const [pictureFaults, setPictureFaults] = useState<PictureState[]>([]); // the glass says a picture did not load (HA-170)
   const preview = useRef<PreviewControl | null>(null);
   const setPreview = useCallback((c: PreviewControl | null) => (preview.current = c), []);
@@ -454,9 +455,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   // A drawing's readings are templates by design: that they are not checked is no news to the person (HA-171).
   const tilesNow = design?.pages.flatMap((p) => p.tiles) ?? [];
   const checked = (compiled?.findings ?? []).filter((f) => !(f.code === "binding_override" && f.index != null && isDrawing(tilesNow[f.index])));
-  // A camera the list already calls unavailable or missing explains a picture that did not load: it is not said twice.
-  const explained = new Set(checked.filter((f) => (f.code === "binding_unavailable" || f.code === "missing_entity") && f.index != null && String(tilesNow[f.index]?.entity ?? "").startsWith("camera.")).map((f) => f.index)).size;
-  const pictureFindings: Finding[] = pictureFaults.slice(explained).map((f) => ({ severity: "warning", code: "camera_no_picture", message: pictureWords(f, t) }));
+  // A camera of this page the list already calls unavailable or missing explains a picture that did not load: it is not said twice.
+  const pageStart = (design?.pages ?? []).slice(0, page).reduce((n, p) => n + p.tiles.length, 0), pageEnd = pageStart + (design?.pages[page]?.tiles.length ?? 0);
+  const offline = new Set(checked.filter((f) => f.index != null && f.index >= pageStart && f.index < pageEnd && (f.code === "binding_unavailable" || f.code === "missing_entity") && String(tilesNow[f.index]?.entity ?? "").startsWith("camera.")).map((f) => f.index)).size;
+  const pictureFindings: Finding[] = [...unexplained(pictureFaults, offline), ...(pictureRefused ? [{ slot: -1, state: "failed" as const, code: "refused", reason: pictureRefused }] : [])].map((f) => ({ severity: "warning", code: "camera_no_picture", message: pictureWords(f, t) }));
   const allFindings = [...(offGlass ? [offGlass] : []), ...checked, ...pictureFindings];
   const warned = allFindings.filter((f) => f.severity !== "info");
   const warnKey = (f: Finding) => {
@@ -512,7 +514,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   }
   const onPanel = useLivePreview(design, page, panels, (design && haLookOf(design) && glass) || undefined);
   // HA-170: the camera pictures of the screen shown, as links for this browser.
-  const withPictures = usePictures(api, design, board.id, compiled?.screen?.page ?? page, (compiled?.screen as { bindings?: Record<string, unknown> } | null | undefined)?.bindings);
+  const withPictures = usePictures(api, design, board.id, compiled?.screen?.page ?? page, (compiled?.screen as { bindings?: Record<string, unknown> } | null | undefined)?.bindings, setPictureRefused);
   if (!design || !compiled) return <div class="pad muted" aria-busy="true">{t("common.loading")}</div>;
 
   const flat = design.pages.flatMap((p) => p.tiles);
