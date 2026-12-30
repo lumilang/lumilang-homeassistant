@@ -65,7 +65,7 @@ def until_phase(page: Page, want: str, timeout: float = 30) -> None:
 
 
 def open_card(page: Page) -> None:
-    """The way to the card is in the AI line: the note where Home Assistant has no AI, the quiet line where it has one."""
+    """The way to the card is in the AI line: a note where Home Assistant has no AI, else a quiet line."""
     page.locator(".ailine").get_by_role("button", name=re.compile("MCP")).first.click(timeout=60_000)
 
 
