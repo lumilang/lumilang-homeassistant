@@ -6,16 +6,14 @@ that entity's value as it changes (bindings.implied), and only a key that names 
 sent, if any. Try it says which keys are live and which are not linked, and which controls act and why the others do
 not (`status`); a tap of a control that names a device runs it as the signed-in person, through Home Assistant's own
 service call and their permissions, and one that reaches what opens the home asks first by the panel's own rules
-(asking.py; R73, R74), saying that it is real and whether it can be taken back from there (HA-174). The assistant
-itself never runs anything. A preview on a panel still only names a tap. Try it wears the theme the cloud drew the
-entry in (the home's look); on an e-paper board the light theme a paper panel boots with. Nothing here writes a screen
-file or a design.
+(asking.py; R73, R74), saying that it is real (HA-174). The assistant itself never runs anything. A preview on a panel
+still only names a tap. Try it wears the theme the cloud drew the entry in (the home's look); on an e-paper board the
+light theme a paper panel boots with. Nothing here writes a screen file or a design.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
-import contextlib
 import json
 import re
 import secrets
@@ -207,23 +205,12 @@ class DocumentTry(_Document, TrySession):
         if not reached:
             return None
         name = lambda e: st.name if (st := self.hass.states.get(e)) else e  # noqa: E731
-        opens = asking.opening(self.hass, entity_id, service, data)
         return {
             "device": name(entity_id),
             "action": service,
             "also": sorted(name(e) for e in reached - {entity_id}),
-            "opens": opens,
-            "stuck": bool(opens) and not asking.way_back(self.hass, entity_id, service, self._steps()),
+            "opens": asking.opening(self.hass, entity_id, service, data),
         }
-
-    def _steps(self) -> list[dict[str, Any]]:
-        """Every action a tap on this screen can run here; not a slider's, which may never reach its end."""
-        out = []
-        for verb, e in self._emits.items():
-            if verb not in self.held and not e.valued:
-                with contextlib.suppress(controls.NoControl):
-                    out.append(controls.step(self.hass, e.name, None))
-        return out
 
     async def async_confirm(self, token: str) -> bool:
         """The person said yes to the question `token`: its call runs, once."""

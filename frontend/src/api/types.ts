@@ -606,8 +606,8 @@ export interface TrySession {
 /** What an entry's Try it tells the page beside the glass (assist.py DocumentTry, R73/R74). */
 export const TRY_NOTES = ["status", "ran", "dead", "ask"] as const;
 export type TryNote = (typeof TRY_NOTES)[number];
-/** What a tap that reaches a way into the home asks in Try it; `stuck`: nothing there can take it back. */
-export interface TryQuestion { token: string; verb: string; device: string; action: string; also?: string[]; opens?: "open" | "unlock" | "disarm" | null; stuck?: boolean }
+/** What a tap that reaches a way into the home asks in Try it. */
+export interface TryQuestion { token: string; verb: string; device: string; action: string; also?: string[]; opens?: "open" | "unlock" | "disarm" | null }
 /** The keys shown live, those linked to no device, and each control: acts, asks first, or why it does nothing. */
 export interface TryStatus {
   live: string[];
