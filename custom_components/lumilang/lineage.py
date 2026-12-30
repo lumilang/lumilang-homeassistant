@@ -20,8 +20,8 @@ SHARES: HassKey[Shares] = HassKey(f"{DOMAIN}_store_shares")
 class Shares:
     """lineage -> store item id (`items`; a lineage: `design:<id>`, `file:<name>`, `link:<assistant link>`,
     `copy:<a copy made here>`, or `store:<item>` for a reused one), lineage -> the version it was made from
-    (`origins`: `{item, version, sha?}`), and item id -> `{title, author}` of what was put on a panel or copied here
-    (`credits`)."""
+    (`origins`: `{item, version, sha?}`), and item id -> `{title, author, license}` of what was put on a panel
+    or copied here (`credits`)."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         self._store: Storage[dict[str, Any]] = Storage(hass, 1, f"{DOMAIN}.store_shares")

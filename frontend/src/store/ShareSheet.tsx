@@ -79,6 +79,8 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
   const [tags, setTags] = useState<string[]>([]);
   const [tag, setTag] = useState("");
   const [licence, setLicence] = useState<(typeof LICENCES)[number]>(LICENCES[0]);
+  /* A copy of a CC BY design cannot be given away as CC0: the store refuses it (CLD-19). */
+  const byOnly = preview?.based_on?.license === "CC-BY-4.0";
   const [changelog, setChangelog] = useState("");
   const [stage, setStage] = useState<Stage>({ s: "form" });
   const [failed, setFailed] = useState<string | null>(null);
@@ -192,7 +194,7 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
     setStage({ s: "sending" });
     try {
       const done = await api.sharePublish!({
-        source, title: title.trim(), summary: summary.trim(), description: description.trim(), tags, license: licence, ...(works ? { works_with: works } : {}), // not known yet: Home Assistant finds it out itself
+        source, title: title.trim(), summary: summary.trim(), description: description.trim(), tags, license: byOnly ? LICENCES[0] : licence, ...(works ? { works_with: works } : {}), // not known yet: Home Assistant finds it out itself
         photos: photos.filter((p) => !p.kept).map((p) => ({ id: p.id, ...(p.alt.trim() ? { alt: p.alt.trim() } : {}) })),
         ...(before ? { kept: photos.filter((p) => p.kept).map((p) => ({ id: p.id, alt: p.alt.trim() })) } : {}),
         ...(changelog.trim() ? { changelog: changelog.trim() } : {}), ports: ports ?? [], ...(Object.keys(said).length ? { replacements: said } : {}), target: "unlisted", handoff: n,
@@ -317,13 +319,13 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
               <fieldset class="fld share-licence">
                 <legend class="lbl">{t("sharing.licence")}</legend>
                 {LICENCES.map((l) => (
-                  <label class="chk"><input type="radio" name="df-share-licence" value={l} checked={licence === l} onChange={() => setLicence(l)} /><span><b>{t(`sharing.licence.${l}`)}</b> <span class="muted">{t(`sharing.licence.${l}.help`)}</span></span></label>
+                  <label class="chk"><input type="radio" name="df-share-licence" value={l} checked={(byOnly ? LICENCES[0] : licence) === l} disabled={byOnly && l !== LICENCES[0]} onChange={() => setLicence(l)} /><span><b>{t(`sharing.licence.${l}`)}</b> <span class="muted">{t(`sharing.licence.${l}.help`)}</span></span></label>
                 ))}
               </fieldset>
             </div>
           </div>
           {!!leaks.length && <div class="alert err" role="alert"><Icon name="alert-circle-outline" /><span>{t("sharing.leaks", { n: leaks.length })}</span></div>}
-          {preview?.based_on && <p role="note"><Credit of={preview.based_on} /></p>}
+          {preview?.based_on && <p role="note"><Credit of={preview.based_on} />{byOnly && <> {t("sharing.licence.by_only")}</>}</p>}
           {before && <p class="muted" role="note">{t(before.link ? "sharing.again" : "sharing.again_stopped")}</p>}
           {unsaved && <p class="alert warn" role="note"><span>{t("sharing.unsaved")}</span></p>}
           <div class="fld">

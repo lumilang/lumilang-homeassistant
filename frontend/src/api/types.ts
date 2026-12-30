@@ -746,7 +746,7 @@ export interface PublishPreview { ports: PublishPort[]; document: unknown; bindi
   /** What does not go along: "buttons", "pages", "theme", "service", "place". */
   left_out: string[]; shows: { domain: string; device_class?: string | null }[]; pages: number; boards: string[];
   /** Whose design this one was made from; null: nobody's. */
-  based_on?: { title: string | null; author: string | null } | null }
+  based_on?: { title: string | null; author: string | null; license?: string | null } | null }
 /** What is shared: an assistant's version, a tile design, a screen file, or whatever a panel shows (HA-281). */
 export interface ShareSource { kind: "assist" | "design" | "file" | "panel"; id: string }
 /** An integration a design works with (HA-282): all that leaves the home of it. */
@@ -784,7 +784,7 @@ export interface Api {
   /** The designs of the store the person set (HA-30): `off` without an address (the pinned cards stay), `offline` when it did not answer. */
   store?(): Promise<StoreList>;
   /** One store design, checked by the integration, for a card's preview. */
-  storeDocument?(version: string): Promise<unknown>;
+  storeDocument?(version: string): Promise<{ document: unknown; state?: Record<string, unknown> }>;
   /** Show a store design on a panel as a screen file; its values stay empty until entities are mapped (HA-76); rejects with the reason as `code`. */
   storeInstall?(input: { item: string; version: string; panelId: string; name: string; mapping?: PortMapping }): Promise<StoreInstall>;
   /** Make it yours: the design put on a panel (or only made, without `panelId`) and ready to change (HA-284). */

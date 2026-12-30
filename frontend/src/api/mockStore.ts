@@ -286,7 +286,7 @@ export function mockStoreApi(opts: {
       const findings = checkMapping(opts.hass?.(), byVersion(version).ports[version] ?? [], mapping);
       return wait({ ok: !findings.some((f) => f.level === "error"), findings });
     },
-    storeDocument: async (version) => wait(byVersion(version).docs[version]),
+    storeDocument: async (version) => wait({ document: byVersion(version).docs[version] }),
     storeUpdates: async () => wait(items.filter((x) => x.item.installed && x.item.update).map((x) => {
       const pin = x.item.installed!, next = x.item.update!.version;
       const before = new Map((x.ports[pin.version] ?? []).map((p) => [p.key, p]));

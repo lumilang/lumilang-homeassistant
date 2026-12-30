@@ -7903,6 +7903,11 @@
     "review": "machine",
     "by": "claude-opus-5-6"
   },
+  "sharing.licence.by_only": {
+    "sha": "35064169dc29",
+    "review": "machine",
+    "by": "claude"
+  },
   "sharing.description": {
     "sha": "526e0087cc3f",
     "review": "machine",

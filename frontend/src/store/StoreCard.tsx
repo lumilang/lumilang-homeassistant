@@ -11,7 +11,7 @@ import { refusal } from "./RatingInput";
 
 export const versionOf = (p: { label?: string; seq?: number }) => p.label || `v${p.seq ?? 0}`;
 
-/** A version's document on `board`'s glass, drawn once in view; `state`: the values it shows (none: its own). A design
+/** A version's document on `board`'s glass, drawn once in view; `state`: the values it shows (none: the version's samples). A design
  * the integration would not give says why here, so an unreadable or withdrawn one is never a blank panel. */
 export function StorePreview({ entry, version, board, snaps, state, px }: { entry: Pick<StoreEntry, "title">; version: string; board: Board; snaps?: Snapshots | null; state?: Record<string, unknown>; px?: number }) {
   const { t, api } = useApp();
@@ -19,8 +19,8 @@ export function StorePreview({ entry, version, board, snaps, state, px }: { entr
   const visible = useInView(ref);
   const key = `${board.id}:${state ? `${version}:${JSON.stringify(state)}` : version}`;
   const drawn = useShot(snaps ?? null, key, async () => {
-    const document = await api.storeDocument!(version);
-    return { screen: { document, state: state ?? {}, page: 0 }, crop: "glass" };
+    const got = await api.storeDocument!(version);
+    return { screen: { document: got.document, state: state ?? got.state ?? {}, page: 0 }, crop: "glass" };
   }, visible, snaps === undefined ? { api, board } : undefined);
   return (
     <>

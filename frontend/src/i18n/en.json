@@ -1756,6 +1756,7 @@
   "sharing.licence.CC-BY-4.0.help": "(CC BY 4.0)",
   "sharing.licence.CC0-1.0": "Use it freely",
   "sharing.licence.CC0-1.0.help": "(CC0), without naming you",
+  "sharing.licence.by_only": "A copy of a CC BY 4.0 design stays CC BY 4.0.",
   "sharing.description": "Description",
   "sharing.description.help": "Written for you from what the design shows. Change it as you like; **bold**, lists and tables work.",
   "sharing.description.help_yours": "**bold**, lists and tables work.",

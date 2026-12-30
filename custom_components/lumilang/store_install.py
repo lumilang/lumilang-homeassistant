@@ -146,13 +146,14 @@ async def _async_design(
 async def _async_made(
     hass: HomeAssistant, got: Any, lineage: str | None = None, origin: dict[str, str] | None = None
 ) -> dict[str, Any]:
-    """Keep whose design was just put here (its public title and author, read now; empty where the store does not say)
-    and, for a tile design, what it came from."""
-    credit: dict[str, Any] = {"title": None, "author": None}
+    """Keep whose design was just put here (its public title, author and the version's licence, read now; empty where
+    the store does not say) and, for a tile design, what it came from."""
+    credit: dict[str, Any] = {"title": None, "author": None, "license": None}
     if (store := _store(hass)) is not None:
         try:
             item = await (store.async_open_share(got.share) if got.share else store.async_item(got.item))
-            credit = {"title": item["title"] or None, "author": item["author"]}
+            licence = next((v.get("license") for v in item.get("versions", []) if v.get("seq") == got.seq), None)
+            credit = {"title": item["title"] or None, "author": item["author"], "license": licence or None}
         except StoreError as err:
             _LOGGER.debug("store credit: %s", err.code)
     await (await async_shares(hass)).async_made(got.item, credit, lineage, origin)

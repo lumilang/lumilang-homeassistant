@@ -7,6 +7,7 @@ an entity, a state or an inventory to the store.
 from __future__ import annotations
 
 from collections import OrderedDict
+import contextlib
 from dataclasses import dataclass
 import hashlib
 import json
@@ -203,7 +204,7 @@ class Store:
         self._items: list[dict[str, Any]] | None = None
         self._etag: str | None = None
         self._at = 0.0
-        self._docs: dict[str, dict[str, Any]] = {}
+        self._docs: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {}
         self._queries: OrderedDict[str, tuple[float, list[dict[str, Any]], str | None]] = OrderedDict()
         # version id -> (share token, item id, R5 `latest`): an unlisted item's version is read under its link.
         self._shared: dict[str, tuple[str, str, dict[str, Any]]] = {}
@@ -496,13 +497,21 @@ class Store:
         }
 
     async def async_document(self, version: str) -> dict[str, Any]:
+        return (await self.async_preview(version))[0]
+
+    async def async_preview(self, version: str) -> tuple[dict[str, Any], dict[str, Any]]:
+        """A version's document and the sample values it carries (empty where it has none, or none that can be read)."""
         if version in self._docs:
             return self._docs[version]
-        doc = (await self.async_fetch(version)).document
+        got = await self.async_fetch(version)
+        state: dict[str, Any] = {}
+        if got.state_sha:
+            with contextlib.suppress(StoreError):
+                state = await self.async_state(got.state_sha, got.share)
         if len(self._docs) >= KEEP_DOCS:
             self._docs.pop(next(iter(self._docs)))
-        self._docs[version] = doc
-        return doc
+        self._docs[version] = (got.document, state)
+        return got.document, state
 
 
 def share_token(link: str) -> str | None:
@@ -566,12 +575,13 @@ async def ws_store(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
 async def ws_store_document(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """One store design, checked, for a card's preview."""  # @req HA-30
+    """One store design, checked, and its sample values, for a card's preview."""  # @req HA-30
     if (store := _store(hass)) is None:
         connection.send_error(msg["id"], "no_store", "no_store")
         return
     try:
-        connection.send_result(msg["id"], {"document": await store.async_document(msg["version"])})
+        document, state = await store.async_preview(msg["version"])
+        connection.send_result(msg["id"], {"document": document, "state": state})
     except StoreError as err:
         connection.send_error(msg["id"], err.code, err.code)
 

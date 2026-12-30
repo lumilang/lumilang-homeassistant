@@ -73,6 +73,7 @@ async def test_a_copy_goes_to_the_panel_and_opens_under_design_with_ai(hass, sto
     assert sorted(_uses(store_env)) == ["install", "remix"]
     said = (await store_env.ws("assist/ports", entry_id=entry["id"]))["result"]
     assert said["based_on"]["title"] == "Weather (e-paper)"
+    assert said["based_on"]["license"] == "CC-BY-4.0"  # so the sheet does not offer CC0 for a copy
     shared = await store_env.ws("store/publish", entry_id=entry["id"], title="Mine")
     assert shared["success"], shared
     (create,) = (r["body"] for r in store_env.fake.requests if r["path"] == "/v1/items" and r["method"] == "POST")
