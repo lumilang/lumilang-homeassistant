@@ -16,6 +16,7 @@ import { Icon } from "../ui/Icon";
 import { Markdown } from "./Markdown";
 import { refusal } from "./RatingInput";
 import { Texts } from "./Texts";
+import { Credit } from "./Credit";
 import { WorksWithEdit } from "./WorksWith";
 
 export const MAX_TAGS = 12, MAX_PHOTOS = 6, MAX_PHOTO_BYTES = 10 * 1024 * 1024;
@@ -322,6 +323,7 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
             </div>
           </div>
           {!!leaks.length && <div class="alert err" role="alert"><Icon name="alert-circle-outline" /><span>{t("sharing.leaks", { n: leaks.length })}</span></div>}
+          {preview?.based_on && <p role="note"><Credit of={preview.based_on} /></p>}
           {before && <p class="muted" role="note">{t(before.link ? "sharing.again" : "sharing.again_stopped")}</p>}
           {unsaved && <p class="alert warn" role="note"><span>{t("sharing.unsaved")}</span></p>}
           <div class="fld">

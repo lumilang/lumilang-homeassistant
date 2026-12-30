@@ -34,6 +34,7 @@ from .designs import DESIGN_SCHEMA, DESIGNS, board_display, board_ref, pages_of,
 from .energy import Setup
 from .files import FILES, templated
 from .library import LIBRARY
+from .lineage import async_shares
 from .lumilang import MOST_ENDS, LumiLangError, ends_together, parse_outside
 from .outlines import async_outlines
 from .screen_samples import samples
@@ -185,10 +186,11 @@ def _of_assist(hass: HomeAssistant, entry_id: str) -> Shared:
         raise StoreError("no_entry")
     source = entry.get("source")
     own = isinstance(source, dict) and source.get("item")
+    copied = source.get("copy") if own else None  # a copy made here is its own lineage, not the item's
     title = entry["document"].get("title") if isinstance(entry.get("document"), dict) else None
     return Shared(
         "assist",
-        f"store:{source['item']}" if own else f"link:{entry['link']}",
+        f"copy:{copied}" if copied else f"store:{source['item']}" if own else f"link:{entry['link']}",
         title if isinstance(title, str) else "",
         document=entry.get("document"),
         state=entry.get("state") or {},
@@ -238,6 +240,8 @@ async def async_source(hass: HomeAssistant, source: dict[str, str]) -> Shared:
     shared = of[source["kind"]](hass, source["id"])
     if shared.spec is None and not isinstance(shared.document, dict):
         raise StoreError("bad_document")
+    if shared.source is None:  # a tile design made here from a shared one
+        shared.source = (await async_shares(hass)).origins.get(shared.lineage)
     return shared
 
 

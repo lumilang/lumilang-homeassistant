@@ -3,12 +3,14 @@
  * device class that differs warns), the design previewed on the panel's renderer with your live values, the version
  * pinned. In update mode it installs the newer version with the earlier choices kept and asks only new or changed
  * ports; in re-map mode it maps the installed version again. It starts on the panel the design is on, else one that is
- * online, and never says a panel shows what it could not have received (store E2E 2026-10-13, B5 and B6). */
+ * online, and never says a panel shows what it could not have received (store E2E 2026-10-13, B5 and B6). In make mode
+ * ("Make it yours", HA-284) one button makes the copy, with or without a panel, and opens it where it is changed. */
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { ApiError, type AdoptFinding, type Board, type Panel, type PortMapping, type StoreCheck, type StoreItem, type StorePort, type StorePorts } from "../api/types";
 import { useApp } from "../context";
 import { boardById } from "../model/boards";
 import { Dialog } from "../ui/Dialog";
+import { Icon } from "../ui/Icon";
 import { liveValue, PortRow } from "./PortRow";
 import { reachable } from "../model/panels";
 import { refusal } from "./RatingInput";
@@ -34,7 +36,7 @@ export function findingText(t: ReturnType<typeof useApp>["t"], f: AdoptFinding, 
 
 const stemOf = (item: StoreItem) => item.installed?.file.replace(/\.lumi\.json$/, "") ?? item.title;
 
-export type AdoptMode = "adopt" | "update" | "remap";
+export type AdoptMode = "adopt" | "update" | "remap" | "make";
 
 /** The panel a sheet starts on: where the design is installed (update, re-map), else the first panel that is reachable (online, or online with a repair open);
  * none at all when no panel is online, so the person chooses rather than an offline panel being picked silently. */
@@ -44,8 +46,8 @@ export function defaultPanel(panels: Panel[], installedOn: string[] = []): strin
 }
 
 export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { item: StoreItem; mode: AdoptMode; panels: Panel[]; board: Board; onClose: () => void; onDone: () => void }) {
-  const { t, api, hass, boards } = useApp();
-  const update = mode === "update", remap = mode === "remap";
+  const { t, api, hass, boards, toast, navigate } = useApp();
+  const update = mode === "update", remap = mode === "remap", make = mode === "make";
   const pin = item.installed;
   const version = update && item.update ? item.update.version : remap && pin ? pin.version : item.version;
   const label = update && item.update ? versionOf(item.update) : remap && pin ? versionOf(pin) : versionOf(item);
@@ -54,12 +56,25 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
   const [mapping, setMapping] = useState<PortMapping>(update || remap ? { ...(pin?.mapping ?? {}) } : {});
   const [check, setCheck] = useState<StoreCheck | null>(null);
   const [panel, setPanel] = useState(() => defaultPanel(panels, update || remap ? pin?.panel_ids : []));
-  const [name, setName] = useState(stemOf(item));
+  const [name, setName] = useState(make ? item.title : stemOf(item));
+  // Told once, here, that panels showing it are counted; and where a photo of it goes, once it is on a panel.
+  const [counted, setCounted] = useState(false);
+  const [photo, setPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ bad: boolean; text: string } | null>(null);
   const [fresh, setFresh] = useState<string[] | null>(update ? null : []);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (remap || update) return;
+    let gone = false;
+    api.storeCounting?.().then((c) => {
+      if (gone || !c.available || !c.on || c.said) return;
+      setCounted(true);
+      void api.storeCounting!({ said: true }).catch(() => {});
+    }).catch(() => {});
+    return () => { gone = true; };
+  }, [api]);
   useEffect(() => { if (!panel && panels.length) setPanel(defaultPanel(panels, update || remap ? pin?.panel_ids : [])); }, [panels]);
   useEffect(() => {
     let gone = false;
@@ -102,7 +117,7 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
   })), [ports, mapping, hass]);
   const errors = (check?.findings ?? []).filter((f) => f.level === "error");
   const missing = (ports?.ports ?? []).some((p) => p.required && !mapping[p.key]);
-  const blocked = !ports || (!remap && !panel) || missing || errors.length > 0 || (check !== null && !check.ok);
+  const blocked = !ports || (!remap && !make && !panel) || missing || errors.length > 0 || (check !== null && !check.ok);
   const target = panels.find((p) => p.panel_id === panel);
   const glass = target?.board ? boardById(boards, target.board) : board;
   // In update mode a port is asked when it is new or changed, has no entity while required, or has an error; the
@@ -121,6 +136,16 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
         const r = await api.storeRemap!({ file: pin!.file, mapping: clean });
         const unmapped = r.unmapped.length ? ` ${t("adopt.unmapped_empty", { n: r.unmapped.length })}` : "";
         setNote({ bad: false, text: t("adopt.remapped", { file: r.file }) + unmapped });
+      } else if (make) {
+        const r = await api.storeMake!({ item: item.id, version, ...(panel ? { panelId: panel } : {}), name, mapping: clean });
+        const where = { panel: target?.name ?? panel };
+        const online = r.online ?? (target ? reachable(target) : false);
+        // Said over the page the copy opens on: the sheet is gone by then.
+        toast(r.problem ? t("adopt.made.problem", { problem: r.problem }) : !panel ? t("adopt.made.no_panel") : online ? t("adopt.made", where) : t("adopt.made.offline", where));
+        onDone();
+        onClose();
+        navigate(r.design_id ? `/design/${encodeURIComponent(r.design_id)}` : "/ai");
+        return;
       } else {
         const r = await api.storeInstall!({ item: item.id, version, panelId: panel, name, mapping: clean });
         const unmapped = r.unmapped?.length ? ` ${t("adopt.unmapped_empty", { n: r.unmapped.length })}` : "";
@@ -130,6 +155,8 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
         setNote(!r.shown ? { bad: true, text: t("store.saved", { file: r.file ?? r.name ?? name, problem: r.problem ?? "" }) }
           : !online ? { bad: true, text: t("adopt.done_offline", where) + unmapped }
           : { bad: false, text: t("adopt.done", where) + unmapped });
+        // The photo page takes people who have it on a panel: asked for only once it is there.
+        if (r.shown) api.storeItem?.(item.id, item.share).then((d) => setPhoto(d.item.made_url ?? null)).catch(() => {});
       }
       onDone();
     } catch (e) {
@@ -141,13 +168,13 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
   );
   const option = (p: Panel) => (pin?.panel_ids ?? []).includes(p.panel_id) ? t("adopt.panel.installed", { name: p.name })
     : reachable(p) ? p.name : t("adopt.panel.offline", { name: p.name });
-  const title = update ? t("adopt.update_title", { title: item.title, label }) : remap ? t("adopt.remap_title", { title: item.title }) : t("adopt.title", { title: item.title });
+  const title = update ? t("adopt.update_title", { title: item.title, label }) : remap ? t("adopt.remap_title", { title: item.title }) : make ? t("adopt.make_title", { title: item.title }) : t("adopt.title", { title: item.title });
 
   return (
     <Dialog wide title={title} onClose={onClose}
       footer={<>
         <button class="btn text" onClick={onClose}>{t("common.close")}</button>
-        <button class="btn" disabled={blocked || busy} onClick={install}>{update ? t("adopt.apply_update") : remap ? t("adopt.remap_save") : t("adopt.install")}</button>
+        <button class="btn" disabled={blocked || busy} onClick={install}>{update ? t("adopt.apply_update") : remap ? t("adopt.remap_save") : make ? t("adopt.make") : t("adopt.install")}</button>
       </>}>
       <div class="adopt">
         <div class="adopt-form">
@@ -194,6 +221,9 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
               {check.findings.map((f) => <li><span class={`chip ${f.level === "error" ? "err" : "warn"}`}>{f.level === "error" ? "!" : "⚠"}</span> {findingText(t, f, ports?.ports)}</li>)}
             </ul>
           )}
+          {make && !!panels.length && !panel && <p class="muted" role="note">{t("adopt.make.no_panel")}</p>}
+          {counted && <p class="muted" role="note">{t("adopt.counted")}</p>}
+          {photo && <p><a class="btn out" href={photo} target="_blank" rel="noopener noreferrer"><Icon name="open-in-new" />{t("store.add_photo")}</a></p>}
           {note && (note.bad ? <div class="alert warn" role="status">{note.text}</div> : <p class="muted" role="status">{note.text}</p>)}
         </div>
         <section class="adopt-preview" aria-label={t(example ? "adopt.preview_example" : "adopt.preview")}>

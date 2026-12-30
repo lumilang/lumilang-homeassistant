@@ -4,7 +4,7 @@ import { translator } from "../i18n";
 import { boardsIn, boardsOut } from "../model/boards";
 import { TRY_NOTES, type TryNote } from "./types";
 import type { Offer, Wiring } from "../model/wiring";
-import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenDraft, type ScreenFile, type PreviewBundle, type SaveResult, type SignIn, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type ConnectCheck, type ConnectResult, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type DocCheck, type PublishPreview, type PublishResult, type SharedBefore, type WordsLeak, type WorksWithEntry, type Report, settled } from "./types";
+import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenDraft, type ScreenFile, type PreviewBundle, type SaveResult, type SignIn, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type ConnectCheck, type ConnectResult, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type StorePicks, type Counting, type DocCheck, type PublishPreview, type PublishResult, type SharedBefore, type WordsLeak, type WorksWithEntry, type Report, settled } from "./types";
 
 const T = "lumilang/";
 
@@ -89,6 +89,9 @@ export function wsApi(hass: () => Hass): Api {
     store: () => call<StoreList>("designs/store"),
     storeDocument: async (version) => (await call<{ document: unknown }>("designs/store_document", { version })).document,
     storeInstall: ({ item, version, panelId, name, mapping }) => call<StoreInstall>("designs/store_install", { item, version, panel_id: panelId, name, ...(mapping ? { mapping } : {}) }),
+    storeMake: ({ item, version, panelId, name, mapping }) => call<StoreInstall>("store/make", { item, version, name, ...(panelId ? { panel_id: panelId } : {}), ...(mapping ? { mapping } : {}) }),
+    storePicks: (lang) => call<StorePicks>("store/picks", { lang }),
+    storeCounting: (change) => call<Counting>("store/counting", { ...change }),
     storeUse: async (url) => void (await call("store/use", url ? { url } : {})),
     storeList: (query) => call<StorePage>("store/list", Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined && v !== "" && v !== false))),
     storeItem: (item, share) => call<StoreItemDetail>("store/item", { item, ...(share ? { share } : {}) }),

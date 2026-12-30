@@ -21,13 +21,12 @@ from typing import Any
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.storage import Store as Storage
-from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
 from . import display as displays, works_with
 from .bindings import SHORT, named_entity, numeric_keys
 from .const import DOMAIN
+from .lineage import async_shares
 from .lumilang import MOST_ENDS, ends_together, state_keys, strip_notes
 from .screen_samples import samples
 from .share_photos import MOST as MOST_PHOTOS, PHOTOS
@@ -51,7 +50,6 @@ from .store_ports import KEY
 from .values import keys_in, rename_keys
 from .write_out import async_readable
 
-SHARES: HassKey[Shares] = HassKey(f"{DOMAIN}_store_shares")
 LICENSES = ("CC-BY-4.0", "CC0-1.0")
 TARGETS = ("private", "unlisted", "public")
 _ENTITY_KEY = re.compile(r"^([a-z_]+)\.([a-z0-9_]+)(?:\.([a-z0-9_]+))?$")
@@ -84,25 +82,6 @@ _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 _SECRET = re.compile(r"\b(?:[A-Za-z0-9_-]{32,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+)\b")
 _TAG = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 NAME_WORD = {"sensor": "sensor", "binary_sensor": "sensor", "weather": "forecast", "light": "light", "switch": "switch"}
-
-
-class Shares:
-    """lineage -> store item id, in `.storage` (a lineage: `design:<id>`, `file:<name>`, `link:<assistant link>`, or
-    `store:<item>` for a reused one)."""
-
-    def __init__(self, hass: HomeAssistant) -> None:
-        self._store: Storage[dict[str, Any]] = Storage(hass, 1, f"{DOMAIN}.store_shares")
-        self.items: dict[str, str] = {}
-        self._loaded = False
-
-    async def async_load(self) -> None:
-        if not self._loaded:
-            self.items = ((await self._store.async_load()) or {}).get("items", {})
-            self._loaded = True
-
-    async def async_set(self, lineage: str, item: str) -> None:
-        self.items[lineage] = item
-        await self._store.async_save({"items": self.items})
 
 
 def _walk_dollars(v: Any, found: list[str]) -> None:
@@ -587,7 +566,8 @@ async def async_preview(
     # As it is sent from here and as whoever opens it reads it, without its notes (HA-111).
     if max(map(ends_together, trees)) > MOST_ENDS:
         raise StoreError("bad_document")
-    return {**got, "title": shared.title}
+    credit = (await async_shares(hass)).credits.get(shared.source["item"]) if shared.source else None
+    return {**got, "title": shared.title, "based_on": credit}
 
 
 PORT_IN = vol.Schema(
@@ -727,8 +707,7 @@ async def _async_item_photos(hass: HomeAssistant, item_id: str) -> list[dict[str
 async def async_shared_before(hass: HomeAssistant, shared: Shared) -> dict[str, Any] | None:
     """What the person said of this design when they shared it before, so the sheet starts from their words and not
     from a new draft over them; None for one never shared, or deleted since."""
-    shares = hass.data.setdefault(SHARES, Shares(hass))
-    await shares.async_load()
+    shares = await async_shares(hass)
     item_id = shares.items.get(shared.lineage)
     if item_id is None or not linked(hass):
         return None
@@ -798,8 +777,7 @@ async def async_publish(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, A
         listed["description"] = msg["description"]
     if "works_with" in msg:
         listed["works_with"] = works_with.clean(msg["works_with"])
-    shares = hass.data.setdefault(SHARES, Shares(hass))
-    await shares.async_load()
+    shares = await async_shares(hass)
     item_id = shares.items.get(shared.lineage)
     answer = None
     try:

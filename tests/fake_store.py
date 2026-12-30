@@ -74,6 +74,9 @@ class FakeStore:
         self.me_items = copy.deepcopy(example("W11-me-items")["response"])
         self.stopped = False  # the author ended the sharing: every link of it answers 410
         self.old = False  # a server from before HA-281: it knows neither `handoff` nor `works_with`
+        self.picks: dict[str, Any] | None = None  # None: a server from before picks, which answers 404
+        self.counts = True  # False: a server from before showings, which answers 404
+        self.showings: list[list[dict[str, str]]] = []  # each report, as it came
         self.photos: dict[str, list[dict[str, Any]]] = {}  # item -> its photos, in order
 
     def add_version(self, vid: str, item: str, doc: Any, state: Any, bindings: Any, seq: int) -> None:
@@ -117,6 +120,8 @@ class FakeStore:
         parts = p.strip("/").split("/")
         if m == "GET" and p == "/v1/items":
             return web.json_response(self.list)
+        if m == "GET" and p == "/v1/items/picks":
+            return web.json_response(self.picks) if self.picks is not None else self._err(404, "store-not-found")
         if m == "GET" and p.startswith("/v1/blobs/"):
             raw = self.blobs.get(parts[-1])
             return web.Response(body=raw) if raw is not None else self._err(404, "store-not-found")
@@ -147,6 +152,11 @@ class FakeStore:
         # --- signed in ---
         if not self._authed(request):
             return self._err(401, "access-token-invalid")
+        if m == "PUT" and p == "/v1/me/showings":
+            if not self.counts:
+                return self._err(404, "store-not-found")
+            self.showings.append(body["showing"])
+            return web.Response(status=204)
         if len(parts) == 4 and parts[3] == "rating":
             item = parts[2]
             if item in self.own:

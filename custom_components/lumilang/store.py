@@ -108,7 +108,33 @@ def _num(v: Any) -> float | None:
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
-def row(raw: Any) -> dict[str, Any] | None:
+def web_url(v: Any, base: str | None = None) -> str | None:
+    """A web address the store named, for a link the person may follow: http(s), or a path on the store itself."""
+    if not isinstance(v, str) or len(v) > 300:
+        return None
+    if base and v.startswith("/") and not v.startswith("//"):
+        return base + v
+    return v if v.startswith(("https://", "http://")) else None
+
+
+def based_on(raw: Any, base: str | None = None) -> dict[str, Any] | None:
+    """Whose design an item was made from: `gone` when that version is no longer shared, `author` None when they
+    chose no public name; None for an item made from nothing."""
+    if not isinstance(raw, dict):
+        return None
+    return {
+        "title": _text(raw.get("title"), 80) or None,
+        "author": _text(raw.get("author"), 64) or None,
+        "url": web_url(raw.get("url"), base),
+        "gone": raw.get("gone") is True,
+    }
+
+
+def count(v: Any) -> int:
+    return v if type(v) is int and v > 0 else 0
+
+
+def row(raw: Any, base: str | None = None) -> dict[str, Any] | None:
     """A list row as the Store page needs it: the picker's entry, the rating, installs and the ports (R1)."""
     out = _entry(raw)
     if out is None:
@@ -120,6 +146,8 @@ def row(raw: Any) -> dict[str, Any] | None:
         "author": _text(raw.get("author"), 64) or None,
         "official": raw.get("official") is True,
         "installs": raw.get("installs") if type(raw.get("installs")) is int else 0,
+        "based_on": based_on(raw.get("based_on"), base),
+        "on_panels": count(raw.get("on_panels")),
         "updated_at": _text(raw.get("updated_at"), 40) or None,
         "rating": (
             {
@@ -284,7 +312,7 @@ class Store:
         if not isinstance(latest, dict):
             raise StoreError("not_found")  # nothing released under the link (yet)
         manifest = latest.get("manifest") if isinstance(latest.get("manifest"), dict) else {}
-        out = row({**answer, "ports": manifest.get("placeholders")})
+        out = row({**answer, "ports": manifest.get("placeholders")}, self.base)
         if out is None:
             raise StoreError("bad_answer")
         self._shared[out["version"]] = (token, out["id"], latest)
@@ -293,6 +321,7 @@ class Store:
         return {
             **out,
             "share": token,
+            **self._made(answer),
             "description": _text(answer.get("description"), 8000),
             "works_with": works_with.clean(answer.get("works_with")),
             "changelog": _text(latest.get("changelog"), 2000),
@@ -381,7 +410,7 @@ class Store:
         raw, nxt = answer.get("items"), answer.get("next")
         if not isinstance(raw, list):
             raise StoreError("bad_answer")
-        rows = [r for x in raw if (r := row(x))][:MAX_ENTRIES]
+        rows = [r for x in raw if (r := row(x, self.base))][:MAX_ENTRIES]
         nxt = nxt if isinstance(nxt, str) and len(nxt) <= 200 else None
         self._queries[key] = (time.monotonic(), rows, nxt)
         while len(self._queries) > QUERY_KEEP:
@@ -393,9 +422,10 @@ class Store:
         if not _UUID.match(item):
             raise StoreError("not_found")
         answer = await self._json(f"/v1/items/{item}")
-        out = row(answer)
+        out = row(answer, self.base)
         if out is None:
             raise StoreError("bad_answer")
+        out |= self._made(answer)
         versions = answer.get("versions")
         out["description"] = _text(answer.get("description"), 8000)
         out["works_with"] = works_with.clean(answer.get("works_with"))
@@ -413,6 +443,20 @@ class Store:
             if isinstance(v, dict) and _UUID.match(str(v.get("id")))
         ]
         return out
+
+    def _made(self, answer: dict[str, Any]) -> dict[str, Any]:
+        """Where people add a photo of the design on their wall, and how many did (only on one item's own answer)."""
+        return {"made_url": web_url(answer.get("made_url"), self.base), "made_count": count(answer.get("made_count"))}
+
+    async def async_picks(self, lang: str) -> dict[str, Any]:
+        """Our pick and the starters, in `lang` where the store has the words; `not_found` from a store before them."""
+        answer = await self._json(f"/v1/items/picks?{urlencode({'lang': lang})}")
+        starters = answer.get("starters")
+        return {
+            "pick": row(answer["pick"], self.base) if isinstance(answer.get("pick"), dict) else None,
+            "current": answer.get("current") is True,
+            "starters": [r for x in (starters if isinstance(starters, list) else [])[:12] if (r := row(x, self.base))],
+        }
 
     async def async_ratings(self, item: str, cursor: str | None = None) -> dict[str, Any] | None:
         """R6: the summary and a page of ratings, newest first; None where the store has no ratings yet (404)."""

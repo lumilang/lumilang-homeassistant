@@ -5,6 +5,8 @@ import { ApiError, type Board, type StoreItem, type StoreItemDetail } from "../a
 import type { AdoptMode } from "./AdoptSheet";
 import { useApp } from "../context";
 import { Dialog } from "../ui/Dialog";
+import { Icon } from "../ui/Icon";
+import { Credit, OnPanels } from "./Credit";
 import { RatingInput, refusal } from "./RatingInput";
 import { Markdown } from "./Markdown";
 import { StorePreview, versionOf } from "./StoreCard";
@@ -49,6 +51,7 @@ export function ItemSheet({ itemId, onClose, onAdopt, onRemoved, share, glass }:
       {item.installed && api.storeRemove && <button class="btn text danger" onClick={remove}>{t("store.item.remove")}</button>}
       {item.installed && api.storeRemap && <button class="btn out" onClick={() => onAdopt(item, "remap")}>{t("store.item.remap")}</button>}
       {item.update && <button class="btn out" onClick={() => onAdopt(item, "update")}>{t("store.item.update")}</button>}
+      {api.storeMake && <button class="btn out" onClick={() => onAdopt(item, "make")}>{t("store.item.make")}</button>}
       <button class="btn" onClick={() => onAdopt(item, "adopt")}>{t("store.item.use")}</button>
     </>}>
       {error && <div class="alert err" role="alert">{t("common.error", { reason: error })}</div>}
@@ -61,6 +64,8 @@ export function ItemSheet({ itemId, onClose, onAdopt, onRemoved, share, glass }:
             {item.author && t("store.by", { author: item.author })}
             {item.forked_from && <> · {t("store.item.forked_from", { title: item.forked_from.title })}</>}
           </p>
+          {(item.based_on || !!item.on_panels) && <p class="row wrap"><Credit of={item.based_on} /><OnPanels n={item.on_panels} /></p>}
+          {item.made_url && (item.installed || item.used_here) && <p><a class="btn out" href={item.made_url} target="_blank" rel="noopener noreferrer"><Icon name="open-in-new" />{t("store.add_photo")}</a></p>}
           <WorksWith list={item.works_with ?? []} />
           {item.ports.length > 0 && (
             <>

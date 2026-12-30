@@ -8637,5 +8637,105 @@
     "by": "claude-opus-5-6",
     "review": "machine",
     "sha": "fe44244a055b"
+  },
+  "shares.photos": {
+    "by": "claude",
+    "review": "machine",
+    "sha": "2cbc57344e7c"
+  },
+  "adopt.make_title": {
+    "by": "claude",
+    "review": "machine",
+    "sha": "c942063e3781"
+  },
+  "adopt.make": {
+    "by": "claude",
+    "review": "machine",
+    "sha": "63cac988a9c8"
+  },
+  "adopt.make.no_panel": {
+    "by": "claude",
+    "review": "machine",
+    "sha": "8b67a8290890"
+  },
+  "adopt.made": {
+    "by": "claude",
+    "review": "machine",
+    "sha": "e6207e0a6a2c"
+  },
+  "adopt.made.offline": {
+    "by": "claude",
+    "review": "machine",
+    "sha": "7dde660a4296"
+  },
+  "adopt.made.no_panel": {
+    "by": "claude",
+    "review": "machine",
+    "sha": "de6e84caa5c5"
+  },
+  "adopt.made.problem": {
+    "by": "claude",
+    "review": "machine",
+    "sha": "e39cfb7c532b"
+  },
+  "adopt.counted": {
+    "by": "claude",
+    "review": "machine",
+    "sha": "48457bebb809"
+  },
+  "credit.based_on": {
+    "by": "claude",
+    "review": "machine",
+    "sha": "89aed2758acd"
+  },
+  "credit.member": {
+    "by": "claude",
+    "review": "machine",
+    "sha": "477ae2f4fd19"
+  },
+  "credit.gone": {
+    "by": "claude",
+    "review": "machine",
+    "sha": "2616626680db"
+  },
+  "credit.on_panels": {
+    "by": "claude",
+    "review": "machine",
+    "sha": "aa514296a3d5"
+  },
+  "store.item.make": {
+    "by": "claude",
+    "review": "machine",
+    "sha": "34ca8a4540f5"
+  },
+  "store.add_photo": {
+    "by": "claude",
+    "review": "machine",
+    "sha": "243e3252f274"
+  },
+  "store.counting": {
+    "by": "claude",
+    "review": "machine",
+    "sha": "589a4f416157"
+  },
+  "picks.week": {
+    "by": "claude",
+    "review": "machine",
+    "sha": "b27371f52912"
+  },
+  "picks.ours": {
+    "by": "claude",
+    "review": "machine",
+    "sha": "0969abbcde35"
+  },
+  "picks.starters": {
+    "by": "claude",
+    "review": "machine",
+    "sha": "15f2172d71d3"
+  },
+  "picks.all": {
+    "by": "claude",
+    "review": "machine",
+    "sha": "201d00c77b10"
   }
 }

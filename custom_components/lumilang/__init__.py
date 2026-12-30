@@ -47,6 +47,7 @@ from . import (
     screen_edit,
     seen,
     share_photos,
+    showings,
     store,
     store_browse,
     store_install,
@@ -250,6 +251,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     store_shares.async_setup(hass)
     share_photos.async_setup(hass)
     works_with.async_setup(hass)
+    showings.async_setup(hass)
     await link.async_setup(hass)
     await claim.async_setup(hass)
     preview.async_setup(hass)

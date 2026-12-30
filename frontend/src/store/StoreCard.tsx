@@ -6,6 +6,7 @@ import { useApp } from "../context";
 import { thumbScale } from "../editor/Glass";
 import { GlassShot, useInView, useShot } from "../setup/draw";
 import type { Snapshots } from "../setup/Snapshots";
+import { Credit, OnPanels } from "./Credit";
 import { refusal } from "./RatingInput";
 
 export const versionOf = (p: { label?: string; seq?: number }) => p.label || `v${p.seq ?? 0}`;
@@ -49,7 +50,7 @@ export function portChips(item: Pick<StoreItem, "ports">): string[] {
   return [...n].map(([d, c]) => (c > 1 ? `${c} × ${d}` : d));
 }
 
-export function StoreCard({ item, board, panelBoards, onOpen, onUpdate }: { item: StoreItem; board: Board; panelBoards: Board[]; onOpen: () => void; onUpdate: () => void }) {
+export function StoreCard({ item, board, panelBoards, onOpen, onUpdate, onMake }: { item: StoreItem; board: Board; panelBoards: Board[]; onOpen: () => void; onUpdate: () => void; onMake?: () => void }) {
   const { t } = useApp();
   const ok = fits(item, panelBoards);
   return (
@@ -64,6 +65,7 @@ export function StoreCard({ item, board, panelBoards, onOpen, onUpdate }: { item
         {item.author && t("store.by", { author: item.author })}
         {item.official && <> <span class="chip info">{t("store.official")}</span></>}
       </span>
+      {(item.based_on || !!item.on_panels) && <span class="spec"><Credit of={item.based_on} /> <OnPanels n={item.on_panels} /></span>}
       <span class="row store-stats">
         <span class="store-stars" aria-label={item.rating?.count ? t("rate.stars", { n: String(item.rating.avg ?? 0) }) : undefined}>
           {item.rating?.count ? t("store.rating", { avg: (item.rating.avg ?? 0).toFixed(1), count: item.rating.count }) : t("store.rating.none")}
@@ -78,7 +80,10 @@ export function StoreCard({ item, board, panelBoards, onOpen, onUpdate }: { item
       {item.update ? (
         <button type="button" class="chip info chipbtn" style={{ justifySelf: "start" }} onClick={onUpdate}>{t("store.update_available", { label: versionOf(item.update) })}</button>
       ) : item.installed ? <span class="chip info" style={{ justifySelf: "start" }}>{t("store.installed", { version: versionOf(item.installed) })}</span> : null}
-      <button type="button" class="btn text" style={{ justifySelf: "start" }} onClick={onOpen}>{t("store.open")}</button>
+      <span class="row wrap">
+        {onMake && <button type="button" class="btn out" onClick={onMake}>{t("store.item.make")}</button>}
+        <button type="button" class="btn text" onClick={onOpen}>{t("store.open")}</button>
+      </span>
     </div>
   );
 }

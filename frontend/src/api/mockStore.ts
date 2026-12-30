@@ -152,6 +152,10 @@ export function mockStoreApi(opts: {
   /** My shares; `share` maps a share link's token to the item it opens. */
   shares?: StoreShare[];
   share?: Record<string, string>;
+  /** Our pick and the starters, by item id; none: a store from before them. */
+  picks?: { pick: string | null; current: boolean; starters: string[] };
+  /** The "count my panels" switch as it stands. */
+  counting?: { on: boolean; said: boolean };
   /** Whether the panel an install goes to is online (store_install's `online`). */
   online?: boolean;
   delay?: number;
@@ -159,6 +163,7 @@ export function mockStoreApi(opts: {
   const items = opts.items ?? sampleStore();
   const shares = opts.shares ?? [];
   const published: unknown[] = [];
+  const counting = { on: true, said: false, ...opts.counting };
   const lineage = new Map<string, { item: string; seq: number }>();
   const wait = <T>(v: T) => new Promise<T>((r) => setTimeout(() => r(clone(v)), opts.delay ?? 0));
   const find = (id: string) => {
@@ -325,6 +330,23 @@ export function mockStoreApi(opts: {
       const id = opts.share?.[token];
       if (!id) throw new ApiError("not_found", "not_found");
       return wait({ ...row(find(id)), share: token } as StoreItem);
+    },
+    storePicks: async () => {
+      const p = opts.picks;
+      const of = (id: string) => ({ ...row(find(id)), used_here: !!find(id).used });
+      return wait({ pick: p?.pick ? of(p.pick) : null, current: !!p?.current, starters: (p?.starters ?? []).map(of), absent: !p });
+    },
+    storeCounting: async (change) => {
+      Object.assign(counting, change);
+      return wait({ ...counting, available: opts.account !== false });
+    },
+    storeMake: async ({ item, version, panelId, name, mapping = {} }) => {
+      const it = find(item);
+      const file = `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "store"}.lumi.json`;
+      it.used = true;
+      const entry_id = `copy-${published.length + 1}`;
+      opts.addEntry?.({ id: entry_id, time: new Date().toISOString(), link: entry_id, board: null, errors: 0, warnings: 0, touch_errors: null, findings: [], pictures: 0, caught_up: false, source: { item, version, copy: entry_id }, document: it.docs[version], state: {} });
+      return wait({ file, panel_id: panelId ?? null, pin: null, replaced: false, shown: !!panelId, online: !!panelId && opts.online !== false, problem: null, entry_id, unmapped: (it.ports[version] ?? []).filter((p) => !mapping[p.key]).map((p) => p.key) });
     },
     storeInstall: async ({ item, version, panelId, name, mapping = {} }) => {
       const it = find(item);

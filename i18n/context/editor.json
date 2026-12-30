@@ -1,5 +1,7 @@
 {
   "prefixes": {
+    "credit.": "Under a shared design: whose design it was made from, and on how many panels it shows. Short.",
+    "picks.": "Headings on top of Community Designs: the design we picked and the starter designs.",
     "screen.": "The editor of an imported screen file (Edit on its card or on a panel's row): its parts, adding a device, its code and earlier versions.",
     "sidebar": "The integration's entry in Home Assistant's sidebar. One word.",
     "home.": "The Designs page's start: the list of designs and the first-run invitation.",

@@ -20,6 +20,7 @@ from . import messages, works_with
 from .ai import SETTINGS
 from .const import CONF_STORE, DEFAULT_CLOUD_URL, DOMAIN
 from .files import FILES, pinned
+from .lineage import SHARES, async_shares
 from .lumilang import panel_only_keys
 from .share_source import actions_of, async_opened, ports_of
 from .store import _UUID, SHARE_TOKEN, Fetched, Store, StoreError, _store, base_of
@@ -125,6 +126,7 @@ def _decorate(hass: HomeAssistant, rows: list[dict[str, Any]]) -> list[dict[str,
     """Each row with what this home has: the file it installed, whether a newer version exists, and the domains its
     required ports need that no entity here has (worked out here; the store never learns them)."""
     held = pinned(hass.data[FILES].screens)
+    credits = shares.credits if (shares := hass.data.get(SHARES)) else {}
     have = {s.domain for s in hass.states.async_all()}
     out = []
     for r in rows:
@@ -136,6 +138,8 @@ def _decorate(hass: HomeAssistant, rows: list[dict[str, Any]]) -> list[dict[str,
                 **r,
                 **({"works_with": works_with.shown(hass, r["works_with"])} if r.get("works_with") else {}),
                 "installed": installed(hass, pin) if pin else None,
+                # Put on a panel or copied here (a tile design leaves no file): a photo of it may be added.
+                "used_here": pin is not None or r["id"] in credits,
                 "bindable": not missing,
                 "missing_domains": missing,
                 "update": {"version": r["version"], "label": r["label"], "seq": r["seq"]} if newer else None,
@@ -175,6 +179,31 @@ async def ws_list(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
 
 
 @websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/store/picks", vol.Optional("lang", default="en"): vol.In(("en", "de"))}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_picks(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """This week's pick and the starters. `absent`: a store from before them; a store that does not answer shows none,
+    and the list below says why."""  # @req HA-286
+    out: dict[str, Any] = {"pick": None, "current": False, "starters": [], "absent": False}
+    if (store := _store(hass)) is not None:
+        await async_shares(hass)
+        try:
+            got = await store.async_picks(msg["lang"])
+        except StoreError as err:
+            _LOGGER.debug("store picks: %s", err.code)
+            out["absent"] = err.code == "not_found"
+        else:
+            out |= {
+                "pick": _decorate(hass, [got["pick"]])[0] if got["pick"] else None,
+                "current": got["current"],
+                "starters": _decorate(hass, got["starters"]),
+            }
+    connection.send_result(msg["id"], out)
+
+
+@websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/store/item",
         vol.Required("item"): str,
@@ -187,6 +216,7 @@ async def ws_item(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     """One item, its versions with their changelogs, the first page of its ratings and the person's own rating. With
     `share` (the token of a share link) an unlisted item: what the link serves, and ratings only where the store
     gives them for an unlisted item."""
+    await async_shares(hass)
     try:
         store = _need(hass)
         if msg.get("share"):
@@ -449,6 +479,18 @@ async def ws_use(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 
 
 def async_setup(hass: HomeAssistant) -> None:
-    commands = (ws_list, ws_item, ws_ratings, ws_rate, ws_unrate, ws_ports, ws_check, ws_updates, ws_installed, ws_use)
+    commands = (
+        ws_list,
+        ws_picks,
+        ws_item,
+        ws_ratings,
+        ws_rate,
+        ws_unrate,
+        ws_ports,
+        ws_check,
+        ws_updates,
+        ws_installed,
+        ws_use,
+    )
     for command in commands:
         websocket_api.async_register_command(hass, command)

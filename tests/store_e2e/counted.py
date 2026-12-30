@@ -157,6 +157,35 @@ class Counted:
         page.close()
         return {"pass": "Shown on" in note, "actual": f"{said}\n{note}", "shot": shot}
 
+    def make_yours(self) -> dict:
+        """A design open in Community Designs becomes my copy on the panel, and opens where it is changed (HA-284)."""
+        page = self.ctx.new_page()
+        page.goto(f"{self.s.stack.url}/lumilang/store")
+        app = page.locator("lumilang-displays")
+        paste = app.get_by_role("button", name="Paste link")
+        paste.wait_for(timeout=60000)
+        page.evaluate("t => navigator.clipboard.writeText(t)", self.link)
+        paste.tap()
+        make = app.get_by_role("button", name="Make it yours").last  # the sheet's, over the page's cards
+        make.wait_for(timeout=30000)
+        page.wait_for_timeout(700)  # the sheet has slid in
+        self.s.run.shot(page, "make_yours-1-design")
+        self.taps.start()
+        make.tap()
+        go = app.get_by_role("button", name="Make my copy")
+        expect(go).to_be_enabled(timeout=30000)
+        self.s.run.shot(page, "make_yours-2-sheet")
+        go.tap()
+        said_it = app.get_by_text("Your copy is on")
+        said_it.wait_for(timeout=30000)
+        page.wait_for_url("**/lumilang/design/**", timeout=30000)
+        page.wait_for_timeout(2000)
+        shot = self.s.run.shot(page, "make_yours-3-copy")
+        said = self.taps.within("make_yours_ha", ["^tap Make it yours$", "^tap Make my copy$"])
+        note = text(said_it)
+        page.close()
+        return {"pass": True, "actual": f"{said}\n{note}", "shot": shot}
+
     def with_a_photo(self) -> dict:
         """A photo added in the sheet is on the design's page: no limit counts it, a photo is an extra."""
         page = self._design("Counted three")
@@ -191,6 +220,8 @@ class Counted:
         r.step("T3", "Open the link from a message", self.open_link)
         r.step("T4", "Paste the link and put it on a panel", self.put_on_panel)
         r.step("T5", "Share a design with a photo", self.with_a_photo)
+        if "make_yours_ha" in self.taps.limits:  # an older server has no limit for it
+            r.step("T6", "Make a shared design one's own", self.make_yours)
 
 
 def main() -> int:

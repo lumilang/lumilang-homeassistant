@@ -6,6 +6,7 @@ import { ApiError, type StoreItem, type StoreShare } from "../api/types";
 import { useApp } from "../context";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
+import { Credit, OnPanels } from "./Credit";
 import { refusal } from "./RatingInput";
 
 export function MyShares() {
@@ -45,6 +46,8 @@ export function MyShares() {
               <span class="chip">{t(`shares.visibility.${s.visibility}`)}</span>
               <span class="muted">{t("shares.versions", { n: s.versions })}</span>
             </div>
+            {(s.based_on || !!s.on_panels) && <div class="row wrap"><Credit of={s.based_on} /><OnPanels n={s.on_panels} /></div>}
+            {!!s.made_count && s.made_url && <a class="btn text" href={s.made_url} target="_blank" rel="noopener noreferrer"><Icon name="open-in-new" />{t("shares.photos", { n: s.made_count })}</a>}
             {s.share_url && (
               <div class="row wrap">
                 <input class="inp grow" readOnly aria-label={t("shares.link")} value={s.share_url} onFocus={(e) => (e.currentTarget as HTMLInputElement).select()} />
