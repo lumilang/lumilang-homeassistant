@@ -1,33 +1,103 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { missingWords, pictureFaults, pictureFetch, pictureWords, previewFetch, unnamed } from "../src/editor/pictures";
+import { pictureGate, PRUNE_MS } from "../../custom_components/lumilang/frontend/picture_links.js";
+import { missingWords, pictureFaults, pictureWords, previewFetch, unnamed } from "../src/editor/pictures";
 import { translator } from "../src/i18n";
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the pictures the renderer's page fetches (HA-170)", () => {
-  it("fetches a camera link through the address the page was loaded from, and any other link as it is", async () => {
-    const asked: string[] = [];
-    vi.stubGlobal("fetch", async (url: string) => (asked.push(url), new Response("x")));
-    await pictureFetch("http://panel.local:8123/api/lumilang/camera/abc_-123?w=10&h=5&fmt=raw", {});
-    await pictureFetch("https://icons.example/a/mdi:x.a8", {});
-    expect(asked).toEqual([`${location.origin}/api/lumilang/camera/abc_-123?w=10&h=5&fmt=raw`, "https://icons.example/a/mdi:x.a8"]);
+  const BOX = "?w=10&h=5&fmt=raw"; // what the renderer adds (pictures.js urlFor)
+  const net = () => { const asked: string[] = []; vi.stubGlobal("fetch", async (url: string) => (asked.push(url), new Response("x"))); return asked; };
+
+  it("fetches a camera link through the address the page was loaded from, and a link out on the internet as it is", async () => {
+    const asked = net(), gate = pictureGate();
+    await gate.fetch(`http://panel.local:8123/api/lumilang/camera/abc_-123${BOX}`, {});
+    await gate.fetch(`https://pictures.example/a.png${BOX}`, {});
+    await gate.fetch("https://icons.example/a/mdi:x.a8", {});
+    expect(asked).toEqual([`${location.origin}/api/lumilang/camera/abc_-123${BOX}`, `https://pictures.example/a.png${BOX}`, "https://icons.example/a/mdi:x.a8"]);
+    expect(gate.held()).toEqual([]);
   });
 
-  it("asks no other link of the person's own machine or a link-local address, wherever the document came from", async () => {
-    const asked: string[] = [];
-    vi.stubGlobal("fetch", async (url: string) => (asked.push(url), new Response("x")));
-    for (const url of ["http://localhost:9/a.png", "http://127.0.0.1:9/a", "http://169.254.169.254/latest", "http://[::1]:9/a"]) await expect(pictureFetch(url)).rejects.toThrow(TypeError);
+  // The parsed host decides, so an address written as a number, in capitals or behind "#" is the address it is.
+  const HOME = ["http://10.0.0.9/a", "http://172.16.0.1/a", "http://172.31.255.1/a", "http://192.168.1.5/relay/0?turn=on", "http://192.168.1.5/on#", "http://192.168.1.5/on#x.a8",
+    "http://192.168.1.5/x.a8", "http://3232235781/a", "http://0xc0a80105/a", "http://192.168.261/a", "http://100.64.0.1/a", "http://plug.local/on", "http://PLUG.LOCAL./on",
+    "http://plug/on", "http://plug.lan/on", "http://plug.home.arpa/on", "http://plug.fritz.box/on", "http://[fd00::5]/a", "http://[2001:db8::5]/a", "http://pictures.example@192.168.1.5/a"];
+  it.each(HOME)("asks %s only once the person pressed for it, and answers that there is nothing new until then", async (src) => {
+    const asked = net(), told: string[][] = [], gate = pictureGate((l: string[]) => told.push(l));
+    const url = `${src}${src.includes("?") ? "&w=10&h=5&fmt=raw" : BOX}`;
+    expect((await gate.fetch(url, {})).status).toBe(304);
+    expect((await gate.fetch(url, {})).status).toBe(304);
     expect(asked).toEqual([]);
-    await pictureFetch(`${location.origin}/lumilang_panel/icons/x.a8`); // a page on localhost still loads its own files
-    await pictureFetch("http://192.168.1.5/a.png");
+    expect(told).toEqual([[src]]);
+    gate.load([src]);
+    expect(told.at(-1)).toEqual([]);
+    await gate.fetch(url, {});
+    expect(asked).toEqual([url]);
+  });
+
+  it("holds Home Assistant's own other addresses too: a link there can start something", async () => {
+    const asked = net(), gate = pictureGate();
+    expect((await gate.fetch(`${location.origin}/api/webhook/abc${BOX}`)).status).toBe(304);
+    expect((await gate.fetch(`${location.origin}/api/webhook/abc${BOX}&x=/api/lumilang/camera/abc`)).status).toBe(304);
+    expect((await gate.fetch(`${location.origin}/api/webhook/abc?x=/api/lumilang/camera/abc`)).status).toBe(304);
+    expect(asked).toEqual([]);
+  });
+
+  it("asks what was pressed for and nothing else, for this design only", async () => {
+    const asked = net(), gate = pictureGate();
+    gate.of("a");
+    await gate.fetch(`http://192.168.1.5/a.png${BOX}`);
+    gate.load(["http://192.168.1.5/a.png"]);
+    expect((await gate.fetch(`http://192.168.1.5/on${BOX}`)).status).toBe(304);
+    expect((await gate.fetch("http://192.168.1.5/a.png?turn=on&w=10&h=5&fmt=raw")).status).toBe(304);
+    await gate.fetch("http://192.168.1.5/a.png?w=20&h=9&fmt=raw"); // the same picture in another box
+    expect(asked).toHaveLength(1);
+    gate.of("a"); // the same design again
+    await gate.fetch(`http://192.168.1.5/a.png${BOX}`);
+    expect(asked).toHaveLength(2);
+    gate.of("b");
+    expect((await gate.fetch(`http://192.168.1.5/a.png${BOX}`)).status).toBe(304);
     expect(asked).toHaveLength(2);
   });
 
-  it("fetches no linked picture for a preview, nor for the picture an AI looks at", async () => {
-    const asked: string[] = [];
-    vi.stubGlobal("fetch", async (url: string) => (asked.push(url), new Response("x")));
-    await expect(previewFetch("http://panel.local:8123/api/lumilang/camera/abc_-123?w=10&h=5&fmt=raw")).rejects.toThrow("no linked picture");
-    await expect(previewFetch("http://192.168.1.5/a.png?w=10&h=5&fmt=raw")).rejects.toThrow("no linked picture");
+  it("leaves a picture out when told to, and no longer asks about it", async () => {
+    const asked = net(), gate = pictureGate();
+    await gate.fetch(`http://192.168.1.5/a.png${BOX}`);
+    gate.leave(["http://192.168.1.5/a.png"]);
+    expect((await gate.fetch(`http://192.168.1.5/a.png${BOX}`)).status).toBe(304);
+    expect(gate.held()).toEqual([]);
+    expect(asked).toEqual([]);
+  });
+
+  it("no longer names a link that is off the glass", async () => {
+    vi.useFakeTimers();
+    try {
+      net();
+      const told: string[][] = [], gate = pictureGate((l: string[]) => told.push(l));
+      await gate.fetch(`http://192.168.1.5/a${BOX}`);
+      vi.advanceTimersByTime(PRUNE_MS - 500);
+      await gate.fetch(`http://192.168.1.6/b${BOX}`);
+      vi.advanceTimersByTime(1000);
+      expect(told.at(-1)).toEqual(["http://192.168.1.6/b"]);
+      vi.advanceTimersByTime(PRUNE_MS);
+      expect(told.at(-1)).toEqual([]);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("asks no link of the person's own machine or a link-local address, whatever is pressed", async () => {
+    const asked = net(), gate = pictureGate();
+    for (const src of ["http://localhost:9/a.png", "http://x.localhost/a", "http://127.0.0.1:9/a", "http://2130706433/a", "http://0.0.0.0/a", "http://169.254.169.254/latest", "http://[::1]:9/a", "http://[::ffff:7f00:1]/a", "http://[::ffff:192.168.1.5]/a", "http://[fe80::1]/a"]) {
+      gate.load([src]);
+      await expect(gate.fetch(`${src}${BOX}`), src).rejects.toThrow(TypeError);
+    }
+    expect(gate.held()).toEqual([]);
+    expect(asked).toEqual([]);
+  });
+
+  it("fetches no linked picture for a preview, nor for the picture an AI looks at, however the link is written", async () => {
+    const asked = net();
+    for (const src of ["http://panel.local:8123/api/lumilang/camera/abc_-123", "http://192.168.1.5/a.png", "http://192.168.1.5/on#", "http://192.168.1.5/on#x.a8", "http://192.168.1.5/x.a8", "https://pictures.example/a.png#"])
+      await expect(previewFetch(`${src}${BOX}`), src).rejects.toThrow("no linked picture");
     expect(asked).toEqual([]);
     await previewFetch("https://icons.example/a/mdi:x.a8");
     expect(asked).toHaveLength(1);

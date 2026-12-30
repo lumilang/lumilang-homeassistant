@@ -11,7 +11,9 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 import os
+import struct
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 from urllib.request import urlopen
 
 from playwright.sync_api import Locator, Page
@@ -20,7 +22,7 @@ import pytest
 from .fixtures import wait_for
 from .test_usability import _editor, _tile
 from .test_virtual import add_virtual
-from .test_virtual_panel import ChromePanel, chrome  # noqa: F401 - chrome is a fixture
+from .test_virtual_panel import ChromePanel, chrome, open_page  # noqa: F401 - chrome is a fixture
 from .touch import tap
 
 # Distinct colours (4 bits a channel) in the middle of a canvas, where the one tile on the glass keeps its picture: a
@@ -245,3 +247,91 @@ def test_a_camera_that_misses_now_and_then_is_no_issue_while_its_picture_is_ther
             assert page.locator(".picture-fault").count() == 0 and page.get_by_text("No issues").count() == 1
     finally:
         page.context.close()
+
+
+PLUG = "http://10.9.8.7/relay/0?turn=on"  # made up; no such address is asked: the browser's requests end in `at_home`
+LINKED = {"type": "image", "src": PLUG, "alt": "A plug", "width": 200, "height": 120}
+
+
+def at_home(page: Page) -> list[str]:
+    """Answers for every address in 10/8 with a picture as the renderer takes one; what was asked of it."""
+    asked: list[str] = []
+
+    def answer(route: Any) -> None:
+        asked.append(route.request.url)
+        box = parse_qs(urlsplit(route.request.url).query)
+        w, h = int(box["w"][0]), int(box["h"][0])
+        dots = b"".join(struct.pack("<H", (x * 31 // w) << 11 | (y * 63 // h) << 5) for y in range(h) for x in range(w))
+        body = struct.pack("<BBHHHHH", 0x19, 0x12, 0, w, h, 2 * w, 0) + dots
+        route.fulfill(body=body, headers={"Access-Control-Allow-Origin": "*", "Retry-After": "5"})
+
+    page.route("http://10.*/**", answer)
+    return asked
+
+
+def loads_on_a_press(page: Page, asked: list[str], what: str) -> None:
+    key = page.get_by_role("button", name="Load picture")
+    try:
+        key.wait_for(timeout=60_000)
+        page.get_by_text(PLUG).first.wait_for(timeout=5_000)  # the whole address
+        page.wait_for_timeout(3000)  # the renderer asks again and again meanwhile
+        assert asked == [], f"{what} asked an address in the home before the press"
+        keep(page, f"home-picture-{what}.png")
+        canvas = page.locator(GLASS[what]).first
+        before = colours(canvas, WHOLE)
+        key.click()
+        key.wait_for(state="detached", timeout=10_000)
+        wait_for(lambda: colours(canvas, WHOLE) > before + 100, f"{what}: the picture on the glass after the press", 15)
+    finally:
+        keep(page, f"home-picture-{what}-after.png")
+    assert asked and all(url.startswith(PLUG) for url in asked)
+
+
+GLASS = {
+    "editor": ".glass canvas",
+    "try": ".glass canvas",
+    "panel": "lumilang-panel canvas",
+    "card": "lumilang-card canvas",
+}
+WHOLE = (0.0, 0.0, 1.0, 1.0)
+
+
+@pytest.mark.parametrize("what", ["editor", "try"])
+def test_the_editor_asks_an_address_in_the_home_only_on_a_press(stack, ha, chrome, cameras, what):  # noqa: F811
+    design = cameras({"tile": "lumilang", "node": LINKED, "size": "2x2"})
+    page = _editor(chrome, stack, design)
+    asked = at_home(page)
+    try:
+        page.reload()  # from the first request on
+        if what == "try":
+            page.get_by_role("button", name="Try it").click()
+        loads_on_a_press(page, asked, what)
+    finally:
+        page.context.close()
+
+
+def test_the_browser_panel_asks_an_address_in_the_home_only_on_a_press(stack, ha, chrome):  # noqa: F811
+    p = ChromePanel(stack, ha, chrome)
+    try:
+        asked = at_home(p.page)
+        wait_for(lambda: p.page.locator("lumilang-panel canvas").count(), "the panel's glass", 60)
+        spec = {"title": "Plug", "tiles": [{"tile": "lumilang", "node": LINKED, "size": "2x2"}]}
+        ha.call("lumilang.show", device_id=p.device_id, spec=spec)
+        loads_on_a_press(p.page, asked, "panel")
+    finally:
+        p.close()
+
+
+def test_a_dashboard_card_asks_an_address_in_the_home_only_on_a_press(stack, ha, chrome, cameras):  # noqa: F811
+    screen = cameras({"tile": "lumilang", "node": LINKED, "size": "2x2"})
+    card = {"type": "custom:lumilang-card", "screen": screen}
+    board = ha.ws(type="lovelace/dashboards/create", url_path="e2e-plug", title="Plug", mode="storage")
+    ha.ws(type="lovelace/config/save", url_path="e2e-plug", config={"views": [{"title": "Home", "cards": [card]}]})
+    page = open_page(chrome, stack, "/lumilang_displays")
+    try:
+        asked = at_home(page)
+        page.goto(stack.url + "/e2e-plug/0")
+        loads_on_a_press(page, asked, "card")
+    finally:
+        page.context.close()
+        ha.ws(type="lovelace/dashboards/delete", dashboard_id=board["id"])

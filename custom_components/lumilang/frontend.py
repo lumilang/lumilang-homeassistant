@@ -70,7 +70,10 @@ def _read_about() -> dict[str, Any]:
 
 def _card_files() -> bytes:
     """What every page loads for the card, and what those files load by the same `?v=`."""
-    return b"".join((HERE / name).read_bytes() for name in ("lumilang.js", "card.js", "card-editor.js", "text.json"))
+    return b"".join(
+        (HERE / name).read_bytes()
+        for name in ("lumilang.js", "card.js", "card-editor.js", "picture_links.js", "text.json")
+    )
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/about"})

@@ -31,6 +31,7 @@ import { beginDrag } from "./drag";
 import { Inspector } from "./Inspector";
 import { Palette } from "./Palette";
 import { usePictures } from "./usePictures";
+import { pictureGate } from "../../../custom_components/lumilang/frontend/picture_links.js";
 import { missingWords, pictureWords, unnamed, type PictureState } from "./pictures";
 import type { MarkSpec } from "./marks";
 import { isDrawing } from "../model/drawing";
@@ -192,6 +193,9 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const [live, setLive] = useState("");
   const canvasApi = useRef<CanvasApi | null>(null);
   const [pictureFaults, setPictureFaults] = useState<PictureState[]>([]); // the glass says a picture did not load (HA-170)
+  const [heldPictures, setHeldPictures] = useState<string[]>([]); // links into the home, which wait for a press
+  const [gate] = useState(() => pictureGate(setHeldPictures));
+  gate.of(designId);
   const preview = useRef<PreviewControl | null>(null);
   const setPreview = useCallback((c: PreviewControl | null) => (preview.current = c), []);
   // The compile last asked for, and the newest answer shown: an answer to an older request is not drawn.
@@ -1168,6 +1172,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             firstIndex={firstIndex}
             tryPage={tryPage}
             onPictures={setPictureFaults}
+            pictures={gate.fetch}
+            held={heldPictures}
+            onLoadPictures={gate.load}
+            onLeavePictures={gate.leave}
             pictureNote={showFindings ? "" : pictureNote}
             tryDesign={skipped && skipped.removed.length ? skipped.design : undefined}
             skipped={skipped?.removed.length ?? 0}

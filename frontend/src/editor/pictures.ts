@@ -1,29 +1,15 @@
-/**
- * The pictures the renderer's page fetches for `image` nodes whose `src` is a link (HA-170, the firmware's WEB-133).
- * A link is Home Assistant's own address for a panel; the browser fetches it through the address the page was loaded
- * from, which it reaches and does not refuse as mixed content (a panel's address may be neither). Any other link is
- * the page's fetch as it is, but never one to the person's own machine or a link-local address: the renderer leaves that
- * to a fetcher it is given, and a document can come from elsewhere. (card.js `pictureFetch` is the same rule.)
- */
+/* The pictures of `image` nodes whose `src` is a link (HA-170, the firmware's WEB-133): which are asked for is picture_links.js. */
+import { isIcon, pictureGate } from "../../../custom_components/lumilang/frontend/picture_links.js";
 import type { Key, T } from "../i18n";
 
-export const CAMERA_LINK = /\/api\/lumilang\/camera\/[\w-]+$/;
-const OWN_MACHINE = /^(localhost|.*\.localhost|0\..*|127\..*|169\.254\..*|\[.*\])\.?$/i;
-
-export function pictureFetch(url: string, init?: RequestInit): Promise<Response> {
-  let u: URL;
-  try { u = new URL(url, location.href); } catch { return fetch(url, init); } // not a link: the page's fetch says so
-  if (CAMERA_LINK.test(u.pathname)) return fetch(`${location.origin}${u.pathname}${u.search}`, init);
-  if (u.origin !== location.origin && OWN_MACHINE.test(u.hostname)) return Promise.reject(new TypeError("not a link this page asks"));
-  return fetch(url, init);
-}
+/** The fetcher of a glass with no key to press (a theme's, an assistant's screen opened for a look): a link into the home is not asked. */
+export const pictureFetch: (url: string, init?: RequestInit) => Promise<Response> = pictureGate().fetch;
 
 /** The fetcher of the hidden renderer that draws previews and the picture an AI is asked to look at (editor/looks.ts): its
  * icons, and no linked picture at all. No camera or player is ever in those (HA-170, HA-257), and a design that is only looked at asks no other address. */
-export function previewFetch(url: string, init?: RequestInit): Promise<Response> {
-  let picture = false;
-  try { const u = new URL(url, location.href); picture = CAMERA_LINK.test(u.pathname) || u.searchParams.get("fmt") === "raw"; } catch { /* not a link */ }
-  return picture ? Promise.reject(new TypeError("no linked picture in a preview")) : pictureFetch(url, init);
+export async function previewFetch(url: string, init?: RequestInit): Promise<Response> {
+  if (!isIcon(new URL(url, location.href))) throw new TypeError("no linked picture in a preview");
+  return pictureFetch(url, init);
 }
 
 /** What the renderer says of a link image on the glass (panel.js `onPictures`). */

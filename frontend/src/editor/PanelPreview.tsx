@@ -167,6 +167,8 @@ export interface PreviewProps {
   onWouldRun?: (steps: string[]) => void;
   /** The link images on the glass that failed to load, with the reasons; empty once they all show (HA-170). */
   onPictures?: (failed: PictureState[]) => void;
+  /** The fetcher of its linked pictures, for a glass with a key to press for those of the home (picture_links.js); without it they stay out. */
+  pictures?: typeof pictureFetch;
   /** An entry's Try it: what it says beside the glass (`status`) and of a tap (`ran`, `dead`, `ask`), with the session. */
   onNote?: (note: TryNote, value: any, session: TrySession | null) => void;
   /** Edit layout: the compiled screen to show (and its page's layout), and `onDrawn` with where its tiles are, in the
@@ -404,7 +406,7 @@ export function PanelPreview(p: PreviewProps) {
           close() {},
         });
         const start = (module: WebAssembly.Module, d: number, id: string, measures: boolean) =>
-          mod.startPanel({ module, transport: transport(measures), id, fw: info.fw, display, ...(d > 1 ? { density: d } : {}), fetcher: pictureFetch,
+          mod.startPanel({ module, transport: transport(measures), id, fw: info.fw, display, ...(d > 1 ? { density: d } : {}), fetcher: p.pictures ?? pictureFetch,
             ...(measures ? { onPictures: (list: PictureState[]) => latest.current.onPictures?.(pictureFaults(list)) } : {}) });
         panel = meter = await start(module, 1, "editor-measure", true);
         if (!on) return panel.close();
