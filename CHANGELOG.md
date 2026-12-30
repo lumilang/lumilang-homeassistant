@@ -59,6 +59,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - A design no longer reaches for icons on its own: where you only look at it, no address is asked, and the browser panel leaves out icons that come from an address in your home and says so once. On a real panel nothing changes (HA-170).
 - When a camera cannot be reached and Home Assistant says so, its old picture no longer comes back at each new try. A known limit stays: an old picture can remain on the screen when the camera or the connection fails, for example on the doorbell screen or for a camera set up with a plain picture address (HA-170).
 - A camera that does not answer writes one line into Home Assistant's log when it goes and one when it is back, not an error at every try (HA-170).
+- A camera of 1920×1080 or 3840×2160 gives a picture again on a panel such as the 480×480 one; before, the frame stayed empty.
+- The doorbell blueprint reacts to the first ring of a new doorbell too. Import the blueprint again to get this.
+- An alert lights a dimmed or dark screen, on panels whose firmware has the *Screen on* switch.
 
 ## 0.4.7 — 2026-12-29
 
