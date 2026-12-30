@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import asyncio
 from datetime import timedelta
+import gc
 import hashlib
 from http import HTTPStatus
 import io
 import json
 from unittest.mock import AsyncMock, patch
 
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 from PIL import Image, JpegImagePlugin
@@ -428,6 +430,29 @@ async def test_sizes_asking_together_share_the_snapshot_under_way(hass, clock): 
         release.set()
         assert [(await a).status for a in answers] == [HTTPStatus.OK] * 3
     assert len(calls) == 1
+
+
+async def test_a_failure_after_the_asker_gave_up_is_no_error_in_the_log(hass, clock, monkeypatch):  # @req HA-170
+    """A camera slower than the fetch may take: the answer says so, and its late failure is nobody's unread error."""
+    monkeypatch.setattr(camera_feed, "FETCH_SECONDS", 0.01)
+    unread: list[dict] = []
+    hass.loop.set_exception_handler(lambda _loop, context: unread.append(context))
+    release = asyncio.Event()
+
+    async def snapshot(*_args) -> bytes:
+        await release.wait()
+        raise HomeAssistantError("Unable to get image")
+
+    feed = camera_feed.CameraFeed(hass)
+    with patch.object(camera_feed, "_snapshot", snapshot):
+        token = feed.link("camera.door", (64, 36), "cover")
+        assert (await feed.answer(token, {}, set())).status == HTTPStatus.SERVICE_UNAVAILABLE
+        release.set()
+        for _ in range(5):
+            await asyncio.sleep(0)
+    feed.raws.clear()
+    gc.collect()
+    assert unread == []
 
 
 async def test_a_camera_that_keeps_failing_is_told_to_its_tile_then_asked_again(hass, clock):  # @req HA-170

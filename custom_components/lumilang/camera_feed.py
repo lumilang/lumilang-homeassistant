@@ -313,6 +313,8 @@ class CameraFeed:
 
         task = self.hass.async_create_background_task(take(), f"{DOMAIN} camera {slot.entity_id} source")
         raw.task = None if task.done() else task  # an eager start may have finished it already
+        # An asker that gave up first no longer hears of a failure: read here, or Home Assistant logs it as an error.
+        task.add_done_callback(lambda done: done.cancelled() or done.exception())
         return await asyncio.shield(task)
 
     def _report(self, slot: Slot) -> None:

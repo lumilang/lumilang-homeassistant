@@ -1,0 +1,1 @@
+- A camera that takes longer than ten seconds to answer no longer writes an error into Home Assistant's log at every try (HA-170).
