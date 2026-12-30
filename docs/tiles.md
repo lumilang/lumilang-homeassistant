@@ -33,6 +33,12 @@ A tile reads its entity as Home Assistant's own card does: in HA's words for the
 
 Not yet on the tile: volume on a 2x1 media tile, and a light's own colour on its icon.
 
+### Icons
+
+A tile wears the icon you set for the device in Home Assistant, any of the 7,447 Material Design Icons (`mdi:`), and so does the *Icon* field of a tile and a page the AI draws. Icons of other collections (`phu:` and the like) are not drawn: the tile shows the one for its kind of device.
+
+A panel holds 175 icons as pictures of 24 px. One of those at 24 px is drawn from its picture; every other name, and every other size, is sent with the page as an outline, sharp at any size. An outline is about 0.5 KB of page and 1 KB of the panel's memory; an icon that follows a value is one outline for each name it can be. One page takes up to 24 KB of them on a small panel (about 20 icons) and 96 KB on one with more memory; an icon past that, or on a Home Assistant without its frontend's files, is the nearest of the panel's own, as before.
+
 ### What asks before it acts
 
 A tap on a panel acts at once: there is no list of allowed devices. What opens the home is different. Before a tap uses a lock, an alarm system, a valve, a garage door, window, door or gate, or a cover whose kind Home Assistant does not know, Home Assistant shows its own question on that panel, naming the device and the action, with *Cancel* and one key that lets it. This holds for every screen, whoever made it, and at every use; closing and locking ask too.

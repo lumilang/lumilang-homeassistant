@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { HistoryDialog } from "./HistoryDialog";
 import type { Compiled, CustomTheme, Design, Finding, LaidPage, Panel, Screen, Size, Tile } from "../api/types";
-import { compileDesign, type CompilerInfo } from "../compile/index";
+import { NoOutline, compileDesign, type CompilerInfo } from "../compile/index";
 import { leave, useApp } from "../context";
 import { friendlyName } from "../hass";
 import { InstallDialog } from "../home/InstallDialog";
@@ -197,6 +197,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   // The browser's compiler's context (designs/compiler, asked once), and the bound values HA last gave, by binding.
   const compilerInfo = useRef<CompilerInfo | null>(null);
   const heard = useRef(new Map<string, unknown>());
+  const outlinesAsked = useRef(new Set<string>()); // the icons picked here that the browser's compiler had no outline of
   const heardAt = useRef<unknown>(null); // the hass.states they were heard under: a state change makes them stale
   const learn = (s?: Screen | null) => {
     const b = (s as { bindings?: Record<string, unknown> } | null)?.bindings;
@@ -328,7 +329,14 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       // HA's own value for a template (the browser reads it from hass.states, as HA would); an entity's is current.
       return compileDesign(d, boardOf(d), compilerInfo.current, hass, pg, (haLookOf(d) && glassRef.current) || undefined,
         (x) => (x.template != null && heardAt.current === hass.states ? heard.current.get(JSON.stringify(x)) : undefined)).compiled;
-    } catch {
+    } catch (e) {
+      if (e instanceof NoOutline && api.outlines && !outlinesAsked.current.has(e.message)) {
+        outlinesAsked.current.add(e.message);
+        api.outlines([e.message]).then((more) => {
+          const info = compilerInfo.current;
+          if (info) compilerInfo.current = { ...info, outlines: { ...info.outlines, ...more } };
+        }).catch(() => { /* the integration draws it */ });
+      }
       return null;
     }
   };

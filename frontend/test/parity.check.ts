@@ -19,7 +19,7 @@ const pinned = readFileSync(join(ROOT, "custom_components/lumilang/library.py"),
 const lib = JSON.parse(readFileSync(join(ROOT, `custom_components/lumilang/vendor/ha-${pinned}.lib.json`), "utf8"));
 const states = Object.fromEntries(fx.states.map((s: any) => [s.entity_id, s]));
 const ctx = contextOf({ texts: { ...D.tiles.TEXTS, ...fx.texts }, translations: fx.translations, temp_unit: fx.temp_unit,
-  library: { version: lib.version, sha256: "", components: lib.components, classes: lib.classes }, themes: { themes: {}, default: null, default_dark: null }, scripts: fx.scripts }, states, fx.registry);
+  library: { version: lib.version, sha256: "", components: lib.components, classes: lib.classes }, themes: { themes: {}, default: null, default_dark: null }, scripts: fx.scripts, outlines: fx.outlines }, states, fx.registry);
 const GLASSES: Record<string, any> = { dark: looks.message(null, "dark"), light: looks.message(null, "light"), seed: { seed: "#009ac7" } };
 
 function display(board: string): Display {
