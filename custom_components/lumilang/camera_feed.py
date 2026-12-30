@@ -74,6 +74,9 @@ NO_ADDRESS, TOO_MANY_LINKS = "no address", "too many links"  # why a tile gets n
 NO_NEW_PICTURE = "no new picture"  # the source gives the same picture for too long
 STALE_SECONDS = 30.0  # a camera's picture unconfirmed this long is not shown; 3x a slower camera's own pace
 STALE_MOST = 300.0  # ... at most this
+# A panel that sees neither a new frame nor a 304 for this long takes the picture off by itself, so one Home Assistant
+# cannot reach shows nothing old. Its next request is at most half of it away.
+STAND_SECONDS = int(STALE_SECONDS)
 STILL_PLATFORMS = ("local_file",)  # cameras that show a file: the same picture for good
 LV_IMAGE_HEADER_MAGIC = 0x19
 LV_COLOR_FORMAT_RGB565 = 0x12
@@ -202,6 +205,7 @@ class Slot:
     bodies: dict[str, tuple[bytes, str]] = field(default_factory=dict)  # format -> (body, ETag)
     fetched: float | None = None  # monotonic start of the last fetch
     took: float = 0.0  # s the last fetch and encode took
+    cost: float = 0.0  # ... the last one that gave a picture: a time-out says nothing of the camera's own pace
     error: str | None = None
     failures: int = 0  # fetches failed in a row
     confirmed: float = 0.0  # monotonic of the last fetch that gave a picture
@@ -250,6 +254,7 @@ class _Seen:
     asked: float
     digests: dict[tuple[int, int], bytes] = field(default_factory=dict)  # size hint -> what it gave at that size
     gaps: deque[float] = field(default_factory=lambda: deque(maxlen=2))  # s between its last new pictures
+    broke: bool = False  # a fetch failed since that picture: the gap to the next is an outage, not its pace
 
     def note(self, box: tuple[int, int], data: bytes, now: float) -> None:
         digest, watched = hashlib.sha256(data).digest(), now - self.asked < 2 * STALE_SECONDS
@@ -260,9 +265,9 @@ class _Seen:
         if known is None and self.digests and watched:
             self.digests[box] = digest
             return
-        if known is not None and watched:
+        if known is not None and watched and not self.broke:
             self.gaps.append(now - self.since)
-        self.digests, self.since, self.wall = {box: digest}, now, dt_util.utcnow()
+        self.digests, self.since, self.wall, self.broke = {box: digest}, now, dt_util.utcnow(), False
 
     def limit(self) -> float:
         # The shorter of two gaps: one outage does not teach it that the camera is slow.
@@ -307,6 +312,8 @@ class CameraFeed:
         if sum(now < link.ends for link in self.links.values()) >= MAX_LINKS:
             _LOGGER.warning("Camera %s: %d links are open, no more", entity_id, MAX_LINKS)
             return None
+        if self._live(entity_id):  # asked often enough to be confirmed within its limit, whatever the binding says
+            pace = min(pace, STALE_MOST / 3)
         token = secrets.token_urlsafe(24)
         sizes = set() if sizes is None else sizes
         link = self.links[token] = _Link(entity_id, box, fit, pace, now + LINK_SECONDS, sizes, on_fault, on_reason)
@@ -348,7 +355,7 @@ class CameraFeed:
     def _limit(self, slot: Slot) -> float:
         """How long its picture counts as current without a new one."""
         seen = self.seen.get(slot.entity_id)
-        own = 3 * max(slot.pace, SLOW_FACTOR * slot.took)
+        own = 3 * max(slot.pace, SLOW_FACTOR * slot.cost)
         return max(STALE_SECONDS, min(STALE_MOST, own), seen.limit() if seen else 0.0)
 
     def since(self, entity_id: str) -> datetime | None:
@@ -383,6 +390,10 @@ class CameraFeed:
                 seen = self.seen.setdefault(slot.entity_id, _Seen(now, dt_util.utcnow(), now))
                 seen.note(raw.box, raw.data, now)
                 return raw.data
+            except Exception:
+                if seen := self.seen.get(slot.entity_id):
+                    seen.broke = True
+                raise
             finally:
                 raw.task = None
 
@@ -444,9 +455,9 @@ class CameraFeed:
             slot.took = monotonic() - started
             slot.failures = slot.failures + 1 if slot.error else 0
             if not slot.error:
-                slot.confirmed = monotonic()
+                slot.confirmed, slot.cost = monotonic(), slot.took
             elif slot.error == NO_NEW_PICTURE or (
-                slot.bodies and self._live(slot.entity_id) and monotonic() - slot.confirmed >= self._limit(slot)
+                slot.confirmed and self._live(slot.entity_id) and monotonic() - slot.confirmed >= self._limit(slot)
             ):  # too old to wait for a second try
                 slot.failures = max(slot.failures, FAULT_AFTER)
             if slot.failures >= FAULT_AFTER:  # its tiles say it is gone: no later link brings an old picture back
@@ -495,9 +506,14 @@ class CameraFeed:
         body, etag = slot.bodies[fmt]
         headers = {"ETag": etag, "Cache-Control": "no-cache"}
         if etag in etags or "*" in etags:
-            headers["Retry-After"] = "0" if slot.task else str(int(slot.wait(monotonic())))
+            headers["Retry-After"] = "0" if slot.task else str(self._again(slot))
             return web.Response(status=HTTPStatus.NOT_MODIFIED, headers=headers)
         return web.Response(body=body, content_type=FORMATS[fmt][1], headers=headers)
+
+    def _again(self, slot: Slot) -> int:
+        """Seconds until the holder of the newest frame asks again."""
+        wait = int(slot.wait(monotonic()))
+        return min(wait, STAND_SECONDS // 2) if self._live(slot.entity_id) else wait
 
     async def _next(self, slot: Slot) -> None:
         """Up to HOLD_SECONDS for a frame newer than the one the asker holds: started once the source can bear it."""
@@ -685,6 +701,8 @@ def async_bind(
 
     def address(token: str | None) -> str | None:
         link = _address(hass, token)
+        if link is not None and feed._live(entity_id):
+            link += f"?stand={STAND_SECONDS}"
         if link is None:
             reason(TOO_MANY_LINKS if token is None else NO_ADDRESS)
         elif said in (TOO_MANY_LINKS, NO_ADDRESS):

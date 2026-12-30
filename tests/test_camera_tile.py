@@ -133,7 +133,7 @@ def camera(jpeg):
 
 
 def _path(link: str) -> str:
-    return link[link.index(camera_feed.PATH) :]
+    return link[link.index(camera_feed.PATH) :].split("?")[0]
 
 
 def _pixel(body: bytes, x: int, y: int) -> tuple[int, int, int]:
