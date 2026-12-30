@@ -38,6 +38,28 @@ blueprint:
       selector:
         entity:
           domain: camera
+    camera_fit:
+      name: How the camera picture fits
+      description: A camera's shape often differs from the alert's frame, such as an upright doorbell camera.
+      default: cover
+      selector:
+        select:
+          options:
+            - {value: cover, label: Fill the frame (cut the edges)}
+            - {value: contain, label: Show the whole picture}
+            - {value: fill, label: Stretch}
+    camera_position:
+      name: Part of the picture that stays visible
+      description: Used with "Fill the frame".
+      default: center
+      selector:
+        select:
+          options:
+            - {value: center, label: Middle}
+            - {value: top, label: Top}
+            - {value: bottom, label: Bottom}
+            - {value: left, label: Left}
+            - {value: right, label: Right}
     flash:
       name: Flash
       description: Ring the alert in the accent colour for its first seconds (not on e-paper).
@@ -75,6 +97,8 @@ actions:
       icon: mdi:doorbell
       buttons: "{{ [{'title': 'Open', 'action': 'open'}, 'Ignore'] if lock else [] }}"
       camera: !input camera
+      camera_fit: !input camera_fit
+      camera_position: !input camera_position
       flash: !input flash
       timeout: "{{ timeout }}"
   - condition: template

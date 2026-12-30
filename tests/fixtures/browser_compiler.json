@@ -3527,6 +3527,45 @@
     }
    ]
   },
+  "camera_fit": {
+   "name": "Camera fit",
+   "title": "Camera fit",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "Cameras",
+     "tiles": [
+      {
+       "entity": "camera.front_door",
+       "fit": "contain"
+      },
+      {
+       "entity": "camera.front_door",
+       "size": "2x1",
+       "fit": "fill"
+      },
+      {
+       "entity": "camera.front_door",
+       "size": "1x1",
+       "object-position": "top"
+      },
+      {
+       "entity": "camera.yard"
+      },
+      {
+       "entity": "media_player.living_tv",
+       "size": "2x2",
+       "fit": "contain"
+      },
+      {
+       "entity": "media_player.kitchen_radio",
+       "size": "1x1",
+       "object-position": "25% 75%"
+      }
+     ]
+    }
+   ]
+  },
   "camera_tiles": {
    "name": "Cameras",
    "title": "Cameras",
@@ -3896,6 +3935,9 @@
   "history_charts_glass": [
    "dark",
    "light"
+  ],
+  "camera_fit": [
+   "dark"
   ],
   "camera_tiles": [
    "dark"

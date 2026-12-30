@@ -202,7 +202,7 @@ async def test_expired_revoked_and_unknown_links(hass, mqtt_mock, panel_entry, h
     clock.now += camera_feed.LINK_SECONDS - camera_feed.ROTATE_SECONDS
     assert (await client.get(token_path(url))).status == HTTPStatus.GONE
     assert (await client.get(token_path(rotated))).status == HTTPStatus.OK
-    assert hass.data[DOMAIN]["camera"].slots[("camera.door", (240, 135), "contain")].pace == 0.0
+    assert hass.data[DOMAIN]["camera"].slots[("camera.door", (240, 135), "contain", camera_feed.CENTER)].pace == 0.0
 
     await hass.services.async_call(DOMAIN, "clear", {"device_id": device_id(hass)}, blocking=True)
     assert (await client.get(token_path(rotated))).status == HTTPStatus.GONE
@@ -313,7 +313,7 @@ async def test_panels_share_a_picture_and_a_link_asks_few_sizes(
     feed.end(second)
     clock.now += 1
     feed.link("camera.other", (10, 10), "contain")  # prunes what no live link asks for
-    assert set(feed.slots) == {("camera.other", (10, 10), "contain")}
+    assert set(feed.slots) == {("camera.other", (10, 10), "contain", camera_feed.CENTER)}
 
 
 def test_a_source_too_large_is_refused_before_decode():

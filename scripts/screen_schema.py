@@ -13,6 +13,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from custom_components.lumilang.camera_feed import FITS  # noqa: E402
 from custom_components.lumilang.energy import SIZES as ENERGY_SIZES  # noqa: E402
 from custom_components.lumilang.history import CHARTS  # noqa: E402
 from custom_components.lumilang.spec import FEATURES, HOLDS, LAYOUTS, TAPS, WHILE_CONDITIONS  # noqa: E402
@@ -56,6 +57,14 @@ def schema() -> dict:
                         "items": {"type": "object", "oneOf": [{"required": [c]} for c in WHILE_CONDITIONS]},
                     },
                     "page": {"type": "integer", "minimum": 1, "description": "tile: page: the spec page it shows"},
+                    "fit": {
+                        "enum": list(FITS),
+                        "description": "a camera's or a player's picture: CSS object-fit; left out, cover",
+                    },
+                    "object-position": {
+                        "type": "string",
+                        "description": "CSS object-position: what cover keeps, such as top or 50% 0%",
+                    },
                     "min": {"type": "number", "description": "a sensor's trend: its bottom"},
                     "max": {"type": "number", "description": "a sensor's trend: its top"},
                     "chart": {"enum": list(CHARTS), "description": "a sensor's history card: how it draws its hours"},

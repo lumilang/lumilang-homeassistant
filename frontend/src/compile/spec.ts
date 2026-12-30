@@ -12,7 +12,7 @@ import { grow, lone } from "./fill";
 import { calc, loneKey, pick as pickValue, read } from "./value";
 import {
   ALIASES, BUILDERS, CHIP_MM, CLASSES, COMPONENTS, GLYPH_EM, LABEL_PX, NAME_EM, NAME_TWO_LINES_PX, NO_ENTITY, PREFIX, ROUNDS, ROWS, SIZES, WAIT_KINDS, WHILE_CAP, WHILE_CLASSES,
-  barless, defaultKind, defaultSize, libraryTile, ownOf, tile as makeTile, waited, type Build, type Entity, type Evaluate, type Tile,
+  barless, defaultKind, defaultSize, libraryTile, ownOf, pictured, tile as makeTile, waited, type Build, type Entity, type Evaluate, type Tile,
 } from "./tiles";
 
 const S = D.spec;
@@ -891,7 +891,8 @@ function shell(docId: string, children: Obj[], tiles: Tile[], grid: Grid, touch:
   };
   const own: Obj = {};
   for (const [k, v] of Object.entries(COMPONENTS)) if (used.has(k)) own[k] = grid.focus ? stacked(v, grid.column_mm >= FOCUS_W) : v;
-  const components: Obj = { ...(looksWhile ? waited(own) as Obj : own), ...lib[0] };
+  const shown = pictured(own, tiles.map((t) => t.node));
+  const components: Obj = { ...(looksWhile ? waited(shown) as Obj : shown), ...lib[0] };
   Object.assign(doc.classes, lib[1]);
   if (Object.keys(components).length) doc.components = touch ? components : still(components);
   const layers = tiles.flatMap((t) => t.layers);

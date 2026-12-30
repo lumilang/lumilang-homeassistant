@@ -2177,7 +2177,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._operated = controls.entities(self.hass, self._controls)
         self._operated |= {it["entity_id"] for v in runs if self._runs for it in self._runs[v]}
         size = (self.display.w, self.display.h)
-        self._bindings = BindingSet(self.hass, parsed, self._bound_changed, size)
+        self._bindings = BindingSet(self.hass, parsed, self._bound_changed, size, document=doc)
         sends = not held_back and (republish or wait or (glass is not doc and not self._layered))
         self._state = {**(state or {}), **self._bindings.async_start(), **self._overlay_state(sends)}
         self._gone_drawn = gone

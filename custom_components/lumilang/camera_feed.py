@@ -48,7 +48,13 @@ MAX_SLOTS = 64  # pictures held, one per camera, size and fit
 SLOTS_PER_LINK = 4  # sizes one binding's links may ask for: a rotation and a layout change, with room
 FIRST_FRAME_SECONDS = 12.0  # a request with no frame yet waits this long for one
 FETCH_SECONDS = 10.0  # one snapshot, at most
-FITS = ("contain", "cover")
+# An image element's `fit` (CSS object-fit) and `object-position` (CSS: keywords and percentages).  @req PLG-98
+FITS = ("contain", "cover", "fill", "none")
+CENTER = (0.5, 0.5)
+_ACROSS = {"left": 0.0, "right": 1.0}
+_DOWN = {"top": 0.0, "bottom": 1.0}
+_PERCENT = re.compile(r"(-?\d+(?:\.\d+)?)%")
+_KEY = re.compile(r"\{\s*([\w./]+)\s*\}")
 MAX_SIDE = 2048
 MAX_PIXELS = 1_048_576  # 2 MiB as RGB565: a 1280x720 glass with room
 MAX_SOURCE_BYTES = 16 * 1024 * 1024
@@ -81,14 +87,85 @@ class Refused(Exception):
     """A picture there is none of, with one of PLG-98's reasons."""
 
 
+def anchor(position: Any) -> tuple[float, float]:
+    """An `object-position` as the shares of the spare width and height left of and above the box's part:
+    "top" (0.5, 0), "left top" (0, 0), "25% 75%" (0.25, 0.75). Held inside the picture, else the middle."""
+    words = position.split() if isinstance(position, str) else []
+    if len(words) == 2 and (words[0] in _DOWN or words[1] in _ACROSS):
+        words.reverse()  # "top left"
+    if len(words) == 1:
+        words = ["center", words[0]] if words[0] in _DOWN else [words[0], "center"]
+    if len(words) != 2:
+        return CENTER
+    out = []
+    for word, names in zip(words, (_ACROSS, _DOWN), strict=True):
+        if word == "center":
+            out.append(0.5)
+        elif word in names:
+            out.append(names[word])
+        elif percent := _PERCENT.fullmatch(word):
+            out.append(min(1.0, max(0.0, float(percent[1]) / 100)))
+        else:
+            return CENTER
+    return out[0], out[1]
+
+
+def picture_styles(doc: Any) -> dict[str, tuple[str | None, str | None]]:
+    """(`fit`, `object-position`) of the image element that draws each state key, a component's instances written out
+    with their parameters; None where the element says nothing."""
+    if not isinstance(doc, dict):
+        return {}
+    comps = {k: c for k, c in (doc.get("components") or {}).items() if isinstance(c, dict)}
+    out: dict[str, tuple[str | None, str | None]] = {}
+
+    def walk(v: Any, prefix: str, params: dict[str, Any], depth: int) -> None:
+        if isinstance(v, list):
+            for x in v:
+                walk(x, prefix, params, depth)
+        if not isinstance(v, dict):
+            return
+        kind, node_id = v.get("type"), v.get("id")
+
+        def given(x: Any) -> Any:
+            return params.get(x.get("param")) if isinstance(x, dict) and "param" in x else x
+
+        if kind == "image":
+            src = given(v.get("src"))
+            name = src.get("$") if isinstance(src, dict) else None
+            if isinstance(src, str) and (match := _KEY.fullmatch(src)):
+                name = match[1]
+            if isinstance(name, str):
+                said = (given(v.get("fit")), given(v.get("object-position")))
+                fit, position = (x if isinstance(x, str) else None for x in said)
+                out[name[1:] if name.startswith("/") else prefix + name] = (fit, position)
+        if kind in comps and isinstance(node_id, str) and depth < 8:
+            own = comps[kind].get("params") or {}
+            defaults = own if isinstance(own, dict) else dict.fromkeys(own)  # names, or names with defaults
+            inner = {k: v.get(k, default) for k, default in defaults.items()}
+            for k, x in inner.items():  # a key the instance hands in is read where the instance stands
+                if k in v and isinstance(x, str) and (match := _KEY.fullmatch(x)) and not match[1].startswith("/"):
+                    inner[k] = f"{{/{prefix}{match[1]}}}"
+            walk(comps[kind].get("root"), f"{prefix}{node_id}.", inner, depth + 1)
+        for x in v.values():
+            walk(x, prefix, params, depth)
+
+    walk({k: v for k, v in doc.items() if k != "components"}, "", {}, 0)
+    return out
+
+
 def _scaled_size(size: tuple[int, int], box: tuple[int, int], fit: str) -> tuple[int, int]:
+    if fit == "fill":
+        return box
+    if fit == "none":
+        return min(size[0], box[0]), min(size[1], box[1])
     scale = (min if fit == "contain" else max)(box[0] / size[0], box[1] / size[1])
     width, height = max(1, round(size[0] * scale)), max(1, round(size[1] * scale))
     return (width, height) if fit == "contain" else (max(width, box[0]), max(height, box[1]))
 
 
-def _picture(raw: bytes, box: tuple[int, int], fit: str) -> Image.Image:
-    """`raw` in `box`: inside it (contain) or filling it, cut at the middle (cover). Blocking."""
+def _picture(raw: bytes, box: tuple[int, int], fit: str, at: tuple[float, float] = CENTER) -> Image.Image:
+    """`raw` in `box`: inside it (contain), filling it with the edges cut (cover), stretched to it (fill) or at its
+    own size (none); `at` (`anchor`) is what `cover` and `none` keep. Blocking."""
     if len(raw) > MAX_SOURCE_BYTES:
         raise Refused("too large")
     try:
@@ -101,7 +178,7 @@ def _picture(raw: bytes, box: tuple[int, int], fit: str) -> Image.Image:
         raise Refused("too many pixels")
     turned = source.getexif().get(ExifTags.Base.Orientation, 1) in (5, 6, 7, 8)  # drawn a quarter turn round
     size = _scaled_size(source.size, box[::-1] if turned else box, fit)
-    if LOSSLESS_JPEG.search(raw) is None:
+    if fit != "none" and LOSSLESS_JPEG.search(raw) is None:
         source.draft("RGB", size)  # a JPEG decodes at 1/2, 1/4 or 1/8 where that still covers `size`
     try:
         source.load()
@@ -110,12 +187,16 @@ def _picture(raw: bytes, box: tuple[int, int], fit: str) -> Image.Image:
     picture = source if source.mode == "RGB" else source.convert("RGB")
     ImageOps.exif_transpose(picture, in_place=True)
     size = _scaled_size(picture.size, box, fit)
-    if fit == "cover":  # one pass from the middle of the source straight to the box
+    if fit == "none":
+        left, top = round((picture.width - size[0]) * at[0]), round((picture.height - size[1]) * at[1])
+        return picture.crop((left, top, left + size[0], top + size[1]))
+    if fit == "cover":  # one pass from the kept part of the source straight to the box
         scale = max(box[0] / picture.width, box[1] / picture.height)
         # The side that fills the box can round a hair past the source's; Pillow refuses a box outside it.
-        left = max(0.0, (picture.width - box[0] / scale) / 2)
-        top = max(0.0, (picture.height - box[1] / scale) / 2)
-        cut = (left, top, picture.width - left, picture.height - top)
+        spare_x = max(0.0, picture.width - box[0] / scale)
+        spare_y = max(0.0, picture.height - box[1] / scale)
+        cut = (spare_x * at[0], spare_y * at[1])
+        cut += (picture.width - spare_x * (1 - at[0]), picture.height - spare_y * (1 - at[1]))
         return picture.resize(box, Image.Resampling.BILINEAR, box=cut, reducing_gap=2.0)
     return picture if picture.size == size else picture.resize(size, Image.Resampling.BILINEAR, reducing_gap=2.0)
 
@@ -146,14 +227,16 @@ FORMATS: dict[str, tuple[Callable[[Image.Image], bytes], str]] = {
 }
 
 
-def rgb565(raw: bytes, box: tuple[int, int], fit: str) -> bytes:
+def rgb565(raw: bytes, box: tuple[int, int], fit: str, at: tuple[float, float] = CENTER) -> bytes:
     """`raw` (a picture in one of SOURCE_FORMATS) as one LVGL RGB565 image in `box`."""
-    return _lvgl(_picture(raw, box, fit))
+    return _lvgl(_picture(raw, box, fit, at))
 
 
-def _encode(raw: bytes, box: tuple[int, int], fit: str, formats: tuple[str, ...]) -> dict[str, tuple[bytes, str]]:
+def _encode(
+    raw: bytes, box: tuple[int, int], fit: str, at: tuple[float, float], formats: tuple[str, ...]
+) -> dict[str, tuple[bytes, str]]:
     """Each format's body and strong ETag, from one decode. Blocking."""
-    picture = _picture(raw, box, fit)
+    picture = _picture(raw, box, fit, at)
     bodies = {fmt: FORMATS[fmt][0](picture) for fmt in formats}
     return {fmt: (body, f'"{hashlib.sha256(body).hexdigest()}"') for fmt, body in bodies.items()}
 
@@ -180,14 +263,18 @@ def base_url(hass: HomeAssistant) -> str:
         return get_url(hass, allow_cloud=False, prefer_external=False)
 
 
+Key = tuple[str, tuple[int, int], str, tuple[float, float]]  # a slot's: camera, box, fit, kept part
+
+
 @dataclass
 class Slot:
-    """One picture: a camera at one size and fit, shared by every link that asks for it."""
+    """One picture: a camera at one size, fit and kept part, shared by every link that asks for it."""
 
     entity_id: str
     box: tuple[int, int]
     fit: str
     pace: float  # s between fetches at the least; 0 unless a binding asks for a slower picture
+    at: tuple[float, float] = CENTER
     formats: dict[str, float] = field(default_factory=dict)  # format -> when last asked (monotonic)
     bodies: dict[str, tuple[bytes, str]] = field(default_factory=dict)  # format -> (body, ETag)
     fetched: float | None = None  # monotonic start of the last fetch
@@ -206,6 +293,10 @@ class Slot:
     def due(self, now: float) -> bool:
         return self.task is None and self.wait(now) == 0.0
 
+    @property
+    def key(self) -> Key:
+        return (self.entity_id, self.box, self.fit, self.at)
+
 
 @dataclass
 class _Link:
@@ -214,7 +305,8 @@ class _Link:
     fit: str
     pace: float
     ends: float  # monotonic
-    slots: set[tuple[str, tuple[int, int], str]] = field(default_factory=set)
+    at: tuple[float, float] = CENTER
+    slots: set[Key] = field(default_factory=set)
     on_fault: Callable[[], None] | None = None  # called when its picture keeps failing (async_bind's `fault`)
     on_reason: Callable[[str | None], None] | None = None  # why it has no picture; None: it has one
 
@@ -235,7 +327,7 @@ class CameraFeed:
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
         self.links: dict[str, _Link] = {}
-        self.slots: dict[tuple[str, tuple[int, int], str], Slot] = {}
+        self.slots: dict[Key, Slot] = {}
         self.raws: dict[str, _Raw] = {}
         self.gone: dict[str, float] = {}  # the cameras the log says are gone -> when last asked for (monotonic)
 
@@ -259,6 +351,7 @@ class CameraFeed:
         sizes: set[Any] | None = None,
         on_fault: Callable[[], None] | None = None,
         on_reason: Callable[[str | None], None] | None = None,
+        position: str | None = None,
     ) -> str | None:
         """A new token for the picture, or None when there are too many; `sizes` is shared by a binding's tokens."""
         now = monotonic()
@@ -268,7 +361,8 @@ class CameraFeed:
             return None
         token = secrets.token_urlsafe(24)
         sizes = set() if sizes is None else sizes
-        link = self.links[token] = _Link(entity_id, box, fit, pace, now + LINK_SECONDS, sizes, on_fault, on_reason)
+        at = anchor(position) if fit in ("cover", "none") else CENTER  # nothing else cuts: one picture for all
+        link = self.links[token] = _Link(entity_id, box, fit, pace, now + LINK_SECONDS, at, sizes, on_fault, on_reason)
         self._slot(link, box)
         return token
 
@@ -279,14 +373,14 @@ class CameraFeed:
         self._prune(now)  # its pictures go with it
 
     def _slot(self, link: _Link, box: tuple[int, int]) -> Slot | None:
-        key = (link.entity_id, box, link.fit)
+        key = (link.entity_id, box, link.fit, link.at)
         if key not in link.slots and len(link.slots) >= SLOTS_PER_LINK:
             return None
         slot = self.slots.get(key)
         if slot is None:
             if len(self.slots) >= MAX_SLOTS:
                 return None
-            slot = self.slots[key] = Slot(link.entity_id, box, link.fit, link.pace)
+            slot = self.slots[key] = Slot(link.entity_id, box, link.fit, link.pace, link.at)
         slot.pace = min(slot.pace, link.pace)  # a shared picture follows its fastest asker
         link.slots.add(key)
         return slot
@@ -326,7 +420,7 @@ class CameraFeed:
         """Tell the tiles that draw this picture, once it has failed FAULT_AFTER times in a row."""
         if not slot.error or slot.failures < FAULT_AFTER:
             return
-        now, key = monotonic(), (slot.entity_id, slot.box, slot.fit)
+        now, key = monotonic(), slot.key
         for link in list(self.links.values()):
             if link.on_fault and now < link.ends and key in link.slots:
                 link.on_fault()
@@ -336,7 +430,7 @@ class CameraFeed:
         no picture, or none for so long that the tiles take theirs away (`_report`)."""
         if slot.error and slot.bodies and slot.failures < FAULT_AFTER:
             return
-        now, key = monotonic(), (slot.entity_id, slot.box, slot.fit)
+        now, key = monotonic(), slot.key
         for link in list(self.links.values()):
             if link.on_reason and key in link.slots and now < link.ends:
                 link.on_reason(slot.error)
@@ -358,7 +452,7 @@ class CameraFeed:
                 raw = await self._raw(slot)
             asked = [fmt for fmt, when in slot.formats.items() if started - when < FORMAT_SECONDS]
             formats = tuple(sorted(asked or ["raw"]))
-            slot.bodies = await self.hass.async_add_executor_job(_encode, raw, slot.box, slot.fit, formats)
+            slot.bodies = await self.hass.async_add_executor_job(_encode, raw, slot.box, slot.fit, slot.at, formats)
         except TimeoutError:
             slot.error = "source timed out"
         except Refused as err:
@@ -441,6 +535,7 @@ class CameraFeed:
                     "entity_id": slot.entity_id,
                     "box": list(slot.box),
                     "fit": slot.fit,
+                    "at": list(slot.at),
                     "pace": slot.pace,
                     "bytes": {fmt: len(body) for fmt, (body, _etag) in slot.bodies.items()},
                     "age": None if slot.fetched is None else round(now - slot.fetched, 1),
@@ -533,6 +628,7 @@ def async_bind(
     on_rotate: Callable[[dict[str, Any]], None],
     fault: bool = False,
     on_reason: Callable[[str, str | None], None] | None = None,
+    position: str | None = None,
 ) -> tuple[str | None, Callable[[], None]]:
     """The link for `key` now, and the call that ends it; every ROTATE_SECONDS `on_rotate({key: link})`.
 
@@ -569,7 +665,8 @@ def async_bind(
             on_reason(key, why)
 
     def make() -> str | None:
-        return feed.link(entity_id, box, fit, pace, sizes, failed if fault else None, reason if on_reason else None)
+        on_fault, told = failed if fault else None, reason if on_reason else None
+        return feed.link(entity_id, box, fit, pace, sizes, on_fault, told, position)
 
     def address(token: str | None) -> str | None:
         link = _address(hass, token)

@@ -70,6 +70,9 @@ FIELDS = {
     vol.Optional("timeout", default=60): vol.All(vol.Coerce(float), vol.Range(min=0, max=3600)),
     # Empty is none, as a blueprint's optional input gives it.
     vol.Optional("camera"): vol.Any(vol.All(vol.Any(None, ""), lambda _: None), cv.entity_domain("camera")),
+    # The picture element's `fit` and `object-position`: cut the edges (cover), show all (contain), stretch (fill).
+    vol.Optional("camera_fit", default="cover"): vol.In(camera_feed.FITS),
+    vol.Optional("camera_position", default="center"): cv.string,
     vol.Optional("flash", default=False): cv.boolean,
 }
 CONTENT_SCHEMA = vol.Schema(FIELDS)
@@ -211,9 +214,9 @@ def layer(data: dict[str, Any], glass: Display, ok: str) -> dict[str, Any]:
         kids.append({"type": "label", "style": style, "width": "fill", "text-overflow": "ellipsis", "text": text})
     if box:
         w, h = box
-        kids.append(
-            {"type": "image", "src": {"$": PICTURE}, "alt": data["title"], "fit": "cover", "width": w, "height": h}
-        )
+        fit, position = data.get("camera_fit", "cover"), data.get("camera_position", "center")
+        picture = {"type": "image", "src": {"$": PICTURE}, "alt": data["title"], "fit": fit, "width": w, "height": h}
+        kids.append(picture | ({"object-position": position} if position != "center" else {}))
     buttons = data["buttons"] or [{"title": ok, "action": DISMISSED.removeprefix(VERB)}]
     if glass.touch:
         button = {"background-color": "accent", "color": "on-accent", "border-radius": "2mm", "height": "9mm"}
@@ -323,8 +326,9 @@ class Alert:
         if data.get("flash") and not self.panel.display.paper:
             self.state[FLASH] = 1
         if box := picture_box(self.panel.display, data):
+            fit, position = camera_feed.picture_styles(layer(data, self.panel.display, self._ok))[PICTURE]
             link, self._camera = camera_feed.async_bind(
-                self.hass, PICTURE, data["camera"], box, "cover", 0.0, self._set
+                self.hass, PICTURE, data["camera"], box, fit or "cover", 0.0, self._set, position=position
             )
             self.state[PICTURE] = link or ""
         if self.panel.preview is not None:  # an alert is urgent: the editor's preview gives the glass back

@@ -2917,13 +2917,52 @@ MEDIA_KEYS = _keyed(("playing", "buffering", "paused", "idle", "on", "off", "sta
 TIMER_KEYS = _keyed(("active", "paused", "idle"), ("active",))
 
 
+def _picture_style(b: Build) -> tuple[str, str]:
+    """The spec's `fit` and `object-position` for this tile's picture; the components draw `cover`, from the middle."""
+    return b.opts.get("fit") or "cover", b.opts.get("object-position") or "center"
+
+
+def _picture_binding(b: Build) -> dict[str, str]:
+    """A picture binding's `fit`: none where the spec chose, as the image element says it then."""
+    return {"fit": "cover"} if _picture_style(b) == ("cover", "center") else {}
+
+
+def _fitted(b: Build, tile: Tile) -> Tile:
+    """The tile's instance with the spec's choice for its picture, which `pictured` puts on the image element."""
+    if _picture_style(b) != ("cover", "center"):
+        tile.node["art_fit"], tile.node["art_position"] = _picture_style(b)
+    return tile
+
+
+def pictured(components: dict[str, Any], nodes: list[dict[str, Any]]) -> dict[str, Any]:
+    """`components`, those an instance among `nodes` chose a picture's sitting for taking it as parameters: their
+    image elements' `fit` and `object-position`."""
+    chosen = {n.get("type") for n in nodes if "art_fit" in n}
+
+    def fit(v: Any) -> Any:
+        if isinstance(v, list):
+            return [fit(x) for x in v]
+        if not isinstance(v, dict):
+            return v
+        out = {k: fit(x) for k, x in v.items()}
+        if out.get("type") == "image" and out.get("fit") == "cover":
+            out |= {"fit": {"param": "art_fit"}, "object-position": {"param": "art_position"}}
+        return out
+
+    extra = {"art_fit": "cover", "art_position": "center"}
+    return {
+        k: {**c, "params": {**c.get("params", {}), **extra}, "root": fit(c["root"])} if k in chosen else c
+        for k, c in components.items()
+    }
+
+
 def _cover(b: Build, mm: float) -> dict[str, Any]:
     """The player's artwork (`art`, a link to it at `mm` on this glass) and whether it has one now (`art_on`)."""
     e = b.entity.entity_id
     px = round(mm * b.dpi / 25.4)
     has = f"state_attr('{e}', 'entity_picture') and states('{e}') in ('playing', 'paused')"
     return {
-        b.key("art"): {"camera": e, "width": px, "height": px, "fit": "cover"},
+        b.key("art"): {"camera": e, "width": px, "height": px, **_picture_binding(b)},
         b.key("art_on"): {"template": f"{{{{ 1 if {has} else 0 }}}}", "as": "number"},
     }
 
@@ -2975,7 +3014,7 @@ def camera(b: Build, span: int) -> Tile:
     word = _jinja_map(b.state_labels, "s")
     why = _camera_why(b)
     bindings = {
-        b.key("pic"): {"camera": e, "width": width, "height": height, "fit": "cover", "pace": CAMERA_PACE},
+        b.key("pic"): {"camera": e, "width": width, "height": height, **_picture_binding(b), "pace": CAMERA_PACE},
         # Not the camera's `entity_picture`: Home Assistant gives every camera one, so it says nothing about a picture.
         b.key("pic_on"): {"template": f"{{{{ 0 if {gone} else 1 }}}}", "as": "number"},
         b.key("why"): {"template": _camera_why(b, sends=True), "as": "string", "default": ""},
@@ -2985,7 +3024,7 @@ def camera(b: Build, span: int) -> Tile:
         },
     }
     component = {"1x1": "camera_chip", "2x1": "camera_wide", "2x2": "camera_card"}[b.size]
-    tile = Tile(_instance(b, component), bindings, rows=rows)
+    tile = _fitted(b, Tile(_instance(b, component), bindings, rows=rows))
     if b.card:  # a dashboard card opens Home Assistant's own dialog
         return tile
     full = {"camera": e, "fit": "contain", "pace": CAMERA_FULL_PACE}  # no box: the panel's glass
@@ -2997,7 +3036,8 @@ def camera(b: Build, span: int) -> Tile:
 
 def media(b: Build, span: int) -> Tile:
     if not b.touch:
-        return _add(Tile(_instance(b, "playing"), _now_playing(b) | _cover(b, CHIP_MM)), _tone(b))
+        playing = _fitted(b, Tile(_instance(b, "playing"), _now_playing(b) | _cover(b, CHIP_MM)))
+        return _add(playing, _tone(b))
     e = b.entity.entity_id
     target = {"entity_id": e}
     pp = {"entity_id": e, "map": MEDIA_KEYS, "as": "string", "default": icons.glyph("play")}
@@ -3008,7 +3048,7 @@ def media(b: Build, span: int) -> Tile:
             return t
         t.bindings |= _now_playing(b) | _cover(b, CHIP_MM) | {b.key("pp"): pp}
         t.actions[b.key("pp")] = play
-        return _as(t, "media_compact")
+        return _fitted(b, _as(t, "media_compact"))
     tall = b.size == "2x2"
     bindings = {**_now_playing(b), **_cover(b, CHIP_MM), b.key("pp"): pp}
     actions = {
@@ -3030,7 +3070,7 @@ def media(b: Build, span: int) -> Tile:
     if b.card:
         bindings[b.key("txt")] = _playing(b)
         del bindings[b.key("title")]
-    t = Tile(_instance(b, form), bindings, actions, rows=3 if tall else 2)
+    t = _fitted(b, Tile(_instance(b, form), bindings, actions, rows=3 if tall else 2))
     return _add(t, _tone(b))
 
 

@@ -228,6 +228,22 @@
         "https": "HTTPS (encrypted)",
         "http": "HTTP (not encrypted)"
       }
+    },
+    "camera_fit": {
+      "options": {
+        "cover": "Fill the frame (cut the edges)",
+        "contain": "Show the whole picture",
+        "fill": "Stretch"
+      }
+    },
+    "camera_position": {
+      "options": {
+        "center": "Middle",
+        "top": "Top",
+        "bottom": "Bottom",
+        "left": "Left",
+        "right": "Right"
+      }
     }
   },
   "entity": {
@@ -556,6 +572,14 @@
         "camera": {
           "name": "Camera",
           "description": "A camera whose picture the alert shows under its text, kept current while it is up. Small and round panels leave it out."
+        },
+        "camera_fit": {
+          "name": "Camera picture",
+          "description": "How the camera picture sits in its frame."
+        },
+        "camera_position": {
+          "name": "Part that stays visible",
+          "description": "With \"Fill the frame\": which part of the camera picture is kept when the edges are cut."
         },
         "flash": {
           "name": "Flash",
