@@ -1193,6 +1193,14 @@ requirements:
     depends_on: [HA-211]
     text: requirements/HA-212.md
 
+  - id: HA-213
+    title: "A tile's name and the page title are changed where they stand, and the side panel offers the short and the full name"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-211]
+    text: requirements/HA-213.md
+
   - id: HA-230
     title: "The live view shows what the panel shows: the same light or dark, and it follows when that changes"
     status: done

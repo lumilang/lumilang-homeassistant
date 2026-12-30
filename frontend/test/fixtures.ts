@@ -80,7 +80,10 @@ export function nativeApi(opts: Parameters<typeof mockApi>[0] = {}): Api {
       const whole = px(tileBox(g, { col: 0, row: 0, span: g.columns, rows: g.rows }));
       // What the renderer lays out of marks.ts's overlay: the "+" cells in its grid.
       const cells = landingCells(laid, g.columns, g.rows, Math.min(0, ...laid.tiles.map((t) => t.index)), laid.tiles.length, !laid.layout || laid.layout === "grid").map((c) => ({ name: `c${c.col}_${c.row}`, ...px(tileBox(g, { ...c, span: 1, rows: 1 })) }));
-      const boxes = [{ name: "grid", ...whole }, { name: "cg", ...whole }, ...laid.tiles.map((lt) => ({ name: `t${lt.index}`, ...px(tileBox(g, lt)) })), ...cells];
+      // The texts it draws (HA-213): a name in each tile, a title in the header band.
+      const name = (m: Box) => { const t = px(m); return { type: "label", x: t.x + t.w * 0.3, y: t.y + t.h * 0.25, w: t.w * 0.6, h: 14 }; };
+      const head = design.header === "title" ? [{ name: "head", x: whole.x, y: 0, w: whole.w, h: whole.y }, { type: "label", x: whole.x, y: whole.y * 0.2, w: whole.w * 0.6, h: whole.y * 0.6 }] : [];
+      const boxes = [{ name: "grid", ...whole }, { name: "cg", ...whole }, ...laid.tiles.map((lt) => ({ name: `t${lt.index}`, ...px(tileBox(g, lt)) })), ...laid.tiles.map((lt) => name(tileBox(g, lt))), ...head, ...cells];
       return { ...c, screen: { document: { lumilang: 1, id: "test", boxes }, state: {}, values: {}, page: laid.page } };
     },
   };
