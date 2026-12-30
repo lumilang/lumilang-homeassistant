@@ -90,13 +90,17 @@ class ScreenSwitch(PanelEntity, SwitchEntity):
         return None if state is None else state != "off"
 
     async def async_turn_on(self, **_kwargs: Any) -> None:
+        if self.coordinator.overlay is not None:
+            self.coordinator.overlay.dark_after = False
         await wake.async_display(self.coordinator, f"ON {wake.hold(self.coordinator, 0)}")
 
     async def async_turn_off(self, **_kwargs: Any) -> None:
-        # An automation does not darken an alert that is up (a room found empty as the bell rings); a person does.
+        # An automation darkens an alert that is up only once it ends (a room found empty as the bell rings).
         alert = self.coordinator.overlay
-        if alert is not None and alert.up and not (self._context and self._context.user_id):  # @req HA-283
-            return
+        if alert is not None:
+            alert.dark_after = alert.up and not (self._context and self._context.user_id)  # @req HA-283
+            if alert.dark_after:
+                return
         await wake.async_display(self.coordinator, "OFF")
 
 

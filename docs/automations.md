@@ -98,7 +98,7 @@ What does not work yet:
 
 ## Waking a panel
 
-A screen you send lights a dimmed or dark panel: from the editor (sending, previewing or saving an edit), `lumilang.show`, `show_weather`, `page`, the *Active screen* and *Page* selects, *Identify*, a question, and an alert. While an alert is up, an automation that turns *Screen on* off leaves it lit; you can still turn it off yourself. After that the panel's own *Dim after* and *Off after* count. Values that change on a screen, `lumilang.patch` and the turns of a cycle never light it.
+A screen you send lights a dimmed or dark panel: from the editor (sending, previewing or saving an edit), `lumilang.show`, `show_weather`, `page`, the *Active screen* and *Page* selects, *Identify*, a question, and an alert. While an alert is up, an automation that turns *Screen on* off leaves it lit, and the screen goes dark when the alert ends, unless it is turned on again or presence sensors see someone first; you can still turn it off yourself. After that the panel's own *Dim after* and *Off after* count. Values that change on a screen, `lumilang.patch` and the turns of a cycle never light it.
 
 To light a panel when someone is near, pick presence or motion sensors on the panel's page in *Displays*. To do it in an automation of your own, turn the panel's *Screen on* switch on and off; the *Presence wakes a panel* blueprint does this, or write it out:
 
@@ -111,7 +111,7 @@ actions:
     target: {entity_id: switch.hall_panel_screen_on}
 ```
 
-*Screen on* lights the panel once; its *Off after* then counts, also while someone is still there. The blueprint turns it on again each minute. All of this needs a panel that has the *Screen on* switch: the released firmware of 2026-12-28 does not.
+*Screen on* lights the panel once; its *Off after* then counts, also while someone is still there. The blueprint turns it on again every 15 seconds, so only a *Dim after* or *Off after* of 15 seconds or less gets through. All of this needs a panel that has the *Screen on* switch: the released firmware of 2026-12-28 does not.
 
 ## Screen files
 

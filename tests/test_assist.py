@@ -12,13 +12,14 @@ from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
 
+from custom_components.lumilang import control
 from custom_components.lumilang.assist import _ref_of
 from custom_components.lumilang.assist_history import HISTORY, listed
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.designs import DESIGNS
 from custom_components.lumilang.display import CATALOGUE
 
-from .conftest import published
+from .conftest import fire, published
 
 T = f"{DOMAIN}/assist"
 DOC = {"lumilang": 1, "id": "d", "root": {"type": "label", "text": "{temp}"}}
@@ -100,6 +101,38 @@ async def test_preview_needs_a_confirm_for_errors_and_is_not_retained(hass, mqtt
     assert len(docs) == 1 and docs[0][1] is False and json.loads(docs[0][0]) == BROKEN
     assert (await call(client, entry_id=clean["id"], **ask))["success"]  # a clean one needs none
     assert (await call(client, entry_id="nope", **ask))["error"]["code"] == "not_found"
+
+
+async def test_a_preview_lights_the_panel_once_and_a_refused_one_does_not(
+    hass, mqtt_mock, entries, panel_entry, hass_ws_client, monkeypatch
+):  # @req HA-283
+    monkeypatch.setattr(control, "ANSWER_WITHIN", 0.01)
+    clean, broken = entries
+    client = await hass_ws_client(hass)
+    fire(hass, "up/health", {"version": "0.2.0", "present": "off", "timeouts": [60, 180, 0]}, retain=True)
+    await hass.async_block_till_done()
+
+    def lit() -> list[str]:
+        return [line.split(" ", 1)[1] for line, _r in published(mqtt_mock, "dn/ctrl") if " DISPLAY" in line]
+
+    ask = {"type": f"{T}/preview", "panel_id": "disp-b2"}
+    assert (await call(client, entry_id=broken["id"], **ask))["error"]["code"] == "has_errors" and lit() == []
+    assert (await call(client, entry_id=clean["id"], **ask))["success"]
+    await hass.async_block_till_done()
+    assert lit() == ["DISPLAY ON 0"]
+
+    hass.states.async_set("light.a", "off")
+    bound = {**DOC, "id": "f", "root": {"type": "label", "text": "{light.a}"}}
+    live = await hass.data[HISTORY].async_add("link1abc", bound, [], [], None, "480x320")
+    assert (await call(client, entry_id=live["id"], **ask))["success"]
+    await hass.async_block_till_done()
+    shown = lit()
+    patches = len(published(mqtt_mock, "dn/lumilang/patch"))
+    hass.states.async_set("light.a", "on")  # a value changing in it
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))  # patches are batched
+    await hass.async_block_till_done()
+    assert len(published(mqtt_mock, "dn/lumilang/patch")) > patches and lit() == shown
 
 
 async def test_a_version_sent_again_is_one_entry_and_its_picture_fills_it(hass, panel_entry):

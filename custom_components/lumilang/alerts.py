@@ -271,6 +271,8 @@ class Alert:
         self.data: dict[str, Any] | None = None  # the alert up; None: none
         self.until: float | None = None  # its end, epoch seconds; None: until answered
         self.state: dict[str, Any] = {}  # its keys on the glass
+        self.dark_after = False  # an automation turned the screen off under it: dark once it ends
+        self._unlit = False  # its DISPLAY ON could not be sent yet
         self._ok = "OK"
         self._timer: Callable[[], None] | None = None
         self._flash: Callable[[], None] | None = None
@@ -338,11 +340,31 @@ class Alert:
         if self.data is not data:
             return  # answered, dropped or replaced meanwhile: nothing to light or to time
         # A dimmed or dark screen shows nobody an alert: lit for as long as it is up (the panel holds 30 min at most).
-        wake.async_light(self.hass, self.panel, self.left())  # @req HA-131
+        self._light()  # @req HA-131
         if self.until is not None:
             self._timer = async_call_later(self.hass, max(self.until - _now(), 0), self._timed_out)
         if FLASH in self.state:
             self._flash = async_call_later(self.hass, FLASH_EVERY, self._turner(1))
+
+    @callback
+    def _light(self) -> None:
+        self._unlit = not wake.async_light(self.hass, self.panel, self.left())
+
+    @callback
+    def heard(self, back: bool) -> None:
+        """The panel was heard; `back`: it just came online, so the hold it had is gone. @req HA-283"""
+        if self.up and (back or self._unlit):
+            self._light()
+
+    @callback
+    def _let_go(self, answered: bool) -> None:
+        """The alert is gone: dark if an automation asked and nobody is there; after an answer, the panel's timers."""
+        dark, self.dark_after = self.dark_after, False
+        presence = self.panel.presence
+        if dark and not (presence and presence.enabled and presence.someone):
+            wake.async_dark(self.hass, self.panel)  # @req HA-283
+        elif answered:
+            wake.async_light(self.hass, self.panel, 0)
 
     @callback
     def _set(self, patch: dict[str, Any]) -> None:
@@ -371,8 +393,7 @@ class Alert:
         if not self.up:
             return
         self._ended(reason, action)
-        if reason in (OK, BUTTON2):  # somebody answered: the hold goes, the panel's own timers count from now
-            wake.async_light(self.hass, self.panel, 0)
+        self._let_go(reason in (OK, BUTTON2))
         self.panel.overlay = None
         if self.panel.screen is None:
             await self.panel.async_clear()  # the panel's own placeholder again
@@ -386,7 +407,7 @@ class Alert:
         if self.up:
             _LOGGER.warning("%s: the new screen leaves no room for the alert, so it ended", self.panel.panel_id)
             self._ended(REPLACED)
-            wake.async_light(self.hass, self.panel, 0)
+            self._let_go(True)
             self.hass.async_create_task(self.panel.async_keep_alert(None), eager_start=True)
 
     @callback
