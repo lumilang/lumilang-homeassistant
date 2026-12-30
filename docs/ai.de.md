@@ -93,12 +93,10 @@ keine zusätzliche Rechnung. Preise vom 29.12.2026; sie ändern sich.
 
 ## 6. Wenn etwas schiefgeht
 
-- **Am Token-Limit abgeschnitten.** Home Assistant sagt „Claude hat das Limit für die Anzahl der Ausgabe-Token
-  erreicht, bevor die Antwort abgeschlossen werden konnte.“ (nach der Übersetzung zitiert, auf dem Bildschirm nicht
-  gesehen). Das Limit zählt das Denken mit, der Standard ist 3.000. *KI fragen* fragt dann ein zweites Mal (zwei
-  Anfragen werden berechnet) und zeigt „Der Assistent hat auch beim zweiten Versuch kein Design mit deinen Geräten
-  geliefert.“ (nach der Übersetzung zitiert, auf dem Bildschirm nicht gesehen). Der Text nennt die Geräte, nicht das
-  Limit: Erhöhe **Maximalzahl Token in der Antwort**.
+- **Am Token-Limit abgeschnitten.** Das Limit zählt das Denken mit. Bei Anthropic, OpenAI und beim
+  Konversationsagenten von Google ist der Standard 3.000; der KI-Task von Google beginnt bei 19.400. LumiLang warnt vor
+  dem Fragen, wo es eine zu kleine Grenze lesen kann, und sagt, wenn eine Antwort abgeschnitten wurde oder mittendrin
+  abbrach. [So erhöhst du die Grenze bei jeder KI-Integration](https://lumilang.ai/de/home-assistant/ai/#token-limit).
 - **Keine Antwort.** Opus bei niedrigem Aufwand antwortete hier in 1,4 s und 9,0 s. Eine Karte gibt nach 240 s auf
   („Deine KI hat zu lange gebraucht“, nach der Übersetzung zitiert); die Anthropic-Bibliothek wartet bis zu 10 Minuten;
   der Dialog *KI fragen* hat keine eigene Grenze.

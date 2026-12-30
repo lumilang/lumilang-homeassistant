@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { ActionSeq, Board, Page, Tile } from "../api/types";
 import { apiError } from "../api/ws";
 import { useApp } from "../context";
+import { LimitDocs, LimitWarning, useLimit } from "./AiLimit";
 import { nameParts } from "../model/rowNames";
 import { tidyNames } from "./draftNames";
 import { newTile } from "../model/tiles";
@@ -184,7 +185,22 @@ function resolve(x: unknown, states: States, devices?: Device[]): { id?: string;
  * shared (all entities, when no list is given), and what was wrong with the answer, to be said to the agent once.  @req HA-210 */
 /** Home Assistant says it in its own words, in its language: the provider stopped at the token limit. It sends no code for it. */
 export function cutOff(error: string): boolean {
-  return /(output|response|max(imum)?)[ _-]?tokens?[ _-]?limit|max_tokens|ausgabe-?token|uitvoertokens/i.test(error);
+  return /(output|response|max(imum)?)[ _-]?tokens?[ _-]?limit|max output tokens reached|max_tokens|ausgabe-?token|uitvoertokens/i.test(error);
+}
+
+/** The answer holds a JSON object that never closes: it stopped in the middle. Some providers cut an answer off at their
+ * limit and say nothing. A closed code fence shows the answer was finished, only broken.  @req HA-290 */
+export function unfinished(answer: string): boolean {
+  const start = answer.search(/\{\s*"/);
+  if (start < 0 || answer.trimEnd().endsWith("```")) return false;
+  let depth = 0, quoted = false, escaped = false;
+  for (const c of answer.slice(start)) {
+    if (quoted) { quoted = escaped || c !== '"'; escaped = !escaped && c === "\\"; }
+    else if (c === '"') quoted = true;
+    else if (c === "{") depth++;
+    else if (c === "}" && !--depth) return false;
+  }
+  return true;
 }
 
 /** An answer in plain words and no attempt at a design: no braces, and not the shapes a broken spec comes in. */
@@ -264,6 +280,7 @@ export function useAsk(name: string, board: Board, agent: string) {
   const { hass, t } = useApp();
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
+  const [cut, setCut] = useState(false);  // what is said is a cut-off answer: the way to raise the limit goes with it
   const [waited, setWaited] = useState(0);
   const live = useRef(true);  // the sheet is open: once it closes, what comes back is thrown away
   useEffect(() => () => { live.current = false; }, []);
@@ -276,6 +293,8 @@ export function useAsk(name: string, board: Board, agent: string) {
   const ask = async (what: string, present?: Page[]): Promise<Page[] | null> => {
     const me = ++run.current, alive = () => live.current && run.current === me;
     setSaid(null);
+    setCut(false);
+    const short = (key: "ai.cut_off" | "ai.unfinished") => { setCut(true); setSaid(t(key)); };
     // The design's pages go along on Replace; a design too large for that is said, not asked about unchanged.
     if (present?.some((p) => p.tiles.length) && JSON.stringify(present).length > 6000) { setSaid(t("ai.too_big")); return null; }
     setBusy(true);
@@ -298,12 +317,19 @@ export function useAsk(name: string, board: Board, agent: string) {
       // an answer that looks like a design that broke (a code fence, a list, quoted spec words) is no decline and is asked again.
       if (!first.failed && wasWords(first.answer)) { setSaid(t("ai.declined", { said: first.answer.trim().slice(0, 300) })); return null; }
       // Home Assistant's own error: a provider's failure says "check its key"; an intent error (not understood, no match) is its words.
-      if (first.failed) { setSaid(first.intent && first.intent !== "unknown" ? t("ai.declined", { said: first.answer.trim().slice(0, 300) }) : t(cutOff(first.answer) ? "ai.cut_off" : "ai.refused")); return null; }
+      if (first.failed) {
+        if (first.intent && first.intent !== "unknown") setSaid(t("ai.declined", { said: first.answer.trim().slice(0, 300) }));
+        else if (cutOff(first.answer)) short("ai.cut_off");
+        else setSaid(t("ai.refused"));
+        return null;
+      }
+      // Cut off without a word about it: asking again would be billed and cut off the same way.
+      if (!first.pages && unfinished(first.answer)) { short("ai.unfinished"); return null; }
       if (first.empty) { setSaid(t("ai.nothing_drawn")); return null; }   // pages with no tile: no result, nothing to ask again
       let got = first;
       if (!first.pages || first.faults.length) {
         // One more try, with what was wrong; a first draft that was only partly wrong stands if the second gets none.
-        try { const again = await talk(devices, first); if (again.pages) got = again; else if (again.failed && !first.pages) { setSaid(t(cutOff(again.answer) ? "ai.cut_off" : "ai.refused")); return null; } } catch (e) { if (!first.pages) throw e; }
+        try { const again = await talk(devices, first); if (again.pages) got = again; else if (again.failed && !first.pages) { if (cutOff(again.answer)) short("ai.cut_off"); else setSaid(t("ai.refused")); return null; } else if (!first.pages && unfinished(again.answer)) { short("ai.unfinished"); return null; } } catch (e) { if (!first.pages) throw e; }
       }
       if (!alive()) return null;
       if (got.pages) return got.pages;
@@ -318,7 +344,7 @@ export function useAsk(name: string, board: Board, agent: string) {
   };
   /** Stop waiting: the answer that comes later is thrown away (the provider may still finish it). */
   const cancel = () => { run.current++; setBusy(false); };
-  return { ask, busy, said, waited, cancel, clear: () => setSaid(null) };
+  return { ask, busy, said, cut: said !== null && cut, waited, cancel, clear: () => setSaid(null) };
 }
 
 /** One quiet line: the person's own assistant (Claude Code, ChatGPT) through MCP, offered whether or not Home Assistant
@@ -333,7 +359,8 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
   const { agents, agent, setAgent, broken } = useAgents();
   const [text, setText] = useState("");
   const [replace, setReplace] = useState(false);
-  const { ask: wish, busy, said, waited } = useAsk(name, board, agent);
+  const { ask: wish, busy, said, cut, waited } = useAsk(name, board, agent);
+  const limit = useLimit(agent);
   const ask = async () => {
     const pages = await wish(text, replace ? present : undefined);
     if (pages) { onDraft(pages, replace); onClose(); }
@@ -372,6 +399,7 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
               </select>
             </div>
           )}
+          <LimitWarning limit={limit} of="agent" />
           <div class="fld">
             <label for="df-ai-text">{t("ai.what")}</label>
             <textarea id="df-ai-text" rows={4} value={text} placeholder={t("ai.placeholder")} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
@@ -390,6 +418,7 @@ export function AiSheet({ name, board, filled, present, onDraft, onClose, onLink
       )}
       {busy && <p class="fine" role="status">{t("ai.waiting", { s: waited })}</p>}
       {said && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span></div>}
+      {cut && !limit && <p><LimitDocs /></p>}
     </Dialog>
   );
 }

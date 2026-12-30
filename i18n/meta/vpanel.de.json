@@ -313,5 +313,30 @@
     "by": "claude-opus-5-6",
     "review": "machine",
     "sha": "ced6f932acdd"
+  },
+  "ai_cut_off": {
+    "sha": "0d9a59769f73",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai_unfinished": {
+    "sha": "dcfab960c2e4",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ed_limit": {
+    "sha": "2e6cb1784f8d",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ed_limit_no_model": {
+    "sha": "bdef4a98b292",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ed_limit_how": {
+    "sha": "0b974cdca3bf",
+    "review": "machine",
+    "by": "claude"
   }
 }

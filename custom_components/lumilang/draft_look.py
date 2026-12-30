@@ -412,7 +412,7 @@ async def async_look(
         ended = "not_json"
     except d.Failed as err:
         _LOGGER.debug("the AI's second look ended: %s", err.key)
-        ended = {"ai_slow": "slow", "ai_cut_off": "cut_off"}.get(err.key, "failed")
+        ended = {"ai_slow": "slow", "ai_cut_off": "cut_off", "ai_unfinished": "cut_off"}.get(err.key, "failed")
     finally:
         state.pending.pop(now, None)
     if ended is None and refused and not settled:
