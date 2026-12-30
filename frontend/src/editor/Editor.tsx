@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { HistoryDialog } from "./HistoryDialog";
 import type { Compiled, CustomTheme, Design, Finding, LaidPage, Panel, Screen, Size, Tile } from "../api/types";
-import { compileDesign, type CompilerInfo } from "../compile/index";
+import { NoOutline, compileDesign, type CompilerInfo } from "../compile/index";
 import { leave, useApp } from "../context";
 import { friendlyName } from "../hass";
 import { InstallDialog } from "../home/InstallDialog";
@@ -22,6 +22,7 @@ import { AiSheet, headerForOneDevice, withDraft } from "./AiSheet";
 import { nameless, offerKey } from "./InlineName";
 import { AI_LINE, AiLine } from "./AiLine";
 import { ChangeWithAi, SavedScreens } from "./SavedScreens";
+import { DraftNote } from "./DraftNote";
 import { changedPage, madeOf, withScreenPage } from "../model/screens";
 import { AssistHistory } from "./AssistHistory";
 import { LinkSheet } from "./LinkSheet";
@@ -197,6 +198,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   // The browser's compiler's context (designs/compiler, asked once), and the bound values HA last gave, by binding.
   const compilerInfo = useRef<CompilerInfo | null>(null);
   const heard = useRef(new Map<string, unknown>());
+  const outlinesAsked = useRef(new Set<string>()); // the icons picked here that the browser's compiler had no outline of
   const heardAt = useRef<unknown>(null); // the hass.states they were heard under: a state change makes them stale
   const learn = (s?: Screen | null) => {
     const b = (s as { bindings?: Record<string, unknown> } | null)?.bindings;
@@ -329,7 +331,14 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       // HA's own value for a template (the browser reads it from hass.states, as HA would); an entity's is current.
       return compileDesign(d, boardOf(d), compilerInfo.current, hass, pg, (haLookOf(d) && glassRef.current) || undefined,
         (x) => (x.template != null && heardAt.current === hass.states ? heard.current.get(JSON.stringify(x)) : undefined)).compiled;
-    } catch {
+    } catch (e) {
+      if (e instanceof NoOutline && api.outlines && !outlinesAsked.current.has(e.message)) {
+        outlinesAsked.current.add(e.message);
+        api.outlines([e.message]).then((more) => {
+          const info = compilerInfo.current;
+          if (info) compilerInfo.current = { ...info, outlines: { ...info.outlines, ...more } };
+        }).catch(() => { /* the integration draws it */ });
+      }
       return null;
     }
   };
@@ -1145,11 +1154,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
               onOwn={api.linkStatus ? () => navigate("/ai") : undefined}>
             {(ai) => (<>
           {changeDrafted && ops.serialize(cur.current!) === changeDrafted && (
-            <div class="alert" role="status" style={{ margin: "8px auto 0", maxWidth: "calc(100% - 16px)" }}>
-              <Icon name="creation" /><span>{t("change.drafted")}{draftedTold ? ` ${draftedTold}` : ""}</span>
-              <button class="btn text" onClick={() => setChangeDrafted(null)}>{t("change.keep")}</button>
-              <button class="btn text" onClick={() => { setChangeDrafted(null); undo(); }}>{t("editor.undo")}</button>
-            </div>
+            <DraftNote said={[t("change.drafted"), draftedTold].filter(Boolean).join(" ")} keep={t("change.keep")} undo={t("editor.undo")} onKeep={() => setChangeDrafted(null)} onUndo={() => { setChangeDrafted(null); undo(); }} />
           )}
           <Canvas
             design={design}

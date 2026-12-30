@@ -242,6 +242,14 @@ def pairs(answer: dict[str, Any]) -> set[tuple[str, str]]:
     return out
 
 
+def press_count(answer: dict[str, Any]) -> int:
+    """How many nodes press something: a look may give a key other words or another control, never add a key (a second
+    key for an action already on the screen could say something else than it does).  @req HA-257"""
+    from .draft import _pressed
+
+    return len(list(_pressed(answer.get("root"))))
+
+
 def changed_keys(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
     """The words of the pressed things a patch gave another control or other words, for the person to see."""
     return sorted({words or emit for emit, words in pairs(after) - pairs(before)})[:4]
@@ -325,8 +333,12 @@ async def async_look(
     wish, language = msg["wish"], msg["language"]
     text = await hass.async_add_executor_job(_guide_text)
     shown, now, why, keys, rounds, ended = answer, draft_id, "", [], 0, None
-    refused, settled = 0, False
-    first, known = d._held(answer), d._entities(answer)  # what the first drawing opens and names: no change adds to it
+    refused, settled = False, False  # the last change was refused; the AI found nothing to change
+    first, known, presses = (
+        d._held(answer),
+        d._entities(answer),
+        press_count(answer),
+    )  # what the first drawing opens and names: no change adds to it
     began = time.monotonic()
 
     def over_of(screen: dict[str, Any]) -> int:
@@ -375,16 +387,20 @@ async def async_look(
                     break
                 try:
                     patched = apply_patch(shown, reply["patch"])
+                    await d._async_symbols(hass, patched)
                     spec = d.build(hass, patched, allowed, held, glass=glass)
                     if d._entities(patched) - known or d._held(patched) - first:
                         raise ValueError("it adds a device or a control the first drawing did not have")
+                    if press_count(patched) > presses:
+                        raise ValueError("it adds a key, which could say something other than it does")
                     if (after := d.spec_overflow(spec, glass)) > over:
                         raise ValueError(f"{after - over} px taller than before")
                 except (ValueError, LookupError, d.Faults) as err:
                     _LOGGER.debug("a change of a drawn screen was dropped: %s", err)
-                    refused += 1
+                    refused = True
                     continue  # the screen stays as it was; nothing of why is told back to the AI
                 now = await drafts.async_put(now, wish, patched, spec=spec, glass=glass, replace=True, held=held)
+                refused = False
                 keys = changed_keys(shown, patched)
                 why = " ".join(str(reply.get("why") or "").split())[:WHY_MOST]
                 shown = patched
@@ -400,7 +416,7 @@ async def async_look(
         ended = {"ai_slow": "slow", "ai_cut_off": "cut_off"}.get(err.key, "failed")
     finally:
         state.pending.pop(now, None)
-    if ended is None and refused and now == draft_id and not settled:
+    if ended is None and refused and not settled:
         ended = "refused"
     done = {"screen": now, "rounds": rounds, "improved": now != draft_id}
     final = over_of(shown)
