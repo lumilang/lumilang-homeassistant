@@ -107,6 +107,8 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
   const glass = target?.board ? boardById(boards, target.board) : board;
   // In update mode a port is asked when it is new or changed, has no entity while required, or has an error; the
   // earlier choices stay folded away (still there to change).
+  /** What an action's slot is called here: the device chosen for it, else what the design calls it. */
+  const device = (key: string) => (mapping[key] && (hass.states[mapping[key]]?.attributes?.friendly_name ?? mapping[key])) || ports?.ports.find((p) => p.key === key)?.name_hint || key.replace(/_/g, " ");
   const asked = (p: StorePort) => !update || (fresh ?? []).includes(p.key) || (p.required && !mapping[p.key]) || errors.some((f) => f.port === p.key);
   const shown = (ports?.ports ?? []).filter(asked), kept = (ports?.ports ?? []).filter((p) => !asked(p));
 
@@ -183,7 +185,7 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
             <section class="adopt-actions">
               <h3 class="sect">{t("adopt.actions")}</h3>
               <p class="muted">{t("adopt.actions.help")}</p>
-              <ul class="plain">{ports.actions.map((a) => <li><b>{a.tile}</b> <code>{a.call}</code> <span class="muted">{[...a.reaches.map((x) => (x === "all" ? t("adopt.actions.all") : x)), ...a.slots.map((s) => mapping[s] ? hass.states[mapping[s]]?.attributes?.friendly_name ?? mapping[s] : s.replace(/_/g, " ")), a.data].filter(Boolean).join(" · ")}</span></li>)}</ul>
+              <ul class="plain">{ports.actions.map((a) => <li><b>{a.tile.replace(/\{\{(\w+)\}\}/g, (_, k) => device(k))}</b> <code>{a.call}</code> <span class="muted">{[...a.reaches.map((x) => (x === "all" ? t("adopt.actions.all") : x)), ...a.slots.map(device), a.data].filter(Boolean).join(" · ")}</span></li>)}</ul>
             </section>
           )}
           {!!ports?.left_out && <p class="muted" role="note">{t("adopt.left_out", { n: ports.left_out })}</p>}
