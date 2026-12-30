@@ -1722,8 +1722,8 @@ OPENS = re.compile(r'\{\s*"')
 
 def unfinished(text: str) -> bool:
     """The answer holds a JSON object that never closes: it stopped in the middle. Some providers cut an answer off at
-    their limit and say nothing."""
-    if not (start := OPENS.search(text)):
+    their limit and say nothing. A closed code fence shows the answer was finished, only broken."""
+    if text.rstrip().endswith("```") or not (start := OPENS.search(text)):
         return False
     depth, quoted, escaped = 0, False, False
     for char in text[start.start() :]:

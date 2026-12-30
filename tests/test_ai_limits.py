@@ -73,6 +73,7 @@ async def test_the_editor_reads_the_limit_over_the_websocket(hass, ws):  # noqa:
         ('```json\n{ "root": {"text": "a } in a \\"string\\" {', True),
         ('{"title": "Sofa", "root": {}}', False),
         ('{"root": {"text": "{level} %"},}', False),  # broken, and closed: not cut off
+        ('```json\n{"root": {"type": "col"}\n```', False),  # a brace is missing, the fence is closed: asked again
         ("I cannot draw that.", False),
         ("Use {level in the text.", False),
     ],

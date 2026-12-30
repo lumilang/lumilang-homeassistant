@@ -189,10 +189,10 @@ export function cutOff(error: string): boolean {
 }
 
 /** The answer holds a JSON object that never closes: it stopped in the middle. Some providers cut an answer off at their
- * limit and say nothing.  @req HA-290 */
+ * limit and say nothing. A closed code fence shows the answer was finished, only broken.  @req HA-290 */
 export function unfinished(answer: string): boolean {
   const start = answer.search(/\{\s*"/);
-  if (start < 0) return false;
+  if (start < 0 || answer.trimEnd().endsWith("```")) return false;
   let depth = 0, quoted = false, escaped = false;
   for (const c of answer.slice(start)) {
     if (quoted) { quoted = escaped || c !== '"'; escaped = !escaped && c === "\\"; }

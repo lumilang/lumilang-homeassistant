@@ -78,6 +78,7 @@ describe("the output limit of the person's AI", () => {
     expect(unfinished('{"pages": [{"tiles": ["a"')).toBe(true);
     expect(unfinished('{"pages": [{"title": "a } b"}]}')).toBe(false);
     expect(unfinished("no {brace} here {")).toBe(false);
+    expect(unfinished('```json\n{"pages": [{"tiles": []}\n```')).toBe(false);  // finished, only broken
     expect(limitDocs("de-CH")).toContain("/de/");
   });
 });
