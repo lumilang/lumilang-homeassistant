@@ -193,7 +193,7 @@ async def test_a_binding_pace_slows_the_picture(hass, mqtt_mock, panel_entry, ha
     etag = (await client.get(token_path(url))).headers["ETag"]
     clock.now += 10
     again = await client.get(token_path(url), headers={"If-None-Match": etag})
-    assert again.status == HTTPStatus.NOT_MODIFIED and again.headers["Retry-After"] == "15"  # half the time a panel lets a frame stand
+    assert again.status == HTTPStatus.NOT_MODIFIED and again.headers["Retry-After"] == "15"  # half a stand
     assert snapshot.await_count == 1
 
 
