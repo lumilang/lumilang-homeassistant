@@ -20,7 +20,7 @@ import re
 from typing import Any
 
 from homeassistant.components import websocket_api
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store as Storage
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
@@ -630,10 +630,19 @@ def _older(err: StoreRefused) -> bool:
     return err.status == 400 and any(w in detail for w in ("handoff", "works_with"))
 
 
-async def _async_photos(hass: HomeAssistant, item_id: str, photos: list[dict[str, Any]]) -> list[str]:
-    """Add the picked photos to the item, in their order; those already sent are not sent twice. The names of those
-    that could not be added, with why."""
+async def _async_photos(
+    hass: HomeAssistant, item_id: str, photos: list[dict[str, Any]], kept: list[dict[str, Any]] | None
+) -> list[str]:
+    """Bring the item's photos to what the sheet shows: those it had and the person kept (None: the sheet did not know
+    them, so all stay), then the picked ones, in that order with their words. Why each one failed that did."""
     failed = []
+    if kept is not None:
+        try:
+            for row in await _async_item_photos(hass, item_id):
+                if row["id"] not in {k["id"] for k in kept}:
+                    await async_call(hass, "DELETE", f"/v1/items/{item_id}/photos/{row['id']}")
+        except StoreError as err:
+            failed.append(err.code)
     for photo in photos:
         held = hass.data[PHOTOS].get(photo["id"])
         if held is None:
@@ -646,22 +655,72 @@ async def _async_photos(hass: HomeAssistant, item_id: str, photos: list[dict[str
             continue
         hass.data[PHOTOS].forget(photo["id"])
         photo["row"] = row.get("id")
-    if any(p.get("alt") for p in photos):
+    said = {p["row"]: p["alt"] for p in photos if p.get("row") and p.get("alt")}
+    said |= {k["id"]: k.get("alt", "") for k in kept or []}
+    if said:
         try:
             # Named together: the store takes the whole list, those the item had already with their own words.
-            listed = await async_call(hass, "GET", f"/v1/me/items/{item_id}/photos") or {}
-            rows = listed.get("photos")
-            said = {p["row"]: p["alt"] for p in photos if p.get("row") and p.get("alt")}
-            order = [
-                {"id": r["id"], "alt": said.get(r["id"], r.get("alt") or "")}
-                for r in (rows if isinstance(rows, list) else [])
-                if isinstance(r, dict) and r.get("id")
-            ]
-            if order:
+            rows = await _async_item_photos(hass, item_id)
+            order = [{"id": r["id"], "alt": said.get(r["id"], r["alt"])} for r in rows]
+            if any(o["alt"] != r["alt"] for o, r in zip(order, rows, strict=True)):
                 await async_call(hass, "PUT", f"/v1/items/{item_id}/photos", {"photos": order})
         except StoreError as err:
             failed.append(err.code)
     return failed
+
+
+async def _async_item_photos(hass: HomeAssistant, item_id: str) -> list[dict[str, str]]:
+    """The photos the item has at the store, in their order: `{id, alt}`."""
+    rows = (await async_call(hass, "GET", f"/v1/me/items/{item_id}/photos") or {}).get("photos")
+    return [
+        {"id": r["id"], "alt": _cap(r.get("alt"), 200)}
+        for r in (rows if isinstance(rows, list) else [])
+        if isinstance(r, dict) and isinstance(r.get("id"), str) and _UUID.match(r["id"])
+    ]
+
+
+async def async_shared_before(hass: HomeAssistant, shared: Shared) -> dict[str, Any] | None:
+    """What the person said of this design when they shared it before, so the sheet starts from their words and not
+    from a new draft over them; None for one never shared, or deleted since."""
+    shares = hass.data.setdefault(SHARES, Shares(hass))
+    await shares.async_load()
+    item_id = shares.items.get(shared.lineage)
+    if item_id is None or not linked(hass):
+        return None
+    try:
+        item = await async_call(hass, "GET", f"/v1/me/items/{item_id}") or {}
+        photos = await _async_item_photos(hass, item_id)
+    except StoreRefused as err:
+        if err.status == 404:
+            return None
+        raise
+    versions = item.get("versions")
+    newest = versions[0] if isinstance(versions, list) and versions and isinstance(versions[0], dict) else {}
+    tags = item.get("tags")
+    return {
+        "title": _cap(item.get("title"), 80),
+        "summary": _cap(item.get("summary"), 280),
+        "description": _cap(item.get("description"), 8000),
+        "tags": [t for t in (tags if isinstance(tags, list) else []) if isinstance(t, str) and _TAG.match(t)][:12],
+        "license": newest.get("license") if newest.get("license") in LICENSES else None,
+        "works_with": works_with.clean(item.get("works_with")),
+        "photos": photos,
+        "share_url": item["share_url"] if isinstance(item.get("share_url"), str) else None,
+    }
+
+
+SAID = ("title", "summary", "description", "tags", "changelog")
+
+
+def _all_photos(msg: dict[str, Any]) -> list[dict[str, Any]]:
+    return [*msg.get("kept", []), *msg.get("photos", [])]
+
+
+def listing_leaks(hass: HomeAssistant, words: dict[str, Any]) -> list[dict[str, str]]:
+    """What must not leave in the words said of the design (SAID and `photos`, theirs): `{field, why}`, each once."""
+    found: list[dict[str, str]] = []
+    _scan(words, "", {s.domain for s in hass.states.async_all()}, found)
+    return [dict(x) for x in dict.fromkeys((("field", f["path"].split("/")[1]), ("why", f["why"])) for f in found)]
 
 
 async def async_publish(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
@@ -675,12 +734,9 @@ async def async_publish(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, A
     got = await async_preview(hass, shared, msg.get("ports"), msg.get("replacements"))
     if got["leaks"]:
         raise StoreRefused("leak", 422, {"path": got["leaks"][0]["path"], "why": got["leaks"][0]["why"]})
-    listing: list[dict[str, str]] = []
-    said_of_it = {k: msg.get(k) or "" for k in ("title", "summary", "description", "tags", "changelog")}
-    said_of_it["photos"] = [p.get("alt", "") for p in msg.get("photos", [])]
-    _scan(said_of_it, "listing#", {s.domain for s in hass.states.async_all()}, listing)
-    if listing:
-        raise StoreRefused("leak", 422, listing[0])
+    words = {**{k: msg.get(k) or "" for k in SAID}, "photos": [p.get("alt", "") for p in _all_photos(msg)]}
+    if found := listing_leaks(hass, words):
+        raise StoreRefused("leak", 422, {"path": found[0]["field"], "why": found[0]["why"]})
     files = [{"path": "main.lumi.json", "content": json.dumps(got["document"], ensure_ascii=False)}]
     if got["bindings"] is not None:
         files.append({"path": "bindings.json", "content": json.dumps(got["bindings"], ensure_ascii=False)})
@@ -733,7 +789,7 @@ async def async_publish(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, A
         "seq": seq,
         "created": version.get("created", True) is not False,
         "submission": None,
-        "photos_failed": await _async_photos(hass, item_id, [dict(p) for p in msg.get("photos", [])]),
+        "photos_failed": await _async_photos(hass, item_id, [dict(p) for p in msg.get("photos", [])], msg.get("kept")),
     }
     if msg["target"] != "private":
         ask = {"target": msg["target"], **({"handoff": msg["handoff"]} if msg.get("handoff") else {})}
@@ -772,6 +828,16 @@ async def async_publish(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, A
             ],
             vol.Length(max=MOST_PHOTOS),
         ),
+        # Those the design has at the store and keeps, with their words; the others go. Absent: all stay as they are.
+        vol.Optional("kept"): vol.All(
+            [
+                {
+                    vol.Required("id"): vol.All(str, vol.Match(_UUID)),
+                    vol.Optional("alt", default=""): vol.All(str, vol.Length(max=200)),
+                }
+            ],
+            vol.Length(max=MOST_PHOTOS),
+        ),
         vol.Optional("handoff"): vol.All(str, vol.Match(r"^[A-Za-z0-9_-]{22,64}$")),
         vol.Optional("tags", default=[]): vol.All([str], vol.Length(max=12)),
         vol.Optional("license", default="CC-BY-4.0"): vol.In(LICENSES),
@@ -792,6 +858,37 @@ async def ws_publish(hass: HomeAssistant, connection: websocket_api.ActiveConnec
         connection.send_error(msg["id"], err.code, str(detail))
     except StoreError as err:
         connection.send_error(msg["id"], err.code, err.code)
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/store/shared_before", vol.Required("source"): SOURCE}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_shared_before(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """What was said of this design when it was shared before, or `before: null`."""
+    try:
+        connection.send_result(msg["id"], {"before": await async_shared_before(hass, await _async_of(hass, msg))})
+    except StoreError as err:
+        connection.send_error(msg["id"], err.code, err.code)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/store/share_words",
+        **{vol.Optional(k): vol.All(str, vol.Length(max=8000)) for k in SAID if k != "tags"},
+        vol.Optional("tags"): vol.All([str], vol.Length(max=12)),
+        vol.Optional("photos"): vol.All([str], vol.Length(max=2 * MOST_PHOTOS)),
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_share_words(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """What must not leave in the words the person writes about a design, said while they write."""
+    words = {k: v for k, v in msg.items() if k in (*SAID, "photos")}
+    connection.send_result(msg["id"], {"leaks": listing_leaks(hass, words)})
 
 
 @websocket_api.websocket_command(
@@ -822,5 +919,7 @@ async def ws_share_result(hass: HomeAssistant, connection: websocket_api.ActiveC
 
 def async_setup(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_share_result)
+    websocket_api.async_register_command(hass, ws_shared_before)
+    websocket_api.async_register_command(hass, ws_share_words)
     websocket_api.async_register_command(hass, ws_assist_ports)
     websocket_api.async_register_command(hass, ws_publish)

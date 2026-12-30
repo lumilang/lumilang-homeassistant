@@ -189,6 +189,15 @@ class FakeStore:
             return self._err(404, "store-not-found")
         if m == "GET" and p == "/v1/me/submissions":
             return web.json_response({"submissions": self.submissions})
+        if m == "GET" and len(parts) == 4 and parts[1:3] == ["me", "items"]:
+            if parts[3] not in self.items:
+                return self._err(404, "store-not-found")
+            row = self.items[parts[3]]["body"]
+            versions = [{"seq": 1, "license": row["license"]}]
+            return web.json_response({**row, "id": parts[3], "share_url": None, "versions": versions})
+        if m == "DELETE" and len(parts) == 5 and parts[3] == "photos":
+            self.photos[parts[2]] = [x for x in self.photos.get(parts[2], []) if x["id"] != parts[4]]
+            return web.Response(status=204)
         if m == "GET" and len(parts) == 5 and parts[1:3] == ["me", "items"] and parts[4] == "photos":
             return web.json_response({"photos": self.photos.get(parts[3], [])})
         if len(parts) == 4 and parts[3] == "photos":

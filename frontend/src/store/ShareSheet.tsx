@@ -6,7 +6,7 @@
  * The old extras (tags, what changed, the values it reads, its texts) are in closed sections. @req HA-281 @req HA-282 */
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Board } from "../api/types";
-import { ApiError, type Account, type PublishPort, type PublishPreview, type PublishResult, type ShareSource, type WorksWithEntry } from "../api/types";
+import { ApiError, type Account, type PublishPort, type PublishPreview, type PublishResult, type ShareSource, type WordsLeak, type WorksWithEntry } from "../api/types";
 import { useApp } from "../context";
 import { SIGN_IN_POLL_MS, webAddress } from "../editor/SignIn";
 import { GlassShot, useShot } from "../setup/draw";
@@ -24,6 +24,9 @@ const LICENCES = ["CC-BY-4.0", "CC0-1.0"] as const;
 /** How often a sent design is asked about, and for how long. */
 export const RESULT_POLL_MS = 2000;
 const RESULT_POLLS = 450;
+/** The field a text stands in, named as its label on the sheet. */
+const WHERE = { title: "sharing.name", description: "sharing.description", summary: "sharing.summary", tags: "sharing.tag", changelog: "sharing.changelog", photos: "sharing.photo.words" } as const;
+const whyKey = (why: string) => `publish.leak.why.${why === "entity_id" || why === "host" || why === "email" || why === "secret" ? why : "secret"}` as const;
 const LEFT = ["buttons", "pages", "theme", "service", "place"] as const;
 
 /** The number that joins this press to the page waiting for it: 24 random bytes, base64url. */
@@ -31,7 +34,8 @@ export function handoff(): string {
   return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g, "-").replace(/\//g, "_");
 }
 
-interface Photo { id: string; name: string; url: string; alt: string }
+/** `kept`: the design has it at the store already; its picture shows here only while the link is open. */
+interface Photo { id: string; name: string; url: string | null; alt: string; kept?: true }
 type Stage = { s: "form" } | { s: "signin"; code: string; url: string | null } | { s: "sending" } | { s: "waiting"; done: PublishResult } | { s: "shared"; url: string } | { s: "ended"; status: string } | { s: "refused"; done: PublishResult };
 
 /** What the design shows, in the person's own words for it: "Light", "Temperature", each with how many. */
@@ -78,6 +82,9 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
   const [stage, setStage] = useState<Stage>({ s: "form" });
   const [failed, setFailed] = useState<string | null>(null);
   const [number, setNumber] = useState(handoff);
+  /** undefined: not known yet; null: never shared, or not to be read. */
+  const [before, setBefore] = useState<{ link: string | null } | null | undefined>(undefined);
+  const [wrong, setWrong] = useState<WordsLeak[]>([]);
   const flow = useRef<string | null>(null), gone = useRef(false), kept = useRef<Photo[]>([]);
   kept.current = photos;
 
@@ -86,10 +93,27 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
     return () => {
       gone.current = true;
       if (flow.current) void api.accountSignIn?.(flow.current, true).catch(() => {});
-      kept.current.forEach((p) => URL.revokeObjectURL(p.url));
+      kept.current.forEach((p) => p.url && !p.kept && URL.revokeObjectURL(p.url));
     };
   }, []);
   useEffect(() => { (api.account?.() ?? Promise.resolve(null)).then(setAccount).catch(() => setAccount(null)); }, [api]);
+  // Shared before: it opens with what the person said then, never with a new draft over their words.
+  useEffect(() => {
+    (api.sharedBefore?.(source) ?? Promise.resolve(null)).then((b) => {
+      if (gone.current) return;
+      if (b) {
+        if (b.title) setTitle(b.title);
+        setText(b.description);
+        setSummary(b.summary);
+        setTags(b.tags);
+        const l = LICENCES.find((x) => x === b.license);
+        if (l) setLicence(l);
+        setWorks(b.works_with);
+        setPhotos((now) => [...b.photos.map((p, i) => ({ ...p, name: t("sharing.photo.nth", { n: i + 1 }), url: b.share_url ? `${b.share_url}/photos/${p.id}.webp` : null, kept: true as const })), ...now]);
+      }
+      setBefore(b && { link: b.share_url });
+    }).catch(() => !gone.current && setBefore(null));
+  }, [api]);
   useEffect(() => { (api.shareWorksWith?.({ source }) ?? Promise.resolve([])).then((w) => !gone.current && setWorks((now) => now ?? w)).catch(() => !gone.current && setWorks((now) => now ?? [])); }, [api]);
   // What would leave Home Assistant, asked again whenever the person changes a text or a value's name.
   useEffect(() => {
@@ -117,6 +141,15 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
   ].filter(Boolean).join("\n\n") : "";
   const description = text ?? draft;
 
+  // Searched while they are written: a refusal after Continue leaves the opened page waiting for nothing.
+  const said_of_it = JSON.stringify({ title, summary, description, tags, changelog, photos: photos.map((p) => p.alt) });
+  useEffect(() => {
+    let old = false;
+    const id = setTimeout(() => { api.shareWords?.(JSON.parse(said_of_it)).then((l) => !old && setWrong(l)).catch(() => {}); }, 300);
+    return () => { old = true; clearTimeout(id); };
+  }, [api, said_of_it]);
+  const wordy = (field: WordsLeak["field"]) => wrong.filter((x) => x.field === field).map((x) => <p class="alert err" role="alert" data-wrong={field}><Icon name="alert-circle-outline" /><span>{t("sharing.words", { where: t(WHERE[field]), why: t(whyKey(x.why)) })}</span></p>);
+
   const glass = boards.find((b) => preview?.boards.includes(`${b.w}x${b.h}`)) ?? board ?? boards[0];
   const snaps = useMemo(() => (glass ? snapshotsFor(api, glass) : null), [glass?.id]);
   const drawn = useShot(snaps, JSON.stringify([preview?.document ?? null, preview?.state ?? null]), async () => ({ screen: preview ? { document: preview.document as any, state: preview.state, page: 0 } : null, crop: "glass" }), !!preview);
@@ -141,13 +174,14 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
     setAdding(false);
   };
   const drop = (p: Photo) => {
-    URL.revokeObjectURL(p.url);
     setPhotos((now) => now.filter((x) => x.id !== p.id));
+    if (p.kept) return; // taken away from the design when it is sent
+    if (p.url) URL.revokeObjectURL(p.url);
     void api.dropSharePhoto?.(p.id).catch(() => {});
   };
 
   const leaks = preview?.leaks ?? [];
-  const ready = !!preview && words !== null && !!title.trim() && !leaks.length && account !== undefined && !adding;
+  const ready = !!preview && words !== null && !!title.trim() && !leaks.length && !wrong.length && before !== undefined && account !== undefined && !adding;
   const base = webAddress(account?.base) ? account.base!.replace(/\/$/, "") : null;
   const linked = !!account && account.state !== "signed_out" && !!base;
   const again = (why: string) => { setFailed(why); setStage({ s: "form" }); setNumber(handoff()); };
@@ -158,7 +192,8 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
     try {
       const done = await api.sharePublish!({
         source, title: title.trim(), summary: summary.trim(), description: description.trim(), tags, license: licence, works_with: works ?? [],
-        photos: photos.map((p) => ({ id: p.id, ...(p.alt.trim() ? { alt: p.alt.trim() } : {}) })),
+        photos: photos.filter((p) => !p.kept).map((p) => ({ id: p.id, ...(p.alt.trim() ? { alt: p.alt.trim() } : {}) })),
+        ...(before ? { kept: photos.filter((p) => p.kept).map((p) => ({ id: p.id, alt: p.alt.trim() })) } : {}),
         ...(changelog.trim() ? { changelog: changelog.trim() } : {}), ports: ports ?? [], ...(Object.keys(said).length ? { replacements: said } : {}), target: "unlisted", handoff: n,
       });
       if (gone.current) return;
@@ -167,7 +202,7 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
       setNumber(handoff());
     } catch (e) {
       const code = e instanceof ApiError ? e.code : "unknown";
-      if (!gone.current) again(code === "leak" ? t("sharing.leak", { path: (e as Error).message }) : t("sharing.failed", { reason: refusal(t, code) }));
+      if (!gone.current) again(code === "leak" ? t("sharing.leak", { path: placeOf((e as Error).message) }) : t("sharing.failed", { reason: refusal(t, code) }));
     }
   };
   /** Not linked yet: the tab opened in this press goes to the sign-in, which leads on to the waiting page. */
@@ -222,6 +257,8 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
     ask();
     return () => { on = false; clearTimeout(timer); };
   }, [waiting]);
+  /** Where a text that stopped it stands: a field of this sheet by its label, else the place in the design. */
+  const placeOf = (at: string) => (at in WHERE ? t(WHERE[at as keyof typeof WHERE]) : at);
   const copy = async (url: string) => {
     try { await navigator.clipboard.writeText(url); toast(t("shares.copied")); } catch { /* the link stays selectable beside the button */ }
   };
@@ -263,7 +300,7 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
           <p>{t("sharing.refused")}</p>
           <ul class="plain gate-lines">
             {(stage.done.gate?.failed ?? []).map((l) => (
-              <li data-check={l.id}>{l.id === "store-open" ? t("sharing.refused.not_open") : <>{l.what || l.id}{l.fix && <div class="muted">{l.fix}</div>}</>}</li>
+              <li data-check={l.id}>{l.id === "store-open" ? t("sharing.refused.not_open") : l.id === "lumilangcheck" ? <details><summary>{t("sharing.refused.faulty")}</summary>{l.what}</details> : <>{l.what || l.id}{l.fix && <div class="muted">{l.fix}</div>}</>}</li>
             ))}
           </ul>
         </div>
@@ -275,6 +312,7 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
             <div class="gl publish-shot">{preview && glass ? <GlassShot board={glass} px={Math.min(1, 300 / glass.w, 240 / glass.h)} drawn={drawn} label={t("sharing.picture")} /> : <span class="muted" aria-busy={!failed}>{failed ? "" : t("common.loading")}</span>}</div>
             <div class="share-main">
               <label class="fld"><span class="lbl">{t("sharing.name")}</span><input value={title} maxLength={80} onInput={(e) => setTitle((e.currentTarget as HTMLInputElement).value)} /></label>
+              {wordy("title")}
               <fieldset class="fld share-licence">
                 <legend class="lbl">{t("sharing.licence")}</legend>
                 {LICENCES.map((l) => (
@@ -284,6 +322,7 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
             </div>
           </div>
           {!!leaks.length && <div class="alert err" role="alert"><Icon name="alert-circle-outline" /><span>{t("sharing.leaks", { n: leaks.length })}</span></div>}
+          {before && <p class="muted" role="note">{t(before.link ? "sharing.again" : "sharing.again_stopped")}</p>}
           {unsaved && <p class="alert warn" role="note"><span>{t("sharing.unsaved")}</span></p>}
           <div class="fld">
             <div class="row"><label class="lbl grow" for="df-share-text">{t("sharing.description")}</label>
@@ -293,7 +332,8 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
               </div></div>
             {showing ? <div class="share-md"><Markdown text={description} /></div>
               : <textarea id="df-share-text" rows={7} maxLength={MAX_DESCRIPTION} value={description} onInput={(e) => setText((e.currentTarget as HTMLTextAreaElement).value)} />}
-            <span class="muted">{t("sharing.description.help")}</span>
+            {wordy("description")}
+            <span class="muted">{t(before ? "sharing.description.help_yours" : "sharing.description.help")}</span>
           </div>
           {api.shareWorksWith && <WorksWithEdit source={source} list={works} onChange={setWorks} />}
           {(preview?.left_out ?? []).filter((x) => (LEFT as readonly string[]).includes(x)).map((x) => <p class="muted" role="note" data-left={x}>{t(`sharing.left.${x as (typeof LEFT)[number]}`)}</p>)}
@@ -304,13 +344,14 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
               <ul class="plain">
                 {photos.map((p) => (
                   <li class="row">
-                    <img src={p.url} alt="" width={72} height={54} />
+                    {p.url ? <img src={p.url} alt="" width={72} height={54} /> : <span class="muted">{p.name}</span>}
                     <input class="inp grow" maxLength={200} placeholder={t("sharing.photo.words")} aria-label={`${t("sharing.photo.words")} ${p.name}`} value={p.alt}
                       onInput={(e) => { const alt = (e.currentTarget as HTMLInputElement).value; setPhotos((now) => now.map((x) => (x.id === p.id ? { ...x, alt } : x))); }} />
                     <button type="button" class="icb" aria-label={t("sharing.photo.remove", { name: p.name })} onClick={() => drop(p)}><Icon name="close" /></button>
                   </li>
                 ))}
               </ul>
+              {wordy("photos")}
               {photos.length < MAX_PHOTOS && <label class={`btn out filebtn${adding ? " busy" : ""}`}><Icon name="plus" />{t("sharing.photo.add")}<input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={adding} onChange={(e) => { const i = e.currentTarget as HTMLInputElement; void pick(i.files).then(() => { i.value = ""; }); }} /></label>}
             </details>
           )}
@@ -320,8 +361,9 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
               <Texts texts={preview.texts} leaks={leaks} onReplace={(more) => setSaid((now) => ({ ...now, ...more }))} />
             </details>
           )}
-          <details class="more share-more">
+          <details class="more share-more" open={wrong.some((x) => x.field === "summary" || x.field === "tags" || x.field === "changelog") || undefined}>
             <summary>{t("sharing.more")}</summary>
+            {wordy("summary")}{wordy("tags")}{wordy("changelog")}
             <label class="fld"><span class="lbl">{t("sharing.summary")}</span><input value={summary} maxLength={MAX_SUMMARY} onInput={(e) => setSummary((e.currentTarget as HTMLInputElement).value)} /></label>
             <div class="fld">
               <label class="lbl" for="df-share-tag">{t("sharing.tags")}</label>

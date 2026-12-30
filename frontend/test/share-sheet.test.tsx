@@ -72,6 +72,33 @@ describe("the share sheet", () => {
     expect((document.querySelector(".share-texts") as HTMLDetailsElement).open).toBe(true);
   });
 
+  it("says a link in the description before Continue, at the field", async () => {
+    const shareWords = vi.fn(async (w: any) => (/https:/.test(w.description) ? [{ field: "description" as const, why: "host" }] : []));
+    sheet({ api: { shareWords } });
+    await go();
+    fireEvent.input(document.querySelector(".share textarea")!, { target: { value: "see https://example.org" } });
+    expect((await screen.findByText(/Description: Holds a web link or a network address/)).textContent).toMatch(/Change it to continue/);
+    expect((screen.getByRole("button", { name: "Continue" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.input(document.querySelector(".share textarea")!, { target: { value: "a hall" } });
+    await go();
+    expect(document.querySelector("[data-wrong]")).toBeNull();
+  });
+
+  it("shared before: opens with the person's own words and photos, and sends which photos stay", async () => {
+    const sharePublish = vi.fn(async (_: any) => ({ item_id: "i", version_id: "v", seq: 2, created: true, submission: null }));
+    const mine = { title: "My hall", summary: "", description: "**Mine**", tags: ["hall"], license: "CC0-1.0", works_with: [], photos: [{ id: "p1", alt: "Wall" }, { id: "p2", alt: "" }], share_url: "https://store.example/d/k/abc" };
+    sheet({ api: { sharePublish, sharedBefore: async () => mine } });
+    const a = await go();
+    expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe("My hall");
+    expect((document.querySelector(".share textarea") as HTMLTextAreaElement).value).toBe("**Mine**");
+    expect(screen.getByText(/The link stays the same/)).toBeTruthy();
+    expect((document.querySelector(".share-photos img") as HTMLImageElement).src).toBe("https://store.example/d/k/abc/photos/p1.webp");
+    fireEvent.click(screen.getByRole("button", { name: "Remove Photo 2" }));
+    fireEvent.click(a);
+    await waitFor(() => expect(sharePublish).toHaveBeenCalledOnce());
+    expect(sharePublish.mock.calls[0][0]).toMatchObject({ description: "**Mine**", license: "CC0-1.0", tags: ["hall"], photos: [], kept: [{ id: "p1", alt: "Wall" }] });
+  });
+
   it("without an account, the same press signs in and goes on by itself", async () => {
     const tab: any = { closed: false, close: vi.fn(), location: { href: "" }, opener: {} };
     vi.spyOn(window, "open").mockReturnValue(tab);

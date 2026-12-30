@@ -4,7 +4,7 @@ import { translator } from "../i18n";
 import { boardsIn, boardsOut } from "../model/boards";
 import { TRY_NOTES, type TryNote } from "./types";
 import type { Offer, Wiring } from "../model/wiring";
-import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenDraft, type ScreenFile, type PreviewBundle, type SaveResult, type SignIn, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type ConnectCheck, type ConnectResult, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type DocCheck, type PublishPreview, type PublishResult, type WorksWithEntry, type Report, settled } from "./types";
+import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenDraft, type ScreenFile, type PreviewBundle, type SaveResult, type SignIn, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type ConnectCheck, type ConnectResult, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type DocCheck, type PublishPreview, type PublishResult, type SharedBefore, type WordsLeak, type WorksWithEntry, type Report, settled } from "./types";
 
 const T = "lumilang/";
 
@@ -111,6 +111,8 @@ export function wsApi(hass: () => Hass): Api {
     assistSave: async (input) => (await call<{ entry_id: string }>("assist/save", input)).entry_id,
     assistCheck: (input) => call<DocCheck>("assist/check", input),
     sharePreview: (source, ports, replacements) => call<PublishPreview>("assist/ports", { source, ...(ports ? { ports } : {}), ...(replacements ? { replacements } : {}) }),
+    sharedBefore: async (source) => (await call<{ before: SharedBefore | null }>("store/shared_before", { source })).before,
+    shareWords: async (words) => (await call<{ leaks: WordsLeak[] }>("store/share_words", { ...words })).leaks,
     sharePublish: (input) => call<PublishResult>("store/publish", { ...input }),
     shareResult: (submission) => call<{ status: string; share_url: string | null }>("store/share_result", { submission }),
     shareWorksWith: async (ask) => (await call<{ works_with: WorksWithEntry[] }>("store/works_with", { ...ask })).works_with,

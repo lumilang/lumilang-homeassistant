@@ -729,10 +729,17 @@ export interface WorksWithEntry { domain: string; name: string; custom: boolean;
 export interface PublishText { path: string; value: string; why?: string; field?: string; node?: string; id?: string }
 /** Something that must not leave: where (`path`), and in words which node and property holds which text. */
 export interface PublishLeak { path: string; why: string; value?: string; field?: string; node?: string; id?: string }
+/** A text the person writes about the design that must not leave: which field, and why. */
+export interface WordsLeak { field: "title" | "summary" | "description" | "tags" | "changelog" | "photos"; why: string }
+export interface ShareWords { title?: string; summary?: string; description?: string; tags?: string[]; changelog?: string; photos?: string[] }
+/** What was said of a design when it was shared before, and the photos it has; `share_url` while its link is open. */
+export interface SharedBefore { title: string; summary: string; description: string; tags: string[]; license: string | null; works_with: WorksWithEntry[]; photos: { id: string; alt: string }[]; share_url: string | null }
 export type PublishTarget = "private" | "unlisted" | "public";
 export interface PublishInput { source: ShareSource; title: string; summary: string; description: string; works_with: WorksWithEntry[]; photos: { id: string; alt?: string }[]; tags: string[]; license: string; changelog?: string; ports: PublishPort[]; replacements?: Record<string, string>; target: PublishTarget;
   /** The number of the page on lumilang.ai that waits for this design. */
-  handoff?: string }
+  handoff?: string;
+  /** The photos the design has already and keeps; the others are taken away. Absent: all stay. */
+  kept?: { id: string; alt: string }[] }
 /** A gate line that keeps a link or listing back, in the store's own words. */
 export interface GateLine { id: string; status: string; what: string; fix: string }
 export interface PublishResult { item_id: string; version_id: string; seq: number; created: boolean; submission?: { id: string; approve_url: string; status: string } | null;
@@ -795,6 +802,8 @@ export interface Api {
   /** What sharing this would send: its values named (or as edited in `ports`), the rewritten files, and leaks. */
   sharePreview?(source: ShareSource, ports?: PublishPort[], replacements?: Record<string, string>): Promise<PublishPreview>;
   /** Rejects `no_account`, `leak` (message: the path), `store_older`, `store-limit`; a refused link answers `gate`. */
+  sharedBefore?(source: ShareSource): Promise<SharedBefore | null>;
+  shareWords?(words: ShareWords): Promise<WordsLeak[]>;
   sharePublish?(input: PublishInput): Promise<PublishResult>;
   /** Whether it was confirmed on the store's page: "pending", "approved" with its link, or how it ended. */
   shareResult?(submission: string): Promise<{ status: string; share_url: string | null }>;

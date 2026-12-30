@@ -55,7 +55,7 @@ def _source(design):
 
 
 async def _publish(env, source, **kw):
-    return await env.ws("store/publish", source=source, title="Hall panel", target="unlisted", **kw)
+    return await env.ws("store/publish", source=source, **{"title": "Hall panel", "target": "unlisted", **kw})
 
 
 async def test_a_tile_design_leaves_with_slots_and_made_up_values(hass, store_env, design):
@@ -79,7 +79,7 @@ async def test_the_press_sends_it_all_under_the_waiting_pages_number(hass, store
     n = "A" * 32
     works = [{"domain": "hue", "name": "Philips Hue", "custom": False, "version": "1.2.3"}]
     got = (await _publish(store_env, _source(design), handoff=n, description="**Hall**", works_with=works))["result"]
-    (create,) = [r["body"] for r in store_env.fake.requests if r["path"] == "/v1/items" and r["method"] == "POST"]
+    (create,) = (r["body"] for r in store_env.fake.requests if r["path"] == "/v1/items" and r["method"] == "POST")
     assert {f["path"] for f in create["files"]} >= {"main.lumi.json", DESIGN_FILE}
     assert create["description"] == "**Hall**" and create["license"] == "CC-BY-4.0"
     assert create["works_with"] == [{"domain": "hue", "name": "Philips Hue", "custom": False}], "no version leaves"
@@ -116,6 +116,7 @@ async def test_a_text_that_must_not_leave_blocks_a_tile_design(hass, store_env):
     assert said["leaks"] == [] and "192.168" not in json.dumps(said)
     listing = await _publish(store_env, _source(made), replacements={path: "Lamp"}, description="at http://hub.local")
     assert listing["error"]["code"] == "leak", "the description is searched too"
+    assert listing["error"]["message"] == "description", "named by its field"
 
 
 async def test_an_older_service_and_a_missing_thing_say_so(hass, store_env, design):
@@ -220,6 +221,40 @@ async def test_photos_wait_here_and_go_to_the_item(
     assert JPEG in store_env.fake.sent()
     dropped = (await (await http.post(PATH, data=JPEG)).json())["id"]
     assert (await http.delete(f"{PATH}/{dropped}")).status == 200
+
+
+async def test_sharing_again_starts_from_the_persons_own_words_and_photos(hass, store_env, design, hass_client):
+    """@req HA-281: a new draft never replaces what the person wrote, and a photo goes only when they take it away."""
+    store_env.link()
+    http = await hass_client()
+    assert (await store_env.ws("store/shared_before", source=_source(design)))["result"] == {"before": None}
+    first, second = [(await (await http.post(PATH, data=JPEG)).json())["id"] for _ in range(2)]
+    works = [{"domain": "hue", "name": "Philips Hue", "custom": False}]
+    photos = [{"id": first, "alt": "On the wall"}, {"id": second}]
+    said = {"title": "My hall", "description": "**Mine**", "license": "CC0-1.0", "works_with": works, "photos": photos}
+    item = (await _publish(store_env, _source(design), **said))["result"]["item_id"]
+    before = (await store_env.ws("store/shared_before", source=_source(design)))["result"]["before"]
+    assert {k: before[k] for k in ("title", "description", "license", "works_with")} == {
+        k: said[k] for k in ("title", "description", "license", "works_with")
+    }
+    assert [p["alt"] for p in before["photos"]] == ["On the wall", ""]
+    await _publish(store_env, _source(design))
+    assert len(store_env.fake.photos[item]) == 2, "a page that does not name them takes none away"
+    kept = [{"id": before["photos"][1]["id"], "alt": "By the door"}]
+    third = (await (await http.post(PATH, data=JPEG)).json())["id"]
+    got = (await _publish(store_env, _source(design), kept=kept, photos=[{"id": third}]))["result"]
+    assert got["photos_failed"] == []
+    assert [p["alt"] for p in store_env.fake.photos[item]] == ["By the door", ""]
+
+
+async def test_the_words_are_searched_while_they_are_written(hass, store_env):
+    """@req HA-281: a link in the description is said before Continue, by field."""
+    link = {"title": "Hall", "description": "see https://example.org/x", "photos": ["", "ask me@example.org"]}
+    assert (await store_env.ws("store/share_words", **link))["result"]["leaks"] == [
+        {"field": "description", "why": "host"},
+        {"field": "photos", "why": "email"},
+    ]
+    assert (await store_env.ws("store/share_words", title="Hall", tags=["hall"]))["result"]["leaks"] == []
 
 
 async def test_only_an_integrations_name_leaves(hass, store_env, design, enable_custom_integrations):
