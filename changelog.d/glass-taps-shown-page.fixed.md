@@ -1,0 +1,1 @@
+- In the editor, a tap on the glass picks only a tile of the page shown: while the next page is being drawn, the last page's tiles are not offered.

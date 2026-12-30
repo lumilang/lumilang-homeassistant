@@ -1,15 +1,19 @@
 /* The pictures of `image` nodes whose `src` is a link (HA-170, the firmware's WEB-133): which are asked for is picture_links.js. */
-import { isIcon, pictureGate } from "../../../custom_components/lumilang/frontend/picture_links.js";
+import { CAMERA, pictureGate } from "../../../custom_components/lumilang/frontend/picture_links.js";
 import type { Key, T } from "../i18n";
 
-/** The fetcher of a glass with no key to press (a theme's, an assistant's screen opened for a look): a link into the home is not asked. */
-export const pictureFetch: (url: string, init?: RequestInit) => Promise<Response> = pictureGate().fetch;
+const gate = pictureGate();
 
-/** The fetcher of the hidden renderer that draws previews and the picture an AI is asked to look at (editor/looks.ts): its
- * icons, and no linked picture at all. No camera or player is ever in those (HA-170, HA-257), and a design that is only looked at asks no other address. */
-export async function previewFetch(url: string, init?: RequestInit): Promise<Response> {
-  if (!isIcon(new URL(url, location.href))) throw new TypeError("no linked picture in a preview");
-  return pictureFetch(url, init);
+/** The fetcher of a glass where a screen is only looked at (a theme's, an assistant's): Home Assistant's cameras and nothing else. */
+export async function lookFetch(url: string, init?: RequestInit): Promise<Response> {
+  if (!CAMERA.test(new URL(url, location.href).pathname)) throw new TypeError("no linked picture where a screen is only looked at");
+  return gate.fetch(url, init);
+}
+
+/** The fetcher of the hidden renderer that draws previews and the picture an AI is asked to look at (editor/looks.ts): nothing.
+ * No camera or player is ever in those (HA-170, HA-257), and a design that is only looked at asks no address. */
+export async function previewFetch(_url: string, _init?: RequestInit): Promise<Response> {
+  throw new TypeError("nothing is fetched for a preview");
 }
 
 /** What the renderer says of a link image on the glass (panel.js `onPictures`). */

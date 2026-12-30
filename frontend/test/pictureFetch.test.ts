@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { pictureGate, PRUNE_MS } from "../../custom_components/lumilang/frontend/picture_links.js";
-import { missingWords, pictureFaults, pictureWords, previewFetch, unnamed } from "../src/editor/pictures";
+import { iconsHeld, pictureGate, PRUNE_MS, withoutIconAddress } from "../../custom_components/lumilang/frontend/picture_links.js";
+import { lookFetch, missingWords, pictureFaults, pictureWords, previewFetch, unnamed } from "../src/editor/pictures";
 import { translator } from "../src/i18n";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -121,10 +121,42 @@ describe("the pictures the renderer's page fetches (HA-170)", () => {
   it("fetches no linked picture for a preview, nor for the picture an AI looks at, however the link is written", async () => {
     const asked = net();
     for (const src of ["http://panel.local:8123/api/lumilang/camera/abc_-123", "http://192.168.1.5/a.png", "http://192.168.1.5/on#", "http://192.168.1.5/on#x.a8", "http://192.168.1.5/x.a8", "https://pictures.example/a.png#"])
-      await expect(previewFetch(`${src}${BOX}`), src).rejects.toThrow("no linked picture");
+      await expect(previewFetch(`${src}${BOX}`), src).rejects.toThrow("nothing is fetched");
+    await expect(previewFetch("https://icons.example/a/mdi:x.a8")).rejects.toThrow("nothing is fetched");
     expect(asked).toEqual([]);
-    await previewFetch("https://icons.example/a/mdi:x.a8");
+  });
+
+  it("asks for icons out on the internet and never at an address in the home, nor at one that is more than a folder", async () => {
+    const asked = net(), told = vi.fn(), gate = pictureGate(told);
+    for (const provider of ["http://192.168.1.5/i/", "http://192.168.1.5/relay/0?turn=on&x=/", "http://192.168.1.5/on#/", "http://3232235781/i/", "http://plug.local/i/", "http://plug/i/", "http://[fd00::5]/i/",
+      "http://127.0.0.1/i/", "http://169.254.169.254/i/", `${location.origin}/api/webhook/`, "https://icons.example/set?of=/", "https://icons.example/#/", "https://icons.example/?/"])
+      await expect(gate.fetch(`${provider}lamp.a8`, {}), provider).rejects.toThrow(TypeError);
+    expect(asked).toEqual([]);
+    expect(told).not.toHaveBeenCalled();
+    await gate.fetch("https://icons.example/set/mdi:lamp.a8", {});
+    expect(asked).toEqual(["https://icons.example/set/mdi:lamp.a8"]);
+  });
+
+  it("asks nothing but Home Assistant's cameras where a screen is only looked at", async () => {
+    const asked = net();
+    for (const url of [`http://192.168.1.5/a${BOX}`, `https://pictures.example/a${BOX}`, "https://icons.example/lamp.a8", `${location.origin}/api/webhook/x${BOX}`]) await expect(lookFetch(url), url).rejects.toThrow(TypeError);
+    expect(asked).toEqual([]);
+    await lookFetch(`http://panel.local:8123/api/lumilang/camera/abc${BOX}`);
     expect(asked).toHaveLength(1);
+  });
+
+  it("takes the icons' address out of a document that is only looked at, and nothing else", () => {
+    const doc = { id: "a", icons: { provider: "https://icons.example/", pushed: { x: { data: "" } } }, root: {} };
+    expect(withoutIconAddress(doc)).toEqual({ id: "a", icons: { pushed: { x: { data: "" } } }, root: {} });
+    expect(doc.icons.provider).toBe("https://icons.example/");
+    const plain = { id: "b" };
+    expect(withoutIconAddress(plain)).toBe(plain);
+    expect(withoutIconAddress(null)).toBe(null);
+  });
+
+  it("knows a document whose icons are left out", () => {
+    expect(["http://192.168.1.5/i/", "http://plug.local/i/", "https://icons.example/i?a=/", "https://icons.example/#/", "https://icons.example/i/", undefined, 3].map((provider) => iconsHeld({ icons: { provider } }))).toEqual([true, true, true, true, false, false, false]);
+    expect([iconsHeld(null), iconsHeld({})]).toEqual([false, false]);
   });
 
   it("says why a picture is missing in the person's words, the feed's reason too, and counts only the failed", () => {

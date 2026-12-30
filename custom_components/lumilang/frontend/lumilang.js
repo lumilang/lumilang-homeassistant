@@ -126,7 +126,12 @@ function heard(session, leaf, text) {
     let v = null;
     try { v = text ? JSON.parse(text) : null; } catch { return; }
     const screen = session.screen ??= { doc: null, page: 0 };
-    if (leaf === "lumilang/doc") { screen.doc = v; session.gate?.of(text);   /* not its id: another document can have the same */ }
+    if (leaf === "lumilang/doc") {
+        screen.doc = v;
+        session.gate?.of(text);   // not its id: another document can have the same
+        session.iconsHeld = links?.iconsHeld(v);
+        session.hold?.pictures?.();
+    }
     else if (typeof v?.page === "number") screen.page = v.page;
 }
 
@@ -638,7 +643,8 @@ class Screen extends HTMLElement {
         const pictures = this._canvas.hidden ? [] : (this._pictureFaults || []).map((f) => this._str(`note_picture_${f.code in PICTURE_CODES ? f.code : "source"}`, { reason: this._reason(f.reason || "") }));   // a picture that did not load says why (HA-170)
         notes.push(...pictures);
         const gate = this._session?.gate, held = this._canvas.hidden ? [] : gate?.held() ?? [];   // links into the home: the person's to load
-        this._ask.replaceChildren(...(held.length ? [links.heldNote(held, (key, vars) => this._str(key, vars), gate)] : []));
+        const icons = !this._canvas.hidden && this._session?.iconsHeld && !this._session.iconsSaid;   // said once
+        this._ask.replaceChildren(...(held.length ? [links.heldNote(held, (key, vars) => this._str(key, vars), gate)] : []), ...(icons ? [links.iconNote((key) => this._str(key), !!this.mirrorOf, () => { this._session.iconsSaid = true; this._showStatus(this._gen); })] : []));
         if (this.view === "live") {
             // Notes sit in alerts under the glass; which renderer drew it is behind the info button.
             this._head();

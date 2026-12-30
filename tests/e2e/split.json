@@ -14,6 +14,7 @@
     "tests/e2e/test_camera_tile.py",
     "tests/e2e/test_german.py",
     "tests/e2e/test_health.py",
+    "tests/e2e/test_icon_address.py",
     "tests/e2e/test_onboarding.py",
     "tests/e2e/test_panel.py",
     "tests/e2e/test_panel_page_layout.py",

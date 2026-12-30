@@ -6,7 +6,8 @@ import { boxesOf, type Boxes } from "./boxes";
 import { EdgeStroke, PagePan } from "./gesture";
 import { turnedTo } from "../compile/spec";
 import { isPaper } from "./paper";
-import { pictureFaults, pictureFetch, type PictureState } from "./pictures";
+import { withoutIconAddress } from "../../../custom_components/lumilang/frontend/picture_links.js";
+import { lookFetch, pictureFaults, type PictureState } from "./pictures";
 import { LEVELS, NO_MARKS, marked, withMarks, type MarkSpec, type MarkState } from "./marks";
 
 /* The panel's own renderer (the virtual-panel bundle, WEB-18) on the editor's glass. Try it feeds it a `designs/try`
@@ -168,7 +169,7 @@ export interface PreviewProps {
   /** The link images on the glass that failed to load, with the reasons; empty once they all show (HA-170). */
   onPictures?: (failed: PictureState[]) => void;
   /** The fetcher of its linked pictures, for a glass with a key to press for those of the home (picture_links.js); without it they stay out. */
-  pictures?: typeof pictureFetch;
+  pictures?: typeof lookFetch;
   /** An entry's Try it: what it says beside the glass (`status`) and of a tap (`ran`, `dead`, `ask`), with the session. */
   onNote?: (note: TryNote, value: any, session: TrySession | null) => void;
   /** Edit layout: the compiled screen to show (and its page's layout), and `onDrawn` with where its tiles are, in the
@@ -343,6 +344,8 @@ export function PanelPreview(p: PreviewProps) {
     const kept = new Map<string, string>();
     let patches: string[] = [];
     const inbox = (leaf: string, payload: string) => {
+      // A screen that is only looked at asks no address for its icons (the renderer's icon store is the page's, whoever drew first).
+      if (leaf === "lumilang/doc" && !p.pictures && payload.includes('"provider"')) try { payload = JSON.stringify(withoutIconAddress(JSON.parse(payload))); } catch { /* the renderer reports it */ }
       if (leaf === "lumilang/state" || leaf === "lumilang/patch") {
         try { const v = JSON.parse(payload)?.page; if (typeof v === "number") pageNow.current = Math.floor(v); } catch { /* the renderer reports it */ }
       }
@@ -406,7 +409,7 @@ export function PanelPreview(p: PreviewProps) {
           close() {},
         });
         const start = (module: WebAssembly.Module, d: number, id: string, measures: boolean) =>
-          mod.startPanel({ module, transport: transport(measures), id, fw: info.fw, display, ...(d > 1 ? { density: d } : {}), fetcher: p.pictures ?? pictureFetch,
+          mod.startPanel({ module, transport: transport(measures), id, fw: info.fw, display, ...(d > 1 ? { density: d } : {}), fetcher: p.pictures ?? lookFetch,
             ...(measures ? { onPictures: (list: PictureState[]) => latest.current.onPictures?.(pictureFaults(list)) } : {}) });
         panel = meter = await start(module, 1, "editor-measure", true);
         if (!on) return panel.close();
