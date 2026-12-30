@@ -130,7 +130,10 @@ async def async_write_out(hass: HomeAssistant, document: dict[str, Any], strict:
 async def _async_written(hass: HomeAssistant, document: dict[str, Any]) -> dict[str, Any]:
     async with hass.data.setdefault(WRITING, asyncio.Lock()):  # one engine's memory at a time
         text = json.dumps(document, separators=(",", ":"))
-        written = Written(json.loads(await hass.async_add_executor_job(written_text, text)))
+        try:
+            written = Written(json.loads(await hass.async_add_executor_job(written_text, text)))
+        except ImportError as err:  # not installed (`hass --skip-pip`) or not for this system
+            raise WriteOutError(f"{FAILED}: the package quickjs-ng cannot be loaded ({err})") from err
     try:
         # A library part becomes an instance, and one inside a component stands as often as the component: ten times
         # what a file may hold.

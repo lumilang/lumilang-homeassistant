@@ -39,6 +39,12 @@ def test_every_package_is_in_the_manifest_and_none_is_installed_while_running():
     assert "import quickjs" in code["write_out.py"] and any(r.startswith("quickjs-ng==") for r in REQUIREMENTS)
 
 
+def test_the_tests_run_with_the_manifests_quickjs() -> None:
+    pin = next(r for r in REQUIREMENTS if r.startswith("quickjs-ng=="))
+    files = sorted((ROOT / "tests" / "requirements").glob("ha-*.txt"))
+    assert files and all(pin in path.read_text("utf-8").splitlines() for path in files)
+
+
 def test_core_pin_of_paho_satisfies_the_manifest() -> None:
     paho = next(Requirement(r) for r in REQUIREMENTS if Requirement(r).name == "paho-mqtt")
     assert "paho-mqtt" in PINS, f"homeassistant {HA_VERSION} no longer pins paho-mqtt"

@@ -10,10 +10,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
 import time
 
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.requirements import RequirementsNotFound
 import pytest
 
 from custom_components.lumilang import catalog, write_out
@@ -284,10 +284,8 @@ async def test_a_stored_copy_that_cannot_be_written_out_again_is_judged_too(
 ):
     panel, written = panel_entry.runtime_data, await async_write_out(hass, document)
 
-    async def missing(_hass, _name, requirements) -> None:
-        raise RequirementsNotFound(DOMAIN, requirements)
-
-    monkeypatch.setattr(write_out, "async_process_requirements", missing)
+    monkeypatch.setitem(sys.modules, "quickjs", None)  # it cannot be loaded
+    write_out.written_text.cache_clear()
     stored = {"document": written, "source": document, "bindings": {}, "state": {}, "actions": {}}
     await panel._async_restore({**stored, "file": "gone.lumi.json"})
     assert (panel.screen is not None) is stays and not _outside(mqtt_mock)
@@ -323,11 +321,8 @@ async def test_a_copy_from_before_that_cannot_be_judged_leaves_the_panel(
     hass, panel_entry, mqtt_mock, monkeypatch, mark
 ):
     """Kept as written, before anything was written out: the panel may still hold it. A person's own stays there."""
-
-    async def missing(_hass, _name, requirements) -> None:
-        raise RequirementsNotFound(DOMAIN, requirements)
-
-    monkeypatch.setattr(write_out, "async_process_requirements", missing)
+    monkeypatch.setitem(sys.modules, "quickjs", None)  # it cannot be loaded
+    write_out.written_text.cache_clear()
     panel, copy = panel_entry.runtime_data, {"document": BAD, "bindings": {}, "state": {}, "file": "gone.lumi.json"}
     mqtt_mock.async_publish.reset_mock()
     if mark.get("assistant") is False:

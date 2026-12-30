@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 from pathlib import Path
+import sys
 
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import issue_registry as ir
@@ -276,10 +277,20 @@ def test_a_refresh_gives_way_to_a_later_quicker_one_and_to_another_screen():
 
 @pytest.fixture
 def not_written(monkeypatch):
-    def fails(_text: str) -> str:
-        raise write_out.WriteOutError(write_out.FAILED)
+    def unloadable() -> None:
+        monkeypatch.setitem(sys.modules, "quickjs", None)
+        write_out.written_text.cache_clear()
 
-    return lambda: monkeypatch.setattr(write_out, "written_text", fails)
+    return unloadable
+
+
+async def test_a_package_that_cannot_be_loaded_refuses_only_these_documents(hass, mqtt_mock, panel_entry, not_written):
+    not_written()
+    panel = panel_entry.runtime_data
+    with pytest.raises(LumiLangError, match="quickjs-ng cannot be loaded"):
+        await panel.async_show(CLOCK)
+    await panel.async_show(PLAIN)
+    assert _sent(mqtt_mock)["id"] == "plain"
 
 
 async def test_a_stored_screen_comes_back_as_it_was_written_out(hass, mqtt_mock, panel_entry, not_written):
