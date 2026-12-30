@@ -22,7 +22,7 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import messages, stamps, theme as looks
+from . import messages, stamps, theme as looks, wake as screen_wake
 from .alerts import ALERTS
 from .const import DN_DOC, DN_PATCH, DN_STATE, DN_THEME, DOMAIN
 from .designs import DesignError
@@ -108,6 +108,7 @@ class PreviewSession(TrySession):
         self._asked = page
         # An edit keeps the page the glass was turned to; only a page the editor itself moved to is a gesture.
         await self.async_show(page if self._moved or self.shown is None else self.shown)
+        screen_wake.async_shown(self.hass, self.panel)  # an edit is somebody looking (HA-283)
 
     @callback
     def _touch(self) -> None:
