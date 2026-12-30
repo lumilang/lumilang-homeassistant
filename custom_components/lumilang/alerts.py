@@ -339,7 +339,6 @@ class Alert:
         if box := picture_box(self.panel.display, data):
             fit, position = camera_feed.picture_styles(layer(data, self.panel.display, self._ok))[PICTURE]
             link, self._camera = camera_feed.async_bind(
-            link, self._camera = camera_feed.async_bind(
                 self.hass, PICTURE, data["camera"], box, fit or "cover", 0.0, self._set, position=position, fault=True
             )
             self.state[PICTURE] = link or ""
