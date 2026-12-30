@@ -1219,15 +1219,20 @@ class Drafts:
         spec: dict[str, Any] | None = None,
         glass: dict[str, Any] | None = None,
         replace: bool = False,
+        held: frozenset[tuple[str, str]] | None = None,
     ) -> str:
         """The answer as the draft's newest state; `again`: it mends the last one instead of following it. `ready`: the
         card's configuration it started from, which is its first step. `spec`: what the answer built, judged then.
         `glass`: the panel it was drawn for, where it is a page's drawing. `replace`: it takes the last step's place, so
-        a step back leads to before the wish and not to the answer it improved."""
+        a step back leads to before the wish and not to the answer it improved. `held`: what the person had before
+        the wish this step was built with; it goes with the step, so a step back, a change that goes on from it and
+        a kept screen that is deleted later all leave it as it was."""
         await self._load()
         old = self._drafts.get(draft_id or "", {}).get("steps", []) or ([{"wish": "", "ready": ready}] if ready else [])
         before = old[:-1] if (again and len(old) > 1) or (replace and old and "answer" in old[-1]) else old
         step = {"wish": wish, "answer": answer, "spec": spec} | ({"glass": glass} if glass else {})
+        if held is not None:
+            step["held"] = sorted([e, v] for e, v in held)
         return self._save([*before, step][-STEPS_BACK - 1 :], draft_id)
 
     def _new(self) -> str:
@@ -1258,13 +1263,29 @@ class Drafts:
         """Whether it was a screen until a change took its place: a dashboard still open on another device names it."""
         return self._drafts.get(draft_id, {}).get("kept") is False
 
+    def held(self, draft: dict[str, Any] | None, current: dict[str, Any] | None = None) -> frozenset[tuple[str, str]]:
+        """What the person had before a wish: a screen they kept, as it is now (`current`, with their own changes in the
+        editor); else what the draft's newest step was built with; for a step of an earlier release, which stored none,
+        the kept screen the draft changes. Never what the AI wrote: that is the AI's to be checked, so a step of an
+        earlier release without a kept screen under it has nothing. Only what the drawing being changed still has
+        counts: what a change removed is not held again by the next one.  @req HA-174"""
+        if not draft:
+            return frozenset()
+        steps = draft.get("steps") or [{}]
+        if draft.get("kept"):
+            return _held(current if current is not None else steps[-1].get("answer"))
+        if (stored := steps[-1].get("held")) is not None:
+            return frozenset((e, v) for e, v in stored) & _held(steps[-1].get("answer"))
+        old = self._drafts.get(draft.get("was") or "") or {}
+        return _held(((old.get("steps") or [{}])[-1]).get("answer")) & _held(steps[-1].get("answer"))
+
     def spec(self, draft: dict[str, Any]) -> dict[str, Any]:
         """What the newest step draws, as it was judged when it was made: a player that has stopped shows no title now
         and will again. What is gone or no longer shared is a fault."""
         answer, spec, glass = (draft["steps"][-1].get(k) for k in ("answer", "spec", "glass"))
         allowed = {s.entity_id for s in shared(self.hass)} | set(answer.get("by_hand", []))
         if spec is None:
-            return build(self.hass, answer, allowed, _held(answer), glass=glass)
+            return build(self.hass, answer, allowed, self.held(draft, answer), glass=glass)
         if lost := sorted(e for e in _entities(answer) if e not in allowed or self.hass.states.get(e) is None):
             raise Faults([f"there is no entity {e} in the data" for e in lost])
         return spec
@@ -1597,6 +1618,9 @@ async def async_make(
         ready = {k: msg[k] for k in ("ready", "entities", "grid_options") if k in msg}
         card = starter(hass, msg["ready"], msg["entities"])
     wish, language = msg["wish"], msg["language"]
+    # What the person had before this wish, once: every build of it, a corrected answer and the look included, is held
+    # to that and never to what the AI wrote in an answer that was sent back.
+    held = _held(card) if ready else drafts.held(draft, card)
     # A device the person connected by hand and does not share with the AI goes to it under another id and name.
     mine = list((card or {}).get("by_hand", []))
     secret = [e for e in mine if not async_should_expose(hass, ASSISTANT, e)]
@@ -1628,7 +1652,7 @@ async def async_make(
             answer = shown({k: v for k, v in whole(answer).items() if k != "by_hand"})
             answer |= {"by_hand": mine} if mine else {}
             said({"step": "checking"})
-            spec = build(hass, answer, allowed | set(mine), _held(card), glass=glass)
+            spec = build(hass, answer, allowed | set(mine), held, glass=glass)
             rows = await async_rows(hass, spec)
             over = spec_overflow(spec, glass) if glass else 0
             if first is None and over and not faults:
@@ -1654,7 +1678,7 @@ async def async_make(
             # An answer that is no whole object is not sent back: only what is wrong with it.
             faults, card = _untold(err.faults, answer, secret), answer if _whole(answer) else card
     scrolls = spec_overflow(spec, glass) if glass else 0
-    draft_id = await drafts.async_put(msg.get("draft"), wish, answer, again, ready, spec, glass)
+    draft_id = await drafts.async_put(msg.get("draft"), wish, answer, again, ready, spec, glass, held=held)
     shown_as = made(hass, draft_id, answer, wish, rows)
     # A look needs a page of a panel, an editor to ask, an AI that takes pictures and has not shown it cannot read them,
     # nothing the person kept from the AI (a picture cannot hide a name as a text can), and a draw that left time.
@@ -1694,6 +1718,7 @@ async def async_make(
             answer=answer,
             allowed=allowed,
             glass=glass,
+            held=held,
         )
 
 
@@ -1878,7 +1903,7 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
             hass,
             answer,
             {s.entity_id for s in shared(hass)} | {*mine, new},
-            _held(step["answer"]),
+            drafts.held(draft, step["answer"]),
             glass=step.get("glass"),
         )
         rows = await async_rows(hass, spec)
@@ -1886,7 +1911,9 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
         connection.send_result(msg["id"], {"unfit": True})
         return
     answer["by_hand"] = [*mine, new]
-    draft_id = await drafts.async_put(msg["draft"], step["wish"], answer, spec=spec, glass=step.get("glass"))
+    draft_id = await drafts.async_put(
+        msg["draft"], step["wish"], answer, spec=spec, glass=step.get("glass"), held=drafts.held(draft, step["answer"])
+    )
     # Words that do not name the device are not found: the person is asked to read them.
     drawn = any(
         old in _listed(p.get("entity"))
