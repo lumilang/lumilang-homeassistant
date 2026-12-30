@@ -119,7 +119,7 @@ SOURCES: dict[str, Source] = {
 }  # the bindings a read computes (sources.py)
 FORECAST_SETTLE = timedelta(minutes=5)  # the entity's own updates ask again, at most this often
 HISTORY_EVERY = timedelta(minutes=5)  # the hour running now moves; a sensor's own updates ask again at most this often
-ADDRESS = re.compile(r"\s*https?:", re.IGNORECASE)  # what a panel would fetch as a picture
+ADDRESS = re.compile(r"\s*(https?:|//)", re.IGNORECASE)  # an address, whether or not a panel would fetch it
 TRUTHY = frozenset(
     {"on", "true", "open", "opening", "home", "playing", "unlocked", "active", "heat", "cool", "heat_cool", "auto"}
 )
