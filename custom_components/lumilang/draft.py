@@ -34,7 +34,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import assistant_document, draft_look, draft_read, pictures, vector_icons
+from . import assistant_document, draft_icons, draft_look, draft_read, pictures, vector_icons
 from .const import DOMAIN
 from .designs import DESIGNS, pages_of, renamed
 from .display import Display
@@ -659,6 +659,8 @@ def _input(hass: HomeAssistant, name: str, spec: Any, allowed: set[str], inputs:
         raise Faults([f"inputs.{name}: `attribute` is one name"])
     if template := PERCENT.get((state.domain, attribute)):
         return {"template": template.format(e=e)}
+    if attribute == "icon" and attribute not in state.attributes:
+        return {"entity_id": e, "attribute": attribute, "default": ""}  # it wears Home Assistant's: draft_icons.py
     if not FIELD.fullmatch(attribute) or attribute not in state.attributes:
         raise Faults([f"inputs.{name}: {e} has no attribute {str(attribute)[:60]}"])
     if attribute in ("entity_picture", "access_token"):
@@ -902,10 +904,9 @@ def _symbols(kid: Any) -> list[Any]:
 
 async def _async_symbols(hass: HomeAssistant, answer: dict[str, Any]) -> None:
     """Look up the symbols an answer names before it is built, which leaves out those Material Design has none of."""
-    DRAWN.set(
-        DRAWN.get()
-        | frozenset(await async_outlines(hass, vector_icons.names_in(draft_read.icons_named(answer.get("root")))))
-    )
+    await draft_icons.async_own_icons(hass, answer)
+    root, named, _ = draft_icons.named(hass, answer, lambda name: True)
+    DRAWN.set(DRAWN.get() | frozenset(await async_outlines(hass, vector_icons.names_in([root, named]))))
 
 
 def _rows_there_are(node: Any, lists: set[str]) -> None:
@@ -1315,7 +1316,8 @@ def _build(
     each("inputs", lambda n, v: bindings.__setitem__(n, _input(hass, n, v, allowed, seen)))
     each("controls", lambda n, v: actions.__setitem__(n, [_control(hass, n, c, allowed) for c in _listed(v)[:8]]))
     each("state", remembered)
-    root = answer.get("root")
+    root, named, unnamed = draft_icons.named(hass, answer, _symbol)
+    bindings |= named
     if not isinstance(root, dict) or not isinstance(root.get("type"), str):
         raise Faults([*faults, "root: a node of type col, row or box"])
     try:
@@ -1360,8 +1362,12 @@ def _build(
             faults.append(why)
     except (LumiLangError, RecursionError, TypeError, ValueError, AttributeError) as err:
         faults.append(str(err)[:300])
-    if faults:
-        raise (Forbidden if any(forbidden) else Faults)(faults[:12])
+    if faults:  # an icon alone is never one
+        faults = [
+            *faults[:10],
+            *(f"no icon {src[:60]}: it is left out, or take a name there is" for src in unnamed[:2]),
+        ]
+        raise (Forbidden if any(forbidden) else Faults)(faults)
     tile = {"tile": "lumilang", "node": root, "bindings": bindings, "actions": actions}
     page: dict[str, Any] = {"layout": "focus", "tiles": [tile]}
     if tiles:

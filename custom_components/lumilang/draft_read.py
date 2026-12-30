@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 import json
+import math
 import re
 from typing import Any
 
@@ -22,6 +23,7 @@ QUOTED = re.compile(r"'(?:\\.|[^'\\])*'")
 ICON_PICKED = re.compile(r"[=!<>]=?\s*'[^']*'|'[^']*'(?=\s*[=!<>])|'mdi:([^']*)'")
 NAME_HELD = re.compile(r"[?:]\s*[A-Za-z_][\w.]*\s*[:)}]")
 PIXELS = re.compile(r"\s*(\d{1,4})(\.\d+)?\s*(px)?\s*")
+SIZE_MOST = 9999
 SIZES = ("width", "height", "gap", "padding", "margin", "border-radius", "border-width")  # px, written as a number
 PERCENT = re.compile(r"-?\d+(\.\d+)?\s*%")
 SHARE = re.compile(r"(\d+(?:\.\d+)?)%")
@@ -201,7 +203,7 @@ def _side(node: dict[str, Any], key: str, room: float | None) -> float | None:
     if isinstance(size, (int, float)) and not isinstance(size, bool) and room:
         return size / room * 100
     if isinstance(size, str) and (share := SHARE.fullmatch(size)):
-        return float(share[1])
+        return min(float(share[1]), SIZE_MOST)
     return 100.0 if size == "fill" else None
 
 
@@ -247,7 +249,9 @@ def pixels(size: Any) -> Any:
     7, never a pixel short, and a hair's line is a line. Any other size as it is."""
     if isinstance(size, str) and (px := PIXELS.fullmatch(size)):
         size = float(px[1] + (px[2] or ""))
-    return max(int(size + 0.5), int(size > 0)) if isinstance(size, float) and 0 <= size < 9999 else size
+    if isinstance(size, (int, float)) and not abs(size) < SIZE_MOST:
+        return 0 if size != size or size < 0 else SIZE_MOST  # no glass has it, and reckoning with it is no number
+    return max(int(size + 0.5), int(size > 0)) if isinstance(size, float) and size >= 0 else size
 
 
 def sized(node: dict[str, Any]) -> dict[str, Any]:
@@ -257,18 +261,62 @@ def sized(node: dict[str, Any]) -> dict[str, Any]:
 Room = tuple[float | None, float | None]
 
 
+def _px(value: Any, dpi: int) -> float | None:
+    """A written length in px, no larger than any glass."""
+    size = _length(pixels(value), dpi)
+    return None if size is None or size != size else min(max(size, 0.0), SIZE_MOST)
+
+
+def _given(node: dict[str, Any]) -> dict[str, Any]:
+    return {**(node["style"] if isinstance(node.get("style"), dict) else {}), **node}
+
+
+def _margins(node: dict[str, Any], key: str, dpi: int) -> float:
+    """The px a node keeps free on both its sides, outside its `width` or its `height`."""
+    given = _given(node)
+    whole = given.get("margin", 0)
+    ends = ("left", "right") if key == "width" else ("top", "bottom")
+    return sum(_px(given.get(f"margin-{e}", whole), dpi) or 0.0 for e in ends)
+
+
+def _most(node: dict[str, Any], key: str, size: float, dpi: int) -> float:
+    most = _px(_given(node).get(f"max-{key}"), dpi)
+    return size if most is None else min(size, most)
+
+
+def _as_drawn(node: Any, dpi: int) -> Any:
+    """What stands beside a ring with the heights the integration gives it: a slider is a touch high on a panel, and a
+    ring no share is known of has its own size."""
+    if isinstance(node, list):
+        return [_as_drawn(v, dpi) for v in node]
+    if not isinstance(node, dict):
+        return node
+    if node.get("type") == "slider":
+        return {**node, "height": math.ceil(6.5 * dpi / 25.4 - 1e-6)}
+    if node.get("type") == "arc" and _px(node.get("height", node.get("width")), dpi) is None:
+        return {**node, "height": 120}
+    node = sized(node)
+    return {**node, "children": _as_drawn(node["children"], dpi)} if isinstance(node.get("children"), list) else node
+
+
 def _round(node: dict[str, Any], room: Room, dpi: int) -> dict[str, Any]:
     """A ring as the px of the square that fits its room: the panel draws one in the corner of a box that is not
     square, and cuts one that is larger. As it is where its room is not known, and where it is written and fits."""
     if room[0] is None or room[1] is None:
         return node
-    if (size := _length(node.get("width"), dpi)) is not None:
-        most = int(min(room[0], room[1]))
+    left = [
+        _most(node, k, max(0.0, r - _margins(node, k, dpi)), dpi) for k, r in (("width", room[0]), ("height", room[1]))
+    ]
+    if (size := _px(node.get("width"), dpi)) is not None:
+        most = int(min(left))
         return node if size <= most else {**node, "width": most, "height": most}
-    wide, high = (_side(node, s, r) for s, r in zip(("width", "height"), room, strict=True))
-    if wide is None:
+    if (wide := _side(node, "width", room[0])) is None:
         return node
-    side = int(min(wide * room[0], (100 if high is None else high) * room[1]) / 100)
+    high = _px(node.get("height"), dpi)
+    if high is None:
+        part = _side(node, "height", room[1])
+        high = room[1] if part is None else part * room[1] / 100
+    side = int(min(wide * room[0] / 100, high, *left))
     return {**node, "width": side, "height": side}
 
 
@@ -281,16 +329,18 @@ def _shares(kids: list[dict[str, Any]], key: str, whole: float, gap: float, dpi:
     for kid in kids:
         ring = kid.get("type") == "arc" and key == "height" and key not in kid
         if kid.get(key) == "fill" or ring:
-            fill.append(_length(kid.get("width"), dpi) if ring else None)
+            fill.append(_px(kid.get("width"), dpi) if ring else None)
+            left -= 0 if kid.get("type") == "arc" else _margins(kid, key, dpi)  # a ring takes its own off
             continue
-        takes = _length(kid.get(key), dpi)
+        kid = _as_drawn(kid, dpi)
+        takes = _px(kid.get(key), dpi)
         if takes is None and (part := _side(kid, key, whole)) is not None:
             takes = part * whole / 100
         if takes is None and key == "height":
             takes = drawn_size(kid, dpi)[1]
         if takes is None:
             return None, True
-        left -= takes
+        left -= takes + _margins(kid, key, dpi)
     while fill and (small := [f for f in fill if f is not None and f <= left / len(fill)]):
         left -= sum(small)
         fill = [f for f in fill if f is None or f not in small]
@@ -300,9 +350,9 @@ def _shares(kids: list[dict[str, Any]], key: str, whole: float, gap: float, dpi:
 def _rooms(node: dict[str, Any], inner: Room, dpi: int) -> Iterator[tuple[Any, Room]]:
     """Each child and the px it has: what edge and border leave, and along a row or a column what the others leave.
     None where that is only known once it is drawn, or they do not fit."""
-    given = {**(node["style"] if isinstance(node.get("style"), dict) else {}), **node}
-    pad, line = (_length(pixels(given.get(k, 0)), dpi) for k in ("padding", "border-width"))
-    gap = _length(pixels(given.get("gap", DRAWN_GAP)), dpi)
+    given = _given(node)
+    pad, line = (_px(given.get(k, 0), dpi) for k in ("padding", "border-width"))
+    gap = _px(given.get("gap", DRAWN_GAP), dpi)
     room = [None if r is None or pad is None or line is None else max(0.0, r - 2 * (pad + line)) for r in inner]
     along = {"row": 0, "col": 1}.get(str(node.get("type")))
     key, share, fits = "height" if along else "width", None, True
@@ -313,7 +363,7 @@ def _rooms(node: dict[str, Any], inner: Room, dpi: int) -> Iterator[tuple[Any, R
         own = list(room)
         if along is not None and isinstance(kid, dict) and "at" not in kid:
             ring = kid.get("type") == "arc" and along == 1 and key not in kid
-            mine = _length(pixels(kid.get("width")), dpi) if ring else None
+            mine = _px(kid.get("width"), dpi) if ring else None
             if kid.get(key) == "fill" or ring:  # a ring smaller than its share has what it takes
                 own[along] = mine if mine is not None and share is None and fits else share
             elif not fits:
@@ -321,12 +371,16 @@ def _rooms(node: dict[str, Any], inner: Room, dpi: int) -> Iterator[tuple[Any, R
         yield kid, (own[0], own[1])
 
 
-def _within(node: dict[str, Any], room: Room) -> Room:
-    wide, high = (
-        None if r is None or (part := _side(node, s, r)) is None else r * part / 100
-        for s, r in zip(("width", "height"), room, strict=True)
-    )
-    return wide, high
+def _within(node: dict[str, Any], room: Room, dpi: int) -> Room:
+    """The px of a node itself in its room: what fills it ends at its own margin."""
+
+    def one(key: str, r: float | None) -> float | None:
+        if r is None or (part := _side(node, key, r)) is None:
+            return None
+        most = r - (_margins(node, key, dpi) if node.get(key) == "fill" else 0)
+        return _most(node, key, max(0.0, min(r * part / 100, most) if node.get(key) == "fill" else r * part / 100), dpi)
+
+    return one("width", room[0]), one("height", room[1])
 
 
 def _placed(node: Any, room: Room, near: Room, drawn: bool, faults: list[str], dpi: int) -> Any:
@@ -349,8 +403,8 @@ def _placed(node: Any, room: Room, near: Room, drawn: bool, faults: list[str], d
             node = made
     if not isinstance(node.get("children"), list):
         return node
-    inside, about = drawn or node.get("type") == "shapes", _within(node, near)
-    kids = [_placed(k, own, about, inside, faults, dpi) for k, own in _rooms(node, _within(node, room), dpi)]
+    inside, about = drawn or node.get("type") == "shapes", _within(node, near, dpi)
+    kids = [_placed(k, own, about, inside, faults, dpi) for k, own in _rooms(node, _within(node, room, dpi), dpi)]
     return {**node, "children": kids}
 
 

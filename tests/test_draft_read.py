@@ -1,6 +1,7 @@
 """An answer is read as it was meant: what has one meaning is put right, what has not is said with its reason, and a
 drawing's own ground is the whole glass's.  @req HA-270"""
 
+import contextlib
 import json
 
 from homeassistant.setup import async_setup_component
@@ -235,6 +236,42 @@ async def test_a_ring_between_a_title_and_a_key_is_as_large_as_the_room_they_lea
     small["root"] |= edge
     ring = arc_of(draft.build(home, small, allowed(home), glass=TAB))
     assert ring["width"] == 150
+
+
+RING = {"type": "arc", "value": {"$": "level"}}
+
+
+async def test_an_absurd_size_is_no_crash(home):  # noqa: F811
+    for size in (1e308, 10**400, float("inf"), "9" * 400 + "%", "9" * 400 + "mm", -(10**400)):
+        for ring in ({**RING, "width": "0%"}, {**RING, "width": size}, {**RING, "width": "fill", "height": size}):
+            box = {"type": "box", "width": size, "height": size, "padding": size, "children": [ring]}
+            kids = [{**LABEL, "height": size, "margin": size}, box, KEY]
+            with contextlib.suppress(draft.Faults):  # said to the AI, which gets its second try
+                draft.build(home, answer(children=kids), allowed(home), glass=TAB)
+
+
+async def test_a_slider_above_a_ring_is_reckoned_as_high_as_it_is_drawn(home):  # noqa: F811
+    slider = {"type": "slider", "id": "dim", "bind": {"$": "level", "min": 0, "max": 100}, "on": {"change": "dim"}}
+    controls = {**answer()["controls"], "dim": {"entity": "light.sofa", "do": "set_brightness"}}
+    boxed = {"type": "col", "width": "fill", "gap": 4, "children": [slider]}
+    for above in ({**slider, "height": 14}, slider, boxed):
+        ring = {**RING, "width": "fill", "height": "fill"}
+        spec = draft.build(home, answer(children=[above, ring, KEY], controls=controls), allowed(home), glass=TAB)
+        assert draft.spec_overflow(spec, TAB) == 0 and arc_of(spec)["width"] > 200
+
+
+def test_a_rings_own_height_margin_and_limit_and_its_boxs_count():
+    fill = {"width": "fill", "height": "fill"}
+    in_box = lambda ring, **more: ring_in({"type": "box", **fill, **more, "children": [{**RING, **ring}]})  # noqa: E731
+    assert in_box({"width": "60%", "height": "40mm"}) == (209, 209)  # 40 mm at 133 dpi
+    assert in_box({"width": "fill", "margin": 20}) == (440, 440)
+    assert in_box({"width": "fill", "margin-top": 30}) == (450, 450)
+    assert in_box({"width": "fill", "max-width": 200}) == (200, 200)
+    assert in_box({"width": 300, "max-height": "30mm"}) == (157, 157)
+    key = {"type": "row", "height": 100, "width": "fill", "margin": 10, "children": []}
+    assert ring_in({"type": "col", **fill, "gap": 0, "children": [{**RING, **fill}, key]}) == (360, 360)
+    inner = {"type": "box", **fill, "max-height": 250, "margin": 5, "children": [{**RING, "width": "fill"}]}
+    assert ring_in({"type": "box", **fill, "children": [inner]}) == (250, 250)
 
 
 async def test_an_icons_name_that_does_not_exist_is_left_out_also_inside_a_choice(home):  # noqa: F811
