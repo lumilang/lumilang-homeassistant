@@ -180,6 +180,23 @@ def test_the_browser_panel_draws_the_cameras_picture(stack, ha, chrome):  # noqa
         p.close()
 
 
+def test_a_camera_that_cannot_make_a_picture_says_why_in_the_editor(stack, ha, chrome, cameras):  # noqa: F811
+    ha.call("fake_camera.set", entity_id="camera.fake_slow", scenario="slow", delay=40)  # longer than the feed waits
+    try:
+        page = _editor(chrome, stack, cameras({"entity": "camera.fake_slow"}))
+        try:
+            wait_for(lambda: page.locator(".picture-fault").count(), "the reason on the glass", 90)
+            assert "No picture" in page.locator(".picture-fault").first.inner_text()
+            keep(page, "camera-editor-no-picture.png")
+            page.get_by_text("1 issue").click()
+            page.get_by_text("No picture").first.wait_for(timeout=10_000)
+            assert page.get_by_text("No issues").count() == 0
+        finally:
+            page.context.close()
+    finally:
+        ha.call("fake_camera.set", entity_id="camera.fake_slow", scenario="slow", delay=10)
+
+
 def test_each_camera_without_a_picture_is_named_with_its_reason_for_as_long_as_it_lasts(stack, ha, chrome, cameras):  # noqa: F811
     """One camera that fails every time, one that is slow, one offline: the tile's link goes empty after two failures,
     and the reason stays. When the camera gives a picture again, its reason goes."""
@@ -304,6 +321,20 @@ def test_the_browser_panel_asks_an_address_in_the_home_only_on_a_press(stack, ha
         wait_for(lambda: p.page.locator("lumilang-panel canvas").count(), "the panel's glass", 60)
         spec = {"title": "Plug", "tiles": [{"tile": "lumilang", "node": LINKED, "size": "2x2"}]}
         ha.call("lumilang.show", device_id=p.device_id, spec=spec)
+        loads_on_a_press(p.page, asked, "panel")
+    finally:
+        p.close()
+
+
+def test_the_browser_panel_asks_about_a_picture_that_was_there_before_the_page(stack, ha, chrome):  # noqa: F811
+    p = ChromePanel(stack, ha, chrome)
+    try:
+        wait_for(lambda: p.page.locator("lumilang-panel canvas").count(), "the panel's glass", 60)
+        spec = {"title": "Plug", "tiles": [{"tile": "lumilang", "node": LINKED, "size": "2x2"}]}
+        ha.call("lumilang.show", device_id=p.device_id, spec=spec)
+        p.page.get_by_role("button", name="Load picture").wait_for(timeout=30_000)
+        asked = at_home(p.page)
+        p.page.reload()
         loads_on_a_press(p.page, asked, "panel")
     finally:
         p.close()

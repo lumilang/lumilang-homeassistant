@@ -284,7 +284,7 @@ export class CardView {
     event(ev) {
         if (ev.leaf) {
             if (ev.leaf === "dn/lumilang/theme") return;   // its colours are in the document
-            if (ev.leaf === "dn/lumilang/doc") { this.ended = false; this.gate.of(ev.payload ? JSON.parse(ev.payload).id ?? "" : ""); }
+            if (ev.leaf === "dn/lumilang/doc") { this.ended = false; this.gate.of(ev.payload); }
             this.panel?.receive(ev.leaf.slice(3), ev.payload);
             this.wake();
         } else if (ev.deleted) {

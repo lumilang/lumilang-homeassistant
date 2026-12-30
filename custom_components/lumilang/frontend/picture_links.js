@@ -4,7 +4,8 @@
  * thing on. So Home Assistant's own cameras load by themselves, a link into the home once the person pressed for it,
  * and one to the person's own machine never. What a public name resolves to is not seen here. */
 const CAMERA = /^\/api\/lumilang\/camera\/[\w-]+$/;
-const HOME_NAME = /(^|\.)(local|lan|home|internal|intranet|localdomain|home\.arpa|fritz\.box)$/;
+const HOME_NAME = /(^|\.)(local|lan|home|internal|intranet|intra|private|corp|localdomain|localnet|home\.arpa|fritz\.box|speedport\.ip)$/;
+const DESIGNS = 32;   // as many keep their presses
 export const PRUNE_MS = 4000;   // a link the glass has not asked for this long is not on it (an idle glass asks each second)
 
 /** A camera's or a player's link is Home Assistant's own address for a panel: the page's own address serves it, which
@@ -17,7 +18,8 @@ export const isIcon = (u) => u.pathname.endsWith(".a8") && !u.search && !u.href.
 
 /** "ask", "press" (into the home) or "never" (this machine, link-local, not a host), by the host as the browser reads it. */
 export function reach(u) {
-    const host = u.hostname.toLowerCase().replace(/\.$/, "");
+    const host = u.hostname.toLowerCase().replace(/\.+$/, "");
+    if (u.username || u.password) return "never";   // the browser would not ask it, and it reads as another host than it is
     if (u.origin === location.origin) return "press";
     if (host.startsWith("[")) return /^\[(::1?\]|::ffff:|fe[89ab]|ff)/.test(host) ? "never" : "press";
     const v4 = host.match(/^(\d+)\.(\d+)\.\d+\.\d+$/);
@@ -27,17 +29,20 @@ export function reach(u) {
         return a === 10 || (a === 172 && b >> 4 === 1) || (a === 192 && b === 168) || (a === 100 && b >> 6 === 1) ? "press" : "ask";
     }
     if (!host || host === "localhost" || host.endsWith(".localhost")) return "never";
-    return !host.includes(".") || HOME_NAME.test(host) ? "press" : "ask";
+    return !host.includes(".") || HOME_NAME.test(host) || host === location.hostname.toLowerCase() ? "press" : "ask";
 }
+
+/** A link as the browser reads it: what is asked, not how it was written (a number for an address, say). */
+export const asRead = (link) => { try { return new URL(link).href; } catch { return link; } };
 
 /** The link as the document has it, without the box the renderer asks it at. */
 const written = (url) => url.replace(/[?&](w=\d+&h=\d+&)?fmt=raw$/, "");
 
 /** A design's pictures: `fetch` for the renderer, `held()` the links that wait for a press, which `tell(links)` hears of
- * whenever they change, `load(links)` the press and `leave(links)` the other key. `of(id)`: the design shown; another one starts with nothing pressed. */
+ * whenever they change, `load(links)` the press and `leave(links)` the other key. `of(design)`: the design shown, by what no other one shares; each has presses of its own. */
 export function pictureGate(tell = (_links) => {}) {
-    const pressed = new Set(), left = new Set(), waiting = new Map();   // link -> when the glass last asked for it
-    let design, timer = 0, told = "[]";
+    const designs = new Map(), waiting = new Map();   // design -> what was pressed; link -> when the glass last asked for it
+    let design = "", pressed = new Set(), left = new Set(), timer = 0, told = "[]";
     const held = () => [...waiting.keys()];
     const say = () => {
         const now = JSON.stringify(held());
@@ -58,7 +63,7 @@ export function pictureGate(tell = (_links) => {}) {
             const camera = cameraLink(u);
             if (camera) return fetch(camera, init);
             const how = reach(u);
-            if (how === "never" && u.origin !== location.origin) throw new TypeError("not a link this page asks");
+            if (how === "never") throw new TypeError("not a link this page asks");
             if (how === "ask" || isIcon(u)) return fetch(url, init);
             const link = written(url);
             if (pressed.has(link)) return fetch(url, init);
@@ -76,9 +81,10 @@ export function pictureGate(tell = (_links) => {}) {
         },
         of(id) {
             if (id === design) return;
+            designs.set(design, { pressed, left });
+            if (designs.size > DESIGNS) designs.delete(designs.keys().next().value);
             design = id;
-            pressed.clear();
-            left.clear();
+            ({ pressed, left } = designs.get(id) ?? { pressed: new Set(), left: new Set() });
             waiting.clear();
             say();
         },
@@ -92,7 +98,7 @@ export function heldNote(links, say, gate) {
         b.addEventListener("click", () => press(links));
         return b;
     };
-    const box = Object.assign(document.createElement("span"), { className: "held", textContent: say("note_picture_held", { address: links.join(", ") }) });
+    const box = Object.assign(document.createElement("span"), { className: "held", textContent: say("note_picture_held", { address: links.map(asRead).join(", ") }) });
     box.append(" ", key("picture_load", gate.load), " ", key("picture_leave", gate.leave));
     return box;
 }

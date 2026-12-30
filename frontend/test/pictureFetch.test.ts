@@ -21,7 +21,7 @@ describe("the pictures the renderer's page fetches (HA-170)", () => {
   // The parsed host decides, so an address written as a number, in capitals or behind "#" is the address it is.
   const HOME = ["http://10.0.0.9/a", "http://172.16.0.1/a", "http://172.31.255.1/a", "http://192.168.1.5/relay/0?turn=on", "http://192.168.1.5/on#", "http://192.168.1.5/on#x.a8",
     "http://192.168.1.5/x.a8", "http://3232235781/a", "http://0xc0a80105/a", "http://192.168.261/a", "http://100.64.0.1/a", "http://plug.local/on", "http://PLUG.LOCAL./on",
-    "http://plug/on", "http://plug.lan/on", "http://plug.home.arpa/on", "http://plug.fritz.box/on", "http://[fd00::5]/a", "http://[2001:db8::5]/a", "http://pictures.example@192.168.1.5/a"];
+    "http://plug/on", "http://plug.lan/on", "http://plug.home.arpa/on", "http://plug.fritz.box/on", "http://[fd00::5]/a", "http://[2001:db8::5]/a", "http://plug.local../on", "http://plug../on", "http://speedport.ip/on", "http://nas.corp/on", "http://nas.intra/on"];
   it.each(HOME)("asks %s only once the person pressed for it, and answers that there is nothing new until then", async (src) => {
     const asked = net(), told: string[][] = [], gate = pictureGate((l: string[]) => told.push(l));
     const url = `${src}${src.includes("?") ? "&w=10&h=5&fmt=raw" : BOX}`;
@@ -43,6 +43,14 @@ describe("the pictures the renderer's page fetches (HA-170)", () => {
     expect(asked).toEqual([]);
   });
 
+  it("holds what else the host of Home Assistant serves, when it is opened by a public name", async () => {
+    vi.stubGlobal("location", { origin: "https://ha.example", hostname: "ha.example", href: "https://ha.example/lumilang" });
+    const asked = net(), gate = pictureGate();
+    expect((await gate.fetch(`http://ha.example:8080/on${BOX}`)).status).toBe(304);
+    await gate.fetch(`https://other.example/a.png${BOX}`);
+    expect(asked).toEqual([`https://other.example/a.png${BOX}`]);
+  });
+
   it("asks what was pressed for and nothing else, for this design only", async () => {
     const asked = net(), gate = pictureGate();
     gate.of("a");
@@ -58,6 +66,9 @@ describe("the pictures the renderer's page fetches (HA-170)", () => {
     gate.of("b");
     expect((await gate.fetch(`http://192.168.1.5/a.png${BOX}`)).status).toBe(304);
     expect(asked).toHaveLength(2);
+    gate.of("a"); // back on it, as a page turn sends the next page's document and then this one again
+    await gate.fetch(`http://192.168.1.5/a.png${BOX}`);
+    expect(asked).toHaveLength(3);
   });
 
   it("leaves a picture out when told to, and no longer asks about it", async () => {
@@ -86,7 +97,7 @@ describe("the pictures the renderer's page fetches (HA-170)", () => {
 
   it("asks no link of the person's own machine or a link-local address, whatever is pressed", async () => {
     const asked = net(), gate = pictureGate();
-    for (const src of ["http://localhost:9/a.png", "http://x.localhost/a", "http://127.0.0.1:9/a", "http://2130706433/a", "http://0.0.0.0/a", "http://169.254.169.254/latest", "http://[::1]:9/a", "http://[::ffff:7f00:1]/a", "http://[::ffff:192.168.1.5]/a", "http://[fe80::1]/a"]) {
+    for (const src of ["http://localhost:9/a.png", "http://x.localhost/a", "http://127.0.0.1:9/a", "http://2130706433/a", "http://0.0.0.0/a", "http://169.254.169.254/latest", "http://[::1]:9/a", "http://[::ffff:7f00:1]/a", "http://[::ffff:192.168.1.5]/a", "http://[fe80::1]/a", "http://localhost../a", "http://pictures.example@192.168.1.5/a"]) {
       gate.load([src]);
       await expect(gate.fetch(`${src}${BOX}`), src).rejects.toThrow(TypeError);
     }

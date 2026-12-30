@@ -481,7 +481,7 @@
   "finding.binding_missing_action": "{name} runs {service}, which Home Assistant does not have. Replace it.",
   "finding.binding_unavailable": "{name} is unavailable in Home Assistant right now. The panel shows it as not connected.",
   "finding.camera_limit": "A panel loads four pictures at a time, so {name} may show none. Put at most four cameras on a page.",
-  "picture.held": "This design asks for a picture from an address in your home: {address}",
+  "picture.held": "This design wants to load a picture from an address in your home, again and again while it is shown: {address}",
   "picture.load": "Load picture",
   "picture.leave": "Leave out",
   "picture.none": "No picture: {names}",
