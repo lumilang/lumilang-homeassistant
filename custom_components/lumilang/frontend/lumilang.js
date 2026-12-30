@@ -126,7 +126,12 @@ function heard(session, leaf, text) {
     let v = null;
     try { v = text ? JSON.parse(text) : null; } catch { return; }
     const screen = session.screen ??= { doc: null, page: 0 };
-    if (leaf === "lumilang/doc") { screen.doc = v; session.gate?.of(v?.id ?? ""); session.homeIcons = links?.homeIcons(v); session.hold?.pictures?.(); }
+    if (leaf === "lumilang/doc") {
+        screen.doc = v;
+        session.gate?.of(text);   // not its id: another document can have the same
+        session.homeIcons = links?.homeIcons(v);
+        session.hold?.pictures?.();
+    }
     else if (typeof v?.page === "number") screen.page = v.page;
 }
 
@@ -839,7 +844,7 @@ class Screen extends HTMLElement {
         this._canvas.hidden = false;
         this._say.textContent = "";
         this._fit();
-        if (this.mirrorOf) this._showStatus(this._gen);
+        this._showStatus(this._gen);   // what was to be said while there was no glass yet
     }
 
     /* `still`: the frame a parked panel last drew, shown until it draws something new. */
