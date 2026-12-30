@@ -953,7 +953,7 @@ describe("the editor", () => {
     fireEvent.click(tiles()[1]);
     const first = shown();
     turnGlass(1);
-    await waitFor(() => expect(shown()[0]).not.toBe(first[0]));
+    await waitFor(() => expect(shown().length > 0 && shown()[0] !== first[0]).toBe(true)); // the next screen is drawn: its tiles, not the last one's
     const top = shown()[0];
     fireEvent.click(screen.getByRole("button", { name: /Remove tile/ }));
     // The item that was top-left is still on the screen shown, though it moved up a screen.

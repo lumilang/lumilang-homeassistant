@@ -11,11 +11,17 @@ from __future__ import annotations
 from collections.abc import Iterator
 import json
 import os
+from pathlib import Path
+import re
+import shutil
+import sys
+import tempfile
 import threading
 import time
 from typing import Any
+import zipfile
 
-from playwright.sync_api import Browser, Locator, Page, sync_playwright
+from playwright.sync_api import Browser, BrowserContext, Locator, Page, sync_playwright
 import pytest
 import websocket
 
@@ -74,6 +80,48 @@ def chrome() -> Iterator[Browser]:
             browser.close()
 
 
+def scrub(path: Path, secret: str) -> None:
+    """The trace at `path` with the test login's token written out of every file in it (its requests carry it)."""
+    if not secret:
+        raise ValueError("no token to scrub")
+    with zipfile.ZipFile(path) as zin:
+        parts = [(i, zin.read(i)) for i in zin.infolist()]
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as out:
+        for info, data in parts:
+            out.writestr(info, data.replace(secret.encode(), b"[token]"))
+
+
+def keep_when_failing(context: BrowserContext, page: Page, secret: str) -> None:
+    """A failing test leaves a trace, a screenshot and (see `open_page`) the console in $E2E_ARTIFACTS, which CI uploads
+    when a job fails; with no such folder, nothing is recorded. A test has failed when its context is closed with an
+    exception in flight, as the tests' `finally` does it."""
+    if not (out := os.environ.get("E2E_ARTIFACTS")):
+        return
+    name = re.sub(r"[^A-Za-z0-9_.-]+", "_", os.environ.get("PYTEST_CURRENT_TEST", "test").split(" ")[0])[-120:]
+    context.tracing.start(screenshots=True, snapshots=True)
+    close = context.close
+
+    def closing(**kw: Any) -> None:
+        try:
+            if sys.exc_info()[0] is None:
+                context.tracing.stop()
+            else:
+                Path(out).mkdir(parents=True, exist_ok=True)
+                page.screenshot(path=str(Path(out) / f"failed-{name}.png"))
+                kept = Path(out) / f"failed-{name}.zip"
+                with tempfile.TemporaryDirectory() as tmp:  # outside the uploaded folder until it is scrubbed
+                    made = Path(tmp) / kept.name
+                    context.tracing.stop(path=str(made))
+                    scrub(made, secret)
+                    shutil.move(str(made), kept)
+        except Exception as err:  # a trace that cannot be kept must not change what the test says
+            print(f"no trace kept: {err}")
+            (Path(out) / f"failed-{name}.zip").unlink(missing_ok=True)
+        close(**kw)
+
+    context.close = closing  # type: ignore[method-assign]
+
+
 def open_page(chrome: Browser, stack, path: str, language: str | None = None) -> Page:
     """`path` in a fresh tab, logged in with the stack's token as the frontend stores a login, in `language`."""
     tokens = {
@@ -90,6 +138,7 @@ def open_page(chrome: Browser, stack, path: str, language: str | None = None) ->
     if language:  # the frontend's own choice under Profile → Language
         context.add_init_script(f"localStorage.setItem('selectedLanguage', {json.dumps(json.dumps(language))})")
     page = context.new_page()
+    keep_when_failing(context, page, stack.token)
     log: list[str] = []
     page.on("console", lambda m: log.append(f"{m.type}: {m.text}"))
     page.on("pageerror", lambda e: log.append(f"pageerror: {e}"))
