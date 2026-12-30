@@ -3,6 +3,8 @@
  * and key events stop here. */
 // @req HA-213
 import { useEffect, useRef } from "preact/hooks";
+import type { Tile } from "../api/types";
+import { isDrawing } from "../model/drawing";
 
 export interface InlineNameProps {
   /** Where it sits over the glass (CSS px, the glass's own box). */
@@ -18,6 +20,9 @@ export interface InlineNameProps {
 
 /** What the tile is, to know it again when its place may have changed: the entity (or the widget's kind). */
 export const offerKey = (t: { entity?: string; tile?: string }): string => t.entity ?? (t.tile ? `tile:${t.tile}` : "");
+
+/** A tile whose glass shows no name of its own (a clock is its time, a drawing its document): there is none to change there. */
+export const nameless = (t: Tile): boolean => isDrawing(t) || t.tile === "clock";
 
 export function InlineName(p: InlineNameProps) {
   const field = useRef<HTMLInputElement>(null);

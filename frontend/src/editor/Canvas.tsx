@@ -10,7 +10,7 @@ import { consumeClickSuppression } from "./drag";
 import { Glass, fitScale } from "./Glass";
 import { isPaper, keepPaperLook, paperLook, wholePixels } from "./paper";
 import { HitTile } from "./HitTile";
-import { InlineName, offerKey } from "./InlineName";
+import { InlineName, nameless, offerKey } from "./InlineName";
 import { friendlyName } from "../hass";
 import { cellKey, LEVELS, NO_DRAG, type MarkColours, type MarkSpec } from "./marks";
 import { EdgeStroke, PagePan } from "./gesture";
@@ -366,7 +366,13 @@ export function Canvas(p: CanvasProps) {
   const [editing, setEditing] = useState<{ tile: number } | { page: true } | null>(null);
   useEffect(() => setEditing(null), [p.page, p.mode, p.blank]);
   const backToTile = (i: number) => setTimeout(() => (glass.current?.querySelector(`.tile[data-index="${i}"]`) as HTMLElement | null)?.focus(), 0);
-  const generatedOf = (i: number): string => { const x = flat[i]; return x ? (x.entity ? friendlyName(hass, x.entity) : isDrawing(x) ? t("drawing.name") : x.tile ?? "") : ""; };
+  const generatedOf = (i: number): string => {
+    const x = flat[i];
+    if (!x) return "";
+    if (x.entity) return friendlyName(hass, x.entity);
+    if (!x.name) return shownName(i); // what the compile names it: the page it opens, a widget's kind
+    return (x.tile === "page" && p.design.pages[(x.page ?? 0) - 1]?.title) || "";
+  };
   /** The text the glass shows as a tile's name (the compile's: the typed one, or the entity's own where the whole is cut). */
   const shownName = (i: number): string => {
     let found: string | undefined;
@@ -377,7 +383,7 @@ export function Canvas(p: CanvasProps) {
       Object.values(n).forEach(walk);
     };
     walk(p.drawn?.screen.document);
-    return found ?? flat[i]?.name ?? generatedOf(i);
+    return found ?? flat[i]?.name ?? (flat[i]?.entity ? friendlyName(hass, flat[i].entity!) : "");
   };
   const shownTitle = (): string => { const at = p.drawn?.laid.page; const ts = (p.drawn?.screen as { titles?: (string | null)[] } | undefined)?.titles; return p.pageTitle || (at != null ? ts?.[at] : null) || ""; };
   useEffect(() => { if (p.renameNow && p.mode === "edit") setEditing({ tile: p.renameNow.index }); }, [p.renameNow?.n]);
@@ -429,10 +435,10 @@ export function Canvas(p: CanvasProps) {
                 p.onSelect(lt.index);
               }}
               onKeyDown={(e) => {
-                if (e.key === "F2" && p.onName && !isDrawing(tile)) { e.preventDefault(); e.stopPropagation(); if (p.selected !== lt.index) p.onSelect(lt.index); setEditing({ tile: lt.index }); return; }
+                if (e.key === "F2" && p.onName && !nameless(tile)) { e.preventDefault(); e.stopPropagation(); if (p.selected !== lt.index) p.onSelect(lt.index); setEditing({ tile: lt.index }); return; }
                 p.onTileKey(lt.index, e);
               }}
-              onRename={p.onName && !isDrawing(tile) ? () => setEditing({ tile: lt.index }) : undefined}
+              onRename={p.onName && !nameless(tile) ? () => setEditing({ tile: lt.index }) : undefined}
               renameLabel={t("editor.rename_tile", { name })}
               offered={p.offered === lt.index ? t("editor.rename_offer") : undefined}
               onHandleDown={(e) => { e.stopPropagation(); p.onHandleDown(lt.index, e, s); }}
@@ -445,7 +451,7 @@ export function Canvas(p: CanvasProps) {
         {p.mode === "edit" && p.selected != null && !editing && (() => {
           // The selected tile's name is marked as one that can be changed: a dotted line under it, a click edits there.
           const nb = shown?.names.get(p.selected), tile = flat[p.selected];
-          if (!nb || !tile || isDrawing(tile) || !p.onName || !placed.some(({ lt }) => lt.index === p.selected)) return null;
+          if (!nb || !tile || nameless(tile) || !p.onName || !placed.some(({ lt }) => lt.index === p.selected)) return null;
           const text = shownName(p.selected), lineMm = (17 * 25.4) / p.board.dpi, lines = Math.max(1, Math.round(nb.h / lineMm));
           const est = textMm(text.length, nb.h / lines * 1.2, lines), w = Math.min(nb.w, Math.max(est, 4));
           // The line is drawn only where the estimate of the text's width is sure to lie inside the drawn label: a wrapped, long or
