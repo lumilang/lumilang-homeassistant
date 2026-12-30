@@ -1,12 +1,14 @@
 """One camera per scenario. A `scene` camera serves that PNG; any other frame is one solid colour whose
 RGB565 value is BASE + the frame number, so a test reads the frame a panel got off its first pixel.
-A frame's bytes never change."""
+Every snapshot's bytes are new, as a live camera's noise makes them, while its pixels stay; a `frozen` camera gives the
+same bytes each time."""
 
 from __future__ import annotations
 
 import asyncio
 from functools import lru_cache
 import io
+import itertools
 from pathlib import Path
 from time import monotonic
 from typing import Any
@@ -21,6 +23,7 @@ from . import PARAMS
 SCENES = Path(__file__).parent / "scenes"
 BASE = 0x8410  # mid grey
 FRAMES = 0x10000 - BASE  # a counter wraps here, so BASE + frame stays one RGB565 value
+NOISE = itertools.count()  # bytes after a PNG's end, which no decoder reads
 
 
 def colour(frame: int) -> tuple[int, int, int]:
@@ -74,7 +77,8 @@ class FakeCamera(Camera):
     async def async_camera_image(self, width: int | None = None, height: int | None = None) -> bytes | None:
         self.requests += 1
         try:
-            return await self._image(self.conf)
+            data = await self._image(self.conf)
+            return data if self.conf["scenario"] == "frozen" else data + next(NOISE).to_bytes(4)
         finally:
             self.async_write_ha_state()  # once the snapshot is done: `requests` counts finished ones
 

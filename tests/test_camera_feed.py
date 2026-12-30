@@ -13,7 +13,7 @@ import logging
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.util import dt as dt_util
 from PIL import Image, JpegImagePlugin
 import pytest
@@ -39,6 +39,16 @@ class Clock:
 
     def __call__(self) -> float:
         return self.now
+
+
+def live() -> AsyncMock:
+    """A camera that works: no two snapshots are the same."""
+    shades = iter(range(100_000))
+
+    async def take(*_args) -> bytes:
+        return png((255, next(shades) % 256, 0))
+
+    return AsyncMock(side_effect=take)
 
 
 @pytest.fixture
@@ -87,7 +97,7 @@ def taking(clock: Clock, colour=(255, 0, 0)):
 
 
 def token_path(url: str) -> str:
-    return url[url.index(PATH) :]
+    return url[url.index(PATH) :].split("?")[0]  # a test asks its own size and format
 
 
 def test_rgb565_is_one_lvgl_image_in_the_box():
@@ -183,7 +193,7 @@ async def test_a_binding_pace_slows_the_picture(hass, mqtt_mock, panel_entry, ha
     etag = (await client.get(token_path(url))).headers["ETag"]
     clock.now += 10
     again = await client.get(token_path(url), headers={"If-None-Match": etag})
-    assert again.status == HTTPStatus.NOT_MODIFIED and again.headers["Retry-After"] == "20"
+    assert again.status == HTTPStatus.NOT_MODIFIED and again.headers["Retry-After"] == "15"  # half a stand
     assert snapshot.await_count == 1
 
 
@@ -200,6 +210,7 @@ async def test_expired_revoked_and_unknown_links(hass, mqtt_mock, panel_entry, h
     assert (await client.get(token_path(url))).status == HTTPStatus.OK  # the old link lives out its time
 
     clock.now += camera_feed.LINK_SECONDS - camera_feed.ROTATE_SECONDS
+    snapshot.return_value = png((0, 0, 255))  # a camera's picture moves on
     assert (await client.get(token_path(url))).status == HTTPStatus.GONE
     assert (await client.get(token_path(rotated))).status == HTTPStatus.OK
     assert hass.data[DOMAIN]["camera"].slots[("camera.door", (240, 135), "contain")].pace == 0.0
@@ -242,7 +253,7 @@ async def test_no_snapshot_is_503_and_diagnostics_hide_it(hass, mqtt_mock, panel
 
     diag = await async_get_config_entry_diagnostics(hass, panel_entry)
     assert diag["panel"]["state"]["cam"] == "**REDACTED**" and diag["camera"]["links"] == 1
-    assert url.rsplit("/", 1)[1] not in json.dumps(diag, default=str)
+    assert url.split("?")[0].rsplit("/", 1)[1] not in json.dumps(diag, default=str)
 
 
 async def test_config_flow_line_recommends_https(hass):
@@ -457,14 +468,14 @@ async def test_a_failure_after_the_asker_gave_up_is_no_error_in_the_log(hass, cl
 
 
 async def test_a_camera_that_keeps_failing_is_told_to_its_tile_then_asked_again(hass, clock):  # @req HA-170
-    """Two fetches failed in a row: the tile's key says there is no link; 30 s later it has one again."""
+    """Two fetches failed in a row: the tile's key says there is no link; it has one again once a picture came."""
     await urls(hass)
     said: list[dict] = []
     failing = AsyncMock(side_effect=camera_feed.Refused("not an image"))
     with patch.object(camera_feed, "_snapshot", failing):
         link, stop = camera_feed.async_bind(hass, "t0.pic", "camera.door", (64, 36), "cover", 0.0, said.append, True)
         feed = camera_feed.async_feed(hass)
-        client_answer = lambda: feed.answer(link[link.index("/api") :].rsplit("/", 1)[1], {}, set())  # noqa: E731
+        client_answer = lambda: feed.answer(link[link.index("/api") :].split("?")[0].rsplit("/", 1)[1], {}, set())  # noqa: E731
         assert (await client_answer()).status == HTTPStatus.SERVICE_UNAVAILABLE
         assert said == []  # once is a hiccup
         clock.now += 2.0
@@ -472,9 +483,16 @@ async def test_a_camera_that_keeps_failing_is_told_to_its_tile_then_asked_again(
         assert said == [{"t0.pic": ""}]
         assert (await client_answer()).status == HTTPStatus.SERVICE_UNAVAILABLE
         assert said == [{"t0.pic": ""}]  # said once
+        clock.now += camera_feed.FAULT_SECONDS + 1
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=camera_feed.FAULT_SECONDS + 1))
-        await hass.async_block_till_done()
-        assert said[-1]["t0.pic"].startswith("http://ha.local:8123" + PATH + "/") and len(said) == 2
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert said == [{"t0.pic": ""}]  # still failing: no link, so the panel shows nothing old
+        failing.side_effect = None
+        failing.return_value = png()
+        clock.now += camera_feed.FAILED_MAX_SECONDS
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2 * camera_feed.FAULT_SECONDS + 3))
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert said[-1]["t0.pic"].startswith("http://ha.local:8123" + PATH + "/") and said[-1]["t0.pic_since"] == ""
         stop()
 
 
@@ -483,7 +501,8 @@ async def test_a_camera_that_keeps_failing_is_told_to_its_tile_then_asked_again(
 )
 async def test_an_outage_is_two_lines_in_the_log(hass, clock, caplog, fault):  # @req HA-170
     """Many good pictures, a long outage and many good ones again, at two sizes: a line as it starts, one as it ends."""
-    source = AsyncMock(return_value=png())
+    source = live()
+    good = source.side_effect
     feed = camera_feed.CameraFeed(hass)
 
     def lines() -> list[str]:
@@ -503,7 +522,7 @@ async def test_an_outage_is_two_lines_in_the_log(hass, clock, caplog, fault):  #
         source.side_effect = fault
         await ask(20)
         assert len(lines()) == 1 and "sends no picture" in lines()[0]
-        source.side_effect = None
+        source.side_effect = good
         await ask(20)
     assert len(lines()) == 2 and lines()[1] == "Camera camera.door sends pictures again"
 
@@ -545,7 +564,7 @@ async def test_a_camera_that_is_gone_shows_no_old_picture_at_the_next_try(hass, 
         clock.now += camera_feed.FAULT_SECONDS
         later = feed.link("camera.door", (64, 36), "cover")
         assert (await feed.answer(later, {}, set())).status == HTTPStatus.SERVICE_UNAVAILABLE
-        source.side_effect = None
+        source.side_effect, source.return_value = None, png((0, 255, 0))
         clock.now += camera_feed.FAILED_MAX_SECONDS
         assert (await feed.answer(later, {}, set())).status == HTTPStatus.OK
 
@@ -556,9 +575,84 @@ async def test_a_camera_that_answers_is_never_told_to_its_tile(hass, clock, snap
     link, stop = camera_feed.async_bind(hass, "t0.pic", "camera.door", (64, 36), "cover", 0.0, said.append, True)
     feed = camera_feed.async_feed(hass)
     for _ in range(4):
-        assert (await feed.answer(link.rsplit("/", 1)[1], {}, set())).status == HTTPStatus.OK
+        assert (await feed.answer(link.split("?")[0].rsplit("/", 1)[1], {}, set())).status == HTTPStatus.OK
         clock.now += 2.0
     assert said == []
+    stop()
+
+
+@pytest.mark.parametrize("pace", [0.0, 5.0])
+async def test_a_source_that_keeps_giving_the_same_picture_is_gone(hass, clock, pace):  # @req HA-170
+    """What Home Assistant's generic camera does when the camera is off the network: its last picture, for good."""
+    await urls(hass)
+    said: list[dict] = []
+    source = AsyncMock(return_value=png())
+    with patch.object(camera_feed, "_snapshot", source):
+        link, stop = camera_feed.async_bind(hass, "t0.pic", "camera.door", (64, 36), "cover", pace, said.append, True)
+        feed = camera_feed.async_feed(hass)
+        token = link.split("?")[0].rsplit("/", 1)[1]
+        for _ in range(int(camera_feed.STALE_SECONDS // 5)):
+            assert (await feed.answer(token, {}, set())).status == HTTPStatus.OK
+            await hass.async_block_till_done(wait_background_tasks=True)
+            clock.now += 5.0
+        assert said == []
+        for _ in range(2):
+            await feed.answer(token, {}, set())
+            await hass.async_block_till_done(wait_background_tasks=True)
+            clock.now += 5.0
+        assert said[0] == {"t0.pic": ""} and "No new picture since " in said[1]["t0.pic_since"]
+        assert (await feed.answer(token, {}, set())).status == HTTPStatus.SERVICE_UNAVAILABLE
+        source.return_value = png((0, 0, 255))
+        clock.now += camera_feed.FAILED_MAX_SECONDS
+        assert await feed.probe("camera.door", (64, 36), "cover", pace)
+        stop()
+
+
+async def test_a_picture_nobody_asked_for_in_a_while_is_not_served_again(hass, clock):  # @req HA-170
+    """A page was away for an hour and the camera is gone: the link gives no picture of an hour ago."""
+    source = live()
+    feed = camera_feed.CameraFeed(hass)
+    with patch.object(camera_feed, "_snapshot", source):
+        token = feed.link("camera.door", (64, 36), "cover")
+        assert (await feed.answer(token, {}, set())).status == HTTPStatus.OK
+        clock.now += camera_feed.STALE_SECONDS + 1
+        source.side_effect = HomeAssistantError("gone")
+        assert (await feed.answer(token, {}, set())).status == HTTPStatus.SERVICE_UNAVAILABLE
+
+
+async def test_a_slow_camera_is_given_three_of_its_own_paces(hass, clock):  # @req HA-170
+    feed = camera_feed.CameraFeed(hass)
+    colour, answers = [0], []
+    source = AsyncMock(side_effect=lambda *_: png((colour[0], 0, 0)))
+    with patch.object(camera_feed, "_snapshot", source):
+        for second in range(0, 400, 5):  # a new picture every 50 s
+            colour[0] = second // 50
+            answers.append((await feed.answer(feed.link("camera.door", (64, 36), "cover"), {}, set())).status)
+            await hass.async_block_till_done(wait_background_tasks=True)
+            clock.now += 5.0
+    assert set(answers[-30:]) == {HTTPStatus.OK}  # learnt from its first two new pictures on
+
+
+@pytest.mark.parametrize("entity", ["media_player.tv", "camera.map"])
+async def test_a_picture_meant_to_be_still_stays(hass, clock, entity):  # @req HA-170
+    if entity == "camera.map":
+        er.async_get(hass).async_get_or_create("camera", "local_file", "map", suggested_object_id="map")
+    feed = camera_feed.CameraFeed(hass)
+    with patch.object(camera_feed, "_snapshot", AsyncMock(return_value=png())):
+        for _ in range(5):
+            assert (await feed.answer(feed.link(entity, (64, 36), "cover"), {}, set())).status == HTTPStatus.OK
+            await hass.async_block_till_done(wait_background_tasks=True)
+            clock.now += 3600.0
+
+
+async def test_a_stopping_home_assistant_takes_the_picture_away(hass, clock):  # @req HA-170
+    await urls(hass)
+    said: list[dict] = []
+    with patch.object(camera_feed, "_snapshot", live()):
+        link, stop = camera_feed.async_bind(hass, "t0.pic", "camera.door", (64, 36), "cover", 0.0, said.append, True)
+        await camera_feed.async_feed(hass).answer(link.split("?")[0].rsplit("/", 1)[1], {}, set())
+        await hass.async_stop()
+    assert said[-1]["t0.pic"] == "" and said[-1]["t0.pic_since"].startswith("No new picture since ")
     stop()
 
 
@@ -587,3 +681,61 @@ def test_cover_takes_every_source_into_every_box():  # @req PLG-98
 @pytest.mark.parametrize("source", [(1920, 1080), (3840, 2160)])
 def test_a_full_hd_camera_fills_the_box_of_a_square_panel(source):
     assert camera_feed._picture(png(size=source), (336, 189), "cover").size == (336, 189)
+
+
+async def test_a_source_that_answers_slowly_and_fails_gets_no_longer_limit(hass, clock):  # @req HA-170
+    """A camera off the network often fails by timing out: the wait for that is not its own pace."""
+    source = live()
+    feed = camera_feed.CameraFeed(hass)
+
+    async def hang(*_args) -> bytes:
+        clock.now += camera_feed.FETCH_SECONDS
+        raise TimeoutError
+
+    with patch.object(camera_feed, "_snapshot", source):
+        token = feed.link("camera.door", (64, 36), "cover")
+        assert (await feed.answer(token, {}, set())).status == HTTPStatus.OK
+        source.side_effect = hang
+        clock.now += camera_feed.STALE_SECONDS - camera_feed.FETCH_SECONDS
+        for _ in range(2):  # the first answer may still hand out the frame it has
+            await feed.answer(token, {}, set())
+            await hass.async_block_till_done(wait_background_tasks=True)
+        assert (await feed.answer(token, {}, set())).status == HTTPStatus.SERVICE_UNAVAILABLE
+
+
+async def test_a_camera_that_fails_after_a_pause_is_told_at_once(hass, clock):  # @req HA-170
+    """A browser keeps the frame it drew until the link goes: one failed fetch for a page come back to is enough."""
+    source, said = live(), []
+    feed = camera_feed.CameraFeed(hass)
+    with patch.object(camera_feed, "_snapshot", source):
+        token = feed.link("camera.door", (64, 36), "cover", on_fault=lambda: said.append(True))
+        assert (await feed.answer(token, {}, set())).status == HTTPStatus.OK
+        clock.now += camera_feed.STALE_SECONDS + 1
+        source.side_effect = HomeAssistantError("gone")
+        assert (await feed.answer(token, {}, set())).status == HTTPStatus.SERVICE_UNAVAILABLE
+        assert said
+
+
+async def test_a_long_pace_still_asks_before_the_picture_is_too_old(hass, clock):  # @req HA-170
+    """A binding's `pace` only slows a camera so far: else its frame would outlive the limit on a screen."""
+    source = live()
+    feed = camera_feed.CameraFeed(hass)
+    with patch.object(camera_feed, "_snapshot", source):
+        sizes: set = set()
+        token = feed.link("camera.door", (64, 36), "cover", 3600.0, sizes)
+        first = await feed.answer(token, {}, set())
+        for _ in range(int(camera_feed.STALE_MOST // camera_feed.ROTATE_SECONDS)):  # the link rotates
+            clock.now += camera_feed.ROTATE_SECONDS
+            token = feed.link("camera.door", (64, 36), "cover", 3600.0, sizes)
+        again = await feed.answer(token, {}, {first.headers["ETag"]})
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert again.status in (HTTPStatus.OK, HTTPStatus.NOT_MODIFIED) and source.await_count == 2
+        assert int(again.headers.get("Retry-After", 0)) <= camera_feed.STAND_SECONDS / 2
+
+
+async def test_only_a_live_picture_says_how_long_it_may_stand(hass):  # @req HA-170
+    await urls(hass)
+    for entity, stands in (("camera.door", True), ("media_player.tv", False)):
+        link, stop = camera_feed.async_bind(hass, "t0.pic", entity, (64, 36), "cover", 0.0, lambda _: None)
+        assert link.endswith(f"?stand={camera_feed.STAND_SECONDS}") is stands
+        stop()
