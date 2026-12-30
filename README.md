@@ -28,7 +28,33 @@ Your Home Assistant devices on the wall. No format or language to learn, nothing
 <p align="center"><a href="#install">Install</a> · <a href="https://lumilang.ai/home-assistant/">Try a panel in your browser</a> · <a href="https://lumilang.ai/docs/">Docs</a> · <a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/local-setup.de.md">Deutsch</a></p>
 
 <p align="center">Tap the panel, and Home Assistant follows. Change something there, and the panel follows.<br>
-No LumiLang account, no cloud service, no MQTT broker. An AI, if you use one, runs at the provider you choose.</p>
+The panels need no LumiLang account, no cloud service and no MQTT broker.</p>
+
+<p align="center">
+  <a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md">
+    <picture>
+      <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/ai-phone-night-1.webp">
+      <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/ai-phone-day-1.webp">
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/ai-night-1.webp">
+      <img src="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/ai-day-1.webp" width="838" alt="Ask for a new screen. The request: 'Design a new screen for my bedroom panel for the morning: the time large, today's weather, the two bedroom lights, the blind and the room temperature. Calm colours.' Beside it the screen Claude drew from that: a large clock, partly cloudy and 8 degrees, the bedroom light at 60 % and the bedside lamp at 25 % with sliders, and the blind 40 % open with Close, Stop and Open.">
+    </picture>
+  </a>
+</p>
+
+<table>
+  <tr>
+    <th width="33%">Home Assistant</th>
+    <th width="33%">Claude</th>
+    <th width="33%">ChatGPT, others</th>
+  </tr>
+  <tr>
+    <td valign="top"><b>Ask AI</b> in the editor, with your provider's API key.<br><a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md">Set up</a> · <a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.de.md">DE</a></td>
+    <td valign="top">Add LumiLang as a connector and chat. No API key.<br><a href="https://lumilang.ai/home-assistant/ai/">Set up</a> · <a href="https://lumilang.ai/de/home-assistant/ai/">DE</a></td>
+    <td valign="top">Same address, any MCP assistant. ChatGPT: developer mode, not tried by us.<br><a href="https://lumilang.ai/home-assistant/ai/">Set up</a></td>
+  </tr>
+</table>
+
+<p align="center"><sub>You keep or drop what the AI made. <i>Ask AI</i> sends your request, the design and the devices you share to your provider. An assistant of your own needs a LumiLang account and reads those devices and your screens through LumiLang's server; it controls nothing.</sub></p>
 
 <p align="center">
   <a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/designs.md"><picture>
@@ -66,10 +92,6 @@ A panel is a board with a screen and a microcontroller like the ESP32, usually w
 panels only show. Automations can change what a panel shows or bring the doorbell's camera to it. Dashboard cards need no
 panel.
 
-The AI is one you set up in Home Assistant, usually with your provider's key ([how](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md)).
-What it makes is a draft: you keep it or undo it. Only when you ask it, your sentence, the design's name, the panel's size and the devices
-you share with it, with their rooms and states, go to that provider. When you ask for a change, the design goes along.
-
 **This is an early preview.** Installing it and adding a panel is tested on every change with a simulated panel; it has
 hardly been tried on real boards yet. The photo shows one of them, a 7.5 inch e-paper panel with a weather screen. The
 store of ready-made designs is not open yet. If you want something finished, wait for a later release.
@@ -79,9 +101,9 @@ store of ready-made designs is not open yet. If you want something finished, wai
 - Home Assistant 2026.2 or newer, on your home network. No MQTT broker and no add-on: LumiLang brings its own.
 - For a real panel: a supported board, a USB data cable, and a computer with Chrome or Edge.
   [lumilang.ai/install](https://lumilang.ai/install/) lists the boards. To look around first, a browser tab can be the panel.
-- Only for designing with AI: an AI set up in Home Assistant, usually with your provider's key. The provider charges for
-  its use. Everything else works without it.
-- No LumiLang account and no cloud service: the panels and Home Assistant work together in your home.
+- Only for designing with AI: an AI set up in Home Assistant, usually with your provider's key (the provider charges for
+  its use), or your own assistant over MCP, with a LumiLang account. Everything else works without either.
+- No LumiLang account and no cloud service for the panels: they and Home Assistant work together in your home.
 
 ## Install
 
