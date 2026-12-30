@@ -11,7 +11,10 @@ from collections.abc import Collection
 import re
 from typing import Any
 
+from homeassistant.core import HomeAssistant
+
 from .assistant_document import Sources
+from .write_out import async_readable
 
 _ADDRESS = re.compile(r"^\s*//|https?:", re.IGNORECASE)
 ASK = "pictures"  # the error code that asks the person, its message the addresses, one a line
@@ -84,3 +87,17 @@ def held(document: dict[str, Any], sidecar: dict[str, Any] | None, allowed: Coll
         out["icons"] = {k: v for k, v in out["icons"].items() if k != "provider"}
         changed = True
     return out if changed else document
+
+
+async def async_held_screen(hass: HomeAssistant, spec: dict[str, Any], screen: dict[str, Any]) -> dict[str, Any]:
+    """A compiled screen of a spec that came from elsewhere, without the sources nobody said yes to: of the document as
+    a panel gets it."""  # @req HA-287
+    if "pictures" not in spec:
+        return screen
+    document = await async_readable(hass, screen["document"])
+    # Every drawn node of the design is read, whichever page is sent.
+    pages = spec.get("pages") or [spec]
+    nodes = [t["node"] for p in pages for t in p.get("tiles") or [] if isinstance(t, dict) and "node" in t]
+    side = {"bindings": screen["bindings"], "state": {**screen["state"], "": nodes}}
+    kept = await hass.async_add_executor_job(held, document, side, spec["pictures"])
+    return screen if kept is document else {**screen, "document": kept}

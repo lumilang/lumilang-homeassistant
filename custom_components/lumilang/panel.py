@@ -1613,7 +1613,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         mode = self.theme_mode(look, style)
         screen = compile_spec(full, self.display, ctx, look, page, colours, design_page, style, mode)
         self._drawn_mode = mode
-        return screen
+        return await picture_sources.async_held_screen(self.hass, spec, screen)
 
     async def _async_restore(
         self, screen: dict[str, Any], previous: Any = None, wait: bool = False, automatic: bool = False

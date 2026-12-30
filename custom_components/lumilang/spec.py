@@ -397,6 +397,8 @@ SPEC_SCHEMA = vol.All(
             vol.Optional("pages"): vol.All([PAGE_SCHEMA], vol.Length(min=1)),
             vol.Optional("area"): cv.string,
             vol.Optional("empty"): cv.string,
+            # Somebody else made these tiles: of the web addresses their pictures name, only these are used. @req HA-287
+            vol.Optional("pictures"): [cv.string],
             vol.Optional("exposed_to"): vol.Any(None, cv.string),
             # The `ha` library it was saved with (display-fleet HA-10): it compiles with that copy until updated.
             vol.Optional("library"): {

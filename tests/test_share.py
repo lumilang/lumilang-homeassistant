@@ -4,18 +4,23 @@ to the item; a link its author took back says so."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 
 from homeassistant.helpers import entity_registry as er
 import pytest
 
-from custom_components.lumilang.designs import DESIGNS
+from custom_components.lumilang import display as displays
+from custom_components.lumilang.designs import DESIGNS, view
+from custom_components.lumilang.picture_sources import async_held_screen
 from custom_components.lumilang.share_photos import MAX_BYTES, PATH
 from custom_components.lumilang.share_source import DESIGN_FILE, actions_of, async_opened, word_for
 from custom_components.lumilang.store import StoreError
+from custom_components.lumilang.websocket import async_compile
 from custom_components.lumilang.works_with import clean, repository_of, shown
 
+from .conftest import published
 from .fake_store import SHARE_TOKEN, SHARED_ITEM, SHARED_VERSION
 
 JPEG = b"\xff\xd8\xff\xe0" + b"x" * 64
@@ -133,17 +138,20 @@ async def test_an_older_service_and_a_missing_thing_say_so(hass, store_env, desi
 async def _share_design(hass, store_env, design):
     """The design as the fake store holds it for whoever has the link."""
     got = (await store_env.ws("assist/ports", source=_source(design)))["result"]
-    fake = store_env.fake
-    fake.add_version(SHARED_VERSION, SHARED_ITEM, got["document"], got["state"], None, seq=1)
-    import hashlib
+    await _add_shared(store_env, got["document"], got["state"], got["design"])
+    return got["design"]
 
-    raw = json.dumps(got["design"]).encode()
+
+async def _add_shared(store_env, document, state, design):
+    """A shared tile design as the fake store holds it."""
+    fake = store_env.fake
+    fake.add_version(SHARED_VERSION, SHARED_ITEM, document, state, None, seq=1)
+    raw = json.dumps(design).encode()
     sha = hashlib.sha256(raw).hexdigest()
     fake.blobs[sha] = raw
     fake.versions[SHARED_VERSION]["files"].append(
         {"path": DESIGN_FILE, "role": "generator", "sha256": sha, "size": len(raw)}
     )
-    return got["design"]
 
 
 async def test_a_shared_tile_design_becomes_a_design_of_this_home(hass, store_env, design, panel_entry):
@@ -650,3 +658,74 @@ async def test_what_is_shared_opens(hass, store_env, design, tap):
     assert got["leaks"] == []
     assert "hall_ceiling" not in json.dumps(got["design"])
     await async_opened(hass, json.dumps(got["design"]).encode())
+
+
+PICTURE = "http://pictures.invalid/x"
+TWO_TILES = [
+    {
+        "tile": "lumilang",
+        "node": {"type": "image", "id": "i", "src": "{t}"},
+        "bindings": {"t": {"camera": "{{camera_1}}"}},
+    },
+    {
+        "tile": "lumilang",
+        "node": {"type": "button", "id": "b", "text": "x", "on": {"tap": {"set": {"t": PICTURE + "?v={s}"}}}},
+        "bindings": {"s": "{{light_1}}"},
+    },
+]
+
+
+def _sources(document):
+    if isinstance(document, dict):
+        own = [document["src"]] if "src" in document else []
+        return own + [s for v in document.values() for s in _sources(v)]
+    return [s for v in document for s in _sources(v)] if isinstance(document, list) else []
+
+
+async def test_a_design_from_a_link_uses_no_web_address(hass, store_env, panel_entry, mqtt_mock):
+    """@req HA-287 @req HA-76"""
+    hass.states.async_set("camera.door", "idle")
+    hass.states.async_set("light.hall_ceiling", "on")
+    slots = [{"key": f"{d}_1", "domain": d} for d in ("camera", "light")]
+    file = {"format": 1, "kind": "ha-tiles", "design": {"pages": [{"tiles": TWO_TILES}]}, "slots": slots}
+    await _add_shared(store_env, {"lumilang": 1, "id": "x", "root": {"type": "box", "id": "r"}}, {}, file)
+    item = (await store_env.ws("store/open_share", url=f"{store_env.base}/d/k/{SHARE_TOKEN}"))["result"]["item"]
+    got = await store_env.ws(
+        "designs/store_install",
+        item=item["id"],
+        version=item["version"],
+        panel_id=next(p.panel_id for p in _panels(hass)),
+        name="Mine",
+        mapping={"camera_1": "camera.door", "light_1": "light.hall_ceiling"},
+    )
+    assert got["result"]["shown"] is True, got
+    await hass.async_block_till_done()
+
+    def sent():
+        return json.loads(published(mqtt_mock, "dn/lumilang/doc")[-1][0])
+
+    assert _sources(sent()) == [""]
+
+    designs = hass.data[DESIGNS]
+    made = designs.get(got["result"]["design_id"])
+    copy = await designs.async_duplicate(made["id"])
+    other = await designs.async_create({"name": "Other", "spec": {"tiles": [{"tile": "clock"}]}})
+    taken = await designs.async_copy_layout(other["id"], made["id"])
+    saved = await store_env.ws("designs/update", design_id=made["id"], design={"pages": view(made, [])["pages"]})
+    assert saved["success"], saved
+    imported = await designs.async_import_yaml("Back", designs.export_yaml(made["id"]), pictures=True)
+    for design in (saved["result"], copy, taken, imported):
+        spec = designs.get(design.get("design", design).get("id"))["spec"]
+        screen = await async_compile(hass, spec, displays.RECOMMENDED)
+        assert _sources(screen["document"]) == [""], design
+
+
+async def test_every_page_is_read(hass):
+    """@req HA-287"""
+    image, button = TWO_TILES
+    spec = {"pictures": [], "pages": [{"tiles": [image]}, {"tiles": [button]}]}
+    document = {"lumilang": 1, "id": "one", "root": image["node"]}
+    screen = {"document": document, "bindings": {"t": {"camera": "camera.door"}}, "state": {}}
+    assert _sources((await async_held_screen(hass, spec, screen))["document"]) == [""]
+    alone = {**spec, "pages": spec["pages"][:1]}
+    assert _sources((await async_held_screen(hass, alone, screen))["document"]) == ["{t}"], "a camera stays"

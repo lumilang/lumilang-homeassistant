@@ -566,6 +566,13 @@
       "type": "string",
       "description": "Shown when there are no tiles"
     },
+    "pictures": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Somebody else made these tiles: the only web addresses their pictures may use"
+    },
     "exposed_to": {
       "type": [
         "string",

@@ -110,7 +110,11 @@ async def _async_design(
     any_panel = panel or next(iter(_loaded(hass)), None)
     glass = any_panel.display if any_panel else displays.BOARDS[displays.RECOMMENDED]
     board = board_ref({"w": glass.w, "h": glass.h, "dpi": glass.dpi, "shape": glass.shape, "touch": glass.touch})
-    data = {"name": name.strip()[:60] or f"Design {got.sha[:6]}", "board": board, "spec": filled(file, mapping)}
+    data = {
+        "name": name.strip()[:60] or f"Design {got.sha[:6]}",
+        "board": board,
+        "spec": {**filled(file, mapping), "pictures": []},
+    }
     try:
         design = await hass.data[DESIGNS].async_create(data)
     except vol.Invalid as err:

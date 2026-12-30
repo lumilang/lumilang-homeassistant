@@ -396,6 +396,7 @@ async def async_compile(
     if named:
         ctx = replace(ctx, outlines={})
     screen = compile_spec(full, display, ctx, None, page, colours, design_page)
+    screen = await picture_sources.async_held_screen(hass, spec, screen)
     return {
         **screen,
         "full": full,
