@@ -60,7 +60,7 @@ for (const c of CASES) {
     await page.locator(S(".glass .tile.hit")).first().waitFor({ timeout: 60000 });
     await settle(page, 1500);
     const glass = page.locator(S(".glass"));
-    const pick = async (i) => { await page.locator(S(`.glass .tile.hit[data-index="${i}"]`)).click(); await settle(page, 300); };
+    const pick = async (i) => { await page.locator(S(`.glass .tile.hit[data-index="${i}"]`)).click({ position: { x: 8, y: 8 } }); await settle(page, 300); };
     const grip = async () => rect(page.locator(S(".glass .tile.hit.sel .handle")));
     /** Holds the grip and moves it by (dx, dy) px in steps; resolves to the pointer's position. */
     const hold = async (dx, dy) => {
