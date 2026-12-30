@@ -631,8 +631,9 @@ async def _async_photos(hass: HomeAssistant, item_id: str, photos: list[dict[str
         photo["row"] = row.get("id")
     if any(p.get("alt") for p in photos):
         try:
-            listed = await async_call(hass, "GET", f"/v1/me/items/{item_id}") or {}
-            rows = (listed.get("item") or listed).get("photos") or [{"id": p["row"]} for p in photos if p.get("row")]
+            # Named together: the store takes the whole list, those the item had already with their own words.
+            listed = await async_call(hass, "GET", f"/v1/me/items/{item_id}/photos") or {}
+            rows = listed.get("photos")
             said = {p["row"]: p["alt"] for p in photos if p.get("row") and p.get("alt")}
             order = [
                 {"id": r["id"], "alt": said.get(r["id"], r.get("alt") or "")}

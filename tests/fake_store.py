@@ -189,8 +189,8 @@ class FakeStore:
             return self._err(404, "store-not-found")
         if m == "GET" and p == "/v1/me/submissions":
             return web.json_response({"submissions": self.submissions})
-        if m == "GET" and len(parts) == 4 and parts[1:3] == ["me", "items"]:
-            return web.json_response({"item": {"id": parts[3], "photos": self.photos.get(parts[3], [])}})
+        if m == "GET" and len(parts) == 5 and parts[1:3] == ["me", "items"] and parts[4] == "photos":
+            return web.json_response({"photos": self.photos.get(parts[3], [])})
         if len(parts) == 4 and parts[3] == "photos":
             held = self.photos.setdefault(parts[2], [])
             if m == "PUT":
