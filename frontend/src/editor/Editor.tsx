@@ -467,7 +467,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const onGlass = missing.filter((f) => f.index == null || here(f.index));
   const unexplained: Finding[] = unnamed(pictureFaults, onGlass.length + [...offline].filter(here).length).map((f) => ({ severity: "warning", code: "camera_no_picture", message: pictureWords(f, t) }));
   const pictureFindings = [...missing, ...unexplained];
-  const pictureNote = [...onGlass, ...unexplained].map((f) => f.message).join(" ");
+  // The note over the glass is short: one camera with its reason, several by name; the list has every reason, and while it is open there is no note.
+  const nameAt = (i: number) => tilesNow[i].name || friendlyName(hass, tilesNow[i].entity ?? "");
+  const pictureNote = [onGlass.length > 1 && onGlass.every((f) => f.index != null) ? t("picture.none", { names: onGlass.map((f) => nameAt(f.index!)).join(", ") }) : onGlass.map((f) => f.message).join(" "),
+    ...new Set(unexplained.map((f) => f.message))].filter(Boolean).join(" ");
   const allFindings = [...(offGlass ? [offGlass] : []), ...checked, ...pictureFindings];
   const warned = allFindings.filter((f) => f.severity !== "info");
   const warnKey = (f: Finding) => {
@@ -1161,7 +1164,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             firstIndex={firstIndex}
             tryPage={tryPage}
             onPictures={setPictureFaults}
-            pictureNote={pictureNote}
+            pictureNote={showFindings ? "" : pictureNote}
             tryDesign={skipped && skipped.removed.length ? skipped.design : undefined}
             skipped={skipped?.removed.length ?? 0}
             onPage={followGlass}

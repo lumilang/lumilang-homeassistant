@@ -19,6 +19,7 @@
     "look.": "How a tile looks in a state; the part after the colon says what changes.",
     "feature.": "A control a tile can show (brightness, colour, …): one or two words.",
     "offer.": "A short tag describing what a device can do.",
+    "picture.none": "Several camera tiles without a picture, in a short note over the glass; {names} are the cameras' names with commas.",
     "picture.fault.": "Why a camera tile shows no picture, in a note over the glass and in the editor's checks list. {reason} is one of picture.reason.*, a clause in brackets.",
     "picture.reason.": "Fills {reason} in picture.fault.source and picture.fault.refused: a clause without a capital or a full stop; \"it\" is the camera, and Home Assistant in no_address.",
     "finding.": "A check's warning about the design, shown in the editor's checks list: what is wrong and why, then what to do.",
@@ -204,6 +205,7 @@
     "ai.waiting_line": "The line under the design while the assistant is asked, in the strip of the add keys, beside Cancel; {s} is the seconds so far. Short: it never makes the strip taller."
   },
   "placeholders": {
+    "names": "names of things in the home, with commas (untranslated)",
     "address": "the MCP server address, a web address (untranslated)",
     "field": "a property name of the screen's format (text, id, alt), untranslated",
     "node": "the element's type in the screen's format (label, button), untranslated",

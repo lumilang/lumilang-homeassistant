@@ -481,6 +481,7 @@
   "finding.binding_missing_action": "{name} runs {service}, which Home Assistant does not have. Replace it.",
   "finding.binding_unavailable": "{name} is unavailable in Home Assistant right now. The panel shows it as not connected.",
   "finding.camera_limit": "A panel loads four pictures at a time, so {name} may show none. Put at most four cameras on a page.",
+  "picture.none": "No picture: {names}",
   "picture.fault.source": "No picture: the camera could not make one ({reason}).",
   "picture.fault.refused": "No picture: Home Assistant refused it ({reason}).",
   "picture.fault.ended": "No picture: its link has ended. It comes back with the next one.",

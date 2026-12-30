@@ -207,18 +207,25 @@ def test_each_camera_without_a_picture_is_named_with_its_reason_for_as_long_as_i
         try:
             note = page.locator(".picture-fault").first
 
-            def said() -> bool:
-                return bool(note.count()) and note.inner_text() == f"{flaky} {slow}"
+            def noted() -> bool:
+                return bool(note.count()) and note.inner_text() == "No picture: Fake flaky, Fake slow"
 
-            wait_for(said, "both cameras named on the glass", 90)
+            wait_for(noted, "both cameras named on the glass", 90)
+            keep(page, "camera-two.png")
             page.get_by_text("3 issues").click(timeout=10_000)  # one a camera, none twice
             page.get_by_text("Fake unavailable is unavailable in Home Assistant right now").first.wait_for()
-            keep(page, "camera-two.png")
+            assert note.count() == 0  # the list says it, and leaves the small glass free
+            keep(page, "camera-two-issues.png")
+
+            def said() -> bool:
+                return all(page.locator(".findings").get_by_text(text).count() == 1 for text in (flaky, slow))
+
             for _ in range(20):  # past the empty link (about 5 s) and the next try (30 s)
                 page.wait_for_timeout(2000)
                 assert said() and page.get_by_text("No issues").count() == 0
             ha.call("fake_camera.set", entity_id="camera.fake_flaky", scenario="flaky", every=1000)
-            wait_for(lambda: note.count() and note.inner_text() == slow, "the reason gone with a picture", 90)
+            wait_for(lambda: page.get_by_text("2 issues").count(), "the reason gone with a picture", 90)
+            assert page.locator(".findings").get_by_text(flaky).count() == 0
         finally:
             page.context.close()
     finally:
