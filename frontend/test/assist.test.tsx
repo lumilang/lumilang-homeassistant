@@ -60,10 +60,9 @@ describe("the assistant's history (HA-81)", () => {
 describe("what a tap in Try it asks before it moves the real home (HA-174)", () => {
   const q = { token: "t", verb: "v", device: "Garage door", action: "cover.open_cover" };
   const say = (lang: string, more: object) => askBody({ ...q, ...more } as any, translator(lang));
-  it("says that it is real, and that there is no way back where there is none", () => {
-    expect(say("en", { opens: "open", stuck: true })).toBe("This opens the real Garage door now. You cannot close it from here.");
-    expect(say("en", { opens: "open", stuck: false })).toBe("This opens the real Garage door now.");
-    expect(say("de", { opens: "unlock", stuck: true })).toBe("Das schließt jetzt wirklich auf: Garage door. Von hier aus kannst du es nicht wieder abschließen.");
+  it("says what happens to the real home now, and nothing about a way back", () => {
+    expect(say("en", { opens: "open" })).toBe("This opens the real Garage door now.");
+    expect(say("de", { opens: "unlock" })).toBe("Das schließt jetzt wirklich auf: Garage door.");
     expect(say("en", { opens: null, also: ["Gate"] })).toBe("This tap runs cover.open_cover on Garage door in your home now. It also moves: Gate.");
   });
 });

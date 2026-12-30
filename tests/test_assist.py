@@ -282,7 +282,7 @@ async def test_try_it_operates_the_home_as_the_person_and_says_why_a_control_doe
     asked = await next_note(client, "ask")
     assert asked["action"] == "lock.unlock" and len(calls) == 1  # nothing runs before the yes
     # It says it is real, and that this screen has nothing that locks it again (HA-174).
-    assert (asked["opens"], asked["stuck"], asked["also"]) == ("unlock", True, [])
+    assert (asked["opens"], asked["also"]) == ("unlock", [])
     assert (await call(client, type=f"{T}/try_confirm", session="s1", token="wrong"))["error"]["code"] == "not_found"
     assert (await call(client, type=f"{T}/try_confirm", session="s1", token=asked["token"]))["success"]
     assert calls[-1][:3] == ("lock", "unlock", {"entity_id": "lock.front"})
@@ -437,13 +437,13 @@ async def test_try_it_asks_for_every_way_into_the_home_and_a_moved_door_voids_th
 
     await tap("cover.plain.open")
     asked = await next_note(client, "ask")
-    assert (asked["device"], asked["opens"], asked["stuck"]) == ("plain", "open", True)
+    assert (asked["device"], asked["opens"]) == ("plain", "open")
     await tap("script.in.run")
     asked = await next_note(client, "ask")
     assert asked["also"] == ["gate"] and asked["opens"] is None
     await tap("cover.window.toggle")
     asked = await next_note(client, "ask")
-    assert (asked["opens"], asked["stuck"]) == ("open", False)  # the same key closes it
+    assert asked["opens"] == "open"
     hass.states.async_set("cover.window", "open", hass.states.get("cover.window").attributes)
     assert (await call(client, type=f"{T}/try_confirm", session="s1", token=asked["token"]))["success"]
     assert "changed meanwhile" in (await next_note(client, "dead"))["why"]
