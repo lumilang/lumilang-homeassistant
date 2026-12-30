@@ -432,3 +432,16 @@ async def test_the_look_says_when_the_screen_it_leaves_still_scrolls(looking, ho
 
     said = await looking(Looker(tall(), tall(), good))
     assert said[-1]["looked"]["scrolls"] > 0 and next(e for e in said if "made" in e)["made"]["scrolls"] > 0
+
+
+async def test_the_look_is_held_to_what_the_person_had_and_a_key_they_kept_stays(looking, home):  # noqa: F811
+    home.states.async_set("cover.side", "closed", {"friendly_name": "Side door", "supported_features": 15})
+    async_expose_entity(home, "conversation", "cover.side", True)
+    drafts = home.data[draft.DRAFTS]
+    mine = drawn(controls={"go": {"entity": "cover.side", "do": "open"}})
+    mine["root"]["children"][1]["on"] = {"tap": {"emit": "go"}}
+    kept = await drafts.async_put(None, "mine", mine)
+    drafts._drafts[kept]["kept"] = True
+    drafts.pointed = lambda: {kept}
+    said = await looking(Looker(mine, change(), good), draft=kept)
+    assert any("improved" in e for e in said)  # the key they kept is drawn again, and the look may reword it
