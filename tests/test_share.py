@@ -547,7 +547,10 @@ def _drawn(actions):
 @pytest.mark.parametrize("field", ["entity_id", "area_id", "device_id", "media_player_entity_id", "group_members"])
 async def test_a_mappings_field_never_chooses_the_target(hass, field):
     """@req HA-76: the control's value would say what is reached."""
-    for tile in (_drawn({"go": {"call": "lock.unlock", "field": field}}), _tap({"call": "lock.unlock", "field": field})):
+    for tile in (
+        _drawn({"go": {"call": "lock.unlock", "field": field}}),
+        _tap({"call": "lock.unlock", "field": field}),
+    ):
         opened = await async_opened(hass, _file(tile).encode())
         assert opened["left_out"] == 1 and actions_of(opened) == []
 
