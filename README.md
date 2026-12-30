@@ -48,13 +48,13 @@ The panels need no LumiLang account, no cloud service and no MQTT broker.</p>
     <th width="33%">ChatGPT, others</th>
   </tr>
   <tr>
-    <td valign="top"><b>Ask AI</b> in the editor, with your provider's API key.<br><a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md">Set up</a> · <a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.de.md">DE</a></td>
-    <td valign="top">Add LumiLang as a connector and chat. No API key.<br><a href="https://lumilang.ai/home-assistant/ai/">Set up</a> · <a href="https://lumilang.ai/de/home-assistant/ai/">DE</a></td>
-    <td valign="top">Same address, any MCP assistant. ChatGPT: developer mode, not tried by us.<br><a href="https://lumilang.ai/home-assistant/ai/">Set up</a></td>
+    <td valign="top"><b>Ask AI</b> in the editor, with an AI you set up, usually by API key.<br><a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md">Set up</a> · <a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.de.md">DE</a></td>
+    <td valign="top">Add LumiLang as a connector and chat. No API key. We tried Claude Code.<br><a href="https://lumilang.ai/home-assistant/ai/">Set up</a> · <a href="https://lumilang.ai/de/home-assistant/ai/">DE</a></td>
+    <td valign="top">The same address, over MCP. ChatGPT needs developer mode. Not tried by us.<br><a href="https://lumilang.ai/home-assistant/ai/">Set up</a></td>
   </tr>
 </table>
 
-<p align="center"><sub>You keep or drop what the AI made. <i>Ask AI</i> sends your request, the design and the devices you share to your provider. An assistant of your own needs a LumiLang account and reads those devices and your screens through LumiLang's server; it controls nothing.</sub></p>
+<p align="center"><sub>You keep or drop what the AI made. <i>Ask AI</i> sends your request, the design and the devices you share to your provider. An assistant of your own needs a LumiLang account or a trial link, and reads those devices and your screens through LumiLang's server; it controls nothing.</sub></p>
 
 <p align="center">
   <a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/designs.md"><picture>
@@ -103,7 +103,7 @@ store of ready-made designs is not open yet. If you want something finished, wai
 - For a real panel: a supported board, a USB data cable, and a computer with Chrome or Edge.
   [lumilang.ai/install](https://lumilang.ai/install/) lists the boards. To look around first, a browser tab can be the panel.
 - Only for designing with AI: an AI set up in Home Assistant, usually with your provider's key (the provider charges for
-  its use), or your own assistant over MCP, with a LumiLang account. Everything else works without either.
+  its use), or your own assistant over MCP, with a LumiLang account or a trial link. Everything else works without either.
 - No LumiLang account and no cloud service for the panels: they and Home Assistant work together in your home.
 
 ## Install
