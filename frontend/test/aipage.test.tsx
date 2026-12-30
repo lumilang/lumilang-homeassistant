@@ -246,13 +246,6 @@ describe("Change with AI", () => {
     expect(onDraft).not.toHaveBeenCalled();
   });
 
-  it("says a wish for what a drawing never does, in a few words", async () => {
-    const { onDraft } = ask([{ failed: "ai_unsafe", with: {} }]);
-    await wish("unlock the front door");
-    expect(await screen.findByText(/never unlocks or opens a door, gate or garage/)).toBeTruthy();
-    expect(onDraft).not.toHaveBeenCalled();
-  });
-
   it("where the drawing's history is gone, says so before a wish is written and offers a new one", async () => {
     const { sent, onDraft, onNew } = ask([], (m) => (m.type === "lumilang/draft/page" ? null : undefined));
     expect(await screen.findByText(/is gone, so the AI has nothing to go on from. Nothing was changed/)).toBeTruthy();

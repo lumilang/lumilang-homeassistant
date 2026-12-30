@@ -227,6 +227,39 @@ def _texts(value: Any) -> list[str]:
     return [v for v in values if isinstance(v, str)]
 
 
+# --- while a design is tried out --------------------------------------------------------------------------------------
+
+
+def opening(hass: HomeAssistant, entity_id: str, service: str, data: dict[str, Any]) -> str | None:
+    """`open`, `unlock` or `disarm` where this call does that to this entity as it is now; None for anything else."""
+    service, state = service.lower(), hass.states.get(entity_id)
+    if (word := word_of(service)) in ("open", "unlock", "disarm"):
+        return word
+    shut = entity_id.partition(".")[0] in ("cover", "valve") and state is not None and state.state == "closed"
+    name = service.partition(".")[2]
+    if shut and (name in ("toggle", "turn_on") or (name in _POSITIONS and not _shuts(data))):
+        return "open"
+    return None
+
+
+def reach(hass: HomeAssistant, service: str, target: Any, data: dict[str, Any]) -> list[Any]:
+    """What a yes is to: the devices the call touches, and which of them it opens. A toggle on an open door closes it,
+    on one that was shut meanwhile it opens it."""
+    before = called(hass, service, target, data)
+    return [before, {e: opening(hass, e, service, data) for e in set().union(*before.values())}]
+
+
+_POSITIONS = ("set_cover_position", "set_valve_position")
+
+
+def _shuts(data: Any) -> bool:
+    """Whether the position is the closed one; one known only at the tap (a slider's) may never reach it."""
+    try:
+        return float(data.get("position")) <= 0
+    except (AttributeError, TypeError, ValueError):
+        return False
+
+
 # --- the question ----------------------------------------------------------------------------------------------------
 
 # What is about to happen, on the key that lets it: strings.json's `config_panel.text.ask_<word>`. A service with no
@@ -439,11 +472,17 @@ class Asks:
         tap = context.id if context else ""
         if tap in self._refused:
             raise Unconfirmed("not_confirmed", service=service)
-        for entity_id, reached in called(self._real, service, target, data).items():
-            if not await self._async_ask(entity_id, service, data, reached, tap):
-                if tap:  # a call without a context is a tap of its own: its no stops no other
-                    self._refused.add(tap)
-                raise Unconfirmed("not_confirmed", service=service)
+        before = reach(self._real, service, target, data)
+        yes = True
+        for entity_id, reached in before[0].items():
+            yes = yes and await self._async_ask(entity_id, service, data, reached, tap)
+        if yes and reach(self._real, service, target, data) != before:
+            _LOGGER.warning("%s: %s is not run: what it does changed meanwhile", self._panel.panel_id, service)
+            yes = False
+        if not yes:
+            if tap:  # a call without a context is a tap of its own: its no stops no other
+                self._refused.add(tap)
+            raise Unconfirmed("not_confirmed", service=service)
 
     @callback
     def forget(self, context: Context) -> None:

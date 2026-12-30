@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 import logging
+import math
 import time
 from typing import Any
 
@@ -26,7 +27,7 @@ from homeassistant.util import slugify
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import camera_feed, icons, styles
+from . import camera_feed, icons, styles, wake
 from .const import ALERT_LAYER as LAYER, ATTR_DEVICE_ID, DOMAIN, EVENT_ALERT_ENDED as EVENT_ENDED
 from .display import Display
 from .lumilang import check_document
@@ -289,6 +290,10 @@ class Alert:
     def up(self) -> bool:
         return self.data is not None
 
+    def left(self) -> int:
+        """Seconds the alert still has; one until answered has as long as a panel holds its screen."""
+        return wake.HOLD_MAX_S if self.until is None else max(1, math.ceil(self.until - _now()))
+
     def verbs(self) -> set[str]:
         """What the buttons of the alert that is up emit; none while none is."""
         if self.data is None:
@@ -340,6 +345,10 @@ class Alert:
         self.until = until if until is not None else (_now() + timeout if timeout else None)
         await self.panel.async_reglass()
         await self.panel.async_keep_alert({"data": data, "until": self.until})
+        if self.data is not data:
+            return  # answered, dropped or replaced meanwhile: nothing to light or to time
+        # A dimmed or dark screen shows nobody an alert: lit for as long as it is up (the panel holds 30 min at most).
+        wake.async_light(self.hass, self.panel, self.left())  # @req HA-131
         if self.until is not None:
             self._timer = async_call_later(self.hass, max(self.until - _now(), 0), self._timed_out)
         if FLASH in self.state:
@@ -372,6 +381,8 @@ class Alert:
         if not self.up:
             return
         self._ended(reason, action)
+        if reason in (OK, BUTTON2):  # somebody answered: the hold goes, the panel's own timers count from now
+            wake.async_light(self.hass, self.panel, 0)
         self.panel.overlay = None
         if self.panel.screen is None:
             await self.panel.async_clear()  # the panel's own placeholder again
@@ -385,6 +396,7 @@ class Alert:
         if self.up:
             _LOGGER.warning("%s: the new screen leaves no room for the alert, so it ended", self.panel.panel_id)
             self._ended(REPLACED)
+            wake.async_light(self.hass, self.panel, 0)
             self.hass.async_create_task(self.panel.async_keep_alert(None), eager_start=True)
 
     @callback

@@ -1,7 +1,7 @@
 /* What the assistant drew (display-fleet HA-81): each render Home Assistant checked, with its error and warning counts,
  * opened in Try it (live values; a tap on a linked control acts as the person, R73) or shown on a panel (not kept). An entry with errors asks first.  @req HA-81 */
 import { useEffect, useState } from "preact/hooks";
-import type { AssistEntry, Board, Panel, TryNote, TrySession, TryStatus } from "../api/types";
+import type { AssistEntry, Board, Panel, TryNote, TryQuestion, TrySession, TryStatus } from "../api/types";
 import { useApp } from "../context";
 import { formatTime } from "../hass";
 import type { T } from "../i18n";
@@ -29,6 +29,12 @@ export function Picture({ entry }: { entry: Pick<AssistEntry, "id" | "pictures">
   return png ? <img class="assist-pic" alt="" src={`data:image/png;base64,${png}`} /> : <span class="assist-pic" />;
 }
 
+/** What a tap in Try it is about to do on the real home, as the server says (assist.py).  @req HA-174 */
+export function askBody(q: TryQuestion, t: T): string {
+  return [q.opens ? t(`assist.real.${q.opens}`, { device: q.device }) : t("assist.ask_body", { device: q.device, action: q.action }),
+    q.also?.length && t("assist.ask_also", { names: q.also.join(", ") })].filter(Boolean).join(" ");
+}
+
 /** What an entry's Try it says (assist.py DocumentTry, R73/R74): its status for TryNotes, and a tap's outcome as a toast;
  * a tap on what opens the home asks here first and runs only on yes. */
 export function useTryNotes(): [{ entry: string; status: TryStatus } | null, (id: string, note: TryNote, value: any, s: TrySession | null) => void] {
@@ -38,7 +44,7 @@ export function useTryNotes(): [{ entry: string; status: TryStatus } | null, (id
     if (note === "status") return setStatus({ entry: id, status: value as TryStatus });
     if (note === "ran") return toast(t("assist.ran", { device: value.device, action: value.action }));
     if (note === "dead") return toast(t("assist.dead", { cause: value.why }));
-    if (note === "ask" && s?.confirm && (await confirm({ title: t("assist.ask_title", { device: value.device }), body: t("assist.ask_body", { device: value.device, action: value.action }), ok: t("assist.ask_ok"), cancel: t("common.cancel"), danger: true }))) {
+    if (note === "ask" && s?.confirm && (await confirm({ title: t("assist.ask_title", { device: value.device }), body: askBody(value, t), ok: t("assist.ask_ok"), cancel: t("common.cancel"), danger: true }))) {
       s.confirm(value.token).catch((e: Error) => toast(t("common.error", { reason: e.message })));
     }
   };

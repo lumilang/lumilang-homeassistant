@@ -122,9 +122,10 @@ def _picture(raw: bytes, box: tuple[int, int], fit: str) -> Image.Image:
     size = _scaled_size(picture.size, box, fit)
     if fit == "cover":  # one pass from the middle of the source straight to the box
         scale = max(box[0] / picture.width, box[1] / picture.height)
-        width, height = box[0] / scale, box[1] / scale
-        left, top = (picture.width - width) / 2, (picture.height - height) / 2
-        cut = (left, top, left + width, top + height)
+        # The side that fills the box can round a hair past the source's; Pillow refuses a box outside it.
+        left = max(0.0, (picture.width - box[0] / scale) / 2)
+        top = max(0.0, (picture.height - box[1] / scale) / 2)
+        cut = (left, top, picture.width - left, picture.height - top)
         return picture.resize(box, Image.Resampling.BILINEAR, box=cut, reducing_gap=2.0)
     return picture if picture.size == size else picture.resize(size, Image.Resampling.BILINEAR, reducing_gap=2.0)
 

@@ -215,6 +215,16 @@ async def test_a_look_that_adds_no_device_and_no_control_the_first_drawing_lacke
     assert not any("improved" in e for e in said)  # a verb the first drawing never pressed is a new control
 
 
+async def test_a_look_never_turns_a_key_that_closes_into_one_that_opens(looking, home):  # noqa: F811
+    garage = {"friendly_name": "Garage", "device_class": "garage", "supported_features": 15}
+    home.states.async_set("cover.garage", "closed", garage)
+    async_expose_entity(home, "conversation", "cover.garage", True)
+    opens = change([{"op": "replace", "path": "/controls/go/do", "value": "open"}])
+    first = drawn(controls={"go": {"entity": "cover.garage", "do": "close"}})
+    said = await looking(Looker(first, opens, opens))
+    assert said[-1]["looked"]["ended"] == "refused" and not any("improved" in e for e in said)
+
+
 async def test_a_change_the_check_refuses_is_dropped_and_not_told_back(looking, home):  # noqa: F811
     no_control = [{"op": "replace", "path": "/root/children/1/on/tap/emit", "value": "zzz_nowhere"}]
     outside = [{"op": "replace", "path": "/controls/go/do", "value": "turn_off"}]

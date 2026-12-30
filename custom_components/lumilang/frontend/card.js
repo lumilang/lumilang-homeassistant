@@ -338,9 +338,9 @@ export class CardView {
         else { this.panel?.receive("lumilang/patch", state); this.wake(); }
     }
 
-    /* Home Assistant's own dialog. A yes counts for this question only; card.py keeps the time. */
-    async ask({ id, does, what, name, also, n, seconds }) {
-        const title = this.say(`ask_${does}`, { name, n }), text = [what, also.length && this.say("ask_also", { names: also.join(", ") })].filter(Boolean).join(" · ") || undefined;
+    /* Home Assistant's own dialog. A yes counts for this question only; card.py keeps the time. While the card is edited it also says that it is real (HA-174). */
+    async ask({ id, does, what, name, also, n, seconds, opens }) {
+        const title = this.say(`ask_${does}`, { name, n }), text = askText(this.say, this.host.preview, { what, name, also, opens }) || undefined;
         const helpers = await window.loadCardHelpers?.();
         let yes = false;
         const until = performance.now() + seconds * 1000;
@@ -516,6 +516,13 @@ export class CardView {
 }
 
 /* What a finger acts on, of the engine's tree: a mouse's pointer is a hand over it. */
+/* Under the question's title: while the card is edited, that this is no preview
+ * (HA-174); then the action where the title does not say it, and what else the press reaches. */
+export function askText(say, editing, { what, name, also, opens }) {
+    const real = editing && say(`real_${opens || "other"}`, { name });
+    return [real, what, also.length && say("ask_also", { names: also.join(", ") })].filter(Boolean).join(" · ");
+}
+
 export const pressable = (tree) => tree.filter((n) => !n.hidden && n.w > 0 && n.h > 0 && (n.emit || n.emit_change || n.clickable));
 
 /* How many of the grid's rows a drawn screen needs: what it draws and 16 px above and below. The page's own nodes lie
