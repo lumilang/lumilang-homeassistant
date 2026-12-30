@@ -32,7 +32,7 @@ export function unnamed(faults: PictureState[], named: number): PictureState[] {
 }
 
 // The camera feed's own words (camera_feed.py Slot.error), in the person's.
-const REASONS: Record<string, string> = { "source timed out": "timed_out", "source unreachable": "unreachable", "not an image": "not_image", "too large": "too_large", "too many pixels": "too_many", truncated: "truncated", "no address": "no_address", "too many links": "too_many_links" };
+const REASONS: Record<string, string> = { "source timed out": "timed_out", "source unreachable": "unreachable", "not an image": "not_image", "too large": "too_large", "too many pixels": "too_many", truncated: "truncated", "no address": "no_address", "too many links": "too_many_links", "no new picture": "stale" };
 const reasonWords = (reason: string, t: T) => (REASONS[reason] ? t(`picture.reason.${REASONS[reason]}` as Key) : reason);
 
 const CODES = ["source", "refused", "ended", "unreachable", "insecure", "format", "address", "many", "panel"];

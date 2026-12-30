@@ -429,6 +429,17 @@ async def test_alert_ok_is_in_the_language(hass, mqtt_mock, panel):
     assert _buttons(_doc(mqtt_mock)["layers"][0])[0]["text"] == "Gut"
 
 
+async def test_an_alerts_camera_that_stops_shows_no_old_picture(hass, mqtt_mock, panel):  # @req HA-170
+    with patch.object(camera_feed, "async_bind", return_value=("http://ha.local/x", lambda: None)) as bind:
+        await _alert(hass, panel, title="Door", camera="camera.door")
+    assert bind.call_args.kwargs["fault"] is True
+    kids = _doc(mqtt_mock)["layers"][0]["root"]["children"][0]["children"]
+    image = next(k for k in kids if k["type"] == "image")
+    assert image["hidden"] == "{df_alert_cam == ''}"
+    said = next(k for k in kids if k.get("hidden") == "{df_alert_cam != ''}")
+    assert [line["text"] for line in said["children"]] == ["{df_alert_cam_since}", "Camera sends no picture"]
+
+
 # --- blueprints ----------------------------------------------------------------------------------------------------
 
 

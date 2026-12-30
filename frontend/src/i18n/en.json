@@ -509,6 +509,7 @@
   "picture.reason.truncated": "its picture was cut off",
   "picture.reason.no_address": "it has no address of its own: set one under Settings, System, Network",
   "picture.reason.too_many_links": "too many camera pictures are open",
+  "picture.reason.stale": "it has given no new picture for a while",
   "finding.binding_override": "{name} is wired by hand, so only part of it is checked.",
   "finding.narrowed": "{name} is shown {size} on this panel; its extra controls move to its sheet.",
   "finding.focus": "{name} is shown one tile at a time on this panel.",

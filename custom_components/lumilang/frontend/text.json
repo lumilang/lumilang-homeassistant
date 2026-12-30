@@ -200,7 +200,8 @@
     "note_picture_reason_not_image": "it sent no picture Home Assistant reads",
     "note_picture_reason_too_large": "its picture is too large",
     "note_picture_reason_too_many": "its picture has too many pixels",
-    "note_picture_reason_truncated": "its picture was cut off"
+    "note_picture_reason_truncated": "its picture was cut off",
+    "note_picture_reason_stale": "it has given no new picture for a while"
   },
   "de": {
     "waiting": "Warte, bis Home Assistant diesem Panel seinen Bildschirm schickt …",
@@ -403,6 +404,7 @@
     "note_picture_reason_not_image": "sie schickte kein Bild, das Home Assistant liest",
     "note_picture_reason_too_large": "ihr Bild ist zu groß",
     "note_picture_reason_too_many": "ihr Bild hat zu viele Pixel",
-    "note_picture_reason_truncated": "ihr Bild war abgeschnitten"
+    "note_picture_reason_truncated": "ihr Bild war abgeschnitten",
+    "note_picture_reason_stale": "sie hat seit einer Weile kein neues Bild geliefert"
   }
 }
