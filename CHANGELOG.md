@@ -5,8 +5,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ## 0.4.8 — 2026-12-30
 
 ### Action required
-- Updating is recommended for safety. Afterwards look over the screens the AI drew for you with 0.4.7 and remove any
-  button you did not ask for: the update leaves your screens as they are.
+- Updating is recommended for safety. In 0.4.7, a screen the AI drew for you (*Ask AI*, *Change with AI*) could carry a
+  button that opens a door, a gate, a garage door, a window or a valve, although the AI is never meant to add one by
+  itself. A tap on it does not open anything at once: the panel or the dashboard card asks first, names the device, and
+  only your Yes opens it. From 0.4.8 on, the AI's answer is refused if it adds such a button; one that was on a screen
+  you kept stays.
+- What to check: the update leaves your screens as they are. Look through the pages and dashboard cards the AI drew for
+  you with 0.4.7 or an earlier version. If you are not sure what a button does, tap it: if it opens something, the
+  question names the device, and No leaves it closed. Remove a button you do not want with *Change with AI*, or delete
+  the page or card. On screens from before 0.4.7, look for a button that unlocks a lock, too.
+- Not affected: designs made only of tiles you placed yourself, and homes where no such device is shared with Home
+  Assistant's assistants (Settings → Voice assistants → Expose).
 
 ### Changed
 - *Change with AI* on a page draws for your panel's own size (inside its edge, dots and header), keeps its keys at 6.5 mm, keeps the look to your wish, asks the assistant once to make a page fit when it would scroll and keeps the first drawing if that goes wrong, and locks a key that moves a printer or similar while it works (HA-257).
@@ -58,7 +67,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - *Try it* shows its note whole and does not move the glass; it leaves an empty page out of the preview and no longer removes it from your design (HA-60, HA-240).
 - Picking a tile or adding a page no longer moves the glass and the page keys, and a tile held by a finger that drifts a little is picked up (HA-240).
 - In the editor, a tap on the glass picks only a tile of the page shown: while the next page is being drawn, the last page's tiles are not offered.
-- Drawings by the AI are checked more strictly against what you had before your wish (HA-174).
+- A screen the AI draws no longer gets a button that opens a door, a gate, a garage door, a window or a valve unless a screen you kept already had it; see *Action required* (HA-174).
 - A design no longer reaches for icons on its own: where you only look at it, no address is asked, and the browser panel leaves out icons that come from an address in your home and says so once. Real panels show them as before (HA-170).
 
 ## 0.4.7 — 2026-12-29
