@@ -1,6 +1,6 @@
 /* The AI is present in the design editor (@req HA-185): its line under the design, "Add with AI" beside "Add a device"
  * and first on an empty design, a way to get an AI where none is set up, the answer as a draft to keep or undo that never
- * replaces and never opens the home, the Inspector's size said once, cameras found as cameras. */
+ * replaces and says what it can open, the Inspector's size said once, cameras found as cameras. */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
 import { useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -135,7 +135,7 @@ describe("the AI line", () => {
     expect(screen.queryByText(/The AI's draft, not saved yet/)).toBeNull();   // the late answer was thrown away
   });
 
-  it("never replaces the person's work and never gives a lock a tap, whatever the answer says", async () => {
+  it("never replaces the person's work, and says beside Keep and Undo which lock its draft can open", async () => {
     const api = nativeApi({ designs: [kitchen] });
     const hass = home(claude, () => '{"pages": [{"tiles": [{"entity": "lock.front_door", "tap": [{"action": "lock.unlock", "target": {"entity_id": "lock.front_door"}}]}]}]}');
     hass.states["lock.front_door"] = { entity_id: "lock.front_door", state: "locked", attributes: { friendly_name: "Front door" } } as any;
@@ -143,12 +143,11 @@ describe("the AI line", () => {
     await screen.findByRole("search", { name: "Ask the AI" });
     fireEvent.input(line(), { target: { value: "the door" } });
     fireEvent.click(await screen.findByRole("button", { name: "Send" }));
-    await screen.findByText(/The AI's draft, not saved yet/);
+    await screen.findByText("Can open or unlock: Front door. The AI's draft, not saved yet.");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(async () => expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling"], ["lock.front_door"]]));
     const saved = await api.getDesign("k1");
-    expect(saved.pages[1].tiles[0]).toMatchObject({ tap: "none", hold: "none" });
-    expect(JSON.stringify(saved)).not.toContain("unlock");
+    expect(saved.pages[1].tiles[0].tap).toEqual([{ action: "lock.unlock", target: { entity_id: "lock.front_door" } }]);
   });
 
   it("stays with no AI set up, says how to get one in one step, and sends nothing", async () => {

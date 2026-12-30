@@ -156,6 +156,7 @@ DO: dict[str, Do] = {
     "turn_on": Do(SWITCHED, "turn_on"),
     "turn_off": Do(SWITCHED, "turn_off"),
     "set_brightness": Do(("light",), "turn_on", "brightness_pct", _BRIGHT),
+    # What opens the home, unlocks or disarms asks at every use, whatever draws it (asking.py, HA-103, HA-174).
     "open": Do(("cover", "valve"), "open_{d}", needs={"cover": 1, "valve": 1}),
     "close": Do(("cover", "valve"), "close_{d}", needs={"cover": 2, "valve": 2}),
     "stop": Do(("cover", "valve"), "stop_{d}", needs={"cover": 8, "valve": 8}),
@@ -212,6 +213,11 @@ DO: dict[str, Do] = {
     "dock": Do(("vacuum",), "return_to_base"),
     "lock": Do(("lock",), "lock"),
     "unlock": Do(("lock",), "unlock"),
+    "unlatch": Do(("lock",), "open", needs={"lock": 1}),
+    "disarm": Do(("alarm_control_panel",), "alarm_disarm"),
+    "arm_home": Do(("alarm_control_panel",), "alarm_arm_home", needs={"alarm_control_panel": 1}),
+    "arm_away": Do(("alarm_control_panel",), "alarm_arm_away", needs={"alarm_control_panel": 2}),
+    "arm_night": Do(("alarm_control_panel",), "alarm_arm_night", needs={"alarm_control_panel": 4}),
 }
 
 DRAFTS: HassKey[Drafts] = HassKey(f"{DOMAIN}_drafts")
@@ -238,10 +244,6 @@ class Faults(Exception):
     def __init__(self, faults: list[str]) -> None:
         super().__init__("; ".join(faults))
         self.faults = faults
-
-
-class Forbidden(Faults):
-    """What no answer may draw (a key that unlocks, or opens a door, gate or garage): not mended, said to the person."""
 
 
 # --- what the AI is sent ------------------------------------------------------------------
@@ -531,41 +533,27 @@ def _entities(answer: dict[str, Any]) -> set[str]:
     return {e for e in named if isinstance(e, str)}
 
 
-SHADES = ("awning", "blind", "curtain", "damper", "shade", "shutter")  # covers that are no way into the home
-OPENS = ("open", "set_position", "toggle")
-# What the drawing being changed already has, (entity, verb) and (entity, "device"): it stays; a new one is refused.
 DRAWN: ContextVar[frozenset[str]] = ContextVar("lumilang_drawn", default=frozenset())  # _async_symbols
-KEPT: ContextVar[frozenset[tuple[str, str]]] = ContextVar("lumilang_kept", default=frozenset())
 
 
-def _way_in(state: State) -> bool:
-    """A valve, or a cover that is not a known shade kind (a garage door may have no device class): opening it can open
-    the home. The same as the editor's `opensHome`."""
-    return state.domain == "valve" or (state.domain == "cover" and state.attributes.get("device_class") not in SHADES)
+def acts(answer: dict[str, Any]) -> set[tuple[str, str]]:
+    """What a drawing acts on: (entity, verb) of its controls, and (entity, "device") of its whole devices."""
+    controls = [c for v in (answer.get("controls") or {}).values() for c in _listed(v) if isinstance(c, dict)]
+    does = {(e, str(c.get("do"))) for c in controls for e in _listed(c.get("entity")) if isinstance(e, str)}
+    return does | {(e, "device") for d in devices(answer) for e in _listed(d.get("entity")) if isinstance(e, str)}
 
 
-def _held(card: dict[str, Any] | None) -> frozenset[tuple[str, str]]:
-    """The openings a drawing already has: its controls' verbs and its device nodes."""
-    held: set[tuple[str, str]] = set()
-    for spec in ((card or {}).get("controls") or {}).values():
-        if isinstance(spec, dict):
-            held |= {(e, str(spec.get("do"))) for e in _listed(spec.get("entity")) if isinstance(e, str)}
-    held |= {(e, "device") for d in devices(card or {}) for e in _listed(d.get("entity")) if isinstance(e, str)}
-    return frozenset(held)
-
-
-def _opens(state: State, do: str) -> bool:
-    """Whether this action would unlock a lock or open a door, gate, garage or valve: no drawn screen has it, from
-    whatever the AI says or the person shares, unless the drawing already had it.  @req HA-174"""
-    if do == "unlock":
-        return True
-    return _way_in(state) and do in OPENS and (state.entity_id, do) not in KEPT.get()
+def _wants_code(state: State, do: str) -> bool:
+    """Whether this alarm wants a code for it. No drawing holds or asks for one: the alarm's own tile has the keypad."""
+    if state.domain != "alarm_control_panel" or state.attributes.get("code_format") is None:
+        return False
+    return do == "disarm" or bool(state.attributes.get("code_arm_required", True))
 
 
 def _can(state: State, do: str) -> bool:
     """Whether this action exists for this entity, with what it supports."""
     d = DO[do]
-    if state.domain not in d.domains or _opens(state, do):
+    if state.domain not in d.domains or _wants_code(state, do):
         return False
     need = d.needs.get(state.domain, 0)
     if need and not int(state.attributes.get("supported_features") or 0) & need:
@@ -695,10 +683,10 @@ def _control(hass: HomeAssistant, verb: str, spec: Any, allowed: set[str]) -> di
     for e in ids:
         if e not in allowed or (state := hass.states.get(e)) is None:
             raise Faults([f"{where}: there is no entity {str(e)[:80]} in the data"])
-        if state.domain == "alarm_control_panel":  # never disarmed by a drawing, whatever verb it names
-            raise Forbidden([f"{where}: {e} is an alarm: a drawn screen never disarms it"])
-        if _opens(state, do):
-            raise Forbidden([f"{where}: {e} cannot {do}: a drawn screen never unlocks or opens a door, gate or garage"])
+        if state.domain in d.domains and _wants_code(state, do):
+            raise Faults(
+                [f"{where}: {e} wants a code and a drawn screen has none: show its state only, say so in `note`"]
+            )
         if not _can(state, do):
             raise Faults(
                 [f"{where}: {e} cannot {do}; it can {', '.join(x for x in DO if _can(state, x)) or 'nothing'}"]
@@ -1085,8 +1073,6 @@ def _tiles(hass: HomeAssistant, root: dict[str, Any], allowed: set[str]) -> list
             raise Faults([f"root: there is no entity {e[:80]} in the data"])
         if (domain := split_entity_id(e)[0]) not in DEVICE:
             raise Faults([f"root: no device node for {domain}; draw it with the ordinary nodes"])
-        if _way_in(hass.states.get(e)) and (e, "device") not in KEPT.get():
-            raise Forbidden([f"root: {e[:80]} is a door, gate or garage: a drawn screen never opens it"])
         out.append({"entity": e, "size": DEVICE[domain][_device_size(domain, kid["size"])][0]})
     return out
 
@@ -1253,23 +1239,6 @@ def _locked(
     return walk(root) if works else root
 
 
-def build(
-    hass: HomeAssistant,
-    answer: dict[str, Any],
-    allowed: set[str],
-    kept: frozenset[tuple[str, str]] = frozenset(),
-    *,
-    glass: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """The spec an answer draws; Faults with everything wrong in it at once. `kept` is what the drawing being changed
-    already opens: it stays. `glass`: it is a page of that panel."""
-    token = KEPT.set(kept)
-    try:
-        return _build(hass, answer, allowed, glass)
-    finally:
-        KEPT.reset(token)
-
-
 def _said(hass: HomeAssistant, entity_id: str, state: str) -> str:
     """The word `state_words` shows for a state of this entity: what a template's state_translated gives."""
     now, entry = hass.states.get(entity_id), er.async_get(hass).async_get(entity_id)
@@ -1283,14 +1252,17 @@ def _said(hass: HomeAssistant, entity_id: str, state: str) -> str:
     )
 
 
-def _build(
-    hass: HomeAssistant, answer: dict[str, Any], allowed: set[str], glass: dict[str, Any] | None
+def build(
+    hass: HomeAssistant,
+    answer: dict[str, Any],
+    allowed: set[str],
+    *,
+    glass: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """The spec an answer draws; Faults with everything wrong in it at once."""
+    """The spec an answer draws; Faults with everything wrong in it at once. `glass`: it is a page of that panel."""
     answer, faults = draft_read.put_right(
         whole(answer), glass_room(glass) if glass else None, lambda e, state: _said(hass, e, state)
     )
-    forbidden: list[bool] = []  # an answer that draws what no drawing may is refused, not mended
     bindings: dict[str, Any] = {}
     actions: dict[str, Any] = {}
 
@@ -1306,7 +1278,6 @@ def _build(
             try:
                 make(name, value)
             except Faults as err:
-                forbidden.append(isinstance(err, Forbidden))
                 faults.extend(err.faults)
 
     def remembered(name: str, value: Any) -> None:
@@ -1345,7 +1316,7 @@ def _build(
         if root["type"] == "col":
             root["justify"] = "center"  # the card becomes as high as its content, so nothing is spread over it
     except Faults as err:
-        raise (Forbidden if isinstance(err, Forbidden) or any(forbidden) else Faults)([*faults, *err.faults]) from err
+        raise Faults([*faults, *err.faults]) from err
     lists = {
         n for n, b in bindings.items() if n in (answer.get("inputs") or {}) and "| list }}" in b.get("template", "")
     }
@@ -1372,7 +1343,7 @@ def _build(
             *faults[:10],
             *(f"no icon {src[:60]}: it is left out, or take a name there is" for src in unnamed[:2]),
         ]
-        raise (Forbidden if any(forbidden) else Faults)(faults)
+        raise Faults(faults)
     tile = {"tile": "lumilang", "node": root, "bindings": bindings, "actions": actions}
     page: dict[str, Any] = {"layout": "focus", "tiles": [tile]}
     if tiles:
@@ -1434,20 +1405,15 @@ class Drafts:
         spec: dict[str, Any] | None = None,
         glass: dict[str, Any] | None = None,
         replace: bool = False,
-        held: frozenset[tuple[str, str]] | None = None,
     ) -> str:
         """The answer as the draft's newest state; `again`: it mends the last one instead of following it. `ready`: the
         card's configuration it started from, which is its first step. `spec`: what the answer built, judged then.
         `glass`: the panel it was drawn for, where it is a page's drawing. `replace`: it takes the last step's place, so
-        a step back leads to before the wish and not to the answer it improved. `held`: what the person had before
-        the wish this step was built with; it goes with the step, so a step back, a change that goes on from it and
-        a kept screen that is deleted later all leave it as it was."""
+        a step back leads to before the wish and not to the answer it improved."""
         await self._load()
         old = self._drafts.get(draft_id or "", {}).get("steps", []) or ([{"wish": "", "ready": ready}] if ready else [])
         before = old[:-1] if (again and len(old) > 1) or (replace and old and "answer" in old[-1]) else old
         step = {"wish": wish, "answer": answer, "spec": spec} | ({"glass": glass} if glass else {})
-        if held is not None:
-            step["held"] = sorted([e, v] for e, v in held)
         return self._save([*before, step][-STEPS_BACK - 1 :], draft_id)
 
     def _new(self) -> str:
@@ -1478,29 +1444,13 @@ class Drafts:
         """Whether it was a screen until a change took its place: a dashboard still open on another device names it."""
         return self._drafts.get(draft_id, {}).get("kept") is False
 
-    def held(self, draft: dict[str, Any] | None, current: dict[str, Any] | None = None) -> frozenset[tuple[str, str]]:
-        """What the person had before a wish: a screen they kept, as it is now (`current`, with their own changes in the
-        editor); else what the draft's newest step was built with; for a step of an earlier release, which stored none,
-        the kept screen the draft changes. Never what the AI wrote: that is the AI's to be checked, so a step of an
-        earlier release without a kept screen under it has nothing. Only what the drawing being changed still has
-        counts: what a change removed is not held again by the next one.  @req HA-174"""
-        if not draft:
-            return frozenset()
-        steps = draft.get("steps") or [{}]
-        if draft.get("kept"):
-            return _held(current if current is not None else steps[-1].get("answer"))
-        if (stored := steps[-1].get("held")) is not None:
-            return frozenset((e, v) for e, v in stored) & _held(steps[-1].get("answer"))
-        old = self._drafts.get(draft.get("was") or "") or {}
-        return _held(((old.get("steps") or [{}])[-1]).get("answer")) & _held(steps[-1].get("answer"))
-
     def spec(self, draft: dict[str, Any]) -> dict[str, Any]:
         """What the newest step draws, as it was judged when it was made: a player that has stopped shows no title now
         and will again. What is gone or no longer shared is a fault."""
         answer, spec, glass = (draft["steps"][-1].get(k) for k in ("answer", "spec", "glass"))
         allowed = {s.entity_id for s in shared(self.hass)} | set(answer.get("by_hand", []))
         if spec is None:
-            return build(self.hass, answer, allowed, self.held(draft, answer), glass=glass)
+            return build(self.hass, answer, allowed, glass=glass)
         if lost := sorted(e for e in _entities(answer) if e not in allowed or self.hass.states.get(e) is None):
             raise Faults([f"there is no entity {e} in the data" for e in lost])
         return spec
@@ -1834,9 +1784,6 @@ async def async_make(
         ready = {k: msg[k] for k in ("ready", "entities", "grid_options") if k in msg}
         card = starter(hass, msg["ready"], msg["entities"])
     wish, language = msg["wish"], msg["language"]
-    # What the person had before this wish, once: every build of it, a corrected answer and the look included, is held
-    # to that and never to what the AI wrote in an answer that was sent back.
-    held = _held(card) if ready else drafts.held(draft, card)
     # A device the person connected by hand and does not share with the AI goes to it under another id and name.
     mine = list((card or {}).get("by_hand", []))
     secret = [e for e in mine if not async_should_expose(hass, ASSISTANT, e)]
@@ -1871,11 +1818,11 @@ async def async_make(
             answer = draft_read.plain_states(draft_read.own_names(answer), lambda e, s: _said(hass, e, s))
             said({"step": "checking"})
             await _async_symbols(hass, answer, allowed | set(mine))
-            spec = build(hass, answer, allowed | set(mine), held, glass=glass)
+            spec = build(hass, answer, allowed | set(mine), glass=glass)
             rows = await async_rows(hass, spec)
             over = spec_overflow(spec, glass) if glass else 0
             if over and (closer := tightened(answer, over)):
-                fits = build(hass, closer, allowed | set(mine), held, glass=glass)
+                fits = build(hass, closer, allowed | set(mine), glass=glass)
                 if not spec_overflow(fits, glass):
                     answer, spec, over = closer, fits, 0
             if first is None and over and not faults:
@@ -1885,14 +1832,11 @@ async def async_make(
             if first and over >= first[3]:
                 answer, spec, rows, _ = first  # the second is no better: the first stands
             break
-        except (Forbidden, Faults, Failed) as err:
+        except (Faults, Failed) as err:
             if first:  # a faulty or missing second answer: the first valid drawing stands
                 _LOGGER.debug("the second answer was not used (%r): the first drawing stands", err)
                 answer, spec, rows, _ = first
                 break
-            if isinstance(err, Forbidden):
-                _LOGGER.debug("a drawn screen was refused: %s", err)
-                raise Failed("ai_unsafe") from err
             if not isinstance(err, Faults):
                 raise
             _LOGGER.debug("a drawn screen has faults: %s", err)
@@ -1901,7 +1845,7 @@ async def async_make(
             # An answer that is no whole object is not sent back: only what is wrong with it.
             faults, card = _untold(err.faults, answer, secret), answer if _whole(answer) else card
     scrolls = spec_overflow(spec, glass) if glass else 0
-    draft_id = await drafts.async_put(msg.get("draft"), wish, answer, again, ready, spec, glass, held=held)
+    draft_id = await drafts.async_put(msg.get("draft"), wish, answer, again, ready, spec, glass)
     shown_as = made(hass, draft_id, answer, wish, rows)
     # A look needs a page of a panel, an editor to ask, an AI that takes pictures and has not shown it cannot read them,
     # nothing the person kept from the AI (a picture cannot hide a name as a text can), and a draw that left time.
@@ -1941,7 +1885,6 @@ async def async_make(
             answer=answer,
             allowed=allowed,
             glass=glass,
-            held=held,
         )
 
 
@@ -2124,21 +2067,13 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     may = {s.entity_id for s in shared(hass)} | {*mine, new}
     await _async_symbols(hass, answer, may)
     try:
-        spec = build(
-            hass,
-            answer,
-            may,
-            drafts.held(draft, step["answer"]),
-            glass=step.get("glass"),
-        )
+        spec = build(hass, answer, may, glass=step.get("glass"))
         rows = await async_rows(hass, spec)
     except Faults:
         connection.send_result(msg["id"], {"unfit": True})
         return
     answer["by_hand"] = [*mine, new]
-    draft_id = await drafts.async_put(
-        msg["draft"], step["wish"], answer, spec=spec, glass=step.get("glass"), held=drafts.held(draft, step["answer"])
-    )
+    draft_id = await drafts.async_put(msg["draft"], step["wish"], answer, spec=spec, glass=step.get("glass"))
     # Words that do not name the device are not found: the person is asked to read them.
     drawn = any(
         old in _listed(p.get("entity"))
