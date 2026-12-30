@@ -33,11 +33,12 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import assistant_document, draft_look, icons, pictures
+from . import assistant_document, draft_look, icons, pictures, vector_icons
 from .const import DOMAIN
 from .designs import DESIGNS, pages_of, renamed
 from .display import Display
-from .lumilang import LumiLangError, count_nodes, emit_verbs, state_keys
+from .lumilang import NODE_TYPES, LumiLangError, count_nodes, emit_verbs, state_keys
+from .outlines import async_outlines
 from .spec import HEADERS, SPEC_SCHEMA, Grid, SpecError, drawn_size
 
 _LOGGER = logging.getLogger(__name__)
@@ -317,7 +318,7 @@ def _data(tag: str, value: Any) -> str:
 
 def glass_room(glass: dict[str, Any]) -> dict[str, Any]:
     """What a page's drawing has of the glass: the area inside the panel's own edge and dots band, in px and mm, and
-    what 7, 9, 10 and 2 mm are in px there. The same Grid as the panel lays its screens out with."""
+    what 6.5, 9, 10 and 2 mm are in px there. The same Grid as the panel lays its screens out with."""
     display = Display(glass["w"], glass["h"], glass["dpi"], glass.get("shape", "rect"))
     grid = Grid.for_display(display, glass.get("header") or HEADERS[0]).focused()
     mm_w, mm_h = grid.width(grid.columns), grid.room_mm
@@ -459,9 +460,27 @@ def whole(answer: dict[str, Any]) -> dict[str, Any]:
     ][:1]
     if not isinstance(answer.get("size", ""), str):
         faults.append("size: small, medium or large")
+    if "root" in answer:
+        faults += _unknown_nodes(answer["root"], "root")[:1]
     if faults:
         raise Faults(faults[:12])
     return answer
+
+
+def _unknown_nodes(node: Any, path: str) -> list[str]:
+    """Where the tree holds something that is no object of a known `type`, or `children` that is no list: the renderer
+    refuses such a document, so the check does, for a first drawing and for a patch alike.  @req HA-257"""
+    if not isinstance(node, dict) or node.get("type") not in (*NODE_TYPES, "device"):
+        return [f"{path}: a node is an object whose `type` is one of {', '.join(sorted(NODE_TYPES))}, device"]
+    kids = node.get("children")
+    if node.get("type") == "shapes" or kids is None:  # a shape's children are the renderer's to judge
+        return []
+    if not isinstance(kids, list):
+        return [f"{path}/children: a list of nodes"]
+    for n, kid in enumerate(kids):
+        if found := _unknown_nodes(kid, f"{path}/children/{n}"):
+            return found
+    return []
 
 
 def _names_entities(value: Any) -> bool:
@@ -485,6 +504,7 @@ def _entities(answer: dict[str, Any]) -> set[str]:
 SHADES = ("awning", "blind", "curtain", "damper", "shade", "shutter")  # covers that are no way into the home
 OPENS = ("open", "set_position", "toggle")
 # What the drawing being changed already has, (entity, verb) and (entity, "device"): it stays; a new one is refused.
+DRAWN: ContextVar[frozenset[str]] = ContextVar("lumilang_drawn", default=frozenset())  # _async_symbols
 KEPT: ContextVar[frozenset[tuple[str, str]]] = ContextVar("lumilang_kept", default=frozenset())
 
 
@@ -728,11 +748,17 @@ def _slider(node: dict[str, Any], reads: Reads) -> dict[str, Any]:
 
 
 def _unknown_symbol(node: Any) -> bool:
-    """A symbol the engine does not hold: left out, its word says it, and no address is asked for it."""
+    """A symbol Material Design has none of: left out, its word says it, and no address is asked for it."""
     src = node.get("src") if isinstance(node, dict) and node.get("type") == "image" else None
     if not isinstance(src, str) or not src.startswith("mdi:"):
         return False
-    return src[4:] not in icons.MDI_SUBSET and src[4:] not in icons.MDI_NEAR
+    name = src[4:].lower()
+    return name not in DRAWN.get() and vector_icons.nearest(name) is None
+
+
+async def _async_symbols(hass: HomeAssistant, answer: dict[str, Any]) -> None:
+    """Look up the symbols an answer names before it is built, which leaves out those Material Design has none of."""
+    DRAWN.set(DRAWN.get() | frozenset(await async_outlines(hass, vector_icons.names_in(answer.get("root")))))
 
 
 def _rows_there_are(node: Any, lists: set[str]) -> None:
@@ -834,9 +860,6 @@ def _drawn(node: Any, reads: Reads) -> Any:
         node = {**node, "children": [k for k in node["children"] if not _unknown_symbol(k)]}
     if node.get("type") == "slider":
         node = _slider(node, reads)
-    elif node.get("type") == "image" and isinstance(node.get("src"), str) and node["src"].startswith("mdi:"):
-        name = node["src"][4:]
-        node = {**node, "src": f"mdi:{name if name in icons.MDI_SUBSET else icons.MDI_NEAR[name]}"}
     elif node.get("type") == "arc":
         return _arc(node)
     if not isinstance(node.get("type"), str):
@@ -1652,6 +1675,7 @@ async def async_make(
             answer = shown({k: v for k, v in whole(answer).items() if k != "by_hand"})
             answer |= {"by_hand": mine} if mine else {}
             said({"step": "checking"})
+            await _async_symbols(hass, answer)
             spec = build(hass, answer, allowed | set(mine), held, glass=glass)
             rows = await async_rows(hass, spec)
             over = spec_overflow(spec, glass) if glass else 0
@@ -1898,6 +1922,7 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     before = {**step["answer"], **parts}
     answer = reworded(before, was, name, others)
     mine = [e for e in answer.get("by_hand", []) if e != old]
+    await _async_symbols(hass, answer)
     try:
         spec = build(
             hass,

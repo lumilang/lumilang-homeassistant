@@ -23,6 +23,7 @@ A panel without touch gets every tile read-only and its pages in turn.
 
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from functools import partial
 import logging
@@ -42,7 +43,7 @@ from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import energy, history as histories, icons, legacy, styles, theme as looks
+from . import energy, history as histories, icons, legacy, styles, theme as looks, vector_icons
 from .calls import scripts as script_services
 from .const import DOMAIN, TEXTS_CATEGORY
 from .display import Display
@@ -55,6 +56,7 @@ from .library import (
     async_load as async_load_library,
 )
 from .lumilang import count_nodes, dead_parts
+from .outlines import async_outlines
 from .stamps import STATE_STAMP_CAP
 from .tiles import (
     ALIASES,
@@ -171,6 +173,7 @@ PAGE_DOTS = {
     "page_dot": {"background-color": "surface-3", "border-radius": "0.75mm", "width": "1.5mm", "height": "1.5mm"},
     "page_dot_on": {"background-color": "fg", "border-radius": "0.75mm", "width": "1.5mm", "height": "1.5mm"},
 }
+SIZED_ICONS = frozenset(vector_icons.sized(COMPONENTS))  # the tiles' own symbols drawn at another size than 24 px
 PAGE_VERBS = ("page.next", "page.prev", "page.show")
 # The panel firmware's own verbs (restart, Wi-Fi, OTA, navigation): Home Assistant implements none of them, so a
 # `sys.` emit is dropped and counted, never fired as an event or run as an action (display-fleet SEC-20).
@@ -420,6 +423,7 @@ class Context:
     library: Library | None = None  # the pinned `ha` library, once loaded (FMT-5); None: every tile is this one's
     scripts: dict[str, dict[str, Any]] = field(default_factory=dict)  # a script's {service, fields} (calls.py)
     energy: energy.Setup | None = None  # HA's Energy preferences' power sensors, where a tile shows them (HA-45)
+    outlines: dict[str, str] = field(default_factory=dict)  # `mdi:` names the panel lacks or resizes (HA-280)
 
     def entity(self, entity_id: str) -> Entity:
         if entity_id in self.entities:
@@ -464,7 +468,10 @@ async def async_context(hass: HomeAssistant, spec: dict[str, Any], texts: dict[s
     lib = await async_library_for(hass, spec.get("library"))
     shows_energy = any(t.get("tile") == "energy" for p in _pages(valid) for t in p["tiles"])
     setup = await energy.async_setup_of(hass) if shows_energy else None  # @req HA-45
-    return Context(entities, translations, unit, texts, lib, scripts, setup)
+    named = {icons.mdi_name(e.icon) for e in entities.values()} | vector_icons.names_in(valid) | SIZED_ICONS
+    named |= {icons.mdi_name(t.get("icon")) for p in _pages(valid) for t in p["tiles"]}
+    drawn = await async_outlines(hass, named - {""})
+    return Context(entities, translations, unit, texts, lib, scripts, setup, drawn)
 
 
 def _devices_of(hass: HomeAssistant, entities: dict[str, Entity]) -> None:
@@ -894,9 +901,9 @@ def _tile(
         size=size,
         width_mm=grid.width(span),
         name=tile.get("name") or entity.name,
-        icon=(icons.pick_mdi if mdi else icons.pick)(
-            tile.get("icon") or entity.icon, entity.domain, entity.device_class
-        ),
+        icon=icons.pick_mdi(tile.get("icon") or entity.icon, entity.domain, entity.device_class, ctx.outlines)
+        if mdi
+        else icons.pick(tile.get("icon") or entity.icon, entity.domain, entity.device_class),
         tap=tile.get("tap", "toggle"),
         touch=touch,
         labels=ctx.labels,
@@ -1658,6 +1665,10 @@ def compile_spec(
     document, why = None, None
     if len(pages) > 1:
         document, why = _all_pages(doc_id, laid, grids, display, empty, strip, looks_while, inline(shown), lay)
+        if document and ctx.outlines:  # an outline is more values than the image it stands for
+            held = _outlined(as_mdi(deepcopy(document)) if mdi else deepcopy(document), spec, display, ctx, shown)
+            if (values := _values(held)) > (most := TREE_VALUES[display.nodes > 100]):
+                document, why = None, f"every page together is {values} values to hold parsed; the panel keeps {most}"
     if document is None:
         shown = laid[page][1]
         document = _document(
@@ -1688,6 +1699,7 @@ def compile_spec(
     )
     if mdi:
         document = as_mdi(document)
+    document = _outlined(document, spec, display, ctx, shown)
     # A look's colours are a whole derived theme (styles.py): worn as a custom theme is, never as HA's own.
     worn = "panel" if drawn != styles.STANDARD else spec.get("theme") or theme or looks.DEFAULT_THEME
     document = looks.apply(document, worn, colours)
@@ -1757,6 +1769,20 @@ def compile_spec(
     if not display.touch and len(pages) > 1:
         screen["rotate"] = ROTATE_S
     return screen
+
+
+def _outlined(
+    document: dict[str, Any], spec: dict[str, Any], display: Display, ctx: Context, shown: list[Tile]
+) -> dict[str, Any]:
+    """`document` with its icons as outlines where the panel's bitmap is no match; one that finds no room is what its
+    entity had before outlines were."""  # @req HA-280
+    near = {}
+    for t in (t for p in _pages(spec) for t in p["tiles"] if "entity" in t):
+        e = ctx.entity(t["entity"])
+        icon = t.get("icon") or e.icon
+        near[icons.mdi_name(icon)] = icons.pick_mdi(icon, e.domain, e.device_class).removeprefix("mdi:")
+    bindings = {k: b for t in shown for k, b in t.bindings.items()}
+    return vector_icons.draw(document, ctx.outlines, display.dpi, display.nodes > 100, near, bindings)
 
 
 def _all_pages(

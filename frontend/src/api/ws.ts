@@ -194,6 +194,7 @@ export function wsApi(hass: () => Hass): Api {
     setPanelWake: async (panel_id, sensors, delay) => void (await call("panels/set_wake", { panel_id, sensors, delay })),
     previewBundle: (board) => call<PreviewBundle>("designs/preview_bundle", { board }),
     compiler: () => call<CompilerInfo>("designs/compiler"),
+    outlines: (names) => call<Record<string, string>>("designs/outlines", { names }),
     wiring: async () => {
       const [b, p] = await Promise.all([call<{ inputs: Wiring["inputs"] }>("boards/list"), call<{ items: { entity_id: string; kind: string; offers: Offer[] }[] }>("palette")]);
       return { inputs: b.inputs, items: Object.fromEntries(p.items.map((i) => [i.entity_id, { kind: i.kind, offers: i.offers }])) };

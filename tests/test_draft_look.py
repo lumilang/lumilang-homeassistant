@@ -434,6 +434,40 @@ async def test_the_look_says_when_the_screen_it_leaves_still_scrolls(looking, ho
     assert said[-1]["looked"]["scrolls"] > 0 and next(e for e in said if "made" in e)["made"]["scrolls"] > 0
 
 
+async def test_a_look_adds_no_second_key_for_an_action_already_on_the_screen(looking, home):  # noqa: F811
+    more = [
+        {
+            "op": "add",
+            "path": "/root/children/-",
+            "value": {**KEY, "id": "again", "children": [{**LABEL, "text": "Off"}]},
+        }
+    ]
+    more[0]["value"]["on"] = {"tap": {"emit": "go"}}  # the action the first key already does, under other words
+    first = drawn(controls={"go": {"entity": "light.sofa", "do": "toggle"}})
+    first["root"]["children"][1]["on"] = {"tap": {"emit": "go"}}
+    said = await looking(Looker(first, change(more), change(more)))
+    assert not any("improved" in e for e in said) and said[-1]["looked"]["ended"] == "refused"
+
+
+async def test_a_look_that_sets_a_part_to_null_or_a_type_to_nonsense_is_refused_and_the_drawing_stays(looking, home):  # noqa: F811
+    for op in (
+        {"op": "replace", "path": "/root/children/1", "value": None},
+        {"op": "replace", "path": "/root/children/1/type", "value": 5},
+    ):
+        ai = Looker(drawn(), change([op]), change([op]))
+        said = await looking(ai)
+        assert not any("improved" in e for e in said) and said[-1]["looked"]["ended"] == "refused"
+        assert len(ai.attachments) == 2  # each round was asked with its own picture of the drawing that stands
+
+
+async def test_a_second_look_that_fails_after_a_first_change_still_says_so(looking, home):  # noqa: F811
+    refused = [{"op": "replace", "path": "/root/children/1/on/tap/emit", "value": "zzz_nowhere"}]
+    for second in ("not json", change(refused)):
+        said = await looking(Looker(drawn(), change(), second))
+        looked = said[-1]["looked"]
+        assert looked["improved"] is True and looked["ended"] in ("not_json", "refused")
+
+
 async def test_the_look_is_held_to_what_the_person_had_and_a_key_they_kept_stays(looking, home):  # noqa: F811
     home.states.async_set("cover.side", "closed", {"friendly_name": "Side door", "supported_features": 15})
     async_expose_entity(home, "conversation", "cover.side", True)
@@ -445,3 +479,12 @@ async def test_the_look_is_held_to_what_the_person_had_and_a_key_they_kept_stays
     drafts.pointed = lambda: {kept}
     said = await looking(Looker(mine, change(), good), draft=kept)
     assert any("improved" in e for e in said)  # the key they kept is drawn again, and the look may reword it
+
+
+async def test_a_look_adds_no_whole_device_for_an_entity_the_drawing_already_names(looking, home):  # noqa: F811
+    more = [
+        {"op": "add", "path": "/root/children/-", "value": {"type": "device", "entity": "light.sofa", "size": "half"}}
+    ]
+    ai = Looker(drawn(), change(more), change(more))
+    said = await looking(ai)
+    assert not any("improved" in e for e in said) and said[-1]["looked"]["ended"] == "refused"

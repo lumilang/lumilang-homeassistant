@@ -3,6 +3,7 @@
  * stays the authority (saves, panels, live values); CI's parity job holds this to it. @req HA-1 */
 import type { Board, Compiled, Design } from "../api/types";
 import type { Hass } from "../hass";
+import { NoOutline } from "./icons";
 import * as looks from "./looks";
 import { isPaper } from "../editor/paper";
 import { styledFor } from "../theme/styled";
@@ -12,7 +13,7 @@ import type { Entity } from "./tiles";
 import type { EnergySetup } from "./energy";
 import { valuesOf } from "./values";
 
-export { SpecError };
+export { NoOutline, SpecError };
 
 /** designs/compiler's answer: what the compiler reads besides hass.states. */
 export interface CompilerInfo {
@@ -21,6 +22,8 @@ export interface CompilerInfo {
   temp_unit: string;
   library: Library | null;
   themes: looks.Themes;
+  /** Outlines by icon name (HA-280): the entities' icons and the tiles' own; absent from an integration older than them. */
+  outlines?: Record<string, string>;
   /** Each script's own service and fields (HA-25); absent from an integration older than them. */
   scripts?: Record<string, Obj>;
   /** A demo Energy setup, for the setup's cards: with it an energy tile is compiled here, else it is the integration's. */
@@ -55,7 +58,7 @@ function contextNow(info: CompilerInfo, states: States, registry: Registry): Con
     const did = registry.entities?.[id]?.device_id, device = did ? registry.devices?.[did] : undefined;
     if (did && device) Object.assign(entities[id], { device_id: did, device: device.name_by_user || device.name || null });
   }
-  return { entities, translations: info.translations, temp_unit: info.temp_unit, texts: info.texts, library: info.library, scripts: info.scripts ?? {}, energy: info.energy };
+  return { entities, translations: info.translations, temp_unit: info.temp_unit, texts: info.texts, library: info.library, scripts: info.scripts ?? {}, outlines: info.outlines, energy: info.energy };
 }
 
 export const displayOf = (b: Pick<Board, "w" | "h" | "dpi" | "shape" | "touch" | "color" | "nodes" | "caps">): Display =>

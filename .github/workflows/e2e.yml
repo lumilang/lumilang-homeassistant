@@ -17,16 +17,19 @@ jobs:
   # The browser panel draws with the renderer the integration ships (custom_components/lumilang/vendor), as a user's does.
   e2e:
     runs-on: &runner ubuntu-latest
-    # p95 3 min (the builder's 3 smoke cases about 1.5 min of it); the nightly matrix of 46 cases about 30 min
-    timeout-minutes: ${{ contains(fromJSON('["schedule","workflow_dispatch"]'), github.event_name) && 45 || 10 }}
+    # The nightly matrix of 46 cases about 30 min. 20 min for the rest: "e2e (current)" was cancelled at the old limit of 10 min
+    # in the merge queue (2026-12-30 00:23Z and 02:18Z) and dropped the pull request from the queue; the tests had not failed.
+    timeout-minutes: ${{ contains(fromJSON('["schedule","workflow_dispatch"]'), github.event_name) && 45 || 20 }}
     strategy:
       fail-fast: false
       # HA-139: a pull request runs the minimum and the current release, the nightly run the previous one too (harness/stack.py
       # MINIMUM, PREVIOUS, LATEST; tests/test_stack_images.py holds this list to it). The name carries no version but the
       # minimum's: a month's release moves no job name. "e2e (HA 2026.9.4)" below stays until the required list names "e2e (current)".
+      # Two parts a job (tests/e2e/split.json; tests/test_e2e_split.py holds every test file to exactly one part): each takes
+      # about half of the 400 s the tests need, so the job stays under 6 minutes.
       matrix:
-        include: ${{ fromJSON(github.event_name == 'schedule' && '[{"ha":"2026.2.0","label":"HA 2026.2.0"},{"ha":"2026.9.4","label":"previous"},{"ha":"2026.12.4","label":"current"}]' || '[{"ha":"2026.2.0","label":"HA 2026.2.0"},{"ha":"2026.12.4","label":"current"}]') }}
-    name: e2e (${{ matrix.label }})
+        include: ${{ fromJSON(github.event_name == 'schedule' && '[{"ha":"2026.2.0","label":"HA 2026.2.0","part":"a"},{"ha":"2026.2.0","label":"HA 2026.2.0","part":"b"},{"ha":"2026.9.4","label":"previous","part":"a"},{"ha":"2026.9.4","label":"previous","part":"b"},{"ha":"2026.12.4","label":"current","part":"a"},{"ha":"2026.12.4","label":"current","part":"b"}]' || '[{"ha":"2026.2.0","label":"HA 2026.2.0","part":"a"},{"ha":"2026.2.0","label":"HA 2026.2.0","part":"b"},{"ha":"2026.12.4","label":"current","part":"a"},{"ha":"2026.12.4","label":"current","part":"b"}]') }}
+    name: e2e part (${{ matrix.label }} ${{ matrix.part }})
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       # Built once a node and week (lumilang/.github actions/pyenv).
@@ -42,6 +45,8 @@ jobs:
           dir=$(python -m playwright install --dry-run --only-shell chromium | sed -n 's/^ *Install location: *//p' | head -1)
           exe="$dir/chrome-headless-shell-linux64/chrome-headless-shell"
           test -x "$exe" && echo "E2E_CHROME=$exe" >> "$GITHUB_ENV"
+      - id: part
+        run: echo "tests=$(python3 -c 'import json; print(*json.load(open("tests/e2e/split.json"))["${{ matrix.part }}"])')" >> "$GITHUB_OUTPUT"
       - id: images
         run: |
           refs=$(python harness/stack.py images --ha ${{ matrix.ha }})
@@ -60,6 +65,7 @@ jobs:
       - run: python scripts/release_zip.py "$RUNNER_TEMP/lumilang.zip"
       - run: scripts/e2e.sh ${{ matrix.ha }}
         env:
+          E2E_TESTS: ${{ steps.part.outputs.tests }}
           GITHUB_TOKEN: ${{ github.token }}  # the upgrade tests download 0.3.0; GitHub refuses a shared runner without a login
           E2E_INSTALL: ${{ runner.temp }}/lumilang.zip
           E2E_BACKEND: compose
@@ -70,14 +76,31 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: e2e-logs-${{ matrix.ha }}
+          name: e2e-logs-${{ matrix.ha }}-${{ matrix.part }}
           retention-days: 3
           path: e2e-logs
-  # The required name "e2e (HA 2026.9.4)" reports the current release's result until the repository owner replaces it in the
-  # ruleset by "e2e (current)"; then this job goes. It runs on every event that runs e2e, a few seconds on a hosted runner.
+  # The required names keep their old spelling while the tests run in two parts a version: each reports the result of the
+  # whole matrix (as the one that follows always did). "e2e (HA 2026.9.4)" reports the current release's until the repository
+  # owner replaces it in the ruleset by "e2e (current)"; then that job goes. A few seconds each on a hosted runner.
+  e2e-minimum:
+    needs: e2e
+    if: ${{ always() }}  # a part that was cancelled or skipped is not a pass: the exact comparison below
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    name: e2e (HA 2026.2.0)
+    steps:
+      - run: test "${{ needs.e2e.result }}" = success
+  e2e-current:
+    needs: e2e
+    if: ${{ always() }}  # a part that was cancelled or skipped is not a pass: the exact comparison below
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    name: e2e (current)
+    steps:
+      - run: test "${{ needs.e2e.result }}" = success
   e2e-required-name:
     needs: e2e
-    if: ${{ !cancelled() }}
+    if: ${{ always() }}  # a part that was cancelled or skipped is not a pass: the exact comparison below
     runs-on: ubuntu-latest
     timeout-minutes: 2
     name: e2e (HA 2026.9.4)
