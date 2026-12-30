@@ -80,6 +80,8 @@ def chrome() -> Iterator[Browser]:
 
 def scrub(path: Path, secret: str) -> None:
     """The trace at `path` with the test login's token written out of every file in it (its requests carry it)."""
+    if not secret:
+        raise ValueError("no token to scrub")
     with zipfile.ZipFile(path) as zin:
         parts = [(i, zin.read(i)) for i in zin.infolist()]
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as out:
@@ -104,10 +106,14 @@ def keep_when_failing(context: BrowserContext, page: Page, secret: str) -> None:
             else:
                 Path(out).mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=str(Path(out) / f"failed-{name}.png"))
-                context.tracing.stop(path=str(Path(out) / f"failed-{name}.zip"))
-                scrub(Path(out) / f"failed-{name}.zip", secret)
+                kept = Path(out) / f"failed-{name}.zip"
+                context.tracing.stop(path=str(kept) + ".part")  # named for the upload only once it is scrubbed
+                scrub(Path(str(kept) + ".part"), secret)
+                os.replace(str(kept) + ".part", kept)
         except Exception as err:  # a trace that cannot be kept must not change what the test says
             print(f"no trace kept: {err}")
+            for left in Path(out).glob(f"failed-{name}.zip*"):
+                left.unlink(missing_ok=True)
         close(**kw)
 
     context.close = closing  # type: ignore[method-assign]
