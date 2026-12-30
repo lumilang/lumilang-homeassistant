@@ -160,6 +160,15 @@ describe("a browser panel's screen size (HA-154, HA-155)", () => {
 });
 
 describe("this browser as a panel", () => {
+  it("does not speak of a live view while a picture waits and nothing is on the glass yet (HA-170)", async () => {
+    history.replaceState(null, "", "/lumilang");
+    const m = page(null);
+    m.el._canvas.hidden = true;
+    const before = m.el._say.textContent;
+    m.el._showStatus(m.el._gen);
+    expect(m.el._say.textContent).toBe(before);
+  });
+
   it("explains what will happen before it starts, with Cancel back to Displays", async () => {
     const m = page(null);
     await vi.waitFor(() => expect(m.q(".intro").hidden).toBe(false));

@@ -670,7 +670,7 @@ class Screen extends HTMLElement {
         } else {
             this._note.textContent = this._canvas.hidden ? "" : notes.join("\n");
         }
-        if (!this._canvas.hidden) return;
+        if (!this._canvas.hidden || !this.mirrorOf) return;   // what follows waits for a panel's screen: a live view's
         if (s.screen === false) {
             this._text("mirror_no_screen", {}, { key: "push", run: () => this._push(gen) }, retry);
         } else if (this._late) {
