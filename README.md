@@ -89,7 +89,8 @@ The panels need no LumiLang account, no cloud service and no MQTT broker.</p>
 <a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/automations.md"><img align="right" src="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/epaper-photo-1.webp" width="330" alt="A photo of an e-paper panel in a white stand on a wooden table, showing the weather: 8 degrees and cloudy, today and the next four days, and the temperature and rain of the next 24 hours."></a>
 
 A panel is a board with a screen and a microcontroller like the ESP32, usually with touch, or a browser tab. Some e-paper
-panels only show. Automations can change what a panel shows or bring the doorbell's camera to it. Dashboard cards need no
+panels only show. Automations can change what a panel shows or bring the doorbell's camera to it
+([steps, and what does not work yet](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/automations.md#doorbell)). Dashboard cards need no
 panel.
 
 **This is an early preview.** Installing it and adding a panel is tested on every change with a simulated panel; it has
