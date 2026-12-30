@@ -42,7 +42,7 @@ PATH = CAMERA_PATH
 HOLD_SECONDS = 1.0  # a request for the frame it holds waits this long for the next; under the panel's 4 s read timeout
 LINK_SECONDS = 90  # a link's life; it outlives the next rotation so a panel loading it then still gets the picture
 ROTATE_SECONDS = 60
-GONE_SECONDS = 600  # an ended link answers 410 this long, then 404
+GONE_SECONDS = 600  # an ended link answers 410 this long, then 404; a logged outage is forgotten unasked after it
 MAX_LINKS = 256  # live links over all panels; an ended one is kept GONE_SECONDS more for its 410
 MAX_SLOTS = 64  # pictures held, one per camera, size and fit
 SLOTS_PER_LINK = 4  # sizes one binding's links may ask for: a rotation and a layout change, with room
@@ -236,6 +236,7 @@ class CameraFeed:
         self.links: dict[str, _Link] = {}
         self.slots: dict[tuple[str, tuple[int, int], str], Slot] = {}
         self.raws: dict[str, _Raw] = {}
+        self.gone: dict[str, float] = {}  # the cameras the log says are gone -> when last asked for (monotonic)
 
     def _prune(self, now: float) -> None:
         self.links = {token: link for token, link in self.links.items() if now < link.ends + GONE_SECONDS}
@@ -243,6 +244,9 @@ class CameraFeed:
         for key in [key for key, slot in self.slots.items() if key not in used and slot.task is None]:
             del self.slots[key]
         asked = {key[0] for key in self.slots}
+        # An outage outlives the pause between two tries; one nobody asked about for long may have ended unseen.
+        gone = {entity: now if entity in asked else at for entity, at in self.gone.items()}
+        self.gone = {entity: at for entity, at in gone.items() if now - at < GONE_SECONDS}
         self.raws = {entity: raw for entity, raw in self.raws.items() if entity in asked or raw.task is not None}
 
     def link(
@@ -313,6 +317,8 @@ class CameraFeed:
 
         task = self.hass.async_create_background_task(take(), f"{DOMAIN} camera {slot.entity_id} source")
         raw.task = None if task.done() else task  # an eager start may have finished it already
+        # An asker that gave up first no longer hears of a failure: read here, or Home Assistant logs it as an error.
+        task.add_done_callback(lambda done: done.cancelled() or done.exception())
         return await asyncio.shield(task)
 
     def _report(self, slot: Slot) -> None:
@@ -334,9 +340,18 @@ class CameraFeed:
             if link.on_reason and key in link.slots and now < link.ends:
                 link.on_reason(slot.error)
 
+    def _log(self, slot: Slot, why: str) -> None:
+        """One line when a camera's outage starts (when its tiles say so) and one when it is back; none in between."""
+        if slot.error and slot.failures >= FAULT_AFTER and slot.entity_id not in self.gone:
+            self.gone[slot.entity_id] = monotonic()
+            _LOGGER.warning("Camera %s sends no picture: %s", slot.entity_id, why or slot.error)
+        elif not slot.error and slot.entity_id in self.gone:
+            del self.gone[slot.entity_id]
+            _LOGGER.warning("Camera %s sends pictures again", slot.entity_id)
+
     async def _fetch(self, slot: Slot) -> None:
         """One snapshot, encoded in every format asked for; on failure the last frames stay."""
-        started, before = monotonic(), slot.error
+        started, why = monotonic(), ""
         try:
             async with asyncio.timeout(FETCH_SECONDS):
                 raw = await self._raw(slot)
@@ -348,18 +363,18 @@ class CameraFeed:
         except Refused as err:
             slot.error = str(err)
         except (HomeAssistantError, OSError, ValueError) as err:
-            slot.error = "source unreachable"
-            if before != slot.error:  # once a run of failures, not once a request
-                _LOGGER.warning("Camera %s: %s", slot.entity_id, blanked(str(err)))
+            slot.error, why = "source unreachable", blanked(str(err))
         else:
             slot.error = None
         finally:
             slot.took = monotonic() - started
             slot.failures = slot.failures + 1 if slot.error else 0
+            if slot.failures >= FAULT_AFTER:  # its tiles say it is gone: no later link brings an old picture back
+                slot.bodies = {}
             slot.task = None
+        self._log(slot, why)
         self._tell(slot)
         if slot.error:
-            _LOGGER.debug("Camera %s: %s", slot.entity_id, slot.error)
             self._report(slot)
 
     async def answer(self, token: str, query: Any, etags: set[str]) -> web.StreamResponse:
