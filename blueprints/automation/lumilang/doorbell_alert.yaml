@@ -33,7 +33,7 @@ blueprint:
           domain: lock
     camera:
       name: Camera picture
-      description: Leave empty for an alert without a picture. Small and round panels leave it out.
+      description: Leave empty for an alert without a picture. Round panels and panels with little height leave it out.
       default: ""
       selector:
         entity:

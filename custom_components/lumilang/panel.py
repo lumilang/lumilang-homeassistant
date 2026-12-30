@@ -295,6 +295,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         # `state` its keys; and the alert the store kept over a restart, until alerts.async_resume takes it.
         self.overlay: Any = None
         self.alert_kept: dict[str, Any] | None = None
+        self._back = False  # a live "online" not yet told to the alert
         self._layered = False  # the document last sent carries an alert's layer (shown or hidden)
         self._bindings: BindingSet | None = None
         self._actions: dict[str, Script] = {}
@@ -660,6 +661,9 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 self._seen_kept = True
                 self._store.async_delay_save(self._save_data, SEEN_SAVE_EVERY)
         self._settle()
+        back, self._back = self._back, False
+        if self.overlay is not None:
+            self.overlay.heard(back)  # after _settle: a DISPLAY ON goes to an online panel only
 
     @callback
     def _settle(self, now: Any = None) -> None:
@@ -769,6 +773,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     def _on_status(self, payload: str, _retained: bool) -> None:
         status = payload.strip().lower()
         if status == "online" and not _retained:
+            self._back = True
             self.asks.end()  # it reads its retained screen: a question is off its glass
             self._catch_up()  # a panel back on the broker reads its retained copy: it must be the current one
             self.hass.async_create_task(self._async_send_clock(), eager_start=True)  # it has subscribed: told now
