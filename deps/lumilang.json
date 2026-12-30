@@ -1,4 +1,4 @@
 {
-  "source": "lumilang/lumilang-firmware@22ecc5f9f24aea7fd539ee7897f969ddc93ca965",
+  "source": "lumilang/lumilang-firmware@f34e4dc726cb83495b376523a52b9f39ed40d7bf",
   "note": "CI builds the virtual panel's renderer and the `ha` library from this commit of the panel firmware and the lumilang-engine and lumilang-tools commits it pins as submodules (scripts/lumilang_build.sh). The firmware's public home is lumilang/lumilang-firmware."
 }

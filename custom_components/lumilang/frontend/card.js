@@ -56,10 +56,12 @@ function solid(colour, under) {
 const heightOf = (n) => 64 * n - 8;   // Home Assistant's grid: rows of 56 px, 8 px apart
 
 export class CardView {
-    /* `host`: the card's element; `root`: where this draws; `say(key, vars)`: its texts in the person's language. */
-    constructor(host, root, say) {
+    /* `host`: the card's element; `root`: where this draws; `say(key, vars)`: its texts in the person's language; `links`: picture_links.js. */
+    constructor(host, root, say, links) {
         this.host = host;
         this.say = say;
+        this.links = links;
+        this.gate = links.pictureGate(() => { this.showNote(); this.wake(); });   // the pictures the browser asks for (HA-170)
         this.session = crypto.randomUUID?.() ?? `card-${Date.now()}-${Math.random()}`;
         root.innerHTML = `<style>
             :host { display: block; height: 100%; }
@@ -75,6 +77,8 @@ export class CardView {
             .note { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 12px; font-size: 12px; line-height: 1.35; color: var(--primary-text-color);
                 background: var(--card-background-color); border-top: 1px solid var(--divider-color); }
             .note:empty { display: none; }
+            .held { display: block; overflow-wrap: anywhere; }
+            .held .btn { min-height: 36px; padding: 0 12px; border: 0; background: none; font: inherit; font-weight: 500; color: var(--primary-color); cursor: pointer; }
             ul { list-style: none; margin: 0; padding: 0; width: 100%; overflow: auto; }
             li button { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; align-items: center; border: 0; background: none; font: inherit;
                 color: var(--primary-text-color); cursor: pointer; text-align: left; }
@@ -266,7 +270,7 @@ export class CardView {
             },
             close() {},
         };
-        const panel = await startPanel({ module, transport, id: "card", fw, display: { w, h, dpi: 119, shape: "rect" } });
+        const panel = await startPanel({ module, transport, id: "card", fw, display: { w, h, dpi: 119, shape: "rect" }, fetcher: this.gate.fetch });
         told = panel;
         return panel;
     }
@@ -280,7 +284,7 @@ export class CardView {
     event(ev) {
         if (ev.leaf) {
             if (ev.leaf === "dn/lumilang/theme") return;   // its colours are in the document
-            if (ev.leaf === "dn/lumilang/doc") this.ended = false;
+            if (ev.leaf === "dn/lumilang/doc") { this.ended = false; this.gate.of(ev.payload); }
             this.panel?.receive(ev.leaf.slice(3), ev.payload);
             this.wake();
         } else if (ev.deleted) {
@@ -309,6 +313,8 @@ export class CardView {
 
     showNote() {
         this.note.textContent = this.away ? this.say("card_reconnecting") : this.gone?.length && !this.none ? this.say("card_gone", { name: this.gone.join(", ") }) : "";
+        const held = this.gate.held();
+        if (held.length && !this.away) this.note.append(this.links.heldNote(held, this.say, this.gate));
     }
 
     /* A screen reader and the keyboard get the devices' names and states, and Home Assistant's own dialog for them. */

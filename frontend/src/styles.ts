@@ -407,6 +407,8 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-
 .glass canvas.render { position: absolute; inset: 0; width: 100%; height: 100%; }
 .would-run { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 6px 14px; border-radius: 16px;
   background: var(--df-sel); color: var(--primary-text-color); font-size: 13px; box-shadow: var(--df-shadow); z-index: 5; pointer-events: none; }
+.picture-fault.asks { width: min(420px, calc(100% - 32px)); box-sizing: border-box; background: var(--card-background-color); }
+.picture-fault .held { pointer-events: auto; overflow-wrap: anywhere; }
 .glass canvas.render.beneath { pointer-events: none; }
 /* The glass before its first picture, and when it can't have one: never blank (PanelPreview's Phase). */
 .glass .pstate { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;

@@ -32,6 +32,9 @@ import { SizeDialog } from "./SizeDialog";
 import { beginDrag } from "./drag";
 import { Inspector } from "./Inspector";
 import { Palette } from "./Palette";
+import { usePictures } from "./usePictures";
+import { pictureGate } from "../../../custom_components/lumilang/frontend/picture_links.js";
+import { missingWords, pictureWords, unnamed, type PictureState } from "./pictures";
 import type { MarkSpec } from "./marks";
 import { isDrawing } from "../model/drawing";
 import { mayReplace, mismatchOf, type Wiring } from "../model/wiring";
@@ -191,6 +194,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const freeRef = useRef(false);
   const [live, setLive] = useState("");
   const canvasApi = useRef<CanvasApi | null>(null);
+  const [pictureFaults, setPictureFaults] = useState<PictureState[]>([]); // the glass says a picture did not load (HA-170)
+  const [heldPictures, setHeldPictures] = useState<string[]>([]); // links into the home, which wait for a press
+  const [gate] = useState(() => pictureGate(setHeldPictures));
+  gate.of(designId);
   const preview = useRef<PreviewControl | null>(null);
   const setPreview = useCallback((c: PreviewControl | null) => (preview.current = c), []);
   // The compile last asked for, and the newest answer shown: an answer to an older request is not drawn.
@@ -462,7 +469,28 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   // A drawing's readings are templates by design: that they are not checked is no news to the person (HA-171).
   const tilesNow = design?.pages.flatMap((p) => p.tiles) ?? [];
   const checked = (compiled?.findings ?? []).filter((f) => !(f.code === "binding_override" && f.index != null && isDrawing(tilesNow[f.index])));
-  const allFindings = [...(offGlass ? [offGlass] : []), ...checked];
+  // HA-170: the camera pictures of the screen shown, as links for this browser.
+  const { overlay: withPictures, missing: noPicture } = usePictures(api, design, board.id, compiled?.screen?.page ?? page, (compiled?.screen as { bindings?: Record<string, unknown> } | null | undefined)?.bindings);
+  // Each camera without a picture, by name and why. One the list already calls unavailable or missing is not said twice.
+  const pageStart = (design?.pages ?? []).slice(0, page).reduce((n, p) => n + p.tiles.length, 0), pageEnd = pageStart + (design?.pages[page]?.tiles.length ?? 0);
+  const here = (i: number | null | undefined) => i != null && i >= pageStart && i < pageEnd;
+  const offline = new Set(checked.filter((f) => f.index != null && (f.code === "binding_unavailable" || f.code === "missing_entity") && String(tilesNow[f.index]?.entity ?? "").startsWith("camera.")).map((f) => f.index!));
+  // The tile a camera is on: the one its key names while that is still this camera's, else the drawing that holds it.
+  const holds = (x: Tile | undefined, camera: string) => !!x && (x.entity === camera || (isDrawing(x) && JSON.stringify(x).includes(JSON.stringify(camera))));
+  const missing: (Finding & { who?: string })[] = noPicture.flatMap((m) => {
+    if (!m.camera) return [{ severity: "warning" as const, code: "camera_no_picture", message: t("picture.fault.refused", { reason: m.reason }) }];
+    const named = m.index != null && holds(tilesNow[m.index], m.camera) ? m.index : tilesNow.findIndex((x) => holds(x, m.camera!));
+    if (named >= 0 && offline.has(named)) return [];
+    const tile = tilesNow[named], who = (tile?.entity === m.camera && tile.name) || friendlyName(hass, m.camera);
+    return [{ severity: "warning" as const, code: "camera_no_picture", ...(tile ? { index: named } : {}), who, message: `${who}: ${missingWords(m.reason, t)}` }];
+  });
+  const onGlass = missing.filter((f) => f.index == null || here(f.index));
+  const unexplained: Finding[] = unnamed(pictureFaults, onGlass.length + [...offline].filter(here).length).map((f) => ({ severity: "warning", code: "camera_no_picture", message: pictureWords(f, t) }));
+  const pictureFindings = [...missing, ...unexplained];
+  // The note over the glass is short: one camera with its reason, several by name; the list has every reason, and while it is open there is no note.
+  const pictureNote = [onGlass.length > 1 && onGlass.every((f) => f.who) ? t("picture.none", { names: [...new Set(onGlass.map((f) => f.who))].join(", ") }) : onGlass.map((f) => f.message).join(" "),
+    ...new Set(unexplained.map((f) => f.message))].filter(Boolean).join(" ");
+  const allFindings = [...(offGlass ? [offGlass] : []), ...checked, ...pictureFindings];
   const warned = allFindings.filter((f) => f.severity !== "info");
   const warnKey = (f: Finding) => {
     const flat = design?.pages.flatMap((p) => p.tiles) ?? [];
@@ -563,7 +591,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   freeRef.current = free;
   const findings = new Map<number, Finding>();
   const sev = { error: 3, warning: 2, info: 1 } as const;
-  for (const f of checked) if (f.index != null && (!findings.has(f.index) || sev[f.severity] > sev[findings.get(f.index)!.severity])) findings.set(f.index, f);
+  for (const f of [...checked, ...missing]) if (f.index != null && (!findings.has(f.index) || sev[f.severity] > sev[findings.get(f.index)!.severity])) findings.set(f.index, f);
   const errors = allFindings.filter((f) => f.severity === "error");
   const issues = warned;
   const nameOf = (tile?: Tile) => tile?.name || (tile?.entity ? friendlyName(hass, tile.entity) : isDrawing(tile) ? t("drawing.name") : tile?.tile ?? "");
@@ -594,8 +622,9 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const sizes = sizesGrid(design, board, g);
   const fits = (index: number, s: Size) => sizeFits(compiled, sizes, index, s).ok;
   const good = lastGood?.board === design.board ? lastGood.c : null;
-  const drawn = trailing && trail ? { screen: trail.screen, laid: trail.laid }
+  const shown = trailing && trail ? { screen: trail.screen, laid: trail.laid }
     : good?.screen ? { screen: good.screen, laid: good.layout.find((l) => l.page === good.screen!.page) ?? { page: good.screen.page, tiles: [] } } : null;
+  const drawn = shown && { ...shown, screen: withPictures(shown.screen) };
   const moved = movedUp(compiled);
   // A resize drag's preview: where the tile and its neighbours land, and the words for it (or why the glass refuses the size).
   const sizingMark = ((): MarkSpec["sizing"] => {
@@ -1165,6 +1194,12 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             page={page}
             firstIndex={firstIndex}
             tryPage={tryPage}
+            onPictures={setPictureFaults}
+            pictures={gate.fetch}
+            held={heldPictures}
+            onLoadPictures={gate.load}
+            onLeavePictures={gate.leave}
+            pictureNote={showFindings ? "" : pictureNote}
             tryDesign={skipped && skipped.removed.length ? skipped.design : undefined}
             skipped={skipped?.removed.length ?? 0}
             onPage={followGlass}
