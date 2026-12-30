@@ -101,6 +101,38 @@ def asks(hass: HomeAssistant, entity_id: str) -> bool:
     return not kinds or not kinds <= QUIET_COVERS
 
 
+def guarded(hass: HomeAssistant, spec: Any) -> list[str]:  # @req HA-103
+    """What a spec from a file can do to a security device, for the person to read before it is imported: every device
+    it names, or reaches through one it names, that asks (a siren too), an alarm whose keys it switches on, and a
+    security service aimed at no named device."""
+    found: set[str] = set()
+
+    def device(entity_id: str) -> None:
+        if entity_id.startswith("siren.") or touched(hass, entity_id):
+            found.add(entity_id)
+
+    def walk(value: Any) -> None:
+        if isinstance(value, str):
+            for entity_id in _ENTITY.findall(value.lower()):
+                device(entity_id)
+        elif isinstance(value, list):
+            for inner in value:
+                walk(inner)
+        elif isinstance(value, dict):
+            if value.get("write") is True:  # an alarm panel's keys  @req HA-74
+                found.add(str(value.get("entity") or "alarm_control_panel"))
+            call = value.get("action") or value.get("service")
+            if isinstance(call, str) and call.partition(".")[0] in (*ALWAYS, "siren", "cover"):
+                if not _ENTITY.search(json.dumps({k: v for k, v in value.items() if k not in ("action", "service")})):
+                    found.add(call)
+            for key, inner in value.items():
+                walk(key)
+                walk(inner)
+
+    walk(spec)
+    return sorted(found)
+
+
 def touched(hass: HomeAssistant, entity_id: str, seen: frozenset[str] = frozenset()) -> set[str]:
     """The entities that ask which using `entity_id` reaches, as far as Home Assistant can see: itself, a group's or a
     scene's members, what a script's or an automation's actions name, and for a button its own device's."""

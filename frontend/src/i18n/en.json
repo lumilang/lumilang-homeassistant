@@ -500,6 +500,8 @@
   "finding.camera_limit": "A panel loads four pictures at a time, so {name} may show none. Put at most four cameras on a page.",
   "picture.held": "This design wants to load a picture from an address in your home, again and again while it is shown: {address}",
   "picture.load": "Load picture",
+  "controls.ask": "This file can control these security devices.",
+  "controls.import": "Import with them",
   "pictures.ask": "This design uses pictures from these web addresses.",
   "pictures.leave": "Leave them out",
   "pictures.load": "Load pictures",

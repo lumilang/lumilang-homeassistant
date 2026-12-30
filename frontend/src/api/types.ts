@@ -864,7 +864,7 @@ export interface Api {
   /** The design as a screen file's YAML (designs/export). */
   exportDesign?(id: string): Promise<string>;
   /** A new design from a screen file's YAML (designs/import); rejects with the reason. */
-  importDesign?(name: string, yaml: string, pictures?: boolean): Promise<Design>;
+  importDesign?(name: string, yaml: string, pictures?: boolean, controls?: boolean): Promise<Design>;
   listBoards(): Promise<Board[]>;
   /** Custom themes: the list at once and after every change. */
   subscribeThemes(cb: (themes: CustomTheme[]) => void): Promise<() => void>;

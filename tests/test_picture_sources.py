@@ -193,3 +193,22 @@ async def test_an_imported_file_without_a_list_loads_no_linked_picture(hass, cli
 def test_a_bound_address_of_a_drawn_tile_is_asked_about():
     spec = {"tiles": [{"tile": "lumilang", "node": {"type": "box"}, "bindings": {"pic": {"default": A}}}]}
     assert written_in(spec, False) == ([A], spec)
+
+
+@pytest.mark.parametrize(
+    "tile",
+    [
+        {"entity": "alarm_control_panel.home", "write": True},
+        {"entity": "light.hall", "tap": [{"action": "lock.unlock", "target": {"entity_id": "lock.front"}}]},
+        {"entity": "light.hall", "hold": [{"action": "lock.unlock", "target": {"area_id": "hall"}}]},
+    ],
+)
+async def test_an_imported_file_that_controls_a_security_device_asks_first(hass, client, tile):  # noqa: F811
+    text = json.dumps({"tiles": [tile]})
+
+    async def take(**more):
+        await client.send_json_auto_id({"type": f"{DOMAIN}/designs/import", "name": "Hall", "yaml": text, **more})
+        return await client.receive_json()
+
+    assert (await take())["error"]["code"] == "controls"
+    assert "result" in await take(controls=True)

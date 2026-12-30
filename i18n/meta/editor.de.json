@@ -8747,6 +8747,16 @@
     "review": "machine",
     "sha": "201d00c77b10"
   },
+  "controls.ask": {
+    "sha": "0c4efbce8c40",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "controls.import": {
+    "sha": "4064218fd90a",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
   "pictures.ask": {
     "sha": "a2295f92db71",
     "review": "machine",

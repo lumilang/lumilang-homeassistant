@@ -38,7 +38,7 @@ export function findingText(t: ReturnType<typeof useApp>["t"], f: AdoptFinding, 
 const stemOf = (item: StoreItem) => item.installed?.file.replace(/\.lumi\.json$/, "") ?? item.title;
 
 /** Domains that run something or switch power: of these only HA's one strong match is picked for the person. */
-const RUNS = new Set(["automation", "button", "fan", "humidifier", "input_boolean", "input_button", "lawn_mower", "remote", "scene", "script", "siren", "switch", "update", "vacuum", "valve", "water_heater"]);
+const RUNS = new Set(["automation", "button", "fan", "group", "humidifier", "input_boolean", "input_button", "lawn_mower", "remote", "scene", "script", "siren", "switch", "update", "vacuum", "valve", "water_heater"]);
 
 /** The entity a port starts with: the one strong match, else for what the design needs the best one, unless it runs or switches. */
 function picked(p: StorePort, design: boolean): string | undefined {
