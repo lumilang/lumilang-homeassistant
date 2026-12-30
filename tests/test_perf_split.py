@@ -3,8 +3,8 @@ perf-part in .github/workflows/test.yml); the required job `perf` is green only 
 each call of the old single job is in a part, and a new check file in frontend/perf that is in none fails this test."""
 
 import json
-import re
 from pathlib import Path
+import re
 
 import yaml
 
