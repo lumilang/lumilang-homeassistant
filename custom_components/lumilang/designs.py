@@ -330,7 +330,7 @@ class DesignStore:
         self, name: str, text: str, board: Any = None, pictures: bool | None = None
     ) -> dict[str, Any]:
         """A design from a screen file's YAML (schema/screen.schema.json). Addresses written into its drawn tiles are
-        asked about (HA-287): PicturesAsked until `pictures` says to keep or to leave them."""
+        asked about (HA-287): PicturesAsked until `pictures` says to keep or to leave them. A panel loads no other."""
         if len(text.encode()) > MAX_YAML:
             raise vol.Invalid(f"a screen file is at most {MAX_YAML // 1024} KB")
         # Plain YAML: HA's loader would honour !include, !secret and !env_var, and put files into a design.
@@ -342,7 +342,7 @@ class DesignStore:
         if found and pictures is None:
             raise PicturesAsked(found)
         spec = without
-        if isinstance(spec, dict) and "pictures" in spec:  # a file cannot say yes for the person
+        if isinstance(spec, dict):  # a file cannot say yes for the person, and one without a list holds no yes
             spec["pictures"] = found if pictures else []
         return await self.async_create({"name": name, "spec": spec, "board": board})
 

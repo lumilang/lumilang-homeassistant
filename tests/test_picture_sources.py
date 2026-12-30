@@ -11,6 +11,7 @@ import pytest
 from custom_components.lumilang.ai import SETTINGS
 from custom_components.lumilang.assist_history import HISTORY
 from custom_components.lumilang.const import CONF_STORE, DOMAIN
+from custom_components.lumilang.designs import DESIGNS, PicturesAsked
 from custom_components.lumilang.files import FILES
 from custom_components.lumilang.picture_sources import addresses, held, written_in
 
@@ -169,3 +170,26 @@ async def test_an_imported_design_asks_about_its_drawn_addresses(hass, client): 
     assert (await take())["error"] == {"code": "pictures", "message": A}
     left = await take(pictures=False)
     assert left["result"]["pages"][0]["tiles"][0]["node"]["src"] == ""
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        {"pic": {"entity": "sensor.link", "default": A}},
+        {"pic": {"template": "{{ 'http:' ~ '//example.com/a.png' }}"}},
+    ],
+)
+async def test_an_imported_file_without_a_list_loads_no_linked_picture(hass, client, src):  # noqa: F811
+    designs = hass.data[DESIGNS]
+    tile = {"tile": "lumilang", "node": {"type": "image", "src": "{pic}"}, "bindings": src}
+    text = json.dumps({"title": "Hall", "tiles": [tile]})
+    try:
+        made = await designs.async_import_yaml("Hall", text)
+    except PicturesAsked:
+        made = await designs.async_import_yaml("Hall", text, pictures=False)
+    assert made["spec"]["pictures"] == []
+
+
+def test_a_bound_address_of_a_drawn_tile_is_asked_about():
+    spec = {"tiles": [{"tile": "lumilang", "node": {"type": "box"}, "bindings": {"pic": {"default": A}}}]}
+    assert written_in(spec, False) == ([A], spec)

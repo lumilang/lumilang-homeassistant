@@ -1836,7 +1836,7 @@
   "adopt.actions": "Was seine Tasten tun",
   "adopt.actions.help": "Jemand anderes hat das eingestellt. Sieh es dir an, bevor du es auf ein Panel bringst.",
   "adopt.actions.all": "alle Geräte dieser Art",
-  "adopt.left_out": "{n, plural, one {Ein Teil} other {# Teile}} davon hätte etwas aus deinem Zuhause lesen oder senden können und {n, plural, one {wurde} other {wurden}} weggelassen.",
+  "adopt.left_out": "{n, plural, one {Ein Teil} other {# Teile}} davon hätte etwas aus deinem Zuhause lesen oder senden oder an einem Panel eine Alarmanlage scharf oder unscharf schalten können und {n, plural, one {wurde} other {wurden}} weggelassen.",
   "adopt.make_title": "„{title}“ zu deinem Design machen",
   "adopt.make": "Meine Kopie anlegen",
   "adopt.make.no_panel": "Kein Panel ist online. Deine Kopie wird ohne Panel angelegt.",

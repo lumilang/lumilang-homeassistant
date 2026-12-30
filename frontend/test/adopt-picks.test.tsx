@@ -8,7 +8,7 @@ import { KITCHEN, mountWith } from "./storeHelpers";
 afterEach(cleanup);
 
 it("picks the first suggestion for what only shows or lights, never for what runs or switches", async () => {
-  const domains = ["light", "sensor", "script", "automation", "switch", "input_boolean", "scene", "button", "valve"];
+  const domains = ["light", "sensor", "script", "automation", "switch", "input_boolean", "scene", "button", "valve", "update", "fan", "humidifier"];
   const port = (domain: string, more: object = {}) => ({ key: `${domain}_1`, name_hint: domain, direction: "in", domain, required: true, safety: false, sample: null,
     candidates: [{ entity_id: `${domain}.a`, name: "A", area: null, state: "on", unit: null, score: 2, why: ["domain", "name"] }], ...more });
   const ports: any = { source: "design", ports: [...domains.map((d) => port(d)), { ...port("switch", { auto: "switch.a" }), key: "switch_2" }] };
