@@ -508,6 +508,28 @@ async def test_an_outage_is_two_lines_in_the_log(hass, clock, caplog, fault):  #
     assert len(lines()) == 2 and lines()[1] == "Camera camera.door sends pictures again"
 
 
+async def test_a_pause_between_tries_is_no_new_outage_but_one_nobody_saw_end_is(hass, clock, caplog):  # @req HA-170
+    feed = camera_feed.CameraFeed(hass)
+    started = lambda: caplog.text.count("camera.door sends no picture")  # noqa: E731
+
+    async def outage() -> None:
+        token = feed.link("camera.door", (64, 36), "cover")
+        for _ in range(camera_feed.FAULT_AFTER):
+            clock.now += 10.0
+            await feed.answer(token, {}, set())
+        feed.end(token)  # its tile was told: no link until the next try
+        assert not feed.slots
+
+    with patch.object(camera_feed, "_snapshot", AsyncMock(side_effect=HomeAssistantError("gone"))):
+        for _ in range(5):
+            await outage()
+            clock.now += camera_feed.FAULT_SECONDS
+        assert started() == 1
+        clock.now += camera_feed.GONE_SECONDS  # nobody asks for it: it may be back meanwhile
+        await outage()
+    assert started() == 2
+
+
 async def test_a_camera_that_is_gone_shows_no_old_picture_at_the_next_try(hass, clock):  # @req HA-170
     """The tile was told there is no picture: a new link, 30 s later, gives none either until the camera sends one."""
     source = AsyncMock(return_value=png())

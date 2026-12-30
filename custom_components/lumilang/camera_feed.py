@@ -42,7 +42,7 @@ PATH = CAMERA_PATH
 HOLD_SECONDS = 1.0  # a request for the frame it holds waits this long for the next; under the panel's 4 s read timeout
 LINK_SECONDS = 90  # a link's life; it outlives the next rotation so a panel loading it then still gets the picture
 ROTATE_SECONDS = 60
-GONE_SECONDS = 600  # an ended link answers 410 this long, then 404
+GONE_SECONDS = 600  # an ended link answers 410 this long, then 404; a logged outage nobody asks about is forgotten after it
 MAX_LINKS = 256  # live links over all panels; an ended one is kept GONE_SECONDS more for its 410
 MAX_SLOTS = 64  # pictures held, one per camera, size and fit
 SLOTS_PER_LINK = 4  # sizes one binding's links may ask for: a rotation and a layout change, with room
@@ -236,7 +236,7 @@ class CameraFeed:
         self.links: dict[str, _Link] = {}
         self.slots: dict[tuple[str, tuple[int, int], str], Slot] = {}
         self.raws: dict[str, _Raw] = {}
-        self.gone: set[str] = set()  # the cameras the log says are gone: said once an outage, whatever sizes ask
+        self.gone: dict[str, float] = {}  # the cameras the log says are gone -> when last asked for (monotonic)
 
     def _prune(self, now: float) -> None:
         self.links = {token: link for token, link in self.links.items() if now < link.ends + GONE_SECONDS}
@@ -244,6 +244,9 @@ class CameraFeed:
         for key in [key for key, slot in self.slots.items() if key not in used and slot.task is None]:
             del self.slots[key]
         asked = {key[0] for key in self.slots}
+        # An outage outlives the pause between two tries; one nobody asked about for long may have ended unseen.
+        gone = {entity: now if entity in asked else at for entity, at in self.gone.items()}
+        self.gone = {entity: at for entity, at in gone.items() if now - at < GONE_SECONDS}
         self.raws = {entity: raw for entity, raw in self.raws.items() if entity in asked or raw.task is not None}
 
     def link(
@@ -340,10 +343,10 @@ class CameraFeed:
     def _log(self, slot: Slot, why: str) -> None:
         """One line when a camera's outage starts (when its tiles say so) and one when it is back; none in between."""
         if slot.error and slot.failures >= FAULT_AFTER and slot.entity_id not in self.gone:
-            self.gone.add(slot.entity_id)
+            self.gone[slot.entity_id] = monotonic()
             _LOGGER.warning("Camera %s sends no picture: %s", slot.entity_id, why or slot.error)
         elif not slot.error and slot.entity_id in self.gone:
-            self.gone.discard(slot.entity_id)
+            del self.gone[slot.entity_id]
             _LOGGER.warning("Camera %s sends pictures again", slot.entity_id)
 
     async def _fetch(self, slot: Slot) -> None:
