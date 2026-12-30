@@ -5,19 +5,17 @@ from __future__ import annotations
 import importlib.util
 import json
 from pathlib import Path
+import re
 
 from packaging.requirements import Requirement
 import pytest
-
-from custom_components.lumilang import write_out
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("requirements_guard", ROOT / "scripts" / "requirements_guard.py")
 guard = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(guard)
 
-# write_out.py installs its own the first time a document needs it: held to the same rule.
-REQUIREMENTS = [*json.loads(guard.MANIFEST.read_text())["requirements"], write_out.REQUIREMENT]
+REQUIREMENTS = json.loads(guard.MANIFEST.read_text())["requirements"]
 NAMES, PINS, CONSTRAINTS, HA_VERSION = guard.core_facts()
 CORE = guard._closure("homeassistant")
 # What pip reports for amqtt==0.12.1: it pins websockets exactly, and cffi.
@@ -31,6 +29,20 @@ AMQTT = {
 
 def test_manifest_requirements_pass() -> None:
     assert guard.check(REQUIREMENTS) == []
+
+
+def test_every_package_is_in_the_manifest_and_none_is_installed_while_running():
+    """Nothing is installed behind Home Assistant's back (docs/DEPENDENCIES.md)."""
+    code = {path.name: path.read_text("utf-8") for path in guard.MANIFEST.parent.rglob("*.py")}
+    asks = re.compile(r"async_process_requirements|install_package|\bpip\b.*\binstall\b|\buv\b.*\binstall\b")
+    assert [name for name, text in code.items() if asks.search(text)] == []
+    assert "import quickjs" in code["write_out.py"] and any(r.startswith("quickjs-ng==") for r in REQUIREMENTS)
+
+
+def test_the_tests_run_with_the_manifests_quickjs() -> None:
+    pin = next(r for r in REQUIREMENTS if r.startswith("quickjs-ng=="))
+    files = sorted((ROOT / "tests" / "requirements").glob("ha-*.txt"))
+    assert files and all(pin in path.read_text("utf-8").splitlines() for path in files)
 
 
 def test_core_pin_of_paho_satisfies_the_manifest() -> None:
