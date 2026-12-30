@@ -228,6 +228,22 @@
         "https": "HTTPS (verschlüsselt)",
         "http": "HTTP (nicht verschlüsselt)"
       }
+    },
+    "camera_fit": {
+      "options": {
+        "cover": "Rahmen ausfüllen (Ränder abschneiden)",
+        "contain": "Ganzes Bild zeigen",
+        "fill": "Strecken"
+      }
+    },
+    "camera_position": {
+      "options": {
+        "center": "Mitte",
+        "top": "Oben",
+        "bottom": "Unten",
+        "left": "Links",
+        "right": "Rechts"
+      }
     }
   },
   "entity": {
@@ -542,6 +558,14 @@
         "camera": {
           "name": "Kamera",
           "description": "Eine Kamera, deren Bild der Hinweis unter dem Text zeigt, aktuell gehalten, solange er steht. Kleine und runde Panels lassen es weg."
+        },
+        "camera_fit": {
+          "name": "Kamerabild",
+          "description": "Wie das Kamerabild in seinem Rahmen sitzt."
+        },
+        "camera_position": {
+          "name": "Sichtbarer Bildteil",
+          "description": "Bei „Rahmen ausfüllen“: welcher Teil des Kamerabilds bleibt, wenn die Ränder abgeschnitten werden."
         },
         "flash": {
           "name": "Blinken",

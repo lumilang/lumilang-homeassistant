@@ -423,7 +423,7 @@ export function Inspector(p: InspectorProps) {
         </div>
       </div>
       <h3>{t("inspector.shows")}</h3>
-      {!feats.length && <p class="fine">{t("inspector.shows_none")}</p>}
+      {!feats.length && d !== "camera" && d !== "media_player" && <p class="fine">{t("inspector.shows_none")}</p>}
       {feats.map((f) => {
         const need = bigger(f.needs);
         const sz = f.needs.replace("x", "×");
@@ -441,6 +441,24 @@ export function Inspector(p: InspectorProps) {
             {CHARTS.map((chart) => <option value={chart}>{t(`inspector.chart_${chart}` as Key)}</option>)}
           </select>
         </div>
+      )}
+      {(d === "camera" || d === "media_player") && (
+        <>
+          <div class="fld">
+            <label for="df-t-fit">{t("inspector.picture")}</label>
+            <select id="df-t-fit" value={tile.fit ?? "cover"} onChange={(e) => { const fit = (e.target as HTMLSelectElement).value as Tile["fit"]; p.onTile({ fit: fit === "cover" ? undefined : fit, ...(fit === "cover" ? {} : { "object-position": undefined }) }); }}>
+              {(["cover", "contain", "fill"] as const).map((fit) => <option value={fit}>{t(`inspector.picture_${fit}` as Key)}</option>)}
+            </select>
+          </div>
+          {(tile.fit ?? "cover") === "cover" && (
+            <div class="fld">
+              <label for="df-t-keep">{t("inspector.picture_keep")}</label>
+              <select id="df-t-keep" value={tile["object-position"] ?? "center"} onChange={(e) => { const at = (e.target as HTMLSelectElement).value; p.onTile({ "object-position": at === "center" ? undefined : at }); }}>
+                {(["center", "top", "bottom", "left", "right"] as const).map((at) => <option value={at}>{t(`inspector.picture_${at}` as Key)}</option>)}
+              </select>
+            </div>
+          )}
+        </>
       )}
       {d === "alarm_control_panel" && (
         <label class="chk">
