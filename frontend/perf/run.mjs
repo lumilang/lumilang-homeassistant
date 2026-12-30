@@ -146,7 +146,8 @@ async function runCase(browser, base, c, idleFrom = null) {
         if (VERBOSE) console.log(n, kind, "no tile", k, await page.evaluate(() => [...document.querySelector("lumilang-displays").shadowRoot.querySelectorAll(".glass .tile")].map((t) => t.dataset.index + (t.classList.contains("hit") ? "h" : "")).join(" ")));
         return false;
       }
-      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+      // At its lower left corner: in the middle can be the name, and a click on a selected tile's name edits it (HA-213).
+      await page.mouse.click(b.x + 6, b.y + b.height - 6);
       await page.waitForTimeout(40);
       return true;
     };
