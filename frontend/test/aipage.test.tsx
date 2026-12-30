@@ -13,7 +13,8 @@ import { changedPage, isDrawnScreen, withScreenPage } from "../src/model/screens
 import { forgetShots } from "../src/setup/Snapshots";
 import { fakeHass, nativeApi } from "./fixtures";
 
-vi.mock("../src/editor/looks", () => ({ STRIP: 40, pictureOf: vi.fn(async (_api: unknown, _board: unknown, _page: unknown, code: string) => `PNG:${code}`) }));
+const measured = vi.hoisted(() => ({ faults: [] as { say: string; texts: string[] }[], of: [] as unknown[] }));
+vi.mock("../src/editor/looks", () => ({ STRIP: 40, faultsIn: vi.fn(async (_api: unknown, _board: unknown, page: unknown) => { measured.of.push(page); return measured.faults; }), pictureOf: vi.fn(async (_api: unknown, _board: unknown, _page: unknown, code: string) => `PNG:${code}`) }));
 
 const DRAWN = "d" + "a".repeat(16), NEXT = "d" + "b".repeat(16);
 const drawing = (draft: string, more: Partial<Tile> = {}): Tile => ({ tile: "lumilang", node: { type: "col", children: [] }, bindings: {}, actions: {}, made: { draft }, ...more });
@@ -94,6 +95,37 @@ describe("Change with AI", () => {
     expect(sent).toEqual([{ type: "lumilang/draft/make", wish: "bigger temperature", width: board.w, glass: { w: board.w, h: board.h, dpi: board.dpi, shape: board.shape }, language: "de", agent: "ai_task.one", draft: DRAWN }]);
     expect(onClose).toHaveBeenCalled();
     expect(unsub).toHaveBeenCalled();
+  });
+
+  // @req HA-270
+  it("measures a drawing on the glass before the person sees it and has what is cut off mended, once", async () => {
+    measured.faults = [{ say: "the text [0] is cut off", texts: ["Living room"] }];
+    measured.of = [];
+    try {
+      const { sent, onDraft } = ask([{ made: { screen: NEXT } }]);
+      await wish("bigger");
+      await waitFor(() => expect(onDraft).toHaveBeenCalledTimes(1));
+      expect(sent).toHaveLength(2);
+      expect(sent[0]).not.toHaveProperty("faults");
+      expect(sent[1]).toMatchObject({ wish: "bigger", draft: NEXT, faults: measured.faults });
+      expect(measured.of).toEqual([page]);  // the mended one stands
+      cleanup();
+      const once = ask([{ made: { screen: NEXT, mended: true } }]);
+      await wish("bigger");
+      await waitFor(() => expect(once.onDraft).toHaveBeenCalledTimes(1));
+      expect(once.sent).toHaveLength(1);
+    } finally { measured.faults = []; }
+  });
+
+  it("keeps the drawing where the mending fails", async () => {
+    measured.faults = [{ say: "the text [0] is cut off", texts: ["Living room"] }];
+    try {
+      let n = 0;
+      const again = ask({ [Symbol.iterator]: () => (n++ ? [{ failed: "ai_poor" }] : [{ made: { screen: NEXT } }])[Symbol.iterator]() } as any);
+      await wish("bigger");
+      await waitFor(() => expect(again.onDraft).toHaveBeenCalledTimes(1));
+      expect(again.sent).toHaveLength(2);
+    } finally { measured.faults = []; }
   });
 
   it("asks for a look only when the person ticked it, shows the drawing when the assistant has looked, and answers the server's picture request", async () => {

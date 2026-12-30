@@ -4,7 +4,7 @@
  * any two that overlap, on a button or message that is cut by its slot, on anything past the page, and on the glass
  * standing anywhere else than it stood with the line alone.
  *
- *   node perf/aifit.mjs [--bundle <dir>]      (after `vite build --config perf/vite.config.ts`) */
+ *   node perf/aifit.mjs [--bundle <dir>] [--lang en|de]      (both languages unless one is named; after `vite build --config perf/vite.config.ts`) */
 import { createServer } from "node:http";
 import { existsSync, readFileSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
@@ -34,7 +34,9 @@ const rect = async (loc) => (await loc.count()) ? loc.first().boundingBox() : nu
 const hit = (a, b) => a && b && a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5;
 const inside = (a, o, e = 0.5) => a.x >= o.x - e && a.y >= o.y - e && a.x + a.width <= o.x + o.width + e && a.y + a.height <= o.y + o.height + e;
 
-for (const lang of ["en", "de"]) for (const [w, h] of SIZES) {
+const LANGS = ["en", "de"].filter((l) => !arg("lang") || l === arg("lang"));
+if (!LANGS.length) { console.error(`aifit: --lang is en or de, not ${arg("lang")}`); process.exit(2); }
+for (const lang of LANGS) for (const [w, h] of SIZES) {
   const glasses = new Map();
   for (const state of STATES) {
     const tag = `${lang} ${w}x${h} ${state}`;
@@ -98,4 +100,4 @@ for (const [state, g] of glasses) if (ref && state !== "none" && (Math.abs(g.x -
 }
 await browser.close(); server.close();
 if (fails.length) { console.error(`aifit: ${fails.length} problems\n${fails.join("\n")}`); process.exit(1); }
-console.log(`aifit: ${SIZES.length * STATES.length * 2} screens, no overlap, nothing cut, the glass still`);
+console.log(`aifit: ${SIZES.length * STATES.length * LANGS.length} screens (${LANGS.join(", ")}), no overlap, nothing cut, the glass still`);

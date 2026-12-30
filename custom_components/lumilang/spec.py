@@ -2070,6 +2070,46 @@ def _shell(
     return doc
 
 
+GROUND = ("background-color", "gradient-to", "gradient-via", "gradient-via-at", "gradient-direction", "gradient-shape")
+FRAME = ("border-radius", "border-width", "opacity", "background-opacity", "fill-pattern")
+INKS = {"accent": "on-accent", "accent-container": "on-accent-container"}
+INKS |= dict.fromkeys(("bg", "surface-1", "surface-2", "surface-3"), "fg")
+PICKED = re.compile(r"([=!]= ?)?'([^']*)'")  # a colour an expression picks, or after a compare a word
+
+
+def _ink(ground: dict[str, Any]) -> str | None:
+    """The colour of a text read on every colour of a ground, None where no one colour is."""
+    inks = set()
+    for value in (ground[k] for k in ("background-color", "gradient-to", "gradient-via") if k in ground):
+        for colour in (
+            [c for word, c in PICKED.findall(value) if not word] or [""] if "{" in str(value) else [str(value)]
+        ):
+            if re.fullmatch("#[0-9a-fA-F]{6}", colour):
+                r, g, b = ((int(colour[i : i + 2], 16) / 255) ** 2.2 for i in (1, 3, 5))
+                inks.add("#000000" if 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.2 else "#ffffff")
+            else:
+                inks.add(INKS.get(colour))
+    return inks.pop() if len(inks) == 1 else None
+
+
+def _grounded(content: list[dict[str, Any]], lay: Lay) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """A page that is one drawing with a ground of its own: the drawing without it, and the ground for the whole glass,
+    which it then reaches to the edge instead of ending in a black frame. The drawing keeps its room. None for a drawing
+    whose ground has a shape, and for a page with a header no one colour is read on.  @req HA-270"""
+    kids = content[0].get("children") if len(content) == 1 else None
+    look = (
+        kids[0].get("style") if isinstance(kids, list) and len(kids) == 1 and kids[0].get("height") == "fill" else None
+    )
+    colour = look.get("background-color") if isinstance(look, dict) else None
+    if kids is None or not isinstance(colour, str) or any(f in look for f in FRAME):
+        return content, None
+    ground = {k: look[k] for k in GROUND if k in look}
+    if lay.header != "none" and _ink(ground) is None:
+        return content, None
+    drawing = {**kids[0], "style": {k: v for k, v in look.items() if k not in GROUND}}
+    return [{**content[0], "children": [drawing]}], ground
+
+
 def _timed(doc: dict[str, Any], lay: Lay) -> dict[str, Any]:
     """A document whose header shows the panel's time: the globals it reads."""
     return {**doc, "globals": dict(CLOCK_GLOBALS)} if lay.header == "status" else doc
@@ -2098,8 +2138,16 @@ def _document(
     swipe = pages > 1 and touch
     if kind == "bedside":
         return _shell(doc_id, content, tiles, grid, touch, False, swipe, looks_while, lib, banded=False)
+    ground = None
+    if grid.focus and pages == 1:
+        content, ground = _grounded(content, lay)
     children = [_head(grid, lay, [title], False), *content, _foot(grid, _dots(pages, page) if dotted else None)]
-    return _timed(_shell(doc_id, children, tiles, grid, touch, dotted, swipe, looks_while, lib), lay)
+    doc = _shell(doc_id, children, tiles, grid, touch, dotted, swipe, looks_while, lib)
+    if ground:
+        doc["root"]["style"] = ground
+        if lay.header != "none":
+            doc["classes"]["status"]["color"] = _ink(ground)
+    return _timed(doc, lay)
 
 
 def pushed(page: int, before: Any) -> float:

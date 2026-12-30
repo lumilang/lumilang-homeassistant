@@ -11,9 +11,9 @@ import { withoutIconAddress } from "../../../custom_components/lumilang/frontend
 import { previewFetch } from "../editor/pictures";
 
 /** The whole glass, or tile `t<n>`'s box. */
-export type Crop = "glass" | number;
+export type Crop = "glass" | "measured" | number;
 /** A drawing, `w` × `h` bitmap pixels at `density` per panel pixel; `bitmap` null where the browser has no canvas to keep it (tests). */
-export interface Shot { bitmap: ImageBitmap | null; w: number; h: number; density: number }
+export interface Shot { bitmap: ImageBitmap | null; w: number; h: number; density: number; /** The engine's nodes, in the renderer's px: only of a "measured" glass. */ tree?: any[] }
 
 interface Running {
   panel: { frame(dt: number): Promise<{ image: ImageData | null; dirty: [number, number, number, number] } | null>; tree(): any[]; close?(): void };
@@ -203,9 +203,10 @@ export class Snapshots {
       if (frame?.image && r.ctx) r.ctx.putImageData(frame.image, 0, 0, ...frame.dirty);
     }
     // The tree is in the renderer's own pixels (2x ones from a 2x renderer), as the surface is; read once a screen.
-    const tiles = crops.some((c) => c !== "glass") ? boxesOf(r.panel.tree()).tiles : null;
+    const whole = (c: Crop) => c === "glass" || c === "measured";
+    const tiles = crops.some((c) => !whole(c)) ? boxesOf(r.panel.tree()).tiles : null;
     return Promise.all(crops.map(async (crop) => {
-      const box = crop === "glass" ? { x: 0, y: 0, w: r.display.w * r.density, h: r.display.h * r.density } : tiles!.get(crop);
+      const box = whole(crop) ? { x: 0, y: 0, w: r.display.w * r.density, h: r.display.h * r.density } : tiles!.get(crop as number);
       if (!box || box.w < 1 || box.h < 1) return null;
       const [x, y, w, h] = [box.x, box.y, box.w, box.h].map(Math.round);
       // Copied onto a canvas of the box's own size: Android Chrome's createImageBitmap(surface, x, y, w, h) ignores the
@@ -214,7 +215,7 @@ export class Snapshots {
       g?.drawImage(r.surface!, x, y, w, h, 0, 0, w, h);
       const cut = () => createImageBitmap(tile!);
       const [bitmap, spare] = g && typeof createImageBitmap === "function" ? await Promise.all([cut(), cut()]) : [null, null];
-      const shot = { bitmap, w, h, density: r.density };
+      const shot: Shot = { bitmap, w, h, density: r.density, ...(crop === "measured" ? { tree: r.panel.tree() } : {}) };
       if (spare) spares.set(shot, spare);
       return shot;
     }));
@@ -243,7 +244,7 @@ export function snapshotsFor(api: Api, board: Board): Snapshots {
 }
 
 /** A drawing waited for on a page that shows many boards (the Displays cards, the board picker, Compare). */
-interface Waiting { api: Api; board: Board; make: () => Promise<Screen | null>; done: (s: Shot | null) => void; signal: Signal }
+interface Waiting { api: Api; board: Board; make: () => Promise<Screen | null>; done: (s: Shot | null) => void; signal: Signal; crop: Crop }
 const waiting: Waiting[] = [];
 let draining = false;
 /** Boards whose renderer an open setup or store draws with: a thumbnail of another board waits until they close. */
@@ -257,8 +258,8 @@ export function holdRenderer(board: Board): () => void {
 
 /** `make`'s screen drawn whole on `board`'s glass, by the one shared renderer: every waiting drawing of the board it
  * runs for first, then one board after another, so a page of many boards never runs two renderers at once. */
-export function drawOnBoard(api: Api, board: Board, make: () => Promise<Screen | null>, signal: Signal): Promise<Shot | null> {
-  return new Promise((done) => { waiting.push({ api, board, make, done, signal }); void drain(); });
+export function drawOnBoard(api: Api, board: Board, make: () => Promise<Screen | null>, signal: Signal, crop: Crop = "glass"): Promise<Shot | null> {
+  return new Promise((done) => { waiting.push({ api, board, make, done, signal, crop }); void drain(); });
 }
 
 async function drain(): Promise<void> {
@@ -275,7 +276,7 @@ async function drain(): Promise<void> {
         try {
           const screen = await w.make();
           // Asked each time: a setup or a preload may have started another board's renderer meanwhile.
-          w.done(screen ? await snapshotsFor(on.api, on.board).draw(screen, "glass", w.signal) : null);
+          w.done(screen ? await snapshotsFor(on.api, on.board).draw(screen, w.crop, w.signal) : null);
         } catch {
           w.done(null);
         }
