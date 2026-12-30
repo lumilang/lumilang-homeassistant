@@ -492,7 +492,7 @@ async def test_a_camera_that_keeps_failing_is_told_to_its_tile_then_asked_again(
         clock.now += camera_feed.FAILED_MAX_SECONDS
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2 * camera_feed.FAULT_SECONDS + 3))
         await hass.async_block_till_done(wait_background_tasks=True)
-        assert said[-1]["t0.pic"].startswith("http://ha.local:8123" + PATH + "/") and said[-1]["t0.pic_since"] == ""
+        assert said[-1]["t0.pic"].startswith("http://ha.local:8123" + PATH + "/") and said[-1]["t0.pic.since"] == ""
         stop()
 
 
@@ -600,7 +600,7 @@ async def test_a_source_that_keeps_giving_the_same_picture_is_gone(hass, clock, 
             await feed.answer(token, {}, set())
             await hass.async_block_till_done(wait_background_tasks=True)
             clock.now += 5.0
-        assert said[0] == {"t0.pic": ""} and "No new picture since " in said[1]["t0.pic_since"]
+        assert said[0] == {"t0.pic": ""} and "No new picture since " in said[1]["t0.pic.since"]
         assert (await feed.answer(token, {}, set())).status == HTTPStatus.SERVICE_UNAVAILABLE
         source.return_value = png((0, 0, 255))
         clock.now += camera_feed.FAILED_MAX_SECONDS
@@ -652,7 +652,7 @@ async def test_a_stopping_home_assistant_takes_the_picture_away(hass, clock):  #
         link, stop = camera_feed.async_bind(hass, "t0.pic", "camera.door", (64, 36), "cover", 0.0, said.append, True)
         await camera_feed.async_feed(hass).answer(link.split("?")[0].rsplit("/", 1)[1], {}, set())
         await hass.async_stop()
-    assert said[-1]["t0.pic"] == "" and said[-1]["t0.pic_since"].startswith("No new picture since ")
+    assert said[-1]["t0.pic"] == "" and said[-1]["t0.pic.since"].startswith("No new picture since ")
     stop()
 
 

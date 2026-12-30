@@ -775,9 +775,9 @@ function camera(b: Build): Tile {
     [key(b, "why")]: (s) => whyOf(s, true),
     [key(b, "txt")]: (s) => (gonef(s) ? whyOf(s) : mapped(labels, stateOf(s, e))),
   };
-  const t = tile(instance(b, { "1x1": "camera_chip", "2x1": "camera_wide", "2x2": "camera_card" }[b.size]!), bindings, { rows, evaluate, state: { [key(b, "pic_since")]: "" } });
+  const t = tile(instance(b, { "1x1": "camera_chip", "2x1": "camera_wide", "2x2": "camera_card" }[b.size]!), bindings, { rows, evaluate, state: { [key(b, "pic.since")]: "" } });
   const full = tile({}, { [key(b, "big")]: { camera: e, fit: "contain", pace: C.FULL_PACE } });
-  const link = key(b, "big"), since = key(b, "big_since");
+  const link = key(b, "big"), since = key(b, "big.since");
   const picture = { type: "image", src: read(link), alt: b.name, fit: "contain", width: "fill", height: "fill", hidden: check(link, "==", "") };
   const line = { type: "label", class: "name", width: "fill", "text-align": "center" };
   const said = [ // full screen never shows an old picture as if it were of now (tiles.py, HA-170)

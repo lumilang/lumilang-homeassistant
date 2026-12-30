@@ -213,15 +213,15 @@
           },
           {
            "class": "state",
-           "hidden": "{pic_since == ''}",
-           "text": "{pic_since}",
+           "hidden": "{pic.since == ''}",
+           "text": "{pic.since}",
            "text-align": "center",
            "type": "label",
            "width": "fill"
           },
           {
            "class": "state",
-           "hidden": "{pic_since != ''}",
+           "hidden": "{pic.since != ''}",
            "text": "{why}",
            "text-align": "center",
            "type": "label",
@@ -344,15 +344,15 @@
         },
         {
          "class": "name",
-         "hidden": "{t0.big_since == ''}",
-         "text": "{t0.big_since}",
+         "hidden": "{t0.big.since == ''}",
+         "text": "{t0.big.since}",
          "text-align": "center",
          "type": "label",
          "width": "fill"
         },
         {
          "class": "name",
-         "hidden": "{t0.big_since != ''}",
+         "hidden": "{t0.big.since != ''}",
          "text": "{t0.why}",
          "text-align": "center",
          "type": "label",
@@ -463,8 +463,8 @@
   }
  },
  "state": {
-  "t0.big_since": "",
-  "t0.pic_since": "",
+  "t0.big.since": "",
+  "t0.pic.since": "",
   "t0.sheet": 0
  }
 }

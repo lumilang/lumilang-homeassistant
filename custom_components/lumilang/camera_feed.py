@@ -634,7 +634,7 @@ def async_bind(
     """The link for `key` now, and the call that ends it; every ROTATE_SECONDS `on_rotate({key: link})`.
 
     `fault`: while the picture keeps failing (FAULT_AFTER fetches in a row) `on_rotate({key: ""})` says there is none,
-    and `{key}_since` when the last new one came, in the person's words (empty: never). The link is given again only
+    and `{key}.since` when the last new one came, in the person's words (empty: never). The link is given again only
     once a fetch, tried every FAULT_SECONDS, has a picture: a panel shows nothing old meanwhile.
     `on_reason(key, why)`: why there is no picture, from the first failure until one arrives (None), or why no link."""
     feed = async_feed(hass)
@@ -665,13 +665,13 @@ def async_bind(
     async def say() -> None:
         text = await since()
         if text and faulted and not stopped:
-            on_rotate({f"{key}_since": text})
+            on_rotate({f"{key}.since": text})
 
     async def farewell() -> None:
         """Home Assistant stops: nothing will say the picture on the glass grows old, so it goes now."""
         text = await since()
         if not stopped:
-            on_rotate({key: "", f"{key}_since": text})
+            on_rotate({key: "", f"{key}.since": text})
             await _sleep(3 * PATCH_DEBOUNCE)  # the panel's patch goes out after its debounce
 
     async def again(_now: Any) -> None:
@@ -685,7 +685,7 @@ def async_bind(
             hass.async_create_task(say(), eager_start=True)  # the day may have turned
             return
         faulted = False
-        on_rotate({key: address(tokens[-1]), f"{key}_since": ""})
+        on_rotate({key: address(tokens[-1]), f"{key}.since": ""})
 
     said: str | None = None
 

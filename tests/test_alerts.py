@@ -439,7 +439,7 @@ async def test_an_alerts_camera_that_stops_shows_no_old_picture(hass, mqtt_mock,
     image = next(k for k in kids if k["type"] == "image")
     assert image["hidden"] == "{df_alert_cam == ''}"
     said = next(k for k in kids if k.get("hidden") == "{df_alert_cam != ''}")
-    assert [line["text"] for line in said["children"]] == ["{df_alert_cam_since}", "Camera sends no picture"]
+    assert [line["text"] for line in said["children"]] == ["{df_alert_cam.since}", "Camera sends no picture"]
 
 
 def _display_lines(mqtt_mock) -> list[str]:

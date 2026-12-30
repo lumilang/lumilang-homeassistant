@@ -13,7 +13,7 @@ A binding is one of
     {"camera": "camera.door", "width": 240, "height": 135, "fit": "contain|cover", "pace": 15}
                                           a link to the camera's frame, or a media player's artwork
                                           (camera_feed.py); the glass by default; `pace` (s) only slows it. A camera's
-                                          key goes empty while there is no current picture, `<key>_since` saying why.
+                                          key goes empty while there is no current picture, `<key>.since` saying why.
                                           Their `entity_picture` is the same
     {"forecast": "weather.home", "part": "highs", "days": 7, "names": [...], "map": {...}}
                                           one array of the daily forecast (forecast.py)

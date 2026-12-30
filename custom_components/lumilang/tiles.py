@@ -1596,7 +1596,7 @@ def _camera_frame() -> dict[str, Any]:
         "gap": "1mm",
         "hidden": "{pic_on == 1 && pic != ''}",
         "style": {"background-color": "surface-2", "border-radius": RADIUS},
-        "children": [{"type": "label", "class": "glyph", "text": icons.glyph("camera")}, *_why("pic_since")],
+        "children": [{"type": "label", "class": "glyph", "text": icons.glyph("camera")}, *_why("pic.since")],
     }
     return {"type": "col", "width": "fill", "height": "fill", "children": [picture, reason]}
 
@@ -2991,11 +2991,11 @@ def camera(b: Build, span: int) -> Tile:
         },
     }
     component = {"1x1": "camera_chip", "2x1": "camera_wide", "2x2": "camera_card"}[b.size]
-    tile = Tile(_instance(b, component), bindings, rows=rows, state={b.key("pic_since"): ""})
+    tile = Tile(_instance(b, component), bindings, rows=rows, state={b.key("pic.since"): ""})
     if b.card:  # a dashboard card opens Home Assistant's own dialog
         return tile
     full = {"camera": e, "fit": "contain", "pace": CAMERA_FULL_PACE}  # no box: the panel's glass
-    link, since = b.key("big"), b.key("big_since")
+    link, since = b.key("big"), b.key("big.since")
     picture = {"type": "image", "src": read(link), "alt": b.name, "fit": "contain", "width": "fill", "height": "fill"}
     line = {"type": "label", "class": "name", "width": "fill", "text-align": "center"}
     said = [  # as the tile's `_why`: full screen never shows an old picture as if it were of now (HA-170)

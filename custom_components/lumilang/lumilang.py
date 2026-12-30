@@ -274,11 +274,14 @@ def _walk(v: Any, visit: Any, skip: str | None = None) -> None:
             _walk(x, visit, skip)
 
 
+PICTURE_AGE = ".secondsSinceUpdate"  # `<key>.secondsSinceUpdate`: the panel's age of the picture `<key>` links
+
+
 def state_keys(doc: dict[str, Any]) -> set[str]:
     """Every state key the document binds, with {"$": key} or in a value string, scoped by component instance; a name
     a `repeat`'s `binding` or `as` gives its children or a component's parameters is that one's own, not a key; so are
     `w` and `h`, a drawing group's size, in its `binding` and its shapes' `at` (UI-31); and a global (`g.`, UI-89) is
-    the panel's."""
+    the panel's, as is a picture's age, which reads the key of its link (PLG-95)."""
     keys: set[str] = set()
 
     def visit(
@@ -310,7 +313,7 @@ def state_keys(doc: dict[str, Any]) -> set[str]:
 
     for prefix, tree, params in _instances(doc):
         visit(tree, prefix, params)
-    return keys
+    return {k.removesuffix(PICTURE_AGE) for k in keys}
 
 
 def written_keys(doc: dict[str, Any]) -> set[str]:
