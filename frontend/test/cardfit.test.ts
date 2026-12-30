@@ -25,3 +25,13 @@ test("a whole device's own controls are no fault of the AI's, what it drew besid
   expect(said).toHaveLength(1);
   expect(said[0]).toContain("at least 42 by 42");
 });
+
+// @req HA-270
+test("a panel's page is measured on its glass with its own smallest key", () => {
+  const key = (w: number, h: number) => ({ name: "go", emit: "go", x: 10, y: 10, w, h, depth: 3, hidden: false });
+  const said = (n: object, least?: number) => (faultsOf([label("Sofa"), n], 800, 480, least) as { say: string }[]).map((f) => f.say).join();
+  expect(said({ ...key(35, 35), y: 100 }, 35)).toBe("");           // 6.5 mm at 133 dpi
+  expect(said({ ...key(35, 35), y: 100 })).toContain("at least 42 by 42");
+  expect(said({ ...key(35, 20), y: 100 }, 35)).toContain("at least 35 by 35");
+  expect(said({ ...key(35, 35), y: 470 }, 35)).toContain("runs off the glass");
+});
