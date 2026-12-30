@@ -62,9 +62,15 @@ class Looker:
     code = ""
 
 
+async def with_media_sources(hass):
+    """The set-up returns while the integrations' own media sources still load; Home Assistant's start waits for them."""
+    assert await async_setup_component(hass, "media_source", {})
+    await hass.async_block_till_done()
+
+
 @pytest.fixture
 async def looking(home):  # noqa: F811
-    assert await async_setup_component(home, "media_source", {})
+    await with_media_sources(home)
     known = {"agents": [{"id": "ai_task.one", "name": "One"}], "preferred": "ai_task.one"}
 
     async def go(ai, *, picture=png, look=True, glass=GLASS, who=WHO, sees=True, **more):
@@ -274,7 +280,7 @@ def test_a_picture_is_a_png_of_twice_the_glass_and_its_strip_and_nothing_more():
 
 
 async def test_only_the_connection_that_asked_for_a_picture_can_answer_and_only_once(home, ws):  # noqa: F811
-    assert await async_setup_component(home, "media_source", {})
+    await with_media_sources(home)
     one, other = await ws(), await ws()
     known = {"agents": [{"id": "ai_task.one", "name": "One"}], "preferred": "ai_task.one"}
     ai = Looker(drawn(), good)
@@ -329,7 +335,7 @@ async def test_a_picture_from_a_read_only_user_is_refused(home, ws, hass_read_on
 
 
 async def test_the_media_source_hands_over_only_a_picture_made_for_a_call_and_browses_empty(home):  # noqa: F811
-    assert await async_setup_component(home, "media_source", {})
+    await with_media_sources(home)
     state = draft_look.looks(home)
     with pytest.raises(media_source.Unresolvable):
         await media_source.async_resolve_media(home, f"media-source://{DOMAIN}/nope", None)
