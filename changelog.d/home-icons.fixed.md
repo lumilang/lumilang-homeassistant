@@ -1,0 +1,1 @@
+- A design no longer reaches for icons on its own: where you only look at it, no address is asked, and the browser panel leaves out icons from your home network and says so once. Your panels show them as before (HA-170).

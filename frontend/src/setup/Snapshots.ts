@@ -7,6 +7,7 @@ import { wear } from "../compile/looks";
 import type { Obj } from "../compile/py";
 import { boxesOf } from "../editor/boxes";
 import { glassOf, load } from "../editor/PanelPreview";
+import { withoutIconAddress } from "../../../custom_components/lumilang/frontend/picture_links.js";
 import { previewFetch } from "../editor/pictures";
 
 /** The whole glass, or tile `t<n>`'s box. */
@@ -194,7 +195,7 @@ export class Snapshots {
   private async render(r: Running, s: Screen & { shown?: Record<string, string> }, crops: Crop[]): Promise<(Shot | null)[]> {
     r.deliver("lumilang/theme", s.theme ? JSON.stringify(s.theme) : "");
     // A screen worn in a theme's colours (setup/remix.ts): a renderer that takes no dn/lumilang/theme gets them in the document.
-    r.deliver("lumilang/doc", JSON.stringify(s.shown && !r.themes ? wear(s.document as Obj, s.shown) : s.document));
+    r.deliver("lumilang/doc", JSON.stringify(withoutIconAddress(s.shown && !r.themes ? wear(s.document as Obj, s.shown) : s.document)));
     r.deliver("lumilang/state", JSON.stringify({ ...s.state, ...s.values }));
     // A first frame, then one long one: a state's fade (180 ms) has settled by it.
     for (let f = 0; f < 2; f++) {
