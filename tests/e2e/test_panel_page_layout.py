@@ -37,7 +37,8 @@ MEASURE = """(host) => {
     const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
     const shown = (e) => e.getClientRects().length > 0 && !e.closest("[hidden]") && !e.closest(".size");
     return { glass: canvas && shown(canvas) ? box(canvas) : null,
-        buttons: [...root.querySelectorAll("button, a")].filter(shown).map((e) => ({ name: e.className || e.tagName, ...box(e) })) };
+        buttons: [...root.querySelectorAll("button, a")].filter(shown)
+            .map((e) => ({ name: e.className || e.tagName, ...box(e) })) };
 }"""
 
 
@@ -99,7 +100,7 @@ def vpanel(ha) -> Iterator[tuple[str, str]]:
 
 
 def measure(page: Page) -> dict[str, Any]:
-    """The glass's box and every visible button's, in the page's pixels (the panel element lies inside HA's shadow roots)."""
+    """The glass's box and every visible button's, in page pixels (the panel lies inside HA's shadow roots)."""
     host = page.locator("lumilang-panel")
     return wait_for(lambda: host.count() and (m := host.evaluate(MEASURE))["glass"] and m, "the glass drawn", 60)
 
@@ -153,10 +154,26 @@ def test_the_control_in_the_glass_top_right_corner_can_be_tapped(stack, ha, chro
     page = page_at(chrome, stack, panel_id, width, height)
     try:
         mirror = Mirror(stack, panel_id)
+        # Home Assistant's own launch screen covers the whole page while it fades out (class "removing", 250 ms) and
+        # takes a press that lands then: the glass never hears it, and only the release reaches it.
+        page.wait_for_selector("#ha-launch-screen", state="detached", timeout=60_000)
         measure(page)
         screen = page.locator("lumilang-panel")
         wait_for(lambda: mirror.doc.get("id"), "the screen on the panel", 60)
-        frame = render(screen, ha, panel_id, mirror.doc, mirror.state, mirror.theme)
+
+        def compiled_for_the_glass() -> dict[str, Any] | None:
+            """The frame once the panel draws the screen Home Assistant compiled for this window's glass. A browser
+            panel is first sent the screen the broker retains, made for the glass the last window had; its own
+            announce then has Home Assistant compile and send another. A tap before that lands on a screen that is
+            replaced under the finger (and its place was worked out on the old one)."""
+            frame = render(screen, ha, panel_id, mirror.doc, mirror.state, mirror.theme)
+            shown = frame["widgets"]
+            head = next((w for w in shown if w["name"] == "head"), None)
+            # a screen made for another glass is off-centre or wider than this one
+            fills = head and head["x"] >= 0 and head["w"] >= 0.9 * shown[0]["w"]
+            return frame if frame["differ"] == 0 and fills else None
+
+        frame = wait_for(compiled_for_the_glass, "the screen compiled for this glass, drawn", 60)
         widget = next(w for w in frame["widgets"] if w["name"] == "t0.up")
         x, y, scale = frame["box"]
         top_right = (x + widget["cx"] * scale, y + widget["cy"] * scale)

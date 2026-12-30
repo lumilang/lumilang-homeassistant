@@ -7,7 +7,7 @@ import { useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DisplaysApp } from "../src/App";
 import type { Api, Page } from "../src/api/types";
-import { draftOf, readDraft, requestOf, withDraft, type Device } from "../src/editor/AiSheet";
+import { cutOff, draftOf, headerForOneDevice, wasWords, readDraft, requestOf, withDraft, type Device } from "../src/editor/AiSheet";
 import { forgetShots } from "../src/setup/Snapshots";
 import { fakeHass, nativeApi } from "./fixtures";
 
@@ -190,6 +190,79 @@ describe("an answer that names devices by their names (the recorded real answer 
   });
 });
 
+describe("the names an answer gives its tiles (HA-213)", () => {
+  const answer = (tiles: object[], title = "Printer") => JSON.stringify({ pages: [{ title, tiles }] });
+  const names = (text: string) => readDraft(text, printerStates, recorded.devices).pages![0].tiles.map((t) => t.name);
+  const [a, b, c] = recorded.devices.map((d) => d.entity);
+
+  it("keeps a short name in the person's language and leaves a tile without one to the compiler's rule", () => {
+    expect(names(answer([{ entity: a, name: "Düse" }, { entity: b }]))).toEqual(["Düse", undefined]);
+  });
+
+  it("drops the names that two tiles share for different devices, and one that repeats the page's title", () => {
+    expect(names(answer([{ entity: a, name: "Temperature" }, { entity: b, name: "temperature " }, { entity: c, name: "Chamber" }]))).toEqual([undefined, undefined, "Chamber"]);
+    expect(names(answer([{ entity: a, name: "printer" }, { entity: b, name: "Bed" }]))).toEqual([undefined, "Bed"]);
+  });
+
+  it("keeps a name that is already set when the draft replaces, names a tile that had none, and adds the names of an added draft", () => {
+    const draft = readDraft(answer([{ entity: a, name: "Nozzle" }, { entity: b, name: "Bed" }]), printerStates, recorded.devices).pages!;
+    const had: any = [{ tiles: [{ entity: a, name: "Hot end" }, { entity: b }] }];
+    expect(withDraft(had, draft, true).flatMap((p) => p.tiles).map((t) => t.name)).toEqual(["Hot end", "Bed"]);
+    expect(withDraft(had, draft, false).flatMap((p) => p.tiles).map((t) => t.name)).toEqual(["Hot end", undefined, "Nozzle", "Bed"]);
+  });
+
+  it("one device on two tiles keeps both typed names on a replace, whatever order the draft has them in", () => {
+    const two = [{ tiles: [{ entity: "light.a", name: "Left" }, { entity: "light.a", name: "Right" }] }] as Page[];
+    const names = (draft: unknown[]) => withDraft(two, [{ tiles: draft }] as Page[], true)[0].tiles.map((t) => t.name);
+    expect(names([{ entity: "light.a", name: "Left" }, { entity: "light.a", name: "Right" }])).toEqual(["Left", "Right"]);
+    expect(names([{ entity: "light.a", name: "Right" }, { entity: "light.a" }])).toEqual(["Right", "Left"]);
+    expect(names([{ entity: "light.a", name: "Lamp" }, { entity: "light.a", name: "Desk" }, { entity: "light.a", name: "Third" }])).toEqual(["Left", "Right", "Third"]);
+  });
+
+  it("with one tile of a device left, it keeps the name typed on one and the tap chosen on the other", () => {
+    const two = [{ tiles: [{ entity: "lock.front", tap: "none" }, { entity: "lock.front", name: "Reading" }] }] as Page[];
+    const states = { "lock.front": { entity_id: "lock.front", state: "locked", attributes: {} } } as any;
+    const got = withDraft(two, [{ tiles: [{ entity: "lock.front", name: "Lamp", tap: "toggle" }] }] as Page[], true, states);
+    expect(got[0].tiles).toEqual([{ entity: "lock.front", name: "Reading", tap: "none" }]);
+  });
+
+  it("a second tile the draft adds of a door keeps the person's tap too, not the draft's", () => {
+    const states = { "lock.front": { entity_id: "lock.front", state: "locked", attributes: {} } } as any;
+    const got = withDraft([{ tiles: [{ entity: "lock.front", tap: "none" }] }] as Page[], [{ tiles: [{ entity: "lock.front", tap: "toggle" }, { entity: "lock.front", tap: "toggle" }] }] as Page[], true, states);
+    expect(got[0].tiles.map((t) => t.tap)).toEqual(["none", "none"]);
+  });
+
+  it("a name the draft gives that a kept one already has on the page is taken off, the person's stays", () => {
+    const got = withDraft([{ tiles: [{ entity: "light.a", name: "Reading" }, { entity: "light.b" }] }] as Page[], [{ tiles: [{ entity: "light.a", name: "Desk" }, { entity: "light.b", name: "Reading" }] }] as Page[], true);
+    expect(got[0].tiles.map((t) => t.name)).toEqual(["Reading", undefined]);
+  });
+});
+
+describe("a new draft of one device shows its name once as the title (HA-211)", () => {
+  const ids = recorded.devices.map((d) => d.entity);
+  const hass = {
+    states: Object.fromEntries(recorded.devices.map((d) => [d.entity, { entity_id: d.entity, state: "on", attributes: { friendly_name: d.name } }])),
+    entities: Object.fromEntries(ids.map((id) => [id, { entity_id: id, device_id: "p" }])),
+    devices: { p: { id: "p", name: "Workshop printer" } },
+  } as any;
+  const draft = () => readDraft(recorded.answer, hass.states, recorded.devices).pages!;
+
+  it("takes the title header and the device's name as the page title, over the wish the answer echoed", () => {
+    const got = headerForOneDevice({ pages: [{ tiles: [] }] as any }, draft(), hass);
+    expect(got!.header).toBe("title");
+    expect(got!.pages[0].title).toBe("Workshop printer");
+    expect(got!.pages[0].tiles).toHaveLength(5);
+  });
+
+  it("leaves an existing design, a chosen header, a draft of several devices and one that is not a device's alone as they are", () => {
+    expect(headerForOneDevice({ pages: [{ tiles: [{ entity: ids[0] }] }] as any }, draft(), hass)).toBeNull();
+    expect(headerForOneDevice({ header: "status", pages: [{ tiles: [] }] as any }, draft(), hass)).toBeNull();
+    const two = { ...hass, entities: { ...hass.entities, [ids[1]]: { entity_id: ids[1], device_id: "q" } }, devices: { ...hass.devices, q: { id: "q", name: "Oven" } } };
+    expect(headerForOneDevice({ pages: [{ tiles: [] }] as any }, draft(), two)).toBeNull();
+    expect(headerForOneDevice({ pages: [{ tiles: [] }] as any }, [{ tiles: [{ tile: "clock" }] }] as any, hass)).toBeNull();
+  });
+});
+
 describe("Ask AI with the recorded answer, in the app", () => {
   beforeEach(() => {
     forgetShots();
@@ -250,5 +323,115 @@ describe("Ask AI with the recorded answer, in the app", () => {
     const sheet = await open(async (m) => agent(m, [], [], asked));
     expect(await within(sheet).findByText(/Voice assistants → Expose/)).toBeTruthy();
     expect(asked).toHaveLength(0);
+  });
+
+  const refusing = (speech: string, asked: string[]) => async (m: any) => {
+    if (m.type === "conversation/process") { asked.push(m.text); return { response: { response_type: "error", speech: { plain: { speech } } } }; }
+    return agent(m, recorded.devices, [], asked);
+  };
+
+  it("says the answer was cut off at the token limit, where to raise it, and asks once", async () => {
+    const asked: string[] = [];
+    const sheet = await open(refusing("Claude reached the output token limit before completing the response", asked));
+    const said = await within(sheet).findByText(/cut off at its token limit/);
+    expect(said.textContent).toContain("Maximum tokens to return in response");
+    expect(said.textContent).toContain("30,000");
+    expect(sheet.textContent).not.toContain("did not come back with a design");
+    expect(asked).toHaveLength(1);
+  });
+
+  it("says a provider's refusal in a plain sentence, without its body, and asks once", async () => {
+    const asked: string[] = [];
+    const sheet = await open(refusing("Anthropic API error: Error code: 529 - {'type': 'error'}", asked));
+    expect(await within(sheet).findByText(/could not answer just now/)).toBeTruthy();
+    expect(sheet.textContent).not.toContain("529");
+    expect(sheet.textContent).not.toContain("did not come back with a design");
+    expect(asked).toHaveLength(1);
+  });
+
+  it("knows Home Assistant's own words for the limit in its languages", () => {
+    for (const said of ["Claude reached the output token limit before completing the response.", "Claude hat das Limit für die Anzahl der Ausgabe-Token erreicht, bevor die Antwort abgeschlossen werden konnte.", "Claude heeft de limiet voor uitvoertokens bereikt voordat het antwoord klaar was."]) expect(cutOff(said)).toBe(true);
+    expect(cutOff("Anthropic API error: Error code: 529 - overloaded")).toBe(false);
+    for (const other of ["rate limit: 50,000 input tokens per minute", "the input token limit was exceeded", "Token-Limit pro Minute erreicht"]) expect(cutOff(other)).toBe(false);
+  });
+
+  it("stops waiting when the person cancels: the answer that comes back later is thrown away, and waiting says so", async () => {
+    const asked: string[] = [];
+    let release: () => void = () => {};
+    const slow = new Promise<void>((r) => { release = r; });
+    const sheet = await open(async (m) => {
+      if (m.type === "conversation/process") { asked.push(m.text); await slow; return { response: { speech: { plain: { speech: recorded.answer } } } }; }
+      return agent(m, recorded.devices, [], asked);
+    });
+    await within(sheet).findByText(/Asking the assistant/);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Ask AI" })).toBeNull());
+    release();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();   // no draft landed in the design
+    expect(asked).toHaveLength(1);
+  });
+
+  it("says that an AI integration that could not start is the reason, and leads to it", async () => {
+    render(<Harness api={nativeApi()} hass={fakeHass({ states: printerStates, callWS: async (m: any): Promise<any> => {
+      if (m.type === "conversation/agent/list") return { agents: [{ id: "conversation.home_assistant", name: "Home Assistant" }] };
+      if (m.type === "config_entries/get") return [{ domain: "anthropic", title: "Anthropic", state: "setup_error" }];
+      throw { code: "unknown_command", message: "Unknown command." };
+    } })} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Add a design/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Design with AI" }));
+    const sheet = await screen.findByRole("dialog", { name: "Ask AI" });
+    expect(await within(sheet).findByText(/Anthropic is set up, but Home Assistant could not start it/)).toBeTruthy();
+    expect(sheet.textContent).not.toContain("has no AI assistant yet");
+    expect((within(sheet).getByRole("link", { name: "Open Anthropic" }) as HTMLAnchorElement).getAttribute("href")).toBe("/config/integrations/integration/anthropic");
+  });
+
+  it("shows the assistant's own words when it declines a wish, and asks once", async () => {
+    const asked: string[] = [];
+    const sheet = await open(async (m) => agent(m, recorded.devices, ["That is not a screen, so I drew nothing."], asked));
+    const said = await within(sheet).findByText(/answered in words/);
+    expect(said.textContent).toContain("That is not a screen, so I drew nothing.");
+    expect(asked).toHaveLength(1);
+  });
+
+  it("sends no second request when the person cancels while the first answer is on its way", async () => {
+    const asked: string[] = [];
+    let release: () => void = () => {};
+    const slow = new Promise<void>((r) => { release = r; });
+    const sheet = await open(async (m) => {
+      if (m.type === "conversation/process") { asked.push(m.text); await slow; return { response: { speech: { plain: { speech: '{"tiles": ["Nozzle"]}' } } } }; }   // faults: it would be asked again
+      return agent(m, recorded.devices, [], asked);
+    });
+    await within(sheet).findByText(/Asking the assistant/);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Cancel" }));
+    release();
+    await new Promise((r) => setTimeout(r, 80));
+    expect(asked).toHaveLength(1);
+  });
+
+  it("tells an intent error in Home Assistant's own words and not as a refused key", async () => {
+    const asked: string[] = [];
+    const sheet = await open(async (m) => {
+      if (m.type === "conversation/process") { asked.push(m.text); return { response: { response_type: "error", data: { code: "no_intent_match" }, speech: { plain: { speech: "Sorry, I couldn't understand that" } } } }; }
+      return agent(m, recorded.devices, [], asked);
+    });
+    const said = await within(sheet).findByText(/answered in words/);
+    expect(said.textContent).toContain("couldn't understand that");
+    expect(sheet.textContent).not.toContain("check its connection and key");
+    expect(asked).toHaveLength(1);
+  });
+
+  it("knows plain words from a spec that broke", () => {
+    // wasWords: a broken spec is no decline
+    expect(wasWords("That is not a screen.")).toBe(true);
+    for (const broken of ["```json\n[1]", "[ {pages", '"pages": [1', "- tiles", "pages: x"]) expect(wasWords(broken)).toBe(false);
+  });
+
+  it("offers no page without a tile: one sentence that nothing was drawn, and no second request", async () => {
+    const asked: string[] = [];
+    const sheet = await open(async (m) => agent(m, recorded.devices, ['{"pages": [{"title": "Tell me a joke", "tiles": []}]}'], asked));
+    expect(await within(sheet).findByText(/The assistant drew nothing/)).toBeTruthy();
+    expect(sheet.textContent).not.toContain("second try");
+    expect(asked).toHaveLength(1);
   });
 });

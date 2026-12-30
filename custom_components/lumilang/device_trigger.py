@@ -15,7 +15,7 @@ import voluptuous as vol
 
 from .const import DOMAIN, EVENT_ALERT_ENDED, EVENT_EMIT
 from .lumilang import emit_verbs
-from .spec import PAGE_VERBS
+from .spec import PAGE_VERBS, device_entry_ids
 
 TILE_USED = "tile_used"  # subtype: the entity; stays true when the spec's tiles move
 EMIT = "emit"  # subtype: the verb, for documents and lumilang tiles
@@ -31,7 +31,7 @@ TRIGGER_SCHEMA = DEVICE_TRIGGER_BASE_SCHEMA.extend(
 def _panel(hass: HomeAssistant, device_id: str) -> Any:
     device = dr.async_get(hass).async_get(device_id)
     loaded = hass.config_entries.async_loaded_entries(DOMAIN)
-    found = (getattr(e, "runtime_data", None) for e in loaded if device and e.entry_id in device.config_entries)
+    found = (getattr(e, "runtime_data", None) for e in loaded if device and e.entry_id in device_entry_ids(device))
     return next((panel for panel in found if panel is not None), None)
 
 

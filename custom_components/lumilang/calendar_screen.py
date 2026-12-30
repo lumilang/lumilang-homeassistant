@@ -117,8 +117,7 @@ HERO_NOTHING: dict[str, Any] = {
     "h_n1": 0,
     "h_n10": 0,
     "h_cnt": 1,
-    "h_t1": NOTHING,
-    "h_t2": 0,
+    "h_t": [NOTHING, 0],
     "h_wdl": "",
     "h_wds": "",
     "h_date": "",
@@ -128,7 +127,7 @@ HERO_NOTHING: dict[str, Any] = {
 HERO_UNREACHABLE = {
     **HERO_NOTHING,
     "h_state": 4,
-    "h_t1": NEUTRAL,
+    "h_t": [NEUTRAL, 0],
     "h_name": "Kalender nicht erreichbar",
 }  # state 4 draws no word
 
@@ -152,8 +151,7 @@ def hero_for(
         "h_n1": days_off % 10,
         "h_n10": days_off // 10,
         "h_cnt": len(pictures),
-        "h_t1": pictures[0],
-        "h_t2": pictures[1] if len(pictures) > 1 else 0,
+        "h_t": [*pictures, 0][:2],
         "h_wdl": WEEKDAY_LONG[hero_day.weekday()],
         "h_wds": WEEKDAY_SHORT[hero_day.weekday()],
         "h_date": short_date(hero_day),
@@ -213,7 +211,7 @@ def state_for(
     icons: dict[str, str],
     calendar_name: str,
 ) -> dict[str, Any]:
-    """The screen's whole state (27 keys) for the date `today`.
+    """The screen's whole state (26 keys) for the date `today`.
 
     `events` is a list of {"title", "start": "YYYY-MM-DD", "days": 1 or more}, or None when the calendar cannot be read;
     `icons` maps a keyword of a title to a picture name (bin, bundle, box, sack); `weather` is None or
@@ -346,4 +344,7 @@ async def async_build(
     )
     parsed = copy.deepcopy(document())
     parse_document(parsed)
-    return parsed, {}, state
+    # The pictures were `h_t1` and `h_t2` up to 0.4.7. A panel takes the state before the document, so for one release
+    # the old keys go along: a panel still holding the old design draws its pictures until the new document arrives.
+    # Remove with 0.6.
+    return parsed, {}, {**state, "h_t1": state["h_t"][0], "h_t2": state["h_t"][1]}

@@ -39,6 +39,7 @@ from custom_components.lumilang import (  # noqa: E402
     theme as looks,
     tiles,
     todo,
+    vector_icons,
 )
 from custom_components.lumilang.bindings import SOURCES, convert, parse_bindings  # noqa: E402
 from custom_components.lumilang.designs import spec_of  # noqa: E402
@@ -90,7 +91,10 @@ def data() -> dict[str, Any]:
             "CHIP_MM": tiles.CHIP_MM,
             "NAME_TWO_LINES_PX": tiles.NAME_TWO_LINES_PX,
             "LABEL_PX": tiles.LABEL_PX,
+            "ROW_INNER_MM": tiles.ROW_INNER_MM,
+            "READING_PX": tiles.READING_PX,
             "GLYPH_EM": tiles.GLYPH_EM,
+            "NAME_EM": tiles.NAME_EM,
             "WEEK": tiles.WEEK,
             "FORECAST_PARTS": forecast.PARTS,
             "MAX_DAYS": forecast.MAX_DAYS,
@@ -147,6 +151,16 @@ def data() -> dict[str, Any]:
             "WEATHER_MDI": icons.WEATHER_MDI,
             "PH_MDI": icons._PH_MDI,
         },
+        "vector": {
+            "NATIVE": vector_icons.NATIVE,
+            "VIEW": vector_icons.VIEW,
+            "PLACE": sorted(vector_icons._PLACE),
+            "BACK": sorted(vector_icons._BACK),
+            "TAKEN": sorted(vector_icons._TAKEN),
+            "PAINT": sorted(vector_icons._PAINT),
+            "HEAP_FEW": vector_icons.HEAP_MOST[False],
+            "HEAP_MANY": vector_icons.HEAP_MOST[True],
+        },
         "looks": {
             "THEMES": looks.THEMES,
             "DEFAULT_THEME": looks.DEFAULT_THEME,
@@ -168,6 +182,7 @@ def data() -> dict[str, Any]:
                 "HEADERS",
                 "BAND_INSET",
                 "HEAD_FONTS",
+                "TITLE_AIRS",
                 "SCROLL_LANE",
                 "HEADER_CLASS",
                 "CHROME",
@@ -227,8 +242,18 @@ def _context(fx: dict[str, Any], lib: library.Library | None) -> specs.Context:
         )
         for s in fx["states"]
     }
+    for entity_id, at in fx.get("registry", {}).get("entities", {}).items():  # its device, as spec.py `_devices_of`
+        device = fx["registry"]["devices"][at["device_id"]]
+        entities[entity_id].device_id = at["device_id"]
+        entities[entity_id].device = device.get("name_by_user") or device["name"]
     return specs.Context(
-        entities, fx["translations"], fx["temp_unit"], tiles.TEXTS | fx["texts"], lib, fx.get("scripts", {})
+        entities,
+        fx["translations"],
+        fx["temp_unit"],
+        tiles.TEXTS | fx["texts"],
+        lib,
+        fx.get("scripts", {}),
+        outlines=fx.get("outlines", {}),
     )
 
 

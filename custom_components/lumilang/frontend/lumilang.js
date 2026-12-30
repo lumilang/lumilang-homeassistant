@@ -20,6 +20,10 @@ const beside = (name) => Object.assign(new URL(name, import.meta.url), { search:
 let fit = null;   // card.js once loaded: a LumiLang screen as a card, and what suits a home (HA-110)
 const CARD = import(beside("card.js")).then((m) => (fit = m));
 CARD.catch(() => {});   // each user of it says so itself; without this the page logs it as lost
+const LINKS = import(beside("picture_links.js"));   // which linked pictures are asked for (HA-170)
+let links = null;
+LINKS.then((m) => (links = m)).catch(() => {});
+const PICTURE_CODES = { source: 1, refused: 1, ended: 1, unreachable: 1, insecure: 1, format: 1, address: 1, many: 1, panel: 1 };
 const bundles = new Map();
 const gpus = new Map();
 const lists = new Map();
@@ -122,7 +126,7 @@ function heard(session, leaf, text) {
     let v = null;
     try { v = text ? JSON.parse(text) : null; } catch { return; }
     const screen = session.screen ??= { doc: null, page: 0 };
-    if (leaf === "lumilang/doc") screen.doc = v;
+    if (leaf === "lumilang/doc") { screen.doc = v; session.gate?.of(text);   /* not its id: another document can have the same */ }
     else if (typeof v?.page === "number") screen.page = v.page;
 }
 
@@ -275,6 +279,10 @@ class Screen extends HTMLElement {
             .alert.warn svg { color: var(--warning-color, #ffa600); }
             .alert.info svg { color: var(--info-color, var(--primary-color, #03a9f4)); }
             .alert span { flex: 1; white-space: pre-line; }
+            /* Over the glass, as the size question: in the page it would take room from the glass, which then starts anew. */
+            .ask { position: absolute; z-index: 3; left: 8px; right: 8px; bottom: 8px; max-width: 460px; margin: 0 auto; padding: 8px 16px; border-radius: 12px; font-size: 13px; text-align: left;
+                background: var(--card-background-color, #fff); color: var(--primary-text-color, #212121); box-shadow: 0 4px 24px rgba(0,0,0,.45); overflow-wrap: anywhere; }
+            .ask:empty { display: none; }
             .detail { margin: 0 16px 16px; padding: 12px 14px; border-radius: 8px; font-size: 13px; line-height: 1.45; flex: none;
                 color: var(--secondary-text-color, #727272); border: 1px solid var(--divider-color, rgba(0,0,0,.12)); background: var(--card-background-color, #fff); }
             .detail:empty { display: none; }
@@ -285,7 +293,7 @@ class Screen extends HTMLElement {
             .drawmode button.on { border-color: var(--primary-color, #03a9f4); color: var(--primary-color, #03a9f4); }
             .drawmode-note { font-style: normal; color: var(--warning-color, #ffa600); }
             .drawmode-note:empty { display: none; }
-            .note { position: absolute; left: 0; right: 0; top: 0; padding: 6px 12px; background: rgba(0, 0, 0, .75); white-space: pre-line; font-size: 13px; }
+            .note { padding: 6px 12px; background: rgba(0, 0, 0, .75); white-space: pre-line; font-size: 13px; }
             :host([view]) .note { display: none; }
             .intro { width: 100%; max-width: 560px; margin: 0 auto; padding: 24px; border-radius: var(--ha-card-border-radius, 12px);
                 background: var(--card-background-color, #fff); border: 1px solid var(--divider-color, rgba(0,0,0,.12)); }
@@ -329,12 +337,13 @@ class Screen extends HTMLElement {
             <button class="icb kebab" type="button" aria-haspopup="menu" aria-expanded="false" hidden>${svg(ICON.dots)}</button>
             <div class="menu" role="menu" hidden></div></div>
         <div class="stage"><div class="say"></div><section class="intro" hidden></section><canvas hidden></canvas>
-            <section class="size" role="dialog" hidden></section></div>
+            <div class="ask" role="status"></div><section class="size" role="dialog" hidden></section></div>
         <div class="alerts" role="status"></div><div class="modes" hidden></div><div class="detail" hidden></div>
         <div class="note" role="status"></div>`;
         const $ = (q) => this.shadowRoot.querySelector(q);
         this._say = $(".say");
         this._note = $(".note");
+        this._ask = $(".ask");
         this._canvas = $("canvas");
         this._bar = $(".bar");
         this._stage = $(".stage");
@@ -611,6 +620,12 @@ class Screen extends HTMLElement {
     }
 
     /* A live view's state: why there is no glass yet, and notes over the glass once there is. */
+    /* The camera feed's own words (camera_feed.py), in the person's. */
+    _reason(text) {
+        const key = { "source timed out": "timed_out", "source unreachable": "unreachable", "not an image": "not_image", "too large": "too_large", "too many pixels": "too_many", truncated: "truncated" }[text];
+        return key ? this._str(`note_picture_reason_${key}`) : text;
+    }
+
     _showStatus(gen) {
         if (gen !== this._gen) return;
         const s = this._status || {}, id = this.panelId, retry = { key: "retry", run: () => this._start() };
@@ -620,6 +635,10 @@ class Screen extends HTMLElement {
         if (s.app && s.app !== "lumilang-remote") notes.push(this._str("note_other_app", { app: s.app }));
         if (s.theme === null && s.screen) notes.push(this._str("note_theme_unknown"));
         if (this._info?.board_fw) notes.push(this._str("note_other_fw", { fw: this._info.fw, board: this._info.board_fw }));
+        const pictures = this._canvas.hidden ? [] : (this._pictureFaults || []).map((f) => this._str(`note_picture_${f.code in PICTURE_CODES ? f.code : "source"}`, { reason: this._reason(f.reason || "") }));   // a picture that did not load says why (HA-170)
+        notes.push(...pictures);
+        const gate = this._session?.gate, held = this._canvas.hidden ? [] : gate?.held() ?? [];   // links into the home: the person's to load
+        this._ask.replaceChildren(...(held.length ? [links.heldNote(held, (key, vars) => this._str(key, vars), gate)] : []));
         if (this.view === "live") {
             // Notes sit in alerts under the glass; which renderer drew it is behind the info button.
             this._head();
@@ -629,6 +648,7 @@ class Screen extends HTMLElement {
                 if (s.online === false) alerts.push(["warn", this._str("note_offline", { since: this._when(s.since) })]);
                 if (s.app && s.app !== "lumilang-remote") alerts.push(["info", this._str("note_other_app", { app: s.app })]);
                 if (s.theme === null && s.screen) alerts.push(["info", this._str("note_theme_unknown")]);
+                for (const text of pictures) alerts.push(["warn", text]);
             }
             this._alerts.replaceChildren(...alerts.map(([kind, text]) => {
                 const el = document.createElement("div");
@@ -644,7 +664,7 @@ class Screen extends HTMLElement {
         } else {
             this._note.textContent = this._canvas.hidden ? "" : notes.join("\n");
         }
-        if (!this._canvas.hidden) return;
+        if (!this._canvas.hidden || !this.mirrorOf) return;   // what follows waits for a panel's screen: a live view's
         if (s.screen === false) {
             this._text("mirror_no_screen", {}, { key: "push", run: () => this._push(gen) }, retry);
         } else if (this._late) {
@@ -677,6 +697,7 @@ class Screen extends HTMLElement {
         this._late = false;
         if (this._note) this._note.textContent = "";
         this._alerts?.replaceChildren();
+        this._ask?.replaceChildren();
         const [panel, session] = [this._panel, this._session];
         this._panel = this._session = null;
         if (panel && keep) park(session, this._canvas, this._held);
@@ -739,7 +760,7 @@ class Screen extends HTMLElement {
             const display = this.mirrorOf ? info.display : this.size();
             this._stage.style.background = "";
             const type = this.mirrorOf ? WS.mirror : WS.connect;
-            const hold = { end: (why) => this._replaced(gen, why), status: this.mirrorOf ? (state) => { this._status = state; this._showStatus(gen); } : null };
+            const hold = { end: (why) => this._replaced(gen, why), status: this.mirrorOf ? (state) => { this._status = state; this._showStatus(gen); } : null, pictures: () => this._showStatus(gen) };
             const key = JSON.stringify([type, id, info.fw, display, !!listModule]);
             let session = unpark((candidate) => candidate.key === key && candidate.conn === hass.connection);
             if (session) {
@@ -747,8 +768,10 @@ class Screen extends HTMLElement {
                 this._status = session.status;
             } else {
                 unpark((candidate) => type === WS.connect && candidate.type === type && candidate.id === id)?.panel.close();   // one holder of a panel's id
-                session = { key, type, id, conn: hass.connection, hold, status: null, still: null };
-                session.panel = await startPanel({ module, transport: relay(hass.connection, id, type, session), id, fw: info.fw, display, ...(listModule ? { listModule } : {}) });
+                const made = session = { key, type, id, conn: hass.connection, hold, status: null, still: null };
+                session.gate = (await LINKS).pictureGate(() => made.hold.pictures?.());
+                session.panel = await startPanel({ module, transport: relay(hass.connection, id, type, session), id, fw: info.fw, display, ...(listModule ? { listModule } : {}),
+                    fetcher: session.gate.fetch, onPictures: (list) => { this._pictureFaults = list.filter((f) => f.state === "failed"); this._showStatus(this._gen); } });
                 if (gen !== this._gen) return session.panel.close();
             }
             const panel = session.panel;
@@ -758,6 +781,7 @@ class Screen extends HTMLElement {
             this._session = session;
             this._panel = panel;
             this._shown = display;
+            this._remember?.(id);
             if (this.view !== "live") this._canvas.style.imageRendering = Number.isInteger(devicePixelRatio) ? "pixelated" : "auto";   // even pixels
             if (this.mirrorOf) {
                 this._showStatus(gen);
@@ -814,7 +838,7 @@ class Screen extends HTMLElement {
         this._canvas.hidden = false;
         this._say.textContent = "";
         this._fit();
-        if (this.mirrorOf) this._showStatus(this._gen);
+        this._showStatus(this._gen);   // what was to be said while there was no glass yet
     }
 
     /* `still`: the frame a parked panel last drew, shown until it draws something new. */
@@ -869,9 +893,12 @@ class Screen extends HTMLElement {
 /* The sidebar page: the panel `?panel=` names, remembered by this browser. */
 class LumiLangPanel extends Screen {
     get panelId() {
-        const asked = new URLSearchParams(location.search).get("panel");
-        if (asked) localStorage.setItem(KEY, asked);
-        return asked || localStorage.getItem(KEY);
+        return new URLSearchParams(location.search).get("panel") || localStorage.getItem(KEY);
+    }
+
+    /* The browser keeps the panel an address names once Home Assistant has taken it, not before: a real panel's id is refused. */
+    _remember(id) {
+        try { localStorage.setItem(KEY, id); } catch { /* private mode */ }
     }
 
     get view() { return this.panelId ? "panel" : "intro"; }
@@ -1088,14 +1115,14 @@ class LumiLangCard extends Screen {
     async _mount() {
         if (this._mounting) return;
         this._mounting = true;
-        const [card, all] = await Promise.all([CARD.catch(() => null), TEXT]);
+        const [card, rule, all] = await Promise.all([CARD.catch(() => null), LINKS.catch(() => null), TEXT]);
         this._strings = all;
-        if (!card) { this._text("card_no_engine"); return; }   // the file did not arrive: a reload asks again
+        if (!card || !rule) { this._text("card_no_engine"); return; }   // the file did not arrive: a reload asks again
         const { CardView } = card;
         const box = document.createElement("div");
         box.style.height = "100%";
         this.shadowRoot.replaceChildren(Object.assign(document.createElement("style"), { textContent: ":host { display: block; height: 100%; }" }), box);
-        this._view = new CardView(this, box.attachShadow({ mode: "open" }), (key, vars) => this._str(key, vars));
+        this._view = new CardView(this, box.attachShadow({ mode: "open" }), (key, vars) => this._str(key, vars), rule);
         this._view.configure(this._config);
         if (this._hass) this._view.hass(this._hass);
         if (this.isConnected) this._view.connect();

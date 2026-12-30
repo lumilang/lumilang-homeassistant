@@ -1,0 +1,1 @@
+- The hero calendar and the e-paper weather design are smaller and lighter on the panel, and look the same: the hero design sent to a panel is about 37 % smaller and the panel needs about 23 % less memory to build it. A panel showing the old designs switches by itself at the next update of its screen. Settings (icons per calendar, options) keep working.

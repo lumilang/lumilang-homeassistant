@@ -24,7 +24,7 @@
   "t0.why": {
    "as": "string",
    "default": "",
-   "template": "{% if is_state('camera.door', 'unavailable') %}Camera offline{% elif states('camera.door') == 'unknown' %}Camera not found{% endif %}"
+   "template": "{% if is_state('camera.door', 'unavailable') %}Camera offline{% elif states('camera.door') == 'unknown' %}Camera not found{% else %}Camera sends no picture{% endif %}"
   }
  },
  "document": {
@@ -195,7 +195,7 @@
          },
          "fit": "cover",
          "height": "fill",
-         "hidden": "{pic_on == 0}",
+         "hidden": "{pic_on == 0 || pic == ''}",
          "radius": "2.5mm",
          "src": {
           "$": "pic"
@@ -221,7 +221,7 @@
          ],
          "gap": "1mm",
          "height": "fill",
-         "hidden": "{pic_on == 1}",
+         "hidden": "{pic_on == 1 && pic != ''}",
          "justify": "center",
          "style": {
           "background-color": "surface-2",

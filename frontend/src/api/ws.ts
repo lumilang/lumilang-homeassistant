@@ -116,6 +116,7 @@ export function wsApi(hass: () => Hass): Api {
     styledWanted: async () => (await call<{ keys: string[] }>("themes/styled_wanted")).keys,
     duplicateTheme: (id) => call<CustomTheme>("themes/duplicate", { theme_id: id }),
     deleteTheme: async (id) => void (await call("themes/delete", { theme_id: id })),
+    subscribePictures: ({ design, board, page }, cb) => subscribe<{ values: Record<string, unknown>; reasons?: Record<string, string | null> }>("designs/pictures", (e) => cb(e.values, e.reasons ?? {}), { design, board, page }),
     compile: (design, board, opts = {}) => call<Compiled>("designs/compile", { design, ...(board ? { board } : {}), ...opts }),
     assign: async (design_id, panel_ids, wait) => {
       const { panels, reports } = await call<{ panels: Panel[]; reports: Record<string, Report | null> }>("designs/assign", { design_id, panel_ids, ...(wait ? { wait } : {}) });
@@ -194,6 +195,7 @@ export function wsApi(hass: () => Hass): Api {
     setPanelWake: async (panel_id, sensors, delay) => void (await call("panels/set_wake", { panel_id, sensors, delay })),
     previewBundle: (board) => call<PreviewBundle>("designs/preview_bundle", { board }),
     compiler: () => call<CompilerInfo>("designs/compiler"),
+    outlines: (names) => call<Record<string, string>>("designs/outlines", { names }),
     wiring: async () => {
       const [b, p] = await Promise.all([call<{ inputs: Wiring["inputs"] }>("boards/list"), call<{ items: { entity_id: string; kind: string; offers: Offer[] }[] }>("palette")]);
       return { inputs: b.inputs, items: Object.fromEntries(p.items.map((i) => [i.entity_id, { kind: i.kind, offers: i.offers }])) };

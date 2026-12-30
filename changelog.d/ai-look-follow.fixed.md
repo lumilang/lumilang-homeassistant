@@ -1,0 +1,2 @@
+- *Change with AI*: the assistant's look can no longer add a key, or set a part of the screen to nothing or to an unknown kind, so the drawing it shows stays right; a second look that fails after a first change says so; the keys' size is 6.5 mm everywhere in the instructions (HA-257).
+- On a phone a long report of *Change with AI* moves the glass by at most three lines: the note with Keep and Undo grows by at most three lines and the report scrolls inside it (HA-257).

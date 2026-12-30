@@ -23,6 +23,8 @@ SOURCE = ROOT / "custom_components" / "lumilang"
 # The camera simulator is a test tool and never ships: its domain in a released file refuses the release. @req PLG-99
 TEST_ONLY = b"fake_camera"
 FIXED_TIME = (2026, 1, 1, 0, 0, 0)
+# Built from frontend/, not committed (scripts/build_frontend.sh); a zip without them has no Designs page: refused.
+BUILT = ("frontend/displays.js", "frontend/editor.js")
 LEGAL = ("LICENSE", "NOTICE")  # zip entries carry no build time, so two builds of one tree are identical
 
 
@@ -61,6 +63,11 @@ def provenance(tag: str | None) -> str:
 def build(out: Path, tag: str | None) -> int:
     if tag is not None and tag != f"v{version()}":
         raise SystemExit(f"tag {tag} is not v{version()}, the version manifest.json holds; bump one of them")
+    for name in BUILT:
+        if not (SOURCE / name).is_file():
+            raise SystemExit(
+                f"{name} is not built; run scripts/build_frontend.sh first (the release carries it, git does not)"
+            )
     out.parent.mkdir(parents=True, exist_ok=True)
     count = 0
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:

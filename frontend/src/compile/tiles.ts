@@ -21,7 +21,10 @@ export const ROUNDS: Obj = T.ROUNDS;
 export const TEXTS: Record<string, string> = T.TEXTS;
 export const NAME_TWO_LINES_PX: number = T.NAME_TWO_LINES_PX;
 export const LABEL_PX: number = T.LABEL_PX;
+/** tiles.py `_big_fits`: two rows high, or one row on a glass of dots enough for a name over a big value (HA-240). */
+const bigFits = (b: Build): boolean => parseInt(b.size.slice(-1), 10) > 1 || ((T.ROW_INNER_MM as number) * (b.dpi ?? 160)) / 25.4 >= (T.READING_PX as number);
 export const GLYPH_EM: number = T.GLYPH_EM;
+export const NAME_EM: number = T.NAME_EM;
 export const CHIP_MM: number = T.CHIP_MM;
 export const WHILE_CAP: string = T.WHILE_CAP;
 export const WAIT_KINDS: string[] = T.WAIT_KINDS;
@@ -57,7 +60,16 @@ export interface Entity {
   icon?: string | null;
   device_class?: string | null;
   attributes: Obj;
+  /** The device it belongs to, and that device's name as a person sees it (name_by_user, else name). */
+  device_id?: string | null;
+  device?: string | null;
 }
+
+/** tiles.py `Entity.own`: the part of an entity's name that is its own, after the device's name (HA-211). */
+export const ownOf = (e: Entity): string | null => {
+  if (!e.device || !e.name.startsWith(`${e.device} `)) return null;
+  return e.name.slice(e.device.length + 1).trim() || null;
+};
 export const domainOf = (e: Entity) => e.entity_id.split(".")[0];
 
 /** A value from hass.states for a templated binding: what HA renders it to (values.ts). */
@@ -75,9 +87,11 @@ export interface Tile {
   size: string | null;
   short: boolean;
   fitted: string | null;
+  /** Its name is longer than the room it is given (spec.py `_cut`, HA-211). */
+  cut: boolean;
 }
 export const tile = (node: Obj, bindings: Obj = {}, o: Partial<Tile> = {}): Tile =>
-  ({ node, bindings, evaluate: {}, rows: 1, layers: [], state: {}, goto: null, size: null, short: false, fitted: null, ...o });
+  ({ node, bindings, evaluate: {}, rows: 1, layers: [], state: {}, goto: null, size: null, short: false, fitted: null, cut: false, ...o });
 
 /** One tile's inputs. */
 export interface Build {
@@ -608,7 +622,7 @@ function sensor(b: Build, span: number): Tile {
   }
   if (numeric(e)) {
     if (has(TONE, domainOf(e))) return add(withReading(tile(instance(b, "reading_toned")), b), toneOf(b));
-    return withReading(tile(instance(b, "reading")), b);
+    return withReading(tile(instance(b, bigFits(b) ? "reading" : "readout")), b);
   }
   if (has(TONE, domainOf(e))) return add(withReading(tile(instance(b, "info")), b), toneOf(b));
   return withReading(tile(instance(b, "readout")), b);
@@ -745,19 +759,20 @@ function camera(b: Build): Tile {
   const rows = b.size !== "2x2" ? 1 : b.rows_fit >= 3 ? 3 : 2;
   const [width, height] = pictureBox(b, rows);
   const gone = `states('${e}') in ('unavailable', 'unknown')`;
-  const why = `{% if is_state('${e}', 'unavailable') %}${b.texts.no_picture_offline}{% elif states('${e}') == 'unknown' %}${b.texts.no_picture_missing}{% endif %}`;
+  const whyIf = (rest: string) => `{% if is_state('${e}', 'unavailable') %}${b.texts.no_picture_offline}{% elif states('${e}') == 'unknown' %}${b.texts.no_picture_missing}${rest}{% endif %}`;
+  const why = whyIf("");
   const labels = stateLabels(b);
-  const whyOf = (s: Record<string, St>) => (stateOf(s, e) === "unavailable" ? b.texts.no_picture_offline : stateOf(s, e) === "unknown" ? b.texts.no_picture_missing : "");
+  const whyOf = (s: Record<string, St>, sends = false) => (stateOf(s, e) === "unavailable" ? b.texts.no_picture_offline : stateOf(s, e) === "unknown" ? b.texts.no_picture_missing : sends ? b.texts.no_picture_sent : "");
   const bindings: Obj = {
     [key(b, "pic")]: { camera: e, width, height, fit: "cover", pace: C.PACE },
     [key(b, "pic_on")]: { template: `{{ 0 if ${gone} else 1 }}`, as: "number" },
-    [key(b, "why")]: { template: why, as: "string", default: "" },
+    [key(b, "why")]: { template: whyIf(`{% else %}${b.texts.no_picture_sent}`), as: "string", default: "" },
     [key(b, "txt")]: { template: `{% set s = states('${e}') %}{% if ${gone} %}${why}{% else %}{{ ${jinjaMap(labels, "s")} }}{% endif %}`, as: "string" },
   };
   const gonef = (s: Record<string, St>) => ["unavailable", "unknown"].includes(stateOf(s, e));
   const evaluate: Record<string, Evaluate> = {
     [key(b, "pic_on")]: (s) => (gonef(s) ? "0" : "1"),
-    [key(b, "why")]: (s) => whyOf(s),
+    [key(b, "why")]: (s) => whyOf(s, true),
     [key(b, "txt")]: (s) => (gonef(s) ? whyOf(s) : mapped(labels, stateOf(s, e))),
   };
   const t = tile(instance(b, { "1x1": "camera_chip", "2x1": "camera_wide", "2x2": "camera_card" }[b.size]!), bindings, { rows, evaluate });
@@ -918,6 +933,7 @@ function strftime(fmt: string, d: Date): string {
 
 /** tiles.py `clock`: the time is the panel's own (g.time), the date a template. */
 function clock(b: Build): Tile {
+  if (!bigFits(b)) return tile(instance(b, "clock_time"));
   const date = b.texts.date_format, days = (b.texts.weekdays ?? "").split(/\s+/).filter(Boolean), months = (b.texts.months ?? "").split(/\s+/).filter(Boolean);
   const t = tile(instance(b, "clock"), { [key(b, "txt")]: { template: dateTemplate(date, days, months) } });
   // As HA renders it: the names from the texts (Monday first, as Python's weekday()), the numbers strftime's.

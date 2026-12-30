@@ -1,0 +1,2 @@
+- A camera tile's picture shows in the editor, in *Try it*, in the browser panel and in a dashboard card, as on the panel. Where it does not load, the glass and the list of issues say why, in English and German (HA-170).
+- A picture a design names at an address in your home loads only after you press *Load picture*; the note shows the whole address. Cameras of Home Assistant load by themselves (HA-170).

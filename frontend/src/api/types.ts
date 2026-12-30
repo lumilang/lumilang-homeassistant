@@ -52,6 +52,8 @@ export interface Tile {
   rows?: number;
   bindings?: Record<string, Json>;
   actions?: Record<string, Json>;
+  /** A tile of a screen an AI drew: the drawn screen it came from, which "Change with AI" goes on from (HA-174). */
+  made?: { draft: string; at?: string };
 }
 
 /** How a page lays its tiles out (spec.py `LAYOUTS`, docs/ux/layouts.md): pages of a grid, one scrolling grid, one snapping
@@ -196,6 +198,8 @@ export interface Compiled {
   /** A touch glass that pages draws its dots under the grid: their strip, mm (`dots`), and whether it does. */
   dots?: number | null;
   dotted?: boolean;
+  /** A page of the screen has a title: the grid keeps air around it (HA-212). */
+  titled?: boolean;
   /** The sheets its tiles bring, over every page (the editor's own layout only). */
   sheets?: number;
   /** The rows the board shows below a title, and by tile index the sizes taller than that (rows each needs). */
@@ -270,6 +274,8 @@ export interface HomeSettings {
   ai_url: string;
   /** Conversation agents that have LumiLang turned on. */
   agents: string[];
+  /** Assistants (Settings → Voice assistants) whose agent has LumiLang turned on; null where Home Assistant does not let it be read. */
+  assistants?: string[] | null;
   store_url: string;
   cloud_url: string;
   studio: { allowed: boolean; domains: string[]; choices: string[] };
@@ -808,6 +814,8 @@ export interface Api {
    * `page` is the compiled page whose screen comes back. `preview`: the screen for the editor's renderer (the look's
    * colours in the document, the bound values in `values`), with an HA look worn on `glass` when given.
    */
+  /** The links of the camera pictures a page of the design draws, now and at each rotation, for the editor's canvas (HA-170); ends with the unsubscribe. */
+  subscribePictures?(input: { design: Design; board: string; page: number }, cb: (values: Record<string, unknown>, reasons: Record<string, string | null>) => void): Promise<() => void>;
   compile(design: Design, board?: string, opts?: { page?: number; preview?: boolean; glass?: "light" | "dark"; caps?: string[] }): Promise<Compiled>;
   /** Each panel shows the design (compiled for its own glass) and follows its saves. */
   /** `wait`: until each panel reports; rejects with the panel's reason where it refused, NoReport where it said nothing. */
@@ -890,6 +898,8 @@ export interface Api {
   /** What the editor's own compiler reads besides hass.states (designs/compiler); absent: every edit is compiled by the
    * integration. */
   compiler?(): Promise<CompilerInfo>;
+  /** The outlines of icons `compiler` did not send, by name without `mdi:` (HA-280). */
+  outlines?(names: string[]): Promise<Record<string, string>>;
   /** What tiles take and entities offer, to offer a tile only what fits it (HA-5); absent: nothing is narrowed. */
   wiring?(): Promise<Wiring>;
   /**

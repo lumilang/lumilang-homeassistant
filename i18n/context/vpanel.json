@@ -4,6 +4,9 @@
   },
   "keys": {
     "card_description": "The dashboard card's description in Home Assistant's card picker.",
+    "note_picture_held": "A note over the glass with the keys picture_load and picture_leave: the design names a picture at an address in the person's home, which nothing asks before the press. {address} is the whole link, or several with commas.",
+    "picture_load": "The key in note_picture_held: it loads the pictures the note names.",
+    "picture_leave": "The other key in note_picture_held: the pictures stay out and the note goes.",
     "retry": "A button.",
     "use_here": "A button.",
     "push": "A button.",
@@ -41,8 +44,11 @@
     "ai_none": "A failure.",
     "ai_slow": "A failure.",
     "ai_failed": "A failure of the AI's provider (a refusal, a limit, no answer); no technical text is shown, it is in the log. Say the next step.",
+    "ai_cut_off": "The AI's answer hit its token limit and was cut off; say so, name the setting \u201cMaximum tokens to return in response\u201d (Home Assistant's own label) and 30,000 as a good value.",
     "ai_cannot": "The AI's own sentence on why there is no screen; keep as it is.",
     "ai_poor": "A failure after one correction.",
+    "ai_gone": "A failure: the screen the card was made from is gone.",
+    "ai_unsafe": "A failure: the wish asked for what no card does.",
     "does_toggle": "One thing a press can do with a device, in the list after ed_does.",
     "does_turn_on": "One thing a press can do with a device, in the list after ed_does.",
     "does_turn_off": "One thing a press can do with a device, in the list after ed_does.",
@@ -181,6 +187,7 @@
     "size_full": "A button that goes full screen."
   },
   "placeholders": {
+    "address": "one or more web links",
     "app": "another app's name",
     "board": "a board's name",
     "error": "an error's text",

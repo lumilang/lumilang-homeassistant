@@ -131,3 +131,15 @@ describe("Keep confirms an assistant's screen (HA-147)", () => {
     await waitFor(() => expect(keepScreen).toHaveBeenCalledWith("p1", "abc"));
   });
 });
+
+describe("what a panel row says it shows (HA-240)", () => {
+  it("does not say a panel with no design and no room shows its room", () => {
+    mount({ ...PANEL, file: null, screen: "room", area_id: null });
+    expect(screen.getAllByText("Shows no design yet").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Shows its room")).toBeNull();
+  });
+  it("names the room where it has one", () => {
+    mount({ ...PANEL, file: null, screen: "room", area_id: "hall" });
+    expect(screen.getAllByText("Shows the devices of Hall").length).toBeGreaterThan(0);
+  });
+});

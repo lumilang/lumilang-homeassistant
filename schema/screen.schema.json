@@ -249,6 +249,23 @@
               },
               "actions": {
                 "type": "object"
+              },
+              "made": {
+                "type": "object",
+                "description": "a tile of a screen an AI drew: the drawn screen it came from (HA-174)",
+                "required": [
+                  "draft"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "draft": {
+                    "type": "string",
+                    "pattern": "^d[0-9a-f]{16}$"
+                  },
+                  "at": {
+                    "type": "string"
+                  }
+                }
               }
             }
           }
@@ -489,6 +506,23 @@
                     },
                     "actions": {
                       "type": "object"
+                    },
+                    "made": {
+                      "type": "object",
+                      "description": "a tile of a screen an AI drew: the drawn screen it came from (HA-174)",
+                      "required": [
+                        "draft"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "draft": {
+                          "type": "string",
+                          "pattern": "^d[0-9a-f]{16}$"
+                        },
+                        "at": {
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }

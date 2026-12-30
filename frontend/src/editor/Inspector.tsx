@@ -10,8 +10,9 @@ import { useApp } from "../context";
 import type { Key } from "../i18n";
 import type { Content } from "../model/design";
 import { friendlyName } from "../hass";
+import { nameParts } from "../model/rowNames";
 import { statusLine, useIssueTitle } from "../home/PanelRow";
-import { gridFor, sizeFits, sizesGrid, type Grid } from "../model/layout";
+import { gridFor, typedTitled, sizeFits, sizesGrid, type Grid } from "../model/layout";
 import { defaultLooks, domainOf, features, newTile, sizeSpan, tileSize, tone } from "../model/tiles";
 import { EntityIcon, Icon } from "../ui/Icon";
 import type { Obj } from "../compile/py";
@@ -197,6 +198,8 @@ export interface InspectorProps {
   onTile: (patch: Partial<Tile>) => void;
   onChangeEntity: (anchor: DOMRect) => void;
   onRemove: () => void;
+  /** "Change with AI" on the selected drawing an AI drew (HA-174). */
+  onChangeAi?: () => void;
   onDesign: (patch: Partial<Content>) => void;
   /** The page shown, and its own layout choice (unset: the screen's). */
   page: number;
@@ -222,7 +225,7 @@ const WIDGET_NAMES: readonly string[] = PROPOSED;
 export function Inspector(p: InspectorProps) {
   const { t, hass } = useApp();
   const issueTitle = useIssueTitle(); // "Needs attention" says which repair, as the Displays page does
-  const g = p.grid ?? gridFor(p.board, p.design.header);
+  const g = p.grid ?? gridFor(p.board, p.design.header, undefined, typedTitled(p.design));
   if (!p.selected) {
     const areas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
     return (
@@ -328,7 +331,7 @@ export function Inspector(p: InspectorProps) {
   }
   const { tile } = p.selected;
   if (isDrawing(tile)) return <DrawingInspector tile={tile} index={p.selected.index} finding={p.selected.finding} compiled={p.compiled}
-    grid={sizesGrid(p.design, p.board, g)} onTile={p.onTile} onRemove={p.onRemove} />;
+    grid={sizesGrid(p.design, p.board, g)} onTile={p.onTile} onRemove={p.onRemove} onChangeAi={p.onChangeAi} />;
   const st = tile.entity ? hass.states[tile.entity] : undefined;
   const d = tile.entity ? domainOf(tile.entity) : "";
   const rec = tile.entity ? newTile(tile.entity, st).size! : "1x1"; // the size the palette and the setup give it
@@ -352,6 +355,9 @@ export function Inspector(p: InspectorProps) {
   // A widget (clock, energy) has no entity: its kind's name, never "missing".
   const widget = !tile.entity && tile.tile && WIDGET_NAMES.includes(tile.tile) ? tile.tile : null;
   const name = tile.entity ? friendlyName(hass, tile.entity) : widget ? t(`setup.tile.${widget}` as Key) : tile.tile ?? "";
+  // The sensible names, one tap each, where the short and the whole differ (HA-213). A tapped one is a name the person chose.
+  const parts = tile.entity ? nameParts(hass, tile.entity, name) : null;
+  const choices = parts?.own && parts.own !== name ? [{ key: "short", text: parts.own }, { key: "full", text: name }] as const : [];
   const pageTitles = p.design.pages.map((pg) => pg.title ?? "");
   const bigger = (need: Size) => sizeSpan(need)[0] > sizeSpan(size)[0] || sizeSpan(need)[1] > sizeSpan(size)[1];
   // A feature the tile is too small for is unticked: it doesn't show. Ticking it grows the tile to what it needs.
@@ -399,6 +405,14 @@ export function Inspector(p: InspectorProps) {
       <div class="fld">
         <label for="df-t-name" class="sr">{t("inspector.name")}</label>
         <input id="df-t-name" value={tile.name ?? ""} placeholder={name} onChange={(e) => p.onTile({ name: (e.target as HTMLInputElement).value.trim() || undefined })} />
+        {choices.length > 0 && (
+          <div class="name-choices" role="group" aria-label={t("inspector.name_choose")}>
+            {choices.map((c) => (
+              <button type="button" class={`btn text${tile.name === c.text ? " on" : ""}`} aria-pressed={tile.name === c.text} title={c.text}
+                onClick={() => p.onTile({ name: c.text })}><span>{t(`inspector.name_${c.key}` as Key)}: {c.text}</span></button>
+            ))}
+          </div>
+        )}
       </div>
       <div class="fld">
         <label for="df-t-icon">{t("inspector.icon")}</label>

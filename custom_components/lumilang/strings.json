@@ -123,7 +123,8 @@
       "invalid_discovery_info": "The panel's announcement could not be read, so it cannot be added. Restart the panel to announce it again."
     },
     "create_entry": {
-      "virtual": "Open [{link}]({link}) in the browser that should be the panel. It shows its room's screen; pick the room on the device page. The link holds no password."
+      "virtual": "Open [{link}]({link}) in the browser that should be the panel. It shows its room's screen; pick the room on the device page. The link holds no password.",
+      "virtual_no_page": "This browser panel needs the Designs page, and this installation does not have it: it was copied from git, which holds no built page. Install the LumiLang release (HACS or lumilang.zip) and restart Home Assistant; Settings → Repairs says the same. The panel's id is {panel_id}."
     },
     "progress": {
       "link_wait": "Open [{url}]({link}) and enter the code **{code}**, or approve it in the LumiLang app. This page continues by itself."
@@ -160,6 +161,13 @@
           "entities": "The entities it shows: lights on a Lights screen; on an Entities screen any mix, such as lights, switches, climate, covers, media, scenes, sensors, people and weather.",
           "title": "Shown at the top; leave empty for none.",
           "entity": "One entity to show."
+        }
+      },
+      "init_no_page": {
+        "title": "Panel",
+        "description": "Brightness, rotation, name and room are on [this panel's device page]({device}). The Designs page, where its model, its look and what it shows are set, is missing from this installation: install the LumiLang release (see Settings → Repairs).",
+        "menu_options": {
+          "screen": "Screen"
         }
       }
     },
@@ -629,6 +637,12 @@
     "not_linked": {
       "message": "No account is linked."
     },
+    "look_not_asked": {
+      "message": "No picture was asked for."
+    },
+    "look_bad_picture": {
+      "message": "The picture is not a base64 text."
+    },
     "panel_not_added": {
       "message": "{panel_id} is not added. Add it under Designs → Panels."
     },
@@ -946,6 +960,9 @@
     },
     "connect_bad_mapping": {
       "message": "The devices cannot be connected like this: {reason}. Choose the devices once more in the sheet."
+    },
+    "timers_overlap": {
+      "message": "Dim after ({dim} min) has to be shorter than Off after ({off} min): the panel turns the screen off first and would drop the dim. Set Off after to 0 (never) or to a later time."
     }
   },
   "issues": {
@@ -1122,6 +1139,10 @@
     "design_too_large": {
       "title": "{panel} was not sent its design: it is too large",
       "description": "**Why:** the design is {size} KB, and the link to {panel} carries at most {limit} KB at once. Home Assistant did not send it, so {panel} keeps showing its previous design.\n\n**Fix:** choose a smaller design under [Designs → Panels](/lumilang/panels) → *Change design*. This repair closes itself when a design that fits is sent."
+    },
+    "page_not_built": {
+      "title": "The Designs page is missing from this LumiLang installation",
+      "description": "**Why:** this copy of LumiLang came from git, which holds no built Designs page, so the sidebar has no Designs entry.\n\n**Fix:** install a release (a HACS version or [lumilang.zip]({releases_url})) and restart Home Assistant."
     }
   },
   "device_automation": {
@@ -1167,6 +1188,7 @@
       "not_found": "Entity not available",
       "no_picture_offline": "Camera offline",
       "no_picture_missing": "Camera not found",
+      "no_picture_sent": "Camera sends no picture",
       "unavailable": "Unavailable",
       "unknown": "Unknown",
       "today": "Today",

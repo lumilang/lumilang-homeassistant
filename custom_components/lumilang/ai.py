@@ -48,6 +48,7 @@ from .bindings import (
 )
 from .const import CONF_LUMILANG_MCP, DOMAIN, RENDER_PATH
 from .display import BOARDS
+from .instructions import read_guide
 from .lumilang import LumiLangError, count_nodes, emit_verbs, parse_document, state_keys
 from .panel import DisplayPanel
 from .spec import PAGE_VERBS, SPEC_SCHEMA, SpecError, entity_ids, expand
@@ -85,34 +86,8 @@ PLAIN_ATTRIBUTES = frozenset(
     | {"unit_of_measurement", "state_class", "restored", "editable", "id"}
 )
 
-PROMPT = """You design screens for LumiLang panels (small touch displays in this home) and put them on a panel.
-Steps: list_panels (each panel's glass: pixels, shape, room), list_entities (only these may appear), design,
-render_document, then apply_screen. To change what a panel shows, get_screen first and change that.
-A screen is one of two things:
-1. A `spec` (prefer it: the panel's own tiles, touch-sized, styled, live): {"title": "Kitchen", "tiles": [...]},
-or "pages": [{"title", "layout", "tiles"}]. A tile is an entity id or {"entity", "size": "1x1|2x1|2x2", "name",
-"icon", "tile"}; `tile` picks the kind (light, toggle, button, sensor, climate, media, weather, cover, fan, lock, ...)
-and three need no entity: "clock" (the time), "energy" (2x2 or 3x3: solar, grid, battery and home power flow from
-HA's Energy settings) and "energy_today". "layout": grid (default), focus (one tile fills the glass: a thermostat),
-hero, split, list, sections, scroll, carousel, bedside (a big clock over a few keys). "header": status (the time,
-default), title or none. "look": standard, material or glass. A lone tile wants "layout": "focus". A render shows a
-spec's first page and says how many `pages` it fills: if what was asked for one screen spills over, change sizes or
-layout (bigger buttons: 2x1 tiles, or "layout": "list").
-A cover's or a fan's tile switches at a tap and has a slider; no tile has buttons for open, stop and close, a set
-position or each speed. Asked for such buttons, write a document, and name only controls the screen has.
-2. A LumiLang `document` for a free design (dials, scenes, a layout no tile has): call `guide` once first.
-{"lumilang": 1, "id": "kitchen", "root": {...}}. "{key}" reads state key `key`; `bindings` map keys to an
-entity ("sensor.t") or attribute ("climate.x.temperature"), so the panel shows live values; a node with an id and
-"on": {"tap": "verb"} emits `verb`; `actions` map a verb to [{"action": "light.toggle", "target": {"entity_id":
-"light.x"}}], and "{{ value }}" in `data` is the value sent. A verb without its action does nothing: the answers of
-render_document and apply_screen name each one; repair it, or tell the person. The time comes from the panel: declare
-"globals": {"g.time.hour": 0, "g.time.minute": 0} and read them as state keys. The guide is written for LumiLang's
-own tools: here render_document checks and renders, and you send the whole document each time.
-A camera's or a player's picture: bind {"cam": {"camera": "camera.x"}} and draw {"type": "image", "src": "{cam}"}. The
-panel shows it live; you never see it, and a render draws a placeholder.
-Design for the panel's glass (a round one loses its corners). Fix every error render_document reports.
-Show each render in your reply as a markdown image, ![screen](image_url), even when you otherwise answer in plain
-text. apply_screen replaces what the panel shows at once; revert_screen puts back what the last one replaced."""
+# Generated from the one source of what the AI is told (see instructions.py); never edited here.
+PROMPT = read_guide("assist_guide.md")
 
 PANEL = {vol.Required("panel", description="The panel's id, from list_panels"): str}
 SCREEN = {
@@ -204,6 +179,30 @@ def agents_with_api(hass: HomeAssistant) -> list[str]:
             if DOMAIN in (apis if isinstance(apis, list) else [apis]):
                 found.append(title)
     return found
+
+
+def assistants_with_api(hass: HomeAssistant) -> list[str] | None:
+    """The names of the assistants (Settings → Voice assistants) whose conversation agent has this API on: Assist
+    talks to Home Assistant's own agent until one of these exists. None where Home Assistant does not let it be read."""
+    try:
+        from homeassistant.components.assist_pipeline.pipeline import async_get_pipelines
+
+        pipelines, registry = async_get_pipelines(hass), er.async_get(hass)
+        found = []
+        for pipeline in pipelines:
+            entity = registry.async_get(pipeline.conversation_engine)
+            entry_id = entity.config_entry_id if entity else None
+            entry = hass.config_entries.async_get_entry(entry_id) if entry_id else None
+            if entry is None:
+                continue
+            sub = entry.subentries.get(getattr(entity, "config_subentry_id", None) or "")
+            data = sub.data if sub else {**entry.data, **entry.options}
+            apis = data.get("llm_hass_api")
+            if DOMAIN in (apis if isinstance(apis, list) else [apis]):
+                found.append(pipeline.name)
+        return found
+    except Exception:  # whatever Home Assistant changes there, the settings page shows the step instead
+        return None
 
 
 class ScreenAPI(llm.API):

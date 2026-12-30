@@ -1,6 +1,8 @@
-"""@req HA-117 What the card editor is told when the AI cannot answer, and the call to Home Assistant's AI Task that
-did not survive its oldest version (draft.py `_ask`)."""
+"""@req HA-117 HA-185 What the card editor is told when the AI cannot answer, and the call to Home Assistant's AI Task
+that did not survive its oldest version (draft.py `_ask`)."""
 
+import json
+from pathlib import Path
 import sys
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -70,9 +72,6 @@ async def test_a_provider_error_is_one_sentence_and_the_log_holds_it_without_a_k
 
 
 def test_every_failure_has_a_plain_sentence_in_both_languages():
-    import json
-    from pathlib import Path
-
     text = json.loads((Path(draft.__file__).parent / "frontend" / "text.json").read_text("utf-8"))
     for lang in ("en", "de"):
         for key in ("ai_none", "ai_slow", "ai_failed", "ai_poor"):
@@ -104,3 +103,37 @@ async def test_any_other_exception_of_the_provider_is_the_same_sentence_and_logs
     with ai_task(generate), caplog.at_level("WARNING"), pytest.raises(draft.Failed) as raised:
         await draft._ask(home, "ai_task.claude", "make", None)
     assert raised.value.key == "ai_failed" and "abcdefgh1234" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("error", "cut"),
+    [
+        (draft.HomeAssistantError(translation_domain="anthropic", translation_key="response_max_tokens"), True),
+        (draft.HomeAssistantError("Claude reached the output token limit before completing the response."), True),
+        (
+            draft.HomeAssistantError(
+                "Claude hat das Limit für die Anzahl der Ausgabe-Token erreicht, bevor die Antwort fertig war."
+            ),
+            True,
+        ),
+        (draft.HomeAssistantError("Anthropic API error: Error code: 529 - overloaded"), False),
+        (draft.HomeAssistantError("rate limit: 50,000 input tokens per minute"), False),
+        (draft.HomeAssistantError("the input token limit was exceeded"), False),
+    ],
+)
+async def test_an_answer_cut_off_at_the_token_limit_says_so_and_asks_once(home, error, cut):  # noqa: F811
+    asked = []
+
+    async def generate(hass, **_):
+        asked.append(1)
+        raise error
+
+    with ai_task(generate), pytest.raises(draft.Failed) as told:
+        await draft._ask(home, "ai_task.one", "a card", None)
+    assert told.value.key == ("ai_cut_off" if cut else "ai_failed") and len(asked) == 1
+
+
+def test_the_cut_off_sentence_names_the_setting_in_both_languages():
+    texts = json.loads((Path(draft.__file__).parent / "frontend" / "text.json").read_text("utf-8"))
+    assert "Maximum tokens to return in response" in texts["en"]["ai_cut_off"] and "30,000" in texts["en"]["ai_cut_off"]
+    assert "Maximalzahl Token in der Antwort" in texts["de"]["ai_cut_off"] and "30.000" in texts["de"]["ai_cut_off"]

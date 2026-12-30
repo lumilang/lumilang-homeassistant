@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from http import HTTPStatus
 import io
 import json
 from time import monotonic
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
+from homeassistant.helpers.network import NoURLAvailableError
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
+from PIL import Image
 import pytest
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.lumilang import camera_feed, display as displays
 from custom_components.lumilang.const import DOMAIN
@@ -63,7 +68,7 @@ def test_a_camera_tile_binds_the_picture_at_the_size_it_draws(board, size):
     node = next(n for n in _walk(screen["document"]["root"]) if n.get("id") == "t0")
     root = screen["document"]["components"][node["type"]]["root"]
     image = next(n for n in _walk(root) if n.get("type") == "image")
-    assert "pic" in str(image["src"]) and image["hidden"] == "{pic_on == 0}"
+    assert "pic" in str(image["src"]) and image["hidden"] == "{pic_on == 0 || pic == ''}"
     assert "t0.why" in screen["bindings"] and "t0.pic_on" in screen["bindings"]
 
 
@@ -167,7 +172,11 @@ async def test_try_it_is_given_a_link_that_serves_the_camera_picture(hass, hass_
     assert (await ws.receive_json())["success"]
     leaves = {e["leaf"]: e["payload"] for e in await _events(ws, 3)}
     state = json.loads(leaves["dn/lumilang/state"])
-    assert state["t0.pic_on"] == 1 and state["t0.why"] == "" and state["t0.pic"].startswith("https://ha.local:8123")
+    assert (
+        state["t0.pic_on"] == 1
+        and state["t0.why"] == "Camera sends no picture"
+        and state["t0.pic"].startswith("https://ha.local:8123")
+    )
     bound = next(
         b
         for k, b in compile_spec(spec_of(design), displays.BOARDS["dlc35010r"], CTX_CAM)["bindings"].items()
@@ -255,7 +264,10 @@ async def test_the_compile_the_editor_asks_for_says_why_an_offline_camera_has_no
     assert not [f for f in got["findings"] if f.get("index") == 1]
     values = got["screen"]["values"]
     assert (values["t0.pic_on"], values["t0.why"], values["t0.txt"]) == (0, "Camera offline", "Camera offline")
-    assert (values["t1.pic_on"], values["t1.why"]) == (1, "")
+    assert (values["t1.pic_on"], values["t1.why"]) == (
+        1,
+        "Camera sends no picture",
+    )  # shown only while its link is empty
     assert "t1.pic" not in values  # a link is made for a panel that shows the screen, not for a one-off compile
 
 
@@ -274,3 +286,158 @@ def test_the_first_four_pictures_on_a_page_are_the_panels_to_load():
     from custom_components.lumilang.websocket import CAMERA_SLOTS
 
     assert CAMERA_SLOTS == 4
+
+
+async def test_a_camera_that_sends_nothing_takes_the_picture_off_the_panels_tile(
+    hass, mqtt_mock, panel_entry, hass_client_no_auth
+):
+    """Requirement 4 for a camera that is there and gives no picture: the tile's link goes empty, which the document
+    answers with the reason; it comes back after FAULT_SECONDS so the panel asks again."""
+    await hass.config.async_update(internal_url="https://ha.local:8123")
+    hass.states.async_set("camera.door", "idle", {"friendly_name": "Door"})
+    made = await hass.data[DESIGNS].async_create(
+        {"name": "Door", "spec": {"pages": [{"tiles": [{"entity": "camera.door"}]}]}}
+    )
+    await panel_entry.runtime_data.async_show_design(made["id"])
+    await hass.async_block_till_done()
+    link = json.loads(published(mqtt_mock, "dn/lumilang/state")[-1][0])["t0.pic"]
+    client, feed = await hass_client_no_auth(), camera_feed.async_feed(hass)
+
+    async def nothing(*_args):
+        raise camera_feed.Refused("not an image")
+
+    mqtt_mock.async_publish.reset_mock()
+    with patch.object(camera_feed, "_snapshot", nothing):
+        for _ in range(camera_feed.FAULT_AFTER):
+            assert (await client.get(_path(link))).status == HTTPStatus.SERVICE_UNAVAILABLE
+            for slot in feed.slots.values():
+                slot.fetched = monotonic() - 100  # the failing source's wait is over
+    await hass.async_block_till_done()
+    for seconds in (5, 6):  # the debounced patch that carries it
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=seconds))
+        await hass.async_block_till_done()
+    sent = [
+        json.loads(p) for p, _ in published(mqtt_mock, "dn/lumilang/patch") + published(mqtt_mock, "dn/lumilang/state")
+    ]
+    assert any(m.get("t0.pic") == "" for m in sent), sent
+
+
+async def test_the_editors_canvas_gets_a_link_now_and_at_each_rotation_and_none_after_it_closes(
+    hass, hass_ws_client, hass_client_no_auth, camera
+):
+    """Requirement 1, the editor's canvas (HA-170): the links of the cameras of the open design, at once and at each
+    rotation, that serve the camera's picture, and end with the subscription."""
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.config.async_update(internal_url="http://ha.local:8123")
+    hass.states.async_set("camera.door", "idle", {"friendly_name": "Door"})
+    ws = await hass_ws_client(hass)
+    design = {"pages": [{"tiles": [{"entity": "camera.door", "size": "2x1"}, {"entity": "camera.yard"}]}]}
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/designs/pictures", "design": design, "board": "dlc35010r"})
+    sub = (reply := await ws.receive_json())["id"]
+    assert reply["success"]
+    first = (await _events(ws, 1))[0]["values"]
+    keys = {"t0.pic", "t0.big", "t1.pic", "t1.big"}  # the full-screen picture's link too: made, and asked for by no one
+    assert set(first) == keys and all(
+        v.startswith("http://ha.local:8123" + camera_feed.PATH + "/") for v in first.values()
+    )
+    client = await hass_client_no_auth()
+    assert (await client.get(_path(first["t0.pic"]))).status == HTTPStatus.OK
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=camera_feed.ROTATE_SECONDS + 1))
+    await hass.async_block_till_done()
+    again = await _events(ws, 4)
+    assert {k for e in again for k in e["values"]} == keys
+    assert all(v != first[k] for e in again for k, v in e["values"].items())
+    await ws.send_json_auto_id({"type": "unsubscribe_events", "subscription": sub})
+    assert (await ws.receive_json())["success"]
+    await hass.async_block_till_done()
+    last = next(e["values"]["t0.pic"] for e in again if "t0.pic" in e["values"])
+    assert (await client.get(_path(last))).status == HTTPStatus.GONE  # the newest ended with the subscription
+    assert camera_feed.async_feed(hass).diagnostics()["links"] == 0  # all ended
+
+
+async def test_the_editor_is_told_why_a_camera_has_no_picture_until_it_has_one(
+    hass, hass_ws_client, hass_client_no_auth
+):
+    """Requirement 4 in the editor: per tile, from the first failure on, also once the link went empty."""
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.config.async_update(internal_url="http://ha.local:8123")
+    hass.states.async_set("camera.door", "idle", {"friendly_name": "Door"})
+    ws, client = await hass_ws_client(hass), await hass_client_no_auth()
+    design = {"pages": [{"tiles": [{"entity": "camera.door", "size": "2x1"}]}]}
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/designs/pictures", "design": design, "board": "dlc35010r"})
+    assert (await ws.receive_json())["success"]
+    link = (await _events(ws, 1))[0]["values"]["t0.pic"]
+    feed = camera_feed.async_feed(hass)
+
+    async def fetch(answer) -> int:
+        for slot in feed.slots.values():
+            slot.fetched = monotonic() - 100  # the failing source's wait is over
+        for raw in feed.raws.values():
+            raw.at = monotonic() - 100
+        with patch.object(camera_feed, "_snapshot", answer):
+            return (await client.get(_path(link))).status
+
+    nothing = AsyncMock(side_effect=camera_feed.Refused("not an image"))
+    drawn = io.BytesIO()
+    Image.new("RGB", (64, 48), "red").save(drawn, "PNG")
+    picture = AsyncMock(return_value=drawn.getvalue())
+    assert await fetch(nothing) == HTTPStatus.SERVICE_UNAVAILABLE
+    assert (await _events(ws, 1))[0] == {"values": {}, "reasons": {"t0.pic": "not an image"}}
+    assert await fetch(nothing) == HTTPStatus.SERVICE_UNAVAILABLE
+    assert (await _events(ws, 1))[0] == {"values": {"t0.pic": ""}}  # no link, and the reason is not taken back
+    assert await fetch(picture) == HTTPStatus.OK
+    assert (await _events(ws, 1))[0] == {"values": {}, "reasons": {"t0.pic": None}}
+    # One miss with a picture on the glass is no missing picture; the second in a row takes it away, and is.
+    assert await fetch(nothing) == HTTPStatus.OK
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert await fetch(picture) == HTTPStatus.OK
+    await hass.async_block_till_done(wait_background_tasks=True)
+    for _ in range(2):
+        assert await fetch(nothing) == HTTPStatus.OK
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert (await _events(ws, 1))[0]["reasons"] == {"t0.pic": "not an image"}  # the next event after None: no miss told
+
+
+async def test_the_editor_is_told_when_home_assistant_has_no_address_for_a_link(hass, hass_ws_client, camera):
+    assert await async_setup_component(hass, DOMAIN, {})
+    hass.states.async_set("camera.door", "idle", {"friendly_name": "Door"})
+    ws = await hass_ws_client(hass)
+    design = {"pages": [{"tiles": [{"entity": "camera.door"}]}]}
+    with patch.object(camera_feed, "base_url", side_effect=NoURLAvailableError):
+        await ws.send_json_auto_id({"type": f"{DOMAIN}/designs/pictures", "design": design, "board": "dlc35010r"})
+        assert (await ws.receive_json())["success"]
+        told = await _events(ws, 3)
+    assert {k: v for e in told for k, v in e.get("reasons", {}).items()} == dict.fromkeys(
+        ("t0.pic", "t0.big"), "no address"
+    )
+
+
+async def test_the_editors_canvas_links_are_for_an_admin_and_for_a_design_with_a_camera_only(
+    hass, hass_ws_client, hass_read_only_access_token, camera
+):
+    assert await async_setup_component(hass, DOMAIN, {})
+    design = {"pages": [{"tiles": [{"entity": "camera.door"}]}]}
+    reader = await hass_ws_client(hass, hass_read_only_access_token)
+    await reader.send_json_auto_id({"type": f"{DOMAIN}/designs/pictures", "design": design, "board": "dlc35010r"})
+    refused = await reader.receive_json()
+    assert not refused["success"] and refused["error"]["code"] == "unauthorized"
+    assert camera_feed.async_feed(hass).diagnostics()["links"] == 0  # a refused person gets no link
+    ws = await hass_ws_client(hass)
+    plain = {"pages": [{"tiles": [{"entity": "switch.fan"}]}]}
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/designs/pictures", "design": plain, "board": "dlc35010r"})
+    assert (await ws.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert camera_feed.async_feed(hass).diagnostics()["links"] == 0  # a design with no camera has no link
+
+
+async def test_the_design_the_editor_saves_and_compiles_holds_no_link(hass, hass_ws_client, camera):
+    """The links are made for the browser that has the design open, never written into it or its compile."""
+    assert await async_setup_component(hass, DOMAIN, {})
+    hass.states.async_set("camera.door", "idle", {"friendly_name": "Door"})
+    ws = await hass_ws_client(hass)
+    design = {"pages": [{"tiles": [{"entity": "camera.door"}]}]}
+    await ws.send_json_auto_id(
+        {"type": f"{DOMAIN}/designs/compile", "design": design, "board": "dlc35010r", "preview": True}
+    )
+    got = (await ws.receive_json())["result"]
+    assert camera_feed.PATH not in json.dumps(got)

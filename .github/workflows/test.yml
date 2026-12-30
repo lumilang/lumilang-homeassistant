@@ -23,6 +23,8 @@ jobs:
     name: pytest (HA ${{ matrix.ha }})
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      # displays.js and editor.js are built, not committed (tests/test_frontend.py serves them).
+      - uses: ./.github/actions/frontend-build
       # Every package at the version this Home Assistant pins. To move one: edit both versions in tests/requirements/ha-<release>.in, then run the command at the top of its .txt.
       # The environment is built once a node and week (lumilang/.github actions/pyenv); equivalence and parity share the 3.14 one.
       - uses: lumilang/.github/actions/pyenv@5a7011e8d0c29d446c98316bd930885569cbb8fb # v1.1.0
@@ -102,9 +104,17 @@ jobs:
         env:
           PARITY: ${{ runner.temp }}/parity
   # display-fleet HA-1: an edit to the glass and its outlines in headless Chromium, on the pinned renderer (frontend/perf).
-  perf:
+  # The checks of the old single job in five parts on a machine each (frontend/perf/parts.json, balanced by the measured seconds;
+  # part.mjs runs one part's commands in order; tests/test_perf_split.py holds every check to a part). Checks that time
+  # something run one after another on their machine, never beside another job's work of their own.
+  perf-part:
     runs-on: *runner
-    timeout-minutes: 45
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [timing, edges, layouts-aifit-en, aifit-de-room, touch-scrollers]
+    name: perf part (${{ matrix.part }})
     defaults:
       run:
         working-directory: frontend
@@ -118,61 +128,25 @@ jobs:
       - run: npm ci --include=dev
       - run: npx playwright-core install --with-deps --only-shell chromium
       - run: sh perf/bundle.sh
-      - run: npm run perf -- --check
-      - if: always()
-        run: node perf/idle10.mjs
-      # HA-4: hover, the places a drag can go, and the drop landing where the lit one said (screenshots in perf/out).
-      - run: node perf/dnd.mjs
-      # The glass from a cold cache on a throttled connection: progress, the 1x picture before the 2x one, and a stated
-      # failure with a working Retry when the renderer's files fail or stall, never a blank glass.
-      - if: ${{ !cancelled() }}
-        run: node perf/firstpicture.mjs --check
-      # The editor by real touch (CDP): Edit layout's tap, long-press drag and grip; Try it pages and names, runs nothing.
-      # Its own verdict even when a timing gate above fails on a busy runner.
-      - if: ${{ !cancelled() }}
-        run: node perf/touch.mjs
-      # HA-21: every board of the catalogue takes every device, saves, and reloads identical, on the pinned renderer.
-      - run: node perf/layouts.mjs
-      # HA-185: the AI's line, its add buttons and its answer have room in every state; the glass does not move.
-      - run: node perf/aifit.mjs
-      # WEB-17: a card created again (a page change in HA) takes over its parked panel: nothing fetched, compiled or booted.
-      - run: node perf/navigation.mjs --check
-      # HA-22: a tile added from a "+" cell is drawn where that cell was, on every board, at desktop and phone widths.
-      - run: node perf/placement.mjs
-      - run: node perf/placement.mjs --phone
-      # HA-22: while a tile's grip is dragged the renderer draws where the tiles would land, and they land there.
-      - run: node perf/resize.mjs
-      - run: node perf/resize.mjs --phone
-      # HA-24: scroll, carousel, list and sections are drawn, scrolled by the wheel and picked on every board; a board without them says why.
-      - run: node perf/scrollers.mjs
-      # Themes: one colour, Random, a colour the floors move, one no theme comes from, and the design wearing it, on the
-      # pinned renderer (its ground is the message's bg); screenshots perf/out/themes-*.png.
-      - run: node perf/themes.mjs
-      # #157: the pinned `ha` library's tile, swiped to and drawn on the pinned renderer; perf/out/libtile.png.
-      - run: node perf/libtile.mjs
-      # An e-paper board's glass at whole device pixels, 1x, under a Paper look that is never in the canvas; perf/out/epaper-*.png.
-      - run: node perf/epaper.mjs
-      # HA-48: a display set up end to end (board, layout and style, devices) on the pinned renderer; screenshots perf/out/setup-*.
-      - run: node perf/setup.mjs --out perf/out/setup
-      # The translation contract: the main screens in the pseudo-locale en-XA show no raw key, no English outside the
-      # catalogue and nothing clipped; screenshots perf/out/pseudo.
-      - if: ${{ !cancelled() }}
-        run: node perf/pseudo.mjs
-      # HA-7: every layout's edge cases on the 3.5", 7", round and one-column boards, moved through by touch on the glass.
-      - if: ${{ !cancelled() }}
-        run: |
-          mkdir -p perf/out
-          for b in dlc35010r esp32_8048s070c gc9a01 esp32_2432s024; do node perf/edges.mjs --only $b > "perf/out/edges-$b.log" 2>&1 & done
-          s=0; for j in $(jobs -p); do wait $j || s=1; done
-          node perf/edges.mjs --merge || s=1
-          cat perf/out/edges-*.log perf/out/edges.md; exit $s
-      # Screenshots (most of up to 27 MB), reports and logs, for a person reading a failure.
+      # `npm run perf` builds this too; the other checks serve it.
+      - run: npx vite build --config perf/vite.config.ts
+      - run: node perf/part.mjs ${{ matrix.part }}
+      # Screenshots (most of up to 27 MB), reports and logs, for a person reading a failure: one artifact a part.
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: perf
+          name: perf-${{ matrix.part }}
           retention-days: 3
           path: frontend/perf/out
+  # The required name `perf` reports the result of every part: green only when all succeeded (a part that failed, was
+  # cancelled or was skipped is not a pass: the exact comparison below). A few seconds on a hosted runner.
+  perf:
+    needs: perf-part
+    if: ${{ always() }}
+    runs-on: *runner
+    timeout-minutes: 2
+    steps:
+      - run: test "${{ needs.perf-part.result }}" = success
   ruff:
     runs-on: *runner
     timeout-minutes: 5
@@ -220,6 +194,16 @@ jobs:
       - *restore
       - if: needs.lumilang.result == 'success'
         run: python3 scripts/lib_pin_check.py "$RUNNER_TEMP/lumilang"
+  # A change a person can see comes with its changelog entry, a file in changelog.d (scripts/changelog.py). A pull request only.
+  changelog:
+    if: github.event_name == 'pull_request'
+    runs-on: *runner
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+      - run: python3 scripts/changelog.py check --base "origin/$GITHUB_BASE_REF"
   frontend:
     runs-on: *runner
     timeout-minutes: 5
@@ -236,5 +220,5 @@ jobs:
       - run: npm ci --include=dev
       - run: npm run check
       - run: npm test
-      # The shipped bundle is this tree's build: rebuild it and require no difference.
-      - run: npm run build && git diff --exit-code ../custom_components/lumilang/frontend/displays.js
+      # The page builds (the release zip and the other jobs build it the same way; nothing built is committed).
+      - run: npm run build

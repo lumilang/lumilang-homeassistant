@@ -28,10 +28,16 @@ A tile reads its entity as Home Assistant's own card does: in HA's words for the
 | number, input_number | a bar within its range; the value at its step's decimals |
 | vacuum, timer | start/pause and their other keys |
 | scene, script, button, input_button | a tap runs it |
-| camera | the camera's picture, in a frame over the name (2×2; 1×1 in the chip's place, 2×1 beside the name), a new one every 5 s while the screen is shown on a panel; a tap opens it full screen at 1 s; with none, the reason: the camera is offline or not found. The editor's canvas and Try it show the frame without the picture (HA-170) |
+| camera | the camera's picture, in a frame over the name (2×2; 1×1 in the chip's place, 2×1 beside the name), a new one every 5 s while the screen is shown on a panel; a tap opens it full screen at 1 s; with none, the reason: the camera is offline, not found or sends no picture. The editor's canvas, Try it, the browser panel and a dashboard card show the same picture, and say why when a picture did not load (HA-170) |
 | sensor, binary_sensor, person and the rest | the reading; a huge or tiny number keeps its unit (*123.5 TWh*) |
 
 Not yet on the tile: volume on a 2x1 media tile, and a light's own colour on its icon.
+
+### Icons
+
+A tile wears the icon you set for the device in Home Assistant, any of the 7,447 Material Design Icons (`mdi:`), and so does the *Icon* field of a tile and a page the AI draws. Icons of other collections (`phu:` and the like) are not drawn: the tile shows the one for its kind of device.
+
+A panel holds 175 icons as pictures of 24 px. One of those at 24 px is drawn from its picture; every other name, and every other size, is sent with the page as an outline, sharp at any size. An outline is about 0.5 KB of page and 1 KB of the panel's memory; an icon that follows a value is one outline for each name it can be. One page takes up to 24 KB of them on a small panel (about 20 icons) and 96 KB on one with more memory; an icon past that, or on a Home Assistant without its frontend's files, is the nearest of the panel's own, as before.
 
 ### What asks before it acts
 
