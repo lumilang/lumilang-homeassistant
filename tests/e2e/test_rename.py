@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 import re
+import time
 
 from playwright.sync_api import Page, expect
 import pytest
@@ -114,5 +115,73 @@ def test_a_name_is_changed_with_a_finger_at_phone_width(stack, ha, chrome, desig
         page.get_by_role("button", name=re.compile("^Save")).first.tap()
         wait_for(lambda: _saved(ha, made)["pages"][0]["tiles"][0].get("name") == "Table lamp", "the name saved", 20)
         assert "name" not in _saved(ha, made)["pages"][0]["tiles"][1]
+    finally:
+        page.context.close()
+
+
+def test_a_title_typed_on_one_page_stays_with_it_when_the_page_is_swiped_away(stack, ha, chrome, design):  # noqa: F811
+    tiles = [[{"entity": e, "size": "2x1"}] for e in ("light.kitchen", "input_boolean.coffee")]
+    made = design("Rename swipe", *tiles, header="title")
+    page = _home(chrome, stack, f"/lumilang/design/{made}", PHONE)
+    try:
+        page.locator(".glass .tile.hit").first.wait_for(timeout=60_000)
+        page.locator(".band-pen").tap()
+        page.locator(FIELD).wait_for()
+        page.keyboard.type("Typed here")
+        glass = page.locator(".glass").first.bounding_box()
+        cdp = page.context.new_cdp_session(page)
+        y = glass["y"] + glass["height"] * 0.8
+        for step in range(12):  # a finger from the right edge to the left; it does not take the focus from the field
+            x = glass["x"] + glass["width"] * (0.9 - 0.8 * step / 11)
+            kind = "touchStart" if step == 0 else "touchMove"
+            cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y, "id": 1}]})
+            time.sleep(0.02)
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        wait_for(lambda: "2" in page.locator(".pg-at").inner_text(), "the second page", 10)
+        page.locator(FIELD).wait_for(state="detached")
+        page.get_by_role("button", name=re.compile("^Save")).first.tap()
+        titles = ["Typed here", "Page 2"]
+        wait_for(lambda: [p["title"] for p in _saved(ha, made)["pages"]] == titles, "the title on its page", 20)
+    finally:
+        page.context.close()
+
+
+def test_a_selected_tile_is_dragged_by_its_name_and_its_keys_leave_the_tile_above_alone(stack, ha, chrome, design):  # noqa: F811
+    made = design(
+        "Rename drag", [{"entity": "input_boolean.coffee", "size": "2x1"}, {"entity": "light.kitchen", "size": "2x1"}]
+    )
+    page = _editor(chrome, stack, made)
+    try:
+        above, below = _tile(page, 0).bounding_box(), _tile(page, 1).bounding_box()
+        _tile(page, 1).click(position={"x": 8, "y": 8})
+        name = page.locator(".name-hit:not(.title)")
+        name.wait_for()
+        # Outside the round keys that are seen, the tile above answers for itself.
+        page.mouse.click(above["x"] + above["width"] - 40, above["y"] + above["height"] - 9)
+        page.wait_for_timeout(400)
+        assert page.locator(".glass .tile.hit").count() == 2
+        page.locator(".tile.hit.sel[data-index='0']").wait_for()
+        _tile(page, 1).click(position={"x": 8, "y": 8})
+        name.wait_for()
+        box = name.bounding_box()
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        page.mouse.move(x, y)
+        page.mouse.down()
+        for step in range(1, 13):
+            page.mouse.move(x, y + (above["y"] - below["y"] - 6) * step / 12)
+            page.wait_for_timeout(30)
+        page.wait_for_timeout(300)
+        page.mouse.up()
+        page.wait_for_timeout(500)
+        assert page.locator(FIELD).count() == 0  # a drag does not open the field
+        page.get_by_role("button", name=re.compile("^Save")).first.click()
+        order = ["light.kitchen", "input_boolean.coffee"]
+
+        def placed() -> bool:
+            tiles = _saved(ha, made)["pages"][0]["tiles"]
+            rows = sorted(tiles, key=lambda t: (t.get("at") or [0, tiles.index(t)])[1])
+            return [t["entity"] for t in rows] == order
+
+        wait_for(placed, "the tile dragged up by its name", 20)
     finally:
         page.context.close()

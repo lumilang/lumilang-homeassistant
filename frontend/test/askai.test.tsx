@@ -210,6 +210,25 @@ describe("the names an answer gives its tiles (HA-213)", () => {
     expect(withDraft(had, draft, true).flatMap((p) => p.tiles).map((t) => t.name)).toEqual(["Hot end", "Bed"]);
     expect(withDraft(had, draft, false).flatMap((p) => p.tiles).map((t) => t.name)).toEqual(["Hot end", undefined, "Nozzle", "Bed"]);
   });
+
+  it("one device on two tiles keeps both typed names on a replace, whatever order the draft has them in", () => {
+    const two = [{ tiles: [{ entity: "light.a", name: "Left" }, { entity: "light.a", name: "Right" }] }] as Page[];
+    const names = (draft: unknown[]) => withDraft(two, [{ tiles: draft }] as Page[], true)[0].tiles.map((t) => t.name);
+    expect(names([{ entity: "light.a", name: "Left" }, { entity: "light.a", name: "Right" }])).toEqual(["Left", "Right"]);
+    expect(names([{ entity: "light.a", name: "Right" }, { entity: "light.a" }])).toEqual(["Right", "Left"]);
+    expect(names([{ entity: "light.a", name: "Lamp" }, { entity: "light.a", name: "Desk" }, { entity: "light.a", name: "Third" }])).toEqual(["Left", "Right", "Third"]);
+  });
+
+  it("a second tile the draft adds of a door keeps the person's tap too, not the draft's", () => {
+    const states = { "lock.front": { entity_id: "lock.front", state: "locked", attributes: {} } } as any;
+    const got = withDraft([{ tiles: [{ entity: "lock.front", tap: "none" }] }] as Page[], [{ tiles: [{ entity: "lock.front", tap: "toggle" }, { entity: "lock.front", tap: "toggle" }] }] as Page[], true, states);
+    expect(got[0].tiles.map((t) => t.tap)).toEqual(["none", "none"]);
+  });
+
+  it("a name the draft gives that a kept one already has on the page is taken off, the person's stays", () => {
+    const got = withDraft([{ tiles: [{ entity: "light.a", name: "Reading" }, { entity: "light.b" }] }] as Page[], [{ tiles: [{ entity: "light.a", name: "Desk" }, { entity: "light.b", name: "Reading" }] }] as Page[], true);
+    expect(got[0].tiles.map((t) => t.name)).toEqual(["Reading", undefined]);
+  });
 });
 
 describe("a new draft of one device shows its name once as the title (HA-211)", () => {

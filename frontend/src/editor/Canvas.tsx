@@ -1,5 +1,6 @@
 // @req HA-213
 import type { ComponentChildren } from "preact";
+import type { MutableRef } from "preact/hooks";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { SCROLLING, type Board, type Design, type Finding, type LaidPage, type LaidTile, type Screen } from "../api/types";
 import { useApp } from "../context";
@@ -113,7 +114,9 @@ export interface CanvasProps {
   onRemove?: (index: number) => void;
   /** A tile's name typed on the glass (undefined: back to the generated one), and the page's title (HA-213). */
   onName?: (index: number, name: string | undefined, of: string) => void;
-  onPageTitle?: (title: string) => void;
+  onPageTitle?: (title: string, page: number) => void;
+  /** Set while a name is edited on the glass: ends the field and keeps what it holds. */
+  endName?: MutableRef<(() => void) | null>;
   /** The shown page's own title (typed; empty when it has none). */
   pageTitle?: string;
   /** The tile just added (its place now): its rename control says so in words, and nothing opens by itself. */
@@ -363,7 +366,10 @@ export function Canvas(p: CanvasProps) {
 
   const total = flat.length;
   // A name edited where it stands (HA-213): one field at a time, over the tile or the header's band.
-  const [editing, setEditing] = useState<{ tile: number } | { page: true } | null>(null);
+  const [editing, setEditing] = useState<{ tile: number; of: string; start: string } | { page: number; start: string } | null>(null);
+  // What the field was opened on and with: the design may change, and the page turn, while it is open.
+  const openTile = (i: number) => { if (flat[i]) setEditing({ tile: i, of: offerKey(flat[i]), start: flat[i].name ?? shownName(i) }); };
+  const openTitle = () => setEditing({ page: p.page, start: p.pageTitle || shownTitle() });
   useEffect(() => setEditing(null), [p.page, p.mode, p.blank]);
   const backToTile = (i: number) => (glass.current?.querySelector(`.tile[data-index="${i}"]`) as HTMLElement | null)?.focus();
   const generatedOf = (i: number): string => {
@@ -386,7 +392,7 @@ export function Canvas(p: CanvasProps) {
     return found ?? flat[i]?.name ?? (flat[i]?.entity ? friendlyName(hass, flat[i].entity!) : "");
   };
   const shownTitle = (): string => { const at = p.drawn?.laid.page; const ts = (p.drawn?.screen as { titles?: (string | null)[] } | undefined)?.titles; return p.pageTitle || (at != null ? ts?.[at] : null) || ""; };
-  useEffect(() => { if (p.renameNow && p.mode === "edit") setEditing({ tile: p.renameNow.index }); }, [p.renameNow?.n]);
+  useEffect(() => { if (p.renameNow && p.mode === "edit") openTile(p.renameNow.index); }, [p.renameNow?.n]);
   const gridW = g.columns * g.columnMm + (g.columns - 1) * 2;
   // The width of a text of `n` letters drawn in `mm`-high lines, by the average letter (compile NAME_EM).
   const textMm = (n: number, lineMm: number, lines = 1) => (lines > 1 ? Infinity : n * 0.5 * lineMm / 1.2);
@@ -435,10 +441,10 @@ export function Canvas(p: CanvasProps) {
                 p.onSelect(lt.index);
               }}
               onKeyDown={(e) => {
-                if (e.key === "F2" && p.onName && !nameless(tile)) { e.preventDefault(); e.stopPropagation(); if (p.selected !== lt.index) p.onSelect(lt.index); setEditing({ tile: lt.index }); return; }
+                if (e.key === "F2" && p.onName && !nameless(tile)) { e.preventDefault(); e.stopPropagation(); if (p.selected !== lt.index) p.onSelect(lt.index); openTile(lt.index); return; }
                 p.onTileKey(lt.index, e);
               }}
-              onRename={p.onName && !nameless(tile) ? () => setEditing({ tile: lt.index }) : undefined}
+              onRename={p.onName && !nameless(tile) ? () => openTile(lt.index) : undefined}
               renameLabel={t("editor.rename_tile", { name })}
               offered={p.offered === lt.index ? t("editor.rename_offer") : undefined}
               onHandleDown={(e) => { e.stopPropagation(); p.onHandleDown(lt.index, e, s); }}
@@ -461,7 +467,8 @@ export function Canvas(p: CanvasProps) {
           return (
             <button type="button" class={sure ? "name-hit" : "name-hit bare"} aria-label={t("editor.rename_tile", { name: text })} title={t("editor.rename_tile", { name: text })}
               style={{ left: nb.x * s - 4, top: nb.y * s + (nb.h * s - hh) / 2, width: Math.max(w * s, 44) + 8, height: hh }}
-              onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); setEditing({ tile: idx }); }}>
+              onPointerDown={(e) => { e.stopPropagation(); p.onTileDown(idx, e); }} /* the tile is dragged by its name too */
+              onClick={(e) => { e.stopPropagation(); if (!consumeClickSuppression()) openTile(idx); }}>
               <span style={{ width: Math.max(w * s, 20), height: nb.h * s }} />
             </button>
           );
@@ -475,10 +482,10 @@ export function Canvas(p: CanvasProps) {
             <>
               {text && <button type="button" class={sure ? "name-hit title" : "name-hit title bare"} aria-label={t("editor.rename_page")} title={t("editor.rename_page")}
                 style={{ left: tb.x * s - 4, top: tb.y * s + (tb.h * s - hh) / 2, width: w * s + 8, height: hh }}
-                onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); setEditing({ page: true }); }}><span style={{ width: w * s, height: tb.h * s }} /></button>}
+                onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); openTitle(); }}><span style={{ width: w * s, height: tb.h * s }} /></button>}
               <button class="band-pen" type="button" aria-label={t("editor.rename_page")} title={t("editor.rename_page")}
                 style={{ left: Math.min(sure ? at + 4 : (tb.x + tb.w) * s - 28, (g.padMm + gridW) * s - 28), top: tb.y * s + (tb.h * s - 28) / 2 }}
-                onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); setEditing({ page: true }); }}><Icon name="pencil" /></button>
+                onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); openTitle(); }}><Icon name="pencil" /></button>
             </>
           );
         })()}
@@ -489,23 +496,23 @@ export function Canvas(p: CanvasProps) {
           const h = Math.max(34, (nb?.h ?? 0) * s + 8), left = (nb?.x ?? b.x + 2) * s - 6, top = nb ? nb.y * s + (nb.h * s - h) / 2 : b.y * s + (b.h * s - h) / 2;
           const want = Math.max((b.x + b.w) * s - Math.max(left, b.x * s) - 4, 170), width = Math.min(want, g.wMm * s - 8);
           return <InlineName key={`n${lt.index}`} box={{ left: Math.max(4, Math.min(Math.max(left, b.x * s), g.wMm * s - width - 4)), top: Math.max(top, 0), width, height: h }}
-            value={typed ?? there} placeholder={generated} label={t("editor.rename_tile", { name: typed || there })}
+            end={p.endName} value={editing.start} placeholder={generated} label={t("editor.rename_tile", { name: typed || there })}
             onDone={(v, byKey) => {
               setEditing(null);
               if (byKey) backToTile(lt.index); // at once: the next key may already be on its way
-              if (v == null || v === (typed ?? there)) return; // thrown away, or left as it was
+              if (v == null || v === editing.start) return; // thrown away, or left as it was
               // Empty: the generated name is back. Anything the person typed is kept as typed, even where it equals the generated
               // one: the name then stays when the generated one changes.
               const next = v.trim() || undefined;
-              if (next !== typed) p.onName?.(lt.index, next, offerKey(flat[lt.index]));
+              if (next !== typed) p.onName?.(editing.tile, next, editing.of);
             }} />;
         })()}
-        {p.mode === "edit" && editing && "page" in editing && bandOn && (() => {
-          const tb = shown?.title, h = 34, shownT = shownTitle();
+        {p.mode === "edit" && editing && "page" in editing && editing.page === p.page && bandOn && (() => {
+          const tb = shown?.title, h = 34;
           const left = tb ? tb.x * s - 6 : g.padMm * s, top = tb ? tb.y * s + (tb.h * s - h) / 2 : Math.max(0, (g.topMm * s - h) / 2);
           return <InlineName key="page" box={{ left, top: Math.max(0, top), width: (g.padMm + gridW) * s - left, height: h }}
-            value={p.pageTitle || shownT} placeholder={t("inspector.page_title")} label={t("editor.rename_page")}
-            onDone={(v) => { setEditing(null); if (v == null || v === (p.pageTitle || shownT)) return; if (v.trim() !== (p.pageTitle ?? "")) p.onPageTitle?.(v.trim()); }} />;
+            end={p.endName} value={editing.start} placeholder={t("inspector.page_title")} label={t("editor.rename_page")}
+            onDone={(v) => { setEditing(null); if (v == null || v === editing.start) return; p.onPageTitle?.(v.trim(), editing.page); }} />;
         })()}
         {cells.map((c) => {
           const key = `${c.col},${c.row}`;

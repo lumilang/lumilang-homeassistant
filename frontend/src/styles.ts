@@ -466,13 +466,14 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .stage.plain .tile.hit[aria-pressed="true"] { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .tile.hit:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .handle { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; cursor: nwse-resize; touch-action: none; z-index: 4; }
-/* The selected tile's remove control: on its top right corner, 32 px to see, 44 px to hit (TOUCH.md). */
-.tile-x { position: absolute; top: -24px; right: 0; width: 44px; height: 44px; padding: 6px; border: none; background: none; cursor: pointer; z-index: 5; }
+/* The selected tile's remove control: on its top right corner, 32 px to see, 44 px to hit (TOUCH.md). The rest of
+   the 44 px lies inside the tile: over the tile above only what is seen answers. */
+.tile-x { position: absolute; top: -16px; right: 0; width: 44px; height: 44px; padding: 0 6px 12px; border: none; background: none; cursor: pointer; z-index: 5; }
 .name-choices { display: grid; gap: 4px; min-width: 0; }
 .name-choices .btn { min-width: 0; max-width: 100%; height: auto; min-height: 36px; justify-content: flex-start; text-align: left; }
 .name-choices .btn, .name-choices .btn span { white-space: normal; }
 .name-choices .btn span { min-width: 0; overflow-wrap: anywhere; }
-.tile-pen { position: absolute; top: -24px; right: 44px; min-width: 44px; height: 44px; padding: 6px; border: none; background: none; cursor: pointer; z-index: 5; display: flex; align-items: center; gap: 6px; }
+.tile-pen { position: absolute; top: -16px; right: 44px; min-width: 44px; height: 44px; padding: 0 6px 12px; border: none; background: none; cursor: pointer; z-index: 5; display: flex; align-items: center; gap: 6px; }
 .tile-pen svg { box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border-radius: 50%; background: var(--primary-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); flex: none; }
 .tile-pen.offer span { padding: 4px 10px; border-radius: 16px; background: var(--primary-color); color: var(--text-primary-color); font-size: 13px; white-space: nowrap; box-shadow: var(--df-shadow); }
 .band-pen { position: absolute; z-index: 5; width: 28px; height: 28px; padding: 2px; border: none; background: none; cursor: pointer; z-index: 5; }

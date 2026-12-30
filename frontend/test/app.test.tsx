@@ -1920,6 +1920,39 @@ describe("a name is changed where it stands (HA-213)", () => {
     await waitFor(() => expect(field().value).toBe(""));
   }, 30000);
 
+  it("an undo with the field open ends it first: the name is taken back from its own tile, no other tile gets it", async () => {
+    await open();
+    await select(0);
+    fireEvent.keyDown(tiles()[0], { key: "Delete" });
+    await drawn(1);
+    fireEvent.keyDown(tiles()[0], { key: "F2" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
+    fireEvent.input(document.querySelector(".inline-name")!, { target: { value: "Espresso" } });
+    const undo = () => fireEvent.click(screen.getAllByRole("button", { name: /^Undo/ })[0]); // no blur: the test's click leaves the focus
+    undo();
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeNull());
+    expect(tiles()).toHaveLength(1);
+    expect(tiles()[0].getAttribute("aria-label")).not.toContain("Espresso");
+    undo();
+    await drawn(2);
+    expect(tiles().map((t) => t.getAttribute("aria-label")).join()).not.toContain("Espresso");
+  }, 30000);
+
+  it("a field left as it was makes no typed name, also when the device was renamed meanwhile", async () => {
+    const api = nativeApi({ designs: [{ ...titled }] });
+    const view = render(<Harness api={api} hass={printer} start="/design/k1" />);
+    await drawn(2);
+    await select(1);
+    fireEvent.keyDown(tiles()[1], { key: "F2" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
+    const nozzle = printer.states["sensor.printer_nozzle"];
+    const renamed = { ...printer, states: { ...printer.states, "sensor.printer_nozzle": { ...nozzle, attributes: { ...nozzle.attributes, friendly_name: "Workshop printer Hot end" } } } };
+    await act(async () => { view.rerender(<Harness api={api} hass={renamed} start="/design/k1" />); await new Promise((r) => setTimeout(r, 600)); });
+    fireEvent.keyDown(document.querySelector(".inline-name")!, { key: "Enter" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeNull());
+    expect(field().value).toBe("");
+  }, 30000);
+
   it("a name the AI gave a tile is a tile name the person renames with the same field", async () => {
     const { readDraft } = await import("../src/editor/AiSheet");
     const answer = JSON.stringify({ pages: [{ title: "Kitchen", tiles: [{ entity: "light.kitchen_ceiling", name: "Ceiling" }, { entity: "sensor.printer_nozzle", name: "Nozzle" }] }] });

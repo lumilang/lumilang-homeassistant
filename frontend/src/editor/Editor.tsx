@@ -634,7 +634,9 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     setPage(place.page);
     setSub(Math.max(0, subs.findIndex((lp) => lp.tiles.some((t) => t.index === at))));
   };
+  const endName = useRef<(() => void) | null>(null); // the name being typed on the glass is kept before anything else changes the design (HA-213)
   const edit = (fn: (d: Design) => Design, announce?: string, show?: (next: Design) => number) => {
+    endName.current?.();
     const prev = cur.current!;
     const next = fn(prev);
     if (ops.serialize(next) === ops.serialize(prev)) return;
@@ -656,8 +658,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     if (pageRef.current > c.pages.length) { setPage(c.pages.length); setSub(0); }
     bump((n) => n + 1);
   };
-  const undo = () => step(hist.current.undo(cur.current!));
-  const redo = () => step(hist.current.redo(cur.current!));
+  const undo = () => { endName.current?.(); step(hist.current.undo(cur.current!)); };
+  const redo = () => { endName.current?.(); step(hist.current.redo(cur.current!)); };
   const selPlace = sel != null ? fromFlat(design, sel) : null;
   const [renameNow, setRenameNow] = useState<{ index: number; n: number } | null>(null); // the phone's Rename key (HA-213)
   // The tile just added, by what it is and not where it is: its name is offered for a change (HA-213). The offer is the
@@ -704,10 +706,10 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     // Undo this removal, whatever came after: put the tile back where it was (or at the end of what's left).
     toast(t("editor.removed", { name }), {
       label: t("editor.undo_toast"),
-      run: () => edit((d) => {
+      run: () => (setOffer(null), edit((d) => {
         const pg = Math.min(at.page, d.pages.length - 1);
         return ops.addTile(d, pg, pg === at.page ? at.i : d.pages[pg].tiles.length, tile);
-      }, t("editor.added", { name })),
+      }, t("editor.added", { name }))),
     });
   };
   const moveTo = (index: number, to: { page: number; i: number; cell?: Cell }) => {
@@ -993,6 +995,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   };
 
   const doSave = async (base?: number) => {
+    endName.current?.();
     const sent = cur.current!;
     setSave({ s: "saving" });
     try {
@@ -1016,7 +1019,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   };
   const keepMine = () => { const server = conflict!; setConflict(null); setD({ ...cur.current!, rev: server.rev, panels: server.panels }); doSave(server.rev); };
   const takeTheirs = () => { const server = conflict!; setConflict(null); hist.current.push(cur.current!); setD(server); markSaved(server); };
-  const discard = () => { const d = cur.current!; hist.current.push(d); setD(ops.withContent(d, JSON.parse(saved))); setSave({ s: "idle" }); };
+  const discard = () => { endName.current?.(); const d = cur.current!; hist.current.push(d); setD(ops.withContent(d, JSON.parse(saved))); setSave({ s: "idle" }); };
   const setPanelsFor = async (ids: string[]) => {
     const d = cur.current!;
     const add = ids.filter((x) => !d.panels.includes(x)), drop = d.panels.filter((x) => !ids.includes(x));
@@ -1183,7 +1186,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
               setOffer(null);
               edit((d) => ops.updateTile(d, at, { name }));
             }}
-            onPageTitle={(title) => edit((d) => ops.renamePage(d, page, title))}
+            onPageTitle={(title, at) => edit((d) => (d.pages[at] ? ops.renamePage(d, at, title) : d))}
+            endName={endName}
             pageTitle={design.pages[page]?.title ?? ""}
             offered={offered}
             renameNow={renameNow}
