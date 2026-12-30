@@ -357,7 +357,7 @@ requirements:
     text: requirements/HA-59.md
 
   - id: HA-60
-    title: "Pages belong to the glass, not to Home Assistant's navigation: no tabs, turned by dragging the glass, and an empty page goes on preview"
+    title: "Pages belong to the glass, not to Home Assistant's navigation: no tabs, turned by dragging the glass, and an empty page is left out of Try it"
     status: next
     kind: capability
     projects: [ha]
@@ -625,7 +625,7 @@ requirements:
     text: requirements/HA-97.md
 
   - id: HA-98
-    title: A release is one versioned zip that HACS and a manual install both take, holding the integration as it is checked in
+    title: A release is one versioned zip that HACS and a manual install both take, holding the integration as it is built from the checkout
     status: next
     kind: capability
     projects: [ha]
@@ -1113,6 +1113,14 @@ requirements:
     depends_on: [HA-171, HA-172, HA-117]
     text: requirements/HA-174.md
 
+  - id: HA-185
+    title: "The AI assistant is present in the design editor: its own line, \"Add with AI\", and its answer as a draft"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-172, HA-210]
+    text: requirements/HA-185.md
+
   - id: HA-190
     title: "A design too large for a panel gives a repair that says so, and the panel stays connected to the local broker"
     status: next
@@ -1153,6 +1161,14 @@ requirements:
     depends_on: [HA-145]
     text: requirements/HA-202.md
 
+  - id: HA-203
+    title: "No button of the browser panel's page lies over its glass, so every control of the glass can be tapped"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-155]
+    text: requirements/HA-203.md
+
   - id: HA-210
     title: "\"Ask AI\" gives a design from a freshly added AI integration, with no setting in the assistant"
     status: done
@@ -1160,6 +1176,22 @@ requirements:
     projects: [ha]
     depends_on: [HA-172]
     text: requirements/HA-210.md
+
+  - id: HA-211
+    title: "A tile's text says what the entity is: its own name where the whole one is cut, the device's name once as the page's title"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-1]
+    text: requirements/HA-211.md
+
+  - id: HA-212
+    title: "A page title has air around it, taken from what the rows leave over, and the rows stay"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-211]
+    text: requirements/HA-212.md
 
   - id: HA-230
     title: "The live view shows what the panel shows: the same light or dark, and it follows when that changes"
@@ -1176,6 +1208,30 @@ requirements:
     projects: [ha]
     depends_on: [HA-172]
     text: requirements/HA-231.md
+
+  - id: HA-232
+    title: "The docs say how to set Sonnet or Opus with low effort and 30,000 output tokens, and what a drawn screen costs by key and by plan"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-231]
+    text: requirements/HA-232.md
+
+  - id: HA-240
+    title: "Faults found by using the integration in a real Home Assistant 2026.12 are fixed, each with a test that shows it"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-60, HA-76, HA-131, HA-145, HA-200, HA-230]
+    text: requirements/HA-240.md
+
+  - id: HA-257
+    title: "A screen the AI draws for a panel looks as good as one designed through the design tools"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-117, HA-174]
+    text: requirements/HA-257.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"

@@ -119,7 +119,7 @@ from .wiring import (
     wire_entity,
     wire_service,
 )
-from .write_out import async_write_out
+from .write_out import WriteOutError, async_write_out
 
 SIGNAL_PANELS = f"{DOMAIN}_panels"
 ERR_CONFLICT = "conflict"
@@ -302,7 +302,7 @@ def _panel_info(hass: HomeAssistant, panel: Any) -> dict[str, Any]:
         "area_id": device.area_id if device else None,
         "status": _status(hass, panel),
         "attention": _attention(hass, panel),
-        "since": panel.online_since.isoformat() if panel.online_since else None,
+        "since": since.isoformat() if (since := panel.status_since) else None,
         "last_seen": panel.data.last_seen.isoformat() if panel.data.last_seen else None,
         "design_id": panel.design,
         "screen": panel.current_screen,
@@ -324,9 +324,13 @@ def _panel_info(hass: HomeAssistant, panel: Any) -> dict[str, Any]:
 
 def _connect_state(panel: Any) -> dict[str, int] | None:
     """Whether Connect can bind what the panel shows to this home's devices (a screen file, or a screen the studio
-    sent), and how many buttons the studio proposed that wait for the person's allowance (R77); None otherwise."""
+    sent), and how many buttons the studio proposed that wait for the person's allowance (R77); None otherwise, and for
+    a store design, which Connect refuses (its devices are mapped on the store's own sheet)."""
     screen = panel.screen or {}
     if screen.get("file"):
+        shown = panel.hass.data[FILES].screens.get(screen["file"])
+        if shown is not None and "store" in (shown.sidecar or {}):
+            return None
         return {"waiting": 0, **({"idle": len(panel.idle)} if panel.idle else {})}
     studio = screen.get("studio_mapping")
     if isinstance(studio, dict):
@@ -499,8 +503,9 @@ def layout(screen: dict[str, Any], exists: Callable[[str], bool]) -> dict[str, A
                 {"severity": "warning", "code": "shortened", "index": t["index"], "page": t["page"]}
                 | {"size": asked, "fitted": fitted, "message": message}
             )
-        if int(t["size"][0]) > grid.columns:
-            n = grid.columns
+        spec_page = pages_of(full)[where[t["index"]][0]]
+        if int(t["size"][0]) > grid.columns and (spec_page.get("layout") or full.get("layout")) != "focus":
+            n = grid.columns  # a page the design itself gives one tile at a time (a start design's) narrows nothing
             message = f"shown {n} column{'s' if n > 1 else ''} wide on this board"
             findings.append(
                 {"severity": "warning", "code": "narrowed", "index": t["index"], "page": t["page"], "columns": n}
@@ -535,6 +540,7 @@ def layout(screen: dict[str, Any], exists: Callable[[str], bool]) -> dict[str, A
         "columns": grid.columns,
         "pages": screen["pages"],
         "dotted": screen["dots"] is not None,
+        "titled": screen["titled"],
         "rows_fit": grid.rows,
         "tall": tall,
         "drawn": drawn,
@@ -1045,7 +1051,10 @@ async def ws_compile(hass: HomeAssistant, connection: websocket_api.ActiveConnec
                 | await async_source_values(hass, bound)
             )
             screen["theme"] = theme
-    except (SpecError, LumiLangError, vol.Invalid) as err:
+            # The renderer reads no `scale`, `ticks` or `needle`, nor a library part: a panel gets the document written
+            # out, so the editor's picture of the glass does too (a gauge drawn with its scale).  @req HA-185
+            screen["document"] = await async_write_out(hass, screen["document"])
+    except (SpecError, LumiLangError, vol.Invalid, WriteOutError) as err:
         finding = {"severity": "error", "code": "compile", "message": str(err)}
         result = {"verdict": None, "columns": None, "pages": 0, "layout": [], "findings": [finding], "screen": None}
         connection.send_result(msg["id"], {"ok": False, "checked_by": DOMAIN, "board": ref, **result})

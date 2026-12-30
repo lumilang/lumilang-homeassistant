@@ -12,6 +12,7 @@ import gzip
 import hashlib
 import io
 import json
+import logging
 from pathlib import Path
 import re
 import shutil
@@ -23,15 +24,17 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
 from . import display as displays, messages
 from .config_flow import SIDEBAR
-from .const import CONF_ASK_SIZE, CONF_DISPLAY, CONF_TRANSPORT, DOMAIN, TRANSPORT_VIRTUAL, WS_BUNDLE
+from .const import CONF_ASK_SIZE, CONF_DISPLAY, CONF_TRANSPORT, DOMAIN, PAGE_BUILT, TRANSPORT_VIRTUAL, WS_BUNDLE
 from .messages import send_translated
 from .virtual import BUS
+
+_LOGGER = logging.getLogger(__name__)
 
 VIRTUAL_FW = "0.1.3+9d93c0eb.f34e4dc"  # the shipped bundle.json names it (vp_pin_check.py)
 VIRTUAL_SHA256 = "d28748b873c2fb15f5c06f998396056232d6730119e319da90edddc28a22405d"
@@ -76,6 +79,8 @@ def ws_about(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
     connection.send_result(msg["id"], hass.data[ABOUT])
 
 
+PAGE_ISSUE = "page_not_built"
+RELEASES_URL = "https://github.com/lumilang/lumilang-homeassistant/releases"  # hassfest: no URL in a translation
 BUNDLES: HassKey[Bundles] = HassKey(f"{DOMAIN}_bundles")
 
 
@@ -226,10 +231,19 @@ async def ws_bundle(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     )
 
 
+def _read_page() -> bytes | None:
+    """displays.js, or None where it was never built (a folder copied from git)."""
+    try:
+        return (HERE / "displays.js").read_bytes()
+    except FileNotFoundError:
+        return None
+
+
 async def async_setup(hass: HomeAssistant) -> None:
     """The Displays page at SIDEBAR, the card on every dashboard, and the command they ask for a renderer with.
 
-    displays.js (built from frontend/ by `npm run build`) is the Displays home and screen editor; it still opens a
+    displays.js (built from frontend/ by `npm run build`, not committed: the release zip carries it, a checkout builds
+    it with scripts/build_frontend.sh) is the Displays home and screen editor; it still opens a
     virtual panel full-page at `?panel=` and mirrors a board at `?mirror=`, both drawn by lumilang.js, which
     every page loads for the card.
     """
@@ -237,12 +251,31 @@ async def async_setup(hass: HomeAssistant) -> None:
     hass.data[ABOUT] = await hass.async_add_executor_job(_read_about)
     websocket_api.async_register_command(hass, ws_about)
     card = await hass.async_add_executor_job(_card_files)  # one version for all: each is served cached for a month
-    page = await hass.async_add_executor_job((HERE / "displays.js").read_bytes)
+    page = await hass.async_add_executor_job(_read_page)
+    hass.data[PAGE_BUILT] = page is not None
+    if page is None:
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            PAGE_ISSUE,
+            is_fixable=False,
+            severity=ir.IssueSeverity.ERROR,
+            translation_key=PAGE_ISSUE,
+            translation_placeholders={"releases_url": RELEASES_URL},
+        )
+    else:
+        ir.async_delete_issue(hass, DOMAIN, PAGE_ISSUE)
     await hass.http.async_register_static_paths([StaticPathConfig(f"{STATIC}/frontend", str(HERE), True)])
     websocket_api.async_register_command(hass, ws_bundle)
     if "frontend" not in hass.config.components:  # a test HA without hass_frontend
         return
     frontend.add_extra_js_url(hass, f"{STATIC}/frontend/lumilang.js?v={_sha(card)[:12]}")
+    if page is None:
+        _LOGGER.error(
+            "The Designs page is not built: this folder came from git, which holds no displays.js. "
+            "Install the release zip, or run scripts/build_frontend.sh in a checkout"
+        )
+        return
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path=SIDEBAR.lstrip("/"),

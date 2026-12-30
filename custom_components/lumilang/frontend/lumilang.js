@@ -20,15 +20,7 @@ const beside = (name) => Object.assign(new URL(name, import.meta.url), { search:
 let fit = null;   // card.js once loaded: a LumiLang screen as a card, and what suits a home (HA-110)
 const CARD = import(beside("card.js")).then((m) => (fit = m));
 CARD.catch(() => {});   // each user of it says so itself; without this the page logs it as lost
-/* A camera's or a player's picture link is Home Assistant's own address for a panel; this page fetches it through the
- * address it was loaded from, which it reaches and does not refuse as mixed content (HA-170). Any other link: as it is. */
-const pictureFetch = (url, init) => {
-    try {
-        const u = new URL(url, location.href);
-        if (/\/api\/lumilang\/camera\/[\w-]+$/.test(u.pathname)) return fetch(`${location.origin}${u.pathname}${u.search}`, init);
-    } catch { /* not a link: fetch says so */ }
-    return fetch(url, init);
-};
+const pictureFetch = (url, init) => CARD.then((m) => m.pictureFetch(url, init));   // a camera's picture, through this page's address (HA-170)
 const PICTURE_CODES = { source: 1, refused: 1, ended: 1, unreachable: 1, insecure: 1, format: 1, address: 1, many: 1, panel: 1 };
 const bundles = new Map();
 const gpus = new Map();
@@ -295,7 +287,7 @@ class Screen extends HTMLElement {
             .drawmode button.on { border-color: var(--primary-color, #03a9f4); color: var(--primary-color, #03a9f4); }
             .drawmode-note { font-style: normal; color: var(--warning-color, #ffa600); }
             .drawmode-note:empty { display: none; }
-            .note { position: absolute; left: 0; right: 0; top: 0; padding: 6px 12px; background: rgba(0, 0, 0, .75); white-space: pre-line; font-size: 13px; }
+            .note { padding: 6px 12px; background: rgba(0, 0, 0, .75); white-space: pre-line; font-size: 13px; }
             :host([view]) .note { display: none; }
             .intro { width: 100%; max-width: 560px; margin: 0 auto; padding: 24px; border-radius: var(--ha-card-border-radius, 12px);
                 background: var(--card-background-color, #fff); border: 1px solid var(--divider-color, rgba(0,0,0,.12)); }
@@ -305,13 +297,17 @@ class Screen extends HTMLElement {
             .intro li { margin-bottom: 8px; }
             .intro .acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
             .intro .alert { margin-top: 16px; }
-            .kebab { position: absolute; top: 8px; right: 8px; z-index: 2; background: rgba(0,0,0,.45); color: #fff; opacity: .4; transition: opacity .2s; }
+            /* The page's own controls sit in a strip above the glass, never over it (R-ha-defects): on a phone the menu button
+             * lay over the picture's top right corner and covered a control there. The strip is there only while it holds one. @req HA-203 */
+            .tools { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; min-height: 44px; padding: 2px 8px; }
+            .tools:not(:has(> :not([hidden]))) { display: none; }
+            .kebab { margin-left: auto; background: rgba(0,0,0,.45); color: #fff; opacity: .6; transition: opacity .2s; }
             .kebab:hover, .kebab:focus-visible, .kebab[aria-expanded="true"] { opacity: 1; }
-            .menu { position: absolute; top: 52px; right: 8px; z-index: 3; min-width: 220px; padding: 8px 0; border-radius: 8px;
+            .menu { position: absolute; top: calc(100% - 4px); right: 8px; z-index: 3; min-width: 220px; padding: 8px 0; border-radius: 8px;
                 background: var(--card-background-color, #fff); color: var(--primary-text-color, #212121); box-shadow: 0 4px 16px rgba(0,0,0,.35); }
             .menu button { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; padding: 12px 16px; cursor: pointer; }
             :host([kept]) .stage { overflow: hidden; }
-            .scaled { position: absolute; left: 8px; bottom: 8px; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px;
+            .scaled { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px;
                 min-height: 36px; border-radius: 18px; background: rgba(0,0,0,.7); color: #fff; font-size: 13px; }
             .scaled .btn { height: 28px; padding: 0 12px; }
             .size { position: absolute; z-index: 4; left: 8px; right: 8px; bottom: 8px; max-width: 460px; max-height: calc(100% - 16px); overflow: auto;
@@ -331,9 +327,11 @@ class Screen extends HTMLElement {
             <a class="btn text dev" hidden>${svg(ICON.open)}<span class="lbl"></span></a>
             <button class="icb info" type="button" aria-expanded="false" hidden>${svg(ICON.info)}</button>
         </header>
-        <div class="stage"><div class="say"></div><section class="intro" hidden></section><canvas hidden></canvas>
+        <div class="tools"><div class="scaled" hidden></div>
             <button class="icb kebab" type="button" aria-haspopup="menu" aria-expanded="false" hidden>${svg(ICON.dots)}</button>
-            <div class="menu" role="menu" hidden></div><div class="scaled" hidden></div><section class="size" role="dialog" hidden></section></div>
+            <div class="menu" role="menu" hidden></div></div>
+        <div class="stage"><div class="say"></div><section class="intro" hidden></section><canvas hidden></canvas>
+            <section class="size" role="dialog" hidden></section></div>
         <div class="alerts" role="status"></div><div class="modes" hidden></div><div class="detail" hidden></div>
         <div class="note" role="status"></div>`;
         const $ = (q) => this.shadowRoot.querySelector(q);
@@ -772,6 +770,7 @@ class Screen extends HTMLElement {
             this._session = session;
             this._panel = panel;
             this._shown = display;
+            this._remember?.(id);
             if (this.view !== "live") this._canvas.style.imageRendering = Number.isInteger(devicePixelRatio) ? "pixelated" : "auto";   // even pixels
             if (this.mirrorOf) {
                 this._showStatus(gen);
@@ -883,9 +882,12 @@ class Screen extends HTMLElement {
 /* The sidebar page: the panel `?panel=` names, remembered by this browser. */
 class LumiLangPanel extends Screen {
     get panelId() {
-        const asked = new URLSearchParams(location.search).get("panel");
-        if (asked) localStorage.setItem(KEY, asked);
-        return asked || localStorage.getItem(KEY);
+        return new URLSearchParams(location.search).get("panel") || localStorage.getItem(KEY);
+    }
+
+    /* The browser keeps the panel an address names once Home Assistant has taken it, not before: a real panel's id is refused. */
+    _remember(id) {
+        try { localStorage.setItem(KEY, id); } catch { /* private mode */ }
     }
 
     get view() { return this.panelId ? "panel" : "intro"; }

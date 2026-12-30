@@ -4,8 +4,28 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## Unreleased
 
+## 0.4.7 — 2026-12-29
+
+### Changed
+- On a phone the browser panel's menu button no longer lies over the picture: the page's buttons sit in a strip above it, so a control in the top right corner can be tapped (HA-203).
+- A camera tile without a fixed size is now 2x2 instead of 1x1: existing camera tiles grow (HA-170).
+- A copy of the integration folder taken from git, which holds no built Designs page, now loads. Settings → Repairs says
+  the page is missing and to install a release (in English and German), the setup shows no link to it, and the repair
+  closes itself once the page is there. Installing through HACS or the release zip is unchanged.
+
 ### Added
-- A screen an AI drew for you and you kept can be added as a page of a design (⋮ menu), and *Change with AI* on that drawing redraws it from your wish as a draft you keep or undo. A design with an AI drawing is stored as format 4; every other design stays as before, so an older release still opens it (HA-174).
+- The AI is in the design editor: a line under the design to tell it what to add, *Add with AI* beside *Add a device*
+  (first on an empty design), and its answer as a draft to keep or undo. Without an AI set up it says how to get one
+  (HA-185).
+- A screen an AI drew for you and you kept can be added as a page of a design (menu), and *Change with AI* on that drawing redraws it from your wish as a draft you keep or undo. A design with such a page is stored as format 4; every other design stays as before, so an older release still opens it (HA-174).
+
+### Fixed
+- A camera tile showed only its icon, its name and "idle" on a panel. It now asks for the camera's picture: a new one every 5 s while the screen is shown, a tap opens it full screen, and with no picture it says why (camera offline, not found, or sends no picture after two failed fetches; the picture is then asked for again after 30 s). Panels of several sizes showing one camera wake it once a pace, not once a size. The editor lists a fifth camera on a page, which a panel cannot load. The editor's canvas and Try it still show a box with the camera's name: their renderer does not fetch pictures yet (HA-170).
+- An AI-drawn dashboard card now works on every Home Assistant the integration runs on: before 2026.9.0, AI Task takes no `context` and every card draw ended in "did not turn out well". The call passes it only where the installed function takes it.
+- When the AI's provider refuses, is over its limits or cannot be reached, the card editor says one plain sentence with a next step, in German or English, instead of the provider's own error text; that text goes to the log, without any key or token.
+- *Ask AI* and the AI-drawn card: an answer cut off at the AI's token limit is asked once and says where to raise the limit (*Maximum tokens to return in response*, 30,000 is a good value); other errors of the AI are one plain sentence with a next step; a wish that yields nothing to draw is answered in the assistant's own words, or says that nothing was drawn. *Replace* sends the design's pages along, and Undo of the AI line's draft returns to the page you were on.
+- While *Ask AI* waits it shows the seconds and can be cancelled (the provider may still finish and charge the request); a set-up AI that Home Assistant could not start is named with a link.
+- *Settings → Design with Assist* says how to make an assistant (Settings → Voice assistants) that uses LumiLang's tools, as long as none does.
 
 ## 0.4.6 — 2026-12-29
 
@@ -47,7 +67,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - Glass shows far fainter rings around its glows: a panel that draws fills gets soft, dithered light instead of small images scaled up (HA-159).
 
 ### Fixed
-- A camera tile showed only its icon, its name and "idle" on a panel. It now asks for the camera's picture: a new one every 5 s while the screen is shown, a tap opens it full screen, and with no picture it says why (camera offline, not found, or sends no picture after two failed fetches; the picture is then asked for again after 30 s). Panels of several sizes showing one camera wake it once a pace, not once a size. The editor lists a fifth camera on a page, which a panel cannot load. The editor's canvas, Try it and the browser panel show the picture too, fetched through the address the page was loaded from, and say why when one did not load; the live-panel renderer is built from a firmware that fetches picture links (HA-170).
 - The store drew every design on your first panel's board, so colour designs came out black and white on a home with e-paper. Each is now drawn on a board it was made for.
 - The store's *Board* filter found nothing: it asked for a board's name where the store knows its size.
 - Two drawings in one design that used the same name for different devices showed and switched the wrong one; such a

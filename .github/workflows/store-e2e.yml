@@ -31,6 +31,8 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.14"
+      # displays.js and editor.js are built, not committed; the story installs this checkout.
+      - run: scripts/build_frontend.sh
       - run: sudo apt-get update -q && sudo apt-get install -y -q mosquitto apparmor-utils  # PostgreSQL is here already
       # The story runs native processes, because a Home Assistant container cannot reach the hub on the host's
       # loopback; the host's profile then lets mosquitto read a config only from /etc/mosquitto, and the harness
@@ -51,13 +53,13 @@ jobs:
       - run: |
           python -m venv /tmp/ha
           # demo imports numpy, PyTurboJPEG and mutagen; without one, Home Assistant has none of the lights the story maps.
-          /tmp/ha/bin/pip install -q homeassistant==2026.9.4 home-assistant-frontend==20260826.7 numpy PyTurboJPEG mutagen -r harness/requirements.txt \
-            -c https://raw.githubusercontent.com/home-assistant/core/2026.9.4/homeassistant/package_constraints.txt
+          /tmp/ha/bin/pip install -q homeassistant==2026.12.4 home-assistant-frontend==20261125.7 numpy PyTurboJPEG mutagen -r harness/requirements.txt \
+            -c https://raw.githubusercontent.com/home-assistant/core/2026.12.4/homeassistant/package_constraints.txt
           /tmp/ha/bin/playwright install --with-deps --only-shell chromium
       # A step's actual value, a traceback and every service log can carry the private server's content.
       - run: |
           code=0
-          scripts/store-e2e.sh 2026.9.4 > "$RUNNER_TEMP/store-e2e.log" 2>&1 || code=$?
+          scripts/store-e2e.sh 2026.12.4 > "$RUNNER_TEMP/store-e2e.log" 2>&1 || code=$?
           sed -nE 's/^[0-9:]{8} (step [0-9A-Za-z]+ (PASS|FAIL|N\/A)):.*/\1/p' "$RUNNER_TEMP/store-e2e.log"
           echo "store-e2e: exit $code"
           exit "$code"

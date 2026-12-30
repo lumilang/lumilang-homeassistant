@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { pictureFaults, pictureFetch, pictureWords } from "../src/editor/pictures";
+import { pictureFaults, pictureFetch, pictureWords, previewFetch } from "../src/editor/pictures";
 import { translator } from "../src/i18n";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -11,6 +11,25 @@ describe("the pictures the renderer's page fetches (HA-170)", () => {
     await pictureFetch("http://panel.local:8123/api/lumilang/camera/abc_-123?w=10&h=5&fmt=raw", {});
     await pictureFetch("https://icons.example/a/mdi:x.a8", {});
     expect(asked).toEqual([`${location.origin}/api/lumilang/camera/abc_-123?w=10&h=5&fmt=raw`, "https://icons.example/a/mdi:x.a8"]);
+  });
+
+  it("asks no other link of the person's own machine or a link-local address, wherever the document came from", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => (asked.push(url), new Response("x")));
+    for (const url of ["http://localhost:9/a.png", "http://127.0.0.1:9/a", "http://169.254.169.254/latest", "http://[::1]:9/a"]) await expect(pictureFetch(url)).rejects.toThrow(TypeError);
+    expect(asked).toEqual([]);
+    await pictureFetch(`${location.origin}/lumilang_panel/icons/x.a8`); // a page on localhost still loads its own files
+    await pictureFetch("http://192.168.1.5/a.png");
+    expect(asked).toHaveLength(2);
+  });
+
+  it("never fetches a camera's picture for a preview, nor for the picture an AI looks at", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => (asked.push(url), new Response("x")));
+    await expect(previewFetch("http://panel.local:8123/api/lumilang/camera/abc_-123?w=10&h=5&fmt=raw")).rejects.toThrow("no camera");
+    expect(asked).toEqual([]);
+    await previewFetch("https://icons.example/a/mdi:x.a8");
+    expect(asked).toHaveLength(1);
   });
 
   it("says why a picture is missing in the person's words, the feed's reason too, and counts only the failed", () => {

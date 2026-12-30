@@ -11,7 +11,7 @@ import type { Key } from "../i18n";
 import type { Content } from "../model/design";
 import { friendlyName } from "../hass";
 import { statusLine, useIssueTitle } from "../home/PanelRow";
-import { gridFor, sizeFits, sizesGrid, type Grid } from "../model/layout";
+import { gridFor, typedTitled, sizeFits, sizesGrid, type Grid } from "../model/layout";
 import { defaultLooks, domainOf, features, newTile, sizeSpan, tileSize, tone } from "../model/tiles";
 import { EntityIcon, Icon } from "../ui/Icon";
 import type { Obj } from "../compile/py";
@@ -224,7 +224,7 @@ const WIDGET_NAMES: readonly string[] = PROPOSED;
 export function Inspector(p: InspectorProps) {
   const { t, hass } = useApp();
   const issueTitle = useIssueTitle(); // "Needs attention" says which repair, as the Displays page does
-  const g = p.grid ?? gridFor(p.board, p.design.header);
+  const g = p.grid ?? gridFor(p.board, p.design.header, undefined, typedTitled(p.design));
   if (!p.selected) {
     const areas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
     return (
@@ -234,7 +234,7 @@ export function Inspector(p: InspectorProps) {
           <div class="fld">
             <span class="lbl">{t("size.title")}</span>
             <div class="row wrap">
-              <span class="grow">{p.board.name} · {p.board.w} × {p.board.h}</span>
+              <span class="grow">{p.board.name.includes(`${p.board.w} × ${p.board.h}`) ? p.board.name : `${p.board.name} · ${p.board.w} × ${p.board.h}`}</span>
               <button class="btn out" id="df-d-board" onClick={p.onSize}>{t("size.change")}</button>
             </div>
           </div>

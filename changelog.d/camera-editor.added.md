@@ -1,0 +1,1 @@
+- A camera tile's picture shows in the editor, in *Try it*, in the browser panel and in a dashboard card, as on the panel. Where it does not load, the glass and the list of issues say why, in English and German (HA-170).

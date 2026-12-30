@@ -213,3 +213,19 @@ async def test_the_editor_s_glass_gets_the_shipped_renderer(hass, ws, aioclient_
     assert reply["success"], reply
     assert reply["result"]["fw"] == frontend.VIRTUAL_FW and reply["result"]["url"].endswith("/")
     assert aioclient_mock.call_count == 0
+
+
+async def test_a_copy_without_the_page_says_so_in_repairs_and_the_issue_closes_itself(hass, monkeypatch):
+    from homeassistant.helpers import issue_registry as ir
+
+    from custom_components.lumilang.const import PAGE_BUILT
+
+    monkeypatch.setattr(frontend, "_read_page", lambda: None)
+    assert await async_setup_component(hass, DOMAIN, {})
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, frontend.PAGE_ISSUE)
+    assert issue and issue.severity is ir.IssueSeverity.ERROR and not issue.is_fixable
+    assert issue.translation_key == "page_not_built" and hass.data[PAGE_BUILT] is False
+    assert issue.translation_placeholders == {"releases_url": frontend.RELEASES_URL}
+    monkeypatch.setattr(frontend, "_read_page", lambda: b"page")  # the release installed, Home Assistant restarted
+    await frontend.async_setup(hass)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, frontend.PAGE_ISSUE) is None and hass.data[PAGE_BUILT] is True

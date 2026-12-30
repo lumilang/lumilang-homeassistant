@@ -55,13 +55,15 @@ function solid(colour, under) {
 
 const heightOf = (n) => 64 * n - 8;   // Home Assistant's grid: rows of 56 px, 8 px apart
 
-/* A picture link of a camera or a player is Home Assistant's own address for a panel; a card fetches it through the
- * address its page was loaded from (HA-170, as lumilang.js and the editor do). Any other link: as it is. */
-const pictureFetch = (url, init) => {
-    try {
-        const u = new URL(url, location.href);
-        if (/\/api\/lumilang\/camera\/[\w-]+$/.test(u.pathname)) return fetch(`${location.origin}${u.pathname}${u.search}`, init);
-    } catch { /* not a link: fetch says so */ }
+/* A picture link of a camera or a player is Home Assistant's own address for a panel; a card and the browser panel
+ * (lumilang.js) fetch it through the address the page was loaded from, which the browser reaches and does not refuse as
+ * mixed content (HA-170, as frontend/src/editor/pictures.ts does for the editor). Any other link: as it is, but never one
+ * to the person's own machine or a link-local address, which a document from elsewhere has no business asking. */
+export const pictureFetch = (url, init) => {
+    let u;
+    try { u = new URL(url, location.href); } catch { return fetch(url, init); }
+    if (/\/api\/lumilang\/camera\/[\w-]+$/.test(u.pathname)) return fetch(`${location.origin}${u.pathname}${u.search}`, init);
+    if (u.origin !== location.origin && /^(localhost|.*\.localhost|0\..*|127\..*|169\.254\..*|\[.*\])\.?$/i.test(u.hostname)) return Promise.reject(new TypeError("not a link this page asks"));
     return fetch(url, init);
 };
 
