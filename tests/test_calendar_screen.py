@@ -59,7 +59,7 @@ def test_the_state_is_the_examples_for_each_scenario(name):
         EXAMPLE["calendar"],
     )
     assert state == scenario["state"]
-    assert len(state) == 27
+    assert len(state) == 26
 
 
 def test_the_scenarios_cover_what_the_screen_shows():
@@ -186,7 +186,7 @@ async def test_a_recurring_series_is_read_as_the_occurrences_the_calendar_gives(
     state = calendar_screen.state_for(
         today, await calendar_screen.async_events(hass, CALENDAR, today), None, {"Restmüll": "sack"}, "Familie"
     )
-    assert (state["h_name"], state["h_date"], state["h_t1"]) == ("Restmüll", "20.10.", calendar_screen.SACK)
+    assert (state["h_name"], state["h_date"], state["h_t"][0]) == ("Restmüll", "20.10.", calendar_screen.SACK)
     assert state["l_sub"][:2] == ["Di 27.10.", "Di 3.11."] and state["l_due"][:2] == ["in 10 Tagen", "in 17 Tagen"]
 
 
@@ -226,5 +226,5 @@ async def test_a_missing_weather_entity_reads_wetter_fehlt_and_the_rest_is_as_ev
     step = {"type": "calendar", "entity_id": CALENDAR, "icons": {"Restmüll": "sack"}, "weather": "weather.gone"}
     document, bindings, state = await calendar_screen.async_build(hass, step, dt_util.utcnow().timestamp())
     assert (state["w_temp"], state["w_detail"]) == ("--", "Wetter fehlt")
-    assert (state["cal"], state["today"], state["h_name"], state["h_t1"]) == ("Familie", "Sa 17.10.", "Restmüll", 4)
+    assert (state["cal"], state["today"], state["h_name"], state["h_t"][0]) == ("Familie", "Sa 17.10.", "Restmüll", 4)
     assert bindings == {} and document["id"] == "hero_calendar"
