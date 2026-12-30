@@ -136,6 +136,7 @@ async def test_a_tile_design_remembers_what_it_came_from(hass, store_env, panel_
     source = {"kind": "design", "id": got["design_id"]}
     said = (await store_env.ws("assist/ports", source=source))["result"]
     assert said["based_on"]["title"] == "Shared weather"
+    assert said["based_on"]["license"] == "CC-BY-4.0"  # read from the link's version list
     assert (await store_env.ws("store/publish", source=source, title="Mine"))["success"]
     create = [r["body"] for r in store_env.fake.requests if r["path"] == "/v1/items" and r["method"] == "POST"][-1]
     assert create["forked_from_version_id"] == SHARED_VERSION

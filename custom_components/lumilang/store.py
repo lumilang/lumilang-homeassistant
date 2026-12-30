@@ -316,6 +316,16 @@ class Store:
         out = row({**answer, "ports": manifest.get("placeholders")}, self.base)
         if out is None:
             raise StoreError("bad_answer")
+        # The link's answer names each version's licence in its list, not on `latest`.
+        listed = answer.get("versions")
+        licence = next(
+            (
+                _text(v.get("license"), 64)
+                for v in (listed if isinstance(listed, list) else [])
+                if isinstance(v, dict) and v.get("id") == latest.get("id")
+            ),
+            "",
+        )
         self._shared[out["version"]] = (token, out["id"], latest)
         while len(self._shared) > KEEP_DOCS:
             self._shared.pop(next(iter(self._shared)))
@@ -335,7 +345,8 @@ class Store:
                     "changelog": _text(latest.get("changelog"), 2000),
                     "created_at": _text(latest.get("created_at"), 40),
                     "yanked": False,
-                    "license": _text(latest.get("license"), 64)
+                    "license": licence
+                    or _text(latest.get("license"), 64)
                     or _text((latest.get("manifest") or {}).get("license"), 64),
                 }
             ],

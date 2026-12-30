@@ -144,6 +144,7 @@ class FakeStore:
             r5["id"], r5["title"] = SHARED_ITEM, "Shared weather"
             files = [{**f, "url": f"/v1/s/{parts[2]}/blobs/{f['sha256']}"} for f in v["files"]]
             r5["latest"] = {**r5["latest"], "id": vid, "seq": v["seq"], "label": f"0.{v['seq']}.0", "files": files}
+            r5["versions"] = [{**r5["versions"][0], "id": vid, "seq": v["seq"]}]  # as the server: listed with licence
             return web.json_response(r5)
         if m == "GET" and len(parts) == 3 and parts[1] == "items":
             return web.json_response(self.item) if parts[2] == ITEM else self._err(404, "store-not-found")
