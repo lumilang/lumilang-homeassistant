@@ -1,1 +1,0 @@
-- While a camera is unreachable, its tile keeps saying so; before, the last picture came back at each new try and looked current though it was minutes old (HA-170).

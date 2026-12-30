@@ -1,1 +1,0 @@
-- CI only: the browser checks of the job `perf` run in five parallel parts; nothing a person sees changes.
