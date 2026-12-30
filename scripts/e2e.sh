@@ -10,5 +10,5 @@ while [[ $# -gt 0 && $1 != -* ]]; do versions+=("$1"); shift; done
 for v in "${versions[@]}"; do
   echo "== HA $v"
   E2E=1 HA_VERSION=$v python3 -m pytest -p no:homeassistant -p no:cacheprovider --confcutdir tests/e2e \
-    --durations 5 -q "${E2E_TESTS:-tests/e2e}" "$@"
+    --durations 0 --durations-min 0.5 -q "${E2E_TESTS:-tests/e2e}" "$@"
 done
