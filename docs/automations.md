@@ -72,7 +72,7 @@ Each panel has a device trigger per entity tile on its screen (*light.kitchen ti
 
 ## Waking a panel
 
-A screen you send lights a dimmed or dark panel: from the editor (sending, previewing or saving an edit), `lumilang.show`, `show_weather`, `page`, the *Active screen* and *Page* selects, and an alert. After that the panel's own *Dim after* and *Off after* count. Values that change on a screen, `lumilang.patch` and the turns of a cycle never light it.
+A screen you send lights a dimmed or dark panel: from the editor (sending, previewing or saving an edit), `lumilang.show`, `show_weather`, `page`, the *Active screen* and *Page* selects, *Identify*, a question, and an alert. While an alert is up, an automation that turns *Screen on* off leaves it lit; you can still turn it off yourself. After that the panel's own *Dim after* and *Off after* count. Values that change on a screen, `lumilang.patch` and the turns of a cycle never light it.
 
 To light a panel when someone is near, pick presence or motion sensors on the panel's page in *Displays*. To do it in an automation of your own, turn the panel's *Screen on* switch on and off; the *Presence wakes a panel* blueprint does this, or write it out:
 

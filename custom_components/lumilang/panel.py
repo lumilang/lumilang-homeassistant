@@ -1392,6 +1392,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             await self.async_show_spec({"area": AREA_THIS}, 0)
             return
         await self.async_reglass()
+        screen_wake.async_shown(self.hass, self)  # sent by somebody (HA-283)
 
     async def async_reglass(self) -> None:
         """The glass as HA has it now, state first (the panel builds the document with the alert already up): the

@@ -16,7 +16,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util.hass_dict import HassKey
 
-from . import alerts, icons, styles
+from . import alerts, icons, styles, wake
 from .const import DN_DOC, DN_PATCH, DN_STATE
 from .control import ensure_online
 from .lumilang import check_document
@@ -118,6 +118,7 @@ class Identify:
         await self.panel.async_send(DN_DOC, self.sent, retain=True)
         self.panel.declare(layered)
         self.up, self.under = True, screen
+        wake.async_light(self.hass, self.panel, 0)  # a dark panel would flash for nobody (HA-283)
         if self.panel.display.paper:
             steps: tuple[tuple[float, int], ...] = ()
             hold = HOLD_PAPER
