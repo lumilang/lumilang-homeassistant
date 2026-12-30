@@ -1,0 +1,3 @@
+- A camera of 1920×1080 or 3840×2160 gives a picture again on a panel such as the 480×480 one; before, the frame stayed empty.
+- The doorbell blueprint reacts to the first ring of a new doorbell too. Import the blueprint again to get this.
+- An alert lights a dimmed or dark screen, on panels whose firmware has the *Screen on* switch.

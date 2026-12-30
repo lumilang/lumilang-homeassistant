@@ -53,8 +53,15 @@ mode: restart
 triggers:
   - trigger: state
     entity_id: !input doorbell
-    not_from: [unavailable, unknown]
+    not_from: [unavailable]
     not_to: ["off", unavailable, unknown]
+conditions:
+  # A new doorbell event entity reads unknown until its first ring: that ring counts, if it is fresh (an event's state
+  # is when it happened; one brought back by a restart is old). A binary sensor out of unknown is a restart.
+  - condition: template
+    value_template: >-
+      {{ trigger.from_state is not none and trigger.from_state.state != 'unknown'
+         or trigger.to_state.domain == 'event' and now().timestamp() - as_timestamp(trigger.to_state.state, 0) < 60 }}
 variables:
   panels: !input panels
   lock: !input lock

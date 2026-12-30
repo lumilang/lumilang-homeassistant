@@ -1,1 +1,0 @@
-- A camera that does not answer writes one line into Home Assistant's log when it goes and one when it is back, not an error at every try (HA-170).
