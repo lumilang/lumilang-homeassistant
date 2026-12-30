@@ -163,7 +163,8 @@ class CardAsks(asking.Asks):  # @req HA-103
         own = asking.aimed(self._real, service, target, {k: v for k, v in data.items() if k in AIMS})
         if not any(asking.serves(self._real, domain, e) for e in own):  # it names no device of its own to be judged by
             self._administrators(service)
-        before = asking.called(self._real, service, target, data)
+        asked = asking.reach(self._real, service, target, data)
+        before = asked[0]
         moved = set().union(*before.values())
         if name in HALTS and moved and moved <= self._said_yes.get(tap, set()):
             return  # the end of the movement this very press was allowed: it stops, whether or not the page is there
@@ -176,7 +177,7 @@ class CardAsks(asking.Asks):  # @req HA-103
             ):
                 raise self._no(tap, service)
             named |= reached
-        if asking.called(self._real, service, target, data) != before:  # the yes was to something else
+        if asking.reach(self._real, service, target, data) != asked:  # the yes was to something else
             card.say("changed_meanwhile", name=card.name_of(next(iter(before), "")))
             raise self._no(tap, service)
         self._said_yes.setdefault(tap, set()).update(moved)
@@ -219,6 +220,9 @@ class CardAsks(asking.Asks):  # @req HA-103
                         "also": sorted(card.name_of(e) for e in reached - {entity_id}),
                         "n": round(position) if word == "position" else None,
                         "seconds": int(asking.ASK_FOR),
+                        # Said only while the card is edited: what is real about it, and whether it can be taken back.
+                        "opens": (opens := asking.opening(self._real, entity_id, service, data)),
+                        "stuck": bool(opens) and not asking.way_back(self._real, entity_id, service, card.steps()),
                     }
                 )
                 return await question.answer
@@ -284,6 +288,10 @@ class CardSession(TrySession):
     def say(self, key: str, **placeholders: Any) -> None:
         """A sentence for the person, in their own language: the card holds the texts."""
         self._event({"say": key, "with": placeholders})
+
+    def steps(self) -> list[Any]:
+        """Every action this screen has."""
+        return [script.sequence for script in self._actions.values()]
 
     @callback
     def ask(self, question: dict[str, Any]) -> None:

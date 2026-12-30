@@ -7,7 +7,7 @@ import { useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DisplaysApp } from "../src/App";
 import type { Api, Page } from "../src/api/types";
-import { cutOff, draftOf, headerForOneDevice, wasWords, readDraft, requestOf, withDraft, type Device } from "../src/editor/AiSheet";
+import { opensIn, cutOff, draftOf, headerForOneDevice, wasWords, readDraft, requestOf, withDraft, type Device } from "../src/editor/AiSheet";
 import { forgetShots } from "../src/setup/Snapshots";
 import { fakeHass, nativeApi } from "./fixtures";
 
@@ -35,37 +35,39 @@ describe("what an answer may set", () => {
   });
 });
 
-describe("an answer never opens the home by itself", () => {
-  const cover = (id: string, device_class?: string) => ({ entity_id: id, state: "closed", attributes: device_class ? { device_class } : {} });
+describe("an answer may open the home where the person asks for it (HA-172)", () => {
+  const cover = (id: string, device_class?: string) => ({ entity_id: id, state: "closed", attributes: { friendly_name: id.split(".")[1], ...(device_class ? { device_class } : {}) } });
   const home = { ...states, "cover.garage": cover("cover.garage", "garage"), "cover.plain": cover("cover.plain"), "cover.blind": cover("cover.blind", "blind"),
     "alarm_control_panel.a": st("alarm_control_panel.a"), "valve.w": st("valve.w"), "script.open": st("script.open") };
   const tile = (entity: string, more: object = {}) => draftOf(JSON.stringify({ tiles: [{ entity, ...more }] }), home)![0].tiles[0];
   const step = (action: string, id: string, data?: object) => [{ action, target: { entity_id: id }, ...(data ? { data } : {}) }];
 
-  it("drops an unlock, a lock's opening, a disarm, a cover's opening and whatever cannot be told", () => {
+  it("keeps an unlock, a lock's opening, a disarm and an opening, on a tap and on a hold", () => {
     for (const [action, id] of [["lock.unlock", "lock.door"], ["lock.open", "lock.door"], ["alarm_control_panel.alarm_disarm", "alarm_control_panel.a"],
-      ["cover.open_cover", "cover.garage"], ["cover.toggle", "cover.blind"], ["cover.set_cover_position", "cover.blind"], ["valve.open_valve", "valve.w"], ["script.turn_on", "script.open"]]) {
-      const t = tile(id, { tap: step(action, id), hold: step(action, id) });
-      expect(JSON.stringify(t)).not.toContain(action);
+      ["cover.open_cover", "cover.garage"], ["cover.toggle", "cover.plain"], ["cover.set_cover_position", "cover.garage"], ["valve.open_valve", "valve.w"]]) {
+      expect(tile(id, { tap: step(action, id), hold: step(action, id) })).toMatchObject({ tap: step(action, id), hold: step(action, id) });
     }
+  });
+
+  it("still drops a script, a second aim and a code", () => {
+    expect(tile("script.open", { tap: step("script.turn_on", "script.open") }).tap).toBeUndefined();
     expect(tile("light.a", { tap: step("light.turn_on", "light.a", { entity_id: "lock.door" }) }).tap).toBeUndefined();
-    expect(tile("cover.blind", { tap: step("cover.close_cover", "cover.blind") }).tap).toEqual(step("cover.close_cover", "cover.blind"));
+    for (const [action, id] of [["alarm_control_panel.alarm_disarm", "alarm_control_panel.a"], ["lock.unlock", "lock.door"]])
+      expect(JSON.stringify(tile(id, { tap: step(action, id, { code: "1234" }), hold: step(action, id, { code: "1234" }) }))).not.toContain("1234");
   });
 
-  it("gives a lock, an alarm, a valve and a garage no tap or hold, whatever the answer says, and a blind its usual ones", () => {
-    for (const id of ["lock.door", "alarm_control_panel.a", "valve.w", "cover.garage", "cover.plain"]) {
-      expect(tile(id, { tap: "toggle", hold: "more_info" })).toMatchObject({ tap: "none", hold: "none" });
+  it("gives a lock, an alarm, a valve and a garage their ordinary tap and hold", () => {
+    for (const id of ["lock.door", "alarm_control_panel.a", "valve.w", "cover.garage", "cover.plain", "cover.blind"]) {
+      expect([tile(id).tap, tile(id).hold]).toEqual([undefined, undefined]);
     }
-    expect(tile("cover.blind").tap).toBeUndefined();
   });
 
-  it("keeps what the person had on a replace, the usual tap too, and leaves added-to pages alone", () => {
-    const mine: Page[] = [{ tiles: [{ entity: "lock.door" }, { entity: "cover.garage", tap: "toggle" }] }];
-    const draft = [{ tiles: [tile("lock.door"), tile("cover.garage"), tile("cover.plain")] }];
-    expect(withDraft(mine, draft, true, home)[0].tiles.map((t) => [t.tap, t.hold])).toEqual([[undefined, undefined], ["toggle", undefined], ["none", "none"]]);
-    const added = withDraft(mine, draft, false, home);
-    expect(added[0]).toBe(mine[0]);
-    expect(added[1].tiles[0]).toMatchObject({ tap: "none", hold: "none" });
+  it("names what a draft can open, unlock or disarm: its tiles, its keys and a drawing's nested steps, and no blind", () => {
+    const drawn = { tile: "lumilang", node: {}, bindings: {}, actions: { go: [{ sequence: [{ action: "cover.open_cover", target: { entity_id: ["cover.garage", "cover.blind"] } }] }], shut: step("cover.close_cover", "cover.plain") } } as any;
+    expect(opensIn([{ tiles: [drawn] }], home)).toEqual({ opens: ["garage"], disarms: [] });
+    expect(opensIn([{ tiles: [{ entity: "lock.door" }, { entity: "cover.blind" }, { entity: "alarm_control_panel.a" }] }] as Page[], home)).toEqual({ opens: ["lock.door"], disarms: ["alarm_control_panel.a"] });
+    expect(opensIn([{ tiles: [{ entity: "light.a", tap: step("lock.unlock", "lock.door") as any }] }], home).opens).toEqual(["lock.door"]);
+    expect(opensIn([{ tiles: [{ entity: "light.a" }, { entity: "lock.door", size: "1x1", tap: "none", hold: "none" }] }] as Page[], home)).toEqual({ opens: [], disarms: [] });
   });
 });
 
@@ -221,14 +223,12 @@ describe("the names an answer gives its tiles (HA-213)", () => {
 
   it("with one tile of a device left, it keeps the name typed on one and the tap chosen on the other", () => {
     const two = [{ tiles: [{ entity: "lock.front", tap: "none" }, { entity: "lock.front", name: "Reading" }] }] as Page[];
-    const states = { "lock.front": { entity_id: "lock.front", state: "locked", attributes: {} } } as any;
-    const got = withDraft(two, [{ tiles: [{ entity: "lock.front", name: "Lamp", tap: "toggle" }] }] as Page[], true, states);
+    const got = withDraft(two, [{ tiles: [{ entity: "lock.front", name: "Lamp", tap: "toggle" }] }] as Page[], true);
     expect(got[0].tiles).toEqual([{ entity: "lock.front", name: "Reading", tap: "none" }]);
   });
 
   it("a second tile the draft adds of a door keeps the person's tap too, not the draft's", () => {
-    const states = { "lock.front": { entity_id: "lock.front", state: "locked", attributes: {} } } as any;
-    const got = withDraft([{ tiles: [{ entity: "lock.front", tap: "none" }] }] as Page[], [{ tiles: [{ entity: "lock.front", tap: "toggle" }, { entity: "lock.front", tap: "toggle" }] }] as Page[], true, states);
+    const got = withDraft([{ tiles: [{ entity: "lock.front", tap: "none" }] }] as Page[], [{ tiles: [{ entity: "lock.front", tap: "toggle" }, { entity: "lock.front", tap: "toggle" }] }] as Page[], true);
     expect(got[0].tiles.map((t) => t.tap)).toEqual(["none", "none"]);
   });
 

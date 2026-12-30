@@ -10,7 +10,7 @@ import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 
 /** What the integration says went wrong, and what the person reads for it. */
-const FAILED = { ai_none: "change.failed.ai_none", ai_slow: "change.failed.ai_slow", ai_failed: "change.failed.ai_failed", ai_cut_off: "change.failed.ai_cut_off", ai_poor: "change.failed.ai_poor", ai_cannot: "change.failed.ai_cannot", ai_edited: "change.failed.ai_edited", ai_gone: "change.failed.ai_gone", ai_unsafe: "change.failed.ai_unsafe" } as const;
+const FAILED = { ai_none: "change.failed.ai_none", ai_slow: "change.failed.ai_slow", ai_failed: "change.failed.ai_failed", ai_cut_off: "change.failed.ai_cut_off", ai_poor: "change.failed.ai_poor", ai_cannot: "change.failed.ai_cannot", ai_edited: "change.failed.ai_edited", ai_gone: "change.failed.ai_gone" } as const;
 const NOLOOK = { no_glass: "change.nolook.no_glass", by_hand: "change.nolook.by_hand", slow: "change.nolook.slow", no_pictures: "change.nolook.no_pictures", picture: "change.nolook.picture", picture_bad: "change.nolook.picture_bad", failed: "change.nolook.failed", cut_off: "change.nolook.cut_off", look_slow: "change.nolook.look_slow", not_json: "change.nolook.not_json", no_code: "change.nolook.no_code", wrong_code: "change.nolook.wrong_code", cannot: "change.nolook.cannot", refused: "change.nolook.refused" } as const;
 const STEPS = { drawing: "change.step.drawing", correcting: "change.step.correcting", checking: "change.step.checking", looking: "change.step.looking" } as const;
 
@@ -169,7 +169,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
             <label for="df-ch-text">{t("change.what")}</label>
             <textarea id="df-ch-text" rows={3} value={wish} placeholder={t("change.placeholder")} onInput={(e) => setWish((e.target as HTMLTextAreaElement).value)} />
           </div>
-          <p class="fine">{t("change.guarded")}</p>
+          <p class="fine">{t("ai.guarded")}</p>
           <label><input type="checkbox" checked={look} disabled={busy} onChange={(e) => setLook((e.target as HTMLInputElement).checked)} /> {t("change.look")}</label>
           {look && <p class="fine">{t("change.look_note")}</p>}
           {step && <p class="fine" role="status">{step === "looking" && round ? t("change.step.looking", { n: round.round, of: round.of }) : t(STEPS[step as keyof typeof STEPS] ?? STEPS.drawing)}</p>}
