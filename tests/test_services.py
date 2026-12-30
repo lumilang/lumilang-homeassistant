@@ -99,6 +99,7 @@ async def test_screen_select(hass, mqtt_mock, panel_entry):
         ("button_scene", {"panel": "abc", "verb": "scene_evening", "scene": "scene.evening"}),
         ("weather_screen", {"panel": "abc", "weather": "weather.home"}),
         ("motion_wake", {"motion": "binary_sensor.hall", "brightness": "number.kitchen_panel_brightness"}),
+        ("presence_wake", {"presence": "binary_sensor.hall", "screen": "switch.kitchen_panel_screen_on"}),
     ],
 )
 async def test_blueprints_validate(hass, name, inputs):
