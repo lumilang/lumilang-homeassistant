@@ -864,7 +864,20 @@ def _unknown_symbol(node: Any) -> bool:
     src = node.get("src") if isinstance(node, dict) and node.get("type") == "image" else None
     if not isinstance(src, str) or not src.startswith("mdi:"):
         return False
-    return src[4:] not in icons.MDI_SUBSET and src[4:] not in icons.MDI_NEAR
+    return not _symbol(src[4:])
+
+
+def _symbol(name: str) -> bool:
+    return name in icons.MDI_SUBSET or name in icons.MDI_NEAR
+
+
+def _symbols(kid: Any) -> list[Any]:
+    """A child as a list of one, a name that does not exist taken out of its picture; none where nothing is left."""
+    src = kid.get("src") if isinstance(kid, dict) and kid.get("type") == "image" else None
+    if _unknown_symbol(kid) or not isinstance(src, str) or "{" not in src:
+        return [] if _unknown_symbol(kid) else [kid]
+    left = draft_read.there_are(src, _symbol)
+    return [] if left is None else [{**kid, "src": left}]
 
 
 def _rows_there_are(node: Any, lists: set[str]) -> None:
@@ -980,7 +993,7 @@ def _drawn(node: Any, reads: Reads) -> Any:
     if not isinstance(node, dict):
         return node
     if isinstance(node.get("children"), list):
-        node = {**node, "children": [k for k in node["children"] if not _unknown_symbol(k)]}
+        node = {**node, "children": [one for k in node["children"] for one in _symbols(k)]}
     if node.get("type") == "slider":
         node = _slider(node, reads)
     elif node.get("type") == "image" and isinstance(node.get("src"), str) and node["src"].startswith("mdi:"):
@@ -1033,7 +1046,7 @@ def _tiles(hass: HomeAssistant, root: dict[str, Any], allowed: set[str]) -> list
     out: list[dict[str, Any] | None] = []
     for kid in kids:
         if not _is_device(kid):
-            if isinstance(kid, dict) and not _unknown_symbol(kid):
+            if isinstance(kid, dict) and _symbols(kid):
                 out.append(None)
             continue
         e = kid["entity"]

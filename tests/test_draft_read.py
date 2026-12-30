@@ -102,8 +102,12 @@ def test_words_after_a_whole_answer_do_not_lose_it():
     assert draft.answer_of(json.dumps(WHOLE) + ', "note": the lamp') == WHOLE
 
 
+def arc_of(spec):
+    return next(n for n, _ in draft_read._dicts(tile_of(spec)["node"]) if n.get("type") == "arc")
+
+
 def ring_in(root):
-    made, _ = draft_read.put_right({"root": root}, {"w": 800, "h": 480})
+    made, _ = draft_read.put_right({"root": root}, {"w": 800, "h": 480, "dpi": 133})
     found = [n for n, _ in draft_read._dicts(made["root"]) if n.get("type") == "arc"]
     return found[0]["width"], found[0].get("height")
 
@@ -122,8 +126,11 @@ def test_a_ring_given_as_a_share_is_never_wider_than_what_its_box_has():
     assert ring_in({"type": "col", **fill, "gap": 10, "children": [ring(**fill), key]}) == (370, 370)
     assert ring_in({"type": "box", **fill, "border-width": 20, "children": [ring(width="fill")]}) == (440, 440)
     assert ring_in(row(ring(), ring())) == ("60%", None)  # two of them do not fit
-    label = {"type": "label", "text": "Oven"}  # as high and wide as its text: only the panel knows
-    assert ring_in({"type": "col", **fill, "children": [label, ring(**fill), key]}) == ("fill", "fill")
+    label = {
+        "type": "label",
+        "text": "Oven",
+    }  # a line of 20 px, as the page's own check takes it; its width is not known
+    assert ring_in({"type": "col", **fill, "children": [label, ring(**fill), key]}) == (338, 338)
     assert ring_in(row(left, label)) == ("60%", None)  # and is drawn at the size it always had
 
 
@@ -210,6 +217,37 @@ def test_an_anchor_outside_a_drawn_group_is_reckoned_into_the_place_or_said():
     loose = {"type": "row", "at": [29, 65], "anchor": [0, 50], "children": []}
     _, faults = draft_read.put_right({"root": {"type": "box", "children": [loose]}})
     assert len(faults) == 1 and "`anchor`, which only a child of `shapes` has" in faults[0]
+
+
+@pytest.mark.parametrize(
+    "size", [{"width": "fill"}, {"width": "fill", "height": "fill"}, {"width": "90%"}, {"width": 435}]
+)
+@pytest.mark.parametrize("edge", [{}, {"gap": "2mm", "padding": "3mm"}, {"style": {"border-width": 20}}])
+async def test_a_ring_between_a_title_and_a_key_is_as_large_as_the_room_they_leave(home, size, edge):  # noqa: F811
+    title = {"type": "label", "text": "Oven", "width": "fill"}
+    arc = {"type": "arc", "value": {"$": "level"}, **size}
+    page = answer(children=[title, arc, KEY])
+    page["root"] |= edge
+    spec = draft.build(home, page, allowed(home), glass=TAB)
+    ring = arc_of(spec)
+    assert draft.spec_overflow(spec, TAB) == 0 and 200 < ring["width"] == ring["height"]
+    small = answer(children=[title, {**arc, "width": 150}, KEY])  # a size that fits is the one written
+    small["root"] |= edge
+    ring = arc_of(draft.build(home, small, allowed(home), glass=TAB))
+    assert ring["width"] == 150
+
+
+async def test_an_icons_name_that_does_not_exist_is_left_out_also_inside_a_choice(home):  # noqa: F811
+    def drawn(src):
+        image = {"type": "image", "src": src, "alt": "x", "width": 24, "height": 24}
+        spec = draft.build(home, answer(children=[LABEL, image, KEY]), allowed(home), glass=TAB)
+        return [n["src"] for n, _ in draft_read._dicts(tile_of(spec)["node"]) if n.get("type") == "image"]
+
+    assert drawn("{level>0?'mdi:zzqq':'mdi:play'}") == ["{level>0?'':'mdi:play'}"]
+    assert drawn("mdi:{level>0?'play':'zzqq'}") == ["{level>0?'mdi:play':''}"]
+    assert drawn("{level>0?'mdi:zzqq':'mdi:zzqr'}") == [] == drawn("mdi:zzqq")
+    kept = "{level=='mdi:zzqq'?'mdi:play':'mdi:pause'}"  # compared with, not drawn
+    assert drawn(kept) == [kept] and drawn("{level>0?'':'mdi:play'}") == ["{level>0?'':'mdi:play'}"]
 
 
 @pytest.mark.parametrize("room", [{"width": "fill", "height": "fill"}, {"width": "fill", "padding": "4mm"}, {}])

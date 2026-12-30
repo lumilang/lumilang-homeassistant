@@ -8,6 +8,7 @@ import json
 import re
 from typing import Any
 
+from .spec import DRAWN_GAP, _length, drawn_size
 from .values import texts_named
 
 PLACES = 3  # in an answer where closing braces too many are dropped
@@ -18,6 +19,7 @@ BRACES = re.compile(r"\{[^{}]*\}")
 ICON_CHOICE = re.compile(r"mdi:(\{[^{}]*\})")
 ICON_TEXT = re.compile(r"[=!<>]=?\s*'[^']*'|'[^']*'(?=\s*[=!<>])|'([a-z0-9-]+)'")
 QUOTED = re.compile(r"'(?:\\.|[^'\\])*'")
+ICON_PICKED = re.compile(r"[=!<>]=?\s*'[^']*'|'[^']*'(?=\s*[=!<>])|'mdi:([^']*)'")
 NAME_HELD = re.compile(r"[?:]\s*[A-Za-z_][\w.]*\s*[:)}]")
 PIXELS = re.compile(r"\s*(\d{1,4})(\.\d+)?\s*(px)?\s*")
 SIZES = ("width", "height", "gap", "padding", "margin", "border-radius", "border-width")  # px, written as a number
@@ -175,6 +177,16 @@ def _icon_named(text: str) -> str:
     return text if held or named == m[1] else named
 
 
+def there_are(src: str, known: Callable[[str], bool]) -> str | None:
+    """A picture chosen between icons, the names that do not exist as none (''); None where no other is left."""
+    names = [m[1] for m in ICON_PICKED.finditer(src) if m[1] is not None]
+    if all(map(known, names)):
+        return src
+    if not any(map(known, names)) and not NAME_HELD.search(QUOTED.sub("", src)):
+        return None
+    return ICON_PICKED.sub(lambda m: "''" if m[1] is not None and not known(m[1]) else m[0], src)
+
+
 # --- places ------------------------------------------------------------------------------------------------------
 
 
@@ -237,43 +249,70 @@ def sized(node: dict[str, Any]) -> dict[str, Any]:
     return node | {k: pixels(node[k]) for k in SIZES if k in node}
 
 
-def _round(node: dict[str, Any], room: tuple[float | None, float | None]) -> dict[str, Any]:
-    """A ring given as a share of its box, as the px of the square that fits: the panel draws a ring in the corner of a
-    box that is not square."""
+Room = tuple[float | None, float | None]
+
+
+def _round(node: dict[str, Any], room: Room, dpi: int) -> dict[str, Any]:
+    """A ring as the px of the square that fits its room: the panel draws one in the corner of a box that is not
+    square, and cuts one that is larger. As it is where its room is not known, and where it is written and fits."""
+    if room[0] is None or room[1] is None:
+        return node
+    if (size := _length(node.get("width"), dpi)) is not None:
+        most = int(min(room[0], room[1]))
+        return node if size <= most else {**node, "width": most, "height": most}
     wide, high = (_side(node, s, r) for s, r in zip(("width", "height"), room, strict=True))
-    if wide is None or room[0] is None or room[1] is None:
+    if wide is None:
         return node
     side = int(min(wide * room[0], (100 if high is None else high) * room[1]) / 100)
     return {**node, "width": side, "height": side}
 
 
-Room = tuple[float | None, float | None]
+def _shares(kids: list[dict[str, Any]], key: str, whole: float, gap: float, dpi: int) -> tuple[float | None, bool]:
+    """Along a row (`width`) or a column (`height`) of `whole` px: what each child that fills it has,
+    None where a width is only known once it is drawn; and whether what is written fits. A ring in a column without a
+    height is as high as it is wide, up to what is left. A text's height is what the page's own check takes for it."""
+    fill: list[float | None] = []  # the most each takes, where that is written
+    left = whole - gap * (len(kids) - 1)
+    for kid in kids:
+        ring = kid.get("type") == "arc" and key == "height" and key not in kid
+        if kid.get(key) == "fill" or ring:
+            fill.append(_length(kid.get("width"), dpi) if ring else None)
+            continue
+        takes = _length(kid.get(key), dpi)
+        if takes is None and (part := _side(kid, key, whole)) is not None:
+            takes = part * whole / 100
+        if takes is None and key == "height":
+            takes = drawn_size(kid, dpi)[1]
+        if takes is None:
+            return None, True
+        left -= takes
+    while fill and (small := [f for f in fill if f is not None and f <= left / len(fill)]):
+        left -= sum(small)
+        fill = [f for f in fill if f is None or f not in small]
+    return (max(0.0, left) / len(fill) if fill else None), left >= 0
 
 
-def _rooms(node: dict[str, Any], inner: Room) -> Iterator[tuple[Any, Room]]:
-    """Each child and the px it has: what the edge leaves, and along a row or a column, for a child that fills it, its
-    part of what the others leave. None where a size among them is only known once it is drawn, or they do not fit."""
-    node = sized(node)
-    px = lambda v: v if isinstance(v, (int, float)) and not isinstance(v, bool) else None  # noqa: E731
-    pad, line, gap = (px(node.get(k, 0)) for k in ("padding", "border-width", "gap"))
+def _rooms(node: dict[str, Any], inner: Room, dpi: int) -> Iterator[tuple[Any, Room]]:
+    """Each child and the px it has: what edge and border leave, and along a row or a column what the others leave.
+    None where that is only known once it is drawn, or they do not fit."""
+    given = {**(node["style"] if isinstance(node.get("style"), dict) else {}), **node}
+    pad, line = (_length(pixels(given.get(k, 0)), dpi) for k in ("padding", "border-width"))
+    gap = _length(pixels(given.get("gap", DRAWN_GAP)), dpi)
     room = [None if r is None or pad is None or line is None else max(0.0, r - 2 * (pad + line)) for r in inner]
     along = {"row": 0, "col": 1}.get(str(node.get("type")))
-    kids = node["children"]
-    share, fits = None, True
-    if along is not None:
-        key, whole = ("width", "height")[along], room[along]
-        flow = [k for k in kids if isinstance(k, dict) and "at" not in k]
-        rest = [k for k in flow if k.get(key) != "fill"]
-        takes = [None if (part := _side(sized(k), key, whole)) is None else part for k in rest]
-        if whole and gap is not None:
-            left = whole - gap * (len(flow) - 1) - sum(t for t in takes if t is not None) * whole / 100
-            fits = left >= 0
-            if fits and len(rest) < len(flow) and None not in takes:
-                share = left / (len(flow) - len(rest))
-    for kid in kids:
+    key, share, fits = "height" if along else "width", None, True
+    if along is not None and (whole := room[along]) is not None and gap is not None:
+        flow = [sized(k) for k in node["children"] if isinstance(k, dict) and "at" not in k]
+        share, fits = _shares(flow, key, whole, gap, dpi)
+    for kid in node["children"]:
         own = list(room)
         if along is not None and isinstance(kid, dict) and "at" not in kid:
-            own[along] = share if kid.get(key) == "fill" else own[along] if fits else None
+            ring = kid.get("type") == "arc" and along == 1 and key not in kid
+            mine = _length(pixels(kid.get("width")), dpi) if ring else None
+            if kid.get(key) == "fill" or ring:  # a ring smaller than its share has what it takes
+                own[along] = mine if mine is not None and share is None and fits else share
+            elif not fits:
+                own[along] = None
         yield kid, (own[0], own[1])
 
 
@@ -285,7 +324,7 @@ def _within(node: dict[str, Any], room: Room) -> Room:
     return wide, high
 
 
-def _placed(node: Any, room: Room, near: Room, drawn: bool, faults: list[str]) -> Any:
+def _placed(node: Any, room: Room, near: Room, drawn: bool, faults: list[str], dpi: int) -> Any:
     """`room`: the px a node has, where they are certain, which is what a ring's size takes; `near`: about how many,
     without its neighbours, which is enough for the place an `anchor` means."""
     if not isinstance(node, dict):
@@ -293,8 +332,8 @@ def _placed(node: Any, room: Room, near: Room, drawn: bool, faults: list[str]) -
     if isinstance(at := node.get("at"), list):
         node = {**node, "at": [_percent(v) for v in at]}
     node = sized(node)
-    if node.get("type") == "arc" and isinstance(node.get("width"), str):
-        node = _round(node, room)
+    if node.get("type") == "arc":
+        node = _round(node, room, dpi)
     if node.get("type") == "bar" and "bind" in node:  # nothing is set on a bar: it shows a value, and drew empty
         node = {"value": node["bind"], **{k: v for k, v in node.items() if k != "bind"}}
     if "anchor" in node and "type" in node and not drawn:
@@ -306,7 +345,7 @@ def _placed(node: Any, room: Room, near: Room, drawn: bool, faults: list[str]) -
     if not isinstance(node.get("children"), list):
         return node
     inside, about = drawn or node.get("type") == "shapes", _within(node, near)
-    kids = [_placed(k, own, about, inside, faults) for k, own in _rooms(node, _within(node, room))]
+    kids = [_placed(k, own, about, inside, faults, dpi) for k, own in _rooms(node, _within(node, room), dpi)]
     return {**node, "children": kids}
 
 
@@ -319,8 +358,9 @@ def put_right(
     answer = plain_states(own_names(answer), said)
     answer = {**answer, "root": _strings(answer.get("root"), _icon_named)}
     if isinstance(root := answer.get("root"), dict):
-        size = (room["w"], room["h"]) if room else (None, None)
-        answer = {**answer, "root": _placed({**root, "width": "fill", "height": "fill"}, size, size, False, faults)}
+        size, dpi = ((room["w"], room["h"]), room["dpi"]) if room else ((None, None), 160)
+        root = {**root, "width": "fill", "height": "fill"}
+        answer = {**answer, "root": _placed(root, size, size, False, faults, dpi)}
     return answer, faults
 
 
