@@ -734,7 +734,7 @@ _NAMES = _PLACES | {"entity_id", "entity_ids", "entities", "action", "service", 
 
 
 # A field that says what is reached.
-_NAMING = re.compile(r"entit|members|^(device|area|floor|label)_ids?$|^(topic|addon)$")
+_NAMING = re.compile(r"entit|members|^(device|area|floor|label)_ids?$|^(topic|addon|app)$")
 
 
 def _said(step: Any) -> Any:

@@ -1,0 +1,86 @@
+"""The web addresses a document from elsewhere names for its pictures, and which of them the person chose (HA-287).
+
+A design that came from the store, the studio or pasted text keeps the addresses the person said yes to: every other
+source is left empty, one that cannot be followed to an address included. Icons, inline pictures, cameras and covers
+Home Assistant serves itself are no address.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Collection
+import re
+from typing import Any
+
+from .assistant_document import Sources
+
+_ADDRESS = re.compile(r"^\s*//|https?:", re.IGNORECASE)
+ASK = "pictures"  # the error code that asks the person, its message the addresses, one a line
+
+
+def _provider(document: dict[str, Any]) -> str | None:
+    icons = document.get("icons")
+    provider = icons.get("provider") if isinstance(icons, dict) else None
+    return provider if isinstance(provider, str) else None
+
+
+def addresses(document: dict[str, Any], sidecar: dict[str, Any] | None = None) -> list[str]:  # @req HA-287
+    """Every address the person can be asked about, sorted. `document`: as a panel gets it (written out)."""
+    sources = Sources(document, sidecar or {})
+    found = {p} if (p := _provider(document)) else set()
+    waiting: list[Any] = [document]
+    while waiting:
+        node = waiting.pop()
+        if isinstance(node, dict):
+            if "src" in node:
+                found |= sources.of(node["src"]) or set()
+            waiting += node.values()
+        elif isinstance(node, list):
+            waiting += node
+    return sorted(found)
+
+
+def written_in(spec: Any, choice: bool = True) -> tuple[list[str], Any]:
+    """(the addresses written into a spec's own drawn nodes, the spec without them unless `choice`). A spec that comes
+    from a file is asked about as it is read: what it compiles to is the integration's own."""
+    found: set[str] = set()
+
+    def walk(node: Any, drawn: bool) -> Any:
+        if isinstance(node, str):
+            if drawn and _ADDRESS.search(node):
+                found.add(node)
+                return node if choice else ""
+            return node
+        if isinstance(node, list):
+            return [walk(v, drawn) for v in node]
+        if not isinstance(node, dict):
+            return node
+        raw = node.get("tile") == "lumilang"
+        return {k: walk(v, drawn or (raw and k == "node")) for k, v in node.items()}
+
+    out = walk(spec, False)
+    return sorted(found), out
+
+
+def held(document: dict[str, Any], sidecar: dict[str, Any] | None, allowed: Collection[str]) -> dict[str, Any]:
+    """The document without the sources nobody said yes to; itself when there is none to take out."""
+    sources = Sources(document, sidecar or {})
+    changed = False
+
+    def walk(node: Any) -> Any:
+        nonlocal changed
+        if isinstance(node, list):
+            return [walk(v) for v in node]
+        if not isinstance(node, dict):
+            return node
+        out = {k: walk(v) for k, v in node.items()}
+        if "src" in node:
+            links = sources.of(node["src"])
+            if links is None or not links <= set(allowed):
+                out["src"], changed = "", True
+        return out
+
+    out = walk(document)
+    if (provider := _provider(document)) is not None and provider not in allowed:
+        out["icons"] = {k: v for k, v in out["icons"].items() if k != "provider"}
+        changed = True
+    return out if changed else document

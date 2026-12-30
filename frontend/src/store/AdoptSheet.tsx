@@ -15,6 +15,7 @@ import { liveValue, PortRow } from "./PortRow";
 import { reachable } from "../model/panels";
 import { refusal } from "./RatingInput";
 import { StorePreview, versionOf } from "./StoreCard";
+import { useAskPictures } from "../ui/AskPictures";
 
 /** ms after the last change before HA checks the mapping again. */
 export const CHECK_MS = 250;
@@ -137,6 +138,7 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
   const asked = (p: StorePort) => !update || (fresh ?? []).includes(p.key) || (p.required && !mapping[p.key]) || errors.some((f) => f.port === p.key);
   const shown = (ports?.ports ?? []).filter(asked), kept = (ports?.ports ?? []).filter((p) => !asked(p));
 
+  const { ask, question } = useAskPictures();
   const install = async () => {
     setBusy(true);
     setNote(null);
@@ -147,7 +149,8 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
         const unmapped = r.unmapped.length ? ` ${t("adopt.unmapped_empty", { n: r.unmapped.length })}` : "";
         setNote({ bad: false, text: t("adopt.remapped", { file: r.file }) + unmapped });
       } else if (make) {
-        const r = await api.storeMake!({ item: item.id, version, ...(panel ? { panelId: panel } : {}), name, mapping: clean });
+        const r = await ask((pictures) => api.storeMake!({ item: item.id, version, ...(panel ? { panelId: panel } : {}), name, mapping: clean, pictures }));
+        if (!r) return;
         const where = { panel: target?.name ?? panel };
         const online = r.online ?? (target ? reachable(target) : false);
         // Said over the page the copy opens on: the sheet is gone by then.
@@ -157,7 +160,8 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
         navigate(r.design_id ? `/design/${encodeURIComponent(r.design_id)}` : "/ai");
         return;
       } else {
-        const r = await api.storeInstall!({ item: item.id, version, panelId: panel, name, mapping: clean });
+        const r = await ask((pictures) => api.storeInstall!({ item: item.id, version, panelId: panel, name, mapping: clean, pictures }));
+        if (!r) return;
         const unmapped = r.unmapped?.length ? ` ${t("adopt.unmapped_empty", { n: r.unmapped.length })}` : "";
         const where = { panel: target?.name ?? panel, file: r.file ?? r.name ?? name };
         // Sent is not shown: an offline panel shows it once it is back.
@@ -186,6 +190,7 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
         <button class="btn text" onClick={onClose}>{t("common.close")}</button>
         <button class="btn" disabled={blocked || busy} onClick={install}>{update ? t("adopt.apply_update") : remap ? t("adopt.remap_save") : make ? t("adopt.make") : t("adopt.install")}</button>
       </>}>
+      {question}
       <div class="adopt">
         <div class="adopt-form">
           {!panels.length && !remap && <p class="muted">{t("adopt.no_panel")}</p>}

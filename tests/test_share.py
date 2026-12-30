@@ -588,7 +588,9 @@ async def test_a_scripts_service_in_any_case_opens(hass):
     assert (await async_opened(hass, _file(_tap(step)).encode()))["left_out"] == 0
 
 
-@pytest.mark.parametrize(("service", "key"), [("mqtt.publish", "topic"), ("hassio.addon_stop", "addon")])
+@pytest.mark.parametrize(
+    ("service", "key"), [("mqtt.publish", "topic"), ("hassio.addon_stop", "addon"), ("hassio.app_stop", "app")]
+)
 async def test_the_controls_value_never_names_a_topic_or_an_add_on(hass, service, key):
     """@req HA-76"""
     opened = await async_opened(hass, _file(_tap({"action": service, "data": {key: "{{ value }}"}})).encode())

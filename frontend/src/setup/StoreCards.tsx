@@ -8,6 +8,7 @@ import { useApp } from "../context";
 import { refusal } from "../store/RatingInput";
 import { StoreOffline, StorePreview, versionOf } from "../store/StoreCard";
 import type { Snapshots } from "./Snapshots";
+import { useAskPictures } from "../ui/AskPictures";
 
 /** Previews drawn at most; the rest are listed by name. */
 export const SHOWN = 9;
@@ -69,11 +70,13 @@ function ShowOnPanel({ entry, done }: { entry: StoreEntry; done: () => void }) {
     setOpen(true);
     api.listPanels().then((p) => { setPanels(p); setPanel((cur) => cur || p[0]?.panel_id || ""); }).catch(() => setPanels([]));
   };
+  const { ask, question } = useAskPictures();
   const go = async () => {
     setBusy(true);
     setNote(null);
     try {
-      const r = await api.storeInstall!({ item: entry.id, version: entry.version, panelId: panel, name: stem(entry) });
+      const r = await ask((pictures) => api.storeInstall!({ item: entry.id, version: entry.version, panelId: panel, name: stem(entry), pictures }));
+      if (!r) return;
       const name = panels?.find((p) => p.panel_id === panel)?.name ?? panel;
       setNote(r.shown ? { bad: false, text: t("store.done", { panel: name, file: r.file ?? r.name ?? "" }) } : { bad: true, text: t("store.saved", { file: r.file ?? r.name ?? "", problem: r.problem ?? "" }) });
       setOpen(false);
@@ -84,6 +87,7 @@ function ShowOnPanel({ entry, done }: { entry: StoreEntry; done: () => void }) {
   };
   return (
     <div class="store-install">
+      {question}
       {!open && <button type="button" class="btn" onClick={choose}>{t("store.show")}</button>}
       {open && (
         <div role="group" aria-label={t("store.show")}>

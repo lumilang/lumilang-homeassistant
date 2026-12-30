@@ -34,7 +34,7 @@ from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import display as displays, messages, stamps, styles, theme as looks
+from . import display as displays, messages, picture_sources, stamps, styles, theme as looks
 from .ai import MCP_BOARDS, SETTINGS, _mcp, as_drawn
 from .bindings import (
     BindingSet,
@@ -66,6 +66,7 @@ from .designs import (
     DesignConflict,
     DesignError,
     DesignNotFound,
+    PicturesAsked,
     board_display,
     board_ref,
     pages_of,
@@ -745,13 +746,19 @@ async def ws_duplicate(hass: HomeAssistant, connection: websocket_api.ActiveConn
         vol.Required("name"): str,
         vol.Required("yaml"): str,
         vol.Optional("board"): BOARD,
+        vol.Optional("pictures"): bool,
     }
 )
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_import(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     try:
-        design = await hass.data[DESIGNS].async_import_yaml(msg["name"], msg["yaml"], msg.get("board"))
+        design = await hass.data[DESIGNS].async_import_yaml(
+            msg["name"], msg["yaml"], msg.get("board"), msg.get("pictures")
+        )
+    except PicturesAsked as err:
+        connection.send_error(msg["id"], picture_sources.ASK, str(err))
+        return
     except (DesignError, vol.Invalid) as err:
         _design_error(connection, msg["id"], err)
         return
