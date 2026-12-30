@@ -440,11 +440,11 @@ async def _takes_display(hass) -> None:
     await hass.async_block_till_done()
 
 
-@pytest.mark.parametrize(("timeout", "hold"), [(60, 60), (3600, 1800), (0, 1800)])
-async def test_an_alert_lights_the_screen_for_its_time(hass, mqtt_mock, panel, monkeypatch, timeout, hold):
+@pytest.mark.parametrize(("lasts", "hold"), [(60, 60), (3600, 1800), (0, 1800)])
+async def test_an_alert_lights_the_screen_for_its_time(hass, mqtt_mock, panel, monkeypatch, lasts, hold):
     monkeypatch.setattr(control, "ANSWER_WITHIN", 0.01)  # @req HA-131
     await _takes_display(hass)
-    await _alert(hass, panel, title="Door", timeout=timeout)
+    await _alert(hass, panel, title="Door", timeout=lasts)
     assert _display_lines(mqtt_mock) == [f"DISPLAY ON {hold}"]
 
 
