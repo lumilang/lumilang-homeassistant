@@ -4,6 +4,9 @@
   },
   "keys": {
     "card_description": "The dashboard card's description in Home Assistant's card picker.",
+    "note_picture_held": "A note over the glass with the keys picture_load and picture_leave: the design names a picture at an address in the person's home, which nothing asks before the press. {address} is the whole link, or several with commas.",
+    "picture_load": "The key in note_picture_held: it loads the pictures the note names.",
+    "picture_leave": "The other key in note_picture_held: the pictures stay out and the note goes.",
     "retry": "A button.",
     "use_here": "A button.",
     "push": "A button.",
@@ -184,6 +187,7 @@
     "size_full": "A button that goes full screen."
   },
   "placeholders": {
+    "address": "one or more web links",
     "app": "another app's name",
     "board": "a board's name",
     "error": "an error's text",

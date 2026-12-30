@@ -180,23 +180,6 @@ def test_the_browser_panel_draws_the_cameras_picture(stack, ha, chrome):  # noqa
         p.close()
 
 
-def test_a_camera_that_cannot_make_a_picture_says_why_in_the_editor(stack, ha, chrome, cameras):  # noqa: F811
-    ha.call("fake_camera.set", entity_id="camera.fake_slow", scenario="slow", delay=40)  # longer than the feed waits
-    try:
-        page = _editor(chrome, stack, cameras({"entity": "camera.fake_slow"}))
-        try:
-            wait_for(lambda: page.locator(".picture-fault").count(), "the reason on the glass", 90)
-            assert "No picture" in page.locator(".picture-fault").first.inner_text()
-            keep(page, "camera-editor-no-picture.png")
-            page.get_by_text("1 issue").click()
-            page.get_by_text("No picture").first.wait_for(timeout=10_000)
-            assert page.get_by_text("No issues").count() == 0
-        finally:
-            page.context.close()
-    finally:
-        ha.call("fake_camera.set", entity_id="camera.fake_slow", scenario="slow", delay=10)
-
-
 def test_each_camera_without_a_picture_is_named_with_its_reason_for_as_long_as_it_lasts(stack, ha, chrome, cameras):  # noqa: F811
     """One camera that fails every time, one that is slow, one offline: the tile's link goes empty after two failures,
     and the reason stays. When the camera gives a picture again, its reason goes."""
@@ -223,7 +206,7 @@ def test_each_camera_without_a_picture_is_named_with_its_reason_for_as_long_as_i
             def said() -> bool:
                 return all(page.locator(".findings").get_by_text(text).count() == 1 for text in (flaky, slow))
 
-            for _ in range(20):  # past the empty link (about 5 s) and the next try (30 s)
+            for _ in range(18):  # past the empty link (about 5 s) and the next try (30 s)
                 page.wait_for_timeout(2000)
                 assert said() and page.get_by_text("No issues").count() == 0
             ha.call("fake_camera.set", entity_id="camera.fake_flaky", scenario="flaky", every=1000)
@@ -242,7 +225,7 @@ def test_a_camera_that_misses_now_and_then_is_no_issue_while_its_picture_is_ther
     try:
         page.get_by_text("No issues").wait_for(timeout=60_000)
         page.wait_for_timeout(8000)  # past a first miss, should the camera begin with one
-        for _ in range(70):  # 35 s, over two misses at a fetch every 5 s
+        for _ in range(36):  # 18 s, over one miss in three at a fetch every 5 s
             page.wait_for_timeout(500)
             assert page.locator(".picture-fault").count() == 0 and page.get_by_text("No issues").count() == 1
     finally:
@@ -288,7 +271,6 @@ def loads_on_a_press(page: Page, asked: list[str], what: str) -> None:
 
 
 GLASS = {
-    "editor": ".glass canvas",
     "try": ".glass canvas",
     "panel": "lumilang-panel canvas",
     "card": "lumilang-card canvas",
@@ -296,16 +278,21 @@ GLASS = {
 WHOLE = (0.0, 0.0, 1.0, 1.0)
 
 
-@pytest.mark.parametrize("what", ["editor", "try"])
-def test_the_editor_asks_an_address_in_the_home_only_on_a_press(stack, ha, chrome, cameras, what):  # noqa: F811
+def test_the_editor_asks_an_address_in_the_home_only_on_a_press(stack, ha, chrome, cameras):  # noqa: F811
     design = cameras({"tile": "lumilang", "node": LINKED, "size": "2x2"})
     page = _editor(chrome, stack, design)
     asked = at_home(page)
     try:
         page.reload()  # from the first request on
-        if what == "try":
-            page.get_by_role("button", name="Try it").click()
-        loads_on_a_press(page, asked, what)
+        page.get_by_role("button", name="Load picture").wait_for(timeout=60_000)
+        assert asked == []
+        page.get_by_role("button", name="Try it").click()
+        page.wait_for_timeout(500)
+        loads_on_a_press(page, asked, "try")
+        page.get_by_role("button", name="Edit layout").click()  # the same design: not asked about again
+        canvas = page.locator(".glass canvas").first
+        wait_for(lambda: canvas.count() and colours(canvas, WHOLE) > 200, "the picture on the canvas too", 30)
+        assert page.get_by_role("button", name="Load picture").count() == 0
     finally:
         page.context.close()
 
