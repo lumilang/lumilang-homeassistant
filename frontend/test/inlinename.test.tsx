@@ -16,7 +16,7 @@ it("keeps the typed text through a redraw of its parent, and keeps it on Enter, 
   view.rerender(<InlineName box={{ ...box, top: 1 }} value="Ceiling" placeholder="Ceiling" label="Rename" onDone={done} />);
   expect(input.value).toBe("Ceiling light");
   fireEvent.keyDown(input, { key: "Enter" });
-  expect(done).toHaveBeenCalledWith("Ceiling light");
+  expect(done).toHaveBeenCalledWith("Ceiling light", true);
   fireEvent.keyDown(input, { key: "Escape" });
   expect(done).toHaveBeenCalledTimes(1); // one answer only
 });

@@ -365,7 +365,7 @@ export function Canvas(p: CanvasProps) {
   // A name edited where it stands (HA-213): one field at a time, over the tile or the header's band.
   const [editing, setEditing] = useState<{ tile: number } | { page: true } | null>(null);
   useEffect(() => setEditing(null), [p.page, p.mode, p.blank]);
-  const backToTile = (i: number) => setTimeout(() => (glass.current?.querySelector(`.tile[data-index="${i}"]`) as HTMLElement | null)?.focus(), 0);
+  const backToTile = (i: number) => (glass.current?.querySelector(`.tile[data-index="${i}"]`) as HTMLElement | null)?.focus();
   const generatedOf = (i: number): string => {
     const x = flat[i];
     if (!x) return "";
@@ -490,8 +490,9 @@ export function Canvas(p: CanvasProps) {
           const want = Math.max((b.x + b.w) * s - Math.max(left, b.x * s) - 4, 170), width = Math.min(want, g.wMm * s - 8);
           return <InlineName key={`n${lt.index}`} box={{ left: Math.max(4, Math.min(Math.max(left, b.x * s), g.wMm * s - width - 4)), top: Math.max(top, 0), width, height: h }}
             value={typed ?? there} placeholder={generated} label={t("editor.rename_tile", { name: typed || there })}
-            onDone={(v) => {
-              setEditing(null); backToTile(lt.index);
+            onDone={(v, byKey) => {
+              setEditing(null);
+              if (byKey) backToTile(lt.index); // at once: the next key may already be on its way
               if (v == null || v === (typed ?? there)) return; // thrown away, or left as it was
               // Empty: the generated name is back. Anything the person typed is kept as typed, even where it equals the generated
               // one: the name then stays when the generated one changes.

@@ -62,6 +62,17 @@ def test_a_name_is_changed_on_the_glass_with_mouse_and_keyboard(stack, ha, chrom
         page.get_by_role("button", name="Redo", exact=True).click()
         expect(name).to_have_value(LONG)
         _keep(page, "rename-long.png")
+        # A press in another field ends the name and has the focus: what is typed next goes there.
+        _tile(page, 0).focus()
+        page.keyboard.press("F2")
+        page.locator(FIELD).wait_for()
+        page.keyboard.type("Window seat")
+        name.click()
+        page.wait_for_timeout(300)
+        expect(name).to_have_value("Window seat")
+        expect(name).to_be_focused()
+        page.get_by_role("button", name="Undo", exact=True).click()
+        expect(name).to_have_value(LONG)
         # The page's title, in the header's band.
         page.locator(".band-pen").click()
         _typed(page, "Kitchen table")
