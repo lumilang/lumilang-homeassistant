@@ -7,10 +7,12 @@ from http import HTTPStatus
 import io
 import json
 from time import monotonic
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
+from homeassistant.helpers.network import NoURLAvailableError
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
+from PIL import Image
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
@@ -351,6 +353,55 @@ async def test_the_editors_canvas_gets_a_link_now_and_at_each_rotation_and_none_
     last = next(e["values"]["t0.pic"] for e in again if "t0.pic" in e["values"])
     assert (await client.get(_path(last))).status == HTTPStatus.GONE  # the newest ended with the subscription
     assert camera_feed.async_feed(hass).diagnostics()["links"] == 0  # all ended
+
+
+async def test_the_editor_is_told_why_a_camera_has_no_picture_until_it_has_one(
+    hass, hass_ws_client, hass_client_no_auth
+):
+    """Requirement 4 in the editor: per tile, from the first failure on, also once the link went empty."""
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.config.async_update(internal_url="http://ha.local:8123")
+    hass.states.async_set("camera.door", "idle", {"friendly_name": "Door"})
+    ws, client = await hass_ws_client(hass), await hass_client_no_auth()
+    design = {"pages": [{"tiles": [{"entity": "camera.door", "size": "2x1"}]}]}
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/designs/pictures", "design": design, "board": "dlc35010r"})
+    assert (await ws.receive_json())["success"]
+    link = (await _events(ws, 1))[0]["values"]["t0.pic"]
+    feed = camera_feed.async_feed(hass)
+
+    async def fetch(answer) -> int:
+        for slot in feed.slots.values():
+            slot.fetched = monotonic() - 100  # the failing source's wait is over
+        for raw in feed.raws.values():
+            raw.at = monotonic() - 100
+        with patch.object(camera_feed, "_snapshot", answer):
+            return (await client.get(_path(link))).status
+
+    nothing = AsyncMock(side_effect=camera_feed.Refused("not an image"))
+    assert await fetch(nothing) == HTTPStatus.SERVICE_UNAVAILABLE
+    told = await _events(ws, 2)
+    assert {k: v for e in told for k, v in e["reasons"].items()} == {"t0.pic": "not an image", "t0.big": "not an image"}
+    assert await fetch(nothing) == HTTPStatus.SERVICE_UNAVAILABLE
+    assert (await _events(ws, 1))[0] == {"values": {"t0.pic": ""}}  # no link, and the reason is not taken back
+    picture = io.BytesIO()
+    Image.new("RGB", (64, 48), "red").save(picture, "PNG")
+    assert await fetch(AsyncMock(return_value=picture.getvalue())) == HTTPStatus.OK
+    told = await _events(ws, 2)
+    assert {k: v for e in told for k, v in e["reasons"].items()} == {"t0.pic": None, "t0.big": None}
+
+
+async def test_the_editor_is_told_when_home_assistant_has_no_address_for_a_link(hass, hass_ws_client, camera):
+    assert await async_setup_component(hass, DOMAIN, {})
+    hass.states.async_set("camera.door", "idle", {"friendly_name": "Door"})
+    ws = await hass_ws_client(hass)
+    design = {"pages": [{"tiles": [{"entity": "camera.door"}]}]}
+    with patch.object(camera_feed, "base_url", side_effect=NoURLAvailableError):
+        await ws.send_json_auto_id({"type": f"{DOMAIN}/designs/pictures", "design": design, "board": "dlc35010r"})
+        assert (await ws.receive_json())["success"]
+        told = await _events(ws, 3)
+    assert {k: v for e in told for k, v in e.get("reasons", {}).items()} == dict.fromkeys(
+        ("t0.pic", "t0.big"), "no address"
+    )
 
 
 async def test_the_editors_canvas_links_are_for_an_admin_and_for_a_design_with_a_camera_only(

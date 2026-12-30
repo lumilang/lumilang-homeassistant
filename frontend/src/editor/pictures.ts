@@ -18,12 +18,12 @@ export function pictureFetch(url: string, init?: RequestInit): Promise<Response>
   return fetch(url, init);
 }
 
-/** The fetcher of the hidden renderer that draws previews and the picture an AI is asked to look at (editor/looks.ts):
- * no camera's or player's picture is ever in those, whatever link a document holds (HA-170, HA-257). */
+/** The fetcher of the hidden renderer that draws previews and the picture an AI is asked to look at (editor/looks.ts): its
+ * icons, and no linked picture at all. No camera or player is ever in those (HA-170, HA-257), and a design that is only looked at asks no other address. */
 export function previewFetch(url: string, init?: RequestInit): Promise<Response> {
-  let camera = false;
-  try { camera = CAMERA_LINK.test(new URL(url, location.href).pathname); } catch { /* not a link */ }
-  return camera ? Promise.reject(new TypeError("no camera in a preview")) : pictureFetch(url, init);
+  let picture = false;
+  try { const u = new URL(url, location.href); picture = CAMERA_LINK.test(u.pathname) || u.searchParams.get("fmt") === "raw"; } catch { /* not a link */ }
+  return picture ? Promise.reject(new TypeError("no linked picture in a preview")) : pictureFetch(url, init);
 }
 
 /** What the renderer says of a link image on the glass (panel.js `onPictures`). */
@@ -34,17 +34,22 @@ export function pictureFaults(list: PictureState[]): PictureState[] {
   return list.filter((p) => p.state === "failed");
 }
 
-/** The faults the checks do not explain already: for each of the `offline` cameras of the page (the list calls them
- * unavailable or missing) one picture that could not be reached. A picture that failed for another reason always stays. */
-export function unexplained(faults: PictureState[], offline: number): PictureState[] {
-  return faults.filter((f) => f.reason !== "source unreachable" || offline-- <= 0);
+/** What the glass says beyond what is said by name: Home Assistant names each camera that gives no picture (usePictures.ts)
+ * and the checks each offline one, `named` in all, so as many of the glass's nameless ones are theirs. Try it draws by links
+ * of its own, and there the glass may know first. What went wrong on this side (blocked, too many) always stays. */
+export function unnamed(faults: PictureState[], named: number): PictureState[] {
+  return faults.filter((f) => f.code !== "source" || named-- <= 0);
 }
 
 // The camera feed's own words (camera_feed.py Slot.error), in the person's.
-const REASONS: Record<string, string> = { "source timed out": "timed_out", "source unreachable": "unreachable", "not an image": "not_image", "too large": "too_large", "too many pixels": "too_many", truncated: "truncated" };
+const REASONS: Record<string, string> = { "source timed out": "timed_out", "source unreachable": "unreachable", "not an image": "not_image", "too large": "too_large", "too many pixels": "too_many", truncated: "truncated", "no address": "no_address", "too many links": "too_many_links" };
 const reasonWords = (reason: string, t: T) => (REASONS[reason] ? t(`picture.reason.${REASONS[reason]}` as Key) : reason);
 
 const CODES = ["source", "refused", "ended", "unreachable", "insecure", "format", "address", "many", "panel"];
+
+/** Why Home Assistant gives no picture of a camera, or no link to one, in words. */
+export const missingWords = (reason: string, t: T): string =>
+  pictureWords({ slot: -1, state: "failed", code: reason === "no address" || reason === "too many links" ? "refused" : "source", reason }, t);
 
 /** A failed picture in words: its code's text, with the reason the source gave where the text asks for it. */
 export function pictureWords(f: PictureState, t: T): string {

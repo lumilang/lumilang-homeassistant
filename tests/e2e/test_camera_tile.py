@@ -194,20 +194,33 @@ def test_a_camera_that_cannot_make_a_picture_says_why_in_the_editor(stack, ha, c
         ha.call("fake_camera.set", entity_id="camera.fake_slow", scenario="slow", delay=10)
 
 
-def test_an_offline_camera_does_not_hide_why_another_has_no_picture(stack, ha, chrome, cameras):  # noqa: F811
+def test_each_camera_without_a_picture_is_named_with_its_reason_for_as_long_as_it_lasts(stack, ha, chrome, cameras):  # noqa: F811
+    """One camera that fails every time, one that is slow, one offline: the tile's link goes empty after two failures,
+    and the reason stays. When the camera gives a picture again, its reason goes."""
+    ha.call("fake_camera.set", entity_id="camera.fake_flaky", scenario="flaky", every=1)
     ha.call("fake_camera.set", entity_id="camera.fake_slow", scenario="slow", delay=40)
     try:
-        tiles = [{"entity": "camera.fake_slow", "size": "2x1"}, {"entity": "camera.fake_unavailable", "size": "2x1"}]
-        page = _editor(chrome, stack, cameras(*tiles))
+        names = ("unavailable", "flaky", "slow")
+        page = _editor(chrome, stack, cameras(*({"entity": f"camera.fake_{n}", "size": "2x1"} for n in names)))
+        flaky = "Fake flaky: No picture: the camera could not make one (the camera could not be reached)."
+        slow = "Fake slow: No picture: the camera could not make one (the camera took too long)."
         try:
-            glass = page.locator(".picture-fault").first
-            wait_for(lambda: glass.count() and "took too long" in glass.inner_text(), "the slow camera's reason", 90)
+            note = page.locator(".picture-fault").first
+
+            def said() -> bool:
+                return bool(note.count()) and note.inner_text() == f"{flaky} {slow}"
+
+            wait_for(said, "both cameras named on the glass", 90)
+            page.get_by_text("3 issues").click(timeout=10_000)  # one a camera, none twice
+            page.get_by_text("Fake unavailable is unavailable in Home Assistant right now").first.wait_for()
             keep(page, "camera-two.png")
-            page.get_by_text("2 issues").click(timeout=10_000)  # one for each camera
-            page.get_by_text("is unavailable in Home Assistant right now").first.wait_for(timeout=10_000)
-            wait_for(lambda: page.get_by_text("the camera took too long").count() >= 2, "it in the list too", 10)
-            keep(page, "camera-two-issues.png")
+            for _ in range(20):  # past the empty link (about 5 s) and the next try (30 s)
+                page.wait_for_timeout(2000)
+                assert said() and page.get_by_text("No issues").count() == 0
+            ha.call("fake_camera.set", entity_id="camera.fake_flaky", scenario="flaky", every=1000)
+            wait_for(lambda: note.count() and note.inner_text() == slow, "the reason gone with a picture", 90)
         finally:
             page.context.close()
     finally:
+        ha.call("fake_camera.set", entity_id="camera.fake_flaky", scenario="flaky", every=3)
         ha.call("fake_camera.set", entity_id="camera.fake_slow", scenario="slow", delay=10)

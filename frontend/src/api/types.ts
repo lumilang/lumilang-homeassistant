@@ -809,7 +809,7 @@ export interface Api {
    * colours in the document, the bound values in `values`), with an HA look worn on `glass` when given.
    */
   /** The links of the camera pictures a page of the design draws, now and at each rotation, for the editor's canvas (HA-170); ends with the unsubscribe. */
-  subscribePictures?(input: { design: Design; board: string; page: number }, cb: (values: Record<string, unknown>) => void): Promise<() => void>;
+  subscribePictures?(input: { design: Design; board: string; page: number }, cb: (values: Record<string, unknown>, reasons: Record<string, string | null>) => void): Promise<() => void>;
   compile(design: Design, board?: string, opts?: { page?: number; preview?: boolean; glass?: "light" | "dark"; caps?: string[] }): Promise<Compiled>;
   /** Each panel shows the design (compiled for its own glass) and follows its saves. */
   /** `wait`: until each panel reports; rejects with the panel's reason where it refused, NoReport where it said nothing. */

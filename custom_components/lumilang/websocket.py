@@ -1097,8 +1097,9 @@ async def ws_compile(hass: HomeAssistant, connection: websocket_api.ActiveConnec
 @websocket_api.async_response
 async def ws_pictures(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Events `{values}`: the links of the camera pictures a page of the design draws, now and at each rotation, for
-    the editor's canvas, which draws a document and its values and holds no link of its own (HA-170). They end with
-    the subscription; only the admin who asked has them."""
+    the editor's canvas, which draws a document and its values and holds no link of its own (HA-170); and `{reasons}`:
+    per key, why the camera gives no picture, null once it does. They end with the subscription; only the admin who
+    asked has them."""
     try:
         design, spec = _spec_from(hass, msg)
         ref = _board_of(design, msg.get("board"))
@@ -1117,7 +1118,11 @@ async def ws_pictures(hass: HomeAssistant, connection: websocket_api.ActiveConne
     def send(values: dict[str, Any]) -> None:
         connection.send_message(websocket_api.event_message(msg["id"], {"values": values}))
 
-    bindings = BindingSet(hass, parse_bindings(hass, cameras), send, (display.w, display.h))
+    @callback
+    def why(key: str, reason: str | None) -> None:
+        connection.send_message(websocket_api.event_message(msg["id"], {"values": {}, "reasons": {key: reason}}))
+
+    bindings = BindingSet(hass, parse_bindings(hass, cameras), send, (display.w, display.h), why)
     connection.subscriptions[msg["id"]] = bindings.async_stop
     connection.send_result(msg["id"])
     if cameras:

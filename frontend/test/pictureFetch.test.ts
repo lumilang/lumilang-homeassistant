@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { pictureFaults, pictureFetch, pictureWords, previewFetch, unexplained } from "../src/editor/pictures";
+import { missingWords, pictureFaults, pictureFetch, pictureWords, previewFetch, unnamed } from "../src/editor/pictures";
 import { translator } from "../src/i18n";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -23,10 +23,11 @@ describe("the pictures the renderer's page fetches (HA-170)", () => {
     expect(asked).toHaveLength(2);
   });
 
-  it("never fetches a camera's picture for a preview, nor for the picture an AI looks at", async () => {
+  it("fetches no linked picture for a preview, nor for the picture an AI looks at", async () => {
     const asked: string[] = [];
     vi.stubGlobal("fetch", async (url: string) => (asked.push(url), new Response("x")));
-    await expect(previewFetch("http://panel.local:8123/api/lumilang/camera/abc_-123?w=10&h=5&fmt=raw")).rejects.toThrow("no camera");
+    await expect(previewFetch("http://panel.local:8123/api/lumilang/camera/abc_-123?w=10&h=5&fmt=raw")).rejects.toThrow("no linked picture");
+    await expect(previewFetch("http://192.168.1.5/a.png?w=10&h=5&fmt=raw")).rejects.toThrow("no linked picture");
     expect(asked).toEqual([]);
     await previewFetch("https://icons.example/a/mdi:x.a8");
     expect(asked).toHaveLength(1);
@@ -41,13 +42,17 @@ describe("the pictures the renderer's page fetches (HA-170)", () => {
   });
 });
 
-describe("the faults the checks do not explain", () => {
-  const slow = { slot: 0, state: "failed" as const, code: "source", reason: "source timed out" };
-  const gone = (slot: number) => ({ slot, state: "failed" as const, code: "source", reason: "source unreachable" });
-  it("an offline camera explains one picture that could not be reached, and never another camera's reason", () => {
-    expect(unexplained([slow, gone(1)], 1)).toEqual([slow]);
-    expect(unexplained([slow], 1)).toEqual([slow]);
-    expect(unexplained([gone(0), gone(1)], 1)).toEqual([gone(1)]);
-    expect(unexplained([gone(0)], 0)).toEqual([gone(0)]);
+describe("what the glass says beyond the cameras that are named", () => {
+  const source = (slot: number) => ({ slot, state: "failed" as const, code: "source", reason: "source unreachable" });
+  const blocked = { slot: 2, state: "failed" as const, code: "insecure" };
+  it("leaves out as many as are named, and never what went wrong in the browser", () => {
+    expect(unnamed([source(0), blocked, source(1)], 2)).toEqual([blocked]);
+    expect(unnamed([source(0), source(1)], 1)).toEqual([source(1)]);
+    expect(unnamed([blocked], 3)).toEqual([blocked]);
+  });
+  it("says a camera's own reason and a missing link differently", () => {
+    const t = translator("en");
+    expect(missingWords("source timed out", t)).toBe("No picture: the camera could not make one (the camera took too long).");
+    expect(missingWords("no address", t)).toContain("Home Assistant refused it (it has no address of its own");
   });
 });

@@ -11,7 +11,7 @@ import { isPaper, keepPaperLook, paperLook, wholePixels } from "./paper";
 import { HitTile } from "./HitTile";
 import { cellKey, LEVELS, NO_DRAG, type MarkColours, type MarkSpec } from "./marks";
 import { EdgeStroke, PagePan } from "./gesture";
-import { pictureWords, type PictureState } from "./pictures";
+import type { PictureState } from "./pictures";
 import { PanelPreview, type Boxes, type PageTurn, type PreviewControl } from "./PanelPreview";
 
 /** The colours the marks take from the page (CSS on the glass, resolved to the hex a document holds). */
@@ -127,6 +127,8 @@ export interface CanvasProps {
   edgeLit?: -1 | 0 | 1;
   /** The pictures on the glass that did not load, with their reasons (HA-170); empty when they all show. */
   onPictures?: (failed: PictureState[]) => void;
+  /** Which cameras of the page have no picture and why; "" when all have. */
+  pictureNote?: string;
 }
 
 /**
@@ -351,8 +353,6 @@ export function Canvas(p: CanvasProps) {
   useEffect(() => { if (!ran) return; const id = setTimeout(() => setRan(null), 4000); return () => clearTimeout(id); }, [ran]);
   const wouldRun = (steps: string[]) => setRan(steps.length ? steps : null);
   // A picture that did not load says why on the glass, in both modes (HA-170).
-  const [faults, setFaults] = useState<PictureState[]>([]);
-  const pictured = (failed: PictureState[]) => { setFaults(failed); p.onPictures?.(failed); };
 
   const total = flat.length;
   const radius = Math.min(3, g.rowMm * 0.2);
@@ -365,13 +365,13 @@ export function Canvas(p: CanvasProps) {
       {paper && !p.blank && (
         <label class="papertoggle"><input type="checkbox" checked={look} onChange={(e) => { const on = (e.currentTarget as HTMLInputElement).checked; setLook(on); keepPaperLook(on); }} />{t("editor.paper_look")}</label>
       )}
-      {faults.length > 0 && <div class="would-run picture-fault" style={ran ? { bottom: 56 } : undefined} role="status" aria-live="polite">{faults.map((f) => pictureWords(f, t)).join("; ")}</div>}
+      {p.pictureNote && <div class="would-run picture-fault" style={ran ? { bottom: 56 } : undefined} role="status" aria-live="polite">{p.pictureNote}</div>}
       {p.mode === "try" && ran && <div class="would-run" role="status" aria-live="polite">{t("editor.try.would_run", { steps: ran.join("; ") })}</div>}
       <Glass board={p.board} s={s} px={px ?? undefined} light={p.light || paper} mode={p.mode} glassRef={(el) => (glass.current = el)} onWheel={onWheel}
         caption={p.mode === "edit" && !pageTiles.length && (p.blank || shown) ? t(trailing ? "editor.page_new_hint" : "editor.hint.empty") : undefined}>
         {!p.blank && (p.mode === "try"
-          ? <PanelPreview key="try" session={{ design: p.tryDesign ?? p.design, page: p.tryPage ?? 0 }} board={p.board} onWouldRun={wouldRun} onPage={p.onPage} onPictures={pictured} />
-          : <PanelPreview key="edit" board={p.board} screen={p.drawn?.screen} laid={p.drawn?.laid} marks={marks} onDrawn={onDrawn} control={setControl} onPage={p.onPage} scrolls={scrolls} pan={p.pan} onPictures={pictured} />)}
+          ? <PanelPreview key="try" session={{ design: p.tryDesign ?? p.design, page: p.tryPage ?? 0 }} board={p.board} onWouldRun={wouldRun} onPage={p.onPage} onPictures={p.onPictures} />
+          : <PanelPreview key="edit" board={p.board} screen={p.drawn?.screen} laid={p.drawn?.laid} marks={marks} onDrawn={onDrawn} control={setControl} onPage={p.onPage} scrolls={scrolls} pan={p.pan} onPictures={p.onPictures} />)}
         {paper && look && !p.blank && <><div class="paper" aria-hidden="true" /><div class="ink" aria-hidden="true" /></>}
         {p.mode === "edit" && placed.map(({ lt, b }) => {
           const tile = flat[lt.index];
