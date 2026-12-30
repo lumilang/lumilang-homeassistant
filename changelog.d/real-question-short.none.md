@@ -1,1 +1,0 @@
-- The entry for this is in `ai-may-open.changed.md`, which this pull request rewords; that behaviour is in no release yet.
