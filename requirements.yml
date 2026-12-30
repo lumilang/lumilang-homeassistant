@@ -1273,6 +1273,14 @@ requirements:
     depends_on: [HA-131, HA-35]
     text: requirements/HA-283.md
 
+  - id: HA-287
+    title: "The person chooses which web addresses a design from elsewhere may use for pictures"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-170]
+    text: requirements/HA-287.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next
@@ -1288,11 +1296,3 @@ requirements:
     projects: [ha, plugins]
     depends_on: [PLG-95]
     text: requirements/PLG-99.md
-
-  - id: HA-287
-    title: "The person chooses which web addresses a design from elsewhere may use for pictures"
-    status: done
-    kind: capability
-    projects: [ha]
-    depends_on: [HA-170]
-    text: requirements/HA-287.md
