@@ -469,6 +469,12 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
 
     # --- what the panel says -------------------------------------------------
 
+    @property
+    def status_since(self) -> datetime | None:
+        """When the panel last went online or offline. Kept in memory only, so after a restart of Home Assistant a panel
+        that is not there since has the time it was last heard (kept over the restart), as its page says."""
+        return self.online_since or (self.data.last_seen if self.data.online is not True else None)
+
     def _update(self, **changes: Any) -> None:
         if "online" in changes and changes["online"] != self.data.online:
             self.online_since = dt_util.utcnow()

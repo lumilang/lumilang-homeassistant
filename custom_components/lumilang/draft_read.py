@@ -177,6 +177,11 @@ def _icon_named(text: str) -> str:
     return text if held or named == m[1] else named
 
 
+def icons_named(root: Any) -> Any:
+    """A drawing with each icon chosen after its prefix as the choice of whole names it means."""
+    return _strings(root, _icon_named)
+
+
 def there_are(src: str, known: Callable[[str], bool]) -> str | None:
     """A picture chosen between icons, the names that do not exist as none (''); None where no other is left."""
     names = [m[1] for m in ICON_PICKED.finditer(src) if m[1] is not None]
@@ -356,7 +361,7 @@ def put_right(
     `said`: Home Assistant's word for a state."""
     faults: list[str] = []
     answer = plain_states(own_names(answer), said)
-    answer = {**answer, "root": _strings(answer.get("root"), _icon_named)}
+    answer = {**answer, "root": icons_named(answer.get("root"))}
     if isinstance(root := answer.get("root"), dict):
         size, dpi = ((room["w"], room["h"]), room["dpi"]) if room else ((None, None), 160)
         root = {**root, "width": "fill", "height": "fill"}

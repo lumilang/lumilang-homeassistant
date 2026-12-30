@@ -183,6 +183,15 @@ describe("Change with AI", () => {
     await waitFor(() => expect(onDraft).toHaveBeenCalledWith(page, undefined));
   });
 
+  it("names the keys changed and says the second look failed, when the first one changed something", async () => {
+    const later = "d" + "c".repeat(16);
+    const { onDraft } = ask([{ made: { screen: NEXT, looks: true } }, { step: "looking", look: { draft: NEXT, round: 1, code: "ABCD", of: 2 } }, { improved: { screen: later, why: "better", keys: ["Switch"] } }, { looked: { screen: later, rounds: 2, improved: true, ended: "not_json" } }]);
+    fireEvent.click(await screen.findByLabelText("Let the assistant look at its own picture and correct it"));
+    await wish("bigger");
+    await waitFor(() => expect(onDraft).toHaveBeenCalledTimes(1));
+    expect(onDraft.mock.calls[0][1]).toBe("Keys changed: Switch. The assistant's second look did not lead to a change (it could not be finished or its change could not be used), so the screen is as after its first change.");
+  });
+
   it("says that a drawing which still scrolls does, with the drawing", async () => {
     const { onDraft } = ask([{ made: { screen: NEXT, scrolls: 12 } }]);
     await wish("bigger");

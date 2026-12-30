@@ -960,16 +960,27 @@ describe("the editor", () => {
     await waitFor(() => expect(shown()).toContain(top));
   });
 
-  it("Try it removes the pages with nothing on them, says so with Undo, and Undo brings them back (HA-60)", async () => {
+  it("Try it leaves out the pages with nothing on them, says so, and removes none of the person's (HA-60, HA-240)", async () => {
     const d: Design = { ...kitchen, pages: [{ title: "Kitchen", tiles: [{ entity: "light.kitchen_ceiling", hold: { page: 3 } }] }, { title: "Spare", tiles: [] }, { title: "Hall", tiles: [{ entity: "lock.front_door" }] }] };
     render(<Harness api={mockApi({ designs: [d] })} hass={fakeHass()} start="/design/k1" />);
     await waitFor(() => expect(pageAt()).toBe("Page 1 of 3: Kitchen"));
     fireEvent.click(screen.getByRole("button", { name: "Try it" }));
-    const toast = await screen.findByText("An empty page was removed.");
+    expect(await screen.findByText(/The empty page is left out\./)).toBeTruthy();
+    expect(screen.queryByText("An empty page was removed.")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Edit layout" }));
-    await waitFor(() => expect((document.querySelector("section.center") as HTMLElement).dataset.pages).toBe("2"));
-    fireEvent.click(within(toast.parentElement!).getByRole("button", { name: "Undo" }));
     await waitFor(() => expect((document.querySelector("section.center") as HTMLElement).dataset.pages).toBe("3"));
+    expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();   // nothing was changed
+  });
+
+  it("keeps the places of the glass and the keys under it: the save bar's room, and one strip for the add keys, Try it's note and the AI's answer (HA-240)", async () => {
+    render(<Harness api={nativeApi({ designs: [kitchen] })} hass={fakeHass()} start="/design/k1" />);
+    await drawn(2);
+    expect(document.querySelector("section.center.clean")).toBeTruthy();   // the save bar's room is kept in the stage while it is away
+    expect(document.querySelector(".addslot")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add page" }));
+    await waitFor(() => expect(document.querySelector(".savebar")).toBeTruthy());
+    expect(document.querySelector("section.center.clean")).toBeNull();
+    expect(document.querySelectorAll(".savebar").length).toBe(1);
   });
 
   it("names, retitles and deletes the page shown in the inspector, not on a tab (HA-60)", async () => {
@@ -1151,7 +1162,7 @@ describe("the editor", () => {
     render(<Harness api={api} hass={fakeHass()} start="/design/k1" />);
     await drawn(2);
     fireEvent.click(screen.getByRole("button", { name: /Try it/ }));
-    expect(await screen.findByText(/^Try it: everything on the panel works, but actions on your devices are only shown/)).toBeTruthy();
+    expect(await screen.findByText(/^Try it: actions on your devices are only shown, never run\./)).toBeTruthy();
     await waitFor(() => expect(tryIt).toHaveBeenCalledWith(expect.objectContaining({ board: "dlc35010r", page: 0 }), expect.anything()));
     // No hit targets and no HTML widgets in a session: the canvas is the panel's.
     await waitFor(() => expect(tiles()).toHaveLength(0));
