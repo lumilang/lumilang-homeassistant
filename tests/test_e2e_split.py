@@ -19,6 +19,6 @@ def test_every_e2e_test_file_runs_in_exactly_one_part():
 
 def test_the_workflow_runs_each_part_and_keeps_the_required_check_names():
     workflow = (ROOT / ".github" / "workflows" / "e2e.yml").read_text()
-    assert 'tests/e2e/split.json' in workflow and "${{ matrix.part }}" in workflow
+    assert "tests/e2e/split.json" in workflow and "${{ matrix.part }}" in workflow
     for required in ("e2e (HA 2026.2.0)", "e2e (HA 2026.9.4)", "e2e (current)"):
         assert f"name: {required}\n" in workflow, f"no job reports {required}"
