@@ -374,3 +374,13 @@ def test_no_guide_and_no_docstring_keeps_a_touch_size_other_than_the_one_floor()
         text = (HERE / name).read_text()
         assert "7 mm" not in text and "7, 9, 10" not in text, name
     assert "6.5, 9, 10" in (draft.glass_room.__doc__ or "")
+
+
+async def test_children_that_are_no_list_and_a_root_of_unknown_type_are_refused(home):  # noqa: F811
+    for root in (
+        {"type": "col", "children": {"type": "label"}},
+        {"type": "nonsense", "children": []},
+        {"children": []},
+    ):
+        with pytest.raises(draft.Faults, match="root"):
+            draft.build(home, {**answer(), "root": root}, allowed(home), glass=DLC)

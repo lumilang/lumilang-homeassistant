@@ -13,10 +13,11 @@ describe("the draft's note", () => {
       const report = Array.from({ length: 20 }, (_, i) => `${words["change.second_failed"]} ${i + 1}`).join("\n");
       const onKeep = vi.fn(), onUndo = vi.fn();
       const { container } = render(<div style={{ width: "360px" }}><DraftNote said={`${words["change.drafted"]} ${report}`} keep={words["change.keep"]} undo={words["editor.undo"]} onKeep={onKeep} onUndo={onUndo} /></div>);
-      const box = container.querySelector(".alert") as HTMLElement;
-      expect(box.style.maxHeight).toBe(`calc(${REPORT_LINES} * 1.4em + 16px)`);  // the box never grows with the report
-      expect(box.style.overflowY).toBe("auto");  // the report scrolls inside it
-      expect(box.textContent).toContain("20");  // all of it is there to scroll to
+      const box = container.querySelector(".alert") as HTMLElement, text = box.querySelector("span") as HTMLElement;
+      expect(text.style.maxHeight).toBe(`calc(${REPORT_LINES} * 1.4em)`);  // the report never grows past three lines
+      expect(text.style.overflowY).toBe("auto");  // and scrolls in its own place
+      expect(box.style.overflowY).toBe("");  // the box and its keys do not scroll away with it
+      expect(text.textContent).toContain("20");  // all of it is there to scroll to
       fireEvent.click(screen.getByRole("button", { name: words["change.keep"] }));
       fireEvent.click(screen.getByRole("button", { name: words["editor.undo"] }));
       expect(onKeep).toHaveBeenCalledTimes(1);

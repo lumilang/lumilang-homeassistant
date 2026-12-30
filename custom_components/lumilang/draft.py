@@ -459,24 +459,25 @@ def whole(answer: dict[str, Any]) -> dict[str, Any]:
     ][:1]
     if not isinstance(answer.get("size", ""), str):
         faults.append("size: small, medium or large")
-    if isinstance(answer.get("root"), dict):
+    if "root" in answer:
         faults += _unknown_nodes(answer["root"], "root")[:1]
     if faults:
         raise Faults(faults[:12])
     return answer
 
 
-def _unknown_nodes(node: dict[str, Any], path: str) -> list[str]:
-    """Where a node's children hold something that is no object of a known `type`: the renderer refuses such a
-    document, so the check does, for a first drawing and for a patch alike.  @req HA-257"""
+def _unknown_nodes(node: Any, path: str) -> list[str]:
+    """Where the tree holds something that is no object of a known `type`, or `children` that is no list: the renderer
+    refuses such a document, so the check does, for a first drawing and for a patch alike.  @req HA-257"""
+    if not isinstance(node, dict) or node.get("type") not in (*NODE_TYPES, "device"):
+        return [f"{path}: a node is an object whose `type` is one of {', '.join(sorted(NODE_TYPES))}, device"]
     kids = node.get("children")
-    if node.get("type") == "shapes" or not isinstance(kids, list):  # a shape's children are the renderer's to judge
+    if node.get("type") == "shapes" or kids is None:  # a shape's children are the renderer's to judge
         return []
+    if not isinstance(kids, list):
+        return [f"{path}/children: a list of nodes"]
     for n, kid in enumerate(kids):
-        where = f"{path}/children/{n}"
-        if not isinstance(kid, dict) or kid.get("type") not in (*NODE_TYPES, "device"):
-            return [f"{where}: a node is an object whose `type` is one of {', '.join(sorted(NODE_TYPES))}, device"]
-        if found := _unknown_nodes(kid, where):
+        if found := _unknown_nodes(kid, f"{path}/children/{n}"):
             return found
     return []
 
