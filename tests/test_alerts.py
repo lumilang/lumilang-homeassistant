@@ -24,7 +24,7 @@ from pytest_homeassistant_custom_component.common import (
     async_mock_service,
 )
 
-from custom_components.lumilang import alerts, camera_feed, control, display as displays
+from custom_components.lumilang import alerts, camera_feed, control, display as displays, wake
 from custom_components.lumilang.alerts import EVENT_ENDED, FLASH, FLASH_CLASS, LAYER, PICTURE, layer
 from custom_components.lumilang.const import (
     CONF_ANNOUNCE,
@@ -463,6 +463,40 @@ async def test_an_alert_that_runs_out_leaves_the_screen_be(hass, mqtt_mock, pane
     await _alert(hass, panel, title="Door")
     await _later(hass, 61)
     assert _display_lines(mqtt_mock) == ["DISPLAY ON 60"]
+
+
+async def test_presence_does_not_cut_an_alerts_hold_short(hass, mqtt_mock, panel, monkeypatch):  # @req HA-131
+    monkeypatch.setattr(control, "ANSWER_WITHIN", 0.01)
+    monkeypatch.setattr(alerts, "_now", lambda: 1000.0)
+    await _takes_display(hass)
+    await _alert(hass, panel, title="Door", timeout=600)
+    wake.async_light(hass, panel, 90)  # what a presence sensor's renewal sends
+    await hass.async_block_till_done()
+    assert _display_lines(mqtt_mock) == ["DISPLAY ON 600", "DISPLAY ON 600"]
+
+
+async def test_an_alert_answered_while_going_up_holds_nothing(hass, mqtt_mock, panel, monkeypatch):  # @req HA-131
+    monkeypatch.setattr(control, "ANSWER_WITHIN", 0.01)
+    await _takes_display(hass)
+    keep = panel.async_keep_alert
+
+    async def answered_first(kept):
+        monkeypatch.setattr(panel, "async_keep_alert", keep)
+        await panel.overlay.async_end("ok")
+        await keep(kept)
+
+    monkeypatch.setattr(panel, "async_keep_alert", answered_first)
+    await _alert(hass, panel, title="Door", timeout=0)
+    assert _display_lines(mqtt_mock) == ["DISPLAY ON 0"]
+
+
+async def test_a_dropped_alert_lets_the_screen_go(hass, mqtt_mock, panel, monkeypatch):  # @req HA-131
+    monkeypatch.setattr(control, "ANSWER_WITHIN", 0.01)
+    await _takes_display(hass)
+    await _alert(hass, panel, title="Door", timeout=0)
+    panel.overlay.dropped()
+    await hass.async_block_till_done()
+    assert _display_lines(mqtt_mock) == ["DISPLAY ON 1800", "DISPLAY ON 0"]
 
 
 async def test_firmware_without_display_gets_the_alert_only(hass, mqtt_mock, panel):  # @req HA-131
