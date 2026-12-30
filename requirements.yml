@@ -1113,6 +1113,14 @@ requirements:
     depends_on: [HA-171, HA-172, HA-117]
     text: requirements/HA-174.md
 
+  - id: HA-176
+    title: "A person hands a design to their own AI with a prompt to paste, sees what Home Assistant can tell of it, and sees its versions arrive"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-80, HA-105, HA-148]
+    text: requirements/HA-176.md
+
   - id: HA-185
     title: "The AI assistant is present in the design editor: its own line, \"Add with AI\", and its answer as a draft"
     status: done

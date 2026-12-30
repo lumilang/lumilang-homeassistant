@@ -705,6 +705,44 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .cai-clients p { margin: 0; line-height: 1.5; }
 .cai-prompt { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--df-radius); background: var(--df-hover); border-left: 3px solid var(--primary-color); }
 .cai-prompt q { flex: 1 1 260px; font-style: italic; line-height: 1.45; }
+.handoff { padding: 12px 14px; display: grid; gap: 8px; margin: 10px 0; }
+.handoff p { margin: 0; line-height: 1.45; }
+.handoff-head { display: flex; align-items: center; gap: 8px; }
+.handoff-head h3 { margin: 0; font-size: 16px; font-weight: 500; }
+.handoff-prompt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: var(--df-radius); background: var(--df-hover); border-left: 3px solid var(--primary-color); }
+.handoff-prompt q { flex: 1 1 240px; line-height: 1.45; }
+.handoff-state { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.handoff-state .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--disabled-text-color); flex: none; }
+.handoff-state.editing .dot, .handoff-state.version .dot, .handoff-state.home .dot { background: var(--success-color); }
+.handoff-state.quiet .dot { background: var(--warning-color); }
+.handoff-version { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.handoff-pic { flex: 0 0 140px; }
+.handoff-pic .assist-pic { width: 100%; max-width: 140px; border-radius: 6px; }
+.handoff-version > .grow { flex: 1 1 200px; }
+@media (max-width: 600px) { .handoff-pic { flex: 1 1 100%; } .handoff-pic .assist-pic { width: min(100%, 240px); max-width: none; } }
+.handoff .acts { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.handoff-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.handoff-steps > li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: start; }
+.handoff-steps .n { width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; background: var(--df-hover); color: var(--secondary-text-color); }
+.handoff-steps .n .i { width: 16px; height: 16px; fill: currentColor; }
+.handoff-steps .next .n { background: var(--primary-color); color: var(--text-primary-color); }
+.handoff-steps .done .n { background: var(--success-color); color: var(--text-primary-color); }
+.handoff-steps .done > div > p:first-child { color: var(--secondary-text-color); }
+.handoff-steps p { margin: 0 0 4px; }
+.handoff-steps .handoff-prompt { margin: 4px 0; }
+/* The step's own line says what the address is: the field keeps only the address and its key, one row (a phone has no room for more). */
+.handoff-steps .link-address, .handoff .handoff-steps .link-address { grid-template-columns: minmax(0, 1fr) auto; }
+.handoff-steps .link-address > label, .handoff-steps .link-address > p:not([role="status"]) { display: none; }
+.handoff-guide { font-size: 13px; margin: -2px 0 2px; }
+.handoff-addr { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; border-radius: var(--df-radius); background: var(--df-hover); }
+.handoff-addr code { flex: 1; min-width: 0; font: 500 13px ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; }
+.handoff-guide a { color: var(--primary-color); display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
+.handoff-guide a .i { width: 14px; height: 14px; fill: currentColor; }
+.handoff-consent { font-size: 12px; }
+.handoff ul.plain { margin: 4px 0; padding: 0; }
+.handoff ul.plain li { margin: 6px 0; }
+.handoff-details > summary { cursor: pointer; color: var(--primary-color); font-size: 13px; }
+.handoff-pick { display: grid; gap: 8px; }
 .cai-emu { display: grid; justify-items: center; gap: 10px; position: sticky; top: 16px; min-width: 0; }
 .cai-split .cai-emu { justify-items: stretch; position: static; }
 .cai-glass { justify-self: center; }

@@ -16,6 +16,7 @@ checked here.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 import hashlib
@@ -123,6 +124,7 @@ class Grant:
     )
     timers: list[CALLBACK_TYPE] = field(default_factory=list, repr=False)
     editing: tuple[dict[str, Any], set[str]] | None = field(default=None, repr=False)  # the screen read, its doc ids
+    editing_op: int | None = field(default=None, repr=False)  # `ops` when it was read: that call named it
 
     def expires_at(self) -> float | None:
         """When it stops working: its own end once an assistant has connected, the unused end before that. None while
@@ -145,6 +147,10 @@ class Grant:
             "missed": len(self.missed),
             "pad_gone": self.pad_gone,
             "origin": self.origin,
+            # the screen its last `screens.read` named: the one it is editing. Never what is in the document.
+            "editing": self.editing[0] if self.editing else None,
+            "editing_op": self.editing_op if self.editing else None,
+            "all": bool(self.consent.get("all")),  # False: a picked list, which `screens.read` refuses (connect again)
         }
 
 
@@ -182,6 +188,7 @@ class Assistants:
         self.unknown: list[dict[str, Any]] = []  # {id, kind, name}: what the hub lists and Home Assistant never made
         self.unknown_count = 0
         self._creating = asyncio.Lock()
+        self._listeners: list[Callable[[], None]] = []  # `link/subscribe`: told after every change a page shows
         self._opening: str | None = None  # the grant being made: neither unknown nor to be ended meanwhile
         self._again: CALLBACK_TYPE | None = None
         self.relay = Relay(
@@ -249,6 +256,19 @@ class Assistants:
 
     def _save(self) -> None:
         self._store.async_delay_save(self._kept, 0)
+        self.notify()
+
+    @callback
+    def listen(self, listener: Callable[[], None]) -> CALLBACK_TYPE:
+        """Call `listener` after every change of what `status` answers (a call by an assistant, a connection made, taken
+        or ended): the pages learn of it by push, not by asking again (HA-176)."""
+        self._listeners.append(listener)
+        return lambda: self._listeners.remove(listener)
+
+    @callback
+    def notify(self) -> None:
+        for listener in list(self._listeners):
+            listener()
 
     def _touch(self, grant: Grant) -> None:
         """Note it was just used. Written at most once a minute: an assistant asks many times in a row, and the list
@@ -257,6 +277,8 @@ class Assistants:
         grant.last_used = now
         if before is None or now - before >= 60:
             self._save()
+        else:
+            self.notify()
 
     def _arm(self, grant: Grant) -> None:
         """The timers that end it. An account's grant ends only while it waits, and the hub is asked first: an
@@ -342,6 +364,7 @@ class Assistants:
 
     @callback
     def _changed(self) -> None:
+        self.notify()  # the socket's state is part of the status
         if self.relay.state == "online":
             self.hass.async_create_background_task(self._resync(), "lumilang assistant resync")
 
@@ -828,6 +851,8 @@ class Assistants:
         answer, ref = await screen_read.read(self.hass, name)
         if ref is not None:
             link.editing = (ref, {d["id"] for d in answer["documents"] if isinstance(d.get("id"), str)})
+            link.editing_op = link.ops
+            self.notify()  # `_touch` told the pages of the call; which screen it named is news too
         return answer
 
     def _edited(self, link: Grant, document: Any, named: Any) -> dict[str, Any] | None:
@@ -991,6 +1016,24 @@ def ws_status(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
     connection.send_result(msg["id"], hass.data[ASSISTANTS].status())
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/link/subscribe"})
+@websocket_api.require_admin
+@callback
+def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """`link/status`'s answer, now and after every change of it: a call by an assistant (which screen it read, when),
+    a connection made, taken or ended. The editor and the page of Connect your own AI show what the assistant does
+    without asking again.  @req HA-176"""
+    links = hass.data[ASSISTANTS]
+
+    @callback
+    def send() -> None:
+        connection.send_message(websocket_api.event_message(msg["id"], links.status()))
+
+    connection.subscriptions[msg["id"]] = links.listen(send)
+    connection.send_result(msg["id"])
+    send()
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/link/preview", **_ASK})
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -1087,5 +1130,5 @@ async def async_setup(hass: HomeAssistant) -> None:
     links.studio = await studio.async_setup(hass, links)
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, links.async_stop)
     assist.async_setup(hass)
-    for command in (ws_status, ws_preview, ws_create, ws_catch_up, ws_revoke, ws_move, ws_reset_identity):
+    for command in (ws_status, ws_subscribe, ws_preview, ws_create, ws_catch_up, ws_revoke, ws_move, ws_reset_identity):
         websocket_api.async_register_command(hass, command)
