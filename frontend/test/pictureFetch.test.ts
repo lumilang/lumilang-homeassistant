@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { homeIcons, pictureGate, PRUNE_MS, withoutIconAddress } from "../../custom_components/lumilang/frontend/picture_links.js";
+import { iconsHeld, pictureGate, PRUNE_MS, withoutIconAddress } from "../../custom_components/lumilang/frontend/picture_links.js";
 import { lookFetch, missingWords, pictureFaults, pictureWords, previewFetch, unnamed } from "../src/editor/pictures";
 import { translator } from "../src/i18n";
 
@@ -154,9 +154,9 @@ describe("the pictures the renderer's page fetches (HA-170)", () => {
     expect(withoutIconAddress(null)).toBe(null);
   });
 
-  it("knows a document whose icons stand in the home", () => {
-    expect(["http://192.168.1.5/i/", "http://plug.local/i/", "https://icons.example/i/", undefined, 3].map((provider) => homeIcons({ icons: { provider } }))).toEqual([true, true, false, false, false]);
-    expect([homeIcons(null), homeIcons({})]).toEqual([false, false]);
+  it("knows a document whose icons are left out", () => {
+    expect(["http://192.168.1.5/i/", "http://plug.local/i/", "https://icons.example/i?a=/", "https://icons.example/#/", "https://icons.example/i/", undefined, 3].map((provider) => iconsHeld({ icons: { provider } }))).toEqual([true, true, true, true, false, false, false]);
+    expect([iconsHeld(null), iconsHeld({})]).toEqual([false, false]);
   });
 
   it("says why a picture is missing in the person's words, the feed's reason too, and counts only the failed", () => {

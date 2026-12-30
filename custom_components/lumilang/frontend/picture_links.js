@@ -19,9 +19,9 @@ const isIcon = (url) => url.endsWith(".a8");
 /** Whether icons are asked from there: out on the internet, and an address as the format means it, a folder: no query and no "#". */
 const iconsFrom = (u) => /^https?:$/.test(u.protocol) && !u.search && !u.href.includes("#") && !u.href.includes("?") && reach(u) === "ask";
 
-/** Whether the document's icons come from an address in the home, which the browser does not ask. */
-export function homeIcons(doc) {
-    try { return reach(new URL(doc.icons.provider)) !== "ask"; } catch { return false; }
+/** Whether the document's icons come from an address this page does not ask: one in the home, or more than a folder. */
+export function iconsHeld(doc) {
+    try { return !iconsFrom(new URL(doc.icons.provider)); } catch { return false; }
 }
 
 /** The document as it is drawn where it is only looked at: no address is asked for its icons, and those built in stand for them. */
@@ -125,11 +125,11 @@ export function heldNote(links, say, gate) {
     return box;
 }
 
-/** Said once where a document's icons stand at an address in the home, with a key to close it. */
-export function iconNote(say, close) {
+/** Said once where a document's icons are left out, with a key to close it. `live`: a panel shows the same, with its icons. */
+export function iconNote(say, live, close) {
     const key = Object.assign(document.createElement("button"), { type: "button", className: "btn text", textContent: say("note_icons_ok") });
     key.addEventListener("click", close);
-    const box = Object.assign(document.createElement("div"), { className: "held", textContent: say("note_icons_home") });
+    const box = Object.assign(document.createElement("div"), { className: "held", textContent: say(live ? "note_icons_live" : "note_icons_held") });
     box.append(" ", key);
     return box;
 }

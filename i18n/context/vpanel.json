@@ -4,8 +4,9 @@
   },
   "keys": {
     "card_description": "The dashboard card's description in Home Assistant's card picker.",
-    "note_icons_home": "A note over the glass, once: the design takes its icons from an address in the person's home, which the browser does not ask; other icons stand for them.",
-    "note_icons_ok": "The key that closes note_icons_home.",
+    "note_icons_held": "A note over the glass of a browser that is a panel itself, once: the design names an address for its icons which the browser does not ask (one in the person's home, say); other icons stand for them.",
+    "note_icons_live": "The same note where a real panel's screen is watched in the browser; the panel asks that address itself.",
+    "note_icons_ok": "The key that closes note_icons_held and note_icons_live.",
     "note_picture_held": "A note over the glass with the keys picture_load and picture_leave: the design names a picture at an address in the person's home, which nothing asks before the press. {address} is the whole link, or several with commas.",
     "picture_load": "The key in note_picture_held: it loads the pictures the note names.",
     "picture_leave": "The other key in note_picture_held: the pictures stay out and the note goes.",

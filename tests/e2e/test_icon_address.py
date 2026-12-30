@@ -14,7 +14,7 @@ from .test_virtual_panel import ChromePanel, chrome  # noqa: F401 - chrome is a 
 
 HOME = "http://10.9.8.7/icons/"  # made up
 OUTSIDE = "https://icons.example/set/"
-NOTE = "Icons from your home network are not shown in a browser; your panel shows them."
+NOTE = "This design's own icons are not shown here: the browser does not ask the address they come from."
 
 
 def screen(name: str, provider: str) -> dict[str, Any]:
