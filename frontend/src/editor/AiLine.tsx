@@ -51,7 +51,7 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
   ) : drafted ? (
     <div class={`alert draft${opens ? " opens" : ""}`} role="status">
       <Icon name="creation" />
-      <span class="grow">{[t("ailine.draft"), opens].filter(Boolean).join(" ")}</span>
+      <span class="grow">{[opens, t("ailine.draft")].filter(Boolean).join(" ")}</span>
       <button type="button" class="btn out" onClick={onUndo}>{t("ailine.undo")}</button>
       <button type="button" class="btn" onClick={onKeep}>{t("ailine.keep")}</button>
     </div>

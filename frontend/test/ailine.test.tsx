@@ -143,7 +143,7 @@ describe("the AI line", () => {
     await screen.findByRole("search", { name: "Ask the AI" });
     fireEvent.input(line(), { target: { value: "the door" } });
     fireEvent.click(await screen.findByRole("button", { name: "Send" }));
-    await screen.findByText("The AI's draft, not saved yet. Can open or unlock: Front door.");
+    await screen.findByText("Can open or unlock: Front door. The AI's draft, not saved yet.");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(async () => expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling"], ["lock.front_door"]]));
     const saved = await api.getDesign("k1");

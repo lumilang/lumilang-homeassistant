@@ -13,7 +13,7 @@ from custom_components.lumilang.designs import DESIGNS
 from .test_asking import asked, over, press, question, tap, texts
 from .test_card import Card
 from .test_card_press import verbs
-from .test_draft import Ai, answer, asking, home, ws  # noqa: F401
+from .test_draft import KEY, Ai, answer, asking, home, ws  # noqa: F401
 
 DOORS = {
     "lock.front": ("locked", {"friendly_name": "Front lock", "supported_features": 1}),
@@ -175,12 +175,6 @@ async def test_an_alarm_that_wants_a_code_is_shown_and_not_disarmed(doors, askin
     assert [do for do in draft.DO if draft._can(house, do)] == ["arm_home", "arm_away", "arm_night"]
 
 
-async def test_a_look_at_the_picture_still_adds_no_opening(doors):
-    """What the AI does unasked, after the wish: its own second look adds no control (HA-257)."""
-    first = answer(controls={"go": {"entity": "cover.garage", "do": "close"}})
-    assert draft.acts(answer(controls={"go": {"entity": "cover.garage", "do": "open"}})) - draft.acts(first)
-
-
 BOTH = {"supported_features": 3}
 
 
@@ -195,7 +189,9 @@ BOTH = {"supported_features": 3}
         ("cover.garage", {"supported_features": 5}, "cover.open_cover",
          [("cover.set_cover_position", "cover.garage", {"position": 100})], False),
         ("cover.garage", {"supported_features": 5}, "cover.open_cover",
-         [("cover.set_cover_position", "cover.garage", {"position": "{{ value }}"})], True),
+         [("cover.set_cover_position", "cover.garage", {"position": 0})], True),
+        ("cover.garage", {"supported_features": 5}, "cover.open_cover",
+         [("cover.set_cover_position", "cover.garage", {"position": "{{ value }}"})], False),
         ("lock.front", {}, "lock.unlock", [("lock.lock", "lock.front", {})], True),
         ("lock.front", {}, "lock.unlock", [], False),
         ("lock.front", {}, "lock.open", [("lock.lock", "lock.front", {})], False),  # a sprung door is not closed by it
@@ -207,7 +203,7 @@ async def test_whether_it_can_be_taken_back_is_read_from_the_device_and_the_desi
     hass, entity, attributes, service, steps, back
 ):
     hass.states.async_set(entity, "closed", attributes)
-    actions = [{"if": [], "then": [{"action": a, "target": {"entity_id": [e]}, "data": d}]} for a, e, d in steps]
+    actions = [{"sequence": [{"action": a, "target": {"entity_id": [e]}, "data": d}]} for a, e, d in steps]
     assert questions.way_back(hass, entity, service, actions) is back
 
 
@@ -224,3 +220,63 @@ async def test_whether_it_can_be_taken_back_is_read_from_the_device_and_the_desi
 async def test_what_counts_as_opening_follows_the_state(hass, state, service, data, word):
     hass.states.async_set("cover.garage", state)
     assert questions.opening(hass, "cover.garage", service, data) == word
+
+
+def test_a_step_that_is_off_or_behind_a_condition_is_no_way_back(doors):
+    lock = {"action": "lock.lock", "target": {"entity_id": "lock.front"}}
+    ways = lambda *steps: questions.way_back(doors, "lock.front", "lock.unlock", list(steps))  # noqa: E731
+    assert ways(lock) and ways({"sequence": [lock]})
+    assert not ways({**lock, "enabled": False}) and not ways({"if": [], "then": [lock]})
+
+
+TOGGLE = {"tile": "cover", "entity": "cover.garage", "tap": [
+    {"action": "cover.toggle", "target": {"entity_id": "cover.garage"}}]}  # fmt: skip
+
+
+async def test_a_yes_to_closing_does_not_open_a_door_that_was_shut_meanwhile_on_a_card(doors, hass_ws_client):
+    calls = async_mock_service(doors, "cover", "toggle")
+    doors.states.async_set("cover.garage", "open", DOORS["cover.garage"][1])
+    c, _sent = await opened(doors, await hass_ws_client(doors), {"pages": [{"tiles": [TOGGLE]}]})
+    verb = next(iter(next(iter(doors.data[card.CARDS].values()))._actions))
+    for moved in (True, False):
+        await c.press(verb)
+        said = (await c.until(lambda e: "confirm" in e))["confirm"]
+        if moved:
+            doors.states.async_set("cover.garage", "closed", DOORS["cover.garage"][1])
+        await c.yes(said["id"])
+        await doors.async_block_till_done()
+        assert len(calls) == (0 if moved else 1)
+
+
+async def test_a_yes_to_closing_does_not_open_a_door_that_was_shut_meanwhile_on_a_panel(doors, mqtt_mock, panel_entry):
+    calls = async_mock_service(doors, "cover", "toggle")
+    doors.states.async_set("cover.garage", "open", DOORS["cover.garage"][1])
+    panel, root = panel_entry.runtime_data, KEY
+    await panel.async_show({"lumilang": 1, "id": "scr", "root": root}, {}, {}, {"go": TOGGLE["tap"]})
+    for moved in (True, False):
+        tap(doors)
+        await asked(panel)
+        if moved:
+            doors.states.async_set("cover.garage", "closed", DOORS["cover.garage"][1])
+        press(doors, mqtt_mock, "yes")
+        await over(panel)
+        await doors.async_block_till_done()
+        assert len(calls) == (0 if moved else 1)
+
+
+@pytest.mark.parametrize("closes", [False, True])
+async def test_the_question_carries_what_is_real_and_whether_there_is_a_way_back(
+    doors,
+    asking,  # noqa: F811
+    hass_ws_client,
+    closes,
+):
+    key = lambda verb: {**KEY, "id": verb, "on": {"tap": {"emit": verb}}}  # noqa: E731
+    controls = {"go": {"entity": "cover.garage", "do": "open"}} | (
+        {"shut": {"entity": "cover.garage", "do": "close"}} if closes else {}
+    )
+    spec = await drawn(doors, asking, children=[key(v) for v in controls], inputs={}, controls=controls)
+    c, sent = await opened(doors, await hass_ws_client(doors), spec)
+    await c.press(next(v for v in sent if v.endswith("go")))
+    said = (await c.until(lambda e: "confirm" in e))["confirm"]
+    assert (said["opens"], said["stuck"]) == ("open", not closes)

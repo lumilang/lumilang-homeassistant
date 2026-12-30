@@ -217,12 +217,12 @@ class DocumentTry(_Document, TrySession):
         }
 
     def _steps(self) -> list[dict[str, Any]]:
-        """Every action a tap on this screen can run here; a slider's as at its low end."""
+        """Every action a tap on this screen can run here; not a slider's, which may never reach its end."""
         out = []
         for verb, e in self._emits.items():
-            if verb not in self.held:
+            if verb not in self.held and not e.valued:
                 with contextlib.suppress(controls.NoControl):
-                    out.append(controls.step(self.hass, e.name, 0 if e.valued else None))
+                    out.append(controls.step(self.hass, e.name, None))
         return out
 
     async def async_confirm(self, token: str) -> bool:

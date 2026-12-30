@@ -163,7 +163,8 @@ class CardAsks(asking.Asks):  # @req HA-103
         own = asking.aimed(self._real, service, target, {k: v for k, v in data.items() if k in AIMS})
         if not any(asking.serves(self._real, domain, e) for e in own):  # it names no device of its own to be judged by
             self._administrators(service)
-        before = asking.called(self._real, service, target, data)
+        asked = asking.reach(self._real, service, target, data)
+        before = asked[0]
         moved = set().union(*before.values())
         if name in HALTS and moved and moved <= self._said_yes.get(tap, set()):
             return  # the end of the movement this very press was allowed: it stops, whether or not the page is there
@@ -176,7 +177,7 @@ class CardAsks(asking.Asks):  # @req HA-103
             ):
                 raise self._no(tap, service)
             named |= reached
-        if asking.called(self._real, service, target, data) != before:  # the yes was to something else
+        if asking.reach(self._real, service, target, data) != asked:  # the yes was to something else
             card.say("changed_meanwhile", name=card.name_of(next(iter(before), "")))
             raise self._no(tap, service)
         self._said_yes.setdefault(tap, set()).update(moved)
