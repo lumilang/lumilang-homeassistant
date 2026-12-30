@@ -457,10 +457,12 @@ class CameraFeed:
         seen = self.seen.get(entity_id)
         return seen.wall if seen else None
 
-    async def probe(self, entity_id: str, box: tuple[int, int], fit: str, pace: float) -> bool:
+    async def probe(
+        self, entity_id: str, box: tuple[int, int], fit: str, pace: float, position: str | None = None
+    ) -> bool:
         """One fetch for a tile told there is no picture: whether there is a new one now."""
-        key = (entity_id, box, fit)
-        slot = self.slots.get(key) or Slot(entity_id, box, fit, pace)
+        at = anchor(position) if fit in ("cover", "none") else CENTER  # the tile's own slot, as `link` keys it
+        slot = self.slots.get((entity_id, box, fit, at)) or Slot(entity_id, box, fit, pace, at)
         if task := slot.task or self._start(slot):
             await asyncio.shield(task)
         return slot.error is None
@@ -773,7 +775,7 @@ def async_bind(
     async def again(_now: Any) -> None:
         nonlocal faulted, retry
         retry = None
-        there = await feed.probe(entity_id, box, fit, pace)
+        there = await feed.probe(entity_id, box, fit, pace, position)
         if stopped:
             return
         if not there:
