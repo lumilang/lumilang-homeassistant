@@ -1,0 +1,1 @@
+- *Change with AI* on a page draws for your panel's own size (inside its edge, dots and header), keeps its keys at 6.5 mm, keeps the look to your wish, asks the assistant once to make a page fit when it would scroll and keeps the first drawing if that goes wrong, and locks a key that moves a printer or similar while it works (HA-257).

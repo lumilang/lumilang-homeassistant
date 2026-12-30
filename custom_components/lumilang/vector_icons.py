@@ -212,8 +212,9 @@ class _Pass:
             return v
         if v.get("type") == "image":
             sized = self.sized(v)
-            if isinstance(src := v.get("src"), str) and src != src.lower() and NAMED.fullmatch(src.lower()):
-                sized = v = {**sized, "src": src.lower()}  # as Home Assistant reads it
+            src = v.get("src")
+            if isinstance(src, str) and (low := re.sub(r"(?i)\bmdi:[a-z0-9-]+", lambda m: m[0].lower(), src)) != src:
+                sized = v = {**sized, "src": low}  # as Home Assistant reads it
             out = self.image(sized, listed)
             return v if out is sized else out
         listed = listed or "each" in v or v.get("type") == "shapes"  # the panel takes no group in a list or a group

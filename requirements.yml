@@ -1217,6 +1217,14 @@ requirements:
     depends_on: [HA-231]
     text: requirements/HA-232.md
 
+  - id: HA-257
+    title: "A screen the AI draws for a panel looks as good as one designed through the design tools"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-117, HA-174]
+    text: requirements/HA-257.md
+
   - id: HA-280
     title: "Any Material Design icon is drawn, sharp at every size: the panel's bitmap at its own 24 px, the outline from Home Assistant's files at any other size or name"
     status: done

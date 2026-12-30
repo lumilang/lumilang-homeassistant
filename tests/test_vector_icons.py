@@ -18,6 +18,7 @@ from custom_components.lumilang.spec import SPEC_SCHEMA, Context, Entity, async_
 from custom_components.lumilang.websocket import async_compile
 
 from .test_draft import KEY, LABEL, allowed, answer, home, tile_of, ws  # noqa: F401
+from .test_draft_look import Looker, change, drawn, good, looking  # noqa: F401
 from .test_lib_pin import pinned
 
 FILES = Path(__file__).parent / "fixtures" / "mdi"  # cut from Home Assistant 2026.12's: two parts, 14 icons
@@ -196,6 +197,12 @@ def test_a_background_goes_to_the_group_and_dims_with_it():
     assert out["children"][0]["style"] == {"fill-color": "fg", "opacity": 40}
 
 
+def test_names_are_read_in_any_case():
+    for src in ("{on ? 'mdi:Cactus' : 'mdi:Lock'}", "mdi:Cactus"):
+        out = draw({**icon("lock", width=60, height=60), "src": src})["root"]
+        assert out["children"][0]["d"] == DRAWN["cactus"]
+
+
 def test_a_box_of_two_percentages_is_not_a_square():
     out = draw(icon("cactus", width="100%", height="100%"))["root"]
     assert out["binding"] == {"side": "{min(w, h)}"} and out["children"][0]["width"] == "{side}"
@@ -323,6 +330,14 @@ async def test_an_answers_symbol_is_kept_if_it_exists(hass, home, shipped):  # n
     await draft._async_symbols(hass, given)
     node = tile_of(draft.build(hass, given, allowed(hass)))["node"]
     assert [k["src"] for k in node["children"] if k["type"] == "image"] == ["mdi:cactus"]
+
+
+async def test_a_symbol_the_ais_second_look_adds_is_kept(looking, home, shipped):  # noqa: F811
+    node = {"type": "image", "src": "mdi:cactus", "alt": "cactus", "width": 40, "height": 40}
+    said = await looking(Looker(drawn(), change([{"op": "add", "path": "/root/children/-", "value": node}]), good))
+    improved = next(e["improved"] for e in said if "improved" in e)
+    spec = home.data[draft.DRAFTS]._drafts[improved["screen"]]["steps"][-1]["spec"]
+    assert "mdi:cactus" in json.dumps(spec)
 
 
 async def test_the_editor_is_sent_the_outlines_it_draws_with(hass, ws, hass_ws_client, shipped):  # noqa: F811
