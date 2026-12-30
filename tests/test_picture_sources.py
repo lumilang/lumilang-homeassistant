@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from homeassistant.helpers import area_registry as ar, entity_registry as er
 from homeassistant.util.yaml import dump, parse_yaml
 import pytest
 
@@ -195,15 +196,34 @@ def test_a_bound_address_of_a_drawn_tile_is_asked_about():
     assert written_in(spec, False) == ([A], spec)
 
 
+def _garage(hass):
+    """A garage door in the room `porch`."""
+    area = ar.async_get(hass).async_create("porch")
+    entry = er.async_get(hass).async_get_or_create("cover", "demo", "gate", suggested_object_id="gate")
+    er.async_get(hass).async_update_entity(entry.entity_id, area_id=area.id)
+    hass.states.async_set(entry.entity_id, "closed", {"device_class": "garage"})
+
+
+@pytest.mark.parametrize("room", ["porch", "this"])
+async def test_an_imported_room_with_a_security_device_asks_first(hass, client, room):  # noqa: F811
+    _garage(hass)
+    await client.send_json_auto_id({"type": f"{DOMAIN}/designs/import", "name": "Hall", "yaml": f"area: {room}\n"})
+    got = await client.receive_json()
+    assert got["error"] == {"code": "controls", "message": "cover.gate"}
+
+
 @pytest.mark.parametrize(
     "tile",
     [
         {"entity": "alarm_control_panel.home", "write": True},
         {"entity": "light.hall", "tap": [{"action": "lock.unlock", "target": {"entity_id": "lock.front"}}]},
         {"entity": "light.hall", "hold": [{"action": "lock.unlock", "target": {"area_id": "hall"}}]},
+        {"entity": "light.hall", "tap": [{"action": "homeassistant.toggle", "target": {"area_id": "porch"}}]},
+        {"entity": "light.hall", "tap": [{"action": "homeassistant.turn_on", "data": {"entity_id": "all"}}]},
     ],
 )
 async def test_an_imported_file_that_controls_a_security_device_asks_first(hass, client, tile):  # noqa: F811
+    _garage(hass)
     text = json.dumps({"tiles": [tile]})
 
     async def take(**more):

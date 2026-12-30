@@ -30,7 +30,7 @@ export function useAskPictures() {
       <div class="grow">
         <p style={{ marginTop: 0 }}>{text}</p>
         <ul>{asked.lines.map((a) => <li key={a} style={{ overflowWrap: "anywhere" }}>{a}</li>)}</ul>
-        {asked.controls ? <button type="button" class="btn" onClick={() => asked.answer(true)}>{t("controls.import")}</button> : <>
+        {asked.controls ? <button type="button" class="btn text" onClick={() => asked.answer(true)}>{t("controls.import")}</button> : <>
           <button type="button" class="btn" onClick={() => asked.answer(false)}>{t("pictures.leave")}</button>{" "}
           <button type="button" class="btn text" onClick={() => asked.answer(true)}>{t("pictures.load")}</button>
         </>}{" "}
