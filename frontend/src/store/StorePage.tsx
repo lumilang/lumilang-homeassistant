@@ -12,7 +12,7 @@ import { Icon } from "../ui/Icon";
 import { AdoptSheet, type AdoptMode } from "./AdoptSheet";
 import { ItemSheet } from "./ItemSheet";
 import { Installed } from "./Installed";
-import { MyShares, OpenShare } from "./MyShares";
+import { MyShares, OpenShare, pasted } from "./MyShares";
 import { StoreCard, StoreOffline } from "./StoreCard";
 
 /** ms after the last key before the search is asked. */
@@ -32,7 +32,7 @@ export function StorePage() {
   const [panels, setPanels] = useState<Panel[]>([]);
   const [open, setOpen] = useState<{ id: string; share?: string } | null>(null);
   const [adopt, setAdopt] = useState<{ item: StoreItem; mode: AdoptMode } | null>(null);
-  const [opening, setOpening] = useState(false);
+  const [opening, setOpening] = useState<string | null>(null);
   const [again, setAgain] = useState(0);
   const [lapsed, setLapsed] = useState(false);
   const [address, setAddress] = useState("");
@@ -127,7 +127,7 @@ export function StorePage() {
           ))}
         </div>
         <label class="chk"><input type="checkbox" checked={bindable} onChange={(e) => setBindable((e.currentTarget as HTMLInputElement).checked)} />{t("store.bindable_only")}</label>
-        {api.storeOpenShare && <button type="button" class="btn text" onClick={() => setOpening(true)}><Icon name="link-variant" />{t("share.open")}</button>}
+        {api.storeOpenShare && <button type="button" class="btn text" onClick={async () => setOpening((await pasted()) ?? "")}><Icon name="link-variant" />{t("share.paste")}</button>}
       </div>
       {tags.current.size > 0 && (
         <div class="row wrap store-tags" role="group" aria-label={t("store.tags")}>
@@ -150,7 +150,7 @@ export function StorePage() {
       <Installed panels={panels} board={glass({ boards: [], tags: [] })} again={again} onChange={() => setAgain((n) => n + 1)} />
       {api.storeShares && <MyShares />}
       {open && <ItemSheet itemId={open.id} share={open.share} onClose={() => setOpen(null)} onAdopt={(item, mode) => { setOpen(null); setAdopt({ item, mode }); }} onRemoved={() => setAgain((n) => n + 1)} />}
-      {opening && <OpenShare onClose={() => setOpening(false)} onOpen={(item) => { setOpening(false); setOpen({ id: item.id, share: item.share }); }} />}
+      {opening !== null && <OpenShare start={opening} onClose={() => setOpening(null)} onOpen={(item) => { setOpening(null); setOpen({ id: item.id, share: item.share }); }} />}
       {adopt && <AdoptSheet item={adopt.item} mode={adopt.mode} panels={panels} board={glass(adopt.item)} onClose={() => setAdopt(null)} onDone={() => setAgain((n) => n + 1)} />}
     </div>
   );

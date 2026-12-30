@@ -1,0 +1,242 @@
+"""Sharing any design (HA-281) and what it works with (HA-282): a tile design leaves with slots for its entities and a
+picture of made-up values, comes back as a design of the home that opens it, and says what its buttons do; photos go
+to the item; a link its author took back says so."""
+
+from __future__ import annotations
+
+import json
+import re
+
+from homeassistant.helpers import entity_registry as er
+import pytest
+
+from custom_components.lumilang.designs import DESIGNS
+from custom_components.lumilang.share_photos import MAX_BYTES, PATH
+from custom_components.lumilang.share_source import DESIGN_FILE, async_opened
+from custom_components.lumilang.store import StoreError
+from custom_components.lumilang.works_with import clean, repository_of
+
+from .fake_store import SHARED_ITEM, SHARED_VERSION, SHARE_TOKEN
+
+JPEG = b"\xff\xd8\xff\xe0" + b"x" * 64
+SPEC = {
+    "title": "Hall",
+    "tiles": [
+        {"entity": "light.hall_ceiling", "name": "Ceiling"},
+        {"entity": "sensor.hall_temperature", "hold": [{"action": "light.turn_off", "target": {"entity_id": "light.hall_ceiling"}}]},
+        {"entity": "switch.hall_fan", "tap": [{"action": "notify.mobile_app_someone", "data": {"message": "x"}}]},
+    ],
+}
+PERSONAL = (b"hall_ceiling", b"hall_temperature", b"hall_fan", b"mobile_app_someone", b"19.75", b"Attic lamp")
+
+
+@pytest.fixture
+async def design(hass, store_env):
+    hass.states.async_set("light.hall_ceiling", "on", {"friendly_name": "Attic lamp", "supported_color_modes": ["brightness"], "brightness": 77})
+    hass.states.async_set("sensor.hall_temperature", "19.75", {"device_class": "temperature", "unit_of_measurement": "°C", "friendly_name": "Attic lamp"})
+    hass.states.async_set("switch.hall_fan", "on", {"friendly_name": "Attic lamp"})
+    hass.services.async_register("notify", "mobile_app_someone", lambda _: None)
+    return await hass.data[DESIGNS].async_create({"name": "Hall panel", "spec": SPEC})
+
+
+def _source(design):
+    return {"kind": "design", "id": design["id"]}
+
+
+async def _publish(env, source, **kw):
+    return await env.ws("store/publish", source=source, title="Hall panel", target="unlisted", **kw)
+
+
+async def test_a_tile_design_leaves_with_slots_and_made_up_values(hass, store_env, design):
+    """@req HA-281"""
+    got = (await store_env.ws("assist/ports", source=_source(design)))["result"]
+    assert got["title"] == "Hall panel" and got["leaks"] == [] and got["bindings"] is None
+    assert [s["key"] for s in got["design"]["slots"]] == ["light_1", "sensor_1", "switch_1"]
+    assert got["shows"][1] == {"domain": "sensor", "device_class": "temperature"}
+    assert got["left_out"] == ["service"]
+    assert got["document"]["lumilang"] == 1 and got["document"]["root"]
+    said = json.dumps(got, ensure_ascii=False).encode()
+    for personal in PERSONAL:
+        assert personal not in said, personal
+
+
+async def test_the_press_sends_it_all_under_the_waiting_pages_number(hass, store_env, design):
+    """@req HA-281"""
+    store_env.link()
+    n = "A" * 32
+    works = [{"domain": "hue", "name": "Philips Hue", "custom": False, "version": "1.2.3"}]
+    got = (await _publish(store_env, _source(design), handoff=n, description="**Hall**", works_with=works))["result"]
+    (create,) = [r["body"] for r in store_env.fake.requests if r["path"] == "/v1/items" and r["method"] == "POST"]
+    assert {f["path"] for f in create["files"]} >= {"main.lumi.json", DESIGN_FILE}
+    assert create["description"] == "**Hall**" and create["license"] == "CC-BY-4.0"
+    assert create["works_with"] == [{"domain": "hue", "name": "Philips Hue", "custom": False}], "no version leaves"
+    ask = [r["body"] for r in store_env.fake.requests if r["path"].endswith("/submissions")][-1]
+    assert ask == {"target": "unlisted", "handoff": n}
+    sent = b"".join(store_env.fake.sent())
+    for personal in PERSONAL:
+        assert personal not in sent, personal
+    sub = got["submission"]["id"]
+    assert (await store_env.ws("store/share_result", submission=sub))["result"]["status"] == "pending"
+    store_env.fake.submissions[-1].update(status="approved", share_url="https://store.example/s/abc")
+    assert (await store_env.ws("store/share_result", submission=sub))["result"] == {
+        "status": "approved",
+        "share_url": "https://store.example/s/abc",
+    }
+    again = (await _publish(store_env, _source(design), description="New words"))["result"]
+    assert again["item_id"] == got["item_id"] and again["seq"] == 2
+    assert store_env.fake.items[got["item_id"]]["body"]["description"] == "New words"
+
+
+async def test_a_text_that_must_not_leave_blocks_a_tile_design(hass, store_env):
+    """@req HA-281"""
+    hass.states.async_set("light.hall_ceiling", "on")
+    store_env.link()
+    made = await hass.data[DESIGNS].async_create(
+        {"name": "N", "spec": {"tiles": [{"entity": "light.hall_ceiling", "name": "see 192.168.1.9:8123"}]}}
+    )
+    got = (await store_env.ws("assist/ports", source=_source(made)))["result"]
+    path = f"{DESIGN_FILE}#/design/pages/0/tiles/0/name"
+    assert [(x["path"], x["why"]) for x in got["leaks"]] == [(path, "host")]
+    assert [x["path"] for x in got["texts"] if x.get("why")] == [path]
+    assert (await _publish(store_env, _source(made)))["error"]["code"] == "leak"
+    said = (await store_env.ws("assist/ports", source=_source(made), replacements={path: "Lamp"}))["result"]
+    assert said["leaks"] == [] and "192.168" not in json.dumps(said)
+    listing = await _publish(store_env, _source(made), replacements={path: "Lamp"}, description="at http://hub.local")
+    assert listing["error"]["code"] == "leak", "the description is searched too"
+
+
+async def test_an_older_service_and_a_missing_thing_say_so(hass, store_env, design):
+    """@req HA-281"""
+    store_env.link()
+    store_env.fake.old = True
+    assert (await _publish(store_env, _source(design), works_with=[]))["error"]["code"] == "store_older"
+    gone = await store_env.ws("assist/ports", source={"kind": "design", "id": "nope"})
+    assert gone["error"]["code"] == "no_entry"
+    gone = await store_env.ws("assist/ports", source={"kind": "panel", "id": "nope"})
+    assert gone["error"]["code"] == "no_panel"
+
+
+async def _share_design(hass, store_env, design):
+    """The design as the fake store holds it for whoever has the link."""
+    got = (await store_env.ws("assist/ports", source=_source(design)))["result"]
+    fake = store_env.fake
+    fake.add_version(SHARED_VERSION, SHARED_ITEM, got["document"], got["state"], None, seq=1)
+    import hashlib
+
+    raw = json.dumps(got["design"]).encode()
+    sha = hashlib.sha256(raw).hexdigest()
+    fake.blobs[sha] = raw
+    fake.versions[SHARED_VERSION]["files"].append({"path": DESIGN_FILE, "role": "generator", "sha256": sha, "size": len(raw)})
+    return got["design"]
+
+
+async def test_a_shared_tile_design_becomes_a_design_of_this_home(hass, store_env, design, panel_entry):
+    """@req HA-76 @req HA-281"""
+    await _share_design(hass, store_env, design)
+    item = (await store_env.ws("store/open_share", url=f"{store_env.base}/s/{SHARE_TOKEN}"))["result"]["item"]
+    ports = (await store_env.ws("store/ports", version=item["version"]))["result"]
+    assert ports["source"] == "design"
+    assert [(p["key"], p["domain"]) for p in ports["ports"]] == [("light_1", "light"), ("sensor_1", "sensor"), ("switch_1", "switch")]
+    assert [(a["call"], a["slots"]) for a in ports["actions"]] == [("light.turn_off", ["light_1"])]
+    assert ports["left_out"] == 0
+    hass.states.async_set("light.other", "off")
+    mapping = {"light_1": "light.other", "sensor_1": "sensor.hall_temperature", "switch_1": "switch.hall_fan"}
+    panel = next(p.panel_id for p in _panels(hass))
+    got = await store_env.ws("store/install", item=item["id"], version=item["version"], panel_id=panel, name="Mine", mapping=mapping)
+    assert got["success"], got
+    made = hass.data[DESIGNS].get(got["result"]["design_id"])
+    assert got["result"]["file"] is None and made["name"] == "Mine"
+    assert "light.other" in json.dumps(made["spec"]) and "light_1" not in json.dumps(made["spec"])
+
+
+def _panels(hass):
+    from custom_components.lumilang.websocket import _loaded
+
+    return _loaded(hass)
+
+
+async def test_a_strangers_design_is_checked_and_runs_no_template(hass, store_env, design):
+    """@req HA-76: nothing a stranger wrote reads this home or sends out of it."""
+    file = await _share_design(hass, store_env, design)
+    hold = [{"action": "rest_command.x", "data": {"m": "{{ states('sensor.hall_temperature') }}"}}]
+    file["design"]["pages"][0]["tiles"][0]["hold"] = hold
+    opened = await async_opened(hass, json.dumps(file).encode())
+    assert opened["left_out"] == 1 and "states(" not in json.dumps(opened)
+    for broken in (b"{", b"[]", b"{}", json.dumps({**file, "design": {"pages": "x"}}).encode(), b" " * 3_000_000):
+        with pytest.raises(StoreError) as err:
+            await async_opened(hass, broken)
+        assert err.value.code in ("bad_design", "needs_newer"), broken[:40]
+
+
+async def test_a_link_its_author_took_back_says_so(hass, store_env):
+    """@req HA-77"""
+    for link in (f"/s/{SHARE_TOKEN}", f"/v1/s/{SHARE_TOKEN}"):
+        assert (await store_env.ws("store/open_share", url=store_env.base + link))["success"], link
+    store_env.fake.stopped = True
+    got = await store_env.ws("store/open_share", url=f"{store_env.base}/v1/s/{SHARE_TOKEN}")
+    assert got["error"]["code"] == "stopped"
+
+
+async def test_photos_wait_here_and_go_to_the_item(hass, store_env, design, hass_client, hass_client_no_auth, hass_read_only_access_token):
+    """@req HA-281"""
+    store_env.link()
+    http = await hass_client()
+    photo = (await (await http.post(PATH, data=JPEG)).json())["id"]
+    assert re.fullmatch(r"[0-9a-f]{32}", photo)
+    assert (await http.post(PATH, data=b"<svg/>")).status == 415
+    assert (await http.post(PATH, data=JPEG + b"x" * MAX_BYTES)).status == 413
+    outside = await hass_client_no_auth()
+    assert (await outside.post(PATH, data=JPEG)).status == 401
+    read_only = {"Authorization": f"Bearer {hass_read_only_access_token}"}
+    assert (await outside.post(PATH, data=JPEG, headers=read_only)).status == 403
+    got = (await _publish(store_env, _source(design), photos=[{"id": photo, "alt": "On the wall"}, {"id": "0" * 32}]))["result"]
+    assert got["photos_failed"] == ["photo_gone"]
+    assert [p["alt"] for p in store_env.fake.photos[got["item_id"]]] == ["On the wall"]
+    assert JPEG in store_env.fake.sent()
+    dropped = (await (await http.post(PATH, data=JPEG)).json())["id"]
+    assert (await http.delete(f"{PATH}/{dropped}")).status == 200
+
+
+async def test_only_an_integrations_name_leaves(hass, store_env, design, enable_custom_integrations):
+    """@req HA-282"""
+    registry = er.async_get(hass)
+    for domain, platform, name in (("light", "hue", "hall_ceiling"), ("sensor", "template", "hall_temperature")):
+        registry.async_get_or_create(domain, platform, f"secret-{name}", suggested_object_id=name)
+    got = (await store_env.ws("store/works_with", source=_source(design)))["result"]["works_with"]
+    assert got == [{"domain": "hue", "name": "Philips Hue", "custom": False}]
+    got = (await store_env.ws("store/works_with", domains=["hue", "nope"]))["result"]["works_with"]
+    assert [e["domain"] for e in got] == ["hue"]
+
+
+@pytest.mark.parametrize(
+    ("address", "repo"),
+    [
+        ("https://github.com/maker/ha-thing", "maker/ha-thing"),
+        ("https://github.com/maker/ha-thing/issues", "maker/ha-thing"),
+        ("http://github.com/maker/ha-thing", None),
+        ("https://github.com.evil.example/maker/x", None),
+        ("https://git.home.example/maker/x", None),
+        ("https://me:secret@github.com/maker/x", None),
+        ("https://github.com/maker", None),
+        (None, None),
+    ],
+)
+def test_a_repository_is_read_from_github_alone(address, repo):
+    """@req HA-282"""
+    assert repository_of(address) == repo
+
+
+def test_a_stores_list_is_taken_in_its_own_fields_only():
+    """@req HA-282"""
+    raw = [
+        {"domain": "hue", "name": "Hue\n", "custom": False, "repository": "a/b", "url": "https://evil.example"},
+        {"domain": "hue", "name": "again"},
+        {"domain": "BAD domain", "name": "x"},
+        {"domain": "x\n", "name": "x"},
+        {"domain": "thing", "name": "Thing", "custom": True, "repository": "../../x"},
+        "nonsense",
+    ]
+    assert clean(raw) == [
+        {"domain": "hue", "name": "Hue", "custom": False},
+        {"domain": "thing", "name": "Thing", "custom": True},
+    ]

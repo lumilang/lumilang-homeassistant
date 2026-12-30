@@ -404,20 +404,20 @@ describe("what to do next, in every state (HA-173)", () => {
     expect(api.subscribeAssist).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the actions of a version to two buttons and a menu, so a narrow row never ends in a lone button (HA-173)", async () => {
+  it("keeps the actions of a version to its three buttons and a menu, so a narrow row never ends in a lone button (HA-173)", async () => {
     const panels = [{ panel_id: "p1", name: "Tab5", status: "online", display: { w: 1280, h: 720, dpi: 294 } }];
     const { push } = mount(status(), FALLBACK_BOARDS, {
-      assistPreview: vi.fn(), assistSave: vi.fn(), storePublish: vi.fn(), claimReview: vi.fn(),
+      assistPreview: vi.fn(), assistSave: vi.fn(), sharePublish: vi.fn(), claimReview: vi.fn(),
       subscribePanels: vi.fn(async (cb: (p: unknown[]) => void) => { cb(panels); return () => {}; }),
     });
     push([entry({ id: "a" })]);
     await waitFor(() => expect(document.querySelector(".cai-bar")).toBeTruthy());
     await waitFor(() => expect(screen.getByText("Show on a panel")).toBeTruthy());
     const acts = [...document.querySelectorAll(".cai-acts > *")];
-    expect(acts.map((e) => e.textContent)).toEqual(["Show on a panel", "Keep as a design…"]);
+    expect(acts.map((e) => e.textContent)).toEqual(["Show on a panel", "Keep as a design…", "Share"]);
     expect(document.querySelectorAll(".cai-bar > .btn").length).toBe(0); // "Go to newest" shows only after an older one was picked
     fireEvent.click(screen.getByLabelText("More actions"));
-    expect(screen.getAllByRole("menuitem").map((e) => e.textContent)).toEqual(["Edit", "Share…", "Delete"]);
+    expect(screen.getAllByRole("menuitem").map((e) => e.textContent)).toEqual(["Edit", "Delete"]);
   });
 
   it("names a design a design in German on this page, never a Bildschirm or a Display (HA-173)", () => {

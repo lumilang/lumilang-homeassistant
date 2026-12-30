@@ -399,6 +399,8 @@ export interface Account {
   entry_id: string;
   name: string | null;
   state: "signed_in" | "unreachable" | "signed_out";
+  /** Its service's address, where a shared design is confirmed. */
+  base?: string;
 }
 
 /** lumilang/link/* (link.py, HA-80): what an assistant link would share, and the links open now. */
@@ -615,7 +617,9 @@ export interface StorePin { item: string; version: string; sha256: string; label
   mapping?: PortMapping; panel_ids?: string[] }
 export interface StoreEntry { id: string; version: string; title: string; summary: string; boards: string[]; tags: string[]; licensed: boolean; label?: string; seq?: number; installed?: StorePin | null }
 /** What an install wrote and where; `shown` false says why in `problem` (the files stay, with a Repair). */
-export interface StoreInstall { file: string; sidecar: string; folder: string; panel_id: string; pin: Omit<StorePin, "file">; replaced: boolean; shown: boolean;
+export interface StoreInstall { file: string | null; sidecar?: string; folder?: string; panel_id: string; pin: Omit<StorePin, "file"> | null;
+  /** A shared tile design became this design of the home, under this name (HA-76). */
+  design_id?: string; name?: string; replaced: boolean; shown: boolean;
   /** The panel is online: false means it was sent, and the panel shows it once it is back. */
   online?: boolean; problem: string | null; findings?: AdoptFinding[]; unmapped?: string[] }
 export interface StoreList { state: "off" | "ok" | "offline"; reason?: string; items: StoreEntry[] }
@@ -646,7 +650,7 @@ export interface StoreVersion { id: string; seq: number; label?: string; changel
 export interface RatingRow { id?: string; author: string | null; stars: number; comment: string | null; created_at: string; updated_at: string; version_seq?: number | null }
 export interface MyRating { stars: number; comment: string | null; updated_at?: string; created_at?: string }
 export interface StoreItemDetail {
-  item: StoreItem & { description: string; versions: StoreVersion[] };
+  item: StoreItem & { description: string; versions: StoreVersion[]; works_with?: (WorksWithEntry & { here?: boolean })[] };
   ratings: { summary: { avg: number | null; count: number; hist: number[] }; ratings: RatingRow[]; next: string | null } | null;
   mine: MyRating | null;
   /** An account is linked (rating and publishing need one). */
@@ -673,7 +677,10 @@ export interface StorePort {
   /** The one strong candidate, picked for the person (never for a safety port). */
   auto?: string | null;
 }
-export interface StorePorts { source: "bindings" | "state_keys"; ports: StorePort[] }
+export interface StorePorts { source: "bindings" | "state_keys" | "design"; ports: StorePort[];
+  /** A tile design's: what its buttons do beyond their own entity, and how much was taken out of it as unsafe. */
+  actions?: DesignAction[]; left_out?: number }
+export interface DesignAction { tile: string; on: "tap" | "hold" | "actions"; call: string; slots: string[]; data: string }
 /** Port key -> entity id. */
 export type PortMapping = Record<string, string>;
 export interface AdoptFinding { port?: string; code: string; level: "error" | "warning"; detail?: { have?: string; want?: string } }
@@ -702,18 +709,29 @@ export interface StoreShare { id: string; title: string; visibility: PublishTarg
   submission: { id: string; target: "unlisted" | "public"; approve_url: string; expires_at: string | null } | null }
 /** A port as publishing proposes it: `from` is the key the document reads now (an entity id), `key` its shared name. */
 export interface PublishPort { from: string; key: string; domain: string; device_class?: string | null; unit?: string | null; attribute?: string | null; as?: string | null; name_hint: string; required: boolean }
-export interface PublishPreview { ports: PublishPort[]; document: unknown; bindings: { format: 1; ports: unknown[] }; state: Record<string, unknown>; leaks: PublishLeak[]; texts: PublishText[] }
+export interface PublishPreview { ports: PublishPort[]; document: unknown; bindings: { format: 1; ports: unknown[] } | null; state: Record<string, unknown>; leaks: PublishLeak[]; texts: PublishText[];
+  title: string; design: unknown | null;
+  /** What does not go along: "buttons", "pages", "theme", "service", "place". */
+  left_out: string[]; shows: { domain: string; device_class?: string | null }[]; pages: number; boards: string[] }
+/** What is shared: an assistant's version, a tile design, a screen file, or whatever a panel shows (HA-281). */
+export interface ShareSource { kind: "assist" | "design" | "file" | "panel"; id: string }
+/** An integration a design works with (HA-282): all that leaves the home of it. */
+export interface WorksWithEntry { domain: string; name: string; custom: boolean; repository?: string }
 /** A text or sample value that would leave, which the person may replace; `why` when it may not leave as it is. */
 export interface PublishText { path: string; value: string; why?: string; field?: string; node?: string; id?: string }
 /** Something that must not leave: where (`path`), and in words which node and property holds which text. */
 export interface PublishLeak { path: string; why: string; value?: string; field?: string; node?: string; id?: string }
 export type PublishTarget = "private" | "unlisted" | "public";
-export interface PublishInput { entry_id: string; title: string; summary: string; tags: string[]; license: string; changelog?: string; ports: PublishPort[]; replacements?: Record<string, string>; target: PublishTarget }
+export interface PublishInput { source: ShareSource; title: string; summary: string; description: string; works_with: WorksWithEntry[]; photos: { id: string; alt?: string }[]; tags: string[]; license: string; changelog?: string; ports: PublishPort[]; replacements?: Record<string, string>; target: PublishTarget;
+  /** The number of the page on lumilang.ai that waits for this design. */
+  handoff?: string }
 /** A gate line that keeps a link or listing back, in the store's own words. */
 export interface GateLine { id: string; status: string; what: string; fix: string }
 export interface PublishResult { item_id: string; version_id: string; seq: number; created: boolean; submission?: { id: string; approve_url: string; status: string } | null;
   /** The draft is saved but the store's checks refused the link or listing: which ones. */
-  gate?: { target: PublishTarget; failed: GateLine[] } }
+  gate?: { target: PublishTarget; failed: GateLine[] };
+  /** Why each photo that could not be added was not. */
+  photos_failed?: string[] }
 export interface DocCheck { errors: { path: string; message: string }[]; findings: { id: string; path: string; severity: string; message: string }[] }
 
 /** Everything the editor asks of the integration. `ws.ts` is the real one; `mock.ts` serves tests and dev mode. */
@@ -766,10 +784,17 @@ export interface Api {
   /** An entry's document saved as a new entry (versions are immutable); the new id. */
   assistSave?(input: { entry_id: string; document: unknown; state?: Record<string, unknown> }): Promise<string>;
   assistCheck?(input: { document: unknown; state?: Record<string, unknown> }): Promise<DocCheck>;
-  /** What publishing this entry would send: ports proposed (or as edited in `ports`), the rewritten files, and leaks. */
-  assistPorts?(entryId: string, ports?: PublishPort[], replacements?: Record<string, string>): Promise<PublishPreview>;
-  /** Rejects `no_account`, `leak` (message: the path), `store-limit`; a refused link or listing answers `gate`. */
-  storePublish?(input: PublishInput): Promise<PublishResult>;
+  /** What sharing this would send: its values named (or as edited in `ports`), the rewritten files, and leaks. */
+  sharePreview?(source: ShareSource, ports?: PublishPort[], replacements?: Record<string, string>): Promise<PublishPreview>;
+  /** Rejects `no_account`, `leak` (message: the path), `store_older`, `store-limit`; a refused link answers `gate`. */
+  sharePublish?(input: PublishInput): Promise<PublishResult>;
+  /** Whether it was confirmed on the store's page: "pending", "approved" with its link, or how it ended. */
+  shareResult?(submission: string): Promise<{ status: string; share_url: string | null }>;
+  /** The integrations a design works with, or these domains' own entries. */
+  shareWorksWith?(ask: { source: ShareSource } | { domains: string[] }): Promise<WorksWithEntry[]>;
+  /** Keep a photo in Home Assistant until the design is shared; its id. */
+  sharePhoto?(file: Blob): Promise<string>;
+  dropSharePhoto?(id: string): Promise<void>;
   /** An entry with its document and state (assist/get), for the editor. */
   assistEntry?(entryId: string): Promise<AssistEntry & { document: unknown; state: Record<string, unknown> | null }>;
   /** The Displays page opened: its first display, made once on a store that never had one (HA-55); null otherwise. */

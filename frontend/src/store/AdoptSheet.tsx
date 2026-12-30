@@ -65,8 +65,9 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
     api.storePorts!(version, panel || undefined).then((p) => {
       if (gone) return;
       setPorts(p);
-      // HA's one strong pick per port (never a safety port), unless a choice is already there.
-      setMapping((m) => ({ ...Object.fromEntries(p.ports.filter((x) => x.auto && !x.safety).map((x) => [x.key, x.auto!])), ...m }));
+      // HA's one strong pick, else for what the design needs the best match, so nothing is left to choose in the usual
+      // home; never a lock, cover or alarm, and never over a choice already there.
+      setMapping((m) => ({ ...Object.fromEntries(p.ports.filter((x) => !x.safety).flatMap((x) => { const first = x.auto ?? (x.required || p.source === "design" ? x.candidates[0]?.entity_id : undefined); return first ? [[x.key, first]] : []; })), ...m }));
     }).catch((e) => !gone && setError(e?.message ?? String(e)));
     return () => { gone = true; };
   }, [api, version, panel]);
@@ -118,10 +119,10 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
       } else {
         const r = await api.storeInstall!({ item: item.id, version, panelId: panel, name, mapping: clean });
         const unmapped = r.unmapped?.length ? ` ${t("adopt.unmapped_empty", { n: r.unmapped.length })}` : "";
-        const where = { panel: target?.name ?? panel, file: r.file };
+        const where = { panel: target?.name ?? panel, file: r.file ?? r.name ?? name };
         // Sent is not shown: an offline panel shows it once it is back.
         const online = r.online ?? (target ? reachable(target) : false);
-        setNote(!r.shown ? { bad: true, text: t("store.saved", { file: r.file, problem: r.problem ?? "" }) }
+        setNote(!r.shown ? { bad: true, text: t("store.saved", { file: r.file ?? r.name ?? name, problem: r.problem ?? "" }) }
           : !online ? { bad: true, text: t("adopt.done_offline", where) + unmapped }
           : { bad: false, text: t("adopt.done", where) + unmapped });
       }
@@ -175,6 +176,14 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
               {kept.map(row)}
             </details>
           )}
+          {!!ports?.actions?.length && (
+            <section class="adopt-actions">
+              <h3 class="sect">{t("adopt.actions")}</h3>
+              <p class="muted">{t("adopt.actions.help")}</p>
+              <ul class="plain">{ports.actions.map((a) => <li><b>{a.tile}</b> <code>{a.call}</code> <span class="muted">{[...a.slots.map((s) => mapping[s] ? hass.states[mapping[s]]?.attributes?.friendly_name ?? mapping[s] : s.replace(/_/g, " ")), a.data].filter(Boolean).join(" · ")}</span></li>)}</ul>
+            </section>
+          )}
+          {!!ports?.left_out && <p class="muted" role="note">{t("adopt.left_out", { n: ports.left_out })}</p>}
           {!!check?.findings.length && (
             <ul class="plain adopt-findings" aria-live="polite">
               {check.findings.map((f) => <li><span class={`chip ${f.level === "error" ? "err" : "warn"}`}>{f.level === "error" ? "!" : "⚠"}</span> {findingText(t, f)}</li>)}

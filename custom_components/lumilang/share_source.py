@@ -1,0 +1,713 @@
+"""What the Share sheet shares (HA-281): an assistant's version, a screen file, a tile design, or whatever a panel
+shows, and each as the files that would leave.
+
+An assistant's version and a screen file go as their document with ports (store_publish.py). A tile design has no
+document of its own, so it goes as two things made here. `generator/design.json` is the design with every entity
+replaced by a slot (`{{light_1}}`, the same entity the same slot, in its buttons' actions too); an area's screen is
+written out into its tiles, and ids of areas and devices, unique ids and who made a tile stay here. `main.lumi.json`
+is its first page compiled with made-up entities that keep only what changes how a tile looks, and `state/sample.json`
+their made-up values, so no value of this home is in either.
+"""  # @req HA-281
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+import copy
+from dataclasses import dataclass, field
+import json
+import re
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import TemplateError
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.template import Template
+from homeassistant.helpers.translation import async_get_translations
+import voluptuous as vol
+
+from . import display as displays, icons, theme as looks, vector_icons
+from .assist_history import HISTORY
+from .assistant_document import async_refusal
+from .bindings import Binding, convert, parse_bindings
+from .designs import DESIGN_SCHEMA, DESIGNS, board_display, board_ref, pages_of, renamed
+from .energy import Setup
+from .files import FILES, templated
+from .library import LIBRARY
+from .lumilang import MOST_ENDS, LumiLangError, ends_together, parse_outside
+from .outlines import async_outlines
+from .screen_samples import samples
+from .spec import SIZED_ICONS, Context, async_texts, compile_spec, expand
+from .store import StoreError
+from .tiles import Entity
+from .write_out import WriteOutError, async_write_out
+
+KINDS = ("assist", "design", "file", "panel")
+SOURCE = vol.Schema({vol.Required("kind"): vol.In(KINDS), vol.Required("id"): vol.All(str, vol.Length(1, 200))})
+FORMAT, KIND = 1, "ha-tiles"
+DESIGN_FILE = "generator/design.json"
+MAX_SLOTS = 64
+MAX_DESIGN = 256 * 1024
+SPEC_KEPT = ("title", "theme", "look", "layout", "header", "empty")
+PAGE_KEPT = ("title", "layout", "fill")
+_ID = re.compile(r"(?<![\w.])([a-z_]+)\.([a-z0-9_]+)(?!\w)")
+SLOT = re.compile(r"\{\{([a-z_]{1,40}_[0-9]{1,3})\}\}")
+# Where an action names what it reaches by something only this home has.
+_PLACES = frozenset({"device_id", "area_id", "floor_id", "label_id"})
+# Services a person's own devices or scripts are named in (`notify.mobile_app_…`): said and left out.
+_NAMED_SERVICES = frozenset(
+    {"notify", "script", "rest_command", "shell_command", "python_script", "pyscript", "esphome", "command_line"}
+)
+_LOOKS = ("supported_features", "min", "max", "step", "min_temp", "max_temp", "target_temp_step", "percentage_step")
+_LISTS = ("options", "source_list", "sound_mode_list", "preset_modes", "effect_list")
+_HVAC = ("off", "heat", "cool", "heat_cool", "auto", "dry", "fan_only")
+_COLOUR_MODES = frozenset({"onoff", "brightness", "color_temp", "hs", "xy", "rgb", "rgbw", "rgbww", "white"})
+_ON = "on"
+_STATES = {
+    "light": _ON,
+    "switch": "off",
+    "input_boolean": _ON,
+    "fan": _ON,
+    "automation": _ON,
+    "binary_sensor": "off",
+    "cover": "open",
+    "valve": "open",
+    "lock": "locked",
+    "media_player": "playing",
+    "climate": "heat",
+    "water_heater": "eco",
+    "humidifier": _ON,
+    "vacuum": "docked",
+    "alarm_control_panel": "disarmed",
+    "weather": "partlycloudy",
+    "sun": "above_horizon",
+    "person": "home",
+    "device_tracker": "home",
+    "timer": "idle",
+    "calendar": "off",
+    "todo": "3",
+    "update": "off",
+    "camera": "idle",
+}
+_READINGS = {
+    "temperature": 21.4,
+    "humidity": 48,
+    "moisture": 42,
+    "battery": 80,
+    "power": 320,
+    "energy": 4.2,
+    "carbon_dioxide": 620,
+    "illuminance": 240,
+    "atmospheric_pressure": 1013,
+    "pressure": 1013,
+    "wind_speed": 12,
+    "voltage": 230,
+    "current": 1.4,
+}
+_ENERGY = {
+    "sensor.demo_solar_power": 3400,
+    "sensor.demo_grid_power": -400,
+    "sensor.demo_battery_power": -200,
+}
+WORDS = {"alarm_control_panel": "Alarm", "climate": "Thermostat", "cover": "Blind", "media_player": "Player"}
+
+
+@dataclass
+class Shared:
+    """One thing to share: `kind` and `id` of what it is, its lineage (sharing it again makes a new version), the name
+    it has here, and either its document (with its own bindings) or its spec."""
+
+    kind: str
+    lineage: str
+    title: str
+    document: dict[str, Any] | None = None
+    state: dict[str, Any] = field(default_factory=dict)
+    bindings: dict[str, Any] = field(default_factory=dict)
+    actions: dict[str, Any] = field(default_factory=dict)
+    source: dict[str, Any] | None = None  # {item, version} of the shared design it came from
+    spec: dict[str, Any] | None = None
+    area_id: str | None = None
+    device_id: str | None = None  # the panel showing it, whose room `area: this` is
+    display: displays.Display | None = None
+
+
+def _glass(ref: Any) -> displays.Display | None:
+    """The glass a board's name or measures stand for; `480x480` is any glass of that size."""
+    if isinstance(ref, str) and (m := re.fullmatch(r"(\d{2,4})x(\d{2,4})", ref)):
+        w, h = int(m[1]), int(m[2])
+        return next((d for d in displays.BOARDS.values() if (d.w, d.h) == (w, h)), None)
+    try:
+        return board_display(board_ref(ref)) if ref is not None else None
+    except (vol.Invalid, KeyError):
+        return None
+
+
+def _of_file(hass: HomeAssistant, name: str) -> Shared:
+    screen = hass.data[FILES].screens.get(name)
+    if screen is None:
+        raise StoreError("no_entry")
+    title = re.sub(r"[-_]+", " ", name.partition(".")[0]).strip().capitalize()
+    if screen.spec is not None:
+        return Shared("design", f"file:{name}", str(screen.spec.get("title") or title), spec=screen.spec)
+    side = screen.sidecar or {}
+    pin = side.get("store")
+    return Shared(
+        "file",
+        f"store:{pin['item']}" if pin else f"file:{name}",
+        title,
+        document=screen.document,
+        state=side.get("state") or {},
+        bindings=side.get("bindings") or {},
+        actions=side.get("actions") or {},
+        source={"item": pin["item"], "version": pin["version"]} if pin else None,
+    )
+
+
+def _of_design(hass: HomeAssistant, design_id: str) -> Shared:
+    if (design := hass.data[DESIGNS].get(design_id)) is None:
+        raise StoreError("no_entry")
+    return Shared(
+        "design",
+        f"design:{design_id}",
+        design["name"],
+        spec=design["spec"],
+        area_id=design.get("area_id"),
+        display=_glass(design.get("board")),
+    )
+
+
+def _of_assist(hass: HomeAssistant, entry_id: str) -> Shared:
+    if (entry := hass.data[HISTORY].get(entry_id)) is None:
+        raise StoreError("no_entry")
+    source = entry.get("source")
+    own = isinstance(source, dict) and source.get("item")
+    title = entry["document"].get("title") if isinstance(entry.get("document"), dict) else None
+    return Shared(
+        "assist",
+        f"store:{source['item']}" if own else f"link:{entry['link']}",
+        title if isinstance(title, str) else "",
+        document=entry.get("document"),
+        state=entry.get("state") or {},
+        source=source if isinstance(source, dict) else None,
+        display=_glass(entry.get("board")),
+    )
+
+
+def _of_panel(hass: HomeAssistant, panel_id: str) -> Shared:
+    from .websocket import _loaded  # it reads this module's callers
+
+    panel = next((p for p in _loaded(hass) if p.panel_id == panel_id), None)
+    if panel is None:
+        raise StoreError("no_panel")
+    screen = panel.screen or {}
+    if panel.design:
+        shared = _of_design(hass, panel.design)
+    elif panel.file:
+        shared = _of_file(hass, panel.file)
+    elif screen.get("spec"):
+        spec = screen["spec"]
+        shared = Shared("design", f"panel:{panel_id}", str(spec.get("title") or ""), spec=spec)
+    elif isinstance(screen.get("document"), dict):
+        shared = Shared(
+            "file",
+            f"panel:{panel_id}",
+            "",
+            document=screen["document"],
+            state=screen.get("state") or {},
+            bindings=screen.get("bindings") or {},
+            actions=screen.get("actions") or {},
+        )
+    else:
+        raise StoreError("no_entry")
+    shared.display, shared.device_id = panel.display, panel.device_id
+    return shared
+
+
+async def async_source(hass: HomeAssistant, source: dict[str, str]) -> Shared:
+    """What `{kind, id}` names, or StoreError: `no_entry`, `no_panel`, `bad_document`."""
+    of: dict[str, Callable[[HomeAssistant, str], Shared]] = {
+        "assist": _of_assist,
+        "design": _of_design,
+        "file": _of_file,
+        "panel": _of_panel,
+    }
+    shared = of[source["kind"]](hass, source["id"])
+    if shared.spec is None and not isinstance(shared.document, dict):
+        raise StoreError("bad_document")
+    return shared
+
+
+# --- the entities it names ------------------------------------------------------------------------------------------
+
+
+def _strings(v: Any) -> Iterable[str]:
+    if isinstance(v, str):
+        yield v
+    elif isinstance(v, dict):
+        for k, x in v.items():
+            if isinstance(k, str):
+                yield k
+            yield from _strings(x)
+    elif isinstance(v, list):
+        for x in v:
+            yield from _strings(x)
+
+
+def _known(hass: HomeAssistant, entity_id: str) -> bool:
+    return hass.states.get(entity_id) is not None or er.async_get(hass).async_get(entity_id) is not None
+
+
+def named(hass: HomeAssistant, v: Any) -> list[str]:
+    """Every entity of this home a value names, in the order it does, in actions and templates too."""
+    found = (f"{m[1]}.{m[2]}" for s in _strings(v) for m in _ID.finditer(s))
+    return [e for e in dict.fromkeys(found) if _known(hass, e)]
+
+
+def used(hass: HomeAssistant, shared: Shared) -> list[str]:
+    """Every entity the shared thing shows or its buttons use."""
+    if shared.spec is not None:
+        return named(hass, _written(hass, shared)[0])
+    return named(hass, [shared.document, shared.bindings, shared.actions])
+
+
+# --- a tile design ----------------------------------------------------------------------------------------------------
+
+
+def _written(hass: HomeAssistant, shared: Shared) -> tuple[dict[str, Any], bool]:
+    """A design's spec with a room's tiles written out, in the fields that may leave; whether an own theme stayed."""
+    spec = copy.deepcopy(shared.spec or {})
+    if spec.get("area") == "this" and shared.area_id:
+        spec["area"] = shared.area_id
+    room = "area" in spec
+    full = expand(hass, spec, shared.device_id)
+    out: dict[str, Any] = {k: spec[k] for k in SPEC_KEPT if spec.get(k) is not None}
+    if own_theme := looks.custom_id(str(out.get("theme") or "")) is not None:
+        del out["theme"]
+    pages = [{"tiles": full.get("tiles") or []}] if room else pages_of(full)
+    out["pages"] = [
+        {
+            **{k: p[k] for k in PAGE_KEPT if p.get(k) is not None},
+            "tiles": [
+                {k: v for k, v in (t if isinstance(t, dict) else {"entity": t}).items() if k not in ("uid", "made")}
+                for t in p.get("tiles") or []
+            ],
+        }
+        for p in pages
+    ]
+    return out, own_theme
+
+
+def _personal(call: str) -> bool:
+    return call.partition(".")[0] in _NAMED_SERVICES
+
+
+def _action(hass: HomeAssistant, step: Any, left: list[str]) -> Any:
+    """One step of an action without the places of this home; None for a step that reaches something by them alone, or
+    whose service carries a name of its own."""
+    if isinstance(step, list):
+        return [s for x in step if (s := _action(hass, x, left)) is not None]
+    if not isinstance(step, dict):
+        return step
+    call = step.get("action") or step.get("service")
+    if isinstance(call, str) and _personal(call) and not (call.startswith("script.") and _known(hass, call)):
+        left.append("service")
+        return None
+    out: dict[str, Any] = {}
+    lost = False
+    for k, v in step.items():
+        if k in _PLACES:
+            lost = True
+            continue
+        if isinstance(v, dict):
+            kept = {x: y for x, y in v.items() if x not in _PLACES}
+            lost = lost or len(kept) != len(v)
+            v = {x: _action(hass, y, left) if isinstance(y, (dict, list)) else y for x, y in kept.items()}
+        elif isinstance(v, list):
+            v = _action(hass, v, left)
+        out[k] = v
+    if lost and not named(hass, {k: v for k, v in out.items() if k not in ("action", "service")}):
+        left.append("place")
+        return None
+    return {k: v for k, v in out.items() if v != {} or k not in ("target",)}
+
+
+def _sendable(hass: HomeAssistant, tile: dict[str, Any], left: list[str]) -> dict[str, Any]:
+    out = dict(tile)
+    for key in ("tap", "hold"):
+        if isinstance(out.get(key), list):
+            out[key] = _action(hass, out[key], left) or "none"
+    if isinstance(out.get("actions"), dict):
+        kept = {k: _action(hass, v, left) for k, v in out["actions"].items()}
+        out["actions"] = {k: v for k, v in kept.items() if v}
+    return out
+
+
+def word_for(domain: str, device_class: str | None) -> str:
+    """A neutral name for a slot: "Light", "Temperature"; never the entity's own."""
+    word = device_class if device_class and domain in ("sensor", "binary_sensor") else WORDS.get(domain, domain)
+    return word.replace("_", " ").capitalize()[:60]
+
+
+def made_up(domain: str, name: str, real: dict[str, Any], entity_id: str) -> Entity:
+    """An entity that looks as the real one does and says nothing of it: what a tile's shape depends on is kept, each
+    list a person or a device named reads "Option 1", and every value is made up."""
+    dc = real.get("device_class")
+    dc = dc if isinstance(dc, str) and re.fullmatch(r"[a-z0-9_]{1,40}", dc) else None
+    attrs: dict[str, Any] = {k: v for k in _LOOKS if isinstance(v := real.get(k), (int, float))}
+    unit = real.get("unit_of_measurement")
+    if isinstance(unit, str) and len(unit) <= 12:
+        attrs["unit_of_measurement"] = unit
+    if dc:
+        attrs["device_class"] = dc
+    for k in _LISTS:
+        if isinstance(real.get(k), list):
+            attrs[k] = [f"Option {i + 1}" for i in range(min(len(real[k]), 12))]
+    if isinstance(modes := real.get("supported_color_modes"), (list, tuple, set)):
+        attrs["supported_color_modes"] = sorted({str(m) for m in modes} & _COLOUR_MODES)
+        if set(attrs["supported_color_modes"]) - {"onoff"}:
+            attrs["brightness"] = 204
+    if isinstance(modes := real.get("hvac_modes"), list):
+        attrs["hvac_modes"] = [m for m in _HVAC if m in {str(x) for x in modes}]
+    state = _STATES.get(domain, "2026-01-01T12:00:00+00:00" if domain in ("button", "input_button", "scene") else "")
+    if domain == "climate":
+        attrs |= {"current_temperature": 20.5, "temperature": 21}
+        if "temperature_unit" in real and real["temperature_unit"] in ("°C", "°F"):
+            attrs["temperature_unit"] = real["temperature_unit"]
+        if attrs.get("hvac_modes") and state not in attrs["hvac_modes"]:
+            state = attrs["hvac_modes"][-1]
+    elif domain == "cover":
+        attrs |= {k: 70 for k in ("current_position", "current_tilt_position") if real.get(k) is not None}
+    elif domain == "fan" and real.get("percentage") is not None:
+        attrs["percentage"] = 50
+    elif domain == "media_player":
+        attrs |= {"media_title": "Song title", "media_artist": "Artist", "volume_level": 0.4}
+    elif domain == "weather":
+        unit = real.get("temperature_unit")
+        attrs |= {
+            "temperature": 64 if unit == "°F" else 18,
+            "temperature_unit": unit if unit in ("°C", "°F") else "°C",
+            "humidity": 64,
+            "wind_speed": 12,
+            "wind_speed_unit": "km/h",
+        }
+    elif domain in ("number", "input_number"):
+        low, high = attrs.get("min", 0), attrs.get("max", 100)
+        step = attrs.get("step") or 1
+        state = f"{round(low + round((high - low) / 2 / step) * step, 4):g}"
+    elif domain in ("select", "input_select"):
+        state = (attrs.get("options") or ["Option 1"])[0]
+    elif domain == "sensor" or not state:
+        if attrs.get("options"):
+            state = attrs["options"][0]
+        elif dc in ("timestamp", "date"):
+            state = "2026-01-01T12:00:00+00:00"
+        elif unit or dc or real.get("state_class"):
+            state = f"{_READINGS.get(dc or '', 50):g}"
+        else:
+            state = "Text"
+    return Entity(entity_id, name, None, dc, attrs, state)
+
+
+@dataclass
+class Neutral:
+    """A tile design without this home in it: `design.json`, and its slots' made-up entities by the id they compile
+    under (`light.slot_1`)."""
+
+    file: dict[str, Any]
+    spec: dict[str, Any]
+    entities: dict[str, Entity]
+    left_out: list[str]
+
+
+def neutral(hass: HomeAssistant, shared: Shared) -> Neutral:
+    """A tile design as it may leave this home. StoreError `too_many` past MAX_SLOTS entities."""
+    left: list[str] = []
+    spec, own_theme = _written(hass, shared)
+    if own_theme:
+        left.append("theme")
+    for page in spec["pages"]:
+        page["tiles"] = [_sendable(hass, t, left) for t in page["tiles"]]
+    tiles = [t["entity"] for p in spec["pages"] for t in p["tiles"] if t.get("entity")]
+    ids = list(dict.fromkeys([*tiles, *named(hass, spec)]))
+    if len(ids) > MAX_SLOTS:
+        raise StoreError("too_many")
+    if len(spec["pages"]) > 1:
+        left.append("pages")
+    slots, entities, counted, words = [], {}, {}, {}
+    hints: dict[str, tuple[str, str | None]] = {}
+    for entity_id in ids:
+        domain = entity_id.partition(".")[0]
+        st = hass.states.get(entity_id)
+        dc = st.attributes.get("device_class") if st else None
+        hints[entity_id] = (word_for(domain, dc if isinstance(dc, str) else None), dc if isinstance(dc, str) else None)
+    total: dict[str, int] = {}
+    for word, _dc in hints.values():
+        total[word] = total.get(word, 0) + 1
+    compiled = copy.deepcopy(spec)
+    for entity_id in ids:
+        domain = entity_id.partition(".")[0]
+        counted[domain] = n = counted.get(domain, 0) + 1
+        word, dc = hints[entity_id]
+        words[word] = k = words.get(word, 0) + 1
+        name = f"{word} {k}" if total[word] > 1 else word
+        st = hass.states.get(entity_id)
+        made = made_up(domain, name, dict(st.attributes) if st else {}, f"{domain}.slot_{n}")
+        slot = f"{domain}_{n}"
+        spec = renamed(spec, entity_id, "{{" + slot + "}}")
+        compiled = renamed(compiled, entity_id, made.entity_id)
+        entities[made.entity_id] = made
+        slots.append(
+            {
+                "key": slot,
+                "domain": domain,
+                **({"device_class": dc} if made.device_class else {}),
+                "name_hint": name,
+                "required": entity_id in tiles,
+            }
+        )
+    return Neutral({"format": FORMAT, "kind": KIND, "design": spec, "slots": slots}, compiled, entities, left)
+
+
+def _setup(entities: dict[str, Entity]) -> Setup:
+    """A made-up home's Energy, for a tile of it: its sensors join `entities`."""
+    for entity_id, watts in _ENERGY.items():
+        attrs = {"unit_of_measurement": "W", "device_class": "power"}
+        entities[entity_id] = Entity(entity_id, "Power", None, "power", attrs, str(watts))
+    solar, grid, battery = _ENERGY
+    return Setup((solar,), (grid,), (battery,))
+
+
+def _rendered(template: str, entities: dict[str, Entity]) -> Any:
+    """A tile's own template over the made-up entities. It is rendered with no Home Assistant behind it, so it can
+    reach no state, area or device of this home: a template that asks for one fails, and its key keeps its default."""
+
+    def states(entity_id: str, *_a: Any, **_k: Any) -> str:
+        return (e.state or "unknown") if (e := entities.get(entity_id)) else "unknown"
+
+    def state_attr(entity_id: str, name: str) -> Any:
+        return e.attributes.get(name) if (e := entities.get(entity_id)) else None
+
+    return Template(template, None).async_render(
+        {
+            "states": states,
+            "state_attr": state_attr,
+            "is_state": lambda e, s: states(e) in (s if isinstance(s, list) else [s]),
+            "is_state_attr": lambda e, n, v: state_attr(e, n) == v,
+            "has_value": lambda e: states(e) not in ("unknown", "unavailable"),
+            "state_translated": lambda e: states(e).replace("_", " ").capitalize(),
+        }
+    )
+
+
+def _value(b: Binding, entities: dict[str, Entity]) -> Any:
+    if b.template is not None:
+        try:
+            return convert(b, _rendered(b.template.template, entities))
+        except (TemplateError, TypeError, ValueError):
+            return b.default
+    if b.entity_id and (e := entities.get(b.entity_id)):
+        return convert(b, e.attributes.get(b.attribute) if b.attribute else e.state)
+    return b.default
+
+
+async def async_picture(
+    hass: HomeAssistant, found: Neutral, display: displays.Display
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The design's first page as a document with the sample values it is drawn with, from made-up entities only."""
+    texts = await async_texts(hass)
+    entities = dict(found.entities)
+    tiles = [t for p in found.spec["pages"] for t in p["tiles"]]
+    domains = {e.domain for e in entities.values()}
+    translations = await async_get_translations(hass, hass.config.language, "entity_component", domains)
+    names = vector_icons.names_in(found.spec) | SIZED_ICONS | {icons.mdi_name(t.get("icon")) for t in tiles}
+    ctx = Context(
+        entities,
+        translations,
+        "°C",
+        texts,
+        hass.data.get(LIBRARY),
+        {},
+        _setup(entities) if any(t.get("tile") == "energy" for t in tiles) else None,
+        await async_outlines(hass, names - {""}),
+    )
+    theme = found.spec.get("theme") or looks.DEFAULT_THEME
+    colours = None if display.paper else looks.look_message(theme, None, looks.message(None))
+    screen = compile_spec(found.spec, display, ctx, None, 0, colours)
+    # A raw tile's own templates are the person's: they get the document's samples, and are never run for this.
+    raw = {t.get("tile") == "lumilang" for t in tiles} == {True}
+    bound = parse_bindings(hass, screen["bindings"])
+    guessed = samples(screen["document"])
+    values = {b.key: v for b in bound if (v := guessed.get(b.key) if raw else _value(b, entities)) is not None}
+    try:
+        document = await async_write_out(hass, screen["document"])
+    except WriteOutError as err:
+        raise StoreError("bad_document") from err
+    return document, {**screen["state"], **values}
+
+
+# --- a shared tile design, opened -------------------------------------------------------------------------------------
+
+SLOT_SCHEMA = vol.Schema(
+    {
+        vol.Required("key"): vol.All(str, vol.Match(r"^[a-z_]{1,40}_[0-9]{1,3}$")),
+        vol.Required("domain"): vol.All(str, vol.Match(r"^[a-z_]{1,40}$")),
+        vol.Optional("device_class"): vol.All(str, vol.Match(r"^[a-z0-9_]{1,40}$")),
+        vol.Optional("name_hint", default=""): vol.All(str, vol.Length(max=80)),
+        vol.Optional("required", default=True): bool,
+    }
+)
+FILE_SCHEMA = vol.Schema(
+    {
+        vol.Required("format"): 1,
+        vol.Required("kind"): KIND,
+        vol.Required("design"): vol.Schema(
+            {vol.Required("pages"): [dict], **{vol.Optional(k): object for k in SPEC_KEPT}}
+        ),
+        vol.Required("slots"): vol.All([SLOT_SCHEMA], vol.Length(max=MAX_SLOTS)),
+    }
+)
+
+
+def _filled(design: dict[str, Any], given: Callable[[str], str]) -> Any:
+    def put(v: Any) -> Any:
+        if isinstance(v, str):
+            return SLOT.sub(lambda m: given(m[1]), v)
+        if isinstance(v, dict):
+            return {k: put(x) for k, x in v.items()}
+        return [put(x) for x in v] if isinstance(v, list) else v
+
+    return put(design)
+
+
+_VALUE = re.compile(r"\{\{\s*value\s*(?:\|\s*(?:int|float|round)\s*(?:\(\s*\d*\s*\))?\s*)*\}\}")
+
+
+def _runs(v: Any) -> bool:
+    """Whether a value holds a template beyond a slot and the control's own value: Home Assistant would run it."""
+    return any("{{" in t or "{%" in t or "{#" in t for s in _strings(v) for t in [_VALUE.sub("", SLOT.sub("", s))])
+
+
+def _harmless(design: dict[str, Any]) -> int:
+    """A stranger's design without the templates Home Assistant would run for it, in place: those could carry what this
+    home reports out of it, in an action's data or a picture's address. How many bindings and actions went."""
+    gone = 0
+
+    def steps(v: list[Any]) -> list[Any]:
+        nonlocal gone
+        kept = [x for x in v if not _runs(x)]
+        gone += len(v) - len(kept)
+        return kept
+
+    for page in design["pages"]:
+        for tile in page.get("tiles") if isinstance(page.get("tiles"), list) else []:
+            if not isinstance(tile, dict):
+                continue
+            for on in ("tap", "hold"):
+                if isinstance(tile.get(on), list):
+                    tile[on] = steps(tile[on]) or "none"
+            if isinstance(tile.get("actions"), dict):
+                kept = {k: steps(v if isinstance(v, list) else [v]) for k, v in tile["actions"].items()}
+                tile["actions"] = {k: v for k, v in kept.items() if v}
+            if isinstance(tile.get("data"), dict) and _runs(tile["data"]):
+                del tile["data"]
+                gone += 1
+            if isinstance(bindings := tile.get("bindings"), dict):
+                own = {k: b for k, b in bindings.items() if not _runs(b) and not (isinstance(b, dict) and templated(b))}
+                gone += len(bindings) - len(own)
+                tile["bindings"] = own
+    return gone
+
+
+def _checked(spec: dict[str, Any]) -> dict[str, Any]:
+    return DESIGN_SCHEMA({"name": "x", "spec": spec})["spec"]
+
+
+async def async_opened(hass: HomeAssistant, raw: bytes) -> dict[str, Any]:
+    """A shared `design.json`, which a stranger wrote: its shape, sizes and every field checked by the schema a design
+    of this home is saved with, before anything reads it. StoreError `bad_design`, `needs_newer`."""
+    if len(raw) > MAX_DESIGN:
+        raise StoreError("bad_design")
+    try:
+        file = json.loads(raw)
+    except (ValueError, UnicodeDecodeError, RecursionError) as err:
+        raise StoreError("bad_design") from err
+    if not isinstance(file, dict) or ends_together(file) > MOST_ENDS:
+        raise StoreError("bad_design")
+    if type(file.get("format")) is int and file["format"] > FORMAT:
+        raise StoreError("needs_newer")
+    try:
+        file = FILE_SCHEMA(file)
+        slots = {s["key"]: s for s in file["slots"]}
+        asked = {m for s in _strings(file["design"]) for m in SLOT.findall(s)}
+        if len(slots) != len(file["slots"]) or not asked <= set(slots):
+            raise vol.Invalid("a slot is named twice or not at all")
+        file["left_out"] = _harmless(file["design"])
+        spec = _checked(_filled(file["design"], lambda k: f"{slots[k]['domain']}.slot"))
+        for tile in (t for p in spec["pages"] for t in p["tiles"] if isinstance(t.get("node"), dict)):
+            # A drawn tile whose picture could be a link is refused as an assistant's document is.
+            drawn = parse_outside({"lumilang": 1, "id": "tile", "root": tile["node"]})
+            if await async_refusal(hass, drawn, {"bindings": tile.get("bindings") or {}}):
+                raise vol.Invalid("a drawn tile shows a picture from outside")
+    except (vol.Invalid, LumiLangError) as err:
+        raise StoreError("bad_design") from err
+    return file
+
+
+def ports_of(file: dict[str, Any]) -> list[dict[str, Any]]:
+    """A shared design's slots as the ports a person maps, one entity each."""
+    return [
+        {
+            "key": s["key"],
+            "direction": "in",
+            "domain": s["domain"],
+            "required": s["required"],
+            "name_hint": s["name_hint"],
+            **({"device_class": s["device_class"]} if s.get("device_class") else {}),
+        }
+        for s in file["slots"]
+    ]
+
+
+def _calls(v: Any) -> Iterable[dict[str, Any]]:
+    if isinstance(v, dict):
+        call = v.get("action") or v.get("service")
+        if isinstance(call, str):
+            data = {k: x for k, x in v.items() if k not in ("action", "service", "target", "alias", "metadata") and x}
+            yield {
+                "call": call[:120],
+                "slots": sorted({m for s in _strings(v) for m in SLOT.findall(s)}),
+                "data": json.dumps(data.get("data", data), ensure_ascii=False)[:300] if data else "",
+            }
+        elif any(k in v for k in ("event", "scene", "device_id", "delay", "wait_template")) and "type" not in v:
+            kind = next(k for k in ("event", "scene", "device_id", "delay", "wait_template") if k in v)
+            if kind in ("event", "scene", "device_id"):
+                yield {"call": f"{kind}: {str(v[kind])[:80]}", "slots": [], "data": ""}
+        for x in v.values():
+            yield from _calls(x)
+    elif isinstance(v, list):
+        for x in v:
+            yield from _calls(x)
+
+
+def actions_of(file: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every action the design's buttons run beyond their own entity's: `{tile, on, call, slots, data}`, to be read by the
+    person before anything is made."""
+    out = []
+    for page in file["design"]["pages"]:
+        for tile in page.get("tiles") or []:
+            if not isinstance(tile, dict):
+                continue
+            name = str(tile.get("name") or tile.get("entity") or tile.get("tile") or "")[:80]
+            for on in ("tap", "hold", "actions"):
+                if isinstance(tile.get(on), (list, dict)):
+                    out += [{"tile": name, "on": on, **c} for c in _calls(tile[on])]
+    return out[:100]
+
+
+def filled(file: dict[str, Any], mapping: dict[str, str]) -> dict[str, Any]:
+    """The design's spec with this home's entities in its slots; a slot nobody filled keeps a name no entity has, and
+    its tile shows it as missing. StoreError `bad_design` where the result is no design."""
+    slots = {s["key"]: s for s in file["slots"]}
+    try:
+        return _checked(_filled(file["design"], lambda k: mapping.get(k) or f"{slots[k]['domain']}.not_chosen"))
+    except (vol.Invalid, KeyError) as err:
+        raise StoreError("bad_design") from err

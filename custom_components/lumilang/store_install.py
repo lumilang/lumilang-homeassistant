@@ -21,9 +21,11 @@ import voluptuous as vol
 
 from .bindings import numeric_keys
 from .const import DOMAIN
+from .designs import DESIGNS, board_ref
 from .files import DOC_SUFFIXES, FILE_BROKEN, FILES, SCREENS_DIR, SIDECAR, SIDECAR_SCHEMA
 from .health import HEALTH
 from .lumilang import LumiLangError
+from .share_source import async_opened, filled
 from .spec import SpecError
 from .store import _UUID, StoreError, _store
 from .store_browse import MAPPING, async_ports, clean, fetch_pinned, forget_updates
@@ -85,6 +87,53 @@ def _write(folder: Path, name: str, item: str, doc: bytes, sidecar: str) -> bool
     return replaced
 
 
+async def _async_design(
+    hass: HomeAssistant,
+    panel: Any,
+    name: str,
+    file: dict[str, Any],
+    ports: list[dict[str, Any]],
+    mapping: dict[str, str],
+    got: Any,
+    version: str,
+) -> dict[str, Any]:
+    """A shared tile design becomes a design of this home, with the chosen entities in it, shown on the panel."""
+    found = check(hass, ports, mapping)
+    if any(f["level"] == "error" for f in found):
+        raise InstallError("mapping_invalid", found)
+    glass = panel.display
+    board = board_ref({"w": glass.w, "h": glass.h, "dpi": glass.dpi, "shape": glass.shape, "touch": glass.touch})
+    data = {"name": name.strip()[:60] or f"Design {got.sha[:6]}", "board": board, "spec": filled(file, mapping)}
+    try:
+        design = await hass.data[DESIGNS].async_create(data)
+    except vol.Invalid as err:
+        raise StoreError("bad_design") from err
+    problem = None
+    try:
+        await panel.async_show_design(design["id"])
+    except (SpecError, LumiLangError, vol.Invalid, HomeAssistantError) as err:
+        problem = str(err)
+        _LOGGER.warning("shared design %s: not shown: %s", design["id"], problem)
+    async_panels_changed(hass)
+    if problem is None:
+        hass.async_create_background_task(
+            async_use(hass, got.item, version, "install"), f"{DOMAIN} store use"
+        )
+    return {
+        "file": None,
+        "design_id": design["id"],
+        "name": design["name"],
+        "panel_id": panel.panel_id,
+        "pin": None,
+        "replaced": False,
+        "shown": problem is None,
+        "online": panel.data.online is True,
+        "problem": problem,
+        "findings": found,
+        "unmapped": [p["key"] for p in ports if p["key"] not in mapping],
+    }
+
+
 async def async_install(
     hass: HomeAssistant, item: str, version: str, panel_id: str, name: str, mapping: dict[str, str] | None = None
 ) -> dict[str, Any]:
@@ -106,6 +155,9 @@ async def async_install(
         if got.yanked:
             raise StoreError("yanked")
         ports, _source, sample = await async_ports(store, got)
+        design = await store.async_design(got)
+        if design is not None:
+            return await _async_design(hass, panel, name, await async_opened(hass, design), ports, mapping or {}, got, version)
     except StoreError as err:
         raise InstallError(err.code) from err
     readable = await async_readable(hass, got.document)

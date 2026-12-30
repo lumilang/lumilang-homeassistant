@@ -6,7 +6,9 @@ import type { AdoptMode } from "./AdoptSheet";
 import { useApp } from "../context";
 import { Dialog } from "../ui/Dialog";
 import { RatingInput, refusal } from "./RatingInput";
+import { Markdown } from "./Markdown";
 import { versionOf } from "./StoreCard";
+import { WorksWith } from "./WorksWith";
 
 export function ItemSheet({ itemId, onClose, onAdopt, onRemoved, share }: { itemId: string; share?: string; onClose: () => void; onAdopt: (item: StoreItem, mode: AdoptMode) => void; onRemoved?: () => void }) {
   const { t, api, confirm, toast } = useApp();
@@ -15,7 +17,7 @@ export function ItemSheet({ itemId, onClose, onAdopt, onRemoved, share }: { item
   const [again, setAgain] = useState(0);
   useEffect(() => {
     let gone = false;
-    api.storeItem!(itemId, share).then((x) => !gone && setD(x)).catch((e) => !gone && setError(e?.message ?? String(e)));
+    api.storeItem!(itemId, share).then((x) => !gone && setD(x)).catch((e) => !gone && setError(e instanceof ApiError ? refusal(t, e.code) : String(e?.message ?? e)));
     return () => { gone = true; };
   }, [api, itemId, share, again]);
   const item = d?.item;
@@ -44,18 +46,19 @@ export function ItemSheet({ itemId, onClose, onAdopt, onRemoved, share }: { item
       {!item && !error && <p class="muted" aria-busy="true">{t("common.loading")}</p>}
       {item && (
         <div class="store-item">
-          <p>{item.description || item.summary}</p>
+          {item.description ? <Markdown text={item.description} /> : <p>{item.summary}</p>}
           <p class="muted">
             {item.author && t("store.by", { author: item.author })}
             {item.forked_from && <> · {t("store.item.forked_from", { title: item.forked_from.title })}</>}
           </p>
+          <WorksWith list={item.works_with ?? []} />
           {item.ports.length > 0 && (
             <>
               <h3 class="sect">{t("store.item.ports")}</h3>
               <ul class="plain store-ports">
                 {item.ports.map((p) => (
                   <li data-port={p.name}>
-                    <b>{p.name}</b> <span class="muted">{p.direction === "out" ? t("store.item.port_out") : p.domain === "*" ? t("store.item.port_any") : p.domain}{p.device_class ? ` · ${p.device_class}` : ""}</span>
+                    <b>{p.name.replace(/_/g, " ")}</b> <span class="muted">{p.direction === "out" ? t("store.item.port_out") : p.domain === "*" ? t("store.item.port_any") : p.domain}{p.device_class ? ` · ${p.device_class}` : ""}</span>
                     {p.required && <span class="chip">{t("adopt.port.required")}</span>}
                   </li>
                 ))}

@@ -67,7 +67,7 @@ describe("the store page", () => {
     expect(screen.getByRole("group", { name: "Front door" }).textContent).toMatch(/lock.*Details/);
     fireEvent.click(screen.getByRole("button", { name: "Update available: 1.2.0" }));
     expect(await screen.findByRole("dialog", { name: "Update “Weather (e-paper)” to 1.2.0" })).toBeTruthy();
-    expect(screen.getByText(/only new or changed ports need you/)).toBeTruthy();
+    expect(screen.getByText(/only what is new needs you/)).toBeTruthy();
     expect(await screen.findByText("New")).toBeTruthy(); // humidity came with 1.2.0
   });
 

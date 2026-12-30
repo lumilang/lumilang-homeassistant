@@ -22,6 +22,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import voluptuous as vol
 
+from . import works_with
 from .account import ACCOUNT, SIGNED_OUT
 from .ai import SETTINGS
 from .const import CONF_STORE, DOMAIN
@@ -43,7 +44,7 @@ QUERY_KEEP = 16  # searches kept
 _UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 _SHA = re.compile(r"^[0-9a-f]{64}$")
 SHARE_TOKEN = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
-_SHARE_PATH = re.compile(r"/s/([A-Za-z0-9_-]{16,64})/?$")
+_SHARE_PATH = re.compile(r"/(?:v1/s|d/k)/([A-Za-z0-9_-]{16,64})/?$")
 
 
 @dataclass(frozen=True)
@@ -59,6 +60,7 @@ class Fetched:
     yanked: bool
     state_sha: str | None
     bindings_sha: str | None = None
+    design_sha: str | None = None  # a tile design's own file (share_source.DESIGN_FILE), where it is one
     share: str | None = None  # the share token it was read under; its other files are read under it too
 
 
@@ -188,6 +190,8 @@ class Store:
                     return 304, b"", resp.headers.get("ETag")
                 if resp.status == 404:
                     raise StoreError("not_found")
+                if resp.status == 410:  # the author took the link back; no other word of the design is served
+                    raise StoreError("stopped")
                 if resp.status != 200:
                     raise StoreError("bad_answer")
                 return 200, await _body(resp, cap), resp.headers.get("ETag")
@@ -266,6 +270,7 @@ class Store:
             yanked,
             _state_sha(answer),
             _state_sha(answer, "bindings"),
+            _state_sha(answer, "generator", "generator/design.json"),
             token,
         )
 
@@ -289,6 +294,7 @@ class Store:
             **out,
             "share": token,
             "description": _text(answer.get("description"), 8000),
+            "works_with": works_with.clean(answer.get("works_with")),
             "changelog": _text(latest.get("changelog"), 2000),
             # The one version the link serves, as the item sheet lists versions.
             "versions": [
@@ -345,6 +351,10 @@ class Store:
         except (ValueError, UnicodeDecodeError) as err:
             raise StoreError("bad_bindings") from err
 
+    async def async_design(self, got: Fetched) -> bytes | None:
+        """A version's `generator/design.json`, hash-checked, where it is a tile design (share_source reads it)."""
+        return await self._blob(got.design_sha, MAX_DOC, got.share) if got.design_sha else None
+
     async def _json(self, path: str, cap: int = MAX_LIST) -> dict[str, Any]:
         _, body, _etag = await self._get(path, cap)
         return self._object(body)
@@ -388,6 +398,7 @@ class Store:
             raise StoreError("bad_answer")
         versions = answer.get("versions")
         out["description"] = _text(answer.get("description"), 8000)
+        out["works_with"] = works_with.clean(answer.get("works_with"))
         out["versions"] = [
             {
                 "id": v["id"],
@@ -451,7 +462,8 @@ class Store:
 
 
 def share_token(link: str) -> str | None:
-    """The token of a share link (`https://<store>/v1/s/<token>`, or the token alone); None for anything else."""
+    """The token of a share link (`https://<store>/d/k/<token>`, `/v1/s/<token>` as it was before, or the token alone);
+    None for anything else."""
     link = link.strip()
     if SHARE_TOKEN.match(link):
         return link
@@ -459,12 +471,15 @@ def share_token(link: str) -> str | None:
     return m[1] if m else None
 
 
-def _state_sha(answer: dict[str, Any], role: str = "state") -> str | None:
-    """The hash of the version's file of this role (`state`, `bindings`), if it lists one."""
+def _state_sha(answer: dict[str, Any], role: str = "state", path: str | None = None) -> str | None:
+    """The hash of the version's file of this role (`state`, `bindings`), and at this path where one is named, if it
+    lists one."""
     files = answer.get("files")
     for f in files if isinstance(files, list) else []:
         sha = f.get("sha256") if isinstance(f, dict) else None
-        if isinstance(f, dict) and f.get("role") == role and isinstance(sha, str) and _SHA.match(sha):
+        if not isinstance(f, dict) or (path and f.get("path") != path):
+            continue
+        if f.get("role") == role and isinstance(sha, str) and _SHA.match(sha):
             return sha
     return None
 

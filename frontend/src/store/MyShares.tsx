@@ -53,7 +53,7 @@ export function MyShares() {
             )}
             {s.submission && (
               <div class="row wrap">
-                <span class="muted">{t("shares.pending", { target: t(`publish.target.${s.submission.target}`) })}</span>
+                <span class="muted">{t("shares.pending", { target: t(`shares.visibility.${s.submission.target}`) })}</span>
                 <a class="btn text" href={s.submission.approve_url} target="_blank" rel="noopener noreferrer"><Icon name="open-in-new" />{t("shares.approve")}</a>
               </div>
             )}
@@ -66,9 +66,14 @@ export function MyShares() {
   );
 }
 
-export function OpenShare({ onClose, onOpen }: { onClose: () => void; onOpen: (item: StoreItem) => void }) {
+/** The link the person copied, read in the press; null where the browser does not hand it out (a page over http). */
+export async function pasted(): Promise<string | null> {
+  try { return (await navigator.clipboard.readText()).trim() || null; } catch { return null; }
+}
+
+export function OpenShare({ onClose, onOpen, start }: { start?: string; onClose: () => void; onOpen: (item: StoreItem) => void }) {
   const { t, api } = useApp();
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(start ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const open = async () => {
@@ -78,6 +83,7 @@ export function OpenShare({ onClose, onOpen }: { onClose: () => void; onOpen: (i
       setError(t("common.error", { reason: refusal(t, e instanceof ApiError ? e.code : "unknown") }));
     } finally { setBusy(false); }
   };
+  useEffect(() => { if (start) void open(); }, []); // read from the clipboard: nothing left to press
   return (
     <Dialog title={t("share.open_title")} onClose={onClose} footer={<>
       <button class="btn text" onClick={onClose}>{t("common.cancel")}</button>

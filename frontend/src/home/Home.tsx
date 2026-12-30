@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { REMEMBERED } from "../route";
 import { useSubscription } from "../util";
-import type { ConnectSource, Design, Fleet, Panel, FoundPanel, ScreenFile } from "../api/types";
+import type { ConnectSource, Design, Fleet, Panel, FoundPanel, ScreenFile, ShareSource } from "../api/types";
 import { useApp } from "../context";
 import { thumbBox, thumbScale } from "../editor/Glass";
 import { isPaper } from "../editor/paper";
@@ -19,6 +19,7 @@ import { aiKey } from "../editor/Editor";
 import { BoardPicker } from "./BoardPicker";
 import { contentsName, freeName } from "../model/names";
 import { ScreenCard } from "./ScreenCards";
+import { ShareSheet } from "../store/ShareSheet";
 import { InstallDialog } from "./InstallDialog";
 import { ChangeDesign, PanelRow, ShowFileOnPanels, ShowOnPanels, removable } from "./PanelRow";
 import { AddDialog, OtherPanels, PanelsFoot, PendingRow, pending, useRemovePanel } from "./Panels";
@@ -69,6 +70,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
   const [picker, setPicker] = useState<Partial<Start> | null>(null);
   const [setup, setSetup] = useState<Start | null>(null);
   const [install, setInstall] = useState(false);
+  const [sharing, setSharing] = useState<ShareSource | null>(null);
   const [change, setChange] = useState<Panel | null>(null);
   const [del, setDel] = useState<Design | null>(null);
   const [importing, setImporting] = useState(false);
@@ -174,11 +176,12 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
             {designs.map((d) => (
               <DesignCard design={d} info={info} panels={panels} onInstall={() => setInstall(true)} onShowOn={panels.length ? () => setShowOn(d) : undefined} onDelete={() => setDel(d)}
                 onDuplicate={() => api.duplicateDesign(d.id).catch(fail)}
+                onShare={api.sharePublish ? () => setSharing({ kind: "design", id: d.id }) : undefined}
                 onExport={api.exportDesign ? () => exportDesign(api, d, t, toast) : undefined}
                 onCopyLayout={api.copyLayout ? () => setCopyInto(d) : undefined} />
             ))}
             {files.map((f) => (
-              <ScreenCard key={`${f.file} ${revision}`} screen={f} panels={panels} info={info}
+              <ScreenCard key={`${f.file} ${revision}`} screen={f} onShare={api.sharePublish ? () => setSharing({ kind: "file", id: f.file }) : undefined} panels={panels} info={info}
                 onEdit={editor.canEdit(f.file, files) ? () => editor.edit(f.file) : undefined}
                 onShowOn={panels.length && api.assignScreen ? () => setShowFile(f.file) : undefined}
                 onConnect={api.connectCheck && f.origin !== "store" ? () => setConnecting({ file: f.file, ...(panels.find((p) => p.file === f.file) ? { panel_id: panels.find((p) => p.file === f.file)!.panel_id } : {}) }) : undefined} />
@@ -207,6 +210,7 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
       {picker && <BoardPicker initial={Object.keys(picker).length ? picker : undefined} panels={panels} designs={designs} taken={designs.map((d) => d.name)} onClose={() => setPicker(null)} onNext={(s) => { setPicker(null); setSetup(s); }} />}
       {setup && <Setup start={setup} onClose={() => setSetup(null)} onBack={(s) => { setSetup(null); setPicker(s); }} onDone={finish} />}
       {install && <InstallDialog onClose={() => setInstall(false)} />}
+      {sharing && <ShareSheet source={sharing} onClose={() => setSharing(null)} />}
       {adding && <AddDialog f={adding} onClose={() => setAdding(null)} />}
       {importing && <ImportDialog onClose={() => setImporting(false)} onScreen={(document) => { setImporting(false); setConnecting({ document }); }} onDone={(d) => { setImporting(false); toast(t("design.imported", { name: d.name }), { label: t("design.open"), run: () => navigate(`/design/${d.id}`) }); }} />}
       {connecting !== undefined && <ConnectSheet source={connecting} panels={panels} onClose={() => setConnecting(undefined)} onDone={load} />}
@@ -229,8 +233,8 @@ export function Home({ toPanels, onAtPanels, onUpdates }: { toPanels?: boolean; 
   );
 }
 
-function DesignCard({ design: d, info, panels, onInstall, onShowOn, onDelete, onDuplicate, onExport, onCopyLayout }: {
-  design: Design; info: CompilerInfo | null | undefined; panels: Panel[]; onInstall: () => void; onShowOn?: () => void; onDelete: () => void; onDuplicate: () => void; onExport?: () => void; onCopyLayout?: () => void;
+function DesignCard({ design: d, info, panels, onInstall, onShowOn, onDelete, onDuplicate, onExport, onShare, onCopyLayout }: {
+  design: Design; info: CompilerInfo | null | undefined; panels: Panel[]; onInstall: () => void; onShowOn?: () => void; onDelete: () => void; onDuplicate: () => void; onExport?: () => void; onShare?: () => void; onCopyLayout?: () => void;
 }) {
   const { t, hass, boards, navigate } = useApp();
   // What each panel shows now, from the live panel list: the design's own list lags after a panel is moved off it.
@@ -260,6 +264,7 @@ function DesignCard({ design: d, info, panels, onInstall, onShowOn, onDelete, on
       <Menu class="more" label={t("design.menu", { name: d.name })} items={[
         { label: t("design.open"), icon: "pencil", run: () => navigate(`/design/${d.id}`) },
         ...(onShowOn ? [{ label: t("design.show_on"), icon: "tablet-dashboard", run: onShowOn }] : []),
+        ...(onShare ? [{ label: t("sharing.share"), icon: "share-variant", run: onShare }] : []),
         { label: t("home.install"), icon: "usb", run: onInstall },
         { label: t("design.duplicate"), icon: "content-copy", run: onDuplicate },
         ...(onCopyLayout ? [{ label: t("design.copy_layout"), icon: "content-paste", run: onCopyLayout }] : []),

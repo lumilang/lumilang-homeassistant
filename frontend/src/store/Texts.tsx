@@ -10,6 +10,7 @@ export function Texts({ texts, leaks, onReplace }: { texts: PublishText[]; leaks
   const where = (l: PublishLeak | PublishText) => {
     if (l.node) return t("publish.leak.node", { node: l.node, id: l.id ?? "", field: l.field ?? "" });
     if (l.path.startsWith("state/")) return t("publish.leak.sample", { field: l.field ?? "" });
+    if (l.path.startsWith("generator/")) return t("publish.leak.tile", { field: l.field ?? "" });
     if (l.path.startsWith("bindings")) return t("publish.leak.port", { n: Number(/ports\/(\d+)/.exec(l.path)?.[1] ?? 0) + 1, field: l.field ?? "" });
     return t("publish.leak.doc", { field: l.field ?? l.path });
   };
@@ -18,7 +19,6 @@ export function Texts({ texts, leaks, onReplace }: { texts: PublishText[]; leaks
   const elsewhere = leaks.filter((l) => !texts.some((x) => x.path === l.path));
   return (
     <section class="publish-texts">
-      <h3 class="sect">{t("publish.texts")}</h3>
       <p class="muted">{t("publish.texts.help")}</p>
       {!!leaks.length && <div class="alert err" role="alert">{t("publish.texts.check", { n: leaks.length })}</div>}
       {!!elsewhere.length && <ul class="plain">{elsewhere.map((l) => <li key={l.path}><b>{where(l)}</b> {why(l.why)}</li>)}</ul>}

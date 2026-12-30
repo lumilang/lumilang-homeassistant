@@ -46,6 +46,7 @@ from . import (
     screen_connect,
     screen_edit,
     seen,
+    share_photos,
     store,
     store_browse,
     store_install,
@@ -54,6 +55,7 @@ from . import (
     virtual,
     wake,
     websocket,
+    works_with,
     wslink,
 )
 from .ai import SETTINGS, ScreenAPI, Settings
@@ -246,6 +248,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     store_browse.async_setup(hass)
     store_publish.async_setup(hass)
     store_shares.async_setup(hass)
+    share_photos.async_setup(hass)
+    works_with.async_setup(hass)
     await link.async_setup(hass)
     await claim.async_setup(hass)
     preview.async_setup(hass)

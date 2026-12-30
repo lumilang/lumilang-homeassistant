@@ -4,7 +4,7 @@
 import { docKeys, read, renameKeys } from "../compile/value";
 import type { Hass } from "../hass";
 import { clone } from "../util";
-import { ApiError, type AdoptFinding, type Api, type AssistEntry, type MyRating, type PortCandidate, type PublishPort, type RatingRow, type StoreItem, type StorePort, type StoreShare, type StoreVersion } from "./types";
+import { ApiError, type AdoptFinding, type Api, type AssistEntry, type MyRating, type PortCandidate, type PublishPort, type ShareSource, type RatingRow, type StoreItem, type StorePort, type StoreShare, type StoreVersion } from "./types";
 
 /** One item as the mock keeps it: the list row, its versions, documents and ports by version, ratings. */
 export interface MockItem {
@@ -207,6 +207,8 @@ export function mockStoreApi(opts: {
     if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "$" && typeof x === "string" && map.has(x) ? map.get(x) : rewrite(x, map)]));
     return v;
   };
+  /** The mock keeps no design to compile: anything but an assistant's version shows its newest one. */
+  const entryOf = (s: ShareSource) => (s.kind === "assist" ? s.id : opts.entries?.()[0]?.id ?? s.id);
   const preview = (id: string, ports?: PublishPort[]) => {
     const e = entry(id);
     const ps = ports ?? proposed(e.document);
@@ -224,7 +226,7 @@ export function mockStoreApi(opts: {
     scan(state, "state");
     ps.forEach((p, i) => scan(p.name_hint, `bindings.ports[${i}].name_hint`));
     const texts = Object.entries(state).map(([k, x]) => ({ path: `state/sample.json#/${k}`, field: k, value: String(x) }));
-    return { ports: ps, document, bindings, state, leaks, texts };
+    return { ports: ps, document, bindings, state, leaks, texts, title: "", design: null, left_out: [], shows: ps.map((p) => ({ domain: p.domain, device_class: p.device_class })), pages: 1, boards: ["480x480"] };
   };
   const installedAs = (file: string) => {
     const it = items.find((x) => x.item.installed?.file === file);
@@ -352,19 +354,24 @@ export function mockStoreApi(opts: {
       opts.addEntry?.({ ...clone(e), id, time: new Date().toISOString(), document, state: state ?? e.state, edited: true, version: id, base_version: e.version ?? e.id, pictures: 0, caught_up: true, findings: [], errors: 0, warnings: 0 });
       return wait(id);
     },
-    assistPorts: async (id, ports) => wait(preview(id, ports)),
-    storePublish: async (input) => {
+    sharePreview: async (source, ports) => wait(preview(entryOf(source), ports)),
+    shareWorksWith: async (ask) => wait("domains" in ask ? ask.domains.map((d) => ({ domain: d, name: d.charAt(0).toUpperCase() + d.slice(1), custom: false })) : [{ domain: "hue", name: "Philips Hue", custom: false }]),
+    sharePhoto: async () => wait(Math.random().toString(16).slice(2)),
+    dropSharePhoto: async () => wait(undefined),
+    // Confirmed on the store's page as soon as it is asked about: the mock has no page to press on.
+    shareResult: async (id) => wait({ status: "approved", share_url: `https://store.example/s/${id}` }),
+    sharePublish: async (input) => {
       if (opts.account === false) throw new ApiError("no_account", "no_account");
-      const p = preview(input.entry_id, input.ports);
+      const p = preview(entryOf(input.source), input.ports);
       if (p.leaks.length) throw new ApiError("leak", p.leaks[0].path);
-      const e = entry(input.entry_id);
+      const e = entry(entryOf(input.source));
       const known = lineage.get(e.link) ?? { item: `20000000-0000-4000-8000-${String(lineage.size + 1).padStart(12, "0")}`, seq: 0 };
       known.seq += 1;
       lineage.set(e.link, known);
       published.push({ ...input, files: p });
       const version = `30000000-0000-4000-8000-${String(published.length).padStart(12, "0")}`;
       return wait({ item_id: known.item, version_id: version, seq: known.seq, created: known.seq === 1,
-        submission: input.target === "private" ? null : { id: "s1", status: "pending", approve_url: `https://store.example/approve/${version}` } });
+        submission: { id: `s${published.length}`, status: "pending", approve_url: `https://store.example/approve/${version}` } });
     },
   };
 }
