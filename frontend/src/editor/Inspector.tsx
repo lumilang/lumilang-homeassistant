@@ -10,8 +10,9 @@ import { useApp } from "../context";
 import type { Key } from "../i18n";
 import type { Content } from "../model/design";
 import { friendlyName } from "../hass";
+import { nameParts } from "../model/rowNames";
 import { statusLine, useIssueTitle } from "../home/PanelRow";
-import { gridFor, sizeFits, sizesGrid, type Grid } from "../model/layout";
+import { gridFor, typedTitled, sizeFits, sizesGrid, type Grid } from "../model/layout";
 import { defaultLooks, domainOf, features, newTile, sizeSpan, tileSize, tone } from "../model/tiles";
 import { EntityIcon, Icon } from "../ui/Icon";
 import type { Obj } from "../compile/py";
@@ -224,7 +225,7 @@ const WIDGET_NAMES: readonly string[] = PROPOSED;
 export function Inspector(p: InspectorProps) {
   const { t, hass } = useApp();
   const issueTitle = useIssueTitle(); // "Needs attention" says which repair, as the Displays page does
-  const g = p.grid ?? gridFor(p.board, p.design.header);
+  const g = p.grid ?? gridFor(p.board, p.design.header, undefined, typedTitled(p.design));
   if (!p.selected) {
     const areas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
     return (
@@ -354,6 +355,9 @@ export function Inspector(p: InspectorProps) {
   // A widget (clock, energy) has no entity: its kind's name, never "missing".
   const widget = !tile.entity && tile.tile && WIDGET_NAMES.includes(tile.tile) ? tile.tile : null;
   const name = tile.entity ? friendlyName(hass, tile.entity) : widget ? t(`setup.tile.${widget}` as Key) : tile.tile ?? "";
+  // The sensible names, one tap each, where the short and the whole differ (HA-213). A tapped one is a name the person chose.
+  const parts = tile.entity ? nameParts(hass, tile.entity, name) : null;
+  const choices = parts?.own && parts.own !== name ? [{ key: "short", text: parts.own }, { key: "full", text: name }] as const : [];
   const pageTitles = p.design.pages.map((pg) => pg.title ?? "");
   const bigger = (need: Size) => sizeSpan(need)[0] > sizeSpan(size)[0] || sizeSpan(need)[1] > sizeSpan(size)[1];
   // A feature the tile is too small for is unticked: it doesn't show. Ticking it grows the tile to what it needs.
@@ -401,6 +405,14 @@ export function Inspector(p: InspectorProps) {
       <div class="fld">
         <label for="df-t-name" class="sr">{t("inspector.name")}</label>
         <input id="df-t-name" value={tile.name ?? ""} placeholder={name} onChange={(e) => p.onTile({ name: (e.target as HTMLInputElement).value.trim() || undefined })} />
+        {choices.length > 0 && (
+          <div class="name-choices" role="group" aria-label={t("inspector.name_choose")}>
+            {choices.map((c) => (
+              <button type="button" class={`btn text${tile.name === c.text ? " on" : ""}`} aria-pressed={tile.name === c.text} title={c.text}
+                onClick={() => p.onTile({ name: c.text })}><span>{t(`inspector.name_${c.key}` as Key)}: {c.text}</span></button>
+            ))}
+          </div>
+        )}
       </div>
       <div class="fld">
         <label for="df-t-icon">{t("inspector.icon")}</label>
@@ -411,7 +423,7 @@ export function Inspector(p: InspectorProps) {
         </div>
       </div>
       <h3>{t("inspector.shows")}</h3>
-      {!feats.length && <p class="fine">{t("inspector.shows_none")}</p>}
+      {!feats.length && d !== "camera" && d !== "media_player" && <p class="fine">{t("inspector.shows_none")}</p>}
       {feats.map((f) => {
         const need = bigger(f.needs);
         const sz = f.needs.replace("x", "×");
@@ -429,6 +441,24 @@ export function Inspector(p: InspectorProps) {
             {CHARTS.map((chart) => <option value={chart}>{t(`inspector.chart_${chart}` as Key)}</option>)}
           </select>
         </div>
+      )}
+      {(d === "camera" || d === "media_player") && (
+        <>
+          <div class="fld">
+            <label for="df-t-fit">{t("inspector.picture")}</label>
+            <select id="df-t-fit" value={tile.fit ?? "cover"} onChange={(e) => { const fit = (e.target as HTMLSelectElement).value as Tile["fit"]; p.onTile({ fit: fit === "cover" ? undefined : fit, ...(fit === "cover" ? {} : { "object-position": undefined }) }); }}>
+              {(["cover", "contain", "fill"] as const).map((fit) => <option value={fit}>{t(`inspector.picture_${fit}` as Key)}</option>)}
+            </select>
+          </div>
+          {(tile.fit ?? "cover") === "cover" && (
+            <div class="fld">
+              <label for="df-t-keep">{t("inspector.picture_keep")}</label>
+              <select id="df-t-keep" value={tile["object-position"] ?? "center"} onChange={(e) => { const at = (e.target as HTMLSelectElement).value; p.onTile({ "object-position": at === "center" ? undefined : at }); }}>
+                {(["center", "top", "bottom", "left", "right"] as const).map((at) => <option value={at}>{t(`inspector.picture_${at}` as Key)}</option>)}
+              </select>
+            </div>
+          )}
+        </>
       )}
       {d === "alarm_control_panel" && (
         <label class="chk">

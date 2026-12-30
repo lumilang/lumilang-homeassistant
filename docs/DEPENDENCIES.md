@@ -13,17 +13,18 @@ Core's own requirements do not.
 - The guard reads the installed `homeassistant`: its dependency closure and `package_constraints.txt` are "Core's set".
   A requirement fails when it pins a Core package with `==`, when its range excludes Core's own pin, when pip cannot
   resolve it under Core's constraints, or when anything pip would install pins a Core package exactly or replaces
-  Core's version. Today's one requirement, `paho-mqtt>=2.1.0`, passes: Core 2026.9.4 pins `paho-mqtt==2.1.0`.
+  Core's version. `paho-mqtt>=2.1.0` passes: Core 2026.9.4 pins `paho-mqtt==2.1.0`.
 - Use `>=` for a package Core also uses, never `==`.
 - Run `python3 scripts/requirements_guard.py amqtt==0.12.1` to ask about a package before adding it.
 
-## Installed when first needed
+## quickjs-ng
 
-`quickjs-ng==0.18.0.2` (MIT, a wrapper of the QuickJS engine; wheels for Alpine and glibc, x86-64 and ARM64) runs
-`vendor/write-out.js`, which writes a document's `ticks`, `needle`, `scale` and library parts out for a panel (HA-101).
-It is not in the manifest: a manifest requirement that cannot be installed stops the whole integration.
-`write_out.py` asks Home Assistant to install it when a document first needs it; if that fails, that document is refused
-with the reason. No Core package uses it, so it is pinned with `==`; the guard checks it with the manifest's.
+`quickjs-ng==0.18.0.2` (MIT, a wrapper of the QuickJS engine; wheels for Alpine and glibc, x86-64 and ARM64, the
+platforms Home Assistant's own images are built for) runs `vendor/write-out.js`, which writes a document's `ticks`,
+`needle`, `scale` and library parts out for a panel (HA-101). No Core package uses it, so it is pinned with `==`. It is
+in the manifest like every package this integration needs: nothing is installed later, behind Home Assistant's back.
+The price: Home Assistant fetches it at the first start in a new container, and without internet then LumiLang does not
+load until Home Assistant is restarted with a connection.
 
 ## Security advisories
 

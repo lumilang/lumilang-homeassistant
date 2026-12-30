@@ -7,17 +7,19 @@ from datetime import timedelta
 import json
 from unittest.mock import MagicMock, PropertyMock, patch
 
+from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
 
+from custom_components.lumilang import control
 from custom_components.lumilang.assist import _ref_of
 from custom_components.lumilang.assist_history import HISTORY, listed
 from custom_components.lumilang.const import DOMAIN
 from custom_components.lumilang.designs import DESIGNS
 from custom_components.lumilang.display import CATALOGUE
 
-from .conftest import published
+from .conftest import fire, published
 
 T = f"{DOMAIN}/assist"
 DOC = {"lumilang": 1, "id": "d", "root": {"type": "label", "text": "{temp}"}}
@@ -99,6 +101,38 @@ async def test_preview_needs_a_confirm_for_errors_and_is_not_retained(hass, mqtt
     assert len(docs) == 1 and docs[0][1] is False and json.loads(docs[0][0]) == BROKEN
     assert (await call(client, entry_id=clean["id"], **ask))["success"]  # a clean one needs none
     assert (await call(client, entry_id="nope", **ask))["error"]["code"] == "not_found"
+
+
+async def test_a_preview_lights_the_panel_once_and_a_refused_one_does_not(
+    hass, mqtt_mock, entries, panel_entry, hass_ws_client, monkeypatch
+):  # @req HA-283
+    monkeypatch.setattr(control, "ANSWER_WITHIN", 0.01)
+    clean, broken = entries
+    client = await hass_ws_client(hass)
+    fire(hass, "up/health", {"version": "0.2.0", "present": "off", "timeouts": [60, 180, 0]}, retain=True)
+    await hass.async_block_till_done()
+
+    def lit() -> list[str]:
+        return [line.split(" ", 1)[1] for line, _r in published(mqtt_mock, "dn/ctrl") if " DISPLAY" in line]
+
+    ask = {"type": f"{T}/preview", "panel_id": "disp-b2"}
+    assert (await call(client, entry_id=broken["id"], **ask))["error"]["code"] == "has_errors" and lit() == []
+    assert (await call(client, entry_id=clean["id"], **ask))["success"]
+    await hass.async_block_till_done()
+    assert lit() == ["DISPLAY ON 0"]
+
+    hass.states.async_set("light.a", "off")
+    bound = {**DOC, "id": "f", "root": {"type": "label", "text": "{light.a}"}}
+    live = await hass.data[HISTORY].async_add("link1abc", bound, [], [], None, "480x320")
+    assert (await call(client, entry_id=live["id"], **ask))["success"]
+    await hass.async_block_till_done()
+    shown = lit()
+    patches = len(published(mqtt_mock, "dn/lumilang/patch"))
+    hass.states.async_set("light.a", "on")  # a value changing in it
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))  # patches are batched
+    await hass.async_block_till_done()
+    assert len(published(mqtt_mock, "dn/lumilang/patch")) > patches and lit() == shown
 
 
 async def test_a_version_sent_again_is_one_entry_and_its_picture_fills_it(hass, panel_entry):
@@ -280,6 +314,8 @@ async def test_try_it_operates_the_home_as_the_person_and_says_why_a_control_doe
     await tap("lock.front.unlock")
     asked = await next_note(client, "ask")
     assert asked["action"] == "lock.unlock" and len(calls) == 1  # nothing runs before the yes
+    # It says it is real, and that this screen has nothing that locks it again (HA-174).
+    assert (asked["opens"], asked["also"]) == ("unlock", [])
     assert (await call(client, type=f"{T}/try_confirm", session="s1", token="wrong"))["error"]["code"] == "not_found"
     assert (await call(client, type=f"{T}/try_confirm", session="s1", token=asked["token"]))["success"]
     assert calls[-1][:3] == ("lock", "unlock", {"entity_id": "lock.front"})
@@ -404,3 +440,44 @@ async def test_try_it_does_not_call_the_edited_designs_own_actions_dead(hass, mq
         )
         assert reply["success"]
         assert "kept" in (await next_note(client, "dead"))["why"]
+
+
+async def test_try_it_asks_for_every_way_into_the_home_and_a_moved_door_voids_the_yes(
+    hass, mqtt_mock, panel_entry, hass_ws_client
+):
+    """The panel's own rules, not a shorter list: a window, a cover of no known kind and a script that opens the gate
+    ask too; the yes is to what was asked, not to what a toggle does by then.  @req HA-174"""
+    for name, kind in (("window", "window"), ("plain", None), ("blind", "blind"), ("gate", "gate")):
+        more = {"device_class": kind} if kind else {}
+        hass.states.async_set(f"cover.{name}", "closed", {"supported_features": 15, "friendly_name": name, **more})
+    script = {
+        "in": {"alias": "Come in", "sequence": [{"action": "cover.open_cover", "target": {"entity_id": "cover.gate"}}]}
+    }
+    assert await async_setup_component(hass, "script", {"script": script})
+    calls = [async_mock_service(hass, "cover", s) for s in ("open_cover", "toggle")]
+    verbs = ["cover.window.toggle", "cover.plain.open", "cover.blind.open", "script.in.run"]
+    keys = [{"type": "button", "id": f"b{n}", "text": "x", "on": {"tap": v}} for n, v in enumerate(verbs)]
+    document = {"lumilang": 1, "id": "d", "root": {"type": "col", "children": keys}}
+    entry = await hass.data[HISTORY].async_add("link1abc", document, [], [], None, "480x320")
+    client = await hass_ws_client(hass)
+    assert (await call(client, type=f"{T}/try", entry_id=entry["id"], session="s1"))["success"]
+    _, status = await leaves_and_status(client)
+    assert {c["verb"] for c in status["controls"] if c.get("asks")} == set(verbs) - {"cover.blind.open"}
+
+    async def tap(verb: str) -> None:
+        emit = {"session": "s1", "leaf": "up/lumilang/emit", "payload": json.dumps({"v": verb})}
+        assert (await call(client, type=f"{DOMAIN}/designs/try_emit", **emit))["success"]
+
+    await tap("cover.plain.open")
+    asked = await next_note(client, "ask")
+    assert (asked["device"], asked["opens"]) == ("plain", "open")
+    await tap("script.in.run")
+    asked = await next_note(client, "ask")
+    assert asked["also"] == ["gate"] and asked["opens"] is None
+    await tap("cover.window.toggle")
+    asked = await next_note(client, "ask")
+    assert asked["opens"] == "open"
+    hass.states.async_set("cover.window", "open", hass.states.get("cover.window").attributes)
+    assert (await call(client, type=f"{T}/try_confirm", session="s1", token=asked["token"]))["success"]
+    assert "changed meanwhile" in (await next_note(client, "dead"))["why"]
+    assert not any(calls)

@@ -157,7 +157,7 @@ for (const board of boards) {
 
       step = "a tile in the scroller is picked with its grip";
       const pick = moved.hits[Math.floor(moved.hits.length / 2)];
-      await page.locator(S(`.glass .tile.hit[data-index="${pick}"]`)).click();
+      await page.locator(S(`.glass .tile.hit[data-index="${pick}"]`)).click({ position: { x: 8, y: 8 } }); // beside its name, which a selected tile edits (HA-213)
       await page.locator(S(".glass .tile.hit.sel")).first().waitFor({ timeout: 10000 }).catch(() => {}); // asserted below
       const picked = await still(page);
       assert.ok(await page.locator(S(".glass .tile.hit.sel")).count() === 1, "no tile is selected");

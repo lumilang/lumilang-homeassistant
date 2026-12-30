@@ -24,9 +24,9 @@ TARGET = ROOT / "custom_components/lumilang/weather_epaper"
 SOURCE = "lumilang/examples/weather-epaper"
 FILES = ("weather-epaper.lumi.json", "weather-epaper.bindings.json", "weather-epaper.state.json")
 # The pin: display-fleet's commit and each file's sha256 there. Written by --from; edit nothing here by hand.
-COMMIT = "00f4c51974fcd4892eeb49e52f828db56fd97050"
+COMMIT = "8a3e276048c675a5a20c8d02550b6fae607da4b6"
 SHA256 = {
-    "weather-epaper.lumi.json": "fab5e41ca5804216541dd6201119cbe046e00a247cec5f9bfeca4a72c041b3fa",
+    "weather-epaper.lumi.json": "77ab67da40287628721c1491dd1dff1abda9f96cf91b9c8f413a3664e02b7827",
     "weather-epaper.bindings.json": "081265996e90a04c11ceba6d8374011bd757725cd4612c5863720f79bbb29eb0",
     "weather-epaper.state.json": "6a3c9ea4b4655b95d77c8311932a7c17851ce15db027a43d1f10c7a0cf56a422",
 }

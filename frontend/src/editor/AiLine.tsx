@@ -12,7 +12,7 @@ import { OwnAi, useAgents, useAsk } from "./AiSheet";
 export const AI_LINE = "df-ai-line";
 
 /** The line, its answer to keep or undo, and the way to an assistant where none is set up. */
-export function AiLine({ name, board, drafted, unseen, onDraft, onKeep, onUndo, onOwn, children }: {
+export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, onUndo, onOwn, children }: {
   /** Gets the line and the `aside` (draft, answer, error) to put in the add buttons' place, so that nothing grows. */
   children: (ai: { line: ComponentChildren; aside: ComponentChildren }) => ComponentChildren;
   /** The glass is being tried: the line keeps its room (so the glass does not move) but is not shown or reachable. */
@@ -21,6 +21,8 @@ export function AiLine({ name, board, drafted, unseen, onDraft, onKeep, onUndo, 
   board: Board;
   /** The last answer is in the design and still unkept: the line says so, with its two choices. */
   drafted: boolean;
+  /** Which devices that answer can open, unlock or disarm, as a sentence; empty for none. */
+  opens?: string;
   onDraft: (pages: Page[]) => void;
   onKeep: () => void;
   onUndo: () => void;
@@ -39,14 +41,21 @@ export function AiLine({ name, board, drafted, unseen, onDraft, onKeep, onUndo, 
     const pages = await ask(text);
     if (pages) { setText(""); onDraft(pages); }
   };
-  const aside = unseen ? null : drafted ? (
-    <div class="alert draft" role="status">
+  // While the answer is awaited the strip says how long, with the way to stop: in the add keys' place, so that nothing grows.
+  const aside = unseen ? null : busy ? (
+    <div class="alert" role="status">
       <Icon name="creation" />
-      <span class="grow">{t("ailine.draft")}</span>
+      <span class="grow" title={t("ai.waiting", { s: waited })}>{t("ai.waiting_line", { s: waited })}</span>
+      <button type="button" class="btn out" onClick={cancel}>{t("ai.cancel")}</button>
+    </div>
+  ) : drafted ? (
+    <div class={`alert draft${opens ? " opens" : ""}`} role="status">
+      <Icon name="creation" />
+      <span class="grow">{[opens, t("ailine.draft")].filter(Boolean).join(" ")}</span>
       <button type="button" class="btn out" onClick={onUndo}>{t("ailine.undo")}</button>
       <button type="button" class="btn" onClick={onKeep}>{t("ailine.keep")}</button>
     </div>
-  ) : said ? <div class="alert warn" role="status" title={said}><Icon name="alert-circle-outline" /><span class="grow">{said}</span></div> : null;
+  ) : said ? <div class="alert warn" role="status" title={said}><Icon name="alert-circle-outline" /><span class="grow">{said}</span><button type="button" class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={clear}><Icon name="close" /></button></div> : null;
   const line = (
     <form class={`ailine${unseen ? " unseen" : ""}`} aria-hidden={unseen || undefined} inert={unseen || undefined} role="search" aria-label={t("ailine.title")} onSubmit={send}>
       <div class="row">
@@ -58,7 +67,8 @@ export function AiLine({ name, board, drafted, unseen, onDraft, onKeep, onUndo, 
             {agents.map((a) => <option value={a.id}>{a.name}</option>)}
           </select>
         )}
-        {busy && <button type="button" class="btn text" onClick={cancel}>{t("ai.cancel")}</button>}
+        {/* Where the window is low the quiet line below goes, and its way stays here, one key by the star. */}
+        {!none && onOwn && <button type="button" class="icb own-mini" aria-label={t("ai.own_connect")} title={`${t("ai.own_ask")} ${t("ai.own_connect")}`} onClick={onOwn}><Icon name="link-variant" /></button>}
         <button type="submit" class="btn" disabled={busy || none || !text.trim() || !agent}>
           <Icon name="send" />{busy ? t("ai.drafting") : t("ailine.send")}
         </button>
@@ -79,9 +89,7 @@ export function AiLine({ name, board, drafted, unseen, onDraft, onKeep, onUndo, 
           {onOwn && <button type="button" class="btn out" onClick={onOwn}>{t("ailine.own")}</button>}
         </div>
       )}
-      {/* While waiting, the waiting words take the room of the line about one's own AI: the glass must not move. */}
-      {!none && busy && <p class="muted own-ai" role="status"><span>{t("ai.waiting_line", { s: waited })}</span></p>}
-      {!none && !busy && onOwn && <OwnAi onOpen={onOwn} />}
+      {!none && onOwn && <OwnAi onOpen={onOwn} />}
     </form>
   );
   return <>{children({ line, aside })}</>;

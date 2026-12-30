@@ -48,6 +48,7 @@
     "config_panel.panel.not_found": "A tile's state line when its entity does not exist in Home Assistant; Home Assistant's own words for a missing entity."
   },
   "placeholders": {
+    "time": "when the camera's last new picture came, as HH:MM, with day and month before it when that was not today",
     "device": "The path of this panel's device page in Home Assistant; keep it inside the Markdown link.",
     "displays": "The path of this panel in the Designs app; keep it inside the Markdown link.",
     "area": "a room's name",
@@ -131,6 +132,8 @@
     "limit": "a number of kilobytes",
     "line": "a line number",
     "col": "a column number",
-    "size": "a number of kilobytes"
+    "size": "a number of kilobytes",
+    "dim": "Dim after, in minutes",
+    "off": "Off after, in minutes"
   }
 }

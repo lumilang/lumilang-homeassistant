@@ -729,6 +729,14 @@ def test_a_huge_paste_is_refused_before_it_is_parsed():  # @req HA-145
     assert "KB pasted, the most read is 2048 KB" in err.value.detail
 
 
+async def test_a_paste_over_two_megabytes_gets_the_plain_sentence_not_the_validators(hass, client):  # @req HA-240
+    """Home Assistant's schema refused the field first, with a message that held the first characters of the paste."""
+    text = '{"lumilang":1,"id":"big","pad":"' + "x" * screen_connect.MAX_PASTE + '"}'
+    error = (await ws(client, "connect_check", document=text))["error"]
+    assert error["code"] == "bad_document" and error["translation_key"] == "connect_pasted_big"
+    assert "xxxx" not in str(error)
+
+
 async def test_a_refusal_is_sent_as_a_key_with_its_numbers_for_the_page_to_say(hass, client):  # @req HA-145
     """R-ha-defects: the page words it in the person's language (German too) from the key, not from English text."""
     text = json.dumps(_big(9000), indent=2)

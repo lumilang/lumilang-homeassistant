@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 import logging
+import math
 import time
 from typing import Any
 
@@ -26,12 +27,12 @@ from homeassistant.util import slugify
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import camera_feed, icons, styles
+from . import camera_feed, icons, styles, wake
 from .const import ALERT_LAYER as LAYER, ATTR_DEVICE_ID, DOMAIN, EVENT_ALERT_ENDED as EVENT_ENDED
 from .display import Display
 from .lumilang import check_document
 from .panel import DisplayPanel
-from .spec import SpecError, async_texts
+from .spec import SpecError, async_texts, device_entry_ids
 from .tiles import SHEET_EDGE, SHEET_FILL
 from .values import check, cmp, pick
 
@@ -41,6 +42,7 @@ SERVICE = "alert"
 OK, BUTTON2, TIMEOUT, REPLACED = "ok", "button2", "timeout", "replaced"  # why an alert ended
 ALERTS: HassKey[dict[str, Alert]] = HassKey("lumilang_alerts")
 PICTURE = f"{LAYER}_cam"  # the state key of the camera picture's link
+SINCE = f"{PICTURE}_since"  # when its last new picture came, while there is none
 FLASH = f"{LAYER}_flash"  # the state key the flash turns; its class rings the sheet in the accent colour
 FLASH_CLASS = FLASH
 FLASH_EVERY = 0.5  # s between turns
@@ -69,6 +71,9 @@ FIELDS = {
     vol.Optional("timeout", default=60): vol.All(vol.Coerce(float), vol.Range(min=0, max=3600)),
     # Empty is none, as a blueprint's optional input gives it.
     vol.Optional("camera"): vol.Any(vol.All(vol.Any(None, ""), lambda _: None), cv.entity_domain("camera")),
+    # The picture element's `fit` and `object-position`: cut the edges (cover), show all (contain), stretch (fill).
+    vol.Optional("camera_fit", default="cover"): vol.In(camera_feed.FITS),
+    vol.Optional("camera_position", default="center"): cv.string,
     vol.Optional("flash", default=False): cv.boolean,
 }
 CONTENT_SCHEMA = vol.Schema(FIELDS)
@@ -99,7 +104,7 @@ def _driven(entry: ConfigEntry) -> Any:
 def _panel_of(hass: HomeAssistant, device_id: str) -> DisplayPanel | None:
     device = dr.async_get(hass).async_get(device_id)
     for entry in hass.config_entries.async_loaded_entries(DOMAIN):
-        if device and entry.entry_id in device.config_entries and isinstance(_driven(entry), DisplayPanel):
+        if device and entry.entry_id in device_entry_ids(device) and isinstance(_driven(entry), DisplayPanel):
             return entry.runtime_data
     return None
 
@@ -188,7 +193,7 @@ def _inset(glass: Display) -> int:
     return _mm(glass, 2 if full(glass) else 3)
 
 
-def layer(data: dict[str, Any], glass: Display, ok: str) -> dict[str, Any]:
+def layer(data: dict[str, Any], glass: Display, ok: str, no_picture: str = "") -> dict[str, Any]:
     """The alert as a LumiLang layer for `glass`, up while the state key `df_alert` is 1.
 
     On a small or round glass it takes the whole of it, centred; on a larger one it is a sheet. A glass without touch
@@ -210,9 +215,18 @@ def layer(data: dict[str, Any], glass: Display, ok: str) -> dict[str, Any]:
         kids.append({"type": "label", "style": style, "width": "fill", "text-overflow": "ellipsis", "text": text})
     if box:
         w, h = box
-        kids.append(
-            {"type": "image", "src": {"$": PICTURE}, "alt": data["title"], "fit": "cover", "width": w, "height": h}
-        )
+        fit, position = data.get("camera_fit", "cover"), data.get("camera_position", "center")
+        picture = {"type": "image", "src": {"$": PICTURE}, "alt": data["title"], "fit": fit, "width": w, "height": h}
+        picture |= {"object-position": position} if position != "center" else {}
+        kids.append(picture | {"hidden": f"{{{PICTURE} == ''}}"})
+        # Said in its place: when the last new picture came, or that the camera sends none (HA-170).
+        said = {"type": "label", "style": {"font": "body", "color": "muted"}, "width": "fill", "text-align": "center"}
+        lines = [
+            said | {"text": f"{{{SINCE}}}", "hidden": f"{{{SINCE} == ''}}"},
+            said | {"text": no_picture, "hidden": f"{{{SINCE} != ''}}"},
+        ]
+        gone = {"type": "col", "width": w, "height": h, "align": "center", "justify": "center", "children": lines}
+        kids.append(gone | {"hidden": f"{{{PICTURE} != ''}}"})
     buttons = data["buttons"] or [{"title": ok, "action": DISMISSED.removeprefix(VERB)}]
     if glass.touch:
         button = {"background-color": "accent", "color": "on-accent", "border-radius": "2mm", "height": "9mm"}
@@ -270,7 +284,9 @@ class Alert:
         self.data: dict[str, Any] | None = None  # the alert up; None: none
         self.until: float | None = None  # its end, epoch seconds; None: until answered
         self.state: dict[str, Any] = {}  # its keys on the glass
-        self._ok = "OK"
+        self.dark_after = False  # an automation turned the screen off under it: dark once it ends
+        self._unlit = False  # its DISPLAY ON could not be sent yet
+        self._ok, self._no_picture = "OK", ""
         self._timer: Callable[[], None] | None = None
         self._flash: Callable[[], None] | None = None
         self._camera: Callable[[], None] | None = None
@@ -280,6 +296,10 @@ class Alert:
     @property
     def up(self) -> bool:
         return self.data is not None
+
+    def left(self) -> int:
+        """Seconds the alert still has; one until answered has as long as a panel holds its screen."""
+        return wake.HOLD_MAX_S if self.until is None else max(1, math.ceil(self.until - _now()))
 
     def verbs(self) -> set[str]:
         """What the buttons of the alert that is up emit; none while none is."""
@@ -297,7 +317,7 @@ class Alert:
         layers = [la for la in doc.get("layers") or [] if la.get("id") != LAYER]
         if len(layers) >= MAX_LAYERS:
             raise SpecError(f"the screen has {MAX_LAYERS} layers already, the most a panel builds")
-        alert = layer(data, self.panel.display, self._ok)
+        alert = layer(data, self.panel.display, self._ok, self._no_picture)
         look, style = self.panel.look, self.panel.style
         alert = styles.layer(alert, style, self.panel.theme_mode(look, style) if style != styles.STANDARD else "dark")
         out = {**doc, "layers": [*layers, alert]}
@@ -309,7 +329,8 @@ class Alert:
 
     async def async_show(self, data: dict[str, Any], until: float | None = None) -> None:
         """Put `data` up, replacing an alert already up (which ends `replaced`); `until`: its end, when resumed."""
-        self._ok = (await async_texts(self.hass)).get("alert_ok", "OK")
+        texts = await async_texts(self.hass)
+        self._ok, self._no_picture = texts.get("alert_ok", "OK"), texts.get("no_picture_sent", "")
         self._compose(data, self.panel.screen["document"] if self.panel.screen else None)  # refused: nothing changes
         if self.up:
             self._ended(REPLACED)
@@ -318,10 +339,12 @@ class Alert:
         if data.get("flash") and not self.panel.display.paper:
             self.state[FLASH] = 1
         if box := picture_box(self.panel.display, data):
+            fit, position = camera_feed.picture_styles(layer(data, self.panel.display, self._ok))[PICTURE]
             link, self._camera = camera_feed.async_bind(
-                self.hass, PICTURE, data["camera"], box, "cover", 0.0, self._set
+                self.hass, PICTURE, data["camera"], box, fit or "cover", 0.0, self._set, position=position, fault=True
             )
             self.state[PICTURE] = link or ""
+            self.state[SINCE] = ""
         if self.panel.preview is not None:  # an alert is urgent: the editor's preview gives the glass back
             self.panel.preview.async_end("alert")
         self.panel.asks.end()  # as a question does: what it asked for is not run
@@ -330,10 +353,34 @@ class Alert:
         self.until = until if until is not None else (_now() + timeout if timeout else None)
         await self.panel.async_reglass()
         await self.panel.async_keep_alert({"data": data, "until": self.until})
+        if self.data is not data:
+            return  # answered, dropped or replaced meanwhile: nothing to light or to time
+        # A dimmed or dark screen shows nobody an alert: lit for as long as it is up (the panel holds 30 min at most).
+        self._light()  # @req HA-131
         if self.until is not None:
             self._timer = async_call_later(self.hass, max(self.until - _now(), 0), self._timed_out)
         if FLASH in self.state:
             self._flash = async_call_later(self.hass, FLASH_EVERY, self._turner(1))
+
+    @callback
+    def _light(self) -> None:
+        self._unlit = not wake.async_light(self.hass, self.panel, self.left())
+
+    @callback
+    def heard(self, back: bool) -> None:
+        """The panel was heard; `back`: it just came online, so the hold it had is gone. @req HA-283"""
+        if self.up and (back or self._unlit):
+            self._light()
+
+    @callback
+    def _let_go(self, answered: bool) -> None:
+        """The alert is gone: dark if an automation asked and nobody is there; after an answer, the panel's timers."""
+        dark, self.dark_after = self.dark_after, False
+        presence = self.panel.presence
+        if dark and not (presence and presence.enabled and presence.someone):
+            wake.async_dark(self.hass, self.panel)  # @req HA-283
+        elif answered:
+            wake.async_light(self.hass, self.panel, 0)
 
     @callback
     def _set(self, patch: dict[str, Any]) -> None:
@@ -362,6 +409,7 @@ class Alert:
         if not self.up:
             return
         self._ended(reason, action)
+        self._let_go(reason in (OK, BUTTON2))
         self.panel.overlay = None
         if self.panel.screen is None:
             await self.panel.async_clear()  # the panel's own placeholder again
@@ -375,6 +423,7 @@ class Alert:
         if self.up:
             _LOGGER.warning("%s: the new screen leaves no room for the alert, so it ended", self.panel.panel_id)
             self._ended(REPLACED)
+            self._let_go(True)
             self.hass.async_create_task(self.panel.async_keep_alert(None), eager_start=True)
 
     @callback

@@ -24,6 +24,8 @@ from custom_components.lumilang import icons
         ("Wohn\u21163", "Wohn3"),
         ("\ufb01sh", "sh"),  # the fi ligature has no single plain letter: dropped, as before
         ("K\u00fcche \u2103", "Küche"),
+        ("CO\u2082 level", "CO2 level"),  # a gas reading must not read "CO": the subscript digit is the plain one
+        ("H\u2082O x\u2074", "H2O x4"),
         ("Привет", ""),  # no Latin letter to stand for it: dropped, see the proposal
     ],
 )

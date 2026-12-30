@@ -39,6 +39,10 @@ export interface Tile {
   max?: number;
   /** A sensor's history card: how it draws its hours, one of history.py `CHARTS`; absent, thin bars (HA-49). */
   chart?: string;
+  /** A camera's or a player's picture: how it sits (camera_feed.py `FITS`); absent, it fills the tile, edges cut (HA-170). */
+  fit?: "cover" | "contain" | "fill" | "none";
+  /** What `fit: cover` keeps, in CSS `object-position` words; absent, the middle (HA-170). */
+  "object-position"?: string;
   /** A script tile: the field its control drives (HA-25); absent, the tile is a button. */
   field?: string;
   /** A script tile: its other fields' constants. */
@@ -198,6 +202,8 @@ export interface Compiled {
   /** A touch glass that pages draws its dots under the grid: their strip, mm (`dots`), and whether it does. */
   dots?: number | null;
   dotted?: boolean;
+  /** A page of the screen has a title: the grid keeps air around it (HA-212). */
+  titled?: boolean;
   /** The sheets its tiles bring, over every page (the editor's own layout only). */
   sheets?: number;
   /** The rows the board shows below a title, and by tile index the sizes taller than that (rows each needs). */
@@ -416,8 +422,8 @@ export interface LinkPreview {
 export interface AssistEntry {
   /** The assistant asks the person to save this version (HA-149); `name`: under which screen name. */
   save_request?: { name: string | null; at: string };
-  /** The screen of this home it is an edit of. */
-  screen?: { name: string };
+  /** The screen of this home it is an edit of; `id` and `rev` (a design's) tell which design and from which revision. */
+  screen?: { name: string; kind?: "design" | "file"; id?: string; rev?: number };
   id: string;
   time: string;
   link: string;
@@ -510,6 +516,12 @@ export interface Assistant {
   ops: number;
   missed: number;
   pad_gone: boolean;
+  /** It reads everything and nothing is picked: the only connection `screens.read` answers (HA-146). false: connect again. */
+  all?: boolean;
+  /** The screen its last `screens.read` named, and the number of its calls (`ops`) at that moment: which design it is
+   * editing, and that the call was this one's (HA-176). */
+  editing?: { name: string; kind: "design" | "file"; id: string; rev?: number } | null;
+  editing_op?: number | null;
 }
 
 /** A connection that reads nothing: one being ended until the cloud confirms it, or one the cloud lists and Home
@@ -599,6 +611,8 @@ export interface TrySession {
 /** What an entry's Try it tells the page beside the glass (assist.py DocumentTry, R73/R74). */
 export const TRY_NOTES = ["status", "ran", "dead", "ask"] as const;
 export type TryNote = (typeof TRY_NOTES)[number];
+/** What a tap that reaches a way into the home asks in Try it. */
+export interface TryQuestion { token: string; verb: string; device: string; action: string; also?: string[]; opens?: "open" | "unlock" | "disarm" | null }
 /** The keys shown live, those linked to no device, and each control: acts, asks first, or why it does nothing. */
 export interface TryStatus {
   live: string[];
@@ -807,6 +821,8 @@ export interface Api {
    * `page` is the compiled page whose screen comes back. `preview`: the screen for the editor's renderer (the look's
    * colours in the document, the bound values in `values`), with an HA look worn on `glass` when given.
    */
+  /** The links of the camera pictures a page of the design draws, now and at each rotation, for the editor's canvas (HA-170); ends with the unsubscribe. */
+  subscribePictures?(input: { design: Design; board: string; page: number }, cb: (values: Record<string, unknown>, reasons: Record<string, string | null>) => void): Promise<() => void>;
   compile(design: Design, board?: string, opts?: { page?: number; preview?: boolean; glass?: "light" | "dark"; caps?: string[] }): Promise<Compiled>;
   /** Each panel shows the design (compiled for its own glass) and follows its saves. */
   /** `wait`: until each panel reports; rejects with the panel's reason where it refused, NoReport where it said nothing. */
@@ -835,6 +851,9 @@ export interface Api {
   accountSignIn?(flowId?: string, cancel?: boolean): Promise<SignIn>;
   /** Connect an assistant (HA-80); absent: the integration predates it. */
   linkStatus?(): Promise<LinkStatus>;
+  /** `linkStatus`'s answer now and after every change of it (an assistant's call, a connection made, taken or ended),
+   * by push (HA-176); absent: the integration predates it and the card reads `linkStatus` once. */
+  subscribeLink?(cb: (status: LinkStatus) => void): Promise<() => void>;
   linkPreview?(designId: string | null, consent?: Partial<LinkConsent>): Promise<LinkPreview>;
   /** Connect one assistant. A trial link's `url` carries its secret and this answer is the only time it is shown; an
    * account assistant's `url` is the shared MCP server address, and `expires_at` the end of its wait for the assistant.
@@ -886,6 +905,8 @@ export interface Api {
   /** What the editor's own compiler reads besides hass.states (designs/compiler); absent: every edit is compiled by the
    * integration. */
   compiler?(): Promise<CompilerInfo>;
+  /** The outlines of icons `compiler` did not send, by name without `mdi:` (HA-280). */
+  outlines?(names: string[]): Promise<Record<string, string>>;
   /** What tiles take and entities offer, to offer a tile only what fits it (HA-5); absent: nothing is narrowed. */
   wiring?(): Promise<Wiring>;
   /**

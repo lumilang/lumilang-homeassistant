@@ -12,14 +12,15 @@ you run an MQTT server of your own, you can connect a panel to that one by hand 
 | Step | Needs |
 |---|---|
 | Installing the integration (Marketplace, HACS or the zip) | the internet, once |
+| The first start of Home Assistant after installing LumiLang, updating it from 0.4.8 or older, or updating Home Assistant itself | the internet: Home Assistant fetches a package LumiLang needs. Without it LumiLang does not load; restart Home Assistant once it is back online |
 | Flashing a panel with the install page | the internet, once: the page and the firmware come from the web |
 | Panel firmware updates through Home Assistant | the internet when Home Assistant looks for firmware (a signed file of about 1 KB, once a day) and when you press *Install* (the image, 2.6 to 2.9 MB). Without internet, fill `config/lumilang_firmware/` by hand (below) |
 | The panel's very first start | nothing: without the internet it waits about 30 seconds for the clock, then makes its own key anyway. Firmware older than 2026-12-23 needs the internet once |
 | Everything after that: screens, taps, updates of what the panel shows | only your home network |
 
 This path was tested with a real Home Assistant and no internet, with the panel's own firmware running
-in an **emulator** (QEMU, an ESP32-C3 with a 320x240 screen), over the WebSocket on Home Assistant's own port, with the panel's code built for Linux as the phone app runs it, and with a simulated panel;
-not yet on a real board. The listener on a port of its own is gone: everything runs over the WebSocket.
+in an **emulator** (QEMU, an ESP32-C3 with a 320x240 screen), over the WebSocket on Home Assistant's own port, with the panel's code built for Linux as the phone app runs it, and with a simulated panel.
+Without the internet it has not been tried on a real board yet. The listener on a port of its own is gone: everything runs over the WebSocket.
 
 ## Before you start
 

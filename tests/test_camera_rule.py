@@ -390,7 +390,8 @@ async def test_a_picture_goes_to_no_event_entity_or_log(hass, exposed, caplog, s
     panel._on_report(json.dumps({"t": "refused", "id": "x", "what": "document", "why": f"{link}: no memory"}), False)
     feed = camera_feed.async_feed(hass)
     snapshot.side_effect = HomeAssistantError(f"cannot read {PROXY}")
-    await feed._fetch(next(iter(feed.slots.values())))
+    for _ in range(camera_feed.FAULT_AFTER):  # an outage, which the log names
+        await feed._fetch(next(iter(feed.slots.values())))
     hass.services.async_register("made_up", "send", Mock(side_effect=HomeAssistantError(f"cannot send {PROXY}")))
     failing = action_scripts(hass, {"send": [{"action": "made_up.send"}]}, "Kitchen")["send"]
     await panel._run(failing, {"verb": "send"}, Context(), None)

@@ -4,15 +4,20 @@ A binding gets a link that rotates; the panel fetches it with the box it draws a
 (`?w=&h=&fmt=raw|jpeg`). Panels that ask for the same picture at the same size share one fetch. A picture is fetched
 again when someone asks, as soon as the source can bear it (SLOW_FACTOR); a panel that holds the newest frame is held
 up to HOLD_SECONDS for the next one, else told by Retry-After when to ask. Nobody asking, nothing fetched.
+
+A camera's picture is current only while new ones are confirmed (HA-170): one older than STALE_SECONDS is never served,
+and a source that keeps giving the same bytes that long counts as gone (some integrations answer with their last
+picture while the camera is off the network). A media player's cover and a camera that shows a file stay.
 """
 
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 from collections.abc import Callable
 import contextlib
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 import hashlib
 from http import HTTPStatus
 import io
@@ -26,14 +31,15 @@ from typing import Any
 
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HassJob, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.helpers.network import NoURLAvailableError, get_url
+from homeassistant.util import dt as dt_util
 from PIL import ExifTags, Image, ImageOps, UnidentifiedImageError
 
-from .const import CAMERA_PATH, DOMAIN
+from .const import CAMERA_PATH, DOMAIN, PATCH_DEBOUNCE
 from .pictures import blanked
 
 _LOGGER = logging.getLogger(__name__)
@@ -42,13 +48,19 @@ PATH = CAMERA_PATH
 HOLD_SECONDS = 1.0  # a request for the frame it holds waits this long for the next; under the panel's 4 s read timeout
 LINK_SECONDS = 90  # a link's life; it outlives the next rotation so a panel loading it then still gets the picture
 ROTATE_SECONDS = 60
-GONE_SECONDS = 600  # an ended link answers 410 this long, then 404
+GONE_SECONDS = 600  # an ended link answers 410 this long, then 404; a logged outage is forgotten unasked after it
 MAX_LINKS = 256  # live links over all panels; an ended one is kept GONE_SECONDS more for its 410
 MAX_SLOTS = 64  # pictures held, one per camera, size and fit
 SLOTS_PER_LINK = 4  # sizes one binding's links may ask for: a rotation and a layout change, with room
 FIRST_FRAME_SECONDS = 12.0  # a request with no frame yet waits this long for one
 FETCH_SECONDS = 10.0  # one snapshot, at most
-FITS = ("contain", "cover")
+# An image element's `fit` (CSS object-fit) and `object-position` (CSS: keywords and percentages).  @req PLG-98
+FITS = ("contain", "cover", "fill", "none")
+CENTER = (0.5, 0.5)
+_ACROSS = {"left": 0.0, "right": 1.0}
+_DOWN = {"top": 0.0, "bottom": 1.0}
+_PERCENT = re.compile(r"(-?\d+(?:\.\d+)?)%")
+_KEY = re.compile(r"\{\s*([\w./]+)\s*\}")
 MAX_SIDE = 2048
 MAX_PIXELS = 1_048_576  # 2 MiB as RGB565: a 1280x720 glass with room
 MAX_SOURCE_BYTES = 16 * 1024 * 1024
@@ -60,10 +72,21 @@ SOURCE_FORMATS = ("JPEG", "PNG", "WEBP", "GIF")
 LOSSLESS_JPEG = re.compile(rb"\xff[\xc3\xc7\xcb\xcf]")
 JPEG_QUALITY = 75
 FORMAT_SECONDS = 60.0  # a format nobody asked for this long is no longer encoded
+SHAPE_SECONDS = 600.0  # a camera's proportions are read anew this often: a person may turn it or its picture
+SHAPE_SOON = 30.0  # ... and this soon after they were first read or changed, or could not be told
+SHAPE_DELAY = 2.5  # s after a picture: Home Assistant's stream gives the one just made again until its next keyframe
 SLOW_FACTOR = 4  # a picture whose fetch took t s is fetched at most every SLOW_FACTOR * t s
 FAILED_MAX_SECONDS = 60.0  # a source that keeps failing is tried after 2, 4, 8 ... s, at most this
 FAULT_AFTER = 2  # fetches failed in a row before a tile is told it has no picture (HA-170)
 FAULT_SECONDS = 30.0  # a tile told so asks again after this long: a hidden picture asks for nothing
+NO_ADDRESS, TOO_MANY_LINKS = "no address", "too many links"  # why a tile gets no link at all
+NO_NEW_PICTURE = "no new picture"  # the source gives the same picture for too long
+STALE_SECONDS = 30.0  # a camera's picture unconfirmed this long is not shown; 3x a slower camera's own pace
+STALE_MOST = 300.0  # ... at most this
+# A panel that sees neither a new frame nor a 304 for this long takes the picture off by itself, so one Home Assistant
+# cannot reach shows nothing old. Its next request is at most half of it away.
+STAND_SECONDS = int(STALE_SECONDS)
+STILL_PLATFORMS = ("local_file",)  # cameras that show a file: the same picture for good
 LV_IMAGE_HEADER_MAGIC = 0x19
 LV_COLOR_FORMAT_RGB565 = 0x12
 ISSUE_HTTP = "camera_http"
@@ -80,14 +103,99 @@ class Refused(Exception):
     """A picture there is none of, with one of PLG-98's reasons."""
 
 
+def anchor(position: Any) -> tuple[float, float]:
+    """An `object-position` as the shares of the spare width and height left of and above the box's part:
+    "top" (0.5, 0), "left top" (0, 0), "25% 75%" (0.25, 0.75). Held inside the picture, else the middle."""
+    words = position.split() if isinstance(position, str) else []
+    if len(words) == 2 and (words[0] in _DOWN or words[1] in _ACROSS):
+        words.reverse()  # "top left"
+    if len(words) == 1:
+        words = ["center", words[0]] if words[0] in _DOWN else [words[0], "center"]
+    if len(words) != 2:
+        return CENTER
+    out = []
+    for word, names in zip(words, (_ACROSS, _DOWN), strict=True):
+        if word == "center":
+            out.append(0.5)
+        elif word in names:
+            out.append(names[word])
+        elif percent := _PERCENT.fullmatch(word):
+            out.append(min(1.0, max(0.0, float(percent[1]) / 100)))
+        else:
+            return CENTER
+    return out[0], out[1]
+
+
+def picture_styles(doc: Any) -> dict[str, tuple[str | None, str | None]]:
+    """(`fit`, `object-position`) of the image element that draws each state key, a component's instances written out
+    with their parameters; None where the element says nothing."""
+    if not isinstance(doc, dict):
+        return {}
+    comps = {k: c for k, c in (doc.get("components") or {}).items() if isinstance(c, dict)}
+    out: dict[str, tuple[str | None, str | None]] = {}
+
+    def walk(v: Any, prefix: str, params: dict[str, Any], depth: int) -> None:
+        if isinstance(v, list):
+            for x in v:
+                walk(x, prefix, params, depth)
+        if not isinstance(v, dict):
+            return
+        kind, node_id = v.get("type"), v.get("id")
+
+        def given(x: Any) -> Any:
+            return params.get(x.get("param")) if isinstance(x, dict) and "param" in x else x
+
+        if kind == "image":
+            src = given(v.get("src"))
+            name = src.get("$") if isinstance(src, dict) else None
+            if isinstance(src, str) and (match := _KEY.fullmatch(src)):
+                name = match[1]
+            if isinstance(name, str):
+                said = (given(v.get("fit")), given(v.get("object-position")))
+                fit, position = (x if isinstance(x, str) else None for x in said)
+                out[name[1:] if name.startswith("/") else prefix + name] = (fit, position)
+        if kind in comps and isinstance(node_id, str) and depth < 8:
+            own = comps[kind].get("params") or {}
+            defaults = own if isinstance(own, dict) else dict.fromkeys(own)  # names, or names with defaults
+            inner = {k: v.get(k, default) for k, default in defaults.items()}
+            for k, x in inner.items():  # a key the instance hands in is read where the instance stands
+                if k in v and isinstance(x, str) and (match := _KEY.fullmatch(x)) and not match[1].startswith("/"):
+                    inner[k] = f"{{/{prefix}{match[1]}}}"
+            walk(comps[kind].get("root"), f"{prefix}{node_id}.", inner, depth + 1)
+        for x in v.values():
+            walk(x, prefix, params, depth)
+
+    walk({k: v for k, v in doc.items() if k != "components"}, "", {}, 0)
+    return out
+
+
 def _scaled_size(size: tuple[int, int], box: tuple[int, int], fit: str) -> tuple[int, int]:
+    if fit == "fill":
+        return box
+    if fit == "none":
+        return min(size[0], box[0]), min(size[1], box[1])
     scale = (min if fit == "contain" else max)(box[0] / size[0], box[1] / size[1])
     width, height = max(1, round(size[0] * scale)), max(1, round(size[1] * scale))
     return (width, height) if fit == "contain" else (max(width, box[0]), max(height, box[1]))
 
 
-def _picture(raw: bytes, box: tuple[int, int], fit: str) -> Image.Image:
-    """`raw` in `box`: inside it (contain) or filling it, cut at the middle (cover). Blocking."""
+def _turned(source: Image.Image) -> bool:
+    """Whether it is drawn a quarter turn round."""
+    return source.getexif().get(ExifTags.Base.Orientation, 1) in (5, 6, 7, 8)
+
+
+def _shape(raw: bytes) -> tuple[tuple[int, int], bool] | None:
+    """The size of `raw` and whether it is `_turned`; None where it is no picture. Blocking."""
+    try:
+        source = Image.open(io.BytesIO(raw), formats=SOURCE_FORMATS)
+        return source.size, _turned(source)
+    except (OSError, ValueError, Image.DecompressionBombError):  # `_picture` says what is wrong with it
+        return None
+
+
+def _picture(raw: bytes, box: tuple[int, int], fit: str, at: tuple[float, float] = CENTER) -> Image.Image:
+    """`raw` in `box`: inside it (contain), filling it with the edges cut (cover), stretched to it (fill) or at its
+    own size (none); `at` (`anchor`) is what `cover` and `none` keep. Blocking."""
     if len(raw) > MAX_SOURCE_BYTES:
         raise Refused("too large")
     try:
@@ -98,9 +206,8 @@ def _picture(raw: bytes, box: tuple[int, int], fit: str) -> Image.Image:
         raise Refused("too many pixels") from err
     if source.width * source.height > MAX_SOURCE_PIXELS:
         raise Refused("too many pixels")
-    turned = source.getexif().get(ExifTags.Base.Orientation, 1) in (5, 6, 7, 8)  # drawn a quarter turn round
-    size = _scaled_size(source.size, box[::-1] if turned else box, fit)
-    if LOSSLESS_JPEG.search(raw) is None:
+    size = _scaled_size(source.size, box[::-1] if _turned(source) else box, fit)
+    if fit != "none" and LOSSLESS_JPEG.search(raw) is None:
         source.draft("RGB", size)  # a JPEG decodes at 1/2, 1/4 or 1/8 where that still covers `size`
     try:
         source.load()
@@ -109,11 +216,16 @@ def _picture(raw: bytes, box: tuple[int, int], fit: str) -> Image.Image:
     picture = source if source.mode == "RGB" else source.convert("RGB")
     ImageOps.exif_transpose(picture, in_place=True)
     size = _scaled_size(picture.size, box, fit)
-    if fit == "cover":  # one pass from the middle of the source straight to the box
+    if fit == "none":
+        left, top = round((picture.width - size[0]) * at[0]), round((picture.height - size[1]) * at[1])
+        return picture.crop((left, top, left + size[0], top + size[1]))
+    if fit == "cover":  # one pass from the kept part of the source straight to the box
         scale = max(box[0] / picture.width, box[1] / picture.height)
-        width, height = box[0] / scale, box[1] / scale
-        left, top = (picture.width - width) / 2, (picture.height - height) / 2
-        cut = (left, top, left + width, top + height)
+        # The side that fills the box can round a hair past the source's; Pillow refuses a box outside it.
+        spare_x = max(0.0, picture.width - box[0] / scale)
+        spare_y = max(0.0, picture.height - box[1] / scale)
+        cut = (spare_x * at[0], spare_y * at[1])
+        cut += (picture.width - spare_x * (1 - at[0]), picture.height - spare_y * (1 - at[1]))
         return picture.resize(box, Image.Resampling.BILINEAR, box=cut, reducing_gap=2.0)
     return picture if picture.size == size else picture.resize(size, Image.Resampling.BILINEAR, reducing_gap=2.0)
 
@@ -144,14 +256,16 @@ FORMATS: dict[str, tuple[Callable[[Image.Image], bytes], str]] = {
 }
 
 
-def rgb565(raw: bytes, box: tuple[int, int], fit: str) -> bytes:
+def rgb565(raw: bytes, box: tuple[int, int], fit: str, at: tuple[float, float] = CENTER) -> bytes:
     """`raw` (a picture in one of SOURCE_FORMATS) as one LVGL RGB565 image in `box`."""
-    return _lvgl(_picture(raw, box, fit))
+    return _lvgl(_picture(raw, box, fit, at))
 
 
-def _encode(raw: bytes, box: tuple[int, int], fit: str, formats: tuple[str, ...]) -> dict[str, tuple[bytes, str]]:
+def _encode(
+    raw: bytes, box: tuple[int, int], fit: str, at: tuple[float, float], formats: tuple[str, ...]
+) -> dict[str, tuple[bytes, str]]:
     """Each format's body and strong ETag, from one decode. Blocking."""
-    picture = _picture(raw, box, fit)
+    picture = _picture(raw, box, fit, at)
     bodies = {fmt: FORMATS[fmt][0](picture) for fmt in formats}
     return {fmt: (body, f'"{hashlib.sha256(body).hexdigest()}"') for fmt, body in bodies.items()}
 
@@ -178,20 +292,29 @@ def base_url(hass: HomeAssistant) -> str:
         return get_url(hass, allow_cloud=False, prefer_external=False)
 
 
+Key = tuple[str, tuple[int, int], str, tuple[float, float]]  # a slot's: camera, box, fit, kept part
+
+
+Hint = tuple[int | None, int | None]  # the size a source is asked for; (None, None): its own
+
+
 @dataclass
 class Slot:
-    """One picture: a camera at one size and fit, shared by every link that asks for it."""
+    """One picture: a camera at one size, fit and kept part, shared by every link that asks for it."""
 
     entity_id: str
     box: tuple[int, int]
     fit: str
     pace: float  # s between fetches at the least; 0 unless a binding asks for a slower picture
+    at: tuple[float, float] = CENTER
     formats: dict[str, float] = field(default_factory=dict)  # format -> when last asked (monotonic)
     bodies: dict[str, tuple[bytes, str]] = field(default_factory=dict)  # format -> (body, ETag)
     fetched: float | None = None  # monotonic start of the last fetch
     took: float = 0.0  # s the last fetch and encode took
+    cost: float = 0.0  # ... the last one that gave a picture: a time-out says nothing of the camera's own pace
     error: str | None = None
     failures: int = 0  # fetches failed in a row
+    confirmed: float = 0.0  # monotonic of the last fetch that gave a picture
     task: asyncio.Task[None] | None = None
 
     def wait(self, now: float) -> float:
@@ -204,6 +327,10 @@ class Slot:
     def due(self, now: float) -> bool:
         return self.task is None and self.wait(now) == 0.0
 
+    @property
+    def key(self) -> Key:
+        return (self.entity_id, self.box, self.fit, self.at)
+
 
 @dataclass
 class _Link:
@@ -212,18 +339,73 @@ class _Link:
     fit: str
     pace: float
     ends: float  # monotonic
-    slots: set[tuple[str, tuple[int, int], str]] = field(default_factory=set)
+    at: tuple[float, float] = CENTER
+    slots: set[Key] = field(default_factory=set)
     on_fault: Callable[[], None] | None = None  # called when its picture keeps failing (async_bind's `fault`)
+    on_reason: Callable[[str | None], None] | None = None  # why it has no picture; None: it has one
 
 
 @dataclass
 class _Raw:
     """What a camera's source last gave, shared by every size of it: a camera is asked once, not once a size."""
 
-    box: tuple[int, int] = (0, 0)  # the largest box any picture of the camera is drawn at, the hint the source gets
+    asked: Hint = (None, None)  # the size its source was asked for
     data: bytes | None = None
     at: float = 0.0  # monotonic start of the fetch that gave `data`
     task: asyncio.Task[bytes] | None = None
+
+
+@dataclass
+class _Shape:
+    """A camera's own size, as its pictures asked for without a size say; kept while nobody asks."""
+
+    size: tuple[int, int] = (0, 0)  # (0, 0): it gave none
+    turned: bool = False  # its pictures say they lie on their side, which a scaled one may no longer say
+    due: float = 0.0  # monotonic when it is read anew
+    doubts: int = 0  # smaller sizes read in a row
+
+    def learn(self, size: tuple[int, int], turned: bool, now: float) -> None:
+        """A smaller size is most likely a picture made for somebody else, which Home Assistant's stream gives again
+        until its next keyframe: believed the third time."""
+        if (size, turned) == (self.size, self.turned):
+            self.due, self.doubts = now + SHAPE_SECONDS, 0
+            return
+        smaller = size[0] * size[1] < self.size[0] * self.size[1]
+        self.due, self.doubts = now + SHAPE_SOON, self.doubts + 1 if smaller else 0
+        if not smaller or self.doubts == 3:
+            self.size, self.turned, self.doubts = size, turned, 0
+
+
+@dataclass
+class _Seen:
+    """When a camera last gave a picture unlike the one before; kept while nobody asks, so a camera that stood still
+    meanwhile is told at once."""
+
+    since: float  # monotonic start of the fetch that first gave it
+    wall: datetime
+    asked: float
+    digests: dict[Hint, bytes] = field(default_factory=dict)  # size hint -> what it gave at that size
+    gaps: deque[float] = field(default_factory=lambda: deque(maxlen=2))  # s between its last new pictures
+    broke: bool = False  # a fetch failed since that picture: the gap to the next is an outage, not its pace
+
+    def note(self, box: Hint, data: bytes, now: float) -> None:
+        digest, watched = hashlib.sha256(data).digest(), now - self.asked < 2 * STALE_SECONDS
+        known, self.asked = self.digests.get(box), now
+        if known == digest:
+            return
+        # A size not asked before says nothing of a change; after a pause nobody watched, it starts over.
+        if known is None and self.digests and watched:
+            if list(self.digests) == [(None, None)]:  # the camera's first picture was asked for without a size
+                self.since, self.wall = now, dt_util.utcnow()
+            self.digests[box] = digest
+            return
+        if known is not None and watched and not self.broke:
+            self.gaps.append(now - self.since)
+        self.digests, self.since, self.wall, self.broke = {box: digest}, now, dt_util.utcnow(), False
+
+    def limit(self) -> float:
+        # The shorter of two gaps: one outage does not teach it that the camera is slow.
+        return min(STALE_MOST, 3 * min(self.gaps)) if len(self.gaps) == 2 else 0.0
 
 
 class CameraFeed:
@@ -232,8 +414,11 @@ class CameraFeed:
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
         self.links: dict[str, _Link] = {}
-        self.slots: dict[tuple[str, tuple[int, int], str], Slot] = {}
+        self.slots: dict[Key, Slot] = {}
         self.raws: dict[str, _Raw] = {}
+        self.gone: dict[str, float] = {}  # the cameras the log says are gone -> when last asked for (monotonic)
+        self.seen: dict[str, _Seen] = {}
+        self.shapes: dict[str, _Shape] = {}
 
     def _prune(self, now: float) -> None:
         self.links = {token: link for token, link in self.links.items() if now < link.ends + GONE_SECONDS}
@@ -241,6 +426,9 @@ class CameraFeed:
         for key in [key for key, slot in self.slots.items() if key not in used and slot.task is None]:
             del self.slots[key]
         asked = {key[0] for key in self.slots}
+        # An outage outlives the pause between two tries; one nobody asked about for long may have ended unseen.
+        gone = {entity: now if entity in asked else at for entity, at in self.gone.items()}
+        self.gone = {entity: at for entity, at in gone.items() if now - at < GONE_SECONDS}
         self.raws = {entity: raw for entity, raw in self.raws.items() if entity in asked or raw.task is not None}
 
     def link(
@@ -251,6 +439,8 @@ class CameraFeed:
         pace: float = 0.0,
         sizes: set[Any] | None = None,
         on_fault: Callable[[], None] | None = None,
+        on_reason: Callable[[str | None], None] | None = None,
+        position: str | None = None,
     ) -> str | None:
         """A new token for the picture, or None when there are too many; `sizes` is shared by a binding's tokens."""
         now = monotonic()
@@ -258,9 +448,12 @@ class CameraFeed:
         if sum(now < link.ends for link in self.links.values()) >= MAX_LINKS:
             _LOGGER.warning("Camera %s: %d links are open, no more", entity_id, MAX_LINKS)
             return None
+        if self._live(entity_id):  # asked often enough to be confirmed within its limit, whatever the binding says
+            pace = min(pace, STALE_MOST / 3)
         token = secrets.token_urlsafe(24)
         sizes = set() if sizes is None else sizes
-        link = self.links[token] = _Link(entity_id, box, fit, pace, now + LINK_SECONDS, sizes, on_fault)
+        at = anchor(position) if fit in ("cover", "none") else CENTER  # nothing else cuts: one picture for all
+        link = self.links[token] = _Link(entity_id, box, fit, pace, now + LINK_SECONDS, at, sizes, on_fault, on_reason)
         self._slot(link, box)
         return token
 
@@ -271,14 +464,14 @@ class CameraFeed:
         self._prune(now)  # its pictures go with it
 
     def _slot(self, link: _Link, box: tuple[int, int]) -> Slot | None:
-        key = (link.entity_id, box, link.fit)
+        key = (link.entity_id, box, link.fit, link.at)
         if key not in link.slots and len(link.slots) >= SLOTS_PER_LINK:
             return None
         slot = self.slots.get(key)
         if slot is None:
             if len(self.slots) >= MAX_SLOTS:
                 return None
-            slot = self.slots[key] = Slot(link.entity_id, box, link.fit, link.pace)
+            slot = self.slots[key] = Slot(link.entity_id, box, link.fit, link.pace, link.at)
         slot.pace = min(slot.pace, link.pace)  # a shared picture follows its fastest asker
         link.slots.add(key)
         return slot
@@ -289,63 +482,168 @@ class CameraFeed:
         slot.task = None if task.done() else task  # an eager start may have finished it already
         return task
 
+    def _live(self, entity_id: str) -> bool:
+        """Whether a picture of it is meant to be of now: a camera, not a cover or a file."""
+        if not entity_id.startswith("camera."):
+            return False
+        entry = er.async_get(self.hass).async_get(entity_id)
+        return entry is None or entry.platform not in STILL_PLATFORMS
+
+    def _limit(self, slot: Slot) -> float:
+        """How long its picture counts as current without a new one."""
+        seen = self.seen.get(slot.entity_id)
+        own = 3 * max(slot.pace, SLOW_FACTOR * slot.cost)
+        return max(STALE_SECONDS, min(STALE_MOST, own), seen.limit() if seen else 0.0)
+
+    def since(self, entity_id: str) -> datetime | None:
+        """When the camera's newest picture came, if it ever gave one."""
+        seen = self.seen.get(entity_id)
+        return seen.wall if seen else None
+
+    async def probe(
+        self, entity_id: str, box: tuple[int, int], fit: str, pace: float, position: str | None = None
+    ) -> bool:
+        """One fetch for a tile told there is no picture: whether there is a new one now."""
+        at = anchor(position) if fit in ("cover", "none") else CENTER  # the tile's own slot, as `link` keys it
+        slot = self.slots.get((entity_id, box, fit, at)) or Slot(entity_id, box, fit, pace, at)
+        if task := slot.task or self._start(slot):
+            await asyncio.shield(task)
+        return slot.error is None
+
+    def _hint(self, slot: Slot) -> Hint:
+        """The size to ask the source for: its own proportions, as small as every picture of it allows. Home Assistant's
+        stream and go2rtc squeeze a picture into the very size asked for, so the first is asked for without one."""
+        others = (s for s in self.slots.values() if s.entity_id == slot.entity_id and s.formats)
+        pictures = [slot, *others]
+        shape = self.shapes.get(slot.entity_id)
+        if shape is None or shape.turned or any(p.fit == "none" for p in pictures):
+            return None, None
+        if not all(shape.size):  # it gives no picture of its own size: a squeezed one is better than none
+            return max(p.box[0] for p in pictures), max(p.box[1] for p in pictures)
+        width, height = shape.size
+        sides = [(p.box[0] / width, p.box[1] / height, p.fit) for p in pictures]
+        scale = max(min(w, h) if fit == "contain" else max(w, h) for w, h, fit in sides)
+        return (None, None) if scale >= 1 else (math.ceil(width * scale), math.ceil(height * scale))
+
+    async def _learn(self, entity_id: str, data: bytes, asked: Hint = (None, None)) -> None:
+        """What a picture asked for without a size says of the camera; `asked`: the size of the one made before it."""
+        read, now = await self.hass.async_add_executor_job(_shape, data), monotonic()
+        shape = self.shapes.setdefault(entity_id, _Shape())
+        if read and read[0] == asked:  # that one, given again
+            shape.due = now + SHAPE_SOON
+        elif read:
+            shape.learn(*read, now)
+
+    async def _reread(self, entity_id: str, asked: Hint) -> None:
+        """The camera's proportions again, beside its pictures: one that fails or is late takes none of them away."""
+        await _sleep(SHAPE_DELAY)
+        try:
+            await self._learn(entity_id, await _snapshot(self.hass, entity_id), asked)
+        except Exception as err:  # whatever a camera's integration raises; the pictures tell of a fault
+            _LOGGER.debug("Camera %s: its proportions were not read: %s", entity_id, blanked(str(err)))
+
     async def _raw(self, slot: Slot) -> bytes:
         """The source's picture for `slot`: one already under way, or one taken less than the slot's pace ago, is
-        shared by every size of the camera; else a new snapshot, asked for at the largest box any size draws."""
+        shared by every size of the camera; else a new snapshot, large enough for every size (`_hint`)."""
         raw = self.raws.setdefault(slot.entity_id, _Raw())
         if raw.task is not None:
             return await asyncio.shield(raw.task)
         if raw.data is not None and monotonic() - raw.at < slot.pace:
             return raw.data
-        sides = [slot.box, *(s.box for s in self.slots.values() if s.entity_id == slot.entity_id and s.formats)]
-        raw.box = (max(w for w, _ in sides), max(h for _, h in sides))
+        raw.asked = self._hint(slot)
         raw.data, raw.at = None, monotonic()
 
         async def take() -> bytes:
             try:
-                raw.data = await _snapshot(self.hass, slot.entity_id, *raw.box)
+                raw.data = await _snapshot(self.hass, slot.entity_id, *raw.asked)
+                now = monotonic()
+                seen = self.seen.setdefault(slot.entity_id, _Seen(now, dt_util.utcnow(), now))
+                seen.note(raw.asked, raw.data, now)
+                if raw.asked == (None, None):
+                    await self._learn(slot.entity_id, raw.data)
+                elif now >= (shape := self.shapes[slot.entity_id]).due:
+                    shape.due = now + SHAPE_SECONDS
+                    name = f"{DOMAIN} camera {slot.entity_id} proportions"
+                    self.hass.async_create_background_task(self._reread(slot.entity_id, raw.asked), name)
                 return raw.data
+            except Exception:
+                if raw.asked == (None, None):
+                    self.shapes.setdefault(slot.entity_id, _Shape())
+                if seen := self.seen.get(slot.entity_id):
+                    seen.broke = True
+                raise
             finally:
                 raw.task = None
 
         task = self.hass.async_create_background_task(take(), f"{DOMAIN} camera {slot.entity_id} source")
         raw.task = None if task.done() else task  # an eager start may have finished it already
+        # An asker that gave up first no longer hears of a failure: read here, or Home Assistant logs it as an error.
+        task.add_done_callback(lambda done: done.cancelled() or done.exception())
         return await asyncio.shield(task)
 
     def _report(self, slot: Slot) -> None:
         """Tell the tiles that draw this picture, once it has failed FAULT_AFTER times in a row."""
         if not slot.error or slot.failures < FAULT_AFTER:
             return
-        now, key = monotonic(), (slot.entity_id, slot.box, slot.fit)
+        now, key = monotonic(), slot.key
         for link in list(self.links.values()):
             if link.on_fault and now < link.ends and key in link.slots:
                 link.on_fault()
 
+    def _tell(self, slot: Slot) -> None:
+        """What the last fetch came to, for the editors that draw this picture (HA-170): a failure only where there is
+        no picture, or none for so long that the tiles take theirs away (`_report`)."""
+        if slot.error and slot.bodies and slot.failures < FAULT_AFTER:
+            return
+        now, key = monotonic(), slot.key
+        for link in list(self.links.values()):
+            if link.on_reason and key in link.slots and now < link.ends:
+                link.on_reason(slot.error)
+
+    def _log(self, slot: Slot, why: str) -> None:
+        """One line when a camera's outage starts (when its tiles say so) and one when it is back; none in between."""
+        if slot.error and slot.failures >= FAULT_AFTER and slot.entity_id not in self.gone:
+            self.gone[slot.entity_id] = monotonic()
+            _LOGGER.warning("Camera %s sends no picture: %s", slot.entity_id, why or slot.error)
+        elif not slot.error and slot.entity_id in self.gone:
+            del self.gone[slot.entity_id]
+            _LOGGER.warning("Camera %s sends pictures again", slot.entity_id)
+
     async def _fetch(self, slot: Slot) -> None:
         """One snapshot, encoded in every format asked for; on failure the last frames stay."""
-        started, before = monotonic(), slot.error
+        started, why = monotonic(), ""
         try:
             async with asyncio.timeout(FETCH_SECONDS):
                 raw = await self._raw(slot)
+            seen = self.seen.get(slot.entity_id)
+            if seen and self._live(slot.entity_id) and monotonic() - seen.since >= self._limit(slot):
+                raise Refused(NO_NEW_PICTURE)
             asked = [fmt for fmt, when in slot.formats.items() if started - when < FORMAT_SECONDS]
             formats = tuple(sorted(asked or ["raw"]))
-            slot.bodies = await self.hass.async_add_executor_job(_encode, raw, slot.box, slot.fit, formats)
+            slot.bodies = await self.hass.async_add_executor_job(_encode, raw, slot.box, slot.fit, slot.at, formats)
         except TimeoutError:
             slot.error = "source timed out"
         except Refused as err:
             slot.error = str(err)
         except (HomeAssistantError, OSError, ValueError) as err:
-            slot.error = "source unreachable"
-            if before != slot.error:  # once a run of failures, not once a request
-                _LOGGER.warning("Camera %s: %s", slot.entity_id, blanked(str(err)))
+            slot.error, why = "source unreachable", blanked(str(err))
         else:
             slot.error = None
         finally:
             slot.took = monotonic() - started
             slot.failures = slot.failures + 1 if slot.error else 0
+            if not slot.error:
+                slot.confirmed, slot.cost = monotonic(), slot.took
+            elif slot.error == NO_NEW_PICTURE or (
+                slot.confirmed and self._live(slot.entity_id) and monotonic() - slot.confirmed >= self._limit(slot)
+            ):  # too old to wait for a second try
+                slot.failures = max(slot.failures, FAULT_AFTER)
+            if slot.failures >= FAULT_AFTER:  # its tiles say it is gone: no later link brings an old picture back
+                slot.bodies = {}
             slot.task = None
+        self._log(slot, why)
+        self._tell(slot)
         if slot.error:
-            _LOGGER.debug("Camera %s: %s", slot.entity_id, slot.error)
             self._report(slot)
 
     async def answer(self, token: str, query: Any, etags: set[str]) -> web.StreamResponse:
@@ -366,6 +664,8 @@ class CameraFeed:
             return web.Response(status=HTTPStatus.TOO_MANY_REQUESTS, text="too many sizes", headers=headers)
         new_format = fmt not in slot.formats
         slot.formats[fmt] = now
+        if slot.bodies and self._live(slot.entity_id) and now - slot.confirmed >= self._limit(slot):
+            slot.bodies = {}  # nobody asked for a while, or the source hangs: the next frame, or none
         if slot.due(now) or (new_format and slot.task is None and fmt not in slot.bodies):
             self._start(slot)  # with a frame there, it is answered now and the next one comes behind it
         if fmt not in slot.bodies and slot.task:
@@ -378,13 +678,20 @@ class CameraFeed:
             retry = str(max(1, math.ceil(slot.wait(monotonic()))))
             text = slot.error or "stream not ready"
             self._report(slot)
+            if slot.error:
+                self._tell(slot)
             return web.Response(status=HTTPStatus.SERVICE_UNAVAILABLE, text=text, headers={"Retry-After": retry})
         body, etag = slot.bodies[fmt]
         headers = {"ETag": etag, "Cache-Control": "no-cache"}
         if etag in etags or "*" in etags:
-            headers["Retry-After"] = "0" if slot.task else str(int(slot.wait(monotonic())))
+            headers["Retry-After"] = "0" if slot.task else str(self._again(slot))
             return web.Response(status=HTTPStatus.NOT_MODIFIED, headers=headers)
         return web.Response(body=body, content_type=FORMATS[fmt][1], headers=headers)
+
+    def _again(self, slot: Slot) -> int:
+        """Seconds until the holder of the newest frame asks again."""
+        wait = int(slot.wait(monotonic()))
+        return min(wait, STAND_SECONDS // 2) if self._live(slot.entity_id) else wait
 
     async def _next(self, slot: Slot) -> None:
         """Up to HOLD_SECONDS for a frame newer than the one the asker holds: started once the source can bear it."""
@@ -409,6 +716,7 @@ class CameraFeed:
                     "entity_id": slot.entity_id,
                     "box": list(slot.box),
                     "fit": slot.fit,
+                    "at": list(slot.at),
                     "pace": slot.pace,
                     "bytes": {fmt: len(body) for fmt, (body, _etag) in slot.bodies.items()},
                     "age": None if slot.fetched is None else round(now - slot.fetched, 1),
@@ -500,14 +808,18 @@ def async_bind(
     pace: float,
     on_rotate: Callable[[dict[str, Any]], None],
     fault: bool = False,
+    on_reason: Callable[[str, str | None], None] | None = None,
+    position: str | None = None,
 ) -> tuple[str | None, Callable[[], None]]:
     """The link for `key` now, and the call that ends it; every ROTATE_SECONDS `on_rotate({key: link})`.
 
     `fault`: while the picture keeps failing (FAULT_AFTER fetches in a row) `on_rotate({key: ""})` says there is none,
-    and FAULT_SECONDS later the link is given again, so the panel asks and the reason either holds or goes."""
+    and `{key}_since` when the last new one came, in the person's words (empty: never). The link is given again only
+    once a fetch, tried every FAULT_SECONDS, has a picture: a panel shows nothing old meanwhile.
+    `on_reason(key, why)`: why there is no picture, from the first failure until one arrives (None), or why no link."""
     feed = async_feed(hass)
     sizes: set[Any] = set()
-    faulted = False
+    faulted = stopped = False
     retry: Callable[[], None] | None = None
 
     @callback
@@ -518,26 +830,83 @@ def async_bind(
         faulted = True
         on_rotate({key: ""})
         retry = async_call_later(hass, FAULT_SECONDS, again)
+        hass.async_create_task(say(), eager_start=True)
+
+    async def since() -> str:
+        """Since when there is no new picture, as words; empty while the camera never gave one."""
+        from .spec import async_texts
+
+        if (when := feed.since(entity_id)) is None:
+            return ""
+        texts, local = await async_texts(hass), dt_util.as_local(when)
+        day = "" if local.date() == dt_util.now().date() else f"{local:%d.%m.} "
+        return texts["no_new_picture"].replace("{time}", f"{day}{local:%H:%M}")
+
+    async def say() -> None:
+        text = await since()
+        if text and faulted and not stopped:
+            on_rotate({f"{key}_since": text})
+
+    async def farewell() -> None:
+        """Home Assistant stops: nothing will say the picture on the glass grows old, so it goes now."""
+        text = await since()
+        if not stopped:
+            on_rotate({key: "", f"{key}_since": text})
+            await _sleep(3 * PATCH_DEBOUNCE)  # the panel's patch goes out after its debounce
+
+    async def again(_now: Any) -> None:
+        nonlocal faulted, retry
+        retry = None
+        there = await feed.probe(entity_id, box, fit, pace, position)
+        if stopped:
+            return
+        if not there:
+            retry = async_call_later(hass, FAULT_SECONDS, again)
+            hass.async_create_task(say(), eager_start=True)  # the day may have turned
+            return
+        faulted = False
+        on_rotate({key: address(tokens[-1]), f"{key}_since": ""})
+
+    said: str | None = None
 
     @callback
-    def again(_now: Any) -> None:
-        nonlocal faulted, retry
-        faulted, retry = False, None
-        on_rotate({key: _address(hass, tokens[-1])})
+    def reason(why: str | None) -> None:
+        nonlocal said
+        if on_reason is not None and why != said:
+            said = why
+            on_reason(key, why)
 
-    tokens = [feed.link(entity_id, box, fit, pace, sizes, failed if fault else None)]
+    def make() -> str | None:
+        on_fault, told = failed if fault else None, reason if on_reason else None
+        return feed.link(entity_id, box, fit, pace, sizes, on_fault, told, position)
+
+    def address(token: str | None) -> str | None:
+        link = _address(hass, token)
+        if link is not None and feed._live(entity_id):
+            link += f"?stand={STAND_SECONDS}"
+        if link is None:
+            reason(TOO_MANY_LINKS if token is None else NO_ADDRESS)
+        elif said in (TOO_MANY_LINKS, NO_ADDRESS):
+            reason(None)
+        return link
+
+    tokens = [make()]
+    goodbye = hass.async_add_shutdown_job(HassJob(farewell)) if fault else lambda: None
 
     @callback
     def rotate(_now: Any) -> None:
-        tokens.append(feed.link(entity_id, box, fit, pace, sizes, failed if fault else None))
+        tokens.append(make())
         del tokens[:-2]  # the one before still lives out its time
         if not faulted:
-            on_rotate({key: _address(hass, tokens[-1])})
+            on_rotate({key: address(tokens[-1])})
 
     unsubscribe = async_track_time_interval(hass, rotate, timedelta(seconds=ROTATE_SECONDS))
 
     @callback
     def stop() -> None:
+        nonlocal stopped
+        stopped = True
+        goodbye()
         unsubscribe()
         if retry is not None:
             retry()
@@ -545,4 +914,4 @@ def async_bind(
             if token is not None:
                 feed.end(token)
 
-    return _address(hass, tokens[0]), stop
+    return address(tokens[0]), stop

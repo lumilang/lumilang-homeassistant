@@ -6,7 +6,11 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { ActionSeq, Board, Page, Tile } from "../api/types";
 import { apiError } from "../api/ws";
 import { useApp } from "../context";
+import { nameParts } from "../model/rowNames";
+import { tidyNames } from "./draftNames";
 import { newTile } from "../model/tiles";
+import type { Hass } from "../hass";
+import type { T } from "../i18n";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 
@@ -18,15 +22,17 @@ type States = Record<string, unknown>;
 const ICON = /^mdi:[a-z0-9-]+$/;
 
 const SWITCH = ["turn_on", "turn_off", "toggle"];
-/** What an answer's action may do, by domain: nothing that unlocks, opens or disarms, and nothing whose reach Home
- * Assistant cannot tell (a script, a scene, a button). A list of what is allowed, never of what is not. */
+const COVER = ["open_cover", "close_cover", "stop_cover", "toggle", "set_cover_position"];
+/** What an answer's action may do, by domain: nothing whose reach Home Assistant cannot tell (a script, a scene, a
+ * button). A list of what is allowed, never of what is not. What opens, unlocks or disarms asks at every use (HA-103). */
 const MAY: Record<string, string[]> = {
   light: SWITCH, switch: SWITCH, input_boolean: SWITCH, fan: SWITCH, humidifier: SWITCH,
   media_player: [...SWITCH, "media_play_pause", "media_next_track", "media_previous_track", "volume_set"],
-  climate: ["set_temperature", "set_hvac_mode"], cover: ["close_cover", "stop_cover"], valve: ["close_valve", "stop_valve"],
-  lock: ["lock"], alarm_control_panel: ["alarm_arm_home", "alarm_arm_away", "alarm_arm_night", "alarm_arm_vacation"],
+  climate: ["set_temperature", "set_hvac_mode"], cover: COVER, valve: COVER.map((s) => s.replace("cover", "valve")),
+  lock: ["lock", "unlock", "open"], alarm_control_panel: ["alarm_disarm", "alarm_arm_home", "alarm_arm_away", "alarm_arm_night", "alarm_arm_vacation"],
 };
-const AIMS = ["entity_id", "device_id", "area_id", "floor_id", "label_id"];
+/** What an action's data may not hold: another aim than its target, and a code, which no design keeps. */
+const NEVER = ["entity_id", "device_id", "area_id", "floor_id", "label_id", "code"];
 /** A cover that shades: every other one (a garage, a gate, a door, a window, one without a kind) opens the home. */
 const SHADES = ["awning", "blind", "curtain", "damper", "shade", "shutter"];
 
@@ -34,6 +40,32 @@ const SHADES = ["awning", "blind", "curtain", "damper", "shade", "shutter"];
 export function opensHome(id: string, states: States): boolean {
   const domain = id.split(".")[0], kind = (states[id] as { attributes?: { device_class?: string } })?.attributes?.device_class;
   return domain === "lock" || domain === "alarm_control_panel" || domain === "valve" || (domain === "cover" && !SHADES.includes(kind ?? ""));
+}
+
+const OPENING = ["cover.open_cover", "cover.toggle", "cover.set_cover_position", "valve.open_valve", "valve.toggle", "valve.set_valve_position", "lock.unlock", "lock.open", "alarm_control_panel.alarm_disarm"];
+
+/** The devices these pages can open, unlock or disarm, by name: an ordinary tile of one, and an action aimed at one. */
+export function opensIn(pages: Page[], states: States): { opens: string[]; disarms: string[] } {
+  const found = new Set<string>();
+  const walk = (v: any): void => {
+    if (Array.isArray(v)) return v.forEach(walk);
+    if (!v || typeof v !== "object") return;
+    if (OPENING.includes(v.action)) for (const id of [v.target?.entity_id, v.data?.entity_id].flat()) if (typeof id === "string" && opensHome(id, states)) found.add(id);
+    Object.values(v).forEach(walk);
+  };
+  for (const t of pages.flatMap((p) => p.tiles)) {
+    walk([t.tap, t.hold, t.actions]);
+    if (t.entity && opensHome(t.entity, states) && !(t.tap === "none" && t.hold === "none" && t.size === "1x1")) found.add(t.entity);
+  }
+  const names = (alarm: boolean) => [...found].filter((id) => id.startsWith("alarm_control_panel.") === alarm)
+    .map((id) => (states[id] as { attributes?: { friendly_name?: string } })?.attributes?.friendly_name ?? id).sort();
+  return { opens: names(false), disarms: names(true) };
+}
+
+/** The sentence a draft says of itself: which devices it can open, unlock or disarm; empty where none.  @req HA-174 */
+export function opensSaid(pages: Page[], states: States, t: T): string {
+  const { opens, disarms } = opensIn(pages, states);
+  return [opens.length && t("ai.can_open", { names: opens.join(", ") }), disarms.length && t("ai.can_disarm", { names: disarms.join(", ") })].filter(Boolean).join(" ");
 }
 
 /** An action list an answer may bring: each step one literal action of `MAY` on an existing entity of its own domain.
@@ -44,7 +76,7 @@ function actionsOf(v: unknown, states: States): ActionSeq | undefined {
     const id = s?.target?.entity_id;
     const [domain, service] = typeof s?.action === "string" ? s.action.split(".") : [];
     return typeof id === "string" && id in states && domain === id.split(".")[0] && !!MAY[domain]?.includes(service)
-      && !AIMS.some((k) => k in (s.data ?? {}))
+      && !NEVER.some((k) => k in (s.data ?? {}))
       && Object.keys(s).every((k) => ["action", "target", "data"].includes(k)) && Object.keys(s.target).length === 1
       && !JSON.stringify(s).includes("{{") && !JSON.stringify(s).includes("{%");
   });
@@ -75,24 +107,61 @@ function movedHold(t: Tile, to: (page: number) => number | undefined): Tile {
 
 /** The design's pages with a draft in them. Added: after the person's own, which stay as they are (a design without a
  * tile takes the draft alone). Replaced: the draft alone, a device the person had already named, given an icon or a tap
- * keeping those, and one that opens the home keeping the tap and hold it had, the usual ones too. */
-export function withDraft(pages: Page[], draft: Page[], replace: boolean, states: States = {}): Page[] {
+ * keeping those (a device on several tiles: each its own, by the name the draft repeats, then in order). */
+export function withDraft(pages: Page[], draft: Page[], replace: boolean): Page[] {
   if (!pages.some((p) => p.tiles.length)) return draft;
   if (!replace) return [...pages, ...draft.map((p) => ({ ...p, tiles: p.tiles.map((t) => movedHold(t, (n) => n + pages.length)) }))];
-  const had = new Map<string, Partial<Tile>>();
+  const had = new Map<string, Partial<Tile>[]>();
   for (const t of pages.flatMap((p) => p.tiles)) {
     if (!t.entity) continue;
     const { name, icon, tap, hold } = t;
     // A hold that opens a page is left behind: the pages it counted are gone.
     const own = { name, icon, tap, ...(t.hold && pageHold(t) === null ? { hold } : {}) };
-    had.set(t.entity, { ...had.get(t.entity), ...Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined)) });
+    had.set(t.entity, [...(had.get(t.entity) ?? []), Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined))]);
   }
-  return draft.map((p) => ({ ...p, tiles: p.tiles.map((t): Tile => {
-    const own = had.get(t.entity ?? "");
-    if (!own || !opensHome(t.entity!, states)) return { ...t, ...own };
-    const { tap: _, hold: __, ...rest } = t;
-    return { ...rest, ...own };
-  }) }));
+  // One tile more of a device than there was: no name or icon of another tile, but the tap and hold the person has on it.
+  const extra = new Map([...had].map(([id, list]) => [id, list.reduce<Partial<Tile>>((all, { name: _, icon: __, ...acts }) => ({ ...all, ...acts }), {})]));
+  const drafted = draft.flatMap((p) => p.tiles), mine = new Map<Tile, Partial<Tile>>();
+  const take = (t: Tile, is: (own: Partial<Tile>) => boolean) => {
+    const list = had.get(t.entity ?? "") ?? [], at = mine.has(t) ? -1 : list.findIndex(is);
+    if (at >= 0) mine.set(t, list.splice(at, 1)[0]);
+  };
+  for (const t of drafted) take(t, (own) => !!own.name && own.name === t.name);
+  for (const t of drafted) take(t, (own) => Object.keys(own).length > 0); // a tile the person set something on, before one left as it came
+  for (const t of drafted) take(t, () => true);
+  // Fewer tiles of a device than there were: what the person set on one that is gone goes to one that has nothing there.
+  for (const [id, left] of had) for (const own of left) for (const k of Object.keys(own) as (keyof Tile)[]) {
+    const to = drafted.find((t) => t.entity === id && mine.get(t)?.[k] === undefined);
+    if (to) mine.set(to, { ...mine.get(to), [k]: own[k] });
+  }
+  const typed = new Set<Tile>();
+  const merged = (t: Tile): Tile => {
+    const own = mine.get(t) ?? extra.get(t.entity ?? "");
+    return { ...t, ...own };
+  };
+  return tidyNames(draft.map((p) => ({ ...p, tiles: p.tiles.map((t) => {
+    const out = merged(t);
+    if (mine.get(t)?.name) typed.add(out);
+    return out;
+  }) })), typed);
+}
+
+/** A new draft of one device (a design with no tile, no header chosen, every tile of the draft the one device's): the
+ * header shows the title, and the page is titled with the device's name unless its title already says it, so the tiles
+ * can drop the device's name from theirs (compile/spec.ts `ownNames`, HA-211). Never an existing design's. */
+export function headerForOneDevice(design: { header?: string | null; pages: Page[] }, draft: Page[], hass: Pick<Hass, "states" | "entities" | "devices">): { header: "title"; pages: Page[] } | null {
+  if (design.header || design.pages.some((p) => p.tiles.length) || draft.length !== 1) return null;
+  const tiles = draft[0].tiles, ids = new Set<string | null>(), names = new Set<string | null>();
+  for (const t of tiles) {
+    if (!t.entity) return null;
+    const a = (hass.states[t.entity]?.attributes ?? {}) as { friendly_name?: string };
+    const p = nameParts(hass, t.entity, a.friendly_name ?? t.entity);
+    ids.add(p.deviceId); names.add(p.device);
+  }
+  const device = [...names][0];
+  if (!tiles.length || ids.size !== 1 || ids.has(null) || !device) return null;
+  const title = draft[0].title;
+  return { header: "title", pages: [{ ...draft[0], title: title && title.toLowerCase().includes(device.toLowerCase()) ? title : device }] };
 }
 
 /** A device the person shares with the assistant (the backend's `draft/devices`): the only ones an answer may use. */
@@ -139,15 +208,13 @@ export function readDraft(answer: string, states: Record<string, unknown>, devic
           if (fault && faults.length < 8 && !faults.includes(fault)) faults.push(fault);
           if (!id) return [];
           const size = typeof x === "object" && ["1x1", "2x1", "2x2"].includes(x.size) ? { size: x.size } : {};
-          // A device that can open the home comes without a tap or a hold: only the person gives it one.
-          const off = opensHome(id, states) ? { tap: "none" as const, hold: "none" as const } : {};
-          return [{ ...newTile(id, states[id] as any), ...size, ...ownOf(x, states), ...off }];
+          return [{ ...newTile(id, states[id] as any), ...size, ...ownOf(x, states) }];
         }),
       }));
       // A page without a known device is left out; a hold's page follows the pages that are left.
       const left = made.flatMap((p, i) => (p.tiles.length ? [i + 1] : []));
       const out = made.filter((p) => p.tiles.length).map((p) => ({ ...p, tiles: p.tiles.map((t) => movedHold(t, (n) => (left.indexOf(n) >= 0 ? left.indexOf(n) + 1 : undefined))) }));
-      if (out.length) return { pages: out, faults };
+      if (out.length) return { pages: tidyNames(out), faults };
       if (pages.length && pages.every((p) => !Array.isArray(p?.tiles) || !p.tiles.length)) empty = true;
     }
   }

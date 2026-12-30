@@ -1,6 +1,6 @@
 /* The AI is present in the design editor (@req HA-185): its line under the design, "Add with AI" beside "Add a device"
  * and first on an empty design, a way to get an AI where none is set up, the answer as a draft to keep or undo that never
- * replaces and never opens the home, the Inspector's size said once, cameras found as cameras. */
+ * replaces and says what it can open, the Inspector's size said once, cameras found as cameras. */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
 import { useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +8,9 @@ import { DisplaysApp } from "../src/App";
 import type { Api, Design } from "../src/api/types";
 import { customId } from "../src/model/boards";
 import { fakeHass, nativeApi } from "./fixtures";
+
+// What the link says when nobody has connected yet: the hand-off card (HA-176) reads it.
+const noAssistant = { address: "https://mcp.example/mcp", signed_in: null, state: "online", assistants: [] };
 
 const kitchen: Design = {
   id: "k1", name: "Kitchen", board: "dlc35010r", area_id: "kitchen", rev: 1,
@@ -53,6 +56,7 @@ describe("the AI line", () => {
     // Hidden, not gone: the glass must not move when Try it starts, or a tap lands beside the tile.
     await waitFor(() => expect(screen.queryByRole("search", { name: "Ask the AI" })).toBeNull());
     expect(document.querySelector(".ailine.unseen")).toBeTruthy();
+    expect(document.querySelector(".ailine.unseen")!.hasAttribute("inert")).toBe(true); // not reachable by keyboard, pointer or screen reader
     expect(document.querySelector(".pg-nav.unseen")).toBeTruthy();
   });
 
@@ -105,30 +109,33 @@ describe("the AI line", () => {
     expect(replacing).toContain("light.kitchen_ceiling");
   });
 
-  it("shows the waiting words and Cancel in the room of the line about one's own AI, and Cancel stops the wait", async () => {
+  it("shows the waiting words and Cancel in the strip of the add keys, the line itself unchanged, and Cancel stops the wait", async () => {
     let release: () => void = () => {};
     const slow = new Promise<void>((r) => { release = r; });
     const h = home(claude, () => '{"tiles": ["switch.coffee"]}');
     const call = h.callWS;
     h.callWS = async (m: any) => { if (m.type === "conversation/process") await slow; return call(m); };
-    const api = { ...nativeApi({ designs: [kitchen] }), linkStatus: async () => ({}) } as unknown as Api;
+    const api = { ...nativeApi({ designs: [kitchen] }), linkStatus: async () => noAssistant } as unknown as Api;
     render(<Harness api={api} hass={h} start="/design/k1" />);
     await screen.findByRole("search", { name: "Ask the AI" });
-    expect(screen.getByRole("button", { name: "Connect it (MCP)" })).toBeTruthy();   // idle: the line about one's own AI
+    const own = screen.getAllByRole("button", { name: "Connect it (MCP)" }).length;   // the line about one's own AI, and its key on a low window
+    expect(own).toBeGreaterThan(0);
+    const add = await screen.findByTitle("Add a device to this page");
     fireEvent.input(line(), { target: { value: "the coffee machine" } });
     await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByText(/Asking the assistant… \d+ s/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Connect it (MCP)" })).toBeNull();   // its room is the waiting words'
+    expect(add.parentElement!.getAttribute("aria-hidden")).toBe("true");   // the waiting words stand in the add keys' place
+    expect(screen.getAllByRole("button", { name: "Connect it (MCP)" }).length).toBe(own);   // the line keeps its height
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByText(/Asking the assistant/)).toBeNull());
-    expect(screen.getByRole("button", { name: "Connect it (MCP)" })).toBeTruthy();
+    expect(add.parentElement!.getAttribute("aria-hidden")).toBeNull();
     release();
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByText(/The AI's draft, not saved yet/)).toBeNull();   // the late answer was thrown away
   });
 
-  it("never replaces the person's work and never gives a lock a tap, whatever the answer says", async () => {
+  it("never replaces the person's work, and says beside Keep and Undo which lock its draft can open", async () => {
     const api = nativeApi({ designs: [kitchen] });
     const hass = home(claude, () => '{"pages": [{"tiles": [{"entity": "lock.front_door", "tap": [{"action": "lock.unlock", "target": {"entity_id": "lock.front_door"}}]}]}]}');
     hass.states["lock.front_door"] = { entity_id: "lock.front_door", state: "locked", attributes: { friendly_name: "Front door" } } as any;
@@ -136,17 +143,16 @@ describe("the AI line", () => {
     await screen.findByRole("search", { name: "Ask the AI" });
     fireEvent.input(line(), { target: { value: "the door" } });
     fireEvent.click(await screen.findByRole("button", { name: "Send" }));
-    await screen.findByText(/The AI's draft, not saved yet/);
+    await screen.findByText("Can open or unlock: Front door. The AI's draft, not saved yet.");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(async () => expect(await entities(api, "k1")).toEqual([["light.kitchen_ceiling"], ["lock.front_door"]]));
     const saved = await api.getDesign("k1");
-    expect(saved.pages[1].tiles[0]).toMatchObject({ tap: "none", hold: "none" });
-    expect(JSON.stringify(saved)).not.toContain("unlock");
+    expect(saved.pages[1].tiles[0].tap).toEqual([{ action: "lock.unlock", target: { entity_id: "lock.front_door" } }]);
   });
 
   it("stays with no AI set up, says how to get one in one step, and sends nothing", async () => {
     const asked: any[] = [];
-    const api = { ...nativeApi({ designs: [kitchen] }), linkStatus: async () => ({}) } as unknown as Api;
+    const api = { ...nativeApi({ designs: [kitchen] }), linkStatus: async () => noAssistant } as unknown as Api;
     render(<Harness api={api} hass={home([{ id: "conversation.home_assistant", name: "Home Assistant" }], () => "", asked)} start="/design/k1" />);
     expect(await screen.findByText(/No AI yet: add your provider's integration under Settings → Devices & services/)).toBeTruthy();
     // The way to get one is a link, the same as the sheet's (HA-231), wherever the notice stands.
@@ -155,8 +161,9 @@ describe("the AI line", () => {
     expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(true);
     expect(line().value).toBe("the blinds"); // what was typed is kept
     fireEvent.click(screen.getByRole("button", { name: "Your own AI (MCP)" }));
-    // Leaving with the draft's unsaved edits asks first; with none it goes to the page of the person's own AI.
-    await waitFor(() => expect(screen.getByTestId("path").textContent).toBe("/ai"));
+    // The card that hands the design over opens as a sheet (HA-176); the editor stays where it is.
+    await screen.findByRole("region", { name: "Edit with your own AI" });
+    expect(screen.getByTestId("path").textContent).toBe("/design/k1");
     expect(asked.some((m) => m.type === "conversation/process")).toBe(false);
   });
 
@@ -209,13 +216,14 @@ describe("the editor's other lines in the same picture", () => {
     const group = await screen.findByText("Cameras");
     expect(group).toBeTruthy();
     expect(within(group.closest("div,section,details") as HTMLElement).queryByText("Loose")).toBeNull();
+    expect(screen.getAllByText("Cameras")).toHaveLength(1); // one group, with the camera under it
   });
 });
 
 describe("your own assistant stays on offer (MCP)", () => {
-  const link = (api: Api) => ({ ...api, linkStatus: async () => ({}) }) as unknown as Api;
+  const link = (api: Api) => ({ ...api, linkStatus: async () => noAssistant }) as unknown as Api;
 
-  it("is one quiet line in the sheet and under the line while Home Assistant has an AI, and opens the connect dialog", async () => {
+  it("is one quiet line in the sheet and under the line while Home Assistant has an AI, and opens the hand-off card", async () => {
     render(<Harness api={link(nativeApi({ designs: [kitchen] }))} hass={home(claude, () => "")} start="/design/k1" />);
     await screen.findByRole("search", { name: "Ask the AI" });
     fireEvent.click(await screen.findByRole("button", { name: "Ask AI" }));
@@ -224,14 +232,20 @@ describe("your own assistant stays on offer (MCP)", () => {
     expect(within(sheet).queryByText(/No assistant of your own is set up/)).toBeNull(); // the wish stays the main path
     expect(within(sheet).getByLabelText("What should it show?")).toBeTruthy();
     fireEvent.click(within(sheet).getByRole("button", { name: "Connect it (MCP)" }));
-    await screen.findByRole("dialog", { name: "Connect an assistant" });
+    await screen.findByRole("region", { name: "Edit with your own AI" });
+    expect(screen.queryByRole("dialog", { name: "Connect an assistant" })).toBeNull();
   });
 
-  it("is the line's own offer too, going to the page of the person's own AI", async () => {
+  it("is the line's own offer too, opening the hand-off card", async () => {
     render(<Harness api={link(nativeApi({ designs: [kitchen] }))} hass={home(claude, () => "")} start="/design/k1" />);
     const form = await screen.findByRole("search", { name: "Ask the AI" });
-    fireEvent.click(within(form).getByRole("button", { name: "Connect it (MCP)" }));
-    await waitFor(() => expect(screen.getByTestId("path").textContent).toBe("/ai"));
+    // Two keys to the same place, one shown at a time by the window's height: the line below, and one by the star where it is low.
+    const keys = within(form).getAllByRole("button", { name: "Connect it (MCP)" });
+    expect(keys).toHaveLength(2);
+    expect(keys.some((k) => k.classList.contains("own-mini"))).toBe(true);
+    fireEvent.click(keys[1]);
+    await screen.findByRole("region", { name: "Edit with your own AI" });
+    expect(screen.getByTestId("path").textContent).toBe("/design/k1");
   });
 
   it("is there with no AI set up as before: the notice and its key, once", async () => {

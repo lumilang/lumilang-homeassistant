@@ -14,6 +14,7 @@ import { PublishSheet } from "../store/PublishSheet";
 import { DocEditor } from "./DocEditor";
 import { countsText, Picture, TryNotes, useShowOnPanel, useTryNotes } from "../editor/AssistHistory";
 import { Glass } from "../editor/Glass";
+import { AiHandoffPick } from "../editor/AiHandoff";
 import { LinkPanel, McpAddress, type Choice, type MadeLink } from "../editor/LinkSheet";
 import { Examples, Lead, Setup } from "./GettingStarted";
 import { PanelPreview, type LocalSession } from "../editor/PanelPreview";
@@ -179,11 +180,13 @@ export function ConnectAi() {
   }, [entries]);
   // The prompt names a screen this home has, so that it can be pasted as it is.
   const [mine, setMine] = useState<string | null>(null);
+  const [hasDesign, setHasDesign] = useState(false);
   useEffect(() => {
     let on = true;
     Promise.all([api.listDesigns?.().catch(() => []), api.listScreens?.().catch(() => [])]).then(([designs, files]) => {
       const name = designs?.[0]?.name ?? (files?.[0] && screenName(files[0].file));
       if (on && name) setMine(name);
+      if (on) setHasDesign(!!designs?.length);
     });
     return () => { on = false; };
   }, [api]);
@@ -225,7 +228,8 @@ export function ConnectAi() {
   if (waiting) {
     return (
       <div class="pad cai">
-        <Lead phase={phase} versions={0} />
+        {/* One lead: the card where the home has a design (it says where the AI is and what to paste), else the line. */}
+        {hasDesign ? <AiHandoffPick onPage onStatus={setStatus} /> : <Lead phase={phase} versions={0} />}
         {status && <div class="card cai-address"><McpAddress address={status.address} /></div>}
         <div class="cai-wait">
           <section class="cai-steps">
@@ -235,8 +239,8 @@ export function ConnectAi() {
             <h2 class="cai-h">{t("cai.can")}</h2>
             <ul class="cai-how">{(["design", "home", "show", "keep"] as const).map((k) => <li>{t(`cai.can.${k}`)}</li>)}</ul>
             <Setup address={status?.address ?? null} />
-            {path}
-            <Examples board={waitBoard.name} mine={mine} />
+            {hasDesign ? null : path /* the card at the head has the same path */}
+            <Examples board={waitBoard.name} mine={hasDesign ? null : mine /* the card has the request to edit a design */} />
           </section>
           <section class="cai-emu" ref={emu} aria-label={t("cai.emulator")}>
             {glass(game, waitBoard)}
@@ -270,6 +274,7 @@ export function ConnectAi() {
   ];
   return (
     <div class="pad cai">
+      {hasDesign && <AiHandoffPick onPage onStatus={setStatus} />}
       {asked && (
         <div class="alert cai-asked" role="alert">
           <Icon name="content-save-outline" />
@@ -278,7 +283,7 @@ export function ConnectAi() {
           {api.assistSaveDismiss && <button class="btn text" onClick={() => api.assistSaveDismiss!(asked.id).catch((e) => toast(e.message))}>{t("cai.asked_no")}</button>}
         </div>
       )}
-      <Lead phase={phase} versions={n} />
+      {!hasDesign && <Lead phase={phase} versions={n} />}
       <div class="cai-split">
         <aside class="card cai-versions" aria-label={t("cai.versions")}>
           <div class="cai-vhead"><h2 class="sect">{t("cai.versions")}</h2><span class="chip">{n}</span></div>
@@ -359,7 +364,7 @@ export function ConnectAi() {
             <details class="card cai-conn cai-more">
               <summary><Icon name="robot-outline" /><span class="grow">{t("cai.more_summary")}</span></summary>
               <Setup address={status?.address ?? null} />
-              <Examples board={board.name} mine={mine} />
+              <Examples board={board.name} mine={hasDesign ? null : mine} />
             </details>
             <details class="card cai-conn" open={connOpen ?? phase === "start"} onToggle={(e) => setConnOpen((e.currentTarget as HTMLDetailsElement).open)}>
               <summary>

@@ -3,6 +3,7 @@
  * stays the authority (saves, panels, live values); CI's parity job holds this to it. @req HA-1 */
 import type { Board, Compiled, Design } from "../api/types";
 import type { Hass } from "../hass";
+import { NoOutline } from "./icons";
 import * as looks from "./looks";
 import { isPaper } from "../editor/paper";
 import { styledFor } from "../theme/styled";
@@ -12,7 +13,7 @@ import type { Entity } from "./tiles";
 import type { EnergySetup } from "./energy";
 import { valuesOf } from "./values";
 
-export { SpecError };
+export { NoOutline, SpecError };
 
 /** designs/compiler's answer: what the compiler reads besides hass.states. */
 export interface CompilerInfo {
@@ -21,6 +22,8 @@ export interface CompilerInfo {
   temp_unit: string;
   library: Library | null;
   themes: looks.Themes;
+  /** Outlines by icon name (HA-280): the entities' icons and the tiles' own; absent from an integration older than them. */
+  outlines?: Record<string, string>;
   /** Each script's own service and fields (HA-25); absent from an integration older than them. */
   scripts?: Record<string, Obj>;
   /** A demo Energy setup, for the setup's cards: with it an energy tile is compiled here, else it is the integration's. */
@@ -29,24 +32,33 @@ export interface CompilerInfo {
 
 type States = Record<string, { entity_id?: string; state: string; attributes: Obj }>;
 
-const contexts = new WeakMap<CompilerInfo, WeakMap<States, Context>>();
+/** What hass knows of an entity's device: the entity registry and the device registry (hass.entities, hass.devices). */
+export type Registry = Pick<Hass, "entities" | "devices">;
 
-/** spec.py `async_context` from hass.states, one per (info, hass.states): its memo outlives an edit, not a state change. */
-export function contextOf(info: CompilerInfo, states: States): Context {
+const contexts = new WeakMap<CompilerInfo, WeakMap<States, { registry: Registry; ctx: Context }>>();
+
+/** spec.py `async_context` from hass.states, one per (info, hass.states, registry): its memo outlives an edit, not a
+ * state change. `registry`: each entity's device and its name, which tell an entity's own name from its full one. */
+export function contextOf(info: CompilerInfo, states: States, registry: Registry = {}): Context {
   let byStates = contexts.get(info);
   if (!byStates) contexts.set(info, (byStates = new WeakMap()));
-  let ctx = byStates.get(states);
-  if (!ctx) byStates.set(states, (ctx = contextNow(info, states)));
+  const had = byStates.get(states);
+  if (had && had.registry.entities === registry.entities && had.registry.devices === registry.devices) return had.ctx;
+  const ctx = contextNow(info, states, registry);
+  byStates.set(states, { registry: { entities: registry.entities, devices: registry.devices }, ctx });
   return ctx;
 }
 
-function contextNow(info: CompilerInfo, states: States): Context {
+function contextNow(info: CompilerInfo, states: States, registry: Registry): Context {
   const entities: Record<string, Entity> = {};
   for (const [id, s] of Object.entries(states)) {
     const a = s.attributes || {};
     entities[id] = { entity_id: id, name: a.friendly_name || id, icon: a.icon ?? null, device_class: a.device_class ?? null, attributes: a };
+    // spec.py `_devices_of`: the device an entity belongs to, and its name as a person sees it.
+    const did = registry.entities?.[id]?.device_id, device = did ? registry.devices?.[did] : undefined;
+    if (did && device) Object.assign(entities[id], { device_id: did, device: device.name_by_user || device.name || null });
   }
-  return { entities, translations: info.translations, temp_unit: info.temp_unit, texts: info.texts, library: info.library, scripts: info.scripts ?? {}, energy: info.energy };
+  return { entities, translations: info.translations, temp_unit: info.temp_unit, texts: info.texts, library: info.library, scripts: info.scripts ?? {}, outlines: info.outlines, energy: info.energy };
 }
 
 export const displayOf = (b: Pick<Board, "w" | "h" | "dpi" | "shape" | "touch" | "color" | "nodes" | "caps">): Display =>
@@ -71,7 +83,7 @@ export interface BrowserCompile {
  * `known`: a binding's value as HA last gave it, to prefer over the browser's own reading. Throws SpecError where the
  * integration would refuse the design (it then says why).
  */
-export function compileDesign(design: Design, board: Board, info: CompilerInfo, hass: Pick<Hass, "states">, page: number,
+export function compileDesign(design: Design, board: Board, info: CompilerInfo, hass: Pick<Hass, "states" | "entities" | "devices">, page: number,
   glass: "light" | "dark" | null | undefined, known?: (binding: Obj) => Json | undefined): BrowserCompile {
   // Left to the integration: a room screen (its tiles come from HA's registries) and a raw LumiLang tile (its verbs are
   // checked against its actions, which only the integration holds).
@@ -82,7 +94,7 @@ export function compileDesign(design: Design, board: Board, info: CompilerInfo, 
   const spec = specOf(design);
   const d = displayOf(board);
   const states = hass.states as unknown as States;
-  const ctx = contextOf(info, states);
+  const ctx = contextOf(info, states, hass);
   const sun = looks.haMode(states);
   // A look (styles.py) wears its direction's colours, every token as the panel shows it, as the integration sends them.
   // An e-paper board's renderer themes it, white paper and black ink, whatever theme it is sent: no colours in the document.

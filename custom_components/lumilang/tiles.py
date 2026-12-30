@@ -260,6 +260,17 @@ class Entity:
     attributes: dict[str, Any] = field(default_factory=dict)
     state: str | None = None  # as HA has it now, where the compiler was given it
     state_names: dict[str, str] = field(default_factory=dict)  # HA's words for its own states (its translation_key)
+    device_id: str | None = None  # the device it belongs to, where it has one
+    device: str | None = None  # that device's name as a person sees it (name_by_user, else name)
+
+    @property
+    def own(self) -> str | None:
+        """The part of its name that is its own: what HA's friendly name says after the device's name ("Nozzle
+        temperature" of "Workshop printer Nozzle temperature"). None where it has no device, its name does not begin
+        with the device's, or nothing is left."""  # @req HA-211
+        if not self.device or not self.name.startswith(f"{self.device} "):
+            return None
+        return self.name[len(self.device) + 1 :].strip() or None
 
     @property
     def domain(self) -> str:
@@ -287,6 +298,7 @@ class Tile:
     size: str | None = None  # the size the spec asked for (or the entity's default), before a grid clamps it
     short: bool = False  # made smaller than asked: as asked it was taller than the glass shows at once
     fitted: str | None = None  # the size it's shown at when `short`
+    cut: bool = False  # its name is longer than the room it is given: the glass would end it in an ellipsis (HA-211)
 
 
 @dataclass
@@ -571,10 +583,13 @@ def _chip(icon: Any = None, toned: bool = True, opens: bool = False) -> dict[str
     }
 
 
-def _texts(state: bool = True, top: Any = None, bottom: Any = None, reading: bool = False) -> dict[str, Any]:
+def _texts(
+    state: bool = True, top: Any = None, bottom: Any = None, reading: bool = False, wraps: bool = False
+) -> dict[str, Any]:
     """The name over the state; `reading`: the state is a value that leads the tile, one line of `title`."""
-    # A name or a track title takes `lines` (2 where the tile holds them); a reading's name one, beside its big value.
-    lines = 1 if reading else {"param": "lines"}
+    # A name or a track title takes `lines` (2 where the tile holds them); a reading's name one, beside its big value,
+    # unless it `wraps`: a sensor's tile gives a cut name its second line before it ends in an ellipsis  @req HA-211
+    lines = {"param": "lines"} if wraps or not reading else 1
     kids = [
         {
             "type": "label",
@@ -694,6 +709,16 @@ NAME_TWO_LINES_PX = 52
 # word measured with them is never wider than drawn, so a second name line is given only where no word breaks across it.
 LABEL_PX = 14
 GLYPH_EM = 0.62
+# The average advance of a name's letters as a share of the `label` size: what a name of this many letters takes, to
+# tell a name that is cut from one that is not (a name's widest word is GLYPH_EM's concern, not this one).
+NAME_EM = 0.5
+# A one-row tile's room inside its padding (spec.ROW_H less twice TILE_PAD; tests/test_faults_real_ha.py holds them
+# equal), and what a name over a big value (the time over its date) needs of it, measured in the editor's preview: at
+# 96 dpi the 34 px clip the name's top and the date's foot by about 3 px, at 104 dpi (36.9 px) both stand whole. A
+# glass of fewer dots per inch leaves the big value out (the tile reads as its name over its state) and the clock its
+# date.
+ROW_INNER_MM = 9.0
+READING_PX = 36
 _TRANSPORT = _keys(_key("prev", "skip-back", "prev"), _key("pp", "{pp}", "pp"), _key("next", "skip-forward", "next"))
 _TAP = {"checked": _LIT, "on": {"tap": "tap"}}
 _STOP_MARK = {"type": "box", "width": "3mm", "height": "3mm"}  # the icon font has no stop sign: a square
@@ -1542,6 +1567,15 @@ def _art(src: str = "art", on: str = "art_on", toned: bool = True, blank: bool =
 
 # A camera (HA-170): its picture in a frame over the name and the state, or, where there is no room for a frame, in the
 # chip's place; a tap opens it full screen. The frame shows the reason (`why`) while there is no picture (`pic_on` 0).
+def _why(since: str) -> list[dict[str, Any]]:
+    """Why there is no picture: when the last new one came (`since`, camera_feed.async_bind), else `why`."""
+    line = {"type": "label", "class": "state", "width": "fill", "text-align": "center"}
+    return [
+        line | {"text": f"{{{since}}}", "hidden": f"{{{since} == ''}}"},
+        line | {"text": "{why}", "hidden": f"{{{since} != ''}}"},
+    ]
+
+
 def _camera_frame() -> dict[str, Any]:
     picture = {
         "type": "image",
@@ -1562,10 +1596,7 @@ def _camera_frame() -> dict[str, Any]:
         "gap": "1mm",
         "hidden": "{pic_on == 1 && pic != ''}",
         "style": {"background-color": "surface-2", "border-radius": RADIUS},
-        "children": [
-            {"type": "label", "class": "glyph", "text": icons.glyph("camera")},
-            {"type": "label", "class": "state", "width": "fill", "text": "{why}", "text-align": "center"},
-        ],
+        "children": [{"type": "label", "class": "glyph", "text": icons.glyph("camera")}, *_why("pic_since")],
     }
     return {"type": "col", "width": "fill", "height": "fill", "children": [picture, reason]}
 
@@ -1727,8 +1758,8 @@ COMPONENTS: dict[str, dict[str, Any]] = {
         "root": _featured(_chip(), _keys(_key("pp", "{pp}", "pp"), _key("cancel", "x", "cancel"))),
     },
     # A value that leads the tile: a sensor's, the weather's temperature (its name and sky above), the time.
-    "reading": {"params": _NAMED, "root": _tile(_chip(toned=False), _texts(reading=True))},
-    "reading_toned": {"params": _NAMED, "root": _tile(_chip(), _texts(reading=True))},
+    "reading": {"params": _NAMED, "root": _tile(_chip(toned=False), _texts(reading=True, wraps=True))},
+    "reading_toned": {"params": _NAMED, "root": _tile(_chip(), _texts(reading=True, wraps=True))},
     "weather": {
         "params": _NAMED,
         "root": _tile(_chip(icon="{sky}", toned=False), _texts(top=_TITLE, reading=True)),
@@ -1845,6 +1876,22 @@ COMPONENTS: dict[str, dict[str, Any]] = {
             },
             tall=True,
             gap="1mm",
+        ),
+    },
+    "clock_time": {
+        "params": _NAMED,
+        "root": _tile(
+            _chip(toned=False),
+            {
+                "type": "col",
+                "width": "fill",
+                "justify": "center",
+                "gap": "0.5mm",
+                "children": [
+                    {**_HHMM, "hidden": "{g.time.valid == 0}"},
+                    {"type": "label", "class": "big", "width": "fill", "text": "--:--", "hidden": _SYNCED},
+                ],
+            },
         ),
     },
     "clock": {
@@ -2513,6 +2560,12 @@ def _reading(b: Build) -> dict[str, Any]:
     return _state_text(b)
 
 
+def _big_fits(b: Build) -> bool:
+    """Whether the tile holds a name over a big value (or a time over its date): two rows high, or one on a glass of
+    dots enough for them (HA-240: at 96 dpi the name's top and the date's foot were cut off)."""
+    return int(b.size[-1]) > 1 or ROW_INNER_MM * b.dpi / 25.4 >= READING_PX
+
+
 def sensor(b: Build, span: int) -> Tile:
     e = b.entity
     bindings = {b.key("txt"): _reading(b)}
@@ -2538,7 +2591,7 @@ def sensor(b: Build, span: int) -> Tile:
     if _numeric(e):
         if e.domain in TONE:
             return _add(Tile(_instance(b, "reading_toned"), bindings), _tone(b))
-        return Tile(_instance(b, "reading"), bindings)
+        return Tile(_instance(b, "reading" if _big_fits(b) else "readout"), bindings)
     if e.domain in TONE:
         return _add(Tile(_instance(b, "info"), bindings), _tone(b))
     return Tile(_instance(b, "readout"), bindings)
@@ -2870,13 +2923,52 @@ MEDIA_KEYS = _keyed(("playing", "buffering", "paused", "idle", "on", "off", "sta
 TIMER_KEYS = _keyed(("active", "paused", "idle"), ("active",))
 
 
+def _picture_style(b: Build) -> tuple[str, str]:
+    """The spec's `fit` and `object-position` for this tile's picture; the components draw `cover`, from the middle."""
+    return b.opts.get("fit") or "cover", b.opts.get("object-position") or "center"
+
+
+def _picture_binding(b: Build) -> dict[str, str]:
+    """A picture binding's `fit`: none where the spec chose, as the image element says it then."""
+    return {"fit": "cover"} if _picture_style(b) == ("cover", "center") else {}
+
+
+def _fitted(b: Build, tile: Tile) -> Tile:
+    """The tile's instance with the spec's choice for its picture, which `pictured` puts on the image element."""
+    if _picture_style(b) != ("cover", "center"):
+        tile.node["art_fit"], tile.node["art_position"] = _picture_style(b)
+    return tile
+
+
+def pictured(components: dict[str, Any], nodes: list[dict[str, Any]]) -> dict[str, Any]:
+    """`components`, those an instance among `nodes` chose a picture's sitting for taking it as parameters: their
+    image elements' `fit` and `object-position`."""
+    chosen = {n.get("type") for n in nodes if "art_fit" in n}
+
+    def fit(v: Any) -> Any:
+        if isinstance(v, list):
+            return [fit(x) for x in v]
+        if not isinstance(v, dict):
+            return v
+        out = {k: fit(x) for k, x in v.items()}
+        if out.get("type") == "image" and out.get("fit") == "cover":
+            out |= {"fit": {"param": "art_fit"}, "object-position": {"param": "art_position"}}
+        return out
+
+    extra = {"art_fit": "cover", "art_position": "center"}
+    return {
+        k: {**c, "params": {**c.get("params", {}), **extra}, "root": fit(c["root"])} if k in chosen else c
+        for k, c in components.items()
+    }
+
+
 def _cover(b: Build, mm: float) -> dict[str, Any]:
     """The player's artwork (`art`, a link to it at `mm` on this glass) and whether it has one now (`art_on`)."""
     e = b.entity.entity_id
     px = round(mm * b.dpi / 25.4)
     has = f"state_attr('{e}', 'entity_picture') and states('{e}') in ('playing', 'paused')"
     return {
-        b.key("art"): {"camera": e, "width": px, "height": px, "fit": "cover"},
+        b.key("art"): {"camera": e, "width": px, "height": px, **_picture_binding(b)},
         b.key("art_on"): {"template": f"{{{{ 1 if {has} else 0 }}}}", "as": "number"},
     }
 
@@ -2928,7 +3020,7 @@ def camera(b: Build, span: int) -> Tile:
     word = _jinja_map(b.state_labels, "s")
     why = _camera_why(b)
     bindings = {
-        b.key("pic"): {"camera": e, "width": width, "height": height, "fit": "cover", "pace": CAMERA_PACE},
+        b.key("pic"): {"camera": e, "width": width, "height": height, **_picture_binding(b), "pace": CAMERA_PACE},
         # Not the camera's `entity_picture`: Home Assistant gives every camera one, so it says nothing about a picture.
         b.key("pic_on"): {"template": f"{{{{ 0 if {gone} else 1 }}}}", "as": "number"},
         b.key("why"): {"template": _camera_why(b, sends=True), "as": "string", "default": ""},
@@ -2938,19 +3030,30 @@ def camera(b: Build, span: int) -> Tile:
         },
     }
     component = {"1x1": "camera_chip", "2x1": "camera_wide", "2x2": "camera_card"}[b.size]
-    tile = Tile(_instance(b, component), bindings, rows=rows)
+    tile = _fitted(b, Tile(_instance(b, component), bindings, rows=rows, state={b.key("pic_since"): ""}))
     if b.card:  # a dashboard card opens Home Assistant's own dialog
         return tile
     full = {"camera": e, "fit": "contain", "pace": CAMERA_FULL_PACE}  # no box: the panel's glass
-    picture = {"type": "image", "src": read(b.key("big")), "alt": b.name, "fit": "contain", "width": "fill"}
-    sheet = _sheet(b, b.name, {**picture, "height": "fill"}, anchor="fill")
-    sheet.bindings[b.key("big")] = full
+    link, since = b.key("big"), b.key("big_since")
+    picture = {"type": "image", "src": read(link), "alt": b.name, "fit": "contain", "width": "fill", "height": "fill"}
+    line = {"type": "label", "class": "name", "width": "fill", "text-align": "center"}
+    said = [  # as the tile's `_why`: full screen never shows an old picture as if it were of now (HA-170)
+        line | {"text": read(since), "hidden": check(since, "==", "")},
+        line | {"text": read(b.key("why")), "hidden": check(since, "!=", "")},
+    ]
+    gone_col = {"type": "col", "width": "fill", "height": "fill", "align": "center", "justify": "center", "gap": "2mm"}
+    glyph = {"type": "label", "class": "glyph", "text": icons.glyph("camera")}
+    missing = gone_col | {"children": [glyph, *said], "hidden": check(link, "!=", "")}
+    sheet = _sheet(b, b.name, picture | {"hidden": check(link, "==", "")}, missing, anchor="fill")
+    sheet.bindings[link] = full
+    sheet.state[since] = ""
     return _add(tile, sheet)
 
 
 def media(b: Build, span: int) -> Tile:
     if not b.touch:
-        return _add(Tile(_instance(b, "playing"), _now_playing(b) | _cover(b, CHIP_MM)), _tone(b))
+        playing = _fitted(b, Tile(_instance(b, "playing"), _now_playing(b) | _cover(b, CHIP_MM)))
+        return _add(playing, _tone(b))
     e = b.entity.entity_id
     target = {"entity_id": e}
     pp = {"entity_id": e, "map": MEDIA_KEYS, "as": "string", "default": icons.glyph("play")}
@@ -2961,7 +3064,7 @@ def media(b: Build, span: int) -> Tile:
             return t
         t.bindings |= _now_playing(b) | _cover(b, CHIP_MM) | {b.key("pp"): pp}
         t.actions[b.key("pp")] = play
-        return _as(t, "media_compact")
+        return _fitted(b, _as(t, "media_compact"))
     tall = b.size == "2x2"
     bindings = {**_now_playing(b), **_cover(b, CHIP_MM), b.key("pp"): pp}
     actions = {
@@ -2983,7 +3086,7 @@ def media(b: Build, span: int) -> Tile:
     if b.card:
         bindings[b.key("txt")] = _playing(b)
         del bindings[b.key("title")]
-    t = Tile(_instance(b, form), bindings, actions, rows=3 if tall else 2)
+    t = _fitted(b, Tile(_instance(b, form), bindings, actions, rows=3 if tall else 2))
     return _add(t, _tone(b))
 
 
@@ -3121,7 +3224,10 @@ def date_template(fmt: str, weekdays: str, months: str) -> str:
 
 
 def clock(b: Build, span: int) -> Tile:
-    """The time is the panel's own (_HHMM); the date a template, sent only when the day turns over."""
+    """The time is the panel's own (_HHMM); the date a template, sent only when the day turns over. A one-row tile on a
+    glass too coarse for both shows the time alone (HA-240)."""
+    if not _big_fits(b):
+        return Tile(_instance(b, "clock_time"))
     date = date_template(b.texts["date_format"], b.texts["weekdays"], b.texts["months"])
     return Tile(_instance(b, "clock"), {b.key("txt"): {"template": date}})
 

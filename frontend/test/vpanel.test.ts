@@ -1,4 +1,5 @@
 // lumilang.js's live view as a page, and this browser as a panel: their frame, strings and exits (docs/ux).
+import "../../custom_components/lumilang/frontend/picture_links.js"; // lumilang.js loads it by its address, which the test runner finds only once it knows the file
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import text from "../../custom_components/lumilang/frontend/text.json";
 
@@ -85,6 +86,17 @@ describe("the live view page", () => {
     expect(m.q(".detail").textContent).toContain("firmware 0.1.2+dev");
   });
 
+  it("puts a card's notes under the glass, never over its clock and first row (HA-240)", async () => {
+    const m = page({ mirror: "disp-b2" });
+    await m.connected();
+    m.send({ status: { online: false, since: "2026-10-02T06:00:00Z", screen: true, source: "broker", theme: null } });
+    const css = m.root.querySelector("style")!.textContent!;
+    const rule = css.match(/\n\s*\.note \{([^}]*)\}/)![1];
+    expect(rule).not.toMatch(/position:\s*(absolute|fixed)/);
+    const kids = [...m.root.children].filter((c) => c.tagName !== "STYLE");
+    expect(kids.indexOf(m.q(".note"))).toBeGreaterThan(kids.indexOf(m.q(".stage")));   // after the glass in the flow
+  });
+
   it("is still a bare card on a dashboard", async () => {
     const m = page({ mirror: "disp-b2" });
     await m.connected();
@@ -149,6 +161,15 @@ describe("a browser panel's screen size (HA-154, HA-155)", () => {
 });
 
 describe("this browser as a panel", () => {
+  it("does not speak of a live view while a picture waits and nothing is on the glass yet (HA-170)", async () => {
+    history.replaceState(null, "", "/lumilang");
+    const m = page(null);
+    m.el._canvas.hidden = true;
+    const before = m.el._say.textContent;
+    m.el._showStatus(m.el._gen);
+    expect(m.el._say.textContent).toBe(before);
+  });
+
   it("explains what will happen before it starts, with Cancel back to Displays", async () => {
     const m = page(null);
     await vi.waitFor(() => expect(m.q(".intro").hidden).toBe(false));
@@ -174,6 +195,25 @@ describe("this browser as a panel", () => {
     (m.root.querySelectorAll(".menu button")[3] as HTMLElement).click();
     expect(localStorage.getItem("lumilang_panel_id")).toBeNull();
     expect(location.pathname).toBe("/lumilang");
+  });
+
+  it("remembers the panel an address names only once Home Assistant has taken it (HA-240)", async () => {
+    const hassFor = (subscribeMessage: any) => ({
+      language: "en", user: { is_admin: true },
+      callWS: async (msg: any) => (msg.type.endsWith("/bundle") ? { ...info, url: BUNDLE } : null),
+      connection: { subscribeMessage, addEventListener() {}, removeEventListener() {} },
+    });
+    const open = (hass: any) => { const el = document.createElement("lumilang-panel") as any; document.body.append(el); el.hass = hass; return el; };
+    history.replaceState(null, "", "/lumilang?panel=p-emu-002");
+    const el = open(hassFor(async () => { throw Object.assign(new Error("p-emu-002 is a physical panel's id"), { code: "refused" }); }));
+    await vi.waitFor(() => expect(el.shadowRoot.querySelector(".say").textContent).toContain("physical panel"));
+    expect(localStorage.getItem("lumilang_panel_id")).toBeNull();
+    document.body.innerHTML = "";
+    history.replaceState(null, "", "/lumilang?panel=v12345678");
+    let taken = false;
+    open(hassFor(async () => { taken = true; return async () => {}; }));
+    await vi.waitFor(() => expect(taken).toBe(true));
+    await vi.waitFor(() => expect(localStorage.getItem("lumilang_panel_id")).toBe("v12345678"));
   });
 
   it("tells a browser whose panel was removed, and forgets it", async () => {

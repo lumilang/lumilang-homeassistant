@@ -4,6 +4,7 @@ export const css = `
 :host([mode="light"]) { color-scheme: light; }
 :host([mode="dark"]) { color-scheme: dark; }
 :host {
+  --savebar: 56px;
   display: block; height: 100%; min-height: 100dvh; box-sizing: border-box;
   background: var(--primary-background-color); color: var(--primary-text-color);
   font-family: inherit; font-size: 14px; line-height: 1.4; -webkit-font-smoothing: antialiased;
@@ -75,7 +76,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .dot.unknown { background: none; box-shadow: inset 0 0 0 2px var(--disabled-text-color); }
 .fld { display: grid; gap: 4px; margin-bottom: 12px; }
 .fld label, .fld .lbl { font-size: 12px; color: var(--secondary-text-color); }
-.fld input:not([type="radio"]):not([type="checkbox"]), .fld select, .inp { height: 40px; border: 1px solid var(--divider-color); border-radius: 6px; background: var(--card-background-color);
+.fld input:not([type="radio"]):not([type="checkbox"]), .fld select, .inp { box-sizing: border-box; min-width: 0; height: 40px; border: 1px solid var(--divider-color); border-radius: 6px; background: var(--card-background-color);
   color: var(--primary-text-color); padding: 0 10px; font: inherit; width: 100%; }
 .fld input:not([type="radio"]):not([type="checkbox"]):focus, .fld select:focus, .inp:focus { border-color: var(--primary-color); outline: none; box-shadow: 0 0 0 1px var(--primary-color); }
 .row { display: flex; align-items: center; gap: 8px; }
@@ -313,7 +314,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .nm-wrap { position: relative; display: inline-flex; }
 .nm-hint { position: absolute; top: 100%; left: 8px; z-index: 5; white-space: nowrap; font-size: 12px; padding: 2px 6px; border-radius: 4px; background: var(--card-background-color); color: var(--warning-color); box-shadow: var(--df-shadow); }
 .sel-board, .sel-layout { height: 36px; border-radius: 18px; border: 1px solid var(--divider-color); background: var(--card-background-color); padding: 0 12px; font: inherit; color: var(--primary-text-color); max-width: 240px; }
-.stage { flex: 1; display: grid; place-items: safe center; padding: 24px; min-height: 150px; overflow: auto; position: relative; }
+.stage { --pb: 24px; flex: 1; display: grid; place-items: safe center; padding: 24px 24px var(--pb); min-height: 150px; overflow: auto; position: relative; }
 .under { display: flex; align-items: center; gap: 12px; justify-content: center; padding: 8px 16px 14px; flex-wrap: wrap; }
 .seg { display: inline-flex; border: 1px solid var(--divider-color); border-radius: 18px; overflow: hidden; background: var(--card-background-color); }
 .seg button { border: 0; background: none; height: 34px; padding: 0 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; color: var(--secondary-text-color); font-weight: 500; }
@@ -330,12 +331,15 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .pg-nav { display: inline-flex; align-items: center; justify-content: center; gap: 2px; max-width: 100%; order: 9; flex: 1 0 100%; } /* a row of its own: its label never changes how the rest wraps, so the glass stays put when a page is added */
 .pg-nav .pg-at { min-width: 0; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .icb.sm { width: 32px; height: 32px; }
-.banner { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 18px;
-  padding: 6px 14px; font-size: 13px; display: flex; gap: 8px; align-items: center; box-shadow: var(--df-shadow); z-index: 3; white-space: nowrap; }
+.banner { background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 18px;
+  padding: 6px 14px; font-size: 13px; display: flex; gap: 8px; align-items: center; box-shadow: var(--df-shadow); z-index: 3; text-align: left; max-width: 100%; }
 .banner svg { width: 18px; height: 18px; color: var(--primary-color); }
-.savebar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--divider-color); background: var(--card-background-color); animation: rise .18s ease-out; flex-wrap: wrap; }
-.savebar .msg { flex: 1; color: var(--secondary-text-color); font-size: 13px; min-width: 140px; }
-.savebar .msg.err { color: var(--error-color); }
+.savebar { display: flex; align-items: center; gap: 12px; height: var(--savebar); box-sizing: border-box; padding: 0 16px; border-top: 1px solid var(--divider-color); background: var(--card-background-color); animation: rise .18s ease-out; }
+.savebar .msg { flex: 1; color: var(--secondary-text-color); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.savebar .btn { flex: none; }
+/* The bar for unsaved changes is one height, and the room it will take is kept while it is away: the glass neither shrinks nor moves when the first edit brings it. */
+.center.clean .stage { padding-bottom: calc(var(--pb) + var(--savebar)); }
+.savebar .msg.err { color: var(--error-color); white-space: normal; max-height: 100%; overflow-y: auto; line-height: 1.25; }
 .savebar .wcount { display: inline-flex; align-items: center; gap: 2px; margin-left: 8px; font-size: 12px; }
 .savebar .wcount svg { width: 14px; height: 14px; }
 .insp .wired { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; font-size: 13px; }
@@ -350,7 +354,8 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .dev .ei { width: 40px; height: 40px; }
 .dev .t { min-width: 0; flex: 1; }
 .dev .t div { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dev .t small { color: var(--secondary-text-color); font-size: 12px; }
+.dev .t small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--secondary-text-color); font-size: 12px; }
+.dev .btn { flex: none; }
 .sizes { display: flex; gap: 8px; }
 .sizes.wrap { flex-wrap: wrap; }
 .sizes.wrap button { flex: 1 0 72px; min-height: 44px; }
@@ -402,6 +407,8 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-
 .glass canvas.render { position: absolute; inset: 0; width: 100%; height: 100%; }
 .would-run { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 6px 14px; border-radius: 16px;
   background: var(--df-sel); color: var(--primary-text-color); font-size: 13px; box-shadow: var(--df-shadow); z-index: 5; pointer-events: none; }
+.picture-fault.asks { width: min(420px, calc(100% - 32px)); box-sizing: border-box; background: var(--card-background-color); }
+.picture-fault .held { pointer-events: auto; overflow-wrap: anywhere; }
 .glass canvas.render.beneath { pointer-events: none; }
 /* The glass before its first picture, and when it can't have one: never blank (PanelPreview's Phase). */
 .glass .pstate { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
@@ -429,7 +436,7 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .tile { position: absolute; background: var(--g-card); border: 1px solid var(--g-line); display: flex; flex-direction: column; justify-content: center; overflow: hidden;
   transition: transform .12s ease-out, background-color .12s, left .2s ease-out, top .2s ease-out, width .2s ease-out, height .2s ease-out; }
 /* Over the panel's own glass the outlines jump with it, as its frame does: never between two layouts (HA-1). */
-.tile.hit { transition: transform .12s ease-out, background-color .12s; }
+.tile.hit { transition: transform .12s ease-out, background-color .12s; overflow: visible; } /* its controls stand on its upper edge, half outside (HA-213) */
 .tile .hd { display: flex; align-items: center; min-width: 0; }
 .tile .ic { border-radius: 50%; display: grid; place-items: center; background: var(--g-s2); color: var(--g-muted); flex: none; transition: background-color .18s, color .18s; }
 .tile .ic.on { background: var(--df-t); color: var(--g-bg); }
@@ -460,9 +467,25 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .stage.plain .tile.hit { outline: 1px dashed var(--g-edit); outline-offset: -1px; }
 .stage.plain .tile.hit[aria-pressed="true"] { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .tile.hit:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-.handle { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; cursor: nwse-resize; touch-action: none; z-index: 4; }
-/* The selected tile's remove control: on its top right corner, 32 px to see, 44 px to hit (TOUCH.md). */
-.tile-x { position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 6px; border: none; background: none; cursor: pointer; z-index: 5; }
+.handle { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; cursor: nwse-resize; touch-action: none; z-index: 5; } /* over the name of a small tile */
+/* The selected tile's remove control: on its top right corner, 32 px to see, 44 px to hit (TOUCH.md). The rest of
+   the 44 px lies inside the tile: over the tile above only what is seen answers. */
+.tile-x { position: absolute; top: -16px; right: 0; width: 44px; height: 44px; padding: 0 6px 12px; border: none; background: none; cursor: pointer; z-index: 5; }
+.name-choices { display: grid; gap: 4px; min-width: 0; }
+.name-choices .btn { min-width: 0; max-width: 100%; height: auto; min-height: 36px; justify-content: flex-start; text-align: left; }
+.name-choices .btn, .name-choices .btn span { white-space: normal; }
+.name-choices .btn span { min-width: 0; overflow-wrap: anywhere; }
+.tile-pen { position: absolute; top: -16px; right: 44px; min-width: 44px; height: 44px; padding: 0 6px 12px; border: none; background: none; cursor: pointer; z-index: 5; display: flex; align-items: center; gap: 6px; }
+.tile-pen svg { box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border-radius: 50%; background: var(--primary-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); flex: none; }
+.tile-pen.offer span { padding: 4px 10px; border-radius: 16px; background: var(--primary-color); color: var(--text-primary-color); font-size: 13px; white-space: nowrap; box-shadow: var(--df-shadow); }
+@media (hover: hover) and (pointer: fine) { .tile-x, .tile-pen { height: 32px; padding-bottom: 0; } } /* a mouse hits what it sees; the name under the rest stays the name's */
+.band-pen { position: absolute; z-index: 5; width: 28px; height: 28px; padding: 2px; border: none; background: none; cursor: pointer; z-index: 5; }
+.band-pen svg { box-sizing: border-box; width: 24px; height: 24px; padding: 4px; border-radius: 50%; background: var(--primary-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); }
+.name-hit { position: absolute; z-index: 4; display: flex; align-items: center; padding: 0 4px; border: none; background: none; cursor: text; }
+.name-hit span { display: block; box-sizing: border-box; margin-bottom: -4px; border-bottom: 2px dotted var(--primary-color); }
+.name-hit.bare span, .stage.small .name-hit span { border-bottom: none; } /* on a small glass the line would run through the letters */
+.name-hit:hover span, .name-hit:focus-visible span { background: color-mix(in srgb, var(--primary-color) 18%, transparent); }
+.inline-name { position: absolute; box-sizing: border-box; z-index: 6; padding: 0 10px; font: inherit; font-size: 16px; color: var(--primary-text-color); background: var(--card-background-color); border: 2px solid var(--primary-color); border-radius: 8px; box-shadow: var(--df-shadow); }
 .tile-x svg { box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border-radius: 50%; background: var(--error-color); color: var(--text-primary-color); box-shadow: var(--df-shadow); }
 .cell { position: absolute; border: 0; background: none; padding: 0; cursor: pointer; display: grid; place-items: center; color: var(--g-muted); }
 .cell:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
@@ -473,12 +496,34 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .cell.more svg { width: 20px; }
 .cell.more.ai.first { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color); }
 .unseen { visibility: hidden; }
-@media (max-width: 700px) { .stage { padding: 12px 8px; } }
+@media (max-width: 700px) { .stage { --pb: 12px; padding: 12px 8px var(--pb); } }
+.own-mini { display: none; }
+/* A low window (the design is what a person came for): the rows under the glass join, so the glass keeps its width. Nothing goes: what loses its words keeps its name and its title. */
+@media (max-height: 780px) {
+  .stage { --pb: 12px; padding: 12px 24px var(--pb); }
+  :host { --savebar: 48px; }
+  .savebar { padding: 0 12px; gap: 8px; }
+  .savebar .btn { min-height: 36px; }
+  .ailine .own-ai { display: none !important; }
+  .own-mini { display: inline-flex; width: 44px; height: 44px; flex: none; }
+  .under { flex-wrap: nowrap; gap: 8px; padding: 4px 8px 6px; }
+  .under .seg button { padding: 0 10px; }
+  .pg-nav { order: 0; flex: 0 1 auto; }
+  .pg-nav .pg-at { max-width: 110px; }
+  .pg-nav .btn .lbl, .checks .lbl, .under .chk .lbl { display: none; }
+  .pg-nav .btn.text { padding: 0 8px; min-width: 36px; }
+}
+@media (max-height: 780px) and (max-width: 700px) { .under { flex-wrap: wrap; } .pg-nav { flex: 1 0 100%; order: 9; } .stage { padding: 8px 8px var(--pb); } }
 .addslot { display: grid; flex: none; height: 46px; box-sizing: border-box; padding: 6px 12px 0; }
 .addslot > * { grid-area: 1 / 1; min-width: 0; }
 .addrow { display: flex; gap: 8px; justify-content: center; }
 .addrow .cell.more { min-width: 0; padding: 0 12px 0 10px; white-space: nowrap; }
 .addrow .cell.more span { overflow: hidden; text-overflow: ellipsis; }
+.addslot .selkeys { justify-self: center; display: flex; gap: 8px; max-width: 100%; }
+.addslot .editkey { justify-self: center; height: 40px; min-height: 40px; max-width: 100%; }
+.addslot .editkey span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.addslot .banner { margin: 0; height: 40px; box-sizing: border-box; padding: 0 14px; overflow: auto; font-size: 13px; line-height: 1.25; box-shadow: none; max-width: none; }
+.addslot .banner span { min-width: 0; }
 .addslot .alert { margin: 0; height: 40px; box-sizing: border-box; padding: 0 8px; align-items: center; overflow: auto; font-size: 13px; line-height: 1.25; }
 .addslot .alert .grow { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .addslot .alert .btn { min-height: 32px; padding: 0 12px; flex: none; }
@@ -496,7 +541,7 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .ailine .alert > .grow { flex: 1 1 100%; min-width: 0; }
 .ailine .alert > a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .ailine .own-ai .btn, .ailine .alert .btn { min-height: 32px; padding: 0 8px; flex: none; }
-.addslot .alert.warn .grow { display: block; overflow-y: auto; max-height: 100%; }
+.addslot .alert.warn .grow, .addslot .alert.opens .grow { display: block; overflow-y: auto; max-height: 100%; }
 .addslot .alert.draft { background: var(--df-sel); }
 .cell.more:hover { border-color: var(--primary-color); }
 .ghost { position: fixed; z-index: 50; pointer-events: none; background: var(--card-background-color); border: 2px solid var(--primary-color); border-radius: 12px; padding: 8px 12px; display: flex; align-items: center; gap: 10px; box-shadow: var(--df-shadow); font-weight: 500; opacity: .96; transform: translate(-50%, -120%); white-space: nowrap; }
@@ -660,6 +705,44 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .cai-clients p { margin: 0; line-height: 1.5; }
 .cai-prompt { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--df-radius); background: var(--df-hover); border-left: 3px solid var(--primary-color); }
 .cai-prompt q { flex: 1 1 260px; font-style: italic; line-height: 1.45; }
+.handoff { padding: 12px 14px; display: grid; gap: 8px; margin: 10px 0; }
+.handoff p { margin: 0; line-height: 1.45; }
+.handoff-head { display: flex; align-items: center; gap: 8px; }
+.handoff-head h3 { margin: 0; font-size: 16px; font-weight: 500; }
+.handoff-prompt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: var(--df-radius); background: var(--df-hover); border-left: 3px solid var(--primary-color); }
+.handoff-prompt q { flex: 1 1 240px; line-height: 1.45; }
+.handoff-state { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.handoff-state .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--disabled-text-color); flex: none; }
+.handoff-state.editing .dot, .handoff-state.version .dot, .handoff-state.home .dot { background: var(--success-color); }
+.handoff-state.quiet .dot { background: var(--warning-color); }
+.handoff-version { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.handoff-pic { flex: 0 0 140px; }
+.handoff-pic .assist-pic { width: 100%; max-width: 140px; border-radius: 6px; }
+.handoff-version > .grow { flex: 1 1 200px; }
+@media (max-width: 600px) { .handoff-pic { flex: 1 1 100%; } .handoff-pic .assist-pic { width: min(100%, 240px); max-width: none; } }
+.handoff .acts { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.handoff-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.handoff-steps > li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: start; }
+.handoff-steps .n { width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; background: var(--df-hover); color: var(--secondary-text-color); }
+.handoff-steps .n .i { width: 16px; height: 16px; fill: currentColor; }
+.handoff-steps .next .n { background: var(--primary-color); color: var(--text-primary-color); }
+.handoff-steps .done .n { background: var(--success-color); color: var(--text-primary-color); }
+.handoff-steps .done > div > p:first-child { color: var(--secondary-text-color); }
+.handoff-steps p { margin: 0 0 4px; }
+.handoff-steps .handoff-prompt { margin: 4px 0; }
+/* The step's own line says what the address is: the field keeps only the address and its key, one row (a phone has no room for more). */
+.handoff-steps .link-address, .handoff .handoff-steps .link-address { grid-template-columns: minmax(0, 1fr) auto; }
+.handoff-steps .link-address > label, .handoff-steps .link-address > p:not([role="status"]) { display: none; }
+.handoff-guide { font-size: 13px; margin: -2px 0 2px; }
+.handoff-addr { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; border-radius: var(--df-radius); background: var(--df-hover); }
+.handoff-addr code { flex: 1; min-width: 0; font: 500 13px ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; }
+.handoff-guide a { color: var(--primary-color); display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
+.handoff-guide a .i { width: 14px; height: 14px; fill: currentColor; }
+.handoff-consent { font-size: 12px; }
+.handoff ul.plain { margin: 4px 0; padding: 0; }
+.handoff ul.plain li { margin: 6px 0; }
+.handoff-details > summary { cursor: pointer; color: var(--primary-color); font-size: 13px; }
+.handoff-pick { display: grid; gap: 8px; }
 .cai-emu { display: grid; justify-items: center; gap: 10px; position: sticky; top: 16px; min-width: 0; }
 .cai-split .cai-emu { justify-items: stretch; position: static; }
 .cai-glass { justify-self: center; }
@@ -732,6 +815,21 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
   .th-body { grid-template-columns: 1fr; }
   .th-preview { position: static; }
 }
+/* The same layout where the editor itself is narrow (data-tabs, set from its own width): HA's sidebar narrows it without narrowing the window. */
+[data-tabs] .ed { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+[data-tabs] .ed > .pane, [data-tabs] .ed > .center { display: none; }
+[data-tabs] .ed[data-m="devices"] > .pal, [data-tabs] .ed[data-m="tile"] > .insp { display: block; border: 0; }
+[data-tabs] .ed[data-m="screen"] > .center { display: flex; }
+[data-tabs] .mtabs { display: flex; border-top: 1px solid var(--divider-color); background: var(--card-background-color); flex: none; }
+[data-tabs] .mtabs button { flex: 1; border: 0; background: none; height: 56px; display: grid; justify-items: center; align-content: center; gap: 2px; font-size: 12px; color: var(--secondary-text-color); cursor: pointer; min-width: 44px; }
+[data-tabs] .mtabs button svg { width: 22px; height: 22px; }
+[data-tabs] .mtabs button[aria-selected="true"] { color: var(--primary-color); }
+[data-tabs] .stage { padding: 12px; }
+[data-tabs] .hide-narrow { display: none !important; }
+[data-tabs] .top .nm-in { max-width: 30vw; width: 100%; min-width: 0; }
+[data-tabs] .top .nm-wrap { min-width: 0; }
+[data-tabs] .top .sel-board, [data-tabs] .top .sel-layout { max-width: 24vw; padding: 0 6px; }
+[data-tabs] .top .btn.tb { padding: 0 8px; }
 @media (max-width: 870px) {
   .ed { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
   .ed > .pane, .ed > .center { display: none; }

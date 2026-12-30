@@ -59,6 +59,7 @@ from . import (
     templates,
     theme as looks,
     timezone,
+    wake as screen_wake,
     weather_screen,
 )
 from .bindings import Binding, BindingSet, parse_bindings, shape_of
@@ -295,6 +296,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         # `state` its keys; and the alert the store kept over a restart, until alerts.async_resume takes it.
         self.overlay: Any = None
         self.alert_kept: dict[str, Any] | None = None
+        self._back = False  # a live "online" not yet told to the alert
         self._layered = False  # the document last sent carries an alert's layer (shown or hidden)
         self._bindings: BindingSet | None = None
         self._actions: dict[str, Script] = {}
@@ -471,6 +473,12 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
 
     # --- what the panel says -------------------------------------------------
 
+    @property
+    def status_since(self) -> datetime | None:
+        """When the panel last went online or offline. Kept in memory only, so after a restart of Home Assistant a panel
+        that is not there since has the time it was last heard (kept over the restart), as its page says."""
+        return self.online_since or (self.data.last_seen if self.data.online is not True else None)
+
     def _update(self, **changes: Any) -> None:
         if "online" in changes and changes["online"] != self.data.online:
             self.online_since = dt_util.utcnow()
@@ -632,6 +640,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 previous=self.screen["document"],
                 file=self.file,
                 unconfirmed=self._unconfirmed,
+                refresh=True,
             )
         else:
             await self.async_show(
@@ -641,6 +650,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 screen["actions"],
                 extra={k: screen[k] for k in _KEPT_MARKS if k in screen},
                 file=self.file,
+                refresh=True,
             )
 
     @callback
@@ -653,6 +663,9 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 self._seen_kept = True
                 self._store.async_delay_save(self._save_data, SEEN_SAVE_EVERY)
         self._settle()
+        back, self._back = self._back, False
+        if self.overlay is not None:
+            self.overlay.heard(back)  # after _settle: a DISPLAY ON goes to an online panel only
 
     @callback
     def _settle(self, now: Any = None) -> None:
@@ -762,6 +775,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
     def _on_status(self, payload: str, _retained: bool) -> None:
         status = payload.strip().lower()
         if status == "online" and not _retained:
+            self._back = True
             self.asks.end()  # it reads its retained screen: a question is off its glass
             self._catch_up()  # a panel back on the broker reads its retained copy: it must be the current one
             self.hass.async_create_task(self._async_send_clock(), eager_start=True)  # it has subscribed: told now
@@ -1397,6 +1411,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             await self.async_show_spec({"area": AREA_THIS}, 0)
             return
         await self.async_reglass()
+        screen_wake.async_shown(self.hass, self)  # sent by somebody (HA-283)
 
     async def async_reglass(self) -> None:
         """The glass as HA has it now, state first (the panel builds the document with the alert already up): the
@@ -1925,6 +1940,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         try:
             page = (self.screen or {}).get("page", 0)
             await self.async_show_design(self.design or "", page, previous=previous, refresh=True)
+            if self.screen and self.screen["document"] != previous:  # the person changed what the panel shows
+                screen_wake.async_shown(self.hass, self)  # @req HA-283
         except (SpecError, LumiLangError, vol.Invalid, HomeAssistantError) as err:
             _LOGGER.warning("%s: the design could not be shown: %s", self.panel_id, err)
             return str(err)
@@ -2013,6 +2030,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             page = (now + (1 if target == "next" else -1)) % pages
             if self.screen.get("local"):
                 await self._async_turn(page)
+                screen_wake.async_shown(self.hass, self)
                 return
             await self.async_show_spec(
                 spec, page, previous=previous, file=self.file, design=self.design, unconfirmed=self._unconfirmed
@@ -2020,6 +2038,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             return
         if self.screen.get("local"):
             await self._async_turn(starts[int(target) % len(starts)])
+            screen_wake.async_shown(self.hass, self)
             return
         await self.async_show_spec(
             spec,
@@ -2185,7 +2204,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         self._operated = controls.entities(self.hass, self._controls)
         self._operated |= {it["entity_id"] for v in runs if self._runs for it in self._runs[v]}
         size = (self.display.w, self.display.h)
-        self._bindings = BindingSet(self.hass, parsed, self._bound_changed, size)
+        self._bindings = BindingSet(self.hass, parsed, self._bound_changed, size, document=doc)
         sends = not held_back and (republish or wait or (glass is not doc and not self._layered))
         self._state = {**(state or {}), **self._bindings.async_start(), **self._overlay_state(sends)}
         self._gone_drawn = gone
@@ -2224,6 +2243,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._layered = glass is not doc
             await self._async_save()  # the document the broker now holds is HA's, after a restart too
         await self._async_send_rev()
+        if not (refresh or automatic or held_back):  # asked for by a person or an automation
+            screen_wake.async_shown(self.hass, self)  # @req HA-283
         if wait and self.sleeping:
             wake = self.next_wake
             return {"delivery": "pending", **({"next_wake": wake.isoformat()} if wake else {})}

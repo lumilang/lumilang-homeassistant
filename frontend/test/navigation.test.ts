@@ -1,4 +1,5 @@
 // The browser panel across Home Assistant's page changes: a card created again takes over the panel its predecessor parked (WEB-17).
+import "../../custom_components/lumilang/frontend/picture_links.js"; // lumilang.js loads it by its address, which the test runner finds only once it knows the file
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import text from "../../custom_components/lumilang/frontend/text.json";
 

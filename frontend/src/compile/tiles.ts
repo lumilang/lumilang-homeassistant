@@ -21,7 +21,10 @@ export const ROUNDS: Obj = T.ROUNDS;
 export const TEXTS: Record<string, string> = T.TEXTS;
 export const NAME_TWO_LINES_PX: number = T.NAME_TWO_LINES_PX;
 export const LABEL_PX: number = T.LABEL_PX;
+/** tiles.py `_big_fits`: two rows high, or one row on a glass of dots enough for a name over a big value (HA-240). */
+const bigFits = (b: Build): boolean => parseInt(b.size.slice(-1), 10) > 1 || ((T.ROW_INNER_MM as number) * (b.dpi ?? 160)) / 25.4 >= (T.READING_PX as number);
 export const GLYPH_EM: number = T.GLYPH_EM;
+export const NAME_EM: number = T.NAME_EM;
 export const CHIP_MM: number = T.CHIP_MM;
 export const WHILE_CAP: string = T.WHILE_CAP;
 export const WAIT_KINDS: string[] = T.WAIT_KINDS;
@@ -57,7 +60,16 @@ export interface Entity {
   icon?: string | null;
   device_class?: string | null;
   attributes: Obj;
+  /** The device it belongs to, and that device's name as a person sees it (name_by_user, else name). */
+  device_id?: string | null;
+  device?: string | null;
 }
+
+/** tiles.py `Entity.own`: the part of an entity's name that is its own, after the device's name (HA-211). */
+export const ownOf = (e: Entity): string | null => {
+  if (!e.device || !e.name.startsWith(`${e.device} `)) return null;
+  return e.name.slice(e.device.length + 1).trim() || null;
+};
 export const domainOf = (e: Entity) => e.entity_id.split(".")[0];
 
 /** A value from hass.states for a templated binding: what HA renders it to (values.ts). */
@@ -75,9 +87,11 @@ export interface Tile {
   size: string | null;
   short: boolean;
   fitted: string | null;
+  /** Its name is longer than the room it is given (spec.py `_cut`, HA-211). */
+  cut: boolean;
 }
 export const tile = (node: Obj, bindings: Obj = {}, o: Partial<Tile> = {}): Tile =>
-  ({ node, bindings, evaluate: {}, rows: 1, layers: [], state: {}, goto: null, size: null, short: false, fitted: null, ...o });
+  ({ node, bindings, evaluate: {}, rows: 1, layers: [], state: {}, goto: null, size: null, short: false, fitted: null, cut: false, ...o });
 
 /** One tile's inputs. */
 export interface Build {
@@ -608,7 +622,7 @@ function sensor(b: Build, span: number): Tile {
   }
   if (numeric(e)) {
     if (has(TONE, domainOf(e))) return add(withReading(tile(instance(b, "reading_toned")), b), toneOf(b));
-    return withReading(tile(instance(b, "reading")), b);
+    return withReading(tile(instance(b, bigFits(b) ? "reading" : "readout")), b);
   }
   if (has(TONE, domainOf(e))) return add(withReading(tile(instance(b, "info")), b), toneOf(b));
   return withReading(tile(instance(b, "readout")), b);
@@ -714,6 +728,33 @@ function nowPlaying(b: Build): { bindings: Obj; evaluate: Record<string, Evaluat
   };
 }
 
+/** tiles.py `_picture_style`: the spec's `fit` and `object-position` for this tile's picture. */
+const pictureStyle = (b: Build): [string, string] => [b.opts.fit || "cover", b.opts["object-position"] || "center"];
+const chosen = (b: Build): boolean => pictureStyle(b).join() !== "cover,center";
+
+/** tiles.py `_picture_binding`: none where the spec chose, as the image element says it then. */
+const pictureBinding = (b: Build): Obj => (chosen(b) ? {} : { fit: "cover" });
+
+/** tiles.py `_fitted`. */
+function artFitted(b: Build, t: Tile): Tile {
+  if (chosen(b)) [t.node.art_fit, t.node.art_position] = pictureStyle(b);
+  return t;
+}
+
+/** tiles.py `pictured`: the components an instance chose a picture's sitting for, taking it as parameters. */
+export function pictured(components: Obj, nodes: Obj[]): Obj {
+  const picked = new Set(nodes.filter((n) => "art_fit" in n).map((n) => n.type));
+  const fit = (v: any): any => {
+    if (Array.isArray(v)) return v.map(fit);
+    if (!v || typeof v !== "object") return v;
+    const out: Obj = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fit(x)]));
+    if (out.type === "image" && out.fit === "cover") Object.assign(out, { fit: { param: "art_fit" }, "object-position": { param: "art_position" } });
+    return out;
+  };
+  return Object.fromEntries(Object.entries(components).map(([k, c]: [string, any]) => [k, picked.has(k)
+    ? { ...c, params: { ...(c.params ?? {}), art_fit: "cover", art_position: "center" }, root: fit(c.root) } : c]));
+}
+
 /** tiles.py `_cover`: the player's artwork at `mm` on this glass, and whether it has one now. */
 function artOf(b: Build, mm: number): { bindings: Obj; evaluate: Record<string, Evaluate> } {
   const e = b.entity.entity_id;
@@ -721,7 +762,7 @@ function artOf(b: Build, mm: number): { bindings: Obj; evaluate: Record<string, 
   const has = `state_attr('${e}', 'entity_picture') and states('${e}') in ('playing', 'paused')`;
   return {
     bindings: {
-      [key(b, "art")]: { camera: e, width: px, height: px, fit: "cover" },
+      [key(b, "art")]: { camera: e, width: px, height: px, ...pictureBinding(b) },
       [key(b, "art_on")]: { template: `{{ 1 if ${has} else 0 }}`, as: "number" },
     },
     evaluate: { [key(b, "art_on")]: (s) => (attrOf(s, e, "entity_picture") && ["playing", "paused"].includes(stateOf(s, e)) ? "1" : "0") },
@@ -750,7 +791,7 @@ function camera(b: Build): Tile {
   const labels = stateLabels(b);
   const whyOf = (s: Record<string, St>, sends = false) => (stateOf(s, e) === "unavailable" ? b.texts.no_picture_offline : stateOf(s, e) === "unknown" ? b.texts.no_picture_missing : sends ? b.texts.no_picture_sent : "");
   const bindings: Obj = {
-    [key(b, "pic")]: { camera: e, width, height, fit: "cover", pace: C.PACE },
+    [key(b, "pic")]: { camera: e, width, height, ...pictureBinding(b), pace: C.PACE },
     [key(b, "pic_on")]: { template: `{{ 0 if ${gone} else 1 }}`, as: "number" },
     [key(b, "why")]: { template: whyIf(`{% else %}${b.texts.no_picture_sent}`), as: "string", default: "" },
     [key(b, "txt")]: { template: `{% set s = states('${e}') %}{% if ${gone} %}${why}{% else %}{{ ${jinjaMap(labels, "s")} }}{% endif %}`, as: "string" },
@@ -761,17 +802,28 @@ function camera(b: Build): Tile {
     [key(b, "why")]: (s) => whyOf(s, true),
     [key(b, "txt")]: (s) => (gonef(s) ? whyOf(s) : mapped(labels, stateOf(s, e))),
   };
-  const t = tile(instance(b, { "1x1": "camera_chip", "2x1": "camera_wide", "2x2": "camera_card" }[b.size]!), bindings, { rows, evaluate });
+  const t = artFitted(b, tile(instance(b, { "1x1": "camera_chip", "2x1": "camera_wide", "2x2": "camera_card" }[b.size]!), bindings, { rows, evaluate, state: { [key(b, "pic_since")]: "" } }));
   const full = tile({}, { [key(b, "big")]: { camera: e, fit: "contain", pace: C.FULL_PACE } });
-  const picture = { type: "image", src: read(key(b, "big")), alt: b.name, fit: "contain", width: "fill", height: "fill" };
-  return add(t, sheet(b, b.name, [picture], "fill"), full);
+  const link = key(b, "big"), since = key(b, "big_since");
+  const picture = { type: "image", src: read(link), alt: b.name, fit: "contain", width: "fill", height: "fill", hidden: check(link, "==", "") };
+  const line = { type: "label", class: "name", width: "fill", "text-align": "center" };
+  const said = [ // full screen never shows an old picture as if it were of now (tiles.py, HA-170)
+    { ...line, text: read(since), hidden: check(since, "==", "") },
+    { ...line, text: read(key(b, "why")), hidden: check(since, "!=", "") },
+  ];
+  const missing = { type: "col", width: "fill", height: "fill", align: "center", justify: "center", gap: "2mm",
+    children: [{ type: "label", class: "glyph", text: glyph("camera") }, ...said], hidden: check(link, "!=", "") };
+  const big = sheet(b, b.name, [picture, missing], "fill");
+  Object.assign(big.state, { [since]: "" });
+  return add(t, big, full);
 }
 
 function media(b: Build): Tile {
   const CHIP: number = T.CHIP_MM;
   if (!b.touch) {
     const np = nowPlaying(b), art = artOf(b, CHIP);
-    return add(tile(instance(b, "playing"), { ...np.bindings, ...art.bindings }, { evaluate: { ...np.evaluate, ...art.evaluate } }), toneOf(b));
+    const playing = artFitted(b, tile(instance(b, "playing"), { ...np.bindings, ...art.bindings }, { evaluate: { ...np.evaluate, ...art.evaluate } }));
+    return add(playing, toneOf(b));
   }
   const e = b.entity.entity_id;
   const pp = { entity_id: e, map: T.MEDIA_KEYS, as: "string", default: glyph("play") };
@@ -781,7 +833,7 @@ function media(b: Build): Tile {
     const np = nowPlaying(b), art = artOf(b, CHIP);
     Object.assign(t.bindings, np.bindings, art.bindings, { [key(b, "pp")]: pp });
     Object.assign(t.evaluate, np.evaluate, art.evaluate);
-    return as(t, "media_compact", []);
+    return artFitted(b, as(t, "media_compact", []));
   }
   const tall = b.size === "2x2";
   const np = nowPlaying(b), art = artOf(b, CHIP);
@@ -792,7 +844,7 @@ function media(b: Build): Tile {
     bindings[key(b, "vol")] = { template: `{{ ((${volume}) * 100) | round | int }}` };
     t.evaluate[key(b, "vol")] = (s) => String(round(floatOr(attrOf(s, e, "volume_level"), 0) * 100));
   }
-  return add(t, toneOf(b));
+  return add(artFitted(b, t), toneOf(b));
 }
 
 function vacuum(b: Build): Tile {
@@ -919,6 +971,7 @@ function strftime(fmt: string, d: Date): string {
 
 /** tiles.py `clock`: the time is the panel's own (g.time), the date a template. */
 function clock(b: Build): Tile {
+  if (!bigFits(b)) return tile(instance(b, "clock_time"));
   const date = b.texts.date_format, days = (b.texts.weekdays ?? "").split(/\s+/).filter(Boolean), months = (b.texts.months ?? "").split(/\s+/).filter(Boolean);
   const t = tile(instance(b, "clock"), { [key(b, "txt")]: { template: dateTemplate(date, days, months) } });
   // As HA renders it: the names from the texts (Monday first, as Python's weekday()), the numbers strftime's.

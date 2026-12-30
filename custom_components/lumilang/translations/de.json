@@ -228,6 +228,22 @@
         "https": "HTTPS (verschlüsselt)",
         "http": "HTTP (nicht verschlüsselt)"
       }
+    },
+    "camera_fit": {
+      "options": {
+        "cover": "Rahmen ausfüllen (Ränder abschneiden)",
+        "contain": "Ganzes Bild zeigen",
+        "fill": "Strecken"
+      }
+    },
+    "camera_position": {
+      "options": {
+        "center": "Mitte",
+        "top": "Oben",
+        "bottom": "Unten",
+        "left": "Links",
+        "right": "Rechts"
+      }
     }
   },
   "entity": {
@@ -543,6 +559,14 @@
           "name": "Kamera",
           "description": "Eine Kamera, deren Bild der Hinweis unter dem Text zeigt, aktuell gehalten, solange er steht. Kleine und runde Panels lassen es weg."
         },
+        "camera_fit": {
+          "name": "Kamerabild",
+          "description": "Wie das Kamerabild in seinem Rahmen sitzt."
+        },
+        "camera_position": {
+          "name": "Sichtbarer Bildteil",
+          "description": "Bei „Rahmen ausfüllen“: welcher Teil des Kamerabilds bleibt, wenn die Ränder abgeschnitten werden."
+        },
         "flash": {
           "name": "Blinken",
           "description": "Den Hinweis in den ersten Sekunden in der Akzentfarbe umranden. Nicht auf E-Paper."
@@ -636,6 +660,12 @@
     },
     "not_linked": {
       "message": "Es ist kein Konto verknüpft."
+    },
+    "look_not_asked": {
+      "message": "Es wurde kein Bild angefragt."
+    },
+    "look_bad_picture": {
+      "message": "Das Bild ist kein Base64-Text."
     },
     "panel_not_added": {
       "message": "{panel_id} ist nicht hinzugefügt. Füge es unter Designs → Panels hinzu."
@@ -957,6 +987,9 @@
     },
     "connect_bad_mapping": {
       "message": "Die Geräte lassen sich so nicht verbinden: {reason}. Wähle die Geräte im Blatt noch einmal."
+    },
+    "timers_overlap": {
+      "message": "Dimmen nach ({dim} Min.) muss kürzer sein als Ausschalten nach ({off} Min.): Das Panel schaltet den Bildschirm sonst zuerst aus und verwirft das Dimmen. Stelle Ausschalten nach auf 0 (nie) oder auf eine spätere Zeit."
     }
   },
   "issues": {
@@ -1182,6 +1215,7 @@
       "not_found": "Entität nicht verfügbar",
       "no_picture_offline": "Kamera offline",
       "no_picture_missing": "Kamera nicht gefunden",
+      "no_new_picture": "Kein neues Bild seit {time}",
       "no_picture_sent": "Kamera liefert kein Bild",
       "unavailable": "Nicht verfügbar",
       "unknown": "Unbekannt",

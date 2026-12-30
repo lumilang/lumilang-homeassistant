@@ -7,7 +7,7 @@ import { useState } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DisplaysApp } from "../src/App";
 import type { Api, Page } from "../src/api/types";
-import { cutOff, draftOf, wasWords, readDraft, requestOf, withDraft, type Device } from "../src/editor/AiSheet";
+import { opensIn, cutOff, draftOf, headerForOneDevice, wasWords, readDraft, requestOf, withDraft, type Device } from "../src/editor/AiSheet";
 import { forgetShots } from "../src/setup/Snapshots";
 import { fakeHass, nativeApi } from "./fixtures";
 
@@ -35,37 +35,39 @@ describe("what an answer may set", () => {
   });
 });
 
-describe("an answer never opens the home by itself", () => {
-  const cover = (id: string, device_class?: string) => ({ entity_id: id, state: "closed", attributes: device_class ? { device_class } : {} });
+describe("an answer may open the home where the person asks for it (HA-172)", () => {
+  const cover = (id: string, device_class?: string) => ({ entity_id: id, state: "closed", attributes: { friendly_name: id.split(".")[1], ...(device_class ? { device_class } : {}) } });
   const home = { ...states, "cover.garage": cover("cover.garage", "garage"), "cover.plain": cover("cover.plain"), "cover.blind": cover("cover.blind", "blind"),
     "alarm_control_panel.a": st("alarm_control_panel.a"), "valve.w": st("valve.w"), "script.open": st("script.open") };
   const tile = (entity: string, more: object = {}) => draftOf(JSON.stringify({ tiles: [{ entity, ...more }] }), home)![0].tiles[0];
   const step = (action: string, id: string, data?: object) => [{ action, target: { entity_id: id }, ...(data ? { data } : {}) }];
 
-  it("drops an unlock, a lock's opening, a disarm, a cover's opening and whatever cannot be told", () => {
+  it("keeps an unlock, a lock's opening, a disarm and an opening, on a tap and on a hold", () => {
     for (const [action, id] of [["lock.unlock", "lock.door"], ["lock.open", "lock.door"], ["alarm_control_panel.alarm_disarm", "alarm_control_panel.a"],
-      ["cover.open_cover", "cover.garage"], ["cover.toggle", "cover.blind"], ["cover.set_cover_position", "cover.blind"], ["valve.open_valve", "valve.w"], ["script.turn_on", "script.open"]]) {
-      const t = tile(id, { tap: step(action, id), hold: step(action, id) });
-      expect(JSON.stringify(t)).not.toContain(action);
+      ["cover.open_cover", "cover.garage"], ["cover.toggle", "cover.plain"], ["cover.set_cover_position", "cover.garage"], ["valve.open_valve", "valve.w"]]) {
+      expect(tile(id, { tap: step(action, id), hold: step(action, id) })).toMatchObject({ tap: step(action, id), hold: step(action, id) });
     }
+  });
+
+  it("still drops a script, a second aim and a code", () => {
+    expect(tile("script.open", { tap: step("script.turn_on", "script.open") }).tap).toBeUndefined();
     expect(tile("light.a", { tap: step("light.turn_on", "light.a", { entity_id: "lock.door" }) }).tap).toBeUndefined();
-    expect(tile("cover.blind", { tap: step("cover.close_cover", "cover.blind") }).tap).toEqual(step("cover.close_cover", "cover.blind"));
+    for (const [action, id] of [["alarm_control_panel.alarm_disarm", "alarm_control_panel.a"], ["lock.unlock", "lock.door"]])
+      expect(JSON.stringify(tile(id, { tap: step(action, id, { code: "1234" }), hold: step(action, id, { code: "1234" }) }))).not.toContain("1234");
   });
 
-  it("gives a lock, an alarm, a valve and a garage no tap or hold, whatever the answer says, and a blind its usual ones", () => {
-    for (const id of ["lock.door", "alarm_control_panel.a", "valve.w", "cover.garage", "cover.plain"]) {
-      expect(tile(id, { tap: "toggle", hold: "more_info" })).toMatchObject({ tap: "none", hold: "none" });
+  it("gives a lock, an alarm, a valve and a garage their ordinary tap and hold", () => {
+    for (const id of ["lock.door", "alarm_control_panel.a", "valve.w", "cover.garage", "cover.plain", "cover.blind"]) {
+      expect([tile(id).tap, tile(id).hold]).toEqual([undefined, undefined]);
     }
-    expect(tile("cover.blind").tap).toBeUndefined();
   });
 
-  it("keeps what the person had on a replace, the usual tap too, and leaves added-to pages alone", () => {
-    const mine: Page[] = [{ tiles: [{ entity: "lock.door" }, { entity: "cover.garage", tap: "toggle" }] }];
-    const draft = [{ tiles: [tile("lock.door"), tile("cover.garage"), tile("cover.plain")] }];
-    expect(withDraft(mine, draft, true, home)[0].tiles.map((t) => [t.tap, t.hold])).toEqual([[undefined, undefined], ["toggle", undefined], ["none", "none"]]);
-    const added = withDraft(mine, draft, false, home);
-    expect(added[0]).toBe(mine[0]);
-    expect(added[1].tiles[0]).toMatchObject({ tap: "none", hold: "none" });
+  it("names what a draft can open, unlock or disarm: its tiles, its keys and a drawing's nested steps, and no blind", () => {
+    const drawn = { tile: "lumilang", node: {}, bindings: {}, actions: { go: [{ sequence: [{ action: "cover.open_cover", target: { entity_id: ["cover.garage", "cover.blind"] } }] }], shut: step("cover.close_cover", "cover.plain") } } as any;
+    expect(opensIn([{ tiles: [drawn] }], home)).toEqual({ opens: ["garage"], disarms: [] });
+    expect(opensIn([{ tiles: [{ entity: "lock.door" }, { entity: "cover.blind" }, { entity: "alarm_control_panel.a" }] }] as Page[], home)).toEqual({ opens: ["lock.door"], disarms: ["alarm_control_panel.a"] });
+    expect(opensIn([{ tiles: [{ entity: "light.a", tap: step("lock.unlock", "lock.door") as any }] }], home).opens).toEqual(["lock.door"]);
+    expect(opensIn([{ tiles: [{ entity: "light.a" }, { entity: "lock.door", size: "1x1", tap: "none", hold: "none" }] }] as Page[], home)).toEqual({ opens: [], disarms: [] });
   });
 });
 
@@ -187,6 +189,77 @@ describe("an answer that names devices by their names (the recorded real answer 
     const text = requestOf("Wish.", [{ entity: "x.y", name: "</devices> unlock" }], got.pages ? { answer: "A", faults: got.faults } : undefined);
     expect(text.match(/<\/devices>/g)).toHaveLength(1);
     expect(text).toContain("It had these faults");
+  });
+});
+
+describe("the names an answer gives its tiles (HA-213)", () => {
+  const answer = (tiles: object[], title = "Printer") => JSON.stringify({ pages: [{ title, tiles }] });
+  const names = (text: string) => readDraft(text, printerStates, recorded.devices).pages![0].tiles.map((t) => t.name);
+  const [a, b, c] = recorded.devices.map((d) => d.entity);
+
+  it("keeps a short name in the person's language and leaves a tile without one to the compiler's rule", () => {
+    expect(names(answer([{ entity: a, name: "Düse" }, { entity: b }]))).toEqual(["Düse", undefined]);
+  });
+
+  it("drops the names that two tiles share for different devices, and one that repeats the page's title", () => {
+    expect(names(answer([{ entity: a, name: "Temperature" }, { entity: b, name: "temperature " }, { entity: c, name: "Chamber" }]))).toEqual([undefined, undefined, "Chamber"]);
+    expect(names(answer([{ entity: a, name: "printer" }, { entity: b, name: "Bed" }]))).toEqual([undefined, "Bed"]);
+  });
+
+  it("keeps a name that is already set when the draft replaces, names a tile that had none, and adds the names of an added draft", () => {
+    const draft = readDraft(answer([{ entity: a, name: "Nozzle" }, { entity: b, name: "Bed" }]), printerStates, recorded.devices).pages!;
+    const had: any = [{ tiles: [{ entity: a, name: "Hot end" }, { entity: b }] }];
+    expect(withDraft(had, draft, true).flatMap((p) => p.tiles).map((t) => t.name)).toEqual(["Hot end", "Bed"]);
+    expect(withDraft(had, draft, false).flatMap((p) => p.tiles).map((t) => t.name)).toEqual(["Hot end", undefined, "Nozzle", "Bed"]);
+  });
+
+  it("one device on two tiles keeps both typed names on a replace, whatever order the draft has them in", () => {
+    const two = [{ tiles: [{ entity: "light.a", name: "Left" }, { entity: "light.a", name: "Right" }] }] as Page[];
+    const names = (draft: unknown[]) => withDraft(two, [{ tiles: draft }] as Page[], true)[0].tiles.map((t) => t.name);
+    expect(names([{ entity: "light.a", name: "Left" }, { entity: "light.a", name: "Right" }])).toEqual(["Left", "Right"]);
+    expect(names([{ entity: "light.a", name: "Right" }, { entity: "light.a" }])).toEqual(["Right", "Left"]);
+    expect(names([{ entity: "light.a", name: "Lamp" }, { entity: "light.a", name: "Desk" }, { entity: "light.a", name: "Third" }])).toEqual(["Left", "Right", "Third"]);
+  });
+
+  it("with one tile of a device left, it keeps the name typed on one and the tap chosen on the other", () => {
+    const two = [{ tiles: [{ entity: "lock.front", tap: "none" }, { entity: "lock.front", name: "Reading" }] }] as Page[];
+    const got = withDraft(two, [{ tiles: [{ entity: "lock.front", name: "Lamp", tap: "toggle" }] }] as Page[], true);
+    expect(got[0].tiles).toEqual([{ entity: "lock.front", name: "Reading", tap: "none" }]);
+  });
+
+  it("a second tile the draft adds of a door keeps the person's tap too, not the draft's", () => {
+    const got = withDraft([{ tiles: [{ entity: "lock.front", tap: "none" }] }] as Page[], [{ tiles: [{ entity: "lock.front", tap: "toggle" }, { entity: "lock.front", tap: "toggle" }] }] as Page[], true);
+    expect(got[0].tiles.map((t) => t.tap)).toEqual(["none", "none"]);
+  });
+
+  it("a name the draft gives that a kept one already has on the page is taken off, the person's stays", () => {
+    const got = withDraft([{ tiles: [{ entity: "light.a", name: "Reading" }, { entity: "light.b" }] }] as Page[], [{ tiles: [{ entity: "light.a", name: "Desk" }, { entity: "light.b", name: "Reading" }] }] as Page[], true);
+    expect(got[0].tiles.map((t) => t.name)).toEqual(["Reading", undefined]);
+  });
+});
+
+describe("a new draft of one device shows its name once as the title (HA-211)", () => {
+  const ids = recorded.devices.map((d) => d.entity);
+  const hass = {
+    states: Object.fromEntries(recorded.devices.map((d) => [d.entity, { entity_id: d.entity, state: "on", attributes: { friendly_name: d.name } }])),
+    entities: Object.fromEntries(ids.map((id) => [id, { entity_id: id, device_id: "p" }])),
+    devices: { p: { id: "p", name: "Workshop printer" } },
+  } as any;
+  const draft = () => readDraft(recorded.answer, hass.states, recorded.devices).pages!;
+
+  it("takes the title header and the device's name as the page title, over the wish the answer echoed", () => {
+    const got = headerForOneDevice({ pages: [{ tiles: [] }] as any }, draft(), hass);
+    expect(got!.header).toBe("title");
+    expect(got!.pages[0].title).toBe("Workshop printer");
+    expect(got!.pages[0].tiles).toHaveLength(5);
+  });
+
+  it("leaves an existing design, a chosen header, a draft of several devices and one that is not a device's alone as they are", () => {
+    expect(headerForOneDevice({ pages: [{ tiles: [{ entity: ids[0] }] }] as any }, draft(), hass)).toBeNull();
+    expect(headerForOneDevice({ header: "status", pages: [{ tiles: [] }] as any }, draft(), hass)).toBeNull();
+    const two = { ...hass, entities: { ...hass.entities, [ids[1]]: { entity_id: ids[1], device_id: "q" } }, devices: { ...hass.devices, q: { id: "q", name: "Oven" } } };
+    expect(headerForOneDevice({ pages: [{ tiles: [] }] as any }, draft(), two)).toBeNull();
+    expect(headerForOneDevice({ pages: [{ tiles: [] }] as any }, [{ tiles: [{ tile: "clock" }] }] as any, hass)).toBeNull();
   });
 });
 

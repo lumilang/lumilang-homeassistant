@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Container
 import re
 import unicodedata
 
@@ -424,10 +425,20 @@ def _nearest() -> dict[str, str]:
 MDI_NEAR: dict[str, str] = _nearest()
 
 
-def pick_mdi(icon: str | None, domain: str, device_class: str | None = None) -> str:
-    """`mdi:<name>` for an entity: its own icon, or the built-in nearest it (MDI_NEAR), else its device class's
-    or domain's."""
-    name = (icon or "").removeprefix("mdi:")
+_MDI_SETS = re.compile("^(?:mdi|hass|hassio|hademo):")  # Home Assistant draws all four from Material Design Icons
+
+
+def mdi_name(icon: str | None) -> str:
+    """An icon's Material Design name, bare; any other set's (`phu:`) keeps its prefix, so no name matches it."""
+    return _MDI_SETS.sub("", icon or "")
+
+
+def pick_mdi(icon: str | None, domain: str, device_class: str | None = None, drawn: Container[str] = ()) -> str:
+    """`mdi:<name>` for an entity: its own icon where the panel has it or `drawn` (an outline goes with the document,
+    vector_icons.py) holds it, or the built-in nearest it (MDI_NEAR), else its device class's or domain's."""
+    name = mdi_name(icon)
+    if name in drawn:
+        return f"mdi:{name}"
     name = _PH_MDI.get(name.removeprefix("ph:"), name) if name.startswith("ph:") else name
     name = MDI_NEAR.get(name, name)
     if name in MDI_SUBSET:
@@ -442,7 +453,14 @@ def mdi_capable(caps: frozenset[str]) -> bool:
     return {"mdi", "tint_state"} <= caps
 
 
-_FOLDED = str.maketrans({"\u0141": "L", "\u0142": "l", "\u0110": "D", "\u0111": "d", "\u0131": "i", "\u03bc": "\u00b5"})
+# The subscript and superscript digits (models write CO₂, H₂O) are the plain digits: dropped, they would read "CO".
+_DIGITS = {chr(0x2080 + n): str(n) for n in range(10)} | {
+    chr(c): str(n) for c, n in ((0x2070, 0), *((0x2074 + k, 4 + k) for k in range(6)))
+}
+_FOLDED = str.maketrans(
+    {"\u0141": "L", "\u0142": "l", "\u0110": "D", "\u0111": "d", "\u0131": "i", "\u03bc": "\u00b5"}
+    | {ord(k): v for k, v in _DIGITS.items()}
+)
 
 
 def _folded(match: re.Match[str]) -> str:

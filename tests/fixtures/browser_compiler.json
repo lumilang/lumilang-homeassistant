@@ -505,6 +505,221 @@
    "attributes": {
     "friendly_name": "Yard"
    }
+  },
+  {
+   "entity_id": "sensor.printer_nozzle",
+   "state": "218.4",
+   "attributes": {
+    "friendly_name": "Cellar workshop printer Nozzle temperature",
+    "unit_of_measurement": "°C",
+    "device_class": "temperature"
+   }
+  },
+  {
+   "entity_id": "sensor.printer_bed",
+   "state": "59.8",
+   "attributes": {
+    "friendly_name": "Cellar workshop printer Bed temperature",
+    "unit_of_measurement": "°C",
+    "device_class": "temperature"
+   }
+  },
+  {
+   "entity_id": "sensor.printer_chamber",
+   "state": "34.1",
+   "attributes": {
+    "friendly_name": "Cellar workshop printer Chamber temperature",
+    "unit_of_measurement": "°C",
+    "device_class": "temperature"
+   }
+  },
+  {
+   "entity_id": "fan.printer_part",
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Cellar workshop printer Part cooling fan",
+    "percentage": 70
+   }
+  },
+  {
+   "entity_id": "switch.printer_light",
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Cellar workshop printer Chamber light"
+   }
+  },
+  {
+   "entity_id": "sensor.oven_temperature",
+   "state": "180",
+   "attributes": {
+    "friendly_name": "Oven Bed temperature",
+    "unit_of_measurement": "°C",
+    "device_class": "temperature"
+   }
+  },
+  {
+   "entity_id": "sensor.shed_temp",
+   "state": "12",
+   "attributes": {
+    "friendly_name": "Shed thermometer",
+    "unit_of_measurement": "°C",
+    "device_class": "temperature"
+   }
+  },
+  {
+   "entity_id": "sensor.printer_free",
+   "state": "5",
+   "attributes": {
+    "friendly_name": "Printer without a device"
+   }
+  },
+  {
+   "entity_id": "light.kitchen_ceiling",
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Ceiling",
+    "brightness": 204,
+    "supported_color_modes": [
+     "color_temp"
+    ],
+    "color_mode": "color_temp",
+    "icon": "mdi:ceiling-light-multiple"
+   }
+  },
+  {
+   "entity_id": "light.kitchen_counter",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Counter strip",
+    "supported_color_modes": [
+     "hs"
+    ],
+    "icon": "mdi:countertop"
+   }
+  },
+  {
+   "entity_id": "light.hall",
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Hall",
+    "supported_color_modes": [
+     "onoff"
+    ],
+    "icon": "mdi:coat-rack"
+   }
+  },
+  {
+   "entity_id": "climate.living",
+   "state": "cool",
+   "attributes": {
+    "friendly_name": "Living room AC",
+    "temperature": 23.5,
+    "current_temperature": 25.1,
+    "min_temp": 16.0,
+    "max_temp": 30.0,
+    "target_temp_step": 0.5,
+    "hvac_modes": [
+     "off",
+     "heat",
+     "cool",
+     "heat_cool",
+     "auto",
+     "dry",
+     "fan_only"
+    ],
+    "icon": "mdi:sofa-outline"
+   }
+  },
+  {
+   "entity_id": "cover.shade",
+   "state": "open",
+   "attributes": {
+    "friendly_name": "Bedroom shade",
+    "current_position": 40,
+    "current_tilt_position": 20,
+    "supported_features": 255,
+    "device_class": "shade",
+    "icon": "mdi:roller-shade"
+   }
+  },
+  {
+   "entity_id": "switch.coffee",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Coffee machine",
+    "icon": "mdi:coffee-maker"
+   }
+  },
+  {
+   "entity_id": "input_boolean.guests",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Guest mode",
+    "icon": "hass:account-multiple-plus"
+   }
+  },
+  {
+   "entity_id": "script.good_morning",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Good morning",
+    "icon": "mdi:weather-sunset-up"
+   }
+  },
+  {
+   "entity_id": "scene.movie_night",
+   "state": "2026-09-29T06:00:00+00:00",
+   "attributes": {
+    "friendly_name": "Movie night",
+    "icon": "mdi:popcorn"
+   }
+  },
+  {
+   "entity_id": "fan.ceiling",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Ceiling fan",
+    "icon": "mdi:ceiling-fan"
+   }
+  },
+  {
+   "entity_id": "media_player.living_tv",
+   "state": "playing",
+   "attributes": {
+    "friendly_name": "Living room TV",
+    "media_title": "Night Drive",
+    "media_artist": "Chromatics",
+    "volume_level": 0.35,
+    "icon": "mdi:television-classic"
+   }
+  },
+  {
+   "entity_id": "sensor.humidity",
+   "state": "48",
+   "attributes": {
+    "friendly_name": "Humidity",
+    "unit_of_measurement": "%",
+    "device_class": "humidity",
+    "icon": "phu:water"
+   }
+  },
+  {
+   "entity_id": "sensor.power",
+   "state": "1234.5",
+   "attributes": {
+    "friendly_name": "Power use",
+    "unit_of_measurement": "W",
+    "device_class": "power",
+    "icon": "mdi:transmission-tower"
+   }
+  },
+  {
+   "entity_id": "vacuum.robot",
+   "state": "docked",
+   "attributes": {
+    "friendly_name": "Robot",
+    "icon": "mdi:robot-vacuum-variant"
+   }
   }
  ],
  "designs": {
@@ -3312,6 +3527,45 @@
     }
    ]
   },
+  "camera_fit": {
+   "name": "Camera fit",
+   "title": "Camera fit",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "Cameras",
+     "tiles": [
+      {
+       "entity": "camera.front_door",
+       "fit": "contain"
+      },
+      {
+       "entity": "camera.front_door",
+       "size": "2x1",
+       "fit": "fill"
+      },
+      {
+       "entity": "camera.front_door",
+       "size": "1x1",
+       "object-position": "top"
+      },
+      {
+       "entity": "camera.yard"
+      },
+      {
+       "entity": "media_player.living_tv",
+       "size": "2x2",
+       "fit": "contain"
+      },
+      {
+       "entity": "media_player.kitchen_radio",
+       "size": "1x1",
+       "object-position": "25% 75%"
+      }
+     ]
+    }
+   ]
+  },
   "camera_tiles": {
    "name": "Cameras",
    "title": "Cameras",
@@ -3341,6 +3595,220 @@
       {
        "entity": "camera.gone",
        "size": "2x1"
+      }
+     ]
+    }
+   ]
+  },
+  "drawn_ground": {
+   "name": "Drawn ground",
+   "title": "Sky",
+   "board": "dlc35010r",
+   "header": "none",
+   "pages": [
+    {
+     "layout": "focus",
+     "tiles": [
+      {
+       "tile": "lumilang",
+       "node": {
+        "type": "box",
+        "width": "fill",
+        "height": "fill",
+        "style": {
+         "background-color": "#123456",
+         "gradient-to": "#345678"
+        },
+        "children": [
+         {
+          "type": "label",
+          "at": [
+           50,
+           50
+          ],
+          "text": "Clear",
+          "style": {
+           "font": "title",
+           "color": "#ffffff"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "drawn_ground_time": {
+   "name": "Drawn ground",
+   "title": "Sky",
+   "board": "dlc35010r",
+   "header": "status",
+   "pages": [
+    {
+     "layout": "focus",
+     "tiles": [
+      {
+       "tile": "lumilang",
+       "node": {
+        "type": "box",
+        "width": "fill",
+        "height": "fill",
+        "style": {
+         "background-color": "{on=='on'?'#f0f0e0':'#ffe0a0'}"
+        },
+        "children": [
+         {
+          "type": "label",
+          "at": [
+           50,
+           50
+          ],
+          "text": "Clear",
+          "style": {
+           "font": "title",
+           "color": "#ffffff"
+          }
+         }
+        ]
+       },
+       "bindings": {
+        "on": {
+         "template": "{{ 1 }}"
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "device_names": {
+   "name": "Device names",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "tiles": [
+      {
+       "entity": "sensor.printer_nozzle"
+      },
+      {
+       "entity": "sensor.printer_bed"
+      },
+      {
+       "entity": "sensor.printer_chamber"
+      },
+      {
+       "entity": "fan.printer_part"
+      },
+      {
+       "entity": "switch.printer_light"
+      }
+     ]
+    },
+    {
+     "title": "Garage",
+     "tiles": [
+      {
+       "entity": "sensor.printer_bed"
+      },
+      {
+       "entity": "sensor.oven_temperature"
+      },
+      {
+       "entity": "sensor.shed_temp"
+      }
+     ]
+    },
+    {
+     "tiles": [
+      {
+       "entity": "sensor.printer_nozzle",
+       "name": "Hot end"
+      },
+      {
+       "entity": "sensor.printer_bed"
+      },
+      {
+       "entity": "fan.printer_part"
+      }
+     ]
+    },
+    {
+     "tiles": [
+      {
+       "entity": "sensor.printer_chamber"
+      },
+      {
+       "entity": "sensor.oven_temperature"
+      },
+      {
+       "entity": "sensor.printer_free"
+      }
+     ]
+    },
+    {
+     "tiles": [
+      {
+       "entity": "sensor.printer_bed"
+      },
+      {
+       "entity": "sensor.oven_temperature"
+      }
+     ]
+    }
+   ],
+   "header": "title"
+  },
+  "icons": {
+   "name": "Icons",
+   "title": "Icons",
+   "board": "dlc35010r",
+   "pages": [
+    {
+     "title": "Own icons",
+     "tiles": [
+      {
+       "entity": "light.kitchen_ceiling",
+       "icon": "mdi:cactus"
+      },
+      {
+       "entity": "switch.coffee"
+      },
+      {
+       "entity": "input_boolean.guests"
+      },
+      {
+       "entity": "sensor.humidity"
+      },
+      {
+       "entity": "switch.heater",
+       "icon": "mdi:washing-machine"
+      },
+      {
+       "entity": "fan.ceiling"
+      }
+     ]
+    },
+    {
+     "title": "More",
+     "tiles": [
+      {
+       "entity": "climate.living"
+      },
+      {
+       "entity": "cover.shade"
+      },
+      {
+       "entity": "media_player.living_tv"
+      },
+      {
+       "entity": "vacuum.robot"
+      },
+      {
+       "entity": "scene.movie_night"
+      },
+      {
+       "entity": "sensor.power"
       }
      ]
     }
@@ -3468,7 +3936,13 @@
    "dark",
    "light"
   ],
+  "camera_fit": [
+   "dark"
+  ],
   "camera_tiles": [
+   "dark"
+  ],
+  "device_names": [
    "dark"
   ]
  },
@@ -3536,5 +4010,62 @@
     }
    }
   }
+ },
+ "registry": {
+  "entities": {
+   "sensor.printer_nozzle": {
+    "device_id": "dev_printer"
+   },
+   "sensor.printer_bed": {
+    "device_id": "dev_printer"
+   },
+   "sensor.printer_chamber": {
+    "device_id": "dev_printer"
+   },
+   "fan.printer_part": {
+    "device_id": "dev_printer"
+   },
+   "switch.printer_light": {
+    "device_id": "dev_printer"
+   },
+   "sensor.oven_temperature": {
+    "device_id": "dev_oven"
+   }
+  },
+  "devices": {
+   "dev_printer": {
+    "id": "dev_printer",
+    "name": "Workshop printer (made-up)",
+    "name_by_user": "Cellar workshop printer"
+   },
+   "dev_oven": {
+    "id": "dev_oven",
+    "name": "Oven",
+    "name_by_user": null
+   }
+  }
+ },
+ "outlines": {
+  "account-group": "M12 5.5C13.933 5.5 15.5 7.067 15.5 9 15.5 10.933 13.933 12.5 12 12.5 10.067 12.5 8.5 10.933 8.5 9 8.5 7.067 10.067 5.5 12 5.5M5 8C5.56 8 6.08 8.15 6.53 8.42 6.38 9.85 6.8 11.27 7.66 12.38 7.16 13.34 6.16 14 5 14 3.343 14 2 12.657 2 11 2 9.343 3.343 8 5 8M19 8C20.657 8 22 9.343 22 11 22 12.657 20.657 14 19 14 17.84 14 16.84 13.34 16.34 12.38 17.2 11.27 17.62 9.85 17.47 8.42 17.92 8.15 18.44 8 19 8M5.5 18.25C5.5 16.18 8.41 14.5 12 14.5 15.59 14.5 18.5 16.18 18.5 18.25L18.5 20 5.5 20 5.5 18.25M0 20L0 18.5C0 17.11 1.89 15.94 4.45 15.6 3.86 16.28 3.5 17.22 3.5 18.25L3.5 20 0 20M24 20L20.5 20 20.5 18.25C20.5 17.22 20.14 16.28 19.55 15.6 22.11 15.94 24 17.11 24 18.5L24 20Z",
+  "account-multiple-plus": "M19 17L19 19 7 19 7 17C7 17 7 13 13 13 19 13 19 17 19 17M16 8C16 6.343 14.657 5 13 5 11.343 5 10 6.343 10 8 10 9.657 11.343 11 13 11 14.657 11 16 9.657 16 8M19.2 13.06C20.304 14.079 20.953 15.498 21 17L21 19 24 19 24 17C24 17 24 13.55 19.2 13.06M18 5C17.698 5 17.398 5.047 17.11 5.14 18.308 6.858 18.308 9.142 17.11 10.86 17.398 10.953 17.698 11 18 11 19.657 11 21 9.657 21 8 21 6.343 19.657 5 18 5M8 10L5 10 5 7 3 7 3 10 0 10 0 12 3 12 3 15 5 15 5 12 8 12Z",
+  "arrow-down": "M11 4L13 4 13 16 18.5 10.5 19.92 11.92 12 19.84 4.08 11.92 5.5 10.5 11 16 11 4Z",
+  "arrow-up": "M13 20L11 20 11 8 5.5 13.5 4.08 12.08 12 4.16 19.92 12.08 18.5 13.5 13 8 13 20Z",
+  "cactus": "M14 16L14 21 10 21 10 18 9 18C7.343 18 6 16.657 6 15L6 12C6 11.448 6.448 11 7 11 7.552 11 8 11.448 8 12L8 15C8 15.56 8.45 16 9 16L10 16 10 6C10 4.895 10.895 4 12 4 13.105 4 14 4.895 14 6L14 14 15 14C15.552 14 16 13.552 16 13L16 11C16 10.448 16.448 10 17 10 17.552 10 18 10.448 18 11L18 13C18 14.657 16.657 16 15 16L14 16Z",
+  "ceiling-fan": "M8 3L8 5 11 5 11 10.27C10.38 10.63 10 11.29 10 12L10 13 14 13 14 12C14 11.29 13.62 10.63 13 10.27L13 5 16 5 16 3 8 3M6 12C3.79 12 2 12.67 2 13.5 2 14.33 3.79 15 6 15 8.21 15 10 14.33 10 13.5 10 12.67 8.21 12 6 12M18 12C15.79 12 14 12.67 14 13.5 14 14.33 15.79 15 18 15 20.21 15 22 14.33 22 13.5 22 12.67 20.21 12 18 12M10 14L10 15C10 15.72 10.38 16.38 11 16.73 11.62 17.09 12.38 17.09 13 16.73 13.62 16.38 14 15.71 14 15L14 14 10 14Z",
+  "ceiling-light-multiple": "M10 11L13 11 13 6 15 6 15 11 18 11 22 19 6 19 10 11M16 20C16 21.11 15.11 22 14 22 12.89 22 12 21.11 12 20L16 20M8.21 10.11L8.76 9 11 9 11 2 9 2 9 7 6 7 2 15 5.76 15 8.21 10.11Z",
+  "coat-rack": "M18.33 7.78C18.023 7.319 17.401 7.193 16.94 7.5 16.479 7.807 16.353 8.429 16.66 8.89 17.139 9.602 17.11 10.54 16.588 11.222 16.066 11.903 15.168 12.175 14.355 11.899 13.543 11.622 12.998 10.858 13 10L13 7.82C14.378 7.333 15.204 5.924 14.957 4.484 14.71 3.044 13.461 1.992 12 1.992 10.539 1.992 9.29 3.044 9.043 4.484 8.796 5.924 9.622 7.333 11 7.82L11 10C11.002 10.858 10.457 11.622 9.645 11.899 8.832 12.175 7.934 11.903 7.412 11.222 6.89 10.54 6.861 9.602 7.34 8.89 7.647 8.429 7.521 7.807 7.06 7.5 6.599 7.193 5.977 7.319 5.67 7.78 4.641 9.327 4.812 11.378 6.083 12.733 7.355 14.088 9.391 14.389 11 13.46L11 20C9.895 20 9 20.895 9 22L15 22C15 20.895 14.105 20 13 20L13 13.46C14.609 14.389 16.645 14.088 17.917 12.733 19.188 11.378 19.359 9.327 18.33 7.78M12 4C12.552 4 13 4.448 13 5 13 5.552 12.552 6 12 6 11.448 6 11 5.552 11 5 11 4.448 11.448 4 12 4Z",
+  "coffee-maker": "M18 6L18 4 20 4 20 2 6 2C4.9 2 4 2.9 4 4L4 20C4 21.1 4.9 22 6 22L20 22 20 20 15.97 20C17.2 19.09 18 17.64 18 16L18 11 8 11 8 16C8 17.64 8.81 19.09 10.03 20L6 20 6 4 8 4 8 6C8 6.55 8.45 7 9 7L17 7C17.55 7 18 6.55 18 6M13 8C13.55 8 14 8.45 14 9 14 9.55 13.55 10 13 10 12.45 10 12 9.55 12 9 12 8.45 12.45 8 13 8Z",
+  "countertop": "M18 10L18 7C18 5.34 16.66 4 15 4 13.34 4 12 5.34 12 7L14 7C14 6.45 14.45 6 15 6 15.55 6 16 6.45 16 7L16 10 8 10C9.1 10 10 9.1 10 8L10 4 4 4 4 8C4 9.1 4.9 10 6 10L2 10 2 12 4 12 4 20 20 20 20 12 22 12 22 10 18 10M13 18L11 18 11 12 13 12 13 18Z",
+  "desk-lamp": "M10.85 2L9.18 4.5 10.32 5.25 7.14 10C7.1 10 7.05 10 7 10 5.895 10 5 10.895 5 12 5 12.94 5.66 13.75 6.58 13.95L10.62 20 7 20 7 22 17 22 17 20 13 20 8.53 13.28C8.83 12.92 9 12.47 9 12 9 11.7 8.93 11.4 8.8 11.13L12 6.37C11.78 8.05 12.75 9.89 14.45 11L18.89 4.37C17.2 3.24 15.12 3.04 13.65 3.87L10.85 2M18.33 7L16.67 9.5C17.35 9.95 18.29 9.77 18.75 9.08 19.21 8.39 19 7.46 18.33 7Z",
+  "dots-horizontal": "M16 12C16 10.895 16.895 10 18 10 19.105 10 20 10.895 20 12 20 13.105 19.105 14 18 14 16.895 14 16 13.105 16 12M10 12C10 10.895 10.895 10 12 10 13.105 10 14 10.895 14 12 14 13.105 13.105 14 12 14 10.895 14 10 13.105 10 12M4 12C4 10.895 4.895 10 6 10 7.105 10 8 10.895 8 12 8 13.105 7.105 14 6 14 4.895 14 4 13.105 4 12Z",
+  "popcorn": "M7 22L4.75 22C4.75 22 4 22 3.81 20.65L2.04 3.81 2 3.5C2 2.67 2.9 2 4 2 5.1 2 6 2.67 6 3.5 6 2.67 6.9 2 8 2 9.1 2 10 2.67 10 3.5 10 2.67 10.9 2 12 2 13.09 2 14 2.66 14 3.5L14 3.5C14 2.67 14.9 2 16 2 17.1 2 18 2.67 18 3.5 18 2.67 18.9 2 20 2 21.1 2 22 2.67 22 3.5L21.96 3.81 20.19 20.65C20 22 19.25 22 19.25 22L17 22 16.5 22 13.75 22 10.25 22 7.5 22 7 22M17.85 4.93C17.55 4.39 16.84 4 16 4 15.19 4 14.36 4.36 14 4.87L13.78 20 16.66 20 17.85 4.93M10 4.87C9.64 4.36 8.81 4 8 4 7.16 4 6.45 4.39 6.15 4.93L7.34 20 10.22 20 10 4.87Z",
+  "radiator": "M7.95 3L6.53 5.19 7.95 7.4 7.94 7.4 5.95 10.5 4.22 9.6 5.64 7.39 4.22 5.19 6.22 2.09 7.95 3M13.95 2.89L12.53 5.1 13.95 7.3 13.94 7.31 11.95 10.4 10.22 9.5 11.64 7.3 10.22 5.1 12.22 2 13.95 2.89M20 2.89L18.56 5.1 20 7.3 20 7.31 18 10.4 16.25 9.5 17.67 7.3 16.25 5.1 18.25 2 20 2.89M2 22L2 14C2 12.895 2.895 12 4 12L20 12C21.105 12 22 12.895 22 14L22 22 20 22 20 20 4 20 4 22 2 22M6 14C5.448 14 5 14.448 5 15L5 17C5 17.552 5.448 18 6 18 6.552 18 7 17.552 7 17L7 15C7 14.448 6.552 14 6 14M10 14C9.448 14 9 14.448 9 15L9 17C9 17.552 9.448 18 10 18 10.552 18 11 17.552 11 17L11 15C11 14.448 10.552 14 10 14M14 14C13.448 14 13 14.448 13 15L13 17C13 17.552 13.448 18 14 18 14.552 18 15 17.552 15 17L15 15C15 14.448 14.552 14 14 14M18 14C17.448 14 17 14.448 17 15L17 17C17 17.552 17.448 18 18 18 18.552 18 19 17.552 19 17L19 15C19 14.448 18.552 14 18 14Z",
+  "robot-vacuum-variant": "M5 3C3.895 3 3 3.895 3 5L3 7 5 7 5 5 19 5 19 7 21 7 21 5C21 3.895 20.105 3 19 3L5 3M8 7L8 9 16 9 16 7 8 7M3 9L3 12C3 16.971 7.029 21 12 21 16.971 21 21 16.971 21 12L21 9 19 9 19 12C19 15.866 15.866 19 12 19 8.134 19 5 15.866 5 12L5 9 3 9M12 12C10.619 12 9.5 13.119 9.5 14.5 9.5 15.881 10.619 17 12 17 13.381 17 14.5 15.881 14.5 14.5 14.5 13.119 13.381 12 12 12Z",
+  "roller-shade": "M20 19L20 3 4 3 4 19 2 19 2 21 22 21 22 19 20 19M6 19L6 13 11 13 11 14.8C10.6 15.1 10.2 15.6 10.2 16.2 10.2 17.2 11 18 12 18 13 18 13.8 17.2 13.8 16.2 13.8 15.6 13.5 15.1 13 14.8L13 13 18 13 18 19 6 19Z",
+  "sofa-outline": "M21 9L21 7C21 5.35 19.65 4 18 4L14 4C13.23 4 12.53 4.3 12 4.78 11.47 4.3 10.77 4 10 4L6 4C4.35 4 3 5.35 3 7L3 9C1.35 9 0 10.35 0 12L0 17C0 18.65 1.35 20 3 20L3 22 5 22 5 20 19 20 19 22 21 22 21 20C22.65 20 24 18.65 24 17L24 12C24 10.35 22.65 9 21 9M14 6L18 6C18.55 6 19 6.45 19 7L19 9.78C18.39 10.33 18 11.12 18 12L18 14 13 14 13 7C13 6.45 13.45 6 14 6M5 7C5 6.45 5.45 6 6 6L10 6C10.55 6 11 6.45 11 7L11 14 6 14 6 12C6 11.12 5.61 10.33 5 9.78L5 7M22 17C22 17.55 21.55 18 21 18L3 18C2.45 18 2 17.55 2 17L2 12C2 11.45 2.45 11 3 11 3.55 11 4 11.45 4 12L4 16 20 16 20 12C20 11.45 20.45 11 21 11 21.55 11 22 11.45 22 12L22 17Z",
+  "television-classic": "M8.16 3L6.75 4.41 9.34 7 4 7C2.89 7 2 7.89 2 9L2 19C2 20.11 2.89 21 4 21L20 21C21.11 21 22 20.11 22 19L22 9C22 7.89 21.11 7 20 7L14.66 7 17.25 4.41 15.84 3 12 6.84 8.16 3M4 9L17 9 17 19 4 19 4 9M19.5 9C20.052 9 20.5 9.448 20.5 10 20.5 10.552 20.052 11 19.5 11 18.948 11 18.5 10.552 18.5 10 18.5 9.448 18.948 9 19.5 9M19.5 12C20.052 12 20.5 12.448 20.5 13 20.5 13.552 20.052 14 19.5 14 18.948 14 18.5 13.552 18.5 13 18.5 12.448 18.948 12 19.5 12Z",
+  "transmission-tower": "M8.28 5.45L6.5 4.55 7.76 2 16.23 2 17.5 4.55 15.72 5.44 15 4 9 4 8.28 5.45M18.62 8L14.09 8 13.3 5 10.7 5 9.91 8 5.38 8 4.1 10.55 5.89 11.44 6.62 10 17.38 10 18.1 11.45 19.89 10.56 18.62 8M17.77 22L15.7 22 15.46 21.1 12 15.9 8.53 21.1 8.3 22 6.23 22 9.12 11 11.19 11 10.83 12.35 12 14.1 13.16 12.35 12.81 11 14.88 11 17.77 22M11.4 15L10.5 13.65 9.32 18.13 11.4 15M14.68 18.12L13.5 13.64 12.6 15 14.68 18.12Z",
+  "washing-machine": "M14.83 11.17C16.39 12.73 16.39 15.27 14.83 16.83 13.27 18.39 10.73 18.39 9.17 16.83L14.83 11.17M6 2L18 2C19.105 2 20 2.895 20 4L20 20C20 21.105 19.105 22 18 22L6 22C4.895 22 4 21.105 4 20L4 4C4 2.895 4.895 2 6 2M7 4C6.448 4 6 4.448 6 5 6 5.552 6.448 6 7 6 7.552 6 8 5.552 8 5 8 4.448 7.552 4 7 4M10 4C9.448 4 9 4.448 9 5 9 5.552 9.448 6 10 6 10.552 6 11 5.552 11 5 11 4.448 10.552 4 10 4M12 8C8.686 8 6 10.686 6 14 6 17.314 8.686 20 12 20 15.314 20 18 17.314 18 14 18 10.686 15.314 8 12 8Z",
+  "weather-sunset-up": "M3 12L7 12C7 9.239 9.239 7 12 7 14.761 7 17 9.239 17 12L21 12C21.552 12 22 12.448 22 13 22 13.552 21.552 14 21 14L3 14C2.448 14 2 13.552 2 13 2 12.448 2.448 12 3 12M15 12C15 10.343 13.657 9 12 9 10.343 9 9 10.343 9 12L15 12M12 2L14.39 5.42C13.65 5.15 12.84 5 12 5 11.16 5 10.35 5.15 9.61 5.42L12 2M3.34 7L7.5 6.65C6.9 7.16 6.36 7.78 5.94 8.5 5.5 9.24 5.25 10 5.11 10.79L3.34 7M20.65 7L18.88 10.79C18.74 10 18.47 9.23 18.05 8.5 17.63 7.78 17.1 7.15 16.5 6.64L20.65 7M12.71 16.3L15.82 19.41C16.21 19.8 16.21 20.43 15.82 20.82 15.43 21.21 14.8 21.21 14.41 20.82L12 18.41 9.59 20.82C9.2 21.21 8.57 21.21 8.18 20.82 7.79 20.43 7.79 19.8 8.18 19.41L11.29 16.3C11.5 16.1 11.74 16 12 16 12.26 16 12.5 16.1 12.71 16.3Z"
  }
 }

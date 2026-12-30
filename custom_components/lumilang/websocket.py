@@ -75,9 +75,11 @@ from .designs import (
 from .files import FILES
 from .frontend import BUNDLES, VIRTUAL_FW, BundleError
 from .health import HEALTH
+from .icons import mdi_name
 from .library import LIBRARY
 from .lumilang import LumiLangError
 from .messages import send_translated
+from .outlines import async_outlines
 from .panel import ACTIONS_SCHEMA, DATA_DEFAULT_DARK_THEME, DATA_DEFAULT_THEME, DATA_THEMES, action_scripts
 from .repairs import PANEL_AWAY
 from .seen import SEEN
@@ -89,6 +91,7 @@ from .spec import (
     PAGE_VERBS,
     ROOM_ORDER,
     SCROLLING,
+    SIZED_ICONS,
     SPEC_SCHEMA,
     SYSTEM_PREFIX,
     Grid,
@@ -302,7 +305,7 @@ def _panel_info(hass: HomeAssistant, panel: Any) -> dict[str, Any]:
         "area_id": device.area_id if device else None,
         "status": _status(hass, panel),
         "attention": _attention(hass, panel),
-        "since": panel.online_since.isoformat() if panel.online_since else None,
+        "since": since.isoformat() if (since := panel.status_since) else None,
         "last_seen": panel.data.last_seen.isoformat() if panel.data.last_seen else None,
         "design_id": panel.design,
         "screen": panel.current_screen,
@@ -324,9 +327,13 @@ def _panel_info(hass: HomeAssistant, panel: Any) -> dict[str, Any]:
 
 def _connect_state(panel: Any) -> dict[str, int] | None:
     """Whether Connect can bind what the panel shows to this home's devices (a screen file, or a screen the studio
-    sent), and how many buttons the studio proposed that wait for the person's allowance (R77); None otherwise."""
+    sent), and how many buttons the studio proposed that wait for the person's allowance (R77); None otherwise, and for
+    a store design, which Connect refuses (its devices are mapped on the store's own sheet)."""
     screen = panel.screen or {}
     if screen.get("file"):
+        shown = panel.hass.data[FILES].screens.get(screen["file"])
+        if shown is not None and "store" in (shown.sidecar or {}):
+            return None
         return {"waiting": 0, **({"idle": len(panel.idle)} if panel.idle else {})}
     studio = screen.get("studio_mapping")
     if isinstance(studio, dict):
@@ -364,12 +371,14 @@ async def async_compile(
     colours: dict[str, Any] | None = None,
     caps: frozenset[str] = frozenset(),
     card: str = "",
+    named: bool = False,
 ) -> dict[str, Any]:
     """One page of a spec compiled for a board with no panel involved; `area_id` stands in for `area: this`.
     `caps` are what the reader of the document announces on top of the board's own (a catalogue board announces none).
 
     The screen as compile_spec makes it, plus `full` (the spec with a room's tiles filled in) and `grid`.
     `colours` (a theme message) goes into the document, as for a panel that takes no `dn/lumilang/theme`.
+    `named`: for a reader that is no glass (an assistant), so every icon stays a name and none is an outline.
     """
     display = board_display(board_ref(ref))
     if caps:
@@ -382,6 +391,8 @@ async def async_compile(
     texts = await async_texts(hass)
     full = expand(hass, spec, None, texts)
     ctx = await async_context(hass, full, texts)
+    if named:
+        ctx = replace(ctx, outlines={})
     screen = compile_spec(full, display, ctx, None, page, colours, design_page)
     return {
         **screen,
@@ -499,8 +510,9 @@ def layout(screen: dict[str, Any], exists: Callable[[str], bool]) -> dict[str, A
                 {"severity": "warning", "code": "shortened", "index": t["index"], "page": t["page"]}
                 | {"size": asked, "fitted": fitted, "message": message}
             )
-        if int(t["size"][0]) > grid.columns:
-            n = grid.columns
+        spec_page = pages_of(full)[where[t["index"]][0]]
+        if int(t["size"][0]) > grid.columns and (spec_page.get("layout") or full.get("layout")) != "focus":
+            n = grid.columns  # a page the design itself gives one tile at a time (a start design's) narrows nothing
             message = f"shown {n} column{'s' if n > 1 else ''} wide on this board"
             findings.append(
                 {"severity": "warning", "code": "narrowed", "index": t["index"], "page": t["page"], "columns": n}
@@ -535,6 +547,7 @@ def layout(screen: dict[str, Any], exists: Callable[[str], bool]) -> dict[str, A
         "columns": grid.columns,
         "pages": screen["pages"],
         "dotted": screen["dots"] is not None,
+        "titled": screen["titled"],
         "rows_fit": grid.rows,
         "tall": tall,
         "drawn": drawn,
@@ -1077,6 +1090,53 @@ async def ws_compile(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     connection.send_result(msg["id"], {"ok": ok, "checked_by": checked_by, "board": ref, **result})
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/designs/pictures",
+        vol.Exclusive("design_id", "what"): str,
+        vol.Exclusive("design", "what"): EDITED,
+        vol.Optional("board"): BOARD,
+        vol.Optional("page", default=0): vol.All(int, vol.Range(min=0)),
+        vol.Optional("area_id"): str,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_pictures(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Events `{values}`: the links of the camera pictures a page of the design draws, now and at each rotation, for
+    the editor's canvas, which draws a document and its values and holds no link of its own (HA-170); and `{reasons}`:
+    per key, why the camera gives no picture, null once it does. They end with the subscription; only the admin who
+    asked has them."""
+    try:
+        design, spec = _spec_from(hass, msg)
+        ref = _board_of(design, msg.get("board"))
+    except (DesignError, vol.Invalid) as err:
+        _design_error(connection, msg["id"], err)
+        return
+    try:
+        screen = await async_compile(hass, spec, ref, msg["page"], msg.get("area_id") or (design or {}).get("area_id"))
+    except (SpecError, LumiLangError, vol.Invalid) as err:
+        send_translated(connection, msg["id"], ERR_INVALID_DESIGN, err)
+        return
+    cameras = {k: b for k, b in screen["bindings"].items() if isinstance(b, dict) and "camera" in b}
+    display = board_display(board_ref(ref))
+
+    @callback
+    def send(values: dict[str, Any]) -> None:
+        connection.send_message(websocket_api.event_message(msg["id"], {"values": values}))
+
+    @callback
+    def why(key: str, reason: str | None) -> None:
+        connection.send_message(websocket_api.event_message(msg["id"], {"values": {}, "reasons": {key: reason}}))
+
+    size = (display.w, display.h)
+    bindings = BindingSet(hass, parse_bindings(hass, cameras), send, size, why, screen["document"])
+    connection.subscriptions[msg["id"]] = bindings.async_stop
+    connection.send_result(msg["id"])
+    if cameras:
+        send(bindings.async_start())
+
+
 # --- wiring ---------------------------------------------------------------------------------
 
 
@@ -1430,9 +1490,11 @@ async def ws_compiler(hass: HomeAssistant, connection: websocket_api.ActiveConne
     """What the editor's own compiler (frontend/src/compile) reads besides hass.states, asked once per editor: the
     glass texts and state names in HA's language, the temperature unit, each script's service and fields (HA-25), the
     pinned `ha` library and HA's themes.
-    The editor draws an edit with it at once; this integration's compile stays the authority."""  # @req HA-1
+    The editor draws an edit with it at once; this integration's compile stays the authority. `outlines`: the icons
+    the entities wear now and the tiles' own; a design with another is left to the integration (HA-280)."""  # @req HA-1
     domains = {s.domain for s in hass.states.async_all()} | {"climate"}
     translations = await async_get_translations(hass, hass.config.language, "entity_component", domains)
+    icons = {mdi_name(s.attributes.get("icon")) for s in hass.states.async_all()} | SIZED_ICONS
     lib = hass.data.get(LIBRARY)
     data = hass.data
     connection.send_result(
@@ -1441,6 +1503,7 @@ async def ws_compiler(hass: HomeAssistant, connection: websocket_api.ActiveConne
             "texts": await async_texts(hass),
             "translations": {k: v for k, v in translations.items() if ".entity_component." in k and ".state." in k},
             "temp_unit": str(hass.config.units.temperature_unit),
+            "outlines": await async_outlines(hass, icons),
             "scripts": scripts(hass),  # a script tile's control follows its field's selector (HA-25)
             "library": lib
             and {"version": lib.version, "sha256": lib.sha256, "components": lib.components, "classes": lib.classes},
@@ -1452,6 +1515,19 @@ async def ws_compiler(hass: HomeAssistant, connection: websocket_api.ActiveConne
             },
         },
     )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/designs/outlines",
+        vol.Required("names"): vol.All([vol.All(str, vol.Length(max=80))], vol.Length(max=64)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_outlines(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The outlines of icons a person picks while editing, for the editor's own compiler."""  # @req HA-280
+    connection.send_result(msg["id"], await async_outlines(hass, msg["names"]))
 
 
 def _theme(hass: HomeAssistant, spec: dict[str, Any], glass: str | None = None) -> dict[str, Any] | None:
@@ -1543,7 +1619,8 @@ class TrySession:
         self.local, self.starts = bool(screen.get("local")), screen["starts"]
         self._actions = action_scripts(self._acts_on, ACTIONS_SCHEMA(screen["actions"]), "try")
         parsed = parse_bindings(self.hass, screen["bindings"])
-        self._bindings = BindingSet(self.hass, parsed, self._bound_changed, (display.w, display.h))
+        size = (display.w, display.h)
+        self._bindings = BindingSet(self.hass, parsed, self._bound_changed, size, document=document)
         self.state = {**screen["state"], **self._bindings.async_start()}
         self._put(theme, document)
 
@@ -1811,6 +1888,7 @@ COMMANDS = (
     ws_copy_layout,
     ws_subscribe,
     ws_compile,
+    ws_pictures,
     ws_boards,
     ws_palette,
     ws_wire,
@@ -1823,6 +1901,7 @@ COMMANDS = (
     ws_assign_screen,
     ws_preview_bundle,
     ws_compiler,
+    ws_outlines,
     ws_try,
     ws_try_emit,
 )

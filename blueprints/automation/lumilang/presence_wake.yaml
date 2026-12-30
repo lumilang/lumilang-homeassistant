@@ -1,0 +1,62 @@
+blueprint:
+  name: Presence wakes a panel
+  description: >-
+    Light a LumiLang panel's screen while a presence or motion sensor sees someone, and switch it off when the room has
+    been empty for a while. A touch still lights a dark panel. Needs a panel that has the Screen on switch: pick the
+    switch named Screen on. While someone is there it is turned on again every 15 s, so a panel whose Dim after or Off
+    after is 15 s or less still dims between.
+  domain: automation
+  source_url: https://github.com/lumilang/lumilang-homeassistant/blob/main/blueprints/automation/lumilang/presence_wake.yaml
+  input:
+    presence:
+      name: Presence sensor
+      selector:
+        entity:
+          domain: binary_sensor
+          device_class: [motion, occupancy, presence]
+    screen:
+      name: Panel screen
+      description: The panel's switch named "Screen on".
+      selector:
+        entity:
+          integration: lumilang
+          domain: switch
+    empty:
+      name: Switch off after nobody for
+      default: {minutes: 2}
+      selector:
+        duration:
+mode: restart
+triggers:
+  - trigger: state
+    entity_id: !input presence
+    to: "on"
+    id: someone
+  # again every 15 s while someone is there: below the shortest timer Home Assistant sets (30 s)
+  - trigger: time_pattern
+    seconds: "/15"
+    id: someone
+  - trigger: state
+    entity_id: !input presence
+    to: "off"
+    for: !input empty
+    id: empty
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: someone
+          - condition: state
+            entity_id: !input presence
+            state: "on"
+        sequence:
+          - action: switch.turn_on
+            target:
+              entity_id: !input screen
+      - conditions:
+          - condition: trigger
+            id: empty
+        sequence:
+          - action: switch.turn_off
+            target:
+              entity_id: !input screen

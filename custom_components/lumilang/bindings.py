@@ -10,9 +10,10 @@ A binding is one of
     {"entity_id": ..., "scale": [0, 255, 0, 100], "step": 1, "unit": "°F"}
                                           a number in the screen's unit (HA's converters), on its range (clamped),
                                           to its step (R77)
-    {"camera": "camera.door", "width": 240, "height": 135, "fit": "contain|cover", "pace": 15}
+    {"camera": "camera.door", "width": 240, "height": 135, "fit": "contain|cover|fill|none", "pace": 15}
                                           a link to the camera's frame, or a media player's artwork
-                                          (camera_feed.py); the glass by default; `pace` (s) only slows it.
+                                          (camera_feed.py); the glass by default; `pace` (s) only slows it. A camera's
+                                          key goes empty while there is no current picture, `<key>_since` saying why.
                                           Their `entity_picture` is the same
     {"forecast": "weather.home", "part": "highs", "days": 7, "names": [...], "map": {...}}
                                           one array of the daily forecast (forecast.py)
@@ -95,7 +96,7 @@ from . import (
     robot,
     todo,
 )
-from .camera_feed import FITS, async_bind
+from .camera_feed import FITS, async_bind, picture_styles
 from .sources import Source
 from .values import numeric_keys_in
 
@@ -119,7 +120,8 @@ SOURCES: dict[str, Source] = {
 }  # the bindings a read computes (sources.py)
 FORECAST_SETTLE = timedelta(minutes=5)  # the entity's own updates ask again, at most this often
 HISTORY_EVERY = timedelta(minutes=5)  # the hour running now moves; a sensor's own updates ask again at most this often
-ADDRESS = re.compile(r"\s*https?:", re.IGNORECASE)  # what a panel would fetch as a picture
+ICON = re.compile(r"mdi:[a-z0-9]+(?:-[a-z0-9]+)*")
+ADDRESS = re.compile(r"\s*(https?:|//)", re.IGNORECASE)  # an address, whether or not a panel would fetch it
 TRUTHY = frozenset(
     {"on", "true", "open", "opening", "home", "playing", "unlocked", "active", "heat", "cool", "heat_cool", "auto"}
 )
@@ -399,12 +401,18 @@ def convert(b: Binding, raw: Any, unit: str | None = None) -> Any:
     return b.shape.forward(value, unit)
 
 
+def _names_icons(mapping: dict[str, Any]) -> bool:
+    return bool(mapping) and all(isinstance(v, str) and v.startswith("mdi:") for v in mapping.values())
+
+
 def _converted(b: Binding, raw: Any) -> Any:
     if b.mapping is not None and raw is not None and str(raw) in b.mapping:  # a map may name unavailable and unknown
         return b.mapping[str(raw)]
     if b.mapping is not None and (isinstance(raw, (list, dict)) or ADDRESS.match(str(raw))):
         # A map gives words: never an address an entity reports, nor a list that may hold one (HA-82).
         return b.default
+    if b.mapping is not None and _names_icons(b.mapping) and not ICON.fullmatch(str(raw)):
+        return b.default  # a picture reads it: it gets an icon's name and nothing else an entity reports
     if raw is None or (raw in (STATE_UNAVAILABLE, STATE_UNKNOWN) and b.as_type != "state"):
         return b.default
     if b.as_type == "bool":
@@ -572,8 +580,13 @@ class BindingSet:
         bindings: list[Binding],
         on_change: Callable[[dict[str, Any]], None],
         glass: tuple[int, int] = (0, 0),
+        on_reason: Callable[[str, str | None], None]
+        | None = None,  # why a camera's key has no picture (camera_feed.py)
+        document: dict[str, Any] | None = None,  # its image elements say how each camera's picture sits
     ) -> None:
+        self.pictures = picture_styles(document)
         self.hass = hass
+        self.on_reason = on_reason
         self.glass = glass
         self.bindings = bindings
         self.on_change = on_change
@@ -640,9 +653,20 @@ class BindingSet:
             self.values.update(diff)
             self.on_change(diff)
 
+        # The element that draws it says how it sits; the binding's own `fit` is for one that says nothing.
+        fit, position = self.pictures.get(b.key, (None, None))
         faults = b.camera.startswith("camera.")  # a camera that sends nothing is told to its tile (HA-170)
         self.values[b.key], stop = async_bind(
-            self.hass, b.key, b.camera, box, b.fit, b.pace or 0.0, rotated, fault=faults
+            self.hass,
+            b.key,
+            b.camera,
+            box,
+            fit if fit in FITS else b.fit,
+            b.pace or 0.0,
+            rotated,
+            fault=faults,
+            on_reason=self.on_reason if faults else None,
+            position=position,
         )
         self._unsubs.append(stop)
 

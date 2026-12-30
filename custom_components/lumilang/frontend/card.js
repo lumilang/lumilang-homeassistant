@@ -56,10 +56,12 @@ function solid(colour, under) {
 const heightOf = (n) => 64 * n - 8;   // Home Assistant's grid: rows of 56 px, 8 px apart
 
 export class CardView {
-    /* `host`: the card's element; `root`: where this draws; `say(key, vars)`: its texts in the person's language. */
-    constructor(host, root, say) {
+    /* `host`: the card's element; `root`: where this draws; `say(key, vars)`: its texts in the person's language; `links`: picture_links.js. */
+    constructor(host, root, say, links) {
         this.host = host;
         this.say = say;
+        this.links = links;
+        this.gate = links.pictureGate(() => { this.showNote(); this.wake(); });   // the pictures the browser asks for (HA-170)
         this.session = crypto.randomUUID?.() ?? `card-${Date.now()}-${Math.random()}`;
         root.innerHTML = `<style>
             :host { display: block; height: 100%; }
@@ -75,6 +77,8 @@ export class CardView {
             .note { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 12px; font-size: 12px; line-height: 1.35; color: var(--primary-text-color);
                 background: var(--card-background-color); border-top: 1px solid var(--divider-color); }
             .note:empty { display: none; }
+            .held { display: block; overflow-wrap: anywhere; }
+            .held .btn { min-height: 36px; padding: 0 12px; border: 0; background: none; font: inherit; font-weight: 500; color: var(--primary-color); cursor: pointer; }
             ul { list-style: none; margin: 0; padding: 0; width: 100%; overflow: auto; }
             li button { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; align-items: center; border: 0; background: none; font: inherit;
                 color: var(--primary-text-color); cursor: pointer; text-align: left; }
@@ -266,7 +270,7 @@ export class CardView {
             },
             close() {},
         };
-        const panel = await startPanel({ module, transport, id: "card", fw, display: { w, h, dpi: 119, shape: "rect" } });
+        const panel = await startPanel({ module, transport, id: "card", fw, display: { w, h, dpi: 119, shape: "rect" }, fetcher: this.gate.fetch });
         told = panel;
         return panel;
     }
@@ -280,7 +284,7 @@ export class CardView {
     event(ev) {
         if (ev.leaf) {
             if (ev.leaf === "dn/lumilang/theme") return;   // its colours are in the document
-            if (ev.leaf === "dn/lumilang/doc") this.ended = false;
+            if (ev.leaf === "dn/lumilang/doc") { this.ended = false; this.gate.of(ev.payload); }
             this.panel?.receive(ev.leaf.slice(3), ev.payload);
             this.wake();
         } else if (ev.deleted) {
@@ -309,6 +313,8 @@ export class CardView {
 
     showNote() {
         this.note.textContent = this.away ? this.say("card_reconnecting") : this.gone?.length && !this.none ? this.say("card_gone", { name: this.gone.join(", ") }) : "";
+        const held = this.gate.held();
+        if (held.length && !this.away) this.note.append(this.links.heldNote(held, this.say, this.gate));
     }
 
     /* A screen reader and the keyboard get the devices' names and states, and Home Assistant's own dialog for them. */
@@ -332,9 +338,9 @@ export class CardView {
         else { this.panel?.receive("lumilang/patch", state); this.wake(); }
     }
 
-    /* Home Assistant's own dialog. A yes counts for this question only; card.py keeps the time. */
-    async ask({ id, does, what, name, also, n, seconds }) {
-        const title = this.say(`ask_${does}`, { name, n }), text = [what, also.length && this.say("ask_also", { names: also.join(", ") })].filter(Boolean).join(" · ") || undefined;
+    /* Home Assistant's own dialog. A yes counts for this question only; card.py keeps the time. While the card is edited it also says that it is real (HA-174). */
+    async ask({ id, does, what, name, also, n, seconds, opens }) {
+        const title = this.say(`ask_${does}`, { name, n }), text = askText(this.say, this.host.preview, { what, name, also, opens }) || undefined;
         const helpers = await window.loadCardHelpers?.();
         let yes = false;
         const until = performance.now() + seconds * 1000;
@@ -510,6 +516,13 @@ export class CardView {
 }
 
 /* What a finger acts on, of the engine's tree: a mouse's pointer is a hand over it. */
+/* Under the question's title: while the card is edited, that this is no preview
+ * (HA-174); then the action where the title does not say it, and what else the press reaches. */
+export function askText(say, editing, { what, name, also, opens }) {
+    const real = editing && say(`real_${opens || "other"}`, { name });
+    return [real, what, also.length && say("ask_also", { names: also.join(", ") })].filter(Boolean).join(" · ");
+}
+
 export const pressable = (tree) => tree.filter((n) => !n.hidden && n.w > 0 && n.h > 0 && (n.emit || n.emit_change || n.clickable));
 
 /* How many of the grid's rows a drawn screen needs: what it draws and 16 px above and below. The page's own nodes lie
@@ -522,15 +535,16 @@ export function rowsOf(tree) {
 }
 
 /* What a drawn screen (HA-117) does wrong at the size it stands at, said for the AI that drew it: `tree` is the engine's.
- * A drawn text stands apart from its sentence ([0], [1]), since it may show what the AI is not told (draft.py `told`). */
-export function faultsOf(all, w, h) {
+ * A drawn text stands apart from its sentence ([0], [1]), since it may show what the AI is not told (draft.py `told`).
+ * `least`: the smallest side of a pressed thing in px; the page of a panel gives its own, 6.5 mm there (@req HA-270). */
+export function faultsOf(all, w, h, least = 42) {
     // A whole device's own controls ("t1.power" and what is in it) are ours, not the AI's to mend.
     let inside = Infinity;
     const tree = all.filter((n) => {
         if (n.depth <= inside) inside = /^t\d+\./.test(n.name || n.emit || "") ? n.depth : Infinity;
         return inside === Infinity;
     });
-    const out = new Map(), at = `at ${w} by ${h} px`, seen = tree.filter((n) => !n.hidden && n.w > 0 && n.h > 0);
+    const out = new Map(), at = `at ${w} by ${h} px`, edge = least === 42 ? "card" : "glass", seen = tree.filter((n) => !n.hidden && n.w > 0 && n.h > 0);
     const add = (say, ...texts) => out.set(JSON.stringify([say, texts]), { say, texts: texts.map((t) => String(t).slice(0, 400)) });
     const over = (a, b) => [Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)];
     // A key and a row carry their label's text too: only what holds nothing further is a text on the glass.
@@ -539,7 +553,7 @@ export function faultsOf(all, w, h) {
     const texts = seen.filter((n) => n.text && leaf(n) && !n.emit_change), keys = seen.filter((n) => n.emit || n.emit_change || n.clickable);
     for (const n of texts) {
         if (n.text.startsWith("{") || /\{[^{}]*(==|!=|\?|\|\||&&|\()/.test(n.text)) add("the text [0] shows its own expression: the panel cannot read it. Choices are \"a ? 'x' : 'y'\" with single quotes, at most 5 in a row and at most 8 comparisons", n.text);
-        if (n.x < -1 || n.y < -1 || n.x + n.w > w + 1 || n.y + n.h > h + 1) add(`the text [0] runs off the card ${at}`, n.text);
+        if (n.x < -1 || n.y < -1 || n.x + n.w > w + 1 || n.y + n.h > h + 1) add(`the text [0] runs off the ${edge} ${at}`, n.text);
     }
     // Cut off by a row that is too low or too narrow for it.
     const around = [];
@@ -550,8 +564,8 @@ export function faultsOf(all, w, h) {
         around[n.depth] = n;
     }
     for (const n of keys) {
-        if (n.x < -1 || n.y < -1 || n.x + n.w > w + 1 || n.y + n.h > h + 1) add(`the control [0] runs off the card ${at}`, name(n));
-        if (n.w < 40 || n.h < 40) add(`the control [0] is ${n.w} by ${n.h} px ${at}; at least 42 by 42`, name(n));
+        if (n.x < -1 || n.y < -1 || n.x + n.w > w + 1 || n.y + n.h > h + 1) add(`the control [0] runs off the ${edge} ${at}`, name(n));
+        if (n.w < least - 2 || n.h < least - 2) add(`the control [0] is ${n.w} by ${n.h} px ${at}; at least ${least} by ${least}`, name(n));
     }
     keys.forEach((a, i) => keys.slice(i + 1).forEach((b) => { const [x, y] = over(a, b); if (x > 2 && y > 2) add(`the controls [0] and [1] overlap ${at}`, name(a), name(b)); }));
     texts.forEach((a, i) => texts.slice(i + 1).forEach((b) => { const [x, y] = over(a, b); if (x > 4 && y > 5) add(`the texts [0] and [1] lie on each other ${at}`, a.text, b.text); }));

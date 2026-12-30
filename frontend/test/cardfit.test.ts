@@ -1,5 +1,5 @@
 // What a drawn card is told it does wrong (HA-117): the check of ../custom_components/lumilang/frontend/card.js.
-import { faultsOf } from "../../custom_components/lumilang/frontend/card.js";
+import { askText, faultsOf } from "../../custom_components/lumilang/frontend/card.js";
 
 const label = (text: string) => ({ text, x: 16, y: 16, w: 200, h: 20, depth: 1, hidden: false });
 const said = (text: string) => (faultsOf([label(text)], 460, 184) as { say: string; texts: string[] }[]).map((f) => f.say).join();
@@ -24,4 +24,23 @@ test("a whole device's own controls are no fault of the AI's, what it drew besid
   const said = (faultsOf([...device, node("all_off", 3, 30)], 460, 184) as { say: string }[]).map((f) => f.say);
   expect(said).toHaveLength(1);
   expect(said[0]).toContain("at least 42 by 42");
+});
+
+// @req HA-270
+test("a panel's page is measured on its glass with its own smallest key", () => {
+  const key = (w: number, h: number) => ({ name: "go", emit: "go", x: 10, y: 10, w, h, depth: 3, hidden: false });
+  const said = (n: object, least?: number) => (faultsOf([label("Sofa"), n], 800, 480, least) as { say: string }[]).map((f) => f.say).join();
+  expect(said({ ...key(35, 35), y: 100 }, 35)).toBe("");           // 6.5 mm at 133 dpi
+  expect(said({ ...key(35, 35), y: 100 })).toContain("at least 42 by 42");
+  expect(said({ ...key(35, 20), y: 100 }, 35)).toContain("at least 35 by 35");
+  expect(said({ ...key(35, 35), y: 470 }, 35)).toContain("runs off the glass");
+});
+
+test("the question of a card being edited says that it is real; in use it stays short", () => {
+  const say = (key: string, vars: Record<string, string>) => `${key}(${Object.values(vars ?? {})})`;
+  const q = { what: null, name: "Garage", also: [], opens: "open" };
+  expect(askText(say, true, q)).toBe("real_open(Garage)");
+  expect(askText(say, true, { ...q, also: ["Gate"] })).toBe("real_open(Garage) · ask_also(Gate)");
+  expect(askText(say, true, { ...q, opens: null, what: "Toggle" })).toBe("real_other(Garage) · Toggle");
+  expect(askText(say, undefined, q)).toBe("");
 });

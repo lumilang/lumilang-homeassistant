@@ -189,7 +189,9 @@
        "children": [
         {
          "class": "name",
-         "max-lines": 1,
+         "max-lines": {
+          "param": "lines"
+         },
          "text": {
           "param": "name"
          },
