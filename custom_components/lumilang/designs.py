@@ -25,7 +25,7 @@ from homeassistant.util.yaml import dump
 import voluptuous as vol
 import yaml
 
-from . import display as displays, legacy, messages
+from . import display as displays, legacy, messages, picture_sources
 from .const import DOMAIN
 from .files import FILES
 from .library import LIBRARY
@@ -122,6 +122,13 @@ DESIGN_SCHEMA = vol.Schema(
 
 class DesignError(KeyedError):
     """A design that cannot be saved as asked: its name is taken, or there is no such design."""
+
+
+class PicturesAsked(Exception):
+    """An imported design names addresses nobody has said yes or no to yet."""
+
+    def __init__(self, addresses: list[str]) -> None:
+        super().__init__("\n".join(addresses))
 
 
 class DesignNotFound(DesignError):
@@ -319,8 +326,11 @@ class DesignStore:
         source = self._require(design_id)
         return await self.async_create({**{k: source[k] for k in FIELDS}, "name": name or f"{source['name']} copy"})
 
-    async def async_import_yaml(self, name: str, text: str, board: Any = None) -> dict[str, Any]:
-        """A design from a screen file's YAML (schema/screen.schema.json)."""
+    async def async_import_yaml(
+        self, name: str, text: str, board: Any = None, pictures: bool | None = None
+    ) -> dict[str, Any]:
+        """A design from a screen file's YAML (schema/screen.schema.json). Addresses written into its drawn tiles are
+        asked about (HA-287): PicturesAsked until `pictures` says to keep or to leave them."""
         if len(text.encode()) > MAX_YAML:
             raise vol.Invalid(f"a screen file is at most {MAX_YAML // 1024} KB")
         # Plain YAML: HA's loader would honour !include, !secret and !env_var, and put files into a design.
@@ -328,6 +338,10 @@ class DesignStore:
             spec = await self.hass.async_add_executor_job(_plain_yaml, text)
         except yaml.YAMLError as err:
             raise vol.Invalid(f"not YAML: {err}") from err
+        found, without = picture_sources.written_in(spec, bool(pictures))
+        if found and pictures is None:
+            raise PicturesAsked(found)
+        spec = without
         return await self.async_create({"name": name, "spec": spec, "board": board})
 
     # --- history (display-fleet-ha #247) ---------------------------------------------------------------------

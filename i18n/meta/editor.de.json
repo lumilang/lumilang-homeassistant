@@ -8335,5 +8335,20 @@
     "by": "claude-opus-5-6",
     "review": "machine",
     "sha": "fe44244a055b"
+  },
+  "pictures.ask": {
+    "sha": "a2295f92db71",
+    "review": "machine",
+    "by": "claude"
+  },
+  "pictures.leave": {
+    "sha": "897edcbceba8",
+    "review": "machine",
+    "by": "claude"
+  },
+  "pictures.load": {
+    "sha": "351b7ce8d24b",
+    "review": "machine",
+    "by": "claude"
   }
 }

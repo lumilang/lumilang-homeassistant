@@ -22,16 +22,17 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import dump
 import voluptuous as vol
 
-from . import connect_hints, controls, messages, screen_edit, screen_samples
+from . import connect_hints, controls, messages, picture_sources, screen_edit, screen_samples
 from .bindings import ON_OFF, TWO_STATE, async_values, numeric_keys, parse_bindings, shape_of, unit_converted, unit_of
 from .const import DOMAIN
 from .files import FILE_BROKEN, FILES, SIDECAR, SIDECAR_SCHEMA
 from .lumilang import LumiLangError, emit_verbs, parse_document, state_keys
 from .spec import SpecError
 from .store_browse import panel_area
-from .store_install import NAME, slug
+from .store_install import NAME, InstallError, async_allowed, slug
 from .store_ports import Places, PortsError, candidates, is_safety_port, legacy_ports, parse_bindings_file
 from .websocket import _loaded, async_panels_changed
+from .write_out import async_readable
 
 _LOGGER = logging.getLogger(__name__)
 NEEDS = "_needs"
@@ -554,6 +555,7 @@ async def async_connect(
     mapping: dict[str, Any],
     allow: list[str],
     state: dict[str, Any] | None,
+    pictures: bool | None = None,
 ) -> dict[str, Any]:
     """Write the screen file pair with the person's mapping and the buttons they allowed, then show it."""
     panel = _panel(hass, panel_id)
@@ -580,6 +582,14 @@ async def async_connect(
         sidecar["bindings"] = bindings
     inputs = sorted(p["key"] for p in ports if p["direction"] == "in")
     sidecar["connect"] = {"at": dt_util.utcnow().isoformat(), "inputs": inputs, "controls": allowed}
+    readable = await async_readable(hass, document)
+    try:
+        approved = await async_allowed(hass, readable, sidecar, side.get("pictures") or [], pictures)
+    except InstallError as err:
+        raise ConnectError(picture_sources.ASK, "\n".join(f["address"] for f in err.findings)) from err
+    sidecar.pop("pictures", None)
+    if approved:
+        sidecar["pictures"] = approved
     try:
         SIDECAR_SCHEMA(sidecar)
         parse_bindings(hass, bindings)
@@ -621,6 +631,9 @@ _SOURCE = {
 
 
 def _send(connection: websocket_api.ActiveConnection, msg_id: int, err: ConnectError) -> None:
+    if err.code == picture_sources.ASK:  # not a fault: the addresses, for the person to say yes or no to
+        connection.send_error(msg_id, err.code, err.detail)
+        return
     messages.send_error(connection, msg_id, err.code, err.key, **err.numbers)
 
 
@@ -660,6 +673,7 @@ async def ws_connect_check(
         vol.Optional("name", default="screen"): vol.All(str, vol.Length(max=80)),
         vol.Required("mapping"): _MAPPING,
         vol.Required("allow"): [str],
+        vol.Optional("pictures"): bool,
     }
 )
 @websocket_api.require_admin
@@ -670,7 +684,16 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
         text, side, _ = await async_source(hass, msg.get("document"), msg.get("file"), msg.get("panel_id"))
         file = msg.get("file") or (None if msg.get("document") is not None else _shown_file(hass, msg["panel_id"]))
         result = await async_connect(
-            hass, text, side, file, msg["name"], msg["panel_id"], msg["mapping"], msg["allow"], msg.get("state")
+            hass,
+            text,
+            side,
+            file,
+            msg["name"],
+            msg["panel_id"],
+            msg["mapping"],
+            msg["allow"],
+            msg.get("state"),
+            msg.get("pictures"),
         )
         connection.send_result(msg["id"], result)
     except ConnectError as err:

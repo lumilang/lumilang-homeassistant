@@ -50,6 +50,7 @@ from . import (
     legacy,
     lumilangopt,
     messages,
+    picture_sources,
     pictures,
     repairs,
     setpoints,
@@ -238,7 +239,7 @@ class PanelData:
 
 
 # Who made a screen and what was agreed for it: kept with it wherever it is shown again.
-_KEPT_MARKS = ("unconfirmed", "assistant", "stopped", "controls", "runs")
+_KEPT_MARKS = ("unconfirmed", "assistant", "stopped", "controls", "runs", "pictures")
 
 
 class DisplayPanel(DataUpdateCoordinator[PanelData]):
@@ -1668,6 +1669,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         """Show `document`, a stored screen's own or the written-out one, with what is known of who made it."""
         file, bindings, actions = screen.get("file"), screen.get("bindings") or {}, screen.get("actions") or {}
         marks = {k: screen[k] for k in (*_KEPT_MARKS, "store") if k in screen}
+        if "studio_version" in screen:  # a studio screen stored before its addresses were asked
+            marks.setdefault("pictures", [])
         state = screen.get("state") or {}
         if file and "assistant" not in marks:  # stored before its origin was: an assistant's as likely as the person's
             own = {k: b for k, b in bindings.items() if not templated(b)}
@@ -1761,6 +1764,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             previous=previous,
             extra={
                 "assistant": "claim" in side,
+                **({"pictures": side.get("pictures", [])} if "store" in side or "connect" in side else {}),
                 "store": "store" in side,
                 "controls": (side.get("claim") or {}).get("controls"),
                 "runs": (side.get("claim") or {}).get("runs"),
@@ -2152,6 +2156,12 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             return None  # another screen was asked for, or this one taken off, while it was written out
         if why:
             raise assistant_document.Refused(why)
+        allowed = (extra or {}).get("pictures", [] if (extra or {}).get("store") else None)
+        if allowed is not None:  # somebody else's design: the panel loads what the person said yes to (HA-287)
+            side = {"bindings": bindings, "state": state}
+            doc = await self.hass.async_add_executor_job(picture_sources.held, doc, side, allowed)
+            if not stands():
+                return None
         if WHILE_CAP in self.display.caps:
             doc = states_as_while(doc)
         parsed = parse_bindings(self.hass, bindings or {})

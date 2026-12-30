@@ -1288,3 +1288,11 @@ requirements:
     projects: [ha, plugins]
     depends_on: [PLG-95]
     text: requirements/PLG-99.md
+
+  - id: HA-287
+    title: "The person chooses which web addresses a design from elsewhere may use for pictures"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-170]
+    text: requirements/HA-287.md
