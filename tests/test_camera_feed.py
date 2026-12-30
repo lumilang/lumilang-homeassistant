@@ -605,7 +605,8 @@ async def test_a_source_that_keeps_giving_the_same_picture_is_gone(hass, clock, 
         source.return_value = png((0, 0, 255))
         clock.now += camera_feed.FAILED_MAX_SECONDS
         assert await feed.probe("camera.door", (64, 36), "cover", pace)
-        assert (await feed.answer(token, {}, set())).status == HTTPStatus.OK  # the tile's own slot, not a throwaway
+        slot = feed.slots[("camera.door", (64, 36), "cover", camera_feed.CENTER)]
+        assert slot.error is None  # the tile's own slot was fetched, not a throwaway
         stop()
 
 
