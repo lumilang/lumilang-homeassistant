@@ -63,7 +63,7 @@ class Looker:
 
 
 async def with_media_sources(hass):
-    """The set-up returns while the integrations' own media sources still load; Home Assistant's start waits for them."""
+    """The set-up returns while the integrations' media sources still load; Home Assistant's start waits for them."""
     assert await async_setup_component(hass, "media_source", {})
     await hass.async_block_till_done()
 
