@@ -4,22 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 
 ## 0.4.8 — 2026-12-30
 
-### Action required
-- Updating is recommended for safety. In 0.4.7, a screen the AI drew for you (*Ask AI*, *Change with AI*) could carry a
-  button that opens a door, a gate, a garage door, a window or a valve, although the AI is never meant to add one by
-  itself. A tap on it does not open anything at once: the panel or the dashboard card asks first, names the device, and
-  only your Yes opens it. From 0.4.8 on, the AI's answer is refused if it adds such a button; one that was on a screen
-  you kept stays.
-- What to check: the update leaves your screens as they are. Look through the pages and dashboard cards the AI drew for
-  you with 0.4.7 or an earlier version. If you are not sure what a button does, tap it: if it opens something, the
-  question names the device, and No leaves it closed. Remove a button you do not want with *Change with AI*, or delete
-  the page or card. On screens from before 0.4.7, look for a button that unlocks a lock, too.
-- Not affected: designs made only of tiles you placed yourself, and homes where no such device is shared with Home
-  Assistant's assistants (Settings → Voice assistants → Expose).
-
 ### Changed
+- The AI can place buttons that open, unlock or disarm (a door, gate, garage, window, valve, lock or alarm) when you ask for them, in *Ask AI*, *Change with AI* and on a dashboard card. Each press asks first and names the device and the action, and the draft says which devices it can open. While you try a version your assistant made, or edit a card, the question also says that the real door moves and whether you can close it again from there (HA-174).
 - *Change with AI* on a page draws for your panel's own size (inside its edge, dots and header), keeps its keys at 6.5 mm, keeps the look to your wish, asks the assistant once to make a page fit when it would scroll and keeps the first drawing if that goes wrong, and locks a key that moves a printer or similar while it works (HA-257).
-- The AI that draws a screen for you, in the editor, on a dashboard card or through Assist, is now told the same things as the AI on the website and the one a person connects over MCP: one touch size (6.5 mm), a free look with no house style, and a line that an answer never adds unlocking, disarming or opening a garage, a door or a cover on its own. A key is now 6.5 mm high on your panel's glass, not 7 mm (HA-270).
+- The AI that draws a screen for you, in the editor, on a dashboard card or through Assist, is now told the same things as the AI on the website and the one a person connects over MCP: one touch size (6.5 mm) and a free look with no house style. It is also told to add something that unlocks, disarms or opens only when you ask for it. A key is now 6.5 mm high on your panel's glass, not 7 mm (HA-270).
 - A page the AI draws fills the whole glass with its own ground, shows times as "13:30" and states as words in your language, and is measured before you see it: a text that would be cut off is mended first. A slider or a ring has the colour the AI chose for it, and an icon follows its device: the weather, a lock, or the icon you gave it. Small slips in an answer no longer spoil it (HA-270).
 - The hero calendar and the e-paper weather design are smaller and lighter on the panel, and look the same: the hero design sent to a panel is about 37 % smaller and the panel needs about 23 % less memory to build it. A panel showing the old designs switches by itself at the next update of its screen. Settings (icons per calendar, options) keep working.
 - A tile names an entity by what it is, not by its device five times over (HA-211). Under the title header, where a
@@ -67,8 +55,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - *Try it* shows its note whole and does not move the glass; it leaves an empty page out of the preview and no longer removes it from your design (HA-60, HA-240).
 - Picking a tile or adding a page no longer moves the glass and the page keys, and a tile held by a finger that drifts a little is picked up (HA-240).
 - In the editor, a tap on the glass picks only a tile of the page shown: while the next page is being drawn, the last page's tiles are not offered.
-- A screen the AI draws no longer gets a button that opens a door, a gate, a garage door, a window or a valve unless a screen you kept already had it; see *Action required* (HA-174).
-- A design no longer reaches for icons on its own: where you only look at it, no address is asked, and the browser panel leaves out icons that come from an address in your home and says so once. Real panels show them as before (HA-170).
+- A design no longer reaches for icons on its own: where you only look at it, no address is asked, and the browser panel leaves out icons that come from an address in your home and says so once. On a real panel nothing changes (HA-170).
+- When a camera cannot be reached and Home Assistant says so, its old picture no longer comes back at each new try (HA-170).
+- A camera that does not answer writes one line into Home Assistant's log when it goes and one when it is back, not an error at every try (HA-170).
 
 ## 0.4.7 — 2026-12-29
 
