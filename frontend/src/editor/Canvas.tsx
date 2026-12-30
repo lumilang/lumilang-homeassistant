@@ -190,8 +190,11 @@ export function Canvas(p: CanvasProps) {
     const cells = new Map([...px.cells].filter(([, b]) => within(b, view ?? px.cellGrid ?? b)).map(([k, b]) => [k, mm(b)] as [string, Box]));
     setShown({ laid: drawnLaid, boxes, cells, clipped, level });
   };
-  const laid = p.blank ? p.laid : shown?.laid ?? { page: 0, tiles: [] };
-  const boxes = shown?.boxes ?? new Map<number, Box>();
+  // The renderer's boxes are for the screen it drew: while the next screen (another page) is still being drawn they are the
+  // old screen's, and a tap there would select a tile of the page that is gone. They are kept only for the screen shown.
+  const live = shown && (!p.drawn || shown.laid.page === p.drawn.laid.page) ? shown : null;
+  const laid = p.blank ? p.laid : live?.laid ?? { page: 0, tiles: [] };
+  const boxes = live?.boxes ?? new Map<number, Box>();
   const pageTiles = laid.tiles;
   const placed = pageTiles.flatMap((lt) => { const b = boxes.get(lt.index); return b ? [{ lt, b }] : []; });
 
@@ -204,7 +207,7 @@ export function Canvas(p: CanvasProps) {
   const trailing = p.page >= p.design.pages.length;
   const cells = p.mode !== "edit" ? []
     : p.blank ? (trailing ? [{ col: 0, row: 0, b: tileBox(g, { col: 0, row: 0, span: 1, rows: 1 }) }] : [])
-    : [...(shown?.cells ?? [])].map(([k, b]) => { const [col, row] = k.split(",").map(Number); return { col, row, b }; });
+    : [...(live?.cells ?? [])].map(([k, b]) => { const [col, row] = k.split(",").map(Number); return { col, row, b }; });
   // A page with no free cell still takes one more tile (it continues on the next screen): a "+" beside the glass.
   // Kept (unseen) while the glass is tried, so that it does not move when Try it starts: a tap lands where the tile was.
   const more = !!p.onMore && (!trailing || p.blank) && (p.blank || pageTiles.length > 0 || !!p.aiFirst);
@@ -350,18 +353,18 @@ export function Canvas(p: CanvasProps) {
 
   const total = flat.length;
   const radius = Math.min(3, g.rowMm * 0.2);
-  const plain = (shown?.level ?? 0) >= LEVELS;
+  const plain = (live?.level ?? 0) >= LEVELS;
 
   return (
     <>
-    <div class={`stage${plain ? " plain" : ""}${p.edgeLit ? ` edge${p.edgeLit < 0 ? "-l" : "-r"}` : ""}`} data-marks={shown?.level} ref={stage} onPointerDown={(e) => { if (e.target === e.currentTarget) p.onSelect(null); }}
+    <div class={`stage${plain ? " plain" : ""}${p.edgeLit ? ` edge${p.edgeLit < 0 ? "-l" : "-r"}` : ""}`} data-marks={live?.level} ref={stage} onPointerDown={(e) => { if (e.target === e.currentTarget) p.onSelect(null); }}
       onPointerDownCapture={blankDown} onPointerMove={blankMove} onPointerUp={blankUp} onPointerCancel={() => (blankStroke.current = null)}>
       {paper && !p.blank && (
         <label class="papertoggle"><input type="checkbox" checked={look} onChange={(e) => { const on = (e.currentTarget as HTMLInputElement).checked; setLook(on); keepPaperLook(on); }} />{t("editor.paper_look")}</label>
       )}
       {p.mode === "try" && ran && <div class="would-run" role="status" aria-live="polite">{t("editor.try.would_run", { steps: ran.join("; ") })}</div>}
       <Glass board={p.board} s={s} px={px ?? undefined} light={p.light || paper} mode={p.mode} glassRef={(el) => (glass.current = el)} onWheel={onWheel}
-        caption={p.mode === "edit" && !pageTiles.length && (p.blank || shown) ? t(trailing ? "editor.page_new_hint" : "editor.hint.empty") : undefined}>
+        caption={p.mode === "edit" && !pageTiles.length && (p.blank || live) ? t(trailing ? "editor.page_new_hint" : "editor.hint.empty") : undefined}>
         {!p.blank && (p.mode === "try"
           ? <PanelPreview key="try" session={{ design: p.tryDesign ?? p.design, page: p.tryPage ?? 0 }} board={p.board} onWouldRun={wouldRun} onPage={p.onPage} />
           : <PanelPreview key="edit" board={p.board} screen={p.drawn?.screen} laid={p.drawn?.laid} marks={marks} onDrawn={onDrawn} control={setControl} onPage={p.onPage} scrolls={scrolls} pan={p.pan} />)}
@@ -381,8 +384,8 @@ export function Canvas(p: CanvasProps) {
               label={t("editor.tile_label", { name, size: lt.size.replace("x", "×"), n: lt.index + 1, total })}
               selected={p.selected === lt.index}
               tabbable={p.focused === lt.index}
-              title={shown?.clipped.has(lt.index) ? t("editor.scrolled_edge") : f?.message}
-              clipped={shown?.clipped.has(lt.index)}
+              title={live?.clipped.has(lt.index) ? t("editor.scrolled_edge") : f?.message}
+              clipped={live?.clipped.has(lt.index)}
               fixed={isDrawing(tile)}
               moved={p.moved.has(lt.index) ? t("editor.moved_up") : undefined}
               onPointerDown={(e) => p.onTileDown(lt.index, e)}
