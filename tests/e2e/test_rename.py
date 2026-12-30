@@ -40,7 +40,9 @@ def _typed(page: Page, text: str, key: str = "Enter") -> None:
 
 
 def test_a_name_is_changed_on_the_glass_with_mouse_and_keyboard(stack, ha, chrome, design):  # noqa: F811
-    made = design("Rename", [{"entity": "light.kitchen", "size": "2x1"}, {"tile": "clock", "size": "2x1"}], header="title")
+    made = design(
+        "Rename", [{"entity": "light.kitchen", "size": "2x1"}, {"tile": "clock", "size": "2x1"}], header="title"
+    )
     page = _editor(chrome, stack, made)
     try:
         name = page.locator("#df-t-name")
@@ -92,7 +94,9 @@ def test_a_name_is_changed_on_the_glass_with_mouse_and_keyboard(stack, ha, chrom
 
 
 def test_a_name_is_changed_with_a_finger_at_phone_width(stack, ha, chrome, design):  # noqa: F811
-    made = design("Rename phone", [{"entity": "light.kitchen", "size": "2x1"}, {"entity": "input_boolean.coffee", "size": "2x1"}])
+    made = design(
+        "Rename phone", [{"entity": "light.kitchen", "size": "2x1"}, {"entity": "input_boolean.coffee", "size": "2x1"}]
+    )
     page = _home(chrome, stack, f"/lumilang/design/{made}", PHONE)
     try:
         page.locator(".glass .tile.hit").first.wait_for(timeout=60_000)
