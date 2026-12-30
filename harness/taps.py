@@ -144,7 +144,9 @@ def selftest() -> int:
         check("1. tap One" in said and "2. tap Two" in said, "one tap too many fails and names every step")
         t = run(lambda p, _: p.fill("#t", "abc"))
         check(t.count() == (0, 1) and bool(fails(t, "share_signed_in")), "a field typed in fails a limit of none")
-        check(run(lambda p, _: p.locator("#h button").tap()).steps == [("tap", "Deep")], "a tap in a shadow root counts")
+        check(
+            run(lambda p, _: p.locator("#h button").tap()).steps == [("tap", "Deep")], "a tap in a shadow root counts"
+        )
         check(run(lambda p, _: p.select_option("#s", "y")).count() == (1, 0), "an option of a native list counts")
         check(run(scroll).count() == (0, 0), "scrolling does not count")
         check(run(lambda p, x: x.leave(p)).count() == (1, 0), "a page left by hand counts")

@@ -16,6 +16,7 @@ import copy
 from dataclasses import dataclass, field
 import json
 import re
+from types import SimpleNamespace
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -467,6 +468,29 @@ def neutral(hass: HomeAssistant, shared: Shared) -> Neutral:
     return Neutral({"format": FORMAT, "kind": KIND, "design": spec, "slots": slots}, compiled, entities, left)
 
 
+_ATTRIBUTES = {
+    "brightness": 128,
+    "temperature": 21,
+    "current_temperature": 21.4,
+    "current_position": 60,
+    "volume_level": 0.4,
+    "percentage": 50,
+    "humidity": 48,
+}
+
+
+def sample_of(port: dict[str, Any], guess: Any) -> Any:
+    """A made-up value for a port: what a device of its kind says where the document alone says only a word or a
+    plain number, the document's own guess (a slider's middle, a list) otherwise."""
+    if port.get("attribute"):
+        value: Any = _ATTRIBUTES.get(port["attribute"])
+    else:
+        value = _READINGS.get(port.get("device_class") or "", _STATES.get(port["domain"]))
+    if value is None or not (isinstance(guess, str) or (guess == 20 and not isinstance(value, str))):
+        return guess
+    return value
+
+
 def _setup(entities: dict[str, Entity]) -> Setup:
     """A made-up home's Energy, for a tile of it: its sensors join `entities`."""
     for entity_id, watts in _ENERGY.items():
@@ -476,7 +500,12 @@ def _setup(entities: dict[str, Entity]) -> Setup:
     return Setup((solar,), (grid,), (battery,))
 
 
-def _rendered(template: str, entities: dict[str, Entity]) -> Any:
+def _nowhere() -> Any:
+    """What stands for Home Assistant while a made-up picture's templates run: it holds nothing to read."""
+    return SimpleNamespace(data={}, config=SimpleNamespace(legacy_templates=False))
+
+
+def _rendered(template: str, entities: dict[str, Entity], nowhere: Any) -> Any:
     """A tile's own template over the made-up entities. It is rendered with no Home Assistant behind it, so it can
     reach no state, area or device of this home: a template that asks for one fails, and its key keeps its default."""
 
@@ -486,7 +515,7 @@ def _rendered(template: str, entities: dict[str, Entity]) -> Any:
     def state_attr(entity_id: str, name: str) -> Any:
         return e.attributes.get(name) if (e := entities.get(entity_id)) else None
 
-    return Template(template, None).async_render(
+    return Template(template, nowhere).async_render(
         {
             "states": states,
             "state_attr": state_attr,
@@ -498,11 +527,11 @@ def _rendered(template: str, entities: dict[str, Entity]) -> Any:
     )
 
 
-def _value(b: Binding, entities: dict[str, Entity]) -> Any:
+def _value(b: Binding, entities: dict[str, Entity], nowhere: Any) -> Any:
     if b.template is not None:
         try:
-            return convert(b, _rendered(b.template.template, entities))
-        except (TemplateError, TypeError, ValueError):
+            return convert(b, _rendered(b.template.template, entities, nowhere))
+        except (TemplateError, AttributeError, TypeError, ValueError):
             return b.default
     if b.entity_id and (e := entities.get(b.entity_id)):
         return convert(b, e.attributes.get(b.attribute) if b.attribute else e.state)
@@ -536,7 +565,8 @@ async def async_picture(
     raw = {t.get("tile") == "lumilang" for t in tiles} == {True}
     bound = parse_bindings(hass, screen["bindings"])
     guessed = samples(screen["document"])
-    values = {b.key: v for b in bound if (v := guessed.get(b.key) if raw else _value(b, entities)) is not None}
+    nowhere = _nowhere()
+    values = {b.key: v for b in bound if (v := guessed.get(b.key) if raw else _value(b, entities, nowhere)) is not None}
     try:
         document = await async_write_out(hass, screen["document"])
     except WriteOutError as err:
@@ -689,8 +719,8 @@ def _calls(v: Any) -> Iterable[dict[str, Any]]:
 
 
 def actions_of(file: dict[str, Any]) -> list[dict[str, Any]]:
-    """Every action the design's buttons run beyond their own entity's: `{tile, on, call, slots, data}`, to be read by the
-    person before anything is made."""
+    """Every action the design's buttons run beyond their own entity: `{tile, on, call, slots, data}`, to be read by
+    the person before anything is made."""
     out = []
     for page in file["design"]["pages"]:
         for tile in page.get("tiles") or []:

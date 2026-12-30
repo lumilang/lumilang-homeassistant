@@ -31,7 +31,18 @@ from .const import DOMAIN
 from .lumilang import MOST_ENDS, ends_together, state_keys, strip_notes
 from .screen_samples import samples
 from .share_photos import MOST as MOST_PHOTOS, PHOTOS
-from .share_source import DESIGN_FILE, SLOT, SOURCE, Neutral, Shared, async_picture, async_source, named, neutral
+from .share_source import (
+    DESIGN_FILE,
+    SLOT,
+    SOURCE,
+    Neutral,
+    Shared,
+    async_picture,
+    async_source,
+    named,
+    neutral,
+    sample_of,
+)
 from .store import _UUID, StoreError
 from .store_client import StoreRefused, async_call, linked
 from .store_ports import KEY
@@ -417,11 +428,15 @@ def _buttons(hass: HomeAssistant, document: dict[str, Any], ports: list[dict[str
 
 def _made_up(shared: Shared, document: dict[str, Any], ports: list[dict[str, Any]]) -> dict[str, Any]:
     """The sample values a document leaves with: made up, but for a key that is the document's own (its page, a text
-    nothing fills)."""
+    nothing fills). They are made for the ports' names: a guess at an entity's would say its name."""
     of_home = {p["from"] for p in ports} | set(shared.bindings)
     read = state_keys(document)
     own = {k: v for k, v in shared.state.items() if k in read and k not in of_home and not _ENTITY_KEY.match(k)}
-    return {**samples(document), **own}
+    guessed = samples(_rename(copy.deepcopy(document), {p["from"]: p["key"] for p in ports}))
+    for p in ports:
+        if p["key"] in guessed:
+            guessed[p["key"]] = sample_of(p, guessed[p["key"]])
+    return {**guessed, **own}
 
 
 def _scan_design(hass: HomeAssistant, file: dict[str, Any], out: list[dict[str, str]]) -> None:
@@ -538,6 +553,7 @@ PORT_IN = vol.Schema(
     },
     extra=vol.ALLOW_EXTRA,
 )
+
 
 async def _async_of(hass: HomeAssistant, msg: dict[str, Any]) -> Shared:
     """What a message shares: its `source`, or an assistant's version by `entry_id` as a page from before asks."""
@@ -747,7 +763,12 @@ async def async_publish(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, A
         vol.Optional("description"): vol.All(str, vol.Length(max=8000)),
         vol.Optional("works_with"): vol.All([dict], vol.Length(max=works_with.MOST)),
         vol.Optional("photos", default=[]): vol.All(
-            [{vol.Required("id"): vol.Match(r"^[0-9a-f]{32}$"), vol.Optional("alt"): vol.All(str, vol.Length(max=200))}],
+            [
+                {
+                    vol.Required("id"): vol.Match(r"^[0-9a-f]{32}$"),
+                    vol.Optional("alt"): vol.All(str, vol.Length(max=200)),
+                }
+            ],
             vol.Length(max=MOST_PHOTOS),
         ),
         vol.Optional("handoff"): vol.All(str, vol.Match(r"^[A-Za-z0-9_-]{22,64}$")),
@@ -791,7 +812,9 @@ async def ws_share_result(hass: HomeAssistant, connection: websocket_api.ActiveC
         msg["id"],
         {
             "status": _cap(row.get("status"), 20) or "unknown",
-            "share_url": url if isinstance(url, str) and url.startswith(("https://", "http://")) and len(url) <= 300 else None,
+            "share_url": url
+            if isinstance(url, str) and url.startswith(("https://", "http://")) and len(url) <= 300
+            else None,
         },
     )
 

@@ -75,7 +75,7 @@ function ShowOnPanel({ entry, done }: { entry: StoreEntry; done: () => void }) {
     try {
       const r = await api.storeInstall!({ item: entry.id, version: entry.version, panelId: panel, name: stem(entry) });
       const name = panels?.find((p) => p.panel_id === panel)?.name ?? panel;
-      setNote(r.shown ? { bad: false, text: t("store.done", { panel: name, file: r.file }) } : { bad: true, text: t("store.saved", { file: r.file, problem: r.problem ?? "" }) });
+      setNote(r.shown ? { bad: false, text: t("store.done", { panel: name, file: r.file ?? r.name ?? "" }) } : { bad: true, text: t("store.saved", { file: r.file ?? r.name ?? "", problem: r.problem ?? "" }) });
       setOpen(false);
       done();
     } catch (e) {

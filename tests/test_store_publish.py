@@ -56,7 +56,7 @@ async def test_the_proposal_is_generic_and_shows_exactly_what_leaves(hass, store
         ("brightness", "Light brightness", None),
     ]
     assert got["document"]["root"]["children"][0]["text"] == "{temperature}"
-    assert got["state"] == {"temperature": 21.5, "brightness": 128, "title": "Anna's room"}
+    assert got["state"] == {"temperature": 21.4, "brightness": 128}, "made up, and nothing the document does not read"
     assert got["bindings"]["ports"][0]["placeholder"] == "{{temperature}}"
     assert got["leaks"] == []
 
@@ -64,12 +64,13 @@ async def test_the_proposal_is_generic_and_shows_exactly_what_leaves(hass, store
 async def test_a_version_no_home_assistant_would_open_is_not_shared(hass, store_env):
     deep = json.loads("[" * MOST_ENDS + "]" * MOST_ENDS)  # and the object each lies in
     store_env.link()
+    titled = {**DOC, "root": {"type": "label", "id": "t", "text": "{title}"}}
     noted = {**DOC, "x": {"deep": deep, "_doc": "a note after it"}, "_doc": "and here"}  # dropped by who opens it
     for entry in (
         await _entry(hass, {**DOC, "x": deep}),
         await _entry(hass, noted),
         await _entry(hass, {**DOC, "_doc": deep}),
-        await _entry(hass, state={**STATE, "title": deep}),
+        await _entry(hass, titled, state={**STATE, "title": deep}),
     ):
         assert (await store_env.ws("assist/ports", entry_id=entry["id"]))["error"]["code"] == "bad_document"
         assert (await _publish(store_env, entry))["error"]["code"] == "bad_document"
@@ -202,7 +203,14 @@ async def test_names_are_the_persons_to_judge(hass, store_env):
     named = {
         "lumilang": 1,
         "id": "anna",
-        "root": {"type": "label", "id": "t", "text": "Kitchen ceiling"},
+        "root": {
+            "type": "col",
+            "id": "c",
+            "children": [
+                {"type": "label", "id": "t", "text": "Kitchen ceiling"},
+                {"type": "label", "id": "u", "text": "{title}"},
+            ],
+        },
     }
     entry = await _entry(hass, doc=named, state={"title": "Anna's room"})
     got = (await store_env.ws("assist/ports", entry_id=entry["id"]))["result"]
@@ -223,7 +231,7 @@ async def test_every_text_is_listed_and_replaced(hass, store_env):
             "children": [
                 {"type": "label", "id": "w", "text": "See http://hub.local"},
                 {"type": "label", "id": "n", "text": "Anna"},
-                {"type": "label", "id": "v", "text": "{temperature}"},
+                {"type": "label", "id": "v", "text": "{level}"},
             ],
         },
     }
@@ -239,7 +247,7 @@ async def test_every_text_is_listed_and_replaced(hass, store_env):
     said = {address: "See the hub", "main.lumi.json#/root/children/1/text": "", "state/sample.json#/level": "20"}
     got = (await store_env.ws("assist/ports", entry_id=entry["id"], replacements=said))["result"]
     assert got["leaks"] == [] and got["state"] == {"level": 20}
-    assert [c["text"] for c in got["document"]["root"]["children"]] == ["See the hub", "", "{temperature}"]
+    assert [c["text"] for c in got["document"]["root"]["children"]] == ["See the hub", "", "{level}"]
     said["main.lumi.json#/root/children/1/text"] = "mail anna@example.org"
     got = (await store_env.ws("assist/ports", entry_id=entry["id"], replacements=said))["result"]
     assert [x["why"] for x in got["leaks"]] == ["email"]

@@ -7,6 +7,7 @@ from __future__ import annotations
 from http import HTTPStatus
 import secrets
 from time import monotonic
+from typing import ClassVar
 
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
@@ -64,7 +65,7 @@ class PhotosView(HomeAssistantView):
     """POST one picture (its bytes are the body), DELETE one: a signed-in admin only."""
 
     url = PATH
-    extra_urls = [PATH + "/{photo}"]
+    extra_urls: ClassVar[list[str]] = [PATH + "/{photo}"]
     name = f"api:{DOMAIN}:share_photos"
 
     def __init__(self, photos: Photos) -> None:

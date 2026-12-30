@@ -17,7 +17,7 @@ from playwright.sync_api import Page, expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from story import (  # noqa: E402
+from story import (
     CLIMATE,
     LAMP,
     LATEST,
@@ -33,7 +33,7 @@ from story import (  # noqa: E402
     text,
     until,
 )
-from taps import Taps  # noqa: E402
+from taps import Taps
 
 
 def stub_sign_in(page: Page) -> None:
@@ -60,7 +60,10 @@ class Counted:
 
     def _design(self, name: str) -> Page:
         made = self.s.ha.ws(
-            type="lumilang/designs/create", name=name, board="dlc35010r", pages=[{"tiles": [{"entity": LAMP}, {"entity": T_C}]}]
+            type="lumilang/designs/create",
+            name=name,
+            board="dlc35010r",
+            pages=[{"tiles": [{"entity": LAMP}, {"entity": T_C}]}],
         )
         page = self.ctx.new_page()
         page.goto(f"{self.s.stack.url}/lumilang/design/{made['id']}")

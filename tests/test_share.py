@@ -16,14 +16,17 @@ from custom_components.lumilang.share_source import DESIGN_FILE, async_opened
 from custom_components.lumilang.store import StoreError
 from custom_components.lumilang.works_with import clean, repository_of
 
-from .fake_store import SHARED_ITEM, SHARED_VERSION, SHARE_TOKEN
+from .fake_store import SHARE_TOKEN, SHARED_ITEM, SHARED_VERSION
 
 JPEG = b"\xff\xd8\xff\xe0" + b"x" * 64
 SPEC = {
     "title": "Hall",
     "tiles": [
         {"entity": "light.hall_ceiling", "name": "Ceiling"},
-        {"entity": "sensor.hall_temperature", "hold": [{"action": "light.turn_off", "target": {"entity_id": "light.hall_ceiling"}}]},
+        {
+            "entity": "sensor.hall_temperature",
+            "hold": [{"action": "light.turn_off", "target": {"entity_id": "light.hall_ceiling"}}],
+        },
         {"entity": "switch.hall_fan", "tap": [{"action": "notify.mobile_app_someone", "data": {"message": "x"}}]},
     ],
 }
@@ -32,8 +35,16 @@ PERSONAL = (b"hall_ceiling", b"hall_temperature", b"hall_fan", b"mobile_app_some
 
 @pytest.fixture
 async def design(hass, store_env):
-    hass.states.async_set("light.hall_ceiling", "on", {"friendly_name": "Attic lamp", "supported_color_modes": ["brightness"], "brightness": 77})
-    hass.states.async_set("sensor.hall_temperature", "19.75", {"device_class": "temperature", "unit_of_measurement": "°C", "friendly_name": "Attic lamp"})
+    hass.states.async_set(
+        "light.hall_ceiling",
+        "on",
+        {"friendly_name": "Attic lamp", "supported_color_modes": ["brightness"], "brightness": 77},
+    )
+    hass.states.async_set(
+        "sensor.hall_temperature",
+        "19.75",
+        {"device_class": "temperature", "unit_of_measurement": "°C", "friendly_name": "Attic lamp"},
+    )
     hass.states.async_set("switch.hall_fan", "on", {"friendly_name": "Attic lamp"})
     hass.services.async_register("notify", "mobile_app_someone", lambda _: None)
     return await hass.data[DESIGNS].async_create({"name": "Hall panel", "spec": SPEC})
@@ -126,23 +137,31 @@ async def _share_design(hass, store_env, design):
     raw = json.dumps(got["design"]).encode()
     sha = hashlib.sha256(raw).hexdigest()
     fake.blobs[sha] = raw
-    fake.versions[SHARED_VERSION]["files"].append({"path": DESIGN_FILE, "role": "generator", "sha256": sha, "size": len(raw)})
+    fake.versions[SHARED_VERSION]["files"].append(
+        {"path": DESIGN_FILE, "role": "generator", "sha256": sha, "size": len(raw)}
+    )
     return got["design"]
 
 
 async def test_a_shared_tile_design_becomes_a_design_of_this_home(hass, store_env, design, panel_entry):
     """@req HA-76 @req HA-281"""
     await _share_design(hass, store_env, design)
-    item = (await store_env.ws("store/open_share", url=f"{store_env.base}/s/{SHARE_TOKEN}"))["result"]["item"]
+    item = (await store_env.ws("store/open_share", url=f"{store_env.base}/d/k/{SHARE_TOKEN}"))["result"]["item"]
     ports = (await store_env.ws("store/ports", version=item["version"]))["result"]
     assert ports["source"] == "design"
-    assert [(p["key"], p["domain"]) for p in ports["ports"]] == [("light_1", "light"), ("sensor_1", "sensor"), ("switch_1", "switch")]
+    assert [(p["key"], p["domain"]) for p in ports["ports"]] == [
+        ("light_1", "light"),
+        ("sensor_1", "sensor"),
+        ("switch_1", "switch"),
+    ]
     assert [(a["call"], a["slots"]) for a in ports["actions"]] == [("light.turn_off", ["light_1"])]
     assert ports["left_out"] == 0
     hass.states.async_set("light.other", "off")
     mapping = {"light_1": "light.other", "sensor_1": "sensor.hall_temperature", "switch_1": "switch.hall_fan"}
     panel = next(p.panel_id for p in _panels(hass))
-    got = await store_env.ws("store/install", item=item["id"], version=item["version"], panel_id=panel, name="Mine", mapping=mapping)
+    got = await store_env.ws(
+        "designs/store_install", item=item["id"], version=item["version"], panel_id=panel, name="Mine", mapping=mapping
+    )
     assert got["success"], got
     made = hass.data[DESIGNS].get(got["result"]["design_id"])
     assert got["result"]["file"] is None and made["name"] == "Mine"
@@ -170,14 +189,16 @@ async def test_a_strangers_design_is_checked_and_runs_no_template(hass, store_en
 
 async def test_a_link_its_author_took_back_says_so(hass, store_env):
     """@req HA-77"""
-    for link in (f"/s/{SHARE_TOKEN}", f"/v1/s/{SHARE_TOKEN}"):
+    for link in (f"/d/k/{SHARE_TOKEN}", f"/v1/s/{SHARE_TOKEN}"):
         assert (await store_env.ws("store/open_share", url=store_env.base + link))["success"], link
     store_env.fake.stopped = True
     got = await store_env.ws("store/open_share", url=f"{store_env.base}/v1/s/{SHARE_TOKEN}")
     assert got["error"]["code"] == "stopped"
 
 
-async def test_photos_wait_here_and_go_to_the_item(hass, store_env, design, hass_client, hass_client_no_auth, hass_read_only_access_token):
+async def test_photos_wait_here_and_go_to_the_item(
+    hass, store_env, design, hass_client, hass_client_no_auth, hass_read_only_access_token
+):
     """@req HA-281"""
     store_env.link()
     http = await hass_client()
@@ -189,7 +210,9 @@ async def test_photos_wait_here_and_go_to_the_item(hass, store_env, design, hass
     assert (await outside.post(PATH, data=JPEG)).status == 401
     read_only = {"Authorization": f"Bearer {hass_read_only_access_token}"}
     assert (await outside.post(PATH, data=JPEG, headers=read_only)).status == 403
-    got = (await _publish(store_env, _source(design), photos=[{"id": photo, "alt": "On the wall"}, {"id": "0" * 32}]))["result"]
+    got = (await _publish(store_env, _source(design), photos=[{"id": photo, "alt": "On the wall"}, {"id": "0" * 32}]))[
+        "result"
+    ]
     assert got["photos_failed"] == ["photo_gone"]
     assert [p["alt"] for p in store_env.fake.photos[got["item_id"]]] == ["On the wall"]
     assert JPEG in store_env.fake.sent()
@@ -201,6 +224,7 @@ async def test_only_an_integrations_name_leaves(hass, store_env, design, enable_
     """@req HA-282"""
     registry = er.async_get(hass)
     for domain, platform, name in (("light", "hue", "hall_ceiling"), ("sensor", "template", "hall_temperature")):
+        hass.states.async_remove(f"{domain}.{name}")  # its id is the registry's to give
         registry.async_get_or_create(domain, platform, f"secret-{name}", suggested_object_id=name)
     got = (await store_env.ws("store/works_with", source=_source(design)))["result"]["works_with"]
     assert got == [{"domain": "hue", "name": "Philips Hue", "custom": False}]

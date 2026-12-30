@@ -112,7 +112,7 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
   const words = useWords(preview?.shows);
   const size = preview?.boards[0]?.replace("x", " × ");
   const draft = words && preview ? [
-    words.length ? `${t("sharing.draft.shows")}\n\n${words.map((w) => `- ${w.name}${w.n > 1 ? ` (${w.n})` : ""}`).join("\n")}` : "",
+    words.length ? [t("sharing.draft.shows"), "", ...words.map((w) => (w.n > 1 ? `- ${w.name} (${w.n})` : `- ${w.name}`))].join("\n") : "",
     [size && t("sharing.draft.size", { size }), preview.pages > 1 && t("sharing.draft.pages", { n: preview.pages })].filter(Boolean).join(" "),
   ].filter(Boolean).join("\n\n") : "";
   const description = text ?? draft;
@@ -147,7 +147,7 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
   };
 
   const leaks = preview?.leaks ?? [];
-  const ready = !!preview && !!title.trim() && !leaks.length && account !== undefined && !adding;
+  const ready = !!preview && words !== null && !!title.trim() && !leaks.length && account !== undefined && !adding;
   const base = webAddress(account?.base) ? account.base!.replace(/\/$/, "") : null;
   const linked = !!account && account.state !== "signed_out" && !!base;
   const again = (why: string) => { setFailed(why); setStage({ s: "form" }); setNumber(handoff()); };

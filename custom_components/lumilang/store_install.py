@@ -116,9 +116,7 @@ async def _async_design(
         _LOGGER.warning("shared design %s: not shown: %s", design["id"], problem)
     async_panels_changed(hass)
     if problem is None:
-        hass.async_create_background_task(
-            async_use(hass, got.item, version, "install"), f"{DOMAIN} store use"
-        )
+        hass.async_create_background_task(async_use(hass, got.item, version, "install"), f"{DOMAIN} store use")
     return {
         "file": None,
         "design_id": design["id"],
@@ -157,7 +155,9 @@ async def async_install(
         ports, _source, sample = await async_ports(store, got)
         design = await store.async_design(got)
         if design is not None:
-            return await _async_design(hass, panel, name, await async_opened(hass, design), ports, mapping or {}, got, version)
+            return await _async_design(
+                hass, panel, name, await async_opened(hass, design), ports, mapping or {}, got, version
+            )
     except StoreError as err:
         raise InstallError(err.code) from err
     readable = await async_readable(hass, got.document)

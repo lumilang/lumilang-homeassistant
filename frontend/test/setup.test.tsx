@@ -654,7 +654,7 @@ describe("the cards from the person's store (HA-30)", () => {
       await toLook(withInstall(refuse));
       await open();
       fireEvent.click(screen.getByRole("button", { name: "Show" }));
-      expect(await screen.findByText("Not installed: the store's bytes do not match their hash")).toBeTruthy();
+      expect(await screen.findByText("Not installed: what arrived is not what the store has")).toBeTruthy();
     });
 
     it("says a screen that was written but not shown, with why", async () => {

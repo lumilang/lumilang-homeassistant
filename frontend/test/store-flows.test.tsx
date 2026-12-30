@@ -144,7 +144,7 @@ describe("On your panels", () => {
     const row = await within(region).findByText("weather-e-paper.lumi.json");
     await waitFor(() => expect(row.closest("li")!.textContent).toContain("Shown on Kitchen panel"));
     fireEvent.click(within(region).getByRole("button", { name: "Choose devices again…" }));
-    const re = await screen.findByRole("dialog", { name: "Re-map “weather-e-paper”" });
+    const re = await screen.findByRole("dialog", { name: "Choose devices again for “weather-e-paper”" });
     fireEvent.click(within(re).getAllByRole("button", { name: "Close" }).at(-1)!);
     fireEvent.click(within(region).getByRole("button", { name: "Remove…" }));
     await waitFor(() => expect(remove).toHaveBeenCalledWith("weather-e-paper.lumi.json"));
@@ -187,7 +187,7 @@ describe("My shares and share links", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
     // The link opens the item sheet (details, ports, version); Use on a panel goes on to the adopt sheet.
     const sheet = await screen.findByRole("dialog", { name: "Room climate" });
-    expect(within(sheet).getByText("Ports")).toBeTruthy();
+    expect(within(sheet).getByText("Needs")).toBeTruthy();
     expect(sheet.querySelectorAll("[data-port]").length).toBeGreaterThan(0);
     expect(within(sheet).getByText("Versions")).toBeTruthy();
     fireEvent.click(within(sheet).getByRole("button", { name: "Put on a panel" }));

@@ -1113,10 +1113,7 @@ class Story:
             r.shot(page, "25a-remap-sheet")
             dlg().get_by_role("button", name="Save", exact=True).click()
             note = (
-                until(
-                    lambda: (x := text(dlg().locator(".adopt-form [role=status]"))) and "Saved" in x and x, 20
-                )
-                or ""
+                until(lambda: (x := text(dlg().locator(".adopt-form [role=status]"))) and "Saved" in x and x, 20) or ""
             )
             r.shot(page, "25b-remapped")
             dlg().get_by_role("button", name="Close").last.click()
