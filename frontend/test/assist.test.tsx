@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/pr
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssistEntry } from "../src/api/types";
 import { App } from "../src/context";
-import { AssistHistory, countsText } from "../src/editor/AssistHistory";
+import { AssistHistory, askBody, countsText } from "../src/editor/AssistHistory";
 import { translator } from "../src/i18n";
 
 afterEach(cleanup);
@@ -54,5 +54,16 @@ describe("the assistant's history (HA-81)", () => {
     confirm.mockResolvedValue(true);
     fireEvent.click(screen.getByText("Delete"));
     await waitFor(() => expect(api.assistDelete).toHaveBeenCalledWith("e1"));
+  });
+});
+
+describe("what a tap in Try it asks before it moves the real home (HA-174)", () => {
+  const q = { token: "t", verb: "v", device: "Garage door", action: "cover.open_cover" };
+  const say = (lang: string, more: object) => askBody({ ...q, ...more } as any, translator(lang));
+  it("says that it is real, and that there is no way back where there is none", () => {
+    expect(say("en", { opens: "open", stuck: true })).toBe("This opens the real Garage door now. You cannot close it from here.");
+    expect(say("en", { opens: "open", stuck: false })).toBe("This opens the real Garage door now.");
+    expect(say("de", { opens: "unlock", stuck: true })).toBe("Das schließt jetzt wirklich auf: Garage door. Von hier aus kannst du es nicht wieder abschließen.");
+    expect(say("en", { opens: null, also: ["Gate"] })).toBe("This tap runs cover.open_cover on Garage door in your home now. It also moves: Gate.");
   });
 });

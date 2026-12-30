@@ -267,7 +267,7 @@ theme from one colour or one press of Random; changing single colours is there f
   own assistant and the answer stands in the design as a draft, *Keep* or *Undo*. The tile says where it came from in
   `made` (a design with such a tile is design format 4, every other stays 3); the panel is told nothing of it. The history of
   a drawing stays as long as a design has a page made from it; where it is gone, *Change with AI* says so and offers to make
-  a new one. It never unlocks, opens a door, gate or garage, or disarms: that wish is refused with the reason.
+  a new one. What opens, unlocks or disarms is drawn where the wish asks for it and asks before it acts; the draft's note names those devices (HA-174).
 - **Drag a tile** by its body in Edit layout (HA-61): it is drawn whole, at its size on the glass, under
   the pointer where it was picked up, and kept inside the page; it is aimed by its first cell, not the pointer. While
   it is held over a place that place is marked (the cell, the tile or the bar) and the other tiles stay put: the screen
