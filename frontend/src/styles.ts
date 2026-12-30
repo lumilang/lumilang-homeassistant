@@ -465,7 +465,7 @@ details.more > summary { cursor: pointer; font-weight: 500; padding: 8px 0; min-
 .stage.plain .tile.hit { outline: 1px dashed var(--g-edit); outline-offset: -1px; }
 .stage.plain .tile.hit[aria-pressed="true"] { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .tile.hit:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-.handle { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; cursor: nwse-resize; touch-action: none; z-index: 4; }
+.handle { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; cursor: nwse-resize; touch-action: none; z-index: 5; } /* over the name of a small tile */
 /* The selected tile's remove control: on its top right corner, 32 px to see, 44 px to hit (TOUCH.md). The rest of
    the 44 px lies inside the tile: over the tile above only what is seen answers. */
 .tile-x { position: absolute; top: -16px; right: 0; width: 44px; height: 44px; padding: 0 6px 12px; border: none; background: none; cursor: pointer; z-index: 5; }

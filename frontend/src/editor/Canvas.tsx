@@ -141,6 +141,14 @@ export interface CanvasProps {
   edgeLit?: -1 | 0 | 1;
 }
 
+/** Where a press on the selected tile's name edits it, in px: 44 px for a finger (TOUCH.md) where the tile has as much again to
+ * be held, dragged and resized by, else the drawn name alone; never beyond the tile, whose neighbours keep their presses. */
+export function nameArea(name: Box, width: number, tile: Box): { left: number; top: number; width: number; height: number } {
+  const high = Math.max(name.h, tile.h >= 88 ? 44 : 0), wide = Math.max(width, tile.w >= 88 ? 44 : 0) + 8;
+  const left = Math.max(tile.x, name.x - 4), top = Math.max(tile.y, name.y + (name.h - high) / 2);
+  return { left, top, width: Math.min(name.x - 4 + wide, tile.x + tile.w) - left, height: Math.min(name.y + (name.h + high) / 2, tile.y + tile.h) - top };
+}
+
 /**
  * Edit layout's canvas. What shows on the glass — the tiles, their outlines, the selection, badges, the "+" cells, the bar a
  * drop would take — is the renderer's (marks.ts); this holds the renderer's boxes for the tiles and cells, as transparent
@@ -457,16 +465,17 @@ export function Canvas(p: CanvasProps) {
         {p.mode === "edit" && p.selected != null && !editing && (() => {
           // The selected tile's name is marked as one that can be changed: a dotted line under it, a click edits there.
           const nb = shown?.names.get(p.selected), tile = flat[p.selected];
-          if (!nb || !tile || nameless(tile) || !p.onName || !placed.some(({ lt }) => lt.index === p.selected)) return null;
+          const on = placed.find(({ lt }) => lt.index === p.selected);
+          if (!nb || !tile || nameless(tile) || !p.onName || !on) return null;
           const text = shownName(p.selected), lineMm = (17 * 25.4) / p.board.dpi, lines = Math.max(1, Math.round(nb.h / lineMm));
           const est = textMm(text.length, nb.h / lines * 1.2, lines), w = Math.min(nb.w, Math.max(est, 4));
           // The line is drawn only where the estimate of the text's width is sure to lie inside the drawn label: a wrapped, long or
           // oddly set name gets the click area and no line, rather than a line in the wrong place.
           const sure = lines === 1 && est <= nb.w * 0.8;
-          const hh = Math.max(nb.h * s, 44), idx = p.selected;
+          const onGlass = (b: Box) => ({ x: b.x * s, y: b.y * s, w: b.w * s, h: b.h * s }), idx = p.selected;
           return (
             <button type="button" class={sure ? "name-hit" : "name-hit bare"} aria-label={t("editor.rename_tile", { name: text })} title={t("editor.rename_tile", { name: text })}
-              style={{ left: nb.x * s - 4, top: nb.y * s + (nb.h * s - hh) / 2, width: Math.max(w * s, 44) + 8, height: hh }}
+              style={nameArea(onGlass(nb), w * s, onGlass(on.b))}
               onPointerDown={(e) => { e.stopPropagation(); p.onTileDown(idx, e); }} /* the tile is dragged by its name too */
               onClick={(e) => { e.stopPropagation(); if (!consumeClickSuppression()) openTile(idx); }}>
               <span style={{ width: Math.max(w * s, 20), height: nb.h * s }} />
