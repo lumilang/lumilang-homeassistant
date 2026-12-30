@@ -679,7 +679,9 @@ export interface StorePort {
 }
 export interface StorePorts { source: "bindings" | "state_keys" | "design"; ports: StorePort[];
   /** A tile design's: what its buttons do beyond their own entity, and how much was taken out of it as unsafe. */
-  actions?: DesignAction[]; left_out?: number }
+  actions?: DesignAction[]; left_out?: number;
+  /** The values its author shared it with: made up. */
+  sample?: Record<string, unknown> }
 export interface DesignAction { tile: string; on: "tap" | "hold" | "actions"; call: string; slots: string[]; data: string }
 /** Port key -> entity id. */
 export type PortMapping = Record<string, string>;
@@ -791,7 +793,7 @@ export interface Api {
   /** Whether it was confirmed on the store's page: "pending", "approved" with its link, or how it ended. */
   shareResult?(submission: string): Promise<{ status: string; share_url: string | null }>;
   /** The integrations a design works with, or these domains' own entries. */
-  shareWorksWith?(ask: { source: ShareSource } | { domains: string[] }): Promise<WorksWithEntry[]>;
+  shareWorksWith?(ask: { source: ShareSource } | { domains: string[] } | Record<string, never>): Promise<WorksWithEntry[]>;
   /** Keep a photo in Home Assistant until the design is shared; its id. */
   sharePhoto?(file: Blob): Promise<string>;
   dropSharePhoto?(id: string): Promise<void>;

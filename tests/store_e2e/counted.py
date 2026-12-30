@@ -7,12 +7,14 @@ Assistant and a real server, each within its limit of taps and typed fields (har
 from __future__ import annotations
 
 import contextlib
+import io
 import json
 import os
 from pathlib import Path
 import sys
 import time
 
+from PIL import Image
 from playwright.sync_api import Page, expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -77,6 +79,7 @@ class Counted:
         app.get_by_role("button", name="Share", exact=True).tap()
         go = app.locator(".share-go")
         expect(go).to_be_enabled(timeout=30000)
+        page.wait_for_timeout(700)  # the sheet has slid in
         self.s.run.shot(page, f"{limit}-1-sheet")
         with self.ctx.expect_page() as opened:
             go.tap()
@@ -84,7 +87,12 @@ class Counted:
         done = tab.locator("[data-copy]").first
         for _ in range(8):  # what stands in the way, one page at a time, until the link is there
             step = tab.locator('input[name="email"], button[value="approve"], form button, [data-copy]').first
-            step.wait_for(timeout=60000)
+            try:
+                step.wait_for(timeout=45000)
+            except Exception:
+                self.s.run.shot(tab, f"{limit}-stuck-tab")
+                self.s.run.shot(page, f"{limit}-stuck-ha")
+                raise
             if done.count():
                 break
             if tab.locator('input[name="email"]').count():
@@ -146,12 +154,40 @@ class Counted:
         page.close()
         return {"pass": "Shown on" in note, "actual": f"{said}\n{note}", "shot": shot}
 
+    def with_a_photo(self) -> dict:
+        """A photo added in the sheet is on the design's page: no limit counts it, a photo is an extra."""
+        page = self._design("Counted three")
+        app = page.locator("lumilang-displays")
+        app.get_by_role("button", name="Share", exact=True).tap()
+        expect(app.locator(".share-go")).to_be_enabled(timeout=30000)
+        app.locator(".share-photos > summary").tap()
+        jpeg = io.BytesIO()
+        Image.new("RGB", (640, 480), (90, 120, 150)).save(jpeg, "JPEG")
+        photo = {"name": "wall.jpg", "mimeType": "image/jpeg", "buffer": jpeg.getvalue()}
+        app.locator(".share-photos input[type=file]").set_input_files([photo])
+        app.get_by_label("What the photo shows").fill("On the wall")
+        with self.ctx.expect_page() as opened:
+            app.locator(".share-go").tap()
+        tab = opened.value
+        tab.locator('button[value="approve"]').tap(timeout=45000)
+        tab.locator("[data-copy]").first.wait_for(timeout=30000)
+        tab.goto(app.get_by_label("Share link").input_value(timeout=30000))
+        photo_there = tab.get_by_role("img", name="On the wall")
+        photo_there.scroll_into_view_if_needed(timeout=10000)
+        drawn = until(lambda: photo_there.evaluate("i => i.naturalWidth > 0"), 10)
+        shot = self.s.run.shot(tab, "with_a_photo")
+        failed = app.locator(".alert.warn").count()
+        tab.close()
+        page.close()
+        return {"pass": bool(drawn) and not failed, "actual": "the photo is on the design's page", "shot": shot}
+
     def play(self) -> None:
         r = self.s.run
         r.step("T1", "Share a design the first time, no account linked", self.first_time)
         r.step("T2", "Share a design, signed in", self.signed_in)
         r.step("T3", "Open the link from a message", self.open_link)
         r.step("T4", "Paste the link and put it on a panel", self.put_on_panel)
+        r.step("T5", "Share a design with a photo", self.with_a_photo)
 
 
 def main() -> int:

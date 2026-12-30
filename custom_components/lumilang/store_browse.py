@@ -291,7 +291,7 @@ async def ws_ports(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
     try:
         store = _need(hass)
         got = await store.async_fetch(msg["version"])
-        ports, source, _sample = await async_ports(store, got)
+        ports, source, sample = await async_ports(store, got)
         design = await store.async_design(got)
         file = await async_opened(hass, design) if design is not None else None
     except StoreError as err:
@@ -305,7 +305,7 @@ async def ws_ports(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
         out.append({**port, "safety": is_safety_port(port), "candidates": found, **({"auto": auto} if auto else {})})
     # What its buttons do beyond their own entity, read before anything is made; what was taken out of them.
     said = {"actions": actions_of(file), "left_out": file["left_out"]} if file else {}
-    connection.send_result(msg["id"], {"source": source, "ports": out, **said})
+    connection.send_result(msg["id"], {"source": source, "ports": out, "sample": sample, **said})
 
 
 MAPPING = vol.Schema({vol.Match(r"^[a-z0-9_.]{1,64}$"): vol.Any(None, vol.All(str, vol.Length(max=255)))})

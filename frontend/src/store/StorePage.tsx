@@ -149,7 +149,7 @@ export function StorePage() {
       {page?.next && <button type="button" class="btn out" disabled={more} onClick={loadMore}>{t("store.load_more")}</button>}
       <Installed panels={panels} board={glass({ boards: [], tags: [] })} again={again} onChange={() => setAgain((n) => n + 1)} />
       {api.storeShares && <MyShares />}
-      {open && <ItemSheet itemId={open.id} share={open.share} onClose={() => setOpen(null)} onAdopt={(item, mode) => { setOpen(null); setAdopt({ item, mode }); }} onRemoved={() => setAgain((n) => n + 1)} />}
+      {open && <ItemSheet glass={glass} itemId={open.id} share={open.share} onClose={() => setOpen(null)} onAdopt={(item, mode) => { setOpen(null); setAdopt({ item, mode }); }} onRemoved={() => setAgain((n) => n + 1)} />}
       {opening !== null && <OpenShare start={opening} onClose={() => setOpening(null)} onOpen={(item) => { setOpening(null); setOpen({ id: item.id, share: item.share }); }} />}
       {adopt && <AdoptSheet item={adopt.item} mode={adopt.mode} panels={panels} board={glass(adopt.item)} onClose={() => setAdopt(null)} onDone={() => setAgain((n) => n + 1)} />}
     </div>

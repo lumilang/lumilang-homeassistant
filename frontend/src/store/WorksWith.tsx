@@ -1,7 +1,7 @@
 /* The integrations a design works with (HA-282): in the Share sheet a list its author can change, on a shared design a
  * list with a quick link for what this home does not have. Information only: nothing waits for it. The links are built
  * here from the checked domain and `owner/repository`, never taken from the store. @req HA-282 */
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import type { ShareSource, WorksWithEntry } from "../api/types";
 import { useApp } from "../context";
 import { Icon } from "../ui/Icon";
@@ -42,10 +42,12 @@ export function WorksWith({ list }: { list: (WorksWithEntry & { here?: boolean }
 
 /** The author's list: found in the design, each with a way out, and one more to add from what this home has. */
 export function WorksWithEdit({ source, list, onChange }: { source: ShareSource; list: WorksWithEntry[] | null; onChange: (list: WorksWithEntry[]) => void }) {
-  const { t, api, hass } = useApp();
+  const { t, api } = useApp();
+  const [offered, setOffered] = useState<WorksWithEntry[]>([]);
+  useEffect(() => { let gone = false; api.shareWorksWith!({}).then((all) => !gone && setOffered(all)).catch(() => {}); return () => { gone = true; }; }, [api]);
   const [busy, setBusy] = useState(false);
   const have = new Set((list ?? []).map((e) => e.domain));
-  const more = [...new Set(Object.values(hass.entities ?? {}).map((e) => e.platform).filter((p): p is string => !!p && p !== "lumilang" && !have.has(p)))].sort();
+  const more = offered.filter((e) => !have.has(e.domain));
   const add = async (domain: string) => {
     if (!domain) return;
     setBusy(true);
@@ -67,7 +69,7 @@ export function WorksWithEdit({ source, list, onChange }: { source: ShareSource;
         {list && list.length < MOST && more.length > 0 && (
           <select class="inp" disabled={busy} aria-label={t("works.add_one")} value="" onChange={(e) => { const s = e.currentTarget as HTMLSelectElement; void add(s.value); s.value = ""; }}>
             <option value="">{t("works.add_one")}</option>
-            {more.map((d) => <option value={d}>{d.replace(/_/g, " ")}</option>)}
+            {more.map((d) => <option value={d.domain}>{d.name}</option>)}
           </select>
         )}
       </div>

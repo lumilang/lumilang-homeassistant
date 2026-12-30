@@ -26,6 +26,7 @@ from .const import DOMAIN
 _LOGGER = logging.getLogger(__name__)
 
 MOST = 20
+OFFERED = 500  # a home's own list to choose from
 _DOMAIN = re.compile(r"^[a-z0-9_]{1,64}\Z")
 _OWNER = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\Z")
 _REPO = re.compile(r"^[A-Za-z0-9._-]{1,100}\Z")
@@ -55,13 +56,13 @@ def repository_of(address: Any) -> str | None:
     return _repository(f"{parts[1]}/{parts[2].removesuffix('.git')}")
 
 
-def clean(raw: Any) -> list[dict[str, Any]]:
+def clean(raw: Any, most: int = MOST) -> list[dict[str, Any]]:
     """The entries of a `works_with` list that hold, in their own fields only: what is sent, and what a store's answer
     may show (a link is built from the parts, never taken from an answer)."""
     out: list[dict[str, Any]] = []
     seen: set[str] = set()
     for e in raw if isinstance(raw, list) else []:
-        if len(out) >= MOST:
+        if len(out) >= most:
             break
         domain, name = (e.get("domain"), e.get("name")) if isinstance(e, dict) else (None, None)
         if not isinstance(domain, str) or not _DOMAIN.match(domain) or domain in seen or not isinstance(name, str):
@@ -99,7 +100,7 @@ def platforms_of(hass: HomeAssistant, entity_ids: Iterable[str]) -> set[str]:
     return {e.platform for i in entity_ids if (e := registry.async_get(i)) is not None}
 
 
-async def async_works_with(hass: HomeAssistant, platforms: Iterable[str]) -> list[dict[str, Any]]:
+async def async_works_with(hass: HomeAssistant, platforms: Iterable[str], most: int = MOST) -> list[dict[str, Any]]:
     """These integrations as a design lists them, by name; a custom one's repository only when it is public."""
     found: list[dict[str, Any]] = []
     asked: list[tuple[dict[str, Any], str]] = []
@@ -117,12 +118,12 @@ async def async_works_with(hass: HomeAssistant, platforms: Iterable[str]) -> lis
         }
         found.append(entry)
         repo = repository_of(integration.documentation) or repository_of(integration.issue_tracker)
-        if entry["custom"] and repo:
+        if entry["custom"] and repo and most == MOST:
             asked.append((entry, repo))
     for (entry, repo), public in zip(asked, await asyncio.gather(*(_public(hass, r) for _, r in asked)), strict=True):
         if public:
             entry["repository"] = repo
-    return clean(sorted(found, key=lambda e: e["name"].casefold()))
+    return clean(sorted(found, key=lambda e: e["name"].casefold()), most)
 
 
 def shown(hass: HomeAssistant, raw: Any) -> list[dict[str, Any]]:
@@ -144,12 +145,16 @@ def shown(hass: HomeAssistant, raw: Any) -> list[dict[str, Any]]:
 @websocket_api.async_response
 async def ws_works_with(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """The integrations a design works with (or the ones the person adds, by `domains`), for the open Share sheet: it
-    asks GitHub, so it is its own call."""
+    asks GitHub, so it is its own call. With neither, all of this home's a person could add, and nobody is asked."""
     from .share_source import SOURCE, async_source, used  # it imports store.py, which imports this
     from .store import StoreError
 
     try:
         platforms: Iterable[str] = msg.get("domains") or ()
+        if "source" not in msg and "domains" not in msg:
+            here = {e.platform for e in er.async_get(hass).entities.values()}
+            connection.send_result(msg["id"], {"works_with": await async_works_with(hass, here, OFFERED)})
+            return
         if "source" in msg:
             platforms = platforms_of(hass, used(hass, await async_source(hass, SOURCE(msg["source"]))))
         connection.send_result(msg["id"], {"works_with": await async_works_with(hass, platforms)})

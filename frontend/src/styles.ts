@@ -808,6 +808,9 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
   .top .nm-wrap { min-width: 0; }
   .top .sel-board, .top .sel-layout { max-width: 24vw; padding: 0 6px; }
   .top .btn.tb { padding: 0 8px; }
+  .top .toend .btn { padding: 0 6px; }
+  .top .toend { gap: 0; }
+  .top:has(.toend) h1 { margin: 0 4px 0 0; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 .row.wrap { flex-wrap: wrap; }
@@ -844,6 +847,9 @@ textarea.inp.code { font-size: 12.5px; }
 .share-top { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
 .share-top .gl { min-height: 180px; display: grid; place-items: center; background: var(--df-canvas); border-radius: 12px; overflow: hidden; }
 .share-licence { border: 0; padding: 0; min-width: 0; }
+.share-licence legend { padding: 0; }
+.dlg.wide:has(.share) { max-width: 840px; }
+.store-shot { margin-bottom: 16px; }
 .share-licence .chk { align-items: center; font-size: 14px; color: inherit; min-height: 32px; }
 .share textarea { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid var(--divider-color); border-radius: 6px; background: var(--card-background-color); color: inherit; font: inherit; line-height: 1.45; resize: vertical; }
 .share textarea:focus { border-color: var(--primary-color); outline: none; box-shadow: 0 0 0 1px var(--primary-color); }

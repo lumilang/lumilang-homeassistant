@@ -788,7 +788,7 @@ class Story:
         r.step("12", "Install v1 on the virtual panel", s12)
         why = "a design opened from a share link has no Store card or item sheet (as in live run 2)"
         r.step(
-            "13", "Card after install", lambda: {"pass": None, "actual": f"N/A: {why}; On your displays lists it (25a)"}
+            "13", "Card after install", lambda: {"pass": None, "actual": f"N/A: {why}; On your panels lists it (25a)"}
         )
         r.step(
             "14",
@@ -911,14 +911,15 @@ class Story:
         r = self.run
         page = self.app.open("/lumilang/ai")
         A, dlg = self.A, self.dlg
-        until(lambda: A.get_by_role("button", name="Edit", exact=True).count(), 20)
+        until(lambda: A.get_by_role("button", name="More actions").count(), 20)
         removed = {"taps": 0}
 
         def s15() -> dict:
-            A.get_by_role("button", name="Edit", exact=True).first.click()
+            A.get_by_role("button", name="More actions").first.click()
+            A.get_by_role("menuitem", name="Edit", exact=True).click()
             tabs = until(lambda: "|".join(dlg().get_by_role("tab").all_inner_texts()), 15) or ""
             return {
-                "pass": all(x in tabs for x in ("Document", "Sample values", "Ports")),
+                "pass": all(x in tabs for x in ("Document", "Sample values", "Devices")),
                 "actual": f"tabs: {tabs}",
                 "shot": r.shot(page, "15-doc-editor"),
             }
@@ -951,7 +952,7 @@ class Story:
             dlg().get_by_role("button", name="Check").click()
             chk = until(lambda: text(dlg().locator(".doc-check")), 10) or ""
             shot = r.shot(page, "16-edited-checked")
-            dlg().get_by_role("tab", name="Ports").click()
+            dlg().get_by_role("tab", name="Devices").click()
             ports = until(lambda: (x := text(dlg().locator("[role=tabpanel]"))) and T_C in x and x, 10) or ""
             return {
                 "pass": T_C in ports,
@@ -1098,7 +1099,7 @@ class Story:
         page = self.app.open("/lumilang/store")
         A, dlg = self.A, self.dlg
         assert self.panel is not None
-        region = A.get_by_role("region", name="On your displays")
+        region = A.get_by_role("region", name="On your panels")
         row = region.locator("li").filter(has_text="climate-corner-e2e.lumi.json")
 
         def s25a() -> dict:
@@ -1176,7 +1177,7 @@ class Story:
                 "shot": f"25h-unlink-confirm, {shot}",
             }
 
-        r.step("25a", "Re-map from On your displays", s25a)
+        r.step("25a", "Re-map from On your panels", s25a)
         r.step("25b", "Remove the installed design", s25b)
         r.step("25c", "Make the share private from My shares", s25c)
         r.step("25d", "Unlink the account in the UI", s25d)

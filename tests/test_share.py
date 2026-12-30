@@ -66,6 +66,8 @@ async def test_a_tile_design_leaves_with_slots_and_made_up_values(hass, store_en
     assert got["shows"][1] == {"domain": "sensor", "device_class": "temperature"}
     assert got["left_out"] == ["service"]
     assert got["document"]["lumilang"] == 1 and got["document"]["root"]
+    assert '"states"' not in json.dumps(got["document"]), "the store refuses the older way to write a look per state"
+    assert "21.4 °C" in got["state"].values(), "the picture shows readings, made up"
     said = json.dumps(got, ensure_ascii=False).encode()
     for personal in PERSONAL:
         assert personal not in said, personal
@@ -230,6 +232,8 @@ async def test_only_an_integrations_name_leaves(hass, store_env, design, enable_
     assert got == [{"domain": "hue", "name": "Philips Hue", "custom": False}]
     got = (await store_env.ws("store/works_with", domains=["hue", "nope"]))["result"]["works_with"]
     assert [e["domain"] for e in got] == ["hue"]
+    got = (await store_env.ws("store/works_with"))["result"]["works_with"]
+    assert [e["domain"] for e in got] == ["hue"], "what this home could add, without helpers and system parts"
 
 
 @pytest.mark.parametrize(

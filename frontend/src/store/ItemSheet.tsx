@@ -1,16 +1,16 @@
 /* One store design (HA-30): what it is, its versions with what changed, its licence, its ratings and yours, and
  * "Use on a display" (the adopt sheet); once installed, re-map its entities or remove it from this home (HA-76). */
 import { useEffect, useState } from "preact/hooks";
-import { ApiError, type StoreItem, type StoreItemDetail } from "../api/types";
+import { ApiError, type Board, type StoreItem, type StoreItemDetail } from "../api/types";
 import type { AdoptMode } from "./AdoptSheet";
 import { useApp } from "../context";
 import { Dialog } from "../ui/Dialog";
 import { RatingInput, refusal } from "./RatingInput";
 import { Markdown } from "./Markdown";
-import { versionOf } from "./StoreCard";
+import { StorePreview, versionOf } from "./StoreCard";
 import { WorksWith } from "./WorksWith";
 
-export function ItemSheet({ itemId, onClose, onAdopt, onRemoved, share }: { itemId: string; share?: string; onClose: () => void; onAdopt: (item: StoreItem, mode: AdoptMode) => void; onRemoved?: () => void }) {
+export function ItemSheet({ itemId, onClose, onAdopt, onRemoved, share, glass }: { itemId: string; share?: string; glass: (item: StoreItem) => Board; onClose: () => void; onAdopt: (item: StoreItem, mode: AdoptMode) => void; onRemoved?: () => void }) {
   const { t, api, confirm, toast } = useApp();
   const [d, setD] = useState<StoreItemDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -21,6 +21,15 @@ export function ItemSheet({ itemId, onClose, onAdopt, onRemoved, share }: { item
     return () => { gone = true; };
   }, [api, itemId, share, again]);
   const item = d?.item;
+  // Its picture shows what its author shared it with; without those values, the design alone.
+  const [sample, setSample] = useState<{ version: string; state?: Record<string, unknown> } | null>(null);
+  useEffect(() => {
+    if (!item) return;
+    let gone = false;
+    const { version } = item;
+    (api.storePorts?.(version) ?? Promise.reject(new Error())).then((p) => !gone && setSample({ version, state: p.sample }), () => !gone && setSample({ version }));
+    return () => { gone = true; };
+  }, [api, item?.version]);
   const sum = d?.ratings?.summary;
   const remove = async () => {
     const file = item!.installed!.file;
@@ -46,6 +55,7 @@ export function ItemSheet({ itemId, onClose, onAdopt, onRemoved, share }: { item
       {!item && !error && <p class="muted" aria-busy="true">{t("common.loading")}</p>}
       {item && (
         <div class="store-item">
+          <div class="store-shot">{sample && ((board) => <StorePreview entry={item} version={sample.version} board={board} state={sample.state} px={Math.min(1, 300 / board.w)} />)(glass(item))}</div>
           {item.description ? <Markdown text={item.description} /> : <p>{item.summary}</p>}
           <p class="muted">
             {item.author && t("store.by", { author: item.author })}

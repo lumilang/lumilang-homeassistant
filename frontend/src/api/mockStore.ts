@@ -355,7 +355,7 @@ export function mockStoreApi(opts: {
       return wait(id);
     },
     sharePreview: async (source, ports) => wait(preview(entryOf(source), ports)),
-    shareWorksWith: async (ask) => wait("domains" in ask ? ask.domains.map((d) => ({ domain: d, name: d.charAt(0).toUpperCase() + d.slice(1), custom: false })) : [{ domain: "hue", name: "Philips Hue", custom: false }]),
+    shareWorksWith: async (ask) => wait("domains" in ask || !("source" in ask) ? ((ask.domains as string[] | undefined) ?? ["hue", "tasmota"]).map((d) => ({ domain: d, name: d.charAt(0).toUpperCase() + d.slice(1), custom: false })) : [{ domain: "hue", name: "Philips Hue", custom: false }]),
     sharePhoto: async () => wait(Math.random().toString(16).slice(2)),
     dropSharePhoto: async () => wait(undefined),
     // Confirmed on the store's page as soon as it is asked about: the mock has no page to press on.

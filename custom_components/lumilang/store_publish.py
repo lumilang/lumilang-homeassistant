@@ -37,6 +37,7 @@ from .share_source import (
     SOURCE,
     Neutral,
     Shared,
+    as_read_now,
     async_picture,
     async_source,
     named,
@@ -519,7 +520,7 @@ async def async_preview(
     if shared.spec is not None:
         got = await _async_design(hass, shared, said or {})
     else:
-        document = await async_readable(hass, shared.document or {})
+        document = as_read_now(await async_readable(hass, shared.document or {}))
         ports = merge(propose(hass, document, {}, shared.bindings), asked)
         sample = _made_up(shared, document, ports)
         document, buttons = _buttons(hass, document, ports)

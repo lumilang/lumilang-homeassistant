@@ -1128,14 +1128,13 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           <Icon name="tablet-dashboard" /><span>{board.w} × {board.h}</span>
         </button>
         <span class="grow" />
-        {/* Undo, Redo and AI stay in view at every width; the rest is one ⋮ away, so the bar never runs off the screen.
+        {/* Undo, Redo, AI and Share stay in view at every width; the rest is one ⋮ away, so the bar never runs off the screen.
             The board and the layout are the Screen inspector's (with the theme), not the bar's. */}
         <button class="icb" aria-label={t("editor.undo")} title={t("editor.undo_key")} disabled={!hist.current.canUndo} onClick={undo}><Icon name="undo" /></button>
         <button class="icb" aria-label={t("editor.redo")} title={t("editor.redo_key")} disabled={!hist.current.canRedo} onClick={redo}><Icon name="redo" /></button>
         <button class="btn text tb" aria-label={t("ai.title")} title={t("ai.title")} onClick={() => setAi(true)}><Icon name="creation" /><span>{t("ai.title")}</span></button>
-        {api.sharePublish && <button class="btn text tb hide-narrow" onClick={() => setSharing(true)}><Icon name="share-variant" /><span>{t("sharing.share")}</span></button>}
+        {api.sharePublish && <button class="btn text tb" aria-label={t("sharing.share")} title={t("sharing.share")} onClick={() => setSharing(true)}><Icon name="share-variant" /><span>{t("sharing.share")}</span></button>}
         <Menu label={t("editor.more")} items={[
-          ...(api.sharePublish && narrow ? [{ label: t("sharing.share"), icon: "share-variant", run: () => setSharing(true) }] : []),
           { label: t("editor.compare"), icon: "compare", run: () => setCompare(true) },
           ...(haLook ? [{ label: glassLabel, icon: light ? "weather-night" : "white-balance-sunny", run: () => setGlass(light ? "dark" : "light") }] : []),
           { label: t("screens.title"), icon: "creation", run: () => setScreensOpen(true) },

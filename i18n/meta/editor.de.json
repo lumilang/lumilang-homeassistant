@@ -4961,19 +4961,19 @@
     "by": "claude-opus-5-5"
   },
   "home.store": {
-    "sha": "ee7da936b5cb",
+    "sha": "253a243c316a",
     "review": "machine",
-    "by": "agent"
+    "by": "claude-opus-5-6"
   },
   "home.store.title": {
-    "sha": "c65faa9ec647",
+    "sha": "d2780ea6380f",
     "review": "machine",
-    "by": "agent"
+    "by": "claude-opus-5-6"
   },
   "store.page.title": {
-    "sha": "ee7da936b5cb",
+    "sha": "253a243c316a",
     "review": "machine",
-    "by": "agent"
+    "by": "claude-opus-5-6"
   },
   "store.search": {
     "sha": "74ecff8f471c",
@@ -5414,6 +5414,11 @@
     "review": "machine",
     "by": "agent"
   },
+  "adopt.preview_example": {
+    "sha": "2b6feabca1d5",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
   "adopt.install": {
     "sha": "fab707b60a73",
     "review": "machine",
@@ -5538,14 +5543,14 @@
     "by": "agent"
   },
   "cai.edit.ports": {
-    "sha": "de5648dd8c8e",
+    "sha": "4ba5121d4d1b",
     "review": "machine",
-    "by": "agent"
+    "by": "claude-opus-5-6"
   },
   "cai.edit.ports_help": {
-    "sha": "a26d2cd39a51",
+    "sha": "8ccb0ad5b993",
     "review": "machine",
-    "by": "agent"
+    "by": "claude-opus-5-6"
   },
   "cai.edit.check": {
     "sha": "9d60841e0a78",
@@ -8052,7 +8057,7 @@
     "by": "claude-opus-5-6"
   },
   "sharing.left.pages": {
-    "sha": "c29811da2cff",
+    "sha": "7acee3a63957",
     "review": "machine",
     "by": "claude-opus-5-6"
   },

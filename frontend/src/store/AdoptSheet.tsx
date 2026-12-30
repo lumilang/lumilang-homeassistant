@@ -92,8 +92,10 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
     return () => { gone = true; clearTimeout(id); };
   }, [ports, mapping, panel]);
 
-  // The preview's values: each mapped port's live value, else the port's demo value.
-  const state = useMemo(() => Object.fromEntries((ports?.ports ?? []).map((p) => {
+  // The preview's values: each mapped port's live value, else the port's demo value. A tile design is laid out for these
+  // devices when it is put on the panel, so until then it shows what its author shared it with.
+  const example = ports?.source === "design";
+  const state = useMemo(() => example ? ports!.sample ?? {} : Object.fromEntries((ports?.ports ?? []).map((p) => {
     const live = mapping[p.key] ? liveValue(hass, p, mapping[p.key]) : undefined;
     return [p.key, live !== undefined ? live : p.sample ?? null];
   })), [ports, mapping, hass]);
@@ -191,8 +193,8 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
           )}
           {note && (note.bad ? <div class="alert warn" role="status">{note.text}</div> : <p class="muted" role="status">{note.text}</p>)}
         </div>
-        <section class="adopt-preview" aria-label={t("adopt.preview")}>
-          <h3 class="sect">{t("adopt.preview")}</h3>
+        <section class="adopt-preview" aria-label={t(example ? "adopt.preview_example" : "adopt.preview")}>
+          <h3 class="sect">{t(example ? "adopt.preview_example" : "adopt.preview")}</h3>
           {ports && <StorePreview key={glass.id} entry={item} version={version} board={glass} state={state} px={Math.min(1, 300 / glass.w)} />}
         </section>
       </div>

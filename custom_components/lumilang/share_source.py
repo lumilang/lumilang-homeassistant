@@ -39,7 +39,7 @@ from .outlines import async_outlines
 from .screen_samples import samples
 from .spec import SIZED_ICONS, Context, async_texts, compile_spec, expand
 from .store import StoreError
-from .tiles import Entity
+from .tiles import Entity, states_as_while
 from .write_out import WriteOutError, async_write_out
 
 KINDS = ("assist", "design", "file", "panel")
@@ -500,17 +500,31 @@ def _setup(entities: dict[str, Entity]) -> Setup:
     return Setup((solar,), (grid,), (battery,))
 
 
-def _nowhere() -> Any:
+def as_read_now(document: dict[str, Any]) -> dict[str, Any]:
+    """A document with its looks per state written as `while`: the store refuses the older `states`, as panels do."""
+    try:
+        return states_as_while(document)
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return document  # not one to rewrite: the store says what is wrong with it
+
+
+class _Nowhere:
     """What stands for Home Assistant while a made-up picture's templates run: it holds nothing to read."""
-    return SimpleNamespace(data={}, config=SimpleNamespace(legacy_templates=False))
+
+    def __init__(self) -> None:
+        self.data: dict[Any, Any] = {}
+        self.config = SimpleNamespace(legacy_templates=False)
 
 
 def _rendered(template: str, entities: dict[str, Entity], nowhere: Any) -> Any:
     """A tile's own template over the made-up entities. It is rendered with no Home Assistant behind it, so it can
     reach no state, area or device of this home: a template that asks for one fails, and its key keeps its default."""
 
-    def states(entity_id: str, *_a: Any, **_k: Any) -> str:
-        return (e.state or "unknown") if (e := entities.get(entity_id)) else "unknown"
+    def states(entity_id: str, _rounded: Any = None, with_unit: bool = False, **_k: Any) -> str:
+        if not (e := entities.get(entity_id)):
+            return "unknown"
+        unit = e.attributes.get("unit_of_measurement") if with_unit else None
+        return f"{e.state} {unit}" if unit else (e.state or "unknown")
 
     def state_attr(entity_id: str, name: str) -> Any:
         return e.attributes.get(name) if (e := entities.get(entity_id)) else None
@@ -565,13 +579,13 @@ async def async_picture(
     raw = {t.get("tile") == "lumilang" for t in tiles} == {True}
     bound = parse_bindings(hass, screen["bindings"])
     guessed = samples(screen["document"])
-    nowhere = _nowhere()
+    nowhere = _Nowhere()
     values = {b.key: v for b in bound if (v := guessed.get(b.key) if raw else _value(b, entities, nowhere)) is not None}
     try:
         document = await async_write_out(hass, screen["document"])
     except WriteOutError as err:
         raise StoreError("bad_document") from err
-    return document, {**screen["state"], **values}
+    return as_read_now(document), {**screen["state"], **values}
 
 
 # --- a shared tile design, opened -------------------------------------------------------------------------------------
