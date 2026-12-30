@@ -91,10 +91,10 @@ Prices as of 2026-12-29; they change.
 
 ## 6. If something goes wrong
 
-- **Cut off at the token limit.** Home Assistant says "Claude reached the output token limit before completing the
-  response." The limit counts thinking too, and the default is 3,000. *Ask AI* then asks a second time (two requests
-  are billed) and shows "The assistant did not come back with a design that uses your devices, even on a second try."
-  That text names the devices, not the limit: raise **Maximum tokens to return in response**.
+- **Cut off at the token limit.** The limit counts thinking too. It is 3,000 by default with Anthropic and OpenAI, and
+  for Google's conversation agent; Google's AI task starts at 19,400. LumiLang warns before you ask where it can read a
+  limit that is too small, and says so when an answer was cut off or stopped in the middle. [How to raise the limit for
+  each AI integration](https://lumilang.ai/home-assistant/ai/#token-limit).
 - **No answer.** Opus at low effort answered in 1.4 s and 9.0 s here. A card gives up after 240 s ("Your AI took too
   long to answer"); the Anthropic library waits up to 10 minutes; the *Ask AI* dialog has no limit of its own.
 - **Older Home Assistant.** Opus 5.5 needs Home Assistant 2026.12. Version 2026.2 has no *Effort* and no *Thinking

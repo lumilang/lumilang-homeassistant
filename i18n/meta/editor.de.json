@@ -8761,5 +8761,45 @@
     "sha": "351b7ce8d24b",
     "review": "machine",
     "by": "claude"
+  },
+  "ai.cut_off": {
+    "sha": "997c1e565b21",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.unfinished": {
+    "sha": "8aeb3d240aa6",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.limit.agent": {
+    "sha": "d27dd1f32808",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.limit.task": {
+    "sha": "2e6cb1784f8d",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.limit.no_model": {
+    "sha": "bdef4a98b292",
+    "review": "machine",
+    "by": "claude"
+  },
+  "ai.limit.how": {
+    "sha": "0b974cdca3bf",
+    "review": "machine",
+    "by": "claude"
+  },
+  "change.failed.ai_cut_off": {
+    "sha": "c1e19fe11942",
+    "review": "machine",
+    "by": "claude"
+  },
+  "change.failed.ai_unfinished": {
+    "sha": "a463ab7e2147",
+    "review": "machine",
+    "by": "claude"
   }
 }

@@ -1,0 +1,1 @@
+- Design with AI warns where your AI's output limit is too small for the answer, says so when an answer was cut off or stopped in the middle, and links the steps to raise the limit for each AI integration.

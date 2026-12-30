@@ -231,7 +231,7 @@
     "board": "a board's name",
     "broker": "an MQTT broker's name",
     "cm": "a number",
-    "limit": "a number of kilobytes",
+    "limit": "a number of tokens",
     "kb": "a number of kilobytes",
     "col": "a number",
     "cols": "a number",
@@ -331,7 +331,7 @@
     "screen": "a number: which screen of a page",
     "filter": "the name of the palette's filter the person chose, e.g. Controllable",
     "glass": "a screen's size in pixels, with the word for round after a comma when it is round, e.g. 466 × 466 px, round",
-    "model": "a hardware model name",
+    "model": "an AI model's name",
     "dpi": "A display's density in dots per inch, a whole number (294).",
     "drawn": "The size in pixels of the display a screen was drawn for, width × height (1280 × 720).",
     "drawn_dpi": "The density in dots per inch of the display a screen was drawn for (294).",
@@ -347,5 +347,13 @@
     "example": "An example web address.",
     "agents": "Names of conversation agents.",
     "said": "what the assistant says it cannot do, in its own words"
-  }
+  },
+  "ai.cut_off": "Shown in the Ask AI sheet when the assistant's answer was cut off at its token limit; a link to the steps follows it.",
+  "ai.unfinished": "Shown in the Ask AI sheet when the answer is an unfinished piece of JSON; a link to the steps follows it.",
+  "ai.limit.agent": "A warning in Ask AI before asking; {model} is the model's name, {limit} a number. Nothing is blocked.",
+  "ai.limit.task": "A warning in Change with AI before and after asking; {model} is the model's name, {limit} a number. KI-Task is Home Assistant's own German word.",
+  "ai.limit.no_model": "Stands in the brackets of the limit warning where Home Assistant does not name the model.",
+  "ai.limit.how": "A link to the documentation, after the limit warning and after a cut-off answer.",
+  "change.failed.ai_cut_off": "Change with AI failed: the answer hit the token limit; a link to the steps follows it.",
+  "change.failed.ai_unfinished": "Change with AI failed: the answer is an unfinished piece of JSON; a link to the steps follows it."
 }

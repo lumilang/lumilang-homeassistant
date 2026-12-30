@@ -7,6 +7,7 @@ import { useRef, useState } from "preact/hooks";
 import type { Board, Page } from "../api/types";
 import { useApp } from "../context";
 import { Icon } from "../ui/Icon";
+import { LimitDocs, LimitWarning, useLimit } from "./AiLimit";
 import { OwnAi, useAgents, useAsk } from "./AiSheet";
 
 export const AI_LINE = "df-ai-line";
@@ -32,7 +33,8 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
   const { t } = useApp();
   const { agents, agent, setAgent, broken } = useAgents();
   const [text, setText] = useState("");
-  const { ask, busy, said, waited, cancel, clear } = useAsk(name, board, agent);
+  const { ask, busy, said, cut, waited, cancel, clear } = useAsk(name, board, agent);
+  const limit = useLimit(agent);
   const input = useRef<HTMLInputElement>(null);
   const none = agents !== null && agents.length === 0;
   const send = async (e?: Event) => {
@@ -55,7 +57,7 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
       <button type="button" class="btn out" onClick={onUndo}>{t("ailine.undo")}</button>
       <button type="button" class="btn" onClick={onKeep}>{t("ailine.keep")}</button>
     </div>
-  ) : said ? <div class="alert warn" role="status" title={said}><Icon name="alert-circle-outline" /><span class="grow">{said}</span><button type="button" class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={clear}><Icon name="close" /></button></div> : null;
+  ) : said ? <div class="alert warn" role="status" title={said}><Icon name="alert-circle-outline" /><span class="grow">{said}</span>{cut && <LimitDocs />}<button type="button" class="icb" aria-label={t("common.close")} title={t("common.close")} onClick={clear}><Icon name="close" /></button></div> : null;
   const line = (
     <form class={`ailine${unseen ? " unseen" : ""}`} aria-hidden={unseen || undefined} inert={unseen || undefined} role="search" aria-label={t("ailine.title")} onSubmit={send}>
       <div class="row">
@@ -89,6 +91,7 @@ export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, o
           {onOwn && <button type="button" class="btn out" onClick={onOwn}>{t("ailine.own")}</button>}
         </div>
       )}
+      <LimitWarning limit={limit} of="agent" />
       {!none && onOwn && <OwnAi onOpen={onOwn} />}
     </form>
   );

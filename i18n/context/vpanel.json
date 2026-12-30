@@ -214,6 +214,8 @@
     "names": "a list of devices' names",
     "w": "A width in pixels.",
     "h": "A height in pixels.",
-    "percent": "The zoom, in percent."
+    "percent": "The zoom, in percent.",
+    "model": "an AI model's name",
+    "limit": "a number of tokens"
   }
 }

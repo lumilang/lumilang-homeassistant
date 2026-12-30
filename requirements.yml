@@ -1321,6 +1321,14 @@ requirements:
     depends_on: [HA-170]
     text: requirements/HA-287.md
 
+  - id: HA-290
+    title: "Design with AI says when the AI's output limit is too small, and links the steps to raise it"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-172, HA-174]
+    text: requirements/HA-290.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next
