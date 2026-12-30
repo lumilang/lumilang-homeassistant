@@ -64,6 +64,11 @@ def until_phase(page: Page, want: str, timeout: float = 30) -> None:
     wait_for(lambda: phase(page) == want or None, f"the card to be {want!r} (it is {phase(page)!r})", timeout)
 
 
+def open_card(page: Page) -> None:
+    """The way to the card is in the AI line: the note where Home Assistant has no AI, the quiet line where it has one."""
+    page.locator(".ailine").get_by_role("button", name=re.compile("MCP")).first.click(timeout=60_000)
+
+
 def test_a_design_is_handed_to_the_persons_own_ai_and_its_work_shows_live(stack, ha, chrome, hub, glass, design):  # noqa: F811
     design_id = design("Abcd", [{"entity": "light.kitchen"}, {"entity": "switch.coffee"}])
     ha.ws(type="lumilang/designs/assign", design_id=design_id, panel_ids=[glass.id])
@@ -71,31 +76,31 @@ def test_a_design_is_handed_to_the_persons_own_ai_and_its_work_shows_live(stack,
     page = _home(chrome, stack, f"/lumilang/design/{design_id}")
     page.locator(".glass .tile.hit").first.wait_for(timeout=60_000)
     page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    open_card(page)
     card = page.locator(".handoff").first
     card.wait_for()
 
-    # 1. not signed in: the setup, no prompt, and the old dialog is not there
+    # 1. not signed in: the way in three steps, the prompt as its last, and the old dialog is not there
     until_phase(page, "signed_out")
-    assert page.locator("#df-handoff-prompt").count() == 0
+    assert page.locator("#df-handoff-prompt").count() == 1
     assert page.get_by_role("dialog", name="Connect an assistant").count() == 0
     shot(page, "01-not-signed-in")
     with page.context.expect_page() as popup:
         card.get_by_role("button", name=re.compile("Sign in")).first.click()
     popup.value.close()
 
-    # 2. signed in, a connection waits for the assistant: still no prompt
+    # 2. signed in, a connection waits for the assistant
     wait_for(lambda: hub.waiting_grant(), "a connection that waits for the assistant", 60)
     until_phase(page, "never")
-    assert page.locator("#df-handoff-prompt").count() == 0
     shot(page, "02-never-connected")
 
-    # 3. the assistant connects: the prompt comes by itself, with the design and the panel in it
+    # 3. the assistant connects: the prompt stands alone, with the design and the panel in it
     grant = hub.arrive()
     until_phase(page, "waiting")
     prompt = page.locator("#df-handoff-prompt").inner_text()
     assert prompt == f"Edit the LumiLang design “Abcd” for panel “{panel_name}” for me. Use the LumiLang connector."
     assert "Waiting for your AI. Start with this prompt:" in card.inner_text()
-    card.get_by_role("button", name="Copy prompt").click()
+    card.get_by_role("button", name="Copy prompt").first.click()  # the second copies the example
     assert page.evaluate("navigator.clipboard.readText()") == prompt
     shot(page, "03-waiting-with-prompt")
 
@@ -134,7 +139,7 @@ def test_a_design_is_handed_to_the_persons_own_ai_and_its_work_shows_live(stack,
 
     # 8. Keep: the review the person confirms, a screen file next to the design, the design as it was
     card.get_by_role("button", name="Keep as a design").click()
-    dialog = page.get_by_role("dialog")
+    dialog = page.get_by_role("dialog", name="Keep as a design")
     dialog.wait_for()
     page.wait_for_timeout(800)  # the dialog fades in
     if SHOTS:
@@ -174,6 +179,7 @@ def test_the_card_speaks_german_with_design_panel_and_screen(stack, ha, chrome, 
     panel_name = next(p["name"] for p in ha.ws(type="lumilang/panels/list")["panels"] if p["panel_id"] == glass.id)
     page = open_page(chrome, stack, f"/lumilang/design/{design_id}", language="de")
     page.set_viewport_size(DESK)
+    open_card(page)
     page.locator(".handoff").first.wait_for(timeout=60_000)
     until_phase(page, "waiting")
     prompt = page.locator("#df-handoff-prompt").inner_text()
