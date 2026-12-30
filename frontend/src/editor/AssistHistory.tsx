@@ -29,10 +29,10 @@ export function Picture({ entry }: { entry: Pick<AssistEntry, "id" | "pictures">
   return png ? <img class="assist-pic" alt="" src={`data:image/png;base64,${png}`} /> : <span class="assist-pic" />;
 }
 
-/** What a tap in Try it is about to do on the real home, and whether it can be taken back from there; the server says both (assist.py).  @req HA-174 */
+/** What a tap in Try it is about to do on the real home, as the server says (assist.py).  @req HA-174 */
 export function askBody(q: TryQuestion, t: T): string {
   return [q.opens ? t(`assist.real.${q.opens}`, { device: q.device }) : t("assist.ask_body", { device: q.device, action: q.action }),
-    q.opens && q.stuck && t(`assist.stuck.${q.opens}`), q.also?.length && t("assist.ask_also", { names: q.also.join(", ") })].filter(Boolean).join(" ");
+    q.also?.length && t("assist.ask_also", { names: q.also.join(", ") })].filter(Boolean).join(" ");
 }
 
 /** What an entry's Try it says (assist.py DocumentTry, R73/R74): its status for TryNotes, and a tap's outcome as a toast;

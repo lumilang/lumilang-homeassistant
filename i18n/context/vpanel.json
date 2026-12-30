@@ -195,10 +195,7 @@
     "real_open": "In the question while the card is being edited: what really happens.",
     "real_unlock": "In the question while the card is being edited: what really happens.",
     "real_disarm": "In the question while the card is being edited: what really happens.",
-    "real_other": "In the question while the card is being edited: what really happens.",
-    "stuck_open": "After it: nothing on this card can take that back.",
-    "stuck_unlock": "After it: nothing on this card can take that back.",
-    "stuck_disarm": "After it: nothing on this card can take that back."
+    "real_other": "In the question while the card is being edited: what really happens."
   },
   "placeholders": {
     "address": "one or more web links",

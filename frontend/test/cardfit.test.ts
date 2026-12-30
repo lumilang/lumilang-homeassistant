@@ -36,11 +36,11 @@ test("a panel's page is measured on its glass with its own smallest key", () => 
   expect(said({ ...key(35, 35), y: 470 }, 35)).toContain("runs off the glass");
 });
 
-test("the question of a card being edited says that it is real and whether there is a way back; in use it stays short", () => {
+test("the question of a card being edited says that it is real; in use it stays short", () => {
   const say = (key: string, vars: Record<string, string>) => `${key}(${Object.values(vars ?? {})})`;
-  const q = { what: null, name: "Garage", also: [], opens: "open", stuck: true };
-  expect(askText(say, true, q)).toBe("real_open(Garage) stuck_open()");
-  expect(askText(say, true, { ...q, stuck: false, also: ["Gate"] })).toBe("real_open(Garage) · ask_also(Gate)");
-  expect(askText(say, true, { ...q, opens: null, stuck: false, what: "Toggle" })).toBe("real_other(Garage) · Toggle");
+  const q = { what: null, name: "Garage", also: [], opens: "open" };
+  expect(askText(say, true, q)).toBe("real_open(Garage)");
+  expect(askText(say, true, { ...q, also: ["Gate"] })).toBe("real_open(Garage) · ask_also(Gate)");
+  expect(askText(say, true, { ...q, opens: null, what: "Toggle" })).toBe("real_other(Garage) · Toggle");
   expect(askText(say, undefined, q)).toBe("");
 });
