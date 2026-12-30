@@ -332,6 +332,22 @@ async def test_an_answers_symbol_is_kept_if_it_exists(hass, home, shipped):  # n
     assert [k["src"] for k in node["children"] if k["type"] == "image"] == ["mdi:cactus"]
 
 
+async def test_what_the_ai_is_told_of_icons_is_what_is_drawn(hass, home, shipped):  # noqa: F811
+    """Any name, at any size; one of several a value picks, also after its prefix; one that does not exist is none."""
+
+    async def sources(src):
+        given = answer(children=[icon("cactus") | {"src": src}, LABEL, KEY])
+        await draft._async_symbols(hass, given)
+        node = tile_of(draft.build(hass, given, allowed(hass), glass={"w": 800, "h": 480, "dpi": 133}))["node"]
+        return [k["src"] for k in node["children"] if k["type"] == "image"]
+
+    assert await sources("{level>0?'mdi:cactus':'mdi:no-such-symbol'}") == ["{level>0?'mdi:cactus':''}"]
+    assert await sources("mdi:{level>0?'cactus':'washing-machine'}") == ["{level>0?'mdi:cactus':'mdi:washing-machine'}"]
+    assert await sources("{level>0?'mdi:no-such-symbol':'mdi:nor-this'}") == []
+    drawn_ = draw(icon("cactus") | {"src": "{level>0?'mdi:cactus':''}"})["root"]
+    assert drawn_["type"] == "shapes" and [k["d"] for k in drawn_["children"]] == [DRAWN["cactus"]]
+
+
 async def test_a_symbol_the_ais_second_look_adds_is_kept(looking, home, shipped):  # noqa: F811
     node = {"type": "image", "src": "mdi:cactus", "alt": "cactus", "width": 40, "height": 40}
     said = await looking(Looker(drawn(), change([{"op": "add", "path": "/root/children/-", "value": node}]), good))

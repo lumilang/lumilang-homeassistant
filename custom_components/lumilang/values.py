@@ -204,3 +204,12 @@ def map_names(value: str, fn: Any) -> str:
 def quoted_names(value: str) -> list[str]:
     """The quoted texts in a value string's braces: the names a pick chooses between."""
     return [value[a:b] for a, b in _read(value)[1]]
+
+
+def texts_named(value: str) -> tuple[int, int]:
+    """How many keys a value reads and how many texts it names: its keys, each quoted text, and the value itself if it
+    is more than one brace. The panel has room for a few of each (its VALUE_LIMITS)."""
+    found, texts = _read(value)
+    keys = len({name for _, _, name in found})
+    lone = value.startswith("{") and _expression(value, 1, [], []) == len(value) - 1
+    return keys, keys + len(texts) + (not lone)

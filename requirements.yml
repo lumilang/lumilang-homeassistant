@@ -1241,6 +1241,14 @@ requirements:
     depends_on: [HA-117, HA-174]
     text: requirements/HA-257.md
 
+  - id: HA-270
+    title: "What the AI is told is one generated text shared with the website and the MCP server, one touch floor, the safety line in every text"
+    status: next
+    kind: constraint
+    projects: [ha, lumilang]
+    depends_on: [HA-257]
+    text: requirements/HA-270.md
+
   - id: HA-280
     title: "Any Material Design icon is drawn, sharp at every size: the panel's bitmap at its own 24 px, the outline from Home Assistant's files at any other size or name"
     status: done

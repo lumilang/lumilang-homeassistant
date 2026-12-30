@@ -528,15 +528,16 @@ export function rowsOf(tree) {
 }
 
 /* What a drawn screen (HA-117) does wrong at the size it stands at, said for the AI that drew it: `tree` is the engine's.
- * A drawn text stands apart from its sentence ([0], [1]), since it may show what the AI is not told (draft.py `told`). */
-export function faultsOf(all, w, h) {
+ * A drawn text stands apart from its sentence ([0], [1]), since it may show what the AI is not told (draft.py `told`).
+ * `least`: the smallest side of a pressed thing in px; the page of a panel gives its own, 6.5 mm there (@req HA-270). */
+export function faultsOf(all, w, h, least = 42) {
     // A whole device's own controls ("t1.power" and what is in it) are ours, not the AI's to mend.
     let inside = Infinity;
     const tree = all.filter((n) => {
         if (n.depth <= inside) inside = /^t\d+\./.test(n.name || n.emit || "") ? n.depth : Infinity;
         return inside === Infinity;
     });
-    const out = new Map(), at = `at ${w} by ${h} px`, seen = tree.filter((n) => !n.hidden && n.w > 0 && n.h > 0);
+    const out = new Map(), at = `at ${w} by ${h} px`, edge = least === 42 ? "card" : "glass", seen = tree.filter((n) => !n.hidden && n.w > 0 && n.h > 0);
     const add = (say, ...texts) => out.set(JSON.stringify([say, texts]), { say, texts: texts.map((t) => String(t).slice(0, 400)) });
     const over = (a, b) => [Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)];
     // A key and a row carry their label's text too: only what holds nothing further is a text on the glass.
@@ -545,7 +546,7 @@ export function faultsOf(all, w, h) {
     const texts = seen.filter((n) => n.text && leaf(n) && !n.emit_change), keys = seen.filter((n) => n.emit || n.emit_change || n.clickable);
     for (const n of texts) {
         if (n.text.startsWith("{") || /\{[^{}]*(==|!=|\?|\|\||&&|\()/.test(n.text)) add("the text [0] shows its own expression: the panel cannot read it. Choices are \"a ? 'x' : 'y'\" with single quotes, at most 5 in a row and at most 8 comparisons", n.text);
-        if (n.x < -1 || n.y < -1 || n.x + n.w > w + 1 || n.y + n.h > h + 1) add(`the text [0] runs off the card ${at}`, n.text);
+        if (n.x < -1 || n.y < -1 || n.x + n.w > w + 1 || n.y + n.h > h + 1) add(`the text [0] runs off the ${edge} ${at}`, n.text);
     }
     // Cut off by a row that is too low or too narrow for it.
     const around = [];
@@ -556,8 +557,8 @@ export function faultsOf(all, w, h) {
         around[n.depth] = n;
     }
     for (const n of keys) {
-        if (n.x < -1 || n.y < -1 || n.x + n.w > w + 1 || n.y + n.h > h + 1) add(`the control [0] runs off the card ${at}`, name(n));
-        if (n.w < 40 || n.h < 40) add(`the control [0] is ${n.w} by ${n.h} px ${at}; at least 42 by 42`, name(n));
+        if (n.x < -1 || n.y < -1 || n.x + n.w > w + 1 || n.y + n.h > h + 1) add(`the control [0] runs off the ${edge} ${at}`, name(n));
+        if (n.w < least - 2 || n.h < least - 2) add(`the control [0] is ${n.w} by ${n.h} px ${at}; at least ${least} by ${least}`, name(n));
     }
     keys.forEach((a, i) => keys.slice(i + 1).forEach((b) => { const [x, y] = over(a, b); if (x > 2 && y > 2) add(`the controls [0] and [1] overlap ${at}`, name(a), name(b)); }));
     texts.forEach((a, i) => texts.slice(i + 1).forEach((b) => { const [x, y] = over(a, b); if (x > 4 && y > 5) add(`the texts [0] and [1] lie on each other ${at}`, a.text, b.text); }));

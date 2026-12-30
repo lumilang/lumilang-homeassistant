@@ -3561,6 +3561,88 @@
     }
    ]
   },
+  "drawn_ground": {
+   "name": "Drawn ground",
+   "title": "Sky",
+   "board": "dlc35010r",
+   "header": "none",
+   "pages": [
+    {
+     "layout": "focus",
+     "tiles": [
+      {
+       "tile": "lumilang",
+       "node": {
+        "type": "box",
+        "width": "fill",
+        "height": "fill",
+        "style": {
+         "background-color": "#123456",
+         "gradient-to": "#345678"
+        },
+        "children": [
+         {
+          "type": "label",
+          "at": [
+           50,
+           50
+          ],
+          "text": "Clear",
+          "style": {
+           "font": "title",
+           "color": "#ffffff"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "drawn_ground_time": {
+   "name": "Drawn ground",
+   "title": "Sky",
+   "board": "dlc35010r",
+   "header": "status",
+   "pages": [
+    {
+     "layout": "focus",
+     "tiles": [
+      {
+       "tile": "lumilang",
+       "node": {
+        "type": "box",
+        "width": "fill",
+        "height": "fill",
+        "style": {
+         "background-color": "{on=='on'?'#f0f0e0':'#ffe0a0'}"
+        },
+        "children": [
+         {
+          "type": "label",
+          "at": [
+           50,
+           50
+          ],
+          "text": "Clear",
+          "style": {
+           "font": "title",
+           "color": "#ffffff"
+          }
+         }
+        ]
+       },
+       "bindings": {
+        "on": {
+         "template": "{{ 1 }}"
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
   "device_names": {
    "name": "Device names",
    "board": "dlc35010r",
