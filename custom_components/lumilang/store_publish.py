@@ -43,6 +43,7 @@ from .share_source import (
     named,
     neutral,
     sample_of,
+    used,
 )
 from .store import _UUID, StoreError
 from .store_client import StoreRefused, async_call, linked
@@ -57,6 +58,25 @@ _ENTITY_KEY = re.compile(r"^([a-z_]+)\.([a-z0-9_]+)(?:\.([a-z0-9_]+))?$")
 MOST_TEXTS = 2000
 # Case-blind: "Light.Kitchen_Ceiling" typed into a label is still this house's entity id.
 _ID_IN_TEXT = re.compile(r"(?i)(?<![\w.])([a-z_]+)\.([a-z0-9_]+)(?!\w)")
+# An id of a kind this home has nothing of (any more) is somebody's still. Of those only what is written like a name
+# counts: `light.brightness` is a property, `Close the cover.Then` two sentences; the store looks once more.
+_KINDS = frozenset(
+    re.findall(
+        r"\w+",
+        """alarm_control_panel automation binary_sensor button calendar camera climate cover device_tracker fan
+        humidifier input_boolean input_button input_datetime input_number input_select input_text lawn_mower
+        light lock media_player person remote scene script sensor siren switch timer todo vacuum valve water_heater""",
+    )
+)
+_WORDS = frozenset(
+    re.findall(
+        r"\w+",
+        """name title state value unit icon label count id type text url json png svg md on off open close opened closed
+        stop start pause set toggle level brightness color colour color_temp effect position tilt temperature target
+        setpoint current_temperature humidity mode hvac_mode fan_mode preset preset_mode power speed percentage volume
+        muted source play next previous tap hold press change locked unlocked lock unlock turn_on turn_off""",
+    )
+)
 _HOST = re.compile(
     r"(?i)\b(?:https?|mqtts?|wss?)://|\b\d{1,3}(?:\.\d{1,3}){3}\b|\b[a-z0-9-]+\.(?:local|lan|home|internal)\b"
 )
@@ -368,6 +388,14 @@ def parametrize(
     return doc, bindings, sample, leaks[:50]
 
 
+def _of_somebody(m: re.Match[str], domains: set[str]) -> bool:
+    """Whether a dotted name is an entity's: of a kind this home has, a short name, or one of a kind it lacks."""
+    domain, name = m[1].lower(), m[2]
+    if domain in domains or SHORT.fullmatch(m[0]):
+        return True
+    return domain in _KINDS and name.lower() not in _WORDS and not name.isdigit() and not re.match("[A-Z][a-z]*$", name)
+
+
 def _scan(v: Any, path: str, domains: set[str], out: list[dict[str, str]]) -> None:
     """Every entity id, address, email address and secret in `v`, its keys included."""
     if isinstance(v, dict):
@@ -383,7 +411,7 @@ def _scan(v: Any, path: str, domains: set[str], out: list[dict[str, str]]) -> No
     if not isinstance(v, str):
         return
     why = None
-    if any(m[1].lower() in domains or SHORT.fullmatch(m[0]) for m in _ID_IN_TEXT.finditer(v)):
+    if any(_of_somebody(m, domains) for m in _ID_IN_TEXT.finditer(v)):
         why = "entity_id"
     elif _HOST.search(v):
         why = "host"
@@ -443,6 +471,7 @@ def _made_up(shared: Shared, document: dict[str, Any], ports: list[dict[str, Any
 
 def _scan_design(hass: HomeAssistant, file: dict[str, Any], out: list[dict[str, str]]) -> None:
     """`_scan` of a tile design: its slots stand for entities, and a service Home Assistant has is named as such."""
+    domains = {s.domain for s in hass.states.async_all()}
 
     def masked(v: Any, key: str = "") -> Any:
         if isinstance(v, dict):
@@ -451,26 +480,41 @@ def _scan_design(hass: HomeAssistant, file: dict[str, Any], out: list[dict[str, 
             return [masked(x, key) for x in v]
         if not isinstance(v, str):
             return v
-        if key in ("action", "service") and hass.services.has_service(*v.partition(".")[::2]):
-            return ""
+        if key in ("action", "service"):
+            domain, _, service = v.partition(".")
+            if hass.services.has_service(domain, service) or domain not in domains:
+                return ""
         return SLOT.sub("", v)
 
-    _scan(masked(file), f"{DESIGN_FILE}#", {s.domain for s in hass.states.async_all()}, out)
+    _scan(masked(file), f"{DESIGN_FILE}#", domains, out)
 
 
 def _design_texts(design: dict[str, Any], leaks: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """What a person wrote in a tile design: its titles and tile names, and every text a leak was found in."""
+    """What a person wrote in a tile design: its titles and tile names, the texts of a drawn tile, all that its buttons
+    send (a topic, a file, a message), and every text a leak was found in."""
     flagged = {leak["path"]: leak["why"] for leak in leaks}
     out: list[dict[str, Any]] = []
 
-    def walk(v: Any, path: str, key: str) -> None:
+    def said(v: str, key: str, inside: str) -> bool:
+        if not SLOT.sub("", v).strip():
+            return False
+        if inside in ("node", "bindings"):
+            return _written(key, v)
+        return key in ("name", "title", "empty", "text") or (inside != "" and key not in ("action", "service"))
+
+    def walk(v: Any, path: str, key: str, inside: str = "") -> None:
         if isinstance(v, dict):
             for k, x in v.items():
-                walk(x, f"{path}/{k}", k)
+                walk(
+                    x,
+                    f"{path}/{k}",
+                    k,
+                    inside or (k if k in ("tap", "hold", "actions", "data", "node", "bindings") else ""),
+                )
         elif isinstance(v, list):
             for i, x in enumerate(v):
-                walk(x, f"{path}/{i}", key)
-        elif isinstance(v, str) and (path in flagged or (key in ("name", "title", "empty", "text") and v.strip())):
+                walk(x, f"{path}/{i}", key, inside)
+        elif isinstance(v, str) and (path in flagged or said(v, key, inside)):
             why = {"why": flagged[path]} if path in flagged else {}
             out.append({"path": path, "field": key, "value": v, **why})
 
@@ -769,6 +813,10 @@ async def async_publish(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, A
                     raise
                 item_id = None  # the item was deleted on the website: share it as a new one
         if item_id is None:
+            if "works_with" not in listed:  # sent before the sheet had found it out
+                listed["works_with"] = await works_with.async_works_with(
+                    hass, works_with.platforms_of(hass, used(hass, shared))
+                )
             body = {**version_body, "kind": "scene", **listed}
             if shared.source and shared.source.get("version"):
                 body["forked_from_version_id"] = shared.source["version"]

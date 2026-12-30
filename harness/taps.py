@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterable
 import json
 import os
 from pathlib import Path
+import re
 import sys
 from typing import Any
 from urllib.parse import quote
@@ -68,8 +69,10 @@ class Taps:
         typed = sum(kind == "typed" for kind, _ in self.steps)
         return len(self.steps) - typed, typed
 
-    def within(self, name: str) -> str:
-        """End the run: its steps as text, or AssertionError above the limit, for an unknown one or one for later."""
+    def within(self, name: str, expected: Iterable[str]) -> str:
+        """End the run: its steps as text, or AssertionError above the limit, for an unknown one or one for later, and
+        when the steps are not the `expected` ones ("tap Share", a pattern each): a counter that sees nothing would
+        pass every limit."""
         self.counting = False
         limit = self.limits.get(name)
         if limit is None:
@@ -84,6 +87,11 @@ class Taps:
         )
         if taps > limit["taps"] or typed > limit["typed"]:
             raise AssertionError(said)
+        way = list(expected)
+        if len(way) != len(self.steps) or not all(
+            re.search(e, f"{kind} {what}") for e, (kind, what) in zip(way, self.steps, strict=True)
+        ):
+            raise AssertionError(f"{said}\n  these are not the steps of this way: {', '.join(way) or 'none'}")
         return said
 
 
@@ -117,9 +125,9 @@ def selftest() -> int:
                 ctx.pages[0].wait_for_timeout(100)
             return taps
 
-        def fails(taps: Taps, name: str) -> str:
+        def fails(taps: Taps, name: str, *expected: str) -> str:
             try:
-                taps.within(name)
+                taps.within(name, expected)
             except AssertionError as err:
                 return str(err)
             return ""
@@ -139,7 +147,12 @@ def selftest() -> int:
             check(page.evaluate("scrollY") > 100, "  (the finger did scroll)")
 
         t = run(lambda p, _: p.tap("#a"))
-        check(t.count() == (1, 0) and not fails(t, "open_link"), "one tap is one, and within a limit of one")
+        check(
+            t.count() == (1, 0) and not fails(t, "open_link", "^tap One$"), "one tap is one, and within a limit of one"
+        )
+        check("not the steps" in fails(t, "open_link", "^tap Two$"), "another step than the expected one fails")
+        t = run(lambda _p, _t: None)
+        check("not the steps" in fails(t, "open_link", "^tap One$"), "a run that counted nothing fails")
         said = fails(run(lambda p, _: (p.tap("#a"), p.tap("#b"))), "open_link")
         check("1. tap One" in said and "2. tap Two" in said, "one tap too many fails and names every step")
         t = run(lambda p, _: p.fill("#t", "abc"))

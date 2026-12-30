@@ -9,7 +9,7 @@ import en from "../src/i18n/en.json";
 import { Markdown } from "../src/store/Markdown";
 import { handoff, MAX_SUMMARY, ShareSheet } from "../src/store/ShareSheet";
 import { StorePage } from "../src/store/StorePage";
-import { addLink } from "../src/store/WorksWith";
+import { addLink, WorksWith } from "../src/store/WorksWith";
 import { mountWith } from "./storeHelpers";
 
 const entry = { id: "e1", link: "l1", time: "2026-10-13T08:00:00Z", document: { lumilang: 1, id: "x", root: { type: "label", text: "{sensor.outdoor_temperature}" } }, state: {} };
@@ -97,6 +97,35 @@ describe("the share sheet", () => {
     fireEvent.click(a);
     await waitFor(() => expect(sharePublish).toHaveBeenCalledOnce());
     expect(sharePublish.mock.calls[0][0]).toMatchObject({ description: "**Mine**", license: "CC0-1.0", tags: ["hall"], photos: [], kept: [{ id: "p1", alt: "Wall" }] });
+  });
+
+  it("shared before and open to others: says that the words change at once, not after the confirmation", async () => {
+    const mine = { title: "T", summary: "", description: "", tags: [], license: null, works_with: [], photos: [] };
+    sheet({ api: { sharedBefore: async () => ({ ...mine, share_url: "https://store.example/d/k/abc" }) } });
+    await go();
+    expect(screen.getByText(en["sharing.next_again"])).toBeTruthy();
+    expect(screen.queryByText(en["sharing.next"])).toBeNull();
+    cleanup();
+    sheet({ api: { sharedBefore: async () => ({ ...mine, share_url: null }) } });
+    await go();
+    expect(screen.getByText(en["sharing.next"])).toBeTruthy();
+  });
+
+  it("a press before the works-with list is found does not say that there is none", async () => {
+    const sharePublish = vi.fn(async (_: any) => ({ item_id: "i", version_id: "v", seq: 1, created: true, submission: null }));
+    sheet({ api: { sharePublish, shareWorksWith: (x: any) => ("source" in x ? new Promise<never>(() => {}) : Promise.resolve([])) } });
+    fireEvent.click(await go());
+    await waitFor(() => expect(sharePublish).toHaveBeenCalledOnce());
+    expect(sharePublish.mock.calls[0][0]).not.toHaveProperty("works_with");
+  });
+
+  it("beside a name its author chose stands what the link really adds", () => {
+    mountWith(<WorksWith list={[{ domain: "other", name: "Philips Hue", custom: true, repository: "someone-else/other" }, { domain: "mqtt", name: "Philips Hue", custom: false }, { domain: "moon", name: "Moon", custom: false }]} />);
+    const rows = [...document.querySelectorAll(".works-with li")].map((x) => x.textContent!);
+    expect(rows[0]).toContain("someone-else/other");
+    expect(rows[0]).toContain("Add someone-else/other");
+    expect(rows[1]).toContain("mqtt");
+    expect(rows[2]).toBe("MoonAdd Moon");
   });
 
   it("without an account, the same press signs in and goes on by itself", async () => {

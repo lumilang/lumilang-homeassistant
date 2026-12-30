@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import sys
 import time
+from urllib.parse import quote
 
 from PIL import Image
 from playwright.sync_api import Page, expect, sync_playwright
@@ -105,10 +106,11 @@ class Counted:
             tab.wait_for_timeout(500)
         self.link = until(lambda: tab.evaluate("navigator.clipboard.readText()"), 10) or ""
         self.s.run.shot(tab, f"{limit}-3-link")
-        said = self.taps.within(limit)
+        first_steps = ["^tap Continue$", "^tap Approve$"] if first else []
+        said = self.taps.within(limit, ["^tap Share$", "^tap Continue$", *first_steps, "^tap Confirm and copy link$"])
         shared = until(lambda: app.get_by_label("Share link").input_value(timeout=2000), 20)
         self.s.run.shot(page, f"{limit}-4-shared")
-        ok = self.link.startswith(self.s.hub.url) and bool(shared) and (first or len(self.taps.steps) >= 3)
+        ok = self.link.startswith(self.s.hub.url) and bool(shared)
         tab.close()
         page.close()
         return {"pass": ok, "actual": f"{said}\nclipboard {self.link.rsplit('/', 1)[0]}/…; shown in HA: {bool(shared)}"}
@@ -121,7 +123,8 @@ class Counted:
 
     def open_link(self) -> dict:
         page = self.ctx.new_page()
-        page.set_content(f'<a href="{self.link}">a message</a>')
+        # A page of its own, not set_content: that takes the counter's listeners off, and nothing would be counted.
+        page.goto(f"data:text/html,{quote(f'<a href="{self.link}">a message</a>')}")
         self.taps.start()
         page.locator("a").tap()
         page.wait_for_url(f"{self.link}*")
@@ -129,7 +132,7 @@ class Counted:
         picture.wait_for(timeout=30000)
         drawn = until(lambda: picture.evaluate("i => i.naturalWidth > 0"), 20)
         shot = self.s.run.shot(page, "open_link")
-        said = self.taps.within("open_link")
+        said = self.taps.within("open_link", ["^tap a message$"])
         body = text(page.locator("body"))
         page.close()
         return {"pass": bool(drawn) and "Counted" in body, "actual": f"{said}\n{body[:160]}", "shot": shot}
@@ -150,7 +153,7 @@ class Counted:
         put.tap()
         note = until(lambda: (x := text(app.locator(".adopt-form [role=status]"))) and "Shown on" in x and x, 20) or ""
         shot = self.s.run.shot(page, "put_on_panel-2")
-        said = self.taps.within("put_on_panel")
+        said = self.taps.within("put_on_panel", ["^tap Paste link$", "^tap Put on a panel$", "^tap Put on this panel$"])
         page.close()
         return {"pass": "Shown on" in note, "actual": f"{said}\n{note}", "shot": shot}
 

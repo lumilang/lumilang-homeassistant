@@ -17,6 +17,10 @@ export function addLink(e: WorksWithEntry): string | null {
   return m ? `${MY}/marketplace_repository/?${new URLSearchParams({ owner: m[1], repository: m[2], category: "integration" })}` : null;
 }
 
+/** What a link really adds, where the name (its author's words) does not say it: a third party's repository, a built-in one's domain. */
+const plainly = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+export const really = (e: WorksWithEntry): string | null => (e.custom ? e.repository ?? null : plainly(e.name) === plainly(e.domain) ? null : e.domain);
+
 export function WorksWith({ list }: { list: (WorksWithEntry & { here?: boolean })[] }) {
   const { t } = useApp();
   if (!list.length) return null;
@@ -28,9 +32,9 @@ export function WorksWith({ list }: { list: (WorksWithEntry & { here?: boolean }
           const link = addLink(e);
           return (
             <li class="row wrap" data-domain={e.domain}>
-              <span class="grow"><b>{e.name}</b>{e.custom && <span class="muted"> · {t("works.third_party")}</span>}</span>
+              <span class="grow"><b>{e.name}</b>{e.custom && <span class="muted"> · {t("works.third_party")}</span>}{really(e) && <span class="muted"> · {really(e)}</span>}</span>
               {e.here ? <span class="chip ok">{t("works.here")}</span>
-                : link && <a class="btn text" href={link} target="_blank" rel="noopener noreferrer"><Icon name="open-in-new" />{t("works.add", { name: e.name })}</a>}
+                : link && <a class="btn text" href={link} target="_blank" rel="noopener noreferrer"><Icon name="open-in-new" />{t("works.add", { name: (e.custom && e.repository) || e.name })}</a>}
             </li>
           );
         })}

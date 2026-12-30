@@ -27,7 +27,7 @@ const RESULT_POLLS = 450;
 /** The field a text stands in, named as its label on the sheet. */
 const WHERE = { title: "sharing.name", description: "sharing.description", summary: "sharing.summary", tags: "sharing.tag", changelog: "sharing.changelog", photos: "sharing.photo.words" } as const;
 const whyKey = (why: string) => `publish.leak.why.${why === "entity_id" || why === "host" || why === "email" || why === "secret" ? why : "secret"}` as const;
-const LEFT = ["buttons", "pages", "theme", "service", "place"] as const;
+const LEFT = ["buttons", "pages", "theme", "service", "place", "code"] as const;
 
 /** The number that joins this press to the page waiting for it: 24 random bytes, base64url. */
 export function handoff(): string {
@@ -191,7 +191,7 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
     setStage({ s: "sending" });
     try {
       const done = await api.sharePublish!({
-        source, title: title.trim(), summary: summary.trim(), description: description.trim(), tags, license: licence, works_with: works ?? [],
+        source, title: title.trim(), summary: summary.trim(), description: description.trim(), tags, license: licence, ...(works ? { works_with: works } : {}), // not known yet: Home Assistant finds it out itself
         photos: photos.filter((p) => !p.kept).map((p) => ({ id: p.id, ...(p.alt.trim() ? { alt: p.alt.trim() } : {}) })),
         ...(before ? { kept: photos.filter((p) => p.kept).map((p) => ({ id: p.id, alt: p.alt.trim() })) } : {}),
         ...(changelog.trim() ? { changelog: changelog.trim() } : {}), ports: ports ?? [], ...(Object.keys(said).length ? { replacements: said } : {}), target: "unlisted", handoff: n,
@@ -396,11 +396,11 @@ export function ShareSheet({ source, board, unsaved, onClose }: { source: ShareS
             {preview && (
               <details class="publish-out">
                 <summary>{t("sharing.leaves_ha")}</summary>
-                <pre>{JSON.stringify({ "main.lumi.json": preview.document, ...(preview.bindings ? { "bindings.json": preview.bindings } : {}), "state/sample.json": preview.state, ...(preview.design ? { "generator/design.json": preview.design } : {}), works_with: works ?? [] }, null, 2)}</pre>
+                <pre>{JSON.stringify({ "main.lumi.json": preview.document, ...(preview.bindings ? { "bindings.json": preview.bindings } : {}), "state/sample.json": preview.state, ...(preview.design ? { "generator/design.json": preview.design } : {}), works_with: works ?? undefined }, null, 2)}</pre>
               </details>
             )}
           </details>
-          <p class="muted">{t(linked || account === undefined ? "sharing.next" : "sharing.next_signin")}</p>
+          <p class="muted">{t(before?.link ? "sharing.next_again" : linked || account === undefined ? "sharing.next" : "sharing.next_signin")}</p>
         </div>
       )}
     </Dialog>

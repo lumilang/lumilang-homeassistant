@@ -880,6 +880,7 @@ textarea.inp.code { font-size: 12.5px; }
 .port-row .port-filter { max-width: 220px; }
 .connect-open { color: var(--warning-color); }
 .connect-samples { font-size: 13px; margin: 0 0 8px; overflow-wrap: anywhere; }
+.adopt-actions li { overflow-wrap: anywhere; }
 .adopt-findings li, .doc-check li { padding: 3px 0; font-size: 13px; }
 .share { display: grid; gap: 14px; outline: none; max-width: 760px; margin: 0 auto; }
 .share > * { margin: 0; min-width: 0; }

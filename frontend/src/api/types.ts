@@ -690,7 +690,7 @@ export interface StorePorts { source: "bindings" | "state_keys" | "design"; port
   actions?: DesignAction[]; left_out?: number;
   /** The values its author shared it with: made up. */
   sample?: Record<string, unknown> }
-export interface DesignAction { tile: string; on: "tap" | "hold" | "actions"; call: string; slots: string[]; data: string }
+export interface DesignAction { tile: string; on: "tap" | "hold" | "actions"; call: string; slots: string[]; /** what it reaches that nobody chose: `all`, an id of the author's home */ reaches: string[]; data: string }
 /** Port key -> entity id. */
 export type PortMapping = Record<string, string>;
 export interface AdoptFinding { port?: string; code: string; level: "error" | "warning"; detail?: { have?: string; want?: string } }
@@ -737,7 +737,7 @@ export interface ShareWords { title?: string; summary?: string; description?: st
 /** What was said of a design when it was shared before, and the photos it has; `share_url` while its link is open. */
 export interface SharedBefore { title: string; summary: string; description: string; tags: string[]; license: string | null; works_with: WorksWithEntry[]; photos: { id: string; alt: string }[]; share_url: string | null }
 export type PublishTarget = "private" | "unlisted" | "public";
-export interface PublishInput { source: ShareSource; title: string; summary: string; description: string; works_with: WorksWithEntry[]; photos: { id: string; alt?: string }[]; tags: string[]; license: string; changelog?: string; ports: PublishPort[]; replacements?: Record<string, string>; target: PublishTarget;
+export interface PublishInput { source: ShareSource; title: string; summary: string; description: string; works_with?: WorksWithEntry[]; photos: { id: string; alt?: string }[]; tags: string[]; license: string; changelog?: string; ports: PublishPort[]; replacements?: Record<string, string>; target: PublishTarget;
   /** The number of the page on lumilang.ai that waits for this design. */
   handoff?: string;
   /** The photos the design has already and keeps; the others are taken away. Absent: all stay. */

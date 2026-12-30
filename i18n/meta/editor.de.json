@@ -8103,6 +8103,11 @@
     "review": "machine",
     "by": "claude-opus-5-6"
   },
+  "sharing.left.code": {
+    "sha": "9a6a260c3ae6",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
   "sharing.next": {
     "sha": "d2eb7caad205",
     "review": "machine",
@@ -8110,6 +8115,11 @@
   },
   "sharing.next_signin": {
     "sha": "0fb5a47e7ce7",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "sharing.next_again": {
+    "sha": "dc288045c860",
     "review": "machine",
     "by": "claude-opus-5-6"
   },
@@ -8230,6 +8240,11 @@
   },
   "adopt.actions.help": {
     "sha": "18dd8c47141c",
+    "review": "machine",
+    "by": "claude-opus-5-6"
+  },
+  "adopt.actions.all": {
+    "sha": "13218d2315db",
     "review": "machine",
     "by": "claude-opus-5-6"
   },

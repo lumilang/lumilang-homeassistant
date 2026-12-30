@@ -58,6 +58,10 @@ _PLACES = frozenset({"device_id", "area_id", "floor_id", "label_id"})
 _NAMED_SERVICES = frozenset(
     {"notify", "script", "rest_command", "shell_command", "python_script", "pyscript", "esphome", "command_line"}
 )
+# What a button sends to open a lock or switch an alarm off, however it is named: said and left out.
+_CODE = re.compile(
+    r"(?i)(?:^|[_-]|user|pass|access|door|lock|alarm)(?:code|pin)s?$|passw|passphrase|pwd|secret|token|api[_-]?key"
+)
 _LOOKS = ("supported_features", "min", "max", "step", "min_temp", "max_temp", "target_temp_step", "percentage_step")
 _LISTS = ("options", "source_list", "sound_mode_list", "preset_modes", "effect_list")
 _HVAC = ("off", "heat", "cool", "heat_cool", "auto", "dry", "fan_only")
@@ -301,6 +305,18 @@ def _personal(call: str) -> bool:
     return call.partition(".")[0] in _NAMED_SERVICES
 
 
+def _codeless(v: Any, left: list[str]) -> Any:
+    """What a button sends without the code, PIN or password in it."""
+    if isinstance(v, list):
+        return [_codeless(x, left) for x in v]
+    if not isinstance(v, dict):
+        return v
+    kept = {k: _codeless(x, left) for k, x in v.items() if not (isinstance(k, str) and _CODE.search(k))}
+    if len(kept) != len(v):
+        left.append("code")
+    return kept
+
+
 def _action(hass: HomeAssistant, step: Any, left: list[str]) -> Any:
     """One step of an action without the places of this home; None for a step that reaches something by them alone, or
     whose service carries a name of its own."""
@@ -332,7 +348,7 @@ def _action(hass: HomeAssistant, step: Any, left: list[str]) -> Any:
 
 
 def _sendable(hass: HomeAssistant, tile: dict[str, Any], left: list[str]) -> dict[str, Any]:
-    out = dict(tile)
+    out = {k: _codeless(v, left) if k in ("tap", "hold", "actions", "data") else v for k, v in tile.items()}
     for key in ("tap", "hold"):
         if isinstance(out.get(key), list):
             out[key] = _action(hass, out[key], left) or "none"
@@ -712,30 +728,55 @@ def ports_of(file: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
+# Where one step of an action holds more of them, and what says nothing of what a step does.
+_STEPS = ("choose", "default", "then", "else", "repeat", "sequence", "parallel")
+_ASIDE = frozenset({"action", "service", "alias", "metadata", "enabled", "continue_on_error", "response_variable"})
+_WAITS = frozenset({"delay", "condition", "wait_template", "wait_for_trigger"})
+
+
+def _reaches(step: dict[str, Any]) -> list[str]:
+    """What a step reaches that is no slot, so nobody chose it: `all`, an entity, a device or an area by its id."""
+    found: list[str] = []
+    for held in (step.get("target"), step.get("data"), step):
+        for key in ("entity_id", *sorted(_PLACES)) if isinstance(held, dict) else ():
+            of = held.get(key)
+            for one in of.split(",") if isinstance(of, str) else of if isinstance(of, list) else []:
+                if (one := str(one).strip()) and not SLOT.fullmatch(one):
+                    found.append(one if key == "entity_id" else f"{key.removesuffix('_id')} {one}")
+    return list(dict.fromkeys(found))
+
+
 def _calls(v: Any) -> Iterable[dict[str, Any]]:
-    if isinstance(v, dict):
-        call = v.get("action") or v.get("service")
-        if isinstance(call, str):
-            data = {k: x for k, x in v.items() if k not in ("action", "service", "target", "alias", "metadata") and x}
-            yield {
-                "call": call[:120],
-                "slots": sorted({m for s in _strings(v) for m in SLOT.findall(s)}),
-                "data": json.dumps(data.get("data", data), ensure_ascii=False)[:300] if data else "",
-            }
-        elif any(k in v for k in ("event", "scene", "device_id", "delay", "wait_template")) and "type" not in v:
-            kind = next(k for k in ("event", "scene", "device_id", "delay", "wait_template") if k in v)
-            if kind in ("event", "scene", "device_id"):
-                yield {"call": f"{kind}: {str(v[kind])[:80]}", "slots": [], "data": ""}
-        for x in v.values():
-            yield from _calls(x)
-    elif isinstance(v, list):
+    """Every step in `v` that does something, whole: a person can only agree to what they were shown."""
+    if isinstance(v, list):
         for x in v:
             yield from _calls(x)
+    if not isinstance(v, dict):
+        return
+    data = {k: x for k, x in v.items() if k not in _ASIDE and k not in _STEPS and k != "target" and x not in (None, {})}
+    call = v.get("action") or v.get("service")
+    if not isinstance(call, str):
+        if "device_id" in v:
+            call = f"{data.pop('domain', 'device')}.{data.pop('type', '?')}"
+        elif kind := next((k for k in ("event", "scene") if k in v), None):
+            call = f"{kind}: {data.pop(kind)}"
+        elif data and not _WAITS & set(v) and not any(k in v for k in _STEPS):
+            call = next(iter(data))
+    if isinstance(call, str):
+        shown = data.get("data", data) if set(data) <= {"data"} else data
+        yield {
+            "call": call,
+            "slots": sorted({m for s in _strings(v) for m in SLOT.findall(s)}),
+            "reaches": _reaches(v),
+            "data": json.dumps(shown, ensure_ascii=False) if shown else "",
+        }
+    for k in _STEPS:
+        yield from _calls(v.get(k))
 
 
 def actions_of(file: dict[str, Any]) -> list[dict[str, Any]]:
-    """Every action the design's buttons run beyond their own entity: `{tile, on, call, slots, data}`, to be read by
-    the person before anything is made."""
+    """Every action the design's buttons run beyond their own entity: `{tile, on, call, slots, reaches, data}`, to be
+    read by the person before anything is made. Nothing is cut: what was left out could hide what a button does."""
     out = []
     for page in file["design"]["pages"]:
         for tile in page.get("tiles") or []:
@@ -743,9 +784,11 @@ def actions_of(file: dict[str, Any]) -> list[dict[str, Any]]:
                 continue
             name = str(tile.get("name") or tile.get("entity") or tile.get("tile") or "")[:80]
             for on in ("tap", "hold", "actions"):
-                if isinstance(tile.get(on), (list, dict)):
-                    out += [{"tile": name, "on": on, **c} for c in _calls(tile[on])]
-    return out[:100]
+                does = tile.get(on)
+                does = list(does.values()) if on == "actions" and isinstance(does, dict) else does
+                if isinstance(does, list):
+                    out += [{"tile": name, "on": on, **c} for c in _calls(does)]
+    return out
 
 
 def filled(file: dict[str, Any], mapping: dict[str, str]) -> dict[str, Any]:

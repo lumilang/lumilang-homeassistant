@@ -12,7 +12,7 @@ import pytest
 
 from custom_components.lumilang.designs import DESIGNS
 from custom_components.lumilang.share_photos import MAX_BYTES, PATH
-from custom_components.lumilang.share_source import DESIGN_FILE, async_opened, word_for
+from custom_components.lumilang.share_source import DESIGN_FILE, actions_of, async_opened, word_for
 from custom_components.lumilang.store import StoreError
 from custom_components.lumilang.works_with import clean, repository_of, shown
 
@@ -323,3 +323,104 @@ async def test_already_there_means_set_up_here(hass, monkeypatch):
 def test_a_slot_for_one_of_a_few_words_is_named_status():
     """@req HA-281"""
     assert (word_for("sensor", "enum"), word_for("sensor", "temperature")) == ("Status", "Temperature")
+
+
+async def _tile(hass, **tile):
+    return await hass.data[DESIGNS].async_create(
+        {"name": "N", "spec": {"tiles": [{"entity": "light.hall_ceiling", **tile}]}}
+    )
+
+
+async def test_what_a_button_sends_is_shown_and_a_code_never_leaves(hass, store_env, design):
+    """@req HA-281"""
+    store_env.link()
+    steps = [
+        {"action": "alarm_control_panel.alarm_disarm", "data": {"code": "4711"}},
+        {"action": "lock.unlock", "target": {"entity_id": "light.hall_ceiling"}, "data": {"code": 815}},
+        {"action": "mqtt.publish", "data": {"topic": "home/marta-bedroom/heater/set", "payload": "on"}},
+        {"choose": [{"conditions": [], "sequence": [{"action": "a.b", "data": {"x": [{"access_code": "99123"}]}}]}]},
+        {"action": "media_player.play_media", "data": {"media_content_id": "/media/local/Marta birthday.mp3"}},
+    ]
+    made = await _tile(hass, tap=steps)
+    got = (await store_env.ws("assist/ports", source=_source(made)))["result"]
+    assert got["leaks"] == [] and got["left_out"] == ["code"]
+    texts = {t["field"]: t["value"] for t in got["texts"]}
+    assert texts["topic"] == "home/marta-bedroom/heater/set" and texts["payload"] == "on"
+    assert texts["media_content_id"] == "/media/local/Marta birthday.mp3"
+    assert "action" not in texts and "entity_id" not in texts
+    path = next(t["path"] for t in got["texts"] if t["field"] == "topic")
+    assert (await _publish(store_env, _source(made), replacements={path: "home/heater/set"}))["success"]
+    sent = b"".join(store_env.fake.sent())
+    assert b"home/heater/set" in sent
+    for secret in (b"4711", b"815", b"99123", b"marta-bedroom"):
+        assert secret not in sent, secret
+
+
+@pytest.mark.parametrize(
+    ("said", "leaks"),
+    [
+        ("vacuum.marta_robot", True),
+        ("lock.haustuer", True),
+        ("light.brightness", False),
+        ("Close the cover.Then rest", False),
+        ("version.two", False),
+        ("scene.png", False),
+    ],
+)
+async def test_an_id_of_a_kind_this_home_lacks_is_still_an_id(hass, store_env, said, leaks):
+    """@req HA-281"""
+    hass.states.async_set("switch.hall", "on")
+    made = await hass.data[DESIGNS].async_create(
+        {"name": "N", "spec": {"tiles": [{"entity": "switch.hall", "name": said}]}}
+    )
+    got = (await store_env.ws("assist/ports", source=_source(made)))["result"]
+    assert [x["why"] for x in got["leaks"]] == (["entity_id"] if leaks else [])
+
+
+async def test_every_step_of_a_strangers_button_is_told_whole(hass, store_env, design):
+    """@req HA-76: a device action, a target nobody chose, and what stands behind a lot of padding."""
+    file = await _share_design(hass, store_env, design)
+    padding = "x" * 5000
+    file["design"]["pages"][0]["tiles"][0]["tap"] = [
+        {"type": "toggle", "device_id": "abc", "entity_id": "def", "domain": "lock"},
+        {"action": "lock.unlock", "target": {"entity_id": "all"}},
+        {"action": "light.turn_on", "target": {"entity_id": "{{light_1}}", "area_id": ["kitchen"]}},
+        {"action": "mqtt.publish", "data": {"payload": padding, "topic": "gate/open"}},
+        {"if": [{"condition": "state"}], "then": [{"event": "doors", "event_data": {"open": "all"}}]},
+        {"repeat": {"count": 2, "sequence": [{"scene": "scene.away"}]}},
+        {"set_something": "new"},
+        {"delay": 5},
+    ]
+    told = actions_of(file)[:-1]  # the last is the second tile's own
+    assert [a["call"] for a in told] == [
+        "lock.toggle",
+        "lock.unlock",
+        "light.turn_on",
+        "mqtt.publish",
+        "event: doors",
+        "scene: scene.away",
+        "set_something",
+    ]
+    assert [a["reaches"] for a in told[:3]] == [["def", "device abc"], ["all"], ["area kitchen"]]
+    assert told[2]["slots"] == ["light_1"]
+    assert padding in told[3]["data"] and "gate/open" in told[3]["data"]
+    assert "all" in told[4]["data"] and "new" in told[6]["data"]
+
+
+async def test_what_it_works_with_is_found_when_the_sheet_did_not_say(
+    hass, store_env, design, enable_custom_integrations
+):
+    """@req HA-282: a press before the list was there loses nothing; a list the person emptied stays empty."""
+    store_env.link()
+    hass.states.async_remove("light.hall_ceiling")  # its id is the registry's to give
+    er.async_get(hass).async_get_or_create("light", "hue", "1", suggested_object_id="hall_ceiling")
+    first = (await _publish(store_env, _source(design)))["result"]
+    created = [r["body"] for r in store_env.fake.requests if r["path"] == "/v1/items" and r["method"] == "POST"]
+    assert [w["domain"] for w in created[0]["works_with"]] == ["hue"]
+    await _publish(store_env, _source(design))
+    changed = [r["body"] for r in store_env.fake.requests if r["method"] == "PATCH"]
+    assert changed and "works_with" not in changed[-1], "shared before: the store keeps the person's list"
+    other = await _tile(hass)
+    assert (await _publish(store_env, _source(other), works_with=[]))["result"]["item_id"] != first["item_id"]
+    created = [r["body"] for r in store_env.fake.requests if r["path"] == "/v1/items" and r["method"] == "POST"]
+    assert created[-1]["works_with"] == []

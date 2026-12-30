@@ -183,7 +183,7 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
             <section class="adopt-actions">
               <h3 class="sect">{t("adopt.actions")}</h3>
               <p class="muted">{t("adopt.actions.help")}</p>
-              <ul class="plain">{ports.actions.map((a) => <li><b>{a.tile}</b> <code>{a.call}</code> <span class="muted">{[...a.slots.map((s) => mapping[s] ? hass.states[mapping[s]]?.attributes?.friendly_name ?? mapping[s] : s.replace(/_/g, " ")), a.data].filter(Boolean).join(" · ")}</span></li>)}</ul>
+              <ul class="plain">{ports.actions.map((a) => <li><b>{a.tile}</b> <code>{a.call}</code> <span class="muted">{[...a.reaches.map((x) => (x === "all" ? t("adopt.actions.all") : x)), ...a.slots.map((s) => mapping[s] ? hass.states[mapping[s]]?.attributes?.friendly_name ?? mapping[s] : s.replace(/_/g, " ")), a.data].filter(Boolean).join(" · ")}</span></li>)}</ul>
             </section>
           )}
           {!!ports?.left_out && <p class="muted" role="note">{t("adopt.left_out", { n: ports.left_out })}</p>}
