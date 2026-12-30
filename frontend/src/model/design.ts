@@ -10,12 +10,13 @@ export interface Place {
 }
 
 /** The fields a person edits; the rest of a design is the server's. */
-export type Content = Pick<Design, "name" | "board" | "pages"> & Partial<Pick<Design, "title" | "theme" | "look" | "layout" | "header" | "area_id">>;
-const FIELDS = ["name", "title", "board", "theme", "look", "layout", "header", "area_id", "pages", "library"] as const;
+export type Content = Pick<Design, "name" | "board" | "pages"> & Partial<Pick<Design, "title" | "theme" | "look" | "layout" | "header" | "area_id" | "pictures">>;
+const FIELDS = ["name", "title", "board", "theme", "look", "layout", "header", "area_id", "pages", "library", "pictures"] as const;
 
 export function content(d: Design): Content {
   const c: Record<string, unknown> = {};
-  for (const k of FIELDS) if (d[k] !== undefined) c[k] = clone(d[k]);
+  // `pictures` null is how HA reads a design nobody else made: no field, as in drafts kept without one.
+  for (const k of FIELDS) if (d[k] !== undefined && !(k === "pictures" && d[k] === null)) c[k] = clone(d[k]);
   return c as Content;
 }
 

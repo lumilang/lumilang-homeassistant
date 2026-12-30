@@ -103,6 +103,8 @@ export interface Design {
   panels: string[];
   /** The `ha` library it was saved with, and compiles with until it is dropped (null) to take the one in use (HA-10). */
   library?: { version: string; sha256: string } | null;
+  /** Tiles somebody else made: the only web addresses their pictures may use. It goes where the tiles go (HA-287). */
+  pictures?: string[] | null;
   /** Its broken bindings, as HA last checked them (display-fleet HA-11); not part of what is saved. */
   broken?: number;
 }
