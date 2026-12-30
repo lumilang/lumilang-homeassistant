@@ -49,7 +49,7 @@ export function Installed({ panels, board, again, onChange }: { panels: Panel[];
           </li>
         ))}
       </ul>
-      {details && <ItemSheet itemId={details.item} share={details.share} onClose={() => setDetails(null)} onAdopt={(item, mode) => { setDetails(null); setAdopt({ item, mode }); }} onRemoved={onChange} />}
+      {details && <ItemSheet glass={() => board} itemId={details.item} share={details.share} onClose={() => setDetails(null)} onAdopt={(item, mode) => { setDetails(null); setAdopt({ item, mode }); }} onRemoved={onChange} />}
       {adopt && <AdoptSheet item={adopt.item} mode={adopt.mode} panels={panels} board={board} onClose={() => setAdopt(null)} onDone={onChange} />}
       {remap && <AdoptSheet item={itemOfPin(remap)} mode="remap" panels={panels} board={board} onClose={() => setRemap(null)} onDone={onChange} />}
     </section>

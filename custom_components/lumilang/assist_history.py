@@ -113,6 +113,16 @@ class AssistHistory:
                 await self._save()
                 self._changed()
             return same
+        if source is None and screen:  # an assistant's edit of a copy stays that copy: the credit goes with the screen
+            ref = (screen["kind"], screen["id"])
+            source = next(
+                (
+                    e["source"]
+                    for e in reversed(self.entries)
+                    if e.get("source") and (s := e.get("screen")) and (s["kind"], s["id"]) == ref
+                ),
+                None,
+            )
         errors, warnings = counts(findings)
         made = dt_util.parse_datetime(when) if when else None
         entry = {

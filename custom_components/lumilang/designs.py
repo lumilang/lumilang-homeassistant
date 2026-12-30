@@ -56,7 +56,7 @@ HISTORY_MAX = 50
 # room, title or look.
 LAYOUT_KEYS = ("pages", "tiles", "area", "layout", "header", "empty")
 # The spec keys the editor shows beside `pages` and passes back unchanged.
-SPEC_KEYS = ("title", "theme", "look", "layout", "header", "empty", "exposed_to", "library")
+SPEC_KEYS = ("title", "theme", "look", "layout", "header", "empty", "exposed_to", "library", "pictures")
 
 
 def board_ref(value: Any) -> str | dict[str, Any]:
@@ -342,6 +342,8 @@ class DesignStore:
         if found and pictures is None:
             raise PicturesAsked(found)
         spec = without
+        if isinstance(spec, dict) and "pictures" in spec:  # a file cannot say yes for the person
+            spec["pictures"] = found if pictures else []
         return await self.async_create({"name": name, "spec": spec, "board": board})
 
     # --- history (display-fleet-ha #247) ---------------------------------------------------------------------
@@ -400,6 +402,8 @@ class DesignStore:
         source, current = self._require(from_id), self._require(design_id)
         spec = {k: v for k, v in current["spec"].items() if k not in LAYOUT_KEYS}
         spec |= copy.deepcopy({k: v for k, v in source["spec"].items() if k in LAYOUT_KEYS})
+        if "pictures" in source["spec"]:  # what holds for the tiles goes with them (HA-287)
+            spec["pictures"] = list(source["spec"]["pictures"])
         return await self.async_update(design_id, {"spec": spec}, base_rev)
 
     def export_yaml(self, design_id: str) -> str:

@@ -6,6 +6,7 @@ import { ApiError, type StoreItem, type StoreShare } from "../api/types";
 import { useApp } from "../context";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
+import { Credit, OnPanels } from "./Credit";
 import { refusal } from "./RatingInput";
 
 export function MyShares() {
@@ -22,7 +23,7 @@ export function MyShares() {
     try { await navigator.clipboard.writeText(url); toast(t("shares.copied")); } catch { /* the link stays selectable beside the button */ }
   };
   const unlist = async (s: StoreShare) => {
-    if (!(await confirm({ title: t("shares.unlist"), body: s.title, ok: t("shares.unlist"), cancel: t("common.cancel") }))) return;
+    if (!(await confirm({ title: t("shares.unlist"), body: t("shares.unlist_body", { title: s.title }), ok: t("shares.unlist"), cancel: t("common.cancel") }))) return;
     try {
       await api.storeUnlist!(s.id);
       toast(t("shares.unlisted", { title: s.title }));
@@ -45,6 +46,8 @@ export function MyShares() {
               <span class="chip">{t(`shares.visibility.${s.visibility}`)}</span>
               <span class="muted">{t("shares.versions", { n: s.versions })}</span>
             </div>
+            {(s.based_on || !!s.on_panels) && <div class="row wrap"><Credit of={s.based_on} /><OnPanels n={s.on_panels} /></div>}
+            {!!s.made_count && s.made_url && <a class="btn text" href={s.made_url} target="_blank" rel="noopener noreferrer"><Icon name="open-in-new" />{t("shares.photos", { n: s.made_count })}</a>}
             {s.share_url && (
               <div class="row wrap">
                 <input class="inp grow" readOnly aria-label={t("shares.link")} value={s.share_url} onFocus={(e) => (e.currentTarget as HTMLInputElement).select()} />
@@ -53,7 +56,7 @@ export function MyShares() {
             )}
             {s.submission && (
               <div class="row wrap">
-                <span class="muted">{t("shares.pending", { target: t(`publish.target.${s.submission.target}`) })}</span>
+                <span class="muted">{t("shares.pending", { target: t(`shares.visibility.${s.submission.target}`) })}</span>
                 <a class="btn text" href={s.submission.approve_url} target="_blank" rel="noopener noreferrer"><Icon name="open-in-new" />{t("shares.approve")}</a>
               </div>
             )}
@@ -66,18 +69,24 @@ export function MyShares() {
   );
 }
 
-export function OpenShare({ onClose, onOpen }: { onClose: () => void; onOpen: (item: StoreItem) => void }) {
+/** The link the person copied, read in the press; null where the browser does not hand it out (a page over http). */
+export async function pasted(): Promise<string | null> {
+  try { return (await navigator.clipboard.readText()).trim() || null; } catch { return null; }
+}
+
+export function OpenShare({ onClose, onOpen, start }: { start?: string; onClose: () => void; onOpen: (item: StoreItem) => void }) {
   const { t, api } = useApp();
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(start ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const open = async () => {
     setBusy(true);
     setError(null);
     try { onOpen(await api.storeOpenShare!(url.trim())); } catch (e) {
-      setError(t("common.error", { reason: refusal(t, e instanceof ApiError ? e.code : "unknown") }));
+      setError(e instanceof ApiError && e.code === "stopped" ? t("share.stopped") : t("common.error", { reason: refusal(t, e instanceof ApiError ? e.code : "unknown") }));
     } finally { setBusy(false); }
   };
+  useEffect(() => { if (start) void open(); }, []); // read from the clipboard: nothing left to press
   return (
     <Dialog title={t("share.open_title")} onClose={onClose} footer={<>
       <button class="btn text" onClick={onClose}>{t("common.cancel")}</button>

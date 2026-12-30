@@ -43,6 +43,7 @@ from .const import CONF_CLOUD, DOMAIN
 from .designs import DESIGNS
 from .files import DOC_SUFFIXES, FILES, SCREENS_DIR, SIDECAR, SIDECAR_SCHEMA, templated
 from .health import HEALTH
+from .lineage import async_shares
 from .link import ASSISTANTS, MAX_PAD
 from .lumilang import (
     MOST_ENDS,
@@ -607,6 +608,14 @@ class Claims:
                 raise ClaimError("taken")
             chosen = f"{want[:44]}-{n}"
 
+    def _source(self, pending: Pending) -> dict[str, Any] | None:
+        """The store version what is being kept came from, as its history entry says."""
+        history = self.hass.data[HISTORY]
+        shas = {p.sha for p in pending.pads}
+        found = [history.get(pending.entry_id)] if pending.entry_id else []
+        found += [e for e in reversed(history.entries) if e.get("pad_version") in shas]
+        return next((e["source"] for e in found if e and e.get("source")), None)
+
     async def apply(self, claim_id: str, mode: str, name: str | None) -> dict[str, Any]:
         """Write the screen file pairs, then hand the pad over; what was written and whether the cloud was told."""
         self._purge()
@@ -636,6 +645,10 @@ class Claims:
                 SIDECAR_SCHEMA(side)
                 writes.append((stem, json.dumps(doc, indent=2, ensure_ascii=False).encode(), dump(side)))
         kept = await self.hass.async_add_executor_job(self._write, writes, mode == "replace")
+        # A kept screen that started from somebody's shared design still credits them when it is shared (HA-284).
+        await (await async_shares(self.hass)).async_kept(
+            [f"file:{s}{_DOC}" for s, _, _ in writes], self._source(pending)
+        )
         for stem, old in kept.items():
             self._items[stem] = {**old, "at": at}
         while len(self._items) > UNDO_KEEP:

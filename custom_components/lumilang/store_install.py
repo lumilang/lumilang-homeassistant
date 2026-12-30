@@ -6,10 +6,12 @@ Only what store.py fetched, size-capped, hash-checked and parsed is written; the
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 import logging
 import os
 from pathlib import Path
 import re
+import secrets
 from typing import Any
 
 from homeassistant.components import websocket_api
@@ -19,12 +21,16 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.util.yaml import dump, parse_yaml
 import voluptuous as vol
 
-from . import picture_sources
+from . import display as displays, picture_sources
+from .assist_history import HISTORY
 from .bindings import numeric_keys
 from .const import DOMAIN
+from .designs import DESIGNS, board_ref
 from .files import DOC_SUFFIXES, FILE_BROKEN, FILES, SCREENS_DIR, SIDECAR, SIDECAR_SCHEMA
 from .health import HEALTH
+from .lineage import async_shares, spec_hash
 from .lumilang import LumiLangError
+from .share_source import async_opened, filled
 from .spec import SpecError
 from .store import _UUID, StoreError, _store
 from .store_browse import MAPPING, async_ports, clean, fetch_pinned, forget_updates
@@ -86,24 +92,97 @@ def _write(folder: Path, name: str, item: str, doc: bytes, sidecar: str) -> bool
     return replaced
 
 
+async def _async_design(
+    hass: HomeAssistant,
+    panel: Any,
+    name: str,
+    file: dict[str, Any],
+    ports: list[dict[str, Any]],
+    mapping: dict[str, str],
+    got: Any,
+    version: str,
+) -> dict[str, Any]:
+    """A shared tile design becomes a design of this home, with the chosen entities in it, shown on the panel where
+    one is named."""
+    found = check(hass, ports, mapping)
+    if any(f["level"] == "error" for f in found):
+        raise InstallError("mapping_invalid", found)
+    any_panel = panel or next(iter(_loaded(hass)), None)
+    glass = any_panel.display if any_panel else displays.BOARDS[displays.RECOMMENDED]
+    board = board_ref({"w": glass.w, "h": glass.h, "dpi": glass.dpi, "shape": glass.shape, "touch": glass.touch})
+    data = {
+        "name": name.strip()[:60] or f"Design {got.sha[:6]}",
+        "board": board,
+        "spec": {**filled(file, mapping), "pictures": []},
+    }
+    try:
+        design = await hass.data[DESIGNS].async_create(data)
+    except vol.Invalid as err:
+        raise StoreError("bad_design") from err
+    problem = None
+    if panel is not None:
+        try:
+            await panel.async_show_design(design["id"])
+        except (SpecError, LumiLangError, vol.Invalid, HomeAssistantError) as err:
+            problem = str(err)
+            _LOGGER.warning("shared design %s: not shown: %s", design["id"], problem)
+    async_panels_changed(hass)
+    shown = panel is not None and problem is None
+    origin = {"item": got.item, "version": version, "sha": spec_hash(design["spec"])}
+    await _async_made(hass, got, f"design:{design['id']}", origin)
+    if shown:
+        hass.async_create_background_task(async_use(hass, got.item, version, "install"), f"{DOMAIN} store use")
+    return {
+        "file": None,
+        "design_id": design["id"],
+        "name": design["name"],
+        "panel_id": panel.panel_id if panel else None,
+        "pin": None,
+        "replaced": False,
+        "shown": shown,
+        "online": panel is not None and panel.data.online is True,
+        "problem": problem,
+        "findings": found,
+        "unmapped": [p["key"] for p in ports if p["key"] not in mapping],
+    }
+
+
+async def _async_made(
+    hass: HomeAssistant, got: Any, lineage: str | None = None, origin: dict[str, str] | None = None
+) -> dict[str, Any]:
+    """Keep whose design was just put here (its public title, author and the version's licence, read now; empty where
+    the store does not say) and, for a tile design, what it came from."""
+    credit: dict[str, Any] = {"title": None, "author": None, "license": None}
+    if (store := _store(hass)) is not None:
+        try:
+            item = await (store.async_open_share(got.share) if got.share else store.async_item(got.item))
+            licence = next((v.get("license") for v in item.get("versions", []) if v.get("seq") == got.seq), None)
+            credit = {"title": item["title"] or None, "author": item["author"], "license": licence or None}
+        except StoreError as err:
+            _LOGGER.debug("store credit: %s", err.code)
+    await (await async_shares(hass)).async_made(got.item, credit, lineage, origin)
+    return credit
+
+
 async def async_install(
     hass: HomeAssistant,
     item: str,
     version: str,
-    panel_id: str,
+    panel_id: str | None,
     name: str,
     mapping: dict[str, str] | None = None,
     pictures: bool | None = None,
 ) -> dict[str, Any]:
     """Write the version as a screen file, the person's mapping as its bindings, and show it on the panel; what
     happened, or InstallError (`mapping_invalid` while a required port is unmapped or an entity cannot serve its port).
-    Without a mapping no input follows an entity, and the panel shows each as missing."""  # @req HA-76 @req HA-30
+    Without a mapping no input follows an entity, and the panel shows each as missing. Without a panel (a copy made
+    while none is there) it is only written."""  # @req HA-76 @req HA-30
     if (store := _store(hass)) is None:
         raise InstallError("no_store")
     if not _UUID.match(item):
         raise InstallError("not_found")
     panel = next((p for p in _loaded(hass) if p.panel_id == panel_id), None)
-    if panel is None:
+    if panel is None and panel_id is not None:
         raise InstallError("no_panel")
     stem = slug(name, item)
     try:
@@ -113,6 +192,11 @@ async def async_install(
         if got.yanked:
             raise StoreError("yanked")
         ports, _source, sample = await async_ports(store, got)
+        design = await store.async_design(got)
+        if design is not None:
+            return await _async_design(
+                hass, panel, name, await async_opened(hass, design), ports, mapping or {}, got, version
+            )
     except StoreError as err:
         raise InstallError(err.code) from err
     readable = await async_readable(hass, got.document)
@@ -150,20 +234,26 @@ async def async_install(
     if allowed := await async_allowed(hass, readable, sidecar, before, pictures):
         sidecar["pictures"] = allowed
     SIDECAR_SCHEMA(sidecar)
+    # A copy of it under Design with AI holds no address the person said no to (HA-287).
+    held = picture_sources.held(readable, sidecar, allowed)
+    copied = got.document if held is readable else held
     replaced = await hass.async_add_executor_job(_write, files.folder, stem, item, got.raw, dump(sidecar))
     await files.async_poll()
     file = f"{stem}{_DOC}"
     problem = None
-    try:
-        await panel.async_show_file(file)
-    except (SpecError, LumiLangError, vol.Invalid, HomeAssistantError) as err:
-        issue = ir.async_get(hass).async_get_issue(DOMAIN, f"{FILE_BROKEN}.{file}")
-        problem = str((issue and (issue.translation_placeholders or {}).get("error")) or err)
-        _LOGGER.warning("store install %s: not shown: %s", file, problem)
+    if panel is not None:
+        try:
+            await panel.async_show_file(file)
+        except (SpecError, LumiLangError, vol.Invalid, HomeAssistantError) as err:
+            issue = ir.async_get(hass).async_get_issue(DOMAIN, f"{FILE_BROKEN}.{file}")
+            problem = str((issue and (issue.translation_placeholders or {}).get("error")) or err)
+            _LOGGER.warning("store install %s: not shown: %s", file, problem)
     async_panels_changed(hass)
     forget_updates(hass)
     hass.data[HEALTH].async_schedule()
-    if problem is None:  # counted once the panel shows it, and only for a linked account (DESIGN.md:108)
+    credit = await _async_made(hass, got)
+    shown = panel is not None and problem is None
+    if shown:  # counted once the panel shows it, and only for a linked account (DESIGN.md:108)
         hass.async_create_background_task(async_use(hass, item, version, "install"), f"{DOMAIN} store use")
     return {
         "file": file,
@@ -172,13 +262,49 @@ async def async_install(
         "panel_id": panel_id,
         "pin": {k: v for k, v in pin.items() if k != "ports"},
         "replaced": replaced,
-        "shown": problem is None,
+        "shown": shown,
         # Sent is not seen: an offline panel shows it once it is back (the page must not say it shows it now).
-        "online": panel.data.online is True,
+        "online": panel is not None and panel.data.online is True,
         "problem": problem,
         "findings": found,
         "unmapped": list(unmapped_state(sidecar, readable)),
+        # For a copy's entry under Design with AI (`async_make`).
+        "_copy": {"document": copied, "state": sample, "credit": credit, "glass": panel and panel.display},
     }
+
+
+async def async_make(
+    hass: HomeAssistant,
+    item: str,
+    version: str,
+    panel_id: str | None,
+    name: str,
+    mapping: dict[str, str] | None = None,
+    pictures: bool | None = None,
+) -> dict[str, Any]:
+    """Make it yours: the version put on the panel as `async_install` does, and opened where it is changed. A tile
+    design is a design of this home already; any other also becomes a version under Design with AI that names what it
+    came from, so sharing it credits its author."""  # @req HA-284
+    made = await async_install(hass, item, version, panel_id, name, mapping, pictures)
+    copy = made.pop("_copy", None)
+    if copy is not None:
+        link = secrets.token_hex(4)
+        glass = copy["glass"]
+        entry = await hass.data[HISTORY].async_add(
+            link,
+            copy["document"],
+            [],
+            [],
+            None,
+            board=f"{glass.w}x{glass.h}" if glass else None,
+            state=copy["state"],
+            source={"item": item, "version": version, "copy": link},
+            # What the person chose for its devices stays in the screen file: an edit of the copy keeps it (HA-148).
+            screen={"kind": "file", "id": made["file"], "name": made["file"].removesuffix(_DOC)},
+        )
+        made["entry_id"] = entry["id"]
+    hass.async_create_background_task(async_use(hass, item, version, "remix"), f"{DOMAIN} store use")
+    return made
 
 
 async def async_allowed(
@@ -297,19 +423,45 @@ async def ws_store_install(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """Show a store design on a panel as a pinned screen file."""  # @req HA-76
+    await _async_put(hass, connection, msg, async_install)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/store/make",
+        vol.Required("item"): str,
+        vol.Required("version"): str,
+        vol.Optional("panel_id"): str,
+        vol.Required("name"): vol.All(str, vol.Length(max=80)),
+        vol.Optional("mapping"): MAPPING,
+        vol.Optional("pictures"): bool,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_store_make(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Make it yours (HA-284); without `panel_id` the copy is made and no panel is sent anything."""
+    await _async_put(hass, connection, msg, async_make)
+
+
+async def _async_put(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    put: Callable[..., Awaitable[dict[str, Any]]],
+) -> None:
     try:
-        connection.send_result(
-            msg["id"],
-            await async_install(
-                hass,
-                msg["item"],
-                msg["version"],
-                msg["panel_id"],
-                msg["name"],
-                clean(msg["mapping"]) if "mapping" in msg else None,
-                msg.get("pictures"),
-            ),
+        made = await put(
+            hass,
+            msg["item"],
+            msg["version"],
+            msg.get("panel_id"),
+            msg["name"],
+            clean(msg["mapping"]) if "mapping" in msg else None,
+            msg.get("pictures"),
         )
+        made.pop("_copy", None)
+        connection.send_result(msg["id"], made)
     except InstallError as err:
         _send_install_error(connection, msg["id"], err)
     except OSError as err:
@@ -358,5 +510,5 @@ async def ws_store_remove(hass: HomeAssistant, connection: websocket_api.ActiveC
 
 
 def async_setup(hass: HomeAssistant) -> None:
-    for command in (ws_store_install, ws_store_remap, ws_store_remove):
+    for command in (ws_store_install, ws_store_make, ws_store_remap, ws_store_remove):
         websocket_api.async_register_command(hass, command)

@@ -74,6 +74,8 @@ async def test_a_design_in_which_too_many_lists_end_together_reaches_no_command(
         store_env.fake.add_version(held, ITEM, {**DOCUMENT, "x": nested(levels)}, SAMPLE, example("bindings"), seq=9)
         got = await store_env.ws("designs/store_document", version=held)
         assert (got.get("error") or {}).get("code") == ("bad_document" if refused else None)
+        if not refused:
+            assert got["result"]["state"] == SAMPLE  # a card draws the version's own sample values
         held = new[:-1] + str(2 + int(refused))
         sample = {**SAMPLE, "weather": nested(levels)}
         store_env.fake.add_version(held, ITEM, DOCUMENT, sample, example("bindings"), seq=9)

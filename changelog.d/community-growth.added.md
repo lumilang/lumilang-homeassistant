@@ -1,0 +1,3 @@
+- *Make it yours* on every design in Community Designs: your own copy on your panel in two taps, ready to change, and the author stays credited (HA-284).
+- Community Designs says on how many panels a design shows. With a linked account your panels are counted, without a name or your home; a checkbox there switches it off (HA-285).
+- Community Designs opens with our pick of the week and starter designs, and leads you to add a photo of a design on your wall (HA-286).

@@ -7,6 +7,7 @@ an entity, a state or an inventory to the store.
 from __future__ import annotations
 
 from collections import OrderedDict
+import contextlib
 from dataclasses import dataclass
 import hashlib
 import json
@@ -22,6 +23,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import voluptuous as vol
 
+from . import works_with
 from .account import ACCOUNT, SIGNED_OUT
 from .ai import SETTINGS
 from .const import CONF_STORE, DOMAIN
@@ -43,7 +45,7 @@ QUERY_KEEP = 16  # searches kept
 _UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 _SHA = re.compile(r"^[0-9a-f]{64}$")
 SHARE_TOKEN = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
-_SHARE_PATH = re.compile(r"/s/([A-Za-z0-9_-]{16,64})/?$")
+_SHARE_PATH = re.compile(r"/(?:v1/s|d/k)/([A-Za-z0-9_-]{16,64})/?$")
 
 
 @dataclass(frozen=True)
@@ -59,6 +61,7 @@ class Fetched:
     yanked: bool
     state_sha: str | None
     bindings_sha: str | None = None
+    design_sha: str | None = None  # a tile design's own file (share_source.DESIGN_FILE), where it is one
     share: str | None = None  # the share token it was read under; its other files are read under it too
 
 
@@ -106,7 +109,33 @@ def _num(v: Any) -> float | None:
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
-def row(raw: Any) -> dict[str, Any] | None:
+def web_url(v: Any, base: str | None = None) -> str | None:
+    """A web address the store named, for a link the person may follow: http(s), or a path on the store itself."""
+    if not isinstance(v, str) or len(v) > 300:
+        return None
+    if base and v.startswith("/") and not v.startswith("//"):
+        return base + v
+    return v if v.startswith(("https://", "http://")) else None
+
+
+def based_on(raw: Any, base: str | None = None) -> dict[str, Any] | None:
+    """Whose design an item was made from: `gone` when that version is no longer shared, `author` None when they
+    chose no public name; None for an item made from nothing."""
+    if not isinstance(raw, dict):
+        return None
+    return {
+        "title": _text(raw.get("title"), 80) or None,
+        "author": _text(raw.get("author"), 64) or None,
+        "url": web_url(raw.get("url"), base),
+        "gone": raw.get("gone") is True,
+    }
+
+
+def count(v: Any) -> int:
+    return v if type(v) is int and v > 0 else 0
+
+
+def row(raw: Any, base: str | None = None) -> dict[str, Any] | None:
     """A list row as the Store page needs it: the picker's entry, the rating, installs and the ports (R1)."""
     out = _entry(raw)
     if out is None:
@@ -118,6 +147,8 @@ def row(raw: Any) -> dict[str, Any] | None:
         "author": _text(raw.get("author"), 64) or None,
         "official": raw.get("official") is True,
         "installs": raw.get("installs") if type(raw.get("installs")) is int else 0,
+        "based_on": based_on(raw.get("based_on"), base),
+        "on_panels": count(raw.get("on_panels")),
         "updated_at": _text(raw.get("updated_at"), 40) or None,
         "rating": (
             {
@@ -173,7 +204,7 @@ class Store:
         self._items: list[dict[str, Any]] | None = None
         self._etag: str | None = None
         self._at = 0.0
-        self._docs: dict[str, dict[str, Any]] = {}
+        self._docs: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {}
         self._queries: OrderedDict[str, tuple[float, list[dict[str, Any]], str | None]] = OrderedDict()
         # version id -> (share token, item id, R5 `latest`): an unlisted item's version is read under its link.
         self._shared: dict[str, tuple[str, str, dict[str, Any]]] = {}
@@ -188,6 +219,8 @@ class Store:
                     return 304, b"", resp.headers.get("ETag")
                 if resp.status == 404:
                     raise StoreError("not_found")
+                if resp.status == 410:  # the author took the link back; no other word of the design is served
+                    raise StoreError("stopped")
                 if resp.status != 200:
                     raise StoreError("bad_answer")
                 return 200, await _body(resp, cap), resp.headers.get("ETag")
@@ -266,6 +299,7 @@ class Store:
             yanked,
             _state_sha(answer),
             _state_sha(answer, "bindings"),
+            _state_sha(answer, "generator", "generator/design.json"),
             token,
         )
 
@@ -279,16 +313,28 @@ class Store:
         if not isinstance(latest, dict):
             raise StoreError("not_found")  # nothing released under the link (yet)
         manifest = latest.get("manifest") if isinstance(latest.get("manifest"), dict) else {}
-        out = row({**answer, "ports": manifest.get("placeholders")})
+        out = row({**answer, "ports": manifest.get("placeholders")}, self.base)
         if out is None:
             raise StoreError("bad_answer")
+        # The link's answer names each version's licence in its list, not on `latest`.
+        listed = answer.get("versions")
+        licence = next(
+            (
+                _text(v.get("license"), 64)
+                for v in (listed if isinstance(listed, list) else [])
+                if isinstance(v, dict) and v.get("id") == latest.get("id")
+            ),
+            "",
+        )
         self._shared[out["version"]] = (token, out["id"], latest)
         while len(self._shared) > KEEP_DOCS:
             self._shared.pop(next(iter(self._shared)))
         return {
             **out,
             "share": token,
+            **self._made(answer),
             "description": _text(answer.get("description"), 8000),
+            "works_with": works_with.clean(answer.get("works_with")),
             "changelog": _text(latest.get("changelog"), 2000),
             # The one version the link serves, as the item sheet lists versions.
             "versions": [
@@ -299,7 +345,8 @@ class Store:
                     "changelog": _text(latest.get("changelog"), 2000),
                     "created_at": _text(latest.get("created_at"), 40),
                     "yanked": False,
-                    "license": _text(latest.get("license"), 64)
+                    "license": licence
+                    or _text(latest.get("license"), 64)
                     or _text((latest.get("manifest") or {}).get("license"), 64),
                 }
             ],
@@ -345,6 +392,10 @@ class Store:
         except (ValueError, UnicodeDecodeError) as err:
             raise StoreError("bad_bindings") from err
 
+    async def async_design(self, got: Fetched) -> bytes | None:
+        """A version's `generator/design.json`, hash-checked, where it is a tile design (share_source reads it)."""
+        return await self._blob(got.design_sha, MAX_DOC, got.share) if got.design_sha else None
+
     async def _json(self, path: str, cap: int = MAX_LIST) -> dict[str, Any]:
         _, body, _etag = await self._get(path, cap)
         return self._object(body)
@@ -371,7 +422,7 @@ class Store:
         raw, nxt = answer.get("items"), answer.get("next")
         if not isinstance(raw, list):
             raise StoreError("bad_answer")
-        rows = [r for x in raw if (r := row(x))][:MAX_ENTRIES]
+        rows = [r for x in raw if (r := row(x, self.base))][:MAX_ENTRIES]
         nxt = nxt if isinstance(nxt, str) and len(nxt) <= 200 else None
         self._queries[key] = (time.monotonic(), rows, nxt)
         while len(self._queries) > QUERY_KEEP:
@@ -383,11 +434,13 @@ class Store:
         if not _UUID.match(item):
             raise StoreError("not_found")
         answer = await self._json(f"/v1/items/{item}")
-        out = row(answer)
+        out = row(answer, self.base)
         if out is None:
             raise StoreError("bad_answer")
+        out |= self._made(answer)
         versions = answer.get("versions")
         out["description"] = _text(answer.get("description"), 8000)
+        out["works_with"] = works_with.clean(answer.get("works_with"))
         out["versions"] = [
             {
                 "id": v["id"],
@@ -402,6 +455,20 @@ class Store:
             if isinstance(v, dict) and _UUID.match(str(v.get("id")))
         ]
         return out
+
+    def _made(self, answer: dict[str, Any]) -> dict[str, Any]:
+        """Where people add a photo of the design on their wall, and how many did (only on one item's own answer)."""
+        return {"made_url": web_url(answer.get("made_url"), self.base), "made_count": count(answer.get("made_count"))}
+
+    async def async_picks(self, lang: str) -> dict[str, Any]:
+        """Our pick and the starters, in `lang` where the store has the words; `not_found` from a store before them."""
+        answer = await self._json(f"/v1/items/picks?{urlencode({'lang': lang})}")
+        starters = answer.get("starters")
+        return {
+            "pick": row(answer["pick"], self.base) if isinstance(answer.get("pick"), dict) else None,
+            "current": answer.get("current") is True,
+            "starters": [r for x in (starters if isinstance(starters, list) else [])[:12] if (r := row(x, self.base))],
+        }
 
     async def async_ratings(self, item: str, cursor: str | None = None) -> dict[str, Any] | None:
         """R6: the summary and a page of ratings, newest first; None where the store has no ratings yet (404)."""
@@ -441,17 +508,26 @@ class Store:
         }
 
     async def async_document(self, version: str) -> dict[str, Any]:
+        return (await self.async_preview(version))[0]
+
+    async def async_preview(self, version: str) -> tuple[dict[str, Any], dict[str, Any]]:
+        """A version's document and the sample values it carries (empty where it has none, or none that can be read)."""
         if version in self._docs:
             return self._docs[version]
-        doc = (await self.async_fetch(version)).document
+        got = await self.async_fetch(version)
+        state: dict[str, Any] = {}
+        if got.state_sha:
+            with contextlib.suppress(StoreError):
+                state = await self.async_state(got.state_sha, got.share)
         if len(self._docs) >= KEEP_DOCS:
             self._docs.pop(next(iter(self._docs)))
-        self._docs[version] = doc
-        return doc
+        self._docs[version] = (got.document, state)
+        return got.document, state
 
 
 def share_token(link: str) -> str | None:
-    """The token of a share link (`https://<store>/v1/s/<token>`, or the token alone); None for anything else."""
+    """The token of a share link (`https://<store>/d/k/<token>`, `/v1/s/<token>` as it was before, or the token alone);
+    None for anything else."""
     link = link.strip()
     if SHARE_TOKEN.match(link):
         return link
@@ -459,12 +535,15 @@ def share_token(link: str) -> str | None:
     return m[1] if m else None
 
 
-def _state_sha(answer: dict[str, Any], role: str = "state") -> str | None:
-    """The hash of the version's file of this role (`state`, `bindings`), if it lists one."""
+def _state_sha(answer: dict[str, Any], role: str = "state", path: str | None = None) -> str | None:
+    """The hash of the version's file of this role (`state`, `bindings`), and at this path where one is named, if it
+    lists one."""
     files = answer.get("files")
     for f in files if isinstance(files, list) else []:
         sha = f.get("sha256") if isinstance(f, dict) else None
-        if isinstance(f, dict) and f.get("role") == role and isinstance(sha, str) and _SHA.match(sha):
+        if not isinstance(f, dict) or (path and f.get("path") != path):
+            continue
+        if f.get("role") == role and isinstance(sha, str) and _SHA.match(sha):
             return sha
     return None
 
@@ -507,12 +586,13 @@ async def ws_store(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
 async def ws_store_document(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """One store design, checked, for a card's preview."""  # @req HA-30
+    """One store design, checked, and its sample values, for a card's preview."""  # @req HA-30
     if (store := _store(hass)) is None:
         connection.send_error(msg["id"], "no_store", "no_store")
         return
     try:
-        connection.send_result(msg["id"], {"document": await store.async_document(msg["version"])})
+        document, state = await store.async_preview(msg["version"])
+        connection.send_result(msg["id"], {"document": document, "state": state})
     except StoreError as err:
         connection.send_error(msg["id"], err.code, err.code)
 

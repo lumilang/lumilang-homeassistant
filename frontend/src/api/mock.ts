@@ -153,7 +153,7 @@ export function mockApi(opts: {
     restoreVersion: async (did, rev, baseRev) => {
       const v = history.get(did)?.versions.find((x) => x.rev === rev);
       if (!v) throw new ApiError("not_found", `version ${rev} is no longer kept`);
-      return save(did, baseRev, { ...find(did), ...clone(v), id: did });
+      return save(did, baseRev, { ...find(did), ...clone(v), pictures: v.pictures ?? null, id: did });  // the version's, or none, as designs.py
     },
     copyLayout: async (did, fromId, baseRev) => {
       if (did === fromId) throw new ApiError("invalid_design", "A display cannot copy the layout from itself.");

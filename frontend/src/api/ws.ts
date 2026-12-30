@@ -4,7 +4,7 @@ import { translator } from "../i18n";
 import { boardsIn, boardsOut } from "../model/boards";
 import { TRY_NOTES, type TryNote } from "./types";
 import type { Offer, Wiring } from "../model/wiring";
-import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenDraft, type ScreenFile, type PreviewBundle, type SaveResult, type SignIn, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type ConnectCheck, type ConnectResult, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type DocCheck, type PublishPreview, type PublishResult, type Report, settled } from "./types";
+import { ApiError, type Api, type Board, type Compiled, type About, type Account, type AssistEntry, type CustomTheme, type Design, type DesignHistory, type Diagnostics, type Fleet, type IdentityReset, type LinkPreview, type LinkStatus, type PreviewEvent, type SetupData, type Panel, type ScreenDraft, type ScreenFile, type PreviewBundle, type SaveResult, type SignIn, type StoreInstall, type StoreList, type StorePage, type StoreItemDetail, type MyRating, type StorePorts, type StoreCheck, type StoreUpdate, type StoreRemap, type ConnectCheck, type ConnectResult, type StorePin, type StoreRemoved, type StoreShare, type StoreItem, type StorePicks, type Counting, type DocCheck, type PublishPreview, type PublishResult, type SharedBefore, type WordsLeak, type WorksWithEntry, type Report, settled } from "./types";
 
 const T = "lumilang/";
 
@@ -36,6 +36,21 @@ export async function apiError(hass: Hass, thrown: any): Promise<ApiError> {
   return new ApiError(code, message, e?.translation_key, e?.translation_placeholders ?? {});
 }
 let sessions = 0;
+
+/** A photo goes over HTTP: a websocket message holds no file (HA-281). */
+function sharePhotos(hass: () => Hass): Pick<Api, "sharePhoto" | "dropSharePhoto"> {
+  const PATH = "/api/lumilang/share/photos";
+  const ask = async (path: string, init: RequestInit) => {
+    const r = await hass().fetchWithAuth!(path, init).catch(() => null);
+    const said = await r?.json().catch(() => null);
+    if (!r?.ok) throw new ApiError(said?.code ?? (r?.status === 413 ? "photo_too_large" : "photo_failed"), said?.message ?? "");
+    return said;
+  };
+  return {
+    sharePhoto: async (file) => (await ask(PATH, { method: "POST", body: file, headers: { "Content-Type": file.type || "application/octet-stream" } })).id,
+    dropSharePhoto: async (id) => void (await ask(`${PATH}/${encodeURIComponent(id)}`, { method: "DELETE" })),
+  };
+}
 
 /** designs/update's answer (and restore's, copy_layout's): the design, what each panel did, and a renamed flag. */
 type Saved = Design & { updates?: SaveResult["updates"]; renamed?: boolean };
@@ -72,8 +87,11 @@ export function wsApi(hass: () => Hass): Api {
     getDesign: (id) => call<Design>("designs/get", { design_id: id }),
     seed: (theme) => call<Design | null>("designs/seed", theme ? { theme } : {}),
     store: () => call<StoreList>("designs/store"),
-    storeDocument: async (version) => (await call<{ document: unknown }>("designs/store_document", { version })).document,
+    storeDocument: async (version) => call<{ document: unknown; state?: Record<string, unknown> }>("designs/store_document", { version }),
     storeInstall: ({ item, version, panelId, name, mapping, pictures }) => call<StoreInstall>("designs/store_install", { item, version, panel_id: panelId, name, ...(mapping ? { mapping } : {}), ...(pictures === undefined ? {} : { pictures }) }),
+    storeMake: ({ item, version, panelId, name, mapping, pictures }) => call<StoreInstall>("store/make", { item, version, name, ...(panelId ? { panel_id: panelId } : {}), ...(mapping ? { mapping } : {}), ...(pictures === undefined ? {} : { pictures }) }),
+    storePicks: (lang) => call<StorePicks>("store/picks", { lang }),
+    storeCounting: (change) => call<Counting>("store/counting", { ...change }),
     storeUse: async (url) => void (await call("store/use", url ? { url } : {})),
     storeList: (query) => call<StorePage>("store/list", Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined && v !== "" && v !== false))),
     storeItem: (item, share) => call<StoreItemDetail>("store/item", { item, ...(share ? { share } : {}) }),
@@ -95,8 +113,13 @@ export function wsApi(hass: () => Hass): Api {
     storeOpenShare: async (url) => (await call<{ item: StoreItem }>("store/open_share", { url })).item,
     assistSave: async (input) => (await call<{ entry_id: string }>("assist/save", input)).entry_id,
     assistCheck: (input) => call<DocCheck>("assist/check", input),
-    assistPorts: (entry_id, ports, replacements) => call<PublishPreview>("assist/ports", { entry_id, ...(ports ? { ports } : {}), ...(replacements ? { replacements } : {}) }),
-    storePublish: (input) => call<PublishResult>("store/publish", { ...input }),
+    sharePreview: (source, ports, replacements) => call<PublishPreview>("assist/ports", { source, ...(ports ? { ports } : {}), ...(replacements ? { replacements } : {}) }),
+    sharedBefore: async (source) => (await call<{ before: SharedBefore | null }>("store/shared_before", { source })).before,
+    shareWords: async (words) => (await call<{ leaks: WordsLeak[] }>("store/share_words", { ...words })).leaks,
+    sharePublish: (input) => call<PublishResult>("store/publish", { ...input }),
+    shareResult: (submission) => call<{ status: string; share_url: string | null }>("store/share_result", { submission }),
+    shareWorksWith: async (ask) => (await call<{ works_with: WorksWithEntry[] }>("store/works_with", { ...ask })).works_with,
+    ...sharePhotos(hass),
     assistEntry: (entry_id) => call("assist/get", { entry_id }),
     createDesign: (input) => call<Design>("designs/create", input),
     updateDesign: async (id, base_rev, design) => saveResult(await call<Saved>("designs/update", { design_id: id, base_rev, design })),

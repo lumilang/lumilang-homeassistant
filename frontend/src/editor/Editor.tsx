@@ -5,6 +5,7 @@ import { NoOutline, compileDesign, type CompilerInfo } from "../compile/index";
 import { leave, useApp } from "../context";
 import { friendlyName } from "../hass";
 import { InstallDialog } from "../home/InstallDialog";
+import { ShareSheet } from "../store/ShareSheet";
 import type { Key } from "../i18n";
 import { tileKind } from "../setup/model";
 import { boardById, boardOfPanel, glassWords, panelsOffGlass, shownOn } from "../model/boards";
@@ -168,6 +169,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const restoreRef = useRef<Draft | null>(null);
   restoreRef.current = restore;
   const [history, setHistory] = useState(false);
+  const [sharing, setSharing] = useState(false);
   // A drawn screen added as a page (HA-174), and "Change with AI" on a drawing: its answer is in the design as a draft, as
   // long as nothing else was changed, with Keep and Undo.
   const [screensOpen, setScreensOpen] = useState(false);
@@ -1130,11 +1132,12 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           <Icon name="tablet-dashboard" /><span>{board.w} × {board.h}</span>
         </button>
         <span class="grow" />
-        {/* Undo, Redo and AI stay in view at every width; the rest is one ⋮ away, so the bar never runs off the screen.
+        {/* Undo, Redo, AI and Share stay in view at every width; the rest is one ⋮ away, so the bar never runs off the screen.
             The board and the layout are the Screen inspector's (with the theme), not the bar's. */}
         <button class="icb" aria-label={t("editor.undo")} title={t("editor.undo_key")} disabled={!hist.current.canUndo} onClick={undo}><Icon name="undo" /></button>
         <button class="icb" aria-label={t("editor.redo")} title={t("editor.redo_key")} disabled={!hist.current.canRedo} onClick={redo}><Icon name="redo" /></button>
         <button class="btn text tb" aria-label={t("ai.title")} title={t("ai.title")} onClick={() => setAi(true)}><Icon name="creation" /><span>{t("ai.title")}</span></button>
+        {api.sharePublish && <button class="btn text tb" aria-label={t("sharing.share")} title={t("sharing.share")} onClick={() => setSharing(true)}><Icon name="share-variant" /><span>{t("sharing.share")}</span></button>}
         <Menu label={t("editor.more")} items={[
           { label: t("editor.compare"), icon: "compare", run: () => setCompare(true) },
           ...(haLook ? [{ label: glassLabel, icon: light ? "weather-night" : "white-balance-sunny", run: () => setGlass(light ? "dark" : "light") }] : []),
@@ -1461,6 +1464,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         if (narrow) setMtab("screen");  // the draft's Keep and Undo are over the screen, not in the inspector
       }} />}
       {install && <InstallDialog onClose={() => setInstall(false)} />}
+      {sharing && <ShareSheet source={{ kind: "design", id: design.id }} board={board} unsaved={dirty} onClose={() => setSharing(false)} />}
       <div class="sr" aria-live="polite">{live}</div>
     </div>
   );

@@ -3,7 +3,7 @@
  * "Update available" chip opens the adopt sheet in update mode, never applying anything itself. A share link opens an
  * unlisted design for the adopt sheet; My shares lists what this account shared. @req HA-30 @req HA-76 */
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { Board, Panel, StoreItem, StorePage as Page, StoreSort } from "../api/types";
+import type { Board, Counting, Panel, StoreItem, StorePage as Page, StorePicks, StoreSort } from "../api/types";
 import { useApp } from "../context";
 import { boardById, productBoards } from "../model/boards";
 import { boardSizes, glassFor } from "./glass";
@@ -12,14 +12,14 @@ import { Icon } from "../ui/Icon";
 import { AdoptSheet, type AdoptMode } from "./AdoptSheet";
 import { ItemSheet } from "./ItemSheet";
 import { Installed } from "./Installed";
-import { MyShares, OpenShare } from "./MyShares";
+import { MyShares, OpenShare, pasted } from "./MyShares";
 import { StoreCard, StoreOffline } from "./StoreCard";
 
 /** ms after the last key before the search is asked. */
 export const DEBOUNCE_MS = 300;
 
 export function StorePage() {
-  const { t, api, boards } = useApp();
+  const { t, api, boards, hass } = useApp();
   const [q, setQ] = useState("");
   const [typed, setTyped] = useState("");
   const [tag, setTag] = useState("");
@@ -32,7 +32,7 @@ export function StorePage() {
   const [panels, setPanels] = useState<Panel[]>([]);
   const [open, setOpen] = useState<{ id: string; share?: string } | null>(null);
   const [adopt, setAdopt] = useState<{ item: StoreItem; mode: AdoptMode } | null>(null);
-  const [opening, setOpening] = useState(false);
+  const [opening, setOpening] = useState<string | null>(null);
   const [again, setAgain] = useState(0);
   const [lapsed, setLapsed] = useState(false);
   const [address, setAddress] = useState("");
@@ -55,6 +55,24 @@ export function StorePage() {
     return () => { gone = true; };
   }, [api, q, tag, board, sort, bindable, again]);
   const off = page?.state === "off";
+  // Our pick and the starters stand on top of the page as it opens, not over what a search or a filter asked for.
+  const lang = (hass.locale?.language ?? hass.language ?? "en").startsWith("de") ? "de" : "en";
+  const [picks, setPicks] = useState<StorePicks | null>(null);
+  const [counting, setCounting] = useState<Counting | null>(null);
+  useEffect(() => {
+    let gone = false;
+    api.storePicks?.(lang).then((p) => !gone && setPicks(p)).catch(() => {});
+    return () => { gone = true; };
+  }, [api, lang, again]);
+  useEffect(() => {
+    let gone = false;
+    api.storeCounting?.().then((c) => !gone && setCounting(c)).catch(() => {});
+    return () => { gone = true; };
+  }, [api, again]);
+  const plain = !q && !tag && !board && !bindable;
+  const count = async (on: boolean) => {
+    try { setCounting(await api.storeCounting!({ on })); } catch (e: any) { setError(e?.message ?? String(e)); }
+  };
   // A signed-out account also leaves no store, and Home Assistant refuses to link a second one.
   useEffect(() => { if (off) api.account?.().then((a) => setLapsed(a?.state === "signed_out")).catch(() => {}); }, [api, off]);
   const loadMore = async () => {
@@ -100,6 +118,10 @@ export function StorePage() {
       </div>
     );
   }
+  const card = (i: StoreItem) => (
+    <StoreCard key={i.id} item={i} board={glass(i)} panelBoards={panelBoards} onOpen={() => setOpen({ id: i.id })} onUpdate={() => setAdopt({ item: i, mode: "update" })}
+      onMake={api.storeMake ? () => setAdopt({ item: i, mode: "make" }) : undefined} />
+  );
   return (
     <div class="pad store-page">
       <div class="store-controls">
@@ -127,7 +149,7 @@ export function StorePage() {
           ))}
         </div>
         <label class="chk"><input type="checkbox" checked={bindable} onChange={(e) => setBindable((e.currentTarget as HTMLInputElement).checked)} />{t("store.bindable_only")}</label>
-        {api.storeOpenShare && <button type="button" class="btn text" onClick={() => setOpening(true)}><Icon name="link-variant" />{t("share.open")}</button>}
+        {api.storeOpenShare && <button type="button" class="btn text" onClick={async () => setOpening((await pasted()) ?? "")}><Icon name="link-variant" />{t("share.paste")}</button>}
       </div>
       {tags.current.size > 0 && (
         <div class="row wrap store-tags" role="group" aria-label={t("store.tags")}>
@@ -141,16 +163,26 @@ export function StorePage() {
       {page?.state === "offline" && <StoreOffline reason={page.reason} />}
       {!page && !error && <p class="muted" aria-busy="true">{t("store.loading")}</p>}
       {page?.state === "ok" && !page.items.length && <p class="muted">{t("store.none_found")}</p>}
-      <div class="bgrid thumbs store-grid">
-        {page?.items.map((i) => (
-          <StoreCard key={i.id} item={i} board={glass(i)} panelBoards={panelBoards} onOpen={() => setOpen({ id: i.id })} onUpdate={() => setAdopt({ item: i, mode: "update" })} />
-        ))}
-      </div>
+      {plain && picks?.pick && (
+        <section aria-label={t(picks.current ? "picks.week" : "picks.ours")}>
+          <h2 class="sect">{t(picks.current ? "picks.week" : "picks.ours")}</h2>
+          <div class="bgrid thumbs store-picks">{card(picks.pick)}</div>
+        </section>
+      )}
+      {plain && !!picks?.starters.length && (
+        <section aria-label={t("picks.starters")}>
+          <h2 class="sect">{t("picks.starters")}</h2>
+          <div class="bgrid thumbs store-starters">{picks.starters.map(card)}</div>
+          {!!page?.items.length && <h2 class="sect">{t("picks.all")}</h2>}
+        </section>
+      )}
+      <div class="bgrid thumbs store-grid">{page?.items.map(card)}</div>
       {page?.next && <button type="button" class="btn out" disabled={more} onClick={loadMore}>{t("store.load_more")}</button>}
       <Installed panels={panels} board={glass({ boards: [], tags: [] })} again={again} onChange={() => setAgain((n) => n + 1)} />
       {api.storeShares && <MyShares />}
-      {open && <ItemSheet itemId={open.id} share={open.share} onClose={() => setOpen(null)} onAdopt={(item, mode) => { setOpen(null); setAdopt({ item, mode }); }} onRemoved={() => setAgain((n) => n + 1)} />}
-      {opening && <OpenShare onClose={() => setOpening(false)} onOpen={(item) => { setOpening(false); setOpen({ id: item.id, share: item.share }); }} />}
+      {counting?.available && !picks?.absent && <label class="chk store-counting"><input type="checkbox" checked={counting.on} onChange={(e) => count((e.currentTarget as HTMLInputElement).checked)} />{t("store.counting")}</label>}
+      {open && <ItemSheet glass={glass} itemId={open.id} share={open.share} onClose={() => setOpen(null)} onAdopt={(item, mode) => { setOpen(null); setAdopt({ item, mode }); }} onRemoved={() => setAgain((n) => n + 1)} />}
+      {opening !== null && <OpenShare start={opening} onClose={() => setOpening(null)} onOpen={(item) => { setOpening(null); setOpen({ id: item.id, share: item.share }); }} />}
       {adopt && <AdoptSheet item={adopt.item} mode={adopt.mode} panels={panels} board={glass(adopt.item)} onClose={() => setAdopt(null)} onDone={() => setAgain((n) => n + 1)} />}
     </div>
   );

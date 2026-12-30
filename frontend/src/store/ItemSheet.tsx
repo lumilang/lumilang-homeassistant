@@ -1,24 +1,37 @@
 /* One store design (HA-30): what it is, its versions with what changed, its licence, its ratings and yours, and
  * "Use on a display" (the adopt sheet); once installed, re-map its entities or remove it from this home (HA-76). */
 import { useEffect, useState } from "preact/hooks";
-import { ApiError, type StoreItem, type StoreItemDetail } from "../api/types";
+import { ApiError, type Board, type StoreItem, type StoreItemDetail } from "../api/types";
 import type { AdoptMode } from "./AdoptSheet";
 import { useApp } from "../context";
 import { Dialog } from "../ui/Dialog";
+import { Icon } from "../ui/Icon";
+import { Credit, OnPanels } from "./Credit";
 import { RatingInput, refusal } from "./RatingInput";
-import { versionOf } from "./StoreCard";
+import { Markdown } from "./Markdown";
+import { StorePreview, versionOf } from "./StoreCard";
+import { WorksWith } from "./WorksWith";
 
-export function ItemSheet({ itemId, onClose, onAdopt, onRemoved, share }: { itemId: string; share?: string; onClose: () => void; onAdopt: (item: StoreItem, mode: AdoptMode) => void; onRemoved?: () => void }) {
+export function ItemSheet({ itemId, onClose, onAdopt, onRemoved, share, glass }: { itemId: string; share?: string; glass: (item: StoreItem) => Board; onClose: () => void; onAdopt: (item: StoreItem, mode: AdoptMode) => void; onRemoved?: () => void }) {
   const { t, api, confirm, toast } = useApp();
   const [d, setD] = useState<StoreItemDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [again, setAgain] = useState(0);
   useEffect(() => {
     let gone = false;
-    api.storeItem!(itemId, share).then((x) => !gone && setD(x)).catch((e) => !gone && setError(e?.message ?? String(e)));
+    api.storeItem!(itemId, share).then((x) => !gone && setD(x)).catch((e) => !gone && setError(e instanceof ApiError ? refusal(t, e.code) : String(e?.message ?? e)));
     return () => { gone = true; };
   }, [api, itemId, share, again]);
   const item = d?.item;
+  // Its picture shows what its author shared it with; without those values, the design alone.
+  const [sample, setSample] = useState<{ version: string; state?: Record<string, unknown> } | null>(null);
+  useEffect(() => {
+    if (!item) return;
+    let gone = false;
+    const { version } = item;
+    (api.storePorts?.(version) ?? Promise.reject(new Error())).then((p) => !gone && setSample({ version, state: p.sample }), () => !gone && setSample({ version }));
+    return () => { gone = true; };
+  }, [api, item?.version]);
   const sum = d?.ratings?.summary;
   const remove = async () => {
     const file = item!.installed!.file;
@@ -38,24 +51,29 @@ export function ItemSheet({ itemId, onClose, onAdopt, onRemoved, share }: { item
       {item.installed && api.storeRemove && <button class="btn text danger" onClick={remove}>{t("store.item.remove")}</button>}
       {item.installed && api.storeRemap && <button class="btn out" onClick={() => onAdopt(item, "remap")}>{t("store.item.remap")}</button>}
       {item.update && <button class="btn out" onClick={() => onAdopt(item, "update")}>{t("store.item.update")}</button>}
+      {api.storeMake && <button class="btn out" onClick={() => onAdopt(item, "make")}>{t("store.item.make")}</button>}
       <button class="btn" onClick={() => onAdopt(item, "adopt")}>{t("store.item.use")}</button>
     </>}>
       {error && <div class="alert err" role="alert">{t("common.error", { reason: error })}</div>}
       {!item && !error && <p class="muted" aria-busy="true">{t("common.loading")}</p>}
       {item && (
         <div class="store-item">
-          <p>{item.description || item.summary}</p>
+          <div class="store-shot">{sample && ((board) => <StorePreview entry={item} version={sample.version} board={board} state={sample.state} px={Math.min(1, 300 / board.w)} />)(glass(item))}</div>
+          {item.description ? <Markdown text={item.description} /> : <p>{item.summary}</p>}
           <p class="muted">
             {item.author && t("store.by", { author: item.author })}
             {item.forked_from && <> · {t("store.item.forked_from", { title: item.forked_from.title })}</>}
           </p>
+          {(item.based_on || !!item.on_panels) && <p class="row wrap"><Credit of={item.based_on} /><OnPanels n={item.on_panels} /></p>}
+          {item.made_url && (item.installed || item.used_here) && <p><a class="btn out" href={item.made_url} target="_blank" rel="noopener noreferrer"><Icon name="open-in-new" />{t("store.add_photo")}</a></p>}
+          <WorksWith list={item.works_with ?? []} />
           {item.ports.length > 0 && (
             <>
               <h3 class="sect">{t("store.item.ports")}</h3>
               <ul class="plain store-ports">
                 {item.ports.map((p) => (
                   <li data-port={p.name}>
-                    <b>{p.name}</b> <span class="muted">{p.direction === "out" ? t("store.item.port_out") : p.domain === "*" ? t("store.item.port_any") : p.domain}{p.device_class ? ` · ${p.device_class}` : ""}</span>
+                    <b>{p.name.replace(/_/g, " ")}</b> <span class="muted">{p.direction === "out" ? t("store.item.port_out") : p.domain === "*" ? t("store.item.port_any") : p.domain}{p.device_class ? ` · ${p.device_class}` : ""}</span>
                     {p.required && <span class="chip">{t("adopt.port.required")}</span>}
                   </li>
                 ))}

@@ -19,6 +19,7 @@ from .store import TIMEOUT, StoreError, _body
 _LOGGER = logging.getLogger(__name__)
 
 MAX_ANSWER = 512 * 1024
+UPLOAD = aiohttp.ClientTimeout(total=60)  # a photo over a home's uplink
 
 
 class StoreRefused(StoreError):
@@ -42,9 +43,10 @@ def linked(hass: HomeAssistant) -> bool:
 
 
 async def async_call(
-    hass: HomeAssistant, method: str, path: str, body: Any = None, cap: int = MAX_ANSWER
+    hass: HomeAssistant, method: str, path: str, body: Any = None, cap: int = MAX_ANSWER, kind: str | None = None
 ) -> dict[str, Any] | None:
-    """One signed-in call to the account base; its JSON answer (None for 204), StoreRefused or StoreError."""
+    """One signed-in call to the account base; its JSON answer (None for 204), StoreRefused or StoreError. `body` goes
+    as JSON, or as it is where `kind` names its media type (a photo's bytes)."""
     account = hass.data.get(ACCOUNT)
     if account is None or account.state == SIGNED_OUT:
         raise StoreError("no_account")
@@ -54,15 +56,15 @@ async def async_call(
         raise StoreError("no_account" if err.code == "invalid_grant" else "unreachable") from err
     headers = {"Authorization": f"Bearer {token}"}
     if body is not None:
-        headers["Content-Type"] = "application/json"
+        headers["Content-Type"] = kind or "application/json"
     session = async_get_clientsession(hass)
     try:
         async with session.request(
             method,
             account.client.base + path,
-            data=json.dumps(body) if body is not None else None,
+            data=body if kind or body is None else json.dumps(body),
             headers=headers,
-            timeout=TIMEOUT,
+            timeout=UPLOAD if kind else TIMEOUT,
             allow_redirects=False,
         ) as resp:
             raw = await _body(resp, cap)

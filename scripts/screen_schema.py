@@ -137,6 +137,11 @@ def schema() -> dict:
             },
             "area": {"type": "string", "description": "`this` (the panel's room) or an area id"},
             "empty": {"type": "string", "description": "Shown when there are no tiles"},
+            "pictures": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Somebody else made these tiles: the only web addresses their pictures may use",
+            },
             "exposed_to": {
                 "type": ["string", "null"],
                 "description": "With area: only the room's entities exposed to this assistant (e.g. conversation)",

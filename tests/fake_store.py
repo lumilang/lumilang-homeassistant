@@ -72,6 +72,12 @@ class FakeStore:
         self.add_version(SHARED_VERSION, SHARED_ITEM, DOCUMENT, SAMPLE, self.bindings, seq=1)
         self.shared = {SHARE_TOKEN: SHARED_VERSION}
         self.me_items = copy.deepcopy(example("W11-me-items")["response"])
+        self.stopped = False  # the author ended the sharing: every link of it answers 410
+        self.old = False  # a server from before HA-281: it knows neither `handoff` nor `works_with`
+        self.picks: dict[str, Any] | None = None  # None: a server from before picks, which answers 404
+        self.counts = True  # False: a server from before showings, which answers 404
+        self.showings: list[list[dict[str, str]]] = []  # each report, as it came
+        self.photos: dict[str, list[dict[str, Any]]] = {}  # item -> its photos, in order
 
     def add_version(self, vid: str, item: str, doc: Any, state: Any, bindings: Any, seq: int) -> None:
         files = []
@@ -98,7 +104,9 @@ class FakeStore:
         )
 
     async def handle(self, request: web.Request) -> web.StreamResponse:
-        body = await request.json() if request.can_read_body else None
+        body: Any = await request.read() if request.can_read_body else None
+        if body is not None and request.content_type == "application/json":
+            body = json.loads(body)
         self.requests.append(
             {
                 "method": request.method,
@@ -112,6 +120,8 @@ class FakeStore:
         parts = p.strip("/").split("/")
         if m == "GET" and p == "/v1/items":
             return web.json_response(self.list)
+        if m == "GET" and p == "/v1/items/picks":
+            return web.json_response(self.picks) if self.picks is not None else self._err(404, "store-not-found")
         if m == "GET" and p.startswith("/v1/blobs/"):
             raw = self.blobs.get(parts[-1])
             return web.Response(body=raw) if raw is not None else self._err(404, "store-not-found")
@@ -121,6 +131,8 @@ class FakeStore:
                 return self._err(404, "store-not-found")
             return web.json_response(v)
         if m == "GET" and len(parts) in (3, 5) and parts[1] == "s":
+            if self.stopped:
+                return self._err(410, "store-link-stopped")
             vid = self.shared.get(parts[2])
             if vid is None:
                 return self._err(404, "store-not-found")
@@ -132,6 +144,7 @@ class FakeStore:
             r5["id"], r5["title"] = SHARED_ITEM, "Shared weather"
             files = [{**f, "url": f"/v1/s/{parts[2]}/blobs/{f['sha256']}"} for f in v["files"]]
             r5["latest"] = {**r5["latest"], "id": vid, "seq": v["seq"], "label": f"0.{v['seq']}.0", "files": files}
+            r5["versions"] = [{**r5["versions"][0], "id": vid, "seq": v["seq"]}]  # as the server: listed with licence
             return web.json_response(r5)
         if m == "GET" and len(parts) == 3 and parts[1] == "items":
             return web.json_response(self.item) if parts[2] == ITEM else self._err(404, "store-not-found")
@@ -140,6 +153,11 @@ class FakeStore:
         # --- signed in ---
         if not self._authed(request):
             return self._err(401, "access-token-invalid")
+        if m == "PUT" and p == "/v1/me/showings":
+            if not self.counts:
+                return self._err(404, "store-not-found")
+            self.showings.append(body["showing"])
+            return web.Response(status=204)
         if len(parts) == 4 and parts[3] == "rating":
             item = parts[2]
             if item in self.own:
@@ -172,9 +190,37 @@ class FakeStore:
         if m == "PATCH" and len(parts) == 3 and parts[1] == "items":
             for it in self.me_items["items"]:
                 if it["id"] == parts[2]:
-                    it.update(visibility=body["visibility"], share_url=None, share_path=None)
+                    if "visibility" in body:
+                        it.update(visibility=body["visibility"], share_url=None, share_path=None)
+                    it.update({k: v for k, v in body.items() if k != "visibility"})
                     return web.json_response({"item": it})
+            if parts[2] in self.items:
+                self.items[parts[2]]["body"].update(body)
+                return web.json_response({"item": {"id": parts[2]}})
             return self._err(404, "store-not-found")
+        if m == "GET" and p == "/v1/me/submissions":
+            return web.json_response({"submissions": self.submissions})
+        if m == "GET" and len(parts) == 4 and parts[1:3] == ["me", "items"]:
+            if parts[3] not in self.items:
+                return self._err(404, "store-not-found")
+            row = self.items[parts[3]]["body"]
+            versions = [{"seq": 1, "license": row["license"]}]
+            return web.json_response({**row, "id": parts[3], "share_url": None, "versions": versions})
+        if m == "DELETE" and len(parts) == 5 and parts[3] == "photos":
+            self.photos[parts[2]] = [x for x in self.photos.get(parts[2], []) if x["id"] != parts[4]]
+            return web.Response(status=204)
+        if m == "GET" and len(parts) == 5 and parts[1:3] == ["me", "items"] and parts[4] == "photos":
+            return web.json_response({"photos": self.photos.get(parts[3], [])})
+        if len(parts) == 4 and parts[3] == "photos":
+            held = self.photos.setdefault(parts[2], [])
+            if m == "PUT":
+                held[:] = body["photos"]
+                return web.json_response({"photos": held})
+            held.append({"id": str(uuid.uuid4()), "alt": ""})
+            return web.json_response(held[-1], status=201)
+        if m == "POST" and self.old and isinstance(body, dict) and (new := {"handoff", "works_with"} & set(body)):
+            detail = f"{min(new)}: Unrecognized key"
+            return self._err(400, "store-request-invalid", detail=detail)
         if m == "POST" and p == "/v1/items":
             item_id = str(uuid.uuid4())
             self.items[item_id] = {"body": body, "versions": []}
@@ -225,7 +271,8 @@ class FakeStore:
 
     def sent(self) -> list[bytes]:
         """Every byte of every body this store received."""
-        return [json.dumps(r["body"], ensure_ascii=False).encode() for r in self.requests if r["body"] is not None]
+        bodies = [r["body"] for r in self.requests if r["body"] is not None]
+        return [b if isinstance(b, bytes) else json.dumps(b, ensure_ascii=False).encode() for b in bodies]
 
 
 async def serve(aiohttp_server: Any) -> tuple[FakeStore, str]:

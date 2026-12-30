@@ -583,7 +583,7 @@ describe("the setup's colours (S8-S9)", () => {
 describe("the cards from the person's store (HA-30)", () => {
   const entry = (n: number) => ({ id: `i${n}`, version: `v${n}`, title: `Design ${n}`, summary: `Line ${n}.`, boards: ["240x240"], tags: [], licensed: true });
   const DOC = { lumilang: 1, id: "d", root: { type: "label", id: "a", text: "x" } };
-  const withStore = (store: Api["store"]) => ({ ...nativeApi(), store, storeDocument: vi.fn(async () => DOC) }) as Api;
+  const withStore = (store: Api["store"]) => ({ ...nativeApi(), store, storeDocument: vi.fn(async () => ({ document: DOC })) }) as Api;
 
   it("shows no store section without an address", async () => {
     await toLook(withStore(async () => ({ state: "off", items: [] })));
@@ -669,7 +669,7 @@ describe("the cards from the person's store (HA-30)", () => {
       await toLook(withInstall(refuse));
       await open();
       fireEvent.click(screen.getByRole("button", { name: "Show" }));
-      expect(await screen.findByText("Not installed: the store's bytes do not match their hash")).toBeTruthy();
+      expect(await screen.findByText("Not installed: what arrived is not what the store has")).toBeTruthy();
     });
 
     it("says a screen that was written but not shown, with why", async () => {

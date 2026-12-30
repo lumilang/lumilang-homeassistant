@@ -1378,6 +1378,15 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         return lambda: self._sent_listeners.remove(listener)
 
     @property
+    def holds_own(self) -> bool:
+        """Whether the broker holds, as far as heard, the document Home Assistant sent and nobody else's."""
+        if DN_DOC not in self.sent and self._sent_doc is None:
+            return False
+        if self._broker_doc is None:
+            return True
+        return self._broker_doc[1] in (digest(self.sent.get(DN_DOC, "")), self._sent_doc)
+
+    @property
     def lent(self) -> bool:
         """The glass shows something besides the panel's own screen: an editor's preview, or a question (HA-103)."""
         return self.preview is not None or self.asks.up
@@ -1604,7 +1613,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         mode = self.theme_mode(look, style)
         screen = compile_spec(full, self.display, ctx, look, page, colours, design_page, style, mode)
         self._drawn_mode = mode
-        return screen
+        return await picture_sources.async_held_screen(self.hass, spec, screen)
 
     async def _async_restore(
         self, screen: dict[str, Any], previous: Any = None, wait: bool = False, automatic: bool = False

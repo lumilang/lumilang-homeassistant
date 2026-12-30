@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant
 import voluptuous as vol
 
 from .const import DOMAIN
-from .store import _UUID, StoreError, _text, share_token
+from .store import _UUID, StoreError, _text, based_on, count, share_token, web_url
 from .store_browse import _decorate, _need, _send
 from .store_client import async_call
 
@@ -39,6 +39,10 @@ def _share(raw: Any) -> dict[str, Any] | None:
         "share_url": url
         if isinstance(url, str) and url.startswith(("https://", "http://")) and len(url) <= 300
         else None,
+        "on_panels": count(raw.get("on_panels")),
+        "made_count": count(raw.get("made_count")),
+        "made_url": web_url(raw.get("made_url")),
+        "based_on": based_on(raw.get("based_on")),
         "submission": (
             {
                 "id": _text(sub.get("id"), 40),

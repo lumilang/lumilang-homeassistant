@@ -9,6 +9,7 @@ from homeassistant.util.yaml import dump, parse_yaml
 import pytest
 
 from custom_components.lumilang.ai import SETTINGS
+from custom_components.lumilang.assist_history import HISTORY
 from custom_components.lumilang.const import CONF_STORE, DOMAIN
 from custom_components.lumilang.files import FILES
 from custom_components.lumilang.picture_sources import addresses, held, written_in
@@ -112,6 +113,23 @@ async def test_a_store_install_asks_before_it_shows(hass, fake, ready, mqtt_mock
     if yes:  # the same addresses are not asked about twice
         assert "result" in await install()
         assert A in _sent(mqtt_mock)
+
+
+@pytest.mark.parametrize("yes", [True, False])
+async def test_a_copy_of_a_store_design_keeps_the_answer(hass, fake, ready, yes):  # noqa: F811
+    """@req HA-284 @req HA-287"""
+    fake.blob = _blob(doc(A))
+    await hass.data[SETTINGS].async_set(**{CONF_STORE: fake.base})
+
+    async def make(**more):
+        msg = {"item": ITEM, "version": VER, "panel_id": PANEL, "name": "Clock", **more}
+        await ready.send_json_auto_id({"type": f"{DOMAIN}/store/make", **msg})
+        return await ready.receive_json()
+
+    assert (await make())["error"] == {"code": "pictures", "message": A}
+    got = await make(pictures=yes)
+    entry = hass.data[HISTORY].get(got["result"]["entry_id"])
+    assert (A in json.dumps(entry["document"])) is yes
 
 
 async def test_a_store_file_without_a_yes_is_shown_without_the_address(hass, fake, ready, mqtt_mock):  # noqa: F811
