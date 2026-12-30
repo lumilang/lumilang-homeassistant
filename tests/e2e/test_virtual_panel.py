@@ -13,7 +13,9 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import sys
+import tempfile
 import threading
 import time
 from typing import Any
@@ -107,13 +109,14 @@ def keep_when_failing(context: BrowserContext, page: Page, secret: str) -> None:
                 Path(out).mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=str(Path(out) / f"failed-{name}.png"))
                 kept = Path(out) / f"failed-{name}.zip"
-                context.tracing.stop(path=str(kept) + ".part")  # named for the upload only once it is scrubbed
-                scrub(Path(str(kept) + ".part"), secret)
-                os.replace(str(kept) + ".part", kept)
+                with tempfile.TemporaryDirectory() as tmp:  # outside the uploaded folder until it is scrubbed
+                    made = Path(tmp) / kept.name
+                    context.tracing.stop(path=str(made))
+                    scrub(made, secret)
+                    shutil.move(str(made), kept)
         except Exception as err:  # a trace that cannot be kept must not change what the test says
             print(f"no trace kept: {err}")
-            for left in Path(out).glob(f"failed-{name}.zip*"):
-                left.unlink(missing_ok=True)
+            (Path(out) / f"failed-{name}.zip").unlink(missing_ok=True)
         close(**kw)
 
     context.close = closing  # type: ignore[method-assign]
