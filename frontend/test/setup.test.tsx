@@ -649,6 +649,21 @@ describe("the cards from the person's store (HA-30)", () => {
       await waitFor(() => expect(install).toHaveBeenCalledWith(expect.objectContaining({ name: "mine" })));
     });
 
+    it.each([["Load pictures", true], ["Leave them out", false]])("asks about a design's web addresses: %s", async (key, yes) => {
+      const install = vi.fn(async (input: { pictures?: boolean }) => {
+        if (input.pictures === undefined) throw new ApiError("pictures", "http://192.168.1.20/a.jpg\nhttps://example.com/b.jpg");
+        return ok;
+      });
+      await toLook(withInstall(install));
+      await open();
+      fireEvent.click(screen.getByRole("button", { name: "Show" }));
+      expect(await screen.findByText("http://192.168.1.20/a.jpg")).toBeTruthy();
+      expect(screen.getByText("https://example.com/b.jpg")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: key }));
+      expect(await screen.findByText("Shown on Kitchen as design-0.lumi.json.")).toBeTruthy();
+      expect(install).toHaveBeenLastCalledWith(expect.objectContaining({ pictures: yes }));
+    });
+
     it("shows the reason an install was refused", async () => {
       const refuse = vi.fn(async () => { throw new ApiError("hash", "hash"); });
       await toLook(withInstall(refuse));
