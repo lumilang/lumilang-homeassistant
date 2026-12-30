@@ -35,6 +35,7 @@ HOLD = 90  # s one renewal holds the screen lit: a renewal missed on a slow brok
 RENEW = timedelta(seconds=60)
 DELAY_DEFAULT = 2  # minutes the screen stays lit after the last sensor stops
 VERB = "DISPLAY"
+HOLD_MAX_S = 1800  # s: the longest a panel holds its screen lit for one DISPLAY ON (UI-13)
 
 
 def supported(panel: DisplayPanel) -> bool:
@@ -70,6 +71,10 @@ async def async_display(panel: DisplayPanel, args: str) -> str:
 def async_light(hass: HomeAssistant, panel: DisplayPanel, seconds: int) -> None:
     """Light the screen and hold it lit `seconds` (0: no hold, the panel's own timers count from now). Nothing for a
     panel that takes no DISPLAY or is offline; no answer is only logged."""
+    # Each ON replaces the hold before it, so none is shorter than what an alert that is up has left.
+    if seconds and panel.overlay is not None and panel.overlay.up:
+        seconds = max(seconds, panel.overlay.left())
+    seconds = min(seconds, HOLD_MAX_S)
     if supported(panel) and panel.data.online is not False:
         hass.async_create_task(_async_light(panel, seconds), eager_start=True)
 
@@ -142,26 +147,23 @@ class PresenceWake:
             self._begin()
         elif self.enabled:
             self._stop_renewing()
-            self._send(max(1, self.delay_s))  # the off delay, counted from now; then the panel's own timers
+            async_light(self.hass, self.panel, max(1, self.delay_s))  # the off delay from now, then the panel's timers
 
     def _begin(self) -> None:
         if not self.enabled:
             return
-        self._send(HOLD)
+        async_light(self.hass, self.panel, HOLD)
         if self._renew is None:
             self._renew = async_track_time_interval(self.hass, self._renewal, RENEW)
 
     @callback
     def _renewal(self, _now: Any) -> None:
-        self._send(HOLD)
+        async_light(self.hass, self.panel, HOLD)
 
     def _stop_renewing(self) -> None:
         if self._renew is not None:
             self._renew()
             self._renew = None
-
-    def _send(self, seconds: int) -> None:
-        async_light(self.hass, self.panel, seconds)  # one not taken: the next renewal tries again
 
     @property
     def attributes(self) -> dict[str, Any]:

@@ -46,7 +46,6 @@ FLASH = f"{LAYER}_flash"  # the state key the flash turns; its class rings the s
 FLASH_CLASS = FLASH
 FLASH_EVERY = 0.5  # s between turns
 FLASH_TURNS = 12  # 6 s of flashing, then it stays lit (even)
-HOLD_MAX_S = 1800  # s: the longest a panel holds its screen lit for one DISPLAY ON (UI-13)
 VERB = "alert."
 DISMISSED = f"{VERB}dismissed"
 MAX_LAYERS = 4  # SPEC §11: a panel refuses a document with more
@@ -283,6 +282,10 @@ class Alert:
     def up(self) -> bool:
         return self.data is not None
 
+    def left(self) -> int:
+        """Seconds the alert still has; one until answered has as long as a panel holds its screen."""
+        return wake.HOLD_MAX_S if self.until is None else max(1, math.ceil(self.until - _now()))
+
     def verbs(self) -> set[str]:
         """What the buttons of the alert that is up emit; none while none is."""
         if self.data is None:
@@ -332,9 +335,10 @@ class Alert:
         self.until = until if until is not None else (_now() + timeout if timeout else None)
         await self.panel.async_reglass()
         await self.panel.async_keep_alert({"data": data, "until": self.until})
+        if self.data is not data:
+            return  # answered, dropped or replaced meanwhile: nothing to light or to time
         # A dimmed or dark screen shows nobody an alert: lit for as long as it is up (the panel holds 30 min at most).
-        left = HOLD_MAX_S if self.until is None else min(max(1, math.ceil(self.until - _now())), HOLD_MAX_S)
-        wake.async_light(self.hass, self.panel, left)  # @req HA-131
+        wake.async_light(self.hass, self.panel, self.left())  # @req HA-131
         if self.until is not None:
             self._timer = async_call_later(self.hass, max(self.until - _now(), 0), self._timed_out)
         if FLASH in self.state:
@@ -382,6 +386,7 @@ class Alert:
         if self.up:
             _LOGGER.warning("%s: the new screen leaves no room for the alert, so it ended", self.panel.panel_id)
             self._ended(REPLACED)
+            wake.async_light(self.hass, self.panel, 0)
             self.hass.async_create_task(self.panel.async_keep_alert(None), eager_start=True)
 
     @callback
