@@ -65,13 +65,16 @@ async def test_a_calendar_screen_takes_its_slot_and_is_read_again_at_each_one(
     await _turn_to(hass, clock, "2026-10-17T12:15:00+00:00")  # an odd slot: the calendar
     state = _state(panel)
     assert panel.screen["document"]["id"] == "hero_calendar" and len(calls) == 1
-    assert (state["cal"], state["h_name"], state["h_date"], state["h_t1"]) == ("Familie", "Grünabfälle", "19.10.", 1)
+    shown = (state["cal"], state["h_name"], state["h_date"], state["h_t"][0])
+    assert shown == ("Familie", "Grünabfälle", "19.10.", 1)
     assert (state["w_temp"], state["l_top"][0]) == ("11°", "Restmüll")
     events.append(_event("Zahnarzt", "2026-10-18T09:00:00+02:00", "2026-10-18T10:00:00+02:00"))  # added in the calendar
     await _turn_to(hass, clock, "2026-10-17T12:30:00+00:00")
     assert panel.screen["document"]["id"] != "hero_calendar"
     await _turn_to(hass, clock, "2026-10-17T12:45:00+00:00")
-    assert len(calls) == 2 and (_state(panel)["h_name"], _state(panel)["h_t1"]) == ("Zahnarzt", 5)
+    assert len(calls) == 2 and (_state(panel)["h_name"], _state(panel)["h_t"][0]) == ("Zahnarzt", 5)
+    # the 0.4.7 keys go along, so a panel still holding the old design draws its pictures until the new document arrives
+    assert (_state(panel)["h_t1"], _state(panel)["h_t2"]) == tuple(_state(panel)["h_t"])
 
 
 async def test_the_day_is_the_local_one_and_a_new_day_is_a_new_state(hass, mqtt_mock, panel_entry, clock, family):
@@ -91,6 +94,7 @@ async def test_an_unavailable_calendar_says_so_and_nothing_is_invented(hass, mqt
     await _cycle(hass, panel_entry, [_steps()[1]])
     state = _state(panel_entry.runtime_data)
     assert state["h_name"] == "Kalender nicht erreichbar" and state["l_on"] == [0] * 4 and not calls
+    assert (state["h_t1"], state["h_t2"]) == tuple(state["h_t"])  # the old keys go along here too
 
 
 async def test_a_missing_weather_entity_reads_wetter_fehlt(hass, mqtt_mock, panel_entry, clock, family):
