@@ -175,6 +175,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const [changeDrafted, setChangeDrafted] = useState<string | null>(null);
   /** What the assistant's look told of itself (a look that did not happen, the keys it changed), shown with the draft's Keep and Undo. */
   const [draftedTold, setDraftedTold] = useState("");
+  const [draftedLimit, setDraftedLimit] = useState(false);
   const [panels, setPanels] = useState<Panel[]>([]);
   const [compare, setCompare] = useState(false);
   const [sizing_, setSizeOpen] = useState(false);
@@ -1186,7 +1187,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
               onOwn={api.linkStatus ? showOwnAi : undefined}>
             {(ai) => (<>
           {changeDrafted && ops.serialize(cur.current!) === changeDrafted && (
-            <DraftNote said={draftedTold} keep={t("change.keep")} undo={t("editor.undo")} onKeep={() => setChangeDrafted(null)} onUndo={() => { setChangeDrafted(null); undo(); }} />
+            <DraftNote said={draftedTold} limit={draftedLimit} keep={t("change.keep")} undo={t("editor.undo")} onKeep={() => setChangeDrafted(null)} onUndo={() => { setChangeDrafted(null); undo(); }} />
           )}
           <Canvas
             design={design}
@@ -1451,12 +1452,12 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         edit((d) => ({ ...d, pages: withScreenPage(d.pages, drawn) }), said);
         setPage(at); setSub(0); setSel(null); setScreensOpen(false); toast(said);
       }} />}
-      {changing && <ChangeWithAi draft={changing.draft} board={board} wears={{ theme: cur.current?.theme, look: cur.current?.look, header: cur.current?.header ?? undefined }} onClose={() => setChanging(null)} onNew={() => { setChanging(null); setAi(true); }} onDraft={(drawn, looked) => {
+      {changing && <ChangeWithAi draft={changing.draft} board={board} wears={{ theme: cur.current?.theme, look: cur.current?.look, header: cur.current?.header ?? undefined }} onClose={() => setChanging(null)} onNew={() => { setChanging(null); setAi(true); }} onDraft={(drawn, looked, limited) => {
         const told = [opensSaid([drawn], hass.states, t), t("change.drafted"), looked].filter(Boolean).join(" ");  // what it opens first: a phone's strip shows three lines
         endName.current?.();
         const next = { ...cur.current!, pages: changedPage(cur.current!.pages, changing.draft, drawn, changing.page, changing.i) };
         edit(() => next, told);
-        setSel(null); setChangeDrafted(ops.serialize(next)); setDraftedTold(told);
+        setSel(null); setChangeDrafted(ops.serialize(next)); setDraftedTold(told); setDraftedLimit(!!limited);
         if (narrow) setMtab("screen");  // the draft's Keep and Undo are over the screen, not in the inspector
       }} />}
       {install && <InstallDialog onClose={() => setInstall(false)} />}

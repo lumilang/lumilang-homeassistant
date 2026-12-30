@@ -5,12 +5,13 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { faultsIn, pictureOf } from "./looks";
 import type { Board, Design, Header, Page } from "../api/types";
 import { useApp } from "../context";
+import { LimitDocs, LimitWarning, useLimit } from "./AiLimit";
 import { isDrawnScreen } from "../model/screens";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 
 /** What the integration says went wrong, and what the person reads for it. */
-const FAILED = { ai_none: "change.failed.ai_none", ai_slow: "change.failed.ai_slow", ai_failed: "change.failed.ai_failed", ai_cut_off: "change.failed.ai_cut_off", ai_poor: "change.failed.ai_poor", ai_cannot: "change.failed.ai_cannot", ai_edited: "change.failed.ai_edited", ai_gone: "change.failed.ai_gone" } as const;
+const FAILED = { ai_none: "change.failed.ai_none", ai_slow: "change.failed.ai_slow", ai_failed: "change.failed.ai_failed", ai_cut_off: "change.failed.ai_cut_off", ai_unfinished: "change.failed.ai_unfinished", ai_poor: "change.failed.ai_poor", ai_cannot: "change.failed.ai_cannot", ai_edited: "change.failed.ai_edited", ai_gone: "change.failed.ai_gone" } as const;
 const NOLOOK = { no_glass: "change.nolook.no_glass", by_hand: "change.nolook.by_hand", slow: "change.nolook.slow", no_pictures: "change.nolook.no_pictures", picture: "change.nolook.picture", picture_bad: "change.nolook.picture_bad", failed: "change.nolook.failed", cut_off: "change.nolook.cut_off", look_slow: "change.nolook.look_slow", not_json: "change.nolook.not_json", no_code: "change.nolook.no_code", wrong_code: "change.nolook.wrong_code", cannot: "change.nolook.cannot", refused: "change.nolook.refused" } as const;
 const STEPS = { drawing: "change.step.drawing", correcting: "change.step.correcting", checking: "change.step.checking", looking: "change.step.looking" } as const;
 
@@ -49,7 +50,7 @@ export function SavedScreens({ current, onAdd, onClose }: { current: string; onA
 
 /** One wish about a drawing an AI drew: the answer comes back as the screen's new page, for the editor to show as a
  * draft; nothing of the design is changed here. */
-export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: { draft: string; board: Board; /** How the design wears its screens, as the picture is drawn. */ wears?: { theme?: string; look?: string; header?: Header }; onDraft: (page: Page, told?: string) => void; /** The history is gone: the person may make a new one instead. */ onNew: () => void; onClose: () => void }) {
+export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: { draft: string; board: Board; /** How the design wears its screens, as the picture is drawn. */ wears?: { theme?: string; look?: string; header?: Header }; onDraft: (page: Page, told?: string, limit?: boolean) => void; /** The history is gone: the person may make a new one instead. */ onNew: () => void; onClose: () => void }) {
   const { t, hass, api } = useApp();
   const [known, setKnown] = useState<Agents | null>(null);
   const [agent, setAgent] = useState("");
@@ -65,6 +66,10 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
   const [wish, setWish] = useState("");
   const [step, setStep] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
+  const [cut, setCut] = useState(false);  // what is said is a cut-off answer: the way to raise the limit goes with it
+  const limit = useLimit(agent);
+  /** Whether what is told after the drawing is about the output limit, so that the note links the steps. */
+  const about = useRef(false);
   const [gone, setGone] = useState(false);
   const off = useRef<(() => void) | null>(null);
   const run = useRef<{ done?: boolean } | null>(null);
@@ -78,9 +83,11 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
   const fail = (key: string, vars: Record<string, string | number> = {}) => {
     stop();
     if (key === "ai_gone") setGone(true);
+    setCut(key === "ai_cut_off" || key === "ai_unfinished");
     setSaid(t(FAILED[key as keyof typeof FAILED] ?? FAILED.ai_poor, vars));
   };
-  const toldNow = () => [told.current, scrolls.current ? t("change.scrolls") : ""].filter(Boolean).join(" ") || undefined;
+  const toldNow = () => [limit ? t("ai.limit.task", { model: limit.model ?? t("ai.limit.no_model"), limit: (limit.limit ?? 0).toLocaleString(hass.language) }) : "", told.current, scrolls.current ? t("change.scrolls") : ""].filter(Boolean).join(" ") || undefined;
+  const hand = (page: Page) => (limit || about.current ? onDraft(page, toldNow(), true) : onDraft(page, toldNow()));
   /** The drawing as it is now, handed over as the draft; where the AI is still looking, what it has made so far. */
   const finish = async (screenId: string) => {
     if (run.current?.done) return;  // handed over already: by the key "Use it as it is", or by the end of the look
@@ -88,7 +95,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
     try {
       const got = await hass.callWS<Asked>({ type: "lumilang/draft/page", draft: screenId });
       stop();
-      if (got && "page" in got) { onDraft(got.page, toldNow()); onClose(); } else setSaid(t("change.failed.ai_poor"));
+      if (got && "page" in got) { hand(got.page); onClose(); } else setSaid(t("change.failed.ai_poor"));
     } catch { fail("ai_failed", { reason: "" }); }
   };
   /** The server asked for a picture of the drawing: draw it and answer once; no answer is a look that does not happen. */
@@ -102,8 +109,10 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
   /** One ask. `mend`: a drawing that is there already and what the engine measured wrong in it, for the one time it is mended. */
   const ask = async (mend?: { screen: string; wish: string; faults: { say: string; texts: string[] }[] }) => {
     setSaid(null);
+    setCut(false);
     setImproved(null);
     told.current = "";
+    about.current = false;
     scrolls.current = false;
     setRound(null);
     latest.current = mend?.screen ?? null;  // a mending that fails leaves the drawing it was to mend
@@ -122,6 +131,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
             // After a first change the second look failed: one sentence for that, the keys changed stay told.
             const why = ev.looked.improved ? t("change.second_failed") : t(NOLOOK[(ev.looked.ended === "slow" ? "look_slow" : ev.looked.ended) as keyof typeof NOLOOK] ?? NOLOOK.failed);
             told.current = [told.current, why].filter(Boolean).join(" ");
+            about.current ||= ev.looked.ended === "cut_off";
           }
           scrolls.current = !!ev.looked.scrolls;
           return finish(ev.looked.screen);
@@ -137,7 +147,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
           if (mine.done) return;
           stop();
           if (faults.length) return void ask({ screen: ev.made.screen, wish: asked, faults });
-          if (got && "page" in got) { onDraft(got.page, toldNow()); onClose(); } else setSaid(t("change.failed.ai_poor"));
+          if (got && "page" in got) { hand(got.page); onClose(); } else setSaid(t("change.failed.ai_poor"));
         } catch { fail("ai_failed", { reason: "" }); }
       }, { type: "lumilang/draft/make", wish: asked, width: Math.min(2400, Math.max(200, board.w)), glass: { w: board.w, h: board.h, dpi: board.dpi, shape: board.shape, ...(wears?.header ? { header: wears.header } : {}) }, ...(look ? { look: true } : {}), language: hass.language ?? "en", agent, draft: mend?.screen ?? draft, ...(mend ? { faults: mend.faults } : {}) }, { resubscribe: false });
       off.current = () => { unsub().catch(() => {}); };
@@ -165,6 +175,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
               </select>
             </div>
           )}
+          <LimitWarning limit={limit} of="task" />
           <div class="fld">
             <label for="df-ch-text">{t("change.what")}</label>
             <textarea id="df-ch-text" rows={3} value={wish} placeholder={t("change.placeholder")} onInput={(e) => setWish((e.target as HTMLTextAreaElement).value)} />
@@ -177,6 +188,7 @@ export function ChangeWithAi({ draft, board, wears, onDraft, onNew, onClose }: {
         </>
       )}
       {said && !gone && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{said}</span></div>}
+      {cut && !gone && !limit && <p><LimitDocs /></p>}
     </Dialog>
   );
 }

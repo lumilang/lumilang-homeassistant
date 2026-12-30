@@ -116,6 +116,8 @@ async def test_any_other_exception_of_the_provider_is_the_same_sentence_and_logs
             ),
             True,
         ),
+        (draft.HomeAssistantError("OpenAI response incomplete: max output tokens reached"), True),  # and HA Cloud
+        (draft.HomeAssistantError("OpenAI response incomplete: content filter triggered"), False),
         (draft.HomeAssistantError("Anthropic API error: Error code: 529 - overloaded"), False),
         (draft.HomeAssistantError("rate limit: 50,000 input tokens per minute"), False),
         (draft.HomeAssistantError("the input token limit was exceeded"), False),
@@ -133,7 +135,8 @@ async def test_an_answer_cut_off_at_the_token_limit_says_so_and_asks_once(home, 
     assert told.value.key == ("ai_cut_off" if cut else "ai_failed") and len(asked) == 1
 
 
-def test_the_cut_off_sentence_names_the_setting_in_both_languages():
+def test_the_cut_off_sentences_name_the_ai_task_and_a_value_in_both_languages():
     texts = json.loads((Path(draft.__file__).parent / "frontend" / "text.json").read_text("utf-8"))
-    assert "Maximum tokens to return in response" in texts["en"]["ai_cut_off"] and "30,000" in texts["en"]["ai_cut_off"]
-    assert "Maximalzahl Token in der Antwort" in texts["de"]["ai_cut_off"] and "30.000" in texts["de"]["ai_cut_off"]
+    for key in ("ai_cut_off", "ai_unfinished"):  # the setting's name differs by provider: the linked steps name it
+        assert "AI task" in texts["en"][key] and "30,000" in texts["en"][key]
+        assert "KI-Task" in texts["de"][key] and "30.000" in texts["de"][key]
