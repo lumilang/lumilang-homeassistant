@@ -78,6 +78,19 @@ describe("the pictures the renderer's page fetches (HA-170)", () => {
     expect((await gate.fetch(`http://192.168.1.5/a.png${BOX}`)).status).toBe(304);
     expect(gate.held()).toEqual([]);
     expect(asked).toEqual([]);
+    gate.of("another");
+    gate.of(""); // left and come back to: it may be asked about again
+    await gate.fetch(`http://192.168.1.5/a.png${BOX}`);
+    expect(gate.held()).toEqual(["http://192.168.1.5/a.png"]);
+  });
+
+  it("keeps the press of a page that is shown again and again, however many others come between", async () => {
+    const asked = net(), gate = pictureGate();
+    gate.of("page");
+    gate.load(["http://192.168.1.5/a.png"]);
+    for (let i = 0; i < 40; i++) { gate.of(`other ${i}`); gate.of("page"); }
+    await gate.fetch(`http://192.168.1.5/a.png${BOX}`);
+    expect(asked).toHaveLength(1);
   });
 
   it("no longer names a link that is off the glass", async () => {

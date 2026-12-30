@@ -42,7 +42,8 @@ const written = (url) => url.replace(/[?&](w=\d+&h=\d+&)?fmt=raw$/, "");
  * whenever they change, `load(links)` the press and `leave(links)` the other key. `of(design)`: the design shown, by what no other one shares; each has presses of its own. */
 export function pictureGate(tell = (_links) => {}) {
     const designs = new Map(), waiting = new Map();   // design -> what was pressed; link -> when the glass last asked for it
-    let design = "", pressed = new Set(), left = new Set(), timer = 0, told = "[]";
+    const left = new Set();
+    let design = "", pressed = new Set(), timer = 0, told = "[]";
     const held = () => [...waiting.keys()];
     const say = () => {
         const now = JSON.stringify(held());
@@ -81,10 +82,12 @@ export function pictureGate(tell = (_links) => {}) {
         },
         of(id) {
             if (id === design) return;
-            designs.set(design, { pressed, left });
+            designs.delete(design);   // the one left last is the last to go
+            designs.set(design, pressed);
             if (designs.size > DESIGNS) designs.delete(designs.keys().next().value);
             design = id;
-            ({ pressed, left } = designs.get(id) ?? { pressed: new Set(), left: new Set() });
+            pressed = designs.get(id) ?? new Set();
+            left.clear();   // for as long as the design is shown
             waiting.clear();
             say();
         },
