@@ -568,6 +568,10 @@ async def test_a_mappings_field_never_chooses_the_target(hass, field):
         {"service": "rest_command.open_door"},
         {"action": "python_script.x"},
         {"service_template": "shell_command.reboot"},
+        {"action": "Script.open_garage"},
+        {"service": "SCRIPT.open_garage"},
+        {"action": "Shell_command.reboot"},
+        {"call": "Notify.mobile_app_bob"},
     ],
 )
 async def test_a_step_that_reaches_what_nobody_picked_is_refused(hass, step):
@@ -576,6 +580,30 @@ async def test_a_step_that_reaches_what_nobody_picked_is_refused(hass, step):
         with pytest.raises(StoreError) as err:
             await async_opened(hass, _file(tile).encode())
         assert err.value.code == "bad_design"
+
+
+async def test_a_scripts_service_in_any_case_opens(hass):
+    """@req HA-76"""
+    step = {"action": "Script.Turn_On", "target": {"entity_id": LIGHT}}
+    assert (await async_opened(hass, _file(_tap(step)).encode()))["left_out"] == 0
+
+
+@pytest.mark.parametrize(("service", "key"), [("mqtt.publish", "topic"), ("hassio.addon_stop", "addon")])
+async def test_the_controls_value_never_names_a_topic_or_an_add_on(hass, service, key):
+    """@req HA-76"""
+    opened = await async_opened(hass, _file(_tap({"action": service, "data": {key: "{{ value }}"}})).encode())
+    assert opened["left_out"] == 1 and actions_of(opened) == []
+
+
+async def test_a_scripts_field_for_everything_stays_at_home(hass, store_env):
+    """@req HA-281"""
+    hass.states.async_set("script.tidy", "off")
+    made = await hass.data[DESIGNS].async_create(
+        {"name": "N", "spec": {"tiles": [{"entity": "script.tidy", "data": {"entity_id": "all", "n": 1}}]}}
+    )
+    got = (await store_env.ws("assist/ports", source=_source(made)))["result"]
+    assert got["left_out"] == ["all"]
+    await async_opened(hass, json.dumps(got["design"]).encode())
 
 
 async def test_a_mapping_is_told_by_what_it_runs(hass):

@@ -351,7 +351,7 @@ def _written(hass: HomeAssistant, shared: Shared) -> tuple[dict[str, Any], bool]
 
 
 def _personal(call: str) -> bool:
-    return call.partition(".")[0] in _NAMED_SERVICES
+    return call.lower().partition(".")[0] in _NAMED_SERVICES  # HA takes a name in any case
 
 
 def _codeless(v: Any, left: list[str]) -> Any:
@@ -433,6 +433,9 @@ def _sendable(hass: HomeAssistant, tile: dict[str, Any], left: list[str]) -> dic
     out = {k: _codeless(v, left) if k in ("tap", "hold", "actions", "data") else v for k, v in tile.items()}
     if isinstance(out.get("data"), dict):
         out["data"] = _placeless(out["data"], left)
+        if _everything({"data": out["data"]}):
+            left.append("all")
+            del out["data"]["entity_id"]
     for key in ("tap", "hold"):
         if isinstance(out.get(key), list):
             out[key] = _action(hass, out[key], left) or "none"
@@ -730,7 +733,8 @@ _VALUE = re.compile(r"\{\{\s*value\s*(?:\|\s*(?:int|float|round)\s*(?:\(\s*\d*\s
 _NAMES = _PLACES | {"entity_id", "entity_ids", "entities", "action", "service", "scene", "event"}
 
 
-_NAMING = re.compile(r"entit|members|^(device|area|floor|label)_ids?$")  # a field that says what is reached
+# A field that says what is reached.
+_NAMING = re.compile(r"entit|members|^(device|area|floor|label)_ids?$|^(topic|addon)$")
 
 
 def _said(step: Any) -> Any:
@@ -847,7 +851,7 @@ def _unpicked(design: dict[str, Any], hass: HomeAssistant) -> bool:
             return True
         if step and k in ("action", "service") and isinstance(x, str):
             # A service's own name, but not one that is a person's own script, device or command: sharing drops those.
-            domain, _, name = x.partition(".")
+            domain, _, name = x.lower().partition(".")
             own = _personal(x) and not (domain == "script" and name in _SCRIPT_SERVICES)
             return _GLUED.search(x) is not None or own
         if k in ("trigger", "condition", "platform") and isinstance(x, str):  # `light.turned_on` names no entity
