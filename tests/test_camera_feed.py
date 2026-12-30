@@ -10,12 +10,15 @@ from http import HTTPStatus
 import io
 import json
 import logging
+import math
+import sys
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.util import dt as dt_util
-from PIL import Image, JpegImagePlugin
+from PIL import Image, ImageDraw, JpegImagePlugin
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
@@ -291,7 +294,7 @@ async def test_the_panel_asks_size_and_format_and_one_fetch_serves_both(
     again = await client.get(token_path(url) + "?w=200&h=100&fmt=jpeg", headers={"If-None-Match": jpeg.headers["ETag"]})
     assert again.status == HTTPStatus.NOT_MODIFIED and snapshot.await_count == calls  # one fetch made both
     assert calls == 3  # the first, the jpeg asked for the first time, the next one
-    assert snapshot.await_args.args[2:] == (200, 100)
+    assert snapshot.await_args.args[2:] == (None, None)  # a source smaller than the box is not asked to grow
 
 
 @pytest.mark.parametrize(
@@ -405,7 +408,7 @@ def test_rgb565_is_lvgl_little_endian(colour, word):
 
 
 async def test_one_camera_at_three_sizes_is_asked_once_a_pace(hass, clock):  # @req HA-170
-    """Boards of three sizes showing one camera share the snapshot: asked once a pace, at the largest box."""
+    """Boards of three sizes showing one camera share the snapshot: asked once a pace, large enough for each."""
     asked: list[tuple[float, int, int]] = []
 
     async def snapshot(_hass, _entity, width=None, height=None) -> bytes:
@@ -420,7 +423,7 @@ async def test_one_camera_at_three_sizes_is_asked_once_a_pace(hass, clock):  # @
             for token in tokens:
                 assert (await feed.answer(token, {}, set())).status == HTTPStatus.OK
             clock.now += 5.0
-    assert asked == [(1000.0, 428, 202), (1005.0, 428, 202)]
+    assert asked == [(1000.0, None, None), (1005.0, 428, 241)]
 
 
 async def test_sizes_asking_together_share_the_snapshot_under_way(hass, clock):  # @req HA-170
@@ -741,3 +744,91 @@ async def test_only_a_live_picture_says_how_long_it_may_stand(hass):  # @req HA-
         link, stop = camera_feed.async_bind(hass, "t0.pic", entity, (64, 36), "cover", 0.0, lambda _: None)
         assert link.endswith(f"?stand={camera_feed.STAND_SECONDS}") is stands
         stop()
+
+
+def ball(size: tuple[int, int]) -> Image.Image:
+    """A camera's picture with a round ball in its middle."""
+    picture = Image.new("RGB", size, (0, 0, 255))
+    r, x, y = min(size) // 6, size[0] // 2, size[1] // 2
+    ImageDraw.Draw(picture).ellipse((x - r, y - r, x + r, y + r), fill=(255, 0, 0))
+    return picture
+
+
+def squeezing(source: Image.Image, asked: list[tuple[int | None, int | None]]):
+    """Home Assistant's camera component (the real one needs libturbojpeg) with a stream camera: it and go2rtc give the
+    picture in exactly the size asked for, whatever its shape."""
+
+    async def image(_hass, _entity, width=None, height=None, **_):
+        asked.append((width, height))
+        out = io.BytesIO()
+        (source.resize((width, height)) if width and height else source).save(out, "PNG")
+        return SimpleNamespace(content=out.getvalue())
+
+    return patch.dict(sys.modules, {"homeassistant.components.camera": SimpleNamespace(async_get_image=image)})
+
+
+def roundness(picture: Image.Image) -> float:
+    """The ball's width by its height."""
+    left, top, right, bottom = picture.convert("RGB").getchannel("R").point(lambda v: 255 * (v > 127)).getbbox()
+    return (right - left) / (bottom - top)
+
+
+@pytest.mark.parametrize("source", [(1920, 1080), (640, 480), (1080, 1920)])
+@pytest.mark.parametrize("fit", ["cover", "contain", "none"])
+@pytest.mark.parametrize("box", [(480, 480), (237, 107), (320, 240), (320, 480)])
+async def test_a_stream_cameras_picture_keeps_its_proportions(hass, clock, source, fit, box):  # @req HA-170
+    feed, asked = camera_feed.CameraFeed(hass), []
+    with squeezing(ball(source), asked):
+        for _ in range(3):
+            token = feed.link("camera.door", box, fit, 5.0)
+            await feed.answer(token, {"fmt": "jpeg"}, set())  # the picture there is; a new one comes behind it
+            await hass.async_block_till_done(wait_background_tasks=True)
+            answer = await feed.answer(token, {"fmt": "jpeg"}, set())
+            if fit != "none":  # its own size, cut: the ball is not in it whole
+                assert roundness(Image.open(io.BytesIO(answer.body))) == pytest.approx(1, abs=0.1)
+            clock.now += 5
+    assert len(asked) == 3 and asked[0] == (None, None)
+    if fit == "none":
+        assert asked[2] == (None, None)
+    else:  # no larger than the picture needs
+        scale = (min if fit == "contain" else max)(box[0] / source[0], box[1] / source[1])
+        assert asked[2] == (None, None) if scale >= 1 else asked[2] == tuple(math.ceil(s * scale) for s in source)
+
+
+async def test_a_tile_and_the_full_screen_of_a_square_panel_share_a_round_picture(hass, clock):  # @req HA-170
+    """Two shapes at once: the size asked for once was the width of one and the height of the other."""
+    feed, asked = camera_feed.CameraFeed(hass), []
+    with squeezing(ball((1920, 1080)), asked):
+        for _ in range(3):
+            for box, fit in (((237, 107), "cover"), ((480, 480), "contain")):
+                token = feed.link("camera.door", box, fit, 5.0)
+                await feed.answer(token, {"fmt": "jpeg"}, set())
+                await hass.async_block_till_done(wait_background_tasks=True)
+                answer = await feed.answer(token, {"fmt": "jpeg"}, set())
+                assert roundness(Image.open(io.BytesIO(answer.body))) == pytest.approx(1, abs=0.1)
+            clock.now += 5
+
+
+async def test_a_camera_that_was_turned_is_round_again(hass, clock):  # @req HA-170
+    """Asked for a size it gives that size, so its new proportions show only in a picture of its own size."""
+    feed, box = camera_feed.CameraFeed(hass), (480, 480)
+
+    async def shown(source: tuple[int, int]) -> float:
+        with squeezing(ball(source), []):
+            token = feed.link("camera.door", box, "contain", 5.0)
+            await feed.answer(token, {"fmt": "jpeg"}, set())
+            await hass.async_block_till_done(wait_background_tasks=True)
+            return roundness(Image.open(io.BytesIO((await feed.answer(token, {"fmt": "jpeg"}, set())).body)))
+
+    assert await shown((1920, 1080)) == pytest.approx(1, abs=0.1)
+    clock.now += camera_feed.SHAPE_SECONDS
+    assert await shown((1080, 1920)) == pytest.approx(1, abs=0.1)
+
+
+def test_the_proportions_of_a_picture_on_its_side_are_those_it_is_drawn_with():
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    out = io.BytesIO()
+    Image.new("RGB", (64, 36)).save(out, "JPEG", exif=exif)
+    assert camera_feed._shape(out.getvalue()) == (36, 64)
+    assert camera_feed._shape(b"no picture") is None

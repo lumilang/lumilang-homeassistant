@@ -1,0 +1,1 @@
+- A camera's picture keeps its proportions. The picture of a camera with a video stream was squeezed or stretched to the shape of its tile, most of all full screen and at a doorbell alert on a square panel (HA-170).

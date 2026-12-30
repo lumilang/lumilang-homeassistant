@@ -1,0 +1,1 @@
+- About names, more exactly than the notes of 0.4.8 said it: a tile shows a sensor's short name ("Nozzle temperature") only where the device's name stands on the screen already, as the title of a page that holds only that device. Elsewhere the whole name stays, takes two lines where there is room, and a very long one is still cut off (HA-211).

@@ -72,6 +72,7 @@ SOURCE_FORMATS = ("JPEG", "PNG", "WEBP", "GIF")
 LOSSLESS_JPEG = re.compile(rb"\xff[\xc3\xc7\xcb\xcf]")
 JPEG_QUALITY = 75
 FORMAT_SECONDS = 60.0  # a format nobody asked for this long is no longer encoded
+SHAPE_SECONDS = 600.0  # a camera's proportions are read anew this often: a person may turn it or its picture
 SLOW_FACTOR = 4  # a picture whose fetch took t s is fetched at most every SLOW_FACTOR * t s
 FAILED_MAX_SECONDS = 60.0  # a source that keeps failing is tried after 2, 4, 8 ... s, at most this
 FAULT_AFTER = 2  # fetches failed in a row before a tile is told it has no picture (HA-170)
@@ -176,6 +177,20 @@ def _scaled_size(size: tuple[int, int], box: tuple[int, int], fit: str) -> tuple
     return (width, height) if fit == "contain" else (max(width, box[0]), max(height, box[1]))
 
 
+def _turned(source: Image.Image) -> bool:
+    """Whether it is drawn a quarter turn round."""
+    return source.getexif().get(ExifTags.Base.Orientation, 1) in (5, 6, 7, 8)
+
+
+def _shape(raw: bytes) -> tuple[int, int] | None:
+    """The size of `raw` as it is drawn; None where it is no picture. Blocking."""
+    try:
+        source = Image.open(io.BytesIO(raw), formats=SOURCE_FORMATS)
+        return source.size[::-1] if _turned(source) else source.size
+    except (OSError, ValueError, Image.DecompressionBombError):  # `_picture` says what is wrong with it
+        return None
+
+
 def _picture(raw: bytes, box: tuple[int, int], fit: str, at: tuple[float, float] = CENTER) -> Image.Image:
     """`raw` in `box`: inside it (contain), filling it with the edges cut (cover), stretched to it (fill) or at its
     own size (none); `at` (`anchor`) is what `cover` and `none` keep. Blocking."""
@@ -189,8 +204,7 @@ def _picture(raw: bytes, box: tuple[int, int], fit: str, at: tuple[float, float]
         raise Refused("too many pixels") from err
     if source.width * source.height > MAX_SOURCE_PIXELS:
         raise Refused("too many pixels")
-    turned = source.getexif().get(ExifTags.Base.Orientation, 1) in (5, 6, 7, 8)  # drawn a quarter turn round
-    size = _scaled_size(source.size, box[::-1] if turned else box, fit)
+    size = _scaled_size(source.size, box[::-1] if _turned(source) else box, fit)
     if fit != "none" and LOSSLESS_JPEG.search(raw) is None:
         source.draft("RGB", size)  # a JPEG decodes at 1/2, 1/4 or 1/8 where that still covers `size`
     try:
@@ -279,6 +293,9 @@ def base_url(hass: HomeAssistant) -> str:
 Key = tuple[str, tuple[int, int], str, tuple[float, float]]  # a slot's: camera, box, fit, kept part
 
 
+Hint = tuple[int | None, int | None]  # the size a source is asked for; (None, None): its own
+
+
 @dataclass
 class Slot:
     """One picture: a camera at one size, fit and kept part, shared by every link that asks for it."""
@@ -330,7 +347,7 @@ class _Link:
 class _Raw:
     """What a camera's source last gave, shared by every size of it: a camera is asked once, not once a size."""
 
-    box: tuple[int, int] = (0, 0)  # the largest box any picture of the camera is drawn at, the hint the source gets
+    asked: Hint = (None, None)  # the size its source was asked for
     data: bytes | None = None
     at: float = 0.0  # monotonic start of the fetch that gave `data`
     task: asyncio.Task[bytes] | None = None
@@ -344,11 +361,11 @@ class _Seen:
     since: float  # monotonic start of the fetch that first gave it
     wall: datetime
     asked: float
-    digests: dict[tuple[int, int], bytes] = field(default_factory=dict)  # size hint -> what it gave at that size
+    digests: dict[Hint, bytes] = field(default_factory=dict)  # size hint -> what it gave at that size
     gaps: deque[float] = field(default_factory=lambda: deque(maxlen=2))  # s between its last new pictures
     broke: bool = False  # a fetch failed since that picture: the gap to the next is an outage, not its pace
 
-    def note(self, box: tuple[int, int], data: bytes, now: float) -> None:
+    def note(self, box: Hint, data: bytes, now: float) -> None:
         digest, watched = hashlib.sha256(data).digest(), now - self.asked < 2 * STALE_SECONDS
         known, self.asked = self.digests.get(box), now
         if known == digest:
@@ -376,6 +393,7 @@ class CameraFeed:
         self.raws: dict[str, _Raw] = {}
         self.gone: dict[str, float] = {}  # the cameras the log says are gone -> when last asked for (monotonic)
         self.seen: dict[str, _Seen] = {}
+        self.shapes: dict[str, tuple[tuple[int, int], float]] = {}  # a camera's own size, and when it was read
 
     def _prune(self, now: float) -> None:
         self.links = {token: link for token, link in self.links.items() if now < link.ends + GONE_SECONDS}
@@ -467,24 +485,37 @@ class CameraFeed:
             await asyncio.shield(task)
         return slot.error is None
 
+    def _hint(self, slot: Slot) -> Hint:
+        """The size to ask the source for: its own proportions, as small as every picture of it allows. Home Assistant's
+        stream and go2rtc squeeze a picture into the very size asked for, so none is asked for until they are known."""
+        others = (s for s in self.slots.values() if s.entity_id == slot.entity_id and s.formats)
+        pictures = [slot, *others]
+        size, read = self.shapes.get(slot.entity_id, ((0, 0), 0.0))
+        if not all(size) or monotonic() - read >= SHAPE_SECONDS or any(p.fit == "none" for p in pictures):
+            return None, None
+        sides = [(p.box[0] / size[0], p.box[1] / size[1], p.fit) for p in pictures]
+        scale = max(min(w, h) if fit == "contain" else max(w, h) for w, h, fit in sides)
+        return (None, None) if scale >= 1 else (math.ceil(size[0] * scale), math.ceil(size[1] * scale))
+
     async def _raw(self, slot: Slot) -> bytes:
         """The source's picture for `slot`: one already under way, or one taken less than the slot's pace ago, is
-        shared by every size of the camera; else a new snapshot, asked for at the largest box any size draws."""
+        shared by every size of the camera; else a new snapshot, large enough for every size (`_hint`)."""
         raw = self.raws.setdefault(slot.entity_id, _Raw())
         if raw.task is not None:
             return await asyncio.shield(raw.task)
         if raw.data is not None and monotonic() - raw.at < slot.pace:
             return raw.data
-        sides = [slot.box, *(s.box for s in self.slots.values() if s.entity_id == slot.entity_id and s.formats)]
-        raw.box = (max(w for w, _ in sides), max(h for _, h in sides))
+        raw.asked = self._hint(slot)
         raw.data, raw.at = None, monotonic()
 
         async def take() -> bytes:
             try:
-                raw.data = await _snapshot(self.hass, slot.entity_id, *raw.box)
+                raw.data = await _snapshot(self.hass, slot.entity_id, *raw.asked)
                 now = monotonic()
                 seen = self.seen.setdefault(slot.entity_id, _Seen(now, dt_util.utcnow(), now))
-                seen.note(raw.box, raw.data, now)
+                seen.note(raw.asked, raw.data, now)
+                if raw.asked == (None, None) and (size := await self.hass.async_add_executor_job(_shape, raw.data)):
+                    self.shapes[slot.entity_id] = (size, now)
                 return raw.data
             except Exception:
                 if seen := self.seen.get(slot.entity_id):
