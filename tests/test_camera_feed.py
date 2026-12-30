@@ -560,3 +560,30 @@ async def test_a_camera_that_answers_is_never_told_to_its_tile(hass, clock, snap
         clock.now += 2.0
     assert said == []
     stop()
+
+
+def test_cover_takes_every_source_into_every_box():  # @req PLG-98
+    """The side that fills the box rounds a hair past the source's: 1920x1080 into 336x189 gave no picture."""
+    sources = [(176, 144), (352, 288), (640, 360), (640, 480), (704, 576), (800, 600), (1280, 720), (1280, 960)]
+    sources += [(1600, 1200), (1920, 1080), (2304, 1296), (2560, 1440), (2560, 1920), (2688, 1520), (3840, 2160)]
+    sources += [(1081, 1919), (641, 361)]
+    boxes = [(w, round(w * 9 / 16)) for w in range(96, 1025, 7)] + [(336, 189), (480, 480), (100, 300), (1024, 600)]
+    seen = []
+
+    def resize(self, size, resample=None, box=None, reducing_gap=None):
+        left, top, right, bottom = box
+        assert 0 <= left < right <= self.width and 0 <= top < bottom <= self.height, (self.size, size, box)
+        seen.append(size)
+        return self
+
+    with patch.object(Image.Image, "resize", resize):
+        for source in sources:
+            raw = png(size=source)
+            for box in boxes:
+                camera_feed._picture(raw, box, "cover")
+    assert len(seen) == len(sources) * len(boxes)
+
+
+@pytest.mark.parametrize("source", [(1920, 1080), (3840, 2160)])
+def test_a_full_hd_camera_fills_the_box_of_a_square_panel(source):
+    assert camera_feed._picture(png(size=source), (336, 189), "cover").size == (336, 189)

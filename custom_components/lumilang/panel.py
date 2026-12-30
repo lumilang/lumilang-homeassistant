@@ -58,6 +58,7 @@ from . import (
     templates,
     theme as looks,
     timezone,
+    wake as screen_wake,
     weather_screen,
 )
 from .bindings import Binding, BindingSet, parse_bindings, shape_of
@@ -636,6 +637,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 previous=self.screen["document"],
                 file=self.file,
                 unconfirmed=self._unconfirmed,
+                refresh=True,
             )
         else:
             await self.async_show(
@@ -645,6 +647,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
                 screen["actions"],
                 extra={k: screen[k] for k in _KEPT_MARKS if k in screen},
                 file=self.file,
+                refresh=True,
             )
 
     @callback
@@ -1389,6 +1392,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             await self.async_show_spec({"area": AREA_THIS}, 0)
             return
         await self.async_reglass()
+        screen_wake.async_shown(self.hass, self)  # sent by somebody (HA-283)
 
     async def async_reglass(self) -> None:
         """The glass as HA has it now, state first (the panel builds the document with the alert already up): the
@@ -1917,6 +1921,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
         try:
             page = (self.screen or {}).get("page", 0)
             await self.async_show_design(self.design or "", page, previous=previous, refresh=True)
+            if self.screen and self.screen["document"] != previous:  # the person changed what the panel shows
+                screen_wake.async_shown(self.hass, self)  # @req HA-283
         except (SpecError, LumiLangError, vol.Invalid, HomeAssistantError) as err:
             _LOGGER.warning("%s: the design could not be shown: %s", self.panel_id, err)
             return str(err)
@@ -2005,6 +2011,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             page = (now + (1 if target == "next" else -1)) % pages
             if self.screen.get("local"):
                 await self._async_turn(page)
+                screen_wake.async_shown(self.hass, self)
                 return
             await self.async_show_spec(
                 spec, page, previous=previous, file=self.file, design=self.design, unconfirmed=self._unconfirmed
@@ -2012,6 +2019,7 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             return
         if self.screen.get("local"):
             await self._async_turn(starts[int(target) % len(starts)])
+            screen_wake.async_shown(self.hass, self)
             return
         await self.async_show_spec(
             spec,
@@ -2216,6 +2224,8 @@ class DisplayPanel(DataUpdateCoordinator[PanelData]):
             self._layered = glass is not doc
             await self._async_save()  # the document the broker now holds is HA's, after a restart too
         await self._async_send_rev()
+        if not (refresh or automatic or held_back):  # asked for by a person or an automation
+            screen_wake.async_shown(self.hass, self)  # @req HA-283
         if wait and self.sleeping:
             wake = self.next_wake
             return {"delivery": "pending", **({"next_wake": wake.isoformat()} if wake else {})}

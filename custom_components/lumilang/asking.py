@@ -42,7 +42,7 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.template import Template
 from homeassistant.helpers.translation import async_get_translations
 
-from . import icons, messages
+from . import icons, messages, wake as screen_wake
 from .const import CONF_ASK, DN_DOC, DOMAIN
 from .display import Display
 from .values import literal
@@ -229,8 +229,6 @@ def _texts(value: Any) -> list[str]:
 
 # --- while a design is tried out --------------------------------------------------------------------------------------
 
-CLOSE, SET_POSITION = 2, 4  # what a cover and a valve say they support, the same bits in both
-
 
 def opening(hass: HomeAssistant, entity_id: str, service: str, data: dict[str, Any]) -> str | None:
     """`open`, `unlock` or `disarm` where this call does that to this entity as it is now; None for anything else."""
@@ -260,33 +258,6 @@ def _shuts(data: Any) -> bool:
         return float(data.get("position")) <= 0
     except (AttributeError, TypeError, ValueError):
         return False
-
-
-def way_back(hass: HomeAssistant, entity_id: str, service: str, steps: Any) -> bool:
-    """Whether the actions of the screen being tried (`steps`) can take back what `service` opens, unlocks or disarms
-    on this entity: one of them closes, locks or arms it, and the device can. A door sprung open by its latch cannot
-    be closed by anything, and a step that is off or behind a condition does not count.  @req HA-174"""
-    if service.lower() == "lock.open":
-        return False
-    if isinstance(steps, (list, tuple)):
-        return any(way_back(hass, entity_id, service, step) for step in steps)
-    if not isinstance(steps, dict) or steps.get("enabled", True) is not True:
-        return False
-    if action := str(steps.get("action") or steps.get("service") or "").lower():
-        data = steps.get("data") or {}
-        if entity_id in aimed(hass, action, steps.get("target") or {}, {**data, **_ids(steps)}):
-            state, name = hass.states.get(entity_id), action.partition(".")[2]
-            can = int(state.attributes.get("supported_features") or 0) if state else 0
-            if name in ("close_cover", "close_valve", "toggle"):
-                return bool(can & CLOSE)
-            if name in _POSITIONS:
-                return bool(can & SET_POSITION) and _shuts(data)
-            return name == "lock" or name.startswith("alarm_arm_")
-    return any(way_back(hass, entity_id, service, steps.get(key)) for key in ("sequence", "parallel"))
-
-
-def _ids(step: dict[str, Any]) -> dict[str, Any]:
-    return {ATTR_ENTITY_ID: step[ATTR_ENTITY_ID]} if ATTR_ENTITY_ID in step else {}
 
 
 # --- the question ----------------------------------------------------------------------------------------------------
@@ -576,6 +547,7 @@ class Asks:
             if panel.design_too_large(shown):  # a question too long for the link is never shown: it asks nothing
                 return False
             await panel.transport.async_publish(panel.topic(DN_DOC), shown, retain=False)
+            screen_wake.async_light(self._real, panel, int(ASK_FOR))  # lit while it can be answered (HA-283)
             return await question.answer
         finally:  # Home Assistant's stop ends here too: it cancels every script that runs
             cancel()

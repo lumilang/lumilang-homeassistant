@@ -8326,21 +8326,6 @@
     "review": "machine",
     "sha": "0652661e496a"
   },
-  "assist.stuck.open": {
-    "by": "claude-opus-5-6",
-    "review": "machine",
-    "sha": "d9e51849fbd8"
-  },
-  "assist.stuck.unlock": {
-    "by": "claude-opus-5-6",
-    "review": "machine",
-    "sha": "34f73dcc63b7"
-  },
-  "assist.stuck.disarm": {
-    "by": "claude-opus-5-6",
-    "review": "machine",
-    "sha": "37ca12462d1a"
-  },
   "ai.can_open": {
     "by": "claude-opus-5-6",
     "review": "machine",
