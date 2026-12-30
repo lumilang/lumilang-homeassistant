@@ -4,16 +4,28 @@ the mouse and the keyboard at 1280 px, with a finger at 390 px. What is saved is
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 import re
 
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
+import pytest
 
 from .fixtures import wait_for
+from .test_camera_tile import keep as _keep
 from .test_usability import PHONE, _editor, _home, _tile, design  # noqa: F401 - design is a fixture
+from .test_virtual import add_virtual
 from .test_virtual_panel import chrome  # noqa: F401 - chrome is a fixture
 
 LONG = "The lamp over the long table in the kitchen that also lights the window seat and half of the corridor"
 FIELD = "input.inline-name"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def loaded(ha) -> Iterator[None]:
+    """An entry, which is what loads lumilang and its commands on a fresh Home Assistant."""
+    entry_id, _ = add_virtual(ha)
+    yield
+    ha.rest("DELETE", f"/api/config/config_entries/entry/{entry_id}")
 
 
 def _saved(ha, design_id: str) -> dict:
@@ -33,20 +45,23 @@ def test_a_name_is_changed_on_the_glass_with_mouse_and_keyboard(stack, ha, chrom
     try:
         name = page.locator("#df-t-name")
         _tile(page, 0).click()
-        page.locator(".name-hit:not(.title)").click()  # the marked name
+        page.locator(".name-hit:not(.title)").wait_for()  # the marked name
+        _keep(page, "rename-marked.png")
+        page.locator(".name-hit:not(.title)").click()
         _typed(page, "Reading corner")
-        assert name.input_value() == "Reading corner"
+        expect(name).to_have_value("Reading corner")
         _tile(page, 0).focus()
         page.keyboard.press("F2")
         _typed(page, "Nothing of this", "Escape")
-        assert name.input_value() == "Reading corner"
+        expect(name).to_have_value("Reading corner")
         page.keyboard.press("F2")  # the focus is back on the tile
         _typed(page, LONG)
-        assert name.input_value() == LONG
+        expect(name).to_have_value(LONG)
         page.get_by_role("button", name="Undo", exact=True).click()
-        assert name.input_value() == "Reading corner"
+        expect(name).to_have_value("Reading corner")
         page.get_by_role("button", name="Redo", exact=True).click()
-        assert name.input_value() == LONG
+        expect(name).to_have_value(LONG)
+        _keep(page, "rename-long.png")
         # The page's title, in the header's band.
         page.locator(".band-pen").click()
         _typed(page, "Kitchen table")
@@ -78,6 +93,7 @@ def test_a_name_is_changed_with_a_finger_at_phone_width(stack, ha, chrome, desig
         keys.nth(0).tap()
         page.locator(FIELD).wait_for()
         page.keyboard.type("Table lamp")
+        _keep(page, "rename-phone.png")
         _tile(page, 1).tap()  # leaving the field keeps what was typed, on the tile it was typed for
         page.locator(FIELD).wait_for(state="detached")
         page.get_by_role("button", name=re.compile("^Save")).first.tap()

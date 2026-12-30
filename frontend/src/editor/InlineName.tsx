@@ -2,7 +2,7 @@
  * empty field goes back to the generated name. It is a box over the renderer's drawing, never part of a drag: its pointer
  * and key events stop here. */
 // @req HA-213
-import { useEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import type { Tile } from "../api/types";
 import { isDrawing } from "../model/drawing";
 
@@ -28,7 +28,8 @@ export function InlineName(p: InlineNameProps) {
   const field = useRef<HTMLInputElement>(null);
   const over = useRef(false);
   // The text is set once, not on every render: a redraw of the glass must not put back what was typed.
-  useEffect(() => { const f = field.current; if (!f) return; f.value = p.value; f.focus({ preventScroll: true }); f.select(); }, []);
+  // Before the browser paints, so a letter typed right after F2 is in the field and not lost on the tile.
+  useLayoutEffect(() => { const f = field.current; if (!f) return; f.value = p.value; f.focus({ preventScroll: true }); f.select(); }, []);
   const finish = (v: string | null) => { if (over.current) return; over.current = true; p.onDone(v); };
   return (
     <input ref={field} class="inline-name" placeholder={p.placeholder} aria-label={p.label} enterkeyhint="done"

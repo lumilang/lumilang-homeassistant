@@ -1,5 +1,6 @@
 /* The field that edits a name on the glass (HA-213): what is typed stays when the glass redraws. */
 import { cleanup, fireEvent, render } from "@testing-library/preact";
+import { render as draw } from "preact";
 import { afterEach, expect, it, vi } from "vitest";
 import { InlineName } from "../src/editor/InlineName";
 
@@ -18,4 +19,12 @@ it("keeps the typed text through a redraw of its parent, and keeps it on Enter, 
   expect(done).toHaveBeenCalledWith("Ceiling light");
   fireEvent.keyDown(input, { key: "Escape" });
   expect(done).toHaveBeenCalledTimes(1); // one answer only
+});
+
+it("has the focus the moment it is drawn, so the first letters typed after F2 are not lost", () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  draw(<InlineName box={box} value="Ceiling" placeholder="Ceiling" label="Rename" onDone={() => {}} />, host); // no act(): effects that wait for a paint have not run
+  expect(document.activeElement).toBe(host.querySelector("input"));
+  draw(null, host);
+  host.remove();
 });
