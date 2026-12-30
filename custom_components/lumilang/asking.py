@@ -122,9 +122,10 @@ def guarded(hass: HomeAssistant, spec: Any) -> list[str]:  # @req HA-103
             if value.get("write") is True:  # an alarm panel's keys  @req HA-74
                 found.add(str(value.get("entity") or "alarm_control_panel"))
             call = value.get("action") or value.get("service")
-            if isinstance(call, str) and call.partition(".")[0] in (*ALWAYS, "siren", "cover"):
-                if not _ENTITY.search(json.dumps({k: v for k, v in value.items() if k not in ("action", "service")})):
-                    found.add(call)
+            aims = {k: v for k, v in value.items() if k not in ("action", "service")}
+            security = isinstance(call, str) and call.partition(".")[0] in (*ALWAYS, "siren", "cover")
+            if security and not _ENTITY.search(json.dumps(aims, default=str)):
+                found.add(call)
             for key, inner in value.items():
                 walk(key)
                 walk(inner)
