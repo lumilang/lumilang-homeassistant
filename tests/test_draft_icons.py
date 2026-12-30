@@ -248,3 +248,16 @@ async def test_what_a_device_kept_from_the_ai_holds_changes_nothing_it_is_asked(
         await asking(ai, draft=first, glass=TAB)
         told.add(json.dumps([len(ai.asked), *(a[a.index("<faults>") :] for a in ai.asked[1:])]))
     assert len(told) == 1
+
+
+async def test_an_icon_never_takes_the_name_of_another_input(home, shipped):  # noqa: F811
+    home.states.async_set("weather.town", "sunny")
+    async_expose_entity(home, "conversation", "weather.town", True)
+    home.states.async_set("sensor.secret", "12")
+    async_expose_entity(home, "conversation", "sensor.secret", False)
+    inputs = {**answer()["inputs"], "a": {"entity": "weather.town"}, "a_icon": {"entity": "sensor.secret"}}
+    given = answer(children=[LABEL, {"type": "label", "text": "{a_icon}"}, picture("mdi:{a}"), KEY], inputs=inputs)
+    ids = {*allowed(home), "weather.town", "sensor.secret"}
+    await draft._async_symbols(home, given, ids)
+    tile = tile_of(draft.build(home, given, ids, glass=TAB))
+    assert tile["bindings"]["a_icon"]["entity_id"] == "sensor.secret"

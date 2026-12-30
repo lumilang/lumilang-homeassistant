@@ -150,7 +150,8 @@ class _Icons:
         self.inputs = _inputs(hass, answer, allowed)
         self.most = CHOICES  # names a key gives a choice, fewer where the whole is too long
         self.state = answer["state"] if isinstance(answer.get("state"), dict) else {}
-        self.taken = {*self.inputs, *self.state}
+        given = answer.get("inputs")
+        self.taken = {*(given if isinstance(given, dict) else ()), *self.state}
         self.bindings: dict[str, Any] = {}
         self.made: dict[tuple[str, str, str], str] = {}
         self.missing: list[str] = []
