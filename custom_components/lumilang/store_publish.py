@@ -24,18 +24,20 @@ from homeassistant.core import HomeAssistant, callback
 import voluptuous as vol
 
 from . import display as displays, works_with
-from .bindings import SHORT, named_entity, numeric_keys
+from .bindings import named_entity, numeric_keys
 from .const import DOMAIN
 from .lineage import async_shares
 from .lumilang import MOST_ENDS, ends_together, state_keys, strip_notes
 from .screen_samples import samples
 from .share_photos import MOST as MOST_PHOTOS, PHOTOS
 from .share_source import (
+    _ID_IN_TEXT,
     DESIGN_FILE,
     SLOT,
     SOURCE,
     Neutral,
     Shared,
+    _of_somebody,
     as_read_now,
     async_picture,
     async_source,
@@ -54,27 +56,6 @@ LICENSES = ("CC-BY-4.0", "CC0-1.0")
 TARGETS = ("private", "unlisted", "public")
 _ENTITY_KEY = re.compile(r"^([a-z_]+)\.([a-z0-9_]+)(?:\.([a-z0-9_]+))?$")
 MOST_TEXTS = 2000
-# Case-blind: "Light.Kitchen_Ceiling" typed into a label is still this house's entity id.
-_ID_IN_TEXT = re.compile(r"(?i)(?<![\w.])([a-z_]+)\.([a-z0-9_]+)(?!\w)")
-# An id of a kind this home has nothing of (any more) is somebody's still. Of those only what is written like a name
-# counts: `light.brightness` is a property, `Close the cover.Then` two sentences; the store looks once more.
-_KINDS = frozenset(
-    re.findall(
-        r"\w+",
-        """alarm_control_panel automation binary_sensor button calendar camera climate cover device_tracker fan
-        humidifier input_boolean input_button input_datetime input_number input_select input_text lawn_mower
-        light lock media_player person remote scene script sensor siren switch timer todo vacuum valve water_heater""",
-    )
-)
-_WORDS = frozenset(
-    re.findall(
-        r"\w+",
-        """name title state value unit icon label count id type text url json png svg md on off open close opened closed
-        stop start pause set toggle level brightness color colour color_temp effect position tilt temperature target
-        setpoint current_temperature humidity mode hvac_mode fan_mode preset preset_mode power speed percentage volume
-        muted source play next previous tap hold press change locked unlocked lock unlock turn_on turn_off""",
-    )
-)
 _HOST = re.compile(
     r"(?i)\b(?:https?|mqtts?|wss?)://|\b\d{1,3}(?:\.\d{1,3}){3}\b|\b[a-z0-9-]+\.(?:local|lan|home|internal)\b"
 )
@@ -365,14 +346,6 @@ def parametrize(
         _scan(tree, f"{name}#", domains, found)
         leaks += [{**leak, **_where(tree, leak["path"])} for leak in found]
     return doc, bindings, sample, leaks[:50]
-
-
-def _of_somebody(m: re.Match[str], domains: set[str]) -> bool:
-    """Whether a dotted name is an entity's: of a kind this home has, a short name, or one of a kind it lacks."""
-    domain, name = m[1].lower(), m[2]
-    if domain in domains or SHORT.fullmatch(m[0]):
-        return True
-    return domain in _KINDS and name.lower() not in _WORDS and not name.isdigit() and not re.match("[A-Z][a-z]*$", name)
 
 
 def _scan(v: Any, path: str, domains: set[str], out: list[dict[str, str]]) -> None:

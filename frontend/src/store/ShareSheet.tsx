@@ -28,7 +28,7 @@ const RESULT_POLLS = 450;
 /** The field a text stands in, named as its label on the sheet. */
 const WHERE = { title: "sharing.name", description: "sharing.description", summary: "sharing.summary", tags: "sharing.tag", changelog: "sharing.changelog", photos: "sharing.photo.words" } as const;
 const whyKey = (why: string) => `publish.leak.why.${why === "entity_id" || why === "host" || why === "email" || why === "secret" ? why : "secret"}` as const;
-const LEFT = ["buttons", "pages", "theme", "service", "place", "code"] as const;
+const LEFT = ["buttons", "pages", "theme", "service", "place", "all", "code"] as const;
 
 /** The number that joins this press to the page waiting for it: 24 random bytes, base64url. */
 export function handoff(): string {

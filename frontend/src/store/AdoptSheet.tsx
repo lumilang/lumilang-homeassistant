@@ -36,6 +36,16 @@ export function findingText(t: ReturnType<typeof useApp>["t"], f: AdoptFinding, 
 
 const stemOf = (item: StoreItem) => item.installed?.file.replace(/\.lumi\.json$/, "") ?? item.title;
 
+/** Domains that run something or switch power: of these only HA's one strong match is picked for the person. */
+const RUNS = new Set(["automation", "button", "input_boolean", "input_button", "lawn_mower", "remote", "scene", "script", "siren", "switch", "vacuum", "valve", "water_heater"]);
+
+/** The entity a port starts with: the one strong match, else for what the design needs the best one, unless it runs or switches. */
+function picked(p: StorePort, design: boolean): string | undefined {
+  if (p.auto) return p.auto;
+  const best = p.required || design ? p.candidates[0]?.entity_id : undefined;
+  return best && !RUNS.has(best.split(".")[0]) ? best : undefined;
+}
+
 export type AdoptMode = "adopt" | "update" | "remap" | "make";
 
 /** The panel a sheet starts on: where the design is installed (update, re-map), else the first panel that is reachable (online, or online with a repair open);
@@ -81,9 +91,8 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
     api.storePorts!(version, panel || undefined).then((p) => {
       if (gone) return;
       setPorts(p);
-      // HA's one strong pick, else for what the design needs the best match, so nothing is left to choose in the usual
-      // home; never a lock, cover or alarm, and never over a choice already there.
-      setMapping((m) => ({ ...Object.fromEntries(p.ports.filter((x) => !x.safety).flatMap((x) => { const first = x.auto ?? (x.required || p.source === "design" ? x.candidates[0]?.entity_id : undefined); return first ? [[x.key, first]] : []; })), ...m }));
+      // So that nothing is left to choose in the usual home; never a lock, cover or alarm, and never over a choice already there.
+      setMapping((m) => ({ ...Object.fromEntries(p.ports.filter((x) => !x.safety).flatMap((x) => { const first = picked(x, p.source === "design"); return first ? [[x.key, first]] : []; })), ...m }));
     }).catch((e) => !gone && setError(e?.message ?? String(e)));
     return () => { gone = true; };
   }, [api, version, panel]);
@@ -124,6 +133,7 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
   // earlier choices stay folded away (still there to change).
   /** What an action's slot is called here: the device chosen for it, else what the design calls it. */
   const device = (key: string) => (mapping[key] && (hass.states[mapping[key]]?.attributes?.friendly_name ?? mapping[key])) || ports?.ports.find((p) => p.key === key)?.name_hint || key.replace(/_/g, " ");
+  const named = (text: string) => text.replace(/\{\{(\w+)\}\}/g, (_, k) => device(k));
   const asked = (p: StorePort) => !update || (fresh ?? []).includes(p.key) || (p.required && !mapping[p.key]) || errors.some((f) => f.port === p.key);
   const shown = (ports?.ports ?? []).filter(asked), kept = (ports?.ports ?? []).filter((p) => !asked(p));
 
@@ -212,7 +222,7 @@ export function AdoptSheet({ item, mode, panels, board, onClose, onDone }: { ite
             <section class="adopt-actions">
               <h3 class="sect">{t("adopt.actions")}</h3>
               <p class="muted">{t("adopt.actions.help")}</p>
-              <ul class="plain">{ports.actions.map((a) => <li><b>{a.tile.replace(/\{\{(\w+)\}\}/g, (_, k) => device(k))}</b> <code>{a.call}</code> <span class="muted">{[...a.reaches.map((x) => (x === "all" ? t("adopt.actions.all") : x)), ...a.slots.map(device), a.data].filter(Boolean).join(" · ")}</span></li>)}</ul>
+              <ul class="plain">{ports.actions.map((a) => <li><b>{named(a.tile)}</b> <code>{named(a.call)}</code> <span class="muted">{[...a.reaches.map((x) => (x === "all" ? t("adopt.actions.all") : x)), ...a.slots.map(device), a.data].filter(Boolean).join(" · ")}</span></li>)}</ul>
             </section>
           )}
           {!!ports?.left_out && <p class="muted" role="note">{t("adopt.left_out", { n: ports.left_out })}</p>}

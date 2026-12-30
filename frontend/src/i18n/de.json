@@ -1797,6 +1797,7 @@
   "sharing.left.theme": "Deine eigenen Farben werden nicht geteilt; es nimmt die eingebauten.",
   "sharing.left.service": "Tasten, die jemanden benachrichtigen oder deine Skripte starten, werden nicht geteilt.",
   "sharing.left.place": "Tasten, die auf einen Raum, ein Gerät oder ein Label deines Zuhauses wirken, werden nicht geteilt.",
+  "sharing.left.all": "Tasten, die auf alle Geräte einer Art wirken, werden nicht geteilt.",
   "sharing.left.code": "Codes und Passwörter, die deine Tasten senden, werden nicht geteilt. Wer es verwendet, trägt eigene ein.",
   "sharing.next": "Weiter öffnet lumilang.ai, dort bestätigst du. Bis dahin sieht es niemand sonst.",
   "sharing.next_signin": "Weiter öffnet lumilang.ai: Du meldest dich einmal an und bestätigst dort. Bis dahin sieht es niemand sonst.",

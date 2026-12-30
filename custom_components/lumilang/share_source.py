@@ -29,7 +29,7 @@ import voluptuous as vol
 from . import display as displays, icons, theme as looks, vector_icons
 from .assist_history import HISTORY
 from .assistant_document import async_refusal
-from .bindings import Binding, convert, parse_bindings
+from .bindings import SHORT, SOURCES, Binding, convert, parse_bindings
 from .designs import DESIGN_SCHEMA, DESIGNS, board_display, board_ref, pages_of, renamed
 from .energy import Setup
 from .files import FILES, templated
@@ -53,6 +53,27 @@ SPEC_KEPT = ("title", "theme", "look", "layout", "header", "empty")
 PAGE_KEPT = ("title", "layout", "fill")
 _ID = re.compile(r"(?<![\w.])([a-z_]+)\.([a-z0-9_]+)(?!\w)")
 SLOT = re.compile(r"\{\{([a-z_]{1,40}_[0-9]{1,3})\}\}")
+# Case-blind: "Light.Kitchen_Ceiling" typed into a label is still this house's entity id.
+_ID_IN_TEXT = re.compile(r"(?i)(?<![\w.])([a-z_]+)\.([a-z0-9_]+)(?!\w)")
+# An id of a kind this home has nothing of (any more) is somebody's still. Of those only what is written like a name
+# counts: `light.brightness` is a property, `Close the cover.Then` two sentences; the store looks once more.
+_KINDS = frozenset(
+    re.findall(
+        r"\w+",
+        """alarm_control_panel automation binary_sensor button calendar camera climate cover device_tracker fan
+        humidifier input_boolean input_button input_datetime input_number input_select input_text lawn_mower
+        light lock media_player person remote scene script sensor siren switch timer todo vacuum valve water_heater""",
+    )
+)
+_WORDS = frozenset(
+    re.findall(
+        r"\w+",
+        """name title state value unit icon label count id type text url json png svg md on off open close opened closed
+        stop start pause set toggle level brightness color colour color_temp effect position tilt temperature target
+        setpoint current_temperature humidity mode hvac_mode fan_mode preset preset_mode power speed percentage volume
+        muted source play next previous tap hold press change locked unlocked lock unlock turn_on turn_off""",
+    )
+)
 # Where an action names what it reaches by something only this home has.
 _PLACES = frozenset({"device_id", "area_id", "floor_id", "label_id"})
 # Services a person's own devices or scripts are named in (`notify.mobile_app_…`): said and left out.
@@ -280,6 +301,14 @@ def _known(hass: HomeAssistant, entity_id: str) -> bool:
     return hass.states.get(entity_id) is not None or er.async_get(hass).async_get(entity_id) is not None
 
 
+def _of_somebody(m: re.Match[str], domains: set[str]) -> bool:
+    """Whether a dotted name is an entity's: of a kind this home has, a short name, or one of a kind it lacks."""
+    domain, name = m[1].lower(), m[2]
+    if domain in domains or SHORT.fullmatch(m[0]):
+        return True
+    return domain in _KINDS and name.lower() not in _WORDS and not name.isdigit() and not re.match("[A-Z][a-z]*$", name)
+
+
 def named(hass: HomeAssistant, v: Any) -> list[str]:
     """Every entity of this home a value names, in the order it does, in actions and templates too."""
     found = (f"{m[1]}.{m[2]}" for s in _strings(v) for m in _ID.finditer(s))
@@ -336,6 +365,27 @@ def _codeless(v: Any, left: list[str]) -> Any:
     return kept
 
 
+def _everything(step: dict[str, Any]) -> bool:
+    """Whether a step reaches `all` of a kind: nobody who opens the design could pick those."""
+    return any(
+        "all" in (of if isinstance(of, list) else str(of).split(","))
+        for held in (step.get("target"), step.get("data"), step)
+        if isinstance(held, dict) and (of := held.get("entity_id"))
+    )
+
+
+def _placeless(v: Any, left: list[str]) -> Any:
+    """A script's fields without the places of this home."""
+    if isinstance(v, list):
+        return [_placeless(x, left) for x in v]
+    if not isinstance(v, dict):
+        return v
+    kept = {k: _placeless(x, left) for k, x in v.items() if k not in _PLACES}
+    if len(kept) != len(v):
+        left.append("place")
+    return kept
+
+
 def _action(hass: HomeAssistant, step: Any, left: list[str]) -> Any:
     """One step of an action without the places of this home; None for a step that reaches something by them alone, or
     whose service carries a name of its own."""
@@ -346,6 +396,9 @@ def _action(hass: HomeAssistant, step: Any, left: list[str]) -> Any:
     call = step.get("action") or step.get("service")
     if isinstance(call, str) and _personal(call) and not (call.startswith("script.") and _known(hass, call)):
         left.append("service")
+        return None
+    if _everything(step):
+        left.append("all")
         return None
     out: dict[str, Any] = {}
     lost = False
@@ -368,6 +421,8 @@ def _action(hass: HomeAssistant, step: Any, left: list[str]) -> Any:
 
 def _sendable(hass: HomeAssistant, tile: dict[str, Any], left: list[str]) -> dict[str, Any]:
     out = {k: _codeless(v, left) if k in ("tap", "hold", "actions", "data") else v for k, v in tile.items()}
+    if isinstance(out.get("data"), dict):
+        out["data"] = _placeless(out["data"], left)
     for key in ("tap", "hold"):
         if isinstance(out.get(key), list):
             out[key] = _action(hass, out[key], left) or "none"
@@ -661,9 +716,25 @@ def _filled(design: dict[str, Any], given: Callable[[str], str]) -> Any:
 _VALUE = re.compile(r"\{\{\s*value\s*(?:\|\s*(?:int|float|round)\s*(?:\(\s*\d*\s*\))?\s*)*\}\}")
 
 
-def _runs(v: Any) -> bool:
-    """Whether a value holds a template beyond a slot and the control's own value: Home Assistant would run it."""
-    return any("{{" in t or "{%" in t or "{#" in t for s in _strings(v) for t in [_VALUE.sub("", SLOT.sub("", s))])
+# Keys of a step's data that name what runs or what is reached: no template stands there, the control's value neither.
+_NAMES = _PLACES | {"entity_id", "entity_ids", "entities", "action", "service", "scene", "event"}
+
+
+def _runs(v: Any, data: bool = False) -> bool:
+    """Whether a value holds a template Home Assistant would run, slots aside. The control's own value may stand as a
+    value of a step's `data` and nowhere else: what a step runs and reaches is read from the list of steps."""
+    if isinstance(v, str):
+        text = SLOT.sub("sensor.slot", v)  # as it is filled: taking a slot out could join what hides a template
+        if data:
+            text = _VALUE.sub("", text)
+        return "{{" in text or "{%" in text or "{#" in text
+    if isinstance(v, list):
+        return any(_runs(x, data) for x in v)
+    if not isinstance(v, dict):
+        return False
+    return any(
+        _runs(k) or _runs(x, k not in _NAMES and (data or (k == "data" and isinstance(x, dict)))) for k, x in v.items()
+    )
 
 
 def _harmless(design: dict[str, Any]) -> int:
@@ -681,13 +752,16 @@ def _harmless(design: dict[str, Any]) -> int:
         for tile in page.get("tiles") if isinstance(page.get("tiles"), list) else []:
             if not isinstance(tile, dict):
                 continue
+            # Another home's registry id, which would bind the tile to the entity that has it here; a draft's name.
+            tile.pop("uid", None)
+            tile.pop("made", None)
             for on in ("tap", "hold"):
                 if isinstance(tile.get(on), list):
                     tile[on] = steps(tile[on]) or "none"
             if isinstance(tile.get("actions"), dict):
                 kept = {k: steps(v if isinstance(v, list) else [v]) for k, v in tile["actions"].items()}
                 tile["actions"] = {k: v for k, v in kept.items() if v}
-            if isinstance(tile.get("data"), dict) and _runs(tile["data"]):
+            if isinstance(tile.get("data"), dict) and _runs(tile["data"], True):
                 del tile["data"]
                 gone += 1
             if isinstance(bindings := tile.get("bindings"), dict):
@@ -695,6 +769,75 @@ def _harmless(design: dict[str, Any]) -> int:
                 gone += len(bindings) - len(own)
                 tile["bindings"] = own
     return gone
+
+
+_GLUED = re.compile(rf"[\w.]{SLOT.pattern}|{SLOT.pattern}\w")  # a slot made part of another id
+_SCRIPT_SERVICES = frozenset({"turn_on", "turn_off", "toggle", "reload"})  # any other `script.x` runs the script x
+_SOURCE_KEYS = ("entity_id", "camera", "forecast", "history", "battery_entity", *SOURCES)
+_BOUND = re.compile(rf"{SLOT.pattern}(\.[a-z0-9_]+)?")
+
+
+def _slot(v: Any) -> bool:
+    return isinstance(v, str) and SLOT.fullmatch(v.strip()) is not None
+
+
+def _unpicked(design: dict[str, Any], hass: HomeAssistant) -> bool:
+    """Whether a shared design shows or reaches something that is no slot, so the person opening it would not have
+    picked it: an entity written out, `all`, a place, a script by its service name."""
+    domains = {s.domain for s in hass.states.async_all()}
+
+    def written(text: str) -> bool:
+        if _GLUED.search(text):
+            return True
+        return any(
+            _known(hass, m[0])
+            or (_of_somebody(m, domains) and (m[2] not in _WORDS or SHORT.fullmatch(m[0]) is not None))
+            for m in _ID_IN_TEXT.finditer(SLOT.sub(" ", text))
+        )
+
+    def reaches(v: Any, step: bool) -> bool:
+        if isinstance(v, str):
+            return written(v)
+        if isinstance(v, list):
+            return any(reaches(x, step) for x in v)
+        if not isinstance(v, dict):
+            return False
+        return any(written(str(k)) or entry(v, k, x, step) for k, x in v.items())
+
+    def entry(of: dict[str, Any], k: str, x: Any, step: bool) -> bool:
+        if x in (None, "", []):
+            return False
+        if k in ("entity_id", "entity_ids"):
+            many = x.split(",") if isinstance(x, str) else x if isinstance(x, list) else [x]
+            return not all(_slot(one) for one in many)
+        if k in _PLACES:
+            return True
+        if step and k in ("action", "service") and isinstance(x, str):  # a service's own name, but a script's
+            domain, _, name = x.partition(".")
+            return _GLUED.search(x) is not None or (domain == "script" and name not in _SCRIPT_SERVICES)
+        if step and k == "scene" and not {"action", "service"} & set(of):
+            return not _slot(x)
+        return reaches(x, step and k not in ("data", "event_data", "variables"))
+
+    def bound(b: Any) -> bool:
+        if isinstance(b, str):
+            return _BOUND.fullmatch(b) is None
+        return not isinstance(b, dict) or any(k in b and not _slot(b[k]) for k in _SOURCE_KEYS)
+
+    def tile(t: Any) -> bool:
+        if not isinstance(t, dict):
+            return not _slot(t)
+        if "entity" in t and not _slot(t["entity"]):
+            return True
+        if any(reaches(t.get(k), False) for k in ("node", "while", "data")):
+            return True
+        if isinstance(t.get("bindings"), dict) and any(bound(b) for b in t["bindings"].values()):
+            return True
+        actions = t.get("actions")
+        steps = [t.get("tap"), t.get("hold"), *(actions.values() if isinstance(actions, dict) else [])]
+        return any(isinstance(s, (list, dict)) and reaches(s, True) for s in steps)
+
+    return any(tile(t) for p in design["pages"] if isinstance(p.get("tiles"), list) for t in p["tiles"])
 
 
 def _checked(spec: dict[str, Any]) -> dict[str, Any]:
@@ -721,6 +864,8 @@ async def async_opened(hass: HomeAssistant, raw: bytes) -> dict[str, Any]:
         if len(slots) != len(file["slots"]) or not asked <= set(slots):
             raise vol.Invalid("a slot is named twice or not at all")
         file["left_out"] = _harmless(file["design"])
+        if _unpicked(file["design"], hass):
+            raise vol.Invalid("an entity is not a slot")
         spec = _checked(_filled(file["design"], lambda k: f"{slots[k]['domain']}.slot"))
         for tile in (t for p in spec["pages"] for t in p["tiles"] if isinstance(t.get("node"), dict)):
             # A drawn tile whose picture could be a link is refused as an assistant's document is.
@@ -802,6 +947,22 @@ def actions_of(file: dict[str, Any]) -> list[dict[str, Any]]:
             if not isinstance(tile, dict):
                 continue
             name = str(tile.get("name") or tile.get("entity") or tile.get("tile") or "")[:80]
+            fields = tile.get("data") if isinstance(tile.get("data"), dict) else {}
+            if field := tile.get("field"):
+                fields = {**fields, str(field): "{{ value }}"}
+            if fields:  # a script's own fields, set by the design
+                of = str(tile.get("entity") or "")
+                slots = {m for s in _strings(fields) for m in SLOT.findall(s)} - set(SLOT.findall(of))
+                out.append(
+                    {
+                        "tile": name,
+                        "on": "data",
+                        "call": of,
+                        "slots": sorted(slots),
+                        "reaches": _reaches({"data": fields}),
+                        "data": json.dumps(fields, ensure_ascii=False),
+                    }
+                )
             for on in ("tap", "hold", "actions"):
                 does = tile.get(on)
                 does = list(does.values()) if on == "actions" and isinstance(does, dict) else does

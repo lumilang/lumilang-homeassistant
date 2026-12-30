@@ -1797,6 +1797,7 @@
   "sharing.left.theme": "Your own colours are not shared; it uses the built-in ones.",
   "sharing.left.service": "Buttons that notify a person or run your scripts are not shared.",
   "sharing.left.place": "Buttons that act on a room, a device or a label of your home are not shared.",
+  "sharing.left.all": "Buttons that act on every device of a kind are not shared.",
   "sharing.left.code": "Codes and passwords your buttons send are not shared. Whoever uses it adds their own.",
   "sharing.next": "Continue opens lumilang.ai, where you confirm. Until then nobody else sees it.",
   "sharing.next_signin": "Continue opens lumilang.ai: you sign in once and confirm there. Until then nobody else sees it.",

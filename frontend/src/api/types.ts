@@ -711,7 +711,7 @@ export interface StorePorts { source: "bindings" | "state_keys" | "design"; port
   actions?: DesignAction[]; left_out?: number;
   /** The values its author shared it with: made up. */
   sample?: Record<string, unknown> }
-export interface DesignAction { tile: string; on: "tap" | "hold" | "actions"; call: string; slots: string[]; /** what it reaches that nobody chose: `all`, an id of the author's home */ reaches: string[]; data: string }
+export interface DesignAction { tile: string; on: "tap" | "hold" | "actions" | "data"; call: string; slots: string[]; /** what it reaches that nobody chose: `all`, an id of the author's home */ reaches: string[]; data: string }
 /** Port key -> entity id. */
 export type PortMapping = Record<string, string>;
 export interface AdoptFinding { port?: string; code: string; level: "error" | "warning"; detail?: { have?: string; want?: string } }
@@ -743,7 +743,7 @@ export interface StoreShare { id: string; title: string; visibility: PublishTarg
 export interface PublishPort { from: string; key: string; domain: string; device_class?: string | null; unit?: string | null; attribute?: string | null; as?: string | null; name_hint: string; required: boolean }
 export interface PublishPreview { ports: PublishPort[]; document: unknown; bindings: { format: 1; ports: unknown[] } | null; state: Record<string, unknown>; leaks: PublishLeak[]; texts: PublishText[];
   title: string; design: unknown | null;
-  /** What does not go along: "buttons", "pages", "theme", "service", "place". */
+  /** What does not go along: "buttons", "pages", "theme", "service", "place", "all". */
   left_out: string[]; shows: { domain: string; device_class?: string | null }[]; pages: number; boards: string[];
   /** Whose design this one was made from; null: nobody's. */
   based_on?: { title: string | null; author: string | null; license?: string | null } | null }

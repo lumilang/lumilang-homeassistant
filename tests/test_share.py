@@ -424,3 +424,117 @@ async def test_what_it_works_with_is_found_when_the_sheet_did_not_say(
     assert (await _publish(store_env, _source(other), works_with=[]))["result"]["item_id"] != first["item_id"]
     created = [r["body"] for r in store_env.fake.requests if r["path"] == "/v1/items" and r["method"] == "POST"]
     assert created[-1]["works_with"] == []
+
+
+def _file(tile, *domains):
+    """A stranger's `design.json` of one tile, with a slot `<domain>_1` for each of `domains`."""
+    slots = [{"key": f"{d}_1", "domain": d, "required": True} for d in domains or ("light",)]
+    return json.dumps({"format": 1, "kind": "ha-tiles", "design": {"pages": [{"tiles": [tile]}]}, "slots": slots})
+
+
+LIGHT = "{{light_1}}"
+NODE = {"type": "label", "text": "{t}"}
+
+
+def _tap(*steps):
+    return {"entity": LIGHT, "tap": list(steps)}
+
+
+@pytest.mark.parametrize(
+    "tile",
+    [
+        {"entity": "lock.front_door"},
+        "lock.front_door",
+        {"entity": "{{light_1}}_two"},
+        _tap({"action": "lock.unlock", "target": {"entity_id": "lock.front_door"}}),
+        _tap({"action": "lock.unlock", "target": {"entity_id": "all"}}),
+        _tap({"action": "lock.unlock", "data": {"entity_id": [LIGHT, "0123456789abcdef0123456789abcdef"]}}),
+        _tap({"action": "light.turn_off", "target": {"area_id": "kitchen"}}),
+        _tap({"type": "toggle", "device_id": "abc", "entity_id": "def", "domain": "lock"}),
+        _tap({"action": "script.open_the_gate"}),
+        _tap({"action": "script.turn_on", "target": {"entity_id": "script.{{light_1}}"}}),
+        _tap({"scene": "scene.away"}),
+        _tap({"action": "scene.apply", "data": {"entities": {"lock.front_door": "unlocked"}}}),
+        _tap({"action": "light.turn_on", "data": {"group_members": ["e.abcdef"]}}),
+        _tap({"choose": [{"conditions": [], "sequence": [{"action": "a.b", "data": {"x": "cover.garage"}}]}]}),
+        {"entity": LIGHT, "data": {"door": "lock.front_door"}},
+        {"tile": "lumilang", "node": NODE, "bindings": {"t": "sensor.outside"}},
+        {"tile": "lumilang", "node": NODE, "bindings": {"t": "sensor.outside.unit"}},
+        {"tile": "lumilang", "node": NODE, "bindings": {"t": {"entity_id": "sensor.outside"}}},
+        {"tile": "lumilang", "node": NODE, "bindings": {"t": {"calendar": "calendar.family", "part": "titles"}}},
+        {"tile": "lumilang", "node": {"type": "label", "text": "{sensor.outside}"}},
+        {"tile": "lumilang", "node": NODE, "actions": {"go": [{"action": "cover.open_cover", "entity_id": "all"}]}},
+    ],
+)
+async def test_opening_asks_the_person_for_every_entity(hass, tile):
+    """@req HA-76: a shared design reaches nothing of this home the person did not pick."""
+    hass.states.async_set("lock.front_door", "locked")
+    with pytest.raises(StoreError) as err:
+        await async_opened(hass, _file(tile).encode())
+    assert err.value.code == "bad_design"
+
+
+@pytest.mark.parametrize(
+    "tile",
+    [
+        _tap({"action": "script.turn_on", "target": {"entity_id": LIGHT}, "data": {"variables": {"v": "a.b c"}}}),
+        _tap({"action": LIGHT}, {"action": "light.turn_on", "data": {"entity_id": f"{LIGHT}, {LIGHT}"}}),
+        {"tile": "lumilang", "node": NODE, "bindings": {"t": f"{LIGHT}.brightness"}},
+        {"tile": "lumilang", "node": NODE, "bindings": {"t": {"entity_id": LIGHT}}},
+        {"entity": LIGHT, "name": "lock.front_door"},
+    ],
+)
+async def test_a_design_whose_entities_are_all_slots_opens(hass, tile):
+    """@req HA-76"""
+    assert (await async_opened(hass, _file(tile).encode()))["left_out"] == 0
+
+
+async def test_a_strangers_uid_picks_nothing(hass):
+    """@req HA-76: a unique id would bind the tile to the entity that has it here."""
+    opened = await async_opened(hass, _file({"entity": LIGHT, "uid": "hue:abc"}).encode())
+    assert "uid" not in opened["design"]["pages"][0]["tiles"][0]
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        {"action": "{{ value }}"},
+        {"service": "lock.{{ value }}"},
+        {"action": "lock.unlock", "target": {"entity_id": "{{ value }}"}},
+        {"action": "lock.unlock", "data": {"entity_id": "{{ value }}"}},
+        {"action": "lock.unlock", "data": "{{ value }}"},
+        {"action": "mqtt.publish", "data": {"{{ value }}": "x"}},
+        {"event": "{{ value }}"},
+        {"scene": "{{ value }}"},
+        {"action": "light.turn_on", "data": {"effect": "{{ val{{light_1}}ue }}"}},
+    ],
+)
+async def test_the_controls_value_is_taken_as_data_alone(hass, step):
+    """@req HA-76: the list of steps says what runs and what is reached, never a template."""
+    opened = await async_opened(hass, _file(_tap(step)).encode())
+    assert opened["left_out"] == 1 and actions_of(opened) == []
+
+
+async def test_the_controls_value_as_data_is_kept(hass):
+    """@req HA-76"""
+    step = {"action": "light.turn_on", "data": {"brightness_pct": "{{ value | int }}"}}
+    tile = {"entity": LIGHT, "tap": [{"choose": [{"conditions": [], "sequence": [step]}]}]}
+    opened = await async_opened(hass, _file(tile).encode())
+    assert opened["left_out"] == 0 and len(actions_of(opened)) == 1
+
+
+def test_what_a_script_tile_sends_is_told():
+    """@req HA-76"""
+    tile = {"entity": "{{script_1}}", "field": "level", "data": {"door": "{{lock_1}}", "note": "hi"}}
+    (told,) = actions_of({"design": {"pages": [{"tiles": [tile]}]}})
+    assert (told["on"], told["call"], told["slots"]) == ("data", "{{script_1}}", ["lock_1"])
+    assert json.loads(told["data"]) == {"door": "{{lock_1}}", "note": "hi", "level": "{{ value }}"}
+
+
+async def test_a_button_for_everything_stays_at_home(hass, store_env):
+    """@req HA-281: whoever opens a design picks each device, so what is shared reaches none by `all`."""
+    hass.states.async_set("light.hall_ceiling", "on")
+    made = await _tile(hass, tap=[{"action": "light.turn_off", "target": {"entity_id": "all"}}])
+    got = (await store_env.ws("assist/ports", source=_source(made)))["result"]
+    assert got["left_out"] == ["all"]
+    await async_opened(hass, json.dumps(got["design"]).encode())
