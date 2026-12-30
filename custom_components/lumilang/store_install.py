@@ -19,6 +19,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.util.yaml import dump, parse_yaml
 import voluptuous as vol
 
+from . import picture_sources
 from .bindings import numeric_keys
 from .const import DOMAIN
 from .files import DOC_SUFFIXES, FILE_BROKEN, FILES, SCREENS_DIR, SIDECAR, SIDECAR_SCHEMA
@@ -86,7 +87,13 @@ def _write(folder: Path, name: str, item: str, doc: bytes, sidecar: str) -> bool
 
 
 async def async_install(
-    hass: HomeAssistant, item: str, version: str, panel_id: str, name: str, mapping: dict[str, str] | None = None
+    hass: HomeAssistant,
+    item: str,
+    version: str,
+    panel_id: str,
+    name: str,
+    mapping: dict[str, str] | None = None,
+    pictures: bool | None = None,
 ) -> dict[str, Any]:
     """Write the version as a screen file, the person's mapping as its bindings, and show it on the panel; what
     happened, or InstallError (`mapping_invalid` while a required port is unmapped or an entity cannot serve its port).
@@ -137,8 +144,12 @@ async def async_install(
         sidecar["bindings"] = bindings
     if connect:
         sidecar["connect"] = connect
-    SIDECAR_SCHEMA(sidecar)
     files = hass.data[FILES]
+    old = files.screens.get(f"{stem}{_DOC}")
+    before = ((old.sidecar or {}).get("pictures") or []) if old is not None else []
+    if allowed := await async_allowed(hass, readable, sidecar, before, pictures):
+        sidecar["pictures"] = allowed
+    SIDECAR_SCHEMA(sidecar)
     replaced = await hass.async_add_executor_job(_write, files.folder, stem, item, got.raw, dump(sidecar))
     await files.async_poll()
     file = f"{stem}{_DOC}"
@@ -168,6 +179,18 @@ async def async_install(
         "findings": found,
         "unmapped": list(unmapped_state(sidecar, readable)),
     }
+
+
+async def async_allowed(
+    hass: HomeAssistant, document: dict[str, Any], sidecar: dict[str, Any], before: list[str], choice: bool | None
+) -> list[str]:
+    """The addresses `document` may load pictures from: those said yes to before and, on a yes (`choice`), the new
+    ones; InstallError(pictures) while there are new ones and nothing was said."""  # @req HA-287
+    found = await hass.async_add_executor_job(picture_sources.addresses, document, sidecar)
+    new = [a for a in found if a not in before]
+    if new and choice is None:
+        raise InstallError(picture_sources.ASK, [{"level": "ask", "address": a} for a in new])
+    return [a for a in found if a in before or choice]
 
 
 def _pinned_screen(hass: HomeAssistant, file: str) -> tuple[Any, dict[str, Any]]:
@@ -265,6 +288,7 @@ async def async_remove(hass: HomeAssistant, file: str) -> dict[str, Any]:
         vol.Required("panel_id"): str,
         vol.Required("name"): vol.All(str, vol.Length(max=80)),
         vol.Optional("mapping"): MAPPING,
+        vol.Optional("pictures"): bool,
     }
 )
 @websocket_api.require_admin
@@ -283,6 +307,7 @@ async def ws_store_install(
                 msg["panel_id"],
                 msg["name"],
                 clean(msg["mapping"]) if "mapping" in msg else None,
+                msg.get("pictures"),
             ),
         )
     except InstallError as err:
@@ -294,6 +319,8 @@ async def ws_store_install(
 
 def _send_install_error(connection: websocket_api.ActiveConnection, msg_id: int, err: InstallError) -> None:
     detail = "; ".join(f"{f.get('port')}: {f['code']}" for f in err.findings if f["level"] == "error")
+    if err.code == picture_sources.ASK:
+        detail = "\n".join(f["address"] for f in err.findings)
     connection.send_error(msg_id, err.code, detail or err.code)
 
 

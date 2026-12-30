@@ -121,9 +121,9 @@ def _branches(expression: str) -> list[str]:
     return found
 
 
-def _reads(value: Any, read: set[int]) -> set[str]:
+def _reads(value: Any, read: set[int], links: set[str] | None = None) -> set[str]:
     """The names whose value `value` can come to; ValueError when it could be a link, or cannot be read. `read`: the
-    lists and objects read before, whose names are known."""
+    lists and objects read before, whose names are known. With `links`, a link written whole is noted there instead."""
     names: set[str] = set()
     waiting = [value]
     while waiting:
@@ -144,7 +144,10 @@ def _reads(value: Any, read: set[int]) -> set[str]:
                     waiting.append(inner)
         elif isinstance(found, str) and not found.startswith("mdi:"):  # after it all is part of an icon's name
             if ADDRESS.match(found):
-                raise ValueError(found)
+                if links is None or "{" in found:
+                    raise ValueError(found)
+                links.add(found)
+                continue
             if "{" not in found:
                 continue
             if not (found.startswith("{") and found.endswith("}")) or "\\" in found:
@@ -208,12 +211,18 @@ def _reported_rows(document: dict[str, Any], values: dict[str, list[Any]]) -> bo
 def _astray(document: dict[str, Any], side: dict[str, Any]) -> str | None:
     """The first value a picture could take that is, or could be, a link; None when there is none."""
     values, rows = _written(document, side)
-    reported = _reported_rows(document, values)
-    waiting, seen, read = ["src"], {"src"}, set[int]()
+    return _follow(values, rows, _reported_rows(document, values), "src")
+
+
+def _follow(
+    values: dict[str, list[Any]], rows: set[str], reported: bool, start: str, links: set[str] | None = None
+) -> str | None:
+    """`_astray` from the name `start`; with `links`, links written whole are noted there and pass."""
+    waiting, seen, read = [start], {start}, set[int]()
     while waiting:
         for value in values[waiting.pop()]:
             try:
-                names = _reads(value, read)
+                names = _reads(value, read, links)
             except ValueError as err:
                 return str(err)
             for name in names:
@@ -231,6 +240,29 @@ def _astray(document: dict[str, Any], side: dict[str, Any]) -> str | None:
                     seen.add(last)
                     waiting.append(last)
     return None
+
+
+class Sources:
+    """Where each picture of a document could come from, for a document somebody else wrote (HA-287)."""
+
+    def __init__(self, document: dict[str, Any], side: dict[str, Any]) -> None:
+        self.values, self.rows = _written(document, side)
+        self.reported = _reported_rows(document, self.values)
+        self.scripted = bool(document.get("script"))
+
+    def of(self, src: Any) -> set[str] | None:
+        """The links written whole that `src` can come to; None when it cannot be told where it leads."""
+        links: set[str] = set()
+        self.values["\0"] = [src]  # no document has a name like it
+        if _follow(self.values, self.rows, self.reported, "\0", links) is not None:
+            return None
+        if self.scripted:  # a script can put a value together under any name it sets
+            try:
+                if _reads(src, set(), set()):
+                    return None
+            except ValueError:
+                return None
+        return links
 
 
 def refusal(document: dict[str, Any], sidecar: dict[str, Any] | None = None) -> str | None:

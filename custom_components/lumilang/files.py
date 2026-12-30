@@ -119,6 +119,7 @@ SIDECAR_SCHEMA = vol.Schema(
         vol.Optional("store"): STORE_PIN,
         vol.Optional("connect"): CONNECT_PIN,
         vol.Optional("claim"): CLAIM_PIN,
+        vol.Optional("pictures"): [str],  # the addresses the person said the design may load pictures from (HA-287)
         vol.Optional("bindings", default={}): BINDINGS_SCHEMA,
         vol.Optional("actions", default={}): vol.All(dict, checked),
         vol.Optional("state", default={}): dict,

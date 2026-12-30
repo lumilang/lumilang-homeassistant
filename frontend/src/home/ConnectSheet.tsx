@@ -15,6 +15,7 @@ import { CHECK_MS, defaultPanel } from "../store/AdoptSheet";
 import { PortRow } from "../store/PortRow";
 import { Dialog } from "../ui/Dialog";
 import { ButtonPicker, ReadPicker, words } from "./ConnectPickers";
+import { useAskPictures } from "../ui/AskPictures";
 
 /** The most a paste or file is read, so a huge one cannot freeze the page; the design itself is measured without its
  * white space by Home Assistant, which says how large it is and the limit. */
@@ -108,12 +109,14 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
   const drawn = useShot(snaps, JSON.stringify([glass?.id, check?.text ?? "", state]), async () => ({ screen: check ? { document: check.document as any, state, page: 0 } : null, crop: "glass" }), !!check);
   const blocked = !check || !panel || errors.length > 0 || busy || !api.connectScreen;
 
+  const { ask, question } = useAskPictures();
   const run = async () => {
     if (!from || !mapping) return;
     setBusy(true);
     setNote(null);
     try {
-      const r = await api.connectScreen!({ ...from, panel_id: panel, name: name.trim() || docId || "screen", mapping, allow: allowed });
+      const r = await ask((pictures) => api.connectScreen!({ ...from, panel_id: panel, name: name.trim() || docId || "screen", mapping, allow: allowed, pictures }));
+      if (!r) return;
       const where = { panel: target?.name ?? panel, file: r.file };
       onDone?.();
       // Shown: said where it stays readable, and the sheet goes. Anything else keeps the sheet and says why.
@@ -184,6 +187,7 @@ export function ConnectSheet({ source, panels, onClose, onDone }: { source: Conn
           {allowed.length ? t("connect.allow") : target ? t("connect.show", { panel: target.name }) : t("connect.show_pick")}
         </button>
       </>}>
+      {question}
       <div class="adopt">
         <div class="adopt-form">
           <p class="muted" style={{ marginTop: 0 }}>{t("connect.body")}</p>

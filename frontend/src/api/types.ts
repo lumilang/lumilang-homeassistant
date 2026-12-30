@@ -739,7 +739,7 @@ export interface Api {
   /** One store design, checked by the integration, for a card's preview. */
   storeDocument?(version: string): Promise<unknown>;
   /** Show a store design on a panel as a screen file; its values stay empty until entities are mapped (HA-76); rejects with the reason as `code`. */
-  storeInstall?(input: { item: string; version: string; panelId: string; name: string; mapping?: PortMapping }): Promise<StoreInstall>;
+  storeInstall?(input: { item: string; version: string; panelId: string; name: string; mapping?: PortMapping; pictures?: boolean }): Promise<StoreInstall>;
   /** Read this store, LumiLang's (https://lumilang.ai) without an address; rejects `store_address_invalid`. */
   storeUse?(url?: string): Promise<void>;
   /** The store page's list (store/list): searched, sorted, a page at a time; absent: an integration before it. */
@@ -761,7 +761,7 @@ export interface Api {
   /** The Connect sheet's rows for a screen; `propose` false once the person changed it (nothing left out comes back). */
   connectCheck?(input: ConnectSource & { mapping?: ConnectMapping; propose?: boolean }): Promise<ConnectCheck>;
   /** Save the screen with these devices, allow exactly `allow` (the mapping's buttons) and show it on `panel_id`. */
-  connectScreen?(input: ConnectSource & { panel_id: string; name?: string; mapping: ConnectMapping; allow: string[] }): Promise<ConnectResult>;
+  connectScreen?(input: ConnectSource & { panel_id: string; name?: string; mapping: ConnectMapping; allow: string[]; pictures?: boolean }): Promise<ConnectResult>;
   /** Open a screen file to edit it (no `text`), or make one change to the draft of it; nothing is written (HA-150). */
   editScreen?(input: { file: string; text?: string; added?: ScreenAdded; op?: ScreenOp }): Promise<ScreenDraft>;
   /** Write the draft; rejects with `changed` when the file is no longer the one opened (`base`). */
@@ -800,7 +800,7 @@ export interface Api {
   /** The design as a screen file's YAML (designs/export). */
   exportDesign?(id: string): Promise<string>;
   /** A new design from a screen file's YAML (designs/import); rejects with the reason. */
-  importDesign?(name: string, yaml: string): Promise<Design>;
+  importDesign?(name: string, yaml: string, pictures?: boolean): Promise<Design>;
   listBoards(): Promise<Board[]>;
   /** Custom themes: the list at once and after every change. */
   subscribeThemes(cb: (themes: CustomTheme[]) => void): Promise<() => void>;
