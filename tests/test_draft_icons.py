@@ -4,13 +4,14 @@
 import contextlib
 import json
 
+from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
 import pytest
 
 from custom_components.lumilang import draft, draft_read
 from custom_components.lumilang.bindings import convert, parse_bindings
 from custom_components.lumilang.vector_icons import names_sent
 
-from .test_draft import KEY, LABEL, allowed, answer, asking, home, tile_of, ws  # noqa: F401
+from .test_draft import KEY, LABEL, Ai, allowed, answer, asking, home, tile_of, ws  # noqa: F401
 from .test_vector_icons import shipped  # noqa: F401
 
 TAB = {"w": 800, "h": 480, "dpi": 133}
@@ -28,6 +29,8 @@ def drawn(home, shipped):  # noqa: F811
             state=state,
         )
         ids = {*allowed(home), *(i["entity"] for i in (inputs or {}).values())}
+        for e in ids:
+            async_expose_entity(home, "conversation", e, True)
         await draft._async_symbols(home, given, ids)
         tile = tile_of(draft.build(home, given, ids, glass=TAB))
         found = [n["src"] for n, _ in draft_read._dicts(tile["node"]) if n.get("type") == "image"]
@@ -206,3 +209,42 @@ async def test_a_picture_is_sent_an_icons_name_and_nothing_else(home, drawn):  #
         ["mdi:a"],
     ):  # fmt: skip
         assert shown(home, bindings, found, raw) == "", raw
+
+
+HAND = [
+    "{x}",
+    "mdi:{x}",
+    "{(x)}",
+    "{level>0?x:x}",
+    "{level>0?x:'a'}",
+    "mdi:{level>0?x:'home'}",
+    "{level>0?x:'mdi:home'}",
+]
+
+
+@pytest.mark.parametrize("src", HAND, ids=range(len(HAND)))
+@pytest.mark.parametrize("high", [40, 900])
+@pytest.mark.parametrize("attribute", ["mode", "icon", None])
+async def test_what_a_device_kept_from_the_ai_holds_changes_nothing_it_is_asked(
+    home,  # noqa: F811
+    asking,  # noqa: F811
+    shipped,  # noqa: F811
+    src,
+    high,
+    attribute,
+):
+    first = (await asking(Ai(json.dumps(answer()))))[-1]["made"]["screen"]
+    steps = home.data[draft.DRAFTS]._drafts[first]["steps"]
+    steps[-1]["answer"]["by_hand"] = ["sensor.secret"]
+    steps[-1]["answer"]["inputs"]["x"] = {"entity": "sensor.secret"}
+    told = set()
+    for mode in ("home", "mdi:cactus", "away for a week", "http://a/b.png"):
+        home.states.async_set("sensor.secret", mode, {"mode": mode, "icon": mode})
+        spec = {"entity": "sensor.own_device_1", **({"attribute": attribute} if attribute else {})}
+        given = answer(
+            children=[LABEL, {**picture(src), "height": high}, KEY], inputs={**answer()["inputs"], "x": spec}
+        )
+        ai = Ai(json.dumps(given), json.dumps(answer()))
+        await asking(ai, draft=first, glass=TAB)
+        told.add(json.dumps([len(ai.asked), *(a[a.index("<faults>") :] for a in ai.asked[1:])]))
+    assert len(told) == 1

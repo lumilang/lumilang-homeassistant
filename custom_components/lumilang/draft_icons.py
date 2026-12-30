@@ -14,6 +14,7 @@ import re
 from types import NoneType
 from typing import Any
 
+from homeassistant.components.homeassistant.exposed_entities import async_should_expose
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.icon import async_get_icons
@@ -27,6 +28,7 @@ from .values import NAME as KEY, quote, texts_named
 Known = Callable[[str], bool]
 KEYED = re.compile(r"(mdi:[a-z0-9-]*)?\{\s*([a-z][a-z0-9_]*)\s*\}([a-z0-9-]*)")
 BRANCH = re.compile(r"'(?:\\.|[^'\\])*'|(?<=[?:])\s*([a-z][a-z0-9_]*)\s*(?=[:)}])")  # a name a choice gives by a key
+ASSISTANT = "conversation"
 NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 CHOICES = 5  # names written into one value: the panel reads 12 texts and keys of one
 STATES = 40  # of a select's options, and of the states Home Assistant has an icon for
@@ -35,9 +37,9 @@ STATES = 40  # of a select's options, and of the states Home Assistant has an ic
 OWN: ContextVar[Mapping[str, dict[str, Any]]] = ContextVar("lumilang_own_icons")
 
 
-def _inputs(answer: dict[str, Any], allowed: Collection[str]) -> dict[str, dict[str, Any]]:
-    """The inputs that name an entity the drawing may use. Any other is as if there were none by that name: nothing an
-    answer is told may depend on what a hidden entity holds."""
+def _inputs(hass: HomeAssistant, answer: dict[str, Any], allowed: Collection[str]) -> dict[str, dict[str, Any]]:
+    """The inputs that name an entity the drawing may use and the AI may know. Any other is as if there were none by
+    that name: only what is shared with the AI gives a picture its icon."""
     given = answer.get("inputs")
     return {
         n: i
@@ -45,6 +47,7 @@ def _inputs(answer: dict[str, Any], allowed: Collection[str]) -> dict[str, dict[
         if isinstance(i, dict)
         and isinstance(e := i.get("entity"), str)
         and e in allowed
+        and async_should_expose(hass, ASSISTANT, e)
         and isinstance(i.get("attribute"), (str, NoneType))
     }
 
@@ -52,7 +55,7 @@ def _inputs(answer: dict[str, Any], allowed: Collection[str]) -> dict[str, dict[
 async def async_own_icons(hass: HomeAssistant, answer: dict[str, Any], allowed: Collection[str]) -> None:
     """Read what Home Assistant draws for the entities the answer names (its icon translations), before a build."""
     out: dict[str, dict[str, Any]] = {}
-    for e in {i["entity"] for i in _inputs(answer, allowed).values()}:
+    for e in {i["entity"] for i in _inputs(hass, answer, allowed).values()}:
         if (st := hass.states.get(e)) is None:
             continue
         entry = er.async_get(hass).async_get(e)
@@ -144,7 +147,7 @@ def _written(src: Any) -> Any:
 class _Icons:
     def __init__(self, hass: HomeAssistant, answer: dict[str, Any], known: Known, allowed: Collection[str]) -> None:
         self.hass, self.known, self.root = hass, known, answer.get("root")
-        self.inputs = _inputs(answer, allowed)
+        self.inputs = _inputs(hass, answer, allowed)
         self.most = CHOICES  # names a key gives a choice, fewer where the whole is too long
         self.state = answer["state"] if isinstance(answer.get("state"), dict) else {}
         self.taken = {*self.inputs, *self.state}
