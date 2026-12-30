@@ -13,6 +13,7 @@ from homeassistant.components.automation.config import AUTOMATION_BLUEPRINT_SCHE
 from homeassistant.components.blueprint import models
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import area_registry as ar, device_registry as dr
+from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import load_yaml_dict
 import pytest
@@ -20,9 +21,10 @@ from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_capture_events,
     async_fire_time_changed,
+    async_mock_service,
 )
 
-from custom_components.lumilang import alerts, camera_feed, display as displays
+from custom_components.lumilang import alerts, camera_feed, control, display as displays
 from custom_components.lumilang.alerts import EVENT_ENDED, FLASH, FLASH_CLASS, LAYER, PICTURE, layer
 from custom_components.lumilang.const import (
     CONF_ANNOUNCE,
@@ -429,6 +431,47 @@ async def test_alert_ok_is_in_the_language(hass, mqtt_mock, panel):
     assert _buttons(_doc(mqtt_mock)["layers"][0])[0]["text"] == "Gut"
 
 
+def _display_lines(mqtt_mock) -> list[str]:
+    return [line.split(" ", 1)[1] for line, _retain in published(mqtt_mock, "dn/ctrl") if " DISPLAY" in line]
+
+
+async def _takes_display(hass) -> None:
+    fire(hass, "up/health", {"version": "0.1.3", "present": "off", "timeouts": [60, 180, 0]}, retain=True)
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize(("timeout", "hold"), [(60, 60), (3600, 1800), (0, 1800)])
+async def test_an_alert_lights_the_screen_for_its_time(hass, mqtt_mock, panel, monkeypatch, timeout, hold):
+    monkeypatch.setattr(control, "ANSWER_WITHIN", 0.01)  # @req HA-131
+    await _takes_display(hass)
+    await _alert(hass, panel, title="Door", timeout=timeout)
+    assert _display_lines(mqtt_mock) == [f"DISPLAY ON {hold}"]
+
+
+async def test_an_answered_alert_lets_the_screen_go(hass, mqtt_mock, panel, monkeypatch):  # @req HA-131
+    monkeypatch.setattr(control, "ANSWER_WITHIN", 0.01)
+    await _takes_display(hass)
+    await _alert(hass, panel, title="Door")
+    fire(hass, "up/lumilang/emit", {"v": "alert.dismissed", "doc": "d"})
+    await hass.async_block_till_done()
+    assert _display_lines(mqtt_mock) == ["DISPLAY ON 60", "DISPLAY ON 0"]
+
+
+async def test_an_alert_that_runs_out_leaves_the_screen_be(hass, mqtt_mock, panel, monkeypatch):  # @req HA-131
+    monkeypatch.setattr(control, "ANSWER_WITHIN", 0.01)
+    await _takes_display(hass)
+    await _alert(hass, panel, title="Door")
+    await _later(hass, 61)
+    assert _display_lines(mqtt_mock) == ["DISPLAY ON 60"]
+
+
+async def test_firmware_without_display_gets_the_alert_only(hass, mqtt_mock, panel):  # @req HA-131
+    fire(hass, "up/health", {"version": "0.1.2", "present": "off"}, retain=True)
+    await hass.async_block_till_done()
+    await _alert(hass, panel, title="Door")
+    assert _state(mqtt_mock)[LAYER] == 1 and _display_lines(mqtt_mock) == []
+
+
 # --- blueprints ----------------------------------------------------------------------------------------------------
 
 
@@ -467,3 +510,31 @@ def test_long_words_leave_the_buttons_on_the_glass(board):  # @req HA-160
     lines = [k["style"]["max-lines"] for k in words]
     assert lines == [1, 1] or box[1] <= height - alerts.TITLE_PX - alerts.BODY_PX
     assert lines != [1, 1] or words[0]["text-overflow"] == "ellipsis"
+
+
+@pytest.mark.parametrize(
+    ("entity", "before", "after", "rings"),
+    [
+        ("event.front_door", "unknown", "now", True),  # the first ring ever of a new doorbell
+        ("event.front_door", "2020-01-01T00:00:00.000+00:00", "now", True),
+        ("event.front_door", "unavailable", "now", False),  # a restart brings the last ring back
+        ("event.front_door", "unknown", "2020-01-01T00:00:00.000+00:00", False),
+        ("binary_sensor.front_door", "off", "on", True),
+        ("binary_sensor.front_door", "unknown", "on", False),
+        ("binary_sensor.front_door", "unavailable", "on", False),
+    ],
+)
+async def test_the_doorbell_blueprint_rings_on_a_ring_only(hass, mqtt_mock, entity, before, after, rings):
+    calls = async_mock_service(hass, DOMAIN, "alert")
+    hass.states.async_set(entity, before)
+    path = BLUEPRINTS / "doorbell_alert.yaml"
+    blueprint = models.Blueprint(
+        load_yaml_dict(path), expected_domain="automation", path=str(path), schema=AUTOMATION_BLUEPRINT_SCHEMA
+    )
+    inputs = {"use_blueprint": {"path": path.name, "input": {"doorbell": entity, "panels": ["abc"]}}}
+    config = models.BlueprintInputs(blueprint, inputs).async_substitute()
+    assert await async_setup_component(hass, "automation", {"automation": {"alias": "bell", **config}})
+    await hass.async_block_till_done()
+    hass.states.async_set(entity, dt_util.utcnow().isoformat() if after == "now" else after)
+    await hass.async_block_till_done()
+    assert len(calls) == rings
