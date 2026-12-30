@@ -175,38 +175,6 @@ async def test_an_alarm_that_wants_a_code_is_shown_and_not_disarmed(doors, askin
     assert [do for do in draft.DO if draft._can(house, do)] == ["arm_home", "arm_away", "arm_night"]
 
 
-BOTH = {"supported_features": 3}
-
-
-@pytest.mark.parametrize(
-    ("entity", "attributes", "service", "steps", "back"),
-    [
-        ("cover.garage", BOTH, "cover.open_cover", [], False),  # the design has nothing that closes it
-        ("cover.garage", BOTH, "cover.open_cover", [("cover.close_cover", "cover.garage", {})], True),
-        ("cover.garage", BOTH, "cover.open_cover", [("cover.close_cover", "cover.gate", {})], False),
-        ("cover.garage", BOTH, "cover.open_cover", [("cover.toggle", "cover.garage", {})], True),
-        ("cover.garage", {"supported_features": 1}, "cover.open_cover", [("cover.toggle", "cover.garage", {})], False),
-        ("cover.garage", {"supported_features": 5}, "cover.open_cover",
-         [("cover.set_cover_position", "cover.garage", {"position": 100})], False),
-        ("cover.garage", {"supported_features": 5}, "cover.open_cover",
-         [("cover.set_cover_position", "cover.garage", {"position": 0})], True),
-        ("cover.garage", {"supported_features": 5}, "cover.open_cover",
-         [("cover.set_cover_position", "cover.garage", {"position": "{{ value }}"})], False),
-        ("lock.front", {}, "lock.unlock", [("lock.lock", "lock.front", {})], True),
-        ("lock.front", {}, "lock.unlock", [], False),
-        ("lock.front", {}, "lock.open", [("lock.lock", "lock.front", {})], False),  # a sprung door is not closed by it
-        ("alarm_control_panel.house", {}, "alarm_control_panel.alarm_disarm",
-         [("alarm_control_panel.alarm_arm_away", "alarm_control_panel.house", {})], True),
-    ],
-)  # fmt: skip
-async def test_whether_it_can_be_taken_back_is_read_from_the_device_and_the_design(
-    hass, entity, attributes, service, steps, back
-):
-    hass.states.async_set(entity, "closed", attributes)
-    actions = [{"sequence": [{"action": a, "target": {"entity_id": [e]}, "data": d}]} for a, e, d in steps]
-    assert questions.way_back(hass, entity, service, actions) is back
-
-
 @pytest.mark.parametrize(
     ("state", "service", "data", "word"),
     [
@@ -220,13 +188,6 @@ async def test_whether_it_can_be_taken_back_is_read_from_the_device_and_the_desi
 async def test_what_counts_as_opening_follows_the_state(hass, state, service, data, word):
     hass.states.async_set("cover.garage", state)
     assert questions.opening(hass, "cover.garage", service, data) == word
-
-
-def test_a_step_that_is_off_or_behind_a_condition_is_no_way_back(doors):
-    lock = {"action": "lock.lock", "target": {"entity_id": "lock.front"}}
-    ways = lambda *steps: questions.way_back(doors, "lock.front", "lock.unlock", list(steps))  # noqa: E731
-    assert ways(lock) and ways({"sequence": [lock]})
-    assert not ways({**lock, "enabled": False}) and not ways({"if": [], "then": [lock]})
 
 
 TOGGLE = {"tile": "cover", "entity": "cover.garage", "tap": [
@@ -264,19 +225,10 @@ async def test_a_yes_to_closing_does_not_open_a_door_that_was_shut_meanwhile_on_
         assert len(calls) == (0 if moved else 1)
 
 
-@pytest.mark.parametrize("closes", [False, True])
-async def test_the_question_carries_what_is_real_and_whether_there_is_a_way_back(
-    doors,
-    asking,  # noqa: F811
-    hass_ws_client,
-    closes,
-):
-    key = lambda verb: {**KEY, "id": verb, "on": {"tap": {"emit": verb}}}  # noqa: E731
-    controls = {"go": {"entity": "cover.garage", "do": "open"}} | (
-        {"shut": {"entity": "cover.garage", "do": "close"}} if closes else {}
-    )
-    spec = await drawn(doors, asking, children=[key(v) for v in controls], inputs={}, controls=controls)
+async def test_the_cards_question_says_what_it_opens_and_claims_nothing_about_a_way_back(doors, asking, hass_ws_client):  # noqa: F811
+    spec = await drawn(doors, asking, controls={"go": {"entity": "cover.garage", "do": "open"}})
     c, sent = await opened(doors, await hass_ws_client(doors), spec)
     await c.press(next(v for v in sent if v.endswith("go")))
     said = (await c.until(lambda e: "confirm" in e))["confirm"]
-    assert (said["opens"], said["stuck"]) == ("open", not closes)
+    assert said["opens"] == "open"
+    assert set(said) == {"id", "does", "what", "name", "also", "n", "seconds", "opens"}

@@ -65,11 +65,9 @@ The panels need no LumiLang account, no cloud service and no MQTT broker.</p>
   <a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md"><picture>
     <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/say-still-night-1.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/say-still-day-1.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/say-night-1.webp">
-    <img src="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/say-day-1.webp" width="412" alt="Or say what you want. The sentence 'The bedroom lights, the blind and the heating' is typed into the editor, an AI adds four tiles as a draft, and Keep is pressed."></picture></a>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/say-night-2.webp">
+    <img src="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/say-day-2.webp" width="412" alt="Or say what you want. The sentence 'The bedroom lights, the blind and the heating' is typed into the editor, an AI adds four tiles as a draft, shown here one after the other, and Keep is pressed."></picture></a>
 </p>
-
-<p align="center"><sub>The AI's answer comes at its real speed. Only the typing is sped up.</sub></p>
 
 <p align="center">
   <a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/automations.md"><picture>

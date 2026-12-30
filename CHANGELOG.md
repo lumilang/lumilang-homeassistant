@@ -2,7 +2,63 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release lists **Action required** first.
 
-## Unreleased
+## 0.4.8 — 2026-12-30
+
+### Changed
+- The AI can place buttons that open, unlock or disarm (a door, gate, garage, window, valve, lock or alarm) when you ask for them, in *Ask AI*, *Change with AI* and on a dashboard card. Each press asks first and names the device and the action, and the draft says which devices it can open. While you try a version your assistant made, or edit a card, the question also says that the real door moves (HA-174).
+- *Change with AI* on a page draws for your panel's own size (inside its edge, dots and header), keeps its keys at 6.5 mm, keeps the look to your wish, asks the assistant once to make a page fit when it would scroll and keeps the first drawing if that goes wrong, and locks a key that moves a printer or similar while it works (HA-257).
+- The AI that draws a screen for you, in the editor, on a dashboard card or through Assist, is now told the same things as the AI on the website and the one a person connects over MCP: one touch size (6.5 mm) and a free look with no house style. It is also told to add something that unlocks, disarms or opens only when you ask for it. A key is now 6.5 mm high on your panel's glass, not 7 mm (HA-270).
+- A page the AI draws fills the whole glass with its own ground, shows times as "13:30" and states as words in your language, and is measured before you see it: a text that would be cut off is mended first. A slider or a ring has the colour the AI chose for it, and an icon follows its device: the weather, a lock, or the icon you gave it. Small slips in an answer no longer spoil it (HA-270).
+- The hero calendar and the e-paper weather design are smaller and lighter on the panel, and look the same: the hero design sent to a panel is about 37 % smaller and the panel needs about 23 % less memory to build it. A panel showing the old designs switches by itself at the next update of its screen. Settings (icons per calendar, options) keep working.
+- A tile names an entity by what it is, not by its device five times over (HA-211). Under the title header, where a
+  tile's name would be cut, the tile shows the entity's own name ("Nozzle temperature") and a page that has no title and
+  holds only that device is titled with the device's name once. Under the other headers, and where the device's name
+  is not on the screen, the whole name stays. A name you typed always stays, tiles that would read alike keep their
+  full form, and a page whose names all fit is as it was. The device list and the picker do the same, with the
+  device's name beside the state. A page tile names its page as the page's header does.
+- A page title no longer touches the first row of tiles and the top edge of the glass (HA-212). Where the rows leave
+  room it has air around it, so a design with page titles looks slightly different after the update. The rows stay.
+- In *Try it* the hint over the design wraps inside the editor instead of being cut at both sides.
+- A tile's name and the page title can be changed on the glass (HA-213): select the tile, tap its name (or the pencil, or
+  press F2), type, Enter. Escape throws the edit away, and an empty name brings the generated one back. A tile you
+  just added offers "Rename". The side panel shows the short and the full name as one tap each.
+- Ask AI now gives each tile a short name ("Nozzle", "Bed target") instead of the device's whole name, and a name
+  you set stays when a draft is added or replaces (HA-213).
+- A name with a subscript digit, such as "CO₂", shows the digit; it was shown as "CO" (HA-202).
+- A sensor's name may now take two lines where its tile holds them, instead of ending in "…" (HA-211). Existing
+  designs with long sensor names can look different after the update.
+- Icons are sharp at every size, and any of the 7,447 Material Design Icons is drawn: a tile wears the icon you set in
+  Home Assistant instead of the nearest of the panel's 175. Tiles, cards, drawn pages and the preview show the same.
+  Icons of other collections still show the one for the kind of device. Nothing to install on the panel.
+- What the AI is told for a design now names computed colours (`mix` and `ramp`), so a colour can follow a value smoothly.
+
+### Added
+- *Edit with your own AI* (HA-176): in the design editor the line under the AI field asks *Prefer your own AI, such as Claude Code or ChatGPT?*; *Connect it (MCP)* there, or in the ⋮ menu, opens the card as a sheet (the glass keeps its room); at the head of *Design with AI (MCP)* the card stands in the page. The card gives you the sentence to paste into your AI ("Edit the LumiLang design “abcd” for panel “Kitchen” for me"), with a Copy button, then says what Home Assistant can see of it: waiting, looking at your home, editing your design, a new version arrived, nothing heard. The AI's versions appear without reloading. *Keep as a design* saves the AI’s version as a design of its own next to the design and leaves the design as it is. A connection made with a picked list says it cannot open designs and asks before it is widened; connecting again makes the new connection before it ends the old one. The dialog *Connect an assistant* is gone; the trial link and what is shared are behind *Details* on the card. Connecting through your account no longer needs the design closed.
+- *Change with AI* can let the assistant look at a picture of its own screen, up to twice, and correct it (at most four requests for one wish): a box you tick, with its cost and what the picture shows said; a look that did not happen or ended early says why next to the draft's Keep and Undo (HA-257).
+- A camera tile's picture shows in the editor, in *Try it*, in the browser panel and in a dashboard card, as on the panel. Where it does not load, the glass and the list of issues say why, in English and German (HA-170).
+- A picture a design names at an address in your home loads only after you press *Load picture*; the note shows the whole address. Cameras of Home Assistant load by themselves (HA-170).
+
+### Fixed
+- On a phone a long report of *Change with AI* moves the glass by at most three lines: the note with Keep and Undo grows by at most three lines and the report scrolls inside it (HA-257).
+- The editor's layout follows the room the editor has, not the window's: with Home Assistant's sidebar open on a 1024 px window the glass and its keys were squeezed to 110 px; the tabs layout is used instead (HA-240).
+- The rows under the glass join on a low window, so the glass keeps its width; the add keys, Try it's note and the AI's answer share one strip, and the glass no longer shrinks or moves when the first edit brings the save bar (HA-240, HA-185).
+- The install dialog of a store design that names no ports says, when you chose a thermostat, that its number buttons may set that thermostat's temperature (HA-240).
+- A store design that names no ports (the Thermostat) put on a thermostat reads its temperature, not its mode, and its dial sets it; a store design's panel row no longer offers a Connect that answers with an error (HA-240).
+- A paste over 2 MB in *Connect a design* says how large it is and the limit, not the validator's text with your paste in it (HA-145).
+- A start design that gives one tile the whole glass, such as the Thermostat, opens without a warning (HA-240).
+- A panel with no design and no room says it shows no design yet, not that it shows its room (HA-240).
+- The live view of a panel that is off says since when after a restart of Home Assistant, not "since ?" (HA-240).
+- *Off after* set at or below *Dim after* is refused with the reason; the panel had silently set *Dim after* to 0 (HA-131).
+- Notes on a card and on a panel's page sit under the glass and no longer cover its clock and first row (HA-240).
+- Home Assistant's log no longer warns about `DeviceEntry.config_entries` (HA-240).
+- Opening `/lumilang?panel=<id>` with a real panel's id no longer makes that id the browser's own (HA-240).
+- Small tiles on a coarse glass (480x320 at 96 dpi) no longer cut off a name or a date: they leave out the big value or the date (HA-240).
+- *Try it* shows its note whole and does not move the glass; it leaves an empty page out of the preview and no longer removes it from your design (HA-60, HA-240).
+- Picking a tile or adding a page no longer moves the glass and the page keys, and a tile held by a finger that drifts a little is picked up (HA-240).
+- In the editor, a tap on the glass picks only a tile of the page shown: while the next page is being drawn, the last page's tiles are not offered.
+- A design no longer reaches for icons on its own: where you only look at it, no address is asked, and the browser panel leaves out icons that come from an address in your home and says so once. On a real panel nothing changes (HA-170).
+- When a camera cannot be reached and Home Assistant says so, its old picture no longer comes back at each new try. A known limit stays: an old picture can remain on the screen when the camera or the connection fails, for example on the doorbell screen or for a camera set up with a plain picture address (HA-170).
+- A camera that does not answer writes one line into Home Assistant's log when it goes and one when it is back, not an error at every try (HA-170).
 
 ## 0.4.7 — 2026-12-29
 
