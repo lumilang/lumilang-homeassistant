@@ -294,3 +294,19 @@ async def test_an_assistants_edit_of_a_copy_keeps_its_credit(hass, store_env):
     assert again["source"] is None
     said = (await store_env.ws("assist/ports", entry_id=again["id"]))["result"]
     assert said["based_on"]["title"] == "Weather (e-paper)", "the screen file still says whose it is"
+
+
+async def test_a_kept_edit_of_a_copy_still_credits_its_author(hass, store_env):
+    """@req HA-284"""
+    _entities(hass)
+    store_env.link()
+    got = (await _make(store_env))["result"]
+    history = hass.data[HISTORY]
+    first = history.get(got["entry_id"])
+    edited = {**first["document"], "title": "Changed by an assistant"}
+    later = await history.async_add("otherlnk", edited, [], [], None, screen=first["screen"])
+    review = (await store_env.ws("claim/review", entry_id=later["id"]))["result"]
+    made = (await store_env.ws("claim/apply", claim_id=review["claim_id"], mode="new", name="Kept copy"))["result"]
+    await hass.async_block_till_done()
+    said = (await store_env.ws("assist/ports", source={"kind": "file", "id": made["files"][0]["file"]}))["result"]
+    assert said["based_on"]["title"] == "Weather (e-paper)"

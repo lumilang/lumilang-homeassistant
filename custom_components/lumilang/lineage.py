@@ -50,6 +50,16 @@ class Shares:
             self.origins[new] = origin
             await self._async_save()
 
+    async def async_kept(self, lineages: list[str], source: dict[str, Any] | None) -> None:
+        """Screen files were written from a history entry: they come from what it came from, or from nothing."""
+        origin = {"item": source["item"], "version": source["version"]} if source and source.get("version") else None
+        for lineage in lineages:
+            if origin:
+                self.origins[lineage] = origin
+            else:
+                self.origins.pop(lineage, None)
+        await self._async_save()
+
     async def async_made(
         self, item: str, credit: dict[str, Any], lineage: str | None = None, origin: dict[str, str] | None = None
     ) -> None:

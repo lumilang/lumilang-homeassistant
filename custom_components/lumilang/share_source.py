@@ -255,7 +255,9 @@ async def _async_of_screen(hass: HomeAssistant, ref: dict[str, Any] | None) -> d
         return (await async_shares(hass)).origins.get(f"design:{ref['id']}")
     screen = hass.data[FILES].screens.get(ref["id"])
     pin = (screen.sidecar or {}).get("store") if screen else None
-    return {"item": pin["item"], "version": pin["version"]} if pin else None
+    if pin:
+        return {"item": pin["item"], "version": pin["version"]}
+    return (await async_shares(hass)).origins.get(f"file:{ref['id']}")
 
 
 # --- the entities it names ------------------------------------------------------------------------------------------
