@@ -185,3 +185,43 @@ def test_a_selected_tile_is_dragged_by_its_name_and_its_keys_leave_the_tile_abov
         wait_for(placed, "the tile dragged up by its name", 20)
     finally:
         page.context.close()
+
+
+def test_a_name_being_typed_is_kept_when_another_tile_is_dragged_with_a_finger(stack, ha, chrome, design):  # noqa: F811
+    """A long press does not take the focus from the field: the drop must not write over the name."""
+    entities = ("light.kitchen", "input_boolean.coffee", "input_boolean.hall")
+    made = design("Rename and drag", [{"entity": e, "size": "2x1"} for e in entities])
+    page = _home(chrome, stack, f"/lumilang/design/{made}", PHONE)
+    try:
+        page.locator(".glass .tile.hit").first.wait_for(timeout=60_000)
+        _tile(page, 0).tap()
+        page.locator(".selkeys button").first.tap()
+        page.locator(FIELD).wait_for()
+        page.keyboard.type("Typed by me")
+        start, end = _tile(page, 1).bounding_box(), _tile(page, 2).bounding_box()
+        x, y = start["x"] + 20, start["y"] + start["height"] / 2
+        cdp = page.context.new_cdp_session(page)
+
+        def finger(kind: str, *at: float) -> None:
+            points = [{"x": at[0], "y": at[1], "id": 1}] if at else []
+            cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
+
+        finger("touchStart", x, y)
+        page.wait_for_timeout(600)
+        for step in range(1, 13):
+            finger("touchMove", x, y + (end["y"] - start["y"] + 6) * step / 12)
+            page.wait_for_timeout(30)
+        page.wait_for_timeout(300)
+        finger("touchEnd")
+        page.wait_for_timeout(500)
+        page.get_by_role("button", name=re.compile("^Save")).first.tap()
+
+        def saved() -> bool:
+            tiles = _saved(ha, made)["pages"][0]["tiles"]
+            named = {t["entity"]: t.get("name") for t in tiles}
+            moved = [t["entity"] for t in tiles] != list(entities) or any(t.get("at") for t in tiles)
+            return moved and named == {"light.kitchen": "Typed by me", entities[1]: None, entities[2]: None}
+
+        wait_for(saved, "the move and the name", 20)
+    finally:
+        page.context.close()

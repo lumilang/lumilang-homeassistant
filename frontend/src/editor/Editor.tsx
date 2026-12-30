@@ -277,6 +277,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   }, [dirty]);
   // Kept as it is made (half a second after the last edit), not only on the way out: a reload or a crash has none.
   // While a kept draft is still offered nothing is written, so it is never overwritten before it is answered.
+  const endName = useRef<(() => void) | null>(null); // the name being typed on the glass is kept before anything else changes the design, or the editor goes (HA-213)
   const keepDraft = () => {
     const d = cur.current;
     if (!d || restoreRef.current) return;
@@ -289,7 +290,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   }, [design, saved, restore]);
   useEffect(() => {
     window.addEventListener("pagehide", keepDraft);
-    return () => { window.removeEventListener("pagehide", keepDraft); gone.current = true; leave.guard = null; keepDraft(); };
+    return () => { window.removeEventListener("pagehide", keepDraft); endName.current?.(); gone.current = true; leave.guard = null; keepDraft(); };
   }, []);
 
   /** The design's board as its own panel announces it, so the glass here draws what that panel draws. */
@@ -634,7 +635,6 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     setPage(place.page);
     setSub(Math.max(0, subs.findIndex((lp) => lp.tiles.some((t) => t.index === at))));
   };
-  const endName = useRef<(() => void) | null>(null); // the name being typed on the glass is kept before anything else changes the design (HA-213)
   const edit = (fn: (d: Design) => Design, announce?: string, show?: (next: Design) => number) => {
     endName.current?.();
     const prev = cur.current!;
@@ -713,6 +713,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     });
   };
   const moveTo = (index: number, to: { page: number; i: number; cell?: Cell }) => {
+    endName.current?.(); // before the design is read: what is worked out from it holds the name
     const d = cur.current!;
     const from = fromFlat(d, index);
     if (!from) return;
@@ -880,6 +881,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           select(armed);
           return;
         }
+        endName.current?.(); // a long press leaves the name field open: its name is in the design the drop is worked out from
         const r = target ? dropDesign(cur.current!, what, target, shownLaid.current) : null;
         if (!r) return;
         const name = what.entity ? friendlyName(hass, what.entity) : nameOf(flat[what.from!]);
@@ -1130,6 +1132,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           <AiLine unseen={mode !== "edit"} name={design.name} board={board} drafted={drafted !== null && drafted === ops.serialize(design)}
               onDraft={(pages) => {
                 const fn = (d: Design): Design => ({ ...d, ...(headerForOneDevice(d, pages, hass) ?? { pages: withDraft(d.pages, pages, false, hass.states) }) });
+                endName.current?.();
                 const now = cur.current ?? design; // the design as it is when the answer arrives, not as it was at Send
                 const added = now.pages.some((p) => p.tiles.length);
                 beforeDraft.current = { page, pages: now.pages.length };
@@ -1402,6 +1405,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         setPage(at); setSub(0); setSel(null); setScreensOpen(false); toast(said);
       }} />}
       {changing && <ChangeWithAi draft={changing.draft} board={board} wears={{ theme: cur.current?.theme, look: cur.current?.look, header: cur.current?.header ?? undefined }} onClose={() => setChanging(null)} onNew={() => { setChanging(null); setAi(true); }} onDraft={(drawn, told) => {
+        endName.current?.();
         const next = { ...cur.current!, pages: changedPage(cur.current!.pages, changing.draft, drawn, changing.page, changing.i) };
         edit(() => next, told ? `${t("change.drafted")} ${told}` : t("change.drafted"));
         setSel(null); setChangeDrafted(ops.serialize(next)); setDraftedTold(told ?? "");

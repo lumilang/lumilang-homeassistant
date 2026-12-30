@@ -219,6 +219,13 @@ describe("the names an answer gives its tiles (HA-213)", () => {
     expect(names([{ entity: "light.a", name: "Lamp" }, { entity: "light.a", name: "Desk" }, { entity: "light.a", name: "Third" }])).toEqual(["Left", "Right", "Third"]);
   });
 
+  it("with one tile of a device left, it keeps the name typed on one and the tap chosen on the other", () => {
+    const two = [{ tiles: [{ entity: "lock.front", tap: "none" }, { entity: "lock.front", name: "Reading" }] }] as Page[];
+    const states = { "lock.front": { entity_id: "lock.front", state: "locked", attributes: {} } } as any;
+    const got = withDraft(two, [{ tiles: [{ entity: "lock.front", name: "Lamp", tap: "toggle" }] }] as Page[], true, states);
+    expect(got[0].tiles).toEqual([{ entity: "lock.front", name: "Reading", tap: "none" }]);
+  });
+
   it("a second tile the draft adds of a door keeps the person's tap too, not the draft's", () => {
     const states = { "lock.front": { entity_id: "lock.front", state: "locked", attributes: {} } } as any;
     const got = withDraft([{ tiles: [{ entity: "lock.front", tap: "none" }] }] as Page[], [{ tiles: [{ entity: "lock.front", tap: "toggle" }, { entity: "lock.front", tap: "toggle" }] }] as Page[], true, states);

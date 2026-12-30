@@ -100,6 +100,11 @@ export function withDraft(pages: Page[], draft: Page[], replace: boolean, states
   for (const t of drafted) take(t, (own) => !!own.name && own.name === t.name);
   for (const t of drafted) take(t, (own) => Object.keys(own).length > 0); // a tile the person set something on, before one left as it came
   for (const t of drafted) take(t, () => true);
+  // Fewer tiles of a device than there were: what the person set on one that is gone goes to one that has nothing there.
+  for (const [id, left] of had) for (const own of left) for (const k of Object.keys(own) as (keyof Tile)[]) {
+    const to = drafted.find((t) => t.entity === id && mine.get(t)?.[k] === undefined);
+    if (to) mine.set(to, { ...mine.get(to), [k]: own[k] });
+  }
   const typed = new Set<Tile>();
   const merged = (t: Tile): Tile => {
     const own = mine.get(t) ?? extra.get(t.entity ?? "");
