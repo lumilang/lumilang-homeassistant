@@ -9,6 +9,9 @@ import type { Api, Design } from "../src/api/types";
 import { customId } from "../src/model/boards";
 import { fakeHass, nativeApi } from "./fixtures";
 
+// What the link says when nobody has connected yet: the hand-off card (HA-176) reads it.
+const noAssistant = { address: "https://mcp.example/mcp", signed_in: null, state: "online", assistants: [] };
+
 const kitchen: Design = {
   id: "k1", name: "Kitchen", board: "dlc35010r", area_id: "kitchen", rev: 1,
   pages: [{ title: "Kitchen", tiles: [{ entity: "light.kitchen_ceiling" }] }], panels: [],
@@ -112,7 +115,7 @@ describe("the AI line", () => {
     const h = home(claude, () => '{"tiles": ["switch.coffee"]}');
     const call = h.callWS;
     h.callWS = async (m: any) => { if (m.type === "conversation/process") await slow; return call(m); };
-    const api = { ...nativeApi({ designs: [kitchen] }), linkStatus: async () => ({}) } as unknown as Api;
+    const api = { ...nativeApi({ designs: [kitchen] }), linkStatus: async () => noAssistant } as unknown as Api;
     render(<Harness api={api} hass={h} start="/design/k1" />);
     await screen.findByRole("search", { name: "Ask the AI" });
     const own = screen.getAllByRole("button", { name: "Connect it (MCP)" }).length;   // the line about one's own AI, and its key on a low window
@@ -150,7 +153,7 @@ describe("the AI line", () => {
 
   it("stays with no AI set up, says how to get one in one step, and sends nothing", async () => {
     const asked: any[] = [];
-    const api = { ...nativeApi({ designs: [kitchen] }), linkStatus: async () => ({}) } as unknown as Api;
+    const api = { ...nativeApi({ designs: [kitchen] }), linkStatus: async () => noAssistant } as unknown as Api;
     render(<Harness api={api} hass={home([{ id: "conversation.home_assistant", name: "Home Assistant" }], () => "", asked)} start="/design/k1" />);
     expect(await screen.findByText(/No AI yet: add your provider's integration under Settings → Devices & services/)).toBeTruthy();
     // The way to get one is a link, the same as the sheet's (HA-231), wherever the notice stands.
@@ -159,8 +162,9 @@ describe("the AI line", () => {
     expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(true);
     expect(line().value).toBe("the blinds"); // what was typed is kept
     fireEvent.click(screen.getByRole("button", { name: "Your own AI (MCP)" }));
-    // Leaving with the draft's unsaved edits asks first; with none it goes to the page of the person's own AI.
-    await waitFor(() => expect(screen.getByTestId("path").textContent).toBe("/ai"));
+    // The card that hands the design over opens as a sheet (HA-176); the editor stays where it is.
+    await screen.findByRole("region", { name: "Edit with your own AI" });
+    expect(screen.getByTestId("path").textContent).toBe("/design/k1");
     expect(asked.some((m) => m.type === "conversation/process")).toBe(false);
   });
 
@@ -218,9 +222,9 @@ describe("the editor's other lines in the same picture", () => {
 });
 
 describe("your own assistant stays on offer (MCP)", () => {
-  const link = (api: Api) => ({ ...api, linkStatus: async () => ({}) }) as unknown as Api;
+  const link = (api: Api) => ({ ...api, linkStatus: async () => noAssistant }) as unknown as Api;
 
-  it("is one quiet line in the sheet and under the line while Home Assistant has an AI, and opens the connect dialog", async () => {
+  it("is one quiet line in the sheet and under the line while Home Assistant has an AI, and opens the hand-off card", async () => {
     render(<Harness api={link(nativeApi({ designs: [kitchen] }))} hass={home(claude, () => "")} start="/design/k1" />);
     await screen.findByRole("search", { name: "Ask the AI" });
     fireEvent.click(await screen.findByRole("button", { name: "Ask AI" }));
@@ -229,10 +233,11 @@ describe("your own assistant stays on offer (MCP)", () => {
     expect(within(sheet).queryByText(/No assistant of your own is set up/)).toBeNull(); // the wish stays the main path
     expect(within(sheet).getByLabelText("What should it show?")).toBeTruthy();
     fireEvent.click(within(sheet).getByRole("button", { name: "Connect it (MCP)" }));
-    await screen.findByRole("dialog", { name: "Connect an assistant" });
+    await screen.findByRole("region", { name: "Edit with your own AI" });
+    expect(screen.queryByRole("dialog", { name: "Connect an assistant" })).toBeNull();
   });
 
-  it("is the line's own offer too, going to the page of the person's own AI", async () => {
+  it("is the line's own offer too, opening the hand-off card", async () => {
     render(<Harness api={link(nativeApi({ designs: [kitchen] }))} hass={home(claude, () => "")} start="/design/k1" />);
     const form = await screen.findByRole("search", { name: "Ask the AI" });
     // Two keys to the same place, one shown at a time by the window's height: the line below, and one by the star where it is low.
@@ -240,7 +245,8 @@ describe("your own assistant stays on offer (MCP)", () => {
     expect(keys).toHaveLength(2);
     expect(keys.some((k) => k.classList.contains("own-mini"))).toBe(true);
     fireEvent.click(keys[1]);
-    await waitFor(() => expect(screen.getByTestId("path").textContent).toBe("/ai"));
+    await screen.findByRole("region", { name: "Edit with your own AI" });
+    expect(screen.getByTestId("path").textContent).toBe("/design/k1");
   });
 
   it("is there with no AI set up as before: the notice and its key, once", async () => {
