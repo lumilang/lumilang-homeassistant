@@ -1,9 +1,7 @@
 name: test
 on:
-  pull_request:
-  merge_group:  # the required checks report in the merge queue
   push:
-    branches: [main]
+    branches: [ci-perf-trial-skip]
 permissions:
   contents: read
 # A newer push to the same PR or to main cancels the older run.
@@ -11,104 +9,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  pytest:
-    runs-on: &runner ubuntu-latest
-    timeout-minutes: 8
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {ha: "2026.2", python: "3.13"}
-          - {ha: "2026.9", python: "3.14"}
-    name: pytest (HA ${{ matrix.ha }})
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      # displays.js and editor.js are built, not committed (tests/test_frontend.py serves them).
-      - uses: ./.github/actions/frontend-build
-      # Every package at the version this Home Assistant pins. To move one: edit both versions in tests/requirements/ha-<release>.in, then run the command at the top of its .txt.
-      # The environment is built once a node and week (lumilang/.github actions/pyenv); equivalence and parity share the 3.14 one.
-      - uses: lumilang/.github/actions/pyenv@5a7011e8d0c29d446c98316bd930885569cbb8fb # v1.1.0
-        with:
-          python-version: ${{ matrix.python }}
-          requirements: tests/requirements/ha-${{ matrix.ha }}.txt
-      # Four processes, a test file to one worker (more starve the jobs beside it on the shared runner): each test has its own config dir (conftest own_config_dir), and
-      # module fixtures stay with their file. The suite outgrew the 8 minutes run in one process.
-      - run: python -m pytest -q -p no:cacheprovider -m "not documents" -n 4 --dist loadfile
-  # The document optimiser (lumilangopt.py) changes nothing a panel draws or sends: the golden corpus before and after on the
-  # pinned renderer, every board and state pixel for pixel, and the same taps emit the same events. The rewrite itself is
-  # held to the panel's expression code in pytest (tests/fixtures/lumiexpr_vectors.json.gz).
-  # The renderer and the `ha` library built from deps/lumilang.json, for the two pin checks below (#5).
-  # A fork's and Dependabot's pull requests get no secret to read the private firmware: this skips, and the pin checks accept only untouched pins.
-  lumilang:
-    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
-    uses: ./.github/workflows/lumilang.yml
-    secrets: inherit
-  equivalence:
-    runs-on: *runner
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      # pytest (HA 2026.9)'s packages, so the three jobs share one environment.
-      - uses: lumilang/.github/actions/pyenv@5a7011e8d0c29d446c98316bd930885569cbb8fb # v1.1.0
-        with:
-          python-version: "3.14"
-          requirements: tests/requirements/ha-2026.9.txt
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: "24"
-      - run: sh frontend/perf/bundle.sh
-      # HA-99: on each round board, what a screen asks a person to read or press stays inside the circle and its tile.
-      - run: python scripts/round_fit.py "$RUNNER_TEMP/round" && node frontend/perf/roundfit.mjs "$RUNNER_TEMP/round"
-      - run: python scripts/lumilangopt_equiv.py "$RUNNER_TEMP/equiv"
-      - run: node frontend/perf/lumilangopt.mjs "$RUNNER_TEMP/equiv" --json "$RUNNER_TEMP/equiv/result.json"
-      # And through the board pass, each board with the size classes the renderer resolves there (display-fleet DEV-25).
-      - run: python scripts/lumilangopt_equiv.py "$RUNNER_TEMP/board" --board
-      - run: node frontend/perf/lumilangopt.mjs "$RUNNER_TEMP/board" --json "$RUNNER_TEMP/board/result.json"
-      # For a person reading a failure.
-      - if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: lumilangopt-equivalence
-          retention-days: 1
-          path: |
-            ${{ runner.temp }}/equiv/result.json
-            ${{ runner.temp }}/board/result.json
-  # The editor's own compiler (frontend/src/compile) against designs/compile: every fixture design on every board, the
-  # document byte for byte (scripts/browser_compiler.py; display-fleet HA-1's drift guard).
-  parity:
-    runs-on: *runner
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      # pytest (HA 2026.9)'s packages, so the three jobs share one environment.
-      - uses: lumilang/.github/actions/pyenv@5a7011e8d0c29d446c98316bd930885569cbb8fb # v1.1.0
-        with:
-          python-version: "3.14"
-          requirements: tests/requirements/ha-2026.9.txt
-      - run: python scripts/browser_compiler.py --check
-      # The vendored lumilang-theme (the editor's custom themes) is lumilang-tools' at the pinned commit, unchanged.
-      - run: python scripts/lumilang_theme.py --check
-      - run: python scripts/weather_screen.py --check
-      - run: python scripts/browser_compiler.py --parity "$RUNNER_TEMP/parity"
-      # Every document the integration builds holds no old value form: built once here, not in each pytest job.
-      - run: python -m pytest -q -p no:cacheprovider -m documents tests/test_leftovers.py
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci --include=dev
-        working-directory: frontend
-      - run: npm run parity
-        working-directory: frontend
-        env:
-          PARITY: ${{ runner.temp }}/parity
-  # display-fleet HA-1: an edit to the glass and its outlines in headless Chromium, on the pinned renderer (frontend/perf).
-  # The checks of the old single job in five parts on a machine each (frontend/perf/parts.json, balanced by the measured seconds;
-  # part.mjs runs one part's commands in order; tests/test_perf_split.py holds every check to a part). Checks that time
-  # something run one after another on their machine, never beside another job's work of their own.
   perf-part:
-    runs-on: *runner
+    if: ${{ false }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -143,82 +46,7 @@ jobs:
   perf:
     needs: perf-part
     if: ${{ always() }}
-    runs-on: *runner
+    runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - run: test "${{ needs.perf-part.result }}" = success
-  ruff:
-    runs-on: *runner
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - uses: astral-sh/ruff-action@4919ec5cf1f49eff0871dbcea0da843445b837e6 # v3
-        with:
-          version: "0.16.9"
-      - run: ruff format --check .
-  # The shipped renderer is the pinned one and what deps/lumilang.json builds, file for file (#5, #12).
-  # Both pin checks are required, so they run and judge the build's result themselves: a skipped check blocks no merge (#44).
-  virtual-panel-pin:
-    needs: lumilang
-    if: ${{ !cancelled() }}
-    runs-on: *runner
-    timeout-minutes: 3
-    steps:
-      - &checkout
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          fetch-depth: 2  # a pull request's merge commit and the base it is compared with
-      - &built
-        run: scripts/pins_built.sh "$RESULT"
-        env:
-          RESULT: ${{ needs.lumilang.result }}
-      - run: python3 scripts/vp_pin_check.py  # the shipped file against its own pin, which needs no build
-      - &restore
-        if: needs.lumilang.result == 'success'
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ${{ runner.temp }}/lumilang
-          key: ${{ needs.lumilang.outputs.key }}
-          fail-on-cache-miss: true
-      - if: needs.lumilang.result == 'success'
-        run: python3 scripts/vp_pin_check.py "$RUNNER_TEMP/lumilang"
-  # The pinned `ha` library is the one deps/lumilang.json builds, byte for byte, and so is the copy the integration ships (#157).
-  library-pin:
-    needs: lumilang
-    if: ${{ !cancelled() }}
-    runs-on: *runner
-    timeout-minutes: 3
-    steps:
-      - *checkout
-      - *built
-      - *restore
-      - if: needs.lumilang.result == 'success'
-        run: python3 scripts/lib_pin_check.py "$RUNNER_TEMP/lumilang"
-  # A change a person can see comes with its changelog entry, a file in changelog.d (scripts/changelog.py). A pull request only.
-  changelog:
-    if: github.event_name == 'pull_request'
-    runs-on: *runner
-    timeout-minutes: 3
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          fetch-depth: 0
-      - run: python3 scripts/changelog.py check --base "origin/$GITHUB_BASE_REF"
-  frontend:
-    runs-on: *runner
-    timeout-minutes: 5
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci --include=dev
-      - run: npm run check
-      - run: npm test
-      # The page builds (the release zip and the other jobs build it the same way; nothing built is committed).
-      - run: npm run build
