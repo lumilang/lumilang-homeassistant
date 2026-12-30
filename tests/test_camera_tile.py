@@ -378,16 +378,24 @@ async def test_the_editor_is_told_why_a_camera_has_no_picture_until_it_has_one(
             return (await client.get(_path(link))).status
 
     nothing = AsyncMock(side_effect=camera_feed.Refused("not an image"))
+    drawn = io.BytesIO()
+    Image.new("RGB", (64, 48), "red").save(drawn, "PNG")
+    picture = AsyncMock(return_value=drawn.getvalue())
     assert await fetch(nothing) == HTTPStatus.SERVICE_UNAVAILABLE
-    told = await _events(ws, 2)
-    assert {k: v for e in told for k, v in e["reasons"].items()} == {"t0.pic": "not an image", "t0.big": "not an image"}
+    assert (await _events(ws, 1))[0] == {"values": {}, "reasons": {"t0.pic": "not an image"}}
     assert await fetch(nothing) == HTTPStatus.SERVICE_UNAVAILABLE
     assert (await _events(ws, 1))[0] == {"values": {"t0.pic": ""}}  # no link, and the reason is not taken back
-    picture = io.BytesIO()
-    Image.new("RGB", (64, 48), "red").save(picture, "PNG")
-    assert await fetch(AsyncMock(return_value=picture.getvalue())) == HTTPStatus.OK
-    told = await _events(ws, 2)
-    assert {k: v for e in told for k, v in e["reasons"].items()} == {"t0.pic": None, "t0.big": None}
+    assert await fetch(picture) == HTTPStatus.OK
+    assert (await _events(ws, 1))[0] == {"values": {}, "reasons": {"t0.pic": None}}
+    # One miss with a picture on the glass is no missing picture; the second in a row takes it away, and is.
+    assert await fetch(nothing) == HTTPStatus.OK
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert await fetch(picture) == HTTPStatus.OK
+    await hass.async_block_till_done(wait_background_tasks=True)
+    for _ in range(2):
+        assert await fetch(nothing) == HTTPStatus.OK
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert (await _events(ws, 1))[0]["reasons"] == {"t0.pic": "not an image"}  # the next event after None: no miss told
 
 
 async def test_the_editor_is_told_when_home_assistant_has_no_address_for_a_link(hass, hass_ws_client, camera):

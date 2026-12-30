@@ -460,16 +460,20 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   const pageStart = (design?.pages ?? []).slice(0, page).reduce((n, p) => n + p.tiles.length, 0), pageEnd = pageStart + (design?.pages[page]?.tiles.length ?? 0);
   const here = (i: number | null | undefined) => i != null && i >= pageStart && i < pageEnd;
   const offline = new Set(checked.filter((f) => f.index != null && (f.code === "binding_unavailable" || f.code === "missing_entity") && String(tilesNow[f.index]?.entity ?? "").startsWith("camera.")).map((f) => f.index!));
-  const missing: Finding[] = noPicture.filter((m) => m.index == null || (!offline.has(m.index) && tilesNow[m.index])).map((m) => {
-    const tile = m.index != null ? tilesNow[m.index] : undefined, why = missingWords(m.reason, t);
-    return { severity: "warning", code: "camera_no_picture", ...(tile ? { index: m.index! } : {}), message: tile ? `${tile.name || friendlyName(hass, tile.entity ?? "")}: ${why}` : t("picture.fault.refused", { reason: m.reason }) };
+  // The tile a camera is on: the one its key names while that is still this camera's, else the drawing that holds it.
+  const holds = (x: Tile | undefined, camera: string) => !!x && (x.entity === camera || (isDrawing(x) && JSON.stringify(x).includes(JSON.stringify(camera))));
+  const missing: (Finding & { who?: string })[] = noPicture.flatMap((m) => {
+    if (!m.camera) return [{ severity: "warning" as const, code: "camera_no_picture", message: t("picture.fault.refused", { reason: m.reason }) }];
+    const named = m.index != null && holds(tilesNow[m.index], m.camera) ? m.index : tilesNow.findIndex((x) => holds(x, m.camera!));
+    if (named >= 0 && offline.has(named)) return [];
+    const tile = tilesNow[named], who = (tile?.entity === m.camera && tile.name) || friendlyName(hass, m.camera);
+    return [{ severity: "warning" as const, code: "camera_no_picture", ...(tile ? { index: named } : {}), who, message: `${who}: ${missingWords(m.reason, t)}` }];
   });
   const onGlass = missing.filter((f) => f.index == null || here(f.index));
   const unexplained: Finding[] = unnamed(pictureFaults, onGlass.length + [...offline].filter(here).length).map((f) => ({ severity: "warning", code: "camera_no_picture", message: pictureWords(f, t) }));
   const pictureFindings = [...missing, ...unexplained];
   // The note over the glass is short: one camera with its reason, several by name; the list has every reason, and while it is open there is no note.
-  const nameAt = (i: number) => tilesNow[i].name || friendlyName(hass, tilesNow[i].entity ?? "");
-  const pictureNote = [onGlass.length > 1 && onGlass.every((f) => f.index != null) ? t("picture.none", { names: onGlass.map((f) => nameAt(f.index!)).join(", ") }) : onGlass.map((f) => f.message).join(" "),
+  const pictureNote = [onGlass.length > 1 && onGlass.every((f) => f.who) ? t("picture.none", { names: [...new Set(onGlass.map((f) => f.who))].join(", ") }) : onGlass.map((f) => f.message).join(" "),
     ...new Set(unexplained.map((f) => f.message))].filter(Boolean).join(" ");
   const allFindings = [...(offGlass ? [offGlass] : []), ...checked, ...pictureFindings];
   const warned = allFindings.filter((f) => f.severity !== "info");

@@ -215,7 +215,7 @@ class _Link:
     ends: float  # monotonic
     slots: set[tuple[str, tuple[int, int], str]] = field(default_factory=set)
     on_fault: Callable[[], None] | None = None  # called when its picture keeps failing (async_bind's `fault`)
-    on_reason: Callable[[str | None], None] | None = None  # why the camera's last fetch gave none; None: it gave one
+    on_reason: Callable[[str | None], None] | None = None  # why it has no picture; None: it has one
 
 
 @dataclass
@@ -325,10 +325,13 @@ class CameraFeed:
                 link.on_fault()
 
     def _tell(self, slot: Slot) -> None:
-        """What the camera's last fetch came to, for the editors that draw it at whatever size (HA-170)."""
-        now = monotonic()
+        """What the last fetch came to, for the editors that draw this picture (HA-170): a failure only where there is
+        no picture, or none for so long that the tiles take theirs away (`_report`)."""
+        if slot.error and slot.bodies and slot.failures < FAULT_AFTER:
+            return
+        now, key = monotonic(), (slot.entity_id, slot.box, slot.fit)
         for link in list(self.links.values()):
-            if link.on_reason and link.entity_id == slot.entity_id and now < link.ends:
+            if link.on_reason and key in link.slots and now < link.ends:
                 link.on_reason(slot.error)
 
     async def _fetch(self, slot: Slot) -> None:

@@ -232,3 +232,16 @@ def test_each_camera_without_a_picture_is_named_with_its_reason_for_as_long_as_i
     finally:
         ha.call("fake_camera.set", entity_id="camera.fake_flaky", scenario="flaky", every=3)
         ha.call("fake_camera.set", entity_id="camera.fake_slow", scenario="slow", delay=10)
+
+
+def test_a_camera_that_misses_now_and_then_is_no_issue_while_its_picture_is_there(stack, ha, chrome, cameras):  # noqa: F811
+    ha.call("fake_camera.set", entity_id="camera.fake_flaky", scenario="flaky", every=3)
+    page = _editor(chrome, stack, cameras({"entity": "camera.fake_flaky"}))
+    try:
+        page.get_by_text("No issues").wait_for(timeout=60_000)
+        page.wait_for_timeout(8000)  # past a first miss, should the camera begin with one
+        for _ in range(70):  # 35 s, over two misses at a fetch every 5 s
+            page.wait_for_timeout(500)
+            assert page.locator(".picture-fault").count() == 0 and page.get_by_text("No issues").count() == 1
+    finally:
+        page.context.close()

@@ -54,17 +54,19 @@ describe("the editor's canvas draws the camera picture (HA-170)", () => {
     expect(seen.overlay!(SCREEN)).toBe(SCREEN);
   });
 
-  it("names each camera tile without a picture and why, until one arrives", async () => {
+  it("names each camera without a picture and why, until one arrives", async () => {
     let push: (v: Record<string, unknown>, why: Record<string, string | null>) => void = () => {};
     const api = { subscribePictures: vi.fn(async (_i: unknown, cb: typeof push) => ((push = cb), () => {})) };
-    const { seen, rerender } = mount(api, BINDINGS);
+    const both = { ...BINDINGS, "t0.big": { camera: "camera.door" }, cam: { camera: "camera.yard" } }; // a drawing's key is its own
+    const { seen, rerender } = mount(api, both);
     await waitFor(() => expect(api.subscribePictures).toHaveBeenCalledTimes(1));
-    push({}, { "t0.pic": "source timed out" });
+    push({}, { "t0.pic": "source timed out", "t0.big": "source timed out" });
     push({ "t0.pic": "" }, {}); // the feed takes the link away after a while: the reason stays
-    push({}, { "t3.pic": "no address", "t3.big": "no address" });
-    await waitFor(() => expect(seen.missing).toEqual([{ index: 0, reason: "source timed out" }, { index: 3, reason: "no address" }]));
-    push({}, { "t0.pic": null });
-    await waitFor(() => expect(seen.missing).toEqual([{ index: 3, reason: "no address" }]));
+    push({}, { cam: "no address" });
+    const yard = { index: null, camera: "camera.yard", reason: "no address" };
+    await waitFor(() => expect(seen.missing).toEqual([{ index: 0, camera: "camera.door", reason: "source timed out" }, yard]));
+    push({}, { "t0.pic": null, "t0.big": null });
+    await waitFor(() => expect(seen.missing).toEqual([yard]));
     rerender({ "t0.txt": { template: "{{ 1 }}" } });
     await waitFor(() => expect(seen.missing).toEqual([]));
   });
@@ -72,6 +74,6 @@ describe("the editor's canvas draws the camera picture (HA-170)", () => {
   it("says why Home Assistant gave no links at all", async () => {
     const api = { subscribePictures: vi.fn(async () => { throw new Error("Unauthorized"); }) };
     const { seen } = mount(api, BINDINGS);
-    await waitFor(() => expect(seen.missing).toEqual([{ index: null, reason: "Unauthorized" }]));
+    await waitFor(() => expect(seen.missing).toEqual([{ index: null, camera: null, reason: "Unauthorized" }]));
   });
 });

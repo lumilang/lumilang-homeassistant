@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Api, Design, Screen } from "../api/types";
 
+/** A camera without a picture: the tile it is on where its key says so, and why. `camera` null: no links at all. */
+export interface Missing { index: number | null; camera: string | null; reason: string }
+
 /**
  * The camera pictures of the page the canvas draws (HA-170). The canvas draws a document and its values, and holds no
  * link of its own: while the shown screen binds a camera, the integration makes links for it and sends a new one at
@@ -49,8 +52,14 @@ export function usePictures(api: Api, design: Design | null, board: string | und
     kept.current = { s, values, out };
     return out;
   };
-  // A tile has two pictures, its own and the full-screen one: one reason a tile.
-  const tiles = new Map<number | null, string>();
-  for (const [key, reason] of Object.entries(missing)) { const at = /^t(\d+)\./.exec(key); tiles.set(at ? Number(at[1]) : null, reason); }
-  return { overlay, missing: [...tiles].map(([index, reason]) => ({ index, reason })) };
+  // A tile's keys start with its place ("t0.pic"); a drawing's are its own ("cam"), so the camera is said too. A tile has two
+  // pictures, its own and the full-screen one: one reason each. Without a camera: the command itself was refused.
+  const said = new Map<string, Missing>();
+  const camera = new Map(cameras.map(([key, b]) => [key, String((b as { camera: unknown }).camera)]));
+  for (const [key, reason] of Object.entries(missing)) {
+    const at = /^t(\d+)\./.exec(key), index = at ? Number(at[1]) : null;
+    if (key && !camera.has(key)) continue; // the screen has changed since
+    said.set(`${index}|${camera.get(key) ?? ""}`, { index, camera: camera.get(key) ?? null, reason });
+  }
+  return { overlay, missing: [...said.values()] };
 }
