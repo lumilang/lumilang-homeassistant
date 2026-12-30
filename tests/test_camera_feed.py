@@ -9,6 +9,7 @@ import hashlib
 from http import HTTPStatus
 import io
 import json
+import logging
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.exceptions import HomeAssistantError
@@ -475,6 +476,36 @@ async def test_a_camera_that_keeps_failing_is_told_to_its_tile_then_asked_again(
         await hass.async_block_till_done()
         assert said[-1]["t0.pic"].startswith("http://ha.local:8123" + PATH + "/") and len(said) == 2
         stop()
+
+
+@pytest.mark.parametrize(
+    "fault", [HomeAssistantError("no answer"), TimeoutError(), camera_feed.Refused("not an image")]
+)
+async def test_an_outage_is_two_lines_in_the_log(hass, clock, caplog, fault):  # @req HA-170
+    """Many good pictures, a long outage and many good ones again, at two sizes: a line as it starts, one as it ends."""
+    source = AsyncMock(return_value=png())
+    feed = camera_feed.CameraFeed(hass)
+
+    def lines() -> list[str]:
+        said = [r.getMessage() for r in caplog.records if r.levelno >= logging.INFO]
+        return [line for line in said if "camera.door" in line]
+
+    async def ask(times: int) -> None:
+        for _ in range(times):
+            clock.now += camera_feed.FAILED_MAX_SECONDS
+            for box in ((64, 36), (32, 18)):
+                await feed.answer(feed.link("camera.door", box, "cover"), {}, set())
+                await hass.async_block_till_done(wait_background_tasks=True)
+
+    with patch.object(camera_feed, "_snapshot", source):
+        await ask(20)
+        assert lines() == []
+        source.side_effect = fault
+        await ask(20)
+        assert len(lines()) == 1 and "sends no picture" in lines()[0]
+        source.side_effect = None
+        await ask(20)
+    assert len(lines()) == 2 and lines()[1] == "Camera camera.door sends pictures again"
 
 
 async def test_a_camera_that_is_gone_shows_no_old_picture_at_the_next_try(hass, clock):  # @req HA-170

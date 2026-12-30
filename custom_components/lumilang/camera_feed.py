@@ -236,6 +236,7 @@ class CameraFeed:
         self.links: dict[str, _Link] = {}
         self.slots: dict[tuple[str, tuple[int, int], str], Slot] = {}
         self.raws: dict[str, _Raw] = {}
+        self.gone: set[str] = set()  # the cameras the log says are gone: said once an outage, whatever sizes ask
 
     def _prune(self, now: float) -> None:
         self.links = {token: link for token, link in self.links.items() if now < link.ends + GONE_SECONDS}
@@ -336,9 +337,18 @@ class CameraFeed:
             if link.on_reason and key in link.slots and now < link.ends:
                 link.on_reason(slot.error)
 
+    def _log(self, slot: Slot, why: str) -> None:
+        """One line when a camera's outage starts (when its tiles say so) and one when it is back; none in between."""
+        if slot.error and slot.failures >= FAULT_AFTER and slot.entity_id not in self.gone:
+            self.gone.add(slot.entity_id)
+            _LOGGER.warning("Camera %s sends no picture: %s", slot.entity_id, why or slot.error)
+        elif not slot.error and slot.entity_id in self.gone:
+            self.gone.discard(slot.entity_id)
+            _LOGGER.warning("Camera %s sends pictures again", slot.entity_id)
+
     async def _fetch(self, slot: Slot) -> None:
         """One snapshot, encoded in every format asked for; on failure the last frames stay."""
-        started, before = monotonic(), slot.error
+        started, why = monotonic(), ""
         try:
             async with asyncio.timeout(FETCH_SECONDS):
                 raw = await self._raw(slot)
@@ -350,20 +360,18 @@ class CameraFeed:
         except Refused as err:
             slot.error = str(err)
         except (HomeAssistantError, OSError, ValueError) as err:
-            slot.error = "source unreachable"
-            if before != slot.error:  # once a run of failures, not once a request
-                _LOGGER.warning("Camera %s: %s", slot.entity_id, blanked(str(err)))
+            slot.error, why = "source unreachable", blanked(str(err))
         else:
             slot.error = None
         finally:
             slot.took = monotonic() - started
             slot.failures = slot.failures + 1 if slot.error else 0
-            if slot.failures >= FAULT_AFTER:  # the tiles say it is gone: the next link must not bring an old picture back
+            if slot.failures >= FAULT_AFTER:  # its tiles say it is gone: no later link brings an old picture back
                 slot.bodies = {}
             slot.task = None
+        self._log(slot, why)
         self._tell(slot)
         if slot.error:
-            _LOGGER.debug("Camera %s: %s", slot.entity_id, slot.error)
             self._report(slot)
 
     async def answer(self, token: str, query: Any, etags: set[str]) -> web.StreamResponse:
