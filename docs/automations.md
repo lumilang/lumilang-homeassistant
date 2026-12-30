@@ -95,7 +95,7 @@ What does not work yet:
   frame and the log says `box offset can't be negative`; a 1280 × 720 stream works.
 - While the camera is unavailable, a new alert shows an empty frame without saying why; one already up keeps its last
   picture.
-- Small and round panels leave the picture out.
+- Round panels and panels with little height leave the picture out.
 
 ## Screen files
 

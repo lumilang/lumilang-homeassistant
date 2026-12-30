@@ -49,12 +49,12 @@ The panels need no LumiLang account, no cloud service and no MQTT broker.</p>
   </tr>
   <tr>
     <td valign="top"><b>Ask AI</b> in the editor, with an AI you set up, usually by API key.<br><a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md">Set up</a> · <a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.de.md">DE</a></td>
-    <td valign="top">Add LumiLang as a connector and chat. No API key. We tried Claude Code.<br><a href="https://lumilang.ai/home-assistant/ai/">Set up</a> · <a href="https://lumilang.ai/de/home-assistant/ai/">DE</a></td>
+    <td valign="top">Add LumiLang as a connector and chat. No API key. We tried Claude Code with LumiLang's server, not yet with a connected home.<br><a href="https://lumilang.ai/home-assistant/ai/">Set up</a> · <a href="https://lumilang.ai/de/home-assistant/ai/">DE</a></td>
     <td valign="top">The same address, over MCP. ChatGPT needs developer mode. Not tried by us.<br><a href="https://lumilang.ai/home-assistant/ai/">Set up</a></td>
   </tr>
 </table>
 
-<p align="center"><sub>You keep or drop what the AI made. <i>Ask AI</i> sends your request, the design and the devices you share to your provider. An assistant of your own needs a LumiLang account or a trial link, and reads those devices and your screens through LumiLang's server; it controls nothing.</sub></p>
+<p align="center"><sub>You keep or drop what the AI made. <i>Ask AI</i> sends your request, the design and the devices you share to your provider. An assistant of your own needs a LumiLang account or a trial link and controls nothing. It reads through LumiLang's server: with your account every entity in your home and your screens, with a trial link only what you pick for it.</sub></p>
 
 <p align="center">
   <a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/designs.md"><picture>
