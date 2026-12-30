@@ -57,13 +57,17 @@ async def test_only_a_new_page_is_told_how_to_start(home):  # noqa: F811
         assert "Plan briefly" not in asked(start="Plan briefly: x", **more)
 
 
-def test_the_safety_line_is_in_every_text_and_a_page_says_what_the_integration_does_about_it():
+def test_the_safety_line_is_in_every_text_and_an_opening_is_drawn_only_on_a_wish():
     for name in TEXTS.values():
         assert SAFETY in (HERE / name).read_text("utf-8"), name
-    page = (HERE / "draft_page_guide.md").read_text("utf-8")
-    said = "unlocks a lock, disarms an alarm or opens a door, gate or garage, whatever the wish says"
-    assert said in page
-    assert "lock, unlock" not in page and "lock unlock" not in page  # a verb the code would remove is not taught
+        assert "such an action asks the person before it acts, whatever the screen says" in (HERE / name).read_text(), (
+            name
+        )
+    for name in ("draft_page_guide.md", "draft_guide.md"):
+        text = (HERE / name).read_text("utf-8")
+        assert "is drawn when the wish asks, never unasked" in text and "whatever the wish says" not in text
+        verbs = text.split("`do` is one of: ", 1)[1].split(" A fixed value:", 1)[0]
+        assert all(re.search(rf"\b{do}\b", verbs) for do in draft.DO), name  # every verb the code has is taught
 
 
 def test_one_touch_floor_the_request_gives_the_numbers_the_page_names():

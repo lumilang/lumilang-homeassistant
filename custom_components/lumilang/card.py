@@ -219,6 +219,9 @@ class CardAsks(asking.Asks):  # @req HA-103
                         "also": sorted(card.name_of(e) for e in reached - {entity_id}),
                         "n": round(position) if word == "position" else None,
                         "seconds": int(asking.ASK_FOR),
+                        # Said only while the card is edited: what is real about it, and whether it can be taken back.
+                        "opens": (opens := asking.opening(self._real, entity_id, service, data)),
+                        "stuck": bool(opens) and not asking.way_back(self._real, entity_id, service, card.steps()),
                     }
                 )
                 return await question.answer
@@ -284,6 +287,10 @@ class CardSession(TrySession):
     def say(self, key: str, **placeholders: Any) -> None:
         """A sentence for the person, in their own language: the card holds the texts."""
         self._event({"say": key, "with": placeholders})
+
+    def steps(self) -> list[Any]:
+        """Every action this screen has."""
+        return [script.sequence for script in self._actions.values()]
 
     @callback
     def ask(self, question: dict[str, Any]) -> None:

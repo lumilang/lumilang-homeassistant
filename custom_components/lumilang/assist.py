@@ -5,15 +5,17 @@ override only the compile: the document goes out as it is; every key it binds th
 that entity's value as it changes (bindings.implied), and only a key that names none shows the sample value the cloud
 sent, if any. Try it says which keys are live and which are not linked, and which controls act and why the others do
 not (`status`); a tap of a control that names a device runs it as the signed-in person, through Home Assistant's own
-service call and their permissions, and one of what opens the home (controls.safety_of) asks first (R73, R74). The
-assistant itself never runs anything. A preview on a panel still only names a tap. Try it wears the theme the cloud
-drew the entry in (the home's look); on an e-paper board the light theme a paper panel boots with. Nothing here writes
-a screen file or a design.
+service call and their permissions, and one that reaches what opens the home asks first by the panel's own rules
+(asking.py; R73, R74), saying that it is real and whether it can be taken back from there (HA-174). The assistant
+itself never runs anything. A preview on a panel still only names a tap. Try it wears the theme the cloud drew the
+entry in (the home's look); on an e-paper board the light theme a paper panel boots with. Nothing here writes a screen
+file or a design.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
+import contextlib
 import json
 import re
 import secrets
@@ -25,7 +27,17 @@ from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 import voluptuous as vol
 
-from . import assistant_document, catalog, controls, display as displays, messages, screen_read, stamps, theme as looks
+from . import (
+    asking,
+    assistant_document,
+    catalog,
+    controls,
+    display as displays,
+    messages,
+    screen_read,
+    stamps,
+    theme as looks,
+)
 from .assist_history import HISTORY, listed
 from .bindings import BindingSet, implied, numeric_keys, parse_bindings
 from .const import DOMAIN
@@ -102,7 +114,7 @@ class DocumentTry(_Document, TrySession):
         self.document, self.entry_state = entry["document"], entry.get("state") or {}
         self.entry_theme, self.screen_ref = entry.get("theme"), entry.get("screen")
         self._tell = tell  # an event for the page: `status`, `ran`, `dead`, `ask`
-        self._asked: dict[str, dict[str, Any]] = {}  # token -> the call a question waits on
+        self._asked: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {}  # token -> the call and what was asked
 
     async def async_show(self, page: int = 0, design_page: int | None = None) -> None:
         await super().async_show(page, design_page)
@@ -138,7 +150,7 @@ class DocumentTry(_Document, TrySession):
                 row["device"] = st.name if st else entity_id
                 if why := await self._may_not(entity_id):
                     row["why"] = why
-                elif st is not None and controls.safety_of(entity_id, st.attributes.get("device_class")):
+                elif asking.touched(self.hass, entity_id):
                     row["asks"] = True
             out.append(row)
         return {
@@ -180,20 +192,47 @@ class DocumentTry(_Document, TrySession):
         if why := await self._may_not(entity_id):
             self._dead(verb, why)
             return
-        st = self.hass.states.get(entity_id)
-        if st is not None and controls.safety_of(entity_id, st.attributes.get("device_class")):
+        if question := self._question(call):
             token = secrets.token_hex(8)
-            self._asked = {token: call}  # only the newest question stands
-            self._later({"ask": {"token": token, "verb": verb, "device": st.name, "action": call["action"]}})
+            self._asked = {token: (call, question)}  # only the newest question stands
+            self._later({"ask": {"token": token, "verb": verb, **question}})
             return
         # After try_emit's answer, as a panel's tap does not wait for its action.
         self.hass.loop.call_soon(lambda: self.hass.async_create_task(self._run(verb, call)))
 
+    def _question(self, call: dict[str, Any]) -> dict[str, Any] | None:
+        """What to ask before `call` runs on the real home; None where it touches nothing that asks."""
+        service, entity_id, data = call["action"], call["target"]["entity_id"], call.get("data") or {}
+        reached = asking.called(self.hass, service, call["target"], data).get(entity_id)
+        if not reached:
+            return None
+        name = lambda e: st.name if (st := self.hass.states.get(e)) else e  # noqa: E731
+        opens = asking.opening(self.hass, entity_id, service, data)
+        return {
+            "device": name(entity_id),
+            "action": service,
+            "also": sorted(name(e) for e in reached - {entity_id}),
+            "opens": opens,
+            "stuck": bool(opens) and not asking.way_back(self.hass, entity_id, service, self._steps()),
+        }
+
+    def _steps(self) -> list[dict[str, Any]]:
+        """Every action a tap on this screen can run here; a slider's as at its low end."""
+        out = []
+        for verb, e in self._emits.items():
+            if verb not in self.held:
+                with contextlib.suppress(controls.NoControl):
+                    out.append(controls.step(self.hass, e.name, 0 if e.valued else None))
+        return out
+
     async def async_confirm(self, token: str) -> bool:
         """The person said yes to the question `token`: its call runs, once."""
-        call = self._asked.pop(token, None)
+        call, question = self._asked.pop(token, (None, None))
         if call is None or self.closed:
             return False
+        if self._question(call) != question:  # the door moved meanwhile: the yes was to something else
+            self._dead(call["target"]["entity_id"], f"{question['device']} changed meanwhile: tap again")
+            return True
         await self._run(None, call)
         return True
 

@@ -227,6 +227,61 @@ def _texts(value: Any) -> list[str]:
     return [v for v in values if isinstance(v, str)]
 
 
+# --- while a design is tried out --------------------------------------------------------------------------------------
+
+CLOSE, SET_POSITION = 2, 4  # what a cover and a valve say they support, the same bits in both
+
+
+def opening(hass: HomeAssistant, entity_id: str, service: str, data: dict[str, Any]) -> str | None:
+    """`open`, `unlock` or `disarm` where this call does that to this entity as it is now; None for anything else."""
+    service, state = service.lower(), hass.states.get(entity_id)
+    if (word := word_of(service)) in ("open", "unlock", "disarm"):
+        return word
+    shut = entity_id.partition(".")[0] in ("cover", "valve") and state is not None and state.state == "closed"
+    name = service.partition(".")[2]
+    if shut and (name == "toggle" or (name in _POSITIONS and not _shuts(data))):
+        return "open"
+    return None
+
+
+_POSITIONS = ("set_cover_position", "set_valve_position")
+
+
+def _shuts(data: Any) -> bool:
+    """Whether a position can be the closed one: 0, or a value known only at the tap (a slider's)."""
+    try:
+        return float(data.get("position")) <= 0
+    except (AttributeError, TypeError, ValueError):
+        return True
+
+
+def way_back(hass: HomeAssistant, entity_id: str, service: str, steps: Any) -> bool:
+    """Whether the actions of the screen being tried (`steps`) can take back what `service` opens, unlocks or disarms
+    on this entity: one of them closes, locks or arms it, and the device can. A door sprung open by its latch cannot
+    be closed by anything.  @req HA-174"""
+    if service.lower() == "lock.open":
+        return False
+    if isinstance(steps, (list, tuple)):
+        return any(way_back(hass, entity_id, service, step) for step in steps)
+    if not isinstance(steps, dict):
+        return False
+    if action := str(steps.get("action") or steps.get("service") or "").lower():
+        data = steps.get("data") or {}
+        if entity_id in aimed(hass, action, steps.get("target") or {}, {**data, **_ids(steps)}):
+            state, name = hass.states.get(entity_id), action.partition(".")[2]
+            can = int(state.attributes.get("supported_features") or 0) if state else 0
+            if name in ("close_cover", "close_valve", "toggle"):
+                return bool(can & CLOSE)
+            if name in _POSITIONS:
+                return bool(can & SET_POSITION) and _shuts(data)
+            return name == "lock" or name.startswith("alarm_arm_")
+    return any(way_back(hass, entity_id, service, steps.get(key)) for key in NESTED)
+
+
+def _ids(step: dict[str, Any]) -> dict[str, Any]:
+    return {ATTR_ENTITY_ID: step[ATTR_ENTITY_ID]} if ATTR_ENTITY_ID in step else {}
+
+
 # --- the question ----------------------------------------------------------------------------------------------------
 
 # What is about to happen, on the key that lets it: strings.json's `config_panel.text.ask_<word>`. A service with no

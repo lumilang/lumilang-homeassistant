@@ -208,7 +208,17 @@
     "change.failed.ai_cut_off": "Change with AI: the assistant's answer hit its token limit. Keep Maximum tokens to return in response / Maximalzahl Token in der Antwort as Home Assistant labels it, and 30,000.",
     "ai.waiting_line": "The line under the design while the assistant is asked, in the strip of the add keys, beside Cancel; {s} is the seconds so far. Short: it never makes the strip taller.",
     "path.waiting_below": "Like path.waiting, for a page where the address is shown under the sentence, not above it.",
-    "path.waiting_open_below": "Like path.waiting_open, with the address under the sentence."
+    "path.waiting_open_below": "Like path.waiting_open, with the address under the sentence.",
+    "assist.ask_also": "A sentence in that dialog: other devices the same tap reaches.",
+    "ai.can_open": "Beside Keep and Undo of an AI's draft, very little room: the doors, gates, valves and locks it can open.",
+    "ai.can_disarm": "The same for alarm systems.",
+    "ai.guarded": "A fine line under the box for a wish to the AI.",
+    "assist.real.open": "Body of that dialog where the tap opens a door. The device's name has no known gender in German.",
+    "assist.stuck.open": "After it: nothing on this screen can take that back.",
+    "assist.real.unlock": "Body of that dialog where the tap unlocks a lock. The device's name has no known gender in German.",
+    "assist.stuck.unlock": "After it: nothing on this screen can take that back.",
+    "assist.real.disarm": "Body of that dialog where the tap disarms an alarm. The device's name has no known gender in German.",
+    "assist.stuck.disarm": "After it: nothing on this screen can take that back."
   },
   "placeholders": {
     "names": "names of things in the home, with commas (untranslated)",

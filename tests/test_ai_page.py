@@ -7,7 +7,6 @@ import sys
 import types
 from unittest.mock import patch
 
-from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
 import pytest
 import voluptuous as vol
 
@@ -149,44 +148,7 @@ async def test_change_with_ai_on_a_drawing_whose_history_is_gone_draws_nothing(h
     assert err.value.key == "ai_gone" and ai.asked == []
 
 
-async def test_a_wish_that_unlocks_or_opens_is_refused_at_once_and_says_so(home, asking):  # noqa: F811
-    """Even where the lock or the garage is shared with the assistant, a drawn screen never unlocks or opens them."""
-    st = home.states.async_set
-    st("lock.front", "locked", {"friendly_name": "Front lock"})
-    st("cover.garage", "closed", {"friendly_name": "Garage door", "device_class": "garage", "supported_features": 15})
-    st("cover.blind", "closed", {"friendly_name": "Blind", "device_class": "blind", "supported_features": 15})
-    for e in ("lock.front", "cover.garage", "cover.blind"):
-        async_expose_entity(home, "conversation", e, True)
-    screen = (await asking(Ai(answer())))[-1]["made"]["screen"]
-    for bad in (
-        {"entity": "lock.front", "do": "unlock"},
-        {"entity": "cover.garage", "do": "open"},
-        {"entity": "cover.garage", "do": "set_position", "to": 100},
-    ):
-        ai = Ai(answer(controls={"go": bad}), answer())
-        with pytest.raises(draft.Failed) as err:
-            await asking(ai, "open it", draft=screen)
-        assert err.value.key == "ai_unsafe" and len(ai.asked) == 1  # not sent back for a second try
-    st("alarm_control_panel.house", "armed_away", {"friendly_name": "House alarm"})
-    async_expose_entity(home, "conversation", "alarm_control_panel.house", True)
-    with pytest.raises(draft.Failed) as err:
-        disarm = {"go": {"entity": "alarm_control_panel.house", "do": "toggle"}}
-        await asking(Ai(answer(controls=disarm)), "disarm", draft=screen)
-    assert err.value.key == "ai_unsafe"
-    ok = await asking(
-        Ai(answer(controls={"go": {"entity": "cover.blind", "do": "open"}})), "open the blind", draft=screen
-    )
-    assert ok[-1]["made"]["screen"] != screen
-    with pytest.raises(draft.Failed) as err:
-        await asking(
-            Ai(answer(children=[{"type": "device", "entity": "cover.garage", "size": "main"}])),
-            "with the garage",
-            draft=screen,
-        )
-    assert err.value.key == "ai_unsafe"
-
-
-async def test_change_with_ai_goes_on_from_the_drawing_and_never_adds_what_opens_the_home(home, asking, ws):  # noqa: F811
+async def test_change_with_ai_goes_on_from_the_drawing_and_runs_no_service_of_the_answers(home, asking, ws):  # noqa: F811
     first = (await asking(Ai(answer())))[-1]["made"]["screen"]
     ai = Ai(answer(title="Bigger"))
     second = (await asking(ai, "bigger", draft=first))[-1]["made"]["screen"]
@@ -194,11 +156,11 @@ async def test_change_with_ai_goes_on_from_the_drawing_and_never_adds_what_opens
     client = await ws()
     tile = (await _page(client, second))["page"]["tiles"][0]
     assert tile["made"]["draft"] == second
-    # An answer that unlocks the front door, opens the garage or runs a script is a fault, twice over: no draft.
+    # An answer that names a service, or a device that is not shared, is a fault, twice over: no draft.
     for bad in (
         {"entity": "lock.front", "do": "unlock"},
-        {"entity": "cover.garage", "do": "open"},
         {"action": "script.turn_on", "target": {"entity_id": "script.x"}},
+        {"entity": "light.sofa", "do": "lock.unlock"},
     ):
         with pytest.raises(draft.Failed) as err:
             await asking(Ai(answer(controls={"go": bad}), answer(controls={"go": bad})), "open it", draft=second)

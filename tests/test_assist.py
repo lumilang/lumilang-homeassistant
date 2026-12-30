@@ -7,9 +7,10 @@ from datetime import timedelta
 import json
 from unittest.mock import MagicMock, PropertyMock, patch
 
+from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
 
 from custom_components.lumilang.assist import _ref_of
 from custom_components.lumilang.assist_history import HISTORY, listed
@@ -280,6 +281,8 @@ async def test_try_it_operates_the_home_as_the_person_and_says_why_a_control_doe
     await tap("lock.front.unlock")
     asked = await next_note(client, "ask")
     assert asked["action"] == "lock.unlock" and len(calls) == 1  # nothing runs before the yes
+    # It says it is real, and that this screen has nothing that locks it again (HA-174).
+    assert (asked["opens"], asked["stuck"], asked["also"]) == ("unlock", True, [])
     assert (await call(client, type=f"{T}/try_confirm", session="s1", token="wrong"))["error"]["code"] == "not_found"
     assert (await call(client, type=f"{T}/try_confirm", session="s1", token=asked["token"]))["success"]
     assert calls[-1][:3] == ("lock", "unlock", {"entity_id": "lock.front"})
@@ -404,3 +407,44 @@ async def test_try_it_does_not_call_the_edited_designs_own_actions_dead(hass, mq
         )
         assert reply["success"]
         assert "kept" in (await next_note(client, "dead"))["why"]
+
+
+async def test_try_it_asks_for_every_way_into_the_home_and_a_moved_door_voids_the_yes(
+    hass, mqtt_mock, panel_entry, hass_ws_client
+):
+    """The panel's own rules, not a shorter list: a window, a cover of no known kind and a script that opens the gate
+    ask too; the yes is to what was asked, not to what a toggle does by then.  @req HA-174"""
+    for name, kind in (("window", "window"), ("plain", None), ("blind", "blind"), ("gate", "gate")):
+        more = {"device_class": kind} if kind else {}
+        hass.states.async_set(f"cover.{name}", "closed", {"supported_features": 15, "friendly_name": name, **more})
+    script = {
+        "in": {"alias": "Come in", "sequence": [{"action": "cover.open_cover", "target": {"entity_id": "cover.gate"}}]}
+    }
+    assert await async_setup_component(hass, "script", {"script": script})
+    calls = [async_mock_service(hass, "cover", s) for s in ("open_cover", "toggle")]
+    verbs = ["cover.window.toggle", "cover.plain.open", "cover.blind.open", "script.in.run"]
+    keys = [{"type": "button", "id": f"b{n}", "text": "x", "on": {"tap": v}} for n, v in enumerate(verbs)]
+    document = {"lumilang": 1, "id": "d", "root": {"type": "col", "children": keys}}
+    entry = await hass.data[HISTORY].async_add("link1abc", document, [], [], None, "480x320")
+    client = await hass_ws_client(hass)
+    assert (await call(client, type=f"{T}/try", entry_id=entry["id"], session="s1"))["success"]
+    _, status = await leaves_and_status(client)
+    assert {c["verb"] for c in status["controls"] if c.get("asks")} == set(verbs) - {"cover.blind.open"}
+
+    async def tap(verb: str) -> None:
+        emit = {"session": "s1", "leaf": "up/lumilang/emit", "payload": json.dumps({"v": verb})}
+        assert (await call(client, type=f"{DOMAIN}/designs/try_emit", **emit))["success"]
+
+    await tap("cover.plain.open")
+    asked = await next_note(client, "ask")
+    assert (asked["device"], asked["opens"], asked["stuck"]) == ("plain", "open", True)
+    await tap("script.in.run")
+    asked = await next_note(client, "ask")
+    assert asked["also"] == ["gate"] and asked["opens"] is None
+    await tap("cover.window.toggle")
+    asked = await next_note(client, "ask")
+    assert (asked["opens"], asked["stuck"]) == ("open", False)  # the same key closes it
+    hass.states.async_set("cover.window", "open", hass.states.get("cover.window").attributes)
+    assert (await call(client, type=f"{T}/try_confirm", session="s1", token=asked["token"]))["success"]
+    assert "changed meanwhile" in (await next_note(client, "dead"))["why"]
+    assert not any(calls)
