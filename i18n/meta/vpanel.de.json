@@ -269,9 +269,49 @@
     "review": "machine",
     "sha": "16d711078cef"
   },
-  "ai_unsafe": {
-    "by": "claude-sonnet-5-5",
+  "does_unlatch": {
+    "by": "claude-opus-5-6",
     "review": "machine",
-    "sha": "45ab26e3a620"
+    "sha": "bd290aa09c4d"
+  },
+  "does_disarm": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "243395b8c7fc"
+  },
+  "does_arm_home": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "0d73413aff2e"
+  },
+  "does_arm_away": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "5e7afce993e4"
+  },
+  "does_arm_night": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "9b928c0c9504"
+  },
+  "real_open": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "19ffcecee704"
+  },
+  "real_unlock": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "2554e433ba5f"
+  },
+  "real_disarm": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "f3fe08cf6391"
+  },
+  "real_other": {
+    "by": "claude-opus-5-6",
+    "review": "machine",
+    "sha": "ced6f932acdd"
   }
 }

@@ -64,7 +64,7 @@ SECOND = {
 OPENS = {
     **SECOND,
     "title": "Opens",
-    "controls": {**SECOND["controls"], "turn_on": {"entity": "lock.front", "do": "unlock"}},
+    "controls": {**SECOND["controls"], "turn_on": {"entity": "lock.door", "do": "unlock"}},
 }
 
 
@@ -259,21 +259,23 @@ def test_a_saved_ai_screen_is_a_page_changed_with_ai_and_shown_on_a_panel(stack,
         page.context.close()
 
 
-def test_an_answer_that_would_unlock_is_refused_and_changes_nothing(stack, ha, agent, saved, mine, chrome):  # noqa: F811
+def test_an_unlock_the_wish_asks_for_is_drawn_named_in_the_draft_and_kept(stack, ha, agent, saved, mine, chrome):  # noqa: F811
+    expose = {"type": "homeassistant/expose_entity", "assistants": ["conversation"], "entity_ids": ["lock.door"]}
+    ha.ws(**expose, should_expose=True)
     page = _home(chrome, stack, f"/lumilang/design/{mine}")
     try:
         page.locator(".glass .tile.hit").first.wait_for(timeout=60_000)
         _add(page)
-        agent.answers(OPENS, OPENS)
+        agent.answers(OPENS)
         _change(page, "Unlock the front door when I tap On")
-        page.get_by_text("did not make a drawing that could be used").wait_for(timeout=60_000)
-        _shot(page, "7-refused")
-        page.get_by_role("button", name="Not now").click()
+        page.get_by_text("Can open or unlock: Door.").first.wait_for(timeout=60_000)
+        _shot(page, "7-names-the-door")
+        page.get_by_role("button", name="Keep", exact=True).click()
         page.get_by_role("button", name="Save").click()
-        got = wait_for(lambda: (d := _stored(ha, mine)) and len(d["pages"]) == 2 and d, "the design saved", 20)
-        assert got["pages"][1]["tiles"][0]["made"]["draft"] == saved and "unlock" not in json.dumps(got)
+        wait_for(lambda: "lock.unlock" in json.dumps(_stored(ha, mine)["pages"]) or None, "the unlock kept", 20)
     finally:
         page.context.close()
+        ha.ws(**expose, should_expose=False)
 
 
 # --- the history a page goes on from, the same screen twice, and what a person is told (HA-174) -----------------------

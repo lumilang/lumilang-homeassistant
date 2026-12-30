@@ -12,7 +12,7 @@ import { OwnAi, useAgents, useAsk } from "./AiSheet";
 export const AI_LINE = "df-ai-line";
 
 /** The line, its answer to keep or undo, and the way to an assistant where none is set up. */
-export function AiLine({ name, board, drafted, unseen, onDraft, onKeep, onUndo, onOwn, children }: {
+export function AiLine({ name, board, drafted, opens, unseen, onDraft, onKeep, onUndo, onOwn, children }: {
   /** Gets the line and the `aside` (draft, answer, error) to put in the add buttons' place, so that nothing grows. */
   children: (ai: { line: ComponentChildren; aside: ComponentChildren }) => ComponentChildren;
   /** The glass is being tried: the line keeps its room (so the glass does not move) but is not shown or reachable. */
@@ -21,6 +21,8 @@ export function AiLine({ name, board, drafted, unseen, onDraft, onKeep, onUndo, 
   board: Board;
   /** The last answer is in the design and still unkept: the line says so, with its two choices. */
   drafted: boolean;
+  /** Which devices that answer can open, unlock or disarm, as a sentence; empty for none. */
+  opens?: string;
   onDraft: (pages: Page[]) => void;
   onKeep: () => void;
   onUndo: () => void;
@@ -47,9 +49,9 @@ export function AiLine({ name, board, drafted, unseen, onDraft, onKeep, onUndo, 
       <button type="button" class="btn out" onClick={cancel}>{t("ai.cancel")}</button>
     </div>
   ) : drafted ? (
-    <div class="alert draft" role="status">
+    <div class={`alert draft${opens ? " opens" : ""}`} role="status">
       <Icon name="creation" />
-      <span class="grow">{t("ailine.draft")}</span>
+      <span class="grow">{[opens, t("ailine.draft")].filter(Boolean).join(" ")}</span>
       <button type="button" class="btn out" onClick={onUndo}>{t("ailine.undo")}</button>
       <button type="button" class="btn" onClick={onKeep}>{t("ailine.keep")}</button>
     </div>
