@@ -392,8 +392,8 @@ async def test_the_editor_is_told_why_a_camera_has_no_picture_until_it_has_one(
     await hass.async_block_till_done(wait_background_tasks=True)
     assert await fetch(picture) == HTTPStatus.OK
     await hass.async_block_till_done(wait_background_tasks=True)
-    for _ in range(2):
-        assert await fetch(nothing) == HTTPStatus.OK
+    for said in (HTTPStatus.OK, HTTPStatus.SERVICE_UNAVAILABLE):  # the old picture goes with the second miss
+        assert await fetch(nothing) == said
         await hass.async_block_till_done(wait_background_tasks=True)
     assert (await _events(ws, 1))[0]["reasons"] == {"t0.pic": "not an image"}  # the next event after None: no miss told
 

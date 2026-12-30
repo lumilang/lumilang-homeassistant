@@ -358,6 +358,8 @@ class CameraFeed:
         finally:
             slot.took = monotonic() - started
             slot.failures = slot.failures + 1 if slot.error else 0
+            if slot.failures >= FAULT_AFTER:  # the tiles say it is gone: the next link must not bring an old picture back
+                slot.bodies = {}
             slot.task = None
         self._tell(slot)
         if slot.error:

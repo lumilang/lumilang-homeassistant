@@ -477,6 +477,26 @@ async def test_a_camera_that_keeps_failing_is_told_to_its_tile_then_asked_again(
         stop()
 
 
+async def test_a_camera_that_is_gone_shows_no_old_picture_at_the_next_try(hass, clock):  # @req HA-170
+    """The tile was told there is no picture: a new link, 30 s later, gives none either until the camera sends one."""
+    source = AsyncMock(return_value=png())
+    feed = camera_feed.CameraFeed(hass)
+    with patch.object(camera_feed, "_snapshot", source):
+        token = feed.link("camera.door", (64, 36), "cover")
+        assert (await feed.answer(token, {}, set())).status == HTTPStatus.OK
+        source.side_effect = HomeAssistantError("gone")
+        for _ in range(camera_feed.FAULT_AFTER):
+            clock.now += 10.0
+            await feed.answer(token, {}, set())
+            await hass.async_block_till_done(wait_background_tasks=True)
+        clock.now += camera_feed.FAULT_SECONDS
+        later = feed.link("camera.door", (64, 36), "cover")
+        assert (await feed.answer(later, {}, set())).status == HTTPStatus.SERVICE_UNAVAILABLE
+        source.side_effect = None
+        clock.now += camera_feed.FAILED_MAX_SECONDS
+        assert (await feed.answer(later, {}, set())).status == HTTPStatus.OK
+
+
 async def test_a_camera_that_answers_is_never_told_to_its_tile(hass, clock, snapshot):  # @req HA-170
     await urls(hass)
     said: list[dict] = []
