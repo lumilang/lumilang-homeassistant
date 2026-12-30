@@ -902,11 +902,12 @@ def _symbols(kid: Any) -> list[Any]:
     return [] if left is None else [{**kid, "src": left}]
 
 
-async def _async_symbols(hass: HomeAssistant, answer: dict[str, Any]) -> None:
+async def _async_symbols(hass: HomeAssistant, answer: dict[str, Any], allowed: set[str] | None = None) -> None:
     """Look up the symbols an answer names before it is built, which leaves out those Material Design has none of."""
-    await draft_icons.async_own_icons(hass, answer)
-    root, named, _ = draft_icons.named(hass, answer, lambda name: True)
-    DRAWN.set(DRAWN.get() | frozenset(await async_outlines(hass, vector_icons.names_in([root, named]))))
+    allowed = {s.entity_id for s in shared(hass)} if allowed is None else allowed
+    await draft_icons.async_own_icons(hass, answer, allowed)
+    names = vector_icons.names_in(draft_icons.candidates(hass, answer, allowed))
+    DRAWN.set(DRAWN.get() | frozenset(await async_outlines(hass, names)))
 
 
 def _rows_there_are(node: Any, lists: set[str]) -> None:
@@ -916,7 +917,11 @@ def _rows_there_are(node: Any, lists: set[str]) -> None:
             _rows_there_are(v, lists)
     elif isinstance(node, dict):
         read = (
-            [v.get("$") for v in (node.get("binding") or {}).values() if isinstance(v, dict)]
+            [
+                v["$"]
+                for v in (node.get("binding") or {}).values()
+                if isinstance(v, dict) and isinstance(v.get("$"), str)
+            ]
             if isinstance(node.get("binding"), dict)
             else []
         )
@@ -1316,7 +1321,7 @@ def _build(
     each("inputs", lambda n, v: bindings.__setitem__(n, _input(hass, n, v, allowed, seen)))
     each("controls", lambda n, v: actions.__setitem__(n, [_control(hass, n, c, allowed) for c in _listed(v)[:8]]))
     each("state", remembered)
-    root, named, unnamed = draft_icons.named(hass, answer, _symbol)
+    root, named, unnamed = draft_icons.named(hass, answer, _symbol, allowed)
     bindings |= named
     if not isinstance(root, dict) or not isinstance(root.get("type"), str):
         raise Faults([*faults, "root: a node of type col, row or box"])
@@ -1362,7 +1367,7 @@ def _build(
             faults.append(why)
     except (LumiLangError, RecursionError, TypeError, ValueError, AttributeError) as err:
         faults.append(str(err)[:300])
-    if faults:  # an icon alone is never one
+    if faults:  # a missing icon is said beside them, by the name the answer wrote and never by what an entity holds
         faults = [
             *faults[:10],
             *(f"no icon {src[:60]}: it is left out, or take a name there is" for src in unnamed[:2]),
@@ -1865,7 +1870,7 @@ async def async_make(
             # Kept with the names and inputs its drawing has, for the next change.
             answer = draft_read.plain_states(draft_read.own_names(answer), lambda e, s: _said(hass, e, s))
             said({"step": "checking"})
-            await _async_symbols(hass, answer)
+            await _async_symbols(hass, answer, allowed | set(mine))
             spec = build(hass, answer, allowed | set(mine), held, glass=glass)
             rows = await async_rows(hass, spec)
             over = spec_overflow(spec, glass) if glass else 0
@@ -2116,12 +2121,13 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     before = {**step["answer"], **parts}
     answer = reworded(before, was, name, others)
     mine = [e for e in answer.get("by_hand", []) if e != old]
-    await _async_symbols(hass, answer)
+    may = {s.entity_id for s in shared(hass)} | {*mine, new}
+    await _async_symbols(hass, answer, may)
     try:
         spec = build(
             hass,
             answer,
-            {s.entity_id for s in shared(hass)} | {*mine, new},
+            may,
             drafts.held(draft, step["answer"]),
             glass=step.get("glass"),
         )

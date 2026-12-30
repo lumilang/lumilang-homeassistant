@@ -7,19 +7,22 @@ gives each of its states. A name nothing here knows is left out and never fails 
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from contextvars import ContextVar
+import json
 import re
+from types import NoneType
 from typing import Any
 
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.icon import async_get_icons
 
-from .assistant_document import ADDRESS
-from .draft_read import icons_named
+from .assistant_document import refusal
+from .bindings import ADDRESS
+from .draft_read import VALUE_BYTES, VALUE_KEYS, VALUE_TEXTS, icons_named
 from .icons import WEATHER_MDI, mdi_name
-from .values import quote
+from .values import NAME as KEY, quote, texts_named
 
 Known = Callable[[str], bool]
 KEYED = re.compile(r"(mdi:[a-z0-9-]*)?\{\s*([a-z][a-z0-9_]*)\s*\}([a-z0-9-]*)")
@@ -32,19 +35,24 @@ STATES = 40  # of a select's options, and of the states Home Assistant has an ic
 OWN: ContextVar[Mapping[str, dict[str, Any]]] = ContextVar("lumilang_own_icons")
 
 
-def _inputs(answer: dict[str, Any]) -> dict[str, dict[str, Any]]:
+def _inputs(answer: dict[str, Any], allowed: Collection[str]) -> dict[str, dict[str, Any]]:
+    """The inputs that name an entity the drawing may use. Any other is as if there were none by that name: nothing an
+    answer is told may depend on what a hidden entity holds."""
     given = answer.get("inputs")
     return {
         n: i
         for n, i in (given.items() if isinstance(given, dict) else ())
-        if isinstance(i, dict) and isinstance(i.get("entity"), str)
+        if isinstance(i, dict)
+        and isinstance(e := i.get("entity"), str)
+        and e in allowed
+        and isinstance(i.get("attribute"), (str, NoneType))
     }
 
 
-async def async_own_icons(hass: HomeAssistant, answer: dict[str, Any]) -> None:
+async def async_own_icons(hass: HomeAssistant, answer: dict[str, Any], allowed: Collection[str]) -> None:
     """Read what Home Assistant draws for the entities the answer names (its icon translations), before a build."""
     out: dict[str, dict[str, Any]] = {}
-    for e in {i["entity"] for i in _inputs(answer).values()}:
+    for e in {i["entity"] for i in _inputs(answer, allowed).values()}:
         if (st := hass.states.get(e)) is None:
             continue
         entry = er.async_get(hass).async_get(e)
@@ -111,23 +119,39 @@ def _field(row: Any, field: str | None) -> Any:
     return row
 
 
-def _choice(key: str, named: Iterable[tuple[str, str]], other: str = "") -> str:
+def _choice(key: str, named: Iterable[tuple[str, str]], other: str = "", most: int = CHOICES) -> str:
     """An expression giving the icon for each value of `key`, `other` for the rest; as many as one value may name."""
-    parts = [f"{key}=={quote(value)}?{quote(name)}:" for value, name in list(named)[:CHOICES]]
-    while parts and len("".join(parts)) > 180:
-        parts.pop()
+    parts = [f"{key}=={quote(value)}?{quote(name)}:" for value, name in list(named)[:most]]
     return "".join(parts) + quote(other) if parts else ""
 
 
+def _written(src: Any) -> Any:
+    """A picture's source as the text a drawing has it in, however an answer wrote it."""
+    if isinstance(src, dict) and isinstance(key := src.get("$"), str) and KEY.fullmatch(key):
+        named = src.get("map")
+        pairs = [(str(k), v) for k, v in named.items() if isinstance(v, str)] if isinstance(named, dict) else []
+        src = "{" + (_choice(key, pairs) or key) + "}"
+    elif isinstance(src, dict) and isinstance(src.get("expr"), str):
+        src = "{" + src["expr"] + "}"
+    elif isinstance(src, dict) and "mdi:" in json.dumps(src):
+        return "mdi:{"  # some other object with an icon in it: none
+    if not isinstance(src, str):
+        return src
+    src = re.sub(r"(?i)\bmdi:", "mdi:", src.strip())
+    return re.sub(r"\{[\s(]*([a-z][a-z0-9_]*)[\s)]*\}", r"{\1}", src)
+
+
 class _Icons:
-    def __init__(self, hass: HomeAssistant, answer: dict[str, Any], known: Known) -> None:
+    def __init__(self, hass: HomeAssistant, answer: dict[str, Any], known: Known, allowed: Collection[str]) -> None:
         self.hass, self.known, self.root = hass, known, answer.get("root")
-        self.inputs = _inputs(answer)
+        self.inputs = _inputs(answer, allowed)
+        self.most = CHOICES  # names a key gives a choice, fewer where the whole is too long
         self.state = answer["state"] if isinstance(answer.get("state"), dict) else {}
         self.taken = {*self.inputs, *self.state}
         self.bindings: dict[str, Any] = {}
         self.made: dict[tuple[str, str, str], str] = {}
         self.missing: list[str] = []
+        self.asked: set[str] = set()  # each name a key was found to hold, however many a value can choose between
         self.rows: dict[str, list[Any]] = {}  # what a repeat's rows read, by the name it has there
 
     def of_input(self, key: str, before: str, after: str) -> str | None:
@@ -159,7 +183,8 @@ class _Icons:
             name = bare if str(value).startswith("mdi:") else f"{before}{bare}{after}"
             if NAME.fullmatch(name) and self.known(name):
                 named[str(value)] = f"mdi:{name}"
-        return _choice(key, named.items())
+        self.asked |= set(named.values())
+        return _choice(key, named.items(), most=self.most)
 
     def source(self, src: str) -> str | None:
         """The `src` a picture gets; None where it is left out. One that names no icon is as it was."""
@@ -178,7 +203,7 @@ class _Icons:
         prefixed = src.startswith("mdi:{") and src.endswith("}")
         if not prefixed and not (src.startswith("{") and src.endswith("}")):
             return None if src.startswith("mdi:") and "{" in src else src
-        icon = prefixed or "'mdi:" in src
+        icon = self.icon_like(src)
 
         def branch(m: re.Match[str]) -> str:
             if m[1] is None or not icon:
@@ -187,14 +212,49 @@ class _Icons:
                 binding = self.bindings[name]
                 st = self.hass.states.get(binding["entity_id"])
                 raw = "" if st is None else str(st.attributes.get(binding.get("attribute"), st.state))
-                pairs = sorted(binding["map"].items(), key=lambda p: p[0] != raw)[: CHOICES - 2]
-                return f"({_choice(self.plain(m[1], binding), pairs, binding['default'])})"
+                pairs = sorted(binding["map"].items(), key=lambda p: p[0] != raw)
+                return f"({_choice(self.plain(m[1], binding), pairs, binding['default'], self.most)})"
             if m[1] in self.rows or (m[1] in self.state and m[1] not in self.inputs):
                 return f"({self.of_state(m[1], '', '') or quote('')})"
             return quote("")
 
         out = BRANCH.sub(branch, src[4:] if prefixed else src)
-        return str(icons_named("mdi:" + out)) if prefixed else out
+        if not prefixed:
+            return out
+        whole = str(icons_named("mdi:" + out))
+        return whole.removeprefix("mdi:") if "'mdi:" in whole else None
+
+    def icon_like(self, src: str) -> bool:
+        """Whether a picture is meant as an icon: a name is written in it, or a key it reads names one."""
+        return "mdi:" in src or any(self.names_one(k) for k in {m[0] for m in re.finditer(r"[a-z][a-z0-9_]*", src)})
+
+    def names_one(self, key: str) -> bool:
+        if key in self.rows or (key in self.state and key not in self.inputs):
+            return bool(self.of_state(key, "", ""))
+        if key not in self.inputs:
+            return False
+        spec = self.inputs[key]
+        st = self.hass.states.get(spec["entity"])
+        rows = st.attributes.get(str(spec.get("attribute"))) if st else None
+        if isinstance(rows, (list, tuple)):
+            return any(isinstance(r, str) and r.startswith("mdi:") for r in rows)
+        return self.of_input(key, "", "") is not None
+
+    def drawable(self, src: str) -> str | None:
+        """`source`, with as many names as one value may hold; None where the panel, or the check for links, would not
+        take what comes of it: an icon alone fails no answer."""
+        for self.most in range(CHOICES, 0, -1):
+            if (made := self.source(src)) is None:
+                return None
+            if not self.icon_like(src) and not self.icon_like(made):
+                return made  # a picture, for the check to judge
+            keys, texts = texts_named(made)
+            if keys <= VALUE_KEYS and texts <= VALUE_TEXTS and len(made.encode()) <= VALUE_BYTES:
+                side = {"bindings": self.bindings | {k: "" for k in self.state}}
+                own = made.startswith("{") and KEY.fullmatch(made[1:-1])
+                refused = not own and refusal({"root": {"type": "image", "src": made}}, side)
+                return None if refused else made
+        return None
 
     def plain(self, key: str, binding: dict[str, Any]) -> str:
         """A key holding what the entity reports: the input's own may hold it said otherwise."""
@@ -228,16 +288,13 @@ class _Icons:
         if not isinstance(node, dict):
             return node
         if node.get("type") == "image":
-            src = node.get("src")
-            if isinstance(src, dict) and set(src) == {"$"} and isinstance(src["$"], str):
-                src = f"{{{src['$']}}}"
+            src = _written(node.get("src"))
             if isinstance(src, str) and src.startswith("mdi:") and "{" not in src and not self.known(src[4:].lower()):
                 self.missing.append(src)
             if isinstance(src, str) and "{" in src:
-                if (made := self.source(src)) is None:
-                    self.missing.append(src)
+                if (made := self.drawable(src)) is None:
                     return None
-                node = node if made == src else {**node, "src": made}
+                node = {**node, "src": made}
         rows = self.rows
         if node.get("type") == "repeat":
             self.rows = {**rows, **self.listed(node)}
@@ -246,8 +303,16 @@ class _Icons:
         return node
 
 
-def named(hass: HomeAssistant, answer: dict[str, Any], known: Known) -> tuple[Any, dict[str, Any], list[str]]:
+def named(
+    hass: HomeAssistant, answer: dict[str, Any], known: Known, allowed: Collection[str]
+) -> tuple[Any, dict[str, Any], list[str]]:
     """(the drawing with each picture reading a name it is sent, the bindings of those, the names there is no icon
     for). `known`: whether Material Design has a name."""
-    icons = _Icons(hass, {**answer, "root": icons_named(answer.get("root"))}, known)
+    icons = _Icons(hass, {**answer, "root": icons_named(answer.get("root"))}, known, allowed)
     return icons.walk(icons.root), icons.bindings, icons.missing
+
+
+def candidates(hass: HomeAssistant, answer: dict[str, Any], allowed: Collection[str]) -> list[Any]:
+    """Everything that may hold the name of an icon this drawing will need, to look the outlines up before a build."""
+    icons = _Icons(hass, {**answer, "root": icons_named(answer.get("root"))}, lambda name: True, allowed)
+    return [icons.root, icons.walk(icons.root), icons.bindings, sorted(icons.asked)]

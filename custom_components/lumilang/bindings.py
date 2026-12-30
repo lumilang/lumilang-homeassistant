@@ -119,6 +119,7 @@ SOURCES: dict[str, Source] = {
 }  # the bindings a read computes (sources.py)
 FORECAST_SETTLE = timedelta(minutes=5)  # the entity's own updates ask again, at most this often
 HISTORY_EVERY = timedelta(minutes=5)  # the hour running now moves; a sensor's own updates ask again at most this often
+ICON = re.compile(r"mdi:[a-z0-9]+(?:-[a-z0-9]+)*")
 ADDRESS = re.compile(r"\s*https?:", re.IGNORECASE)  # what a panel would fetch as a picture
 TRUTHY = frozenset(
     {"on", "true", "open", "opening", "home", "playing", "unlocked", "active", "heat", "cool", "heat_cool", "auto"}
@@ -399,12 +400,18 @@ def convert(b: Binding, raw: Any, unit: str | None = None) -> Any:
     return b.shape.forward(value, unit)
 
 
+def _names_icons(mapping: dict[str, Any]) -> bool:
+    return bool(mapping) and all(isinstance(v, str) and v.startswith("mdi:") for v in mapping.values())
+
+
 def _converted(b: Binding, raw: Any) -> Any:
     if b.mapping is not None and raw is not None and str(raw) in b.mapping:  # a map may name unavailable and unknown
         return b.mapping[str(raw)]
     if b.mapping is not None and (isinstance(raw, (list, dict)) or ADDRESS.match(str(raw))):
         # A map gives words: never an address an entity reports, nor a list that may hold one (HA-82).
         return b.default
+    if b.mapping is not None and _names_icons(b.mapping) and not ICON.fullmatch(str(raw)):
+        return b.default  # a picture reads it: it gets an icon's name and nothing else an entity reports
     if raw is None or (raw in (STATE_UNAVAILABLE, STATE_UNKNOWN) and b.as_type != "state"):
         return b.default
     if b.as_type == "bool":

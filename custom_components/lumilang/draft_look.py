@@ -387,7 +387,7 @@ async def async_look(
                     break
                 try:
                     patched = apply_patch(shown, reply["patch"])
-                    await d._async_symbols(hass, patched)
+                    await d._async_symbols(hass, patched, allowed)
                     spec = d.build(hass, patched, allowed, held, glass=glass)
                     if d._entities(patched) - known or d._held(patched) - first:
                         raise ValueError("it adds a device or a control the first drawing did not have")

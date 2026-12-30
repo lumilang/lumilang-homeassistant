@@ -1,6 +1,7 @@
 """An icon named by a value, as an AI writes it: what the entity can show is drawn, and no answer fails for an icon.
 @req HA-270"""
 
+import contextlib
 import json
 
 import pytest
@@ -26,8 +27,8 @@ def drawn(home, shipped):  # noqa: F811
             inputs={**answer()["inputs"], **(inputs or {})},
             state=state,
         )
-        await draft._async_symbols(home, given)
         ids = {*allowed(home), *(i["entity"] for i in (inputs or {}).values())}
+        await draft._async_symbols(home, given, ids)
         tile = tile_of(draft.build(home, given, ids, glass=TAB))
         found = [n["src"] for n, _ in draft_read._dicts(tile["node"]) if n.get("type") == "image"]
         return found, tile["bindings"]
@@ -81,6 +82,12 @@ async def test_a_name_the_screen_itself_remembers_is_drawn_with_each_it_can_be_s
         assert "'mdi:home'" in found and ("'mdi:cactus'" in found) and found.startswith("{ic")
 
 
+async def test_a_name_that_exists_is_found_behind_many_that_do_not(home, drawn):  # noqa: F811
+    keys = [{**KEY, "id": f"k{i}", "on": {"tap": {"set": {"ic": n}}}} for i, n in enumerate([*"abcdef", "cactus"])]
+    (found,), _ = await drawn("mdi:{ic}", state={"ic": "none-such"}, beside=keys)
+    assert "'mdi:cactus'" in found
+
+
 async def test_a_name_from_a_value_as_one_choice_of_several_is_drawn(home, drawn):  # noqa: F811
     home.states.async_set("sensor.plant", "41", {"icon": "mdi:cactus"})
     (found,), _ = await drawn("{level>0?ic:'mdi:home'}", {"ic": {"entity": "sensor.plant", "attribute": "icon"}})
@@ -113,3 +120,89 @@ async def test_a_picture_that_could_be_a_link_is_refused_as_before(home, drawn):
             continue
         assert "example.com" not in json.dumps([found, bindings])
         assert not found or "http" not in str(shown(home, bindings, found[0], "http://example.com/c.png"))
+
+
+def picture(src):
+    return {"type": "image", "src": src, "alt": "x", "width": 24, "height": 24}
+
+
+async def test_a_hidden_entity_is_told_apart_from_a_missing_one_by_nothing(home, asking, shipped):  # noqa: F811
+    from .test_draft import Ai
+
+    told = []
+    for mode in ("home", "away for a week", None):
+        for spec in ({"attribute": "mode"}, {"attribute": "icon"}, {}):
+            home.states.async_remove("sensor.secret")
+            if mode:
+                home.states.async_set("sensor.secret", mode, {"mode": mode, "icon": f"mdi:{mode}"})
+            await home.async_block_till_done()
+            given = answer(
+                children=[LABEL, picture("mdi:{x}"), picture("{x}"), picture("mdi:{level>0?x:'home'}"), KEY],
+                inputs={**answer()["inputs"], "x": {"entity": "sensor.secret", **spec}},
+            )
+            ai = Ai(json.dumps(given), json.dumps(answer()))
+            await asking(ai)
+            told.append((json.dumps(spec), ai.asked[1][ai.asked[1].index("<faults>") :]))
+    assert len(set(told)) == 3  # one for each way it was asked for, whatever the entity is
+
+
+ODD = [
+    "mdi:{level>50?sky:level>20?bot:'home'}",
+    "{level>50?sky:level>20?sky:'mdi:home'}",
+    "{level>50?sign:level>20?sign:'mdi:home'}",
+    "MDI:{sky}",
+    "{(sky)}",
+    "{level>0?sky:sky}",
+    "{lamp=='it\\'s'?'mdi:home':'mdi:fan'}",
+    "mdi:{level>0?sky:'no such'}",
+    "{" + "".join(f"lamp=='{i}'?'mdi:home':" for i in range(12)) + "'mdi:fan'}",
+    "mdi:{a.b}",
+    "mdi:{sky",
+    json.loads('{"$": "sky", "map": {"sunny": "mdi:home"}}'),  # forms a drawing no longer has
+    json.loads('{"expr": "sky"}'),
+    json.loads("""{"expr": "level>0?'mdi:home':'mdi:fan'"}"""),
+]
+
+
+@pytest.mark.parametrize("src", ODD, ids=range(len(ODD)))
+async def test_no_way_to_write_an_icon_fails_an_answer(home, drawn, src):  # noqa: F811
+    home.states.async_set("weather.home", "sunny", {})
+    home.states.async_set("vacuum.bot", "docked", {})
+    names = [f"weather-{n}" for n in ("sunny", "rainy", "cloudy", "fog", "hail", "windy")]
+    home.states.async_set("select.sign", names[0], {"options": names})
+    inputs = {"sky": "weather.home", "bot": "vacuum.bot", "sign": "select.sign", "lamp": "light.sofa"}
+    await drawn(src, {k: {"entity": e} for k, e in inputs.items()})
+
+
+async def test_two_values_and_no_written_name_are_a_choice_too(home, drawn):  # noqa: F811
+    home.states.async_set("sensor.a", "1", {"icon": "mdi:cactus"})
+    home.states.async_set("sensor.b", "1", {"icon": "mdi:fan"})
+    inputs = {n: {"entity": f"sensor.{n}", "attribute": "icon"} for n in "ab"}
+    (found,), _ = await drawn("mdi:{level>50?a:b}", inputs)
+    assert "'mdi:cactus'" in found and "'mdi:fan'" in found
+
+
+async def test_an_attribute_that_is_no_name_is_a_fault_and_no_crash(home, shipped):  # noqa: F811
+    for odd in (["mode"], {"a": 1}, 4):
+        given = answer(
+            children=[LABEL, picture("mdi:{x}"), KEY],
+            inputs={**answer()["inputs"], "x": {"entity": "light.sofa", "attribute": odd}},
+        )
+        await draft._async_symbols(home, given)
+        with pytest.raises(draft.Faults, match="`attribute` is one name"):
+            draft.build(home, given, allowed(home), glass=TAB)
+    row = {"type": "repeat", "count": 2, "binding": json.loads('{"r": {"$": ["a"]}}'), "children": [picture("mdi:{r}")]}
+    with contextlib.suppress(draft.Faults):
+        draft.build(home, answer(children=[row, KEY]), allowed(home), glass=TAB)
+
+
+async def test_a_picture_is_sent_an_icons_name_and_nothing_else(home, drawn):  # noqa: F811
+    home.states.async_set("sensor.plant", "41", {"icon": "mdi:cactus"})
+    (found,), bindings = await drawn("mdi:{ic}", {"ic": {"entity": "sensor.plant", "attribute": "icon"}})
+    assert shown(home, bindings, found, "mdi:fan") == "mdi:fan"  # one it changes to
+    for raw in (
+        "http://a/x.png", "//a/x.png", "/api/camera_proxy/camera.x?token=1", "/local/x.png", "ftp://a", "mdi:a/../b",
+        "data:image/png;base64,AA", "\ufeffhttps://a", "\u200bhttps://a", "\0https://a", "mdi:fan\n", "unknown",
+        ["mdi:a"],
+    ):  # fmt: skip
+        assert shown(home, bindings, found, raw) == "", raw
