@@ -17,8 +17,8 @@ you run an MQTT server of your own, you can connect a panel to that one by hand 
 | Everything after that: screens, taps, updates of what the panel shows | only your home network |
 
 This path was tested with a real Home Assistant and no internet, with the panel's own firmware running
-in an **emulator** (QEMU, an ESP32-C3 with a 320x240 screen), over the WebSocket on Home Assistant's own port, with the panel's code built for Linux as the phone app runs it, and with a simulated panel;
-not yet on a real board. The listener on a port of its own is gone: everything runs over the WebSocket.
+in an **emulator** (QEMU, an ESP32-C3 with a 320x240 screen), over the WebSocket on Home Assistant's own port, with the panel's code built for Linux as the phone app runs it, and with a simulated panel.
+Without the internet it has not been tried on a real board yet. The listener on a port of its own is gone: everything runs over the WebSocket.
 
 ## Before you start
 

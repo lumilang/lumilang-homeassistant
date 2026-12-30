@@ -2,40 +2,86 @@
   <a href="https://lumilang.ai">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lumilang/.github/main/profile/images/logo-dark.svg">
-      <img src="https://raw.githubusercontent.com/lumilang/.github/main/profile/images/logo-light.svg" width="320" alt="LumiLang">
+      <img src="https://raw.githubusercontent.com/lumilang/.github/main/profile/images/logo-light.svg" width="220" alt="LumiLang">
     </picture>
   </a>
 </p>
 
 <h1 align="center">LumiLang for Home Assistant</h1>
 
-<p align="center">Put your Home Assistant devices on small touch screens.</p>
-
-<p align="center"><a href="https://lumilang.ai">lumilang.ai</a> · <a href="https://lumilang.ai/docs/">Docs</a> · <a href="https://github.com/lumilang/lumilang-engine">Engine</a> · <a href="https://github.com/lumilang/lumilang-tools">Tools</a> · <a href="https://github.com/lumilang/lumilang-interfaces">Interfaces</a> · <a href="https://github.com/lumilang/lumilang-firmware">Firmware</a> · <strong>Home Assistant</strong></p>
+<p align="center"><strong>Design your touch panels by drag and drop, or let AI do it in seconds.</strong><br>
+Your Home Assistant devices on the wall. No format or language to learn, nothing to compile.</p>
 
 <p align="center">
-  <a href="https://lumilang.ai/home-assistant/"><img src="https://raw.githubusercontent.com/lumilang/.github/main/profile/images/home-assistant.png" width="480" alt="A panel made by the Home Assistant integration: the living room light at 60 %, the heating set to 21 degrees and a blind open at 70 %."></a>
+  <a href="https://lumilang.ai/home-assistant/">
+    <picture>
+      <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/panels-phone-night-1.webp">
+      <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/panels-phone-day-1.webp">
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/panels-night-1.webp">
+      <img src="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/panels-day-1.webp" width="838" alt="Four panels from one home. A wide one for the living room: heating set to 21.5 degrees, music, the ceiling light at 71 % and a blind open at 70 %. A bedside clock showing 07:42. A round panel with the reading lamp at 40 %. An e-paper panel with the weather: partly cloudy, 8 degrees.">
+    </picture>
+  </a>
 </p>
 
-<p align="center">Tap the picture to try the panel in your browser.</p>
+<p align="center"><sub>Screens of a made-up home, drawn by the engine that runs on a panel. The walls and frames are illustrations.</sub></p>
 
-LumiLang puts your Home Assistant devices on small touch screens: a panel on the wall, built on the ESP32 or another
-32-bit embedded processor, or a browser tab. **This is an early preview.** Installing it and adding a panel is tested on
-every change with a simulated panel, not yet with a real board. The store of ready-made screens is not open yet, and
-letting your own AI design screens needs settings this guide does not cover. If you want something finished, wait for a
-later release.
+<p align="center"><a href="#install">Install</a> · <a href="https://lumilang.ai/home-assistant/">Try a panel in your browser</a> · <a href="https://lumilang.ai/docs/">Docs</a> · <a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/local-setup.de.md">Deutsch</a></p>
 
-You pick which devices a screen shows; the panel draws them, follows their states as they change, and a tap on the panel
-switches the light, opens the blind or sets the thermostat in Home Assistant. Swipe for more pages.
+<p align="center">Tap the panel, and Home Assistant follows. Change something there, and the panel follows.<br>
+No LumiLang account, no cloud service, no MQTT broker. An AI, if you use one, runs at the provider you choose.</p>
 
-(Auf Deutsch: [docs/local-setup.de.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/local-setup.de.md).)
+<p align="center">
+  <a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/designs.md"><picture>
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/drag-still-night-1.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/drag-still-day-1.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/drag-night-1.webp">
+    <img src="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/drag-day-1.webp" width="412" alt="Drag your devices onto it. In the editor a blind is dragged from the list of devices onto a panel's screen and takes the free row."></picture></a>
+  <a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md"><picture>
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/say-still-night-1.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/say-still-day-1.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/say-night-1.webp">
+    <img src="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/say-day-1.webp" width="412" alt="Or say what you want. The sentence 'The bedroom lights, the blind and the heating' is typed into the editor, an AI adds four tiles as a draft, and Keep is pressed."></picture></a>
+</p>
+
+<p align="center"><sub>The AI's answer comes at its real speed. Only the typing is sped up.</sub></p>
+
+<p align="center">
+  <a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/automations.md"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/doorbell-night-1.webp">
+    <img src="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/doorbell-day-1.webp" width="412" alt="When the doorbell rings. Over its screen the panel shows the front door's camera picture, with a parcel on the mat, and an OK key."></picture></a>
+  <a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/screens/README.md#energy"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/energy-night-1.webp">
+    <img src="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/energy-day-1.webp" width="412" alt="Where your power goes. The sun gives 900 W and the grid 500 W; the home uses 1.4 kW, of which 760 W go to the heat pump and 480 W to the washer."></picture></a>
+  <a href="https://lumilang.ai/home-assistant/#ha-cards-title"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/dashboard-night-1.webp">
+    <img src="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/dashboard-day-1.webp" width="412" alt="On your dashboard too. A dashboard card in Home Assistant with the ceiling light at 71 % and the heating set to 21.5 degrees; beside it a round panel with the same light."></picture></a>
+  <a href="#add-a-panel"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/browser-night-1.webp">
+    <img src="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/browser-day-1.webp" width="412" alt="No board? Use a browser tab. A browser window works as a panel for the kitchen: the shopping list, today's appointments, the temperature of the last 24 hours, the coffee machine and the front door's lock."></picture></a>
+</p>
+
+<a href="https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/automations.md"><img align="right" src="https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/top/epaper-photo-1.webp" width="330" alt="A photo of an e-paper panel in a white stand on a wooden table, showing the weather: 8 degrees and cloudy, today and the next four days, and the temperature and rain of the next 24 hours."></a>
+
+A panel is a board with a screen and a microcontroller like the ESP32, usually with touch, or a browser tab. Some e-paper
+panels only show. Automations can change what a panel shows or bring the doorbell's camera to it. Dashboard cards need no
+panel.
+
+The AI is one you set up in Home Assistant, usually with your provider's key ([how](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md)).
+What it makes is a draft: you keep it or undo it. Only when you ask it, your sentence, the design's name, the panel's size and the devices
+you share with it, with their rooms and states, go to that provider. When you ask for a change, the design goes along.
+
+**This is an early preview.** Installing it and adding a panel is tested on every change with a simulated panel; it has
+hardly been tried on real boards yet. The photo shows one of them, a 7.5 inch e-paper panel with a weather screen. The
+store of ready-made designs is not open yet. If you want something finished, wait for a later release.
 
 ## What you need
 
 - Home Assistant 2026.2 or newer, on your home network. No MQTT broker and no add-on: LumiLang brings its own.
-- For a real panel: a supported touch board, a USB data cable, and a computer with Chrome or Edge.
+- For a real panel: a supported board, a USB data cable, and a computer with Chrome or Edge.
   [lumilang.ai/install](https://lumilang.ai/install/) lists the boards. To look around first, a browser tab can be the panel.
-- No LumiLang account and no cloud service: everything runs in your home.
+- Only for designing with AI: an AI set up in Home Assistant, usually with your provider's key. The provider charges for
+  its use. Everything else works without it.
+- No LumiLang account and no cloud service: the panels and Home Assistant work together in your home.
 
 ## Install
 
@@ -88,8 +134,6 @@ With a board:
 4. *Designs → Panels* shows it as **Online**, and it draws its first screen. Tap a tile: the device follows in Home
    Assistant, and a change in Home Assistant shows on the panel within a second or two.
 
-![Designs → Panels with a panel online](https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/panels-online.png)
-
 A separate broker for the panels: *Add integration → LumiLang → A panel on a LumiLang broker*,
 with an account that reads `disp/+/up/#` and `disp/+/dn/#` and writes `disp/+/dn/#`. More on brokers,
 ports and what can go wrong: [docs/local-setup.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/local-setup.md).
@@ -99,8 +143,6 @@ ports and what can go wrong: [docs/local-setup.md](https://github.com/lumilang/l
 A new panel shows its room's devices, a page per room, as tiles: lights and switches toggle with a tap, a thermostat
 or a blind opens a sheet with its controls. To make your own: *Designs → Add a design*, drag devices onto the panel,
 save, then *Change design* on the panel.
-
-[![A panel showing its first screen](https://raw.githubusercontent.com/lumilang/lumilang-homeassistant/main/docs/images/first-screen.png)](https://lumilang.ai/home-assistant/)
 
 What each kind of device can do on a tile: [docs/tiles.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/tiles.md). Five screens to start from, for the
 living room, the front door, the morning, energy and the climate: [docs/screens](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/screens/README.md).
@@ -123,37 +165,25 @@ panels talk to Home Assistant, or to the broker you picked, on your home network
 - A store address, an assistant-link address, an AI-connection address (MCP) or an Identify address (YAML) that you type is dialled; left empty, the integration keeps its built-in
   list of designs and makes no connection. The assistant link is described in [docs/ai.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md).
 - Your own AI agent, if you add one, is the Home Assistant conversation agent you already chose, with its own terms.
-- Installing a board uses the page [lumilang.ai/install](https://lumilang.ai/install/) in your browser; the panel's
-  software comes inside this integration's download.
+- Installing a board uses the page [lumilang.ai/install](https://lumilang.ai/install/) in your browser.
 
 ## Read more
 
-| To | Read |
-|---|---|
-| Fix a panel that is offline or shows old states, or remove the integration | [docs/troubleshooting.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/troubleshooting.md) |
-| Set up brokers, HTTPS and a home without internet | [docs/local-setup.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/local-setup.md) ([Deutsch](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/local-setup.de.md)) |
-| See what each kind of device does on a tile | [docs/tiles.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/tiles.md) |
-| Make your own screens and themes | [docs/designs.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/designs.md) |
-| Send screens and alerts from automations | [docs/automations.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/automations.md) |
-| Let your own AI design a screen, with Claude Sonnet or Opus, or your own plan | [docs/ai.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md) ([Deutsch](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.de.md)) |
-| Link a LumiLang account | [docs/account.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/account.md) |
-| Build a panel of your own: topics and virtual panels | [docs/protocol.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/protocol.md), [docs/api.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/api.md) |
-| Work on the integration and run its tests | [docs/development.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/development.md) |
-| See what changed in each version | [CHANGELOG.md](https://github.com/lumilang/lumilang-homeassistant/blob/main/CHANGELOG.md) |
+- [Fix a panel that is offline or shows old states, or remove the integration](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/troubleshooting.md)
+- [Set up brokers, HTTPS and a home without internet](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/local-setup.md) ([Deutsch](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/local-setup.de.md))
+- [See what each kind of device does on a tile](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/tiles.md)
+- [Make your own designs and themes](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/designs.md)
+- [Send screens and alerts from automations](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/automations.md)
+- [Let your own AI make a design](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.md) ([Deutsch](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/ai.de.md))
+- [Link a LumiLang account](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/account.md)
+- [Build a panel of your own](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/protocol.md): topics, and [virtual panels](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/api.md)
+- [Work on the integration and run its tests](https://github.com/lumilang/lumilang-homeassistant/blob/main/docs/development.md)
+- [See what changed in each version](https://github.com/lumilang/lumilang-homeassistant/blob/main/CHANGELOG.md)
 
 ## The LumiLang family
 
-**A document** says what a screen shows. The **tools** check it, the **engine** draws it, the **firmware** puts it on a
-board, and a server such as **Home Assistant** sends it there together with the values it shows.
-
-| Repository | Its part |
-|---|---|
-| [lumilang-engine](https://github.com/lumilang/lumilang-engine) | The LumiLang language, and the engine that draws it. |
-| [lumilang-tools](https://github.com/lumilang/lumilang-tools) | Checks and formats a document before a panel gets it. |
-| [lumilang-firmware](https://github.com/lumilang/lumilang-firmware) | Turns an ESP32 board with a screen into a panel. |
-| **lumilang-homeassistant** (you are here) | Puts your Home Assistant devices on panels. |
-| [lumilang-interfaces](https://github.com/lumilang/lumilang-interfaces) | What the repositories agree on: requirements, ids, test vectors. |
-| [.github](https://github.com/lumilang/.github) | Shared workflows, the contributor agreement, the organisation page. |
+A design says what a screen shows. The [tools](https://github.com/lumilang/lumilang-tools) check it, the [engine](https://github.com/lumilang/lumilang-engine) draws it, the [firmware](https://github.com/lumilang/lumilang-firmware) turns a board into a panel, and **this
+integration** sends the design and your devices' values to it. The [interfaces](https://github.com/lumilang/lumilang-interfaces) hold what they agree on.
 
 ## Contributing and licence
 

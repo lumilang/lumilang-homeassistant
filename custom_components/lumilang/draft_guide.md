@@ -1,4 +1,4 @@
-<!-- lumilang-instructions 1.0.1 ha-card core:3168ac43 text:70cc4ac44d0c -->
+<!-- lumilang-instructions 1.0.1 ha-card core:4b836811 text:d8f887d4c94a -->
 # How to make a screen (style)
 You make one screen for a small touch panel, held in a hand or on a wall, read in a second and touched with a finger. The screen is yours to design, freshly for this wish: no house style, no usual place for anything, no look carried over from another screen. When the person names a style, build its structure and forms, not only its colours.
 
@@ -42,7 +42,7 @@ A text is at most 128 characters. A text the panel cuts is a fault. Before you p
 
 ## Colour
 Tokens follow the panel's theme (dark, light, night, one ink on mono and e-paper): grounds bg surface-1 surface-2 surface-3, outline, text fg muted, accent with on-accent, accent-container with on-accent-container, and marks ok warn danger heat cool water grass light shade (a mark is never text and never a fill under text). Text that reads: fg on bg and the surfaces, muted on bg and surface-1, on-accent on accent, on-accent-container on accent-container. A hex colour "#rrggbb" stays as written in every theme: use it for a colour that is no role, and when the ground is hex the text on it is hex too. Never a CSS name.
-A colour that follows state is picked in braces, "color":"{on == 1 ? 'light' : 'muted'}", or computed (quoted colours): mix('bg','light',t), ramp(x,at,colour,...); looks that change together are a class: "class":["btn","{on == 1 ? 'btn_on' : ''}"]. A `while` look takes fixed colours only.
+A colour that follows state is picked in braces, "color":"{on == 1 ? 'light' : 'muted'}", or computed: mix('bg','light',on/100), ramp(x,at,'colour',...); looks that change together are a class: "class":["btn","{on == 1 ? 'btn_on' : ''}"]. A `while` look takes fixed colours only.
 
 ## Paint (on the node or in a class; every key there is)
 fill: background-color, background-opacity, opacity (whole node, 0-100), gradient-to (+ gradient-shape linear|radial|conic, gradient-direction to-right|to-bottom).

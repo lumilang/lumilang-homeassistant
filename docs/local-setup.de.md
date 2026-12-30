@@ -18,8 +18,8 @@ Panels. Betreibst du einen eigenen MQTT-Server, kannst du ein Panel stattdessen 
 
 Dieser Weg wurde mit einem echten Home Assistant ohne Internet getestet, mit der Firmware des Panels
 in einem **Emulator** (QEMU, ein ESP32-C3 mit 320x240-Bildschirm), über den WebSocket am Port von Home Assistant, mit
-dem Code des Panels für Linux gebaut, wie ihn die Handy-App ausführt, und mit einem simulierten Panel; noch nicht auf
-einem echten Gerät. Der eigene Port ist entfallen: Alles läuft über den WebSocket.
+dem Code des Panels für Linux gebaut, wie ihn die Handy-App ausführt, und mit einem simulierten Panel. Ohne
+Internet wurde er noch nicht auf einem echten Board ausprobiert. Der eigene Port ist entfallen: Alles läuft über den WebSocket.
 
 ## Bevor du anfängst
 
@@ -29,9 +29,9 @@ einem echten Gerät. Der eigene Port ist entfallen: Alles läuft über den WebSo
 
 ## 1. Die Integration installieren
 
-Dies ist eine frühe Vorschau. Installieren und Hinzufügen eines Panels sind mit einem simulierten Panel getestet, noch
-nicht mit einem echten Board. Der Store mit fertigen Bildschirmen ist noch nicht offen, und für Bildschirme von deiner
-eigenen KI sind Einstellungen nötig, die diese Anleitung nicht beschreibt.
+Dies ist eine frühe Vorschau. Das Installieren und Hinzufügen eines Panels wird bei jeder Änderung mit einem simulierten
+Panel getestet; auf echten Boards wurde es bisher kaum ausprobiert. Der Store mit fertigen Designs ist noch nicht offen.
+Wie deine eigene KI Designs macht, steht in [ai.de.md](ai.de.md).
 
 - Home Assistant 2026.11 oder neuer: Einstellungen → *Marketplace* → Repository per Link hinzufügen, mit
   `https://github.com/lumilang/lumilang-homeassistant`. Dafür brauchst du einmal ein kostenloses GitHub-Konto.
