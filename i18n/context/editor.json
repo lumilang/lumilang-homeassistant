@@ -61,6 +61,7 @@
     "change.": "Changing a drawing an AI drew with a sentence to the person's own assistant: the sheet, its steps, its failures, and the draft that is kept or undone."
   },
   "keys": {
+    "editor.try.skipped": "Follows Try it's note in the strip under the glass, on two lines together: how many pages with nothing on them are left out ({n}).",
     "adopt.port.no_room": "Group heading in a device list for devices that are in no room.",
     "connect.unlinked": "In the Connect a screen dialog: the values that no device fills yet; {what} is their names, comma separated.",
     "connect.use_suggested": "Button that connects every open value to the device suggested first; {n} is how many.",
@@ -101,7 +102,6 @@
     "layout.focus_kept": "In the layout select only for a display that chose this layout before it was withdrawn; it keeps working.",
     "setup.step.devices": "The setup step where the person adds devices and widgets (clock, energy flow) to the display.",
     "editor.screen_of": "Under the display in the editor: which screen of the display is shown. Pages are turned by dragging the display itself.",
-    "editor.empty_gone": "A toast when the person starts Try it: pages with nothing on them disappear, as on the panel; it has an Undo button.",
     "ai.add_provider": "A link in the Create it with AI sheet, beside the sentence that says no AI is set up; it opens Home Assistant's page to add the Anthropic integration in a new tab. Anthropic is a provider's name: keep it.",
     "ai.connect": "The primary button in the Create it with AI sheet when Home Assistant has no conversation agent; it opens the Connect an assistant dialog.",
     "ai.external": "A line above the button that opens the Connect an assistant dialog.",
@@ -199,7 +199,7 @@
     "ai.decline": "Part of the request sent to the assistant, not shown: lets it answer in one plain sentence instead of JSON when the wish is no screen or names a device that is not listed.",
     "ai.nothing_drawn": "Shown in the Ask AI sheet and the AI line when the assistant's answer is a design with no tile at all; nothing is offered.",
     "change.failed.ai_cut_off": "Change with AI: the assistant's answer hit its token limit. Keep Maximum tokens to return in response / Maximalzahl Token in der Antwort as Home Assistant labels it, and 30,000.",
-    "ai.waiting_line": "The line under the design while the assistant is asked, in the room of the line about one's own AI; {s} is the seconds so far. Short: it never makes the line taller."
+    "ai.waiting_line": "The line under the design while the assistant is asked, in the strip of the add keys, beside Cancel; {s} is the seconds so far. Short: it never makes the strip taller."
   },
   "placeholders": {
     "address": "the MCP server address, a web address (untranslated)",

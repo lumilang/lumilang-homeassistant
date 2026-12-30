@@ -2884,6 +2884,12 @@
     "by": "claude-sonnet-5-5",
     "date": "2026-12-29"
   },
+  "exceptions.timers_overlap.message": {
+    "sha": "46062fa3ea30",
+    "review": "machine",
+    "by": "claude-sonnet-5-5",
+    "date": "2026-12-29"
+  },
   "config.create_entry.virtual_no_page": {
     "sha": "9ef8c3a03bb5",
     "review": "machine",

@@ -131,6 +131,8 @@
     "limit": "a number of kilobytes",
     "line": "a line number",
     "col": "a column number",
-    "size": "a number of kilobytes"
+    "size": "a number of kilobytes",
+    "dim": "Dim after, in minutes",
+    "off": "Off after, in minutes"
   }
 }

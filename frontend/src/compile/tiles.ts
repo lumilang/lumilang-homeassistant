@@ -21,6 +21,8 @@ export const ROUNDS: Obj = T.ROUNDS;
 export const TEXTS: Record<string, string> = T.TEXTS;
 export const NAME_TWO_LINES_PX: number = T.NAME_TWO_LINES_PX;
 export const LABEL_PX: number = T.LABEL_PX;
+/** tiles.py `_big_fits`: two rows high, or one row on a glass of dots enough for a name over a big value (HA-240). */
+const bigFits = (b: Build): boolean => parseInt(b.size.slice(-1), 10) > 1 || ((T.ROW_INNER_MM as number) * (b.dpi ?? 160)) / 25.4 >= (T.READING_PX as number);
 export const GLYPH_EM: number = T.GLYPH_EM;
 export const NAME_EM: number = T.NAME_EM;
 export const CHIP_MM: number = T.CHIP_MM;
@@ -620,7 +622,7 @@ function sensor(b: Build, span: number): Tile {
   }
   if (numeric(e)) {
     if (has(TONE, domainOf(e))) return add(withReading(tile(instance(b, "reading_toned")), b), toneOf(b));
-    return withReading(tile(instance(b, "reading")), b);
+    return withReading(tile(instance(b, bigFits(b) ? "reading" : "readout")), b);
   }
   if (has(TONE, domainOf(e))) return add(withReading(tile(instance(b, "info")), b), toneOf(b));
   return withReading(tile(instance(b, "readout")), b);
@@ -931,6 +933,7 @@ function strftime(fmt: string, d: Date): string {
 
 /** tiles.py `clock`: the time is the panel's own (g.time), the date a template. */
 function clock(b: Build): Tile {
+  if (!bigFits(b)) return tile(instance(b, "clock_time"));
   const date = b.texts.date_format, days = (b.texts.weekdays ?? "").split(/\s+/).filter(Boolean), months = (b.texts.months ?? "").split(/\s+/).filter(Boolean);
   const t = tile(instance(b, "clock"), { [key(b, "txt")]: { template: dateTemplate(date, days, months) } });
   // As HA renders it: the names from the texts (Monday first, as Python's weekday()), the numbers strftime's.

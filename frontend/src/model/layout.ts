@@ -330,7 +330,8 @@ export function localCompile(design: Design, board: Board, hass?: Hass): Compile
       if (Object.keys(sizes).length) tall[String(index)] = sizes;
       if (t.entity && hass && !hass.states[t.entity]) {
         findings.push({ severity: "warning", code: "missing_entity", index, page: pi, message: t.entity });
-      } else if (lone(design.pages) ? sizeSpan(size)[0] > g.columns : shown !== size) {
+      } else if ((page.layout ?? design.layout) !== "focus" && (lone(design.pages) ? sizeSpan(size)[0] > g.columns : shown !== size)) {
+        // A page the design itself gives one tile at a time (a start design's) narrows nothing: the tile fills the glass.
         findings.push({ severity: "warning", code: "narrowed", index, page: pi, message: shown });
       }
       if (s.short) findings.push({ severity: "warning", code: "shortened", index, page: pi, message: s.fitted, size, fitted: s.fitted });

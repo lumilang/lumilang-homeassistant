@@ -285,7 +285,7 @@ class Screen extends HTMLElement {
             .drawmode button.on { border-color: var(--primary-color, #03a9f4); color: var(--primary-color, #03a9f4); }
             .drawmode-note { font-style: normal; color: var(--warning-color, #ffa600); }
             .drawmode-note:empty { display: none; }
-            .note { position: absolute; left: 0; right: 0; top: 0; padding: 6px 12px; background: rgba(0, 0, 0, .75); white-space: pre-line; font-size: 13px; }
+            .note { padding: 6px 12px; background: rgba(0, 0, 0, .75); white-space: pre-line; font-size: 13px; }
             :host([view]) .note { display: none; }
             .intro { width: 100%; max-width: 560px; margin: 0 auto; padding: 24px; border-radius: var(--ha-card-border-radius, 12px);
                 background: var(--card-background-color, #fff); border: 1px solid var(--divider-color, rgba(0,0,0,.12)); }
@@ -758,6 +758,7 @@ class Screen extends HTMLElement {
             this._session = session;
             this._panel = panel;
             this._shown = display;
+            this._remember?.(id);
             if (this.view !== "live") this._canvas.style.imageRendering = Number.isInteger(devicePixelRatio) ? "pixelated" : "auto";   // even pixels
             if (this.mirrorOf) {
                 this._showStatus(gen);
@@ -869,9 +870,12 @@ class Screen extends HTMLElement {
 /* The sidebar page: the panel `?panel=` names, remembered by this browser. */
 class LumiLangPanel extends Screen {
     get panelId() {
-        const asked = new URLSearchParams(location.search).get("panel");
-        if (asked) localStorage.setItem(KEY, asked);
-        return asked || localStorage.getItem(KEY);
+        return new URLSearchParams(location.search).get("panel") || localStorage.getItem(KEY);
+    }
+
+    /* The browser keeps the panel an address names once Home Assistant has taken it, not before: a real panel's id is refused. */
+    _remember(id) {
+        try { localStorage.setItem(KEY, id); } catch { /* private mode */ }
     }
 
     get view() { return this.panelId ? "panel" : "intro"; }

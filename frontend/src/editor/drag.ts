@@ -19,6 +19,10 @@ export function consumeClickSuppression(): boolean {
 // A click that follows a drag comes in the same task, if at all; one that doesn't come must not eat the next.
 const release = () => setTimeout(() => (suppress = false), 0);
 
+/** How far a finger may drift before the long press is a scroll, in CSS px: Android's own touch slop is 8 dp (AOSP
+ * ViewConfiguration), and a press held for 0.4 s drifts about that far, so a tile was often not picked up (HA-240). */
+const TOUCH_SLOP = 10;
+
 export function beginDrag(e: PointerEvent, opts: DragOpts): void {
   if (e.button !== 0) return;
   const touch = e.pointerType === "touch";
@@ -43,7 +47,7 @@ export function beginDrag(e: PointerEvent, opts: DragOpts): void {
   const move = (ev: PointerEvent) => {
     if (ev.pointerId !== id) return;
     if (!started) {
-      const far = Math.hypot(ev.clientX - x0, ev.clientY - y0) > 6;
+      const far = Math.hypot(ev.clientX - x0, ev.clientY - y0) > (touch ? TOUCH_SLOP : 6);
       if (touch && far) return stop();   // a scroll, not a drag
       if (!touch && far) start(ev.clientX, ev.clientY);
       if (!started) return;

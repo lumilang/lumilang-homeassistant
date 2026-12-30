@@ -53,6 +53,7 @@ describe("the AI line", () => {
     // Hidden, not gone: the glass must not move when Try it starts, or a tap lands beside the tile.
     await waitFor(() => expect(screen.queryByRole("search", { name: "Ask the AI" })).toBeNull());
     expect(document.querySelector(".ailine.unseen")).toBeTruthy();
+    expect(document.querySelector(".ailine.unseen")!.hasAttribute("inert")).toBe(true); // not reachable by keyboard, pointer or screen reader
     expect(document.querySelector(".pg-nav.unseen")).toBeTruthy();
   });
 
@@ -105,7 +106,7 @@ describe("the AI line", () => {
     expect(replacing).toContain("light.kitchen_ceiling");
   });
 
-  it("shows the waiting words and Cancel in the room of the line about one's own AI, and Cancel stops the wait", async () => {
+  it("shows the waiting words and Cancel in the strip of the add keys, the line itself unchanged, and Cancel stops the wait", async () => {
     let release: () => void = () => {};
     const slow = new Promise<void>((r) => { release = r; });
     const h = home(claude, () => '{"tiles": ["switch.coffee"]}');
@@ -114,15 +115,18 @@ describe("the AI line", () => {
     const api = { ...nativeApi({ designs: [kitchen] }), linkStatus: async () => ({}) } as unknown as Api;
     render(<Harness api={api} hass={h} start="/design/k1" />);
     await screen.findByRole("search", { name: "Ask the AI" });
-    expect(screen.getByRole("button", { name: "Connect it (MCP)" })).toBeTruthy();   // idle: the line about one's own AI
+    const own = screen.getAllByRole("button", { name: "Connect it (MCP)" }).length;   // the line about one's own AI, and its key on a low window
+    expect(own).toBeGreaterThan(0);
+    const add = await screen.findByTitle("Add a device to this page");
     fireEvent.input(line(), { target: { value: "the coffee machine" } });
     await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByText(/Asking the assistant… \d+ s/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Connect it (MCP)" })).toBeNull();   // its room is the waiting words'
+    expect(add.parentElement!.getAttribute("aria-hidden")).toBe("true");   // the waiting words stand in the add keys' place
+    expect(screen.getAllByRole("button", { name: "Connect it (MCP)" }).length).toBe(own);   // the line keeps its height
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByText(/Asking the assistant/)).toBeNull());
-    expect(screen.getByRole("button", { name: "Connect it (MCP)" })).toBeTruthy();
+    expect(add.parentElement!.getAttribute("aria-hidden")).toBeNull();
     release();
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByText(/The AI's draft, not saved yet/)).toBeNull();   // the late answer was thrown away
@@ -209,6 +213,7 @@ describe("the editor's other lines in the same picture", () => {
     const group = await screen.findByText("Cameras");
     expect(group).toBeTruthy();
     expect(within(group.closest("div,section,details") as HTMLElement).queryByText("Loose")).toBeNull();
+    expect(screen.getAllByText("Cameras")).toHaveLength(1); // one group, with the camera under it
   });
 });
 
@@ -230,7 +235,11 @@ describe("your own assistant stays on offer (MCP)", () => {
   it("is the line's own offer too, going to the page of the person's own AI", async () => {
     render(<Harness api={link(nativeApi({ designs: [kitchen] }))} hass={home(claude, () => "")} start="/design/k1" />);
     const form = await screen.findByRole("search", { name: "Ask the AI" });
-    fireEvent.click(within(form).getByRole("button", { name: "Connect it (MCP)" }));
+    // Two keys to the same place, one shown at a time by the window's height: the line below, and one by the star where it is low.
+    const keys = within(form).getAllByRole("button", { name: "Connect it (MCP)" });
+    expect(keys).toHaveLength(2);
+    expect(keys.some((k) => k.classList.contains("own-mini"))).toBe(true);
+    fireEvent.click(keys[1]);
     await waitFor(() => expect(screen.getByTestId("path").textContent).toBe("/ai"));
   });
 
