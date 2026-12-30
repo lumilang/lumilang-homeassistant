@@ -7,7 +7,8 @@ none of this.
 
 Presence: while any chosen sensor is `on`, the screen is held lit for HOLD seconds, renewed every RENEW seconds. When
 the last one stops (turns off, becomes unavailable or unknown, or is removed) the screen is held for the off delay
-once more, then the panel's own timers dim it and turn it off. An unavailable sensor is never taken for presence: a
+once more, then the panel's own timers dim it and turn it off; no `ON` sent meanwhile holds it for less than
+the rest of that delay. An unavailable sensor is never taken for presence: a
 dead sensor must not keep a screen lit, and if Home Assistant itself goes away the last hold ends by itself.
 """
 
@@ -16,6 +17,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import timedelta
 import logging
+import math
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.const import STATE_ON
@@ -64,33 +66,48 @@ def present(panel: DisplayPanel) -> str | None:
 
 async def async_display(panel: DisplayPanel, args: str) -> str:
     """One DISPLAY line; the panel's `@@DISPLAY {...}` answer. Raises as control.async_command does."""
+    if args == "OFF" and panel.presence:  # dark ends the off delay: a later ON owes it nothing
+        panel.presence.off_until = None
     return await control.async_command(panel, VERB, args)
 
 
 @callback
-def async_light(hass: HomeAssistant, panel: DisplayPanel, seconds: int) -> None:
+def async_light(hass: HomeAssistant, panel: DisplayPanel, seconds: int) -> bool:
     """Light the screen and hold it lit `seconds` (0: no hold, the panel's own timers count from now). Nothing for a
-    panel that takes no DISPLAY or is offline; no answer is only logged."""
-    if supported(panel) and panel.data.online is not False:
-        hass.async_create_task(_async_light(panel, hold(panel, seconds)), eager_start=True)
+    panel that takes no DISPLAY or is offline (False then); no answer is only logged."""
+    return _async_send(hass, panel, f"ON {hold(panel, seconds)}")
+
+
+@callback
+def async_dark(hass: HomeAssistant, panel: DisplayPanel) -> None:
+    """Darken the screen; as `async_light`, for a panel that takes it."""
+    _async_send(hass, panel, "OFF")
+
+
+def _async_send(hass: HomeAssistant, panel: DisplayPanel, args: str) -> bool:
+    if not supported(panel) or panel.data.online is False:
+        return False
+    hass.async_create_task(_async_logged(panel, args), eager_start=True)
+    return True
 
 
 def hold(panel: DisplayPanel, seconds: int) -> int:
     """The seconds for an `ON` that wants `seconds`. Each ON replaces the panel's hold, so it is never shorter than
-    what an alert that is up has left, or a presence hold while someone is there. @req HA-283"""
+    what an alert that is up has left, a presence hold while someone is there, or the rest of its off delay.
+    @req HA-283"""
     if panel.overlay is not None and panel.overlay.up:
         seconds = max(seconds, panel.overlay.left())
     presence = panel.presence
-    if presence and presence.enabled and presence.someone:
-        seconds = max(seconds, HOLD)
+    if presence and presence.enabled:
+        seconds = max(seconds, HOLD if presence.someone else presence.off_left())
     return min(seconds, HOLD_MAX_S)
 
 
-async def _async_light(panel: DisplayPanel, seconds: int) -> None:
+async def _async_logged(panel: DisplayPanel, args: str) -> None:
     try:
-        await async_display(panel, f"ON {seconds}")
+        await async_display(panel, args)
     except HomeAssistantError as err:  # offline, refused, unanswered
-        _LOGGER.debug("%s: the screen was not lit: %s", panel.panel_id, err)
+        _LOGGER.debug("%s: DISPLAY %s failed: %s", panel.panel_id, args, err)
 
 
 @callback
@@ -108,6 +125,11 @@ class PresenceWake:
         self._unsubs: list[Callable[[], None]] = []
         self._renew: Callable[[], None] | None = None
         self.someone = False
+        self.off_until: float | None = None  # loop time the off delay ends, while it runs
+
+    def off_left(self) -> int:
+        """Seconds of the off delay still to run; 0 when none does."""
+        return 0 if self.off_until is None else max(0, math.ceil(self.off_until - self.hass.loop.time()))
 
     @property
     def sensors(self) -> list[str]:
@@ -125,6 +147,8 @@ class PresenceWake:
         if self.sensors:
             self._unsubs.append(async_track_state_change_event(self.hass, self.sensors, self._changed))
         self.someone = self._sensed()
+        if not self.sensors:
+            self.off_until = None
         if self.someone:
             self._begin()
 
@@ -140,6 +164,7 @@ class PresenceWake:
         """The switch: off stops the holds (the screen then follows its own timers); on looks at the sensors again."""
         self.enabled = enabled
         if not enabled:
+            self.off_until = None
             self._stop_renewing()
         elif self.someone:
             self._begin()
@@ -160,11 +185,15 @@ class PresenceWake:
             self._begin()
         elif self.enabled:
             self._stop_renewing()
+            self.off_until = self.hass.loop.time() + self.delay_s
             async_light(self.hass, self.panel, max(1, self.delay_s))  # the off delay from now, then the panel's timers
 
     def _begin(self) -> None:
         if not self.enabled:
             return
+        self.off_until = None
+        if self.panel.overlay is not None:  # someone came: an automation's earlier OFF no longer counts
+            self.panel.overlay.dark_after = False
         async_light(self.hass, self.panel, HOLD)
         if self._renew is None:
             self._renew = async_track_time_interval(self.hass, self._renewal, RENEW)

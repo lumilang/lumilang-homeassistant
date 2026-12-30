@@ -27,7 +27,7 @@ import voluptuous as vol
 from .assist_history import HISTORY
 from .bindings import SHORT, named_entity, numeric_keys
 from .const import DOMAIN
-from .lumilang import MOST_ENDS, ends_together, strip_notes
+from .lumilang import MOST_ENDS, PICTURE_AGE, ends_together, strip_notes
 from .store import StoreError
 from .store_client import StoreRefused, async_call, linked
 from .store_ports import KEY
@@ -321,7 +321,8 @@ def parametrize(
     keys = {p["from"]: p["key"] for p in ports}
     names = {p["key"] for p in ports}
     bad = [p for p in ports if not isinstance(p.get("key"), str) or not KEY.match(p["key"])]
-    doc = _rename(copy.deepcopy(document), keys)
+    ages = {old + PICTURE_AGE: new + PICTURE_AGE for old, new in keys.items()}  # a picture's age follows its key
+    doc = _rename(copy.deepcopy(document), keys | ages)
     sample = {keys.get(k, k): v for k, v in (state or {}).items()}
     if said:
         ids = _ids_said(doc, said)

@@ -33,11 +33,33 @@ blueprint:
           domain: lock
     camera:
       name: Camera picture
-      description: Leave empty for an alert without a picture. Small and round panels leave it out.
+      description: Leave empty for an alert without a picture. Round panels and panels with little height leave it out.
       default: ""
       selector:
         entity:
           domain: camera
+    camera_fit:
+      name: How the camera picture fits
+      description: A camera's shape often differs from the alert's frame, such as an upright doorbell camera. Anything but "Fill the frame" needs a LumiLang release newer than 0.4.8.
+      default: cover
+      selector:
+        select:
+          options:
+            - {value: cover, label: Fill the frame (cut the edges)}
+            - {value: contain, label: Show the whole picture}
+            - {value: fill, label: Stretch}
+    camera_position:
+      name: Part of the picture that stays visible
+      description: Used with "Fill the frame". Anything but "Middle" needs a LumiLang release newer than 0.4.8.
+      default: center
+      selector:
+        select:
+          options:
+            - {value: center, label: Middle}
+            - {value: top, label: Top}
+            - {value: bottom, label: Bottom}
+            - {value: left, label: Left}
+            - {value: right, label: Right}
     flash:
       name: Flash
       description: Ring the alert in the accent colour for its first seconds (not on e-paper).
@@ -66,6 +88,8 @@ variables:
   panels: !input panels
   lock: !input lock
   timeout: !input timeout
+  camera_fit: !input camera_fit
+  camera_position: !input camera_position
 actions:
   - action: lumilang.alert
     data:
@@ -77,6 +101,10 @@ actions:
       camera: !input camera
       flash: !input flash
       timeout: "{{ timeout }}"
+    # Merged into data. Release 0.4.8 refuses these keys, so a default is not sent.
+    data_template: >-
+      {{ dict([('camera_fit', camera_fit), ('camera_position', camera_position)]
+              | rejectattr('1', 'in', ['cover', 'center'])) }}
   - condition: template
     value_template: "{{ lock != '' }}"
   - wait_for_trigger:

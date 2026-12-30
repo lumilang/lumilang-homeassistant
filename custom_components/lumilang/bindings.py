@@ -10,7 +10,7 @@ A binding is one of
     {"entity_id": ..., "scale": [0, 255, 0, 100], "step": 1, "unit": "°F"}
                                           a number in the screen's unit (HA's converters), on its range (clamped),
                                           to its step (R77)
-    {"camera": "camera.door", "width": 240, "height": 135, "fit": "contain|cover", "pace": 15}
+    {"camera": "camera.door", "width": 240, "height": 135, "fit": "contain|cover|fill|none", "pace": 15}
                                           a link to the camera's frame, or a media player's artwork
                                           (camera_feed.py); the glass by default; `pace` (s) only slows it. A camera's
                                           key goes empty while there is no current picture, `<key>.since` saying why.
@@ -96,7 +96,7 @@ from . import (
     robot,
     todo,
 )
-from .camera_feed import FITS, async_bind
+from .camera_feed import FITS, async_bind, picture_styles
 from .sources import Source
 from .values import numeric_keys_in
 
@@ -582,7 +582,9 @@ class BindingSet:
         glass: tuple[int, int] = (0, 0),
         on_reason: Callable[[str, str | None], None]
         | None = None,  # why a camera's key has no picture (camera_feed.py)
+        document: dict[str, Any] | None = None,  # its image elements say how each camera's picture sits
     ) -> None:
+        self.pictures = picture_styles(document)
         self.hass = hass
         self.on_reason = on_reason
         self.glass = glass
@@ -651,17 +653,20 @@ class BindingSet:
             self.values.update(diff)
             self.on_change(diff)
 
+        # The element that draws it says how it sits; the binding's own `fit` is for one that says nothing.
+        fit, position = self.pictures.get(b.key, (None, None))
         faults = b.camera.startswith("camera.")  # a camera that sends nothing is told to its tile (HA-170)
         self.values[b.key], stop = async_bind(
             self.hass,
             b.key,
             b.camera,
             box,
-            b.fit,
+            fit if fit in FITS else b.fit,
             b.pace or 0.0,
             rotated,
             fault=faults,
             on_reason=self.on_reason if faults else None,
+            position=position,
         )
         self._unsubs.append(stop)
 

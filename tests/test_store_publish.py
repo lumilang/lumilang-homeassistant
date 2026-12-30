@@ -254,3 +254,13 @@ async def test_an_expressions_text_is_listed_and_the_listing_words_are_searched(
     assert said in [t["value"] for t in got["texts"]]
     for words in ({"summary": "from light.kitchen"}, {"tags": ["anna@example.org"]}, {"changelog": "http://nas"}):
         assert (await _publish(store_env, entry, **words))["error"]["code"] == "leak"
+
+
+async def test_a_pictures_age_follows_its_renamed_key(hass, store_env):
+    """@req HA-30: the panel's `<key>.secondsSinceUpdate` is renamed with `<key>`, or it would read nothing."""
+    age = "{sensor.anna_room_temp.secondsSinceUpdate > 30 ? 'Old: {sensor.anna_room_temp.secondsSinceUpdate} s' : ''}"
+    doc = {**DOC, "root": {**DOC["root"], "children": [*DOC["root"]["children"], {"type": "label", "text": age}]}}
+    entry = await _entry(hass, doc)
+    got = (await store_env.ws("assist/ports", entry_id=entry["id"]))["result"]
+    assert got["document"]["root"]["children"][-1]["text"] == age.replace("sensor.anna_room_temp", "temperature")
+    assert [p["key"] for p in got["bindings"]["ports"]] == ["temperature", "brightness"]

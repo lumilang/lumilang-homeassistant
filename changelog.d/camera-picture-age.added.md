@@ -1,1 +1,1 @@
-- A design can read how long ago a live camera picture last arrived (`<key>.secondsSinceUpdate`) and say that the camera stopped updating; the panel counts it (HA-170). The key saying since when there is no picture is now `<key>.since`.
+- A design can read how long ago a live camera picture last arrived (`<key>.secondsSinceUpdate`) and say that the camera stopped updating; the panel counts it (HA-170).

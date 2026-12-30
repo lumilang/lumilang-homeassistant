@@ -510,6 +510,43 @@ async def test_a_dropped_alert_lets_the_screen_go(hass, mqtt_mock, panel, monkey
     assert _display_lines(mqtt_mock) == ["DISPLAY ON 1800", "DISPLAY ON 0"]
 
 
+async def test_an_alert_raised_while_the_panel_is_away_lights_it_when_it_is_back(
+    hass, mqtt_mock, panel, monkeypatch
+):  # @req HA-283
+    monkeypatch.setattr(control, "ANSWER_WITHIN", 0.01)
+    monkeypatch.setattr(alerts, "_now", lambda: 1000.0)
+    await _takes_display(hass)
+    fire(hass, "up/status", "offline")
+    await hass.async_block_till_done()
+    await _alert(hass, panel, title="Door", timeout=60)
+    assert _display_lines(mqtt_mock) == []
+    fire(hass, "up/status", "online")
+    await hass.async_block_till_done()
+    assert _display_lines(mqtt_mock) == ["DISPLAY ON 60"]
+    fire(hass, "up/status", "online")  # it restarted: the hold is gone with it
+    await hass.async_block_till_done()
+    assert _display_lines(mqtt_mock) == ["DISPLAY ON 60", "DISPLAY ON 60"]
+
+
+async def test_an_alert_before_the_first_health_lights_on_it(hass, mqtt_mock, panel, monkeypatch):  # @req HA-283
+    monkeypatch.setattr(control, "ANSWER_WITHIN", 0.01)
+    await _alert(hass, panel, title="Door", timeout=0)
+    assert _display_lines(mqtt_mock) == []
+    await _takes_display(hass)
+    await _takes_display(hass)  # once
+    assert _display_lines(mqtt_mock) == ["DISPLAY ON 1800"]
+
+
+async def test_a_kept_alert_lights_the_screen_after_a_restart(hass, mqtt_mock, panel, panel_entry, monkeypatch):
+    monkeypatch.setattr(control, "ANSWER_WITHIN", 0.01)  # @req HA-283
+    await _alert(hass, panel, title="Door", timeout=0)
+    assert await hass.config_entries.async_reload(panel_entry.entry_id)
+    await hass.async_block_till_done()
+    mqtt_mock.async_publish.reset_mock()
+    await _takes_display(hass)
+    assert _display_lines(mqtt_mock) == ["DISPLAY ON 1800"]
+
+
 async def test_firmware_without_display_gets_the_alert_only(hass, mqtt_mock, panel):  # @req HA-131
     fire(hass, "up/health", {"version": "0.1.2", "present": "off"}, retain=True)
     await hass.async_block_till_done()
@@ -583,3 +620,32 @@ async def test_the_doorbell_blueprint_rings_on_a_ring_only(hass, mqtt_mock, enti
     hass.states.async_set(entity, dt_util.utcnow().isoformat() if after == "now" else after)
     await hass.async_block_till_done()
     assert len(calls) == rings
+
+
+@pytest.mark.parametrize(
+    ("chosen", "sent"),
+    [
+        ({}, {}),
+        ({"camera_fit": "cover", "camera_position": "center"}, {}),
+        ({"camera_fit": "contain"}, {"camera_fit": "contain"}),
+        ({"camera_position": "top"}, {"camera_position": "top"}),
+        ({"camera_fit": "fill", "camera_position": "left"}, {"camera_fit": "fill", "camera_position": "left"}),
+    ],
+)
+async def test_the_doorbell_blueprint_sends_a_picture_choice_only_off_its_default(hass, mqtt_mock, chosen, sent):
+    calls = async_mock_service(hass, DOMAIN, "alert")
+    hass.states.async_set("binary_sensor.front_door", "off")
+    path = BLUEPRINTS / "doorbell_alert.yaml"
+    blueprint = models.Blueprint(
+        load_yaml_dict(path), expected_domain="automation", path=str(path), schema=AUTOMATION_BLUEPRINT_SCHEMA
+    )
+    given = {"doorbell": "binary_sensor.front_door", "panels": ["abc"], **chosen}
+    config = models.BlueprintInputs(
+        blueprint, {"use_blueprint": {"path": path.name, "input": given}}
+    ).async_substitute()
+    assert await async_setup_component(hass, "automation", {"automation": {"alias": "bell", **config}})
+    await hass.async_block_till_done()
+    hass.states.async_set("binary_sensor.front_door", "on")
+    await hass.async_block_till_done()
+    assert len(calls) == 1
+    assert {k: v for k, v in calls[0].data.items() if k in ("camera_fit", "camera_position")} == sent
