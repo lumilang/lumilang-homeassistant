@@ -1,0 +1,1 @@
+- What the AI is told for a design now names computed colours (`mix` and `ramp`), so a colour can follow a value smoothly.
