@@ -10,7 +10,7 @@ import { useApp } from "../context";
 import { screenName } from "../home/PanelRow";
 import { formatTime } from "../hass";
 import { Claim } from "../editor/Claim";
-import { PublishSheet } from "../store/PublishSheet";
+import { ShareSheet } from "../store/ShareSheet";
 import { DocEditor } from "./DocEditor";
 import { countsText, Picture, TryNotes, useShowOnPanel, useTryNotes } from "../editor/AssistHistory";
 import { Glass } from "../editor/Glass";
@@ -269,7 +269,6 @@ export function ConnectAi() {
   // What is rare or final sits in the menu: the visible actions are the two a person comes for, so no row ends in one lone button.
   const more: MenuItem[] = [
     ...(api.assistSave && entry ? [{ label: t("cai.edit"), icon: "pencil", run: () => setEditing(entry.id) }] : []),
-    ...(api.storePublish && entry ? [{ label: t("cai.share"), icon: "upload", run: () => setSharing(entry.id) }] : []),
     ...(entry ? [{ label: t("assist.delete"), icon: "delete-outline", danger: true, run: () => void remove(entry) }] : []),
   ];
   return (
@@ -319,7 +318,7 @@ export function ConnectAi() {
                 {!follow && <button class="btn text" onClick={() => pick(entries[0].id)}><Icon name="arrow-up" />{t("cai.to_newest")}</button>}
                 {more.length > 0 && <Menu class="more" label={t("cai.more")} items={more} />}
               </div>
-              {(showable || api.claimReview) && (
+              {(showable || api.claimReview || api.sharePublish) && (
                 <div class="cai-acts">
                   {showable && (
                     <>
@@ -328,6 +327,7 @@ export function ConnectAi() {
                     </>
                   )}
                   {api.claimReview && <button class="btn" onClick={() => setKeeping(entry.id)}><Icon name="content-save-outline" />{t("assist.keep")}</button>}
+                  {api.sharePublish && <button class="btn out" onClick={() => setSharing(entry.id)}><Icon name="share-variant" />{t("sharing.share")}</button>}
                 </div>
               )}
               <div class={`cai-glass${entry.id === fresh ? " fresh" : ""}`} key={entry.id}>{glass({ entry: entry.id }, board)}</div>
@@ -379,7 +379,7 @@ export function ConnectAi() {
       </div>
       {keeping && <Claim source={{ entry_id: keeping }} onClose={() => setKeeping(null)} />}
       {editing && <DocEditor entryId={editing} onClose={() => setEditing(null)} onSaved={(id) => { setEditing(null); setSel(id); setFollow(false); toast(t("cai.edit.saved"), api.claimReview ? { label: t("assist.keep"), run: () => setKeeping(id) } : undefined); }} />}
-      {sharing && <PublishSheet entryId={sharing} board={boardOf(entries.find((e) => e.id === sharing) ?? null, boards, waitBoard)} onClose={() => setSharing(null)} />}
+      {sharing && <ShareSheet source={{ kind: "assist", id: sharing }} board={boardOf(entries.find((e) => e.id === sharing) ?? null, boards, waitBoard)} onClose={() => setSharing(null)} />}
     </div>
   );
 }

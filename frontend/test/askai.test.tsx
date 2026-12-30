@@ -333,8 +333,8 @@ describe("Ask AI with the recorded answer, in the app", () => {
   it("says the answer was cut off at the token limit, where to raise it, and asks once", async () => {
     const asked: string[] = [];
     const sheet = await open(refusing("Claude reached the output token limit before completing the response", asked));
-    const said = await within(sheet).findByText(/cut off at its token limit/);
-    expect(said.textContent).toContain("Maximum tokens to return in response");
+    const said = await within(sheet).findByText(/cut off at its output token limit/);
+    expect(within(sheet).getByRole("link", { name: "How to raise the limit" }).getAttribute("href")).toBe("https://lumilang.ai/home-assistant/ai/#token-limit");
     expect(said.textContent).toContain("30,000");
     expect(sheet.textContent).not.toContain("did not come back with a design");
     expect(asked).toHaveLength(1);

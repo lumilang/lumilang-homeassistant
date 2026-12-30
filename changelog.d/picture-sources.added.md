@@ -1,0 +1,1 @@
+- Choose which web addresses a design from the store, or one you paste or import, may use for its pictures.

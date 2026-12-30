@@ -37,8 +37,7 @@ export function PortRow({ port, value, onChange, isNew, title, children }: { por
   return (
     <div class="port-row" role="group" aria-labelledby={id} data-port={port.key}>
       <div class="row wrap">
-        <b id={id}>{title || port.name_hint || port.key}</b>
-        <code class="muted">{port.key}</code>
+        <b id={id}>{title || port.name_hint || port.key.replace(/_/g, " ")}</b>
         {!!(port.domain !== "*" || port.device_class || port.unit) && <span class="chip">{[port.domain !== "*" && port.domain, port.device_class, port.unit].filter(Boolean).join(" · ")}</span>}
         {port.required && <span class="chip warn">{t("adopt.port.required")}</span>}
         {isNew && <span class="chip info">{t("adopt.new_port")}</span>}

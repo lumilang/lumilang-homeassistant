@@ -583,7 +583,7 @@ describe("the setup's colours (S8-S9)", () => {
 describe("the cards from the person's store (HA-30)", () => {
   const entry = (n: number) => ({ id: `i${n}`, version: `v${n}`, title: `Design ${n}`, summary: `Line ${n}.`, boards: ["240x240"], tags: [], licensed: true });
   const DOC = { lumilang: 1, id: "d", root: { type: "label", id: "a", text: "x" } };
-  const withStore = (store: Api["store"]) => ({ ...nativeApi(), store, storeDocument: vi.fn(async () => DOC) }) as Api;
+  const withStore = (store: Api["store"]) => ({ ...nativeApi(), store, storeDocument: vi.fn(async () => ({ document: DOC })) }) as Api;
 
   it("shows no store section without an address", async () => {
     await toLook(withStore(async () => ({ state: "off", items: [] })));
@@ -649,12 +649,27 @@ describe("the cards from the person's store (HA-30)", () => {
       await waitFor(() => expect(install).toHaveBeenCalledWith(expect.objectContaining({ name: "mine" })));
     });
 
+    it.each([["Load pictures", true], ["Leave them out", false]])("asks about a design's web addresses: %s", async (key, yes) => {
+      const install = vi.fn(async (input: { pictures?: boolean }) => {
+        if (input.pictures === undefined) throw new ApiError("pictures", "http://192.168.1.20/a.jpg\nhttps://example.com/b.jpg");
+        return ok;
+      });
+      await toLook(withInstall(install));
+      await open();
+      fireEvent.click(screen.getByRole("button", { name: "Show" }));
+      expect(await screen.findByText("http://192.168.1.20/a.jpg")).toBeTruthy();
+      expect(screen.getByText("https://example.com/b.jpg")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: key }));
+      expect(await screen.findByText("Shown on Kitchen as design-0.lumi.json.")).toBeTruthy();
+      expect(install).toHaveBeenLastCalledWith(expect.objectContaining({ pictures: yes }));
+    });
+
     it("shows the reason an install was refused", async () => {
       const refuse = vi.fn(async () => { throw new ApiError("hash", "hash"); });
       await toLook(withInstall(refuse));
       await open();
       fireEvent.click(screen.getByRole("button", { name: "Show" }));
-      expect(await screen.findByText("Not installed: the store's bytes do not match their hash")).toBeTruthy();
+      expect(await screen.findByText("Not installed: what arrived is not what the store has")).toBeTruthy();
     });
 
     it("says a screen that was written but not shown, with why", async () => {

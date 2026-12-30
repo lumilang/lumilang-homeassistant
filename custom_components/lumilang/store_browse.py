@@ -16,11 +16,13 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 import voluptuous as vol
 
-from . import messages
+from . import messages, works_with
 from .ai import SETTINGS
 from .const import CONF_STORE, DEFAULT_CLOUD_URL, DOMAIN
 from .files import FILES, pinned
+from .lineage import SHARES, async_shares
 from .lumilang import panel_only_keys
+from .share_source import actions_of, async_opened, ports_of
 from .store import _UUID, SHARE_TOKEN, Fetched, Store, StoreError, _store, base_of
 from .store_client import async_call, linked
 from .store_ports import (
@@ -56,6 +58,8 @@ def _need(hass: HomeAssistant) -> Store:
 async def async_ports(store: Store, got: Fetched) -> tuple[list[dict[str, Any]], str, dict[str, Any]]:
     """A version's ports (its bindings file, else the state keys it reads), where they came from, its sample values."""
     sample = await store.async_state(got.state_sha, got.share) if got.state_sha else {}
+    if (design := await store.async_design(got)) is not None:  # a tile design: one entity a slot (HA-76)
+        return ports_of(await async_opened(store.hass, design)), "design", sample
     if got.bindings_sha:
         try:
             ports = parse_bindings_file(await store.async_bindings(got.bindings_sha, got.share))
@@ -122,6 +126,7 @@ def _decorate(hass: HomeAssistant, rows: list[dict[str, Any]]) -> list[dict[str,
     """Each row with what this home has: the file it installed, whether a newer version exists, and the domains its
     required ports need that no entity here has (worked out here; the store never learns them)."""
     held = pinned(hass.data[FILES].screens)
+    credits = shares.credits if (shares := hass.data.get(SHARES)) else {}
     have = {s.domain for s in hass.states.async_all()}
     out = []
     for r in rows:
@@ -131,7 +136,10 @@ def _decorate(hass: HomeAssistant, rows: list[dict[str, Any]]) -> list[dict[str,
         out.append(
             {
                 **r,
+                **({"works_with": works_with.shown(hass, r["works_with"])} if r.get("works_with") else {}),
                 "installed": installed(hass, pin) if pin else None,
+                # Put on a panel or copied here (a tile design leaves no file): a photo of it may be added.
+                "used_here": pin is not None or r["id"] in credits,
                 "bindable": not missing,
                 "missing_domains": missing,
                 "update": {"version": r["version"], "label": r["label"], "seq": r["seq"]} if newer else None,
@@ -171,6 +179,31 @@ async def ws_list(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
 
 
 @websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/store/picks", vol.Optional("lang", default="en"): vol.In(("en", "de"))}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_picks(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """This week's pick and the starters. `absent`: a store from before them; a store that does not answer shows none,
+    and the list below says why."""  # @req HA-286
+    out: dict[str, Any] = {"pick": None, "current": False, "starters": [], "absent": False}
+    if (store := _store(hass)) is not None:
+        await async_shares(hass)
+        try:
+            got = await store.async_picks(msg["lang"])
+        except StoreError as err:
+            _LOGGER.debug("store picks: %s", err.code)
+            out["absent"] = err.code == "not_found"
+        else:
+            out |= {
+                "pick": _decorate(hass, [got["pick"]])[0] if got["pick"] else None,
+                "current": got["current"],
+                "starters": _decorate(hass, got["starters"]),
+            }
+    connection.send_result(msg["id"], out)
+
+
+@websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/store/item",
         vol.Required("item"): str,
@@ -183,6 +216,7 @@ async def ws_item(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     """One item, its versions with their changelogs, the first page of its ratings and the person's own rating. With
     `share` (the token of a share link) an unlisted item: what the link serves, and ratings only where the store
     gives them for an unlisted item."""
+    await async_shares(hass)
     try:
         store = _need(hass)
         if msg.get("share"):
@@ -286,7 +320,10 @@ async def ws_ports(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
     nothing about it is a safety matter, the one picked by itself."""  # @req HA-30
     try:
         store = _need(hass)
-        ports, source, _sample = await async_ports(store, await store.async_fetch(msg["version"]))
+        got = await store.async_fetch(msg["version"])
+        ports, source, sample = await async_ports(store, got)
+        design = await store.async_design(got)
+        file = await async_opened(hass, design) if design is not None else None
     except StoreError as err:
         _send(connection, msg["id"], err)
         return
@@ -296,7 +333,9 @@ async def ws_ports(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
     for port in ports:
         found, auto = candidates(hass, port, area, places)
         out.append({**port, "safety": is_safety_port(port), "candidates": found, **({"auto": auto} if auto else {})})
-    connection.send_result(msg["id"], {"source": source, "ports": out})
+    # What its buttons do beyond their own entity, read before anything is made; what was taken out of them.
+    said = {"actions": actions_of(file), "left_out": file["left_out"]} if file else {}
+    connection.send_result(msg["id"], {"source": source, "ports": out, "sample": sample, **said})
 
 
 MAPPING = vol.Schema({vol.Match(r"^[a-z0-9_.]{1,64}$"): vol.Any(None, vol.All(str, vol.Length(max=255)))})
@@ -440,6 +479,18 @@ async def ws_use(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 
 
 def async_setup(hass: HomeAssistant) -> None:
-    commands = (ws_list, ws_item, ws_ratings, ws_rate, ws_unrate, ws_ports, ws_check, ws_updates, ws_installed, ws_use)
+    commands = (
+        ws_list,
+        ws_picks,
+        ws_item,
+        ws_ratings,
+        ws_rate,
+        ws_unrate,
+        ws_ports,
+        ws_check,
+        ws_updates,
+        ws_installed,
+        ws_use,
+    )
     for command in commands:
         websocket_api.async_register_command(hass, command)

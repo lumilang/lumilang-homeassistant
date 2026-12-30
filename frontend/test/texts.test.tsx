@@ -13,7 +13,7 @@ describe("what is in a screen that is about to be shared (HA-30)", () => {
     render(<App.Provider value={{ t: translator("en") } as any}><Texts onReplace={onReplace} leaks={[address, { path: "bindings.json#/ports/0/name_hint", why: "email", field: "name_hint" }]}
       texts={[address, { path: "main.lumi.json#/root/children/0/text", value: "Anna's lamp", field: "text", node: "label", id: "t" }]} /></App.Provider>);
     expect(screen.getByText("2 entries have to be changed before sharing.")).toBeTruthy();
-    expect(screen.getByText("Value 1 of the table, name_hint")).toBeTruthy();
+    expect(screen.getByText("Device 1, name_hint")).toBeTruthy();
     const inputs = screen.getAllByRole("textbox") as HTMLInputElement[];
     expect(inputs.map((i) => i.value)).toEqual(["http://hub.local", "Anna's lamp"]);
     expect(inputs.map((i) => i.getAttribute("aria-invalid"))).toEqual(["true", null]);

@@ -218,7 +218,12 @@ class Account:
         self.entry.async_start_reauth(self.hass)
 
     def status(self) -> dict[str, Any]:
-        return {"entry_id": self.entry.entry_id, "name": self.entry.data.get(CONF_NAME), "state": self.state}
+        return {
+            "entry_id": self.entry.entry_id,
+            "name": self.entry.data.get(CONF_NAME),
+            "state": self.state,
+            "base": self.client.base,  # where a shared design is confirmed (HA-281)
+        }
 
 
 def signed_in(hass: HomeAssistant) -> Account | None:

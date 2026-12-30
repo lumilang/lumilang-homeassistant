@@ -180,6 +180,8 @@ class Hub:
             "STORE_CHANNEL": "dev",
             "STORE_OPEN_ACCOUNTS": ",".join(ids),  # the personas may release beyond private (CLD-66, dev store only)
             "DEV_OFFICIAL_OWNER": PERSONAS["olive"].id,  # her unlisted items are the listed collection
+            "OBJECT_STORE": "fs",  # photos of shared designs (HA-281)
+            "OBJECT_STORE_DIR": str(self.workdir / "photos"),
             **self.extra_env,
         }
         self.procs.append(

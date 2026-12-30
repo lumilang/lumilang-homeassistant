@@ -60,6 +60,25 @@ describe("history", () => {
     expect(screen.queryByRole("dialog", { name: /History/ })).toBeNull();
   });
 
+  it("Undo after a restore brings back the web addresses the tiles were held to (HA-287)", async () => {
+    const api = nativeApi({ designs: [kitchen] });
+    const d = await api.getDesign("k1");
+    await api.updateDesign("k1", d.rev, { ...d, pages: [{ tiles: [] }], pictures: [] });
+    render(<Harness api={api} start="/design/k1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "History" }));
+    const dlg = await screen.findByRole("dialog", { name: "History of “Kitchen”" });
+    fireEvent.click(await within(dlg).findByRole("button", { name: "Restore" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Restore version 1?" })).getByRole("button", { name: "Restore" }));
+    await screen.findByText("Version 1 restored, saved as version 3.");
+    expect((await api.getDesign("k1")).pictures).toBeNull();
+    const saved = vi.spyOn(api, "updateDesign");
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Save/ }));
+    await waitFor(() => expect(saved).toHaveBeenCalled());
+    expect(saved.mock.calls[0][2].pictures).toEqual([]);
+  });
+
   it("an older integration without history shows no History button", async () => {
     const { history: _h, ...api } = nativeApi({ designs: [kitchen] });
     render(<Harness api={api as Api} start="/design/k1" />);

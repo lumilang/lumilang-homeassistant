@@ -37,6 +37,8 @@ export interface Hass {
   user?: { is_admin?: boolean };
   connection: HassConnection;
   callWS<T>(msg: Record<string, unknown>): Promise<T>;
+  /** A request to Home Assistant with the person's own sign-in. */
+  fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>;
   callService?(domain: string, service: string, data?: Record<string, unknown>): Promise<unknown>;
   /** The state as HA words it in the person's language (a select's option, translated). */
   formatEntityState?(state: HassEntityState, value?: string): string;

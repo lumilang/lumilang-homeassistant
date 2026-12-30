@@ -5,6 +5,7 @@ import { useApp } from "../context";
 import type { T } from "../i18n";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
+import { useAskPictures } from "../ui/AskPictures";
 
 /** The most a screen file may be (designs.py MAX_YAML): said before it is sent, not after. */
 export const MAX_FILE = 256 * 1024;
@@ -61,6 +62,7 @@ export function ImportDialog({ onClose, onDone, onScreen }: { onClose: () => voi
     if (f) setName(nameOfFile(f.name));
     if (f && f.size > MAX_FILE) setErr(t("design.import_big", { file: f.name }));
   };
+  const { ask, question } = useAskPictures();
   const run = async () => {
     if (!file) return;
     setBusy(true);
@@ -69,7 +71,8 @@ export function ImportDialog({ onClose, onDone, onScreen }: { onClose: () => voi
       const text = await file.text();
       // A screen made elsewhere is no display file: it goes on to Connect a screen, the one way in for it.
       if (onScreen && isScreen(file.name, text)) { onScreen(text); return; }
-      onDone(await api.importDesign!(name.trim() || nameOfFile(file.name), text));
+      const made = await ask((pictures, controls) => api.importDesign!(name.trim() || nameOfFile(file.name), text, pictures, controls));
+      if (made) onDone(made);
     } catch (e: any) {
       setErr(t("design.import_failed", { file: file.name, reason: e?.message ?? String(e) }));
     } finally {
@@ -83,6 +86,7 @@ export function ImportDialog({ onClose, onDone, onScreen }: { onClose: () => voi
       <button class="btn" disabled={blocked} aria-busy={busy} onClick={run}><Icon name="upload" />{t("design.import_do")}</button>
     </>}>
       <p style={{ marginTop: 0 }}>{t("design.import_body")}</p>
+      {question}
       <div class="fld">
         <label for="df-imp-file">{t("design.import_file")}</label>
         <input id="df-imp-file" type="file" accept=".yaml,.yml,.json,.xml,application/yaml,text/yaml,application/json,text/xml"

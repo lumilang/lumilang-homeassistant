@@ -158,6 +158,10 @@ export function defineEditor(fit, Card) {
                 return b;
             })));
             const agent = this.agent || this.ai.preferred, act = el("div", { className: "act" }, go);
+            // Before and after each drawing, where the AI task's output limit is known to be too small (HA-290).
+            const limit = this.limitOf(agent), name = limit?.model || this.say("ed_limit_no_model");
+            if (limit?.small) body.append(el("div", { className: "said", role: "note" }, this.say("ed_limit", { model: name, limit: limit.limit.toLocaleString(this.h.locale?.language || "en") }), el("br"), this.limitDocs()));
+            else if (this.cut) body.append(this.limitDocs());
             if (this.ai.agents.length > 1) {
                 const pick = el("select", {}, ...this.ai.agents.map((a) => el("option", { value: a.id, textContent: a.name, selected: a.id === agent })));
                 pick.setAttribute("aria-label", this.say("ed_which_ai"));
@@ -166,6 +170,21 @@ export function defineEditor(fit, Card) {
             }
             act.append(el("p", { className: "lead", textContent: this.say("ed_sends", { name: this.ai.agents.find((a) => a.id === agent)?.name || agent }) }));
             body.append(act);
+        }
+
+        /* Asked once for each AI task; null while unread. Where Home Assistant does not tell it, nothing is said. */
+        limitOf(agent) {
+            this.limits ??= {};
+            if (!(agent in this.limits)) {
+                this.limits[agent] = null;
+                this.h.callWS({ type: "lumilang/draft/limit", agent }).then((r) => { this.limits[agent] = r; if (r.small && !this.busy) this.draw(); }, () => {});
+            }
+            return this.limits[agent];
+        }
+
+        limitDocs() {
+            const de = (this.h.locale?.language || "en").startsWith("de") ? "/de" : "";
+            return this.el("a", { className: "link", href: `https://lumilang.ai${de}/home-assistant/ai/#token-limit`, target: "_blank", rel: "noopener", textContent: this.say("ed_limit_how") });
         }
 
         drawBusy(body) {
@@ -186,11 +205,11 @@ export function defineEditor(fit, Card) {
         /* One ask. `faults`: what the browser found in the drawing, for the one time it is mended. */
         async make(faults) {
             const chosen = faults?.screen ?? (this.drawn ? this.config.screen : null), from = this.config.ready && !this.fresh;
-            this.failed = null;
+            this.failed = this.cut = null;
             this.busy = faults ? "correcting" : "drawing";
             this.draw();
             const wish = faults?.wish ?? this.wish.trim(), run = this.run = {};
-            const end = (key, vars) => { this.unmake?.(); this.unmake = this.busy = null; this.failed = key && this.say(key, vars); this.draw(); };
+            const end = (key, vars) => { this.unmake?.(); this.unmake = this.busy = null; this.failed = key && this.say(key, vars); this.cut = key === "ai_cut_off" || key === "ai_unfinished"; this.draw(); };
             const off = this.h.connection.subscribeMessage(async (ev) => {
                 if (run !== this.run || !this.busy) return;
                 if (ev.step) { this.busy = ev.step; this.told.textContent = this.say(`ed_step_${ev.step}`); return; }
@@ -218,6 +237,7 @@ export function defineEditor(fit, Card) {
             this.unmake?.();
             this.unmake = this.busy = null;
             this.failed = but ? this.say(but) : null;
+            this.cut = null;
             this.wish = "";
             this.drawn = made;
             this.earlier = null;

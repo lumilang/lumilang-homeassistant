@@ -233,7 +233,12 @@ async def test_reuse_signs_out_and_relinking_works(hass, fake, waits, ws):  # @r
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "reauth_successful"
     await hass.async_block_till_done()
     assert entry.data[account.REFRESH] == fake.live and entry.state is ConfigEntryState.LOADED
-    assert (await ws("account"))["result"] == {"entry_id": entry.entry_id, "name": "Alex", "state": "signed_in"}
+    assert (await ws("account"))["result"] == {
+        "entry_id": entry.entry_id,
+        "name": "Alex",
+        "state": "signed_in",
+        "base": entry.data["url"],
+    }
 
 
 async def test_relinking_another_account_is_refused_and_revoked(hass, fake, waits):  # @req HA-42

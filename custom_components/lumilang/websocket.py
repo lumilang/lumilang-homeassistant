@@ -34,7 +34,7 @@ from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import display as displays, messages, stamps, styles, theme as looks
+from . import display as displays, messages, picture_sources, stamps, styles, theme as looks
 from .ai import MCP_BOARDS, SETTINGS, _mcp, as_drawn
 from .bindings import (
     BindingSet,
@@ -63,9 +63,11 @@ from .const import (
 from .designs import (
     DESIGNS,
     SPEC_KEYS,
+    ControlsAsked,
     DesignConflict,
     DesignError,
     DesignNotFound,
+    PicturesAsked,
     board_display,
     board_ref,
     pages_of,
@@ -77,6 +79,7 @@ from .frontend import BUNDLES, VIRTUAL_FW, BundleError
 from .health import HEALTH
 from .icons import mdi_name
 from .library import LIBRARY
+from .lineage import async_shares
 from .lumilang import LumiLangError
 from .messages import send_translated
 from .outlines import async_outlines
@@ -394,6 +397,7 @@ async def async_compile(
     if named:
         ctx = replace(ctx, outlines={})
     screen = compile_spec(full, display, ctx, None, page, colours, design_page)
+    screen = await picture_sources.async_held_screen(hass, spec, screen)
     return {
         **screen,
         "full": full,
@@ -734,6 +738,7 @@ async def ws_duplicate(hass: HomeAssistant, connection: websocket_api.ActiveConn
     except (DesignError, vol.Invalid) as err:
         _design_error(connection, msg["id"], err)
         return
+    await (await async_shares(hass)).async_copied(f"design:{msg['design_id']}", f"design:{design['id']}")
     connection.send_result(msg["id"], _view(hass, design))
 
 
@@ -743,13 +748,23 @@ async def ws_duplicate(hass: HomeAssistant, connection: websocket_api.ActiveConn
         vol.Required("name"): str,
         vol.Required("yaml"): str,
         vol.Optional("board"): BOARD,
+        vol.Optional("pictures"): bool,
+        vol.Optional("controls"): bool,
     }
 )
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_import(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     try:
-        design = await hass.data[DESIGNS].async_import_yaml(msg["name"], msg["yaml"], msg.get("board"))
+        design = await hass.data[DESIGNS].async_import_yaml(
+            msg["name"], msg["yaml"], msg.get("board"), msg.get("pictures"), msg.get("controls", False)
+        )
+    except ControlsAsked as err:
+        connection.send_error(msg["id"], "controls", str(err))
+        return
+    except PicturesAsked as err:
+        connection.send_error(msg["id"], picture_sources.ASK, str(err))
+        return
     except (DesignError, vol.Invalid) as err:
         _design_error(connection, msg["id"], err)
         return

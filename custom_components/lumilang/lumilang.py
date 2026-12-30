@@ -274,14 +274,11 @@ def _walk(v: Any, visit: Any, skip: str | None = None) -> None:
             _walk(x, visit, skip)
 
 
-PICTURE_AGE = ".secondsSinceUpdate"  # `<key>.secondsSinceUpdate`: the panel's age of the picture `<key>` links
-
-
 def state_keys(doc: dict[str, Any]) -> set[str]:
     """Every state key the document binds, with {"$": key} or in a value string, scoped by component instance; a name
     a `repeat`'s `binding` or `as` gives its children or a component's parameters is that one's own, not a key; so are
     `w` and `h`, a drawing group's size, in its `binding` and its shapes' `at` (UI-31); and a global (`g.`, UI-89) is
-    the panel's, as is a picture's age, which reads the key of its link (PLG-95)."""
+    the panel's."""
     keys: set[str] = set()
 
     def visit(
@@ -313,12 +310,12 @@ def state_keys(doc: dict[str, Any]) -> set[str]:
 
     for prefix, tree, params in _instances(doc):
         visit(tree, prefix, params)
-    return {k.removesuffix(PICTURE_AGE) for k in keys}
+    return keys
 
 
 def written_keys(doc: dict[str, Any]) -> set[str]:
     """Every state key the panel writes itself (a `set` action's, a drag part's, the one a drag holds while a finger is
-    down), scoped by component instance."""
+    down, an image's `age`), scoped by component instance."""
     keys: set[str] = set()
     for prefix, tree, _ in _instances(doc):
 
@@ -326,6 +323,7 @@ def written_keys(doc: dict[str, Any]) -> set[str]:
             written = v.get("set")
             names = list(written) if isinstance(written, dict) else [written]
             names.append(drag.get("pressed") if isinstance(drag := v.get("drag"), dict) else None)
+            names.append(v.get("age") if v.get("type") == "image" else None)
             keys.update(_scoped(prefix, k) for k in names if isinstance(k, str))
 
         _walk(tree, visit)

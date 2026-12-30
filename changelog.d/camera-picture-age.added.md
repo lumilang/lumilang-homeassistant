@@ -1,1 +1,1 @@
-- A design can read how long ago a live camera picture last arrived (`<key>.secondsSinceUpdate`) and say that the camera stopped updating; the panel counts it (HA-170).
+- A design can say how old a camera's picture is: an image's `age` names a key the panel counts the seconds in, so Home Assistant asks for no entity for it (HA-170).

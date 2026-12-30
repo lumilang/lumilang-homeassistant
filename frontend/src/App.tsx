@@ -115,7 +115,7 @@ export function DisplaysApp(p: AppProps) {
               <h1 class={aiPage ? "wrap" : undefined}>{storePage ? t("store.page.title") : aiPage ? t("cai.page") : diagPage ? t("diag.title") : settingsPage ? t("settings.title") : panelId ? t("page.title") : t("sidebar")}</h1>
               {!diagPage && !aiPage && !storePage && !settingsPage && !panelId && (
                 <span class="toend">
-                  {p.api.storeList && <button class="btn text" onClick={() => ctx.navigate("/store")} title={t("home.store.title")}><Icon name="cart-outline" />{t("home.store")}{updates > 0 && <span class="chip info">{updates}</span>}</button>}
+                  {p.api.storeList && <button class="btn text" onClick={() => ctx.navigate("/store")} title={t("home.store.title")}><span class="hide-narrow"><Icon name="cart-outline" /></span>{t("home.store")}{updates > 0 && <span class="chip info">{updates}</span>}</button>}
                   {p.api.settings && <button class="btn text" onClick={() => ctx.navigate("/settings")}>{t("settings.title")}</button>}
                 </span>
               )}

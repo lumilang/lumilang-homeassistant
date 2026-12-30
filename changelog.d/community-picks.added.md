@@ -1,0 +1,1 @@
+- Opening a shared design asks you to pick every device it shows or uses; one that names a device, a room, a script or a command of its own is refused. Scripts, automations and switches are chosen for you only where one clearly fits (HA-76, HA-30).

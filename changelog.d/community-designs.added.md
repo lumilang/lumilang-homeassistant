@@ -1,0 +1,5 @@
+- *Share* stands on every design: in the editor, on a panel's page, in the assistant's screen view and in the cards' menus. The dialog is filled in already (title, a description, the licence, the picture), makes a link you confirm on lumilang.ai, and takes three taps (HA-281).
+- A design made of tiles can be shared. Its entities stay at home: whoever opens it picks their own, and sees what its buttons do first (HA-281, HA-76).
+- A shared design says which integrations it works with, with a quick link to add one that is missing (HA-282).
+- The description of a shared design may be formatted (Markdown, with a preview) and hold up to six photos; the licence is CC BY 4.0 or CC0 1.0 (HA-281).
+- *Paste link* opens a shared design straight from the clipboard, and a link its author took back says so (HA-77).

@@ -1265,6 +1265,22 @@ requirements:
     depends_on: [HA-1]
     text: requirements/HA-280.md
 
+  - id: HA-281
+    title: "Any design is shared from where it is open, in at most three taps"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-30, HA-42]
+    text: requirements/HA-281.md
+
+  - id: HA-282
+    title: "A shared design names the integrations it works with; only domain, name and public repository leave the home"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-281]
+    text: requirements/HA-282.md
+
   - id: HA-283
     title: "Home Assistant wakes a panel for what is shown on purpose and from an automation; a value update wakes none"
     status: next
@@ -1272,6 +1288,46 @@ requirements:
     projects: [ha]
     depends_on: [HA-131, HA-35]
     text: requirements/HA-283.md
+
+  - id: HA-284
+    title: "Make it yours: a copy of any design in two taps, with its author credited"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-76, HA-281]
+    text: requirements/HA-284.md
+
+  - id: HA-285
+    title: "A linked Home Assistant tells the store which released designs its panels show, and nothing that names the home"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-42, HA-76]
+    text: requirements/HA-285.md
+
+  - id: HA-286
+    title: "Community Designs opens with our pick and the starters, and leads to adding a photo of a design on one's wall"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-30]
+    text: requirements/HA-286.md
+
+  - id: HA-287
+    title: "The person chooses which web addresses a design from elsewhere may use for pictures"
+    status: done
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-170]
+    text: requirements/HA-287.md
+
+  - id: HA-290
+    title: "Design with AI says when the AI's output limit is too small, and links the steps to raise it"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-172, HA-174]
+    text: requirements/HA-290.md
 
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"

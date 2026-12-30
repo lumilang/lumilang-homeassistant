@@ -188,8 +188,10 @@ def approve(
         page.locator('button[value="approve"]').click()
         page.wait_for_load_state()
         run.shot(page, f"{prefix}-b-approve-result")
-        link = page.locator('a[href*="/v1/s/"]').first
-        return text(page.locator("body")), link.get_attribute("href") if link.count() else None
+        link = page.locator('a[href*="/s/"], a[href*="/d/k/"]').first
+        said = page.locator("[data-copy]").first  # the confirm page's own link stands beside its Copy button
+        href = link.get_attribute("href") if link.count() else said.get_attribute("data-copy") if said.count() else None
+        return text(page.locator("body")), href
     finally:
         page.close()
 
@@ -411,8 +413,8 @@ class Story:
         return self.A.locator("[role=dialog]").last
 
     def use_on_a_display(self) -> None:
-        """A design opened by share link shows its item sheet first; "Use on a display…" leads on to the adopt sheet."""
-        button = self.dlg().get_by_role("button", name="Use on a display…")
+        """A design opened by share link shows its item sheet first; "Put on a panel" leads on to the adopt sheet."""
+        button = self.dlg().get_by_role("button", name="Put on a panel")
         until(lambda: button.count(), 20)
         button.click()
 
@@ -574,7 +576,7 @@ class Story:
         def s1() -> dict:
             shot = r.shot(page, "01-store")
             ctl = text(A.locator(".store-controls"))
-            want = ["Top rated", "Most installed", "Newest", "Only what I can bind", "Open a share link"]
+            want = ["Top rated", "Most installed", "Newest", "Only what I can bind", "Paste link"]
             shares = text(A.locator(".my-shares"))
             ok = cards.count() > 0 and all(w in ctl for w in want) and re.search("my shares", shares, re.I)
             return {
@@ -628,8 +630,8 @@ class Story:
 
         def s5() -> dict:
             card.get_by_role("button", name="Details", exact=True).click()
-            d = until(lambda: (t := text(self.dlg())) and "Use on a display" in t and t, 15) or text(self.dlg())
-            ok = all(w.lower() in d.lower() for w in ("Versions", "Your rating", "Use on a display"))
+            d = until(lambda: (t := text(self.dlg())) and "Put on a panel" in t and t, 15) or text(self.dlg())
+            ok = all(w.lower() in d.lower() for w in ("Versions", "Your rating", "Put on a panel"))
             return {"pass": ok, "actual": d[:400], "shot": r.shot(page, "05-item-sheet")}
 
         def s6() -> dict:
@@ -663,12 +665,12 @@ class Story:
             return text(dlg().locator(".adopt-findings"))
 
         def install() -> Locator:
-            return dlg().get_by_role("button", name="Install", exact=True)
+            return dlg().get_by_role("button", name="Put on this panel", exact=True)
 
         def s7() -> dict:
             if not self.ben_link:
                 return {"pass": False, "actual": "no share link from Ben's approval (setup)"}
-            A.get_by_role("button", name="Open a share link…").click()
+            A.get_by_role("button", name="Paste link").click()
             dlg().get_by_label("Share link").fill(self.ben_link)
             r.shot(page, "07a-open-share-link")
             dlg().get_by_role("button", name="Open", exact=True).click()
@@ -786,7 +788,7 @@ class Story:
         r.step("12", "Install v1 on the virtual panel", s12)
         why = "a design opened from a share link has no Store card or item sheet (as in live run 2)"
         r.step(
-            "13", "Card after install", lambda: {"pass": None, "actual": f"N/A: {why}; On your displays lists it (25a)"}
+            "13", "Card after install", lambda: {"pass": None, "actual": f"N/A: {why}; On your panels lists it (25a)"}
         )
         r.step(
             "14",
@@ -909,14 +911,15 @@ class Story:
         r = self.run
         page = self.app.open("/lumilang/ai")
         A, dlg = self.A, self.dlg
-        until(lambda: A.get_by_role("button", name="Edit", exact=True).count(), 20)
+        until(lambda: A.get_by_role("button", name="More actions").count(), 20)
         removed = {"taps": 0}
 
         def s15() -> dict:
-            A.get_by_role("button", name="Edit", exact=True).first.click()
+            A.get_by_role("button", name="More actions").first.click()
+            A.get_by_role("menuitem", name="Edit", exact=True).click()
             tabs = until(lambda: "|".join(dlg().get_by_role("tab").all_inner_texts()), 15) or ""
             return {
-                "pass": all(x in tabs for x in ("Document", "Sample values", "Ports")),
+                "pass": all(x in tabs for x in ("Document", "Sample values", "Devices")),
                 "actual": f"tabs: {tabs}",
                 "shot": r.shot(page, "15-doc-editor"),
             }
@@ -949,7 +952,7 @@ class Story:
             dlg().get_by_role("button", name="Check").click()
             chk = until(lambda: text(dlg().locator(".doc-check")), 10) or ""
             shot = r.shot(page, "16-edited-checked")
-            dlg().get_by_role("tab", name="Ports").click()
+            dlg().get_by_role("tab", name="Devices").click()
             ports = until(lambda: (x := text(dlg().locator("[role=tabpanel]"))) and T_C in x and x, 10) or ""
             return {
                 "pass": T_C in ports,
@@ -982,103 +985,52 @@ class Story:
             }
 
         def open_share() -> None:
-            A.get_by_role("button", name="Share…").first.click()
-            dlg().get_by_label("Title", exact=True).wait_for(timeout=15000)
-            dlg().get_by_label("Title", exact=True).fill(SHARE_TITLE)
+            A.get_by_role("button", name="Share", exact=True).first.click()
+            title = dlg().get_by_label("Title", exact=True)
+            until(lambda: title.input_value(), 20)
+            title.fill(SHARE_TITLE)
 
         def s18() -> dict:
             open_share()
+            shot = r.shot(page, "18-share-sheet")
+            closed = dlg().locator("details[open]").count() == 0
+            draft = dlg().locator("#df-share-text").input_value()
+            licences = dlg().locator('input[name="df-share-licence"]').evaluate_all("els => els.map(e => e.value)")
+            dlg().locator(".share-more > summary").click()
             dlg().locator("details.publish-out summary").click()
-            page.wait_for_timeout(800)
-            dlg().locator("fieldset.publish-target").scroll_into_view_if_needed()
-            shot = r.shot(page, "18-publish-sheet")
-            size = (
-                "els => els.map(e => { const r = e.getBoundingClientRect(); "
-                "return `${Math.round(r.width)}x${Math.round(r.height)}`; })"
-            )
-            radios = dlg().locator('input[name="df-pub-target"]').evaluate_all(size)
-            labels = dlg().locator("fieldset.publish-target label").all_inner_texts()
             out = dlg().locator("details.publish-out pre").inner_text()
             (r.out / "publish-preview.json").write_text(out)
-            leaky = bool(re.search(r"e2e_anna|E2E Anna|sensor\.[a-z]|light\.[a-z]", out))
+            leaky = bool(re.search(r"e2e_anna|E2E Anna|sensor\.[a-z]|light\.[a-z]", out + draft))
             alerts = text(dlg().locator("[role=alert]"))
             page.set_viewport_size({"width": 390, "height": 844})
             page.wait_for_timeout(1000)
-            dlg().locator("fieldset.publish-target").scroll_into_view_if_needed()
-            r.shot(page, "18b-publish-sheet-390")
-            narrow = dlg().locator('input[name="df-pub-target"]').evaluate_all(size)
+            r.shot(page, "18b-share-sheet-390")
             page.set_viewport_size(DESKTOP)
-            sized = all(x in ("16x16", "18x18", "20x20") for x in radios + narrow)
-            keys = [p.get("key") for p in json.loads(out).get("bindings.json", {}).get("ports", [])]
-            ok = (
-                not leaky
-                and not alerts
-                and sized
-                and [x.strip() for x in labels] == ["Private draft", "Unlisted link", "Public"]
-            )
             return {
-                "pass": ok,
-                "actual": (
-                    f"leak alerts: {alerts or 'none'}; "
-                    f"entity id/name in output: {leaky}; "
-                    f"ports {keys}; "
-                    f"radios desktop {radios}, 390 px {narrow}; "
-                    f"labels {'|'.join(labels)}"
-                ),
-                "shot": f"{shot}, 18b-publish-sheet-390",
-            }
-
-        def s19() -> dict:
-            dlg().get_by_label("Private draft").check()
-            dlg().get_by_role("button", name="Share", exact=True).click()
-            d = until(lambda: (x := text(dlg())) and "private draft (v1)" in x and x, 20) or text(dlg())
-            shot = r.shot(page, "19-published-private")
-            dlg().get_by_role("button", name="Close").last.click()
-            mine = self.hub.psql(f"select visibility from store.items where owner_id = '{PERSONAS['anna'].id}'").split()
-            return {
-                "pass": "private draft (v1)" in d and mine == ["private"],
-                "actual": f"{d[:160]}; hub: Anna's items {mine}",
-                "shot": shot,
-            }
-
-        def s20a() -> dict:
-            open_share()
-            dlg().get_by_label("Public").check()
-            # A public listing needs a summary before Share is offered; the gate's other checks are what refuse it here.
-            dlg().get_by_label("Summary").fill("A climate screen for the living room.")
-            dlg().get_by_role("button", name="Share", exact=True).click()
-            lines = until(lambda: dlg().locator(".gate-lines li").all_inner_texts(), 20) or []
-            d = text(dlg())
-            shot = r.shot(page, "20a-public-refused")
-            dlg().get_by_role("button", name="Close").last.click()
-            flat = [re.sub(r"\s+", " ", x) for x in lines]
-            return {
-                "pass": bool(lines) and "did not let it become" in d and "manifest" not in " ".join(flat),
-                "actual": f"{d[:140]}; lines: {' || '.join(flat)}",
-                "shot": shot,
+                "pass": not leaky and not alerts and closed and bool(draft) and licences == ["CC-BY-4.0", "CC0-1.0"],
+                "actual": f"leaks: {alerts or 'none'}; entity id/name in output: {leaky}; draft: {draft[:120]!r}",
+                "shot": f"{shot}, 18b-share-sheet-390",
             }
 
         state: dict[str, str | None] = {"approve": None}
 
         def s20() -> dict:
-            open_share()
-            dlg().get_by_label("Unlisted link").check()
-            dlg().get_by_role("button", name="Share", exact=True).click()
-            until(lambda: dlg().locator("a.btn").count(), 20)
-            d = text(dlg())
-            links = dlg().locator("a").evaluate_all("as => as.map(a => [a.textContent.trim(), a.getAttribute('href')])")
-            r.log(f"links in the sheet: {links}")
-            state["approve"] = next((h for t, h in links if "Approve" in t), None)
-            shot = r.shot(page, "20-published-unlisted")
+            go = dlg().locator("a.share-go")
+            href = go.get_attribute("href") or ""
+            with self.ctx.expect_page() as opened:
+                go.click()
+            link = dlg().get_by_role("link", name="Open the page")
+            state["approve"] = until(lambda: link.get_attribute("href", timeout=2000), 30)
+            shot = r.shot(page, "20-sent")
+            opened.value.close()  # Anna confirms from My shares below; the counted runs take the page itself
             dlg().get_by_role("button", name="Close").last.click()
-            ok = bool(state["approve"]) and "Approve" in d and (state["approve"] or "").startswith(self.hub.url + "/")
-            where = (state["approve"] or "none").split("/store/")[0]
-            return {"pass": ok, "actual": f"{d[:200]}; approve link on {where}", "shot": shot}
+            ok = href.startswith(f"{self.hub.url}/store/share/wait?n=") and bool(state["approve"])
+            return {"pass": ok, "actual": f"Continue leads to {href.split('?')[0]}; {text(dlg())[:120]}", "shot": shot}
 
         def s20c() -> dict:
             self.app.open("/lumilang/store")
             row = A.locator('section[aria-label="My shares"] .share-row').filter(has_text="Living room climate").first
-            link = row.get_by_role("link", name="Approve on the store website")
+            link = row.get_by_role("link", name="Confirm on lumilang.ai")
             href = until(lambda: link.get_attribute("href", timeout=2000), 20)
             with contextlib.suppress(Exception):
                 row.scroll_into_view_if_needed(timeout=3000)
@@ -1117,7 +1069,7 @@ class Story:
         def s22() -> dict:
             if not self.anna_link:
                 return {"pass": False, "actual": "no link from step 21"}
-            A.get_by_role("button", name="Open a share link…").click()
+            A.get_by_role("button", name="Paste link").click()
             dlg().get_by_label("Share link").fill(self.anna_link)
             dlg().get_by_role("button", name="Open", exact=True).click()
             self.use_on_a_display()
@@ -1126,7 +1078,7 @@ class Story:
             shot = r.shot(page, "22-adopt-from-share")
             dlg().get_by_role("button", name="Close").last.click()
             return {
-                "pass": f"Use “{SHARE_TITLE}” on a display" in d and rows > 0,
+                "pass": f"Use “{SHARE_TITLE}” on a panel" in d and rows > 0,
                 "actual": f"{d[:200]}; port rows {rows} (not installed)",
                 "shot": shot,
             }
@@ -1134,10 +1086,8 @@ class Story:
         r.step("15", "Edit (advanced) on the assistant's version", s15)
         r.step("16", "Change the title, bind the living-room temperature, Check", s16)
         r.step("17", "Save as new version", s17)
-        r.step("18", "Share… sheet: neutral ports, no leak, radios sized and labelled (desktop and 390 px)", s18)
-        r.step("19", "Publish as private draft", s19)
-        r.step("20a", "Ask for Public: the gate's refusal lists its checks", s20a)
-        r.step("20", "Unlisted link: submission and approve link", s20)
+        r.step("18", "Share sheet: filled in, no leak, two licences, the rest closed (desktop and 390 px)", s18)
+        r.step("20", "Continue: the waiting page's address, and the design sent", s20)
         r.step("20c", "The pending approval and its link in My shares", s20c)
         r.step("21", "Approve on the store website; My shares shows the share link", s21)
         r.step("22", "Open that share link in HA: adopt sheet", s22)
@@ -1149,32 +1099,29 @@ class Story:
         page = self.app.open("/lumilang/store")
         A, dlg = self.A, self.dlg
         assert self.panel is not None
-        region = A.get_by_role("region", name="On your displays")
+        region = A.get_by_role("region", name="On your panels")
         row = region.locator("li").filter(has_text="climate-corner-e2e.lumi.json")
 
         def s25a() -> dict:
             until(lambda: row.count(), 20)
             row.scroll_into_view_if_needed()
             before = text(row)
-            row.get_by_role("button", name="Re-map entities…").click()
+            row.get_by_role("button", name="Choose devices again…").click()
             hum = dlg().get_by_role("combobox", name="Room humidity", exact=True)
             had = until(lambda: hum.input_value(), 20)
             hum.select_option("")
             page.wait_for_timeout(1500)
             r.shot(page, "25a-remap-sheet")
-            dlg().get_by_role("button", name="Save mapping").click()
+            dlg().get_by_role("button", name="Save", exact=True).click()
             note = (
-                until(
-                    lambda: (x := text(dlg().locator(".adopt-form [role=status]"))) and "Mapping saved" in x and x, 20
-                )
-                or ""
+                until(lambda: (x := text(dlg().locator(".adopt-form [role=status]"))) and "Saved" in x and x, 20) or ""
             )
             r.shot(page, "25b-remapped")
             dlg().get_by_role("button", name="Close").last.click()
             self.panel.wait_for_timeout(2000)
             self.panel.screenshot(path=str(r.out / "shots" / "25c-virtual-panel-remapped.png"))
             mapped = self._pin().get("bindings") or {}
-            ok = had == HUM and "Mapping saved" in note and "humidity" not in {k for k, v in mapped.items() if v}
+            ok = had == HUM and "Saved" in note and "humidity" not in {k for k, v in mapped.items() if v}
             return {
                 "pass": ok,
                 "actual": f"row: {before}; humidity was {had}, now {mapped.get('humidity')!r}; {note}",
@@ -1201,12 +1148,12 @@ class Story:
             mine = A.locator('section[aria-label="My shares"]')
             share = mine.locator(".share-row").filter(has_text="Living room climate").first
             share.scroll_into_view_if_needed()
-            share.get_by_role("button", name="Make private").click()
+            share.get_by_role("button", name="Stop sharing").click()
             page.wait_for_timeout(800)
-            confirm = page.get_by_role("dialog").last.get_by_role("button", name="Make private")
+            confirm = page.get_by_role("dialog").last.get_by_role("button", name="Stop sharing")
             if confirm.count():
                 confirm.click()
-            gone = until(lambda: "Private" in text(share) and not share.get_by_label("Share link").count(), 20)
+            gone = until(lambda: "Only you" in text(share) and not share.get_by_label("Share link").count(), 20)
             shot = r.shot(page, "25g-unlisted")
             vis = self.hub.psql(f"select visibility from store.items where owner_id = '{PERSONAS['anna'].id}'").split()
             return {
@@ -1230,7 +1177,7 @@ class Story:
                 "shot": f"25h-unlink-confirm, {shot}",
             }
 
-        r.step("25a", "Re-map from On your displays", s25a)
+        r.step("25a", "Re-map from On your panels", s25a)
         r.step("25b", "Remove the installed design", s25b)
         r.step("25c", "Make the share private from My shares", s25c)
         r.step("25d", "Unlink the account in the UI", s25d)

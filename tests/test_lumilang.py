@@ -262,3 +262,11 @@ def test_the_key_a_drag_holds_while_a_finger_is_down_is_the_panels_own():
     for on, own in (({}, {"held", "pos"}), ({"release": {"emit": "cover.a.position", "value": "{pos}"}}, {"held"})):
         document = {"root": {**node, "on": on}}
         assert written_keys(document) == {"held", "pos"} and panel_only_keys(document) == own
+
+
+def test_the_key_an_image_writes_its_age_to_is_the_panels_own():
+    """HA-170: `age` needs no entity, inside a component neither."""
+    image = {"type": "image", "src": "{/cam}", "age": "old", "hidden": "{old > 30}"}
+    document = {"components": {"door": {"root": image}}, "root": {"type": "col", "children": [{"type": "door", "id": "d"}]}}
+    assert state_keys(document) == {"cam", "d.old"} and written_keys(document) == {"d.old"}
+    assert dead_parts(document, set(), {"cam"}) == [] and panel_only_keys(document) == {"d.old"}

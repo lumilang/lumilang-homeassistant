@@ -34,7 +34,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
-from . import assistant_document, draft_icons, draft_look, draft_read, pictures, vector_icons
+from . import ai_limits, assistant_document, draft_icons, draft_look, draft_read, pictures, vector_icons
 from .const import DOMAIN
 from .designs import DESIGNS, pages_of, renamed
 from .display import Display
@@ -1711,8 +1711,31 @@ def cut_off(err: Exception) -> bool:
 
 
 CUT_OFF_WORDS = re.compile(
-    r"(output|response|max(imum)?)[ _-]?tokens?[ _-]?limit|max_tokens|ausgabe-?token|uitvoertokens", re.IGNORECASE
+    r"(output|response|max(imum)?)[ _-]?tokens?[ _-]?limit|max(imum)?([ _-]output)?[ _-]tokens( reached)|max_tokens"
+    r"|ausgabe-?token|uitvoertokens",
+    re.IGNORECASE,
 )
+
+
+OPENS = re.compile(r'\{\s*"')
+
+
+def unfinished(text: str) -> bool:
+    """The answer holds a JSON object that never closes: it stopped in the middle. Some providers cut an answer off at
+    their limit and say nothing. A closed code fence shows the answer was finished, only broken."""
+    if text.rstrip().endswith("```") or not (start := OPENS.search(text)):
+        return False
+    depth, quoted, escaped = 0, False, False
+    for char in text[start.start() :]:
+        if quoted:
+            quoted, escaped = char != '"' or escaped, char == "\\" and not escaped
+        elif char == '"':
+            quoted = True
+        elif char in "{}":
+            depth += 1 if char == "{" else -1
+            if not depth:
+                return False
+    return True
 
 
 def _without_secrets(text: str) -> str:
@@ -1749,7 +1772,12 @@ async def _ask(
         # The provider's own words (a status, an error body) are for the log; the person gets one plain sentence.
         _LOGGER.warning("the AI %s did not answer: %s", agent, _without_secrets(str(err))[:300])
         raise Failed("ai_cut_off" if cut_off(err) else "ai_failed") from err
-    return answer_of(result.data, wants)
+    try:
+        return answer_of(result.data, wants)
+    except Faults as err:
+        if isinstance(result.data, str) and unfinished(result.data):
+            raise Failed("ai_unfinished") from err  # asking again would be cut off the same way
+        raise
 
 
 async def async_make(
@@ -1935,6 +1963,14 @@ def ws_agents(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
     connection.send_result(msg["id"], agents(hass))
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/draft/limit", vol.Required("agent"): str})
+@websocket_api.require_admin
+@callback
+def ws_limit(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The model and output limit of one AI task or conversation agent, to warn before and after asking it."""
+    connection.send_result(msg["id"], ai_limits.limit_of(hass, msg["agent"]))
+
+
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/draft/devices",
@@ -2090,7 +2126,7 @@ async def ws_connect(hass: HomeAssistant, connection: websocket_api.ActiveConnec
 def async_setup(hass: HomeAssistant) -> None:
     drafts = hass.data[DRAFTS] = Drafts(hass)
     draft_look.async_setup(hass)
-    for command in (ws_agents, ws_devices, ws_make, ws_get, ws_page, ws_connect):
+    for command in (ws_agents, ws_limit, ws_devices, ws_make, ws_get, ws_page, ws_connect):
         websocket_api.async_register_command(hass, command)
 
     @callback
