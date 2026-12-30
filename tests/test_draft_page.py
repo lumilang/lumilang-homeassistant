@@ -360,8 +360,27 @@ async def test_a_sensor_that_lists_working_states_locks_by_its_options_alone(pri
 
 
 async def test_a_machine_whose_normal_state_is_running_is_not_locked_for_good(printer):
-    """A server or a pump says "running" all day: that word does not lock its keys; one that also rests is locked."""
+    """A server or a pump says "running" all day: that word does not lock its keys; where the sensor lists states
+    that show it is a phase, it does. A machine with no state list that was running when drawn is not locked."""
     steady = await _locked_by(printer, "sensor.printer_status", "running", {"friendly_name": "Server status"})
     assert "running" not in steady  # it may still lock on a word that is only ever work, like printing
+    assert "running" not in await _locked_by(printer, "sensor.printer_nozzle", "running", {})
     rests = await _locked_by(printer, "sensor.printer_status", "idle", {"options": ["idle", "running"]})
     assert "running" in rests
+
+
+def test_no_guide_and_no_docstring_keeps_a_touch_size_other_than_the_one_floor():
+    for name in ("draft_page_guide.md", "draft_look_guide.md"):
+        text = (HERE / name).read_text()
+        assert "7 mm" not in text and "7, 9, 10" not in text, name
+    assert "6.5, 9, 10" in (draft.glass_room.__doc__ or "")
+
+
+async def test_children_that_are_no_list_and_a_root_of_unknown_type_are_refused(home):  # noqa: F811
+    for root in (
+        {"type": "col", "children": {"type": "label"}},
+        {"type": "nonsense", "children": []},
+        {"children": []},
+    ):
+        with pytest.raises(draft.Faults, match="root"):
+            draft.build(home, {**answer(), "root": root}, allowed(home), glass=DLC)

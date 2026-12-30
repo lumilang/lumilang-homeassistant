@@ -1616,6 +1616,7 @@
   "change.nolook.picture": "The assistant did not look again: the picture of the screen did not arrive in time.",
   "change.nolook.failed": "The assistant did not look again: it could not be asked.",
   "change.scrolls": "This screen is taller than the glass, so it scrolls.",
+  "change.second_failed": "The assistant's second look did not lead to a change (it could not be finished or its change could not be used), so the screen is as after its first change.",
   "change.nolook.refused": "The assistant's changes could not be used (they added or changed what a key does, or made the screen taller), so it is as it was drawn.",
   "change.nolook.cannot": "The assistant said it cannot look at the picture.",
   "change.nolook.wrong_code": "The assistant gave other letters than the picture shows, so it probably cannot read pictures.",

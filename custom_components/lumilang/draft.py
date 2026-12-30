@@ -37,7 +37,7 @@ from . import assistant_document, draft_look, icons, pictures
 from .const import DOMAIN
 from .designs import DESIGNS, pages_of, renamed
 from .display import Display
-from .lumilang import LumiLangError, count_nodes, emit_verbs, state_keys
+from .lumilang import NODE_TYPES, LumiLangError, count_nodes, emit_verbs, state_keys
 from .spec import HEADERS, SPEC_SCHEMA, Grid, SpecError, drawn_size
 
 _LOGGER = logging.getLogger(__name__)
@@ -317,7 +317,7 @@ def _data(tag: str, value: Any) -> str:
 
 def glass_room(glass: dict[str, Any]) -> dict[str, Any]:
     """What a page's drawing has of the glass: the area inside the panel's own edge and dots band, in px and mm, and
-    what 7, 9, 10 and 2 mm are in px there. The same Grid as the panel lays its screens out with."""
+    what 6.5, 9, 10 and 2 mm are in px there. The same Grid as the panel lays its screens out with."""
     display = Display(glass["w"], glass["h"], glass["dpi"], glass.get("shape", "rect"))
     grid = Grid.for_display(display, glass.get("header") or HEADERS[0]).focused()
     mm_w, mm_h = grid.width(grid.columns), grid.room_mm
@@ -459,9 +459,27 @@ def whole(answer: dict[str, Any]) -> dict[str, Any]:
     ][:1]
     if not isinstance(answer.get("size", ""), str):
         faults.append("size: small, medium or large")
+    if "root" in answer:
+        faults += _unknown_nodes(answer["root"], "root")[:1]
     if faults:
         raise Faults(faults[:12])
     return answer
+
+
+def _unknown_nodes(node: Any, path: str) -> list[str]:
+    """Where the tree holds something that is no object of a known `type`, or `children` that is no list: the renderer
+    refuses such a document, so the check does, for a first drawing and for a patch alike.  @req HA-257"""
+    if not isinstance(node, dict) or node.get("type") not in (*NODE_TYPES, "device"):
+        return [f"{path}: a node is an object whose `type` is one of {', '.join(sorted(NODE_TYPES))}, device"]
+    kids = node.get("children")
+    if node.get("type") == "shapes" or kids is None:  # a shape's children are the renderer's to judge
+        return []
+    if not isinstance(kids, list):
+        return [f"{path}/children: a list of nodes"]
+    for n, kid in enumerate(kids):
+        if found := _unknown_nodes(kid, f"{path}/children/{n}"):
+            return found
+    return []
 
 
 def _names_entities(value: Any) -> bool:

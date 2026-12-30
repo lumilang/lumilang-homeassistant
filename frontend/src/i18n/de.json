@@ -1611,6 +1611,7 @@
   "change.nolook.picture": "Der Assistent hat nicht noch einmal hingesehen: Das Bild des Screens kam nicht rechtzeitig an.",
   "change.nolook.failed": "Der Assistent hat nicht noch einmal hingesehen: Er konnte nicht gefragt werden.",
   "change.scrolls": "Dieser Screen ist höher als das Glas und scrollt.",
+  "change.second_failed": "Der zweite Blick des Assistenten führte zu keiner Änderung (er wurde nicht fertig oder seine Änderung ließ sich nicht verwenden); der Screen bleibt, wie er nach der ersten Änderung war.",
   "change.nolook.refused": "Die Änderungen des Assistenten ließen sich nicht verwenden (sie fügten etwas hinzu, änderten, was eine Taste tut, oder machten den Screen höher); er bleibt, wie er gezeichnet wurde.",
   "change.nolook.cannot": "Der Assistent sagt, er kann das Bild nicht ansehen.",
   "change.nolook.wrong_code": "Der Assistent nannte andere Buchstaben, als das Bild zeigt; er kann wohl keine Bilder lesen.",
