@@ -527,11 +527,15 @@ class Assistants:
             raise RelayError("no_design")
         board = design["board"] or next(iter(CATALOGUE))
         # The hub's checker refuses `states` (UI-66): the pad is `while`, as a panel announcing it is sent.
-        first = await async_compile(self.hass, design["spec"], board, 0, design.get("area_id"), caps=_PAD_CAPS)
+        first = await async_compile(
+            self.hass, design["spec"], board, 0, design.get("area_id"), caps=_PAD_CAPS, named=True
+        )
         screens = [first]
         if first["pages"] > 1 and PAGE_KEY not in first["state"]:  # one document per page, not one holding them all
             screens += [
-                await async_compile(self.hass, design["spec"], board, n, design.get("area_id"), caps=_PAD_CAPS)
+                await async_compile(
+                    self.hass, design["spec"], board, n, design.get("area_id"), caps=_PAD_CAPS, named=True
+                )
                 for n in range(1, first["pages"])
             ]
         if len(screens) > proto.MAX_DOCUMENTS:
