@@ -1852,6 +1852,74 @@ describe("a name is changed where it stands (HA-213)", () => {
     await waitFor(() => expect(offered()).toHaveLength(0));
   }, 30000);
 
+  const addHood = async (count: number) => {
+    fireEvent.click(screen.getAllByRole("button", { name: "Add a device here" })[0]);
+    await waitFor(() => expect(document.querySelector(".pop")).toBeTruthy());
+    fireEvent.input(within(document.querySelector(".pop") as HTMLElement).getByRole("searchbox"), { target: { value: "hood" } });
+    fireEvent.click(within(document.querySelector(".pop") as HTMLElement).getByText("Cooker hood"));
+    await drawn(count);
+  };
+  /** The tiles whose rename control says so in words: only a selected tile has the control (HitTile). */
+  const saying = () => tiles().filter((t) => t.hasAttribute("data-offered") && t.classList.contains("sel"));
+
+  it("the offer is the added tile's alone, also where another tile shows the same device", async () => {
+    await open();
+    await addHood(3);
+    await addHood(4);
+    await waitFor(() => expect(saying()).toHaveLength(1));
+    const other = tiles().find((t) => t.getAttribute("aria-label")!.includes("Cooker hood") && !t.classList.contains("sel"))!, at = other.dataset.index;
+    fireEvent.click(other); // the one that was there before
+    await waitFor(() => expect(document.querySelector(`.tile[data-index="${at}"]`)!.classList.contains("sel")).toBe(true));
+    expect(saying()).toHaveLength(0);
+  }, 30000);
+
+  it("after a reorder no other tile is offered a rename: not the one that now has the added tile's place", async () => {
+    await open();
+    await addHood(3);
+    await waitFor(() => expect(saying()).toHaveLength(1));
+    const at = saying()[0].dataset.index;
+    expect(at).toBe("2"); // the last of three
+    const first = document.querySelector('.tile[data-index="0"]')!;
+    fireEvent.keyDown(first, { key: "Enter" }); // the first tile is picked up
+    fireEvent.keyDown(document.querySelector('.tile[data-index="0"]')!, { key: "PageDown" }); // and put on a page behind: now it is the last of three
+    await waitFor(() => expect(document.querySelector(`.tile.sel[data-index="${at}"]`)?.getAttribute("aria-label")).toContain("Ceiling"));
+    expect(saying()).toHaveLength(0);
+  }, 30000);
+
+  it("a reorder taken back leaves no other tile offered a rename", async () => {
+    await open();
+    fireEvent.keyDown(tiles()[0], { key: "Enter" });
+    fireEvent.keyDown(tiles()[0], { key: "PageDown" }); // the first tile to a page behind: the printer's is the first now
+    await drawn(1);
+    turnGlass(-1);
+    await waitFor(() => expect(tiles()[0]?.getAttribute("aria-label")).toContain("Nozzle"));
+    await addHood(2);
+    await waitFor(() => expect(saying()).toHaveLength(1));
+    const at = saying()[0].dataset.index;
+    const undo = () => fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    undo(); // the added tile
+    await drawn(1);
+    undo(); // and the reorder: the place of the added tile is the printer's again
+    await waitFor(() => expect(document.querySelector(`.tile[data-index="${at}"]`)?.getAttribute("aria-label")).toContain("Nozzle"));
+    expect(saying().map((t) => t.getAttribute("aria-label"))).toEqual([]);
+  }, 30000);
+
+  it("a long name is kept whole, leaving the field keeps it, and one undo brings the name before it back", async () => {
+    await open();
+    await select(1);
+    const long = "The temperature of the nozzle of the printer that stands on the left bench of the workshop next to the window";
+    expect(long.length).toBeGreaterThan(80);
+    fireEvent.keyDown(tiles()[1], { key: "F2" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
+    const input = document.querySelector(".inline-name") as HTMLInputElement;
+    expect(input.maxLength).toBe(-1); // a longer name is never cut without a word
+    fireEvent.input(input, { target: { value: long } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(field().value).toBe(long));
+    fireEvent.click(screen.getByRole("button", { name: /^Undo/ }));
+    await waitFor(() => expect(field().value).toBe(""));
+  }, 30000);
+
   it("a name the AI gave a tile is a tile name the person renames with the same field", async () => {
     const { readDraft } = await import("../src/editor/AiSheet");
     const answer = JSON.stringify({ pages: [{ title: "Kitchen", tiles: [{ entity: "light.kitchen_ceiling", name: "Ceiling" }, { entity: "sensor.printer_nozzle", name: "Nozzle" }] }] });
