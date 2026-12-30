@@ -1188,6 +1188,7 @@
       "not_found": "Entity not available",
       "no_picture_offline": "Camera offline",
       "no_picture_missing": "Camera not found",
+      "no_new_picture": "No new picture since {time}",
       "no_picture_sent": "Camera sends no picture",
       "unavailable": "Unavailable",
       "unknown": "Unknown",
