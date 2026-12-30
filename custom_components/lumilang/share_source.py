@@ -242,7 +242,20 @@ async def async_source(hass: HomeAssistant, source: dict[str, str]) -> Shared:
         raise StoreError("bad_document")
     if shared.source is None:  # a tile design made here from a shared one
         shared.source = (await async_shares(hass)).origins.get(shared.lineage)
+    if shared.source is None and source["kind"] == "assist":
+        shared.source = await _async_of_screen(hass, hass.data[HISTORY].get(source["id"]).get("screen"))
     return shared
+
+
+async def _async_of_screen(hass: HomeAssistant, ref: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Whose design the screen an edit started from is: its file's pin, or what its design came from."""
+    if not ref:
+        return None
+    if ref["kind"] == "design":
+        return (await async_shares(hass)).origins.get(f"design:{ref['id']}")
+    screen = hass.data[FILES].screens.get(ref["id"])
+    pin = (screen.sidecar or {}).get("store") if screen else None
+    return {"item": pin["item"], "version": pin["version"]} if pin else None
 
 
 # --- the entities it names ------------------------------------------------------------------------------------------

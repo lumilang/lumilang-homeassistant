@@ -264,3 +264,33 @@ async def test_my_shares_say_where_the_photos_are(hass, store_env):
     (one, *_) = (await store_env.ws("store/shares"))["result"]["items"]
     assert one["made_count"] == 2 and one["made_url"] == "https://store.example/d/1-x/made"
     assert one["on_panels"] == 4 and one["based_on"]["author"] == "ada"
+
+
+async def test_a_duplicate_of_a_copy_keeps_its_credit(hass, store_env):
+    """@req HA-284"""
+    store_env.link()
+    got = await _adopt_tile_design(hass, store_env)
+    twin = (await store_env.ws("designs/duplicate", design_id=got["design_id"]))["result"]
+    source = {"kind": "design", "id": twin["id"]}
+    said = (await store_env.ws("assist/ports", source=source))["result"]
+    assert said["based_on"]["title"] == "Shared weather"
+
+
+async def test_an_assistants_edit_of_a_copy_keeps_its_credit(hass, store_env):
+    """@req HA-284"""
+    _entities(hass)
+    store_env.link()
+    got = (await _make(store_env))["result"]
+    history = hass.data[HISTORY]
+    first = history.get(got["entry_id"])
+    edited = {**first["document"], "title": "Changed by an assistant"}
+    later = await history.async_add("otherlnk", edited, [], [], None, screen=first["screen"])
+    assert later["source"] == first["source"]
+    other = await history.async_add("otherlnk", {**edited, "title": "Another"}, [], [], None)
+    assert other["source"] is None, "a screen of its own names nobody"
+    await history.async_delete(first["id"])
+    await history.async_delete(later["id"])
+    again = await history.async_add("otherlnk", {**edited, "title": "Later"}, [], [], None, screen=first["screen"])
+    assert again["source"] is None
+    said = (await store_env.ws("assist/ports", entry_id=again["id"]))["result"]
+    assert said["based_on"]["title"] == "Weather (e-paper)", "the screen file still says whose it is"

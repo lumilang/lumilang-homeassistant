@@ -77,6 +77,7 @@ from .frontend import BUNDLES, VIRTUAL_FW, BundleError
 from .health import HEALTH
 from .icons import mdi_name
 from .library import LIBRARY
+from .lineage import async_shares
 from .lumilang import LumiLangError
 from .messages import send_translated
 from .outlines import async_outlines
@@ -734,6 +735,7 @@ async def ws_duplicate(hass: HomeAssistant, connection: websocket_api.ActiveConn
     except (DesignError, vol.Invalid) as err:
         _design_error(connection, msg["id"], err)
         return
+    await (await async_shares(hass)).async_copied(f"design:{msg['design_id']}", f"design:{design['id']}")
     connection.send_result(msg["id"], _view(hass, design))
 
 

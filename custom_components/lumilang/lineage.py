@@ -44,6 +44,12 @@ class Shares:
         self.items[lineage] = item
         await self._async_save()
 
+    async def async_copied(self, old: str, new: str) -> None:
+        """A copy of something made from a store design comes from that design too."""
+        if origin := self.origins.get(old):
+            self.origins[new] = origin
+            await self._async_save()
+
     async def async_made(
         self, item: str, credit: dict[str, Any], lineage: str | None = None, origin: dict[str, str] | None = None
     ) -> None:
