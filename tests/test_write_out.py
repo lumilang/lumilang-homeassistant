@@ -12,7 +12,6 @@ from pathlib import Path
 
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.requirements import RequirementsNotFound
 import pytest
 
 from custom_components.lumilang import write_out
@@ -190,15 +189,6 @@ async def test_the_service_says_why_a_document_cannot_be_written_out(hass, mqtt_
     assert published(mqtt_mock, "dn/lumilang/doc") == []  # the panel keeps its screen
 
 
-async def test_without_the_package_only_these_documents_are_refused(hass, mqtt_mock, panel_entry, no_package):
-    no_package()
-    panel = panel_entry.runtime_data
-    with pytest.raises(LumiLangError, match="could not install quickjs-ng"):
-        await panel.async_show(CLOCK)
-    await panel.async_show(PLAIN)
-    assert _sent(mqtt_mock)["id"] == "plain"
-
-
 @pytest.mark.parametrize("limit", [{"SECONDS": 0.001}, {"MEMORY": 1 << 20}, {"STACK": 16 << 10}])
 async def test_a_document_past_a_limit_is_refused_and_home_assistant_goes_on(hass, monkeypatch, limit):
     write_out.written_text.cache_clear()
@@ -228,7 +218,7 @@ PLAIN = {"lumilang": 1, "id": "plain", "root": {"type": "label", "text": "{temp}
 
 @pytest.fixture
 def held(monkeypatch) -> asyncio.Event:
-    """The clock's write-out waits for this, as for the package's first install."""
+    """The clock's write-out waits for this."""
     event = asyncio.Event()
 
     async def slow(hass, document):
@@ -285,25 +275,25 @@ def test_a_refresh_gives_way_to_a_later_quicker_one_and_to_another_screen():
 
 
 @pytest.fixture
-def no_package(monkeypatch):
-    async def missing(_hass, _name, requirements) -> None:
-        raise RequirementsNotFound(DOMAIN, requirements)
+def not_written(monkeypatch):
+    def fails(_text: str) -> str:
+        raise write_out.WriteOutError(write_out.FAILED)
 
-    return lambda: monkeypatch.setattr(write_out, "async_process_requirements", missing)
+    return lambda: monkeypatch.setattr(write_out, "written_text", fails)
 
 
-async def test_a_stored_screen_comes_back_as_it_was_written_out(hass, mqtt_mock, panel_entry, no_package):
+async def test_a_stored_screen_comes_back_as_it_was_written_out(hass, mqtt_mock, panel_entry, not_written):
     await _saved(hass, "clock.lumi.json", DOCUMENTS["clock-face"])
     panel = panel_entry.runtime_data
     await panel.async_show_file("clock.lumi.json")
     stored = panel.screen
-    no_package()
+    not_written()
     await panel._async_restore(stored, previous=stored["document"], automatic=True)
     assert panel.screen == stored  # with its file and the user's own document, for when it can be written out again
 
 
-async def test_a_refused_design_leaves_the_panels_theme(hass, mqtt_mock, panel_entry, no_package):
-    no_package()
+async def test_a_refused_design_leaves_the_panels_theme(hass, mqtt_mock, panel_entry, not_written):
+    not_written()
     mqtt_mock.async_publish.reset_mock()
     with pytest.raises(LumiLangError):
         await panel_entry.runtime_data.async_show_spec(
@@ -315,10 +305,10 @@ async def test_a_refused_design_leaves_the_panels_theme(hass, mqtt_mock, panel_e
 async def test_reading_the_files_does_not_wait_for_the_write_out(hass, mqtt_mock, panel_entry, monkeypatch):
     never = asyncio.Event()
 
-    async def install(*_a) -> None:
+    async def slow(*_a) -> None:
         await never.wait()
 
-    monkeypatch.setattr(write_out, "async_process_requirements", install)
+    monkeypatch.setattr(write_out, "_async_written", slow)
     async with asyncio.timeout(5):
         await _saved(hass, "clock.lumi.json", DOCUMENTS["clock-face"])
         await _saved(hass, "plain.lumi.json", json.dumps(PLAIN))
