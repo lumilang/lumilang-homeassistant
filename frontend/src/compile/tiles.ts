@@ -728,6 +728,33 @@ function nowPlaying(b: Build): { bindings: Obj; evaluate: Record<string, Evaluat
   };
 }
 
+/** tiles.py `_picture_style`: the spec's `fit` and `object-position` for this tile's picture. */
+const pictureStyle = (b: Build): [string, string] => [b.opts.fit || "cover", b.opts["object-position"] || "center"];
+const chosen = (b: Build): boolean => pictureStyle(b).join() !== "cover,center";
+
+/** tiles.py `_picture_binding`: none where the spec chose, as the image element says it then. */
+const pictureBinding = (b: Build): Obj => (chosen(b) ? {} : { fit: "cover" });
+
+/** tiles.py `_fitted`. */
+function artFitted(b: Build, t: Tile): Tile {
+  if (chosen(b)) [t.node.art_fit, t.node.art_position] = pictureStyle(b);
+  return t;
+}
+
+/** tiles.py `pictured`: the components an instance chose a picture's sitting for, taking it as parameters. */
+export function pictured(components: Obj, nodes: Obj[]): Obj {
+  const picked = new Set(nodes.filter((n) => "art_fit" in n).map((n) => n.type));
+  const fit = (v: any): any => {
+    if (Array.isArray(v)) return v.map(fit);
+    if (!v || typeof v !== "object") return v;
+    const out: Obj = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fit(x)]));
+    if (out.type === "image" && out.fit === "cover") Object.assign(out, { fit: { param: "art_fit" }, "object-position": { param: "art_position" } });
+    return out;
+  };
+  return Object.fromEntries(Object.entries(components).map(([k, c]: [string, any]) => [k, picked.has(k)
+    ? { ...c, params: { ...(c.params ?? {}), art_fit: "cover", art_position: "center" }, root: fit(c.root) } : c]));
+}
+
 /** tiles.py `_cover`: the player's artwork at `mm` on this glass, and whether it has one now. */
 function artOf(b: Build, mm: number): { bindings: Obj; evaluate: Record<string, Evaluate> } {
   const e = b.entity.entity_id;
@@ -735,7 +762,7 @@ function artOf(b: Build, mm: number): { bindings: Obj; evaluate: Record<string, 
   const has = `state_attr('${e}', 'entity_picture') and states('${e}') in ('playing', 'paused')`;
   return {
     bindings: {
-      [key(b, "art")]: { camera: e, width: px, height: px, fit: "cover" },
+      [key(b, "art")]: { camera: e, width: px, height: px, ...pictureBinding(b) },
       [key(b, "art_on")]: { template: `{{ 1 if ${has} else 0 }}`, as: "number" },
     },
     evaluate: { [key(b, "art_on")]: (s) => (attrOf(s, e, "entity_picture") && ["playing", "paused"].includes(stateOf(s, e)) ? "1" : "0") },
@@ -764,7 +791,7 @@ function camera(b: Build): Tile {
   const labels = stateLabels(b);
   const whyOf = (s: Record<string, St>, sends = false) => (stateOf(s, e) === "unavailable" ? b.texts.no_picture_offline : stateOf(s, e) === "unknown" ? b.texts.no_picture_missing : sends ? b.texts.no_picture_sent : "");
   const bindings: Obj = {
-    [key(b, "pic")]: { camera: e, width, height, fit: "cover", pace: C.PACE },
+    [key(b, "pic")]: { camera: e, width, height, ...pictureBinding(b), pace: C.PACE },
     [key(b, "pic_on")]: { template: `{{ 0 if ${gone} else 1 }}`, as: "number" },
     [key(b, "why")]: { template: whyIf(`{% else %}${b.texts.no_picture_sent}`), as: "string", default: "" },
     [key(b, "txt")]: { template: `{% set s = states('${e}') %}{% if ${gone} %}${why}{% else %}{{ ${jinjaMap(labels, "s")} }}{% endif %}`, as: "string" },
@@ -775,7 +802,7 @@ function camera(b: Build): Tile {
     [key(b, "why")]: (s) => whyOf(s, true),
     [key(b, "txt")]: (s) => (gonef(s) ? whyOf(s) : mapped(labels, stateOf(s, e))),
   };
-  const t = tile(instance(b, { "1x1": "camera_chip", "2x1": "camera_wide", "2x2": "camera_card" }[b.size]!), bindings, { rows, evaluate, state: { [key(b, "pic_since")]: "" } });
+  const t = artFitted(b, tile(instance(b, { "1x1": "camera_chip", "2x1": "camera_wide", "2x2": "camera_card" }[b.size]!), bindings, { rows, evaluate, state: { [key(b, "pic_since")]: "" } }));
   const full = tile({}, { [key(b, "big")]: { camera: e, fit: "contain", pace: C.FULL_PACE } });
   const link = key(b, "big"), since = key(b, "big_since");
   const picture = { type: "image", src: read(link), alt: b.name, fit: "contain", width: "fill", height: "fill", hidden: check(link, "==", "") };
@@ -795,7 +822,8 @@ function media(b: Build): Tile {
   const CHIP: number = T.CHIP_MM;
   if (!b.touch) {
     const np = nowPlaying(b), art = artOf(b, CHIP);
-    return add(tile(instance(b, "playing"), { ...np.bindings, ...art.bindings }, { evaluate: { ...np.evaluate, ...art.evaluate } }), toneOf(b));
+    const playing = artFitted(b, tile(instance(b, "playing"), { ...np.bindings, ...art.bindings }, { evaluate: { ...np.evaluate, ...art.evaluate } }));
+    return add(playing, toneOf(b));
   }
   const e = b.entity.entity_id;
   const pp = { entity_id: e, map: T.MEDIA_KEYS, as: "string", default: glyph("play") };
@@ -805,7 +833,7 @@ function media(b: Build): Tile {
     const np = nowPlaying(b), art = artOf(b, CHIP);
     Object.assign(t.bindings, np.bindings, art.bindings, { [key(b, "pp")]: pp });
     Object.assign(t.evaluate, np.evaluate, art.evaluate);
-    return as(t, "media_compact", []);
+    return artFitted(b, as(t, "media_compact", []));
   }
   const tall = b.size === "2x2";
   const np = nowPlaying(b), art = artOf(b, CHIP);
@@ -816,7 +844,7 @@ function media(b: Build): Tile {
     bindings[key(b, "vol")] = { template: `{{ ((${volume}) * 100) | round | int }}` };
     t.evaluate[key(b, "vol")] = (s) => String(round(floatOr(attrOf(s, e, "volume_level"), 0) * 100));
   }
-  return add(t, toneOf(b));
+  return add(artFitted(b, t), toneOf(b));
 }
 
 function vacuum(b: Build): Tile {

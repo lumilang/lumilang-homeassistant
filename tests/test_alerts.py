@@ -620,3 +620,32 @@ async def test_the_doorbell_blueprint_rings_on_a_ring_only(hass, mqtt_mock, enti
     hass.states.async_set(entity, dt_util.utcnow().isoformat() if after == "now" else after)
     await hass.async_block_till_done()
     assert len(calls) == rings
+
+
+@pytest.mark.parametrize(
+    ("chosen", "sent"),
+    [
+        ({}, {}),
+        ({"camera_fit": "cover", "camera_position": "center"}, {}),
+        ({"camera_fit": "contain"}, {"camera_fit": "contain"}),
+        ({"camera_position": "top"}, {"camera_position": "top"}),
+        ({"camera_fit": "fill", "camera_position": "left"}, {"camera_fit": "fill", "camera_position": "left"}),
+    ],
+)
+async def test_the_doorbell_blueprint_sends_a_picture_choice_only_off_its_default(hass, mqtt_mock, chosen, sent):
+    calls = async_mock_service(hass, DOMAIN, "alert")
+    hass.states.async_set("binary_sensor.front_door", "off")
+    path = BLUEPRINTS / "doorbell_alert.yaml"
+    blueprint = models.Blueprint(
+        load_yaml_dict(path), expected_domain="automation", path=str(path), schema=AUTOMATION_BLUEPRINT_SCHEMA
+    )
+    given = {"doorbell": "binary_sensor.front_door", "panels": ["abc"], **chosen}
+    config = models.BlueprintInputs(
+        blueprint, {"use_blueprint": {"path": path.name, "input": given}}
+    ).async_substitute()
+    assert await async_setup_component(hass, "automation", {"automation": {"alias": "bell", **config}})
+    await hass.async_block_till_done()
+    hass.states.async_set("binary_sensor.front_door", "on")
+    await hass.async_block_till_done()
+    assert len(calls) == 1
+    assert {k: v for k, v in calls[0].data.items() if k in ("camera_fit", "camera_position")} == sent

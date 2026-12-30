@@ -132,6 +132,26 @@ alert:
       selector:
         entity:
           domain: camera
+    camera_fit:
+      default: cover
+      selector:
+        select:
+          translation_key: camera_fit
+          options:
+            - cover
+            - contain
+            - fill
+    camera_position:
+      default: center
+      selector:
+        select:
+          translation_key: camera_position
+          options:
+            - center
+            - top
+            - bottom
+            - left
+            - right
     flash:
       default: false
       selector:

@@ -206,6 +206,19 @@
                 "minimum": 1,
                 "description": "tile: page: the spec page it shows"
               },
+              "fit": {
+                "enum": [
+                  "contain",
+                  "cover",
+                  "fill",
+                  "none"
+                ],
+                "description": "a camera's or a player's picture: CSS object-fit; left out, cover"
+              },
+              "object-position": {
+                "type": "string",
+                "description": "CSS object-position: what cover keeps, such as top or 50% 0%"
+              },
               "min": {
                 "type": "number",
                 "description": "a sensor's trend: its bottom"
@@ -462,6 +475,19 @@
                       "type": "integer",
                       "minimum": 1,
                       "description": "tile: page: the spec page it shows"
+                    },
+                    "fit": {
+                      "enum": [
+                        "contain",
+                        "cover",
+                        "fill",
+                        "none"
+                      ],
+                      "description": "a camera's or a player's picture: CSS object-fit; left out, cover"
+                    },
+                    "object-position": {
+                      "type": "string",
+                      "description": "CSS object-position: what cover keeps, such as top or 50% 0%"
                     },
                     "min": {
                       "type": "number",

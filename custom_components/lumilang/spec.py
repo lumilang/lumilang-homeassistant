@@ -45,6 +45,7 @@ import voluptuous as vol
 
 from . import energy, history as histories, icons, legacy, styles, theme as looks, vector_icons
 from .calls import scripts as script_services
+from .camera_feed import FITS
 from .const import DOMAIN, TEXTS_CATEGORY
 from .display import Display
 from .library import (
@@ -92,6 +93,7 @@ from .tiles import (
     default_size,
     library_tile,
     on_card,
+    pictured,
     wait_keys,
     waited,
 )
@@ -322,6 +324,9 @@ TILE_SCHEMA = vol.Any(
                 vol.Optional("features"): [vol.In(FEATURES)],
                 vol.Optional("while"): [_while_entry],
                 vol.Optional("page"): vol.All(vol.Coerce(int), vol.Range(min=1)),
+                # A camera's or a player's picture, written on its image element (CSS object-fit, object-position).
+                vol.Optional("fit"): vol.In(FITS),  # @req HA-170
+                vol.Optional("object-position"): cv.string,
                 vol.Optional("min"): vol.Coerce(float),
                 vol.Optional("max"): vol.Coerce(float),
                 vol.Optional("chart"): vol.In(histories.CHARTS),  # how a history card draws its hours  @req HA-49
@@ -2055,6 +2060,7 @@ def _shell(
         | {"style": {"background-color": "bg"}, "children": children},
     }
     own = {k: _stacked(v, grid.column_mm >= FOCUS_W) if grid.focus else v for k, v in COMPONENTS.items() if k in used}
+    own = pictured(own, [t.node for t in tiles])
     components = (waited(own) if looks_while else own) | lib[0]
     doc["classes"] |= lib[1]
     if components:

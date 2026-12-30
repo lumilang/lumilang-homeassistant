@@ -1129,7 +1129,8 @@ async def ws_pictures(hass: HomeAssistant, connection: websocket_api.ActiveConne
     def why(key: str, reason: str | None) -> None:
         connection.send_message(websocket_api.event_message(msg["id"], {"values": {}, "reasons": {key: reason}}))
 
-    bindings = BindingSet(hass, parse_bindings(hass, cameras), send, (display.w, display.h), why)
+    size = (display.w, display.h)
+    bindings = BindingSet(hass, parse_bindings(hass, cameras), send, size, why, screen["document"])
     connection.subscriptions[msg["id"]] = bindings.async_stop
     connection.send_result(msg["id"])
     if cameras:
@@ -1618,7 +1619,8 @@ class TrySession:
         self.local, self.starts = bool(screen.get("local")), screen["starts"]
         self._actions = action_scripts(self._acts_on, ACTIONS_SCHEMA(screen["actions"]), "try")
         parsed = parse_bindings(self.hass, screen["bindings"])
-        self._bindings = BindingSet(self.hass, parsed, self._bound_changed, (display.w, display.h))
+        size = (display.w, display.h)
+        self._bindings = BindingSet(self.hass, parsed, self._bound_changed, size, document=document)
         self.state = {**screen["state"], **self._bindings.async_start()}
         self._put(theme, document)
 
