@@ -22,11 +22,11 @@ const design = { id: "d", name: "n", board: "dlc35010r", rev: 1, panels: [], pag
 const board = boardById(FALLBACK_BOARDS, "dlc35010r")!;
 const box = { x: 0, y: 0, w: 100, h: 50 };
 
-function props(page: number, laid: any): any {
+function props(page: number, laid: any, compiled: any = laid): any {
   return {
     design, board, laid, titled: false, pages: 2, page, firstIndex: page ? 2 : 0, mode: "edit", light: false, oneToOne: false,
     selected: null, focused: null, findings: new Map(), moved: new Set(), drop: null, slots: null, replacing: null, lifted: null,
-    sizing: undefined, blank: false, drawn: { screen: {}, laid }, canvasRef() {}, onSelect() {}, onTileDown() {}, onHandleDown() {},
+    sizing: undefined, blank: false, drawn: { screen: {}, laid: compiled }, canvasRef() {}, onSelect() {}, onTileDown() {}, onHandleDown() {},
     onTileKey() {}, onCell() {},
   };
 }
@@ -40,8 +40,10 @@ describe("the boxes of a drawn page", () => {
     drawn!({}, first, { tiles: new Map([[0, box], [1, box]]), cells: new Map(), cellGrid: undefined, grid: undefined }, 0);
     view.rerender(<Ctx.Provider value={ctx}><Canvas {...props(0, first)} /></Ctx.Provider>);
     expect(document.querySelectorAll(".glass .tile.hit").length).toBe(2);
+    view.rerender(<Ctx.Provider value={ctx}><Canvas {...props(1, second, first)} /></Ctx.Provider>);
+    expect(document.querySelectorAll(".glass .tile.hit").length).toBe(0); // the second page is not compiled or drawn yet
     view.rerender(<Ctx.Provider value={ctx}><Canvas {...props(1, second)} /></Ctx.Provider>);
-    expect(document.querySelectorAll(".glass .tile.hit").length).toBe(0); // the second page is not drawn yet
+    expect(document.querySelectorAll(".glass .tile.hit").length).toBe(0); // compiled, not drawn yet
     drawn!({}, second, { tiles: new Map([[2, box]]), cells: new Map(), cellGrid: undefined, grid: undefined }, 0);
     view.rerender(<Ctx.Provider value={ctx}><Canvas {...props(1, second)} /></Ctx.Provider>);
     expect([...document.querySelectorAll(".glass .tile.hit")].map((e) => e.getAttribute("data-index"))).toEqual(["2"]);

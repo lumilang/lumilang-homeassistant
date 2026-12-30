@@ -196,10 +196,11 @@ export function Canvas(p: CanvasProps) {
   const laid = p.blank ? p.laid : live?.laid ?? { page: 0, tiles: [] };
   const boxes = live?.boxes ?? new Map<number, Box>();
   const pageTiles = laid.tiles;
-  const placed = pageTiles.flatMap((lt) => { const b = boxes.get(lt.index); return b ? [{ lt, b }] : []; });
 
   // A tile being moved: its own two places on this page are no move at all.
   const pageLen = p.design.pages[p.page]?.tiles.length ?? 0;
+  // Only a tile of the design page shown is offered: its boxes can be the last page's while the compile of this one is on its way.
+  const placed = pageTiles.flatMap((lt) => { const b = boxes.get(lt.index); return b && lt.index >= p.firstIndex && lt.index < p.firstIndex + pageLen ? [{ lt, b }] : []; });
   const fromLocal = p.slots?.from != null ? p.slots.from - p.firstIndex : null;
   const moves = (i: number) => free || fromLocal == null || fromLocal < 0 || fromLocal >= pageLen || (i !== fromLocal && i !== fromLocal + 1);
   // The trailing new page (HA-3) offers its first cell on every glass, drawn by the renderer from the browser's compile;
