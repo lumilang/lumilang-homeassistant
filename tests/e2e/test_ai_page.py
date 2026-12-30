@@ -291,7 +291,8 @@ def _select_drawing(page, words: dict[str, str]) -> None:
     page.locator(".glass .tile.hit").first.click()
     button = page.get_by_role("button", name=words["change.title"])
     if not button.count():
-        page.locator(".selkeys").get_by_role("button", name=words["editor.edit_tile"].replace("{name}", "").strip()).click()
+        edit = words["editor.edit_tile"].replace("{name}", "").strip()
+        page.locator(".selkeys").get_by_role("button", name=edit).click()
     button.first.wait_for()
 
 
