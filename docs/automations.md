@@ -68,7 +68,33 @@ The turn is made by Home Assistant's clock, not by a wake: a panel that sleeps f
 
 ## Automations
 
-Each panel has a device trigger per entity tile on its screen (*light.kitchen tile used*, stable when tiles move) and per other verb its document sends, and a `select` of its screens (*Room*, *Configured screen*). The device also has *Page* (a `select` of the shown screen's pages by title, so an automation can open one), *Restart* (the firmware's `RESTART` on `dn/ctrl`; a refusal or no answer is an error, never silence) and *Identify* (the whole glass flashes with the panel's name for about 10 s; HA draws it, as the firmware has no identify verb). A panel that reports its rotation on `up/device` also has *Rotation* (0°, 90°, 180°, 270°) and, if it lists its methods, a configuration select *Rotation method* (only the ones it lists: automatic, display controller, processor). Both show what the panel reports, never what was asked: a choice sends `ROTATE`, the panel shows its corner test and puts the turn back unless the glass confirms it, and until then both say `confirmation: pending` (then `confirmed` or `reverted`). A reverted turn is a Repairs issue (*not confirmed on the panel*); an offline panel is unavailable and a panel that does not answer is an error. `MADCTL` is a glass-test command, not an entity: with the panel on Home Assistant's own broker, call `mqtt.publish` with topic `disp/<id>/dn/ctrl`, payload `MADCTL a0` (one byte in hex) and no retain, and read `@@MADCTL {"sent":"0xa0","result":"ESP_OK"}` on `disp/<id>/up/ctrl`; it writes the controller's register 0x36 raw and leaves the reported rotation as it was. Three blueprints are in `blueprints/automation/lumilang/`: a panel button runs a scene, motion wakes a panel's backlight, and a doorbell alerts panels (with a camera picture and a flash if picked, and Open unlocking a lock, if one is picked). An imported blueprint is a copy: after an update, import it again to get its changes.
+Each panel has a device trigger per entity tile on its screen (*light.kitchen tile used*, stable when tiles move) and per other verb its document sends, and a `select` of its screens (*Room*, *Configured screen*). The device also has *Page* (a `select` of the shown screen's pages by title, so an automation can open one), *Restart* (the firmware's `RESTART` on `dn/ctrl`; a refusal or no answer is an error, never silence) and *Identify* (the whole glass flashes with the panel's name for about 10 s; HA draws it, as the firmware has no identify verb). A panel that reports its rotation on `up/device` also has *Rotation* (0°, 90°, 180°, 270°) and, if it lists its methods, a configuration select *Rotation method* (only the ones it lists: automatic, display controller, processor). Both show what the panel reports, never what was asked: a choice sends `ROTATE`, the panel shows its corner test and puts the turn back unless the glass confirms it, and until then both say `confirmation: pending` (then `confirmed` or `reverted`). A reverted turn is a Repairs issue (*not confirmed on the panel*); an offline panel is unavailable and a panel that does not answer is an error. `MADCTL` is a glass-test command, not an entity: with the panel on Home Assistant's own broker, call `mqtt.publish` with topic `disp/<id>/dn/ctrl`, payload `MADCTL a0` (one byte in hex) and no retain, and read `@@MADCTL {"sent":"0xa0","result":"ESP_OK"}` on `disp/<id>/up/ctrl`; it writes the controller's register 0x36 raw and leaves the reported rotation as it was. Three blueprints are in `blueprints/automation/lumilang/`: a panel button runs a scene, motion wakes a panel's backlight, and a doorbell alerts panels (with a camera picture and a flash if picked, and Open unlocking a lock, if one is picked). The doorbell one, step by step: [Doorbell](#doorbell). An imported blueprint is a copy: after an update, import it again to get its changes.
+
+## Doorbell
+
+A doorbell that puts an alert with the front door's camera picture on a panel:
+
+1. In Home Assistant, *Settings → Automations & scenes → Blueprints → Import blueprint*, paste
+   `https://github.com/lumilang/lumilang-homeassistant/blob/main/blueprints/automation/lumilang/doorbell_alert.yaml`
+   and import it. Installing LumiLang does not add the blueprints by itself.
+2. Open *Doorbell alerts panels* there. Pick the *Doorbell* (an event entity, or a binary sensor that turns on), the
+   *Panels*, and under *Camera picture* your camera. Save.
+3. Ring once: the alert lies over the panel's screen with the picture and an *OK* key. With a binary sensor, its
+   first change after it was *unknown*, as after a restart, does not count.
+
+*OK* or a tap beside the alert closes it and the screen is as before; left alone it goes after 60 s (*Alert stays up
+for*). Ringing again replaces it. While it is up the picture follows the camera.
+
+If you imported the blueprint before version 0.4.8, import it again: an imported blueprint is a copy.
+
+What does not work yet:
+
+- **A dark panel may stay dark.** A panel dims after a minute and turns its screen off after three minutes untouched.
+  The alert lights it only on a panel whose firmware has the *Screen on* switch; the released firmware 0.1.2 does not.
+  There the first touch only lights the screen, and an alert nobody saw is gone after its time.
+- While the camera is unavailable, a new alert shows an empty frame without saying why; one already up keeps its last
+  picture.
+- Round panels and panels with little height leave the picture out.
 
 ## Screen files
 
