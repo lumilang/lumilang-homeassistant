@@ -1257,6 +1257,22 @@ requirements:
     depends_on: [HA-1]
     text: requirements/HA-280.md
 
+  - id: HA-281
+    title: "Any design is shared from where it is open, in at most three taps"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-30, HA-42]
+    text: requirements/HA-281.md
+
+  - id: HA-282
+    title: "A shared design names the integrations it works with; only domain, name and public repository leave the home"
+    status: next
+    kind: capability
+    projects: [ha]
+    depends_on: [HA-281]
+    text: requirements/HA-282.md
+
   - id: PLG-97
     title: "A person binds an HA camera or a webcam that is no entity to an image widget from the editor, and sees a frame or the reason there is none"
     status: next
