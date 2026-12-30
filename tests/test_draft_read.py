@@ -102,6 +102,29 @@ def test_words_after_a_whole_answer_do_not_lose_it():
     assert draft.answer_of(json.dumps(WHOLE) + ', "note": the lamp') == WHOLE
 
 
+def ring_in(root):
+    made, _ = draft_read.put_right({"root": root}, {"w": 800, "h": 480})
+    found = [n for n, _ in draft_read._dicts(made["root"]) if n.get("type") == "arc"]
+    return found[0]["width"], found[0].get("height")
+
+
+def test_a_ring_given_as_a_share_is_never_wider_than_what_its_box_has():
+    fill = {"width": "fill", "height": "fill"}
+    ring = lambda **more: {"type": "arc", "value": {"$": "level"}, **{"width": "60%", **more}}  # noqa: E731
+    key = {"type": "row", "height": 100, "width": "fill", "children": []}
+    left = {"type": "box", **fill, "children": [{**ring(), "at": [50, 50]}]}
+    right = {"type": "col", "width": "fill", "children": [key]}
+    row = lambda *kids, **more: {"type": "row", **fill, "children": list(kids), **more}  # noqa: E731
+    assert ring_in(row(left, right, gap=10)) == (237, 237)  # 60 % of half the row
+    assert ring_in(row({**left, "type": "col"}, right, gap=10)) == (237, 237)
+    assert ring_in(row(left, {**right, "width": 300}, gap=10, padding=20)) == (270, 270)
+    assert ring_in({"type": "box", **fill, "padding": 20, "children": [ring(width="fill")]}) == (440, 440)
+    assert ring_in({"type": "col", **fill, "gap": 10, "children": [ring(**fill), key]}) == (370, 370)
+    label = {"type": "label", "text": "Oven"}  # as high and wide as its text: only the panel knows
+    assert ring_in({"type": "col", **fill, "children": [label, ring(**fill), key]}) == ("fill", "fill")
+    assert ring_in(row(left, label)) == ("60%", None)  # and is drawn at the size it always had
+
+
 def test_an_icons_name_chosen_after_its_prefix_is_a_choice_of_whole_names():
     given = [
         "mdi:{st=='playing'?'pause':'play'}",

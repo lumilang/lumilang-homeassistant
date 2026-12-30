@@ -245,6 +245,34 @@ def _round(node: dict[str, Any], room: tuple[float | None, float | None]) -> dic
     return {**node, "width": side, "height": side}
 
 
+Room = tuple[float | None, float | None]
+
+
+def _rooms(node: dict[str, Any], inner: tuple[float | None, ...]) -> Iterator[tuple[Any, Room]]:
+    """Each child and the px it has: what the edge leaves, and along a row or a column, for a child that fills it, its
+    part of what the others leave. None where a size among them is only known once it is drawn."""
+    node = sized(node)
+    px = lambda v: v if isinstance(v, (int, float)) and not isinstance(v, bool) else None  # noqa: E731
+    pad, gap = px(node.get("padding", 0)), px(node.get("gap", 0))
+    room = [None if r is None or pad is None else max(0.0, r - 2 * pad) for r in inner]
+    along = {"row": 0, "col": 1}.get(str(node.get("type")))
+    kids = node["children"]
+    share = None
+    if along is not None:
+        key, whole = ("width", "height")[along], room[along]
+        flow = [k for k in kids if isinstance(k, dict) and "at" not in k]
+        rest = [k for k in flow if k.get(key) != "fill"]
+        takes = [None if (part := _side(sized(k), key, whole)) is None else part for k in rest]
+        if whole and gap is not None and len(rest) < len(flow) and None not in takes:
+            left = whole - gap * (len(flow) - 1) - sum(t for t in takes if t is not None) * whole / 100
+            share = max(0.0, left) / (len(flow) - len(rest))
+    for kid in kids:
+        own = list(room)
+        if along is not None and isinstance(kid, dict) and "at" not in kid and kid.get(key) == "fill":
+            own[along] = share
+        yield kid, (own[0], own[1])
+
+
 def _placed(node: Any, room: tuple[float | None, float | None], drawn: bool, faults: list[str]) -> Any:
     if isinstance(node, list):
         return [_placed(v, room, drawn, faults) for v in node]
@@ -269,7 +297,8 @@ def _placed(node: Any, room: tuple[float | None, float | None], drawn: bool, fau
         None if r is None or (part := _side(node, s, r)) is None else r * part / 100
         for s, r in zip(("width", "height"), room, strict=True)
     )
-    kids = _placed(node["children"], inner, drawn or node.get("type") == "shapes", faults)  # type: ignore[arg-type]
+    inside = drawn or node.get("type") == "shapes"
+    kids = [_placed(k, room_of, inside, faults) for k, room_of in _rooms(node, inner)]
     return {**node, "children": kids}
 
 
