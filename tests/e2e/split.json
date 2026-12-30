@@ -2,6 +2,7 @@
   "a": [
     "tests/e2e/test_usability.py",
     "tests/e2e/test_ai_page.py",
+    "tests/e2e/test_handoff.py",
     "tests/e2e/test_pages.py"
   ],
   "b": [

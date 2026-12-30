@@ -154,10 +154,25 @@ describe("Connect your own AI", () => {
     expect(api.linkCreate.mock.calls[0].slice(1, 3)).toEqual([{ ...usual, safety: [] }, "locks: 0"]);
   });
 
-  it("names one of this home's screens in the prompt, so it can be pasted as it is (HA-148)", async () => {
+  it("names one of this home's designs in the card's prompt, so it can be pasted as it is (HA-148, HA-176)", async () => {
     const shown = status({ signed_in: { entry_id: "e", name: "Ada", state: "signed_in" }, assistants: [link({ kind: "account", name: "Claude", first_seen: 1 })] });
     mount(shown, FALLBACK_BOARDS, { listDesigns: vi.fn(async () => [{ id: "d", name: "abc" }]), listScreens: vi.fn(async () => []) });
-    expect(await screen.findByText("Please edit my design “abc” for me.")).toBeTruthy();
+    expect(await screen.findByText("Edit the LumiLang design “abc” for me. Use the LumiLang connector.")).toBeTruthy();
+  });
+
+  it("has one lead on the waiting page: the card where the home has a design, else the line; the steps once, the address once (HA-173, HA-176)", async () => {
+    const withDesign = { listDesigns: vi.fn(async () => [{ id: "d", name: "abc" }]), listScreens: vi.fn(async () => []) };
+    mount(status({ signed_in: { entry_id: "e", name: "Ada", state: "signed_in" } }), FALLBACK_BOARDS, withDesign);
+    await waitFor(() => expect(document.querySelector(".handoff")).toBeTruthy());
+    expect(document.querySelector(".cai-lead")).toBeNull();
+    expect(document.querySelectorAll(".handoff").length).toBe(1);
+    expect(screen.getAllByText("Add LumiLang to your assistant").length).toBe(1);
+    expect(document.querySelector(".handoff")!.textContent).not.toContain("Claude");
+    cleanup();
+    mount(status(), FALLBACK_BOARDS, { listDesigns: vi.fn(async () => []), listScreens: vi.fn(async () => []) });
+    await screen.findByText("Add LumiLang to your assistant");
+    expect(document.querySelector(".handoff")).toBeNull();
+    expect(document.querySelectorAll(".cai-lead").length).toBe(1);
   });
 
   it("shows an assistant's save request, opens the review, and takes a no (HA-149)", async () => {
@@ -375,7 +390,7 @@ describe("what to do next, in every state (HA-173)", () => {
     expect(screen.getByRole("tabpanel").textContent).toContain(`claude mcp add --transport http lumilang ${SERVER}`);
   });
 
-  it("offers requests that copy as they are written, one of them naming a design of this home (HA-173)", async () => {
+  it("offers requests that copy as they are written; where the home has a design, the card has the request to edit it, said once (HA-173)", async () => {
     const writeText = vi.fn(async () => {});
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     mount(status(), FALLBACK_BOARDS, { listDesigns: vi.fn(async () => [{ id: "d", name: "abc" }]), listScreens: vi.fn(async () => []) });
@@ -384,8 +399,8 @@ describe("what to do next, in every state (HA-173)", () => {
     expect([...list.querySelectorAll("q")].map((q) => q.textContent)).toEqual(expect.arrayContaining([
       expect.stringMatching(/^Design a home screen for my .+ with the living room lights and the outside temperature\.$/),
       "Make the clock bigger, and the numbers easy to read from across the room.",
-      "Please edit my design “abc” for me.",
     ]));
+    expect(document.body.textContent).not.toContain("Please edit my design “abc” for me.");
     const row = [...list.querySelectorAll(".cai-prompt")].find((r) => r.textContent!.includes("clock bigger"))!;
     fireEvent.click(row.querySelector("button")!);
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("Make the clock bigger, and the numbers easy to read from across the room."));

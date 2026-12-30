@@ -66,7 +66,8 @@
     "change.": "Changing a drawing an AI drew with a sentence to the person's own assistant: the sheet, its steps, its failures, and the draft that is kept or undone.",
     "sharing.": "The Share dialog, filled in already: title, licence, description, photos, and Continue, which opens the page on lumilang.ai where the person confirms. Plain words only.",
     "share.": "Opening a link someone sent: Paste link reads it from the clipboard; without that a dialog has one field for it.",
-    "works.": "The integrations a design works with: in the Share dialog a list the author can change, on a shared design with a quick link to add a missing one. Information, never a condition."
+    "works.": "The integrations a design works with: in the Share dialog a list the author can change, on a shared design with a quick link to add a missing one. Information, never a condition.",
+    "handoff.": "The card that hands a design to the person's own AI: the prompt to paste, what Home Assistant can see of the AI (connected, looking at the home, editing, a new version, nothing heard), and what keeping a version does. Never claims the AI is finished or thinking."
   },
   "keys": {
     "editor.try.skipped": "Follows Try it's note in the strip under the glass, on two lines together: how many pages with nothing on them are left out ({n}).",
@@ -206,7 +207,9 @@
     "ai.decline": "Part of the request sent to the assistant, not shown: lets it answer in one plain sentence instead of JSON when the wish is no screen or names a device that is not listed.",
     "ai.nothing_drawn": "Shown in the Ask AI sheet and the AI line when the assistant's answer is a design with no tile at all; nothing is offered.",
     "change.failed.ai_cut_off": "Change with AI: the assistant's answer hit its token limit. Keep Maximum tokens to return in response / Maximalzahl Token in der Antwort as Home Assistant labels it, and 30,000.",
-    "ai.waiting_line": "The line under the design while the assistant is asked, in the strip of the add keys, beside Cancel; {s} is the seconds so far. Short: it never makes the strip taller."
+    "ai.waiting_line": "The line under the design while the assistant is asked, in the strip of the add keys, beside Cancel; {s} is the seconds so far. Short: it never makes the strip taller.",
+    "path.waiting_below": "Like path.waiting, for a page where the address is shown under the sentence, not above it.",
+    "path.waiting_open_below": "Like path.waiting_open, with the address under the sentence."
   },
   "placeholders": {
     "names": "names of things in the home, with commas (untranslated)",

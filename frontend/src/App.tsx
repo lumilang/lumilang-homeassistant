@@ -74,8 +74,11 @@ export function DisplaysApp(p: AppProps) {
   // What the assistant draws is shown without the person looking for it: from the list of displays (no dialog open) the
   // page of its versions opens; elsewhere a note offers it.
   const root = useRef<HTMLDivElement>(null);
-  useArrivals(p.api, (_entry, live) => {
+  useArrivals(p.api, (entry, live) => {
     if (p.path.startsWith("/ai")) return;
+    // A version of the design open in the editor shows on its own card there (HA-176): no note beside it.
+    const open = /^\/design\/([^/]+)/.exec(p.path)?.[1];
+    if (open && entry.screen?.kind === "design" && entry.screen.id === open) return;
     if (live && (p.path === "" || p.path === "/") && !root.current?.querySelector('[role="dialog"]')) return ctx.navigate("/ai");
     ctx.toast(t("cai.arrived_elsewhere"), { label: t("cai.watch"), run: () => ctx.navigate("/ai") });
   });

@@ -26,7 +26,7 @@ import { ChangeWithAi, SavedScreens } from "./SavedScreens";
 import { DraftNote } from "./DraftNote";
 import { changedPage, madeOf, withScreenPage } from "../model/screens";
 import { AssistHistory } from "./AssistHistory";
-import { LinkSheet } from "./LinkSheet";
+import { AiHandoff } from "./AiHandoff";
 import { Canvas, type CanvasApi, type DropTarget } from "./Canvas";
 import { CompareSheet } from "./CompareSheet";
 import { SizeDialog } from "./SizeDialog";
@@ -184,7 +184,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   // The person's own themes (themes/subscribe), and Themes open over the editor.
   const [themes, setThemes, themesRef] = useLive<CustomTheme[]>([]);
   const [studio, setStudio] = useState(false);
-  const [link, setLink] = useState(false);
+  const [own, setOwn] = useState(false); // the sheet that hands the design to the person's own AI (HA-176)
   // What the AI line last answered, as the design reads once it is in: the line asks to keep or undo while it still does.
   const [drafted, setDrafted] = useState<string | null>(null);
   const beforeDraft = useRef({ page: 0, pages: 1 });  // where the person was, and how many pages there were, before a draft was added
@@ -1077,6 +1077,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     }
   };
   keys.current = { undo, redo, save: () => dirty && doSave() };
+  // Handing the design to the person's own AI: the card opens as a sheet on demand and never stands over or under the glass.
+  const showOwnAi = () => setOwn(true);
   const panelNames = panels.filter((p) => design.panels.includes(p.panel_id)).map((p) => p.name);
   // A save deploys whatever its warnings (HA-13): the button counts them, and its tooltip lists them.
   const saveLabel = panelNames.length === 1 ? t("save.updates_one", { panel: panelNames[0] }) : panelNames.length > 1 ? t("save.updates_n", { n: panelNames.length }) : t("save.save");
@@ -1140,7 +1142,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           { label: t("screens.title"), icon: "creation", run: () => setScreensOpen(true) },
           ...(api.history ? [{ label: t("history.open"), icon: "history", run: () => setHistory(true) }] : []),
           { label: t("theme.title"), icon: "palette", run: () => setStudio(true) },
-          ...(api.linkStatus ? [{ label: t("link.title"), icon: "account", run: () => setLink(true) }] : []),
+          ...(api.linkStatus ? [{ label: t("handoff.title"), icon: "account", run: () => showOwnAi() }] : []),
           { label: t("home.install"), icon: "usb", run: () => setInstall(true) },
         ]} />
       </div>
@@ -1183,7 +1185,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
               }}
               onKeep={() => setDrafted(null)}
               onUndo={() => { setDrafted(null); undo(); setPage(Math.max(0, Math.min(beforeDraft.current.page, beforeDraft.current.pages - 1))); setSub(0); setSel(null); }}
-              onOwn={api.linkStatus ? () => navigate("/ai") : undefined}>
+              onOwn={api.linkStatus ? showOwnAi : undefined}>
             {(ai) => (<>
           {changeDrafted && ops.serialize(cur.current!) === changeDrafted && (
             <DraftNote said={[t("change.drafted"), draftedTold].filter(Boolean).join(" ")} keep={t("change.keep")} undo={t("editor.undo")} onKeep={() => setChangeDrafted(null)} onUndo={() => { setChangeDrafted(null); undo(); }} />
@@ -1432,9 +1434,13 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         <ThemeStudio design={design} board={board} page={want} themes={themes} panels={panels} openId={idOf(design.theme)} onClose={() => setStudio(false)}
           onUse={(id, name) => { edit((d) => ops.patchDesign(d, { theme: lookOf(id) })); toast(t("theme.used", { name })); setStudio(false); }} />
       )}
-      {link && <LinkSheet designId={designId} onClose={() => setLink(false)} onHistory={() => { setLink(false); setAssist(true); }} />}
+      {own && api.linkStatus && (
+        <Dialog title={t("handoff.title")} onClose={() => setOwn(false)} footer={<button class="btn text" onClick={() => setOwn(false)}>{t("common.close")}</button>}>
+          <AiHandoff sheet design={{ id: design.id, name: design.name, rev: design.rev ?? null, entities: design.pages.flatMap((p) => p.tiles.flatMap((x) => (x.entity ? [x.entity] : []))) }} panels={panelNames} onVersions={() => { setOwn(false); setAssist(true); }} />
+        </Dialog>
+      )}
       {assist && <AssistHistory board={board} panels={panels} onClose={() => setAssist(false)} />}
-      {ai && <AiSheet name={design.name} board={board} filled={design.pages.some((p) => p.tiles.length)} present={design.pages} onLink={api.linkStatus ? () => { setAi(false); setLink(true); } : undefined} onClose={() => setAi(false)} onDraft={(drafted, replace) => {
+      {ai && <AiSheet name={design.name} board={board} filled={design.pages.some((p) => p.tiles.length)} present={design.pages} onLink={api.linkStatus ? () => { setAi(false); showOwnAi(); } : undefined} onClose={() => setAi(false)} onDraft={(drafted, replace) => {
         // Added pages are shown at once: the first of them.
         const added = !replace && design.pages.some((p) => p.tiles.length);
         const said = t(added ? "ai.added" : "ai.drafted");

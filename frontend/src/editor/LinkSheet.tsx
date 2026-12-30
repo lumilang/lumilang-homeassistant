@@ -9,7 +9,6 @@ import type { Assistant, ClaimSource, DeadLink, LinkConsent, LinkPreview, LinkSt
 import { useApp } from "../context";
 import { formatTime, useDomainTitles } from "../hass";
 import { Claim } from "./Claim";
-import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { SignInButton } from "./SignIn";
 
@@ -117,11 +116,13 @@ export type Choice = Partial<LinkConsent> | undefined;
  * Signing in and connecting, the trial link beneath it, what it shares, and every connected assistant with its Revoke.
  * `designId` null: the assistant starts on an empty page (Connect your own AI's page offers no design to edit).
  */
-export function LinkPanel({ designId, howTo = true, compact = false, path = false, waitingHelp, connectedHelp, onStatus, made: heldMade, onMade, choice: heldChoice, onChoice }: {
+export function LinkPanel({ designId, howTo = true, compact = false, path = false, addressBelow = false, waitingHelp, connectedHelp, onStatus, made: heldMade, onMade, choice: heldChoice, onChoice }: {
   designId: string | null;
   /** One path, one action at a time (sign in → connect → waiting → connected), every other option behind "More
    * options": the Connect your own AI page. `waitingHelp` and `connectedHelp` are the page's words for those states. */
   path?: boolean;
+  /** The address is shown under the waiting sentence, not above it (the card): the sentence says "below". */
+  addressBelow?: boolean;
   waitingHelp?: ComponentChildren;
   connectedHelp?: ComponentChildren;
   /** The MCP server address and the step per assistant; false where the page around it gives them. */
@@ -337,7 +338,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
         )}
         {waiting && (
           <div class="link-now">
-            <p role="status">{waiting.expires_at ? t("path.waiting", { time: formatTime(hass, waiting.expires_at * 1000) }) : t("path.waiting_open")}</p>
+            <p role="status">{waiting.expires_at ? t(addressBelow ? "path.waiting_below" : "path.waiting", { time: formatTime(hass, waiting.expires_at * 1000) }) : t(addressBelow ? "path.waiting_open_below" : "path.waiting_open")}</p>
             {waitingHelp}
             <button class="btn text" onClick={() => revoke(waiting.id)}>{t("common.cancel")}</button>
           </div>
@@ -383,14 +384,6 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
     <div class="link-panel">
       {warnings}
 
-      {designId !== null && (
-        <div class="fld">
-          <label><input type="radio" name="df-link-pad" checked={withDesign} onChange={() => setWithDesign(true)} /> {t("link.edit_this")}</label>
-          <label><input type="radio" name="df-link-pad" checked={!withDesign} onChange={() => setWithDesign(false)} /> {t("link.empty")}</label>
-        </div>
-      )}
-      {withDesign && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("link.design_sent")}</span></div>}
-
       {/* The way the page leads with: sign in, then connect. */}
       <section class="link-main" aria-label={t("link.main.title")}>
         {howTo && <McpAddress address={status?.address ?? ""} />}
@@ -411,7 +404,7 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
           </>
         )}
         <p class="link-sum"><Icon name="information-outline" /><span>{t("path.reads")}</span></p>
-        {signedIn && (withDesign ? <p class="muted">{t("link.design_by_trial")}</p> : (
+        {signedIn && (
           <>
             <div class="acts">
               <button class="btn" disabled={busy || full || !!waiting} onClick={() => create("account")}><Icon name="link-variant" />{t(open.some((a) => a.kind === "account" && !waits(a)) ? "link.connect_another" : "link.connect")}</button>
@@ -419,14 +412,21 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
             {waiting?.expires_at ? <div class="alert" role="status"><Icon name="information-outline" /><span>{t("link.connect.waiting", { time: formatTime(hass, waiting.expires_at * 1000) })}</span></div>
               : <p class="muted">{t("link.connect.hint")}</p>}
           </>
-        ))}
+        )}
         {full && <p class="muted" role="status">{t("link.full", { n: status?.max ?? 4 })}</p>}
       </section>
 
       {/* Smaller, below it, with its own disclaimer: trying without an account. */}
-      <details class="link-trial" open={withDesign}>
+      <details class="link-trial">
         <summary>{t("link.trial.title")}</summary>
         <p class="muted">{t("link.trial.body")}</p>
+        {designId !== null && (
+          <div class="fld">
+            <label><input type="radio" name="df-link-pad" checked={withDesign} onChange={() => setWithDesign(true)} /> {t("link.edit_this")}</label>
+            <label><input type="radio" name="df-link-pad" checked={!withDesign} onChange={() => setWithDesign(false)} /> {t("link.empty")}</label>
+          </div>
+        )}
+        {withDesign && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{t("link.design_sent")}</span></div>}
         {!signedIn && <p class="muted">{t("link.identity.consent")}</p>}
         <div class="acts">
           <button class="btn text" disabled={busy || !current || full} onClick={() => create("trial")}><Icon name="link-variant" />{t("link.trial.create")}</button>
@@ -468,19 +468,5 @@ export function LinkPanel({ designId, howTo = true, compact = false, path = fals
       {claiming && <Claim source={claiming} onClose={() => setClaiming(null)} onDone={() => { setPasted(""); refresh(); }} />}
       {error && <div class="alert warn" role="status"><Icon name="alert-circle-outline" /><span>{error}</span></div>}
     </div>
-  );
-}
-
-/** The editor's dialog: connecting an assistant to this design, and the way to what it drew. */
-export function LinkSheet({ designId, onClose, onHistory }: { designId: string; onClose: () => void; onHistory: () => void }) {
-  const { t } = useApp();
-  return (
-    <Dialog title={t("link.title")} onClose={onClose} footer={<>
-      <button class="btn text" onClick={onHistory}>{t("assist.title")}</button>
-      <button class="btn text" onClick={onClose}>{t("link.close")}</button>
-    </>}>
-      <p class="muted" style={{ marginTop: 0 }}>{t("link.about")}</p>
-      <LinkPanel designId={designId} />
-    </Dialog>
   );
 }

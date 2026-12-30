@@ -161,6 +161,7 @@ export function wsApi(hass: () => Hass): Api {
     unlinkAccount: async () => void (await call("account/unlink")),
     accountSignIn: (flow_id, cancel) => call<SignIn>("account/sign_in", flow_id ? { flow_id, ...(cancel ? { cancel } : {}) } : {}),
     linkStatus: () => call<LinkStatus>("link/status"),
+    subscribeLink: (cb) => subscribe<LinkStatus>("link/subscribe", cb),
     linkPreview: (design_id, consent) => call<LinkPreview>("link/preview", { design_id, ...(consent ? { consent } : {}) }),
     linkCreate: (design_id, consent, accepted, how) => call("link/create", { design_id, consent, accepted, ...(how ?? {}) }),
     linkMove: async (link_id) => void (await call<{ moved: boolean }>("link/move", { link_id })),

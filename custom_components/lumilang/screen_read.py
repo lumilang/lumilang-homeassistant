@@ -146,7 +146,8 @@ async def read(hass: HomeAssistant, name: str | None) -> tuple[dict[str, Any], d
     found = find(hass, name)
     if len(found) != 1:
         problem = "screen_ambiguous" if found else "screen_unknown"
-        which = [{k: r[k] for k in ("name", "kind", "panels")} for r in found]
+        # the id tells two screens of one name apart: `find` takes it as a name
+        which = [{k: r[k] for k in ("name", "kind", "id", "panels")} for r in found]
         return {"problem": problem, "screens": which or listed}, None
     row = found[0]
     answer: dict[str, Any] = {k: row[k] for k in ("name", "kind", "panels")}
