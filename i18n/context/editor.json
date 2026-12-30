@@ -214,11 +214,8 @@
     "ai.can_disarm": "The same for alarm systems.",
     "ai.guarded": "A fine line under the box for a wish to the AI.",
     "assist.real.open": "Body of that dialog where the tap opens a door. The device's name has no known gender in German.",
-    "assist.stuck.open": "After it: nothing on this screen can take that back.",
     "assist.real.unlock": "Body of that dialog where the tap unlocks a lock. The device's name has no known gender in German.",
-    "assist.stuck.unlock": "After it: nothing on this screen can take that back.",
-    "assist.real.disarm": "Body of that dialog where the tap disarms an alarm. The device's name has no known gender in German.",
-    "assist.stuck.disarm": "After it: nothing on this screen can take that back."
+    "assist.real.disarm": "Body of that dialog where the tap disarms an alarm. The device's name has no known gender in German."
   },
   "placeholders": {
     "names": "names of things in the home, with commas (untranslated)",

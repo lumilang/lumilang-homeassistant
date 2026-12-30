@@ -5,7 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 ## 0.4.8 — 2026-12-30
 
 ### Changed
-- The AI can place buttons that open, unlock or disarm (a door, gate, garage, window, valve, lock or alarm) when you ask for them, in *Ask AI*, *Change with AI* and on a dashboard card. Each press asks first and names the device and the action, and the draft says which devices it can open. While you try a version your assistant made, or edit a card, the question also says that the real door moves and whether you can close it again from there (HA-174).
+- The AI can place buttons that open, unlock or disarm (a door, gate, garage, window, valve, lock or alarm) when you ask for them, in *Ask AI*, *Change with AI* and on a dashboard card. Each press asks first and names the device and the action, and the draft says which devices it can open. While you try a version your assistant made, or edit a card, the question also says that the real door moves (HA-174).
 - *Change with AI* on a page draws for your panel's own size (inside its edge, dots and header), keeps its keys at 6.5 mm, keeps the look to your wish, asks the assistant once to make a page fit when it would scroll and keeps the first drawing if that goes wrong, and locks a key that moves a printer or similar while it works (HA-257).
 - The AI that draws a screen for you, in the editor, on a dashboard card or through Assist, is now told the same things as the AI on the website and the one a person connects over MCP: one touch size (6.5 mm) and a free look with no house style. It is also told to add something that unlocks, disarms or opens only when you ask for it. A key is now 6.5 mm high on your panel's glass, not 7 mm (HA-270).
 - A page the AI draws fills the whole glass with its own ground, shows times as "13:30" and states as words in your language, and is measured before you see it: a text that would be cut off is mended first. A slider or a ring has the colour the AI chose for it, and an icon follows its device: the weather, a lock, or the icon you gave it. Small slips in an answer no longer spoil it (HA-270).
@@ -56,7 +56,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release l
 - Picking a tile or adding a page no longer moves the glass and the page keys, and a tile held by a finger that drifts a little is picked up (HA-240).
 - In the editor, a tap on the glass picks only a tile of the page shown: while the next page is being drawn, the last page's tiles are not offered.
 - A design no longer reaches for icons on its own: where you only look at it, no address is asked, and the browser panel leaves out icons that come from an address in your home and says so once. On a real panel nothing changes (HA-170).
-- When a camera cannot be reached and Home Assistant says so, its old picture no longer comes back at each new try (HA-170).
+- When a camera cannot be reached and Home Assistant says so, its old picture no longer comes back at each new try. A known limit stays: an old picture can remain on the screen when the camera or the connection fails, for example on the doorbell screen or for a camera set up with a plain picture address (HA-170).
 - A camera that does not answer writes one line into Home Assistant's log when it goes and one when it is back, not an error at every try (HA-170).
 
 ## 0.4.7 — 2026-12-29

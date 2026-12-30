@@ -338,9 +338,9 @@ export class CardView {
         else { this.panel?.receive("lumilang/patch", state); this.wake(); }
     }
 
-    /* Home Assistant's own dialog. A yes counts for this question only; card.py keeps the time. While the card is edited it also says that it is real and whether it can be taken back (HA-174). */
-    async ask({ id, does, what, name, also, n, seconds, opens, stuck }) {
-        const title = this.say(`ask_${does}`, { name, n }), text = askText(this.say, this.host.preview, { what, name, also, opens, stuck }) || undefined;
+    /* Home Assistant's own dialog. A yes counts for this question only; card.py keeps the time. While the card is edited it also says that it is real (HA-174). */
+    async ask({ id, does, what, name, also, n, seconds, opens }) {
+        const title = this.say(`ask_${does}`, { name, n }), text = askText(this.say, this.host.preview, { what, name, also, opens }) || undefined;
         const helpers = await window.loadCardHelpers?.();
         let yes = false;
         const until = performance.now() + seconds * 1000;
@@ -516,10 +516,10 @@ export class CardView {
 }
 
 /* What a finger acts on, of the engine's tree: a mouse's pointer is a hand over it. */
-/* Under the question's title: while the card is edited, that this is no preview and whether it can be taken back
+/* Under the question's title: while the card is edited, that this is no preview
  * (HA-174); then the action where the title does not say it, and what else the press reaches. */
-export function askText(say, editing, { what, name, also, opens, stuck }) {
-    const real = editing ? [say(`real_${opens || "other"}`, { name }), stuck && say(`stuck_${opens}`)].filter(Boolean).join(" ") : "";
+export function askText(say, editing, { what, name, also, opens }) {
+    const real = editing && say(`real_${opens || "other"}`, { name });
     return [real, what, also.length && say("ask_also", { names: also.join(", ") })].filter(Boolean).join(" · ");
 }
 
