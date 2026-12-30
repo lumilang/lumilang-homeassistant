@@ -3,84 +3,415 @@
   "id": "hero_calendar",
   "classes": {
     "ink": { "fill-color": "fg" },
-    "pap": { "fill-color": "bg" },
     "dink": { "background-color": "fg", "border-radius": "100mm" },
-    "ol_l": { "fill-color": "bg", "stroke-color": "fg", "stroke-width": "1.0mm" },
-    "ln_l": { "stroke-color": "fg", "stroke-width": "1.0mm" },
-    "ol_m": { "fill-color": "bg", "stroke-color": "fg", "stroke-width": "0.8mm" },
-    "ln_m": { "stroke-color": "fg", "stroke-width": "0.8mm" },
     "ol_s": { "fill-color": "bg", "stroke-color": "fg", "stroke-width": "0.5mm" },
     "ln_s": { "stroke-color": "fg", "stroke-width": "0.5mm" },
-    "lnp_l": { "stroke-color": "bg", "stroke-width": "1.0mm" },
-    "lnp_m": { "stroke-color": "bg", "stroke-width": "0.8mm" },
     "lnp_s": { "stroke-color": "bg", "stroke-width": "0.5mm" },
-    "cell_solid": {
-      "background-color": "fg",
-      "border-color": "fg",
+    "ol_m": { "fill-color": "bg", "stroke-color": "fg", "stroke-width": "0.8mm" },
+    "hink": { "fill-color": "{mix('fg', 'bg', h_soon)}" },
+    "htxt": { "color": "{mix('fg', 'bg', h_soon)}" },
+    "hcell_solid": {
+      "background-color": "{mix('fg', 'bg', h_soon)}",
+      "border-color": "{mix('fg', 'bg', h_soon)}",
       "border-width": "0.6mm",
       "border-radius": "1mm"
     },
-    "cell_disc": {
-      "background-color": "fg",
-      "border-color": "fg",
+    "hcell_disc": {
+      "background-color": "{mix('fg', 'bg', h_soon)}",
+      "border-color": "{mix('fg', 'bg', h_soon)}",
       "border-width": "0.6mm",
       "border-radius": "100mm"
     },
-    "cell_outline": {
-      "background-color": "bg",
-      "border-color": "fg",
+    "hcell_outline": {
+      "background-color": "{mix('bg', 'fg', h_soon)}",
+      "border-color": "{mix('fg', 'bg', h_soon)}",
       "border-width": "0.6mm",
       "border-radius": "1mm"
     },
-    "txt": { "color": "fg" },
-    "ink_i": { "fill-color": "bg" },
-    "pap_i": { "fill-color": "fg" },
-    "dink_i": { "background-color": "bg", "border-radius": "100mm" },
-    "ol_l_i": { "fill-color": "fg", "stroke-color": "bg", "stroke-width": "1.0mm" },
-    "ln_l_i": { "stroke-color": "bg", "stroke-width": "1.0mm" },
-    "ol_m_i": { "fill-color": "fg", "stroke-color": "bg", "stroke-width": "0.8mm" },
-    "ln_m_i": { "stroke-color": "bg", "stroke-width": "0.8mm" },
-    "lnp_l_i": { "stroke-color": "fg", "stroke-width": "1.0mm" },
-    "lnp_m_i": { "stroke-color": "fg", "stroke-width": "0.8mm" },
-    "cell_solid_i": {
-      "background-color": "bg",
-      "border-color": "bg",
-      "border-width": "0.6mm",
-      "border-radius": "1mm"
-    },
-    "cell_disc_i": {
-      "background-color": "bg",
-      "border-color": "bg",
-      "border-width": "0.6mm",
-      "border-radius": "100mm"
-    },
-    "cell_outline_i": {
-      "background-color": "fg",
-      "border-color": "bg",
-      "border-width": "0.6mm",
-      "border-radius": "1mm"
-    },
-    "txt_i": { "color": "bg" },
-    "card": {
-      "border-color": "fg",
-      "border-width": "0.8mm",
-      "border-radius": "2mm",
-      "background-color": "bg"
-    },
-    "card_i": {
-      "border-color": "fg",
-      "border-width": "0.8mm",
-      "border-radius": "2mm",
-      "background-color": "fg"
-    },
+    "hgap": { "fill-color": "{mix('bg', 'fg', h_soon)}" },
+    "hn0": { "font": "label", "color": "fg" },
+    "hn1": { "font": "label", "color": "bg" },
     "f_cap": { "font": "caption" },
     "f_label": { "font": "label" },
     "f_title": { "font": "title" },
     "f_num": { "font": "numeral" },
     "f_disp": { "font": "display" },
     "start": { "width": "fill", "text-align": "start" },
-    "end": { "width": "fill", "text-align": "end" },
-    "mid": { "width": "fill", "text-align": "center" }
+    "end": { "width": "fill", "text-align": "end" }
+  },
+  "components": {
+    "pictures": {
+      "params": {},
+      "classes": {
+        "hink": { "fill-color": "{mix('fg', 'bg', /h_soon)}" },
+        "hpap": { "fill-color": "{mix('bg', 'fg', /h_soon)}" },
+        "hdink": { "background-color": "{mix('fg', 'bg', /h_soon)}", "border-radius": "100mm" },
+        "hol1": {
+          "fill-color": "{mix('bg', 'fg', /h_soon)}",
+          "stroke-color": "{mix('fg', 'bg', /h_soon)}",
+          "stroke-width": "1.0mm"
+        },
+        "hln1": { "stroke-color": "{mix('fg', 'bg', /h_soon)}", "stroke-width": "1.0mm" },
+        "hlnp1": { "stroke-color": "{mix('bg', 'fg', /h_soon)}", "stroke-width": "1.0mm" },
+        "hol2": {
+          "fill-color": "{mix('bg', 'fg', /h_soon)}",
+          "stroke-color": "{mix('fg', 'bg', /h_soon)}",
+          "stroke-width": "0.8mm"
+        },
+        "hln2": { "stroke-color": "{mix('fg', 'bg', /h_soon)}", "stroke-width": "0.8mm" },
+        "hlnp2": { "stroke-color": "{mix('bg', 'fg', /h_soon)}", "stroke-width": "0.8mm" }
+      },
+      "root": {
+        "type": "box",
+        "children": [
+          {
+            "type": "repeat",
+            "count": 2,
+            "binding": { "code": { "$": "/h_t" } },
+            "children": [
+              {
+                "type": "box",
+                "width": "{/h_cnt == 1 ? 100% : 56%}",
+                "height": "{/h_cnt == 1 ? 100% : 56%}",
+                "at": { "x": "{/h_cnt == 1 ? 50 : 28 + 44 * i}", "y": 50 },
+                "hidden": "{i >= /h_cnt}",
+                "children": [
+                  {
+                    "type": "shapes",
+                    "width": "100%",
+                    "height": "100%",
+                    "hidden": "{code != 1}",
+                    "children": [
+                      {
+                        "type": "polygon",
+                        "class": "hink",
+                        "points": [[16, 25], [84, 25], [88, 34], [12, 34]]
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "hink",
+                        "points": [[40, 17], [60, 17], [60, 25], [40, 25]]
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "hink",
+                        "points": [[20, 38], [80, 38], [74, 90], [26, 90]]
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "hpap",
+                        "points": [
+                          [65.32, 76.86],
+                          [56.05, 77.54],
+                          [48.75, 75.86],
+                          [42.93, 72.43],
+                          [38.53, 67.29],
+                          [35.62, 60.39],
+                          [34.68, 51.14],
+                          [43.95, 50.46],
+                          [51.25, 52.14],
+                          [57.07, 55.57],
+                          [61.47, 60.71],
+                          [64.38, 67.61]
+                        ]
+                      },
+                      {
+                        "type": "line",
+                        "class": "{/h_cnt == 1 ? 'hlnp1' : 'hlnp2'}",
+                        "points": [[63.02, 74.93], [36.98, 53.07]]
+                      },
+                      {
+                        "type": "box",
+                        "class": "hdink",
+                        "at": [30, 93],
+                        "width": "9%",
+                        "height": "9%"
+                      },
+                      {
+                        "type": "box",
+                        "class": "hdink",
+                        "at": [70, 93],
+                        "width": "9%",
+                        "height": "9%"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "shapes",
+                    "width": "100%",
+                    "height": "100%",
+                    "hidden": "{code != 2}",
+                    "children": [
+                      {
+                        "type": "polygon",
+                        "class": "{/h_cnt == 1 ? 'hol1' : 'hol2'}",
+                        "points": [[10, 28], [90, 28], [90, 88], [10, 88]]
+                      },
+                      {
+                        "type": "line",
+                        "class": "{/h_cnt == 1 ? 'hln1' : 'hln2'}",
+                        "points": [[10, 40], [90, 40]]
+                      },
+                      {
+                        "type": "line",
+                        "class": "{/h_cnt == 1 ? 'hln1' : 'hln2'}",
+                        "points": [[10, 52], [90, 52]]
+                      },
+                      {
+                        "type": "line",
+                        "class": "{/h_cnt == 1 ? 'hln1' : 'hln2'}",
+                        "points": [[10, 64], [90, 64]]
+                      },
+                      {
+                        "type": "line",
+                        "class": "{/h_cnt == 1 ? 'hln1' : 'hln2'}",
+                        "points": [[10, 76], [90, 76]]
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "hpap",
+                        "points": [[37, 22], [53, 22], [53, 94], [37, 94]],
+                        "hidden": "{/h_cnt != 1}"
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "hpap",
+                        "points": [[4, 53], [96, 53], [96, 69], [4, 69]],
+                        "hidden": "{/h_cnt != 1}"
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "hink",
+                        "points": [[41, 24], [49, 24], [49, 92], [41, 92]],
+                        "hidden": "{/h_cnt != 1}"
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "hink",
+                        "points": [[6, 57], [94, 57], [94, 65], [6, 65]],
+                        "hidden": "{/h_cnt != 1}"
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "hink",
+                        "points": [[45, 49], [57, 61], [45, 73], [33, 61]],
+                        "hidden": "{/h_cnt != 1}"
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "hink",
+                        "points": [[25, 22], [35, 22], [35, 94], [25, 94]],
+                        "hidden": "{/h_cnt == 1}"
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "hink",
+                        "points": [[65, 22], [75, 22], [75, 94], [65, 94]],
+                        "hidden": "{/h_cnt == 1}"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "shapes",
+                    "width": "100%",
+                    "height": "100%",
+                    "hidden": "{code != 3}",
+                    "children": [
+                      {
+                        "type": "polygon",
+                        "class": "{/h_cnt == 1 ? 'hol1' : 'hol2'}",
+                        "points": [[6, 50], [50, 26], [94, 46], [50, 70]]
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "hink",
+                        "points": [[6, 50], [50, 70], [50, 88], [6, 68]]
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "{/h_cnt == 1 ? 'hol1' : 'hol2'}",
+                        "points": [[50, 70], [94, 46], [94, 64], [50, 88]]
+                      },
+                      {
+                        "type": "line",
+                        "class": "{/h_cnt == 1 ? 'hln1' : 'hln2'}",
+                        "points": [[62, 63.45], [62, 81.45]]
+                      },
+                      {
+                        "type": "line",
+                        "class": "{/h_cnt == 1 ? 'hln1' : 'hln2'}",
+                        "points": [[74, 56.91], [74, 74.91]]
+                      },
+                      {
+                        "type": "line",
+                        "class": "{/h_cnt == 1 ? 'hln1' : 'hln2'}",
+                        "points": [[86, 50.36], [86, 68.36]]
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "hink",
+                        "points": [[28, 42], [38, 36], [80, 56], [70, 62]]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "shapes",
+                    "width": "100%",
+                    "height": "100%",
+                    "hidden": "{code != 4}",
+                    "children": [
+                      {
+                        "type": "polygon",
+                        "class": "hink",
+                        "points": [
+                          [47.71, 25.16],
+                          [43.23, 25.78],
+                          [39.34, 25.3],
+                          [35.89, 23.97],
+                          [32.86, 21.85],
+                          [30.28, 18.9],
+                          [28.29, 14.84],
+                          [32.77, 14.22],
+                          [36.66, 14.7],
+                          [40.11, 16.03],
+                          [43.14, 18.15],
+                          [45.72, 21.1]
+                        ]
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "hink",
+                        "points": [
+                          [52.29, 25.16],
+                          [54.28, 21.1],
+                          [56.86, 18.15],
+                          [59.89, 16.03],
+                          [63.34, 14.7],
+                          [67.23, 14.22],
+                          [71.71, 14.84],
+                          [69.72, 18.9],
+                          [67.14, 21.85],
+                          [64.11, 23.97],
+                          [60.66, 25.3],
+                          [56.77, 25.78]
+                        ]
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "hink",
+                        "points": [
+                          [41, 34],
+                          [59, 34],
+                          [67, 44],
+                          [78, 58],
+                          [82, 74],
+                          [74, 88],
+                          [50, 94],
+                          [26, 88],
+                          [18, 74],
+                          [22, 58],
+                          [33, 44]
+                        ]
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "hink",
+                        "points": [[40, 24], [60, 24], [60, 36], [40, 36]]
+                      },
+                      {
+                        "type": "line",
+                        "class": "{/h_cnt == 1 ? 'hlnp1' : 'hlnp2'}",
+                        "points": [[38, 32], [62, 32]]
+                      },
+                      {
+                        "type": "line",
+                        "class": "{/h_cnt == 1 ? 'hlnp1' : 'hlnp2'}",
+                        "points": [[31, 62], [33, 76]]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "shapes",
+                    "width": "100%",
+                    "height": "100%",
+                    "hidden": "{code != 5}",
+                    "children": [
+                      {
+                        "type": "polygon",
+                        "class": "{/h_cnt == 1 ? 'hol1' : 'hol2'}",
+                        "points": [[16, 20], [84, 20], [84, 92], [16, 92]]
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "hink",
+                        "points": [[16, 20], [84, 20], [84, 38], [16, 38]]
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "hink",
+                        "points": [[30, 10], [38, 10], [38, 26], [30, 26]]
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "hink",
+                        "points": [[62, 10], [70, 10], [70, 26], [62, 26]]
+                      },
+                      {
+                        "type": "box",
+                        "class": "hdink",
+                        "at": [50, 66],
+                        "width": "22%",
+                        "height": "22%"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "shapes",
+                    "width": "100%",
+                    "height": "100%",
+                    "hidden": "{code != 9}",
+                    "children": [
+                      {
+                        "type": "polygon",
+                        "class": "{/h_cnt == 1 ? 'hol1' : 'hol2'}",
+                        "points": [[16, 20], [84, 20], [84, 92], [16, 92]]
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "hink",
+                        "points": [[16, 20], [84, 20], [84, 38], [16, 38]]
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "hink",
+                        "points": [[30, 10], [38, 10], [38, 26], [30, 26]]
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "hink",
+                        "points": [[62, 10], [70, 10], [70, 26], [62, 26]]
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "hink",
+                        "points": [
+                          [31.88, 68.12],
+                          [46.09, 82.34],
+                          [70.21, 56.03],
+                          [65.79, 51.97],
+                          [45.91, 73.66],
+                          [36.12, 63.88]
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
   },
   "root": {
     "type": "row",
@@ -97,7 +428,6 @@
         "height": "fill",
         "padding": "2mm",
         "gap": "1.5mm",
-        "class": ["{h_soon != 0 ? 'card_i' : 'card'}", "{h_soon != 0 ? 'txt_i' : 'txt'}"],
         "children": [
           {
             "type": "col",
@@ -118,26 +448,26 @@
                   {
                     "type": "label",
                     "text": "in",
-                    "class": ["f_title", "{h_soon != 0 ? 'txt_i' : 'txt'}"],
+                    "class": ["f_title", "htxt"],
                     "id": "count_b_in",
                     "width": "hug"
                   },
                   {
                     "type": "label",
                     "text": "{h_n}",
-                    "class": ["f_num", "{h_soon != 0 ? 'txt_i' : 'txt'}"],
+                    "class": ["f_num", "htxt"],
                     "id": "count_b_n",
                     "width": "hug"
                   },
                   {
                     "type": "label",
                     "text": "Tagen",
-                    "class": ["f_title", "{h_soon != 0 ? 'txt_i' : 'txt'}"],
+                    "class": ["f_title", "htxt"],
                     "id": "count_b_tage",
                     "width": "hug"
                   }
                 ],
-                "class": "{h_soon != 0 ? 'txt_i' : 'txt'}",
+                "class": "htxt",
                 "when": { "wide": { "hidden": true } }
               },
               {
@@ -149,17 +479,17 @@
                 "children": [
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [[3.51, 92.5], [3.51, 7.5], [0, 7.5], [0, 92.5]]
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [[14.45, 92.5], [14.45, 7.5], [10.94, 7.5], [10.94, 92.5]]
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [
                       [0.15, 10.54],
                       [7.23, 71.45],
@@ -171,7 +501,7 @@
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [
                       [19.11, 0],
                       [27.75, 0],
@@ -185,7 +515,7 @@
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'pap_i' : 'pap'}",
+                    "class": "hgap",
                     "points": [
                       [21.19, 15],
                       [25.68, 15],
@@ -199,7 +529,7 @@
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [
                       [35.93, 92.5],
                       [35.93, 15],
@@ -219,12 +549,12 @@
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [[38.13, 57.25], [43.61, 96.35], [46.62, 88.65], [41.15, 49.55]]
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [
                       [62.86, 17.49],
                       [60.61, 0],
@@ -246,7 +576,7 @@
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [
                       [63.07, 85.7],
                       [63.07, 44.2],
@@ -258,7 +588,7 @@
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [
                       [77.53, 0],
                       [64.83, 0],
@@ -272,22 +602,22 @@
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [[66.59, 57.5], [75.34, 57.5], [75.34, 42.5], [66.59, 42.5]]
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [[84.55, 92.5], [84.55, 7.5], [81.04, 7.5], [81.04, 92.5]]
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [[95.49, 92.5], [95.49, 7.5], [91.98, 7.5], [91.98, 92.5]]
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [[81.28, 13.84], [92.22, 93.74], [95.25, 86.16], [84.31, 6.26]]
                   }
                 ],
@@ -302,22 +632,22 @@
                 "children": [
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [[0, 7.5], [0, 92.5], [3.51, 92.5], [3.51, 7.5]]
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [[10.94, 7.5], [10.94, 92.5], [14.45, 92.5], [14.45, 7.5]]
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [[1.76, 57.5], [12.7, 57.5], [12.7, 42.5], [1.76, 42.5]]
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [
                       [28.9, 0],
                       [16.21, 0],
@@ -331,12 +661,12 @@
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [[17.96, 57.5], [26.72, 57.5], [26.72, 42.5], [17.96, 42.5]]
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [
                       [32.41, 7.5],
                       [32.41, 77.43],
@@ -354,17 +684,17 @@
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [[50.38, 15], [61.32, 15], [61.32, 0], [50.38, 0]]
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [[54.09, 7.5], [54.09, 92.5], [57.6, 92.5], [57.6, 7.5]]
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [
                       [77.53, 0],
                       [64.83, 0],
@@ -378,7 +708,7 @@
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [[66.59, 57.5], [75.34, 57.5], [75.34, 42.5], [66.59, 42.5]]
                   }
                 ],
@@ -393,7 +723,7 @@
                 "children": [
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [
                       [3.51, 92.5],
                       [3.51, 15],
@@ -413,12 +743,12 @@
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [[5.72, 57.25], [11.19, 96.35], [14.2, 88.65], [8.73, 49.55]]
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [
                       [16.21, 7.5],
                       [16.21, 77.43],
@@ -436,22 +766,22 @@
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [[32.41, 7.5], [32.41, 92.5], [35.93, 92.5], [35.93, 7.5]]
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [[43.36, 7.5], [43.36, 92.5], [46.87, 92.5], [46.87, 7.5]]
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [[34.17, 57.5], [45.11, 57.5], [45.11, 42.5], [34.17, 42.5]]
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [
                       [61.32, 0],
                       [48.62, 0],
@@ -465,14 +795,14 @@
                   },
                   {
                     "type": "polygon",
-                    "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                    "class": "hink",
                     "points": [[50.38, 57.5], [59.13, 57.5], [59.13, 42.5], [50.38, 42.5]]
                   }
                 ],
                 "when": { "wide": { "width": "90mm", "height": "22mm" } }
               }
             ],
-            "class": "{h_soon != 0 ? 'txt_i' : 'txt'}",
+            "class": "htxt",
             "when": { "wide": { "height": "22mm", "hidden": "{h_state == 1}" } }
           },
           {
@@ -484,880 +814,11 @@
             "align": "center",
             "children": [
               {
-                "type": "box",
+                "type": "pictures",
                 "id": "pics",
                 "width": "21mm",
                 "height": "21mm",
                 "hidden": false,
-                "children": [
-                  {
-                    "type": "box",
-                    "id": "pics1",
-                    "width": "100%",
-                    "height": "100%",
-                    "at": [50, 50],
-                    "hidden": "{h_cnt != 1}",
-                    "children": [
-                      {
-                        "type": "shapes",
-                        "width": "100%",
-                        "height": "100%",
-                        "hidden": "{h_t1 != 1}",
-                        "children": [
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                            "points": [[16, 25], [84, 25], [88, 34], [12, 34]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                            "points": [[40, 17], [60, 17], [60, 25], [40, 25]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                            "points": [[20, 38], [80, 38], [74, 90], [26, 90]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'pap_i' : 'pap'}",
-                            "points": [
-                              [65.32, 76.86],
-                              [56.05, 77.54],
-                              [48.75, 75.86],
-                              [42.93, 72.43],
-                              [38.53, 67.29],
-                              [35.62, 60.39],
-                              [34.68, 51.14],
-                              [43.95, 50.46],
-                              [51.25, 52.14],
-                              [57.07, 55.57],
-                              [61.47, 60.71],
-                              [64.38, 67.61]
-                            ]
-                          },
-                          {
-                            "type": "line",
-                            "class": "{h_soon != 0 ? 'lnp_l_i' : 'lnp_l'}",
-                            "points": [[63.02, 74.93], [36.98, 53.07]]
-                          },
-                          {
-                            "type": "box",
-                            "class": "{h_soon != 0 ? 'dink_i' : 'dink'}",
-                            "at": [30, 93],
-                            "width": "9%",
-                            "height": "9%"
-                          },
-                          {
-                            "type": "box",
-                            "class": "{h_soon != 0 ? 'dink_i' : 'dink'}",
-                            "at": [70, 93],
-                            "width": "9%",
-                            "height": "9%"
-                          }
-                        ]
-                      },
-                      {
-                        "type": "shapes",
-                        "width": "100%",
-                        "height": "100%",
-                        "hidden": "{h_t1 != 2}",
-                        "children": [
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ol_l_i' : 'ol_l'}",
-                            "points": [[10, 28], [90, 28], [90, 88], [10, 88]]
-                          },
-                          {
-                            "type": "line",
-                            "class": "{h_soon != 0 ? 'ln_l_i' : 'ln_l'}",
-                            "points": [[10, 40], [90, 40]]
-                          },
-                          {
-                            "type": "line",
-                            "class": "{h_soon != 0 ? 'ln_l_i' : 'ln_l'}",
-                            "points": [[10, 52], [90, 52]]
-                          },
-                          {
-                            "type": "line",
-                            "class": "{h_soon != 0 ? 'ln_l_i' : 'ln_l'}",
-                            "points": [[10, 64], [90, 64]]
-                          },
-                          {
-                            "type": "line",
-                            "class": "{h_soon != 0 ? 'ln_l_i' : 'ln_l'}",
-                            "points": [[10, 76], [90, 76]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'pap_i' : 'pap'}",
-                            "points": [[37, 22], [53, 22], [53, 94], [37, 94]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'pap_i' : 'pap'}",
-                            "points": [[4, 53], [96, 53], [96, 69], [4, 69]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                            "points": [[41, 24], [49, 24], [49, 92], [41, 92]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                            "points": [[6, 57], [94, 57], [94, 65], [6, 65]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                            "points": [[45, 49], [57, 61], [45, 73], [33, 61]]
-                          }
-                        ]
-                      },
-                      {
-                        "type": "shapes",
-                        "width": "100%",
-                        "height": "100%",
-                        "hidden": "{h_t1 != 3}",
-                        "children": [
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ol_l_i' : 'ol_l'}",
-                            "points": [[6, 50], [50, 26], [94, 46], [50, 70]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                            "points": [[6, 50], [50, 70], [50, 88], [6, 68]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ol_l_i' : 'ol_l'}",
-                            "points": [[50, 70], [94, 46], [94, 64], [50, 88]]
-                          },
-                          {
-                            "type": "line",
-                            "class": "{h_soon != 0 ? 'ln_l_i' : 'ln_l'}",
-                            "points": [[62, 63.45], [62, 81.45]]
-                          },
-                          {
-                            "type": "line",
-                            "class": "{h_soon != 0 ? 'ln_l_i' : 'ln_l'}",
-                            "points": [[74, 56.91], [74, 74.91]]
-                          },
-                          {
-                            "type": "line",
-                            "class": "{h_soon != 0 ? 'ln_l_i' : 'ln_l'}",
-                            "points": [[86, 50.36], [86, 68.36]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                            "points": [[28, 42], [38, 36], [80, 56], [70, 62]]
-                          }
-                        ]
-                      },
-                      {
-                        "type": "shapes",
-                        "width": "100%",
-                        "height": "100%",
-                        "hidden": "{h_t1 != 4}",
-                        "children": [
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                            "points": [
-                              [47.71, 25.16],
-                              [43.23, 25.78],
-                              [39.34, 25.3],
-                              [35.89, 23.97],
-                              [32.86, 21.85],
-                              [30.28, 18.9],
-                              [28.29, 14.84],
-                              [32.77, 14.22],
-                              [36.66, 14.7],
-                              [40.11, 16.03],
-                              [43.14, 18.15],
-                              [45.72, 21.1]
-                            ]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                            "points": [
-                              [52.29, 25.16],
-                              [54.28, 21.1],
-                              [56.86, 18.15],
-                              [59.89, 16.03],
-                              [63.34, 14.7],
-                              [67.23, 14.22],
-                              [71.71, 14.84],
-                              [69.72, 18.9],
-                              [67.14, 21.85],
-                              [64.11, 23.97],
-                              [60.66, 25.3],
-                              [56.77, 25.78]
-                            ]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                            "points": [
-                              [41, 34],
-                              [59, 34],
-                              [67, 44],
-                              [78, 58],
-                              [82, 74],
-                              [74, 88],
-                              [50, 94],
-                              [26, 88],
-                              [18, 74],
-                              [22, 58],
-                              [33, 44]
-                            ]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                            "points": [[40, 24], [60, 24], [60, 36], [40, 36]]
-                          },
-                          {
-                            "type": "line",
-                            "class": "{h_soon != 0 ? 'lnp_l_i' : 'lnp_l'}",
-                            "points": [[38, 32], [62, 32]]
-                          },
-                          {
-                            "type": "line",
-                            "class": "{h_soon != 0 ? 'lnp_l_i' : 'lnp_l'}",
-                            "points": [[31, 62], [33, 76]]
-                          }
-                        ]
-                      },
-                      {
-                        "type": "shapes",
-                        "width": "100%",
-                        "height": "100%",
-                        "hidden": "{h_t1 != 5}",
-                        "children": [
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ol_l_i' : 'ol_l'}",
-                            "points": [[16, 20], [84, 20], [84, 92], [16, 92]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                            "points": [[16, 20], [84, 20], [84, 38], [16, 38]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                            "points": [[30, 10], [38, 10], [38, 26], [30, 26]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                            "points": [[62, 10], [70, 10], [70, 26], [62, 26]]
-                          },
-                          {
-                            "type": "box",
-                            "class": "{h_soon != 0 ? 'dink_i' : 'dink'}",
-                            "at": [50, 66],
-                            "width": "22%",
-                            "height": "22%"
-                          }
-                        ]
-                      },
-                      {
-                        "type": "shapes",
-                        "width": "100%",
-                        "height": "100%",
-                        "hidden": "{h_t1 != 9}",
-                        "children": [
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ol_l_i' : 'ol_l'}",
-                            "points": [[16, 20], [84, 20], [84, 92], [16, 92]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                            "points": [[16, 20], [84, 20], [84, 38], [16, 38]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                            "points": [[30, 10], [38, 10], [38, 26], [30, 26]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                            "points": [[62, 10], [70, 10], [70, 26], [62, 26]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                            "points": [
-                              [31.88, 68.12],
-                              [46.09, 82.34],
-                              [70.21, 56.03],
-                              [65.79, 51.97],
-                              [45.91, 73.66],
-                              [36.12, 63.88]
-                            ]
-                          }
-                        ]
-                      }
-                    ],
-                    "class": "{h_soon != 0 ? 'txt_i' : 'txt'}"
-                  },
-                  {
-                    "type": "box",
-                    "id": "pics2",
-                    "width": "100%",
-                    "height": "100%",
-                    "at": [50, 50],
-                    "hidden": "{h_cnt != 2}",
-                    "children": [
-                      {
-                        "type": "box",
-                        "width": "56%",
-                        "height": "56%",
-                        "at": [28, 50],
-                        "children": [
-                          {
-                            "type": "shapes",
-                            "width": "100%",
-                            "height": "100%",
-                            "hidden": "{h_t1 != 1}",
-                            "children": [
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [[16, 25], [84, 25], [88, 34], [12, 34]]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [[40, 17], [60, 17], [60, 25], [40, 25]]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [[20, 38], [80, 38], [74, 90], [26, 90]]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'pap_i' : 'pap'}",
-                                "points": [
-                                  [65.32, 76.86],
-                                  [56.05, 77.54],
-                                  [48.75, 75.86],
-                                  [42.93, 72.43],
-                                  [38.53, 67.29],
-                                  [35.62, 60.39],
-                                  [34.68, 51.14],
-                                  [43.95, 50.46],
-                                  [51.25, 52.14],
-                                  [57.07, 55.57],
-                                  [61.47, 60.71],
-                                  [64.38, 67.61]
-                                ]
-                              },
-                              {
-                                "type": "line",
-                                "class": "{h_soon != 0 ? 'lnp_m_i' : 'lnp_m'}",
-                                "points": [[63.02, 74.93], [36.98, 53.07]]
-                              },
-                              {
-                                "type": "box",
-                                "class": "{h_soon != 0 ? 'dink_i' : 'dink'}",
-                                "at": [30, 93],
-                                "width": "9%",
-                                "height": "9%"
-                              },
-                              {
-                                "type": "box",
-                                "class": "{h_soon != 0 ? 'dink_i' : 'dink'}",
-                                "at": [70, 93],
-                                "width": "9%",
-                                "height": "9%"
-                              }
-                            ]
-                          },
-                          {
-                            "type": "shapes",
-                            "width": "100%",
-                            "height": "100%",
-                            "hidden": "{h_t1 != 2}",
-                            "children": [
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ol_m_i' : 'ol_m'}",
-                                "points": [[10, 28], [90, 28], [90, 88], [10, 88]]
-                              },
-                              {
-                                "type": "line",
-                                "class": "{h_soon != 0 ? 'ln_m_i' : 'ln_m'}",
-                                "points": [[10, 40], [90, 40]]
-                              },
-                              {
-                                "type": "line",
-                                "class": "{h_soon != 0 ? 'ln_m_i' : 'ln_m'}",
-                                "points": [[10, 52], [90, 52]]
-                              },
-                              {
-                                "type": "line",
-                                "class": "{h_soon != 0 ? 'ln_m_i' : 'ln_m'}",
-                                "points": [[10, 64], [90, 64]]
-                              },
-                              {
-                                "type": "line",
-                                "class": "{h_soon != 0 ? 'ln_m_i' : 'ln_m'}",
-                                "points": [[10, 76], [90, 76]]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [[25, 22], [35, 22], [35, 94], [25, 94]]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [[65, 22], [75, 22], [75, 94], [65, 94]]
-                              }
-                            ]
-                          },
-                          {
-                            "type": "shapes",
-                            "width": "100%",
-                            "height": "100%",
-                            "hidden": "{h_t1 != 3}",
-                            "children": [
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ol_m_i' : 'ol_m'}",
-                                "points": [[6, 50], [50, 26], [94, 46], [50, 70]]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [[6, 50], [50, 70], [50, 88], [6, 68]]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ol_m_i' : 'ol_m'}",
-                                "points": [[50, 70], [94, 46], [94, 64], [50, 88]]
-                              },
-                              {
-                                "type": "line",
-                                "class": "{h_soon != 0 ? 'ln_m_i' : 'ln_m'}",
-                                "points": [[62, 63.45], [62, 81.45]]
-                              },
-                              {
-                                "type": "line",
-                                "class": "{h_soon != 0 ? 'ln_m_i' : 'ln_m'}",
-                                "points": [[74, 56.91], [74, 74.91]]
-                              },
-                              {
-                                "type": "line",
-                                "class": "{h_soon != 0 ? 'ln_m_i' : 'ln_m'}",
-                                "points": [[86, 50.36], [86, 68.36]]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [[28, 42], [38, 36], [80, 56], [70, 62]]
-                              }
-                            ]
-                          },
-                          {
-                            "type": "shapes",
-                            "width": "100%",
-                            "height": "100%",
-                            "hidden": "{h_t1 != 4}",
-                            "children": [
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [
-                                  [47.71, 25.16],
-                                  [43.23, 25.78],
-                                  [39.34, 25.3],
-                                  [35.89, 23.97],
-                                  [32.86, 21.85],
-                                  [30.28, 18.9],
-                                  [28.29, 14.84],
-                                  [32.77, 14.22],
-                                  [36.66, 14.7],
-                                  [40.11, 16.03],
-                                  [43.14, 18.15],
-                                  [45.72, 21.1]
-                                ]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [
-                                  [52.29, 25.16],
-                                  [54.28, 21.1],
-                                  [56.86, 18.15],
-                                  [59.89, 16.03],
-                                  [63.34, 14.7],
-                                  [67.23, 14.22],
-                                  [71.71, 14.84],
-                                  [69.72, 18.9],
-                                  [67.14, 21.85],
-                                  [64.11, 23.97],
-                                  [60.66, 25.3],
-                                  [56.77, 25.78]
-                                ]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [
-                                  [41, 34],
-                                  [59, 34],
-                                  [67, 44],
-                                  [78, 58],
-                                  [82, 74],
-                                  [74, 88],
-                                  [50, 94],
-                                  [26, 88],
-                                  [18, 74],
-                                  [22, 58],
-                                  [33, 44]
-                                ]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [[40, 24], [60, 24], [60, 36], [40, 36]]
-                              },
-                              {
-                                "type": "line",
-                                "class": "{h_soon != 0 ? 'lnp_m_i' : 'lnp_m'}",
-                                "points": [[38, 32], [62, 32]]
-                              },
-                              {
-                                "type": "line",
-                                "class": "{h_soon != 0 ? 'lnp_m_i' : 'lnp_m'}",
-                                "points": [[31, 62], [33, 76]]
-                              }
-                            ]
-                          },
-                          {
-                            "type": "shapes",
-                            "width": "100%",
-                            "height": "100%",
-                            "hidden": "{h_t1 != 5}",
-                            "children": [
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ol_m_i' : 'ol_m'}",
-                                "points": [[16, 20], [84, 20], [84, 92], [16, 92]]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [[16, 20], [84, 20], [84, 38], [16, 38]]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [[30, 10], [38, 10], [38, 26], [30, 26]]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [[62, 10], [70, 10], [70, 26], [62, 26]]
-                              },
-                              {
-                                "type": "box",
-                                "class": "{h_soon != 0 ? 'dink_i' : 'dink'}",
-                                "at": [50, 66],
-                                "width": "22%",
-                                "height": "22%"
-                              }
-                            ]
-                          }
-                        ],
-                        "class": "{h_soon != 0 ? 'txt_i' : 'txt'}"
-                      },
-                      {
-                        "type": "box",
-                        "width": "56%",
-                        "height": "56%",
-                        "at": [72, 50],
-                        "children": [
-                          {
-                            "type": "shapes",
-                            "width": "100%",
-                            "height": "100%",
-                            "hidden": "{h_t2 != 1}",
-                            "children": [
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [[16, 25], [84, 25], [88, 34], [12, 34]]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [[40, 17], [60, 17], [60, 25], [40, 25]]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [[20, 38], [80, 38], [74, 90], [26, 90]]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'pap_i' : 'pap'}",
-                                "points": [
-                                  [65.32, 76.86],
-                                  [56.05, 77.54],
-                                  [48.75, 75.86],
-                                  [42.93, 72.43],
-                                  [38.53, 67.29],
-                                  [35.62, 60.39],
-                                  [34.68, 51.14],
-                                  [43.95, 50.46],
-                                  [51.25, 52.14],
-                                  [57.07, 55.57],
-                                  [61.47, 60.71],
-                                  [64.38, 67.61]
-                                ]
-                              },
-                              {
-                                "type": "line",
-                                "class": "{h_soon != 0 ? 'lnp_m_i' : 'lnp_m'}",
-                                "points": [[63.02, 74.93], [36.98, 53.07]]
-                              },
-                              {
-                                "type": "box",
-                                "class": "{h_soon != 0 ? 'dink_i' : 'dink'}",
-                                "at": [30, 93],
-                                "width": "9%",
-                                "height": "9%"
-                              },
-                              {
-                                "type": "box",
-                                "class": "{h_soon != 0 ? 'dink_i' : 'dink'}",
-                                "at": [70, 93],
-                                "width": "9%",
-                                "height": "9%"
-                              }
-                            ]
-                          },
-                          {
-                            "type": "shapes",
-                            "width": "100%",
-                            "height": "100%",
-                            "hidden": "{h_t2 != 2}",
-                            "children": [
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ol_m_i' : 'ol_m'}",
-                                "points": [[10, 28], [90, 28], [90, 88], [10, 88]]
-                              },
-                              {
-                                "type": "line",
-                                "class": "{h_soon != 0 ? 'ln_m_i' : 'ln_m'}",
-                                "points": [[10, 40], [90, 40]]
-                              },
-                              {
-                                "type": "line",
-                                "class": "{h_soon != 0 ? 'ln_m_i' : 'ln_m'}",
-                                "points": [[10, 52], [90, 52]]
-                              },
-                              {
-                                "type": "line",
-                                "class": "{h_soon != 0 ? 'ln_m_i' : 'ln_m'}",
-                                "points": [[10, 64], [90, 64]]
-                              },
-                              {
-                                "type": "line",
-                                "class": "{h_soon != 0 ? 'ln_m_i' : 'ln_m'}",
-                                "points": [[10, 76], [90, 76]]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [[25, 22], [35, 22], [35, 94], [25, 94]]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [[65, 22], [75, 22], [75, 94], [65, 94]]
-                              }
-                            ]
-                          },
-                          {
-                            "type": "shapes",
-                            "width": "100%",
-                            "height": "100%",
-                            "hidden": "{h_t2 != 3}",
-                            "children": [
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ol_m_i' : 'ol_m'}",
-                                "points": [[6, 50], [50, 26], [94, 46], [50, 70]]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [[6, 50], [50, 70], [50, 88], [6, 68]]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ol_m_i' : 'ol_m'}",
-                                "points": [[50, 70], [94, 46], [94, 64], [50, 88]]
-                              },
-                              {
-                                "type": "line",
-                                "class": "{h_soon != 0 ? 'ln_m_i' : 'ln_m'}",
-                                "points": [[62, 63.45], [62, 81.45]]
-                              },
-                              {
-                                "type": "line",
-                                "class": "{h_soon != 0 ? 'ln_m_i' : 'ln_m'}",
-                                "points": [[74, 56.91], [74, 74.91]]
-                              },
-                              {
-                                "type": "line",
-                                "class": "{h_soon != 0 ? 'ln_m_i' : 'ln_m'}",
-                                "points": [[86, 50.36], [86, 68.36]]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [[28, 42], [38, 36], [80, 56], [70, 62]]
-                              }
-                            ]
-                          },
-                          {
-                            "type": "shapes",
-                            "width": "100%",
-                            "height": "100%",
-                            "hidden": "{h_t2 != 4}",
-                            "children": [
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [
-                                  [47.71, 25.16],
-                                  [43.23, 25.78],
-                                  [39.34, 25.3],
-                                  [35.89, 23.97],
-                                  [32.86, 21.85],
-                                  [30.28, 18.9],
-                                  [28.29, 14.84],
-                                  [32.77, 14.22],
-                                  [36.66, 14.7],
-                                  [40.11, 16.03],
-                                  [43.14, 18.15],
-                                  [45.72, 21.1]
-                                ]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [
-                                  [52.29, 25.16],
-                                  [54.28, 21.1],
-                                  [56.86, 18.15],
-                                  [59.89, 16.03],
-                                  [63.34, 14.7],
-                                  [67.23, 14.22],
-                                  [71.71, 14.84],
-                                  [69.72, 18.9],
-                                  [67.14, 21.85],
-                                  [64.11, 23.97],
-                                  [60.66, 25.3],
-                                  [56.77, 25.78]
-                                ]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [
-                                  [41, 34],
-                                  [59, 34],
-                                  [67, 44],
-                                  [78, 58],
-                                  [82, 74],
-                                  [74, 88],
-                                  [50, 94],
-                                  [26, 88],
-                                  [18, 74],
-                                  [22, 58],
-                                  [33, 44]
-                                ]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [[40, 24], [60, 24], [60, 36], [40, 36]]
-                              },
-                              {
-                                "type": "line",
-                                "class": "{h_soon != 0 ? 'lnp_m_i' : 'lnp_m'}",
-                                "points": [[38, 32], [62, 32]]
-                              },
-                              {
-                                "type": "line",
-                                "class": "{h_soon != 0 ? 'lnp_m_i' : 'lnp_m'}",
-                                "points": [[31, 62], [33, 76]]
-                              }
-                            ]
-                          },
-                          {
-                            "type": "shapes",
-                            "width": "100%",
-                            "height": "100%",
-                            "hidden": "{h_t2 != 5}",
-                            "children": [
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ol_m_i' : 'ol_m'}",
-                                "points": [[16, 20], [84, 20], [84, 92], [16, 92]]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [[16, 20], [84, 20], [84, 38], [16, 38]]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [[30, 10], [38, 10], [38, 26], [30, 26]]
-                              },
-                              {
-                                "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                                "points": [[62, 10], [70, 10], [70, 26], [62, 26]]
-                              },
-                              {
-                                "type": "box",
-                                "class": "{h_soon != 0 ? 'dink_i' : 'dink'}",
-                                "at": [50, 66],
-                                "width": "22%",
-                                "height": "22%"
-                              }
-                            ]
-                          }
-                        ],
-                        "class": "{h_soon != 0 ? 'txt_i' : 'txt'}"
-                      }
-                    ],
-                    "class": "{h_soon != 0 ? 'txt_i' : 'txt'}"
-                  }
-                ],
-                "class": "{h_soon != 0 ? 'txt_i' : 'txt'}",
                 "when": {
                   "wide": {
                     "width": "31mm",
@@ -1367,291 +828,16 @@
                 }
               },
               {
-                "type": "box",
+                "type": "pictures",
                 "id": "pics_b",
                 "width": "21mm",
                 "height": "21mm",
                 "hidden": true,
-                "children": [
-                  {
-                    "type": "shapes",
-                    "width": "100%",
-                    "height": "100%",
-                    "hidden": "{h_t1 != 1}",
-                    "children": [
-                      {
-                        "type": "polygon",
-                        "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                        "points": [[16, 25], [84, 25], [88, 34], [12, 34]]
-                      },
-                      {
-                        "type": "polygon",
-                        "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                        "points": [[40, 17], [60, 17], [60, 25], [40, 25]]
-                      },
-                      {
-                        "type": "polygon",
-                        "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                        "points": [[20, 38], [80, 38], [74, 90], [26, 90]]
-                      },
-                      {
-                        "type": "polygon",
-                        "class": "{h_soon != 0 ? 'pap_i' : 'pap'}",
-                        "points": [
-                          [65.32, 76.86],
-                          [56.05, 77.54],
-                          [48.75, 75.86],
-                          [42.93, 72.43],
-                          [38.53, 67.29],
-                          [35.62, 60.39],
-                          [34.68, 51.14],
-                          [43.95, 50.46],
-                          [51.25, 52.14],
-                          [57.07, 55.57],
-                          [61.47, 60.71],
-                          [64.38, 67.61]
-                        ]
-                      },
-                      {
-                        "type": "line",
-                        "class": "{h_soon != 0 ? 'lnp_l_i' : 'lnp_l'}",
-                        "points": [[63.02, 74.93], [36.98, 53.07]]
-                      },
-                      {
-                        "type": "box",
-                        "class": "{h_soon != 0 ? 'dink_i' : 'dink'}",
-                        "at": [30, 93],
-                        "width": "9%",
-                        "height": "9%"
-                      },
-                      {
-                        "type": "box",
-                        "class": "{h_soon != 0 ? 'dink_i' : 'dink'}",
-                        "at": [70, 93],
-                        "width": "9%",
-                        "height": "9%"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "shapes",
-                    "width": "100%",
-                    "height": "100%",
-                    "hidden": "{h_t1 != 2}",
-                    "children": [
-                      {
-                        "type": "polygon",
-                        "class": "{h_soon != 0 ? 'ol_l_i' : 'ol_l'}",
-                        "points": [[10, 28], [90, 28], [90, 88], [10, 88]]
-                      },
-                      {
-                        "type": "line",
-                        "class": "{h_soon != 0 ? 'ln_l_i' : 'ln_l'}",
-                        "points": [[10, 40], [90, 40]]
-                      },
-                      {
-                        "type": "line",
-                        "class": "{h_soon != 0 ? 'ln_l_i' : 'ln_l'}",
-                        "points": [[10, 52], [90, 52]]
-                      },
-                      {
-                        "type": "line",
-                        "class": "{h_soon != 0 ? 'ln_l_i' : 'ln_l'}",
-                        "points": [[10, 64], [90, 64]]
-                      },
-                      {
-                        "type": "line",
-                        "class": "{h_soon != 0 ? 'ln_l_i' : 'ln_l'}",
-                        "points": [[10, 76], [90, 76]]
-                      },
-                      {
-                        "type": "polygon",
-                        "class": "{h_soon != 0 ? 'pap_i' : 'pap'}",
-                        "points": [[37, 22], [53, 22], [53, 94], [37, 94]]
-                      },
-                      {
-                        "type": "polygon",
-                        "class": "{h_soon != 0 ? 'pap_i' : 'pap'}",
-                        "points": [[4, 53], [96, 53], [96, 69], [4, 69]]
-                      },
-                      {
-                        "type": "polygon",
-                        "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                        "points": [[41, 24], [49, 24], [49, 92], [41, 92]]
-                      },
-                      {
-                        "type": "polygon",
-                        "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                        "points": [[6, 57], [94, 57], [94, 65], [6, 65]]
-                      },
-                      {
-                        "type": "polygon",
-                        "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                        "points": [[45, 49], [57, 61], [45, 73], [33, 61]]
-                      }
-                    ]
-                  },
-                  {
-                    "type": "shapes",
-                    "width": "100%",
-                    "height": "100%",
-                    "hidden": "{h_t1 != 3}",
-                    "children": [
-                      {
-                        "type": "polygon",
-                        "class": "{h_soon != 0 ? 'ol_l_i' : 'ol_l'}",
-                        "points": [[6, 50], [50, 26], [94, 46], [50, 70]]
-                      },
-                      {
-                        "type": "polygon",
-                        "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                        "points": [[6, 50], [50, 70], [50, 88], [6, 68]]
-                      },
-                      {
-                        "type": "polygon",
-                        "class": "{h_soon != 0 ? 'ol_l_i' : 'ol_l'}",
-                        "points": [[50, 70], [94, 46], [94, 64], [50, 88]]
-                      },
-                      {
-                        "type": "line",
-                        "class": "{h_soon != 0 ? 'ln_l_i' : 'ln_l'}",
-                        "points": [[62, 63.45], [62, 81.45]]
-                      },
-                      {
-                        "type": "line",
-                        "class": "{h_soon != 0 ? 'ln_l_i' : 'ln_l'}",
-                        "points": [[74, 56.91], [74, 74.91]]
-                      },
-                      {
-                        "type": "line",
-                        "class": "{h_soon != 0 ? 'ln_l_i' : 'ln_l'}",
-                        "points": [[86, 50.36], [86, 68.36]]
-                      },
-                      {
-                        "type": "polygon",
-                        "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                        "points": [[28, 42], [38, 36], [80, 56], [70, 62]]
-                      }
-                    ]
-                  },
-                  {
-                    "type": "shapes",
-                    "width": "100%",
-                    "height": "100%",
-                    "hidden": "{h_t1 != 4}",
-                    "children": [
-                      {
-                        "type": "polygon",
-                        "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                        "points": [
-                          [47.71, 25.16],
-                          [43.23, 25.78],
-                          [39.34, 25.3],
-                          [35.89, 23.97],
-                          [32.86, 21.85],
-                          [30.28, 18.9],
-                          [28.29, 14.84],
-                          [32.77, 14.22],
-                          [36.66, 14.7],
-                          [40.11, 16.03],
-                          [43.14, 18.15],
-                          [45.72, 21.1]
-                        ]
-                      },
-                      {
-                        "type": "polygon",
-                        "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                        "points": [
-                          [52.29, 25.16],
-                          [54.28, 21.1],
-                          [56.86, 18.15],
-                          [59.89, 16.03],
-                          [63.34, 14.7],
-                          [67.23, 14.22],
-                          [71.71, 14.84],
-                          [69.72, 18.9],
-                          [67.14, 21.85],
-                          [64.11, 23.97],
-                          [60.66, 25.3],
-                          [56.77, 25.78]
-                        ]
-                      },
-                      {
-                        "type": "polygon",
-                        "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                        "points": [
-                          [41, 34],
-                          [59, 34],
-                          [67, 44],
-                          [78, 58],
-                          [82, 74],
-                          [74, 88],
-                          [50, 94],
-                          [26, 88],
-                          [18, 74],
-                          [22, 58],
-                          [33, 44]
-                        ]
-                      },
-                      {
-                        "type": "polygon",
-                        "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                        "points": [[40, 24], [60, 24], [60, 36], [40, 36]]
-                      },
-                      {
-                        "type": "line",
-                        "class": "{h_soon != 0 ? 'lnp_l_i' : 'lnp_l'}",
-                        "points": [[38, 32], [62, 32]]
-                      },
-                      {
-                        "type": "line",
-                        "class": "{h_soon != 0 ? 'lnp_l_i' : 'lnp_l'}",
-                        "points": [[31, 62], [33, 76]]
-                      }
-                    ]
-                  },
-                  {
-                    "type": "shapes",
-                    "width": "100%",
-                    "height": "100%",
-                    "hidden": "{h_t1 != 5}",
-                    "children": [
-                      {
-                        "type": "polygon",
-                        "class": "{h_soon != 0 ? 'ol_l_i' : 'ol_l'}",
-                        "points": [[16, 20], [84, 20], [84, 92], [16, 92]]
-                      },
-                      {
-                        "type": "polygon",
-                        "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                        "points": [[16, 20], [84, 20], [84, 38], [16, 38]]
-                      },
-                      {
-                        "type": "polygon",
-                        "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                        "points": [[30, 10], [38, 10], [38, 26], [30, 26]]
-                      },
-                      {
-                        "type": "polygon",
-                        "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                        "points": [[62, 10], [70, 10], [70, 26], [62, 26]]
-                      },
-                      {
-                        "type": "box",
-                        "class": "{h_soon != 0 ? 'dink_i' : 'dink'}",
-                        "at": [50, 66],
-                        "width": "22%",
-                        "height": "22%"
-                      }
-                    ]
-                  }
-                ],
-                "class": "{h_soon != 0 ? 'txt_i' : 'txt'}",
                 "when": {
                   "wide": {
                     "width": "42mm",
                     "height": "42mm",
-                    "hidden": "{((h_state == 1) + (h_cnt == 1)) != 2}"
+                    "hidden": "{!(((h_state == 1) + (h_cnt == 1)) == 2)}"
                   }
                 }
               },
@@ -1666,7 +852,7 @@
                   {
                     "type": "label",
                     "text": "{h_cap}",
-                    "class": ["f_label", "start", "{h_soon != 0 ? 'txt_i' : 'txt'}"],
+                    "class": ["f_label", "start", "htxt"],
                     "id": "h_cap",
                     "hidden": true,
                     "when": { "wide": { "hidden": false } }
@@ -1682,7 +868,7 @@
                       {
                         "type": "label",
                         "text": "in",
-                        "class": ["f_title", "{h_soon != 0 ? 'txt_i' : 'txt'}"],
+                        "class": ["f_title", "htxt"],
                         "id": "count_w_in",
                         "width": "hug"
                       },
@@ -1700,7 +886,7 @@
                             "children": [
                               {
                                 "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                                "class": "hink",
                                 "points": [
                                   [31.93, 34.54],
                                   [47.75, 20.23],
@@ -1713,7 +899,7 @@
                             ]
                           }
                         ],
-                        "class": "{h_soon != 0 ? 'txt_i' : 'txt'}"
+                        "class": "htxt"
                       },
                       {
                         "type": "box",
@@ -1729,7 +915,7 @@
                             "children": [
                               {
                                 "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                                "class": "hink",
                                 "points": [
                                   [21.5, 0],
                                   [78.5, 0],
@@ -1743,7 +929,7 @@
                               },
                               {
                                 "type": "polygon",
-                                "class": "{h_soon != 0 ? 'pap_i' : 'pap'}",
+                                "class": "hgap",
                                 "points": [
                                   [34.95, 17],
                                   [65.05, 17],
@@ -1765,7 +951,7 @@
                             "children": [
                               {
                                 "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                                "class": "hink",
                                 "points": [
                                   [31.93, 34.54],
                                   [47.75, 20.23],
@@ -1785,7 +971,7 @@
                             "children": [
                               {
                                 "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                                "class": "hink",
                                 "points": [
                                   [26.03, 28.83],
                                   [35.34, 17],
@@ -1813,7 +999,7 @@
                             "children": [
                               {
                                 "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                                "class": "hink",
                                 "points": [
                                   [24.63, 21.94],
                                   [30.68, 17],
@@ -1833,7 +1019,7 @@
                               },
                               {
                                 "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                                "class": "hink",
                                 "points": [
                                   [63.02, 54.48],
                                   [72.58, 64.04],
@@ -1859,7 +1045,7 @@
                             "children": [
                               {
                                 "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                                "class": "hink",
                                 "points": [
                                   [82.58, 91.5],
                                   [74.54, 0],
@@ -1881,7 +1067,7 @@
                             "children": [
                               {
                                 "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                                "class": "hink",
                                 "points": [
                                   [86.29, 0],
                                   [0, 0],
@@ -1895,7 +1081,7 @@
                               },
                               {
                                 "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                                "class": "hink",
                                 "points": [
                                   [60.43, 51.45],
                                   [72.58, 62.57],
@@ -1921,7 +1107,7 @@
                             "children": [
                               {
                                 "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                                "class": "hink",
                                 "points": [
                                   [90.44, 6.81],
                                   [76.54, 0],
@@ -1937,7 +1123,7 @@
                               },
                               {
                                 "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                                "class": "hink",
                                 "points": [
                                   [17.16, 38.18],
                                   [82.84, 38.18],
@@ -1951,7 +1137,7 @@
                               },
                               {
                                 "type": "polygon",
-                                "class": "{h_soon != 0 ? 'pap_i' : 'pap'}",
+                                "class": "hgap",
                                 "points": [
                                   [33.48, 55.18],
                                   [66.52, 55.18],
@@ -1973,7 +1159,7 @@
                             "children": [
                               {
                                 "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                                "class": "hink",
                                 "points": [
                                   [13.71, 17],
                                   [69.65, 15.99],
@@ -1993,7 +1179,7 @@
                             "children": [
                               {
                                 "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                                "class": "hink",
                                 "points": [
                                   [18.32, 0],
                                   [81.68, 0],
@@ -2007,7 +1193,7 @@
                               },
                               {
                                 "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                                "class": "hink",
                                 "points": [
                                   [18.32, 41.5],
                                   [81.68, 41.5],
@@ -2021,7 +1207,7 @@
                               },
                               {
                                 "type": "polygon",
-                                "class": "{h_soon != 0 ? 'pap_i' : 'pap'}",
+                                "class": "hgap",
                                 "points": [
                                   [32.33, 17],
                                   [67.67, 17],
@@ -2035,7 +1221,7 @@
                               },
                               {
                                 "type": "polygon",
-                                "class": "{h_soon != 0 ? 'pap_i' : 'pap'}",
+                                "class": "hgap",
                                 "points": [
                                   [32.33, 58.5],
                                   [67.67, 58.5],
@@ -2057,7 +1243,7 @@
                             "children": [
                               {
                                 "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                                "class": "hink",
                                 "points": [
                                   [9.56, 93.19],
                                   [23.46, 100],
@@ -2073,7 +1259,7 @@
                               },
                               {
                                 "type": "polygon",
-                                "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
+                                "class": "hink",
                                 "points": [
                                   [82.84, 61.82],
                                   [17.16, 61.82],
@@ -2087,7 +1273,7 @@
                               },
                               {
                                 "type": "polygon",
-                                "class": "{h_soon != 0 ? 'pap_i' : 'pap'}",
+                                "class": "hgap",
                                 "points": [
                                   [66.52, 44.82],
                                   [33.48, 44.82],
@@ -2102,17 +1288,17 @@
                             ]
                           }
                         ],
-                        "class": "{h_soon != 0 ? 'txt_i' : 'txt'}"
+                        "class": "htxt"
                       },
                       {
                         "type": "label",
                         "text": "Tagen",
-                        "class": ["f_title", "{h_soon != 0 ? 'txt_i' : 'txt'}"],
+                        "class": ["f_title", "htxt"],
                         "id": "count_w_tage",
                         "width": "hug"
                       }
                     ],
-                    "class": "{h_soon != 0 ? 'txt_i' : 'txt'}",
+                    "class": "htxt",
                     "when": { "wide": { "hidden": "{h_state != 1}" } }
                   },
                   {
@@ -2124,7 +1310,7 @@
                       {
                         "type": "label",
                         "text": "{h_wdl}",
-                        "class": ["f_title", "start", "{h_soon != 0 ? 'txt_i' : 'txt'}"],
+                        "class": ["f_title", "start", "htxt"],
                         "id": "h_wdl",
                         "hidden": true,
                         "when": { "wide": { "hidden": false } }
@@ -2132,7 +1318,7 @@
                       {
                         "type": "label",
                         "text": "{h_wds}",
-                        "class": ["f_title", "start", "{h_soon != 0 ? 'txt_i' : 'txt'}"],
+                        "class": ["f_title", "start", "htxt"],
                         "id": "h_wds",
                         "hidden": false,
                         "when": { "wide": { "hidden": true } }
@@ -2140,18 +1326,14 @@
                       {
                         "type": "label",
                         "text": "{h_date}",
-                        "class": ["f_title", "start", "{h_soon != 0 ? 'txt_i' : 'txt'}"],
+                        "class": ["f_title", "start", "htxt"],
                         "id": "h_date",
-                        "when": {
-                          "wide": {
-                            "class": ["f_num", "start", "{h_soon != 0 ? 'txt_i' : 'txt'}"]
-                          }
-                        }
+                        "when": { "wide": { "class": ["f_num", "start", "htxt"] } }
                       },
                       {
                         "type": "label",
                         "text": "{h_name}",
-                        "class": ["f_title", "start", "{h_soon != 0 ? 'txt_i' : 'txt'}"],
+                        "class": ["f_title", "start", "htxt"],
                         "id": "h_name",
                         "max-lines": 3,
                         "text-overflow": "ellipsis",
@@ -2159,20 +1341,20 @@
                         "when": { "wide": { "hidden": false } }
                       }
                     ],
-                    "class": "{h_soon != 0 ? 'txt_i' : 'txt'}"
+                    "class": "htxt"
                   }
                 ],
-                "class": "{h_soon != 0 ? 'txt_i' : 'txt'}",
+                "class": "htxt",
                 "when": { "wide": { "gap": "1.5mm", "justify": "space-between" } }
               }
             ],
-            "class": "{h_soon != 0 ? 'txt_i' : 'txt'}",
+            "class": "htxt",
             "when": { "wide": { "gap": "3mm" } }
           },
           {
             "type": "label",
             "text": "{h_name}",
-            "class": ["f_label", "start", "{h_soon != 0 ? 'txt_i' : 'txt'}"],
+            "class": ["f_label", "start", "htxt"],
             "id": "h_name_b",
             "max-lines": 3,
             "text-overflow": "ellipsis",
@@ -2180,11 +1362,10 @@
             "when": { "wide": { "hidden": true } }
           },
           {
-            "type": "row",
+            "type": "shapes",
             "id": "ribbon",
             "width": "fill",
-            "height": "10mm",
-            "gap": "0.3mm",
+            "height": "10.6mm",
             "hidden": true,
             "children": [
               {
@@ -2197,68 +1378,52 @@
                 },
                 "children": [
                   {
-                    "type": "col",
-                    "width": "fill",
-                    "gap": "0.3mm",
-                    "align": "center",
-                    "children": [
-                      {
-                        "type": "label",
-                        "text": "{wd}",
-                        "class": ["f_label", "mid", "{h_soon != 0 ? 'txt_i' : 'txt'}"],
-                        "hidden": "{i < 1}"
-                      },
-                      {
-                        "type": "shapes",
-                        "width": "2mm",
-                        "height": "2mm",
-                        "hidden": "{i > 0}",
-                        "children": [
-                          {
-                            "type": "polygon",
-                            "class": "{h_soon != 0 ? 'ink_i' : 'ink'}",
-                            "points": [[0, 0], [100, 0], [50, 100]]
-                          }
-                        ],
-                        "when": { "wide": { "width": "2.4mm", "height": "2.4mm" } }
-                      },
-                      {
-                        "type": "col",
-                        "width": "fill",
-                        "height": "5mm",
-                        "justify": "center",
-                        "align": "center",
-                        "class": [
-                          "{mark == 1 ? (h_soon != 0 ? 'cell_solid_i' : 'cell_solid') : ''}",
-                          "{mark == 2 ? (h_soon != 0 ? 'cell_outline_i' : 'cell_outline') : ''}",
-                          "{mark == 3 ? (h_soon != 0 ? 'cell_disc_i' : 'cell_disc') : ''}",
-                          "{((h_soon != 0) + (mark == 1) + (mark == 3)) == 1 ? 'txt_i' : 'txt'}"
-                        ],
-                        "children": [
-                          {
-                            "type": "label",
-                            "text": "{num}",
-                            "class": [
-                              "f_label",
-                              "mid",
-                              "{((h_soon != 0) + (mark == 1) + (mark == 3)) == 1 ? 'txt_i' : 'txt'}"
-                            ]
-                          }
-                        ],
-                        "when": { "wide": { "height": "6.2mm" } }
-                      }
+                    "type": "label",
+                    "text": "{wd}",
+                    "at": { "x": "{3.33 + 7.19 * i}", "y": 13.2 },
+                    "hidden": "{i < 1}",
+                    "style": { "font": "label", "color": "{mix('fg', 'bg', h_soon)}" }
+                  },
+                  {
+                    "type": "polygon",
+                    "class": "hink",
+                    "at": { "x": "{3.33 + 7.19 * i}", "y": 11.3 },
+                    "width": "2.4mm",
+                    "height": "2.4mm",
+                    "hidden": "{i > 0}",
+                    "points": [[0, 0], [100, 0], [50, 100]]
+                  },
+                  {
+                    "type": "box",
+                    "class": [
+                      "{mark == 1 ? 'hcell_solid' : ''}",
+                      "{mark == 2 ? 'hcell_outline' : ''}",
+                      "{mark == 3 ? 'hcell_disc' : ''}"
                     ],
-                    "class": "{h_soon != 0 ? 'txt_i' : 'txt'}",
-                    "when": { "wide": { "gap": "0.5mm" } }
+                    "at": { "x": "{3.33 + 7.19 * i}", "y": 61.3 },
+                    "width": "6.64%",
+                    "height": "6.2mm"
+                  },
+                  {
+                    "type": "label",
+                    "text": "{num}",
+                    "class": "{((h_soon != 0) + (mark == 1) + (mark == 3)) == 1 ? 'hn1' : 'hn0'}",
+                    "at": { "x": "{3.33 + 7.19 * i}", "y": 61.3 }
                   }
                 ]
               }
             ],
-            "class": "{h_soon != 0 ? 'txt_i' : 'txt'}",
-            "when": { "wide": { "height": "10.6mm", "gap": "0.5mm", "hidden": false } }
+            "when": { "wide": { "hidden": false } }
           }
         ],
-        "when": { "wide": { "padding": "4mm", "gap": "4.5mm" } }
+        "when": { "wide": { "padding": "4mm", "gap": "4.5mm" } },
+        "style": {
+          "border-color": "fg",
+          "border-width": "0.8mm",
+          "border-radius": "2mm",
+          "background-color": "{mix('bg', 'fg', h_soon)}"
+        },
+        "class": "htxt"
       },
       {
         "type": "col",
@@ -2282,7 +1447,6 @@
             "type": "col",
             "id": "weather",
             "width": "fill",
-            "class": "card",
             "padding": "1.5mm",
             "gap": 0,
             "children": [
@@ -2305,63 +1469,16 @@
                         "hidden": "{(w_cond == 1) < 1}",
                         "children": [
                           {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [[47, 20], [53, 20], [53, 5], [47, 5]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [
-                              [69.09, 26.67],
-                              [73.33, 30.91],
-                              [83.94, 20.3],
-                              [79.7, 16.06]
-                            ]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [[80, 47], [80, 53], [95, 53], [95, 47]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [
-                              [73.33, 69.09],
-                              [69.09, 73.33],
-                              [79.7, 83.94],
-                              [83.94, 79.7]
-                            ]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [[53, 80], [47, 80], [47, 95], [53, 95]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [
-                              [30.91, 73.33],
-                              [26.67, 69.09],
-                              [16.06, 79.7],
-                              [20.3, 83.94]
-                            ]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [[20, 53], [20, 47], [5, 47], [5, 53]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [
-                              [26.67, 30.91],
-                              [30.91, 26.67],
-                              [20.3, 16.06],
-                              [16.06, 20.3]
+                            "type": "repeat",
+                            "count": 8,
+                            "children": [
+                              {
+                                "type": "polygon",
+                                "class": "ink",
+                                "at": [50, 50],
+                                "rotate": "{i * 45}",
+                                "points": [[47, 5], [53, 5], [53, 20], [47, 20]]
+                              }
                             ]
                           },
                           {
@@ -2380,34 +1497,17 @@
                         "hidden": "{(w_cond == 2) < 1}",
                         "children": [
                           {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [[31.5, 14], [36.5, 14], [36.5, 3], [31.5, 3]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [
-                              [47.79, 18.68],
-                              [51.32, 22.21],
-                              [59.1, 14.43],
-                              [55.57, 10.9]
+                            "type": "repeat",
+                            "count": 5,
+                            "children": [
+                              {
+                                "type": "polygon",
+                                "class": "ink",
+                                "at": [34, 36],
+                                "rotate": "{(i + 3 * (i > 1)) * 45}",
+                                "points": [[47.5, 17], [52.5, 17], [52.5, 28], [47.5, 28]]
+                              }
                             ]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [[20.21, 53.32], [16.68, 49.79], [8.9, 57.57], [12.43, 61.1]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [[12, 38.5], [12, 33.5], [1, 33.5], [1, 38.5]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [[16.68, 22.21], [20.21, 18.68], [12.43, 10.9], [8.9, 14.43]]
                           },
                           {
                             "type": "box",
@@ -2529,33 +1629,16 @@
                         "hidden": "{(w_cond == 4) < 1}",
                         "children": [
                           {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [
-                              [32.55, 87.39],
-                              [38.25, 85.53],
-                              [31.45, 64.61],
-                              [25.75, 66.47]
-                            ]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [
-                              [50.55, 87.39],
-                              [56.25, 85.53],
-                              [49.45, 64.61],
-                              [43.75, 66.47]
-                            ]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [
-                              [68.55, 87.39],
-                              [74.25, 85.53],
-                              [67.45, 64.61],
-                              [61.75, 66.47]
+                            "type": "repeat",
+                            "count": 3,
+                            "children": [
+                              {
+                                "type": "polygon",
+                                "class": "ink",
+                                "at": { "x": "{32 + 18 * i}", "y": 76 },
+                                "rotate": -18,
+                                "points": [[47, 39], [53, 39], [53, 61], [47, 61]]
+                              }
                             ]
                           }
                         ]
@@ -2567,53 +1650,16 @@
                         "hidden": "{(w_cond == 5) < 1}",
                         "children": [
                           {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [
-                              [24.93, 89.37],
-                              [31.11, 87.36],
-                              [23.07, 62.63],
-                              [16.89, 64.64]
-                            ]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [
-                              [38.93, 89.37],
-                              [45.11, 87.36],
-                              [37.07, 62.63],
-                              [30.89, 64.64]
-                            ]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [
-                              [52.93, 89.37],
-                              [59.11, 87.36],
-                              [51.07, 62.63],
-                              [44.89, 64.64]
-                            ]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [
-                              [66.93, 89.37],
-                              [73.11, 87.36],
-                              [65.07, 62.63],
-                              [58.89, 64.64]
-                            ]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [
-                              [80.93, 89.37],
-                              [87.11, 87.36],
-                              [79.07, 62.63],
-                              [72.89, 64.64]
+                            "type": "repeat",
+                            "count": 5,
+                            "children": [
+                              {
+                                "type": "polygon",
+                                "class": "ink",
+                                "at": { "x": "{24 + 14 * i}", "y": 76 },
+                                "rotate": -18,
+                                "points": [[46.75, 37], [53.25, 37], [53.25, 63], [46.75, 63]]
+                              }
                             ]
                           }
                         ]
@@ -2625,78 +1671,23 @@
                         "hidden": "{(w_cond == 6) < 1}",
                         "children": [
                           {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [[27.7, 88], [32.3, 88], [32.3, 68], [27.7, 68]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [
-                              [20.19, 81.01],
-                              [22.49, 84.99],
-                              [39.81, 74.99],
-                              [37.51, 71.01]
-                            ]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [
-                              [22.49, 71.01],
-                              [20.19, 74.99],
-                              [37.51, 84.99],
-                              [39.81, 81.01]
-                            ]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [[47.7, 88], [52.3, 88], [52.3, 68], [47.7, 68]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [
-                              [40.19, 81.01],
-                              [42.49, 84.99],
-                              [59.81, 74.99],
-                              [57.51, 71.01]
-                            ]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [
-                              [42.49, 71.01],
-                              [40.19, 74.99],
-                              [57.51, 84.99],
-                              [59.81, 81.01]
-                            ]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [[67.7, 88], [72.3, 88], [72.3, 68], [67.7, 68]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [
-                              [60.19, 81.01],
-                              [62.49, 84.99],
-                              [79.81, 74.99],
-                              [77.51, 71.01]
-                            ]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "ink",
-                            "points": [
-                              [62.49, 71.01],
-                              [60.19, 74.99],
-                              [77.51, 84.99],
-                              [79.81, 81.01]
+                            "type": "repeat",
+                            "count": 3,
+                            "as": "k",
+                            "children": [
+                              {
+                                "type": "repeat",
+                                "count": 3,
+                                "children": [
+                                  {
+                                    "type": "polygon",
+                                    "class": "ink",
+                                    "at": { "x": "{30 + 20 * k}", "y": 78 },
+                                    "rotate": "{i * 60}",
+                                    "points": [[47.7, 40], [52.3, 40], [52.3, 60], [47.7, 60]]
+                                  }
+                                ]
+                              }
                             ]
                           }
                         ]
@@ -2870,7 +1861,13 @@
                 "when": { "wide": { "gap": "3mm" } }
               }
             ],
-            "when": { "wide": { "padding": "3mm" } }
+            "when": { "wide": { "padding": "3mm" } },
+            "style": {
+              "border-color": "fg",
+              "border-width": "0.8mm",
+              "border-radius": "2mm",
+              "background-color": "bg"
+            }
           },
           {
             "type": "label",
@@ -2921,6 +1918,7 @@
                             "type": "box",
                             "width": "6.2mm",
                             "height": "6.2mm",
+                            "hidden": "{t1 < 1}",
                             "children": [
                               {
                                 "type": "shapes",
@@ -2945,7 +1943,6 @@
                                   },
                                   {
                                     "type": "polygon",
-                                    "class": "pap",
                                     "points": [
                                       [65.32, 76.86],
                                       [56.05, 77.54],
@@ -2959,7 +1956,8 @@
                                       [57.07, 55.57],
                                       [61.47, 60.71],
                                       [64.38, 67.61]
-                                    ]
+                                    ],
+                                    "style": { "fill-color": "bg" }
                                   },
                                   {
                                     "type": "line",
