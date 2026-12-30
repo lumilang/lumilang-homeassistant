@@ -12,7 +12,6 @@ import contextlib
 import json
 import os
 from pathlib import Path
-import re
 import time
 
 import pytest
@@ -292,8 +291,8 @@ def _select_drawing(page, words: dict[str, str]) -> None:
     page.locator(".glass .tile.hit").first.click()
     button = page.get_by_role("button", name=words["change.title"])
     if not button.count():
-        pattern = ".*".join(map(re.escape, words["editor.edit_tile"].split("{name}")))
-        page.locator("button.btn.out").filter(has_text=re.compile(pattern)).click()
+        edit = words["editor.edit_tile"].replace("{name}", "").strip()
+        page.locator(".selkeys").get_by_role("button", name=edit).click()
     button.first.wait_for()
 
 

@@ -1,4 +1,5 @@
 // lumilang.js's live view as a page, and this browser as a panel: their frame, strings and exits (docs/ux).
+import "../../custom_components/lumilang/frontend/picture_links.js"; // lumilang.js loads it by its address, which the test runner finds only once it knows the file
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import text from "../../custom_components/lumilang/frontend/text.json";
 
@@ -160,6 +161,15 @@ describe("a browser panel's screen size (HA-154, HA-155)", () => {
 });
 
 describe("this browser as a panel", () => {
+  it("does not speak of a live view while a picture waits and nothing is on the glass yet (HA-170)", async () => {
+    history.replaceState(null, "", "/lumilang");
+    const m = page(null);
+    m.el._canvas.hidden = true;
+    const before = m.el._say.textContent;
+    m.el._showStatus(m.el._gen);
+    expect(m.el._say.textContent).toBe(before);
+  });
+
   it("explains what will happen before it starts, with Cancel back to Displays", async () => {
     const m = page(null);
     await vi.waitFor(() => expect(m.q(".intro").hidden).toBe(false));

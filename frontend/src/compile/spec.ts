@@ -3,8 +3,9 @@
 import type { Layout } from "../api/types";
 import { D } from "./data";
 import { energyTile, type EnergySetup } from "./energy";
-import { face, mdiCapable, pick, pickMdi } from "./icons";
+import { face, mdiCapable, mdiName, pick, pickMdi } from "./icons";
 import * as looks from "./looks";
+import { draw as outlined } from "./vector";
 import * as styles from "./styles";
 import { capitalize, format, get, has, type Json, type Obj } from "./py";
 import { grow, lone } from "./fill";
@@ -42,6 +43,8 @@ export interface Context {
   library: Library | null;
   /** A script's own {service, fields} by entity id (spec.py Context.scripts): a script tile's control follows its field. */
   scripts?: Record<string, Obj>;
+  /** Outlines by icon name (spec.py Context.outlines); none: every icon is one of the panel's own. */
+  outlines?: Record<string, string>;
   /** A demo Energy setup: only the setup's cards have one; elsewhere an energy tile is the integration's. */
   energy?: EnergySetup;
   /** What this context has worked out already (a context lives as long as hass.states does). */
@@ -144,6 +147,7 @@ const twoLines = (rows: number, dpi: number, name = "", widthMm = Infinity) => {
 /** spec.py `_name_lines`: the lines the component of a node gives its name: the `max-lines` of its `name` label, or the
  * `lines` it was asked for where that is a parameter (a reading's name is one line, beside its big value). */
 function nameLines(node: Obj): number {
+  if (node.type === "reading" || node.type === "reading_toned") return 1; // spec.py READING_TYPES: its second line is the short name's room
   const comp = get(COMPONENTS, node.type) ?? {};
   const found: Json[] = [];
   const walk = (n: Json): void => {
@@ -334,7 +338,7 @@ function buildTileNow(t: Obj, tid: string, grid: Grid, ctx: Context, titles: (st
   const domain = entity.entity_id.split(".")[0];
   const b: Build = {
     tid, entity, size, name: face(t.name || entity.name),
-    icon: (mdi ? pickMdi : pick)(t.icon || entity.icon, domain, entity.device_class),
+    icon: mdi ? pickMdi(t.icon || entity.icon, domain, entity.device_class, ctx.outlines) : pick(t.icon || entity.icon, domain, entity.device_class),
     tap: get(t, "tap", "toggle"), touch, labels: labelsOf(ctx), temp_unit: ctx.temp_unit, texts: ctx.texts, opts: t, rows_fit: rowsFit,
     script: ctx.scripts?.[entity.entity_id] ?? null, width_mm: gridWidth(grid, span), dpi,
     room_mm: grid.focus ? grid.room_mm : 0, row_mm: grid.row_mm, gap_mm: GAP, plain, page: grid.focus && grid.column_mm >= FOCUS_W,
@@ -924,6 +928,17 @@ function pagedDocument(docId: string, pages: [string | null, Tile[], Layout][], 
   return bare ? doc : timed(doc, lay);
 }
 
+/** spec.py `_outlined`: the document's icons as outlines where the panel's bitmap is no match. @req HA-280 */
+function withOutlines(doc: Obj, spec: Obj, d: Display, ctx: Context): Obj {
+  if (!ctx.outlines) return doc;
+  const near: Record<string, string> = {};
+  for (const p of pagesOf(spec)) for (const t of p.tiles) if (has(t, "entity")) {
+    const e = entityOf(ctx, t.entity), icon = t.icon || e.icon;
+    near[mdiName(icon)] = pickMdi(icon, e.entity_id.split(".")[0], e.device_class).slice(4);
+  }
+  return outlined(doc, ctx.outlines, d.dpi, d.nodes > 100, near);
+}
+
 /** spec.py `_all_pages`: every page in one document, or null and why the panel can't hold them. */
 function allPages(docId: string, pages: [string | null, Tile[], Layout][], grids: Record<Layout, Grid>, d: Display, empty: string, strip: number, looksWhile: boolean, lib: [Obj, Obj], lay: Lay): [Obj | null, string | null] {
   const focus = new Set(pages.map(([, , k]) => grids[k].focus));
@@ -1126,6 +1141,11 @@ export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string |
   apart(shown);
   let document: Obj | null = null, why: string | null = null;
   if (pages.length > 1) [document, why] = allPages(docId, laid, grids, d, empty, strip, looksWhile, inl(shown), lay);
+  if (document && ctx.outlines && Object.keys(ctx.outlines).length) { // an outline is more values than the image it stands for
+    const copy = JSON.parse(JSON.stringify(document));
+    const values = treeValues(withOutlines(mdi ? asMdi(copy) : copy, spec, d, ctx)), most = d.nodes > 100 ? 1600 : 800;
+    if (values > most) [document, why] = [null, `every page together is ${values} values to hold parsed; the panel keeps ${most}`];
+  }
   if (document === null) {
     shown = laid[page][1];
     document = documentOf(docId + (pages.length > 1 ? `_${page + 1}` : ""), title, shown, grid, kind, pages.length, empty, d.touch, strip ? page : null, looksWhile, inl(shown), lay);
@@ -1134,6 +1154,7 @@ export function compileSpec(spec: Obj, d: Display, ctx: Context, theme: string |
   else if (shown.some((t) => t.node.type === "clock")) document = { ...document, globals: { ...S.CLOCK_GLOBALS } }; // its time is the panel's
   document = styles.apply(document, drawn, mode || colours?.mode || "dark", looksWhile, isPaper(d), d.caps.has(styles.SOFT_CAP));
   if (mdi) document = asMdi(document);
+  document = withOutlines(document, spec, d, ctx);
   // A look's colours are a whole derived theme (styles.py): worn as a custom theme is, never as HA's own.
   document = looks.apply(document, drawn !== styles.STANDARD ? "panel" : spec.theme || theme || looks.DEFAULT_THEME, colours);
   const bindings: Obj = {}, evaluate: Record<string, Evaluate> = {};

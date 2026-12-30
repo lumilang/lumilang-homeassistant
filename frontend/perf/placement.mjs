@@ -118,7 +118,7 @@ for (const board of catalogue) {
         await page.mouse.move(x1, y1, { steps: 12 });
         await page.mouse.up();
       } else {
-        await page.locator(S(`.glass .tile.hit[data-index="${tile.i}"]`)).click();
+        await page.locator(S(`.glass .tile.hit[data-index="${tile.i}"]`)).click({ position: { x: 8, y: 8 } }); // beside its name, which a selected tile edits (HA-213)
         await page.locator(S(`.glass button.cell[data-cell="${cell.key}"]`)).click();
         await page.locator(S(".pop .move-here")).click();
       }

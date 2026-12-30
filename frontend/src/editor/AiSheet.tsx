@@ -7,6 +7,7 @@ import type { ActionSeq, Board, Page, Tile } from "../api/types";
 import { apiError } from "../api/ws";
 import { useApp } from "../context";
 import { nameParts } from "../model/rowNames";
+import { tidyNames } from "./draftNames";
 import { newTile } from "../model/tiles";
 import type { Hass } from "../hass";
 import { Dialog } from "../ui/Dialog";
@@ -77,24 +78,45 @@ function movedHold(t: Tile, to: (page: number) => number | undefined): Tile {
 
 /** The design's pages with a draft in them. Added: after the person's own, which stay as they are (a design without a
  * tile takes the draft alone). Replaced: the draft alone, a device the person had already named, given an icon or a tap
- * keeping those, and one that opens the home keeping the tap and hold it had, the usual ones too. */
+ * keeping those (a device on several tiles: each its own, by the name the draft repeats, then in order), and one that opens the home keeping the tap and hold it had, the usual ones too. */
 export function withDraft(pages: Page[], draft: Page[], replace: boolean, states: States = {}): Page[] {
   if (!pages.some((p) => p.tiles.length)) return draft;
   if (!replace) return [...pages, ...draft.map((p) => ({ ...p, tiles: p.tiles.map((t) => movedHold(t, (n) => n + pages.length)) }))];
-  const had = new Map<string, Partial<Tile>>();
+  const had = new Map<string, Partial<Tile>[]>();
   for (const t of pages.flatMap((p) => p.tiles)) {
     if (!t.entity) continue;
     const { name, icon, tap, hold } = t;
     // A hold that opens a page is left behind: the pages it counted are gone.
     const own = { name, icon, tap, ...(t.hold && pageHold(t) === null ? { hold } : {}) };
-    had.set(t.entity, { ...had.get(t.entity), ...Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined)) });
+    had.set(t.entity, [...(had.get(t.entity) ?? []), Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined))]);
   }
-  return draft.map((p) => ({ ...p, tiles: p.tiles.map((t): Tile => {
-    const own = had.get(t.entity ?? "");
+  // One tile more of a device than there was: no name or icon of another tile, but the tap and hold the person has on it.
+  const extra = new Map([...had].map(([id, list]) => [id, list.reduce<Partial<Tile>>((all, { name: _, icon: __, ...acts }) => ({ ...all, ...acts }), {})]));
+  const drafted = draft.flatMap((p) => p.tiles), mine = new Map<Tile, Partial<Tile>>();
+  const take = (t: Tile, is: (own: Partial<Tile>) => boolean) => {
+    const list = had.get(t.entity ?? "") ?? [], at = mine.has(t) ? -1 : list.findIndex(is);
+    if (at >= 0) mine.set(t, list.splice(at, 1)[0]);
+  };
+  for (const t of drafted) take(t, (own) => !!own.name && own.name === t.name);
+  for (const t of drafted) take(t, (own) => Object.keys(own).length > 0); // a tile the person set something on, before one left as it came
+  for (const t of drafted) take(t, () => true);
+  // Fewer tiles of a device than there were: what the person set on one that is gone goes to one that has nothing there.
+  for (const [id, left] of had) for (const own of left) for (const k of Object.keys(own) as (keyof Tile)[]) {
+    const to = drafted.find((t) => t.entity === id && mine.get(t)?.[k] === undefined);
+    if (to) mine.set(to, { ...mine.get(to), [k]: own[k] });
+  }
+  const typed = new Set<Tile>();
+  const merged = (t: Tile): Tile => {
+    const own = mine.get(t) ?? extra.get(t.entity ?? "");
     if (!own || !opensHome(t.entity!, states)) return { ...t, ...own };
     const { tap: _, hold: __, ...rest } = t;
     return { ...rest, ...own };
-  }) }));
+  };
+  return tidyNames(draft.map((p) => ({ ...p, tiles: p.tiles.map((t) => {
+    const out = merged(t);
+    if (mine.get(t)?.name) typed.add(out);
+    return out;
+  }) })), typed);
 }
 
 /** A new draft of one device (a design with no tile, no header chosen, every tile of the draft the one device's): the
@@ -167,7 +189,7 @@ export function readDraft(answer: string, states: Record<string, unknown>, devic
       // A page without a known device is left out; a hold's page follows the pages that are left.
       const left = made.flatMap((p, i) => (p.tiles.length ? [i + 1] : []));
       const out = made.filter((p) => p.tiles.length).map((p) => ({ ...p, tiles: p.tiles.map((t) => movedHold(t, (n) => (left.indexOf(n) >= 0 ? left.indexOf(n) + 1 : undefined))) }));
-      if (out.length) return { pages: out, faults };
+      if (out.length) return { pages: tidyNames(out), faults };
       if (pages.length && pages.every((p) => !Array.isArray(p?.tiles) || !p.tiles.length)) empty = true;
     }
   }

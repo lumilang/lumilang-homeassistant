@@ -36,11 +36,11 @@ from .virtual import BUS
 
 _LOGGER = logging.getLogger(__name__)
 
-VIRTUAL_FW = "0.1.3+9d93c0eb.22ecc5f"  # the shipped bundle.json names it (vp_pin_check.py)
-VIRTUAL_SHA256 = "f8daecbd91a7a3128172586e732d49c9527179dde07ee7719732e3c1dd49a5dc"
+VIRTUAL_FW = "0.1.3+9d93c0eb.f34e4dc"  # the shipped bundle.json names it (vp_pin_check.py)
+VIRTUAL_SHA256 = "d28748b873c2fb15f5c06f998396056232d6730119e319da90edddc28a22405d"
 TGZ = Path(__file__).parent / "vendor" / "virtual-panel.tgz"
 FW = re.compile(r"[0-9A-Za-z][0-9A-Za-z.+-]{0,30}")  # mkwebsim.py's, never "." or "..": a board's fw names a folder
-FILES = ("render.wasm", "wasi.js", "panel.js", "bundle.json", "LICENSES")
+FILES = ("render.wasm", "wasi.js", "contexts.js", "pictures.js", "panel.js", "bundle.json", "LICENSES")
 # The GPU drawing modes (display-fleet WEB-109): a bundle carries all of them or none; its glass then offers a switch.
 GPU_FILES = (
     "render.list.wasm",
@@ -70,7 +70,10 @@ def _read_about() -> dict[str, Any]:
 
 def _card_files() -> bytes:
     """What every page loads for the card, and what those files load by the same `?v=`."""
-    return b"".join((HERE / name).read_bytes() for name in ("lumilang.js", "card.js", "card-editor.js", "text.json"))
+    return b"".join(
+        (HERE / name).read_bytes()
+        for name in ("lumilang.js", "card.js", "card-editor.js", "picture_links.js", "text.json")
+    )
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/about"})

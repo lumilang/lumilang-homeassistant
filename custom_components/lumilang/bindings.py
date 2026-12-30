@@ -572,8 +572,11 @@ class BindingSet:
         bindings: list[Binding],
         on_change: Callable[[dict[str, Any]], None],
         glass: tuple[int, int] = (0, 0),
+        on_reason: Callable[[str, str | None], None]
+        | None = None,  # why a camera's key has no picture (camera_feed.py)
     ) -> None:
         self.hass = hass
+        self.on_reason = on_reason
         self.glass = glass
         self.bindings = bindings
         self.on_change = on_change
@@ -642,7 +645,15 @@ class BindingSet:
 
         faults = b.camera.startswith("camera.")  # a camera that sends nothing is told to its tile (HA-170)
         self.values[b.key], stop = async_bind(
-            self.hass, b.key, b.camera, box, b.fit, b.pace or 0.0, rotated, fault=faults
+            self.hass,
+            b.key,
+            b.camera,
+            box,
+            b.fit,
+            b.pace or 0.0,
+            rotated,
+            fault=faults,
+            on_reason=self.on_reason if faults else None,
         )
         self._unsubs.append(stop)
 

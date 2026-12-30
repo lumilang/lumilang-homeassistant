@@ -1693,3 +1693,278 @@ describe("the editor", () => {
     expect(await screen.findByText("Something went wrong: Home Assistant is restarting")).toBeTruthy();
   });
 });
+
+describe("a name is changed where it stands (HA-213)", () => {
+  const base = fakeHass();
+  const printer = fakeHass({
+    states: { ...base.states, "sensor.printer_nozzle": { entity_id: "sensor.printer_nozzle", state: "215", attributes: { friendly_name: "Workshop printer Nozzle temperature", unit_of_measurement: "°C" } } as any },
+    entities: { ...base.entities, "sensor.printer_nozzle": { entity_id: "sensor.printer_nozzle", device_id: "p" } },
+    devices: { p: { id: "p", name: "Workshop printer" } },
+  } as any);
+  const titled: Design = { ...kitchen, header: "title", pages: [{ title: "Kitchen", tiles: [{ entity: "light.kitchen_ceiling" }, { entity: "sensor.printer_nozzle" }] }] };
+  const field = () => document.querySelector("#df-t-name") as HTMLInputElement;
+  const open = async () => {
+    render(<Harness api={nativeApi({ designs: [titled] })} hass={printer} start="/design/k1" />);
+    await drawn(2);
+  };
+  const select = async (i: number) => {
+    fireEvent.click(tiles()[i]);
+    await waitFor(() => expect(tiles()[i].classList.contains("sel")).toBe(true));
+  };
+  const typeIn = (text: string, key: string) => {
+    const input = document.querySelector(".inline-name") as HTMLInputElement;
+    expect(input).toBeTruthy();
+    fireEvent.input(input, { target: { value: text } });
+    fireEvent.keyDown(input, { key });
+  };
+
+  it("F2 on the selected tile edits its name there: Enter keeps it, and the side panel shows it", async () => {
+    await open();
+    await select(0);
+    expect(document.querySelector(".inline-name")).toBeNull();
+    fireEvent.keyDown(tiles()[0], { key: "F2" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
+    typeIn("Ceiling light", "Enter");
+    await waitFor(() => expect(field().value).toBe("Ceiling light"));
+    expect(document.querySelector(".inline-name")).toBeNull();
+  }, 30000);
+
+  it("Escape throws the edit away, and an empty field goes back to the generated name", async () => {
+    await open();
+    await select(0);
+    fireEvent.keyDown(tiles()[0], { key: "F2" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
+    typeIn("Nope", "Escape");
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeNull());
+    expect(field().value).toBe("");
+    fireEvent.input(field(), { target: { value: "Mine" } });
+    fireEvent.change(field(), { target: { value: "Mine" } });
+    await waitFor(() => expect(field().value).toBe("Mine"));
+    fireEvent.keyDown(tiles()[0], { key: "F2" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
+    typeIn("", "Enter");
+    await waitFor(() => expect(field().value).toBe(""));
+  }, 30000);
+
+  it("the keyboard reaches it: F2 on a tile edits its name", async () => {
+    await open();
+    fireEvent.keyDown(tiles()[1], { key: "F2" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
+    expect((document.querySelector(".inline-name") as HTMLInputElement).value).toBe("Workshop printer Nozzle temperature");
+    typeIn("Hot end", "Enter");
+    await waitFor(() => expect(field().value).toBe("Hot end"));
+  }, 30000);
+
+  it("keeping the generated name unchanged makes no typed name of it", async () => {
+    await open();
+    await select(1);
+    fireEvent.keyDown(tiles()[1], { key: "F2" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
+    fireEvent.keyDown(document.querySelector(".inline-name")!, { key: "Enter" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeNull());
+    expect(field().value).toBe("");
+  }, 30000);
+
+  it("the page title has a pencil on the header's band and is edited there", async () => {
+    await open();
+    fireEvent.keyDown(tiles()[0], { key: "F2" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
+    fireEvent.keyDown(document.querySelector(".inline-name")!, { key: "Escape" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeNull());
+    await waitFor(() => expect(document.querySelector(".band-pen")).toBeTruthy());
+    fireEvent.click(document.querySelector(".band-pen")!); // behind the title's text
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
+    expect((document.querySelector(".inline-name") as HTMLInputElement).value).toBe("Kitchen");
+    typeIn("Hob corner", "Enter");
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeNull());
+    fireEvent.click(document.querySelector(".band-pen")!);
+    await waitFor(() => expect((document.querySelector(".inline-name") as HTMLInputElement)?.value).toBe("Hob corner"));
+  }, 30000);
+
+  it("the side panel offers the short and the full name, one tap each, where they differ", async () => {
+    await open();
+    await select(1);
+    const group = await screen.findByRole("group", { name: "Names to choose" });
+    fireEvent.click(within(group).getByRole("button", { name: /Short name: Nozzle temperature/ }));
+    await waitFor(() => expect(field().value).toBe("Nozzle temperature"));
+    fireEvent.click(within(group).getByRole("button", { name: /Full name: Workshop printer Nozzle temperature/ }));
+    await waitFor(() => expect(field().value).toBe("Workshop printer Nozzle temperature"));
+    await select(0);
+    expect(screen.queryByRole("group", { name: "Names to choose" })).toBeNull(); // "Ceiling": no short name
+  }, 30000);
+
+  it("a tile just added says its name can be changed, and nothing opens by itself", async () => {
+    const { HitTile } = await import("../src/editor/HitTile");
+    const noop = () => {};
+    const view = render(<HitTile index={0} box={{ x: 0, y: 0, w: 200, h: 100 }} s={1} radius={0} label="Hall" selected tabbable
+      onPointerDown={noop} onClick={noop} onKeyDown={noop} onHandleDown={noop} onHover={noop} onRename={noop} renameLabel="Rename Hall" offered="Rename" />);
+    expect(view.container.querySelector(".tile-pen.offer")?.textContent).toBe("Rename");
+    view.unmount();
+    await open();
+    expect(document.querySelector(".inline-name")).toBeNull();
+  }, 30000);
+
+  it("the selected tile's name is marked as editable where the renderer drew it, and a click on it edits there", async () => {
+    await open();
+    expect(document.querySelector(".name-hit:not(.title)")).toBeNull(); // nothing is marked until a tile is selected
+    await select(0);
+    await waitFor(() => expect(document.querySelector(".name-hit:not(.title)")).toBeTruthy());
+    const mark = document.querySelector(".name-hit:not(.title)") as HTMLElement;
+    expect(mark.querySelector("span")).toBeTruthy(); // the dotted line
+    fireEvent.click(mark);
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
+    const input = document.querySelector(".inline-name") as HTMLInputElement;
+    expect(input.value).toBe("Ceiling"); // the text that stands there, to be changed
+    expect(input.style.width).not.toBe(""); // where the name stands, over the tile
+  }, 30000);
+
+  it("a name typed equal to the generated one stays a typed name", async () => {
+    await open();
+    await select(1);
+    fireEvent.keyDown(tiles()[1], { key: "F2" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
+    typeIn("Hot end", "Enter");
+    await waitFor(() => expect(field().value).toBe("Hot end"));
+    fireEvent.keyDown(tiles()[1], { key: "F2" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
+    typeIn("Workshop printer Nozzle temperature", "Enter"); // the generated name, chosen on purpose: it must not change when that one does
+    await waitFor(() => expect(field().value).toBe("Workshop printer Nozzle temperature"));
+  }, 30000);
+
+  it("the offer to rename belongs to the tile that was added, also after it moved", async () => {
+    await open();
+    fireEvent.click(screen.getAllByRole("button", { name: "Add a device here" })[0]);
+    await waitFor(() => expect(document.querySelector(".pop")).toBeTruthy());
+    fireEvent.input(within(document.querySelector(".pop") as HTMLElement).getByRole("searchbox"), { target: { value: "hood" } });
+    fireEvent.click(within(document.querySelector(".pop") as HTMLElement).getByText("Cooker hood"));
+    await drawn(3);
+    const offered = () => [...document.querySelectorAll("[data-offered]")].map((t) => t.getAttribute("aria-label") ?? "");
+    await waitFor(() => expect(offered()).toHaveLength(1));
+    expect(offered()[0]).toContain("Cooker hood");
+    const added = tiles().find((t) => t.getAttribute("aria-label")!.includes("Cooker hood"))!;
+    fireEvent.keyDown(added, { key: "Enter" }); // picked up by the keyboard
+    fireEvent.keyDown(added, { key: "ArrowUp" }); // and put in the first cell: every flat index changes
+    await waitFor(() => expect(tiles().findIndex((t) => t.getAttribute("aria-label")!.includes("Cooker hood"))).toBe(0));
+    expect(offered()).toHaveLength(1);
+    expect(offered()[0]).toContain("Cooker hood");
+    // Another tile selected: the offer is over.
+    fireEvent.click(tiles()[1]);
+    await waitFor(() => expect(offered()).toHaveLength(0));
+  }, 30000);
+
+  const addHood = async (count: number) => {
+    fireEvent.click(screen.getAllByRole("button", { name: "Add a device here" })[0]);
+    await waitFor(() => expect(document.querySelector(".pop")).toBeTruthy());
+    fireEvent.input(within(document.querySelector(".pop") as HTMLElement).getByRole("searchbox"), { target: { value: "hood" } });
+    fireEvent.click(within(document.querySelector(".pop") as HTMLElement).getByText("Cooker hood"));
+    await drawn(count);
+  };
+  /** The tiles whose rename control says so in words: only a selected tile has the control (HitTile). */
+  const saying = () => tiles().filter((t) => t.hasAttribute("data-offered") && t.classList.contains("sel"));
+
+  it("the offer is the added tile's alone, also where another tile shows the same device", async () => {
+    await open();
+    await addHood(3);
+    await addHood(4);
+    await waitFor(() => expect(saying()).toHaveLength(1));
+    const other = tiles().find((t) => t.getAttribute("aria-label")!.includes("Cooker hood") && !t.classList.contains("sel"))!, at = other.dataset.index;
+    fireEvent.click(other); // the one that was there before
+    await waitFor(() => expect(document.querySelector(`.tile[data-index="${at}"]`)!.classList.contains("sel")).toBe(true));
+    expect(saying()).toHaveLength(0);
+  }, 30000);
+
+  it("after a reorder no other tile is offered a rename: not the one that now has the added tile's place", async () => {
+    await open();
+    await addHood(3);
+    await waitFor(() => expect(saying()).toHaveLength(1));
+    const at = saying()[0].dataset.index;
+    expect(at).toBe("2"); // the last of three
+    const first = document.querySelector('.tile[data-index="0"]')!;
+    fireEvent.keyDown(first, { key: "Enter" }); // the first tile is picked up
+    fireEvent.keyDown(document.querySelector('.tile[data-index="0"]')!, { key: "PageDown" }); // and put on a page behind: now it is the last of three
+    await waitFor(() => expect(document.querySelector(`.tile.sel[data-index="${at}"]`)?.getAttribute("aria-label")).toContain("Ceiling"));
+    expect(saying()).toHaveLength(0);
+  }, 30000);
+
+  it("a reorder taken back leaves no other tile offered a rename", async () => {
+    await open();
+    fireEvent.keyDown(tiles()[0], { key: "Enter" });
+    fireEvent.keyDown(tiles()[0], { key: "PageDown" }); // the first tile to a page behind: the printer's is the first now
+    await drawn(1);
+    turnGlass(-1);
+    await waitFor(() => expect(tiles()[0]?.getAttribute("aria-label")).toContain("Nozzle"));
+    await addHood(2);
+    await waitFor(() => expect(saying()).toHaveLength(1));
+    const at = saying()[0].dataset.index;
+    const undo = () => fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    undo(); // the added tile
+    await drawn(1);
+    undo(); // and the reorder: the place of the added tile is the printer's again
+    await waitFor(() => expect(document.querySelector(`.tile[data-index="${at}"]`)?.getAttribute("aria-label")).toContain("Nozzle"));
+    expect(saying().map((t) => t.getAttribute("aria-label"))).toEqual([]);
+  }, 30000);
+
+  it("a long name is kept whole, leaving the field keeps it, and one undo brings the name before it back", async () => {
+    await open();
+    await select(1);
+    const long = "The temperature of the nozzle of the printer that stands on the left bench of the workshop next to the window";
+    expect(long.length).toBeGreaterThan(80);
+    fireEvent.keyDown(tiles()[1], { key: "F2" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
+    const input = document.querySelector(".inline-name") as HTMLInputElement;
+    expect(input.maxLength).toBe(-1); // a longer name is never cut without a word
+    fireEvent.input(input, { target: { value: long } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(field().value).toBe(long));
+    fireEvent.click(screen.getByRole("button", { name: /^Undo/ }));
+    await waitFor(() => expect(field().value).toBe(""));
+  }, 30000);
+
+  it("an undo with the field open ends it first: the name is taken back from its own tile, no other tile gets it", async () => {
+    await open();
+    await select(0);
+    fireEvent.keyDown(tiles()[0], { key: "Delete" });
+    await drawn(1);
+    fireEvent.keyDown(tiles()[0], { key: "F2" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
+    fireEvent.input(document.querySelector(".inline-name")!, { target: { value: "Espresso" } });
+    const undo = () => fireEvent.click(screen.getAllByRole("button", { name: /^Undo/ })[0]); // no blur: the test's click leaves the focus
+    undo();
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeNull());
+    expect(tiles()).toHaveLength(1);
+    expect(tiles()[0].getAttribute("aria-label")).not.toContain("Espresso");
+    undo();
+    await drawn(2);
+    expect(tiles().map((t) => t.getAttribute("aria-label")).join()).not.toContain("Espresso");
+  }, 30000);
+
+  it("a field left as it was makes no typed name, also when the device was renamed meanwhile", async () => {
+    const api = nativeApi({ designs: [{ ...titled }] });
+    const view = render(<Harness api={api} hass={printer} start="/design/k1" />);
+    await drawn(2);
+    await select(1);
+    fireEvent.keyDown(tiles()[1], { key: "F2" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
+    const nozzle = printer.states["sensor.printer_nozzle"];
+    const renamed = { ...printer, states: { ...printer.states, "sensor.printer_nozzle": { ...nozzle, attributes: { ...nozzle.attributes, friendly_name: "Workshop printer Hot end" } } } };
+    await act(async () => { view.rerender(<Harness api={api} hass={renamed} start="/design/k1" />); await new Promise((r) => setTimeout(r, 600)); });
+    fireEvent.keyDown(document.querySelector(".inline-name")!, { key: "Enter" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeNull());
+    expect(field().value).toBe("");
+  }, 30000);
+
+  it("a name the AI gave a tile is a tile name the person renames with the same field", async () => {
+    const { readDraft } = await import("../src/editor/AiSheet");
+    const answer = JSON.stringify({ pages: [{ title: "Kitchen", tiles: [{ entity: "light.kitchen_ceiling", name: "Ceiling" }, { entity: "sensor.printer_nozzle", name: "Nozzle" }] }] });
+    const drafted = readDraft(answer, printer.states, [{ entity: "light.kitchen_ceiling", name: "Ceiling" }, { entity: "sensor.printer_nozzle", name: "Workshop printer Nozzle temperature" }]).pages!;
+    expect(drafted[0].tiles.map((t) => t.name)).toEqual(["Ceiling", "Nozzle"]);
+    render(<Harness api={nativeApi({ designs: [{ ...titled, pages: drafted }] })} hass={printer} start="/design/k1" />);
+    await drawn(2);
+    await select(1);
+    fireEvent.keyDown(tiles()[1], { key: "F2" });
+    await waitFor(() => expect(document.querySelector(".inline-name")).toBeTruthy());
+    expect((document.querySelector(".inline-name") as HTMLInputElement).value).toBe("Nozzle");
+    typeIn("Hot end", "Enter");
+    await waitFor(() => expect(field().value).toBe("Hot end"));
+  }, 30000);
+});

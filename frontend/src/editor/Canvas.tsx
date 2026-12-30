@@ -1,4 +1,6 @@
+// @req HA-213
 import type { ComponentChildren } from "preact";
+import type { MutableRef } from "preact/hooks";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { SCROLLING, type Board, type Design, type Finding, type LaidPage, type LaidTile, type Screen } from "../api/types";
 import { useApp } from "../context";
@@ -9,9 +11,13 @@ import { consumeClickSuppression } from "./drag";
 import { Glass, fitScale } from "./Glass";
 import { isPaper, keepPaperLook, paperLook, wholePixels } from "./paper";
 import { HitTile } from "./HitTile";
+import { InlineName, nameless, offerKey } from "./InlineName";
+import { friendlyName } from "../hass";
 import { cellKey, LEVELS, NO_DRAG, type MarkColours, type MarkSpec } from "./marks";
 import { EdgeStroke, PagePan } from "./gesture";
-import { PanelPreview, type Boxes, type PageTurn, type PreviewControl } from "./PanelPreview";
+import type { PictureState } from "./pictures";
+import { asRead } from "../../../custom_components/lumilang/frontend/picture_links.js";
+import { PanelPreview, type Boxes, type PageTurn, type PreviewControl, type PreviewProps } from "./PanelPreview";
 
 /** The colours the marks take from the page (CSS on the glass, resolved to the hex a document holds). */
 const hex = (v: number[]) => `#${v.map((x) => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, "0")).join("")}`;
@@ -108,6 +114,17 @@ export interface CanvasProps {
   onTileDown: (index: number, e: PointerEvent) => void;
   onHandleDown: (index: number, e: PointerEvent, s: number) => void;
   onRemove?: (index: number) => void;
+  /** A tile's name typed on the glass (undefined: back to the generated one), and the page's title (HA-213). */
+  onName?: (index: number, name: string | undefined, of: string) => void;
+  onPageTitle?: (title: string, page: number) => void;
+  /** Set while a name is edited on the glass: ends the field and keeps what it holds. */
+  endName?: MutableRef<(() => void) | null>;
+  /** The shown page's own title (typed; empty when it has none). */
+  pageTitle?: string;
+  /** The tile just added (its place now): its rename control says so in words, and nothing opens by itself. */
+  offered?: number | null;
+  /** The phone's Rename key: edit this tile's name now (`n` makes the same request a new one). */
+  renameNow?: { index: number; n: number } | null;
   onTileKey: (index: number, e: KeyboardEvent) => void;
   /** A "+" cell: the position in the page's order a new tile takes, and the cell itself ([column, row]). */
   onCell: (at: number, anchor: DOMRect, cell: [number, number]) => void;
@@ -124,6 +141,23 @@ export interface CanvasProps {
   pan?: { prev: boolean; next: boolean; turn: (step: 1 | -1) => void } | null;
   /** The edge a drag is held at, lit until the page turns. */
   edgeLit?: -1 | 0 | 1;
+  /** The pictures on the glass that did not load, with their reasons (HA-170); empty when they all show. */
+  onPictures?: (failed: PictureState[]) => void;
+  /** Which cameras of the page have no picture and why; "" when all have. */
+  pictureNote?: string;
+  /** The linked pictures' fetcher, those of the home that wait for a press, and the press (picture_links.js). */
+  pictures?: PreviewProps["pictures"];
+  held?: string[];
+  onLoadPictures?: (links: string[]) => void;
+  onLeavePictures?: (links: string[]) => void;
+}
+
+/** Where a press on the selected tile's name edits it, in px: 44 px for a finger (TOUCH.md) where the tile has as much again to
+ * be held, dragged and resized by, else the drawn name alone; never beyond the tile, whose neighbours keep their presses. */
+export function nameArea(name: Box, width: number, tile: Box): { left: number; top: number; width: number; height: number } {
+  const high = Math.max(name.h, tile.h >= 88 ? 44 : 0), wide = Math.max(width, tile.w >= 88 ? 44 : 0) + 8;
+  const left = Math.max(tile.x, name.x - 4), top = Math.max(tile.y, name.y + (name.h - high) / 2);
+  return { left, top, width: Math.min(name.x - 4 + wide, tile.x + tile.w) - left, height: Math.min(name.y + (name.h + high) / 2, tile.y + tile.h) - top };
 }
 
 /**
@@ -161,7 +195,7 @@ export function Canvas(p: CanvasProps) {
   const flat = p.design.pages.flatMap((pg) => pg.tiles);
   // Edit layout on the panel's renderer: the targets are where it drew the tiles and cells, for the screen it shows (so
   // they match the glass while the next edit compiles).
-  const [shown, setShown] = useState<{ laid: LaidPage; boxes: Map<number, Box>; cells: Map<string, Box>; clipped: Set<number>; level: number } | null>(null);
+  const [shown, setShown] = useState<{ laid: LaidPage; boxes: Map<number, Box>; names: Map<number, Box>; title: Box | null; cells: Map<string, Box>; clipped: Set<number>; level: number } | null>(null);
   useEffect(() => setShown(null), [p.blank, p.board.id]);
   const onDrawn = (_screen: Screen, drawnLaid: LaidPage, px: Boxes, level: number) => {
     // No boxes for tiles it drew: its tree dump is unusable, so there is nothing to hit.
@@ -188,7 +222,8 @@ export function Canvas(p: CanvasProps) {
       boxes.set(i, mm(c));
     }
     const cells = new Map([...px.cells].filter(([, b]) => within(b, view ?? px.cellGrid ?? b)).map(([k, b]) => [k, mm(b)] as [string, Box]));
-    setShown({ laid: drawnLaid, boxes, cells, clipped, level });
+    const names = new Map([...px.names].filter(([i]) => boxes.has(i)).map(([i, b]) => [i, mm(b)] as [number, Box]));
+    setShown({ laid: drawnLaid, boxes, names, title: px.title ? mm(px.title) : null, cells, clipped, level });
   };
   // The renderer's boxes are for the screen it drew: while the next screen (another page) is still being drawn they are the
   // old screen's, and a tap there would select a tile of the page that is gone. They are kept only for the screen shown.
@@ -351,24 +386,61 @@ export function Canvas(p: CanvasProps) {
   const [ran, setRan] = useState<string[] | null>(null);
   useEffect(() => { if (!ran) return; const id = setTimeout(() => setRan(null), 4000); return () => clearTimeout(id); }, [ran]);
   const wouldRun = (steps: string[]) => setRan(steps.length ? steps : null);
+  // A picture that did not load says why on the glass, in both modes (HA-170).
 
   const total = flat.length;
+  // A name edited where it stands (HA-213): one field at a time, over the tile or the header's band.
+  const [editing, setEditing] = useState<{ tile: number; of: string; start: string } | { page: number; start: string } | null>(null);
+  // What the field was opened on and with: the design may change, and the page turn, while it is open.
+  const openTile = (i: number) => { if (flat[i]) setEditing({ tile: i, of: offerKey(flat[i]), start: flat[i].name ?? shownName(i) }); };
+  const openTitle = () => setEditing({ page: p.page, start: p.pageTitle || shownTitle() });
+  useEffect(() => setEditing(null), [p.page, p.mode, p.blank]);
+  const backToTile = (i: number) => (glass.current?.querySelector(`.tile[data-index="${i}"]`) as HTMLElement | null)?.focus();
+  const generatedOf = (i: number): string => {
+    const x = flat[i];
+    if (!x) return "";
+    if (x.entity) return friendlyName(hass, x.entity);
+    if (!x.name) return shownName(i); // what the compile names it: the page it opens, a widget's kind
+    return (x.tile === "page" && p.design.pages[(x.page ?? 0) - 1]?.title) || "";
+  };
+  /** The text the glass shows as a tile's name (the compile's: the typed one, or the entity's own where the whole is cut). */
+  const shownName = (i: number): string => {
+    let found: string | undefined;
+    const walk = (n: any): void => {
+      if (found !== undefined || !n || typeof n !== "object") return;
+      if (Array.isArray(n)) { n.forEach(walk); return; }
+      if (n.id === `t${i}` && typeof n.name === "string") { found = n.name; return; }
+      Object.values(n).forEach(walk);
+    };
+    walk(p.drawn?.screen.document);
+    return found ?? flat[i]?.name ?? (flat[i]?.entity ? friendlyName(hass, flat[i].entity!) : "");
+  };
+  const shownTitle = (): string => { const at = p.drawn?.laid.page; const ts = (p.drawn?.screen as { titles?: (string | null)[] } | undefined)?.titles; return p.pageTitle || (at != null ? ts?.[at] : null) || ""; };
+  useEffect(() => { if (p.renameNow && p.mode === "edit") openTile(p.renameNow.index); }, [p.renameNow?.n]);
+  const gridW = g.columns * g.columnMm + (g.columns - 1) * 2;
+  // The width of a text of `n` letters drawn in `mm`-high lines, by the average letter (compile NAME_EM).
+  const textMm = (n: number, lineMm: number, lines = 1) => (lines > 1 ? Infinity : n * 0.5 * lineMm / 1.2);
+  const bandOn = p.mode === "edit" && !p.blank && p.design.header === "title" && p.page < p.design.pages.length && !!p.onPageTitle && !g.focus;
   const radius = Math.min(3, g.rowMm * 0.2);
   const plain = (live?.level ?? 0) >= LEVELS;
 
   return (
     <>
-    <div class={`stage${plain ? " plain" : ""}${p.edgeLit ? ` edge${p.edgeLit < 0 ? "-l" : "-r"}` : ""}`} data-marks={live?.level} ref={stage} onPointerDown={(e) => { if (e.target === e.currentTarget) p.onSelect(null); }}
+    <div class={`stage${g.wMm * s < 420 ? " small" : ""}${plain ? " plain" : ""}${p.edgeLit ? ` edge${p.edgeLit < 0 ? "-l" : "-r"}` : ""}`} data-marks={live?.level} ref={stage} onPointerDown={(e) => { if (e.target === e.currentTarget) p.onSelect(null); }}
       onPointerDownCapture={blankDown} onPointerMove={blankMove} onPointerUp={blankUp} onPointerCancel={() => (blankStroke.current = null)}>
       {paper && !p.blank && (
         <label class="papertoggle"><input type="checkbox" checked={look} onChange={(e) => { const on = (e.currentTarget as HTMLInputElement).checked; setLook(on); keepPaperLook(on); }} />{t("editor.paper_look")}</label>
       )}
+      {(p.pictureNote || !!p.held?.length) && <div class={`would-run picture-fault${p.held?.length ? " asks" : ""}`} style={ran ? { bottom: 56 } : undefined} role="status" aria-live="polite">
+        {p.pictureNote}
+        {!!p.held?.length && <div class="held">{t("picture.held", { address: p.held.map(asRead).join(", ") })} <button type="button" class="btn text" onClick={() => p.onLoadPictures?.(p.held!)}>{t("picture.load")}</button> <button type="button" class="btn text" onClick={() => p.onLeavePictures?.(p.held!)}>{t("picture.leave")}</button></div>}
+      </div>}
       {p.mode === "try" && ran && <div class="would-run" role="status" aria-live="polite">{t("editor.try.would_run", { steps: ran.join("; ") })}</div>}
       <Glass board={p.board} s={s} px={px ?? undefined} light={p.light || paper} mode={p.mode} glassRef={(el) => (glass.current = el)} onWheel={onWheel}
         caption={p.mode === "edit" && !pageTiles.length && (p.blank || live) ? t(trailing ? "editor.page_new_hint" : "editor.hint.empty") : undefined}>
         {!p.blank && (p.mode === "try"
-          ? <PanelPreview key="try" session={{ design: p.tryDesign ?? p.design, page: p.tryPage ?? 0 }} board={p.board} onWouldRun={wouldRun} onPage={p.onPage} />
-          : <PanelPreview key="edit" board={p.board} screen={p.drawn?.screen} laid={p.drawn?.laid} marks={marks} onDrawn={onDrawn} control={setControl} onPage={p.onPage} scrolls={scrolls} pan={p.pan} />)}
+          ? <PanelPreview key="try" session={{ design: p.tryDesign ?? p.design, page: p.tryPage ?? 0 }} board={p.board} onWouldRun={wouldRun} onPage={p.onPage} onPictures={p.onPictures} pictures={p.pictures} />
+          : <PanelPreview key="edit" board={p.board} screen={p.drawn?.screen} laid={p.drawn?.laid} marks={marks} onDrawn={onDrawn} control={setControl} onPage={p.onPage} scrolls={scrolls} pan={p.pan} onPictures={p.onPictures} pictures={p.pictures} />)}
         {paper && look && !p.blank && <><div class="paper" aria-hidden="true" /><div class="ink" aria-hidden="true" /></>}
         {p.mode === "edit" && placed.map(({ lt, b }) => {
           const tile = flat[lt.index];
@@ -391,8 +463,18 @@ export function Canvas(p: CanvasProps) {
               moved={p.moved.has(lt.index) ? t("editor.moved_up") : undefined}
               onPointerDown={(e) => p.onTileDown(lt.index, e)}
               // Selects on a click that wasn't the end of a drag.
-              onClick={(e) => { e.stopPropagation(); if (!consumeClickSuppression()) p.onSelect(lt.index); }}
-              onKeyDown={(e) => p.onTileKey(lt.index, e)}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (consumeClickSuppression()) return;
+                p.onSelect(lt.index);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "F2" && p.onName && !nameless(tile)) { e.preventDefault(); e.stopPropagation(); if (p.selected !== lt.index) p.onSelect(lt.index); openTile(lt.index); return; }
+                p.onTileKey(lt.index, e);
+              }}
+              onRename={p.onName && !nameless(tile) ? () => openTile(lt.index) : undefined}
+              renameLabel={t("editor.rename_tile", { name })}
+              offered={p.offered === lt.index ? t("editor.rename_offer") : undefined}
               onHandleDown={(e) => { e.stopPropagation(); p.onHandleDown(lt.index, e, s); }}
               onRemove={p.onRemove && (() => p.onRemove!(lt.index))}
               removeLabel={t("editor.remove_tile", { name })}
@@ -400,6 +482,67 @@ export function Canvas(p: CanvasProps) {
             />
           );
         })}
+        {p.mode === "edit" && p.selected != null && !editing && (() => {
+          // The selected tile's name is marked as one that can be changed: a dotted line under it, a click edits there.
+          const nb = live?.names.get(p.selected), tile = flat[p.selected];
+          const on = placed.find(({ lt }) => lt.index === p.selected);
+          if (!nb || !tile || nameless(tile) || !p.onName || !on) return null;
+          const text = shownName(p.selected), lineMm = (17 * 25.4) / p.board.dpi, lines = Math.max(1, Math.round(nb.h / lineMm));
+          const est = textMm(text.length, nb.h / lines * 1.2, lines), w = Math.min(nb.w, Math.max(est, 4));
+          // The line is drawn only where the estimate of the text's width is sure to lie inside the drawn label: a wrapped, long or
+          // oddly set name gets the click area and no line, rather than a line in the wrong place.
+          const sure = lines === 1 && est <= nb.w * 0.8;
+          const onGlass = (b: Box) => ({ x: b.x * s, y: b.y * s, w: b.w * s, h: b.h * s }), idx = p.selected;
+          return (
+            <button type="button" class={sure ? "name-hit" : "name-hit bare"} aria-label={t("editor.rename_tile", { name: text })} title={t("editor.rename_tile", { name: text })}
+              style={nameArea(onGlass(nb), w * s, onGlass(on.b))}
+              onPointerDown={(e) => { e.stopPropagation(); p.onTileDown(idx, e); }} /* the tile is dragged by its name too */
+              onClick={(e) => { e.stopPropagation(); if (!consumeClickSuppression()) openTile(idx); }}>
+              <span style={{ width: Math.max(w * s, 20), height: nb.h * s }} />
+            </button>
+          );
+        })()}
+        {bandOn && !(editing && "page" in editing) && live?.title && (() => {
+          // The page title: dotted under its text, and a small pencil directly behind it, inside the header band.
+          const tb = live.title, text = shownTitle(), est = text.length * 0.42 * tb.h, w = Math.min(tb.w, Math.max(est, 6));
+          const sure = est <= tb.w * 0.8 && p.board.shape !== "round"; // else: no line, and the pencil stands at the label's end, not behind a guessed text end
+          const hh = Math.max(tb.h * s, 28), at = tb.x * s + w * s;
+          return (
+            <>
+              {text && <button type="button" class={sure ? "name-hit title" : "name-hit title bare"} aria-label={t("editor.rename_page")} title={t("editor.rename_page")}
+                style={{ left: tb.x * s - 4, top: tb.y * s + (tb.h * s - hh) / 2, width: w * s + 8, height: hh }}
+                onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); openTitle(); }}><span style={{ width: w * s, height: tb.h * s }} /></button>}
+              <button class="band-pen" type="button" aria-label={t("editor.rename_page")} title={t("editor.rename_page")}
+                style={{ left: Math.min(sure ? at + 4 : (tb.x + tb.w) * s - 28, (g.padMm + gridW) * s - 28), top: tb.y * s + (tb.h * s - 28) / 2 }}
+                onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); openTitle(); }}><Icon name="pencil" /></button>
+            </>
+          );
+        })()}
+        {p.mode === "edit" && editing && "tile" in editing && placed.some(({ lt }) => lt.index === editing.tile) && (() => {
+          // Where the name stands: the field starts at the name and takes the tile's width, in a legible size.
+          const { lt, b } = placed.find(({ lt }) => lt.index === editing.tile)!;
+          const typed = flat[lt.index]?.name, generated = generatedOf(lt.index), there = shownName(lt.index), nb = live?.names.get(lt.index);
+          const h = Math.max(34, (nb?.h ?? 0) * s + 8), left = (nb?.x ?? b.x + 2) * s - 6, top = nb ? nb.y * s + (nb.h * s - h) / 2 : b.y * s + (b.h * s - h) / 2;
+          const want = Math.max((b.x + b.w) * s - Math.max(left, b.x * s) - 4, 170), width = Math.min(want, g.wMm * s - 8);
+          return <InlineName key={`n${lt.index}`} box={{ left: Math.max(4, Math.min(Math.max(left, b.x * s), g.wMm * s - width - 4)), top: Math.max(top, 0), width, height: h }}
+            end={p.endName} value={editing.start} placeholder={generated} label={t("editor.rename_tile", { name: typed || there })}
+            onDone={(v, byKey) => {
+              setEditing(null);
+              if (byKey) backToTile(lt.index); // at once: the next key may already be on its way
+              if (v == null || v === editing.start) return; // thrown away, or left as it was
+              // Empty: the generated name is back. Anything the person typed is kept as typed, even where it equals the generated
+              // one: the name then stays when the generated one changes.
+              const next = v.trim() || undefined;
+              if (next !== typed) p.onName?.(editing.tile, next, editing.of);
+            }} />;
+        })()}
+        {p.mode === "edit" && editing && "page" in editing && editing.page === p.page && bandOn && (() => {
+          const tb = live?.title, h = 34;
+          const left = tb ? tb.x * s - 6 : g.padMm * s, top = tb ? tb.y * s + (tb.h * s - h) / 2 : Math.max(0, (g.topMm * s - h) / 2);
+          return <InlineName key="page" box={{ left, top: Math.max(0, top), width: (g.padMm + gridW) * s - left, height: h }}
+            end={p.endName} value={editing.start} placeholder={t("inspector.page_title")} label={t("editor.rename_page")}
+            onDone={(v) => { setEditing(null); if (v == null || v === editing.start) return; p.onPageTitle?.(v.trim(), editing.page); }} />;
+        })()}
         {cells.map((c) => {
           const key = `${c.col},${c.row}`;
           const on = () => setHover((h) => ({ ...h, cell: key }));

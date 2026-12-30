@@ -808,6 +808,8 @@ export interface Api {
    * `page` is the compiled page whose screen comes back. `preview`: the screen for the editor's renderer (the look's
    * colours in the document, the bound values in `values`), with an HA look worn on `glass` when given.
    */
+  /** The links of the camera pictures a page of the design draws, now and at each rotation, for the editor's canvas (HA-170); ends with the unsubscribe. */
+  subscribePictures?(input: { design: Design; board: string; page: number }, cb: (values: Record<string, unknown>, reasons: Record<string, string | null>) => void): Promise<() => void>;
   compile(design: Design, board?: string, opts?: { page?: number; preview?: boolean; glass?: "light" | "dark"; caps?: string[] }): Promise<Compiled>;
   /** Each panel shows the design (compiled for its own glass) and follows its saves. */
   /** `wait`: until each panel reports; rejects with the panel's reason where it refused, NoReport where it said nothing. */
@@ -887,6 +889,8 @@ export interface Api {
   /** What the editor's own compiler reads besides hass.states (designs/compiler); absent: every edit is compiled by the
    * integration. */
   compiler?(): Promise<CompilerInfo>;
+  /** The outlines of icons `compiler` did not send, by name without `mdi:` (HA-280). */
+  outlines?(names: string[]): Promise<Record<string, string>>;
   /** What tiles take and entities offer, to offer a tile only what fits it (HA-5); absent: nothing is narrowed. */
   wiring?(): Promise<Wiring>;
   /**

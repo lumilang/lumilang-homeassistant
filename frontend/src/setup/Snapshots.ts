@@ -7,6 +7,7 @@ import { wear } from "../compile/looks";
 import type { Obj } from "../compile/py";
 import { boxesOf } from "../editor/boxes";
 import { glassOf, load } from "../editor/PanelPreview";
+import { previewFetch } from "../editor/pictures";
 
 /** The whole glass, or tile `t<n>`'s box. */
 export type Crop = "glass" | number;
@@ -94,7 +95,7 @@ export class Snapshots {
         return true;
       };
       const transport = { async connect({ onMessage, onConnect }: any) { deliver = onMessage; onConnect(); }, publish, close() {} };
-      const panel = await bundle.startPanel({ module: two ?? one, transport, id: "setup-previews", fw: info.fw, display, ...(two ? { density } : {}) });
+      const panel = await bundle.startPanel({ module: two ?? one, transport, id: "setup-previews", fw: info.fw, display, fetcher: previewFetch, ...(two ? { density } : {}) });
       const surface = typeof OffscreenCanvas === "undefined" ? null : new OffscreenCanvas(display.w * density, display.h * density);
       return { panel, deliver: (l, p) => deliver(l, p), surface, ctx: surface?.getContext("2d") ?? null, fw: info.fw, display, density, themes: caps.includes("theme") };
     })();
