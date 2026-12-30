@@ -30,6 +30,7 @@ from . import display as displays, icons, theme as looks, vector_icons
 from .assist_history import HISTORY
 from .assistant_document import async_refusal
 from .bindings import SHORT, SOURCES, Binding, convert, parse_bindings
+from .calls import CALL
 from .designs import DESIGN_SCHEMA, DESIGNS, board_display, board_ref, pages_of, renamed
 from .energy import Setup
 from .files import FILES, templated
@@ -365,6 +366,15 @@ def _codeless(v: Any, left: list[str]) -> Any:
     return kept
 
 
+def _renamed(v: Any, old: str, new: str) -> Any:
+    """`renamed`, keys too: `scene.apply` names its entities as keys."""
+    if isinstance(v, dict):
+        return {renamed(k, old, new): _renamed(x, old, new) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_renamed(x, old, new) for x in v]
+    return renamed(v, old, new)
+
+
 def _everything(step: dict[str, Any]) -> bool:
     """Whether a step reaches `all` of a kind: nobody who opens the design could pick those."""
     return any(
@@ -393,7 +403,7 @@ def _action(hass: HomeAssistant, step: Any, left: list[str]) -> Any:
         return [s for x in step if (s := _action(hass, x, left)) is not None]
     if not isinstance(step, dict):
         return step
-    call = step.get("action") or step.get("service")
+    call = step.get("action") or step.get("service") or step.get("call")
     if isinstance(call, str) and _personal(call) and not (call.startswith("script.") and _known(hass, call)):
         left.append("service")
         return None
@@ -544,8 +554,8 @@ def neutral(hass: HomeAssistant, shared: Shared) -> Neutral:
         st = hass.states.get(entity_id)
         made = made_up(domain, name, dict(st.attributes) if st else {}, f"{domain}.slot_{n}")
         slot = f"{domain}_{n}"
-        spec = renamed(spec, entity_id, "{{" + slot + "}}")
-        compiled = renamed(compiled, entity_id, made.entity_id)
+        spec = _renamed(spec, entity_id, "{{" + slot + "}}")
+        compiled = _renamed(compiled, entity_id, made.entity_id)
         entities[made.entity_id] = made
         slots.append(
             {
@@ -707,7 +717,7 @@ def _filled(design: dict[str, Any], given: Callable[[str], str]) -> Any:
         if isinstance(v, str):
             return SLOT.sub(lambda m: given(m[1]), v)
         if isinstance(v, dict):
-            return {k: put(x) for k, x in v.items()}
+            return {put(k): put(x) for k, x in v.items()}
         return [put(x) for x in v] if isinstance(v, list) else v
 
     return put(design)
@@ -718,6 +728,20 @@ _VALUE = re.compile(r"\{\{\s*value\s*(?:\|\s*(?:int|float|round)\s*(?:\(\s*\d*\s
 
 # Keys of a step's data that name what runs or what is reached: no template stands there, the control's value neither.
 _NAMES = _PLACES | {"entity_id", "entity_ids", "entities", "action", "service", "scene", "event"}
+
+
+_NAMING = re.compile(r"entit|members|^(device|area|floor|label)_ids?$")  # a field that says what is reached
+
+
+def _said(step: Any) -> Any:
+    """A call mapping (calls.py) as the step it stands for, its `from` aside; anything else as it is."""
+    if not isinstance(step, dict) or "call" not in step:
+        return step
+    data = step.get("data") if isinstance(step.get("data"), dict) else {}
+    if "field" in step:
+        data = {**data, str(step["field"]): "{{ value }}"}
+    out = {"action": step["call"], **({"data": data} if data else {})}
+    return {**out, "target": step["target"]} if "target" in step else out
 
 
 def _runs(v: Any, data: bool = False) -> bool:
@@ -733,7 +757,9 @@ def _runs(v: Any, data: bool = False) -> bool:
     if not isinstance(v, dict):
         return False
     return any(
-        _runs(k) or _runs(x, k not in _NAMES and (data or (k == "data" and isinstance(x, dict)))) for k, x in v.items()
+        _runs(k)
+        or _runs(x, k not in _NAMES and not _NAMING.search(str(k)) and (data or (k == "data" and isinstance(x, dict))))
+        for k, x in v.items()
     )
 
 
@@ -744,7 +770,7 @@ def _harmless(design: dict[str, Any]) -> int:
 
     def steps(v: list[Any]) -> list[Any]:
         nonlocal gone
-        kept = [x for x in v if not _runs(x)]
+        kept = [x for x in v if not _runs(_said(x))]
         gone += len(v) - len(kept)
         return kept
 
@@ -802,6 +828,11 @@ def _unpicked(design: dict[str, Any], hass: HomeAssistant) -> bool:
             return any(reaches(x, step) for x in v)
         if not isinstance(v, dict):
             return False
+        if step and "call" in v:
+            if {"action", "service"} & set(v):
+                return True
+            CALL(v)
+            v = _said(v)
         return any(written(str(k)) or entry(v, k, x, step) for k, x in v.items())
 
     def entry(of: dict[str, Any], k: str, x: Any, step: bool) -> bool:
@@ -812,9 +843,15 @@ def _unpicked(design: dict[str, Any], hass: HomeAssistant) -> bool:
             return not all(_slot(one) for one in many)
         if k in _PLACES:
             return True
-        if step and k in ("action", "service") and isinstance(x, str):  # a service's own name, but a script's
+        if step and k == "service_template":
+            return True
+        if step and k in ("action", "service") and isinstance(x, str):
+            # A service's own name, but not one that is a person's own script, device or command: sharing drops those.
             domain, _, name = x.partition(".")
-            return _GLUED.search(x) is not None or (domain == "script" and name not in _SCRIPT_SERVICES)
+            own = _personal(x) and not (domain == "script" and name in _SCRIPT_SERVICES)
+            return _GLUED.search(x) is not None or own
+        if k in ("trigger", "condition", "platform") and isinstance(x, str):  # `light.turned_on` names no entity
+            return _known(hass, x) or _GLUED.search(x) is not None
         if step and k == "scene" and not {"action", "service"} & set(of):
             return not _slot(x)
         return reaches(x, step and k not in ("data", "event_data", "variables"))
@@ -917,6 +954,7 @@ def _calls(v: Any) -> Iterable[dict[str, Any]]:
             yield from _calls(x)
     if not isinstance(v, dict):
         return
+    v = _said(v)
     data = {k: x for k, x in v.items() if k not in _ASIDE and k not in _STEPS and k != "target" and x not in (None, {})}
     call = v.get("action") or v.get("service")
     if not isinstance(call, str):

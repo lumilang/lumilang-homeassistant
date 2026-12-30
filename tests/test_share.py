@@ -538,3 +538,82 @@ async def test_a_button_for_everything_stays_at_home(hass, store_env):
     got = (await store_env.ws("assist/ports", source=_source(made)))["result"]
     assert got["left_out"] == ["all"]
     await async_opened(hass, json.dumps(got["design"]).encode())
+
+
+def _drawn(actions):
+    return {"tile": "lumilang", "node": NODE, "actions": actions}
+
+
+@pytest.mark.parametrize("field", ["entity_id", "area_id", "device_id", "media_player_entity_id", "group_members"])
+async def test_a_mappings_field_never_chooses_the_target(hass, field):
+    """@req HA-76: the control's value would say what is reached."""
+    for tile in (_drawn({"go": {"call": "lock.unlock", "field": field}}), _tap({"call": "lock.unlock", "field": field})):
+        opened = await async_opened(hass, _file(tile).encode())
+        assert opened["left_out"] == 1 and actions_of(opened) == []
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        {"call": "lock.unlock", "target": {"entity_id": "all"}},
+        {"call": "lock.unlock", "data": {"area_id": "kitchen"}},
+        {"call": "script.unlock"},
+        {"call": "shell_command.reboot"},
+        {"call": "light.turn_on", "action": "lock.unlock"},
+        {"action": "shell_command.reboot"},
+        {"action": "notify.mobile_app_bob"},
+        {"service": "rest_command.open_door"},
+        {"action": "python_script.x"},
+        {"service_template": "shell_command.reboot"},
+    ],
+)
+async def test_a_step_that_reaches_what_nobody_picked_is_refused(hass, step):
+    """@req HA-76"""
+    for tile in (_drawn({"go": step}), _tap(step)):
+        with pytest.raises(StoreError) as err:
+            await async_opened(hass, _file(tile).encode())
+        assert err.value.code == "bad_design"
+
+
+async def test_a_mapping_is_told_by_what_it_runs(hass):
+    """@req HA-76"""
+    calls = ["media_player.media_next_track", "cover.set_cover_position", "climate.set_temperature", "light.turn_on"]
+    actions = {f"v{i}": {"call": c, "target": {"entity_id": LIGHT}, "from": "k"} for i, c in enumerate(calls)}
+    actions["v0"]["field"] = "volume_level"
+    hass.states.async_set("cover.hall", "open")
+    hass.states.async_set("media_player.hall", "on")
+    opened = await async_opened(hass, _file(_drawn(actions)).encode())
+    told = actions_of(opened)
+    assert opened["left_out"] == 0 and [a["call"] for a in told] == calls
+    assert json.loads(told[0]["data"]) == {"volume_level": "{{ value }}"}
+
+
+async def test_a_trigger_waited_for_is_no_entity(hass):
+    """@req HA-76"""
+    hass.states.async_set("light.hall", "on")
+    wait = {"wait_for_trigger": [{"trigger": "light.turned_on", "target": {"entity_id": LIGHT}}]}
+    assert (await async_opened(hass, _file(_tap(wait)).encode()))["left_out"] == 0
+
+
+@pytest.mark.parametrize(
+    "tap",
+    [
+        [{"action": "scene.apply", "data": {"entities": {"light.hall_ceiling": "on"}}}],
+        [{"call": "media_player.media_next_track", "target": {"entity_id": "light.hall_ceiling"}}],
+        [{"call": "notify.mobile_app_someone", "data": {"message": "x"}}],
+        [{"action": "light.turn_on", "target": {"entity_id": "light.removed_long_ago"}}],
+    ],
+)
+async def test_what_is_shared_opens(hass, store_env, design, tap):
+    """@req HA-281: what the sheet lets leave, whoever has the link can open; else it says what is in the way."""
+    hass.states.async_set("cover.hall", "open")
+    hass.states.async_set("media_player.hall", "on")
+    hass.services.async_register("media_player", "media_next_track", lambda _: None)
+    made = await _tile(hass, tap=tap)
+    got = (await store_env.ws("assist/ports", source=_source(made)))["result"]
+    if "removed_long_ago" in json.dumps(tap):
+        assert [x["why"] for x in got["leaks"]] == ["entity_id"], "said before it is shared"
+        return
+    assert got["leaks"] == []
+    assert "hall_ceiling" not in json.dumps(got["design"])
+    await async_opened(hass, json.dumps(got["design"]).encode())

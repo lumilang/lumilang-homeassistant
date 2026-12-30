@@ -432,7 +432,7 @@ def _scan_design(hass: HomeAssistant, file: dict[str, Any], out: list[dict[str, 
             return [masked(x, key) for x in v]
         if not isinstance(v, str):
             return v
-        if key in ("action", "service"):
+        if key in ("action", "service", "call"):
             domain, _, service = v.partition(".")
             if hass.services.has_service(domain, service) or domain not in domains:
                 return ""
@@ -452,7 +452,7 @@ def _design_texts(design: dict[str, Any], leaks: list[dict[str, Any]]) -> list[d
             return False
         if inside in ("node", "bindings"):
             return _written(key, v)
-        return key in ("name", "title", "empty", "text") or (inside != "" and key not in ("action", "service"))
+        return key in ("name", "title", "empty", "text") or (inside != "" and key not in ("action", "service", "call"))
 
     def walk(v: Any, path: str, key: str, inside: str = "") -> None:
         if isinstance(v, dict):
