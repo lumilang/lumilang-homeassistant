@@ -78,7 +78,9 @@ panel.
 ## 4. Use a plan you already pay for
 
 If you have a Claude plan, an assistant that can add an MCP server (a connector) designs through LumiLang's MCP server,
-and no API key is used. How to start: [Connect your AI to Home Assistant](https://lumilang.ai/home-assistant/ai/).
+and no API key is used. In Home Assistant open *Designs → Design with AI (MCP)*, sign in with a LumiLang account
+(or make a trial link under *More options* to look first without one) and add the address shown there to your assistant.
+ChatGPT offers custom MCP servers in developer mode; we have not tried it there. How to start: [Connect your AI to Home Assistant](https://lumilang.ai/home-assistant/ai/).
 *Ask AI* in the editor is not something a plan runs; it uses the key.
 
 ## 5. What it costs
