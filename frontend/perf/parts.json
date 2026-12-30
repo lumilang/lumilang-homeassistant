@@ -1,0 +1,36 @@
+{
+  "note": "The checks of the CI job `perf`, in the parts it runs on one machine each (.github/workflows/test.yml: perf-part, matrix over these keys; part.mjs runs one part's commands in order from frontend/). Seconds are the measured cost of run 52693247926 (merge queue, 2026-12-30), set-up about 23 s a part; balance by them. `when` is the old `if:`: success (default: skipped after a failure of an earlier command in the part), not-cancelled (`!cancelled()`: runs after a failure), always. tests/test_perf_split.py holds every check file to a part and every command of the old single job to one.",
+  "parts": {
+    "timing": [
+      {"run": "npm run perf -- --check", "s": 172},
+      {"run": "node perf/idle10.mjs", "s": 31, "when": "always"},
+      {"run": "node perf/firstpicture.mjs --check", "s": 132, "when": "not-cancelled"},
+      {"run": "node perf/navigation.mjs --check", "s": 1}
+    ],
+    "edges": [
+      {"run": "sh perf/edges.sh", "s": 322, "when": "not-cancelled"}
+    ],
+    "layouts-aifit-en": [
+      {"run": "node perf/layouts.mjs", "s": 117},
+      {"run": "node perf/aifit.mjs --lang en", "s": 187},
+      {"run": "node perf/themes.mjs", "s": 7}
+    ],
+    "aifit-de-room": [
+      {"run": "node perf/aifit.mjs --lang de", "s": 187},
+      {"run": "node perf/room.mjs", "s": 69},
+      {"run": "node perf/placement.mjs", "s": 22},
+      {"run": "node perf/placement.mjs --phone", "s": 23},
+      {"run": "node perf/pseudo.mjs", "s": 18, "when": "not-cancelled"}
+    ],
+    "touch-scrollers": [
+      {"run": "node perf/dnd.mjs", "s": 24},
+      {"run": "node perf/touch.mjs", "s": 19, "when": "not-cancelled"},
+      {"run": "node perf/scrollers.mjs", "s": 153},
+      {"run": "node perf/resize.mjs", "s": 39},
+      {"run": "node perf/resize.mjs --phone", "s": 38},
+      {"run": "node perf/libtile.mjs", "s": 4},
+      {"run": "node perf/epaper.mjs", "s": 5},
+      {"run": "node perf/setup.mjs --out perf/out/setup", "s": 10}
+    ]
+  }
+}
