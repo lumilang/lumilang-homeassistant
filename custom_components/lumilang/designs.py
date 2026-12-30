@@ -131,6 +131,13 @@ class PicturesAsked(Exception):
         super().__init__("\n".join(addresses))
 
 
+class ControlsAsked(Exception):
+    """An imported design controls security devices and nobody has said yes to that yet."""
+
+    def __init__(self, devices: list[str]) -> None:
+        super().__init__("\n".join(devices))
+
+
 class DesignNotFound(DesignError):
     """No design has that id."""
 
@@ -327,10 +334,11 @@ class DesignStore:
         return await self.async_create({**{k: source[k] for k in FIELDS}, "name": name or f"{source['name']} copy"})
 
     async def async_import_yaml(
-        self, name: str, text: str, board: Any = None, pictures: bool | None = None
+        self, name: str, text: str, board: Any = None, pictures: bool | None = None, controls: bool = False
     ) -> dict[str, Any]:
         """A design from a screen file's YAML (schema/screen.schema.json). Addresses written into its drawn tiles are
-        asked about (HA-287): PicturesAsked until `pictures` says to keep or to leave them."""
+        asked about (HA-287): PicturesAsked until `pictures` says to keep or to leave them. A panel loads no other.
+        ControlsAsked until `controls`, for a file that controls a security device."""
         if len(text.encode()) > MAX_YAML:
             raise vol.Invalid(f"a screen file is at most {MAX_YAML // 1024} KB")
         # Plain YAML: HA's loader would honour !include, !secret and !env_var, and put files into a design.
@@ -338,11 +346,15 @@ class DesignStore:
             spec = await self.hass.async_add_executor_job(_plain_yaml, text)
         except yaml.YAMLError as err:
             raise vol.Invalid(f"not YAML: {err}") from err
+        from .asking import guarded  # asking reads modules that read this one
+
+        if not controls and (devices := guarded(self.hass, spec)):
+            raise ControlsAsked(devices)
         found, without = picture_sources.written_in(spec, bool(pictures))
         if found and pictures is None:
             raise PicturesAsked(found)
         spec = without
-        if isinstance(spec, dict) and "pictures" in spec:  # a file cannot say yes for the person
+        if isinstance(spec, dict):  # a file cannot say yes for the person, and one without a list holds no yes
             spec["pictures"] = found if pictures else []
         return await self.async_create({"name": name, "spec": spec, "board": board})
 

@@ -129,7 +129,7 @@ export function wsApi(hass: () => Hass): Api {
     restoreVersion: async (id, rev, base_rev) => saveResult(await call<Saved>("designs/restore", { design_id: id, rev, base_rev })),
     copyLayout: async (id, from_id, base_rev) => saveResult(await call<Saved>("designs/copy_layout", { design_id: id, from_id, base_rev })),
     exportDesign: async (id) => (await call<{ yaml: string }>("designs/export", { design_id: id })).yaml,
-    importDesign: (name, yaml, pictures) => call<Design>("designs/import", { name, yaml, ...(pictures === undefined ? {} : { pictures }) }),
+    importDesign: (name, yaml, pictures, controls) => call<Design>("designs/import", { name, yaml, ...(pictures === undefined ? {} : { pictures }), ...(controls ? { controls } : {}) }),
     listBoards: async () => (await call<{ boards: Board[] }>("boards/list")).boards.map((b) => ({ product: true, ...b })),
     subscribeThemes: (cb) => subscribe<{ themes: CustomTheme[] }>("themes/subscribe", (e) => cb(e.themes)),
     createTheme: (input) => call<CustomTheme>("themes/create", { ...input }),

@@ -25,6 +25,7 @@
     "picture.held": "A note over the glass with the key picture.load: the design names a picture at an address in the person's home, which nothing asks before the press. {address} is the whole link, or several with commas.",
     "picture.load": "The key in the note picture.held: it loads the pictures the note names.",
     "picture.leave": "The other key in the note picture.held: the pictures stay out and the note goes.",
+    "controls.": "Shown when an imported screen file controls security devices: a sentence over the list of devices, then two keys.",
     "pictures.": "Shown when a design being installed or imported names web addresses for pictures: a sentence over the list of addresses, then two keys.",
     "picture.fault.": "Why a camera tile shows no picture, in a note over the glass and in the editor's checks list. {reason} is one of picture.reason.*, a clause in brackets.",
     "picture.reason.": "Fills {reason} in picture.fault.source and picture.fault.refused: a clause without a capital or a full stop; \"it\" is the camera, and Home Assistant in no_address.",

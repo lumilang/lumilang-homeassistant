@@ -5,12 +5,14 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from homeassistant.helpers import area_registry as ar, entity_registry as er
 from homeassistant.util.yaml import dump, parse_yaml
 import pytest
 
 from custom_components.lumilang.ai import SETTINGS
 from custom_components.lumilang.assist_history import HISTORY
 from custom_components.lumilang.const import CONF_STORE, DOMAIN
+from custom_components.lumilang.designs import DESIGNS, PicturesAsked
 from custom_components.lumilang.files import FILES
 from custom_components.lumilang.picture_sources import addresses, held, written_in
 
@@ -169,3 +171,64 @@ async def test_an_imported_design_asks_about_its_drawn_addresses(hass, client): 
     assert (await take())["error"] == {"code": "pictures", "message": A}
     left = await take(pictures=False)
     assert left["result"]["pages"][0]["tiles"][0]["node"]["src"] == ""
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        {"pic": {"entity": "sensor.link", "default": A}},
+        {"pic": {"template": "{{ 'http:' ~ '//example.com/a.png' }}"}},
+    ],
+)
+async def test_an_imported_file_without_a_list_loads_no_linked_picture(hass, client, src):  # noqa: F811
+    designs = hass.data[DESIGNS]
+    tile = {"tile": "lumilang", "node": {"type": "image", "src": "{pic}"}, "bindings": src}
+    text = json.dumps({"title": "Hall", "tiles": [tile]})
+    try:
+        made = await designs.async_import_yaml("Hall", text)
+    except PicturesAsked:
+        made = await designs.async_import_yaml("Hall", text, pictures=False)
+    assert made["spec"]["pictures"] == []
+
+
+def test_a_bound_address_of_a_drawn_tile_is_asked_about():
+    spec = {"tiles": [{"tile": "lumilang", "node": {"type": "box"}, "bindings": {"pic": {"default": A}}}]}
+    assert written_in(spec, False) == ([A], spec)
+
+
+def _garage(hass):
+    """A garage door in the room `porch`."""
+    area = ar.async_get(hass).async_create("porch")
+    entry = er.async_get(hass).async_get_or_create("cover", "demo", "gate", suggested_object_id="gate")
+    er.async_get(hass).async_update_entity(entry.entity_id, area_id=area.id)
+    hass.states.async_set(entry.entity_id, "closed", {"device_class": "garage"})
+
+
+@pytest.mark.parametrize("room", ["porch", "this"])
+async def test_an_imported_room_with_a_security_device_asks_first(hass, client, room):  # noqa: F811
+    _garage(hass)
+    await client.send_json_auto_id({"type": f"{DOMAIN}/designs/import", "name": "Hall", "yaml": f"area: {room}\n"})
+    got = await client.receive_json()
+    assert got["error"] == {"code": "controls", "message": "cover.gate"}
+
+
+@pytest.mark.parametrize(
+    "tile",
+    [
+        {"entity": "alarm_control_panel.home", "write": True},
+        {"entity": "light.hall", "tap": [{"action": "lock.unlock", "target": {"entity_id": "lock.front"}}]},
+        {"entity": "light.hall", "hold": [{"action": "lock.unlock", "target": {"area_id": "hall"}}]},
+        {"entity": "light.hall", "tap": [{"action": "homeassistant.toggle", "target": {"area_id": "porch"}}]},
+        {"entity": "light.hall", "tap": [{"action": "homeassistant.turn_on", "data": {"entity_id": "all"}}]},
+    ],
+)
+async def test_an_imported_file_that_controls_a_security_device_asks_first(hass, client, tile):  # noqa: F811
+    _garage(hass)
+    text = json.dumps({"tiles": [tile]})
+
+    async def take(**more):
+        await client.send_json_auto_id({"type": f"{DOMAIN}/designs/import", "name": "Hall", "yaml": text, **more})
+        return await client.receive_json()
+
+    assert (await take())["error"]["code"] == "controls"
+    assert "result" in await take(controls=True)

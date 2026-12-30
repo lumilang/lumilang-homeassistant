@@ -71,7 +71,7 @@ export function ImportDialog({ onClose, onDone, onScreen }: { onClose: () => voi
       const text = await file.text();
       // A screen made elsewhere is no display file: it goes on to Connect a screen, the one way in for it.
       if (onScreen && isScreen(file.name, text)) { onScreen(text); return; }
-      const made = await ask((pictures) => api.importDesign!(name.trim() || nameOfFile(file.name), text, pictures));
+      const made = await ask((pictures, controls) => api.importDesign!(name.trim() || nameOfFile(file.name), text, pictures, controls));
       if (made) onDone(made);
     } catch (e: any) {
       setErr(t("design.import_failed", { file: file.name, reason: e?.message ?? String(e) }));

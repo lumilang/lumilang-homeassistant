@@ -43,8 +43,9 @@ def addresses(document: dict[str, Any], sidecar: dict[str, Any] | None = None) -
 
 
 def written_in(spec: Any, choice: bool = True) -> tuple[list[str], Any]:
-    """(the addresses written into a spec's own drawn nodes, the spec without them unless `choice`). A spec that comes
-    from a file is asked about as it is read: what it compiles to is the integration's own."""
+    """(the addresses written into a spec's own drawn tiles, the spec without those in their nodes unless `choice`). A
+    spec that comes from a file is asked about as it is read: what it compiles to is the integration's own. One in a
+    tile's bindings stays written: what a panel gets is held to the addresses said yes to."""
     found: set[str] = set()
 
     def walk(node: Any, drawn: bool) -> Any:
@@ -58,7 +59,17 @@ def written_in(spec: Any, choice: bool = True) -> tuple[list[str], Any]:
         if not isinstance(node, dict):
             return node
         raw = node.get("tile") == "lumilang"
+        if raw:
+            bound(node.get("bindings"))
         return {k: walk(v, drawn or (raw and k == "node")) for k, v in node.items()}
+
+    def bound(value: Any) -> None:
+        if isinstance(value, str):
+            if _ADDRESS.search(value) and "{" not in value:
+                found.add(value)
+        elif isinstance(value, (dict, list)):
+            for v in value.values() if isinstance(value, dict) else value:
+                bound(v)
 
     out = walk(spec, False)
     return sorted(found), out

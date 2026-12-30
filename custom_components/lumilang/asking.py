@@ -37,7 +37,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import entity_registry as er, target as targets
+from homeassistant.helpers import area_registry as ar, entity_registry as er, target as targets
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.template import Template
 from homeassistant.helpers.translation import async_get_translations
@@ -99,6 +99,66 @@ def asks(hass: HomeAssistant, entity_id: str) -> bool:
     kinds |= {state.attributes.get(ATTR_DEVICE_CLASS)} if state else set()
     kinds = {str(kind) for kind in kinds if kind}
     return not kinds or not kinds <= QUIET_COVERS
+
+
+def guarded(hass: HomeAssistant, spec: Any) -> list[str]:  # @req HA-103
+    """What a spec from a file can do to a security device, for the person to read before it is imported: every device
+    it names, puts on it as a room's tile, or reaches by a step (a place or `all` resolved), an alarm whose keys it
+    switches on, and a step whose target Home Assistant cannot read now."""
+    from .spec import AREA_THIS, area_entities  # spec -> ... -> panel imports this module
+
+    found: set[str] = set()
+
+    def device(entity_id: str) -> None:
+        if entity_id.startswith("siren.") or touched(hass, entity_id):
+            found.add(entity_id)
+
+    def step(value: dict[str, Any]) -> None:
+        call = value.get("action") or value.get("service") or value.get("service_template") or value.get("call")
+        target = value.get("target")
+        data = {}
+        for key in ("data", "data_template"):
+            data.update(value[key] if isinstance(value.get(key), dict) else {})
+        clean = {k: v for k, v in value.items() if k not in (*NESTED, "data", "data_template")} | {"data": data}
+        if isinstance(call, str):
+            clean["action"] = call
+        found.update(_reached(hass, clean, frozenset()))
+        if not isinstance(call, str):
+            return
+        parts = [p for p in (value, target, data) if isinstance(p, dict)]
+        aims = [p.get(k) for p in parts for k in (ATTR_ENTITY_ID, *_PLACES) if p.get(k)]
+        aims += [target] if isinstance(target, str) else []
+        for entity_id in aimed(hass, call, target, data):
+            device(entity_id)
+        domain = call.partition(".")[0].lower()
+        unread = "{" in call or any("{" in text for one in aims for text in _texts(one))
+        if unread or (domain in (*ALWAYS, "siren", "cover") and not _ENTITY.search(json.dumps(aims, default=str))):
+            found.add(call)
+
+    def walk(value: Any) -> None:
+        if isinstance(value, str):
+            for entity_id in _ENTITY.findall(value.lower()):
+                device(entity_id)
+        elif isinstance(value, list):
+            for inner in value:
+                walk(inner)
+        elif isinstance(value, dict):
+            if value.get("write") is True:  # an alarm panel's keys  @req HA-74
+                found.add(str(value.get("entity") or "alarm_control_panel"))
+            if {"action", "service", "service_template", "call", "scene", ATTR_DEVICE_ID} & set(value):
+                step(value)
+            for key, inner in value.items():
+                walk(key)
+                if not (key in ("action", "service", "service_template", "call") and isinstance(inner, str)):
+                    walk(inner)  # a service's name is no device: step() judges it
+
+    walk(spec)
+    if isinstance(spec, dict) and isinstance(room := spec.get("area"), str):  # its tiles are the room's devices
+        rooms = [a.id for a in ar.async_get(hass).async_list_areas()] if room == AREA_THIS else [room]
+        for area_id in rooms:
+            for entity_id in area_entities(hass, area_id):
+                device(entity_id)
+    return sorted(found)
 
 
 def touched(hass: HomeAssistant, entity_id: str, seen: frozenset[str] = frozenset()) -> set[str]:

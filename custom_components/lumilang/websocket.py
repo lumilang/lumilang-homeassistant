@@ -63,6 +63,7 @@ from .const import (
 from .designs import (
     DESIGNS,
     SPEC_KEYS,
+    ControlsAsked,
     DesignConflict,
     DesignError,
     DesignNotFound,
@@ -748,6 +749,7 @@ async def ws_duplicate(hass: HomeAssistant, connection: websocket_api.ActiveConn
         vol.Required("yaml"): str,
         vol.Optional("board"): BOARD,
         vol.Optional("pictures"): bool,
+        vol.Optional("controls"): bool,
     }
 )
 @websocket_api.require_admin
@@ -755,8 +757,11 @@ async def ws_duplicate(hass: HomeAssistant, connection: websocket_api.ActiveConn
 async def ws_import(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     try:
         design = await hass.data[DESIGNS].async_import_yaml(
-            msg["name"], msg["yaml"], msg.get("board"), msg.get("pictures")
+            msg["name"], msg["yaml"], msg.get("board"), msg.get("pictures"), msg.get("controls", False)
         )
+    except ControlsAsked as err:
+        connection.send_error(msg["id"], "controls", str(err))
+        return
     except PicturesAsked as err:
         connection.send_error(msg["id"], picture_sources.ASK, str(err))
         return

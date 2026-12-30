@@ -768,8 +768,9 @@ def _runs(v: Any, data: bool = False) -> bool:
 
 
 def _harmless(design: dict[str, Any]) -> int:
-    """A stranger's design without the templates Home Assistant would run for it, in place: those could carry what this
-    home reports out of it, in an action's data or a picture's address. How many bindings and actions went."""
+    """A stranger's design without what the person opening it would not have chosen, in place: the templates Home
+    Assistant would run for it (those could carry what this home reports out of it, in an action's data or a picture's
+    address) and an alarm's keys, which the person switches on in the editor. How many parts went."""
     gone = 0
 
     def steps(v: list[Any]) -> list[Any]:
@@ -785,6 +786,8 @@ def _harmless(design: dict[str, Any]) -> int:
             # Another home's registry id, which would bind the tile to the entity that has it here; a draft's name.
             tile.pop("uid", None)
             tile.pop("made", None)
+            if tile.pop("write", None):  # @req HA-74
+                gone += 1
             for on in ("tap", "hold"):
                 if isinstance(tile.get(on), list):
                     tile[on] = steps(tile[on]) or "none"

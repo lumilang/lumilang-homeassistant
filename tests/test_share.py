@@ -729,3 +729,9 @@ async def test_every_page_is_read(hass):
     assert _sources((await async_held_screen(hass, spec, screen))["document"]) == [""]
     alone = {**spec, "pages": spec["pages"][:1]}
     assert _sources((await async_held_screen(hass, alone, screen))["document"]) == ["{t}"], "a camera stays"
+
+
+async def test_a_strangers_design_never_switches_on_an_alarms_keys(hass):
+    tile = {"entity": "{{alarm_control_panel_1}}", "size": "2x2", "features": ["status"], "write": True}
+    opened = await async_opened(hass, _file(tile, "alarm_control_panel").encode())
+    assert opened["left_out"] == 1 and "write" not in opened["design"]["pages"][0]["tiles"][0]
