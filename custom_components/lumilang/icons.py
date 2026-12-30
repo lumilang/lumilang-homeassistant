@@ -453,7 +453,14 @@ def mdi_capable(caps: frozenset[str]) -> bool:
     return {"mdi", "tint_state"} <= caps
 
 
-_FOLDED = str.maketrans({"\u0141": "L", "\u0142": "l", "\u0110": "D", "\u0111": "d", "\u0131": "i", "\u03bc": "\u00b5"})
+# The subscript and superscript digits (models write CO₂, H₂O) are the plain digits: dropped, they would read "CO".
+_DIGITS = {chr(0x2080 + n): str(n) for n in range(10)} | {
+    chr(c): str(n) for c, n in ((0x2070, 0), *((0x2074 + k, 4 + k) for k in range(6)))
+}
+_FOLDED = str.maketrans(
+    {"\u0141": "L", "\u0142": "l", "\u0110": "D", "\u0111": "d", "\u0131": "i", "\u03bc": "\u00b5"}
+    | {ord(k): v for k, v in _DIGITS.items()}
+)
 
 
 def _folded(match: re.Match[str]) -> str:

@@ -41,4 +41,7 @@ export const mdiCapable = (caps: Set<string>): boolean => caps.has("mdi") && cap
 /** `text` without the characters the text face lacks. */
 const GAP_LEFT = new RegExp(I.GAP_LEFT, "gu");
 // icons.py `face`: without the characters the text face lacks, nor the spaces they leave.
-export const face = (text: string): string => text.replace(NOT_FACE, "").replace(GAP_LEFT, "").trim();
+// A subscript or superscript digit is the plain digit (models write CO₂): dropped, a gas would read "CO".
+const DIGIT = /[\u2070\u2074-\u2079\u2080-\u2089]/gu;
+const plainDigit = (c: string): string => String((c.codePointAt(0)! >= 0x2080 ? c.codePointAt(0)! - 0x2080 : c === "\u2070" ? 0 : c.codePointAt(0)! - 0x2070));
+export const face = (text: string): string => text.replace(DIGIT, plainDigit).replace(NOT_FACE, "").replace(GAP_LEFT, "").trim();
