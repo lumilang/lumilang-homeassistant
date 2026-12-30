@@ -18,6 +18,7 @@
     "tests/e2e/test_panel.py",
     "tests/e2e/test_panel_page_layout.py",
     "tests/e2e/test_readings.py",
+    "tests/e2e/test_rename.py",
     "tests/e2e/test_soak.py",
     "tests/e2e/test_theme.py",
     "tests/e2e/test_upgrade_old_port.py",

@@ -19,6 +19,7 @@ import { Menu } from "../ui/Menu";
 import { MenuButton } from "../ui/MenuButton";
 import { useSubscription } from "../util";
 import { AiSheet, headerForOneDevice, withDraft } from "./AiSheet";
+import { nameless, offerKey } from "./InlineName";
 import { AI_LINE, AiLine } from "./AiLine";
 import { ChangeWithAi, SavedScreens } from "./SavedScreens";
 import { DraftNote } from "./DraftNote";
@@ -278,6 +279,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   }, [dirty]);
   // Kept as it is made (half a second after the last edit), not only on the way out: a reload or a crash has none.
   // While a kept draft is still offered nothing is written, so it is never overwritten before it is answered.
+  const endName = useRef<(() => void) | null>(null); // the name being typed on the glass is kept before anything else changes the design, or the editor goes (HA-213)
   const keepDraft = () => {
     const d = cur.current;
     if (!d || restoreRef.current) return;
@@ -290,7 +292,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   }, [design, saved, restore]);
   useEffect(() => {
     window.addEventListener("pagehide", keepDraft);
-    return () => { window.removeEventListener("pagehide", keepDraft); gone.current = true; leave.guard = null; keepDraft(); };
+    return () => { window.removeEventListener("pagehide", keepDraft); endName.current?.(); gone.current = true; leave.guard = null; keepDraft(); };
   }, []);
 
   /** The design's board as its own panel announces it, so the glass here draws what that panel draws. */
@@ -643,6 +645,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     setSub(Math.max(0, subs.findIndex((lp) => lp.tiles.some((t) => t.index === at))));
   };
   const edit = (fn: (d: Design) => Design, announce?: string, show?: (next: Design) => number) => {
+    endName.current?.();
     const prev = cur.current!;
     const next = fn(prev);
     if (ops.serialize(next) === ops.serialize(prev)) return;
@@ -659,14 +662,23 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     if (!c) return;
     queueMicrotask(request);
     setD(ops.withContent(cur.current!, c));
+    setOffer(null); // the places may be others now
     // An undone page takes its tab with it: stay on a page that is there (the trailing new page at most).
     if (pageRef.current > c.pages.length) { setPage(c.pages.length); setSub(0); }
     bump((n) => n + 1);
   };
-  const undo = () => step(hist.current.undo(cur.current!));
-  const redo = () => step(hist.current.redo(cur.current!));
+  const undo = () => { endName.current?.(); step(hist.current.undo(cur.current!)); };
+  const redo = () => { endName.current?.(); step(hist.current.redo(cur.current!)); };
   const selPlace = sel != null ? fromFlat(design, sel) : null;
-  const select = (index: number | null, focus = false) => {
+  const [renameNow, setRenameNow] = useState<{ index: number; n: number } | null>(null); // the phone's Rename key (HA-213)
+  // The tile just added, by what it is and not where it is: its name is offered for a change (HA-213). The offer is the
+  // selected tile's alone: it ends when another tile is selected, also one of the same device, and with an undo; a move
+  // of the added tile keeps it (`from`: where the tile now at `index` was).
+  const [offer, setOffer] = useState<string | null>(null);
+  const offered = offer != null && sel != null && offerKey(flat[sel] ?? {}) === offer ? sel : null;
+  useEffect(() => { if (offered == null) setOffer(null); }, [offered == null]);
+  const select = (index: number | null, focus = false, from = index) => {
+    if (from !== sel) setOffer(null);
     setSel(index);
     if (!focus) setKeyMove(null); // only the keyboard picks a tile up
     if (index != null) setFocusIdx(index);
@@ -686,6 +698,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
       // Where the tabs are used the person looks at the result at once, so the glass turns to the screen the new tile is on.
       at.page !== pageRef.current || narrow ? (next) => flatIndex(next, at.page, 0) + i : undefined);
     select(flatIndex(d, at.page, 0) + i);
+    setOffer(offerKey(tile));
     if (narrow) setMtab("screen");
   };
   const append = (entityId: string) => addAt(entityId, { page, i: cur.current!.pages[page]?.tiles.length ?? 0 });
@@ -702,13 +715,14 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     // Undo this removal, whatever came after: put the tile back where it was (or at the end of what's left).
     toast(t("editor.removed", { name }), {
       label: t("editor.undo_toast"),
-      run: () => edit((d) => {
+      run: () => (setOffer(null), edit((d) => {
         const pg = Math.min(at.page, d.pages.length - 1);
         return ops.addTile(d, pg, pg === at.page ? at.i : d.pages[pg].tiles.length, tile);
-      }, t("editor.added", { name })),
+      }, t("editor.added", { name }))),
     });
   };
   const moveTo = (index: number, to: { page: number; i: number; cell?: Cell }) => {
+    endName.current?.(); // before the design is read: what is worked out from it holds the name
     const d = cur.current!;
     const from = fromFlat(d, index);
     if (!from) return;
@@ -727,7 +741,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
     // Onto a cell it keeps that cell; anywhere else it takes the first free one.
     const next = ops.placeTile(moved, { page: to.page, i }, to.cell);
     edit(() => next, t("editor.moved", { name: nameOf(flat[index]), n: i + 1 }), () => flatIndex(next, to.page, i));
-    select(flatIndex(next, to.page, i), true);
+    select(flatIndex(next, to.page, i), true, index);
     setKeyMove((k) => (k == null ? null : flatIndex(next, to.page, i)));
   };
   const resize = (index: number, size: Size) => {
@@ -876,6 +890,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           select(armed);
           return;
         }
+        endName.current?.(); // a long press leaves the name field open: its name is in the design the drop is worked out from
         const r = target ? dropDesign(cur.current!, what, target, shownLaid.current) : null;
         if (!r) return;
         const name = what.entity ? friendlyName(hass, what.entity) : nameOf(flat[what.from!]);
@@ -884,7 +899,8 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         const c = ownCompile(r.design, 0), on = c?.layout.find((l) => l.tiles.some((x) => x.index === r.index));
         const where = c && on ? designPageOf(c, r.design, on.page) : null;
         if (where) { setPage(where.page); setSub(where.sub); }
-        select(r.index, true);
+        select(r.index, true, what.from ?? r.index);
+        if (what.entity) setOffer(offerKey({ entity: what.entity }));
         if (what.entity && narrow) setMtab("screen");
       },
     });
@@ -990,6 +1006,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   };
 
   const doSave = async (base?: number) => {
+    endName.current?.();
     const sent = cur.current!;
     setSave({ s: "saving" });
     try {
@@ -1013,7 +1030,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
   };
   const keepMine = () => { const server = conflict!; setConflict(null); setD({ ...cur.current!, rev: server.rev, panels: server.panels }); doSave(server.rev); };
   const takeTheirs = () => { const server = conflict!; setConflict(null); hist.current.push(cur.current!); setD(server); markSaved(server); };
-  const discard = () => { const d = cur.current!; hist.current.push(d); setD(ops.withContent(d, JSON.parse(saved))); setSave({ s: "idle" }); };
+  const discard = () => { endName.current?.(); const d = cur.current!; hist.current.push(d); setD(ops.withContent(d, JSON.parse(saved))); setSave({ s: "idle" }); };
   const setPanelsFor = async (ids: string[]) => {
     const d = cur.current!;
     const add = ids.filter((x) => !d.panels.includes(x)), drop = d.panels.filter((x) => !ids.includes(x));
@@ -1124,6 +1141,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
           <AiLine unseen={mode !== "edit"} name={design.name} board={board} drafted={drafted !== null && drafted === ops.serialize(design)}
               onDraft={(pages) => {
                 const fn = (d: Design): Design => ({ ...d, ...(headerForOneDevice(d, pages, hass) ?? { pages: withDraft(d.pages, pages, false, hass.states) }) });
+                endName.current?.();
                 const now = cur.current ?? design; // the design as it is when the answer arrives, not as it was at Send
                 const added = now.pages.some((p) => p.tiles.length);
                 beforeDraft.current = { page, pages: now.pages.length };
@@ -1170,11 +1188,25 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
             onTileDown={(i, e) => startDrag(e, { from: i })}
             onHandleDown={startResize}
             onRemove={removeAt}
+            onName={(i, name, of) => {
+              const now = cur.current!, at = fromFlat(now, i);
+              if (!at || offerKey(now.pages[at.page].tiles[at.i]) !== of) return; // the design changed under the field: never another tile's name
+              setOffer(null);
+              edit((d) => ops.updateTile(d, at, { name }));
+            }}
+            onPageTitle={(title, at) => edit((d) => (d.pages[at] ? ops.renamePage(d, at, title) : d))}
+            endName={endName}
+            pageTitle={design.pages[page]?.title ?? ""}
+            offered={offered}
+            renameNow={renameNow}
             onTileKey={onTileKey}
             onCell={(at, anchor, cell) => setPick({ anchor, at: { page, i: at, cell: free ? cell : undefined } })}
             onMore={(anchor) => setPick({ anchor, at: { page, i: design.pages[page]?.tiles.length ?? 0 } })}
             // Where the tabs are used, the key to edit the picked tile stands in the strip's place for the add keys: nothing is added to the layout when a tile is picked (HA-240).
-            aside={ai.aside ?? (narrow && mode === "edit" && selTile && sel != null && laid.tiles.some((lt) => lt.index === sel) ? <button class="btn out editkey" onClick={() => setMtab("tile")}><Icon name="pencil" /><span>{t("editor.edit_tile", { name: nameOf(selTile) })}</span></button> : null)}
+            aside={ai.aside ?? (narrow && mode === "edit" && selTile && sel != null && laid.tiles.some((lt) => lt.index === sel) ? <span class="selkeys">
+              {!nameless(selTile) && <button class="btn out editkey" aria-label={t("editor.rename_tile", { name: nameOf(selTile) })} onClick={() => setRenameNow((r) => ({ index: sel, n: (r?.n ?? 0) + 1 }))}><Icon name="pencil" /><span>{t("editor.rename_offer")}</span></button>}
+              <button class="btn out editkey" aria-label={t("editor.edit_tile", { name: nameOf(selTile) })} onClick={() => setMtab("tile")}><span>{t("editor.edit_short")}</span></button>
+            </span> : null)}
             onAi={() => { if (narrow) setMtab("screen"); (root.current?.querySelector(`#${AI_LINE}`) as HTMLElement | null)?.focus(); }}
             aiFirst={!design.pages.some((p) => p.tiles.length)}
             onNoTiles={setNoTiles}
@@ -1378,6 +1410,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
         setPage(at); setSub(0); setSel(null); setScreensOpen(false); toast(said);
       }} />}
       {changing && <ChangeWithAi draft={changing.draft} board={board} wears={{ theme: cur.current?.theme, look: cur.current?.look, header: cur.current?.header ?? undefined }} onClose={() => setChanging(null)} onNew={() => { setChanging(null); setAi(true); }} onDraft={(drawn, told) => {
+        endName.current?.();
         const next = { ...cur.current!, pages: changedPage(cur.current!.pages, changing.draft, drawn, changing.page, changing.i) };
         edit(() => next, told ? `${t("change.drafted")} ${told}` : t("change.drafted"));
         setSel(null); setChangeDrafted(ops.serialize(next)); setDraftedTold(told ?? "");

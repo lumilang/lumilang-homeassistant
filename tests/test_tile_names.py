@@ -138,6 +138,40 @@ async def test_a_dashboard_card_keeps_the_whole_names(hass) -> None:
     assert screen["titles"] == [None]
 
 
+def _name_lines_in(screen: dict[str, Any]) -> list[int]:
+    """The `lines` each tile's component instance was asked for."""
+    out: list[int] = []
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            if re.fullmatch(r"t\d+", str(node.get("id"))):
+                out.append(node.get("lines", 1))
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    walk(screen["document"])
+    return out
+
+
+async def test_a_reading_tiles_long_name_gets_a_second_line_before_it_is_cut(hass) -> None:
+    _device(hass, "Hall", ("sensor.nozzle", "Chamber temperature"), ("sensor.bed", "Bed"))
+    screen = await _compile(
+        hass,
+        [
+            {
+                "tiles": [
+                    {"entity": "sensor.nozzle", "name": "Chamber temperature"},
+                    {"entity": "sensor.bed", "name": "Bed"},
+                ]
+            }
+        ],
+    )
+    assert _name_lines_in(screen) == [2, 2]  # the component's `lines`: a wrapped label is only as tall as its text
+
+
 async def test_a_page_tile_names_the_page_as_its_header_does(hass) -> None:
     _printer(hass)
     pages = [{"tiles": [{"tile": "page", "page": 2}]}, {"tiles": [{"entity": e} for e in OWN]}]

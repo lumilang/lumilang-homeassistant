@@ -21,3 +21,16 @@ describe("tile boxes from the frame's tree", () => {
     expect(b.tiles.size).toBe(0);
   });
 });
+
+describe("the name and the title the renderer drew (HA-213)", () => {
+  it("takes the first label of a tile as its name and the first in the header band as the title", () => {
+    const got = boxesOf([
+      { name: "head", x: 0, y: 0, w: 400, h: 30 }, { type: "label", x: 10, y: 4, w: 120, h: 20 },
+      { name: "t0", x: 10, y: 40, w: 200, h: 80 }, { type: "label", x: 60, y: 60, w: 100, h: 14 }, { type: "label", x: 60, y: 44, w: 100, h: 14 },
+      { name: "t1", x: 220, y: 40, w: 200, h: 80 }, { type: "label", x: 270, y: 50, w: 90, h: 14 },
+    ]);
+    expect(got.names.get(0)).toEqual({ x: 60, y: 44, w: 100, h: 14 });
+    expect(got.names.get(1)).toEqual({ x: 270, y: 50, w: 90, h: 14 });
+    expect(got.title).toEqual({ x: 10, y: 4, w: 120, h: 20 });
+  });
+});
