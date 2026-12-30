@@ -479,3 +479,12 @@ async def test_the_look_is_held_to_what_the_person_had_and_a_key_they_kept_stays
     drafts.pointed = lambda: {kept}
     said = await looking(Looker(mine, change(), good), draft=kept)
     assert any("improved" in e for e in said)  # the key they kept is drawn again, and the look may reword it
+
+
+async def test_a_look_adds_no_whole_device_for_an_entity_the_drawing_already_names(looking, home):  # noqa: F811
+    more = [
+        {"op": "add", "path": "/root/children/-", "value": {"type": "device", "entity": "light.sofa", "size": "half"}}
+    ]
+    ai = Looker(drawn(), change(more), change(more))
+    said = await looking(ai)
+    assert not any("improved" in e for e in said) and said[-1]["looked"]["ended"] == "refused"

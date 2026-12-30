@@ -1128,7 +1128,7 @@ export function Editor({ designId, onMenu }: { designId: string; onMenu?: () => 
               onOwn={api.linkStatus ? () => navigate("/ai") : undefined}>
             {(ai) => (<>
           {changeDrafted && ops.serialize(cur.current!) === changeDrafted && (
-            <DraftNote said={`${t("change.drafted")}${draftedTold ? ` ${draftedTold}` : ""}`} keep={t("change.keep")} undo={t("editor.undo")} onKeep={() => setChangeDrafted(null)} onUndo={() => { setChangeDrafted(null); undo(); }} />
+            <DraftNote said={[t("change.drafted"), draftedTold].filter(Boolean).join(" ")} keep={t("change.keep")} undo={t("editor.undo")} onKeep={() => setChangeDrafted(null)} onUndo={() => { setChangeDrafted(null); undo(); }} />
           )}
           <Canvas
             design={design}
