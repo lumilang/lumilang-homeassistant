@@ -27,7 +27,8 @@ from .touch import tap
 # generated scene holds dozens, the tile's flat frame and its text a handful.
 COLOURS = """(canvas, [fx, fy, fw, fh]) => {
   const w = canvas.width, h = canvas.height;
-  const d = canvas.getContext("2d").getImageData(Math.floor(w * fx), Math.floor(h * fy), Math.floor(w * fw), Math.floor(h * fh)).data, seen = new Set();
+  const box = [w * fx, h * fy, w * fw, h * fh].map(Math.floor);
+  const d = canvas.getContext("2d").getImageData(...box).data, seen = new Set();
   for (let i = 0; i < d.length; i += 12) seen.add(((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4));
   return seen.size;
 }"""
