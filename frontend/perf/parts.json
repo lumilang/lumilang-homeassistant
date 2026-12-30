@@ -8,7 +8,7 @@
       {"run": "node perf/navigation.mjs --check", "s": 1}
     ],
     "edges": [
-      {"run": "sh perf/edges.sh", "s": 322, "when": "not-cancelled"}
+      {"run": "bash perf/edges.sh", "s": 322, "when": "not-cancelled"}
     ],
     "layouts-aifit-en": [
       {"run": "node perf/layouts.mjs", "s": 117},

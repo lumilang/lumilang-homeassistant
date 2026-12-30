@@ -14,7 +14,7 @@ for (const { run, when = "success" } of parts[part]) {
   if (failed && when === "success") { rows.push([run, "skipped after a failure", 0]); console.log(`::group::${run} (skipped after an earlier failure)\n::endgroup::`); continue; }
   console.log(`::group::${run}`);
   const t0 = Date.now();
-  const r = spawnSync("sh", ["-c", run], { stdio: "inherit" });
+  const r = spawnSync("bash", ["-c", run], { stdio: "inherit" });
   const s = (Date.now() - t0) / 1000;
   console.log("::endgroup::");
   const ok = r.status === 0;

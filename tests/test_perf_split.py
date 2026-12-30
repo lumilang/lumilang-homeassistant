@@ -37,7 +37,7 @@ BEFORE = [
     "node perf/epaper.mjs",
     "node perf/setup.mjs --out perf/out/setup",
     "node perf/pseudo.mjs",
-    "sh perf/edges.sh",
+    "bash perf/edges.sh",
 ]
 # The old `if:` of each: a check that ran after an earlier failure still does.
 RUNS_AFTER_FAILURE = {
@@ -45,7 +45,7 @@ RUNS_AFTER_FAILURE = {
     "node perf/firstpicture.mjs --check": "not-cancelled",
     "node perf/touch.mjs": "not-cancelled",
     "node perf/pseudo.mjs": "not-cancelled",
-    "sh perf/edges.sh": "not-cancelled",
+    "bash perf/edges.sh": "not-cancelled",
 }
 
 
