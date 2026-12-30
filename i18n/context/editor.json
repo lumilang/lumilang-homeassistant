@@ -19,6 +19,8 @@
     "look.": "How a tile looks in a state; the part after the colon says what changes.",
     "feature.": "A control a tile can show (brightness, colour, …): one or two words.",
     "offer.": "A short tag describing what a device can do.",
+    "picture.fault.": "Why a camera tile shows no picture, in a note over the glass and in the editor's checks list. {reason} is one of picture.reason.*, a clause in brackets.",
+    "picture.reason.": "Fills {reason} in picture.fault.source and picture.fault.refused: a clause without a capital or a full stop; \"it\" is the camera.",
     "finding.": "A check's warning about the design, shown in the editor's checks list: what is wrong and why, then what to do.",
     "finding.what.": "What a device doesn't offer, filled into {what} of finding.binding_mismatch(_any). English reads it after \"doesn't offer\"; German after \"{name} hat\", so it carries the negation (keine …, kein …, nichts …).",
     "save.": "The editor's save button and its states. Button text short.",
