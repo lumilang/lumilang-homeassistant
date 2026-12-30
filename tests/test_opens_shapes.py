@@ -235,3 +235,22 @@ async def test_a_ready_card_connects_another_lamp_as_before(covers, asking, ws):
     )
     reply = await client.receive_json()
     assert not (reply.get("result") or {}).get("unfit")
+
+
+async def test_what_a_change_removed_is_not_held_again_by_the_next_wish(covers, asking):  # noqa: F811
+    drafts = covers.data[draft.DRAFTS]
+    kept = await drafts.async_put(None, "mine", answer(controls=_opening("go")))
+    drafts._drafts[kept]["kept"] = True
+    drafts.pointed = lambda: {kept}
+    removed = (await asking(Ai(answer()), "without it", draft=kept))[-1]["made"]["screen"]
+    with pytest.raises(draft.Failed):
+        await asking(Ai(answer(controls=_opening("go"))), "bigger lamp", draft=removed)
+    back = await drafts.async_back(removed)  # a step back brings it back, and then it is held again
+    await asking(Ai(answer(controls=_opening("go"))), "bigger lamp", draft=back)
+
+
+async def test_a_door_a_change_took_off_a_ready_card_is_not_held_again(covers, asking):  # noqa: F811
+    first = await asking(Ai(_device_card()), "more", ready="blinds", entities=["cover.side"])
+    removed = (await asking(Ai(answer()), "without it", draft=first[-1]["made"]["screen"]))[-1]
+    with pytest.raises(draft.Failed):
+        await asking(Ai(_device_card()), "bigger lamp", draft=removed["made"]["screen"])

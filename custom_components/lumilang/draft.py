@@ -1267,16 +1267,17 @@ class Drafts:
         """What the person had before a wish: a screen they kept, as it is now (`current`, with their own changes in the
         editor); else what the draft's newest step was built with; for a step of an earlier release, which stored none,
         the kept screen the draft changes. Never what the AI wrote: that is the AI's to be checked, so a step of an
-        earlier release without a kept screen under it has nothing.  @req HA-174"""
+        earlier release without a kept screen under it has nothing. Only what the drawing being changed still has
+        counts: what a change removed is not held again by the next one.  @req HA-174"""
         if not draft:
             return frozenset()
         steps = draft.get("steps") or [{}]
         if draft.get("kept"):
             return _held(current if current is not None else steps[-1].get("answer"))
         if (stored := steps[-1].get("held")) is not None:
-            return frozenset((e, v) for e, v in stored)
+            return frozenset((e, v) for e, v in stored) & _held(steps[-1].get("answer"))
         old = self._drafts.get(draft.get("was") or "") or {}
-        return _held(((old.get("steps") or [{}])[-1]).get("answer"))
+        return _held(((old.get("steps") or [{}])[-1]).get("answer")) & _held(steps[-1].get("answer"))
 
     def spec(self, draft: dict[str, Any]) -> dict[str, Any]:
         """What the newest step draws, as it was judged when it was made: a player that has stopped shows no title now
